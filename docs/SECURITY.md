@@ -1,0 +1,142 @@
+# CryptoDuels — Seguridad y Edge Cases
+
+## Smart Contract Security
+
+### Protecciones
+- **ReentrancyGuard**: En `withdraw()` y resolución de duelos (OpenZeppelin)
+- **SafeERC20**: Para todas las interacciones con USDC
+- **onlyOperator**: Solo el operator wallet puede llamar `createDuel()`
+- **onlyOwner**: Solo el owner (multisig) puede cambiar configuración
+- **Fee wallets inmutables**: `feeReceiverRON` y `feeReceiverTreasury` se fijan en `initialize()` y no pueden ser modificadas. Solo `feeReceiverOps` es modificable por owner. Esto es una garantía on-chain verificable para los usuarios.
+- **UUPS Proxy**: Upgradeable, pero solo el owner puede autorizar upgrades
+- **Owner = Gnosis Safe**: Multisig para máxima seguridad en operaciones admin
+
+### Invariantes del Contrato
+1. `sum(balances[]) + sum(activeEscrows[]) == USDC.balanceOf(contract)` — Siempre. Los fees se transfieren inmediatamente a las 3 wallets de fee en la resolución (no se acumulan en el contrato). Si se acumularan, la invariante sería: `sum(balances[]) + sum(activeEscrows[]) + accumulatedFees == USDC.balanceOf(contract)`.
+2. Un jugador no puede estar en dos duelos simultáneos — enforced on-chain con `mapping(address => bool) public inDuel`, verificado en `createDuel()` y reseteado en resolución/cancelación.
+3. Solo el VRF oracle (coordinator address hardcoded) puede resolver duelos (callback verificado por `VRFConsumer` base contract)
+4. El fee nunca excede los bps configurados para el tier: `fee = pot × feeBps / 10000`, redondeo siempre a favor del contrato (ceiling)
+
+---
+
+## Edge Cases
+
+### VRF no responde
+- **Trigger**: VRF oracle no envía callback en `CANCEL_DELAY` bloques (100 bloques = ~5 minutos en Ronin)
+- **Solución**: `cancelDuel(duelId)` disponible para cualquier jugador del duelo
+- **Access control**: `require(msg.sender == duel.player1 || msg.sender == duel.player2)`
+- **Condición**: `require(block.number > duel.createdBlock + CANCEL_DELAY)`
+- **Guard**: `require(duel.status == DuelStatus.ACTIVE)` — previene doble cancelación
+- **Resultado**: Fondos vuelven a los balances de ambos jugadores, `inDuel[p1] = false`, `inDuel[p2] = false`
+
+### VRF callback tardío (después de cancelación)
+- **Escenario**: Jugador cancela tras timeout, pero VRF callback llega tarde
+- **Protección**: El callback verifica `duel.status == ACTIVE`. Si el duelo ya fue cancelado (`status == CANCELLED`), el callback ignora/revierte sin modificar estado.
+- **Resultado**: No hay doble resolución ni pérdida de fondos
+
+### Backend se cae
+- **Impacto**: No se pueden crear nuevos duelos (matchmaking offline)
+- **Duelos activos**: Se resuelven normalmente (VRF es independiente del backend)
+- **Fondos**: Los jugadores siempre pueden retirar on-chain (`withdraw()`)
+- **Recuperación**: Al reiniciar, las colas se vacían. Jugadores re-join automáticamente.
+
+### Jugador se desconecta durante espera en cola
+- **Detección**: WebSocket disconnect o timeout
+- **Acción**: Se elimina de la cola de matchmaking
+- **Fondos**: No hay riesgo — no se ha creado duelo aún
+- **Re-entrada**: El jugador puede volver a unirse a la cola
+
+### Operator wallet sin RON (gas)
+- **Impacto**: No se pueden enviar transacciones `createDuel()`
+- **Prevención**: Monitoreo de balance de la operator wallet
+- **Alerta**: Notificación cuando balance < umbral (ej: 1 RON)
+- **Acción**: Recarga manual (automática en futuras iteraciones)
+
+### Doble-match (race condition)
+- **Escenario**: Dos matches se detectan simultáneamente para el mismo jugador
+- **Prevención off-chain**: Mutex por jugador en la cola del backend
+- **Prevención on-chain**: `createDuel()` verifica `require(!inDuel[p1] && !inDuel[p2])` y `require(balances[p1] >= amount && balances[p2] >= amount)` atómicamente
+
+### Race condition: withdraw entre balance check y createDuel
+- **Escenario**: Backend verifica balance → jugador hace `withdraw()` directo → `createDuel()` aterriza con fondos insuficientes
+- **Protección**: `createDuel()` re-verifica balances atómicamente on-chain con `require`. La verificación del backend es solo una optimización para evitar gas desperdiciado, NO una garantía de seguridad.
+
+### USDC despegged
+- **Impacto**: Tiers valen menos en USD real
+- **Riesgo adicional**: USDC en Ronin es CCIP bridged, no nativo. Un exploit en el bridge CCIP podría causar depeg.
+- **Acción**: Monitoreo externo, pausa de tiers altos si es necesario
+- **Contrato**: `pause()` function para emergencias (owner only)
+
+### Alcance de `pause()`
+- **Se pausan**: `createDuel()`, `deposit()`
+- **NUNCA se pausa**: `withdraw()` — los usuarios siempre deben poder retirar sus fondos
+- **NUNCA se pausa**: `cancelDuel()` — los jugadores deben poder recuperar fondos de duelos activos
+- **Owner puede**: `pause()` y `unpause()`. No hay auto-unpause — requiere acción explícita del multisig.
+
+---
+
+## Modelo de Confianza
+
+```
+                    ┌─────────────────────┐
+                    │   TRUSTLESS         │
+                    │   (on-chain)        │
+                    │                     │
+                    │ • Custodia fondos   │
+                    │ • Resolución VRF    │
+                    │ • Fee distribution  │
+                    │ • Withdraw anytime  │
+                    └─────────┬───────────┘
+                              │
+                    ┌─────────▼───────────┐
+                    │   TRUSTED           │
+                    │   (off-chain)       │
+                    │                     │
+                    │ • Matchmaking       │
+                    │ • Notificaciones    │
+                    │ • UX en tiempo real │
+                    └─────────────────────┘
+```
+
+**El backend es un "facilitador optimista"**: si miente o falla, lo peor que pasa es que no se crean duelos. Nunca puede robar fondos ni alterar resultados.
+
+---
+
+### Operator wallet comprometida
+- **Impacto**: Puede crear duelos falsos entre direcciones coludidas, inflando fees. NO puede robar fondos de otros jugadores directamente (los balances se verifican on-chain).
+- **Mitigación**: Rotación de operator key via `setOperator(address)` (onlyOwner). Key storage: env var para MVP, KMS/HSM para producción.
+- **Detección**: Monitoreo de patrones anómalos en duelos creados.
+
+### UUPS Upgrades
+- **Autorización**: `_authorizeUpgrade()` es `onlyOwner` (Gnosis Safe multisig)
+- **Timelock**: Para MVP no se requiere timelock. Post-MVP considerar timelock de 24h para dar tiempo a los usuarios de salir antes de un upgrade.
+- **Riesgo**: Upgrade malicioso podría robar todos los fondos. Mitigado por multisig.
+
+### Respuesta a Incidentes
+1. **Detectar**: Monitoreo de invariantes contables, alertas on-chain
+2. **Pausar**: Owner (Gnosis Safe) ejecuta `pause()` — bloquea `createDuel()` y `deposit()`
+3. **Comunicar**: Notificar usuarios via frontend banner
+4. **Investigar**: Analizar logs on-chain
+5. **Resolver**: Upgrade del contrato si es necesario, o unpause si era falsa alarma
+6. **Nota**: `withdraw()` SIEMPRE disponible durante incidentes
+
+---
+
+## Checklist de Auditoría
+
+- [ ] Reentrancy en withdraw y resolución (guard + check-effects-interactions pattern)
+- [ ] Integer overflow/underflow (Solidity 0.8+ tiene checks built-in)
+- [ ] Access control en todas las funciones admin
+- [ ] VRF callback solo acepta del coordinator autorizado (address hardcoded)
+- [ ] Fee calculation en basis points no pierde precisión (USDC = 6 decimals, redondeo ceiling)
+- [ ] cancelDuel delay es suficiente para VRF normal (CANCEL_DELAY = 100 bloques)
+- [ ] VRF callback tardío tras cancelación no causa doble resolución
+- [ ] Doble cancelación no devuelve fondos dos veces (status check)
+- [ ] Pause mechanism: `withdraw()` y `cancelDuel()` NUNCA se pausan
+- [ ] UUPS upgrade path es seguro (onlyOwner + multisig)
+- [ ] `initialize()` solo se puede llamar una vez (initializer modifier)
+- [ ] No hay fondos atrapados (todos los paths devuelven fondos)
+- [ ] Gas optimization en funciones llamadas frecuentemente
+- [ ] ERC-20 approval: frontend usa exact approval, no unlimited
+- [ ] Frontend verifica resultado contra evento on-chain, no solo WebSocket
+- [ ] Invariante contable se mantiene tras cada resolución y cancelación

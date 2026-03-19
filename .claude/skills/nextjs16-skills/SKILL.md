@@ -1,0 +1,226 @@
+---
+name: nextjs16-skills
+description: Key facts and links for Next.js 16 (v16.1.7). Use for planning, writing, and troubleshooting Next.js 16 changes.
+trigger: "cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16"
+scope: frontend
+auto_invoke:
+  - "migrar a Next.js 16"
+  - "troubleshoot cambios de v16"
+  - "configurar proxy.ts (ex middleware)"
+  - "usar Turbopack en dev/build"
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+---
+
+> Verificado: 2026-03-18. Proyecto CryptoDuels usa `next@^16.1.6`, `react@^19.2.4`. Ultimo estable: 16.1.7 (2026-03-16). No existe 16.2 estable — solo canary.
+
+## Links
+
+- Docs: https://nextjs.org/docs
+- Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
+- Release notes/blog: https://nextjs.org/blog/next-16
+- Current version reference: v16.1.7 (CryptoDuels: `next@^16.1.6`)
+- 16.1 blog: https://nextjs.org/blog/next-16-1
+
+## Upgrade
+
+```sh
+# Automated upgrade
+npx @next/codemod@canary upgrade latest
+
+# Manual upgrade
+npm install next@latest react@latest react-dom@latest
+
+# New project
+npx create-next-app@latest
+```
+
+Codemod covers (high-level): moves Turbopack config, migrates `next lint` → ESLint CLI, migrates `middleware` → `proxy`, removes some `unstable_` prefixes, removes route-level `experimental_ppr`.
+
+TypeScript: also upgrade `@types/react` and `@types/react-dom`.
+
+## What's New (v16)
+
+- Cache Components: opt-in caching via the `"use cache"` directive; evolves/absorbs PPR. Enable with `cacheComponents: true` in `next.config.*`.
+- Next.js DevTools MCP: Model Context Protocol integration for AI-assisted debugging.
+- `proxy.ts`: clearer network boundary; `middleware.ts` deprecated for most use.
+- Better logs/metrics: more detailed `next dev` and build timing output.
+- React 19.2 integration: View Transitions, `useEffectEvent`, `<Activity/>` component.
+- `use cache: private` variant: scoped cache entries (requires `cacheComponents: true`).
+
+### Cache Components Configuration
+
+```typescript
+// next.config.ts
+const nextConfig = {
+  cacheComponents: true,  // replaces experimental.ppr AND experimental.dynamicIO — stable in v16
+}
+export default nextConfig
+```
+
+## Performance / DX
+
+- Turbopack: stable; default bundler for dev + build (opt out with `next dev --webpack`, `next build --webpack`).
+- If you have a custom `webpack` config, `next build` may fail (to prevent misconfiguration). Fix by migrating config, using `next build --webpack`, or using Turbopack and removing/ignoring the webpack config.
+- Turbopack config moved: `experimental.turbopack` → top-level `turbopack` in `next.config.*`.
+- Turbopack migration gotchas:
+	- Sass imports: remove the Webpack-only `~` prefix (e.g. `@import 'bootstrap/...';`).
+	- Browser bundles must not import Node built-ins (e.g. `fs`). If unavoidable, use `turbopack.resolveAlias` as a stopgap.
+- Turbopack File System Caching (stable in 16.1): persists dev compilation cache to disk. No config needed for dev. Build cache opt-in: `experimental.turbopackFileSystemCacheForBuild: true`.
+- Dev output dir changed: `next dev` outputs to `.next/dev` (not `.next`), enabling concurrent dev+build. Trace: `npx next internal trace .next/dev/trace-turbopack`.
+- React Compiler support: stable opt-in via `reactCompiler: true` (expect higher build/compile cost).
+- Bundle Analyzer (16.1+, experimental): `next experimental-analyze` — interactive UI for bundle inspection.
+- Debugging (16.1+): `next dev --inspect` — attach Node.js debugger to dev server.
+- Routing/prefetching rewrite: layout deduplication + incremental prefetching. Cancels prefetch when link leaves viewport.
+
+## Caching APIs (key signatures)
+
+- `cacheLife` and `cacheTag` are stable (no `unstable_` prefix). Import from `next/cache`.
+- `revalidateTag(tag, profile)` now requires a cacheLife profile (or `{ expire }`) for SWR behavior.
+- `updateTag(tag)` (Server Actions only): read-your-writes semantics.
+- `refresh()` (Server Actions only): refresh uncached data; does not mutate cache.
+
+### "use cache" Directive with cacheLife / cacheTag
+
+```typescript
+import { cacheLife, cacheTag } from 'next/cache'
+
+async function getProducts() {
+  'use cache'
+  cacheTag('products')
+  cacheLife('days')
+  const products = await db.query('SELECT * FROM products')
+  return products
+}
+```
+
+### Conditional Caching
+
+Set different cache lifetimes based on the data returned:
+
+```typescript
+async function getPostContent(slug: string) {
+  'use cache'
+  cacheTag(`post-${slug}`)
+  const post = await fetchPost(slug)
+
+  if (!post) {
+    cacheLife('minutes')  // brief cache for missing content
+    return null
+  }
+
+  cacheLife('days')  // longer cache for published content
+  return post.data
+}
+```
+
+## Requirements (v16)
+
+- Node.js: 20.9+ (Node 18 not supported)
+- TypeScript: 5.1+
+- Browsers: Chrome/Edge/Firefox 111+, Safari 16.4+
+
+## Security Fixes (16.1.7 — 2026-03-16)
+
+Upgrade from 16.1.6 recommended. Key CVEs fixed:
+
+- **CVE-2026-29057**: HTTP request smuggling via `Transfer-Encoding: chunked` in rewrite proxying. Crafted `DELETE`/`OPTIONS` requests could smuggle a second request to unintended backend routes. Does NOT impact Vercel-hosted apps (rewrites handled at CDN).
+- **CVE-2026-27979**: Unbounded postponed resume buffering DoS. Requests with `next-resume: 1` header could buffer without limit. Fix: `maxPostponedStateSize` is now always enforced.
+- **CVE-2026-27980**: Image optimization disk cache unbounded. Fix: new `images.maximumDiskCacheSize` config option + LRU eviction.
+- **CVE-2026-27977**: Cross-site dev-only WebSocket connections from privacy-sensitive origins now blocked.
+- **CVE-2026-27978**: Server Action submissions from privacy-sensitive contexts disallowed by default.
+
+### New config: Image LRU Disk Cache (16.1.7+)
+
+```typescript
+// next.config.ts
+const nextConfig = {
+  images: {
+    maximumDiskCacheSize: 50 * 1024 * 1024, // 50 MB limit (bytes)
+  },
+}
+```
+
+## Canary-Only Features (as of March 2026)
+
+- Authentication primitives: `forbidden()`, `unauthorized()`, `forbidden.js`, `unauthorized.js` — not yet stable.
+- No 16.2 stable release exists. Only canary builds available.
+
+## Turbopack Build Cache (opt-in)
+
+```typescript
+// next.config.ts — enable filesystem cache for production builds
+const nextConfig = {
+  experimental: {
+    turbopackFileSystemCacheForBuild: true, // opt-in, beta
+    // turbopackFileSystemCacheForDev: true, // already default in 16.1+
+  },
+}
+```
+
+## Anti-patrones
+
+- **NO poner NINGUN Content-Security-Policy en next.config.ts headers() cuando proxy.ts ya lo maneja con nonce** — Descubierto en enterprise-review 2026-03-02, reconfirmado 2026-03-02. Incluso `frame-ancestors 'none'` solo (sin script-src) causa que Vercel marque el deploy como ERROR. Browser enforces ALL CSP headers (intersection) y el health check de Vercel falla. Fix: CSP SOLO en proxy.ts. X-Frame-Options: DENY (ya en headers()) cubre clickjacking para rutas fuera del proxy. Ver: `next.config.ts`, `proxy.ts`
+
+- **NO llamar `headers()`/`cookies()` ni funciones de auth en `not-found.tsx`** — Root 404 must be prerenderable (no dynamic APIs). Funciones que llaman `headers()` internamente causan prerender errors. Fix: pure static component, delegate auth redirect to layout.
+
+## Anti-patron: `dynamic({ ssr: false })` en Server Components
+
+Next.js 16 lanza error si usas `next/dynamic` con `ssr: false` en un Server Component (e.g. `page.tsx` que exporta `metadata`). Escape hatch: wrapper `'use client'` intermedio que hace el `dynamic({ ssr: false })`, y el Server Component importa el wrapper normalmente.
+
+## Breaking / Behavior Changes (high-impact)
+
+- Async Request APIs: sync access removed. Use `await params`, `await searchParams`, `await cookies()`, `await headers()`, `await draftMode()`.
+- Tip (TypeScript): `npx next typegen` can generate helpers like `PageProps`, `LayoutProps`, `RouteContext` to migrate `params/searchParams` types safely.
+- Metadata images: `opengraph-image`, `twitter-image`, `icon`, `apple-icon` now receive `params` (and `id`) as Promises in the image function.
+- Sitemaps: `sitemap({ id })` now receives `id` as a Promise when using `generateSitemaps`.
+- Parallel routes: slots require explicit `default.js`.
+- `next/image` defaults changed (cache TTL, sizes/qualities); local `src` with query strings requires `images.localPatterns`.
+
+Other notable behavior changes:
+
+- `next dev` and `next build` use separate output dirs (`next dev` → `.next/dev`) and a lockfile prevents concurrent instances.
+- Scroll behavior: Next.js no longer overrides global `scroll-behavior: smooth` during navigations; add `data-scroll-behavior="smooth"` on `<html>` to restore the previous override behavior.
+- ESLint: `@next/eslint-plugin-next` defaults to ESLint Flat Config; legacy `.eslintrc` projects may need migration.
+
+## Removed / Deprecated (high-level)
+
+- Removed: AMP support; `next lint` (use ESLint/Biome directly); `eslint` option in `next.config.*`; `serverRuntimeConfig/publicRuntimeConfig` (use env vars); `experimental.ppr` + route-level `experimental_ppr`; `unstable_rootParams`.
+- Deprecated: `middleware.ts` filename (prefer `proxy.ts`); `next/legacy/image`; `images.domains` (prefer `images.remotePatterns`); `revalidateTag(tag)` single-arg form.
+- `proxy.ts` note: `proxy` runs on `nodejs` only; Edge runtime is not supported in `proxy`. Keep `middleware.ts` if you must stay on Edge.
+- Config rename example: `skipMiddlewareUrlNormalize` → `skipProxyUrlNormalize`.
+
+## proxy.ts Migration (from middleware.ts)
+
+### Automated Migration
+
+```sh
+npx @next/codemod@canary middleware-to-proxy .
+```
+
+### Manual Migration
+
+1. Rename `middleware.ts` to `proxy.ts` (project root).
+2. Rename the exported function from `middleware` to `proxy`.
+3. Update config renames: `skipMiddlewareUrlNormalize` to `skipProxyUrlNormalize`.
+
+```typescript
+// OLD: middleware.ts
+export function middleware(request: Request) {
+  // ...
+}
+
+// NEW: proxy.ts
+export function proxy(request: Request) {
+  // ...
+}
+```
+
+Key constraints:
+- `proxy.ts` runs on `nodejs` runtime only (Edge runtime is NOT supported).
+- If you need Edge runtime, keep using `middleware.ts` (deprecated but still functional).
+- The `proxy` function receives the same `Request` object and returns a `Response`.
+- Keep `proxy.ts` light: redirects, header manipulation, high-level auth checks (e.g., cookie presence). NO database queries, complex JWT validation, or caching logic — those belong in Server Components/Actions.
+
+### Known Issue: proxy.ts on Windows 11 with `next start`
+
+There is a confirmed upstream bug (vercel/next.js#85243) where `proxy.ts` does not work on Windows 11 when running `next start` (local production mode). This does **NOT** affect `next dev` or Vercel deployments. Since CryptoDuels deploys to Vercel, this bug has no production impact. Use `proxy.ts` as the standard approach. If testing locally with `next start` on Windows 11, be aware of this issue — `next dev` works fine as a workaround for local testing.

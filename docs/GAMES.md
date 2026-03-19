@@ -1,0 +1,151 @@
+# CryptoDuels — Juegos
+
+## Juegos del MVP (Instantáneos)
+
+Los tres juegos del MVP son de resultado inmediato. El VRF genera un `uint256` aleatorio (hash keccak256, uniforme en 256 bits) y el contrato resuelve el ganador determinísticamente.
+
+**Nota sobre modulo bias**: `seed % 6` y `seed % 100` sobre un uint256 tienen un bias despreciable (~10^-77). Para un rango N donde N no es potencia de 2, el bias es `(2^256 mod N) / 2^256`, que es insignificante para N pequeños.
+
+**Fuente del seed en el frontend**: El seed SIEMPRE debe obtenerse del evento on-chain `DuelResolved`, no del WebSocket del backend. El WebSocket es para notificación rápida; el frontend debe verificar el resultado contra la blockchain para prevenir manipulación.
+
+---
+
+### 1. Cara o Cruz (Coin Flip)
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Game Type** | `0` |
+| **Resolución** | `randomSeed % 2` → 0 = Cara (Player 1), 1 = Cruz (Player 2) |
+| **Duración** | ~8s (6s VRF + 2s animación) |
+| **Animación** | Moneda 3D girando con Framer Motion |
+
+```
+Lógica on-chain:
+  winner = (seed % 2 == 0) ? player1 : player2
+
+Lógica frontend (display):
+  result = (seed % 2 == 0) ? "HEADS" : "TAILS"
+  yourSide = (you == player1) ? "HEADS" : "TAILS"
+```
+
+---
+
+### 2. Dados (Dice Roll)
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Game Type** | `1` |
+| **Resolución** | Cada jugador tira un dado (1-6), mayor gana |
+| **Empate** | Desempate con bit adicional del seed |
+| **Duración** | ~9s (6s VRF + 3s animación) |
+| **Animación** | Dos dados 3D rodando, revelan resultado |
+
+```
+Lógica on-chain:
+  p1Roll = (seed % 6) + 1           // 1-6
+  p2Roll = ((seed >> 8) % 6) + 1    // 1-6
+  if (p1Roll > p2Roll) winner = player1
+  else if (p2Roll > p1Roll) winner = player2
+  else winner = (seed >> 16) % 2 == 0 ? player1 : player2  // tiebreaker
+
+Lógica frontend (display):
+  showDice(p1Roll, p2Roll)
+```
+
+---
+
+### 3. Higher/Lower
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Game Type** | `2` |
+| **Resolución** | Cada jugador recibe un número (1-100), mayor gana |
+| **Empate** | Desempate con bit adicional del seed |
+| **Duración** | ~8s (6s VRF + 2s animación) |
+| **Animación** | Dos números/cartas revelándose progresivamente |
+
+```
+Lógica on-chain:
+  p1Value = (seed % 100) + 1           // 1-100
+  p2Value = ((seed >> 8) % 100) + 1    // 1-100
+  if (p1Value > p2Value) winner = player1
+  else if (p2Value > p1Value) winner = player2
+  else winner = (seed >> 16) % 2 == 0 ? player1 : player2  // tiebreaker
+
+Lógica frontend (display):
+  revealNumber(p1Value) → pause → revealNumber(p2Value) → highlight winner
+```
+
+---
+
+## Sistema de Plugins
+
+### Estructura de archivos
+```
+src/games/
+  coin-flip/
+    config.ts        -- metadata: nombre, descripción, icono, reglas
+    animation.tsx     -- componente React con Framer Motion
+    resolver.ts       -- interpretar resultado del VRF para display
+  dice/
+    config.ts
+    animation.tsx
+    resolver.ts
+  higher-lower/
+    config.ts
+    animation.tsx
+    resolver.ts
+  types.ts            -- interfaces comunes
+  registry.ts         -- registro de juegos disponibles
+```
+
+### Interfaz de un Plugin
+```typescript
+interface GamePlugin {
+  id: number;              // Debe coincidir con gameType en el contrato
+  name: string;
+  description: string;
+  icon: React.ComponentType;
+  rules: string;
+  Animation: React.ComponentType<GameAnimationProps>;
+  interpretResult: (seed: bigint) => GameResult;
+}
+
+interface GameAnimationProps {
+  seed: bigint;
+  player1: string;     // address
+  player2: string;     // address
+  isPlayer1: boolean;  // ¿soy player1?
+  onComplete: () => void;
+}
+
+interface GameResult {
+  winner: 1 | 2;
+  details: Record<string, unknown>;  // datos específicos del juego
+}
+```
+
+### Agregar un Juego Nuevo
+
+1. Desplegar nuevo `GameResolver.sol` con la lógica adicional
+2. Llamar `setGameResolver(address)` en el Vault (onlyOwner) para apuntar al nuevo resolver
+3. Crear carpeta en `src/games/nuevo-juego/` con config, animation, resolver
+4. Registrar en `registry.ts`
+5. El backend ya soporta cualquier gameType (es solo un número en la cola)
+
+**Nota**: No se requiere un UUPS upgrade del Vault para agregar juegos. El Vault delega la resolución al GameResolver via `setGameResolver()`.
+
+---
+
+## Juegos Futuros (Post-MVP)
+
+**Criterio**: Solo juegos de habilidad o duelo directo entre pares. Nada que se asemeje a un casino o casa de apuestas (nada de ruletas, blackjack, slots, etc.).
+
+| Juego | Tipo | Complejidad | Notas |
+|-------|------|-------------|-------|
+| Piedra/Papel/Tijera | Instantáneo + commit-reveal | Media | Necesita 2 fases: commit choices → reveal |
+| Ajedrez | Multi-turno | Muy alta | Requiere motor de ajedrez, timers, anti-cheat |
+| Trivia/Quiz | Multi-turno rápido | Media | Preguntas con timer, el que acierte más gana |
+| Pong / Mini-juego arcade | Tiempo real | Alta | Requiere sincronización P2P o servidor de estado |
+
+Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend gestiona turnos, sistema de disputa.

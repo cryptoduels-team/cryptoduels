@@ -1,0 +1,419 @@
+---
+name: add-game
+description: >-
+  End-to-end guide for adding a new instant game to CryptoDuels.
+  Covers all 4 layers: GameResolver.sol contract, deploy/swap, backend WS schema, frontend plugin.
+  Triggers: add game, new game, game type, GameResolver, resolve, seed, game plugin,
+  animation, interpretResult, registry, Rock Paper Scissors, commit-reveal, instant game,
+  extend games, game ID, gameType, P2P game, duel type.
+trigger: "cuando agregues un juego nuevo, modifiques GameResolver, o extiendas tipos de duelo"
+scope: root
+auto_invoke:
+  - "agregar nuevo juego P2P"
+  - "modificar GameResolver.sol"
+  - "crear plugin de juego"
+  - "extender tipos de duelo"
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
+metadata:
+  filePattern:
+    - "**/GameResolver.sol"
+    - "**/games/**"
+    - "**/registry.ts"
+    - "**/resolver.ts"
+    - "**/animation.tsx"
+    - "docs/GAMES.md"
+  bashPattern:
+    - "gameType"
+    - "GameResolver"
+    - "game"
+  priority: 75
+---
+
+# Add Game — End-to-End Guide
+
+> Add a new instant P2P game to CryptoDuels across all 4 layers.
+> This skill COMPLEMENTS existing skills — read cross-references, don't re-implement.
+
+## 1. Game Type Registry (Canonical)
+
+| gameType | Name | Seed Logic | Status |
+|----------|------|------------|--------|
+| 0 | CoinFlip | `seed % 2` → 0=P1, 1=P2 | Active |
+| 1 | Dice | `(seed%6)+1` vs `((seed>>8)%6)+1`, tie: `(seed>>16)%2` | Active |
+| 2 | HigherLower | `(seed%100)+1` vs `((seed>>8)%100)+1`, tie: `(seed>>16)%2` | Active |
+| 3+ | Reserved for new games | — | — |
+
+**Rules:**
+- `gameType` is `uint8`, sequential, starting from 0. Max 255 types.
+- Same ID MUST be used in contract, WS schema, and frontend. NEVER reuse IDs.
+- ONLY P2P (1v1) instant games. NEVER casino/house-vs-player.
+- Fees are per tier, NOT per game type — adding a game doesn't change economy.
+
+---
+
+## 2. Checklist End-to-End (10 Steps)
+
+Follow this order. Each step references the detailed section below.
+
+- [ ] **Step 1** — Design algorithm: seed → result, verify uniformity, define tiebreaker
+- [ ] **Step 2** — Add case in `GameResolver.sol` → `resolve()` function
+- [ ] **Step 3** — Add custom error if missing (`InvalidGameType()`)
+- [ ] **Step 4** — Write Solidity tests: known seeds (P1/P2/tie), fuzz test range
+- [ ] **Step 5** — Deploy new `GameResolver` to Saigon, Sourcify verify
+- [ ] **Step 6** — Call `setGameResolver()` — ONLY when no ACTIVE duels
+- [ ] **Step 7** — Update WS schema: increment `.max(N)` in `join_queue` validation
+- [ ] **Step 8** — Create frontend plugin: 3 files (`config.ts`, `animation.tsx`, `resolver.ts`)
+- [ ] **Step 9** — Register in `games/registry.ts`
+- [ ] **Step 10** — Update `docs/GAMES.md` with new game spec
+
+---
+
+## 3. Layer 1: Contract (`GameResolver.sol`)
+
+> Cross-ref: `solidity-ronin` skill for GameResolver architecture, VRF callback pattern.
+
+### Pattern: Adding a New Case
+
+```solidity
+function resolve(uint8 gameType, uint256 seed) external pure returns (uint8 winner) {
+    if (gameType == 0) {
+        // CoinFlip: seed % 2 → 0=P1, 1=P2
+        return seed % 2 == 0 ? 1 : 2;
+    } else if (gameType == 1) {
+        // Dice
+        uint256 p1 = (seed % 6) + 1;
+        uint256 p2 = ((seed >> 8) % 6) + 1;
+        if (p1 > p2) return 1;
+        if (p2 > p1) return 2;
+        return (seed >> 16) % 2 == 0 ? 1 : 2;
+    } else if (gameType == 2) {
+        // HigherLower
+        uint256 p1 = (seed % 100) + 1;
+        uint256 p2 = ((seed >> 8) % 100) + 1;
+        if (p1 > p2) return 1;
+        if (p2 > p1) return 2;
+        return (seed >> 16) % 2 == 0 ? 1 : 2;
+    } else if (gameType == 3) {
+        // === NEW GAME GOES HERE ===
+        // ...
+    } else {
+        revert InvalidGameType();
+    }
+}
+```
+
+### Algorithm Design Rules
+
+1. **MUST be `pure`** — no storage reads/writes, fully deterministic
+2. **MUST return `1` (P1 wins) or `2` (P2 wins)** — NEVER return 0
+3. **MUST use non-overlapping bit ranges** for each player's value:
+   - Player 1: bits 0–7 (`seed % N` or `seed & 0xFF`)
+   - Player 2: bits 8–15 (`(seed >> 8) % N`)
+   - Tiebreaker: bits 16+ (`(seed >> 16) % 2`)
+4. **MUST include tiebreaker** if ties are possible
+5. **Bias check**: `seed % N` over `uint256` has bias ~10^-77 for N < 2^128 — negligible
+
+---
+
+## 4. Layer 2: Deploy & Swap
+
+> Cross-ref: `deploy-ronin` skill for full deploy + Sourcify procedure.
+
+### Procedure
+
+1. Deploy new `GameResolver` with `hardhat-deploy`:
+   ```bash
+   cd contracts && npx hardhat deploy --network saigon --tags GameResolver
+   ```
+
+2. Verify on Sourcify:
+   ```bash
+   npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
+   ```
+
+3. Call `vault.setGameResolver(newResolverAddress)` from owner wallet.
+
+### Critical Rule
+
+**NEVER call `setGameResolver()` while duels with `status == ACTIVE` exist.**
+
+Check first:
+```solidity
+// Verify no active duels before swapping resolver
+// Query DuelCreated events without matching DuelResolved/DuelCancelled
+```
+
+Wait for all active duels to resolve or cancel before swapping. The Vault reads `GameResolver` at resolution time — swapping mid-duel would apply new logic to old duels.
+
+---
+
+## 5. Layer 3: Backend Worker
+
+> Cross-ref: `ws-protocol` skill for Zod schema and message parsing.
+
+### Update Zod Schema
+
+In the `join_queue` message validation, increment the `gameType` max:
+
+```typescript
+// Before (3 games: 0, 1, 2)
+gameType: z.number().int().min(0).max(2)
+
+// After (4 games: 0, 1, 2, 3)
+gameType: z.number().int().min(0).max(3)
+```
+
+### What Does NOT Change
+
+- Matchmaking queue is generic by `(gameType, tierId)` — no changes needed
+- Backend does NOT know game logic — only the contract resolves
+- WebSocket message flow is unchanged
+- Duel lifecycle is unchanged
+
+---
+
+## 6. Layer 4: Frontend Plugin
+
+> Cross-ref: `frontend-web3` skill §8 for `GamePlugin` interface and `interpretResult`.
+
+### File Structure
+
+```
+apps/web/src/games/<game-name>/
+├── config.ts          — GamePlugin export
+├── animation.tsx      — Framer Motion component
+└── resolver.ts        — interpretResult (mirrors Solidity logic)
+```
+
+### `resolver.ts` — Mirror Solidity Logic
+
+**MUST produce identical results to `GameResolver.sol` for the same seeds.**
+
+```typescript
+import type { GameResult } from "../types";
+
+export function interpretResult(seed: bigint): GameResult {
+  // Mirror the EXACT Solidity logic using BigInt arithmetic
+  // Use same bit shifts: seed % Nn, (seed >> 8n) % Nn, (seed >> 16n) % 2n
+  // Return { player1Value, player2Value, winnerId: 1 | 2 }
+}
+```
+
+Key rules:
+- Use `BigInt` throughout — NEVER convert to `Number` before math on raw seed
+- Use `% Nn` (BigInt literal) not `% N` (Number)
+- Match Solidity's unsigned integer behavior (no negatives possible with uint256 seed)
+
+### `animation.tsx` — Game Animation
+
+```tsx
+"use client";
+
+import { motion } from "framer-motion";
+import type { GameAnimationProps } from "../types";
+
+export function NewGameAnimation({ seed, winner, player1, player2, onComplete }: GameAnimationProps) {
+  // ~2-3 seconds animation
+  // Call onComplete() when animation finishes
+  // Use Framer Motion for smooth transitions
+
+  return (
+    <motion.div
+      onAnimationComplete={onComplete}
+      // ...
+    >
+      {/* Game-specific animation */}
+    </motion.div>
+  );
+}
+```
+
+### `config.ts` — Plugin Export
+
+```typescript
+import type { GamePlugin } from "../types";
+import { NewGameAnimation } from "./animation";
+import { interpretResult } from "./resolver";
+import { GameIcon } from "./icon"; // or use a Lucide icon
+
+export const newGame: GamePlugin = {
+  id: 3, // MUST match contract gameType
+  name: "New Game",
+  description: "Short description for lobby UI",
+  icon: GameIcon,
+  rules: "Human-readable rules text",
+  Animation: NewGameAnimation,
+  interpretResult,
+};
+```
+
+### Register in Registry
+
+```typescript
+// apps/web/src/games/registry.ts
+import { newGame } from "./new-game/config";
+
+export const games: Record<number, GamePlugin> = {
+  0: coinFlip,
+  1: dice,
+  2: higherLower,
+  3: newGame, // Add new entry
+};
+```
+
+---
+
+## 7. Test Seed Derivation
+
+### Method for Any Game
+
+Given an algorithm: `p1 = (seed % M) + offset`, `p2 = ((seed >> 8) % M) + offset`:
+
+```typescript
+// Construct seeds for test cases:
+// P1 wins:       find seed where p1Value > p2Value
+// P2 wins:       find seed where p2Value > p1Value
+// Tie + P1 wins: find seed where p1Value == p2Value AND (seed >> 16) % 2 == 0
+// Tie + P2 wins: find seed where p1Value == p2Value AND (seed >> 16) % 2 == 1
+
+function deriveTestSeed(p1Raw: number, p2Raw: number, tiebreaker: 0 | 1 = 0): bigint {
+  // p1Raw goes in bits 0-7, p2Raw in bits 8-15, tiebreaker in bit 16
+  return BigInt(p1Raw) | (BigInt(p2Raw) << 8n) | (BigInt(tiebreaker) << 16n);
+}
+```
+
+### Known Seeds for Existing Games
+
+| Game | Seed (hex) | P1 Value | P2 Value | Tiebreaker | Winner |
+|------|-----------|----------|----------|------------|--------|
+| CoinFlip | `0x0` | — | — | — | P1 (even) |
+| CoinFlip | `0x1` | — | — | — | P2 (odd) |
+| Dice | `0x0300` (p2=3, p1=0→1? depends on mod) | Calculate | Calculate | — | Calculate |
+| Dice | `deriveTestSeed(5, 2)` | 6 | 3 | — | P1 |
+| Dice | `deriveTestSeed(1, 4)` | 2 | 5 | — | P2 |
+| Dice | `deriveTestSeed(3, 3, 0)` | 4 | 4 | P1 | P1 |
+| Dice | `deriveTestSeed(3, 3, 1)` | 4 | 4 | P2 | P2 |
+
+Use `deriveTestSeed()` to construct seeds for new games with the same bit-range pattern.
+
+---
+
+## 8. Parity Test (Solidity ↔ TypeScript)
+
+> Cross-ref: `solidity-testing` skill for fuzz test patterns.
+
+Every new game MUST have a parity test verifying contract and frontend produce identical results:
+
+```typescript
+// test/parity/game-parity.test.ts
+import { expect } from "chai";
+import { ethers } from "hardhat";
+
+describe("GameResolver ↔ interpretResult parity", () => {
+  let gameResolver: GameResolver;
+  const GAME_TYPE = 3; // New game's ID
+
+  before(async () => {
+    const factory = await ethers.getContractFactory("GameResolver");
+    gameResolver = await factory.deploy();
+  });
+
+  const KNOWN_SEEDS = [
+    0n, 1n, 255n, 256n, 65535n,
+    // Add derived seeds from §7
+    deriveTestSeed(0, 0, 0),
+    deriveTestSeed(0, 0, 1),
+    deriveTestSeed(0, 1, 0),
+    deriveTestSeed(1, 0, 0),
+  ];
+
+  KNOWN_SEEDS.forEach((seed) => {
+    it(`game ${GAME_TYPE} seed ${seed} matches`, async () => {
+      const onChainWinner = await gameResolver.resolve(GAME_TYPE, seed);
+      const frontendResult = interpretResult(seed);
+      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+    });
+  });
+
+  // Fuzz: random seeds
+  for (let i = 0; i < 100; i++) {
+    const randomSeed = BigInt(ethers.hexlify(ethers.randomBytes(32)));
+    it(`fuzz seed ${i}: ${randomSeed}`, async () => {
+      const onChainWinner = await gameResolver.resolve(GAME_TYPE, randomSeed);
+      const frontendResult = interpretResult(randomSeed);
+      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+    });
+  }
+});
+```
+
+---
+
+## 9. Security Checklist
+
+Before shipping a new game, verify ALL items:
+
+- [ ] Algorithm is `pure` — no storage reads/writes
+- [ ] Returns only `1` or `2`, NEVER `0`
+- [ ] Bit ranges don't overlap between player values
+- [ ] Tiebreaker exists if ties are possible
+- [ ] `seed % N` bias is negligible for the range used (N < 2^128)
+- [ ] `setGameResolver()` executed with no ACTIVE duels
+- [ ] `interpretResult` produces identical results to contract (parity test passes)
+- [ ] Fuzz test covers 100+ random seeds without failure
+- [ ] Game is P2P only — no house edge, no casino mechanics
+
+> Cross-ref: `defi-security` skill §Threat Model for VRF security and admin safety patterns.
+
+## Gotchas — Errores Comunes al Agregar Juegos
+
+| # | Gotcha | Consecuencia | Fix |
+|---|--------|-------------|-----|
+| 1 | Usar `Number()` en lugar de `BigInt` en `resolver.ts` | Pérdida de precisión con seeds grandes | ALWAYS `BigInt` con sufijo `n` |
+| 2 | Olvidar incrementar `.max(N)` en Zod schema del backend | Join queue rechaza el nuevo gameType | Checklist paso 7 — actualizar ANTES de deploy frontend |
+| 3 | Tiebreaker usa mismos bits que player values | Correlación entre resultado y desempate | Usar bits 16+ para tiebreaker, nunca bits 0-15 |
+| 4 | `setGameResolver()` con duelos ACTIVE | Nuevo resolver aplica lógica diferente a duelos viejos | ALWAYS esperar que no haya duelos activos |
+| 5 | `interpretResult` no cubre `seed = 0` | Edge case: VRF podría retornar 0 (extremadamente raro) | Test explícito con `seed = 0n` |
+
+---
+
+## 10. Design Constraints
+
+| Constraint | Rule |
+|------------|------|
+| Game type | ONLY P2P 1v1 — NEVER casino/house-vs-player |
+| Resolution | ONLY VRF-instant in MVP — multi-turn is post-MVP |
+| Economy | Fees per tier, NOT per game type |
+| ID space | `uint8` — max 255 types |
+| Naming | NEVER "bet/gamble/wager" — ALWAYS "duel/challenge/entry fee/prize pool" |
+| Parity | Frontend `interpretResult` MUST match `GameResolver.resolve()` exactly |
+
+---
+
+## 11. Complete Example: Rock-Paper-Scissors
+
+See [references/rps-example.md](references/rps-example.md) for a full implementation template of RPS (gameType 3), including:
+- Algorithm design (VRF-instant, outcomes matrix)
+- Solidity `resolve()` case
+- TypeScript `interpretResult`
+- Animation component
+- Config and registry
+- Known test seeds
+- Parity test
+
+Use this as a copy-paste starting point when adding any new game.
+
+---
+
+## 12. Reference Map
+
+| Reference | Content | Read When |
+|-----------|---------|-----------|
+| [references/rps-example.md](references/rps-example.md) | RPS complete template | Adding any new game |
+| `solidity-ronin` skill | GameResolver arch, VRF callback | Writing the contract |
+| `solidity-testing` skill §Fuzz Tests | Fuzz test patterns | Writing tests |
+| `frontend-web3` skill §8 | GamePlugin interface, interpretResult | Creating frontend plugin |
+| `ws-protocol` skill §Message Parsing | Zod schema, join_queue validation | Updating backend |
+| `deploy-ronin` skill | Deploy + Sourcify procedure | Deploying resolver |
+| `defi-security` skill §Threat Model | VRF security, admin safety | Security review |
+| `docs/GAMES.md` | Game specs, future games | General reference |

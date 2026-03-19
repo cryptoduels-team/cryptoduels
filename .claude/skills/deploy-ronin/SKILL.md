@@ -1,0 +1,430 @@
+---
+name: deploy-ronin
+description: >-
+  Deployment operations for Ronin blockchain — Saigon testnet and mainnet.
+  Pre-deploy checklists, environment setup, post-deploy initialization (setTier, verify config),
+  health checks, Sourcify verification, ownership transfer, upgrade deploys, and OP Stack L2 migration prep.
+  Use when deploying contracts, running post-deploy scripts, setting up .env for deploy,
+  verifying on Sourcify, transferring ownership, or preparing for L2 migration.
+  Triggers on deploy, deployment, Saigon, mainnet, Ronin, hardhat deploy, Sourcify, verify,
+  allowlist, post-deploy, setTier, ownership, upgrade, migration, L2, OP Stack, env, private key,
+  faucet, gas price, health check, tier configuration.
+trigger: "cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2"
+scope: contracts
+auto_invoke:
+  - "deploy en Saigon/mainnet"
+  - "verificar en Sourcify"
+  - "configurar post-deploy (setTier, ownership)"
+  - "preparar migration L2/OP Stack"
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+metadata:
+  filePattern:
+    - "**/deploy/**"
+    - "**/.env*"
+    - "**/hardhat.config.*"
+    - "**/deployments/**"
+  bashPattern:
+    - "hardhat deploy"
+    - "hardhat sourcify"
+    - "hardhat verify"
+  priority: 85
+---
+
+# Deploy Ronin — CryptoDuels Deployment Operations
+
+## Deploy Pipeline Overview
+
+```
+Tests 100% → Slither clean → .env configured → Deployer funded →
+→ Saigon deploy → Sourcify verify → Health check → Post-deploy init (tiers) →
+→ [Mainnet] Allowlist approved → Mainnet deploy → Sourcify verify → Health check →
+→ Post-deploy init → Ownership transfer to multisig
+```
+
+> **Deploy scripts and hardhat.config**: See `solidity-ronin/SKILL.md` and `solidity-ronin/references/uups-hardhat-deploy.md`. This skill covers the **operational process**, not the script code.
+
+## Prerequisites
+
+| # | Requirement | How to verify |
+|---|-------------|---------------|
+| 1 | All tests pass | `cd contracts && npx hardhat test` — zero failures |
+| 2 | Coverage > 95% on Vault | `npx hardhat coverage` |
+| 3 | Gas budgets OK | `REPORT_GAS=true npx hardhat test` |
+| 4 | Slither clean (no high/medium) | `slither .` — see `defi-security` skill |
+| 5 | Deployer address funded with RON | Saigon: faucet. Mainnet: buy RON |
+| 6 | `.env` configured | See [Environment Setup](#environment-setup) |
+| 7 | Mainnet only: deployer in allowlist | Contact Sky Mavis — see [Mainnet Deploy](#deploy-mainnet) |
+
+## Environment Setup
+
+Quick reference — full details in [references/env-setup.md](references/env-setup.md).
+
+```env
+# === Required for ALL deploys ===
+DEPLOYER_PRIVATE_KEY=0x...           # EOA that deploys. NEVER commit.
+OPERATOR_ADDRESS=0x...               # Operator EOA (sends createDuel txs)
+FEE_RON_ADDRESS=0x...                # 20% fees → RON staking. IMMUTABLE post-deploy.
+FEE_TREASURY_ADDRESS=0x...           # 20% fees → treasury. IMMUTABLE post-deploy.
+FEE_OPS_ADDRESS=0x...                # 60% fees → operations. Changeable post-deploy.
+
+# === Network-specific (set ONE per deploy) ===
+# Saigon testnet
+SAIGON_RPC_URL=https://saigon-testnet.roninchain.com/rpc
+SAIGON_USDC=0x067FBFf8990c58Ab90BaE3c97241C5d736053F77
+SAIGON_VRF=0xa60c1e07fa030e4b49eb54950adb298ab94dd312
+
+# Mainnet
+RONIN_RPC_URL=https://api.roninchain.com/rpc
+RONIN_USDC=0x0b7007c13325c48911f73a2dad5fa5dcbf808adc
+RONIN_VRF=0x16a62a921e7fec5bf867ff5c805b662db757b778
+```
+
+**Key security rules:**
+- `.env` MUST be in `.gitignore` — NEVER commit
+- Mainnet production: use hardware wallet or KMS, not raw private key
+- Triple-check fee addresses — `feeReceiverRON` and `feeReceiverTreasury` are **IMMUTABLE** after deploy
+
+## Pre-Deploy Checklist
+
+Run through this checklist before every deploy. Skip nothing.
+
+| # | Item | Command / Verification |
+|---|------|----------------------|
+| 1 | Tests pass 100% | `cd contracts && npx hardhat test` |
+| 2 | Coverage > 95% (Vault) | `npx hardhat coverage` |
+| 3 | Gas within budget | `REPORT_GAS=true npx hardhat test` |
+| 4 | Slither no high/medium | `slither .` (see `defi-security` skill) |
+| 5 | `.env` complete | All vars present, no placeholders |
+| 6 | Deployer has RON | Check balance on explorer |
+| 7 | Fee addresses correct | Triple-check: RON + Treasury are **IMMUTABLE** |
+| 8 | Operator address correct | Can be changed later but verify |
+| 9 | USDC address matches network | Saigon ≠ Mainnet — see table above |
+| 10 | VRF coordinator matches network | Saigon ≠ Mainnet — see table above |
+| 11 | `deployments/` clean or backed up | Old artifacts won't conflict |
+
+## Deploy Saigon (Testnet)
+
+### Step 1: Fund deployer
+
+Get testnet RON from the faucet: `https://faucet.roninchain.com` (5 requests/day limit).
+
+### Step 2: Deploy
+
+```bash
+cd contracts
+npx hardhat deploy --network saigon --gasprice 20000000000
+```
+
+**`--gasprice 20000000000` is MANDATORY on Ronin.** EIP-1559 floor is 20 gwei. Hardhat's provider sometimes ignores the config value — the CLI flag forces it.
+
+### Step 3: Verify on Sourcify
+
+```bash
+npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
+```
+
+**Trailing slash is MANDATORY** — without `/` it returns 404.
+
+### Step 4: Commit artifacts
+
+```bash
+git add deployments/saigon/
+git commit -m "chore(deploy): add Saigon deployment artifacts"
+```
+
+The `deployments/` directory contains proxy addresses and implementation addresses needed for future upgrades. Always commit these.
+
+> **Deploy script details**: See `solidity-ronin/references/uups-hardhat-deploy.md` for the full hardhat-deploy UUPS pattern. Do NOT write deploy scripts here.
+
+## Post-Deploy Initialization
+
+After deploy, the contract is live but has no tiers configured. Run these scripts:
+
+### 1. Configure Tiers
+
+```typescript
+// scripts/post-deploy/001_set_tiers.ts
+import { ethers } from "hardhat";
+
+async function main() {
+  const vault = await ethers.getContract("CryptoDuelsVault");
+
+  // Tier 1: 5 USDC, 4% fee (400 bps)
+  const tx1 = await vault.setTier(1, ethers.parseUnits("5", 6), 400, true);
+  await tx1.wait();
+  console.log("Tier 1 set: 5 USDC, 4% fee");
+
+  // Tier 2: 25 USDC, 3% fee (300 bps)
+  const tx2 = await vault.setTier(2, ethers.parseUnits("25", 6), 300, true);
+  await tx2.wait();
+  console.log("Tier 2 set: 25 USDC, 3% fee");
+
+  // Tier 3: 100 USDC, 2% fee (200 bps)
+  const tx3 = await vault.setTier(3, ethers.parseUnits("100", 6), 200, true);
+  await tx3.wait();
+  console.log("Tier 3 set: 100 USDC, 2% fee");
+
+  console.log("All tiers configured.");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
+
+Run: `npx hardhat run scripts/post-deploy/001_set_tiers.ts --network saigon`
+
+### 2. Verify Configuration
+
+```typescript
+// scripts/post-deploy/002_verify_config.ts
+import { ethers } from "hardhat";
+
+async function main() {
+  const vault = await ethers.getContract("CryptoDuelsVault");
+
+  console.log("=== CryptoDuelsVault Configuration ===");
+  console.log("Owner:      ", await vault.owner());
+  console.log("Operator:   ", await vault.operator());
+  console.log("USDC:       ", await vault.usdc());
+  console.log("VRF Coord:  ", await vault.vrfCoordinator());
+  console.log("Fee RON:    ", await vault.feeReceiverRON());
+  console.log("Fee Treasury:", await vault.feeReceiverTreasury());
+  console.log("Fee Ops:    ", await vault.feeReceiverOps());
+
+  for (const tierId of [1, 2, 3]) {
+    const tier = await vault.tiers(tierId);
+    console.log(`\nTier ${tierId}:`);
+    console.log(`  Amount: ${ethers.formatUnits(tier.amount, 6)} USDC`);
+    console.log(`  Fee:    ${tier.feeBps} bps (${Number(tier.feeBps) / 100}%)`);
+    console.log(`  Active: ${tier.active}`);
+  }
+
+  console.log("\n=== Verification complete ===");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
+
+Run: `npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon`
+
+## Health Check Post-Deploy
+
+After initialization, verify everything works on-chain:
+
+| # | Check | How | Expected |
+|---|-------|-----|----------|
+| 1 | Proxy responds | Call `vault.owner()` | Returns deployer address |
+| 2 | Implementation correct | `vault.getAddress()` matches `deployments/` artifact | Proxy address, not impl |
+| 3 | Tiers configured | `vault.tiers(1)`, `.tiers(2)`, `.tiers(3)` | Amount + feeBps + active=true |
+| 4 | VRF connected | `vault.vrfCoordinator()` | Matches network VRF address |
+| 5 | USDC correct | `vault.usdc()` | Matches network USDC address |
+| 6 | Sourcify green | Check contract on Saigon/mainnet explorer | "Verified" badge visible |
+| 7 | Functional test | Deposit 1 USDC → withdraw → check balance | Balance restored (minus no fee) |
+| 8 | Invariant check | `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` | Must hold true |
+
+## Deploy Mainnet
+
+### Differences from Saigon
+
+| Aspect | Saigon | Mainnet |
+|--------|--------|---------|
+| Funding | Faucet (free) | Buy RON |
+| Allowlist | Not required | **REQUIRED** — contact Sky Mavis |
+| RPC | Public OK | Dedicated provider recommended (100/s limit on public) |
+| Ownership | Deployer keeps | Transfer to multisig (Gnosis Safe on Ronin) |
+| Fee addresses | Test addresses | Production addresses — IMMUTABLE, triple-check |
+
+### Mainnet Allowlist
+
+Before deploying to mainnet, the deployer address must be whitelisted by Sky Mavis:
+
+1. Prepare deployer EOA address
+2. Contact Sky Mavis through official channels (Discord / partner program)
+3. Provide: deployer address, contract description, audit report
+4. Wait for confirmation before attempting deploy
+
+Deploying without allowlist will fail with a revert.
+
+### Mainnet Deploy Steps
+
+```bash
+cd contracts
+# 1. Deploy
+npx hardhat deploy --network ronin --gasprice 20000000000
+
+# 2. Verify
+npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network ronin
+
+# 3. Post-deploy init (same scripts, different network)
+npx hardhat run scripts/post-deploy/001_set_tiers.ts --network ronin
+npx hardhat run scripts/post-deploy/002_verify_config.ts --network ronin
+
+# 4. Commit artifacts
+git add deployments/ronin/
+git commit -m "chore(deploy): add mainnet deployment artifacts"
+```
+
+### Ownership Transfer (Mainnet Only)
+
+After verifying everything works, transfer ownership to a multisig:
+
+```typescript
+// scripts/post-deploy/003_transfer_ownership.ts
+import { ethers } from "hardhat";
+
+async function main() {
+  const vault = await ethers.getContract("CryptoDuelsVault");
+  const MULTISIG = process.env.MULTISIG_ADDRESS;
+  if (!MULTISIG) throw new Error("MULTISIG_ADDRESS not set");
+
+  console.log("Current owner:", await vault.owner());
+  console.log("Transferring to:", MULTISIG);
+
+  const tx = await vault.transferOwnership(MULTISIG);
+  await tx.wait();
+
+  console.log("New owner:", await vault.owner());
+  console.log("Ownership transferred. Deployer key can now be secured offline.");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
+
+## Upgrade Deploy
+
+Process for deploying CryptoDuelsVaultV2 (or any upgrade):
+
+### Pre-upgrade checklist
+
+| # | Item | Details |
+|---|------|---------|
+| 1 | Storage layout: append only | NEVER reorder, remove, or change types of existing storage variables |
+| 2 | No new `initialize()` needed | Or add `reinitializer(2)` if new init logic required |
+| 3 | Upgrade tests pass | See `solidity-testing` skill for upgrade test patterns |
+| 4 | `deployments/` artifacts present | From original deploy — needed to detect existing proxy |
+
+### Steps
+
+```bash
+# 1. Deploy V2 implementation (hardhat-deploy detects existing proxy)
+npx hardhat deploy --network saigon --tags CryptoDuelsVaultV2
+
+# 2. Verify new implementation
+npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
+
+# 3. Verify storage preserved
+npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
+
+# 4. Repeat on mainnet (multisig must execute upgrade via Gnosis Safe)
+```
+
+> **Upgrade script pattern**: See `solidity-ronin/references/uups-hardhat-deploy.md` for the hardhat-deploy upgrade detection mechanism.
+
+**Mainnet upgrades**: If ownership was transferred to multisig, the upgrade transaction must be proposed and executed through Gnosis Safe, not directly from deployer.
+
+## Ronin-Specific Deploy Gotchas
+
+| Gotcha | Solution |
+|--------|----------|
+| `--gasprice 20000000000` mandatory | EIP-1559 floor 20 gwei. CLI flag overrides Hardhat provider quirks |
+| Sourcify trailing slash | `https://sourcify.roninchain.com/server/` — without `/` → 404 |
+| `TransparentProxy` + OZ v5 broken | ProxyAdmin not whitelisted. Use UUPS only via `hardhat-deploy` |
+| `@openzeppelin/hardhat-upgrades` breaks | Uses ProxyAdmin internally. Use `hardhat-deploy` for all deploys |
+| CREATE2 `0x4e59b...` blacklisted | Use factory `0x47211409ff98f42834203db289387c71e2275eae` if needed |
+| No `selfdestruct` | Prohibited by Ronin guidelines |
+| No returnbomb | Do not return arbitrary data amounts to callers |
+| Public RPC rate limited | HTTP: 100/s, 140k/day. Use dedicated provider for production |
+| Contract-creating contracts | May need manual review by Sky Mavis |
+| `deployments/` must be committed | Required for upgrades and Sourcify re-verification |
+| Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
+| VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
+
+## L2 Migration Prep (OP Stack)
+
+Ronin is migrating to an OP Stack L2. Summary here — deep dive in [references/l2-migration-prep.md](references/l2-migration-prep.md).
+
+**Timeline**: Q1-Q2 2026. Saigon testnet already migrated to Optimism architecture.
+
+### What changes
+
+| Aspect | Current | Post-migration |
+|--------|---------|----------------|
+| Gas model | EIP-1559 only | EIP-1559 + L1 data fee (EigenDA) |
+| RPC endpoints | May change | Monitor Ronin blog |
+| VRF coordinator | Current addresses | May get new addresses |
+| Rewards model | Current | "Proof of Distribution" |
+
+### What stays the same
+
+- Chain ID: 2020 (mainnet), 202601 (Saigon)
+- RON as gas token
+- USDC addresses (bridges maintain compatibility)
+- Contract state and storage
+
+### Preparation checklist
+
+| # | Action | Status |
+|---|--------|--------|
+| 1 | No hardcoded gas prices | Use EIP-1559 dynamic + `--gasprice` flag |
+| 2 | VRF coordinator via env var | Already abstracted in deploy scripts |
+| 3 | Monitor Ronin blog | Check for mainnet migration date |
+| 4 | Re-test on Saigon post-migration | Before any mainnet deploy after migration |
+| 5 | Budget for L1 data fees | L2 txs include additional DA cost |
+
+## Anti-Patterns
+
+| Anti-Pattern | Correct Approach |
+|-------------|-----------------|
+| Deploy without running tests | Tests + coverage + Slither BEFORE every deploy |
+| Commit `.env` to git | `.env` in `.gitignore`, use CI secrets for automation |
+| Hardcode gas price in hardhat.config | Use `--gasprice` CLI flag or EIP-1559 dynamic |
+| Set fee addresses without triple-checking | RON + Treasury are **IMMUTABLE** — verify 3 times minimum |
+| Deploy mainnet without Saigon first | ALWAYS testnet deploy → verify → then mainnet |
+| Store deployer key in plaintext (production) | Hardware wallet or KMS for mainnet |
+| Skip committing `deployments/` | Artifacts are required for future upgrades |
+| Ignore L2 migration warnings | Monitor and re-test on Saigon before mainnet deploys |
+| Run post-deploy scripts on wrong network | Always verify `--network` flag matches intent |
+| Transfer ownership before health check | Full health check + functional test BEFORE ownership transfer |
+
+## Reference Map
+
+| Reference | Content | When to read |
+|-----------|---------|-------------|
+| [references/env-setup.md](references/env-setup.md) | Complete .env structure, key management, RPC config | Initial setup |
+| [references/l2-migration-prep.md](references/l2-migration-prep.md) | OP Stack timeline, gas changes, migration checklist | Before mainnet deploy in 2026 |
+| `solidity-ronin/SKILL.md` | Deploy scripts, hardhat.config, contract patterns | Writing deploy scripts |
+| `solidity-ronin/references/uups-hardhat-deploy.md` | hardhat-deploy UUPS pattern, upgrade scripts | Deploy and upgrade scripts |
+| `solidity-testing/SKILL.md` | Pre-deploy tests, coverage, gas reporting | Before any deploy |
+| `defi-security/SKILL.md` | Slither, audit checklist, security review | Before mainnet deploy |
+| `docs/RONIN.md` | Addresses, RPCs, ecosystem info | General reference |
+| `docs/ECONOMY.md` | Tier amounts, fee BPS, distribution | Configuring tiers |
+
+## Deployment Log
+
+Track every deployment persistently across sessions. Before deploying, read the log to verify current state.
+
+### Log script
+
+```bash
+.claude/skills/deploy-ronin/scripts/log-deployment.sh <network> <contract> <address> <txHash>
+```
+
+### Pre-deploy: check existing deployments
+
+Read `deployments.log` (in the scripts directory) to verify what's already deployed. This prevents accidental re-deploys and helps track upgrade history.
+
+### Format
+
+```
+TIMESTAMP | NETWORK | CONTRACT | ADDRESS | TX_HASH
+```
+
+The log is append-only and persists across conversations.

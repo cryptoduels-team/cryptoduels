@@ -1,0 +1,48 @@
+{
+  "outputStyle": "cryptoduels",
+  "statusLine": {
+    "command": ".claude/statusline.sh",
+    "padding": 0,
+    "type": "command"
+  },
+  "enabledPlugins": {
+    "skill-creator@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch",
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git branch:*)",
+      "Bash(git add:*)", "Bash(git checkout:*)", "Bash(git stash:*)", "Bash(git fetch:*)",
+      "Bash(npm:*)", "Bash(npx:*)", "Bash(turbo:*)",
+      "Bash(gh:*)", "Bash(ls:*)", "Bash(mkdir:*)", "Bash(cat:*)",
+      "Bash(wc:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(which:*)",
+      "Bash(echo:*)", "Bash(pwd:*)", "Bash(cp:*)", "Bash(mv:*)",
+      "Bash(hardhat:*)", "Bash(forge:*)",
+      "mcp__plugin_engram_engram__mem_save",
+      "mcp__plugin_engram_engram__mem_search",
+      "mcp__plugin_engram_engram__mem_context",
+      "mcp__plugin_engram_engram__mem_save_prompt",
+      "mcp__plugin_engram_engram__mem_session_start",
+      "mcp__plugin_engram_engram__mem_session_end",
+      "mcp__plugin_engram_engram__mem_session_summary",
+      "mcp__plugin_engram_engram__mem_timeline",
+      "mcp__plugin_engram_engram__mem_get_observation",
+      "mcp__plugin_engram_engram__mem_update",
+      "mcp__plugin_engram_engram__mem_delete",
+      "mcp__plugin_engram_engram__mem_stats",
+      "mcp__plugin_engram_engram__mem_suggest_topic_key",
+      "mcp__plugin_engram_engram__mem_capture_passive"
+    ],
+    "ask": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git rebase:*)",
+      "Bash(git reset --hard:*)"
+    ],
+    "deny": [
+      "Bash(rm -rf /:*)",
+      "Bash(sudo rm -rf:*)"
+    ]
+  }
+}

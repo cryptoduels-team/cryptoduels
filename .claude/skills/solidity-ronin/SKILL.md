@@ -1,0 +1,341 @@
+---
+name: solidity-ronin
+description: >-
+  Smart contract development on Ronin blockchain with Solidity 0.8.28, UUPS proxy via hardhat-deploy,
+  Ronin VRF integration, OpenZeppelin v5 upgradeable, and Sourcify verification.
+  Use when writing Solidity contracts, deploying to Ronin/Saigon, integrating VRF, or working with
+  hardhat-deploy and UUPS proxies. Triggers on .sol files, hardhat.config, deploy/ scripts,
+  CryptoDuelsVault, GameResolver, VRF, UUPS, proxy, Ronin, Saigon.
+trigger: "cuando trabajes con Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy"
+scope: contracts
+auto_invoke:
+  - "escribir contratos Solidity"
+  - "deploy en Ronin/Saigon"
+  - "integrar VRF"
+  - "proxy UUPS con hardhat-deploy"
+  - "verificar en Sourcify"
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+metadata:
+  filePattern:
+    - "contracts/**/*.sol"
+    - "**/hardhat.config.*"
+    - "**/deploy/**"
+    - "**/GameResolver*"
+    - "**/CryptoDuelsVault*"
+  bashPattern:
+    - "hardhat compile"
+    - "hardhat deploy"
+    - "hardhat sourcify"
+    - "solidity"
+  priority: 90
+---
+
+# Solidity on Ronin — CryptoDuels Smart Contract Skill
+
+## Ronin Gotchas (CRITICAL — overrides general knowledge)
+
+These 10 rules override default Solidity/EVM knowledge. Violating any = broken deploy or lost funds.
+
+| # | Rule | Why |
+|---|------|-----|
+| 1 | **UUPS only** — NEVER `TransparentUpgradeableProxy` + OZ v5 | OZ v5 auto-creates ProxyAdmin, which is NOT whitelisted on Ronin. Deploy fails silently. |
+| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` handles UUPS proxies correctly on Ronin. |
+| 3 | **VRF has NO subscriptions** — pay with `msg.value` directly | Ronin VRF ≠ Chainlink VRF. No `VRFCoordinatorV2`, no subscription IDs, no LINK. |
+| 4 | **VRF callback is `_fulfillRandomSeed(bytes32, uint256)`** (internal) | The coordinator calls `rawFulfillRandomSeed` externally, which routes to this internal override. |
+| 5 | **EIP-1559 active** — floor 20 gwei + dynamic base_fee | NEVER hardcode gas price. Use `provider.getFeeData()`. Ronin floor = 20 gwei ON TOP of base_fee. |
+| 6 | **No `selfdestruct`** | Blacklisted by Ronin guidelines. |
+| 7 | **No returnbomb** | Do not return arbitrary amounts of data to callers. |
+| 8 | **CREATE2 factory `0x4e59b...` blacklisted** | Use alternative factory `0x47211409ff98f42834203db289387c71e2275eae` if needed. |
+| 9 | **Sourcify URL needs trailing slash** | `https://sourcify.roninchain.com/server/` — without `/` it 404s. |
+| 10 | **EVM version = Cancun** | Transient storage (`TSTORE`/`TLOAD`) available. Set in hardhat config. |
+
+## Contract Architecture
+
+```
+CryptoDuelsVault.sol (~400 lines)
+├── Inherits: VRFConsumer, UUPSUpgradeable, PausableUpgradeable,
+│             ReentrancyGuardUpgradeable, AccessControlUpgradeable
+├── Storage: balances, duels, vrfRequestToDuelId, tiers, inDuel
+├── Functions: deposit, withdraw, createDuel, cancelDuel, _fulfillRandomSeed
+├── Admin: setOperator, setGameResolver, setFeeReceiverOps, pause/unpause
+└── Upgradeable via UUPS (owner = Gnosis Safe multisig)
+
+GameResolver.sol (~150 lines)
+├── Pure functions only (no storage, no gas for SSTORE)
+├── resolve(uint8 gameType, uint256 seed) returns (uint8 winner)
+├── CoinFlip: seed % 2 → 0=P1, 1=P2
+├── Dice: (seed%6)+1 vs ((seed>>8)%6)+1, tiebreak (seed>>16)%2
+└── HigherLower: (seed%100)+1 vs ((seed>>8)%100)+1, same tiebreak
+```
+
+**Key design**: Vault owns funds + VRF. GameResolver is stateless and replaceable via `setGameResolver()` without UUPS upgrade.
+
+## UUPS Proxy Pattern
+
+Use `hardhat-deploy` with `deploy()` specifying `proxy: { proxyContract: 'UUPS' }`. OpenZeppelin v5 `UUPSUpgradeable` requires `_authorizeUpgrade(address)` restricted to owner.
+
+**Rules:**
+- Use `initializer` modifier on `initialize()`, never a constructor
+- Storage layout must be stable across upgrades (append-only, never reorder)
+- Use `__gap` arrays in base contracts to reserve storage slots
+- `_authorizeUpgrade` must be `onlyOwner` (Gnosis Safe)
+
+> **Deep dive**: See [references/uups-hardhat-deploy.md](references/uups-hardhat-deploy.md)
+
+## VRF Integration
+
+Ronin VRF is native (not Chainlink). The contract must:
+1. Inherit `VRFConsumer(vrfCoordinatorAddress)`
+2. Call `_requestRandomness(msg.value, callbackGasLimit, gasPriceToFulfill, sender)` → returns `bytes32 reqHash`
+3. Override `_fulfillRandomSeed(bytes32 reqHash, uint256 randomSeed)` (internal)
+4. Send RON with the request as `msg.value` to pay the VRF fee
+
+**Gas recommendation:** `callbackGasLimit = 500_000`, `gasPriceToFulfill = basefee * 2 + 20 gwei`
+
+**Cost:** ~0.02 RON per request (~$0.08 USD). Oracle refunds unused gas.
+
+> **Deep dive**: See [references/vrf-integration.md](references/vrf-integration.md)
+
+## OpenZeppelin v5 Upgradeable Patterns
+
+All OZ contracts must be the `-Upgradeable` variant. Import from `@openzeppelin/contracts-upgradeable`.
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
+import {ReentrancyGuardUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
+import {AccessControlUpgradeable} from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+contract CryptoDuelsVault is
+    UUPSUpgradeable,
+    PausableUpgradeable,
+    ReentrancyGuardUpgradeable,
+    AccessControlUpgradeable,
+    VRFConsumer
+{
+    using SafeERC20 for IERC20;
+
+    bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
+
+    function initialize(
+        address _owner,
+        address _operator,
+        address _feeRON,
+        address _feeTreasury,
+        address _feeOps,
+        address _gameResolver,
+        address _usdc
+    ) external initializer {
+        __UUPSUpgradeable_init();
+        __Pausable_init();
+        __ReentrancyGuard_init();
+        __AccessControl_init();
+
+        _grantRole(DEFAULT_ADMIN_ROLE, _owner);
+        _grantRole(OPERATOR_ROLE, _operator);
+        // ... set storage
+    }
+
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+}
+```
+
+**Key points:**
+- `SafeERC20` for all USDC transfers (wraps `transfer`/`transferFrom` with revert checks)
+- `AccessControlUpgradeable` over `OwnableUpgradeable` for role-based access (OPERATOR_ROLE, DEFAULT_ADMIN_ROLE)
+- `ReentrancyGuardUpgradeable` on `withdraw()` and VRF callback resolution
+- `PausableUpgradeable` — `whenNotPaused` on `deposit()` and `createDuel()`. NEVER on `withdraw()` or `cancelDuel()`
+
+## Custom Errors
+
+Always use custom errors. Never `require(condition, "string message")` — custom errors save gas and are more informative.
+
+```solidity
+// Errors at contract level
+error InsufficientBalance(address player, uint256 required, uint256 available);
+error DuelNotActive(uint256 duelId, DuelStatus currentStatus);
+error PlayerInDuel(address player);
+error InvalidTier(uint8 tier);
+error CancelTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
+error UnauthorizedCaller();
+error ZeroAddress();
+error ZeroAmount();
+
+// Usage
+function withdraw(uint256 amount) external nonReentrant {
+    if (amount == 0) revert ZeroAmount();
+    uint256 bal = balances[msg.sender];
+    if (bal < amount) revert InsufficientBalance(msg.sender, amount, bal);
+    // ...
+}
+```
+
+## Security Checklist
+
+### Invariants (must ALWAYS hold)
+1. `sum(balances[]) + sum(activeEscrows[]) == USDC.balanceOf(contract)`
+2. A player cannot be in two duels simultaneously (`inDuel` mapping)
+3. Only VRF coordinator can resolve duels (callback verification in `VRFConsumer`)
+4. Fee never exceeds configured bps: `fee = pot * feeBps / 10000`
+
+### Critical patterns
+- **Checks-Effects-Interactions**: validate → update state → external call. Always.
+- **Atomic balance re-check** in `createDuel()`: `if (balances[p1] < amount) revert ...` — the backend check is optimization only, NOT a security guarantee
+- **`inDuel` guard**: Set `inDuel[p1] = true` in `createDuel`, reset in resolution/cancellation
+- **Late VRF callback**: Check `duel.status == ACTIVE` in `_fulfillRandomSeed`. If cancelled, skip silently.
+- **Pause scope**: `withdraw()` and `cancelDuel()` NEVER paused — users must always access their funds
+- **Fee wallets**: `feeReceiverRON` and `feeReceiverTreasury` are IMMUTABLE (set once in `initialize`). Only `feeReceiverOps` is mutable.
+- **`initializer` modifier**: Ensures `initialize()` runs exactly once
+
+### Fee calculation
+```solidity
+uint256 pot = 2 * tier.amount;
+uint256 fee = (pot * tier.feeBps) / 10000;
+uint256 prize = pot - fee;
+
+// Distribute fee to 3 wallets
+uint256 feeRON = (fee * 2000) / 10000;       // 20%
+uint256 feeTreasury = (fee * 2000) / 10000;   // 20%
+uint256 feeOps = fee - feeRON - feeTreasury;  // 60% (remainder avoids rounding loss)
+```
+
+## Gas Optimization
+
+Key techniques for Ronin (EVM Cancun, ~20 gwei floor):
+
+- **Storage packing**: Pack `Duel` struct fields to minimize slots. `address` (20) + `uint8` (1) + `uint8` (1) + `bool` (1) fit in one slot.
+- **`unchecked` blocks**: Use for arithmetic that provably cannot overflow (e.g., loop counters, fee remainder)
+- **Custom errors > require strings**: ~100 gas savings per revert
+- **Avoid redundant SLOADs**: Cache storage reads in memory variables
+- **`immutable` for constructor-set values**: `feeReceiverRON`, `feeReceiverTreasury`
+
+> **Deep dive**: See [references/gas-optimization.md](references/gas-optimization.md)
+
+## Testing
+
+Use Hardhat + Chai/Mocha with `loadFixture` for test isolation. Mock VRF coordinator for callback testing.
+
+**Test structure:**
+```
+test/
+├── CryptoDuelsVault.test.ts     -- deposit, withdraw, createDuel, resolution, cancellation
+├── CryptoDuelsVault.fees.test.ts -- fee calculation, distribution to 3 wallets
+├── CryptoDuelsVault.security.test.ts -- reentrancy, access control, edge cases
+├── GameResolver.test.ts          -- all game types, tiebreakers, edge seeds
+└── helpers/
+    ├── fixtures.ts               -- loadFixture deployments
+    └── vrf-mock.ts               -- mock VRF coordinator
+```
+
+> **Deep dive**: See [references/testing-patterns.md](references/testing-patterns.md)
+
+## Deploy & Verify
+
+### Deploy with hardhat-deploy
+
+```bash
+cd contracts && npx hardhat deploy --network saigon    # testnet
+cd contracts && npx hardhat deploy --network ronin      # mainnet
+```
+
+Deploy scripts go in `deploy/` directory with numbered prefixes:
+
+```typescript
+// deploy/001_deploy_game_resolver.ts
+import {HardhatRuntimeEnvironment} from "hardhat/types";
+import {DeployFunction} from "hardhat-deploy/types";
+
+const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
+    const {deployments, getNamedAccounts} = hre;
+    const {deploy} = deployments;
+    const {deployer} = await getNamedAccounts();
+
+    await deploy("GameResolver", {
+        from: deployer,
+        log: true,
+    });
+};
+
+func.tags = ["GameResolver"];
+export default func;
+```
+
+```typescript
+// deploy/002_deploy_vault.ts
+const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
+    const {deployments, getNamedAccounts} = hre;
+    const {deploy} = deployments;
+    const {deployer} = await getNamedAccounts();
+
+    const gameResolver = await deployments.get("GameResolver");
+
+    await deploy("CryptoDuelsVault", {
+        from: deployer,
+        proxy: {
+            proxyContract: "UUPS",
+            execute: {
+                init: {
+                    methodName: "initialize",
+                    args: [
+                        deployer,           // owner
+                        process.env.OPERATOR_ADDRESS,
+                        process.env.FEE_RON_ADDRESS,
+                        process.env.FEE_TREASURY_ADDRESS,
+                        process.env.FEE_OPS_ADDRESS,
+                        gameResolver.address,
+                        USDC_ADDRESS,
+                    ],
+                },
+            },
+        },
+        log: true,
+    });
+};
+
+func.tags = ["CryptoDuelsVault"];
+func.dependencies = ["GameResolver"];
+export default func;
+```
+
+### Verify with Sourcify
+
+```bash
+cd contracts && npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
+```
+
+**Note trailing slash** in the endpoint URL. Without it: 404 error.
+
+## Addresses Quick Reference
+
+| Contract | Mainnet (2020) | Testnet Saigon (202601) |
+|----------|----------------|------------------------|
+| **USDC** | `0x0b7007c13325c48911f73a2dad5fa5dcbf808adc` | `0x067FBFf8990c58Ab90BaE3c97241C5d736053F77` |
+| **VRF Coordinator** | `0x16a62a921e7fec5bf867ff5c805b662db757b778` | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
+| **Chain ID** | 2020 | 202601 |
+| **RPC HTTP** | `https://api.roninchain.com/rpc` | `https://saigon-testnet.roninchain.com/rpc` |
+
+## Reference Map
+
+| File | When to read |
+|------|-------------|
+| [references/uups-hardhat-deploy.md](references/uups-hardhat-deploy.md) | Writing deploy scripts, configuring UUPS proxy, upgrading contracts |
+| [references/vrf-integration.md](references/vrf-integration.md) | Implementing VRF request/callback, estimating VRF costs, debugging VRF |
+| [references/gas-optimization.md](references/gas-optimization.md) | Optimizing storage layout, reducing gas in hot paths |
+| [references/testing-patterns.md](references/testing-patterns.md) | Writing tests, mocking VRF, test structure, fixtures |
+
+## Project Docs (source of truth)
+
+| Doc | Content |
+|-----|---------|
+| `docs/SPEC.md` | Full contract spec, functions, structs, events |
+| `docs/RONIN.md` | Ronin ecosystem, addresses, SDKs, RPC, guidelines |
+| `docs/SECURITY.md` | Invariants, edge cases, audit checklist |
+| `docs/ECONOMY.md` | Tiers, fee formula, distribution |
+| `docs/GAMES.md` | Game resolution logic, plugin system |
+
+**Always read the relevant doc BEFORE implementing.** Docs are the source of truth.

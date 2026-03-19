@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+
+# Environment / Secrets
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+!.env.example
+
+# Build Outputs
+dist/
+.next/
+out/
+.turbo/
+coverage/
+lcov-report/
+.nyc_output/
+
+# Hardhat / Solidity
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.idea/
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Claude Code / AI Tooling
+.claude/settings.local.json
+.superpowers/
+.playwright-mcp/
+
+# Misc
+.vercel/
+.railway/
+*.tsbuildinfo
+.eslintcache
+.cache/
