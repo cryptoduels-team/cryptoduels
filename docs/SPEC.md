@@ -252,7 +252,7 @@ Antes de agregar un jugador a la cola:
 ## 7. Frontend
 
 ### Stack
-- **Framework**: Next.js 16 (App Router)
+- **Framework**: Next.js 16.2 (App Router)
 - **Hosting**: Vercel
 - **Wallet**: `@sky-mavis/tanto-widget` (Wagmi v2 + viem) — soporta Ronin Wallet + Ronin Waypoint (keyless)
 - **Waypoint (keyless)**: Wallet no-custodial sin extensión. Login con email/social. Reduce fricción de onboarding.
@@ -378,7 +378,7 @@ interface GamePlugin {
 | **Blockchain** | Ronin (EVM, chain ID 2020) |
 | **Smart Contracts** | Solidity 0.8.28, Hardhat, OpenZeppelin, Ronin VRF |
 | **USDC** | CCIP Bridged (`0x0b7007c13325c48911f73a2dad5fa5dcbf808adc`) |
-| **Frontend** | Next.js 16, React, TypeScript |
+| **Frontend** | Next.js 16.2, React, TypeScript |
 | **UI** | Tailwind CSS, shadcn/ui |
 | **Animaciones** | Framer Motion |
 | **Wallet** | `@sky-mavis/tanto-widget` (Wagmi v2 + viem) |

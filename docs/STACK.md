@@ -9,7 +9,7 @@
 | **Upgradeable** | OpenZeppelin UUPS Proxy | Contratos actualizables |
 | **VRF** | Ronin VRF nativo | Aleatoriedad verificable |
 | **USDC** | CCIP Bridged (`0x0b70...8adc`) | Moneda de juego |
-| **Frontend** | Next.js 16 (App Router) | Aplicación web |
+| **Frontend** | Next.js 16.2 (App Router) | Aplicación web |
 | **UI** | Tailwind CSS + shadcn/ui | Componentes y estilos |
 | **Animaciones** | Framer Motion | Animaciones de juegos |
 | **Wallet** | `@sky-mavis/tanto-widget` | Conexión Ronin Wallet |
@@ -88,6 +88,19 @@ cryptoduels/
 - `framer-motion` — Animaciones
 - `tailwindcss` — Estilos
 - `shadcn/ui` — Componentes UI
+
+### Next.js 16.2 Features Relevantes
+
+- **87% faster `next dev`** — startup significativamente más rápido
+- **25-60% faster SSR** — deserialización RSC optimizada
+- **`unstable_retry()` en error.tsx** — re-fetch RSC data on retry (preferir sobre `reset()`)
+- **`transitionTypes` en `<Link>`** — View Transitions para navegación fluida
+- **Server Function logging** — logs automáticos de Server Actions en dev
+- **Browser error forwarding** — errores del browser en terminal (`logging.browserToTerminal`)
+- **SRI support** — Subresource Integrity para CSP sin renderizado dinámico forzado
+- **`output: 'standalone'`** — requerido para deploy containerizado (Coolify/Docker)
+- **Lock file `.next/dev/lock`** — previene doble dev server
+- **`unstable_catchError()`** — error boundaries a nivel de componente (experimental)
 
 ### Backend Worker
 - `ws` — WebSocket server

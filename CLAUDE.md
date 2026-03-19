@@ -8,20 +8,33 @@ Este archivo proporciona contexto a Claude Code para trabajar con el código de 
 
 **Flujo:** Conectar wallet → Depositar USDC → Seleccionar juego+tier → Matchmaking → VRF resuelve → Ganador acreditado → Retirar.
 
-**Estado**: Pre-implementación. Documentación completa en `docs/`. **Equipo**: 1 dev + IA + 1 socia (Web3/Ronin).
+**Estado**: Pre-implementación. Documentación completa en `docs/`. **Equipo**: 1 dev + IA
 
-## Stack Tecnológico (DEBE ESTAR ACTUALIZADO)
+## Stack Tecnológico
 
 - **Blockchain:** Ronin (EVM, Chain ID 2020, EIP-1559 activo)
 - **Smart Contracts:** Solidity 0.8.28, Hardhat, `hardhat-deploy`, OpenZeppelin UUPS
 - **VRF:** Ronin VRF nativo (pago directo `msg.value`, NO subscriptions)
 - **USDC:** CCIP Bridged (`0x0b7007c13325c48911f73a2dad5fa5dcbf808adc`, 6 decimales)
-- **Frontend:** Next.js 16 (App Router), TypeScript strict, Tailwind CSS + shadcn/ui, Framer Motion
+- **Frontend:** Next.js 16.2 (App Router), TypeScript strict, Tailwind CSS + shadcn/ui, Framer Motion
 - **Wallet:** `@sky-mavis/tanto-widget` (Wagmi v2 + viem)
 - **Backend:** Node.js worker, `ws` (NO Socket.IO), auth SIWE (EIP-4361)
-- **Hosting:** Vercel (frontend), Railway/Fly.io (backend)
+- **Hosting:** Vercel (frontend), Railway (backend worker)
 - **Testing:** Hardhat + Chai/Mocha — **Testnet:** Saigon (202601)
 - **Monorepo:** Turborepo
+
+## Modelo por Tarea
+
+| Tarea | Modelo | Por qué |
+|-------|--------|---------|
+| Code review, refactoring | Sonnet | Rápido, preciso para patrones |
+| Feature implementation | Sonnet | Balance velocidad/calidad |
+| Arquitectura, diseño sistema | Opus | Razonamiento profundo |
+| Security audit, edge cases | Opus | Análisis exhaustivo |
+| Debugging complejo | Opus | Tracing multi-capa |
+| Tests, scripts utilitarios | Sonnet | Velocidad, patterns claros |
+
+**NEVER Haiku** — no se usa en este proyecto para ninguna tarea.
 
 ## Comandos
 
@@ -46,51 +59,47 @@ npx turbo run build
 npx turbo run test
 ```
 
-## Arquitectura
+## Arquitectura (screaming architecture)
 
 Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/worker/`) → **Frontend** (`apps/web/`). Shared en `packages/shared/`.
 
 - **On-chain**: Fondos, VRF, resolución, fees. **Off-chain**: Matchmaking, WebSocket, UX.
 - Jugadores depositan 1 vez, juegan N duelos sin firmar (operator envía `createDuel`), retiran on-chain.
+- Estructura por **dominio de negocio** (Screaming Architecture), NO por capa técnica. Detalle en `docs/ARCHITECTURE.md`.
 
-### Screaming Architecture
+## Variables de Entorno
 
-Estructura por **dominio de negocio**, NO por capa técnica. Las carpetas gritan "plataforma de duelos P2P":
+### `apps/web/` (Vercel)
 
-- **Frontend**: `duels/`, `games/`, `wallet/`, `lobby/`, `auth/` — cada dominio autocontenido (components + hooks + types)
-- **Backend**: `matchmaking/`, `duels/`, `operator/`, `events/`, `auth/`, `ws/`
-- **Shared**: Solo lo transversal (types, constants, validation)
-- **NUNCA** carpetas genéricas `components/`, `services/`, `utils/` en la raíz — van dentro de su dominio
-- **App Router** (`app/`) = route groups mínimos que importan de los dominios
-- Detalle completo en `docs/ARCHITECTURE.md` → sección "Screaming Architecture"
+| Variable | Descripción |
+|----------|-------------|
+| `NEXT_PUBLIC_WS_URL` | URL WebSocket del worker (`wss://ws.cryptoduels.gg`) |
+| `NEXT_PUBLIC_CHAIN_ID` | `2020` (mainnet) / `202601` (Saigon) |
+| `NEXT_PUBLIC_USDC_ADDRESS` | Dirección USDC según red |
+| `NEXT_PUBLIC_VAULT_ADDRESS` | Dirección del Vault según red |
+| `SENTRY_DSN` | Sentry error tracking |
 
-### Entidades Principales
+### `apps/worker/` (Railway)
 
-| Entidad | Propósito |
-|---------|-----------|
-| `CryptoDuelsVault` | Contrato: escrow, VRF, fees, pausable (UUPS) |
-| `GameResolver` | Contrato puro: seed → winner (sin storage) |
-| `Duel` | Struct: player1, player2, amount, gameType, status, createdBlock |
-| `TierConfig` | Struct: amount, feeBps, active |
-| `DuelStatus` | Enum: NONE, ACTIVE, RESOLVED, CANCELLED |
+| Variable | Descripción |
+|----------|-------------|
+| `RONIN_RPC_URL` | RPC endpoint (HTTP) |
+| `RONIN_WS_URL` | RPC endpoint (WebSocket, requiere API key) |
+| `OPERATOR_PRIVATE_KEY` | Clave privada del operator (sealed) |
+| `VAULT_ADDRESS` | Dirección del contrato Vault |
+| `USDC_ADDRESS` | Dirección USDC |
+| `VRF_ADDRESS` | Dirección VRF |
+| `SENTRY_DSN` | Sentry error tracking |
 
-## Reglas de Negocio Críticas
+### `contracts/`
 
-- **Fee**: `fee = (2 × entryAmount × feeBps) / 10000` — sobre POT TOTAL. Distribución: 20% RON + 20% treasury + 60% ops
-- **Fee wallets**: `feeReceiverRON` y `feeReceiverTreasury` son **INMUTABLES**. Solo `feeReceiverOps` modificable
-- ALWAYS `withdraw()` y `cancelDuel()` accesibles — NEVER se pausan
-- ALWAYS re-verificar balances atómicamente en `createDuel()` (race condition con `withdraw()`)
-- ALWAYS verificar `duel.status == ACTIVE` en callback VRF (late callbacks)
-- ALWAYS `inDuel` mapping — NEVER dos duelos simultáneos por jugador
-- **No-Casino**: NEVER ruleta/blackjack/slots/poker. Solo duelos P2P
+| Variable | Descripción |
+|----------|-------------|
+| `DEPLOYER_PRIVATE_KEY` | Clave privada para deploy |
+| `SAIGON_RPC_URL` | RPC testnet Saigon |
+| `MAINNET_RPC_URL` | RPC mainnet Ronin |
 
-### Lógica de Juegos (seed → resultado)
-
-- **CoinFlip** (0): `seed % 2 → 0=P1, 1=P2`
-- **Dice** (1): `(seed%6)+1` vs `((seed>>8)%6)+1`, desempate `(seed>>16)%2`
-- **Higher/Lower** (2): `(seed%100)+1` vs `((seed>>8)%100)+1`, mismo desempate
-
-## Gotchas de Ronin (CRÍTICO — sobreescribe conocimiento general)
+## Gotchas de Ronin (CRÍTICO)
 
 1. **Solo UUPS** — TransparentProxy + OZ v5 ROTO en Ronin
 2. **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` (ProxyAdmin no whitelisted)
@@ -110,6 +119,47 @@ Estructura por **dominio de negocio**, NO por capa técnica. Las carpetas gritan
 | **VRF** | `0x16a62a921e7fec5bf867ff5c805b662db757b778` | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
 | **Chain ID** | 2020 | 202601 |
 
+## Convenciones
+
+### General
+
+- Máximo 400 líneas por archivo. Código en **inglés**, UI en español.
+- NUNCA carpetas genéricas `components/`, `services/`, `utils/` en la raíz — van dentro de su dominio.
+- Bug fix: test que falle PRIMERO, luego corregir.
+- Importación explícita, NEVER barrel imports. Importar desde archivo fuente directo.
+- No adivinar rendimiento — medir primero, optimizar después.
+
+### Smart Contracts (`contracts/`)
+
+- Custom errors (no `require` strings). Checks-effects-interactions pattern.
+- `initialize()` no constructor (UUPS proxy). Storage gaps en contratos base.
+- Fees: `fee = (2 × entryAmount × feeBps) / 10000` sobre pot total.
+- `withdraw()` y `cancelDuel()` NEVER se pausan.
+- `inDuel` mapping obligatorio — NEVER dos duelos simultáneos por jugador.
+- Verificar `duel.status == ACTIVE` en callback VRF (late callbacks).
+
+### Frontend (`apps/web/`)
+
+- Server Components por defecto. `'use client'` solo cuando necesario.
+- Verificar resultado vs evento on-chain. Exact approval USDC (no unlimited).
+- `BigInt` → `string` en JSON serialization.
+- Dominio-first: `duels/`, `games/`, `wallet/`, `lobby/`, `auth/` — cada uno autocontenido.
+- App Router (`app/`) = route groups mínimos que importan de los dominios.
+- Accesibilidad obligatoria: HTML semántico, ARIA roles, focus management.
+
+### Backend (`apps/worker/`)
+
+- Auth SIWE (EIP-4361). Mutex por jugador para operaciones críticas.
+- Nonce queue para operator transactions. Reconstruir estado de duelos al arrancar.
+- WS + HTTP en el mismo `process.env.PORT`. Heartbeat ping/pong cada 30s.
+- Graceful shutdown: `drainingSeconds = 30` para conexiones activas.
+
+### Shared (`packages/shared/`)
+
+- Solo tipos, constantes y validación transversal.
+- NEVER lógica de negocio ni dependencias de runtime.
+- Exportar tipos con `type` keyword explícito.
+
 ## Flujo de Git
 
 - **NUNCA** trabajar en `main`. Rama por feature/fix. Conventional Commits obligatorio.
@@ -117,39 +167,31 @@ Estructura por **dominio de negocio**, NO por capa técnica. Las carpetas gritan
 - Ramas: `feature/nombre`, `fix/nombre`, `refactor/nombre`, `chore/nombre`
 - Review antes de merge: `/enterprise-review` o `/pr-review-toolkit:review-pr`
 
-## Convenciones
+## Skills
 
-- Máximo 400 líneas por archivo. Código en **inglés**, UI en español
-- Contratos: custom errors (no require strings), checks-effects-interactions, `initialize()` no constructor
-- Frontend: verificar resultado vs evento on-chain, exact approval USDC, BigInt→string en JSON
-- Backend: SIWE auth, mutex por jugador, nonce queue para operator, reconstruir duelos al arrancar
-- Bug fix: test que falle PRIMERO, luego corregir
+### Meta-skills
 
-## Skills: Auto-invocación Obligatoria
-
-### Meta-skills (siempre disponibles)
-
-| Acción | Skill |
-|--------|-------|
+| Acción | Comando |
+|--------|---------|
 | Tarea multi-archivo | `/enforce-skills <tarea>` |
 | Investigar tema nuevo | `/learn <tema>` |
 | Actualizar skill existente | `/update-skills <nombre>` |
 | Review PR enterprise | `/enterprise-review [PR]` |
 
-### Skills de dominio CryptoDuels (crear con `/learn`)
+### Skills de dominio CryptoDuels
 
-| Acción | Skill |
-|--------|-------|
-| Smart contracts | `solidity-ronin` |
-| Security contratos | `defi-security` |
-| Testing contratos | `solidity-testing` |
-| Deploy Ronin | `deploy-ronin` |
-| WebSocket protocol | `ws-protocol` |
-| Frontend Web3 | `frontend-web3` |
-| Agregar juego | `add-game` |
-| Deploy Railway | `railway-general-knowledge` |
+| Dominio | Skill | Trigger |
+|---------|-------|---------|
+| Smart contracts Ronin | `solidity-ronin` | `.sol`, hardhat, deploy scripts |
+| Security contratos | `defi-security` | audit, vulnerability, reentrancy |
+| Testing contratos | `solidity-testing` | `.test.ts`, loadFixture, coverage |
+| Deploy Ronin | `deploy-ronin` | deploy, Saigon, Sourcify |
+| WebSocket protocol | `ws-protocol` | WebSocket, ws, matchmaking, SIWE |
+| Frontend Web3 | `frontend-web3` | wallet, Wagmi, Tanto, USDC flow |
+| Agregar juego | `add-game` | new game, GameResolver, game plugin |
+| Deploy Railway | `railway-general-knowledge` | Railway, railway.toml, deploy worker |
 
-### Skills de conocimiento (copiadas, listas para usar)
+### Skills de conocimiento
 
 | Categoría | Skills |
 |-----------|--------|
@@ -164,56 +206,7 @@ Estructura por **dominio de negocio**, NO por capa técnica. Las carpetas gritan
 | **Observabilidad** | `sentry`, `monitoring-observability`, `core-web-vitals`, `performance-load-testing` |
 | **Seguridad** | `vulnerability-scanner` |
 
-## Protocolo Engram (Memoria Persistente)
-
-Engram está SIEMPRE ACTIVO como MCP. Llamar `mem_save` **inmediatamente sin que te lo pidan** después de:
-
-### Guardar obligatoriamente tras:
-
-**Decisiones/convenciones:**
-- Decisiones de arquitectura o diseño
-- Convenciones del equipo establecidas
-- Elección de herramienta/librería con tradeoffs
-
-**Después de completar trabajo:**
-- Bug fix (incluir root cause)
-- Implementación de feature no obvia
-- Cambios de configuración/entorno
-
-**Después de descubrimientos:**
-- Hallazgos no obvios del codebase
-- Gotchas, edge cases, comportamiento inesperado
-- Patrones establecidos (naming, estructura)
-
-### Self-check después de CADA tarea
-
-> "¿Acabo de tomar una decisión, arreglar un bug, aprender algo no obvio, o establecer una convención? Si sí → `mem_save` AHORA."
-
-### Formato `mem_save`
-
-- `title`: Verbo + qué (corto, buscable)
-- `type`: bugfix | decision | architecture | discovery | pattern | config
-- `scope`: project
-- `topic_key`: clave estable como `architecture/vault-design` o `bugfix/vrf-callback`
-- `content`: Qué / Por qué / Dónde / Qué se aprendió
-
-### Protocolo de búsqueda
-
-Buscar en Engram cuando:
-1. El usuario pida recordar/referenciar trabajo previo
-2. Al iniciar trabajo que podría haberse hecho antes
-3. Primer mensaje que referencia un feature o módulo
-
-Orden: `mem_context` (rápido) → `mem_search` (keywords) → `mem_get_observation` (contenido completo)
-
-### Protocolo de cierre de sesión (obligatorio)
-
-Antes de terminar una sesión, llamar `mem_session_summary` con:
-- **Goal**: qué se trabajó
-- **Discoveries**: hallazgos técnicos, gotchas
-- **Accomplished**: items completados con detalles clave
-- **Next Steps**: qué queda para la próxima sesión
-- **Relevant Files**: archivos tocados o referenciados
+Detalle de auto-invocación en `AGENTS.md`.
 
 ## Documentación
 
@@ -227,13 +220,15 @@ Antes de terminar una sesión, llamar `mem_session_summary` con:
 | `docs/PHASES.md` | Checklist implementación (5 fases) |
 | `docs/STACK.md` | Stack tecnológico, dependencias |
 | `docs/ARCHITECTURE.md` | Diagrama componentes, modelo confianza |
+| `docs/CONVENTIONS.md` | Convenciones vivas — restricciones, imports, a11y, PRs |
 
 **Leer el doc relevante ANTES de implementar.** Los docs son la fuente de verdad.
 
-## Entorno de Desarrollo (Windows)
+## Entorno de Desarrollo
 
 - Windows 11, Git Bash. Forward slashes en paths. Hooks en `.mjs` con `node script.mjs`
 - Preferir Edit/Write sobre Bash para archivos. `gh` CLI para PRs
+- CLI sobre MCP cuando ambos pueden hacer el trabajo
 
 ## Verificación de Runtime
 
@@ -247,6 +242,31 @@ Antes de terminar una sesión, llamar `mem_session_summary` con:
 - Completa la tarea actual antes de sugerir siguientes pasos
 - Problemas encontrados: documentar, NO corregir sin autorización
 - Al cerrar sesión: SIEMPRE ejecutar protocolo de cierre Engram
+
+## Reglas de Comportamiento
+
+Derivadas de fricción real en sesiones anteriores:
+
+| Regla | Contexto |
+|-------|----------|
+| Sesgo hacia acción | No pedir permiso para tareas obvias dentro del scope solicitado |
+| Exhaustivo en primer intento | No entregar código parcial que requiera "ahora agrega X" |
+| Verificar antes de afirmar | Grep/Read para confirmar patrones antes de decir "el proyecto usa X" |
+| No resumir sin pedir | El usuario lee el diff — no repetir lo que se hizo |
+| CLI sobre MCP | Preferir herramientas CLI cuando ambas opciones existen |
+| No corregir sin pedir | Problemas encontrados → documentar, no arreglar sin autorización |
+| Cerrar sesión con Engram | SIEMPRE ejecutar protocolo de cierre al finalizar |
+
+## Checklist de Cierre
+
+Antes de declarar una tarea completada:
+
+1. Archivos modificados listados
+2. Tests pasan (si aplica)
+3. Sin warnings de TypeScript/Solidity
+4. Commit con conventional commit message (si el usuario lo pide)
+5. `mem_save` ejecutado para decisiones/descubrimientos
+6. Sin TODOs ni placeholders en código entregado
 
 ## Idioma
 

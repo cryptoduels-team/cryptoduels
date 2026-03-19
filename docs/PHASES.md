@@ -31,7 +31,7 @@
 - [ ] Conexión con contrato en testnet
 
 ## Fase 3: Frontend
-- [ ] Setup Next.js 16 (App Router)
+- [ ] Setup Next.js 16.2 (App Router)
 - [ ] Wagmi/viem providers + QueryClient setup
 - [ ] Ronin Wallet connection (Tanto Widget)
 - [ ] Landing page

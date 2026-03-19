@@ -103,7 +103,7 @@ cryptoduels/
 │   └── hardhat.config.ts
 │
 ├── apps/
-│   ├── web/                      ← Frontend (Next.js 16)
+│   ├── web/                      ← Frontend (Next.js 16.2)
 │   │   └── src/
 │   │       ├── app/              ← Next.js routing (minimal)
 │   │       │   ├── (lobby)/      ← Route group: lobby/matchmaking
