@@ -11,7 +11,7 @@
 | **USDC** | CCIP Bridged (`0x0b70...8adc`) | Moneda de juego |
 | **Frontend** | Next.js 16.2 (App Router) | Aplicación web |
 | **UI** | Tailwind CSS + shadcn/ui | Componentes y estilos |
-| **Animaciones** | Framer Motion | Animaciones de juegos |
+| **Animaciones** | Framer Motion + tailwind-animations | Animaciones de juegos y transiciones CSS |
 | **Wallet** | `@sky-mavis/tanto-widget` | Conexión Ronin Wallet |
 | **Web3** | Wagmi v2 + viem | Interacción blockchain |
 | **Backend** | Node.js worker | Matchmaking server |
@@ -86,6 +86,7 @@ cryptoduels/
 - `wagmi`, `viem` — Interacción blockchain
 - `@tanstack/react-query` — Cache de queries
 - `framer-motion` — Animaciones
+- `tailwind-animations` — +70 transiciones CSS para Tailwind (fade, slide, scroll-triggered)
 - `tailwindcss` — Estilos
 - `shadcn/ui` — Componentes UI
 

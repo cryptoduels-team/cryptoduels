@@ -16,7 +16,7 @@ Este archivo proporciona contexto a Claude Code para trabajar con el código de 
 - **Smart Contracts:** Solidity 0.8.28, Hardhat, `hardhat-deploy`, OpenZeppelin UUPS
 - **VRF:** Ronin VRF nativo (pago directo `msg.value`, NO subscriptions)
 - **USDC:** CCIP Bridged (`0x0b7007c13325c48911f73a2dad5fa5dcbf808adc`, 6 decimales)
-- **Frontend:** Next.js 16.2 (App Router), TypeScript strict, Tailwind CSS + shadcn/ui, Framer Motion
+- **Frontend:** Next.js 16.2 (App Router), TypeScript strict, Tailwind CSS + shadcn/ui + tailwind-animations, Framer Motion
 - **Wallet:** `@sky-mavis/tanto-widget` (Wagmi v2 + viem)
 - **Backend:** Node.js worker, `ws` (NO Socket.IO), auth SIWE (EIP-4361)
 - **Hosting:** Vercel (frontend), Railway (backend worker)

@@ -37,3 +37,9 @@ Archivo vivo. Cuando se introduce una nueva restricción ("nunca X", "siempre Y"
 - `any` prohibido. Usar tipos específicos o `unknown` con type guards.
 - Preferir inferencia de tipos cuando es clara. Anotar explícitamente cuando no lo es.
 - `unknown` es aceptable para datos externos (API responses, catch clauses) con narrowing.
+
+## Animaciones
+
+- `tailwind-animations` para animaciones CSS simples (entradas, scroll, fade, slide).
+- Framer Motion para animaciones complejas (game results, coin flip, matchmaking transitions).
+- No mezclar: si una animación se resuelve con una clase CSS, no usar Framer Motion.
