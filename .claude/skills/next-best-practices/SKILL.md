@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18. Proyecto CryptoDuels usa `next@^16.1.7`, `react@^19.2.4`. Turbopack default en dev+build.
+> Verificado: 2026-03-20. Proyecto CryptoDuels usa `next@^16.1.7`, `react@^19.2.4`. Ultimo estable: 16.2.0 (2026-03-18). Turbopack default en dev+build.
 
 # Next.js Best Practices
 
@@ -229,6 +229,38 @@ import FAQWrapper from "./faq-wrapper"
 - Parallel: `@slot` directories. Requieren `default.tsx` (v16 breaking)
 - Intercepting: `(.)segment` para modals. Cerrar con `router.back()`
 - Pattern modal: `@modal/(.)photo/[id]/page.tsx` intercepta `/photo/[id]`
+
+## v16.2 Config Reference (nuevo)
+
+```typescript
+// next.config.ts — opciones añadidas en 16.2
+const nextConfig: NextConfig = {
+  // Browser console logs → terminal en dev (16.2)
+  logging: {
+    browserToTerminal: true,   // true = todos | 'warn' | 'error' (default)
+  },
+
+  // Build Adapters (stable en 16.2, antes alpha)
+  // adapterPath: './my-adapter/dist/index.js',
+}
+```
+
+### transitionTypes en Link (16.2)
+
+Trigger animaciones View Transition distintas según el tipo de navegación. Solo App Router.
+
+```tsx
+import Link from 'next/link'
+
+<Link href="/lobby" transitionTypes={['slide-in']}>
+  Ir al Lobby
+</Link>
+
+// En la ViewTransition — react responde al tipo
+<ViewTransition name="slide">
+  <div>...</div>
+</ViewTransition>
+```
 
 ## v16 Config Reference
 

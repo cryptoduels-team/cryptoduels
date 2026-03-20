@@ -21,6 +21,8 @@ metadata:
   priority: 80
 ---
 
+> Verificado: 2026-03-20. `ws` latest: **8.19.0**. Nuevo: opcion `closeTimeout` (duración espera cierre graceful, default 30000ms). Node.js 22 LTS tiene WebSocket nativo pero solo cliente — para servidor seguir usando `ws`. No breaking changes en API.
+
 # WebSocket Protocol — CryptoDuels Worker
 
 ## Protocol Overview
@@ -67,7 +69,9 @@ const wss = new WebSocketServer({
 - `perMessageDeflate: false` — compression overhead exceeds savings for messages <1KB
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
-**Required deps**: `ws`, `siwe`, `zod`
+**ws 8.19.0**: nuevo `closeTimeout` en cliente (ms espera cierre graceful, default 30000). Node.js 22 LTS tiene `WebSocket` global nativo pero solo como cliente — para servidor seguir usando `ws`.
+
+**Required deps**: `ws@^8.19.0`, `siwe`, `zod`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---

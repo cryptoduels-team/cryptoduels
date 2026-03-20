@@ -69,7 +69,7 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' })
 
 ## INP — Interaction to Next Paint
 
-> INP reemplazo oficialmente a FID como Core Web Vital. Mide responsividad a lo largo de toda la sesion (no solo la primera interaccion). 43% de sitios no cumplen el threshold de 200ms, siendo la metrica mas fallada en 2026.
+> INP reemplazo oficialmente a FID como Core Web Vital en marzo 2024. Mide responsividad a lo largo de toda la sesion (no solo la primera interaccion). A enero 2026, 87.1% de origenes tienen buen INP — ha mejorado significativamente. Solo el 55.7% pasa los tres CWV juntos (LCP+INP+CLS).
 
 ### Causas comunes de INP alto
 
@@ -224,6 +224,10 @@ export default function Hero() { return <h1>CryptoDuels</h1> }
 | Image optimization con Next Image | `next-best-practices` |
 | React performance patterns | `vercel-react-best-practices` |
 
-> **Core Web Vitals 2.0 (2026):** Google introdujo el **Visual Stability Index (VSI)** — mide estabilidad visual a lo largo de toda la sesion (no solo carga inicial como CLS). Evalua cambios de layout esperados vs inesperados. Es session-scoped mientras CLS es page-scoped. Monitorear con Vercel Speed Insights.
+> **Metricas experimentales en investigacion (no son CWV todavia):**
+> - **Soft Navigation Measurement**: Para SPAs (Single Page Applications), Chrome 139 (agosto 2025) lanzó un origin trial para medir LCP/CLS/INP en navegaciones soft (client-side routing sin full page load). No es CWV oficial aun, pero relevante para Next.js App Router.
+> - **Animation Smoothness**: Metrica experimental para scroll y animaciones fluidas. Sin fecha de produccion.
+> - **CLS aspiracional**: Google menciona posible tightening a 0.05, pero sin timeline anunciado.
+> Los thresholds actuales (LCP 2.5s, INP 200ms, CLS 0.1) estan estables. Google no cambia CWV mas de una vez por ano.
 
-> Verificado: 2026-03-18 — Fuentes: web.dev/vitals, developers.google.com/search/docs/appearance/core-web-vitals, almcorp.com (CWV 2.0), Next.js 16 docs
+> Verificado: 2026-03-20 — Fuentes: web.dev/vitals, developers.google.com/search/docs/appearance/core-web-vitals, CrUX data enero 2026, Next.js 16 docs

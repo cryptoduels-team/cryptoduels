@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18. TS 6.0.0 estable (2026-03-17). Bridge release: ultimo JS-based, prepara para 7.0 Go-native (Q2 2026). No habra 6.1 — solo patches criticos 6.0.x.
+> Verificado: 2026-03-20. TS 6.0.0 estable (2026-03-17). Bridge release: ultimo JS-based, prepara para 7.0 Go-native (Q2 2026). No habra 6.1 — solo patches criticos 6.0.x.
 
 # TypeScript Advanced Types
 
@@ -308,6 +308,37 @@ test('PipelineState stage is exhaustive', () => {
 })
 ```
 
+## TS 5.4-5.5 Features
+
+### `NoInfer<T>` Utility Type (5.4)
+Prevents TypeScript from using a type parameter as an inference site. Essential when a callback should NOT influence generic resolution:
+```typescript
+// Sin NoInfer: validate() puede forzar T a un tipo incorrecto
+function createStore<T>(initial: T, validate: (v: T) => boolean): T { return initial }
+
+// Con NoInfer: T se infiere solo desde `initial`
+function createStore<T>(initial: T, validate: (v: NoInfer<T>) => boolean): T { return initial }
+
+// Caso CryptoDuels: el default no deberia ampliar el tipo del enum
+function withDefault<T>(value: T | undefined, fallback: NoInfer<T>): T {
+  return value ?? fallback
+}
+```
+
+### Inferred Type Predicates (5.5)
+TypeScript puede inferir `value is T` automaticamente en callbacks simples — sin necesidad de anotar el predicado:
+```typescript
+// Antes de 5.5: era necesario anotar manualmente
+const isString = (v: unknown): v is string => typeof v === 'string'
+
+// TS 5.5+: inferido automaticamente para null checks y equality checks simples
+const addresses = ['0x123', null, '0xabc', undefined]
+const validAddresses = addresses.filter(a => a !== null && a !== undefined)
+// validAddresses: string[] — inferido sin type assertion
+
+// Regla: funciona para null/equality checks. Checks con logica compleja siguen requiriendo predicado explicito.
+```
+
 ## TS 5.8-5.9-6.0 Features
 
 ### Return Type Narrowing (5.8)
@@ -333,6 +364,27 @@ En VS Code, los hovers de tipos ahora tienen botones `+`/`-` para expandir/colap
 
 ### --module node20 (5.9)
 Opcion de modulo que refleja el comportamiento exacto de Node.js v20 (a diferencia de `nodenext` que evoluciona).
+
+### Decorator Metadata — Stable (5.9)
+TC39 Stage 3 decorator metadata es estable en 5.9. Usa `Symbol.metadata` — sin `reflect-metadata` polyfill. Nuevo API standard de decoradores (requiere `--experimentalDecorators: false`, que es el default):
+```typescript
+// Standard decorator con metadata (TS 5.9+)
+function Log(target: ClassMethodDecoratorContext) {
+  const { name, metadata } = target
+  // metadata es Symbol.metadata del class — compartido entre todos los decorators de la clase
+  if (!metadata['logged']) metadata['logged'] = []
+  ;(metadata['logged'] as string[]).push(name as string)
+}
+
+class Service {
+  @Log
+  execute() { /* ... */ }
+}
+
+// Acceder metadata en runtime
+console.log(Service[Symbol.metadata]) // { logged: ['execute'] }
+```
+> **Para CryptoDuels**: no usamos decoradores actualmente. Si los necesitas, usar standard decorators (5.9+), NO `experimentalDecorators`. NestJS/Angular siguen requiriendo `experimentalDecorators` — verificar compatibilidad de la lib antes de usar standard.
 
 ### TS 6.0 (estable 2026-03-17 — bridge release, ultimo JS-based)
 TS 6.0 es la ultima version basada en JavaScript. Prepara migracion a TS 7.0 (Go-native, Q2 2026).

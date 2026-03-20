@@ -35,12 +35,14 @@ metadata:
 ## 1. Deploy Pipeline
 
 ```
-Git push → Railway detects change → Railpack/Nixpacks build → Health check → Swap (zero-downtime) → Live
+Git push → Railway detects change → Railpack build → Health check → Swap (zero-downtime) → Live
                                           ↓ (if build fails)
                                     Previous deploy stays active
 ```
 
-Build system auto-detects language/framework. Override with `railway.toml` `builder` field.
+Build system auto-detects language/framework. Override with `railway.toml` or `railway.json` `builder` field.
+
+> **Nixpacks is deprecated** — new services default to Railpack. Existing Nixpacks services keep working but receive no new features. Migrate by setting `"builder": "RAILPACK"` in `railway.json`.
 
 ---
 
@@ -65,16 +67,30 @@ railway link           # Link local dir to existing project
 railway status         # Show linked project/environment/service
 ```
 
-### `railway.toml` — Full Field Reference
+### `railway.toml` / `railway.json` — Full Field Reference
+
+Both formats supported. JSON is recommended for IDE schema validation:
+
+```json
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK"
+  },
+  "deploy": {
+    "startCommand": "node apps/worker/dist/index.js"
+  }
+}
+```
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `$schema` | string | JSON schema URL for IDE completion |
 | `[build]` | section | Build configuration |
-| `build.builder` | string | `RAILPACK`, `NIXPACKS`, `DOCKERFILE`, `HEROKU` |
+| `build.builder` | string | `RAILPACK` (default), `DOCKERFILE`, `NIXPACKS` (deprecated) |
 | `build.buildCommand` | string | Override default build command |
 | `build.watchPatterns` | string[] | File globs that trigger rebuilds |
-| `build.nixpacksPlan` | string | Path to custom Nixpacks plan |
+| `build.nixpacksPlan` | string | Path to custom Nixpacks plan (deprecated) |
 | `[deploy]` | section | Runtime/deploy configuration |
 | `deploy.startCommand` | string | Override start command |
 | `deploy.healthcheckPath` | string | HTTP path for health check |
@@ -87,17 +103,61 @@ railway status         # Show linked project/environment/service
 | `deploy.multiRegionConfig` | object | Multi-region replica distribution |
 | `[environments.NAME]` | section | Per-environment overrides (e.g., `environments.pr`) |
 
+> Note: Railway always uses a Dockerfile if one is found, regardless of builder setting.
+
 ---
 
-## 4. Monorepo Config (CryptoDuels-specific)
+## 4. Railpack — Build System (Default)
+
+Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit directly.
+
+| Feature | Railpack | Nixpacks (deprecated) |
+|---------|----------|-----------------------|
+| Status | Active default | Deprecated, maintenance only |
+| Image size | 38–77% smaller than Nixpacks | Large (single `/nix/store` layer) |
+| Caching | BuildKit-powered, sharable across environments | Limited |
+| Versioning | Granular (major.minor.patch) | Approximate |
+| Config file | `railpack.json` | `nixpacks.toml` |
+| Node default | v22 | Varies |
+
+### Migrate existing service to Railpack
+
+```json
+// railway.json
+{
+  "build": {
+    "builder": "RAILPACK"
+  }
+}
+```
+
+Or update in Railway dashboard → Service Settings → Builder.
+
+### Set Node version (Railpack)
+
+Railpack reads `.nvmrc` or `engines.node` in `package.json`:
+
+```json
+// package.json
+{
+  "engines": { "node": "22.x" }
+}
+```
+
+Or create `.nvmrc`:
+```
+22
+```
+
+## 5. Monorepo Config (CryptoDuels-specific)
 
 **Strategy:** Keep a single Railway project linked to the monorepo root. Each Railway service declares its own `buildCommand` and `startCommand`. Do NOT set `rootDirectory` — Turborepo needs the full repo context.
 
-### Example `railway.toml` for `apps/worker/`
+### Example `railway.toml` for `apps/worker/` (Railpack)
 
 ```toml
 [build]
-builder = "NIXPACKS"
+builder = "RAILPACK"
 buildCommand = "npx turbo run build --filter=worker --env-mode=loose"
 watchPatterns = ["apps/worker/**", "packages/shared/**"]
 
@@ -109,18 +169,39 @@ restartPolicyType = "ALWAYS"
 drainingSeconds = 30
 ```
 
+Or as `railway.json`:
+
+```json
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "npx turbo run build --filter=worker --env-mode=loose",
+    "watchPatterns": ["apps/worker/**", "packages/shared/**"]
+  },
+  "deploy": {
+    "startCommand": "node apps/worker/dist/index.js",
+    "healthcheckPath": "/health",
+    "healthcheckTimeout": 60,
+    "restartPolicyType": "ALWAYS",
+    "drainingSeconds": 30
+  }
+}
+```
+
 ### Turborepo Gotchas
 
 | Issue | Fix |
 |-------|-----|
 | Railway env vars not visible to turbo tasks | Add `--env-mode=loose` to turbo build command |
 | Cross-service rebuilds (web triggers worker rebuild) | Set `watchPatterns` to limit scope |
-| `pnpm` not found during build | Nixpacks auto-detects; or add `pnpm` to `nixpacks.toml` providers |
+| `pnpm` not found during build | Railpack auto-detects; ensure `packageManager` in `package.json` is set |
 | Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
+| Railpack Node version | Defaults to Node 22. Pin via `engines.node` in `package.json` or `.nvmrc` |
 
 ---
 
-## 5. Services & Networking
+## 6. Services & Networking
 
 ### Private Networking
 
@@ -165,7 +246,7 @@ ${{shared.VARIABLE_NAME}}         # Reference shared variable set
 
 ---
 
-## 6. Environment Variables
+## 7. Environment Variables
 
 ```bash
 railway variables set KEY=value                          # Set in current env/service
@@ -184,7 +265,7 @@ railway run node script.js                               # Run locally with Rail
 
 ---
 
-## 7. Custom Domains
+## 8. Custom Domains
 
 ```bash
 railway domain                    # Add auto *.up.railway.app domain
@@ -201,7 +282,7 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 
 ---
 
-## 8. CLI Reference
+## 9. CLI Reference
 
 | Category | Command | Description |
 |----------|---------|-------------|
@@ -333,7 +414,7 @@ railway ssh                   # SSH session into running container
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Build fails: "command not found: turbo" | `turbo` not in PATH during Nixpacks build | Add `npx` prefix: `npx turbo run build` |
+| Build fails: "command not found: turbo" | `turbo` not in PATH during build | Add `npx` prefix: `npx turbo run build` |
 | Health check timeout | Slow startup or wrong port | Ensure `process.env.PORT` used; increase `healthcheckTimeout` |
 | WS connections drop on deploy | No drain period | Add `drainingSeconds = 30` in `railway.toml` |
 | Env vars not visible in turbo tasks | Turbo strict env mode | Add `--env-mode=loose` to build command |
@@ -345,6 +426,9 @@ railway ssh                   # SSH session into running container
 | Scale-to-zero kills WS worker | Default idle sleep enabled | Set `sleepApplication = false` (or leave unset); verify in service settings |
 | `railway up` uploads entire monorepo | No `.railwayignore` | Add `.railwayignore` mirroring `.gitignore` + `node_modules` |
 | Cross-service deploys triggered | No `watchPatterns` set | Add `watchPatterns = ["apps/worker/**", "packages/shared/**"]` |
+| Railpack using wrong Node version | Default is Node 22 | Pin via `.nvmrc` or `engines.node` in `package.json`; Railpack reads both |
+| Railpack config not found | `railway.json` not in root | Railway does not follow rootDirectory for config — use absolute path from repo root |
+| Build still using Nixpacks | Service was created before Railpack default | Set `"builder": "RAILPACK"` in `railway.json` or update service settings in dashboard |
 
 ---
 

@@ -16,8 +16,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ## Contexto CryptoDuels
 
 ```
-SDK: @sentry/nextjs ^10.44.0 (v10 usa OpenTelemetry v2 internamente)
-Verificado: 2026-03-18 (actualizado: 10.43→10.44)
+SDK: @sentry/nextjs ^10.45.0 (v10 usa OpenTelemetry v2 internamente)
+Verificado: 2026-03-20 (actualizado: 10.44→10.45)
 Stack: Next.js 16 App Router (frontend), Node.js worker (backend), Solidity contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
@@ -324,34 +324,19 @@ if (error) {
 ### Console → Sentry (opcional)
 
 ```typescript
-// En sentry.server.config.ts
-Sentry.init({
-  // ...
-  integrations: [
-    Sentry.consoleLoggingIntegration({
-      levels: ['warn', 'error'], // Solo warn y error
-    }),
-  ],
-})
+// sentry.server.config.ts — captura warn/error de console automáticamente
+Sentry.init({ integrations: [Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] })] })
 ```
 
 ## Span Metrics — Metricas Custom
 
-Agregar metricas a spans existentes (no requiere setup extra):
-
 ```typescript
 const span = Sentry.getActiveSpan()
-if (span) {
-  span.setAttribute('database.rows_affected', 42)
-  span.setAttribute('cache.hit_rate', 0.85)
-
-  // Multiples metricas
-  span.setAttributes({
-    'duels.active': activeDuels.length,
-    'vrf.callback_ms': vrfDuration,
-    'matchmaking.queue_size': queueSize,
-  })
-}
+span?.setAttributes({
+  'duels.active': activeDuels.length,
+  'vrf.callback_ms': vrfDuration,
+  'matchmaking.queue_size': queueSize,
+})
 ```
 
 ## Crons Monitoring
@@ -389,20 +374,59 @@ Si el cron no ejecuta o excede `maxRuntime`, Sentry genera alerta.
 
 ## Session Replay — GDPR
 
-Session Replay graba la sesion del usuario para reproducir errores. **CRITICO para GDPR**:
+Session Replay graba sesión para reproducir errores. Configuración: ver `instrumentation-client.ts` arriba.
+
+- `replaysOnErrorSampleRate: 1.0` — graba 100% sesiones con error
+- `replaysSessionSampleRate: 0` — NO graba sesiones normales (privacidad + cuota)
+- `unmask: ['.safe-to-show']` — unmasking selectivo para elementos sin PII
+
+## Server Actions & Route Handlers
+
+### withServerActionInstrumentation
+
+Instrumenta Server Actions manualmente para capturar errores + traces. Importante si usas Webpack (Turbopack auto-instrumenta en la mayoria de casos, pero el wrapper es necesario para conectar traces client→server y adjuntar formData).
 
 ```typescript
-Sentry.replayIntegration({
-  maskAllText: true,       // Reemplaza texto con ****
-  maskAllInputs: true,     // Reemplaza inputs (forms DNI, IBAN, email)
-  blockAllMedia: true,     // No graba imagenes/video
-  // Opcional: unmasking selectivo (solo si no hay PII)
-  unmask: ['.safe-to-show'],
-})
+"use server"
+import * as Sentry from '@sentry/nextjs'
+import { headers } from 'next/headers'
+
+export async function createDuel(formData: FormData) {
+  return Sentry.withServerActionInstrumentation(
+    'createDuel',                      // Nombre del span en Sentry
+    {
+      headers: await headers(),        // Conecta traces client→server (distributed tracing)
+      formData,                        // Adjunta form data al evento Sentry
+      recordResponse: true,            // Incluye la respuesta en el trace
+    },
+    async () => {
+      // Tu lógica de Server Action
+      const result = await processDuel(formData)
+      return { success: true, data: result }
+    }
+  )
+}
 ```
 
-- `replaysOnErrorSampleRate: 1.0` — graba 100% de sesiones con error
-- `replaysSessionSampleRate: 0` — NO graba sesiones normales (privacidad + cuota)
+### wrapApiHandlerWithSentry
+
+Para Route Handlers que Sentry no captura automáticamente:
+
+```typescript
+export const GET = Sentry.wrapApiHandlerWithSentry(
+  async (request) => Response.json({ status: 'ok' }),
+  '/api/health'
+)
+```
+
+### User Feedback Widget
+
+```typescript
+// instrumentation-client.ts — añadir a integrations[]
+Sentry.feedbackIntegration({ colorScheme: 'dark', triggerLabel: 'Reportar problema' })
+```
+
+Botón flotante: usuarios reportan bugs con screenshot adjunto directo desde la app.
 
 ## AI Agent Monitoring
 
@@ -438,6 +462,8 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 - [ ] `widenClientFileUpload: true` (source maps completos)
 - [ ] `sourcemaps.filesToDeleteAfterUpload` configurado (no exponer .map en prod)
 - [ ] `_experimental.vercelCronMonitoring: true` (cron monitoring experimental, 10.44+)
+- [ ] `withServerActionInstrumentation` en Server Actions críticos (createDuel, withdraw)
+- [ ] `feedbackIntegration()` si se quiere widget de reporte de bugs
 - [ ] `treeshake.removeDebugLogging: true` (bundle size)
 - [ ] `Sentry.setUser()` en login
 - [ ] Error boundary `src/app/error.tsx`
@@ -447,41 +473,18 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 
 ## Anti-Patrones
 
-```typescript
-// MAL: tracesSampleRate 1.0 en produccion (volumen + coste)
-tracesSampleRate: 1.0
-// BIEN: 0.1 (10%) — suficiente para detectar tendencias
-
-// MAL: Session Replay sin masking (viola GDPR)
-Sentry.replayIntegration()
-// BIEN: maskAllText: true, blockAllMedia: true
-
-// MAL: capturar TODOS los errores manualmente
-catch (e) { Sentry.captureException(e) }
-// BIEN: Sentry auto-captura. Solo manual para contexto extra
-
-// MAL: no usar tunnelRoute (ad-blockers bloquean ingest.sentry.io)
-// BIEN: tunnelRoute: '/monitoring'
-
-// MAL: DSN en .env commiteado
-// BIEN: solo en .env.local y Vercel env vars
-
-// MAL: ignoreErrors vacio (inbox lleno de ruido)
-// BIEN: filtrar ResizeObserver, AbortError, chunk loading
-
-// MAL: replaysSessionSampleRate alto (graba todo, mucha cuota)
-replaysSessionSampleRate: 0.1  // 10% de sesiones normales
-// BIEN: 0 normal, 1.0 solo en error
-
-// MAL: sendDefaultPii en client (v10+ no incluye IP por defecto — bien para GDPR)
-Sentry.init({ sendDefaultPii: true }) // Solo si necesitas IP explicitamente
-// BIEN: omitir sendDefaultPii (privacidad por defecto)
-
-// MAL: console.error/warn en codigo GDPR-critical (llegan a Sentry como breadcrumbs sin tags/filtrado)
-console.error('[consent] Unexpected error:', err)
-// BIEN: reportClientError/reportClientWarning con domain+action tags para observabilidad estructurada
-// Descubierto: enterprise-review 2026-02-27. Ver: src/lib/report-client-error.ts
-```
+| MAL | BIEN |
+|-----|------|
+| `tracesSampleRate: 1.0` en prod | `0.1` (10%) |
+| `replayIntegration()` sin masking | `maskAllText: true, blockAllMedia: true` (GDPR) |
+| `catch (e) { Sentry.captureException(e) }` en todo | Solo manual para contexto extra — auto-captura ya activa |
+| Sin `tunnelRoute` | `tunnelRoute: '/monitoring'` (ad-blockers bloquean ingest.sentry.io) |
+| DSN en `.env` commiteado | Solo en `.env.local` y Vercel env vars |
+| `ignoreErrors: []` vacío | Filtrar ResizeObserver, AbortError, ChunkLoadError |
+| `replaysSessionSampleRate: 0.1` | `0` normal, `1.0` solo en error |
+| `sendDefaultPii: true` en client | Omitir — v10+ no incluye IP por defecto (privacidad) |
+| `console.error` en código GDPR-crítico | `reportClientError/reportClientWarning` con domain+action tags — descubierto enterprise-review 2026-02-27 |
+| `connection()` / auth DENTRO de `withMonitor` callback | `await connection()` + auth ANTES de `withMonitor()` — Sentry marca check-in `in_progress` antes de ejecutar el callback, causando falsos positivos — descubierto enterprise-review 2026-03-01 |
 
 ## Arbol de Decision
 
@@ -505,7 +508,3 @@ console.error('[consent] Unexpected error:', err)
 | `references/alerting-strategy.md` de monitoring-observability | Alertas por severidad P0-P3 | Configurar alertas Sentry |
 | `references/ai-agent-monitoring.md` | AI Agent Monitoring detallado: setup, gen_ai.* attrs, dashboard, MCP | Implementar AI agent monitoring |
 
-## Anti-patrones
-
-- **NO poner `connection()` ni auth dentro del callback de `withMonitor`** — Descubierto en enterprise-review 2026-03-01.
-  Sentry marca check-in `in_progress` antes de ejecutar el callback. Si auth o connection() estan dentro, requests no autenticados consumen check-in slots y el monitor muestra falsos `in_progress`. Fix: `await connection()` + `verifyCronAuth()` ANTES de `withMonitor()`, solo business logic dentro del callback. Ver: `src/app/api/cron/renewal-alerts/route.ts`

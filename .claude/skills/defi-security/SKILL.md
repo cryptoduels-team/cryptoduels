@@ -299,17 +299,26 @@ Ademas de los invariantes basicos en `solidity-ronin`, verificar:
 
 ```
 1. Threat Model    → Identificar superficies de ataque (este documento)
-2. Static Analysis → Slither (automatico, CI)
-3. Symbolic Exec   → Mythril (deep bugs, mas lento)
-4. Fuzzing         → Echidna / Foundry (invariant testing)
-5. Manual Review   → Checklist de 15 items (abajo)
-6. Pre-audit Pkg   → Preparar para auditores externos
+2. Static Analysis → Slither 0.11.x (automatico, CI) + Aderyn (segunda pasada)
+3. Upgradeability  → slither-check-upgradeability (incluye check del Ronin hack vector)
+4. Symbolic Exec   → Mythril (deep bugs, mas lento) + Halmos v0.3 (invariant formal)
+5. Fuzzing         → Echidna / Foundry (invariant testing)
+6. Manual Review   → Checklist de 15 items (abajo)
+7. Pre-audit Pkg   → Preparar para auditores externos
 ```
 
 ### Static Analysis — Slither
 
+**Version actual: 0.11.5** (Ene 2026). Requiere **Python 3.10+**.
+
 ```bash
-# Instalar
+# Instalar via uv (recomendado — 10-100x más rápido que pip)
+uv tool install slither-analyzer
+
+# Ejecutar sin instalar
+uvx --from slither-analyzer slither <target>
+
+# Instalar via pip (alternativa)
 pip3 install slither-analyzer
 
 # Ejecutar (desde directorio contracts/)
@@ -318,9 +327,21 @@ slither . --config-file slither.config.json
 # Filtrar falsos positivos
 slither . --exclude naming-convention,solc-version --filter-paths "node_modules"
 
+# Incluir detector específico aunque esté excluido por severidad
+slither . --include-detectors unused-import
+
 # Output detallado
 slither . --print human-summary
 slither . --print contract-summary
+
+# Ver todos los entry points externos (nuevo printer)
+slither . --print entry-points
+
+# Verificar upgradeability (incluye check para el bug del Ronin hack)
+slither-check-upgradeability . CryptoDuelsVault
+
+# Como pre-commit hook (nuevo en 0.11.x)
+# Agregar a .pre-commit-config.yaml
 ```
 
 **Config minima** (`slither.config.json`):
@@ -334,6 +355,48 @@ slither . --print contract-summary
   ]
 }
 ```
+
+**Novedades 0.11.x relevantes**:
+- `--include-detectors` — fuerza un detector específico aunque esté excluido por `--exclude-low` etc.
+- `--detect unused-import` — nuevo detector de imports sin usar
+- `--print entry-points` — lista todos los entry points externos que modifican estado
+- `slither-check-upgradeability` ahora incluye check para el vector que causó el **hack de Ronin** — ejecutar siempre en contratos UUPS
+- Soporte para custom errors en `require()` (sin falsos positivos)
+
+### Static Analysis — Aderyn (Cyfrin)
+
+Rust-based static analyzer. Complementa Slither con un enfoque diferente y output en Markdown.
+
+```bash
+# Instalar
+cargo install aderyn
+
+# Ejecutar (desde contracts/)
+aderyn .
+
+# Output en JSON para CI
+aderyn . --output report.json
+```
+
+**Cuándo usar**: Como segunda pasada después de Slither. Detecta issues que Slither puede perder (y viceversa). Compatible con Hardhat y Foundry. Promedio <1s por contrato.
+
+**Limitación**: Solo ~1/5 vulnerabilities fáciles en benchmarks independientes — muchos falsos positivos. Usar como señal adicional, no reemplaza Slither.
+
+### Formal Verification — Halmos (a16z)
+
+Symbolic testing tool. Reutiliza los tests de Foundry como especificaciones formales.
+
+```bash
+# Instalar
+pip install halmos
+
+# Ejecutar invariant testing simbólico
+halmos --contract VaultInvariantTest
+```
+
+**v0.3.0 novedades**: stateful invariant testing built-in, generación automática de calldata simbólico, snapshot state tracking (skip paths que no cambian estado).
+
+**Cuándo usar**: Post-Echidna, para verificación formal de invariantes críticos (contabilidad, reentrancy). Pre-audit mainnet.
 
 ### Fuzzing — Echidna
 

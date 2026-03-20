@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18. CryptoDuels usa `typescript: "6.0.0-rc"` → actualizar a `"~6.0.2"`. TS 6.0 stable released Mar 17, 2026. Ultimo release basado en JS antes de TS 7.0 (Go nativo, mid-2026).
+> Verificado: 2026-03-20. CryptoDuels usa `typescript: "6.0.0-rc"` → actualizar a `"~6.0.2"`. TS 6.0 stable released Mar 17, 2026. Ultimo release basado en JS antes de TS 7.0 (Go nativo, mid-2026).
 
 # TypeScript Expert
 

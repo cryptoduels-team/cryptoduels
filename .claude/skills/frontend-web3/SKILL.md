@@ -36,6 +36,8 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
+> **Wagmi v3 released**: Breaking changes from v2. See §14 for migration notes. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support.
+
 **Complementary skills (do NOT duplicate):**
 - `shadcn-ui` → UI components, theming
 - `next-best-practices` → RSC, async APIs, App Router
@@ -455,8 +457,37 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 | `useEffect` to init WS | Custom hook `useWebSocket` with cleanup + reconnect |
 | Render balance unformatted | `formatUnits(balance, 6)` + show max 2 decimals |
 | `JSON.stringify(bigintValue)` | Convert to string first: `balance.toString()` |
+| Upgrade wagmi to v3 | Pin to wagmi v2.x — tanto-widget requires v2. v3 renames hooks and changes connectors API. |
 
 ---
+
+## 14. Wagmi v3 & Viem v2 Updates (2025–2026)
+
+### Wagmi v3 (DO NOT upgrade yet — wait for tanto-widget support)
+
+tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "^2"` in `package.json`.
+
+Key v3 renames/removals for future migration:
+- `useConnect().connectors` → `useConnectors()` hook
+- `useDisconnect().connectors` → `useConnections()` + map `.connector`
+- `useSwitchChain().chains` → `useChains()`
+- `useAccount` → `useConnection`, `useAccountEffect` → `useConnectionEffect`
+- Custom mutate names → `mutate`/`mutateAsync` (TanStack Query alignment)
+- TypeScript minimum: 5.7.3 (was 5.0.4)
+
+### Viem v2 (current: 2.47.x) — Key Updates
+
+- **`getBalance` multicall batching**: Enable `batch: { multicall: true }` on `createPublicClient` to batch `eth_call` requests — reduces Ronin RPC usage (100 req/s / 140k/day limit).
+- **`call`/`estimateGas` default to `pending` block**: Fine for CryptoDuels.
+- **`parseEventLogs` RpcLog normalization**: Fixed — use for `DuelResolved` log parsing.
+
+```typescript
+const client = createPublicClient({
+  chain: ronin,
+  transport: http(),
+  batch: { multicall: true }, // batches multiple eth_call into one
+});
+```
 
 ## 13. Reference Map
 

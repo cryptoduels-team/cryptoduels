@@ -342,25 +342,56 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | No `selfdestruct` | Prohibited by Ronin guidelines |
 | No returnbomb | Do not return arbitrary data amounts to callers |
 | Public RPC rate limited | HTTP: 100/s, 140k/day. Use dedicated provider for production |
+| Skynet RPC sunsetting | Migrate to Dwellir/Alchemy/QuickNode/Chainstack — Skynet being deprecated |
+| Saigon historical queries | `eth_getLogs` cannot span pre/post block 45,528,550 in a single call |
 | Contract-creating contracts | May need manual review by Sky Mavis |
 | `deployments/` must be committed | Required for upgrades and Sourcify re-verification |
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
+| VRF address post-L2 hardfork | Monitor docs.roninchain.com/developers/tools/vrf — may change at mainnet L2 hardfork |
 
 ## L2 Migration Prep (OP Stack)
 
 Ronin is migrating to an OP Stack L2. Summary here — deep dive in [references/l2-migration-prep.md](references/l2-migration-prep.md).
 
-**Timeline**: Q1-Q2 2026. Saigon testnet already migrated to Optimism architecture.
+**Timeline**: Q1-Q2 2026. Saigon testnet migrated to OP Stack L2 on **February 5, 2026** at block **45,528,550**.
+
+### Key L2 Architecture
+
+| Component | Detail |
+|-----------|--------|
+| Stack | Optimism OP Stack |
+| DA layer | EigenDA (up to 1M TPS) |
+| ZK proofs | Boundless (fast withdrawals + ZK validity) |
+| Sequencer | Conduit (custom, high-availability) |
+| Gas token | RON (unchanged) |
+| Tokenomics | "Proof of Distribution" — rewards active Contributors (builders), not passive validators |
+
+### Saigon Testnet — Already L2 (CRITICAL)
+
+The Saigon testnet is now an OP Stack L2. This has **immediate developer impact**:
+
+- Blocks 0–45,528,549 = old L1 backend
+- Blocks 45,528,550+ = new L2 backend
+- **`eth_getLogs` cannot span both ranges in a single call** — split historical queries at this block
+- Chain ID remains 202601 (unchanged)
+
+### Skynet RPC Sunsetting
+
+Sky Mavis is **sunsetting Skynet services** as part of the permissionless ecosystem transition. Use a dedicated RPC provider for production:
+
+- Dwellir, Alchemy, QuickNode, Chainstack — all confirmed L2-ready
+- Public RPC: `https://api.roninchain.com/rpc` (100/s, 140k/day — dev only)
 
 ### What changes
 
 | Aspect | Current | Post-migration |
 |--------|---------|----------------|
 | Gas model | EIP-1559 only | EIP-1559 + L1 data fee (EigenDA) |
-| RPC endpoints | May change | Monitor Ronin blog |
-| VRF coordinator | Current addresses | May get new addresses |
-| Rewards model | Current | "Proof of Distribution" |
+| Skynet RPC | Available | **Sunsetting** — migrate to dedicated provider |
+| VRF coordinator | Current addresses | Monitor docs — may get new addresses at hardfork |
+| Rewards model | Passive validators | "Proof of Distribution" — active contributors |
+| Oracle infra | Chainlink | **API3 feeds** (Chainlink ceasing support on Ronin) |
 
 ### What stays the same
 
@@ -374,10 +405,11 @@ Ronin is migrating to an OP Stack L2. Summary here — deep dive in [references/
 | # | Action | Status |
 |---|--------|--------|
 | 1 | No hardcoded gas prices | Use EIP-1559 dynamic + `--gasprice` flag |
-| 2 | VRF coordinator via env var | Already abstracted in deploy scripts |
-| 3 | Monitor Ronin blog | Check for mainnet migration date |
-| 4 | Re-test on Saigon post-migration | Before any mainnet deploy after migration |
-| 5 | Budget for L1 data fees | L2 txs include additional DA cost |
+| 2 | VRF coordinator via env var | Already abstracted in deploy scripts — monitor for new addresses |
+| 3 | No `eth_getLogs` spanning Saigon block 45,528,550 | Split historical queries at this boundary |
+| 4 | Migrate off Skynet RPC | Use Dwellir/Alchemy/QuickNode/Chainstack for production |
+| 5 | Re-test on Saigon post-migration | Saigon is ALREADY L2 — test there before any mainnet deploy |
+| 6 | Budget for L1 data fees | L2 txs include additional EigenDA cost |
 
 ## Anti-Patterns
 
