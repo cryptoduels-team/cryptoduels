@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Tailwind v4 + shadcn/ui Production Stack
 
-Versions: tailwindcss@4.x (tested 4.0.6, 4.1.18, 4.2.1) | Production-tested: WordPress Auditor
+Versions: tailwindcss@4.x (tested 4.0.6, 4.1.18, 4.2.2) | Production-tested: WordPress Auditor
 Bundler: `@tailwindcss/vite` (Vite), `@tailwindcss/postcss` (Next.js), o `@tailwindcss/webpack` (webpack, nuevo en 4.2)
 
 ---
@@ -203,6 +203,8 @@ shadcn/ui depreco `tailwindcss-animate` para v4.
 /* NO usar tailwindcss-animate (solo v3) */
 ```
 
+> **tw-animate-css v2.0.0** — Breaking changes anunciados (sin fecha confirmada). Tendrá migration script. Cambio clave ya activo: usar `animation-duration-*` en vez de `duration-*` para animaciones (aunque `duration-*` sigue funcionando por compatibilidad).
+
 ### 2. Colors Not Working
 
 `bg-primary` no aplica estilos -- falta `@theme inline` mapping.
@@ -319,7 +321,9 @@ body { background-color: var(--background); }
 | `.class-name` eliminada de globals.css | Turbopack strips non-element selectors | Style prop con constante tipada |
 | `@utility` no genera estilos | JIT no escanea componentes page-specific | Style prop o mover clase a componente compartido |
 | Media query custom desaparece | Attribute/class selectors stripped | `<style dangerouslySetInnerHTML>` inline |
-| Recursion depth error (v4.2.x) | `@tailwindcss/postcss` + Turbopack | Pinear 4.0.7 o usar `@tailwindcss/vite` ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)) |
+| Recursion depth error (v4.2.x) | `@tailwindcss/postcss` + Turbopack | Pinear 4.0.7, usar `@tailwindcss/webpack`, o esperar fix ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726) — abierto) |
+| CSS "one revision behind" en hot reload | Path relativo `from` en Turbopack rompe dedup | Actualizar a `@tailwindcss/postcss` latest (fix en PR #17554) |
+| `postcss.config.ts` no reconocido | Turbopack < Next.js 16.2 | Actualizar a Next.js 16.2+ (soportado desde Mar 2026) |
 
 ### 9. Turbopack + Route Groups: Responsive Classes Missing (Dev Only)
 
@@ -376,7 +380,7 @@ Matriz completa con ejemplos: ver [`references/turbopack-tree-shaking.md`](refer
 - **Browser compatibility**: fallbacks mejorados para Safari antiguo (colores, sombras que no renderizaban en v4.0)
 - **Bug conocido**: v4.1.18 lanza `RangeError: Invalid code point` con Turbopack build ([#88443](https://github.com/vercel/next.js/discussions/88443)). Fix: usar 4.2.1 o downgrade a 4.0.7
 
-### v4.2 (Feb 2026)
+### v4.2 (Feb 2026) → v4.2.2 (Mar 2026, latest)
 
 - **`@tailwindcss/webpack`** — plugin nativo para webpack (alternativa a `@tailwindcss/postcss` para Next.js)
 - Nuevas paletas: `mauve`, `olive`, `mist`, `taupe`
@@ -384,7 +388,8 @@ Matriz completa con ejemplos: ver [`references/turbopack-tree-shaking.md`](refer
 - `font-features-*` utility para `font-feature-settings`
 - `aspect-*` permite multiples de `.25`
 - **Deprecaciones**: `start-*` y `end-*` reemplazados por `inset-s-*`/`inset-e-*`
-- **Bug conocido v4.2.x**: `CssSyntaxError: Exceeded maximum recursion depth while resolving tailwindcss/utilities` con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)). Afecta `@tailwindcss/postcss` + Next.js 16. Workaround: pinear a 4.0.7 o usar `@tailwindcss/vite` si aplica
+- v4.2.2 (Mar 18): Soporte Vite 8, fix crash con prototype properties (`row-constructor`), fix canonicalization de `@property`, mejoras de performance del Oxide scanner
+- **Bug conocido v4.2.x**: `CssSyntaxError: Exceeded maximum recursion depth while resolving tailwindcss/utilities` con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)). Afecta `@tailwindcss/postcss` + Next.js 16. **Aun abierto en v4.2.2.** Workaround: pinear a 4.0.7 o usar `@tailwindcss/webpack` directo
 
 ### OKLCH Color Space
 
@@ -461,9 +466,10 @@ Docs oficiales:
 
 - Todos los primitivos ahora tienen atributo `data-slot` para styling
 - HSL colors convertidos a OKLCH (no-breaking)
-- `toast` deprecado en favor de `sonner`
+- `toast` deprecado en favor de `sonner` — **CryptoDuels usa Sileo (`sileo` npm) en su lugar. NO instalar `sonner`.**
 - `forwardRef` removido en componentes (React 19)
 - CLI `shadcn@latest init` puede fallar validando TW si no encuentra config — usar `"tailwind.config": ""` en components.json
+- Estilo por defecto cambiado de `default` a `new-york` en proyectos nuevos
 
 ---
 
@@ -475,5 +481,5 @@ Fix: usar `bg-background` (fondo principal), `bg-card` (surfaces), o `bg-muted` 
 
 ---
 
-Skill v4.2.0 | 2026-03-18 | tailwindcss@4.2.1
-Changelog: v4.2.0 Added v4.1 features (text-shadow, masks, drop-shadow color, overflow-wrap), v4.2 recursion bug #19726, deprecation start-*/end-*, shadcn/ui updates (data-slot, sonner, forwardRef removal), fixed v4.2 date typo | v4.1.0 Actualizado a 4.2.1, @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix movida a references/ | v4.0.0 Error #10: Turbopack CSS tree-shaking | v3.1.0 Next.js/PostCSS | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial
+Skill v4.3.0 | 2026-03-20 | tailwindcss@4.2.2
+Changelog: v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features (text-shadow, masks, drop-shadow color, overflow-wrap), v4.2 recursion bug #19726, deprecation start-*/end-*, shadcn/ui updates (data-slot, sonner, forwardRef removal), fixed v4.2 date typo | v4.1.0 Actualizado a 4.2.1, @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix movida a references/ | v4.0.0 Error #10: Turbopack CSS tree-shaking | v3.1.0 Next.js/PostCSS | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial
