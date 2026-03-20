@@ -88,7 +88,13 @@ cryptoduels/
 - `framer-motion` — Animaciones
 - `tailwind-animations` — +70 transiciones CSS para Tailwind (fade, slide, scroll-triggered)
 - `tailwindcss` — Estilos
-- `shadcn/ui` — Componentes UI
+- `shadcn/ui` — Componentes UI (customizados — NUNCA en estado default genérico)
+- `@phosphor-icons/react` — Iconos (Light weight). PROHIBIDO: Lucide, FontAwesome, Material Icons.
+
+### Tipografía
+- **Títulos/Display**: Outfit
+- **Cuerpo**: Geist Sans
+- **Monospace** (datos, stats, addresses): Geist Mono
 
 ### Next.js 16.2 Features Relevantes
 

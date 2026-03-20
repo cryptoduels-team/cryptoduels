@@ -146,6 +146,9 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - Dominio-first: `duels/`, `games/`, `wallet/`, `lobby/`, `auth/` — cada uno autocontenido.
 - App Router (`app/`) = route groups mínimos que importan de los dominios.
 - Accesibilidad obligatoria: HTML semántico, ARIA roles, focus management.
+- `min-h-[100dvh]` en vez de `h-screen` (fix iOS Safari viewport bug).
+- Icons: `@phosphor-icons/react` (Light). No Lucide, no FontAwesome.
+- shadcn/ui customizado — nunca en estado default genérico.
 
 ### Backend (`apps/worker/`)
 
