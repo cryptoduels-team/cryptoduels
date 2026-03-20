@@ -291,6 +291,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Disenar canonical log lines | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured logging |
 | Configurar wide events | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured logging |
 | Mejorar debugging con logs | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured logging |
+| Designing WebSocket message format | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
+| Adding new message types to the protocol | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
+| Implementing request/response over WebSocket | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
+| Versioning message protocol for compatibility | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
 | Manejar USDC/precision decimal | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
 | Calcular fees/distribuciones | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
 | Formatear/parsear unidades | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
@@ -299,6 +303,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Implementar monitoring produccion | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produccion |
 | Crear alertas/dashboards | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produccion |
 | Integrar Vercel Analytics/Speed Insights | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produccion |
+| Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
+| Implementing custom metrics for the worker | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
+| Setting up alerting thresholds | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
+| Designing observability dashboards | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | Configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, o stress tests |
 | Establecer performance budgets | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, o stress tests |
 | Analizar bundle size | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, o stress tests |
@@ -307,6 +315,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Configurar secret scanning | `secrets-management` | cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning |
 | Implementar Vault/GitHub Secrets | `secrets-management` | cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning |
 | Securizar variables de entorno | `secrets-management` | cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning |
+| Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
+| Setting up WebSocket origin validation | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
+| Implementing per-player rate limiting | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
+| Validating environment variables at startup | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
 | Configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o Session Replay |
 | Capturar errores/exceptions | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o Session Replay |
 | Implementar structured logging Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o Session Replay |
