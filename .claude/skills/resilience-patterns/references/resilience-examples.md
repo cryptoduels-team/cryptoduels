@@ -415,6 +415,53 @@ export async function tryBulkhead<T>(
 
 ---
 
+## startup-sequence.ts
+
+Full ordered startup initialization. See `references/lifecycle-management.md` for the complete implementation including `initializeDeps()`, `markReady()`, and checkpoint replay.
+
+Key pattern summary:
+
+```typescript
+// apps/worker/src/index.ts
+import { initializeDeps, markReady } from './startup/startup-sequence';
+
+async function main(): Promise<void> {
+  await initializeDeps(deps); // steps 1–5: env, redis, rpc, nonce, replay
+  const wsServer = await startWsServer(); // step 6: bind port
+  markReady(); // step 7: health → 200
+  registerShutdownHandlers({ ...deps, wsServer });
+}
+```
+
+Order is critical: never accept WS connections before `markReady()`. Never skip nonce sync — a stale nonce causes all operator txs to fail silently.
+
+---
+
+## health-state-machine.ts
+
+Three-state machine: `starting → ready → draining`. See `references/lifecycle-management.md` for the full implementation.
+
+```typescript
+// State transitions
+// starting → ready    (init complete, markReady() called)
+// ready    → draining (SIGTERM received, shutdown begins)
+// draining → (none)   terminal state
+
+import { setHealthState, getHealthState } from './startup/health-state-machine';
+
+// In shutdown handler — first thing:
+setHealthState('draining'); // → load balancer stops routing immediately
+
+// Health endpoint returns:
+// starting  → 503 { status: 'starting' }
+// ready     → 200 { status: 'ready', checks: { redis: true, rpc: true } }
+// draining  → 503 { status: 'draining' }
+```
+
+Invalid transitions (e.g. `draining → ready`) throw at the call site — programming error, not runtime error.
+
+---
+
 ## Error Classification Helper
 
 Use this to decide retry vs fail-fast in custom code:

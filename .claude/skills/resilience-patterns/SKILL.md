@@ -5,18 +5,21 @@ description: >-
   Circuit breaker for Ronin RPC (cockatiel or manual), bulkhead isolation,
   timeout with AbortController, retry with exponential backoff + jitter,
   RPC failover (multiple endpoints), graceful degradation strategies,
-  health checks (liveness vs readiness), and graceful shutdown (SIGTERM,
-  drain WS connections, finish in-flight duels).
+  health checks (liveness vs readiness), graceful shutdown (SIGTERM,
+  drain WS connections, finish in-flight duels), and worker lifecycle
+  management (startup, initialization, draining).
   Triggers on circuit breaker, resilience, timeout, retry, backoff,
   fallback, failover, graceful shutdown, SIGTERM, health check,
-  liveness, readiness, bulkhead, degrade, AbortController.
-trigger: "cuando se implementa tolerancia a fallos o graceful shutdown"
+  liveness, readiness, bulkhead, degrade, AbortController,
+  startup, initialization, lifecycle, draining, startup order.
+trigger: "cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker"
 scope: backend
 auto_invoke:
   - "Implementing circuit breaker for RPC calls"
   - "Adding timeout and retry logic to external calls"
   - "Setting up graceful shutdown for the worker"
   - "Designing health check endpoints"
+  - "Implementing worker startup initialization sequence"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -25,6 +28,8 @@ metadata:
     - "**/*retry*"
     - "**/*shutdown*"
     - "**/*resilience*"
+    - "**/*startup*"
+    - "**/*lifecycle*"
   priority: 85
 ---
 
@@ -325,7 +330,52 @@ Full implementation: `references/resilience-examples.md` → `graceful-shutdown.
 
 ---
 
-## 9. Health Checks
+## 9. Worker Lifecycle Management
+
+Full detail and code examples: `references/lifecycle-management.md`
+
+### Startup Initialization Order
+
+Dependencies must initialize in strict order. Fail fast on any critical step.
+
+| Step | Action | Failure Behavior |
+|---|---|---|
+| 1 | Load config — validate all required env vars | `process.exit(1)` immediately |
+| 2 | Connect Redis — retry 3×, 1s apart | Fatal if still unreachable |
+| 3 | Connect Ronin RPC — verify with `getBlockNumber()` | Fatal if unreachable |
+| 4 | Sync nonce counter — `getTransactionCount(operator, 'pending')` | Fatal; cannot send txs |
+| 5 | Replay missed events — `getLogs` backfill from last checkpoint block | Log warning on failure, continue |
+| 6 | Start WS server — begin accepting connections | Fatal if port bind fails |
+| 7 | Set health state → `ready` | Health endpoint returns 200 |
+
+Never accept WS connections before step 7. Never skip step 4 — a stale nonce causes all operator txs to fail.
+
+### Health Check State Machine
+
+| State | Trigger | `/health/ready` response | Accepts new WS? |
+|---|---|---|---|
+| `starting` | Process launch | 503 | No |
+| `ready` | All init steps complete | 200 | Yes |
+| `draining` | SIGTERM received | 503 | No |
+
+Transitions: `starting → ready` (init complete) · `ready → draining` (SIGTERM) · no transition back from `draining`.
+
+### Railway `drainingSeconds`
+
+```toml
+# railway.toml
+[deploy]
+drainingSeconds = 30
+healthcheckPath = "/health"
+```
+
+Railway sends `SIGTERM`, then waits `drainingSeconds` before sending `SIGKILL`. The worker uses this window to drain WS connections and finish in-flight duels. After 30s, Railway force-kills the process regardless. Set the drain deadline in shutdown logic to `drainingSeconds - 2s` to ensure a clean `process.exit(0)` before the kill.
+
+Full code: `references/lifecycle-management.md` → `startup-sequence.ts`, `health-state-machine.ts`
+
+---
+
+## 10. Health Checks (Liveness vs Readiness)
 
 Two distinct endpoints. Never conflate them.
 
@@ -361,7 +411,7 @@ Full implementation: `references/resilience-examples.md` → `health-endpoint.ts
 
 ---
 
-## 10. Graceful Degradation
+## 11. Graceful Degradation
 
 What to do when each dependency is unavailable — keep serving what you can.
 
@@ -375,7 +425,7 @@ What to do when each dependency is unavailable — keep serving what you can.
 
 ---
 
-## 11. Composing Policies (cockatiel)
+## 12. Composing Policies (cockatiel)
 
 `wrap()` applies policies outermost-first. Order matters.
 
@@ -403,7 +453,7 @@ const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 
 ---
 
-## 12. Anti-Patterns
+## 13. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |---|---|---|
@@ -422,11 +472,12 @@ const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 
 ---
 
-## 13. Reference Map
+## 14. Reference Map
 
 | Topic | Location |
 |---|---|
 | Full code examples | `references/resilience-examples.md` |
+| Startup sequence + health state machine | `references/lifecycle-management.md` |
 | Operator wallet / nonce queue | `.claude/skills/operator-wallet-management` |
 | On-chain event listener / WS reconnect | `.claude/skills/evm-event-listener` |
 | Railway deploy config | `.claude/skills/railway-general-knowledge` (if available) |
