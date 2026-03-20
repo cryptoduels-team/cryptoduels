@@ -1,0 +1,378 @@
+---
+name: framer-motion-game-animations
+description: >-
+  Framer Motion game animation patterns for CryptoDuels instant games.
+  Coin flip 3D rotation, dice roll spring physics, number counter reveal,
+  orchestrated multi-phase sequences with useAnimate, AnimatePresence
+  phase transitions, VRF async coordination (suspense → result → feedback),
+  winner/loser feedback, performance optimization for mobile.
+  Triggers on animation, Framer Motion, motion, animate, coin flip,
+  dice roll, number reveal, game result, AnimatePresence, useAnimate,
+  onAnimationComplete, spring, variants, exit animation.
+trigger: "cuando se implementan animaciones de juego o transiciones de resultado"
+scope: frontend
+auto_invoke:
+  - "Implementing game animations (coin flip, dice, higher/lower)"
+  - "Coordinating animations with VRF/async results"
+  - "Building winner/loser feedback sequences"
+  - "Optimizing Framer Motion performance on mobile"
+allowed-tools: Read Edit Write Glob Grep Bash
+metadata:
+  filePattern:
+    - "**/games/**"
+    - "**/animations/**"
+    - "**/*Animation*"
+    - "**/*GamePlugin*"
+  priority: 75
+---
+
+# Framer Motion Game Animations
+
+## 1. Animation Stack Decision
+
+| Scenario | Tool | Why |
+|----------|------|-----|
+| Button hover, card entrance, fade in/out | `tailwind-animations` (CSS) | Zero JS, compositor-only, no bundle cost |
+| Lobby transitions, tab switches | `tailwind-animations` or `motion` variants | Simple enough for CSS |
+| Coin flip 3D rotation | `motion` | Requires `rotateY`, `perspective`, `transformStyle` |
+| Dice roll spring physics | `motion` | Spring config + multi-axis requires JS |
+| Number counter (Higher/Lower) | `motion` | `useMotionValue` + `animate` for smooth per-frame |
+| Suspense loop until VRF resolves | `motion` + `useAnimate` | Imperative control (`await`, `cancel`) |
+| Winner/loser feedback sequence | `motion` variants + `useAnimate` | Orchestrated multi-element choreography |
+
+> See `tailwind-v4-shadcn` skill for CSS-only animation patterns. Use Framer Motion only where CSS falls short.
+
+---
+
+## 2. Core APIs Quick Reference
+
+| API | Use Case | Notes |
+|-----|----------|-------|
+| `motion.div` / `m.div` | Animated elements | `m` requires `LazyMotion` wrapper |
+| `variants` | Declarative state → animation | Propagate to children via `initial`/`animate` |
+| `AnimatePresence` | Mount/unmount transitions | Wrap conditionally-rendered elements |
+| `useAnimate` | Imperative sequences | Returns `[scope, animate]`; `await animate(...)` |
+| `useMotionValue` | Per-frame values without re-render | Drive `useTransform`, `useSpring` |
+| `useSpring` | Reactive spring from motion value | Use for trailing/follow effects |
+| `useTransform` | Map one value to another | `useTransform(x, [0,1], ['red','blue'])` |
+| `LazyMotion` | Code-split motion features | `features={domAnimation}` → ~5kb vs ~25kb |
+| `MotionConfig` | Global animation defaults | Wrap app for `reducedMotion`, `transition` defaults |
+| `usePresence` | Custom exit sequencing | Call `safeToRemove()` when exit done |
+
+Package: **`motion`** (current name). Import from `motion/react`. `framer-motion` still works as alias.
+
+```ts
+// Correct import
+import { motion, AnimatePresence, useAnimate } from 'motion/react';
+// LazyMotion variant (mobile-optimized)
+import { LazyMotion, domAnimation, m } from 'motion/react';
+```
+
+---
+
+## 3. 3D Transforms — Coin Flip
+
+Key CSS properties for 3D flip:
+
+```tsx
+// Container: perspective context
+<div style={{ perspective: 800 }}>
+  {/* Card: preserve-3d so front/back stack in 3D space */}
+  <motion.div
+    style={{ transformStyle: 'preserve-3d', position: 'relative' }}
+    animate={{ rotateY: isHeads ? 0 : 180 }}
+    transition={{ duration: 0.6, ease: 'easeInOut' }}
+  >
+    {/* Front face */}
+    <div style={{ backfaceVisibility: 'hidden' }}>Heads</div>
+    {/* Back face: pre-rotated 180° so it shows when card flips */}
+    <div style={{ backfaceVisibility: 'hidden', rotateY: 180, position: 'absolute', inset: 0 }}>Tails</div>
+  </motion.div>
+</div>
+```
+
+> Full suspense loop + result reveal: see `references/game-sequences.md` § CoinFlipAnimation.
+
+---
+
+## 4. Spring Physics — Dice Roll
+
+Spring parameter reference:
+
+| Param | Low value | High value | Default |
+|-------|-----------|------------|---------|
+| `stiffness` | Slow, lazy bounce | Fast, snappy | 100 |
+| `damping` | Oscillates long | Stops quickly | 10 |
+| `mass` | Lighter feel | Heavier feel | 1 |
+| `bounce` | 0 = no bounce | 1 = max bounce | — (alias for damping) |
+| `velocity` | — | — | Initial velocity from prev state |
+
+```tsx
+<motion.div
+  animate={{ rotateX: finalX, rotateY: finalY, rotateZ: finalZ }}
+  transition={{ type: 'spring', stiffness: 80, damping: 12, mass: 1.2 }}
+/>
+```
+
+Dice roll suspense: rapidly cycle rotations until VRF resolves, then animate to final face.
+
+> Full component with pip stagger reveal: `references/game-sequences.md` § DiceRollAnimation.
+
+---
+
+## 5. Number Counter — Higher/Lower
+
+| Approach | Perf | Use When |
+|----------|------|----------|
+| `useMotionValue` + `animate(mv, target)` | Best — no re-renders | Smooth counter, per-frame updates |
+| `useSpring(motionValue)` | Good — reactive spring | Counter that follows another value |
+| Slot-machine (stagger digit swap) | Theatrical | High drama reveal, short number |
+
+```tsx
+const count = useMotionValue(0);
+const rounded = useTransform(count, Math.round);
+
+useEffect(() => {
+  animate(count, targetNumber, { duration: 0.8, ease: 'easeOut' });
+}, [targetNumber]);
+
+// Render: <motion.span>{rounded}</motion.span>
+```
+
+> Full Higher/Lower component with guess submit + color feedback: `references/game-sequences.md` § HigherLowerAnimation.
+
+---
+
+## 6. Orchestration Patterns
+
+### Variant propagation (stagger)
+
+```ts
+const container = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.08, delayChildren: 0.2 }
+  }
+};
+const item = {
+  hidden: { y: 20, opacity: 0 },
+  show: { y: 0, opacity: 1 }
+};
+// Parent animate="show" propagates to all motion children using item variants
+```
+
+### Imperative timeline with `useAnimate`
+
+`animate(selector, keyframes, options)` returns a Promise. `await` chains steps.
+
+| `at` option | Behavior |
+|-------------|----------|
+| `0` | Start at t=0 (default) |
+| `"<"` | Start when previous finishes |
+| `"-0.2"` | Overlap previous by 0.2s |
+| `0.5` | Absolute timestamp |
+
+```ts
+const [scope, animate] = useAnimate();
+
+async function playSequence() {
+  await animate('.coin', { rotateY: 720 }, { duration: 0.8 });
+  await animate('.result', { opacity: 1, scale: [0.8, 1] }, { duration: 0.3 });
+  animate('.prize', { y: [20, 0], opacity: [0, 1] }, { delay: stagger(0.05) });
+}
+```
+
+### `onAnimationComplete` callback
+
+```tsx
+<motion.div animate={controls} onAnimationComplete={() => setPhase('result')} />
+```
+
+---
+
+## 7. VRF Async Coordination
+
+The central pattern for CryptoDuels games:
+
+```
+Mount → Start suspense loop → WS delivers VRF result → Stop loop →
+Land on result → Winner/Loser feedback → Hold 2s → Transition out
+```
+
+```tsx
+const [scope, animate] = useAnimate();
+const suspenseRef = useRef<AnimationPlaybackControls | null>(null);
+const [phase, setPhase] = useState<'suspense' | 'result' | 'feedback'>('suspense');
+
+// Start suspense loop on mount
+useEffect(() => {
+  suspenseRef.current = animate(
+    scope.current,
+    { rotateY: [0, 360] },
+    { duration: 0.4, repeat: Infinity, ease: 'linear' }
+  );
+}, []);
+
+// Called when WS delivers VRF result
+const handleResult = useCallback(async (result: DuelResult) => {
+  // Stop suspense loop
+  suspenseRef.current?.stop();
+  setPhase('result');
+
+  // Animate to final result state
+  await animate(scope.current, { rotateY: result.isHeads ? 0 : 180 }, {
+    type: 'spring', stiffness: 120, damping: 14
+  });
+
+  setPhase('feedback');
+  // Winner/loser feedback runs via variant change
+}, [animate, scope]);
+```
+
+> Full hook: `references/game-sequences.md` § useGameAnimation.
+
+---
+
+## 8. AnimatePresence — Phase Transitions
+
+```tsx
+// mode="wait": exit completes before next child enters
+<AnimatePresence mode="wait">
+  <motion.div
+    key={gamePhase}           // key change triggers exit → enter
+    initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }}
+    exit={{ opacity: 0, y: -20 }}
+    transition={{ duration: 0.25 }}
+  >
+    {gamePhase === 'suspense' && <SuspenseView />}
+    {gamePhase === 'result' && <ResultView />}
+    {gamePhase === 'feedback' && <FeedbackView />}
+  </motion.div>
+</AnimatePresence>
+```
+
+**Custom exit with `usePresence`** — when exit animation needs async control:
+
+```tsx
+const [isPresent, safeToRemove] = usePresence();
+
+useEffect(() => {
+  if (!isPresent) {
+    // Run exit sequence, then signal done
+    playExitSequence().then(safeToRemove);
+  }
+}, [isPresent]);
+```
+
+---
+
+## 9. Performance
+
+### Property cost tiers
+
+| Tier | Properties | Cost |
+|------|-----------|------|
+| Compositor (free) | `transform` (translate, rotate, scale), `opacity` | GPU only, no layout |
+| Paint (medium) | `color`, `background`, `boxShadow`, `borderColor` | Repaint, no layout |
+| Layout (expensive) | `width`, `height`, `padding`, `margin`, `top/left` | Full layout recalc |
+
+**Rules:**
+- Always animate `transform` + `opacity`. Never animate `width`/`height` directly — use `scaleX`/`scaleY`.
+- `useMotionValue` over `useState` for per-frame values — no React re-renders.
+- `LazyMotion` + `m` instead of `motion` on mobile — reduces bundle ~80%.
+- `will-change: transform` only on elements that animate every frame (suspense loop).
+- `MotionConfig reducedMotion="user"` — respects OS accessibility preference.
+
+```tsx
+// App root
+<MotionConfig reducedMotion="user">
+  <LazyMotion features={domAnimation}>
+    <App />
+  </LazyMotion>
+</MotionConfig>
+```
+
+---
+
+## 10. Winner/Loser Feedback
+
+```tsx
+// Winner: scale up + green glow + stagger prize elements
+const winnerVariants = {
+  hidden: { scale: 0.9, opacity: 0 },
+  show: {
+    scale: 1, opacity: 1,
+    boxShadow: '0 0 32px rgba(34,197,94,0.6)',
+    transition: { staggerChildren: 0.06 }
+  }
+};
+
+// Loser: shake + red flash
+const loserVariants = {
+  idle: { x: 0, opacity: 1 },
+  shake: {
+    x: [0, -8, 8, -6, 6, -4, 4, 0],
+    backgroundColor: ['#1a1a2e', '#450a0a', '#1a1a2e'],
+    transition: { duration: 0.5, ease: 'easeInOut' }
+  }
+};
+
+// Usage
+<motion.div
+  variants={phase === 'win' ? winnerVariants : loserVariants}
+  initial="hidden"
+  animate={phase === 'win' ? 'show' : 'shake'}
+/>
+```
+
+---
+
+## 11. Anti-Patterns
+
+| Anti-Pattern | Correct Approach |
+|-------------|-----------------|
+| `animate={{ width: '100%' }}` | `animate={{ scaleX: 1 }}` with `transformOrigin` |
+| `useState` for animated values | `useMotionValue` + `useTransform` |
+| Animating on every render | `useEffect` deps or `useAnimation` controls |
+| `motion.div` everywhere | `m.div` inside `LazyMotion` on mobile |
+| `will-change` on static elements | Only on elements animating every frame |
+| Nesting `AnimatePresence` without keys | Always provide unique `key` on children |
+| `transition` inside `animate` prop | Use `transition` prop at element level |
+| Chaining `setTimeout` for sequences | `await animate(...)` imperative chains |
+| Ignoring `safeToRemove()` | Always call on unmount after custom exit |
+| Re-creating animation controls each render | Stabilize with `useCallback`/`useRef` |
+| Running suspense loop with `setInterval` | `animate(..., { repeat: Infinity })` |
+| `rotateY` without `perspective` on parent | Set `perspective: 800` on container |
+| Missing `backfaceVisibility: 'hidden'` | Both faces need it for clean 3D flip |
+| Skipping `MotionConfig reducedMotion` | Always wrap app root |
+
+---
+
+## 12. Package Note
+
+The library was renamed from `framer-motion` to **`motion`** in v11+.
+
+```ts
+// Current (preferred)
+import { motion, AnimatePresence } from 'motion/react';
+
+// Legacy (still works, same package under the hood)
+import { motion, AnimatePresence } from 'framer-motion';
+```
+
+Check `package.json` — use whichever is installed. Both resolve identically at runtime.
+
+---
+
+## 13. Reference Map
+
+| Resource | Path | When to use |
+|----------|------|-------------|
+| Full game animation components | `references/game-sequences.md` | Copy/adapt CoinFlip, Dice, HigherLower |
+| `useGameAnimation` hook | `references/game-sequences.md` § 4 | Reusable suspense→result→feedback pattern |
+| `GameAnimationProps` interface | `references/game-sequences.md` § 5 | TypeScript types matching SPEC.md §8 |
+| CSS animations (non-game) | `tailwind-v4-shadcn` skill | Buttons, cards, toasts, entrances |
+| Game plugin system | `frontend-web3` skill | How GamePlugin integrates animation |
+| Accessibility + focus | `web-design-guidelines` skill | ARIA, focus management during animations |
