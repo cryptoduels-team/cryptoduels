@@ -205,6 +205,30 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Manejar heartbeat/reconnect | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
 | Suscribir eventos on-chain | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
 | Implementar matchmaking real-time | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
+| Implementing or modifying matchmaking queue logic | `matchmaking-engine` | cuando se implementa o modifica el motor de matchmaking o colas de duelos |
+| Adding or changing duel pairing algorithm | `matchmaking-engine` | cuando se implementa o modifica el motor de matchmaking o colas de duelos |
+| Handling player disconnect/reconnect in queue | `matchmaking-engine` | cuando se implementa o modifica el motor de matchmaking o colas de duelos |
+| Preventing double-match or double-join races | `matchmaking-engine` | cuando se implementa o modifica el motor de matchmaking o colas de duelos |
+| Transitioning from queue state to active duel | `matchmaking-engine` | cuando se implementa o modifica el motor de matchmaking o colas de duelos |
+| Writing or debugging worker tests with Vitest | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
+| Mocking viem clients or contract interactions in tests | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
+| Mocking ws WebSocket server or connections in tests | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
+| Testing heartbeat, queue timeouts, or reconnect with fake timers | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
+| Detecting async leaks or unclosed handles in tests | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
+| Implementing nonce assignment for concurrent operator transactions | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
+| Recovering stuck or gapped transactions on Ronin | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
+| Configuring EIP-1559 gas parameters for operator sends | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
+| Monitoring RON balance and VRF fee reserve | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
+| Implementing worker startup and state recovery after crash or deploy | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
+| Replaying on-chain events from last checkpoint block | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
+| Reconciling Redis queue state with on-chain duel state | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
+| Handling VRF callbacks that arrived while worker was down | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
+| Setting up readiness gates before accepting WebSocket connections | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
+| Implementing graceful shutdown for the worker process | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
+| Handling SIGTERM or SIGINT signal registration | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
+| Draining WebSocket connections before restart | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
+| Flushing operator nonce queue on shutdown | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
+| Configuring Railway deploy drain period | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
 
 ### Scope: frontend
 
@@ -267,6 +291,20 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | QA visual en browser | `qa-visual` | qa-visual, agent-browser, visual QA, smoke test, responsive, a11y |
 | Smoke test responsive/a11y | `qa-visual` | qa-visual, agent-browser, visual QA, smoke test, responsive, a11y |
 | Ejecutar `/qa-visual` manual | `qa-visual` | qa-visual, agent-browser, visual QA, smoke test, responsive, a11y |
+| crear o modificar useWebSocket hook | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS |
+| implementar reconexión automática WebSocket | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS |
+| autenticar WebSocket con SIWE desde frontend | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS |
+| crear WebSocketProvider o contexto WS | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS |
+| implementar cola de mensajes offline | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS |
+| verificar resultado de duelo contra blockchain | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
+| implementar useVerifyDuelResult | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
+| watch DuelResolved event en React | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
+| seed interpretation por game type en frontend | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
+| implementar approve USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
+| deposit flow con ERC-20 approval | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
+| manejar allowance antes de deposit | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
+| approve + deposit en 2 pasos | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
+| revocar aprobación USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
 
 ### Scope: shared
 
