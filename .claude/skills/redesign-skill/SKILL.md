@@ -122,6 +122,7 @@ Check for these problems and fix them:
 
 ### Strategic Omissions (What AI Typically Forgets)
 
+- **INP not considered.** INP (Interaction to Next Paint) replaced FID as a Core Web Vital in March 2024 and is now a Google ranking signal. Threshold: 200ms. Heavy JS on click handlers, complex re-renders, and layout thrashing all hurt INP. Audit event listeners and avoid synchronous work on the main thread during user interactions.
 - **No legal links.** Add privacy policy and terms of service links in the footer.
 - **No "back" navigation.** Dead ends in user flows. Every page needs a way back.
 - **No custom 404 page.** Design a helpful, branded "page not found" experience.
@@ -145,7 +146,7 @@ When upgrading a project, pull from these high-impact techniques to replace gene
 - **Split-screen scroll.** Two halves of the screen sliding in opposite directions.
 
 ### Motion Upgrades
-- **Smooth scroll with inertia.** Decouple scrolling from browser defaults for a heavier, cinematic feel.
+- **Smooth scroll with inertia.** Decouple scrolling from browser defaults for a heavier, cinematic feel. If using Locomotive Scroll, note the major v5 rewrite (2024): it now uses a web component API (`<locomotive-scroll>`) rather than the v4 JS class instantiation (`new LocomotiveScroll(...)`). Check the version before copying examples.
 - **Staggered entry.** Elements cascade in with slight delays, combining Y-axis translation with opacity fade. Never mount everything at once.
 - **Spring physics.** Replace linear easing with spring-based motion for a natural, weighty feel on all interactive elements.
 - **Scroll-driven reveals.** Content entering through expanding masks, wipes, or draw-on SVG paths tied to scroll progress.
