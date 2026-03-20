@@ -14,9 +14,31 @@ auto_invoke:
   - "validar production-ready"
   - "auditar calidad de codigo"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
+cross-references:
+  - skills/qa-visual
+  - skills/ship
 ---
 
 # Enterprise Review — 3 Rondas Automaticas
+
+## Fix-First Classification
+
+Before reporting findings in any round, classify each one:
+
+| AUTO-FIX (apply silently) | ASK (requires human judgment) |
+|---------------------------|-------------------------------|
+| Dead code, unused vars/imports | Security: auth, XSS, reentrancy, fund loss |
+| Stale/misleading comments | Race conditions, concurrency |
+| Magic numbers → named constants | Architecture/design decisions |
+| Missing explicit return types | Large changes (>20 lines) |
+| Barrel imports → direct imports | Remove functionality |
+| `h-screen` → `min-h-[100dvh]` | Change public API |
+| Lucide → Phosphor icons | Business logic changes |
+| Sonner → Sileo refs | Enum completeness (state machines) |
+| `console.log` residual | |
+| N+1 queries obvios | |
+
+**Protocol**: AUTO-FIX items are applied silently during each round. ASK items are collected and reported to the user between rounds. Reference this table in steps that involve finding/fixing issues.
 
 ## Mandato Enterprise
 
@@ -78,6 +100,8 @@ Analizar los archivos tocados en el diff y cargar skills relevantes:
 | **MEDIUM** | Code smell, naming, falta de validacion no-critica | Fix en R2 |
 | **LOW** | Estilo, simplificacion, mejora menor | Fix en R3 |
 
+> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
+
 ### Paso 1.4: Aplicar fixes CRITICAL + HIGH
 
 Para cada fix:
@@ -128,6 +152,8 @@ Para cada fix de R1, verificar:
 
 Misma metodologia que R1: leer, fix root-cause, verificar.
 
+> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
+
 ### Paso 2.4: Gate R2
 
 Mismos gates que R1. Si pasa, commit: `fix(review): R2 hardening — N fixes (M:X new:Y)`
@@ -148,6 +174,8 @@ Foco en: code-simplifier (claridad), type-design-analyzer (tipos finales).
 ### Paso 3.2: Aplicar fixes LOW + simplificaciones
 
 Solo cambios que mejoran legibilidad sin alterar comportamiento.
+
+> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
 
 ### Paso 3.3: Anotar anti-patrones en skills
 
@@ -202,6 +230,69 @@ el estado del PR en 30 segundos.]
 
 [Items que no se pudieron resolver en el review.]
 ```
+
+## Review Dashboard
+
+### Persistence (Engram)
+
+After completing each round, save state to Engram:
+- **Topic key**: `review/{branch-name}/state`
+- **Data**: branch, commit SHA, timestamp, findings by severity, round status
+
+### Pre-Review Check
+
+When starting `enterprise-review` or `ship`:
+1. Query Engram for `review/{branch-name}/state`
+2. If review exists for current HEAD → show "Already reviewed" + dashboard, skip
+3. If review exists but HEAD changed → show "Stale review — N commits since last review"
+4. If no review → proceed normally
+
+### Dashboard Format
+
+After final round, display:
+
+```
++====================================================================+
+|                    REVIEW READINESS DASHBOARD                       |
++====================================================================+
+| Review          | Last Run            | Commit   | Status           |
+|-----------------|---------------------|----------|------------------|
+| Enterprise R1   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
+| Enterprise R2   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
+| Enterprise R3   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
++--------------------------------------------------------------------+
+| VERDICT: {CLEARED/BLOCKED} — {summary}                              |
++====================================================================+
+```
+
+## Cross-Model Adversarial Review (Optional)
+
+### Trigger
+
+Activate when:
+- Flag `--adversarial` is passed
+- OR diff touches `contracts/`, `auth/`, `wallet/` directories
+
+### Process
+
+1. Launch sub-agent with **different model** (if main review used Opus → use Sonnet, and vice versa)
+2. Sub-agent receives clean diff only — NO findings from R1-R3
+3. Focus areas: security, logic errors, edge cases, fund loss potential
+4. Each finding includes a confidence score (0-100%)
+
+### Reconciliation
+
+After cross-model review completes:
+
+| Situation | Label |
+|-----------|-------|
+| Finding only in cross-model | `CROSS-MODEL FINDING` — new perspective |
+| Finding in both reviews | `CONFIRMED (both models)` — high confidence |
+| Contradictory findings | `CONFLICTING` — flag for human review |
+
+### Integration with Fix-First
+
+Cross-model findings follow the same Fix-First Classification table. AUTO-FIX items are applied; ASK items are reported with their confidence scores.
 
 ## Reglas del skill
 

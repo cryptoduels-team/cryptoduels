@@ -107,6 +107,8 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Actualizar skill existente | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
 | Detectar drift de versiones | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
 | Sincronizar best practices | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
+| Ejecutar shipping pipeline completo | `ship` | /ship, shipping pipeline |
+| Invocar `/ship` para release | `ship` | /ship, shipping pipeline |
 
 ### Scope: contracts
 
@@ -262,6 +264,9 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Auditar accesibilidad | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
 | Verificar best practices de diseno | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
 | Revisar compliance web guidelines | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
+| QA visual en browser | `qa-visual` | qa-visual, agent-browser, visual QA, smoke test, responsive, a11y |
+| Smoke test responsive/a11y | `qa-visual` | qa-visual, agent-browser, visual QA, smoke test, responsive, a11y |
+| Ejecutar `/qa-visual` manual | `qa-visual` | qa-visual, agent-browser, visual QA, smoke test, responsive, a11y |
 
 ### Scope: shared
 
