@@ -239,6 +239,9 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Personalizar tema/colores | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
 | Construir con shadcn blocks | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
 | Elegir primitivos Radix vs Base UI | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
+| Showing toast notifications to users | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
+| Displaying duel results or transaction feedback | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
+| Setting up notification system in Next.js | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
 | Inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme inline |
 | Arreglar colores/dark mode | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme inline |
 | Migrar de Tailwind v3 a v4 | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme inline |
