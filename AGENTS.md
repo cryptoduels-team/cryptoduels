@@ -108,6 +108,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
+| Writing invariant or property-based tests | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
+| Testing accounting balance invariants | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
+| Fuzz testing VRF callback edge cases | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
+| Setting up Foundry invariant test suite | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | Revisar seguridad de contratos | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Analizar vulnerabilidades DeFi | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Preparar auditoria | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
