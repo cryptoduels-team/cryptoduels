@@ -1,0 +1,360 @@
+---
+name: dependency-injection-node
+description: >-
+  Dependency injection patterns for CryptoDuels Node.js worker without
+  heavy frameworks. Constructor injection, composition root pattern,
+  factory functions for handlers/services, interface-based contracts,
+  testability (inject mocks without mock libraries), and applying DI
+  to the worker (Redis, viem clients, event bus as injectable deps).
+  Triggers on dependency injection, DI, composition root, constructor
+  injection, factory, testability, mock, interface, inversion of control.
+trigger: "cuando se estructura el worker con dependencias inyectables"
+scope: backend
+auto_invoke:
+  - "Structuring worker services with dependency injection"
+  - "Creating testable services with injected dependencies"
+  - "Setting up the composition root (main entry point)"
+  - "Defining interfaces for external dependencies"
+allowed-tools: Read Edit Write Glob Grep Bash
+metadata:
+  filePattern:
+    - "**/index.ts"
+    - "**/*service*"
+    - "**/*factory*"
+    - "**/types/**"
+  priority: 70
+---
+
+# Dependency Injection — Node.js Worker (No Framework)
+
+## 1. Why DI Without Frameworks
+
+CryptoDuels worker is a focused service: Redis, viem clients, WebSocket, event bus, matchmaking queue, operator sender. That is ~6 root dependencies — not an enterprise app.
+
+Heavy DI containers (InversifyJS, tsyringe, NestJS) require `reflect-metadata`, `experimentalDecorators`, or `emitDecoratorMetadata`. These add ~50 KB, lock you into decorator syntax, and break with non-decorator toolchains (esbuild, swc).
+
+Plain TypeScript constructor injection delivers:
+- Full type safety at compile time
+- Zero extra dependencies
+- Mocks passed as constructor args (no `jest.mock`, no module patching)
+- Readable wiring in one file
+
+**Rule:** If you have fewer than ~15 services, plain DI beats any container.
+
+---
+
+## 2. The Problem Without DI
+
+```typescript
+// BAD — tight coupling
+import { createClient } from "ioredis";
+import { createPublicClient } from "viem";
+
+export class MatchmakingQueue {
+  private redis = createClient(); // ← hardcoded, untestable
+  private publicClient = createPublicClient(...); // ← hardcoded
+}
+```
+
+Consequences:
+- Unit tests require a live Redis and RPC endpoint
+- Changing the Redis client means editing every file that imports it
+- `jest.mock("ioredis")` breaks when the module resolves differently in CI
+
+---
+
+## 3. Core Pattern: Constructor Injection
+
+Define what each dependency looks like (interface), then receive it as a constructor argument.
+
+```typescript
+// types/deps.ts
+export interface IRedisClient {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string, mode?: string, duration?: number): Promise<unknown>;
+  del(key: string): Promise<number>;
+}
+
+// services/matchmaking-queue.ts
+import type { IRedisClient } from "../types/deps.js";
+
+export class MatchmakingQueue {
+  constructor(private readonly redis: IRedisClient) {}
+
+  async enqueue(playerId: string, tier: number): Promise<void> {
+    await this.redis.set(`queue:${tier}:${playerId}`, playerId);
+  }
+}
+```
+
+The class never calls `createClient()`. It receives a client — real in production, fake in tests.
+
+---
+
+## 4. Interfaces as Contracts
+
+Define the minimum surface each dependency exposes. Do not copy the full library type — only what services actually call.
+
+| Dependency | Interface | Concrete |
+|---|---|---|
+| Redis client | `IRedisClient` | `ioredis.Redis` |
+| viem public client | `IPublicClient` | `viem.createPublicClient(...)` |
+| viem wallet client | `IWalletClient` | `viem.createWalletClient(...)` |
+| Event bus | `IEventBus` | `EventEmitter3` |
+| WebSocket server | `IWsServer` | `ws.WebSocketServer` |
+| Logger | `ILogger` | `pino(...)` |
+
+Interface example:
+
+```typescript
+export interface IEventBus {
+  emit(event: string, ...args: unknown[]): boolean;
+  on(event: string, listener: (...args: unknown[]) => void): this;
+  off(event: string, listener: (...args: unknown[]) => void): this;
+}
+```
+
+**Rule:** Interfaces belong in `packages/shared/` if used across packages, or `apps/worker/src/types/deps.ts` if worker-only.
+
+---
+
+## 5. Factory Functions (Functional Style)
+
+For handlers and stateless services, prefer factory functions over classes. This is the pattern used in `event-driven-architecture` handlers.
+
+```typescript
+// types/deps.ts
+export interface MatchmakerDeps {
+  redis: IRedisClient;
+  eventBus: IEventBus;
+  logger: ILogger;
+}
+
+// services/matchmaker.ts
+export function createMatchmaker(deps: MatchmakerDeps) {
+  const { redis, eventBus, logger } = deps;
+
+  async function tryMatch(playerId: string, tier: number): Promise<void> {
+    const opponent = await redis.get(`queue:${tier}`);
+    if (!opponent) {
+      await redis.set(`queue:${tier}`, playerId);
+      return;
+    }
+    await redis.del(`queue:${tier}`);
+    logger.info({ playerId, opponent, tier }, "duel matched");
+    eventBus.emit("duel:matched", { playerId, opponent, tier });
+  }
+
+  return { tryMatch };
+}
+
+export type Matchmaker = ReturnType<typeof createMatchmaker>;
+```
+
+**Rule:** Use factory functions for stateless logic. Use classes when you need lifecycle methods (`start()`, `stop()`) or when implementing an interface that requires `this`.
+
+---
+
+## 6. Composition Root
+
+The composition root is the **single file** where every concrete implementation is instantiated and wired. Everything above it uses interfaces; nothing below it leaks into domain code.
+
+In CryptoDuels: `apps/worker/src/index.ts`
+
+```typescript
+// apps/worker/src/index.ts  ← THE COMPOSITION ROOT
+
+import Redis from "ioredis";
+import { createPublicClient, createWalletClient, http } from "viem";
+import EventEmitter from "eventemitter3";
+import { WebSocketServer } from "ws";
+import pino from "pino";
+import { createMatchmaker } from "./services/matchmaker.js";
+import { createOperatorSender } from "./services/operator-sender.js";
+import { MatchmakingQueue } from "./services/matchmaking-queue.js";
+
+// 1. Build infrastructure
+const logger = pino({ level: process.env.LOG_LEVEL ?? "info" });
+const redis = new Redis(process.env.REDIS_URL!);
+const publicClient = createPublicClient({ transport: http(process.env.RONIN_RPC_URL!) });
+const walletClient = createWalletClient({ transport: http(process.env.RONIN_RPC_URL!) });
+const eventBus = new EventEmitter();
+const wss = new WebSocketServer({ port: Number(process.env.PORT ?? 3001) });
+
+// 2. Wire services — inject deps
+const queue = new MatchmakingQueue(redis);
+const matchmaker = createMatchmaker({ redis, eventBus, logger });
+const operatorSender = createOperatorSender({ walletClient, logger });
+
+// 3. Start
+eventBus.on("duel:matched", operatorSender.handleDuelMatched);
+logger.info("worker started");
+```
+
+**Principle:** Constructors and factories are called ONLY here. Domain modules never call `new Redis()` or `createPublicClient()` directly.
+
+---
+
+## 7. CryptoDuels Dependency Graph
+
+```
+index.ts (composition root)
+├── Redis (ioredis)
+│   ├── MatchmakingQueue
+│   ├── NonceStore
+│   ├── MutexManager
+│   └── SessionCache
+├── PublicClient (viem)
+│   ├── EventListener
+│   └── BalanceQuery
+├── WalletClient (viem)
+│   └── OperatorSender
+├── EventBus (eventemitter3)
+│   ├── Matchmaker
+│   ├── DuelResolver
+│   └── NotificationHandler
+├── WsServer (ws)
+│   └── ConnectionManager
+└── Logger (pino)
+    └── everything
+```
+
+| Service | Deps |
+|---|---|
+| `MatchmakingQueue` | `IRedisClient` |
+| `NonceStore` | `IRedisClient` |
+| `MutexManager` | `IRedisClient` |
+| `Matchmaker` | `IRedisClient`, `IEventBus`, `ILogger` |
+| `OperatorSender` | `IWalletClient`, `ILogger` |
+| `EventListener` | `IPublicClient`, `IEventBus`, `ILogger` |
+| `ConnectionManager` | `IWsServer`, `IEventBus`, `ILogger` |
+| `DuelResolver` | `IPublicClient`, `IEventBus`, `ILogger` |
+
+---
+
+## 8. Testing with DI
+
+No `jest.mock()`. No module patching. Create a minimal object that satisfies the interface.
+
+```typescript
+// __tests__/matchmaker.test.ts
+import { createMatchmaker } from "../services/matchmaker.js";
+import type { IRedisClient, IEventBus, ILogger } from "../types/deps.js";
+
+const makeRedis = (store: Map<string, string> = new Map()): IRedisClient => ({
+  get: async (key) => store.get(key) ?? null,
+  set: async (key, value) => { store.set(key, value); return "OK"; },
+  del: async (key) => { store.delete(key); return 1; },
+});
+
+const makeEventBus = () => {
+  const emitted: Array<{ event: string; args: unknown[] }> = [];
+  const bus: IEventBus = {
+    emit: (event, ...args) => { emitted.push({ event, args }); return true; },
+    on: () => bus,
+    off: () => bus,
+  };
+  return { bus, emitted };
+};
+
+const noopLogger: ILogger = {
+  info: () => {}, warn: () => {}, error: () => {}, debug: () => {},
+};
+
+test("enqueues player when no opponent", async () => {
+  const store = new Map<string, string>();
+  const { bus } = makeEventBus();
+  const matchmaker = createMatchmaker({ redis: makeRedis(store), eventBus: bus, logger: noopLogger });
+
+  await matchmaker.tryMatch("player-a", 1);
+
+  expect(store.get("queue:1")).toBe("player-a");
+});
+
+test("emits duel:matched when opponent exists", async () => {
+  const store = new Map([["queue:1", "player-a"]]);
+  const { bus, emitted } = makeEventBus();
+  const matchmaker = createMatchmaker({ redis: makeRedis(store), eventBus: bus, logger: noopLogger });
+
+  await matchmaker.tryMatch("player-b", 1);
+
+  expect(emitted[0]?.event).toBe("duel:matched");
+  expect(store.has("queue:1")).toBe(false);
+});
+```
+
+**Benefits over `jest.mock`:**
+- Works with any test runner (vitest, node:test, mocha)
+- No import order sensitivity
+- Errors are TypeScript compile errors, not runtime surprises
+- Store state is explicit per test (no global mock contamination)
+
+---
+
+## 9. Deps Object Pattern
+
+Never use more than 3 positional constructor arguments. Use a typed `deps` object instead.
+
+```typescript
+// BAD — positional args, order matters, breaks on refactor
+new OperatorSender(walletClient, publicClient, logger, eventBus, redis);
+
+// GOOD — named deps object, extensible, self-documenting
+export interface OperatorSenderDeps {
+  walletClient: IWalletClient;
+  publicClient: IPublicClient;
+  logger: ILogger;
+  eventBus: IEventBus;
+}
+
+export function createOperatorSender(deps: OperatorSenderDeps) { ... }
+```
+
+Adding a new dep only touches the interface and the composition root — not the callsites.
+
+---
+
+## 10. When NOT to Use DI
+
+| Module type | DI needed? | Reason |
+|---|---|---|
+| Pure functions (`utils/math.ts`) | No | No side effects |
+| Constants / config (`constants.ts`) | No | Static values |
+| Type definitions (`types/*.ts`) | No | Compile-time only |
+| Validators (`zod` schemas) | No | Pure, deterministic |
+| Error classes | No | No external state |
+| `EventEmitter` itself | Yes | Shared stateful bus |
+| Redis client | Yes | External I/O |
+| viem clients | Yes | External I/O |
+| Logger | Yes — usually singleton | Cross-cutting concern |
+
+---
+
+## 11. Anti-Patterns
+
+| Anti-pattern | Why it's wrong |
+|---|---|
+| DI container for 5 services | Overhead for no benefit — manual wiring is 20 lines |
+| Service locator (`Container.get(...)` in domain code) | Hidden dependencies, untestable in isolation |
+| `new Redis()` inside a service method | Bypasses injection, creates new connection per call |
+| Global singletons (`export const redis = new Redis()`) | Impossible to swap in tests, order-of-import races |
+| `jest.mock("ioredis")` instead of injecting | Fragile, runner-specific, breaks with ESM |
+| Passing `null` for unused deps in tests | Use minimal interface implementations instead |
+| Interface for every single utility | Only model things that have side effects or swap points |
+| Injecting the DI container itself into services | Container becomes a service locator — defeats the purpose |
+| Constructors with 8+ positional args | Always use a deps object for 3+ deps |
+| Mixing composition root logic into domain files | `index.ts` does wiring; domain files receive wired deps |
+
+---
+
+## 12. Reference Map
+
+| Skill | Relation |
+|---|---|
+| `event-driven-architecture` | Handler factory pattern — same `createHandler(deps)` shape |
+| `clean-architecture` | Dependency inversion principle, domain vs. infrastructure layers |
+| `testing-patterns` | Unit test structure, fake implementations, test isolation |
+| `resilience-patterns` | Retry/circuit-breaker wrappers implement the same interface |
+| `concurrency-patterns` | Mutex and nonce queue are injectable services |
+
+Full code examples in `references/di-examples.md`.
