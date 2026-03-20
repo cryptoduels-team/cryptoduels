@@ -96,6 +96,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Despues de crear o modificar una skill | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
 | Regenerar tablas auto-invoke en AGENTS.md | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
 | Sincronizar skills entre agentes | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
+| Setting up a subgraph for Ronin contracts | `subgraph-indexing` | cuando se implementa indexación de eventos o leaderboards |
+| Building leaderboards or duel history features | `subgraph-indexing` | cuando se implementa indexación de eventos o leaderboards |
+| Writing GraphQL queries for indexed data | `subgraph-indexing` | cuando se implementa indexación de eventos o leaderboards |
+| Deploying subgraph to The Graph Studio | `subgraph-indexing` | cuando se implementa indexación de eventos o leaderboards |
 | Setting up or modifying turbo.json | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
 | Configuring workspace dependencies | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
 | Running selective builds with --filter | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
@@ -112,6 +116,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Testing accounting balance invariants | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | Fuzz testing VRF callback edge cases | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | Setting up Foundry invariant test suite | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
+| Preparing contracts for external security audit | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
+| Writing NatSpec documentation for audit | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
+| Running pre-audit automated security checks | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
+| Selecting audit firm and defining scope | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
 | Revisar seguridad de contratos | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Analizar vulnerabilidades DeFi | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Preparar auditoria | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
@@ -196,10 +204,16 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Troubleshoot cambios de v16 | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
 | Configurar proxy.ts (ex middleware) | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
 | Usar Turbopack en dev/build | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
+| Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
+| Configuring web app manifest | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
+| Optimizing touch interactions for mobile gaming | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | Integrating Ronin Waypoint keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
 | Configuring Gas Sponsoring for Waypoint users | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
 | Setting up fiat on-ramp deposit flow | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
 | Validating Waypoint JWT tokens on backend | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
+| Displaying player addresses in lobby or duel screens | `rns-integration` | cuando se muestra un address de jugador en la UI |
+| Resolving .ron names from addresses | `rns-integration` | cuando se muestra un address de jugador en la UI |
+| Formatting wallet addresses for display | `rns-integration` | cuando se muestra un address de jugador en la UI |
 | Instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
 | Personalizar tema/colores | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
 | Construir con shadcn blocks | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
