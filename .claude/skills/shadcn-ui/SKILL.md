@@ -330,6 +330,12 @@ import {
 - Primitives: Radix UI or Base UI (choose during `init`)
 - `new-york` style uses unified `radix-ui` package (Feb 2026)
 
+### Deprecaciones (Tailwind v4 / CLI v4)
+- **`toast` component → `sonner`**: `npx shadcn@latest add toast` ahora imprime advertencia. shadcn recomienda `sonner`, pero **CryptoDuels usa Sileo** (`sileo` npm) para toasts — ver skill `sileo-toast-notifications`. NO instalar `sonner`.
+- **`default` style deprecado**: nuevos proyectos usan `new-york` por defecto. `default` sigue funcionando para proyectos existentes.
+- **`forwardRef` removidos**: en componentes Tailwind v4, `forwardRef` fue eliminado y los tipos ajustados.
+- **`data-slot` attribute**: todos los primitivos tienen ahora un atributo `data-slot` para targeting CSS selectivo (ej: `[data-slot="button"]`). Útil en `globals.css` para estilos globales sin clases dinámicas.
+
 ## Anti-patron: Radix Accordion hydration mismatch (React 19)
 
 Radix Accordion → Collapsible usa `useLayoutEffect` para medir `getBoundingClientRect()` y setear `--radix-collapsible-content-height/width` via `style`. En SSR `useLayoutEffect` es no-op → server emite style minificado (`prop:value`), browser normaliza con espacios (`prop: value`) → React 19 detecta attribute mismatch.
@@ -339,6 +345,8 @@ Radix Accordion → Collapsible usa `useLayoutEffect` para medir `getBoundingCli
 **Fix enterprise**: renderizar el Accordion client-only via `next/dynamic({ ssr: false })` en un wrapper `'use client'`. FAQ/accordions son below-the-fold → zero impacto SEO. Patron usado por Vercel, Linear, Stripe.
 
 **Alternativa CSS-only**: mover animaciones y estados visuales a selectores CSS `[data-slot][data-state]` en `globals.css` en vez de clases Tailwind dinamicas — reduce superficie de diffs de className.
+
+> **Nota:** Todos los primitivos shadcn/ui (CLI v4+) emiten `data-slot="<nombre>"` (ej: `data-slot="dialog-content"`). Usarlo en CSS global es el patron recomendado para overrides de estilo sin tocar el componente.
 
 ## Validation and Quality
 
@@ -468,3 +476,24 @@ Soporte first-class para layouts RTL (arabe, hebreo, persa). El CLI transforma c
 ### Visual Styles
 
 Nuevos estilos visuales ademas de `default` y `new-york`: Vega, Nova, Maia, Lyra, Mira.
+
+### MCP Server (Aug 2025)
+
+shadcn/ui publica un MCP server oficial. Permite a agentes de IA instalar componentes, leer docs y gestionar el registry directamente desde el chat sin salir al terminal.
+
+### Ecosistema de Registries Comunitarios
+
+El directorio oficial en `ui.shadcn.com/docs/directory` lista registries verificados:
+
+- **Motion Primitives** — 150+ componentes animados con React + Framer Motion
+- **Kibo UI** — componentes compuestos y accesibles para shadcn
+- **Eldora UI** — componentes con Tailwind CSS y Framer Motion
+
+Instalar desde un registry de terceros:
+```bash
+npx shadcn@latest add https://motion-primitives.com/r/animated-background.json
+```
+
+### Dark Mode en Next.js
+
+Usar `next-themes`: envolver root layout con `<ThemeProvider attribute="class">`. Los componentes shadcn adaptan colores via CSS variables al cambiar la clase `.dark` en `<html>`. Recomendado `suppressHydrationWarning` en `<html>`.

@@ -49,6 +49,7 @@ Archivo vivo. Cuando se introduce una nueva restricción ("nunca X", "siempre Y"
 ### Componentes shadcn/ui
 - NUNCA usar en estado default genérico. Customizar radii, colors, shadows al proyecto.
 - Preferir composición de primitivos Radix sobre componentes pre-hechos cuando sea más limpio.
+- **Toasts**: usamos **Sileo** (`sileo` npm), NO sonner. Ver skill `sileo-toast-notifications`. No instalar `sonner` aunque shadcn lo recomiende.
 
 ### Imágenes y Placeholders
 - PROHIBIDO: Unsplash links (se rompen). Usar `https://picsum.photos/seed/{name}/W/H`.
