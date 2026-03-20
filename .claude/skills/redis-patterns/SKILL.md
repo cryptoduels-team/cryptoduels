@@ -1,0 +1,378 @@
+---
+name: redis-patterns
+description: >-
+  Redis data structure patterns for CryptoDuels worker. Unified Redis
+  reference — data structures (strings, hashes, sets, sorted sets, streams),
+  pub/sub for multi-instance workers, sorted sets for leaderboards,
+  pipelining and batch operations, connection management with ioredis,
+  key naming conventions, TTL strategies, memory management, and
+  cross-reference map to Redis usage in other skills.
+  Triggers on Redis, ioredis, sorted set, pub/sub, pipeline, ZADD,
+  ZRANGE, leaderboard, streams, hash, key naming, memory, eviction.
+trigger: "cuando se trabaja con Redis como data store del worker"
+scope: backend
+auto_invoke:
+  - "Working with Redis data structures"
+  - "Building leaderboards with sorted sets"
+  - "Implementing pub/sub for multi-instance workers"
+  - "Optimizing Redis operations with pipelining"
+allowed-tools: Read Edit Write Glob Grep Bash
+metadata:
+  filePattern:
+    - "**/*redis*"
+    - "**/*leaderboard*"
+    - "**/*ranking*"
+    - "**/*pubsub*"
+  priority: 75
+---
+
+# Redis Patterns — CryptoDuels Worker
+
+## 1. Redis as the Worker's Only Data Store
+
+Redis (via ioredis) is the **sole** persistent store for the worker process. There is no PostgreSQL, no SQLite. Everything lives in Redis:
+
+| Domain | Data stored | Redis type | Skill owner |
+|--------|-------------|------------|-------------|
+| Concurrency | Player mutex locks | String (SET NX EX) | `concurrency-patterns` |
+| Auth | SIWE nonces | String (SET EX) | `siwe-authentication` |
+| Cache | RPC responses, contract reads | String / Hash | `caching-strategies` |
+| Rate limiting | Request counters per IP/player | String (INCR + EXPIRE) | `redis-rate-limiting` |
+| Matchmaking queue | Players waiting per tier | Set | **this skill** |
+| Saga state | Duel lifecycle steps | Hash | `saga-orchestration` |
+| Event checkpoints | Last processed block number | String | `evm-event-listener` |
+| Leaderboard | Win counts, earnings per player | Sorted Set | **this skill** |
+| Pub/Sub | Cross-instance duel events | Pub/Sub channels | **this skill** |
+| Sessions | Authenticated player state | Hash (with TTL) | **this skill** |
+
+**This skill owns**: sorted sets, pub/sub, session hashes, pipelining, connection setup, key naming, memory management. Everything else cross-references the skill that owns it.
+
+---
+
+## 2. Data Structure Decision Tree
+
+| Use case | Redis type | Command set |
+|----------|------------|-------------|
+| Single scalar (nonce, block number, flag) | String | GET / SET EX / INCR |
+| Object with named fields (session, saga state) | Hash | HGET / HSET / HMSET / HGETALL |
+| Unique unordered collection (matchmaking tier) | Set | SADD / SREM / SMEMBERS / SRANDMEMBER |
+| Ranked collection (leaderboard) | Sorted Set | ZADD / ZINCRBY / ZREVRANGE / ZREVRANK |
+| Append-only durable queue | Stream | XADD / XREADGROUP / XACK |
+| Cross-process broadcast | Pub/Sub | PUBLISH / SUBSCRIBE |
+| Temporary queue (FIFO/LIFO) | List | LPUSH / RPOP / BRPOP |
+
+**Default rule**: reach for Hash when modeling an entity with fields (not a separate key per field).
+
+---
+
+## 3. Key Naming Convention
+
+Pattern: `cryptoduels:{scope}:{identifier}[:{sub}]`
+
+- Separator: colon `:`
+- Case: lowercase
+- No spaces, no binary characters
+- Identifier is an Ethereum address (lowercase, with `0x` prefix) when per-player
+
+### Unified Key Registry (ALL keys across all skills)
+
+| Key | Type | TTL | Owner skill |
+|-----|------|-----|-------------|
+| `cryptoduels:lock:player:{address}` | String | 30 s | `concurrency-patterns` |
+| `cryptoduels:nonce:{address}` | String | 10 min | `siwe-authentication` |
+| `cryptoduels:session:{address}` | Hash | 24 h | **redis-patterns** |
+| `cryptoduels:cache:block:{blockNumber}` | String | 60 s | `caching-strategies` |
+| `cryptoduels:cache:balance:{address}` | String | 5 s | `caching-strategies` |
+| `cryptoduels:ratelimit:{ip}:{window}` | String | window TTL | `redis-rate-limiting` |
+| `cryptoduels:queue:tier:{tierId}` | Set | none | **redis-patterns** |
+| `cryptoduels:saga:{duelId}` | Hash | 1 h after resolve | `saga-orchestration` |
+| `cryptoduels:checkpoint:block` | String | none (permanent) | `evm-event-listener` |
+| `cryptoduels:leaderboard:wins` | Sorted Set | none (permanent) | **redis-patterns** |
+| `cryptoduels:leaderboard:earned` | Sorted Set | none (permanent) | **redis-patterns** |
+
+`keyPrefix` option in ioredis can automatically prepend `cryptoduels:` — see `references/redis-examples.md`.
+
+---
+
+## 4. Sorted Sets for Leaderboards
+
+Sorted Sets maintain members ordered by a floating-point score. O(log N) writes, O(log N + K) reads.
+
+### Commands
+
+```typescript
+// Add a win for a player
+await redis.zincrby("cryptoduels:leaderboard:wins", 1, address)
+
+// Add earnings (in USDC base units — BigInt as string)
+await redis.zincrby("cryptoduels:leaderboard:earned", Number(prizeAmount), address)
+
+// Top 10 players by wins (descending)
+const top10 = await redis.zrevrange("cryptoduels:leaderboard:wins", 0, 9, "WITHSCORES")
+
+// Player's rank (0-based, rank 0 = first place)
+const rank = await redis.zrevrank("cryptoduels:leaderboard:wins", address)
+// null if player not in set
+
+// Player's score
+const wins = await redis.zscore("cryptoduels:leaderboard:wins", address)
+```
+
+### Multiple leaderboards
+
+| Key | Score | Meaning |
+|-----|-------|---------|
+| `cryptoduels:leaderboard:wins` | win count | All-time wins |
+| `cryptoduels:leaderboard:earned` | USDC prize amount (as number) | All-time earnings |
+
+Win rate requires combining two sorted sets — compute in application layer, not Redis.
+
+**Score storage note**: USDC uses 6 decimals. Store as integer (e.g., `1000000` = 1 USDC). JavaScript numbers handle up to 2^53 safely for USDC amounts at CryptoDuels scale.
+
+Full example: `references/redis-examples.md` → `leaderboard.ts`
+
+---
+
+## 5. Pub/Sub for Multi-Instance Workers
+
+When Railway scales the worker to 2+ replicas, a duel resolved on instance A must notify players connected to instance B. Redis Pub/Sub is the message bus.
+
+### Critical constraint
+
+A subscriber connection **cannot** execute regular commands. Always use two separate ioredis clients:
+
+```typescript
+const redis = new Redis(config)       // commands + publish
+const redisSub = new Redis(config)    // subscribe only
+```
+
+### Channels
+
+| Channel | Published by | Payload |
+|---------|-------------|---------|
+| `duel:resolved` | Worker (after VRF callback) | `{ duelId, winner, loser, prizeAmount }` |
+| `player:connected` | Worker (on WS auth) | `{ address, instanceId }` |
+| `matchmaking:paired` | Worker (on match found) | `{ duelId, player1, player2, tier }` |
+
+### Pattern
+
+```typescript
+// Publish (uses regular redis client)
+await redis.publish("duel:resolved", JSON.stringify({
+  duelId,
+  winner,
+  loser,
+  prizeAmount: prizeAmount.toString(),
+}))
+
+// Subscribe (uses dedicated sub client — entered subscriber mode)
+redisSub.subscribe("duel:resolved", "matchmaking:paired")
+redisSub.on("message", (channel, message) => {
+  const payload = JSON.parse(message)
+  // broadcast to local WS clients connected to THIS instance
+})
+```
+
+**Self-message handling**: include `instanceId` in payload and discard if `payload.instanceId === process.env.INSTANCE_ID`.
+
+Full example: `references/redis-examples.md` → `pubsub.ts`
+
+---
+
+## 6. Pipelining
+
+Pipeline batches multiple commands into one TCP round trip — no atomicity guarantee, but dramatically fewer network calls.
+
+```typescript
+// Manual pipeline — explicit control
+const results = await redis
+  .pipeline()
+  .hgetall(`cryptoduels:session:${addr1}`)
+  .hgetall(`cryptoduels:session:${addr2}`)
+  .zscore("cryptoduels:leaderboard:wins", addr1)
+  .zscore("cryptoduels:leaderboard:wins", addr2)
+  .exec()
+// results: [[err, val], [err, val], ...]
+```
+
+**`enableAutoPipelining: true`** — zero code change, ioredis automatically batches all commands issued within the same event loop tick. ~35–50% throughput gain.
+
+```typescript
+const redis = new Redis({ ...config, enableAutoPipelining: true })
+// All awaited commands in the same tick are auto-batched
+```
+
+| Approach | Code change | Gain | Use when |
+|----------|-------------|------|----------|
+| `enableAutoPipelining` | None (config only) | 35–50% | Always-on default |
+| Manual `pipeline()` | Explicit | 50–300% | Startup bulk loads, batch balance checks |
+
+**Batch size limit**: send ≤10k commands per pipeline to avoid server-side memory pressure.
+
+Full examples: `references/redis-examples.md` → `pipeline-examples.ts`
+
+---
+
+## 7. Transactions (MULTI/EXEC)
+
+MULTI/EXEC executes a block of commands **atomically** — all or nothing. Different from pipeline (pipeline doesn't guarantee atomicity).
+
+```typescript
+// Atomically update saga state + set TTL
+const result = await redis
+  .multi()
+  .hset(`cryptoduels:saga:${duelId}`, "status", "RESOLVED", "resolvedAt", Date.now())
+  .expire(`cryptoduels:saga:${duelId}`, 3600)
+  .exec()
+// result: [[null, 2], [null, 1]]
+```
+
+**WATCH for optimistic locking** (check-and-set pattern):
+
+```typescript
+const watchedRedis = redis.duplicate()
+await watchedRedis.watch(`cryptoduels:saga:${duelId}`)
+const sagaStatus = await watchedRedis.hget(`cryptoduels:saga:${duelId}`, "status")
+if (sagaStatus !== "PENDING") { await watchedRedis.unwatch(); return }
+const result = await watchedRedis.multi().hset(...).exec()
+// result === null if key changed between WATCH and EXEC (retry)
+```
+
+Use MULTI/EXEC when: updating two related keys that must stay consistent. For single-key atomicity (lock acquisition), `SET NX EX` is sufficient — see `concurrency-patterns`.
+
+---
+
+## 8. Streams (Advanced — Post-MVP)
+
+Redis Streams provide durable, ordered message queues with consumer groups. Each message is acknowledged explicitly; unacknowledged messages can be reclaimed.
+
+| Feature | Set (current matchmaking) | Stream |
+|---------|--------------------------|--------|
+| Durability | None (lost on crash) | Persistent |
+| Consumer groups | No | Yes (parallel consumers) |
+| Acknowledgement | No | XACK required |
+| Complexity | Low | Medium |
+
+**CryptoDuels v1 verdict**: the matchmaking queue is a simple Set (`SADD`/`SRANDMEMBER`). Streams are relevant if durability is needed (e.g., surviving worker restarts with in-flight matches). Defer to post-MVP.
+
+Key commands if adopted: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XPENDING`, `XAUTOCLAIM`.
+
+---
+
+## 9. Connection Management (ioredis)
+
+```typescript
+import Redis from "ioredis"
+
+const baseConfig = {
+  host: process.env.REDIS_HOST ?? "127.0.0.1",
+  port: Number(process.env.REDIS_PORT ?? 6379),
+  password: process.env.REDIS_PASSWORD,
+  enableReadyCheck: true,
+  maxRetriesPerRequest: 3,
+  enableAutoPipelining: true,
+  retryStrategy(times: number) {
+    if (times > 10) return null        // stop retrying after 10 attempts
+    return Math.min(times * 100, 2000) // exponential backoff, cap at 2s
+  },
+}
+
+export const redis = new Redis(baseConfig)
+export const redisSub = new Redis({ ...baseConfig, enableAutoPipelining: false })
+// Sub client: disable auto-pipelining — subscriber mode doesn't batch
+```
+
+**Two clients always**: `redis` for all commands + publish, `redisSub` for subscribe only. Subscriber mode blocks all non-subscription commands on that connection.
+
+**`enableReadyCheck: true`** — waits for Redis `READY` before resolving; prevents commands hitting a loading replica.
+
+Full setup with error handling: `references/redis-examples.md` → `redis-client.ts`
+
+---
+
+## 10. Memory Management
+
+**Rule: every key must have a TTL** — except permanent data (leaderboards, event checkpoints).
+
+| Key category | TTL rationale |
+|-------------|---------------|
+| Nonces | 10 min — SIWE window |
+| Sessions | 24 h — re-auth daily |
+| Sagas | 1 h after resolve — audit window |
+| Cache entries | 5–60 s — data freshness |
+| Rate limit counters | Window duration |
+| Locks | 30 s — max op duration |
+| Leaderboards | **No TTL** — permanent, append-only |
+| Event checkpoints | **No TTL** — permanent, updated not expired |
+
+### Eviction policy
+
+```
+maxmemory-policy allkeys-lru
+```
+
+`allkeys-lru` evicts the least-recently-used key across the entire keyspace when memory is full. Correct for CryptoDuels because:
+- Permanent keys (leaderboards, checkpoints) are accessed regularly → LRU keeps them alive
+- Stale cache entries get evicted naturally
+- Explicit TTLs handle the rest
+
+**Monitor**: `MEMORY USAGE cryptoduels:leaderboard:wins` — sorted sets grow with player count. At 10k players ≈ 500 KB, well within limits.
+
+**NEVER use `KEYS *` in production** — it blocks Redis on the full keyspace. Use `SCAN` with a cursor instead.
+
+---
+
+## 11. Cross-Reference Map
+
+| Redis usage | Detail in skill |
+|-------------|----------------|
+| Mutex locks (player, operator nonce queue) | `concurrency-patterns` |
+| Cache (balance, RPC, contract reads) | `caching-strategies` |
+| Rate limiting (IP, player, endpoint) | `redis-rate-limiting` (or `nextjs-rate-limiting-protection` for frontend) |
+| SIWE nonce storage | `siwe-authentication` |
+| Duel saga state machine | `saga-orchestration` |
+| On-chain event checkpoints | `evm-event-listener` |
+| Leaderboard sorted sets | **this skill** §4 |
+| Multi-instance pub/sub | **this skill** §5 |
+| Pipelining / transactions | **this skill** §6–7 |
+| Connection setup | **this skill** §9 |
+| Memory / eviction | **this skill** §10 |
+| Key naming registry | **this skill** §3 |
+
+---
+
+## 12. Anti-Patterns
+
+| Anti-Pattern | Problem | Fix |
+|-------------|---------|-----|
+| One ioredis client for pub/sub + commands | Subscriber mode blocks all commands | Use two separate clients |
+| `KEYS *` in production | Blocks Redis event loop; O(N) scan | Use `SCAN` with cursor |
+| Storing BigInt score in sorted set as string | ioredis sends as string, Redis parses as float — may lose precision for huge values | Store as number; USDC amounts fit in float64 up to ~9 × 10^15 units |
+| No TTL on transient keys | Memory grows unbounded | EXPIRE on every non-permanent key |
+| Storing per-field data as separate string keys | N keys × overhead vs 1 hash | Use HSET for objects |
+| Pipeline > 10k commands | Server queues all replies in memory | Break into 10k-command batches |
+| Relying on Pub/Sub for durable delivery | Pub/Sub messages are fire-and-forget; missed if subscriber is down | Use Streams for durability |
+| `maxRetriesPerRequest: null` | Commands retry forever, masking connectivity issues | Set to 3; let callers handle errors |
+| Sharing `redisSub` for both subscribe and publish | After subscribe(), only sub-management commands work | Use `redis` for publish() |
+| Using `ZADD` with `NX` flag for score increment | NX skips update if member exists | Use `ZINCRBY` for incremental updates |
+| Hardcoding key strings across files | Typos, inconsistency, hard to rename | Use typed key registry — `key-registry.ts` |
+| No error handler on ioredis instance | Unhandled 'error' events crash Node.js | Always attach `.on('error', ...)` |
+
+---
+
+## 13. Reference Files
+
+| File | Contents |
+|------|----------|
+| `references/redis-examples.md` | Full TypeScript: client setup, leaderboard, pub/sub, key registry, pipeline examples |
+
+### Related skills
+
+| Skill | Path |
+|-------|------|
+| `concurrency-patterns` | `.claude/skills/concurrency-patterns` |
+| `caching-strategies` | `.claude/skills/caching-strategies` |
+| `siwe-authentication` | `.claude/skills/siwe-authentication` |
+| `evm-event-listener` | `.claude/skills/evm-event-listener` |
+| `resilience-patterns` | `.claude/skills/resilience-patterns` |
+| `ws-protocol` | `.claude/skills/ws-protocol` (when available) |
