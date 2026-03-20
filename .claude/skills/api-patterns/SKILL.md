@@ -111,6 +111,18 @@ export async function GET(req: Request) {
 | Idempotency | `idempotency-patterns` |
 | Security audit | `audit-security` |
 
+## CryptoDuels Cross-References
+
+| Necesidad | Skill |
+|-----------|-------|
+| Validar inputs de API (Zod, esquemas) | `data-validation-patterns` |
+| Resiliencia en llamadas a RPC/external APIs | `resilience-patterns` |
+| Concurrencia en handlers (mutex, nonce queue) | `concurrency-patterns` |
+| Autenticacion SIWE en endpoints REST y WS | `siwe-authentication` |
+| Transacciones operator (nonce, retries) | `operator-wallet-management` |
+| Formato de mensajes WebSocket | `message-protocol-design` |
+| Rate limiting en rutas Next.js | `nextjs-rate-limiting-protection` |
+
 ---
 
 ## Decision Checklist

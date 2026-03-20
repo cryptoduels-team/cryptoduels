@@ -77,36 +77,17 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 
 ## Vercel Environment Variables (proyecto actual)
 
-### Scopes
-
-Vercel soporta 3 scopes de env vars:
-- **Production**: solo en deploy a produccion
-- **Preview**: en deploys de PR/branch
-- **Development**: para `vercel dev` local
-
-Configurar via Vercel Dashboard > Project > Settings > Environment Variables.
-
 ### Variables del proyecto
 
 ```bash
 # Production env vars configuradas en Vercel Dashboard:
-# Cada proyecto define sus propias variables segun stack.
-# Ejemplo generico:
-API_SECRET=<secret-aleatorio>          # openssl rand -base64 32
-NEXT_PUBLIC_APP_URL=https://cryptoduels.com
+# (ver CLAUDE.md para la lista completa de variables)
+NEXT_PUBLIC_WS_URL=wss://ws.cryptoduels.gg
+NEXT_PUBLIC_CHAIN_ID=2020
+NEXT_PUBLIC_USDC_ADDRESS=0x0b7007c13325c48911f73a2dad5fa5dcbf808adc
+NEXT_PUBLIC_VAULT_ADDRESS=<vault-address>
+SENTRY_DSN=<sentry-dsn>
 ```
-
-### Prefijo `NEXT_PUBLIC_`
-
-- Variables con `NEXT_PUBLIC_` se exponen al **client-side** (bundle JS)
-- NUNCA usar `NEXT_PUBLIC_` para secrets (API keys privadas, DB URLs, tokens)
-- Solo para valores publicos: analytics ID, public API URL, feature flags publicos
-
-### Archivos `.env`
-
-- `.env.local` — secrets locales de desarrollo. **Nunca commitear** (debe estar en `.gitignore`)
-- `.env.example` — template con nombres de variables sin valores reales. Commitear como documentacion
-- `vercel env pull` — sincroniza env vars del proyecto a `.env.local` para desarrollo local
 
 ## GitHub Secrets (CI/CD)
 
@@ -209,5 +190,16 @@ secret-scan:
       with:
         extra_args: --only-verified
 ```
+
+## Related Skills
+
+| Necesidad | Skill |
+|---|---|
+| CI/CD workflows que consumen secrets | `github-actions-templates` |
+| OWASP A04 — Cryptographic failures, secret leaks | `vulnerability-scanner` |
+| Operator private key — gestión segura en worker | `operator-wallet-management` |
+| SIWE session tokens — generación y rotación | `siwe-authentication` |
+| Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
+| Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
 > Verificado: 2026-03-18 — Fuentes: vercel.com/changelog (token formats + secret scanning), strongdm.com (JIT secrets trend 2026)

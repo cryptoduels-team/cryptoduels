@@ -363,3 +363,14 @@ const data = await retry(() => fetch(url).then(r => r.json()), 3);
 - **NO `return null` en catch generico de SIWE verify** — Si la verificacion SIWE retorna `null` ante errores de infra (RPC caido, nonce mismatch), el usuario ve "firma invalida" cuando el problema es la infra. SIEMPRE distinguir errores de auth de errores de infraestructura.
 
 > Verificado: Mar 2026 — Adaptado a CryptoDuels (contratos Solidity custom errors + backend WebSocket)
+
+## CryptoDuels Cross-References
+
+| Necesidad | Skill |
+|-----------|-------|
+| Circuit breaker, retry con backoff, timeouts | `resilience-patterns` |
+| Validacion de inputs antes de propagar errores | `data-validation-patterns` |
+| Autenticacion SIWE — distinguir auth vs infra errors | `siwe-authentication` |
+| Concurrencia — errores en mutex y nonce queue | `concurrency-patterns` |
+| Logging estructurado de errores (wide events) | `logging-best-practices` |
+| Errores en eventos on-chain (VRF, contract reverts) | `on-chain-event-listener` |

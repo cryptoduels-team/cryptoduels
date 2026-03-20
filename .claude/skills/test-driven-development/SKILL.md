@@ -379,3 +379,14 @@ Otherwise → not TDD
 ```
 
 No exceptions without your human partner's permission.
+
+## Cross-References
+
+| Skill | Relacion | Cuando leer |
+|-------|----------|-------------|
+| `testing-patterns` | AAA pattern, mocking strategies, test pyramid | Estructurar tests TDD |
+| `solidity-testing` | TDD con Hardhat+Chai para contratos Solidity | Bugs en contratos |
+| `contract-invariant-testing` | Property-based TDD para invariantes del vault | Tests de contratos criticos |
+| `e2e-testing-patterns` | TDD de flujos completos connect→deposit→duel | Features de plataforma completa |
+| `systematic-debugging` | Root cause antes de escribir el test de regresion | Al corregir un bug |
+| `verification-before-completion` | Verificar que todos los tests pasan antes de cerrar | Pre-commit/PR |

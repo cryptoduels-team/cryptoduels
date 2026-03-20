@@ -277,3 +277,14 @@ Si se necesita deploy manual (ej: organization sin Vercel Pro):
     VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
     VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 ```
+
+## Related Skills
+
+| Necesidad | Skill |
+|---|---|
+| Gestión de secrets en CI (GitHub Secrets, Vercel) | `secrets-management` |
+| Estrategias de deploy (canary, rollback, preview) | `deployment-strategies` |
+| Performance tests en CI (k6, Lighthouse CI) | `performance-load-testing` |
+| Vulnerability scanning en CI (TruffleHog, OWASP) | `vulnerability-scanner` |
+| Monorepo Turborepo — turbo run en CI | `turborepo-monorepo` |
+| Deploy de contratos (Hardhat test en CI) | `deploy-ronin`, `solidity-testing` |

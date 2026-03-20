@@ -291,7 +291,12 @@ export async function GET() {
 
 | Necesidad | Skill |
 |---|---|
-| Logs estructurados | `logging-best-practices` |
-| Performance testing | `performance-load-testing` |
-| Deploy seguro | `deployment-strategies` |
-| System design | `system-design-fundamentals` |
+| Logs estructurados (canonical log lines, wide events) | `logging-best-practices` |
+| Performance testing (k6, Lighthouse CI) | `performance-load-testing` |
+| Core Web Vitals — diagnóstico profundo | `core-web-vitals` |
+| Deploy seguro con rollback | `deployment-strategies` |
+| SLI/SLO framework detallado | `observability-sli-slo` |
+| Error handling y fail-fast patterns | `error-handling-patterns` |
+| Autenticación SIWE — errores de sesión a monitorear | `siwe-authentication` |
+| Operator wallet — monitorear nonce queue y txs | `operator-wallet-management` |
+| On-chain events — monitorear VRF callbacks | `on-chain-event-listener` |

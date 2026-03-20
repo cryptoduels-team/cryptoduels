@@ -145,3 +145,13 @@ From 24 failure memories:
 Run the command. Read the output. THEN claim the result.
 
 This is non-negotiable.
+
+## Cross-References
+
+| Skill | Relacion | Cuando leer |
+|-------|----------|-------------|
+| `test-driven-development` | Red-green-refactor — la verificacion es el paso final del ciclo | Verificar ciclo TDD completo |
+| `testing-patterns` | Suite completa de tests unitarios/integracion a correr | Verificar cobertura antes de PR |
+| `solidity-testing` | Comandos de verificacion para contratos Hardhat | Pre-deploy verificacion |
+| `e2e-testing-patterns` | Flujos E2E para verificar funcionalidad end-to-end | Antes de release |
+| `systematic-debugging` | Si la verificacion falla, volver a investigar root cause | Cuando un test no pasa |

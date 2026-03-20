@@ -93,8 +93,9 @@ import Image from 'next/image'
 
 ```tsx
 // next/font — zero layout shift, self-hosted
-import { Inter } from 'next/font/google'
-const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' })
+// CryptoDuels: Outfit (headings), Geist Sans (body), Geist Mono (code/data)
+import { Outfit } from 'next/font/google'
+const outfit = Outfit({ subsets: ['latin'], display: 'swap', variable: '--font-outfit' })
 ```
 
 - `display: 'swap'` — texto visible inmediato, font swap al cargar (LCP)
@@ -418,9 +419,17 @@ npm run dev // Dev server no representa produccion
 
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
-| Skill `github-actions-templates` | Workflows CI/CD | Integrar k6/Lighthouse en pipeline |
-| Skill `monitoring-observability` | Sentry + Speed Insights | Monitoreo continuo post-deploy |
-| Skill `sql-optimization-patterns` | EXPLAIN + indices | Optimizar queries lentas detectadas por k6 |
 | `references/k6-test-examples.md` | Scripts k6 completos | Implementar load tests (average, spike, breakpoint) |
+
+## Related Skills
+
+| Necesidad | Skill |
+|---|---|
+| CI/CD para correr k6 y Lighthouse en cada PR | `github-actions-templates` |
+| Monitoreo continuo post-deploy (Sentry, Speed Insights) | `monitoring-observability` |
+| Resilencia bajo carga (circuit breaker, retry, timeout) | `resilience-patterns` |
+| Caching para reducir latencia detectada por k6 | `caching-strategies` |
+| Concurrencia en worker bajo carga (mutex, queue) | `concurrency-patterns` |
+| Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
 
 Verificado: 2026-03-18

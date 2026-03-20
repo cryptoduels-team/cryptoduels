@@ -261,3 +261,13 @@ if (failed) {
 - `api-patterns` — Patrones REST, WebSocket handlers
 - `error-handling-patterns` — Contract errors, circuit breaker, retry
 - `state-machine-patterns` — DuelStatus transitions
+
+## CryptoDuels Cross-References
+
+| Necesidad | Skill |
+|-----------|-------|
+| Mutex y atomic operations para nonce queue | `concurrency-patterns` |
+| Retry con backoff en tx failures | `resilience-patterns` |
+| Redis TTL, SET NX, cache invalidation | `caching-strategies` |
+| Nonce queue del operator wallet | `operator-wallet-management` |
+| Deduplicar VRF callbacks via on-chain events | `on-chain-event-listener` |

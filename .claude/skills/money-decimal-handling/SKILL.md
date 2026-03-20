@@ -288,3 +288,12 @@ const ops = totalFee - ron - treasury  // Garantiza sum == totalFee
 |---------|-------------|-------------|
 | `references/rounding-strategies.md` | Comparativa de modos de redondeo con ejemplos numericos | Decidir estrategia de redondeo para fees |
 | `docs/ECONOMY.md` | Tiers, fees, distribucion completa | Implementar economia del juego |
+
+## CryptoDuels Cross-References
+
+| Necesidad | Skill |
+|-----------|-------|
+| Validar inputs USDC del usuario (Zod schemas) | `data-validation-patterns` |
+| Serializar BigInt en API responses y WS messages | `api-patterns` |
+| Manejo de errores en calculos de fees y precision | `error-handling-patterns` |
+| Cachear tiers y fee configs en Redis | `caching-strategies` |
