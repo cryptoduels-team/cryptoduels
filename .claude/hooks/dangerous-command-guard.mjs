@@ -48,8 +48,30 @@ try {
 
 const command = data?.tool_input?.command || '';
 
+/**
+ * Strip heredoc blocks and commit message bodies from a command string
+ * so that dangerous-looking text inside data/messages does not trigger
+ * false positives.
+ *
+ * Strips:
+ *   - $(cat <<'EOF' ... EOF\n) blocks (and variants: <<EOF, <<'HEREDOC', etc.)
+ *   - The quoted message body after `git commit -m`
+ */
+function stripSafeContent(cmd) {
+  // Remove heredoc blocks: $(cat <<'EOF' ... EOF\n)
+  let stripped = cmd.replace(/\$\(cat\s+<<'?\w+'?\n[\s\S]*?\n\w+\n?\s*\)/g, '""');
+
+  // Remove content after git commit -m (the message itself is data, not a command)
+  stripped = stripped.replace(/(git\s+commit\s+-m\s+)"[^"]*"/g, '$1""');
+  stripped = stripped.replace(/(git\s+commit\s+-m\s+)'[^']*'/g, "$1''");
+
+  return stripped;
+}
+
+const commandToCheck = stripSafeContent(command);
+
 for (const { pattern, reason } of DANGEROUS_PATTERNS) {
-  if (pattern.test(command)) {
+  if (pattern.test(commandToCheck)) {
     console.log(JSON.stringify({
       decision: 'block',
       reason: `DANGEROUS COMMAND GUARD: ${reason}\nCommand: ${command.substring(0, 100)}`
