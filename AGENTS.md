@@ -168,16 +168,15 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Implementing domain events with side effects | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
 | Separating commands from queries (CQRS) | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
 | Reconstructing state from on-chain events | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
+| Subscribing to contract events on Ronin | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Implementing event listener with reconnection | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Processing DuelCreated/DuelResolved events | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Recovering missed events after worker restart | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
-| Subscribing to contract events on Ronin | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Implementing operator transaction sending | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Managing nonces for concurrent transactions | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Handling stuck or failed transactions | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Monitoring operator wallet balance | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Rotating operator keys | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
-| Implementing worker startup initialization sequence | `resilience-patterns` | cuando se implementan patrones de resilencia, retries, circuit breakers, o recuperacion de errores |
 | Working with Redis data structures | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
 | Building leaderboards with sorted sets | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
 | Implementing pub/sub for multi-instance workers | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
@@ -186,14 +185,19 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Choosing rate limiting algorithm for WebSocket messages | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
 | Writing Redis Lua scripts for atomic rate checks | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
 | Configuring message-type-specific rate limits | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
+| Implementing circuit breaker for RPC calls | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Adding timeout and retry logic to external calls | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Setting up graceful shutdown for the worker | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Designing health check endpoints | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Implementing worker startup initialization sequence | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
 | Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Handling VRF timeout with compensation | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Designing rollback for failed transactions | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Persisting saga state for crash recovery | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
-| Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
-| Setting up WebSocket authentication | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
-| Managing nonces and session tokens | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
-| Validating Ronin Waypoint JWT tokens | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
+| Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
+| Setting up WebSocket authentication | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
+| Managing nonces and session tokens | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
+| Validating Ronin Waypoint JWT tokens | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
 | Configurar servidor WebSocket | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
 | Implementar auth SIWE | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
 | Manejar heartbeat/reconnect | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
