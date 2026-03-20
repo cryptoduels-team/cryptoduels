@@ -20,7 +20,7 @@ Este archivo proporciona contexto a Claude Code para trabajar con el código de 
 - **Wallet:** `@sky-mavis/tanto-widget` (Wagmi v2 + viem)
 - **Backend:** Node.js worker, `ws` (NO Socket.IO), auth SIWE (EIP-4361)
 - **Hosting:** Vercel (frontend), Railway (backend worker)
-- **Testing:** Hardhat + Chai/Mocha — **Testnet:** Saigon (202601)
+- **Testing:** Hardhat + Chai/Mocha (contratos), Vitest 4.1+ (worker) — **Testnet:** Saigon (202601)
 - **Monorepo:** Turborepo
 
 ## Modelo por Tarea
@@ -53,6 +53,11 @@ cd apps/web && npm run build
 # Backend
 cd apps/worker && npm run dev
 cd apps/worker && npm run build
+
+# Worker tests
+cd apps/worker && npx vitest
+cd apps/worker && npx vitest run          # CI mode (no watch)
+cd apps/worker && npx vitest --reporter=agent  # Reduced output for AI
 
 # Monorepo (raíz)
 npx turbo run build
@@ -160,6 +165,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - Graceful shutdown: `drainingSeconds = 30` para conexiones activas.
 - Upload validation: verificar por content signature (magic bytes), NEVER por extensión de archivo.
 - Log critico obligatorio para: deposits, withdrawals, duel creation/resolution, operator tx, fee collection. Formato structured (JSON) con `action`, `playerId`, `amount`, `txHash`, `timestamp`.
+- Tests con Vitest 4.1+ (`vitest --pool=forks`). Alternativas evaluadas: Jest (más lento), Mocha (sin ESM nativo limpio). Pendiente validar: compatibilidad viem BigInt assertions + ws mocking + fake timers para heartbeat.
 
 ### Shared (`packages/shared/`)
 

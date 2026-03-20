@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Read stdin
+let input = '';
+process.stdin.setEncoding('utf8');
+for await (const chunk of process.stdin) {
+  input += chunk;
+}
+
+let data;
+try {
+  data = JSON.parse(input);
+} catch {
+  console.log(JSON.stringify({}));
+  process.exit(0);
+}
+
+const command = data.tool_input?.command || '';
+
+// Test/build command patterns
+const TEST_PATTERNS = [
+  /npx\s+hardhat\s+test/,
+  /vitest/,
+  /npm\s+(run\s+)?test/,
+  /npm\s+run\s+build/,
+  /npx\s+turbo\s+run\s+(test|build)/,
+];
+
+const isTestCommand = TEST_PATTERNS.some(p => p.test(command));
+
+if (!isTestCommand) {
+  console.log(JSON.stringify({}));
+  process.exit(0);
+}
+
+// Capture evidence
+const evidence = {
+  command: command.substring(0, 200),
+  exit_code: data.tool_output?.exit_code ?? -1,
+  passed: (data.tool_output?.exit_code ?? -1) === 0,
+  timestamp: new Date().toISOString(),
+  output_snippet: (data.tool_output?.stdout || '').substring(0, 500),
+};
+
+// Persist to .claude/evidence.json relative to cwd
+const evidencePath = join(process.cwd(), '.claude', 'evidence.json');
+const dir = dirname(evidencePath);
+if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+
+let entries = [];
+if (existsSync(evidencePath)) {
+  try {
+    entries = JSON.parse(readFileSync(evidencePath, 'utf8'));
+  } catch {
+    entries = [];
+  }
+}
+
+// Keep last 50 entries
+entries.push(evidence);
+if (entries.length > 50) entries = entries.slice(-50);
+
+writeFileSync(evidencePath, JSON.stringify(entries, null, 2));
+
+const status = evidence.passed ? 'PASS' : 'FAIL';
+console.log(JSON.stringify({
+  additionalContext: `Evidence Guard: ${command.substring(0, 80)} → ${status} (recorded at ${evidence.timestamp})`,
+}));

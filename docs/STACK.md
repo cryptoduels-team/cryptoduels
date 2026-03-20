@@ -18,7 +18,8 @@
 | **WebSockets** | ws (Node.js) | Comunicación tiempo real |
 | **Hosting Frontend** | Vercel | Deploy y CDN |
 | **Hosting Backend** | Railway o Fly.io | Worker persistente |
-| **Testing** | Hardhat + Chai/Mocha | Tests de contratos |
+| **Testing (contratos)** | Hardhat + Chai/Mocha | Tests de contratos |
+| **Testing (worker)** | Vitest 4.1+ | Tests unitarios del backend worker |
 | **Testnet** | Ronin Saigon (202601) | Desarrollo y QA |
 | **Verificación** | Ronin Sourcify | Verificar contratos |
 | **Monorepo** | Turborepo | Orquestación de builds |
@@ -113,6 +114,7 @@ cryptoduels/
 - `ws` — WebSocket server
 - `viem` — Interacción con contratos (enviar tx)
 - `dotenv` — Variables de entorno
+- `vitest` 4.1+ — Testing (`--pool=forks`). Elegido sobre Jest (más lento) y Mocha (sin ESM nativo limpio). Pendiente validar: BigInt assertions de viem, ws mocking, fake timers para heartbeat.
 
 ### Shared
 - `typescript` — Tipos compartidos entre frontend, backend y contratos

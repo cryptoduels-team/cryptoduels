@@ -45,6 +45,7 @@ lerna-debug.log*
 
 # Claude Code / AI Tooling
 .claude/settings.local.json
+.claude/evidence.json
 .superpowers/
 .playwright-mcp/
 
