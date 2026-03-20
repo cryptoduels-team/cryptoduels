@@ -109,6 +109,39 @@ Source code dependencies must point only **INWARD**, toward higher-level policie
 ### 2. Screaming Architecture
 Your architecture should tell readers what the system *does*: `create-duel`, `resolve-duel`, not `controllers`, `models`.
 
+**CryptoDuels uses Screaming Architecture throughout.** Folders are named by business domain, never by technical layer:
+
+```
+# WRONG — technical layers (forbidden in CryptoDuels)
+apps/worker/src/
+├── controllers/
+├── services/
+├── models/
+└── adapters/
+
+# CORRECT — business domains (actual project structure)
+apps/worker/src/
+├── matchmaking/      # domain: pair players
+├── duels/            # domain: duel lifecycle
+├── operator/         # domain: operator wallet
+├── events/           # domain: on-chain event bridge
+├── auth/             # domain: SIWE
+└── ws/               # domain: WebSocket server
+
+apps/web/src/
+├── duels/            # domain: duel lifecycle UI
+├── games/            # domain: game plugins (CoinFlip, Dice, HigherLower)
+├── wallet/           # domain: deposit/withdraw flows
+├── lobby/            # domain: matchmaking UI
+└── auth/             # domain: SIWE auth
+```
+
+Rules:
+- Each domain folder is self-contained (its own `components/`, `hooks/`, `types.ts`)
+- `shared/` only for truly cross-domain utilities
+- `app/` (Next.js App Router) holds route groups that import from domains — it is NOT a domain itself
+- Tests live alongside domain code (`duels/__tests__/` or `duels/hooks/useDuelStatus.test.ts`)
+
 ### 3. Humble Object
 Separate logic that is hard to test (blockchain, WebSocket) from logic that is easy to test (game resolution, fee calculation).
 
@@ -226,39 +259,61 @@ export const GameResolver = {
 
 ## Directory Structure
 
+The actual CryptoDuels project layout (Screaming Architecture — domain-first, not layer-first):
+
 ```
 contracts/                          # On-chain (Solidity)
-├── src/
+├── contracts/
 │   ├── CryptoDuelsVault.sol       # Escrow, VRF, fees (UUPS)
 │   └── GameResolver.sol           # Pure: seed → winner
 ├── test/
-│   └── CryptoDuelsVault.test.ts
 └── deploy/
 
-apps/worker/                        # Backend (Node.js)
-├── src/
-│   ├── handlers/                  # Driving adapters (WS handlers)
-│   ├── services/                  # Application services
-│   ├── domain/                    # Domain models (pure logic)
-│   │   ├── game-resolver.ts
-│   │   └── fee-calculator.ts
-│   ├── adapters/                  # Driven adapters
-│   │   ├── ronin-vault.ts         # viem contract interactions
-│   │   └── redis-matchmaker.ts
-│   └── ports/                     # Interfaces
-│       ├── vault-contract.ts
-│       └── matchmaker.ts
+apps/worker/src/                    # Backend (Node.js) — domain folders
+├── matchmaking/                   # DOMAIN: pair players
+│   ├── queue.ts                   # In-memory queue per game+tier
+│   ├── matcher.ts                 # Match algorithm
+│   └── types.ts
+├── duels/                         # DOMAIN: duel lifecycle
+│   ├── creator.ts                 # Send createDuel to contract
+│   ├── resolver.ts                # Listen DuelResolved
+│   ├── canceller.ts               # Cancel expired duels
+│   └── state.ts                   # DuelStateMachine
+├── operator/                      # DOMAIN: operator wallet
+│   ├── signer.ts                  # Nonce queue + signing
+│   ├── gas.ts                     # EIP-1559 estimation
+│   └── retry.ts                   # Tx retry logic
+├── events/                        # DOMAIN: on-chain event bridge
+│   ├── listener.ts                # Subscribe to Vault events
+│   ├── processor.ts               # DuelResolved → domain events
+│   └── recovery.ts                # Rebuild state on startup
+├── auth/                          # DOMAIN: SIWE verification
+│   └── siwe.ts
+└── ws/                            # DOMAIN: WebSocket server
+    ├── server.ts                  # ws + heartbeat
+    ├── handlers.ts                # Message routing
+    └── sessions.ts                # Player session map
 
-apps/web/                           # Frontend (Next.js)
-├── src/app/                       # App Router pages
-├── src/components/                # UI components
-└── src/hooks/                     # Wallet, contract hooks
+apps/web/src/                       # Frontend (Next.js) — domain folders
+├── app/                           # Route groups ONLY (minimal)
+│   ├── (lobby)/
+│   ├── (games)/
+│   └── (wallet)/
+├── duels/                         # DOMAIN: duel lifecycle UI
+├── games/                         # DOMAIN: game plugins
+│   ├── coin-flip/
+│   ├── dice/
+│   ├── higher-lower/
+│   └── registry.ts                # Plugin registry (Open/Closed)
+├── wallet/                        # DOMAIN: deposit/withdraw
+├── lobby/                         # DOMAIN: matchmaking UI
+├── auth/                          # DOMAIN: SIWE
+└── shared/                        # Truly cross-domain utilities only
 
-packages/shared/                    # Shared between apps
-├── src/
-│   ├── types.ts                   # Duel, GameType, DuelStatus
-│   ├── duel-status.ts             # Transition map
-│   └── constants.ts               # Addresses, ABIs
+packages/shared/                    # Types + constants cross-app
+├── types/                         # Duel, GameType, TierConfig, DuelStatus
+├── constants/                     # Addresses, chainIds, tiers
+└── validation/                    # Zod schemas
 ```
 
 ## Anti-Patterns (FORBIDDEN)
@@ -301,4 +356,14 @@ class DuelService {
 ## References
 
 - **[references/hexagonal-architecture.md](references/hexagonal-architecture.md)** — Ports & adapters detallado, layer structure, testing strategy
-- **[examples/nextjs-clean-architecture.md](examples/nextjs-clean-architecture.md)** — Complete example (needs CryptoDuels adaptation)
+- **[examples/nextjs-clean-architecture.md](examples/nextjs-clean-architecture.md)** — Complete example with DI wiring, use cases, and WebSocket adapter
+
+## Related Skills
+
+| Skill | Relationship |
+|-------|-------------|
+| `dependency-injection-node` | DI without frameworks — constructor injection and composition root. Directly implements the Dependency Inversion principle used here. Worker's `index.ts` is the composition root that wires all port implementations. |
+| `event-driven-architecture` | Internal event bus, domain events (`duel:resolved`, `matchmaking:paired`), CQRS lite, and event sourcing lite for startup recovery. Handlers implement SRP — one side effect per handler. |
+| `state-machine-patterns` | `DuelStateMachine` is the canonical domain model for state transitions — pure logic, no infrastructure. |
+| `resilience-patterns` | Retry and circuit-breaker wrappers implement the same port interfaces — transparent to domain code. |
+| `testing-patterns` | Unit tests for pure domain models (no mocks), integration tests mock port interfaces via DI. |

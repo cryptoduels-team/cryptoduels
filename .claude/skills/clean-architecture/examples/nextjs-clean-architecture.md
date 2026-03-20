@@ -23,32 +23,63 @@ packages/shared/
 │   └── errors/
 │       └── index.ts                   # DomainError hierarchy
 
-apps/worker/
-├── services/
-│   └── duel.service.ts                # Application service (use cases)
-├── adapters/
-│   ├── ronin/
-│   │   ├── RoninVaultAdapter.ts       # IVaultContract driven adapter
-│   │   └── RoninVRFAdapter.ts         # IVRFProvider driven adapter
-│   ├── redis/
-│   │   └── RedisMatchmaker.ts         # IMatchmaker driven adapter
-│   └── container.ts                   # DI container
-└── ws/
-    └── handlers/
-        └── duel.handler.ts            # WebSocket driving adapter
+apps/worker/src/                        # Screaming Architecture — domain folders
+├── index.ts                           # Composition root (DI wiring)
+├── matchmaking/                       # DOMAIN: pair players
+│   ├── queue.ts
+│   ├── matcher.ts
+│   └── types.ts
+├── duels/                             # DOMAIN: duel lifecycle
+│   ├── creator.ts                     # Sends createDuel tx
+│   ├── resolver.ts                    # Listens DuelResolved
+│   ├── canceller.ts
+│   └── state.ts                       # DuelStateMachine (pure domain)
+├── operator/                          # DOMAIN: operator wallet
+│   ├── signer.ts                      # Nonce queue + signing
+│   ├── gas.ts
+│   └── retry.ts
+├── events/                            # DOMAIN: blockchain event bridge
+│   ├── listener.ts                    # viem subscription
+│   ├── processor.ts                   # raw log → domain event
+│   └── recovery.ts                    # Startup state rebuild
+├── auth/                              # DOMAIN: SIWE
+│   └── siwe.ts
+└── ws/                                # DOMAIN: WebSocket server
+    ├── server.ts
+    ├── handlers.ts
+    └── sessions.ts
 
-apps/web/
-├── app/
-│   ├── api/
-│   │   └── auth/                      # SIWE auth endpoints
-│   └── (lobby)/
-│       └── page.tsx                   # Lobby UI
-├── lib/
-│   ├── validations/
-│   │   └── duel.ts                    # Zod schemas
-│   └── api-response.ts               # Response envelope
-└── types/dtos/
-    └── duel.dto.ts                    # DTO interfaces
+apps/web/src/
+├── app/                               # Route groups ONLY — minimal wiring
+│   ├── (lobby)/
+│   │   └── page.tsx                   # Imports from lobby/ domain
+│   ├── (games)/
+│   ├── (wallet)/
+│   └── layout.tsx
+├── duels/                             # DOMAIN: duel lifecycle UI
+│   ├── components/                    # DuelCard, DuelResult, DuelHistory
+│   ├── hooks/                         # useDuelStatus, useDuelHistory
+│   └── types.ts
+├── games/                             # DOMAIN: game plugins (OCP extension)
+│   ├── coin-flip/
+│   ├── dice/
+│   ├── higher-lower/
+│   └── registry.ts
+├── wallet/                            # DOMAIN: deposit/withdraw flows
+│   ├── deposit/
+│   ├── withdraw/
+│   └── hooks/                         # useBalance, useDeposit, useWithdraw
+├── lobby/                             # DOMAIN: matchmaking UI
+│   ├── queue/
+│   ├── tier-select/
+│   └── hooks/                         # useQueue, useMatchmaking
+├── auth/                              # DOMAIN: SIWE authentication
+│   ├── siwe/
+│   └── hooks/                         # useAuth, useSession
+└── shared/                            # Cross-domain utilities ONLY
+    ├── ui/                            # shadcn wrappers
+    ├── hooks/                         # useWebSocket, useOnChainEvent
+    └── lib/                           # cn(), formatUSDC(), constants
 ```
 
 ## Domain Layer

@@ -126,51 +126,72 @@ export class RoninVaultAdapter implements IVaultContract {
 
 ## Directory Mapping
 
-```
-packages/shared/
-├── domain/                         # Domain layer (pure TypeScript)
-│   ├── models/
-│   │   ├── GameResolver.ts         # seed → winner (pure logic)
-│   │   ├── DuelStateMachine.ts     # Status transitions
-│   │   └── FeeCalculator.ts        # Fee calculation logic
-│   ├── ports/                      # Port definitions
-│   │   ├── IVaultContract.ts       # Blockchain output port
-│   │   ├── IMatchmaker.ts          # Matchmaking output port
-│   │   ├── IVRFProvider.ts         # VRF output port
-│   │   └── index.ts                # Barrel re-exports
-│   ├── entities/
-│   │   ├── Duel.ts
-│   │   ├── Player.ts
-│   │   └── TierConfig.ts
-│   └── errors/
-│       └── index.ts                # DomainError, NotFoundError, etc.
+CryptoDuels uses **Screaming Architecture** — domain folders, not layer folders. The hexagonal layers (ports/adapters/domain) exist conceptually within each domain folder, not as top-level directories.
 
-apps/worker/
-├── services/                       # Application layer (use cases)
-│   ├── duel.service.ts
-│   ├── matchmaking.service.ts
-│   └── vrf.service.ts
-├── adapters/                       # Driven adapters
-│   ├── ronin/
-│   │   ├── RoninVaultAdapter.ts    # IVaultContract implementation
-│   │   └── RoninVRFAdapter.ts      # IVRFProvider implementation
-│   ├── redis/
-│   │   └── RedisMatchmaker.ts      # IMatchmaker implementation
-│   └── container.ts                # DI container (wiring)
-└── ws/                             # Driving adapters
-    ├── handlers/
-    │   ├── duel.handler.ts
-    │   └── matchmaking.handler.ts
-    └── server.ts
-
-apps/web/
-├── app/                            # Next.js driving adapters
-│   ├── api/
-│   │   └── auth/                   # SIWE auth endpoints
-│   └── (lobby)/                    # UI pages
-└── lib/
-    └── api-response.ts             # Response envelope helpers
 ```
+packages/shared/                    # Cross-app domain types (pure TypeScript)
+├── types/                          # Duel, GameType, TierConfig, DuelStatus
+├── constants/                      # Addresses, chainIds, tiers
+└── validation/                     # Zod schemas (cross-app)
+
+apps/worker/src/                    # Screaming Architecture — domain folders
+├── index.ts                        # Composition root (DI wiring — see dependency-injection-node)
+│
+├── matchmaking/                    # DOMAIN: pair players
+│   ├── queue.ts                    # In-memory queue per game+tier (port implementation)
+│   ├── matcher.ts                  # Match algorithm (domain logic)
+│   └── types.ts                    # IMatchmaker port + types
+│
+├── duels/                          # DOMAIN: duel lifecycle
+│   ├── creator.ts                  # Driving adapter: sends createDuel tx via operator
+│   ├── resolver.ts                 # Driven adapter: listens DuelResolved on-chain
+│   ├── canceller.ts                # Cancels expired duels
+│   └── state.ts                    # DuelStateMachine (pure domain model)
+│
+├── operator/                       # DOMAIN: operator wallet
+│   ├── signer.ts                   # Nonce queue + EIP-1559 signing (infrastructure)
+│   ├── gas.ts                      # Gas estimation (infrastructure)
+│   └── retry.ts                    # Tx retry (resilience adapter)
+│
+├── events/                         # DOMAIN: blockchain event bridge
+│   ├── listener.ts                 # Driven adapter: subscribes to Vault events (viem)
+│   ├── processor.ts                # Bridge: raw log → typed domain event → event bus
+│   └── recovery.ts                 # Startup: replay on-chain logs → rebuild activeDuels
+│
+├── auth/                           # DOMAIN: authentication
+│   └── siwe.ts                     # SIWE verification (EIP-4361)
+│
+└── ws/                             # DOMAIN: WebSocket server
+    ├── server.ts                   # Driving adapter: ws + heartbeat
+    ├── handlers.ts                 # Message routing → domain commands
+    └── sessions.ts                 # Player session map
+
+apps/web/src/                       # Screaming Architecture — domain folders
+├── app/                            # Route groups only (minimal Next.js wiring)
+│   ├── (lobby)/
+│   ├── (games)/
+│   └── (wallet)/
+├── duels/                          # DOMAIN: duel lifecycle UI
+├── games/                          # DOMAIN: game plugins (OCP extension point)
+│   ├── coin-flip/
+│   ├── dice/
+│   ├── higher-lower/
+│   └── registry.ts                 # Plugin registry
+├── wallet/                         # DOMAIN: deposit/withdraw flows
+├── lobby/                          # DOMAIN: matchmaking UI
+├── auth/                           # DOMAIN: SIWE
+└── shared/                         # Cross-domain utilities only (ui/, hooks/, lib/)
+```
+
+**Mapping hexagonal layers to Screaming folders:**
+
+| Hexagonal concept | Where it lives in CryptoDuels |
+|-------------------|-------------------------------|
+| Domain model | `duels/state.ts`, `matchmaking/matcher.ts`, pure functions in domain folders |
+| Input ports (driving) | `ws/handlers.ts` (WebSocket), `app/api/` (Next.js routes) |
+| Output ports (driven) | `types.ts` interfaces within each domain folder |
+| Driven adapters | `operator/signer.ts` (viem), `events/listener.ts` (viem), `matchmaking/queue.ts` (in-memory/Redis) |
+| Composition root | `apps/worker/src/index.ts` — the single wiring point |
 
 ## Dependency Rule
 
