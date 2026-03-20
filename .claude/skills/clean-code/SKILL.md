@@ -181,3 +181,78 @@ File to edit: UserService.ts
 - **NO `{systemField, ...userInput}` en serialización** — Si user input va DESPUÉS de system fields en un object spread, puede overridearlos en runtime (bypass de TypeScript). Siempre: `{...userInput, systemField: value}`. Fix: system fields DESPUÉS del spread.
 - **NO hardcodear metricas/trends en dashboards** — Porcentajes como `+12.5%` o `+8.1%` sin fuente de datos real engañan al usuario y violan integridad de datos. Si no hay datos historicos, mostrar etiquetas contextuales ("Pendientes", "Total registrados"), no numeros inventados.
 
+---
+
+## CryptoDuels conventions
+
+Rules specific to this project. They extend (never replace) the general principles above. Source of truth: `CLAUDE.md` + `docs/CONVENTIONS.md`.
+
+### File and folder rules
+
+| Rule | Detail |
+|------|--------|
+| **Max 400 lines per file** | Split by responsibility when approaching the limit |
+| **No generic root folders** | `components/`, `services/`, `utils/` at package root are banned — put code inside its domain (`duels/`, `wallet/`, `games/`, etc.) |
+| **Screaming Architecture** | Folder name reveals business domain, not technical layer |
+
+### Import rules
+
+| Rule | Detail |
+|------|--------|
+| **No barrel imports** | NEVER `import { X } from './index'` — import from the source file directly. Barrels kill tree-shaking. |
+| **Explicit imports** | Every import names the exact file (`../duel/useDuel` not `../duel`) |
+
+### TypeScript rules
+
+| Rule | Detail |
+|------|--------|
+| **`any` is banned** | Use specific types or `unknown` |
+| **`unknown` with narrowing** | Acceptable for external data (API responses, `catch` clauses) — narrow with type guard before use |
+| **`BigInt` → `string` in JSON** | Never serialize `BigInt` directly; call `.toString()` first |
+| **Explicit type exports** | In `packages/shared/`, always `export type { Foo }` — no value exports |
+
+### Language rules
+
+| Rule | Detail |
+|------|--------|
+| **Code in English** | All identifiers, comments, and variable names in English |
+| **UI copy in Spanish** | All user-visible strings, labels, and error messages in Spanish |
+| **No emojis** | Prohibited in UI, code, alt text, and output — use Phosphor icons or SVG |
+| **Sentence case in headers** | `Game result` not `Game Result`. Applied to all UI headings. |
+
+### Bug fix discipline
+
+**Bug fix order is non-negotiable:**
+
+1. Write a test that reproduces the failure (it must fail before the fix)
+2. Fix the code
+3. Confirm the test passes
+4. Commit fix + test together
+
+Never fix a bug without a failing test first.
+
+### Performance discipline
+
+- Do not guess performance, bundle size, or load times — measure first.
+- Add instrumentation before optimizing.
+- Validate at small scale before rolling a change to the whole project.
+
+### Accessibility (frontend)
+
+- Semantic HTML is mandatory: `<nav>`, `<main>`, `<section>`, `<button>` — never `<div onClick>`.
+- ARIA roles only when semantic HTML is insufficient.
+- Focus management required in modals, drawers, and multi-step flows.
+- Minimum contrast WCAG AA (4.5:1 normal text, 3:1 large text).
+
+### Shared package constraints
+
+`packages/shared/` contains only types, constants, and cross-cutting validation. Never put business logic or runtime dependencies here.
+
+### Related skills
+
+| Concern | Skill |
+|---------|-------|
+| Folder/module structure | `clean-architecture` |
+| Boundary validation (Zod, parse-don't-validate) | `data-validation-patterns` |
+| Response format, no truncation | `output-skill` |
+
