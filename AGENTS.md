@@ -152,6 +152,22 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
+| Implementing Redis caching for the worker | `caching-strategies` | cuando se implementa caching o se optimizan queries repetitivas |
+| Caching player balances or game configurations | `caching-strategies` | cuando se implementa caching o se optimizan queries repetitivas |
+| Setting up cache invalidation strategies | `caching-strategies` | cuando se implementa caching o se optimizan queries repetitivas |
+| Optimizing repeated RPC queries with caching | `caching-strategies` | cuando se implementa caching o se optimizan queries repetitivas |
+| Implementing per-player mutex or locks | `concurrency-patterns` | cuando se manejan operaciones concurrentes o se previenen race conditions |
+| Preventing matchmaking race conditions | `concurrency-patterns` | cuando se manejan operaciones concurrentes o se previenen race conditions |
+| Bounding concurrent operator transactions | `concurrency-patterns` | cuando se manejan operaciones concurrentes o se previenen race conditions |
+| Using Redis distributed locks | `concurrency-patterns` | cuando se manejan operaciones concurrentes o se previenen race conditions |
+| Structuring worker services with dependency injection | `dependency-injection-node` | cuando se estructura el worker con dependencias inyectables |
+| Creating testable services with injected dependencies | `dependency-injection-node` | cuando se estructura el worker con dependencias inyectables |
+| Setting up the composition root (main entry point) | `dependency-injection-node` | cuando se estructura el worker con dependencias inyectables |
+| Defining interfaces for external dependencies | `dependency-injection-node` | cuando se estructura el worker con dependencias inyectables |
+| Designing internal event flow in the worker | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
+| Implementing domain events with side effects | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
+| Separating commands from queries (CQRS) | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
+| Reconstructing state from on-chain events | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
 | Implementing event listener with reconnection | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Processing DuelCreated/DuelResolved events | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Recovering missed events after worker restart | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
@@ -161,6 +177,11 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Handling stuck or failed transactions | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Monitoring operator wallet balance | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Rotating operator keys | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Implementing worker startup initialization sequence | `resilience-patterns` | cuando se implementan patrones de resilencia, retries, circuit breakers, o recuperacion de errores |
+| Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
+| Handling VRF timeout with compensation | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
+| Designing rollback for failed transactions | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
+| Persisting saga state for crash recovery | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
 | Setting up WebSocket authentication | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
 | Managing nonces and session tokens | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
@@ -242,6 +263,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Escribir codigo limpio | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
 | Revisar calidad de codigo | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
 | Refactorizar para claridad | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
+| Defining WebSocket message schemas | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
+| Validating API input or blockchain event data | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
+| Creating shared validation schemas | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
+| Handling validation errors for clients | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
 | Planificar estrategia de deploy | `deployment-strategies` | cuando planifiques deploys, canary, blue-green, rollback, o progressive rollout |
 | Configurar canary/blue-green | `deployment-strategies` | cuando planifiques deploys, canary, blue-green, rollback, o progressive rollout |
 | Implementar rollback instantaneo | `deployment-strategies` | cuando planifiques deploys, canary, blue-green, rollback, o progressive rollout |
