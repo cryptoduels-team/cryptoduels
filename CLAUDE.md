@@ -137,6 +137,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - `withdraw()` y `cancelDuel()` NEVER se pausan.
 - `inDuel` mapping obligatorio — NEVER dos duelos simultáneos por jugador.
 - Verificar `duel.status == ACTIVE` en callback VRF (late callbacks).
+- Emitir eventos para TODA operación que mueva fondos o cambie estado. Los eventos son la audit trail on-chain.
 
 ### Frontend (`apps/web/`)
 
@@ -149,6 +150,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - `min-h-[100dvh]` en vez de `h-screen` (fix iOS Safari viewport bug).
 - Icons: `@phosphor-icons/react` (Light). No Lucide, no FontAwesome.
 - shadcn/ui customizado — nunca en estado default genérico.
+- Redirect URLs validadas contra allow-list. NEVER redirect a URLs externas sin validar.
 
 ### Backend (`apps/worker/`)
 
@@ -156,6 +158,8 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - Nonce queue para operator transactions. Reconstruir estado de duelos al arrancar.
 - WS + HTTP en el mismo `process.env.PORT`. Heartbeat ping/pong cada 30s.
 - Graceful shutdown: `drainingSeconds = 30` para conexiones activas.
+- Upload validation: verificar por content signature (magic bytes), NEVER por extensión de archivo.
+- Log critico obligatorio para: deposits, withdrawals, duel creation/resolution, operator tx, fee collection. Formato structured (JSON) con `action`, `playerId`, `amount`, `txHash`, `timestamp`.
 
 ### Shared (`packages/shared/`)
 

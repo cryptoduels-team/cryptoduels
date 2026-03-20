@@ -95,6 +95,18 @@ git diff --name-only origin/main...HEAD
 
 **Timeout**: 5 minutes per test suite. If timeout → **STOP** with warning.
 
+### Step 3b: Dependency Audit
+
+```bash
+npm audit --audit-level=high
+```
+
+| Result | Action |
+|--------|--------|
+| No high/critical vulnerabilities | Continue |
+| High/critical found with fix available | `npm audit fix`, re-run tests if package.json changed |
+| High/critical found, no auto-fix | **WARN** — list vulnerabilities, continue (note in PR body) |
+
 ### Step 4: Review Gate
 
 Query Engram for `review/{branch-name}/state`:
@@ -146,6 +158,7 @@ Auto-generate from commits:
 | Contracts | {PASS/FAIL/SKIP} | {time} |
 | Frontend | {PASS/FAIL/SKIP} | {time} |
 | Worker | {PASS/FAIL/SKIP} | {time} |
+| Dep Audit | {PASS/WARN/SKIP} | {count if issues} |
 
 ## Review Status
 {One of:}
@@ -182,6 +195,7 @@ After completion, display:
 | Tests: contracts  | PASS/SKIP | {duration or "no changes"}           |
 | Tests: web        | PASS/SKIP | {duration or "no changes"}           |
 | Tests: worker     | PASS/SKIP | {duration or "no changes"}           |
+| Dep audit         | PASS/WARN | {details}                            |
 | Review gate       | PASS/WARN | {status}                             |
 | Push              | PASS      | {remote URL}                         |
 | PR created        | PASS      | {PR URL}                             |
