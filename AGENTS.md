@@ -178,6 +178,14 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Monitoring operator wallet balance | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Rotating operator keys | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Implementing worker startup initialization sequence | `resilience-patterns` | cuando se implementan patrones de resilencia, retries, circuit breakers, o recuperacion de errores |
+| Working with Redis data structures | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Building leaderboards with sorted sets | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Implementing pub/sub for multi-instance workers | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Optimizing Redis operations with pipelining | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Implementing per-player rate limiting in the worker | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
+| Choosing rate limiting algorithm for WebSocket messages | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
+| Writing Redis Lua scripts for atomic rate checks | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
+| Configuring message-type-specific rate limits | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
 | Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Handling VRF timeout with compensation | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
 | Designing rollback for failed transactions | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
