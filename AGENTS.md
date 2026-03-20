@@ -96,6 +96,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Despues de crear o modificar una skill | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
 | Regenerar tablas auto-invoke en AGENTS.md | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
 | Sincronizar skills entre agentes | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
+| Setting up or modifying turbo.json | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
+| Configuring workspace dependencies | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
+| Running selective builds with --filter | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
+| Setting up CI/CD for monorepo | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
 | Actualizar skill existente | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
 | Detectar drift de versiones | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
 | Sincronizar best practices | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
@@ -113,6 +117,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Verificar en Sourcify | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2 |
 | Configurar post-deploy (setTier, ownership) | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2 |
 | Preparar migration L2/OP Stack | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2 |
+| Deploying or configuring Gnosis Safe on Ronin | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
+| Transferring contract ownership to multisig | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
+| Executing UUPS upgrades via Safe | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
+| Setting up multisig governance for contracts | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
 | Escribir contratos Solidity | `solidity-ronin` | cuando trabajes con Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy |
 | Deploy en Ronin/Saigon | `solidity-ronin` | cuando trabajes con Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy |
 | Integrar VRF | `solidity-ronin` | cuando trabajes con Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy |
@@ -123,11 +131,28 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Testear upgrades UUPS | `solidity-testing` | cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades |
 | Crear fixtures y mocks | `solidity-testing` | cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades |
 | Ejecutar hardhat test | `solidity-testing` | cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades |
+| Writing UUPS upgradeable contracts | `uups-proxy-patterns` | cuando se implementan contratos upgradeables o se ejecutan upgrades |
+| Deploying proxy contracts with hardhat-deploy | `uups-proxy-patterns` | cuando se implementan contratos upgradeables o se ejecutan upgrades |
+| Executing contract upgrades | `uups-proxy-patterns` | cuando se implementan contratos upgradeables o se ejecutan upgrades |
+| Checking storage layout compatibility | `uups-proxy-patterns` | cuando se implementan contratos upgradeables o se ejecutan upgrades |
 
 ### Scope: backend
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
+| Implementing event listener with reconnection | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
+| Processing DuelCreated/DuelResolved events | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
+| Recovering missed events after worker restart | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
+| Subscribing to contract events on Ronin | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
+| Implementing operator transaction sending | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Managing nonces for concurrent transactions | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Handling stuck or failed transactions | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Monitoring operator wallet balance | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Rotating operator keys | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
+| Setting up WebSocket authentication | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
+| Managing nonces and session tokens | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
+| Validating Ronin Waypoint JWT tokens | `siwe-authentication` | cuando se implementa autenticacion SIWE o sesiones de usuario |
 | Configurar servidor WebSocket | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
 | Implementar auth SIWE | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
 | Manejar heartbeat/reconnect | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backend worker |
@@ -147,6 +172,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Crear plugin de juego frontend | `frontend-web3` | cuando trabajes con wallet, Tanto Widget, Wagmi, USDC deposit/withdraw, o juegos frontend |
 | Manejar transacciones UX | `frontend-web3` | cuando trabajes con wallet, Tanto Widget, Wagmi, USDC deposit/withdraw, o juegos frontend |
 | Integrar WebSocket client + SIWE | `frontend-web3` | cuando trabajes con wallet, Tanto Widget, Wagmi, USDC deposit/withdraw, o juegos frontend |
+| Implementing game animations (coin flip, dice, higher/lower) | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
+| Coordinating animations with VRF/async results | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
+| Building winner/loser feedback sequences | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
+| Optimizing Framer Motion performance on mobile | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
 | Construir landing page | `landing-page-patterns` | cuando construyas landing pages, paginas de marketing, o optimices conversion |
 | Optimizar conversion/CTA | `landing-page-patterns` | cuando construyas landing pages, paginas de marketing, o optimices conversion |
 | Disenar hero section | `landing-page-patterns` | cuando construyas landing pages, paginas de marketing, o optimices conversion |
@@ -163,6 +192,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Troubleshoot cambios de v16 | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
 | Configurar proxy.ts (ex middleware) | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
 | Usar Turbopack en dev/build | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
+| Integrating Ronin Waypoint keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
+| Configuring Gas Sponsoring for Waypoint users | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
+| Setting up fiat on-ramp deposit flow | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
+| Validating Waypoint JWT tokens on backend | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
 | Instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
 | Personalizar tema/colores | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |
 | Construir con shadcn blocks | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Radix/Base UI |

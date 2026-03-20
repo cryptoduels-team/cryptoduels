@@ -1,6 +1,28 @@
 ---
 name: on-chain-event-listener
-description: Patterns for subscribing to Solidity contract events in a Node.js backend worker using viem on Ronin blockchain. Use when implementing DuelCreated, DuelResolved, Deposited, Withdrawn, or VRF event listeners in apps/worker/.
+description: >-
+  On-chain event subscription for CryptoDuels backend worker on Ronin.
+  viem watchContractEvent via WebSocket, HTTP polling fallback with getLogs,
+  reconnection with missed-block replay, event deduplication (txHash+logIndex),
+  startup state recovery, checkpoint persistence in Redis, and Ronin WS
+  rate limits (10 req/s, 100 subs/day).
+  Triggers on event, listener, watchContractEvent, getLogs, subscribe,
+  DuelCreated, DuelResolved, Deposited, Withdrawn, VRF callback,
+  on-chain, block, logs, WebSocket RPC.
+trigger: "cuando se implementa escucha de eventos on-chain en el worker"
+scope: backend
+auto_invoke:
+  - "Subscribing to contract events on Ronin"
+  - "Implementing event listener with reconnection"
+  - "Processing DuelCreated/DuelResolved events"
+  - "Recovering missed events after worker restart"
+allowed-tools: Read Edit Write Glob Grep Bash
+metadata:
+  filePattern:
+    - "**/events/**"
+    - "**/*listener*"
+    - "**/*processor*"
+  priority: 80
 ---
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
