@@ -25,6 +25,13 @@ metadata:
   priority: 75
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/saga-examples.md` — load only when implementing the duel saga orchestrator, compensation actions, or state persistence
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Saga Orchestration — CryptoDuels
 
 ## 1. The Duel Saga

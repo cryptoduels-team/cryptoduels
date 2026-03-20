@@ -23,6 +23,14 @@ metadata:
 
 > Verificado: 2026-03-20. `ws` latest: **8.19.0**. Nuevo: opcion `closeTimeout` (duración espera cierre graceful, default 30000ms). Node.js 22 LTS tiene WebSocket nativo pero solo cliente — para servidor seguir usando `ws`. No breaking changes en API.
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/ronin-event-subscription.md` — load only when implementing on-chain event subscription inside the WS worker
+> - `references/siwe-auth-flow.md` — load only when implementing or debugging the SIWE authentication handshake
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # WebSocket Protocol — CryptoDuels Worker
 
 ## Protocol Overview

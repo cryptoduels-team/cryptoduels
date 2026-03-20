@@ -13,6 +13,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/k6-test-examples.md` — load only when writing or reviewing k6 test scripts
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Performance & Load Testing
 
 ## Contexto CryptoDuels

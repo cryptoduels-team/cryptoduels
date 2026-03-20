@@ -25,6 +25,16 @@ metadata:
   priority: 80
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/reconnect-strategy.md` — load only when implementing or debugging WebSocket reconnection with missed-block replay
+> - `references/getlogs-polling.md` — load only when implementing the HTTP getLogs polling fallback
+> - `references/ronin-rate-limits.md` — load only when hitting or designing around Ronin WS/RPC rate limits
+> - `references/custom-ws-transport.md` — load only when setting up a custom WebSocket transport for viem
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
 ## Contexto del Proyecto (CryptoDuels)

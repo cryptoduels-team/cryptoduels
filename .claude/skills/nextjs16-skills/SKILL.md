@@ -13,6 +13,13 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > Verificado: 2026-03-20. Proyecto CryptoDuels usa `next@^16.1.6`, `react@^19.2.4`. Ultimo estable: **16.2.0** (2026-03-18). Evaluar upgrade cuando sea conveniente.
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/app-router-patterns.md` — load only when implementing advanced App Router patterns specific to Next.js 16
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 ## Links
 
 - Docs: https://nextjs.org/docs

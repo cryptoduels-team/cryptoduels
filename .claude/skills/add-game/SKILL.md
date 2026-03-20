@@ -29,6 +29,13 @@ metadata:
   priority: 75
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/rps-example.md` — load only when implementing a Rock-Paper-Scissors style game or need a concrete new-game implementation reference
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Add Game — End-to-End Guide
 
 > Add a new instant P2P game to CryptoDuels across all 4 layers.

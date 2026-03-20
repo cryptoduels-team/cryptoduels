@@ -25,6 +25,13 @@ metadata:
   priority: 65
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/audit-checklist.md` — load only when running through the pre-audit checklist or filling out audit documentation
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Contract Security Audit Preparation
 
 ## Why Audit

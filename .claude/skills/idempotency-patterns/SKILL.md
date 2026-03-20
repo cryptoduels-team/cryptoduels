@@ -11,6 +11,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/stripe-pattern.md` — load only when implementing idempotency key patterns inspired by Stripe's API design
+> - `examples/idempotency-examples.md` — load only when the user asks for concrete code examples
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 > Verificado: 2026-03-18. Stack: Solidity (Hardhat), Node.js worker, Redis, viem. Adaptado a CryptoDuels.
 
 # Idempotency Patterns

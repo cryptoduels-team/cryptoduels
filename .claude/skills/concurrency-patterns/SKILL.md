@@ -26,6 +26,13 @@ metadata:
   priority: 85
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/concurrency-examples.md` — load only when implementing mutex, Redlock, or bounded parallelism code
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Concurrency Patterns — CryptoDuels Worker
 
 ## 1. Why Concurrency Matters

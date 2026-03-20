@@ -12,6 +12,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/alerting-strategy.md` — load only when configuring alerting thresholds or pagerduty/on-call rules
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Monitoring & Observability
 
 ## Contexto CryptoDuels

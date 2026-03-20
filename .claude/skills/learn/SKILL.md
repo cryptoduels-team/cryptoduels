@@ -14,6 +14,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/quality-criteria.md` — load only when evaluating or scoring the quality of a generated skill
+> - `references/research-methodology.md` — load only when choosing between research strategies (Context7 vs web vs codebase analysis)
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Learn — Creador Automatico de Skills
 
 Investigar un tema usando multiples fuentes y generar una skill lista para produccion

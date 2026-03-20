@@ -28,6 +28,15 @@ metadata:
   priority: 85
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/attack-patterns.md` — load only when analyzing a specific attack vector in detail
+> - `references/audit-tooling.md` — load only when setting up or running Slither/Mythril/Echidna
+> - `references/upgrade-security.md` — load only when reviewing UUPS upgrade security
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # DeFi Security — CryptoDuels
 
 > **Scope**: Ataques DeFi, upgrade security, token security, threat model, audit tooling.

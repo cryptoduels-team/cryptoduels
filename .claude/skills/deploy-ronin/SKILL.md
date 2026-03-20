@@ -30,6 +30,14 @@ metadata:
   priority: 85
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/env-setup.md` — load only when configuring `.env` for deployment
+> - `references/l2-migration-prep.md` — load only when preparing for OP Stack L2 migration
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Deploy Ronin — CryptoDuels Deployment Operations
 
 ## Deploy Pipeline Overview

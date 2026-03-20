@@ -11,6 +11,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/ai-agent-monitoring.md` — load only when setting up Sentry monitoring for AI agents or LLM tracing
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Sentry — Next.js 16
 
 ## Contexto CryptoDuels

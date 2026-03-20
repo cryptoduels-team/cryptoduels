@@ -14,6 +14,15 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/architecture.md` — load only when making decisions about the overall Tailwind v4 + shadcn architecture
+> - `references/common-gotchas.md` — load only when debugging a specific error or unexpected behavior
+> - `references/turbopack-tree-shaking.md` — load only when troubleshooting Turbopack CSS tree-shaking issues
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Tailwind v4 + shadcn/ui Production Stack
 
 Versions: tailwindcss@4.x (tested 4.0.6, 4.1.18, 4.2.2) | Production-tested: WordPress Auditor

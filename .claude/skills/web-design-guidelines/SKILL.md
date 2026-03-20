@@ -16,6 +16,15 @@ metadata:
 
 > Verificado: 2026-03-18
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/component-architecture.md` — load only when reviewing or designing component architecture patterns
+> - `references/design-tokens.md` — load only when working with design tokens or theming
+> - `references/theming-architecture.md` — load only when designing or auditing the theming system
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Web Interface Guidelines
 
 Review files for compliance with Web Interface Guidelines. Las 10 reglas core estan inlineadas abajo; para el set completo, hacer WebFetch del source URL.

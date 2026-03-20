@@ -16,6 +16,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/drift-detection.md` — load only when implementing or reviewing version drift detection logic
+> - `references/merge-strategy.md` — load only when deciding how to merge new information into an existing skill
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Update Skills — Actualizador de Skills Existentes
 
 Actualizar skills existentes detectando drift de versiones, issues resueltos y nuevas

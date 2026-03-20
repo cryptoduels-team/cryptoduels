@@ -30,6 +30,16 @@ metadata:
   priority: 90
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/gas-optimization.md` — load only when optimizing gas costs
+> - `references/testing-patterns.md` — load only when writing Hardhat tests
+> - `references/uups-hardhat-deploy.md` — load only when setting up UUPS proxy deployment scripts
+> - `references/vrf-integration.md` — load only when implementing VRF request/callback logic
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Solidity on Ronin — CryptoDuels Smart Contract Skill
 
 ## Ronin Gotchas (CRITICAL — overrides general knowledge)

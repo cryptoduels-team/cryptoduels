@@ -28,6 +28,13 @@ metadata:
   priority: 80
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/caching-examples.md` — load only when needing concrete ioredis caching code examples
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Caching Strategies — CryptoDuels Worker
 
 Redis is already in the worker for mutex/locks (`concurrency-patterns`) and SIWE nonces (`siwe-authentication`). This skill covers the **caching layer** on top of the same ioredis connection.

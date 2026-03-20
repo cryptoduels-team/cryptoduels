@@ -28,6 +28,16 @@ metadata:
   priority: 80
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/hardhat-helpers.md` — load only when using network helpers (time, mine, snapshots)
+> - `references/solidity-fuzz-testing.md` — load only when setting up fuzz/property-based tests
+> - `references/test-organization.md` — load only when structuring the test suite or CI pipeline
+> - `references/upgrade-testing.md` — load only when writing UUPS upgrade tests
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Solidity Testing — CryptoDuels
 
 ## Testing Stack

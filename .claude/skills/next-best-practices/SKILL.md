@@ -13,6 +13,13 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > Verificado: 2026-03-20. Proyecto CryptoDuels usa `next@^16.1.7`, `react@^19.2.4`. Ultimo estable: 16.2.0 (2026-03-18). Turbopack default en dev+build.
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/nextjs-best-practices-extended.md` — load only when needing deeper coverage beyond what the main SKILL.md provides (advanced caching, streaming, advanced RSC patterns)
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Next.js Best Practices
 
 ## File Conventions

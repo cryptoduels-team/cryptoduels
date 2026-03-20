@@ -27,6 +27,13 @@ metadata:
   priority: 75
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/security-examples.md` — load only when needing concrete CSP, CORS, or rate limiting code examples
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Application Security Hardening
 
 ## Security Layers

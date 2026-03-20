@@ -26,6 +26,13 @@ metadata:
   priority: 75
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/game-sequences.md` — load only when implementing multi-phase animation sequences for a specific game (coin flip, dice, higher/lower)
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Framer Motion Game Animations
 
 ## 1. Animation Stack Decision

@@ -14,6 +14,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/hexagonal-architecture.md` — load only when implementing ports and adapters or planning the hexagonal architecture layers
+> - `examples/nextjs-clean-architecture.md` — load only when the user asks for a concrete Next.js clean architecture example
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Clean Architecture Patterns
 
 Build maintainable, testable backends with SOLID principles and hexagonal architecture.
