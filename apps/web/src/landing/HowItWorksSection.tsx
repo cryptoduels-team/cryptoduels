@@ -1,0 +1,96 @@
+import { Wallet, ArrowDown, Sword, Trophy } from '@phosphor-icons/react/dist/ssr';
+
+interface StepProps {
+  number: string;
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+}
+
+function Step({ number, icon, title, description }: StepProps) {
+  return (
+    <div className="flex flex-col items-center gap-2.5 flex-1 min-w-0">
+      {/* Emerald number circle */}
+      <div
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent"
+        aria-label={`Paso ${number}`}
+      >
+        <span className="font-display text-[15px] font-bold text-white">{number}</span>
+      </div>
+
+      {/* Icon */}
+      <div className="text-accent" aria-hidden="true">
+        {icon}
+      </div>
+
+      {/* Text */}
+      <p className="font-display text-sm font-semibold text-[#e4e4e7]">{title}</p>
+      <p className="text-center text-xs leading-relaxed text-[#52525b]">{description}</p>
+    </div>
+  );
+}
+
+function StepDivider() {
+  return (
+    <div
+      className="hidden h-px w-12 shrink-0 bg-border md:block"
+      aria-hidden="true"
+    />
+  );
+}
+
+export function HowItWorksSection() {
+  return (
+    <section
+      className="py-24"
+      aria-labelledby="how-heading"
+      id="how-it-works"
+    >
+      <div className="mx-auto max-w-[1400px] px-6">
+        {/* Header */}
+        <div className="mb-10">
+          <h2
+            id="how-heading"
+            className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-bold tracking-[-0.025em] text-foreground"
+          >
+            Cómo funciona
+          </h2>
+        </div>
+
+        {/* Steps — horizontal on desktop, vertical on mobile */}
+        <ol
+          className="flex flex-col items-start gap-8 md:flex-row md:items-start md:gap-0"
+          aria-label="Pasos para empezar"
+        >
+          <Step
+            number="1"
+            icon={<Wallet size={20} weight="regular" />}
+            title="Conectar"
+            description="Vincula tu wallet Ronin"
+          />
+          <StepDivider />
+          <Step
+            number="2"
+            icon={<ArrowDown size={20} weight="regular" />}
+            title="Depositar"
+            description="Añade USDC a tu balance"
+          />
+          <StepDivider />
+          <Step
+            number="3"
+            icon={<Sword size={20} weight="regular" />}
+            title="Competir"
+            description="Elige un juego, encuentra oponente"
+          />
+          <StepDivider />
+          <Step
+            number="4"
+            icon={<Trophy size={20} weight="regular" />}
+            title="Ganar"
+            description="Cobra tu prize pool"
+          />
+        </ol>
+      </div>
+    </section>
+  );
+}

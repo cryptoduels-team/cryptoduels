@@ -1,14 +1,23 @@
+import { FloatingNav } from '@/shared/ui/FloatingNav';
+import { HeroSection } from '@/landing/HeroSection';
+import { GamesSection } from '@/landing/GamesSection';
+import { HowItWorksSection } from '@/landing/HowItWorksSection';
+import { StatsSection } from '@/landing/StatsSection';
+import { CTASection } from '@/landing/CTASection';
+import { Footer } from '@/landing/Footer';
+
 export default function HomePage() {
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center">
-      <div className="text-center">
-        <h1 className="font-display text-6xl font-bold tracking-tighter">
-          CryptoDuels
-        </h1>
-        <p className="mt-4 text-text-secondary text-lg">
-          P2P Duels on Ronin — Coming Soon
-        </p>
-      </div>
-    </main>
+    <>
+      <FloatingNav variant="public" />
+      <main>
+        <HeroSection />
+        <GamesSection />
+        <HowItWorksSection />
+        <StatsSection />
+        <CTASection />
+      </main>
+      <Footer />
+    </>
   );
 }

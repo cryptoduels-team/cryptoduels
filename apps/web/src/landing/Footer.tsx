@@ -1,0 +1,63 @@
+import Link from 'next/link';
+
+export function Footer() {
+  return (
+    <footer className="border-t border-border-subtle py-8">
+      <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-6 px-6 md:flex-row md:items-center">
+        {/* Left */}
+        <div className="flex flex-col gap-1.5">
+          <span className="font-display text-base font-bold tracking-[-0.2px] text-[#52525b]">
+            CryptoDuels
+          </span>
+          <span className="text-xs text-[#3f3f46]">© 2026 CryptoDuels</span>
+        </div>
+
+        {/* Right — links */}
+        <nav aria-label="Pie de página">
+          <ul className="flex items-center gap-8" role="list">
+            <li>
+              <Link
+                href="/lobby"
+                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
+              >
+                Juegos
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/docs"
+                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
+              >
+                Documentación
+              </Link>
+            </li>
+            <li>
+              <a
+                href="https://github.com/cryptoduels"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
+              >
+                GitHub
+              </a>
+            </li>
+            <li>
+              <a
+                href="https://x.com/cryptoduels"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
+              >
+                Twitter / X
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
+  );
+}
