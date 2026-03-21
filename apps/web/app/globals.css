@@ -1,0 +1,147 @@
+@import 'tw-animate-css';
+
+/* ============================================
+   CryptoDuels Design Tokens
+   Source of truth: design/design-system.pen
+   ============================================ */
+
+:root {
+  /* Backgrounds */
+  --background: #0a0a0a;
+  --background-surface: #18181b;
+  --background-elevated: #27272a;
+  --background-subtle: #131316;
+
+  /* Borders */
+  --border: #27272a;
+  --border-subtle: #1e1e22;
+  --border-bright: #3f3f46;
+
+  /* Text */
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-accent: #34d399;
+
+  /* Accent (Emerald — wins, success, positive) */
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --accent-muted: #064e3b;
+  --accent-glow: rgba(16, 185, 129, 0.15);
+
+  /* Danger (Rose — losses, errors) */
+  --danger: #f43f5e;
+  --danger-hover: #fb7185;
+  --danger-muted: #4c0519;
+
+  /* Warning (Amber) */
+  --warning: #f59e0b;
+  --warning-muted: #451a03;
+
+  /* USDC Brand */
+  --usdc: #2775ca;
+  --usdc-muted: #1a3a5c;
+
+  /* Shadows (tinted, never pure black) */
+  --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
+  --shadow-md: 0 4px 12px rgba(10, 10, 10, 0.4);
+  --shadow-lg: 0 8px 24px rgba(10, 10, 10, 0.5);
+  --shadow-glow-accent: 0 0 20px rgba(16, 185, 129, 0.15);
+  --shadow-glow-danger: 0 0 20px rgba(244, 63, 94, 0.15);
+  --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  /* Border Radii */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2rem;
+  --radius-full: 9999px;
+
+  /* shadcn/ui compatibility */
+  --radius: 0.75rem;
+  --foreground: var(--text-primary);
+  --card: var(--background-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--background-surface);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--background-elevated);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--background-subtle);
+  --muted-foreground: var(--text-muted);
+  --destructive: var(--danger);
+  --destructive-foreground: #ffffff;
+  --input: var(--border);
+  --ring: var(--accent);
+}
+
+/* Tailwind v4 theme mapping */
+@theme inline {
+  --color-background: var(--background);
+  --color-background-surface: var(--background-surface);
+  --color-background-elevated: var(--background-elevated);
+  --color-background-subtle: var(--background-subtle);
+
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-bright: var(--border-bright);
+
+  --color-foreground: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-accent: var(--text-accent);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-muted: var(--accent-muted);
+
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-muted: var(--danger-muted);
+
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+
+  --color-usdc: var(--usdc);
+  --color-usdc-muted: var(--usdc-muted);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+
+  --font-display: 'Outfit', sans-serif;
+  --font-body: 'Geist Sans', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', monospace;
+}
+
+/* Base styles */
+body {
+  background-color: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  border-color: var(--border);
+}

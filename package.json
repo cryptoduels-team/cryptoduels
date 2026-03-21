@@ -1,0 +1,17 @@
+{
+  "name": "cryptoduels",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "type-check": "turbo run type-check",
+    "compile": "turbo run compile"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "~5.7.0"
+  }
+}

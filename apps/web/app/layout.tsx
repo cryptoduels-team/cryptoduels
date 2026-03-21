@@ -1,0 +1,43 @@
+import type { Metadata } from 'next';
+import { Outfit, Geist, Geist_Mono } from 'next/font/google';
+import './globals.css';
+
+const outfit = Outfit({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-display',
+});
+
+const geistSans = Geist({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-body',
+});
+
+const geistMono = Geist_Mono({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-mono',
+});
+
+export const metadata: Metadata = {
+  title: 'CryptoDuels — P2P Duels on Ronin',
+  description: 'Duelos P2P con USDC en la blockchain Ronin. Resultados verificados por VRF.',
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html
+      lang="es"
+      className={`${outfit.variable} ${geistSans.variable} ${geistMono.variable} dark`}
+    >
+      <body className="min-h-[100dvh] bg-background text-foreground antialiased">
+        {children}
+      </body>
+    </html>
+  );
+}
