@@ -113,6 +113,7 @@ cryptoduels/
 ### Backend Worker
 - `ws` — WebSocket server
 - `viem` — Interacción con contratos (enviar tx)
+- `ioredis` — Cliente Redis (matchmaking queues, nonce counters, session state, caching, rate limiting, event checkpoints). Railway provee Redis como add-on.
 - `dotenv` — Variables de entorno
 - `vitest` 4.1+ — Testing (`--pool=forks`). Elegido sobre Jest (más lento) y Mocha (sin ESM nativo limpio). Pendiente validar: BigInt assertions de viem, ws mocking, fake timers para heartbeat.
 
