@@ -14,8 +14,8 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
     <div
       className={
         align === 'right'
-          ? 'game-card-item ml-auto max-w-2xl opacity-0 translate-y-[60px]'
-          : 'game-card-item max-w-2xl opacity-0 translate-y-[60px]'
+          ? 'game-card-item ml-auto max-w-2xl'
+          : 'game-card-item max-w-2xl'
       }
     >
       {/* Outer bezel */}

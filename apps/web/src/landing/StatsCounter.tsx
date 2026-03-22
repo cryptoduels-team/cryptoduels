@@ -27,10 +27,7 @@ export function StatsCounter({ stats }: StatsCounterProps) {
       if (!container) return;
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReduced) {
-        gsap.set(container, { clearProps: 'all' });
-        return;
-      }
+      if (prefersReduced) return; // Numbers show their final formatted value from JSX
 
       stats.forEach((_stat, i) => {
         const [el] = gsap.utils.toArray(`[data-stat="${i}"]`, container) as HTMLElement[];

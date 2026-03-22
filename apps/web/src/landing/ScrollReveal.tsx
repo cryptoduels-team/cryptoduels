@@ -2,7 +2,6 @@
 
 import { useRef } from 'react';
 import gsap from 'gsap';
-import { cn } from '@/shared/lib/cn';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 
@@ -31,21 +30,15 @@ export function ScrollReveal({
       if (!container) return;
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReduced) {
-        if (staggerSelector) {
-          const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
-          gsap.set(elements, { opacity: 1, y: 0 });
-        }
-        return;
-      }
+      if (prefersReduced) return; // Elements visible by default, skip animations
 
       if (staggerSelector) {
         // Batch mode: stagger multiple children
         const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
         if (elements.length) {
-          gsap.to(elements, {
-            y: 0,
-            opacity: 1,
+          gsap.from(elements, {
+            y: 60,
+            opacity: 0,
             duration: 0.8,
             stagger,
             ease: 'power3.out',
@@ -58,9 +51,9 @@ export function ScrollReveal({
         }
       } else {
         // Single element reveal
-        gsap.to(container, {
-          y: 0,
-          opacity: 1,
+        gsap.from(container, {
+          y: 40,
+          opacity: 0,
           duration: 0.8,
           ease: 'power3.out',
           scrollTrigger: {
@@ -75,7 +68,7 @@ export function ScrollReveal({
   );
 
   return (
-    <div ref={containerRef} className={cn(!staggerSelector && 'opacity-0 translate-y-[60px]', className)}>
+    <div ref={containerRef} className={className}>
       {children}
     </div>
   );
