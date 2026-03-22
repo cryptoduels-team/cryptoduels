@@ -23,16 +23,16 @@ export function FloatingNav({ variant = 'public', balance, address }: FloatingNa
   return (
     <nav
       className={cn(
-        'mx-auto mt-6 flex w-max items-center gap-6',
-        'h-[52px] rounded-full px-6',
-        'border border-border bg-background-surface/80 backdrop-blur-[12px]',
+        'mx-auto mt-6 flex w-max items-center justify-between gap-10',
+        'h-[56px] rounded-full px-7',
+        'border border-[var(--nav-border)] bg-[var(--nav-glass)] backdrop-blur-[16px]',
       )}
       aria-label="Navegación principal"
     >
       {/* Logo */}
       <Link
         href="/"
-        className="font-display text-[18px] font-bold text-foreground hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="font-display text-[18px] font-bold tracking-[-0.3px] text-foreground hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         CryptoDuels
       </Link>
@@ -49,7 +49,7 @@ export function FloatingNav({ variant = 'public', balance, address }: FloatingNa
                   'rounded-full px-3 py-1.5 font-display text-[14px] font-medium transition-colors',
                   isActive
                     ? 'bg-accent/10 text-accent'
-                    : 'text-text-muted hover:text-foreground',
+                    : 'text-text-secondary hover:text-foreground',
                 )}
                 aria-current={isActive ? 'page' : undefined}
               >
@@ -87,7 +87,7 @@ export function FloatingNav({ variant = 'public', balance, address }: FloatingNa
         <button
           type="button"
           className={cn(
-            'rounded-full px-4 py-1.5',
+            'rounded-full h-9 px-5 py-1.5',
             'font-display text-[14px] font-semibold text-white',
             'bg-accent hover:bg-accent-hover transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',

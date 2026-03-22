@@ -20,7 +20,7 @@ export function CTASection() {
         <div className="flex flex-col items-center gap-7 text-center">
           <h2
             id="cta-heading"
-            className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-tight tracking-[-0.04em] text-foreground"
+            className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-tight tracking-[-1.5px] text-foreground"
           >
             ¿Listo para competir?
           </h2>
@@ -37,7 +37,7 @@ export function CTASection() {
             Conectar Wallet
           </Link>
 
-          <p className="text-sm text-text-dimmed">
+          <p className="text-[13px] text-text-faint">
             Construido en Ronin · VRF Verificado · Open Source
           </p>
         </div>

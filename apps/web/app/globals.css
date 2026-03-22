@@ -44,6 +44,20 @@
   --usdc: #2775ca;
   --usdc-muted: #1a3a5c;
 
+  /* Nav glass */
+  --nav-glass: rgba(255, 255, 255, 0.05);
+  --nav-border: rgba(255, 255, 255, 0.08);
+
+  /* Text extensions */
+  --text-soft: #e4e4e7;
+  --text-faint: #3f3f46;
+
+  /* Accent dark variant */
+  --accent-dark: #0d9669;
+
+  /* Card outer background */
+  --background-card-outer: #0f0f11;
+
   /* Shadows (tinted, never pure black) */
   --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
   --shadow-md: 0 4px 12px rgba(10, 10, 10, 0.4);
@@ -113,6 +127,20 @@
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
   --shadow-inner: inset 0 1px 0 rgba(0, 0, 0, 0.03);
 
+  /* Nav glass */
+  --nav-glass: rgba(255, 255, 255, 0.80);
+  --nav-border: rgba(0, 0, 0, 0.08);
+
+  /* Text extensions */
+  --text-soft: #27272a;
+  --text-faint: #a1a1aa;
+
+  /* Accent dark variant */
+  --accent-dark: #059669;
+
+  /* Card outer background */
+  --background-card-outer: #f5f5f6;
+
   /* shadcn compat */
   --card: var(--background-surface);
   --popover: var(--background-surface);
@@ -165,6 +193,13 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-text-soft: var(--text-soft);
+  --color-text-faint: var(--text-faint);
+  --color-accent-dark: var(--accent-dark);
+  --color-accent-border-subtle: var(--accent-border-subtle);
+  --color-accent-bg-subtle: var(--accent-bg-subtle);
+  --color-background-card-outer: var(--background-card-outer);
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);

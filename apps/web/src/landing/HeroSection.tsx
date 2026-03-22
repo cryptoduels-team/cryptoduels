@@ -5,7 +5,7 @@ import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 export function HeroSection() {
   return (
     <section
-      className="relative overflow-hidden pt-24 pb-32"
+      className="relative overflow-hidden pt-[110px] pb-32"
       aria-labelledby="hero-heading"
     >
       {/* Background glows */}
@@ -120,22 +120,24 @@ export function HeroSection() {
             {/* Duel card cluster — horizontal row */}
             <div className="relative flex items-center gap-4">
               {/* Player A */}
-              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
+              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-subtle px-5 py-6">
+                {/* Pencil specifies #131316 for player card bg */}
                 <div className="h-14 w-14 rounded-full border-2 border-accent/30 bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x4f2a…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
+                <span className="font-display text-[15px] font-semibold text-foreground/90">5.00 USDC</span>
               </div>
 
               {/* VS circle */}
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent/40 bg-accent">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent-dark bg-accent-dark">
                 <span className="font-display text-[13px] font-bold text-white">VS</span>
               </div>
 
               {/* Player B */}
-              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
-                <div className="h-14 w-14 rounded-full border-2 border-border-bright bg-background-elevated" />
+              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-subtle px-5 py-6">
+                {/* Pencil specifies #131316 for player card bg */}
+                <div className="h-14 w-14 rounded-full border-2 border-border-bright/50 bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x8b1c…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
+                <span className="font-display text-[15px] font-semibold text-foreground/90">5.00 USDC</span>
               </div>
             </div>
 

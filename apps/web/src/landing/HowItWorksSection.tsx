@@ -24,8 +24,8 @@ function Step({ number, icon, title, description }: StepProps) {
       </div>
 
       {/* Text */}
-      <p className="font-display text-sm font-semibold text-foreground">{title}</p>
-      <p className="text-center text-xs leading-relaxed text-text-dimmed">{description}</p>
+      <p className="font-display text-sm font-semibold text-text-soft">{title}</p>
+      <p className="max-w-[140px] text-center text-xs leading-relaxed text-text-dimmed">{description}</p>
     </li>
   );
 }
@@ -47,10 +47,10 @@ export function HowItWorksSection() {
     >
       <div className="mx-auto max-w-[1400px] px-6">
         {/* Header */}
-        <div className="mb-10">
+        <div className="mb-7">
           <h2
             id="how-heading"
-            className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-bold tracking-[-0.025em] text-foreground"
+            className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-bold tracking-[-0.5px] text-foreground"
           >
             Cómo funciona
           </h2>
