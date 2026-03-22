@@ -21,7 +21,7 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
       {/* Outer bezel */}
       <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}
-        <div className="rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="rounded-[14px] border border-border-subtle bg-background-surface px-[18px] py-4 shadow-[var(--shadow-inner)]">
           <div className="flex items-start gap-5">
             {/* Icon wrap */}
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent">

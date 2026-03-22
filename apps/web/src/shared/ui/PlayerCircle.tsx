@@ -26,7 +26,7 @@ const variantConfig = {
   },
   searching: {
     border: 'border-2 border-dashed border-accent',
-    bg: 'bg-[#0f1a15]',
+    bg: 'bg-accent-muted/30',
     dotColor: 'bg-accent',
   },
 };

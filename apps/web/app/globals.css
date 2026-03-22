@@ -80,7 +80,7 @@
 }
 
 /* Light mode overrides */
-.light {
+:root.light, .light {
   --background: #fafafa;
   --background-surface: #ffffff;
   --background-elevated: #f4f4f5;

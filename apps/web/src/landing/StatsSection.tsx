@@ -10,7 +10,7 @@ export function StatsSection() {
   return (
     <section aria-label="Estadísticas de la plataforma" className="py-8">
       <div className="mx-auto max-w-[1400px] px-6">
-        <div className="rounded-2xl border border-border-subtle bg-background-subtle py-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="rounded-2xl border border-border-subtle bg-background-subtle py-[18px] shadow-[var(--shadow-inner)]">
           <StatsCounter stats={STATS} />
         </div>
       </div>

@@ -31,7 +31,7 @@ export function ThemeToggle() {
       aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
     >
       {theme === 'dark' ? (
-        <Sun size={14} weight="light" className="text-[#f59e0b]" />
+        <Sun size={14} weight="light" className="text-warning" />
       ) : (
         <Moon size={14} weight="light" className="text-text-muted" />
       )}

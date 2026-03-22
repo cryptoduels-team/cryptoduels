@@ -25,7 +25,7 @@ export function FloatingNav({ variant = 'public', balance, address }: FloatingNa
       className={cn(
         'mx-auto mt-6 flex w-max items-center gap-6',
         'h-[52px] rounded-full px-6',
-        'border border-border bg-[rgba(24,24,27,0.8)] backdrop-blur-[12px]',
+        'border border-border bg-background-surface/80 backdrop-blur-[12px]',
       )}
       aria-label="Navegación principal"
     >

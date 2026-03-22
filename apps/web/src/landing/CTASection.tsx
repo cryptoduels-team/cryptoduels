@@ -37,7 +37,7 @@ export function CTASection() {
             Conectar Wallet
           </Link>
 
-          <p className="text-sm text-[#3f3f46]">
+          <p className="text-sm text-text-dimmed">
             Construido en Ronin · VRF Verificado · Open Source
           </p>
         </div>

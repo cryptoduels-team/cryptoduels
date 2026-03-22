@@ -58,7 +58,7 @@ export function HeroSection() {
               >
                 Empezar a jugar
                 <span
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0d9669] transition-transform duration-200 group-hover:translate-x-0.5"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-hover/80 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"
                 >
                   <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -125,7 +125,7 @@ export function HeroSection() {
               </div>
 
               {/* VS circle */}
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#0d9669] bg-accent">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent-hover bg-accent">
                 <span className="font-display text-[13px] font-bold text-white">VS</span>
               </div>
 
@@ -139,7 +139,7 @@ export function HeroSection() {
 
             {/* Prize tag */}
             <div
-              className="absolute -bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 rounded-xl border border-accent/25 bg-[#0f1f18] px-6 py-3.5"
+              className="absolute -bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 rounded-xl border border-accent/25 bg-accent-muted/20 px-6 py-3.5"
               style={{ boxShadow: '0 0 24px rgba(16,185,129,0.15)' }}
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent/50">
