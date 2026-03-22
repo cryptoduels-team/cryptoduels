@@ -146,12 +146,6 @@
   animation: glow-pulse 3s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-glow-pulse {
-    animation: none;
-  }
-}
-
 /* Base styles */
 body {
   background-color: var(--background);

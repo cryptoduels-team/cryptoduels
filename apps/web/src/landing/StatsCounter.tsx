@@ -26,22 +26,15 @@ export function StatsCounter({ stats }: StatsCounterProps) {
       const container = containerRef.current;
       if (!container) return;
 
-      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReduced) return; // Numbers show their final formatted value from JSX
-
       stats.forEach((_stat, i) => {
-        const [el] = gsap.utils.toArray(`[data-stat="${i}"]`, container) as HTMLElement[];
+        const [el] = gsap.utils.toArray(`[data-stat="${i}"]`, container) as Element[];
         if (!el) return;
 
-        const obj = { val: 0 };
-        gsap.to(obj, {
-          val: _stat.value,
+        gsap.from(el, {
+          textContent: 0,
           duration: 2,
           ease: 'power2.out',
-          snap: { val: 1 },
-          onUpdate: () => {
-            el.textContent = obj.val.toLocaleString('es-ES');
-          },
+          snap: { textContent: 1 },
           scrollTrigger: {
             trigger: container,
             start: 'top 85%',
@@ -66,7 +59,7 @@ export function StatsCounter({ stats }: StatsCounterProps) {
           <dt className="order-2 text-xs text-text-dimmed">{stat.label}</dt>
           <dd className="order-1 font-mono text-[22px] font-bold tracking-[-0.5px] text-accent">
             {stat.prefix}
-            <span data-stat={i}>{stat.value.toLocaleString('es-ES')}</span>
+            <span data-stat={i}>{stat.value}</span>
             {stat.suffix}
           </dd>
         </div>

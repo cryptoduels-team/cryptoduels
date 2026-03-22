@@ -29,9 +29,6 @@ export function ScrollReveal({
       const container = containerRef.current;
       if (!container) return;
 
-      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReduced) return; // Elements visible by default, skip animations
-
       if (staggerSelector) {
         // Batch mode: stagger multiple children
         const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
