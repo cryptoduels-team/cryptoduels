@@ -32,7 +32,7 @@ export function FloatingNav({ variant = 'public', balance, address }: FloatingNa
       {/* Logo */}
       <Link
         href="/"
-        className="font-display text-[18px] font-bold text-foreground hover:text-accent transition-colors"
+        className="font-display text-[18px] font-bold text-foreground hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         CryptoDuels
       </Link>

@@ -19,7 +19,7 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
       }
     >
       {/* Outer bezel */}
-      <div className="rounded-[20px] border border-border bg-[#0f0f11] p-1.5">
+      <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}
         <div className="rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <div className="flex items-start gap-5">
@@ -36,8 +36,8 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
                 {description}
               </p>
               <div className="flex items-center gap-2">
-                <Timer size={13} weight="regular" className="text-[#3f3f46]" aria-hidden="true" />
-                <span className="font-mono text-xs text-[#3f3f46]">{duration}</span>
+                <Timer size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <span className="font-mono text-xs text-text-dimmed">{duration}</span>
               </div>
             </div>
           </div>
@@ -70,21 +70,21 @@ export function GamesSection() {
         <div className="flex flex-col gap-4">
           <GameCard
             align="left"
-            icon={<Coin size={22} weight="regular" aria-hidden="true" />}
+            icon={<Coin size={22} weight="light" aria-hidden="true" />}
             title="Coin Flip"
             description="Cara o cruz. Azar puro. Acierta y llévate el prize pool."
             duration="~8 segundos"
           />
           <GameCard
             align="right"
-            icon={<DiceFive size={22} weight="regular" aria-hidden="true" />}
+            icon={<DiceFive size={22} weight="light" aria-hidden="true" />}
             title="Dice Roll"
             description="Tira el dado. El mayor gana. El número más alto se lleva el prize pool."
             duration="~9 segundos"
           />
           <GameCard
             align="left"
-            icon={<ArrowsDownUp size={22} weight="regular" aria-hidden="true" />}
+            icon={<ArrowsDownUp size={22} weight="light" aria-hidden="true" />}
             title="Higher / Lower"
             description="Número del 1 al 100. El mayor gana y cobra el prize pool."
             duration="~8 segundos"

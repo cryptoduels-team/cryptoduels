@@ -24,8 +24,8 @@ function Step({ number, icon, title, description }: StepProps) {
       </div>
 
       {/* Text */}
-      <p className="font-display text-sm font-semibold text-[#e4e4e7]">{title}</p>
-      <p className="text-center text-xs leading-relaxed text-[#52525b]">{description}</p>
+      <p className="font-display text-sm font-semibold text-foreground">{title}</p>
+      <p className="text-center text-xs leading-relaxed text-text-dimmed">{description}</p>
     </li>
   );
 }
@@ -63,28 +63,28 @@ export function HowItWorksSection() {
         >
           <Step
             number="1"
-            icon={<Wallet size={20} weight="regular" />}
+            icon={<Wallet size={20} weight="light" />}
             title="Conectar"
             description="Vincula tu wallet Ronin"
           />
           <StepDivider />
           <Step
             number="2"
-            icon={<ArrowDown size={20} weight="regular" />}
+            icon={<ArrowDown size={20} weight="light" />}
             title="Depositar"
             description="Añade USDC a tu balance"
           />
           <StepDivider />
           <Step
             number="3"
-            icon={<Sword size={20} weight="regular" />}
+            icon={<Sword size={20} weight="light" />}
             title="Competir"
             description="Elige un juego, encuentra oponente"
           />
           <StepDivider />
           <Step
             number="4"
-            icon={<Trophy size={20} weight="regular" />}
+            icon={<Trophy size={20} weight="light" />}
             title="Ganar"
             description="Cobra tu prize pool"
           />

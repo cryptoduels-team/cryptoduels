@@ -85,17 +85,17 @@ export function HeroSection() {
             {/* Trust badges */}
             <div className="flex flex-wrap items-center gap-5">
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <ShieldCheck size={14} weight="regular" className="text-[#52525b]" aria-hidden="true" />
+                <ShieldCheck size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 VRF Verificado
               </span>
-              <span className="text-xs text-[#3f3f46]" aria-hidden="true">·</span>
+              <span className="text-xs text-text-dimmed" aria-hidden="true">·</span>
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <Lock size={14} weight="regular" className="text-[#52525b]" aria-hidden="true" />
+                <Lock size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 Aprobación exacta
               </span>
-              <span className="text-xs text-[#3f3f46]" aria-hidden="true">·</span>
+              <span className="text-xs text-text-dimmed" aria-hidden="true">·</span>
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <Lightning size={14} weight="regular" className="text-[#52525b]" aria-hidden="true" />
+                <Lightning size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 Liquidación instantánea
               </span>
             </div>

@@ -22,6 +22,7 @@
   --text-primary: #fafafa;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
+  --text-dimmed: #52525b;
   --text-accent: #34d399;
 
   /* Accent (Emerald — wins, success, positive) */
@@ -92,6 +93,7 @@
   --color-foreground: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
+  --color-text-dimmed: var(--text-dimmed);
   --color-text-accent: var(--text-accent);
 
   --color-accent: var(--accent);
