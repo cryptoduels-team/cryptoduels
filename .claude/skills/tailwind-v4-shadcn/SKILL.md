@@ -482,6 +482,17 @@ Docs oficiales:
 
 ---
 
+## Anti-Pattern: Hardcoded colors in components
+NEVER use hex/rgba values in Tailwind className:
+- `bg-[#131316]` → `bg-background-subtle`
+- `text-[#71717a]` → `text-text-muted`
+- `shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]` → `shadow-[var(--shadow-inner)]`
+
+This broke CryptoDuels light mode — hardcoded dark colors don't respond to theme changes.
+Always create a CSS variable token first, then use the Tailwind class.
+
+---
+
 ## Anti-patron: bg-white hardcoded sin variante dark
 
 **NO usar `bg-white` en componentes** — Descubierto en audit-full 2026-02-27.

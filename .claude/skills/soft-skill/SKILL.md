@@ -17,6 +17,7 @@ If your generated code includes ANY of the following, the design instantly fails
   - **Caution — Plus Jakarta Sans:** Trending toward overuse in AI-generated UIs (the "new Inter" of 2026). If used, pair it with a distinctive typographic counterpart (e.g., a high-contrast serif for display sizes) to avoid the generic look. Prefer `Geist`, `Clash Display`, or `DM Sans` when a clean sans-serif is needed without the cliché signal.
 - **Banned Icons:** Standard thick-stroked Lucide, FontAwesome, or Material Icons. Use only ultra-light, precise lines (e.g., Phosphor Light, Remix Line).
 - **Banned Borders & Shadows:** Generic 1px solid gray borders. Harsh, dark drop shadows (`shadow-md`, `rgba(0,0,0,0.3)`).
+- **Banned Inline Hex Colors:** `bg-[#hex]`, `text-[#hex]`, `border-[#hex]` in Tailwind className. All colors must reference CSS variable tokens. Hardcoded values break theme switching.
 - **Banned Layouts:** Edge-to-edge sticky navbars glued to the top. Symmetrical, boring 3-column Bootstrap-style grids without massive whitespace gaps.
 - **Banned Motion:** Standard `linear` or `ease-in-out` transitions. Instant state changes without interpolation.
 

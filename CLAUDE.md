@@ -156,6 +156,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - Icons: `@phosphor-icons/react` (Light). No Lucide, no FontAwesome.
 - shadcn/ui customizado — nunca en estado default genérico.
 - Redirect URLs validadas contra allow-list. NEVER redirect a URLs externas sin validar.
+- Cero hex literals en componentes. Todo color via token: `bg-background-subtle`, no `bg-[#131316]`. Si falta un token, crearlo en `globals.css` primero.
 
 ### Backend (`apps/worker/`)
 

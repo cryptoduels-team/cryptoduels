@@ -99,6 +99,7 @@ To actively combat generic AI designs, systematically implement these high-end c
 To guarantee a premium, non-generic output, you MUST strictly avoid these common AI design signatures unless explicitly requested:
 
 ### Visual & CSS
+* **NO Hardcoded Hex in Components:** Every color must come from a CSS variable token. `bg-[#131316]` is banned — use `bg-background-subtle`. This is critical for theme switching and design system consistency.
 * **NO Neon/Outer Glows:** Do not use default `box-shadow` glows or auto-glows. Use inner borders or subtle tinted shadows.
 * **NO Pure Black:** Never use `#000000`. Use Off-Black, Zinc-950, or Charcoal.
 * **NO Oversaturated Accents:** Desaturate accents to blend elegantly with neutrals.

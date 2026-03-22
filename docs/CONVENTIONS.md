@@ -21,6 +21,16 @@ Archivo vivo. Cuando se introduce una nueva restricción ("nunca X", "siempre Y"
 
 ## UI & Estilos
 
+### Design Tokens (obligatorio)
+- Todo color, shadow, radio y font DEBE salir de un token CSS variable (`globals.css`).
+- PROHIBIDO: hex literals en `className` o `style` — `bg-[#131316]`, `text-[#71717a]`, `border-[#27272a]`.
+- SIEMPRE: usar clases de token — `bg-background-subtle`, `text-text-muted`, `border-border`.
+- Shadows con `var(--shadow-inner)`, no `rgba(...)` inline.
+- Excepción: accent colors con opacity modifier (`bg-accent/20`) — los accents no cambian entre temas.
+- Si necesitas un color que no tiene token, PRIMERO créalo en `globals.css` (`:root` + `.light`), luego úsalo.
+- Los tokens están mapeados a Tailwind via `@theme inline` en `globals.css`. No necesitas `style={}` para usarlos.
+- Esto permite theme switching (dark/light) y futuros cambios de paleta sin tocar componentes.
+
 ### Tipografía
 - **Títulos/Display**: Outfit (ya definido en STACK.md). Fallback: Geist.
 - **Cuerpo**: Geist Sans. Fallback: system sans-serif.
