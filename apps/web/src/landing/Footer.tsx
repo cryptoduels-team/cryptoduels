@@ -1,15 +1,23 @@
 import Link from 'next/link';
+import { ThemeToggle } from '@/shared/ui/ThemeToggle';
+import { LanguageSwitcher } from '@/shared/ui/LanguageSwitcher';
 
 export function Footer() {
   return (
     <footer className="border-t border-border-subtle py-8">
       <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-6 px-6 md:flex-row md:items-center">
         {/* Left */}
-        <div className="flex flex-col gap-1.5">
-          <span className="font-display text-base font-bold tracking-[-0.2px] text-text-dimmed">
-            CryptoDuels
-          </span>
-          <span className="text-xs text-text-dimmed">© 2026 CryptoDuels</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="font-display text-base font-bold tracking-[-0.2px] text-text-dimmed">
+              CryptoDuels
+            </span>
+            <span className="text-xs text-text-dimmed">© 2026 CryptoDuels</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
         </div>
 
         {/* Right — links */}
