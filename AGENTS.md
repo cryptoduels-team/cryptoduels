@@ -593,7 +593,7 @@ GGA reads this section when reviewing code. BLOCKER = commit rejected. WARNING =
 86. Hardcoded fake metrics shown as real data — NEVER fabricated +X.X% trends
 
 **WARNINGS:**
-87. Max 400 lines per file
+87. Max 400 lines per code file (.ts, .tsx, .sol) — skills max 500, docs/configs no limit
 88. UI copy in Spanish, code identifiers in English
 89. NEVER emojis in UI, code, or alt text
 90. Sentence case in headers — NOT Title Case
