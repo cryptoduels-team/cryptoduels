@@ -19,7 +19,7 @@ export function DoubleBezelCard({
         'rounded-[2rem] p-1.5',
         variant === 'default' && 'border border-border-subtle bg-background-subtle',
         variant === 'active' &&
-          'border border-accent bg-background-subtle shadow-[var(--glow-accent-shadow-sm)]',
+          'border border-accent bg-background-subtle shadow-[var(--shadow-glow-accent)]',
         variant === 'muted' && 'border border-border bg-background-subtle',
         outerClassName,
       )}
@@ -27,7 +27,7 @@ export function DoubleBezelCard({
       <div
         className={cn(
           'rounded-[calc(2rem-6px)] shadow-[var(--shadow-inner)] px-6 py-[22px]',
-          variant === 'active' ? 'bg-[var(--glow-accent-faint)]' : 'bg-background-surface',
+          variant === 'active' ? 'bg-[var(--accent-bg-faint)]' : 'bg-background-surface',
           className,
         )}
       >

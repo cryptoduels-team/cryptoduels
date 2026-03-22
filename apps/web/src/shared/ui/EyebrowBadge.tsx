@@ -9,9 +9,9 @@ export function EyebrowBadge({ children, className }: EyebrowBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-block rounded-full px-3.5 py-1.5',
-        'font-display text-[10px] font-bold uppercase tracking-[0.2em]',
-        'border border-accent-border-subtle bg-accent-bg-subtle text-accent',
+        'inline-block rounded-full px-3 py-[5px]',
+        'font-display text-[10px] font-semibold uppercase tracking-[0.2em]',
+        'border border-[var(--accent-border-subtle)] bg-[var(--accent-bg-subtle)] text-accent',
         className,
       )}
     >

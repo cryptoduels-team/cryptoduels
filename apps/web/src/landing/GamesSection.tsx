@@ -18,10 +18,10 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
           : 'game-card-item max-w-2xl'
       }
     >
-      {/* Outer bezel — Pencil specifies #0f0f11 */}
-      <div className="rounded-[20px] border border-border bg-background-card-outer p-[5px]">
+      {/* Outer bezel */}
+      <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}
-        <div className="rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
+        <div className="rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <div className="flex items-start gap-5">
             {/* Icon wrap */}
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent">
@@ -32,12 +32,12 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
               <h3 className="font-display text-[22px] font-semibold leading-none tracking-[-0.3px] text-foreground">
                 {title}
               </h3>
-              <p className="text-sm leading-normal text-text-muted">
+              <p className="text-sm leading-relaxed text-text-muted">
                 {description}
               </p>
               <div className="flex items-center gap-2">
-                <Timer size={13} weight="light" className="text-text-faint" aria-hidden="true" />
-                <span className="font-mono text-xs text-text-faint">{duration}</span>
+                <Timer size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <span className="font-mono text-xs text-text-dimmed">{duration}</span>
               </div>
             </div>
           </div>
@@ -56,7 +56,7 @@ export function GamesSection() {
     >
       <div className="mx-auto max-w-[1400px] px-6">
         {/* Header */}
-        <div className="mb-12 flex flex-col gap-2">
+        <div className="mb-12 flex flex-col gap-3">
           <EyebrowBadge>Juegos instantáneos</EyebrowBadge>
           <h2
             id="games-heading"

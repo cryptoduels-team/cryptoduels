@@ -11,7 +11,7 @@ export function CTASection() {
         className="pointer-events-none absolute left-1/2 top-[-100px] h-[700px] w-[700px] -translate-x-1/2 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, var(--glow-accent-strong) 0%, transparent 70%)',
+            'radial-gradient(circle, var(--accent-glow-strong) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -20,7 +20,7 @@ export function CTASection() {
         <div className="flex flex-col items-center gap-7 text-center">
           <h2
             id="cta-heading"
-            className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-tight tracking-[-1.5px] text-foreground"
+            className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-tight tracking-[-0.04em] text-foreground"
           >
             ¿Listo para competir?
           </h2>
@@ -37,7 +37,7 @@ export function CTASection() {
             Conectar Wallet
           </Link>
 
-          <p className="text-[13px] text-text-faint">
+          <p className="text-sm text-text-dimmed">
             Construido en Ronin · VRF Verificado · Open Source
           </p>
         </div>

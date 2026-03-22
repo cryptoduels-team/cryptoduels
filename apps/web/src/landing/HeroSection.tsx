@@ -5,7 +5,7 @@ import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 export function HeroSection() {
   return (
     <section
-      className="relative overflow-hidden pt-[110px] pb-32"
+      className="relative overflow-hidden pt-24 pb-32"
       aria-labelledby="hero-heading"
     >
       {/* Background glows */}
@@ -13,7 +13,7 @@ export function HeroSection() {
         className="pointer-events-none absolute right-[10%] top-[-100px] h-[800px] w-[800px] rounded-full"
         style={{
           background:
-            'radial-gradient(circle, var(--glow-accent-medium) 0%, transparent 70%)',
+            'radial-gradient(circle, var(--accent-glow-medium) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -21,7 +21,7 @@ export function HeroSection() {
         className="pointer-events-none absolute left-[-150px] top-[200px] h-[500px] w-[500px] rounded-full"
         style={{
           background:
-            'radial-gradient(circle, var(--glow-accent-soft) 0%, transparent 70%)',
+            'radial-gradient(circle, var(--accent-glow-soft) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -30,11 +30,9 @@ export function HeroSection() {
         <div className="grid grid-cols-1 gap-16 md:grid-cols-[55fr_45fr] md:items-center">
           {/* Left column */}
           <div className="flex flex-col gap-9">
-            <div className="hero-eyebrow">
-              <EyebrowBadge>Live on Ronin</EyebrowBadge>
-            </div>
+            <EyebrowBadge className="hero-eyebrow">Live on Ronin</EyebrowBadge>
 
-            <div className="hero-headline flex flex-col gap-0.5 opacity-0 translate-y-[60px]">
+            <div className="hero-headline flex flex-col gap-0.5">
               <h1
                 id="hero-heading"
                 className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-bold leading-none tracking-[-0.03em] text-foreground"
@@ -46,13 +44,13 @@ export function HeroSection() {
               </span>
             </div>
 
-            <p className="hero-subheadline max-w-[520px] text-lg leading-relaxed text-text-secondary opacity-0 translate-y-[60px]">
+            <p className="hero-subheadline max-w-[520px] text-lg leading-relaxed text-text-secondary">
               Duelos P2P con resultados verificados por VRF. Sin ventaja de la casa.
               Conecta, deposita y reta a oponentes en segundos.
             </p>
 
             {/* CTA row */}
-            <div className="hero-ctas flex flex-wrap items-center gap-4 opacity-0 translate-y-[60px]">
+            <div className="hero-ctas flex flex-wrap items-center gap-4">
               <Link
                 href="/lobby"
                 className="group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-white transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -85,7 +83,7 @@ export function HeroSection() {
             </div>
 
             {/* Trust badges */}
-            <div className="hero-trust flex flex-wrap items-center gap-5 opacity-0 translate-y-[60px]">
+            <div className="hero-trust flex flex-wrap items-center gap-5">
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
                 <ShieldCheck size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 VRF Verificado
@@ -105,7 +103,7 @@ export function HeroSection() {
 
           {/* Right visual — two player cards with VS and prize tag */}
           <div
-            className="hero-visual hidden opacity-0 scale-95 md:flex md:flex-col md:items-center md:justify-center md:gap-6"
+            className="hero-visual hidden md:flex md:flex-col md:items-center md:justify-center md:gap-6"
             aria-hidden="true"
           >
             {/* Glow */}
@@ -115,43 +113,43 @@ export function HeroSection() {
                 width: 480,
                 height: 480,
                 background:
-                  'radial-gradient(circle, var(--glow-accent-medium) 0%, transparent 70%)',
+                  'radial-gradient(circle, var(--accent-glow-medium) 0%, transparent 70%)',
               }}
             />
 
             {/* Duel card cluster — horizontal row */}
             <div className="relative flex items-center gap-4">
               {/* Player A */}
-              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6 shadow-sm">
+              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
                 <div className="h-14 w-14 rounded-full border-2 border-accent/30 bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x4f2a…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground/90">5.00 USDC</span>
+                <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
               </div>
 
               {/* VS circle */}
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent-dark bg-accent">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent/40 bg-accent">
                 <span className="font-display text-[13px] font-bold text-white">VS</span>
               </div>
 
               {/* Player B */}
-              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6 shadow-sm">
-                <div className="h-14 w-14 rounded-full border-2 border-border-bright/50 bg-background-elevated" />
+              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
+                <div className="h-14 w-14 rounded-full border-2 border-border-bright bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x8b1c…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground/90">5.00 USDC</span>
+                <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
               </div>
             </div>
 
             {/* Prize tag — separate row below the cards */}
             <div
               className="flex w-[200px] flex-col items-center gap-1 rounded-xl border border-accent/25 bg-accent-muted/30 px-6 py-3.5"
-              style={{ boxShadow: 'var(--glow-accent-shadow)' }}
+              style={{ boxShadow: 'var(--accent-glow-shadow)' }}
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent/50">
                 Prize Pool
               </span>
               <span
                 className="font-display text-[28px] font-bold leading-none tracking-[-0.5px] text-accent"
-                style={{ textShadow: 'var(--glow-accent-text)' }}
+                style={{ textShadow: 'var(--accent-glow-text)' }}
               >
                 9.60 USDC
               </span>
