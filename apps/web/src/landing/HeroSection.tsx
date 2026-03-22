@@ -13,7 +13,7 @@ export function HeroSection() {
         className="pointer-events-none absolute right-[10%] top-[-100px] h-[800px] w-[800px] rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(16,185,129,0.08) 0%, rgba(16,185,129,0) 70%)',
+            'radial-gradient(circle, var(--glow-accent-medium) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -21,7 +21,7 @@ export function HeroSection() {
         className="pointer-events-none absolute left-[-150px] top-[200px] h-[500px] w-[500px] rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(16,185,129,0.05) 0%, rgba(16,185,129,0) 70%)',
+            'radial-gradient(circle, var(--glow-accent-soft) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -103,51 +103,53 @@ export function HeroSection() {
 
           {/* Right visual — two player cards with VS and prize tag */}
           <div
-            className="hero-visual relative hidden opacity-0 scale-95 md:flex md:items-center md:justify-center"
+            className="hero-visual hidden opacity-0 scale-95 md:flex md:flex-col md:items-center md:justify-center md:gap-6"
             aria-hidden="true"
           >
             {/* Glow */}
             <div
-              className="animate-glow-pulse pointer-events-none absolute inset-0 rounded-full"
+              className="animate-glow-pulse pointer-events-none absolute rounded-full"
               style={{
+                width: 480,
+                height: 480,
                 background:
-                  'radial-gradient(circle, rgba(16,185,129,0.1) 0%, rgba(16,185,129,0) 70%)',
+                  'radial-gradient(circle, var(--glow-accent-medium) 0%, transparent 70%)',
               }}
             />
 
-            {/* Duel card cluster */}
+            {/* Duel card cluster — horizontal row */}
             <div className="relative flex items-center gap-4">
               {/* Player A */}
-              <div className="flex w-44 flex-col items-center gap-3 rounded-2xl border border-border bg-background-subtle px-5 py-6">
+              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
                 <div className="h-14 w-14 rounded-full border-2 border-accent/30 bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x4f2a…</span>
                 <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
               </div>
 
               {/* VS circle */}
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent-hover bg-accent">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent/40 bg-accent">
                 <span className="font-display text-[13px] font-bold text-white">VS</span>
               </div>
 
               {/* Player B */}
-              <div className="flex w-44 flex-col items-center gap-3 rounded-2xl border border-border bg-background-subtle px-5 py-6">
+              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
                 <div className="h-14 w-14 rounded-full border-2 border-border-bright bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x8b1c…</span>
                 <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
               </div>
             </div>
 
-            {/* Prize tag */}
+            {/* Prize tag — separate row below the cards */}
             <div
-              className="absolute -bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 rounded-xl border border-accent/25 bg-accent-muted/20 px-6 py-3.5"
-              style={{ boxShadow: '0 0 24px rgba(16,185,129,0.15)' }}
+              className="flex w-[200px] flex-col items-center gap-1 rounded-xl border border-accent/25 bg-accent-muted/30 px-6 py-3.5"
+              style={{ boxShadow: 'var(--glow-accent-shadow)' }}
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent/50">
                 Prize Pool
               </span>
               <span
                 className="font-display text-[28px] font-bold leading-none tracking-[-0.5px] text-accent"
-                style={{ textShadow: '0 0 24px rgba(16,185,129,0.33)' }}
+                style={{ textShadow: 'var(--glow-accent-text)' }}
               >
                 9.60 USDC
               </span>

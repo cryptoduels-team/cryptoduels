@@ -11,7 +11,7 @@ export function CTASection() {
         className="pointer-events-none absolute left-1/2 top-[-100px] h-[700px] w-[700px] -translate-x-1/2 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(16,185,129,0.10) 0%, rgba(16,185,129,0) 70%)',
+            'radial-gradient(circle, var(--glow-accent-strong) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
