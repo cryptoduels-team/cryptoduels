@@ -30,9 +30,9 @@ export function HeroSection() {
         <div className="grid grid-cols-1 gap-16 md:grid-cols-[55fr_45fr] md:items-center">
           {/* Left column */}
           <div className="flex flex-col gap-9">
-            <EyebrowBadge>Live on Ronin</EyebrowBadge>
+            <EyebrowBadge className="hero-eyebrow opacity-0 translate-y-[60px]">Live on Ronin</EyebrowBadge>
 
-            <div className="flex flex-col gap-0.5">
+            <div className="hero-headline flex flex-col gap-0.5 opacity-0 translate-y-[60px]">
               <h1
                 id="hero-heading"
                 className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-bold leading-none tracking-[-0.03em] text-foreground"
@@ -44,13 +44,13 @@ export function HeroSection() {
               </span>
             </div>
 
-            <p className="max-w-[520px] text-lg leading-relaxed text-text-secondary">
+            <p className="hero-subheadline max-w-[520px] text-lg leading-relaxed text-text-secondary opacity-0 translate-y-[60px]">
               Duelos P2P con resultados verificados por VRF. Sin ventaja de la casa.
               Conecta, deposita y reta a oponentes en segundos.
             </p>
 
             {/* CTA row */}
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="hero-ctas flex flex-wrap items-center gap-4 opacity-0 translate-y-[60px]">
               <Link
                 href="/lobby"
                 className="group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-white transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -83,7 +83,7 @@ export function HeroSection() {
             </div>
 
             {/* Trust badges */}
-            <div className="flex flex-wrap items-center gap-5">
+            <div className="hero-trust flex flex-wrap items-center gap-5 opacity-0 translate-y-[60px]">
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
                 <ShieldCheck size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 VRF Verificado
@@ -103,12 +103,12 @@ export function HeroSection() {
 
           {/* Right visual — two player cards with VS and prize tag */}
           <div
-            className="relative hidden md:flex md:items-center md:justify-center"
+            className="hero-visual relative hidden opacity-0 scale-95 md:flex md:items-center md:justify-center"
             aria-hidden="true"
           >
             {/* Glow */}
             <div
-              className="pointer-events-none absolute inset-0 rounded-full"
+              className="animate-glow-pulse pointer-events-none absolute inset-0 rounded-full"
               style={{
                 background:
                   'radial-gradient(circle, rgba(16,185,129,0.1) 0%, rgba(16,185,129,0) 70%)',
