@@ -306,6 +306,23 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | approve + deposit en 2 pasos | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
 | revocar aprobación USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
 
+#### GSAP
+
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| Crear tweens o timelines GSAP | `gsap-core` | cuando uses GSAP tweens, timelines, easing, contexto GSAP, CSS vars, o SSR con GSAP |
+| Configurar easing o CSS vars con GSAP | `gsap-core` | cuando uses GSAP tweens, timelines, easing, contexto GSAP, CSS vars, o SSR con GSAP |
+| Usar useGSAP o contextSafe en React | `gsap-react` | cuando integres GSAP con React/Next.js, useGSAP hook, registro de plugins, o App Router |
+| Registrar plugins GSAP en App Router | `gsap-react` | cuando integres GSAP con React/Next.js, useGSAP hook, registro de plugins, o App Router |
+| Implementar scroll animations con ScrollTrigger | `gsap-scrolltrigger` | cuando implementes scroll animations, pin, scrub, batch, o secciones de landing page animadas |
+| Configurar pin, scrub, o batch en ScrollTrigger | `gsap-scrolltrigger` | cuando implementes scroll animations, pin, scrub, batch, o secciones de landing page animadas |
+| Usar SplitText, ScrambleText, Flip o Draggable | `gsap-plugins` | cuando uses plugins GSAP premium: SplitText, ScrambleText, Flip, Draggable, u Observer |
+| Implementar flip animations o drag-and-drop GSAP | `gsap-plugins` | cuando uses plugins GSAP premium: SplitText, ScrambleText, Flip, Draggable, u Observer |
+| Usar clamp, mapRange, random o snap de GSAP | `gsap-utils` | cuando uses utilidades GSAP: clamp, mapRange, random, snap, o distribute |
+| Distribuir animaciones con gsap.utils | `gsap-utils` | cuando uses utilidades GSAP: clamp, mapRange, random, snap, o distribute |
+| Optimizar rendimiento de animaciones GSAP | `gsap-performance` | cuando optimices animaciones GSAP: transforms, will-change, mobile, o cleanup en React |
+| Limpiar animaciones GSAP en React/cleanup | `gsap-performance` | cuando optimices animaciones GSAP: transforms, will-change, mobile, o cleanup en React |
+
 ### Scope: shared
 
 | Accion | Skill | Trigger |
