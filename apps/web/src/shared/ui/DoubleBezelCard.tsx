@@ -27,9 +27,7 @@ export function DoubleBezelCard({
       <div
         className={cn(
           'rounded-[calc(2rem-6px)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] px-6 py-[22px]',
-          variant === 'default' && 'bg-background-surface',
-          variant === 'active' && 'bg-[rgba(16,185,129,0.03)]',
-          variant === 'muted' && 'bg-background-surface',
+          variant === 'active' ? 'bg-[rgba(16,185,129,0.03)]' : 'bg-background-surface',
           className,
         )}
       >

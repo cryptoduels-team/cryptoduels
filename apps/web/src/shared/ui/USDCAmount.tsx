@@ -29,6 +29,13 @@ const variantConfig = {
   negative: 'text-danger',
 };
 
+function getSignPrefix(showSign: boolean, variant: 'neutral' | 'positive' | 'negative'): string {
+  if (!showSign) return '';
+  if (variant === 'positive') return '+';
+  if (variant === 'negative') return '-';
+  return '';
+}
+
 export function USDCAmount({
   amount,
   size = 'md',
@@ -36,7 +43,7 @@ export function USDCAmount({
   variant = 'neutral',
   className,
 }: USDCAmountProps) {
-  const prefix = showSign && variant === 'positive' ? '+' : showSign && variant === 'negative' ? '-' : '';
+  const prefix = getSignPrefix(showSign, variant);
 
   return (
     <span className={cn('inline-flex items-baseline gap-1 font-mono', className)}>

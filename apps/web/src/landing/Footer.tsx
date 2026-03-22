@@ -6,10 +6,10 @@ export function Footer() {
       <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-6 px-6 md:flex-row md:items-center">
         {/* Left */}
         <div className="flex flex-col gap-1.5">
-          <span className="font-display text-base font-bold tracking-[-0.2px] text-[#52525b]">
+          <span className="font-display text-base font-bold tracking-[-0.2px] text-text-dimmed">
             CryptoDuels
           </span>
-          <span className="text-xs text-[#3f3f46]">© 2026 CryptoDuels</span>
+          <span className="text-xs text-text-dimmed">© 2026 CryptoDuels</span>
         </div>
 
         {/* Right — links */}
@@ -18,7 +18,7 @@ export function Footer() {
             <li>
               <Link
                 href="/lobby"
-                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                className="text-sm text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Juegos
@@ -27,7 +27,7 @@ export function Footer() {
             <li>
               <Link
                 href="/docs"
-                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                className="text-sm text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Documentación
@@ -38,7 +38,7 @@ export function Footer() {
                 href="https://github.com/cryptoduels"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                className="text-sm text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 GitHub
@@ -49,7 +49,7 @@ export function Footer() {
                 href="https://x.com/cryptoduels"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sm text-[#52525b] transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
+                className="text-sm text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Twitter / X
