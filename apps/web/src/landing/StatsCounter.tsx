@@ -26,15 +26,25 @@ export function StatsCounter({ stats }: StatsCounterProps) {
       const container = containerRef.current;
       if (!container) return;
 
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced) {
+        gsap.set(container, { clearProps: 'all' });
+        return;
+      }
+
       stats.forEach((_stat, i) => {
-        const [el] = gsap.utils.toArray(`[data-stat="${i}"]`, container) as Element[];
+        const [el] = gsap.utils.toArray(`[data-stat="${i}"]`, container) as HTMLElement[];
         if (!el) return;
 
-        gsap.from(el, {
-          textContent: 0,
+        const obj = { val: 0 };
+        gsap.to(obj, {
+          val: _stat.value,
           duration: 2,
           ease: 'power2.out',
-          snap: { textContent: 1 },
+          snap: { val: 1 },
+          onUpdate: () => {
+            el.textContent = obj.val.toLocaleString('es-ES');
+          },
           scrollTrigger: {
             trigger: container,
             start: 'top 85%',

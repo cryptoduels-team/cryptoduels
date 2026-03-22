@@ -29,13 +29,22 @@ export function ScrollReveal({
       const container = containerRef.current;
       if (!container) return;
 
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced) {
+        if (staggerSelector) {
+          const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
+          gsap.set(elements, { opacity: 1, y: 0 });
+        }
+        return;
+      }
+
       if (staggerSelector) {
         // Batch mode: stagger multiple children
         const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
         if (elements.length) {
-          gsap.from(elements, {
-            y: 60,
-            opacity: 0,
+          gsap.to(elements, {
+            y: 0,
+            opacity: 1,
             duration: 0.8,
             stagger,
             ease: 'power3.out',
@@ -48,9 +57,9 @@ export function ScrollReveal({
         }
       } else {
         // Single element reveal
-        gsap.from(container, {
-          y: 40,
-          opacity: 0,
+        gsap.to(container, {
+          y: 0,
+          opacity: 1,
           duration: 0.8,
           ease: 'power3.out',
           scrollTrigger: {

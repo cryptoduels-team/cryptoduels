@@ -14,6 +14,13 @@ export function HeroReveal({ children }: HeroRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      gsap.set('.hero-eyebrow, .hero-headline, .hero-subheadline, .hero-ctas, .hero-trust, .hero-visual',
+        { opacity: 1, y: 0, scale: 1 });
+      return;
+    }
+
     const tl = gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.8 } });
 
     tl.to('.hero-eyebrow', { y: 0, opacity: 1 })
