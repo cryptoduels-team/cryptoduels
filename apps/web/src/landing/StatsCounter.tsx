@@ -69,7 +69,7 @@ export function StatsCounter({ stats }: StatsCounterProps) {
           <dt className="order-2 text-xs text-text-dimmed">{stat.label}</dt>
           <dd className="order-1 font-mono text-[22px] font-bold tracking-[-0.5px] text-accent">
             {stat.prefix}
-            <span data-stat={i}>{stat.value}</span>
+            <span data-stat={i}>{stat.value.toLocaleString('es-ES')}</span>
             {stat.suffix}
           </dd>
         </div>

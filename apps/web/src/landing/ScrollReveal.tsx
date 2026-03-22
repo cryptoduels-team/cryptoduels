@@ -2,6 +2,7 @@
 
 import { useRef } from 'react';
 import gsap from 'gsap';
+import { cn } from '@/shared/lib/cn';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 
@@ -74,7 +75,7 @@ export function ScrollReveal({
   );
 
   return (
-    <div ref={containerRef} className={className}>
+    <div ref={containerRef} className={cn(!staggerSelector && 'opacity-0 translate-y-[60px]', className)}>
       {children}
     </div>
   );

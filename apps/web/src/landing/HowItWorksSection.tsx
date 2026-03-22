@@ -32,7 +32,7 @@ function Step({ number, icon, title, description }: StepProps) {
 
 function StepDivider() {
   return (
-    <li className="step-item" aria-hidden="true">
+    <li aria-hidden="true">
       <div className="hidden h-px w-12 shrink-0 bg-border md:block" />
     </li>
   );
