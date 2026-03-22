@@ -1,15 +1,11 @@
 import { cn } from '@/shared/lib/cn';
+import { truncateAddress } from '@/shared/lib/format';
 
 interface PlayerCircleProps {
   address?: string;
   label: string;
   variant?: 'player' | 'opponent' | 'searching';
   size?: 'md' | 'lg';
-}
-
-function truncateAddress(address: string): string {
-  if (address.length <= 10) return address;
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
 const sizeConfig = {

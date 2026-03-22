@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/shared/lib/cn';
+import { truncateAddress } from '@/shared/lib/format';
 
 interface FloatingNavProps {
   variant?: 'public' | 'authenticated';
@@ -15,11 +16,6 @@ const NAV_LINKS = [
   { label: 'Wallet', href: '/wallet' },
   { label: 'Historial', href: '/history' },
 ] as const;
-
-function truncateAddress(address: string): string {
-  if (address.length <= 10) return address;
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
-}
 
 export function FloatingNav({ variant = 'public', balance, address }: FloatingNavProps) {
   const pathname = usePathname();
@@ -42,27 +38,27 @@ export function FloatingNav({ variant = 'public', balance, address }: FloatingNa
       </Link>
 
       {/* Nav links */}
-      <div className="flex items-center gap-1" role="list">
+      <ul className="flex items-center gap-1 list-none m-0 p-0">
         {NAV_LINKS.map(({ label, href }) => {
           const isActive = pathname === href || pathname.startsWith(href + '/');
           return (
-            <Link
-              key={href}
-              href={href}
-              role="listitem"
-              className={cn(
-                'rounded-full px-3 py-1.5 font-display text-[14px] font-medium transition-colors',
-                isActive
-                  ? 'bg-accent/10 text-accent'
-                  : 'text-text-muted hover:text-foreground',
-              )}
-              aria-current={isActive ? 'page' : undefined}
-            >
-              {label}
-            </Link>
+            <li key={href}>
+              <Link
+                href={href}
+                className={cn(
+                  'rounded-full px-3 py-1.5 font-display text-[14px] font-medium transition-colors',
+                  isActive
+                    ? 'bg-accent/10 text-accent'
+                    : 'text-text-muted hover:text-foreground',
+                )}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {label}
+              </Link>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
       {/* Right section */}
       {variant === 'authenticated' && balance !== undefined && address !== undefined ? (

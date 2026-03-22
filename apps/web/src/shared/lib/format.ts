@@ -4,10 +4,12 @@
  * for full 6-decimal precision when needed (e.g., fee breakdowns).
  */
 export function formatUSDC(amount: bigint, decimals: 2 | 6 = 2): string {
-  const str = amount.toString().padStart(7, '0');
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  const str = abs.toString().padStart(7, '0');
   const whole = str.slice(0, -6) || '0';
   const decimal = str.slice(-6, -6 + decimals);
-  return `${whole}.${decimal}`;
+  return `${negative ? '-' : ''}${whole}.${decimal}`;
 }
 
 /** Format with full 6-decimal USDC precision */

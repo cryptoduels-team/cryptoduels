@@ -9,7 +9,7 @@ interface StepProps {
 
 function Step({ number, icon, title, description }: StepProps) {
   return (
-    <div className="flex flex-col items-center gap-2.5 flex-1 min-w-0">
+    <li className="flex flex-col items-center gap-2.5 flex-1 min-w-0">
       {/* Emerald number circle */}
       <div
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent"
@@ -26,16 +26,15 @@ function Step({ number, icon, title, description }: StepProps) {
       {/* Text */}
       <p className="font-display text-sm font-semibold text-[#e4e4e7]">{title}</p>
       <p className="text-center text-xs leading-relaxed text-[#52525b]">{description}</p>
-    </div>
+    </li>
   );
 }
 
 function StepDivider() {
   return (
-    <div
-      className="hidden h-px w-12 shrink-0 bg-border md:block"
-      aria-hidden="true"
-    />
+    <li aria-hidden="true">
+      <div className="hidden h-px w-12 shrink-0 bg-border md:block" />
+    </li>
   );
 }
 
