@@ -109,6 +109,14 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Sincronizar best practices | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
 | Ejecutar shipping pipeline completo | `ship` | /ship, shipping pipeline |
 | Invocar `/ship` para release | `ship` | /ship, shipping pipeline |
+| Implementar juego con elección del jugador | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
+| Patron commit-reveal para RPS | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
+| Rock Paper Scissors con elección real | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
+| Running browser-use or bu CLI commands | `browser-use-cli` | when running browser-use or bu CLI commands, verifying dev server visually, taking QA screenshots, or automating browser interactions during development |
+| Visual verification of dev server after npm run dev | `browser-use-cli` | when running browser-use or bu CLI commands, verifying dev server visually, taking QA screenshots, or automating browser interactions during development |
+| QA screenshot of wallet connect or deposit flow | `browser-use-cli` | when running browser-use or bu CLI commands, verifying dev server visually, taking QA screenshots, or automating browser interactions during development |
+| Autonomously critique a web page with design annotations | `agentation-self-driving` | cuando el usuario pida "critique this page", "add design annotations", "self-driving mode", o "auto-annotate" |
+| Add Agentation visual feedback toolbar to Next.js | `agentation` | cuando instales o configures el toolbar de Agentation en el proyecto |
 
 ### Scope: contracts
 
@@ -300,6 +308,11 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | implementar useVerifyDuelResult | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
 | watch DuelResolved event en React | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
 | seed interpretation por game type en frontend | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
+| Redesign existing website to premium quality | `redesign-skill` | cuando hagas redesign de UI existente, mejores calidad visual, o identifiques patrones genéricos de AI |
+| Apply high-end visual design standards | `soft-skill` | cuando diseñes UI de alta calidad, apliques design system premium, o quieras output nivel agencia |
+| Apply industrial brutalist aesthetics | `brutalist-skill` | cuando diseñes interfaces brutalistas, dashboards industriales, o editorial sites con estética táctica |
+| Apply design taste configuration (variance, motion, density) | `taste-skill` | cuando diseñes interfaces y necesites configurar variance/motion/density del sistema de diseño |
+| Enforce complete code output (no truncation, no placeholders) | `output-skill` | cuando necesites output completo sin truncación, sin placeholders, ni "implementar aquí" |
 | implementar approve USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
 | deposit flow con ERC-20 approval | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
 | manejar allowance antes de deposit | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
@@ -430,3 +443,158 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Evaluar supply chain security | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, o mapees superficie de ataque |
 | Mapear superficie de ataque | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, o mapees superficie de ataque |
 | Priorizar riesgos de seguridad | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, o mapees superficie de ataque |
+
+---
+
+## Code Review Rules (GGA)
+
+GGA reads this section when reviewing code. BLOCKER = commit rejected. WARNING = flagged but allowed.
+
+### Smart Contracts — Ronin Platform
+
+**BLOCKERS:**
+1. NEVER TransparentUpgradeableProxy — UUPS only (ProxyAdmin not whitelisted on Ronin)
+2. NEVER @openzeppelin/hardhat-upgrades — only hardhat-deploy
+3. VRF must use msg.value — NEVER subscription IDs or LINK token
+4. VRF callback: override `_fulfillRandomSeed(bytes32, uint256)` internal — NEVER rawFulfillRandomSeed
+5. NEVER hardcode gas price — use provider.getFeeData() with EIP-1559 (20 gwei floor)
+6. NEVER selfdestruct (blacklisted on Ronin)
+7. NEVER CREATE2 factory 0x4e59b... — use 0x47211... if needed
+8. initialize() with initializer modifier — NEVER constructor for UUPS
+9. Storage layout append-only across upgrades — NEVER reorder/remove variables
+10. All base contracts MUST have __gap arrays for storage slots
+11. _authorizeUpgrade restricted to DEFAULT_ADMIN_ROLE (multisig)
+12. Implementation constructor MUST call _disableInitializers()
+13. ALL token ops MUST use SafeERC20 (safeTransfer/safeTransferFrom)
+14. NEVER unlimited approval type(uint256).max — exact amounts only
+15. withdraw() and cancelDuel() MUST NEVER be pausable
+16. VRF callback MUST verify duel.status == ACTIVE before resolving
+17. createDuel MUST verify !inDuel[p1] && !inDuel[p2] atomically
+18. Checks-Effects-Interactions pattern MANDATORY for external calls
+19. nonReentrant on withdraw(), cancelDuel(), VRF callback
+20. Fee calculation: multiply before dividing — (amount * 2 * feeBps) / 10000
+21. Last fee recipient gets remainder, not calculated share
+22. OPERATOR_ROLE can ONLY createDuel — never withdraw/upgrade/pause/grantRole
+23. Only DEFAULT_ADMIN_ROLE can grantRole
+24. Fee receiver addresses immutable after initialize()
+25. MUST emit events for every fund movement or state change
+
+**WARNINGS:**
+26. Custom errors only — NEVER require("string")
+27. forceApprove() instead of deprecated safeApprove()
+28. OZ v5.5+ imports from @openzeppelin/contracts not contracts-upgradeable
+
+### Money & Decimals
+
+**BLOCKERS:**
+29. NEVER JavaScript number for USDC — always bigint
+30. NEVER BigInt(float * 1e6) — use parseUnits('value', 6)
+31. BigInt serialized as string in JSON — NEVER pass raw bigint to Response.json()
+32. USDC decimals = 6 — NEVER 18
+
+**WARNINGS:**
+33. formatUnits/parseUnits only for conversions — no manual * 1000000
+
+### Frontend Architecture
+
+**BLOCKERS:**
+34. Worker MUST NOT resolve duels without on-chain confirmation
+35. Frontend MUST verify result against on-chain event, not just WebSocket
+36. USDC approval on frontend: exact amount — NEVER unlimited
+37. Redirect URLs validated against allow-list — NEVER external without check
+
+**WARNINGS:**
+38. Server Components default — 'use client' only when needed
+39. NEVER barrel imports — import from source file directly
+40. NEVER h-screen — only min-h-[100dvh]
+41. NEVER generic folders (components/, services/, utils/) at root — screaming architecture
+42. Domain folders self-contained — no cross-domain imports
+43. Framework types (NextResponse) NEVER inside domain service classes
+
+### TypeScript
+
+**BLOCKERS:**
+44. any is BANNED — use specific types or unknown + narrowing
+45. packages/shared/ = types + constants only — NEVER business logic or runtime deps
+46. Object spread: system fields AFTER user input — NEVER {systemField, ...userInput}
+
+**WARNINGS:**
+47. unknown MUST be narrowed with type guard before use
+48. Export types with `type` keyword from packages/shared/
+
+### CSS / Tailwind / Design
+
+**BLOCKERS:**
+49. NEVER hardcoded hex/rgba in className or style — use CSS variable tokens
+50. NEVER bg-white without dark mode variant — use semantic tokens
+51. NEVER :root inside @layer base — define at root level
+52. NEVER .dark { @theme { } } — @theme cannot be nested in Tailwind v4
+53. NEVER tailwindcss-animate — use tw-animate-css
+
+**WARNINGS:**
+54. NEVER raw Tailwind color scales when semantic token exists
+55. tailwind.config.ts MUST NOT exist in Tailwind v4 project
+56. NEVER @apply with @layer base/components — use @utility
+57. NEVER flexbox percentage math — use CSS Grid
+58. NEVER Inter/Roboto/Arial/Helvetica fonts — Outfit/Geist only
+59. NEVER Lucide/FontAwesome/Material Icons — @phosphor-icons/react only
+60. NEVER sonner — use sileo for toasts
+
+### App Security
+
+**BLOCKERS:**
+61. WS server MUST reject unlisted origins via verifyClient
+62. WS server MUST have maxPayload: 64 * 1024
+63. ALL incoming WS messages parsed through Zod schema
+64. Zod schemas use .strip() for untrusted input — NEVER .passthrough()
+65. Env vars validated at startup with process.exit(1) on failure
+66. OPERATOR_PRIVATE_KEY NEVER in logs/errors/Sentry
+67. NEVER dangerouslySetInnerHTML with user-controlled data
+68. URL parameters in href validated — only https:// or / allowed
+69. CORS production: whitelist cryptoduels.gg only — NEVER origin: '*'
+70. CSP script-src: nonce + strict-dynamic — NEVER unsafe-inline
+
+### Error Handling
+
+**BLOCKERS:**
+71. SIWE verify: distinguish auth errors from infrastructure errors — NEVER return null for both
+72. console.warn + continue in loop BANNED for financial data — throw instead
+
+**WARNINGS:**
+73. NEVER expose raw contract revert data to client — decode first
+74. catch {} without error variable is BANNED — always catch (error)
+75. Defensive catch with fallback MUST also call reportError/Sentry
+76. Sentry: session tokens only first 8 chars — NEVER full tokens
+
+### GSAP / Animation
+
+**BLOCKERS:**
+77. GSAP ONLY in landing/marketing — NEVER in domain folders (duels/, games/, wallet/, lobby/)
+78. GSAP and Framer Motion NEVER in same component tree
+79. GSAP components MUST have 'use client' — NEVER in Server Components
+
+**WARNINGS:**
+80. gsap.registerPlugin() at module scope — NEVER inside hooks
+81. Event handler tweens MUST use contextSafe()
+82. NEVER animate top/left/width/height — only transform + opacity
+
+### Accessibility
+
+**BLOCKERS:**
+83. NEVER div onClick — use button, a, or semantic HTML with role + keyboard handler
+
+**WARNINGS:**
+84. Focus management MUST be in modals, drawers, and multi-step flows
+
+### Code Quality
+
+**BLOCKERS:**
+85. NEVER casino terminology: "bet", "gamble", "wager", "slot", "casino", "roulette"
+86. Hardcoded fake metrics shown as real data — NEVER fabricated +X.X% trends
+
+**WARNINGS:**
+87. Max 400 lines per file
+88. UI copy in Spanish, code identifiers in English
+89. NEVER emojis in UI, code, or alt text
+90. Sentence case in headers — NOT Title Case
+91. NEVER Unsplash URLs — use picsum.photos

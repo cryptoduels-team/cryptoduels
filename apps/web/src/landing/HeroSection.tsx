@@ -30,7 +30,7 @@ export function HeroSection() {
         <div className="grid grid-cols-1 gap-16 md:grid-cols-[55fr_45fr] md:items-center">
           {/* Left column */}
           <div className="flex flex-col gap-9">
-            <EyebrowBadge className="hero-eyebrow">Live on Ronin</EyebrowBadge>
+            <EyebrowBadge className="hero-eyebrow self-start">Live on Ronin</EyebrowBadge>
 
             <div className="hero-headline flex flex-col gap-0.5">
               <h1

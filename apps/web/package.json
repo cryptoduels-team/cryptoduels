@@ -13,6 +13,7 @@
     "@cryptoduels/shared": "workspace:*",
     "@gsap/react": "^2.1.2",
     "@phosphor-icons/react": "^2.1.0",
+    "agentation": "^2.3.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.0",
     "gsap": "^3.14.2",
