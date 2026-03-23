@@ -403,7 +403,23 @@ Check `package.json` — use whichever is installed. Both resolve identically at
 
 ---
 
-## 13. Reference Map
+## 13. GSAP / Framer Motion Boundary Rules
+
+**Rule 77: GSAP is ONLY for the landing page.**
+GSAP (including `gsap-react`, `gsap-scrolltrigger`, `gsap-core`) must NEVER be used inside domain folders (`duels/`, `games/`, `wallet/`, `lobby/`, `auth/`). Landing page animations live in `app/(landing)/` — that is the only location where GSAP is allowed.
+
+**Rule 78: GSAP and Framer Motion NEVER in the same component tree.**
+Do not import both `gsap` and `motion`/`framer-motion` in the same component or its children. Choose one per subtree. Landing page = GSAP. Game animations / domain UI = Framer Motion.
+
+| Zone | Animation Library |
+|------|------------------|
+| `app/(landing)/` | GSAP |
+| `games/`, `duels/`, `lobby/`, `wallet/` | Framer Motion (`motion/react`) |
+| Shared UI components | CSS (`tailwind-animations`) |
+
+---
+
+## 14. Reference Map
 
 | Resource | Path | When to use |
 |----------|------|-------------|
@@ -413,3 +429,4 @@ Check `package.json` — use whichever is installed. Both resolve identically at
 | CSS animations (non-game) | `tailwind-v4-shadcn` skill | Buttons, cards, toasts, entrances |
 | Game plugin system | `frontend-web3` skill | How GamePlugin integrates animation |
 | Accessibility + focus | `web-design-guidelines` skill | ARIA, focus management during animations |
+| GSAP landing page animations | `gsap-react`, `gsap-scrolltrigger` skills | Landing page only — never in domain folders |

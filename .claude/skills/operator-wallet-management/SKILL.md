@@ -1,32 +1,52 @@
 ---
-name: operator-wallet-management
+name: operator-wallet
 description: >-
   Operator hot wallet management for CryptoDuels backend worker on Ronin.
-  Nonce queue with viem nonceManager and Redis INCR, EIP-1559 gas estimation
-  (Ronin 20 gwei floor + Gas Suggestion API), transaction retry with
+  Nonce queue with viem nonceManager and Redis INCR, startup sync from chain
+  getTransactionCount('pending'), in-flight tx tracking, EIP-1559 gas
+  estimation (Ronin 20 gwei floor + Gas Suggestion API), Replace-by-Fee
+  speed-up and cancel, stuck transaction detection and gap fill, exponential
+  gas bump with cap, multi-tx batching with rollback, transaction retry with
   exponential backoff, replacement/speed-up/cancel transactions, balance
   monitoring (RON gas + VRF reserve), stuck transaction recovery, key
   storage (env var / KMS), key rotation via setOperator(), and viem
   walletClient patterns.
-  Triggers on operator, nonce, gas, transaction, sendTransaction, retry,
-  stuck, pending, balance, RON, VRF fee, key rotation, setOperator,
-  walletClient, hot wallet, replacement, speed-up.
-trigger: "cuando se implementa el operator wallet o se gestionan transacciones del backend"
+  Triggers on operator, nonce, nonceQueue, nonce gap, nonce manager,
+  gas, transaction, sendTransaction, retry, stuck, pending, balance, RON,
+  VRF fee, key rotation, setOperator, walletClient, hot wallet, replacement,
+  speed-up, RBF, createDuel tx, maxFeePerGas, maxPriorityFeePerGas.
+trigger: "cuando se implementa el operator wallet, se gestionan transacciones del backend, o se recuperan transacciones atascadas"
 scope: backend
 auto_invoke:
   - "Implementing operator transaction sending"
   - "Managing nonces for concurrent transactions"
+  - "Implementing nonce assignment for concurrent operator transactions"
   - "Handling stuck or failed transactions"
+  - "Recovering stuck or gapped transactions on Ronin"
   - "Monitoring operator wallet balance"
   - "Rotating operator keys"
+  - "Configuring EIP-1559 gas parameters for operator sends"
+  - "Batching multiple duel transactions in sequence"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
     - "**/operator/**"
     - "**/*signer*"
+    - "**/nonce/**"
+    - "**/transaction/**"
     - "**/*nonce*"
     - "**/*gas*"
     - "**/*retry*"
+    - "**/*pending*"
+  bashPattern:
+    - "nonce"
+    - "getTransactionCount"
+    - "sendTransaction"
+    - "waitForTransactionReceipt"
+    - "maxFeePerGas"
+    - "maxPriorityFeePerGas"
+    - "speed-up"
+    - "cancel tx"
   priority: 85
 ---
 
@@ -34,6 +54,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/operator-examples.md` — load only when needing concrete viem walletClient code examples for nonce queue or retry logic
+> - `references/nonce-queue.md` — load only when implementing the Redis-backed nonce queue in detail: `syncNonceFromChain`, `reserveNonce`, in-flight tracker, RBF, batching
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -52,6 +73,8 @@ Matchmaking Queue
       │
       ▼
  sendTransaction (viem walletClient)
+      │
+      ├─── In-Flight Tracker  ◄── Map<nonce, { hash, submittedAt, data }>
       │
       ├─── Receipt Poller (pollingInterval: 3000ms, Ronin ~3s blocks)
       │         │
@@ -93,14 +116,15 @@ Full setup with testnet config: see [`references/operator-examples.md`](./refere
 
 | Strategy | Use Case | Pros | Cons |
 |---|---|---|---|
-| viem `nonceManager` | Concurrent `Promise.all` sends | Built-in, no infra | In-process only, lost on crash |
-| Redis `INCR` | Multi-restart, single-worker | Atomic, crash-safe | Needs sync on startup |
-| Single-worker-per-EOA | Production minimum | Simplest correctness | Throughput limit |
+| viem `nonceManager` | Single-process, `Promise.all` sends | Built-in, no infra | In-process only, lost on crash |
+| Redis `INCR` | Multi-restart / production | Atomic, crash-safe | Needs sync on startup |
+| Both combined | Production (recommended) | Burst concurrency + crash safety | Slightly more setup |
+| Single-worker-per-EOA | Minimum viable | Simplest correctness | Throughput limit |
 
-**Rules:**
+**Key rules:**
 - On startup: always fetch `getTransactionCount(address, "pending")` and set Redis counter to match.
+- `reserveNonce()` called **after** `estimateGas` succeeds — a failed estimate must NOT consume a nonce slot.
 - Max in-flight: keep ≤ 16 unconfirmed txs (Ronin mempool limit behavior).
-- On `estimateGas` throw: catch before nonce increment. A failed estimate that already incremented the nonce creates a gap — reset counter from chain.
 - Never submit nonce N+1 while N is stuck. Fix N first (speed-up or cancel).
 
 ```typescript
@@ -109,7 +133,9 @@ const chainNonce = await publicClient.getTransactionCount({ address: operator, b
 await redis.set('operator:nonce', chainNonce);
 ```
 
-Full Redis-backed queue: see [`references/operator-examples.md`](./references/operator-examples.md) § nonce-queue.ts
+**Production pattern**: combine both — viem `nonceManager` handles burst concurrency within a single process; Redis INCR provides the durable baseline after restarts.
+
+Full Redis-backed queue: see [`references/nonce-queue.md`](./references/nonce-queue.md)
 
 ---
 
@@ -131,19 +157,22 @@ Response: { slow: {...}, standard: {...}, fast: {...} }
 ```
 
 ```typescript
+const GAS_FLOOR = parseGwei('20'); // Ronin hard floor
+
 async function getGasParams() {
   const [block, suggestion] = await Promise.all([
     publicClient.getBlock(),
     fetch('https://api.roninchain.com/gas/suggestion').then(r => r.json()),
   ]);
   const baseFee = block.baseFeePerGas ?? parseGwei('1');
-  const priority = BigInt(suggestion.standard.maxPriorityFeePerGas);
-  const floor = parseGwei('20');
-  const maxPriorityFeePerGas = priority > floor ? priority : floor;
+  const apiPriority = BigInt(suggestion.standard.maxPriorityFeePerGas);
+  const maxPriorityFeePerGas = apiPriority > GAS_FLOOR ? apiPriority : GAS_FLOOR;
   const maxFeePerGas = baseFee * 2n + maxPriorityFeePerGas;
   return { maxPriorityFeePerGas, maxFeePerGas };
 }
 ```
+
+**NEVER** hardcode `gasPrice` or `gasLimit`. Always `estimateGas()` + clamp.
 
 ---
 
@@ -185,11 +214,42 @@ Full sender with VRF fee: see [`references/operator-examples.md`](./references/o
 
 ---
 
-## 6. Retry & Recovery
+## 6. Replace-by-Fee (RBF)
 
-**Backoff formula:** `min(1000ms × 2^attempt + rand(0, 500ms), 30_000ms)`
+**EIP-1559 minimum bump**: new fees must be ≥ 10% higher than the replaced tx.
 
-**Error classification:**
+**Gas bump strategies:**
+
+| Strategy | Formula | Use Case |
+|---|---|---|
+| Percentage (default) | `old × 1.1` | EIP-1559 minimum requirement |
+| Time-based escalation | 1.1 @ 60s, 1.3 @ 120s, 1.5 @ 300s | Automated tiers |
+| Hard cap | `min(bumped, 100 gwei)` | Prevent overpay in all strategies |
+
+```typescript
+const MAX_GAS_CAP = parseGwei('100'); // never overpay
+function bumpGas(old: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }, factor = 1.1) {
+  const bump = (v: bigint) => {
+    const bumped = (v * BigInt(Math.ceil(factor * 1000))) / 1000n;
+    return bumped > MAX_GAS_CAP ? MAX_GAS_CAP : bumped;
+  };
+  return { maxPriorityFeePerGas: bump(old.maxPriorityFeePerGas), maxFeePerGas: bump(old.maxFeePerGas) };
+}
+```
+
+**Speed-up** (same nonce, bumped fees): resubmit same `data`, `to`, `value` with new gas.
+**Cancel** (self-send, same nonce, 0 value):
+```typescript
+await walletClient.sendTransaction({
+  to: account.address, value: 0n, nonce: stuckNonce, ...bumpedGasParams,
+});
+```
+
+Full RBF implementation: see [`references/nonce-queue.md`](./references/nonce-queue.md) § RBF
+
+---
+
+## 7. Error Classification
 
 | Error / Code | Action | Retry? |
 |---|---|---|
@@ -201,26 +261,11 @@ Full sender with VRF fee: see [`references/operator-examples.md`](./references/o
 | Receipt timeout | Speed-up (same nonce, +10% fees) | Yes |
 | RPC 429 | Backoff + retry | Yes |
 
-**Speed-up** (same nonce, bumped fees):
-- New `maxPriorityFeePerGas` = old × 1.1 (minimum floor: 20 gwei)
-- Same `data`, same `to`, same `value`
-- Miners accept whichever arrives in mempool with higher tip
-
-**Cancel** (self-send, same nonce, 0 value):
-```typescript
-await walletClient.sendTransaction({
-  to: account.address,
-  value: 0n,
-  nonce: stuckNonce,
-  ...bumpedGasParams,
-});
-```
-
-Full retry manager: see [`references/operator-examples.md`](./references/operator-examples.md) § retry-manager.ts
+**Backoff formula:** `min(1000ms × 2^attempt + rand(0, 500ms), 30_000ms)`
 
 ---
 
-## 7. Stuck Transaction Recovery
+## 8. Stuck Transaction Recovery
 
 **Detection algorithm:**
 1. On startup: `chainNonce = getTransactionCount(address, "pending")`
@@ -235,15 +280,20 @@ for nonce in [chainNonce .. localNonce - 1]:
         submit cancel tx (0-value self-send, same nonce, high gas)
     elif tx.maxFeePerGas < currentBaseFee + 20gwei:
         submit speed-up tx (same nonce, bumped gas)
+
+Automatic modes:
+  TX stuck > 60s  → speed-up (10% gas bump)
+  TX stuck > 120s → cancel  (20% gas bump)
+  Manual recovery → POST /admin/recover-nonce
 ```
 
-**Anti-patterns:**
-- DO NOT submit nonce N+1 hoping mempool processes N first — it does not unblock N, it creates a second stuck tx.
-- DO NOT cancel and immediately re-submit the same operation — verify the cancel was mined first.
+**Sequential processing**: Fix nonce N before touching N+1 — never submit N+1 hoping N unblocks.
+
+Full recovery playbook: see [`references/nonce-queue.md`](./references/nonce-queue.md) § recovery
 
 ---
 
-## 8. Balance Monitoring
+## 9. Balance Monitoring
 
 | Asset | Source | Warn threshold | Critical threshold | Action on critical |
 |---|---|---|---|---|
@@ -254,22 +304,26 @@ for nonce in [chainNonce .. localNonce - 1]:
 ```typescript
 publicClient.watchBlocks({
   onBlock: async () => {
-    const balance = await publicClient.getBalance({ address: operator });
-    const ronBalance = formatEther(balance);
-    if (parseFloat(ronBalance) < 0.05) {
-      await pauseQueue();
-      await alertOps('CRITICAL: operator RON below 0.05');
+    const [operatorBalance, vaultBalance] = await Promise.all([
+      publicClient.getBalance({ address: OPERATOR_ADDRESS }),
+      publicClient.getBalance({ address: VAULT_ADDRESS }),
+    ]);
+    if (operatorBalance < parseEther('0.05')) {
+      await pauseQueue('LOW_RON');
+      await alert('CRITICAL: operator RON below 0.05 — queue paused');
+    }
+    if (vaultBalance < parseEther('0.2')) {
+      await alert('CRITICAL: vault VRF reserve below 0.2 RON');
     }
   },
 });
 ```
 
 Alert channels: Telegram bot (`sendMessage`) or Slack `incoming-webhooks`.
-Full monitor: see [`references/operator-examples.md`](./references/operator-examples.md) § balance-monitor.ts
 
 ---
 
-## 9. Key Storage & Rotation
+## 10. Key Storage & Rotation
 
 **Storage tiers:**
 
@@ -298,7 +352,7 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 
 ---
 
-## 10. Anti-Patterns
+## 11. Anti-Patterns
 
 | Anti-Pattern | Correct Approach |
 |---|---|
@@ -307,17 +361,22 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 | Incrementing nonce before `estimateGas` succeeds | Estimate first, increment only on successful send |
 | Submitting N+1 while N is stuck | Unblock N first via speed-up or cancel |
 | Retrying a reverted transaction | Reverts are logic errors — log, discard, alert |
+| Gas bump < 10% on RBF | Minimum 10% required by EIP-1559 |
+| Not persisting `inFlight` map to Redis | A crash loses all pending tx data — persist on every mutation |
+| Parallel nonce reservation without atomicity | Use Redis INCR — `getTransactionCount` in parallel always produces duplicates |
+| Gas cap too high | Set `MAX_GAS_CAP = 100 gwei` — Ronin is cheap, overpay signals a bug |
+| VRF `msg.value` not reserved before tx | Check vault RON balance > VRF fee before sending `createDuel` |
+| Cancelling without waiting for confirmation | Verify cancel receipt before re-submitting the original operation |
 | Unlimited `approve()` for USDC | Exact approval per operation (Vault does this) |
 | Storing private key in source code or logs | env var minimum; KMS recommended |
 | Using `TransparentProxy` on Ronin | UUPS only — OZ v5 + `hardhat-deploy` |
 | Subscribing to WS events without reconnect | Implement WS reconnect with exponential backoff |
-| Parallel sends without nonce coordination | Use `nonceManager` or Redis INCR — never raw `getTransactionCount` in parallel |
 | Sending createDuel without checking `inDuel` mapping | Worker must verify player not already in duel |
 | Ignoring `onReplaced` callback | Track replacement hashes or you lose visibility on tx fate |
 
 ---
 
-## 11. Reference Map
+## 12. Reference Map
 
 | Skill | When to use |
 |---|---|
@@ -326,5 +385,8 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 | [`solidity-ronin`](../solidity-ronin/SKILL.md) | `setOperator()`, Vault contract patterns, UUPS |
 | [`ws-protocol`](../ws-protocol/SKILL.md) | WebSocket matchmaking queue that feeds operator queue |
 | [`secrets-management`](../secrets-management/SKILL.md) | Railway sealed vars, KMS integration, key rotation ops |
+| [`resilience-patterns`](../resilience-patterns/SKILL.md) | Retry policies, circuit breaker for RPC errors |
+| [`concurrency-patterns`](../concurrency-patterns/SKILL.md) | Mutex for nonce assignment in multi-worker scenarios |
 
 **Code examples:** [`references/operator-examples.md`](./references/operator-examples.md)
+**Nonce queue deep dive:** [`references/nonce-queue.md`](./references/nonce-queue.md)

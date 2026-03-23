@@ -209,7 +209,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 
 | Categoría | Skills |
 |-----------|--------|
-| **Testing** | `test-driven-development`, `testing-patterns`, `e2e-testing-patterns`, `verification-before-completion` |
+| **Testing** | `test-driven-development`, `testing-patterns`, `e2e-testing-patterns`, `verification-before-completion`, `react-component-testing` |
 | **Debugging** | `systematic-debugging` |
 | **TypeScript** | `typescript-expert`, `typescript-advanced-types` |
 | **Next.js** | `next-best-practices`, `nextjs16-skills`, `nextjs-rate-limiting-protection` |

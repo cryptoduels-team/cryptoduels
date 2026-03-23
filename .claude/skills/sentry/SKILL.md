@@ -14,6 +14,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/config-files.md` — load only when setting up Sentry from scratch or copying config file contents
 > - `references/ai-agent-monitoring.md` — load only when setting up Sentry monitoring for AI agents or LLM tracing
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
@@ -50,156 +51,19 @@ El wizard crea 5 archivos automaticamente. Verificar que todos existan:
 
 ## Archivos de Configuracion
 
-### instrumentation-client.ts (antes sentry.client.config.ts)
+El wizard genera 5 archivos. Ver [`references/config-files.md`](references/config-files.md) para el contenido completo de cada uno. Cargar al configurar Sentry desde cero.
 
-Desde SDK 9.9.0+ y Next.js 15.3+, el wizard genera `instrumentation-client.ts` en lugar de `sentry.client.config.ts`. Ambos funcionan, pero `instrumentation-client.ts` es requerido para Turbopack.
+| Archivo | Runtime | Que hace |
+|---------|---------|----------|
+| `instrumentation-client.ts` | Browser | Error tracking + replay + vitals (reemplaza `sentry.client.config.ts` en Turbopack) |
+| `sentry.server.config.ts` | Node.js | API routes + services |
+| `sentry.edge.config.ts` | Edge | proxy.ts + edge functions |
+| `instrumentation.ts` | Server | Register hook + onRequestError |
+| `next.config.ts` | Build | Source maps + build options |
 
-```typescript
-import * as Sentry from '@sentry/nextjs'
+Opciones clave en `withSentryConfig`: `tunnelRoute: '/monitoring'`, `widenClientFileUpload: true`, `sourcemaps.filesToDeleteAfterUpload`, `treeshake.removeDebugLogging: true`, `_experimental.vercelCronMonitoring: true`.
 
-Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  environment: process.env.NODE_ENV,
-
-  // Performance: 10% en prod, 100% en dev
-  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-
-  // Structured logging
-  enableLogs: true,
-
-  // PII stripping en logs antes de enviar (GDPR)
-  beforeSendLog: (log) => {
-    // Eliminar attrs con PII si es necesario
-    return log
-  },
-
-  // Session Replay — GDPR compliant
-  integrations: [
-    Sentry.replayIntegration({
-      maskAllText: true,       // OBLIGATORIO: ocultar texto (DNI, IBAN, email)
-      maskAllInputs: true,     // OBLIGATORIO: ocultar inputs (forms con DNI, IBAN)
-      blockAllMedia: true,     // OBLIGATORIO: no grabar media
-    }),
-  ],
-  replaysSessionSampleRate: 0,    // No grabar sesiones normales
-  replaysOnErrorSampleRate: 1.0,  // Grabar 100% de sesiones con error
-
-  // Filtrar errores ruidosos
-  ignoreErrors: [
-    'ResizeObserver loop',
-    'Non-Error promise rejection',
-    /Loading chunk \d+ failed/,
-    'AbortError',
-    'ChunkLoadError',
-  ],
-})
-```
-
-### sentry.server.config.ts
-
-```typescript
-import * as Sentry from '@sentry/nextjs'
-
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment: process.env.NODE_ENV,
-  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-  enableLogs: true,
-})
-```
-
-### sentry.edge.config.ts
-
-```typescript
-import * as Sentry from '@sentry/nextjs'
-
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment: process.env.NODE_ENV,
-  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-})
-```
-
-### instrumentation.ts
-
-```typescript
-import * as Sentry from '@sentry/nextjs'
-
-export async function register() {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
-    await import('./sentry.server.config')
-  }
-  if (process.env.NEXT_RUNTIME === 'edge') {
-    await import('./sentry.edge.config')
-  }
-}
-
-// Captura errores de Server Components, proxy, API routes
-export const onRequestError = Sentry.captureRequestError
-```
-
-### next.config.ts (withSentryConfig)
-
-```typescript
-import { withSentryConfig } from '@sentry/nextjs'
-
-export default withSentryConfig(nextConfig, {
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-
-  // Solo logear uploads en CI
-  silent: !process.env.CI,
-
-  // Source maps de mas archivos (stack traces legibles)
-  widenClientFileUpload: true,
-
-  // Eliminar source maps del bundle despues de upload (10.44+)
-  sourcemaps: {
-    filesToDeleteAfterUpload: ['.next/static/**/*.map'],
-  },
-
-  // Evita ad-blockers ruteando via tu servidor
-  tunnelRoute: '/monitoring',
-
-  // Cron monitors automaticos para vercel.json crons
-  automaticVercelMonitors: true,
-
-  // Tree-shaking: eliminar logger debug en produccion
-  webpack: {
-    treeshake: {
-      removeDebugLogging: true,
-    },
-  },
-
-  // Turbopack (Next.js 16 default bundler) — experimental
-  _experimental: {
-    // thirdPartyErrorFilterIntegration con Turbopack (requiere Next.js 16+)
-    turbopackApplicationKey: 'cryptoduels',
-    // Anotacion de componentes React en Turbopack builds (Replay + breadcrumbs)
-    turbopackReactComponentAnnotation: {
-      enabled: true,
-    },
-    // Auto-crear cron monitors desde Vercel Cron Jobs (10.44+, experimental)
-    vercelCronMonitoring: true,
-  },
-})
-```
-
-## Variables de Entorno
-
-```env
-# .env.local (NUNCA commitear)
-NEXT_PUBLIC_SENTRY_DSN=https://xxx@o123.ingest.sentry.io/456
-SENTRY_DSN=https://xxx@o123.ingest.sentry.io/456
-SENTRY_ORG=cryptoduels
-SENTRY_PROJECT=cryptoduels-web
-SENTRY_AUTH_TOKEN=sntrys_xxx
-
-# Vercel: Settings → Environment Variables (todos)
-```
-
-**Importante**: `NEXT_PUBLIC_SENTRY_DSN` (client-side) y `SENTRY_DSN` (server-side) pueden ser el mismo valor. El DSN NO es un secreto — es un endpoint publico. El `SENTRY_AUTH_TOKEN` SI es secreto (uploads source maps).
+Variables de entorno requeridas: `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`. El DSN NO es secreto; el auth token SI.
 
 ## Captura de Errores
 
@@ -389,51 +253,11 @@ Session Replay graba sesión para reproducir errores. Configuración: ver `instr
 
 ## Server Actions & Route Handlers
 
-### withServerActionInstrumentation
+Ver ejemplos completos en [`references/config-files.md`](references/config-files.md).
 
-Instrumenta Server Actions manualmente para capturar errores + traces. Importante si usas Webpack (Turbopack auto-instrumenta en la mayoria de casos, pero el wrapper es necesario para conectar traces client→server y adjuntar formData).
-
-```typescript
-"use server"
-import * as Sentry from '@sentry/nextjs'
-import { headers } from 'next/headers'
-
-export async function createDuel(formData: FormData) {
-  return Sentry.withServerActionInstrumentation(
-    'createDuel',                      // Nombre del span en Sentry
-    {
-      headers: await headers(),        // Conecta traces client→server (distributed tracing)
-      formData,                        // Adjunta form data al evento Sentry
-      recordResponse: true,            // Incluye la respuesta en el trace
-    },
-    async () => {
-      // Tu lógica de Server Action
-      const result = await processDuel(formData)
-      return { success: true, data: result }
-    }
-  )
-}
-```
-
-### wrapApiHandlerWithSentry
-
-Para Route Handlers que Sentry no captura automáticamente:
-
-```typescript
-export const GET = Sentry.wrapApiHandlerWithSentry(
-  async (request) => Response.json({ status: 'ok' }),
-  '/api/health'
-)
-```
-
-### User Feedback Widget
-
-```typescript
-// instrumentation-client.ts — añadir a integrations[]
-Sentry.feedbackIntegration({ colorScheme: 'dark', triggerLabel: 'Reportar problema' })
-```
-
-Botón flotante: usuarios reportan bugs con screenshot adjunto directo desde la app.
+- **`withServerActionInstrumentation`**: conecta traces client→server, adjunta formData. Necesario para Webpack; Turbopack auto-instrumenta en la mayoría de casos.
+- **`wrapApiHandlerWithSentry`**: para Route Handlers que Sentry no captura automáticamente.
+- **User Feedback Widget**: `Sentry.feedbackIntegration({ colorScheme: 'dark', triggerLabel: 'Reportar problema' })` en `instrumentation-client.ts`.
 
 ## AI Agent Monitoring
 

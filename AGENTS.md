@@ -126,15 +126,14 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Testing accounting balance invariants | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | Fuzz testing VRF callback edge cases | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | Setting up Foundry invariant test suite | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
-| Preparing contracts for external security audit | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
-| Writing NatSpec documentation for audit | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
-| Running pre-audit automated security checks | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
-| Selecting audit firm and defining scope | `contract-security-audit-prep` | cuando se prepara el proyecto para auditoría de seguridad externa |
 | Revisar seguridad de contratos | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Analizar vulnerabilidades DeFi | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
-| Preparar auditoria | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Hardening de smart contracts | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Ejecutar Slither/Mythril/Echidna | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
+| Preparing contracts for external security audit | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
+| Writing NatSpec documentation for audit | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
+| Running pre-audit automated security checks | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
+| Selecting audit firm and defining scope | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, o endurezcas contratos |
 | Deploy en Saigon/mainnet | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2 |
 | Verificar en Sourcify | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2 |
 | Configurar post-deploy (setTier, ownership) | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2 |
@@ -191,10 +190,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Building leaderboards with sorted sets | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
 | Implementing pub/sub for multi-instance workers | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
 | Optimizing Redis operations with pipelining | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
-| Implementing per-player rate limiting in the worker | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
-| Choosing rate limiting algorithm for WebSocket messages | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
-| Writing Redis Lua scripts for atomic rate checks | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
-| Configuring message-type-specific rate limits | `redis-rate-limiting` | cuando se implementa rate limiting en el backend worker |
+| Implementing per-player rate limiting in the worker | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Choosing rate limiting algorithm for WebSocket messages | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Writing Redis Lua scripts for atomic rate checks | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Configuring message-type-specific rate limits | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
 | Implementing circuit breaker for RPC calls | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
 | Adding timeout and retry logic to external calls | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
 | Setting up graceful shutdown for the worker | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
@@ -223,20 +222,20 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Mocking ws WebSocket server or connections in tests | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
 | Testing heartbeat, queue timeouts, or reconnect with fake timers | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
 | Detecting async leaks or unclosed handles in tests | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
-| Implementing nonce assignment for concurrent operator transactions | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
-| Recovering stuck or gapped transactions on Ronin | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
-| Configuring EIP-1559 gas parameters for operator sends | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
-| Monitoring RON balance and VRF fee reserve | `nonce-management` | cuando se gestionan nonces del operator wallet o se recuperan transacciones atascadas |
+| Implementing nonce assignment for concurrent operator transactions | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Recovering stuck or gapped transactions on Ronin | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Configuring EIP-1559 gas parameters for operator sends | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
+| Monitoring RON balance and VRF fee reserve | `operator-wallet-management` | cuando se implementa el operator wallet o se gestionan transacciones del backend |
 | Implementing worker startup and state recovery after crash or deploy | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
 | Replaying on-chain events from last checkpoint block | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
 | Reconciling Redis queue state with on-chain duel state | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
 | Handling VRF callbacks that arrived while worker was down | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
 | Setting up readiness gates before accepting WebSocket connections | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
-| Implementing graceful shutdown for the worker process | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
-| Handling SIGTERM or SIGINT signal registration | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
-| Draining WebSocket connections before restart | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
-| Flushing operator nonce queue on shutdown | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
-| Configuring Railway deploy drain period | `graceful-shutdown-node` | cuando se implementa el ciclo de vida del proceso, shutdown, o drenado de conexiones del worker |
+| Implementing graceful shutdown for the worker process | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Handling SIGTERM or SIGINT signal registration | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Draining WebSocket connections before restart | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Flushing operator nonce queue on shutdown | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
+| Configuring Railway deploy drain period | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker |
 
 ### Scope: frontend
 
@@ -327,6 +326,11 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | manejar allowance antes de deposit | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
 | approve + deposit en 2 pasos | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
 | revocar aprobación USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend |
+| Escribir tests de componentes React | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
+| Testear hooks personalizados con renderHook | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
+| Mockear TanStack Query en tests | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
+| Mockear Framer Motion o AnimatePresence | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
+| Configurar Vitest + jsdom para Next.js | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
 
 #### GSAP
 

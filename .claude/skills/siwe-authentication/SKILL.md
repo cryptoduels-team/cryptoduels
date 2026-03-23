@@ -236,6 +236,8 @@ Full implementation: `references/implementation-examples.md` → `jwt-manager.ts
 
 ## 7. WebSocket Authentication
 
+> **WS transport layer**: For WS server setup, close codes, heartbeat, session map, and the full SIWE handshake in the WS context, see [`ws-protocol`](../ws-protocol/SKILL.md). This section covers the auth pattern principles that apply regardless of transport.
+
 **Pattern: post-connect first-message** (not query param — avoids log leakage).
 
 ```
@@ -405,7 +407,7 @@ Full implementation: `references/implementation-examples.md` → `waypoint-valid
 
 | Need | Skill / File |
 |------|-------------|
-| WebSocket server setup, close codes, heartbeat | `ws-protocol` |
+| WS server setup, close codes, heartbeat, SIWE in WS context | [`ws-protocol`](../ws-protocol/SKILL.md) |
 | Wallet connection, tanto-widget, Wagmi setup | `frontend-web3` |
 | EIP-1271 Safe/contract wallet on Ronin | `gnosis-safe-multisig` |
 | Full code examples | `references/implementation-examples.md` |

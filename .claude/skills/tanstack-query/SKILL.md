@@ -7,7 +7,9 @@ description: TanStack Query v5 patterns for CryptoDuels — setup, queries, muta
 
 ## Context Economy
 
-> **Lazy-load rule**: Sólo cargar `references/optimistic-updates.md` cuando implementes optimistic updates complejos con rollback. El SKILL.md cubre el 90% de los casos.
+> **Lazy-load rule**: Do NOT read sub-files upfront. Only load when the specific topic is needed:
+> - `references/optimistic-updates.md` — load only when implementing optimistic updates with rollback
+> - `references/advanced-patterns.md` — load only when implementing server-side prefetching (HydrationBoundary), WS→Query sync, or infinite scroll/pagination
 
 ---
 
@@ -264,47 +266,9 @@ return useMutation({
 
 ## Server-Side Prefetching
 
-### Server Component → prefetch → HydrationBoundary
+Pattern: Server Component calls `void queryClient.prefetchQuery(queryOptions)` (no await = streaming), wraps in `<HydrationBoundary state={dehydrate(queryClient)}>`, client uses same `queryOptions()` factory — no loading flash.
 
-```tsx
-// app/dashboard/page.tsx  (Server Component)
-import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
-import { getQueryClient } from "@/lib/query-client";
-import { usdcBalanceOptions } from "@/wallet/queries";
-import { DashboardClient } from "./dashboard-client";
-
-export default async function DashboardPage({
-  params,
-}: {
-  params: Promise<{ address: string }>;
-}) {
-  const { address } = await params;
-  const queryClient = getQueryClient();
-
-  // Sin await = streaming (Next.js 16 + TanStack Query v5.40+)
-  // El cliente recibe datos en cuanto están listos
-  void queryClient.prefetchQuery(usdcBalanceOptions(address));
-
-  return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <DashboardClient address={address} />
-    </HydrationBoundary>
-  );
-}
-```
-
-```tsx
-// app/dashboard/dashboard-client.tsx
-"use client";
-import { useQuery } from "@tanstack/react-query";
-import { usdcBalanceOptions } from "@/wallet/queries";
-
-export function DashboardClient({ address }: { address: string }) {
-  // Datos pre-hidratados desde el servidor — sin loading inicial
-  const { data: balance } = useQuery(usdcBalanceOptions(address));
-  return <div>Balance: {balance}</div>;
-}
-```
+Full implementation with Next.js 16 `params` async and `DashboardClient` example: [references/advanced-patterns.md](references/advanced-patterns.md).
 
 ---
 
@@ -345,75 +309,15 @@ const invalidateEscrow = () =>
 
 ### Sincronización WebSocket → Query Cache
 
-El hook `useWebSocket` acepta un callback `onMessage` — la invalidación se hace
-event-driven, NO con useEffect observando `lastMessage`.
+Pass an `onMessage` callback to the WS hook — NEVER `useEffect` + `lastMessage`. On `DUEL_RESOLVED`: invalidate `duels.detail`, `wallet.escrow`, `duels.history`. On `MATCH_FOUND`: invalidate `duels.active`.
 
-```ts
-// duels/hooks/use-ws-sync.ts
-import { useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-keys";
-import { useWebSocket } from "@/ws/hooks/use-websocket";
-import type { WsMessage } from "@/shared/types/ws";
-
-export function useWsSyncQueries(address: string) {
-  const queryClient = useQueryClient();
-
-  // Event-driven: el callback se ejecuta cuando llega un mensaje WS
-  // NO useEffect — el WebSocket hook invoca onMessage directamente
-  const handleWsMessage = useCallback(
-    (msg: WsMessage) => {
-      switch (msg.type) {
-        case "DUEL_RESOLVED":
-          queryClient.invalidateQueries({ queryKey: queryKeys.duels.detail(msg.duelId) });
-          queryClient.invalidateQueries({ queryKey: queryKeys.wallet.escrow(address) });
-          queryClient.invalidateQueries({ queryKey: queryKeys.duels.history(address) });
-          break;
-        case "MATCH_FOUND":
-          queryClient.invalidateQueries({ queryKey: queryKeys.duels.active(address) });
-          break;
-      }
-    },
-    [address, queryClient],
-  );
-
-  // useWebSocket registra el callback internamente via useMountEffect
-  useWebSocket({ onMessage: handleWsMessage });
-}
-```
-
-**Regla**: NUNCA `useEffect` + `lastMessage` para reaccionar a WS. Usar callback
-`onMessage` pasado al hook de WebSocket. El hook gestiona la suscripción con
-`useMountEffect` internamente.
+Full `useWsSyncQueries` implementation: [references/advanced-patterns.md](references/advanced-patterns.md).
 
 ---
 
 ## Pagination — useInfiniteQuery
 
-```ts
-// duels/hooks/use-duel-history.ts
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-keys";
-import { fetchDuelHistory } from "../api";
-
-const PAGE_SIZE = 20;
-
-export function useDuelHistory(address: string) {
-  return useInfiniteQuery({
-    queryKey: queryKeys.duels.history(address),
-    queryFn: ({ pageParam }) =>
-      fetchDuelHistory(address, { cursor: pageParam, limit: PAGE_SIZE }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    staleTime: 60_000,
-    enabled: !!address,
-  });
-}
-
-// Uso:
-// const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useDuelHistory(address)
-// data.pages.flatMap(p => p.duels)
-```
+Use cursor-based pagination (`initialPageParam: undefined`, `getNextPageParam: (page) => page.nextCursor ?? undefined`). Flatten: `data.pages.flatMap(p => p.duels)`. Full `useDuelHistory` hook: [references/advanced-patterns.md](references/advanced-patterns.md).
 
 ---
 

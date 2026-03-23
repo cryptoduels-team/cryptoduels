@@ -5,10 +5,12 @@ description: >-
   reference — data structures (strings, hashes, sets, sorted sets, streams),
   pub/sub for multi-instance workers, sorted sets for leaderboards,
   pipelining and batch operations, connection management with ioredis,
-  key naming conventions, TTL strategies, memory management, and
-  cross-reference map to Redis usage in other skills.
+  key naming conventions, TTL strategies, memory management, rate limiting
+  (sliding window log + token bucket Lua scripts, penalty escalation),
+  and cross-reference map to Redis usage in other skills.
   Triggers on Redis, ioredis, sorted set, pub/sub, pipeline, ZADD,
-  ZRANGE, leaderboard, streams, hash, key naming, memory, eviction.
+  ZRANGE, leaderboard, streams, hash, key naming, memory, eviction,
+  rate limit, sliding window, token bucket, rate limiting, Lua script.
 trigger: "cuando se trabaja con Redis como data store del worker"
 scope: backend
 auto_invoke:
@@ -16,6 +18,9 @@ auto_invoke:
   - "Building leaderboards with sorted sets"
   - "Implementing pub/sub for multi-instance workers"
   - "Optimizing Redis operations with pipelining"
+  - "Implementing Redis rate limiting"
+  - "Building sliding window or token bucket rate limiters"
+  - "Adding penalty escalation for rate limit abuse"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -30,6 +35,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/redis-examples.md` — load only when needing concrete ioredis pipeline, sorted set, or pub/sub code examples
+> - `references/rate-limiting.md` — load only when implementing or debugging rate limiting (Lua scripts, algorithm comparison, penalty escalation)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -329,16 +335,54 @@ maxmemory-policy allkeys-lru
 
 ---
 
-## 11. Cross-Reference Map
+## 11. Rate Limiting
 
-| Redis usage | Detail in skill |
-|-------------|----------------|
-| Mutex locks (player, operator nonce queue) | `concurrency-patterns` |
-| Cache (balance, RPC, contract reads) | `caching-strategies` |
-| Rate limiting (IP, player, endpoint) | `redis-rate-limiting` (or `nextjs-rate-limiting-protection` for frontend) |
-| SIWE nonce storage | `siwe-authentication` |
-| Duel saga state machine | `saga-orchestration` |
-| On-chain event checkpoints | `evm-event-listener` |
+Rate limiting in CryptoDuels uses two Redis algorithms, applied per authenticated player address.
+
+### Algorithms
+
+| Algorithm | Use | Why |
+|-----------|-----|-----|
+| Sliding window log (sorted set + Lua) | Per-message-type limits (`auth`, `join_queue`, etc.) | Exact counting, low volume, must be accurate |
+| Token bucket (hash + Lua) | Global per-player limit (30/min, burst 10) | Controlled burst, memory-efficient |
+
+### CryptoDuels Limits
+
+| Message type | Limit | Window |
+|---|---|---|
+| `auth` | 3 | 60s |
+| `join_queue` | 5 | 60s |
+| `leave_queue` | 10 | 60s |
+| `ping` | 2 | 60s |
+| `chat` / unknown | 20 | 60s |
+| **Global per-player** | 30/min | Token bucket, burst=10 |
+| **Connection rate per IP** | 100 | 60s |
+
+Redis key patterns:
+- Per-type: `rl:{playerAddress}:{messageType}` (sorted set)
+- Global player: `tb:{playerAddress}` (hash: `tokens`, `lastRefill`)
+- IP connections: `ip:{ipAddress}:conn` (counter with TTL)
+
+### Multi-tier check order
+
+Apply cheapest check first: type-specific sliding window → global token bucket. If either check fails, record a penalty violation. Penalty escalation: warn (1st hit) → throttle 1s delay (3+ in 5min) → disconnect 4011 (10+ in 5min).
+
+**Fail open**: if Redis is unreachable, log the error and allow the message through. A Redis outage causing total traffic block is worse than briefly allowing excess messages.
+
+> **Full detail**: Lua scripts, `defineCommand` integration, `PenaltyManager` class, monitoring metrics → `references/rate-limiting.md`
+
+---
+
+## 12. Cross-Reference Map
+
+| Redis usage | Detail |
+|-------------|--------|
+| Mutex locks (player, operator nonce queue) | `concurrency-patterns` skill |
+| Cache (balance, RPC, contract reads) | `caching-strategies` skill |
+| Rate limiting (IP, player, endpoint) | **this skill** §11 + `references/rate-limiting.md` |
+| SIWE nonce storage | `siwe-authentication` skill |
+| Duel saga state machine | `saga-orchestration` skill |
+| On-chain event checkpoints | `evm-event-listener` skill |
 | Leaderboard sorted sets | **this skill** §4 |
 | Multi-instance pub/sub | **this skill** §5 |
 | Pipelining / transactions | **this skill** §6–7 |
@@ -348,7 +392,7 @@ maxmemory-policy allkeys-lru
 
 ---
 
-## 12. Anti-Patterns
+## 14. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |-------------|---------|-----|
@@ -367,11 +411,12 @@ maxmemory-policy allkeys-lru
 
 ---
 
-## 13. Reference Files
+## 15. Reference Files
 
 | File | Contents |
 |------|----------|
 | `references/redis-examples.md` | Full TypeScript: client setup, leaderboard, pub/sub, key registry, pipeline examples |
+| `references/rate-limiting.md` | Lua scripts (sliding window + token bucket), algorithm comparison, PenaltyManager, monitoring metrics |
 
 ### Related skills
 

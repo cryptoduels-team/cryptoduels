@@ -1,25 +1,35 @@
 ---
-name: resilience-patterns
+name: worker-resilience
 description: >-
-  Resilience patterns for CryptoDuels Node.js backend worker.
+  Resilience and lifecycle patterns for CryptoDuels Node.js backend worker.
   Circuit breaker for Ronin RPC (cockatiel or manual), bulkhead isolation,
   timeout with AbortController, retry with exponential backoff + jitter,
   RPC failover (multiple endpoints), graceful degradation strategies,
   health checks (liveness vs readiness), graceful shutdown (SIGTERM,
-  drain WS connections, finish in-flight duels), and worker lifecycle
-  management (startup, initialization, draining).
+  drain WS connections, flush nonce queue, save event checkpoint),
+  worker lifecycle management (startup order, initialization, draining),
+  Railway drainingSeconds integration, and hard-exit watchdog.
   Triggers on circuit breaker, resilience, timeout, retry, backoff,
-  fallback, failover, graceful shutdown, SIGTERM, health check,
-  liveness, readiness, bulkhead, degrade, AbortController,
-  startup, initialization, lifecycle, draining, startup order.
-trigger: "cuando se implementa tolerancia a fallos, graceful shutdown, o inicialización del worker"
+  fallback, failover, graceful shutdown, SIGTERM, SIGINT, health check,
+  liveness, readiness, bulkhead, degrade, AbortController, drain,
+  startup, initialization, lifecycle, draining, startup order,
+  going away, railway restart, shutdown sequence, nonce flush,
+  ws close, event listener cleanup, redis quit, matchmaking drain,
+  process exit, signal handler.
+trigger: "cuando se implementa tolerancia a fallos, graceful shutdown, inicialización del worker, o drenado de conexiones"
 scope: backend
 auto_invoke:
   - "Implementing circuit breaker for RPC calls"
   - "Adding timeout and retry logic to external calls"
   - "Setting up graceful shutdown for the worker"
+  - "Implementing graceful shutdown for the worker process"
   - "Designing health check endpoints"
   - "Implementing worker startup initialization sequence"
+  - "Handling SIGTERM or SIGINT signal registration"
+  - "Draining WebSocket connections before restart"
+  - "Flushing operator nonce queue on shutdown"
+  - "Cleaning up viem event listeners on process exit"
+  - "Configuring Railway deploy drain period"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -30,6 +40,19 @@ metadata:
     - "**/*resilience*"
     - "**/*startup*"
     - "**/*lifecycle*"
+    - "**/*signal*"
+    - "**/server.ts"
+    - "**/worker.ts"
+    - "**/main.ts"
+    - "**/index.ts"
+  bashPattern:
+    - "shutdown"
+    - "SIGTERM"
+    - "SIGINT"
+    - "drain"
+    - "graceful"
+    - "process.exit"
+    - "drainingSeconds"
   priority: 85
 ---
 
@@ -38,10 +61,11 @@ metadata:
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/lifecycle-management.md` — load only when implementing worker startup sequence, graceful shutdown, or drain logic
 > - `references/resilience-examples.md` — load only when needing concrete circuit breaker, retry, or timeout code examples
+> - `references/graceful-shutdown.md` — load only when implementing the full shutdown class with WS drain, nonce flush, event checkpoint
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-# Resilience Patterns — CryptoDuels Worker
+# Worker Resilience — CryptoDuels Worker
 
 ## 1. Resilience Stack
 
@@ -113,10 +137,6 @@ CLOSED ─────────────────────► OPEN
          test call passes
 ```
 
-- **Closed**: Normal. All calls pass through.
-- **Open**: All calls fail fast with `BrokenCircuitError`. No upstream traffic.
-- **Half-open**: One test call allowed. Success → Closed. Failure → Open again.
-
 ### cockatiel (recommended)
 
 ```typescript
@@ -159,7 +179,6 @@ async function callWithTimeout<T>(fn: (signal: AbortSignal) => Promise<T>, ms: n
 
 ```typescript
 import { http, createPublicClient } from 'viem';
-
 const client = createPublicClient({
   transport: http(RPC_URL, { timeout: 10_000 }),  // viem native timeout
 });
@@ -187,8 +206,6 @@ const client = createPublicClient({
 ```
 delay = min(initialDelay × 2^attempt + jitter, maxDelay)
 ```
-
-Default: `initialDelay=128ms`, `maxDelay=30s`, `exponent=2`.
 
 ```typescript
 import { retry, handleAll, ExponentialBackoff } from 'cockatiel';
@@ -222,7 +239,6 @@ Use viem's `fallback()` transport — tries each in order, moves to next on fail
 
 ```typescript
 import { createPublicClient, fallback, http } from 'viem';
-import { ronin } from './chains/ronin';
 
 export const publicClient = createPublicClient({
   chain: ronin,
@@ -234,6 +250,8 @@ export const publicClient = createPublicClient({
 });
 ```
 
+Enable `rank: true` in `fallback()` options for automatic latency-based ordering.
+
 **Endpoint priority for Ronin:**
 
 | Priority | Provider | Note |
@@ -241,10 +259,6 @@ export const publicClient = createPublicClient({
 | 1 | Sky Mavis RPC | Requires API key, highest limits |
 | 2 | Chainstack | Dedicated node, paid |
 | 3 | dRPC / Moralis | Public fallback |
-
-Enable `rank: true` in `fallback()` options for automatic latency-based ordering (measures each endpoint and prefers the fastest stable one).
-
-Full example: `references/resilience-examples.md` → `resilient-rpc.ts`
 
 ---
 
@@ -262,10 +276,6 @@ export const redisBulkhead     = bulkhead(30, 100);
 export const wsBroadcastBulkhead = bulkhead(50, 200);
 ```
 
-`bulkhead(maxConcurrent, maxQueue)` — exceeding queue throws `BulkheadRejectedError`.
-
-**Sizing guide:**
-
 | Subsystem | Max Concurrent | Reasoning |
 |---|---|---|
 | RPC reads | 20 | HTTP: 100 req/s limit, share headroom |
@@ -282,59 +292,52 @@ Railway sends `SIGTERM` on redeploy. The worker has `drainingSeconds` to finish.
 **Shutdown sequence:**
 
 ```
-SIGTERM received
+SIGTERM / SIGINT received
       │
       ▼
-1. Set isShuttingDown = true → health check returns 503
-2. Stop accepting new WS connections
-3. Pause matchmaking queue (stop popping new pairs)
-4. Wait for in-flight duels to resolve (max 30s)
-5. Close all WS connections with code 1001 "Going Away"
-6. server.close() → stop HTTP
-7. Redis disconnect
-8. process.exit(0)
+1. isShuttingDown = true    ← health /readyz → 503 immediately
+2. Stop accepting new WS    ← wsServer.close() stops new upgrades
+3. Notify WS clients        ← send close frame 1001 "Server restarting"
+4. Drain WS connections     ← wait for clients to ack close (max 10s)
+5. Pause matchmaking        ← stop popping new pairs; save queue to Redis
+6. Flush nonce queue        ← wait for in-flight txs (max 20s); save remainder
+7. Unsubscribe event        ← viem watchContractEvent unwatch(); save block
+   listeners                   checkpoint to Redis
+8. redis.quit()             ← graceful disconnect (not disconnect())
+9. httpServer.close()       ← stop HTTP after readyz already returns 503
+10. log final state + process.exit(0)
 ```
 
+**Hard watchdog** (runs in parallel with sequence):
+```
+setTimeout → process.exit(1)   ← fires at drainingSeconds - 2s if not done
+```
+
+Key signal handling:
 ```typescript
-let isShuttingDown = false;
-
-async function shutdown(signal: string): Promise<void> {
-  if (isShuttingDown) return;
-  isShuttingDown = true;
-  console.log(`[shutdown] ${signal} received — draining`);
-
-  matchmakingQueue.pause();
-
-  // Wait for active duels, max 30s
-  const deadline = Date.now() + 30_000;
-  while (activeDuels.size > 0 && Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 500));
-  }
-
-  // Close WS connections with 1001 Going Away
-  for (const ws of wsServer.clients) {
-    ws.close(1001, 'Server restarting');
-  }
-
-  await new Promise<void>(resolve => wsServer.close(() => resolve()));
-  await new Promise<void>(resolve => httpServer.close(() => resolve()));
-  await redis.quit();
-  process.exit(0);
-}
-
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT',  () => shutdown('SIGINT'));
+// process.once() — ignore a second signal while draining
+process.once('SIGTERM', () => void shutdown('SIGTERM', deps));
+process.once('SIGINT',  () => void shutdown('SIGINT', deps));
 ```
 
 **`railway.toml`** — configure drain time:
 ```toml
 [deploy]
-healthcheckPath = "/health"
+healthcheckPath    = "/healthz"
 healthcheckTimeout = 30
-restartPolicyType = "on_failure"
+restartPolicyType  = "on_failure"
+drainingSeconds    = 30
 ```
 
-Full implementation: `references/resilience-examples.md` → `graceful-shutdown.ts`
+**Railway shutdown timeline:**
+```
+t=0s    SIGTERM → isShuttingDown = true → /readyz returns 503
+t=1-28s Worker drains: WS clients, nonce queue, event listeners, Redis
+t=28s   Worker calls process.exit(0)  ← hard watchdog fires at t=28s
+t=30s   Railway sends SIGKILL (if process still running)
+```
+
+Full `GracefulShutdown` class with WS drain, nonce flush, event cleanup: `references/graceful-shutdown.md`
 
 ---
 
@@ -368,19 +371,6 @@ Never accept WS connections before step 7. Never skip step 4 — a stale nonce c
 
 Transitions: `starting → ready` (init complete) · `ready → draining` (SIGTERM) · no transition back from `draining`.
 
-### Railway `drainingSeconds`
-
-```toml
-# railway.toml
-[deploy]
-drainingSeconds = 30
-healthcheckPath = "/health"
-```
-
-Railway sends `SIGTERM`, then waits `drainingSeconds` before sending `SIGKILL`. The worker uses this window to drain WS connections and finish in-flight duels. After 30s, Railway force-kills the process regardless. Set the drain deadline in shutdown logic to `drainingSeconds - 2s` to ensure a clean `process.exit(0)` before the kill.
-
-Full code: `references/lifecycle-management.md` → `startup-sequence.ts`, `health-state-machine.ts`
-
 ---
 
 ## 10. Health Checks (Liveness vs Readiness)
@@ -389,19 +379,17 @@ Two distinct endpoints. Never conflate them.
 
 | Probe | Path | Question | Checks | Failure action |
 |---|---|---|---|---|
-| Liveness | `GET /health/live` | "Is process alive?" | None (always 200 if running) | Orchestrator restarts pod |
-| Readiness | `GET /health/ready` | "Can it serve traffic?" | Redis ping + RPC reachable | Orchestrator stops routing |
+| Liveness | `GET /healthz` | "Is process alive?" | None (always 200 if running) | Orchestrator restarts pod |
+| Readiness | `GET /readyz` | "Can it serve traffic?" | Redis ping + RPC reachable | Orchestrator stops routing |
 
 **Critical**: Do NOT check Redis/RPC in the **liveness** probe. If Redis is down, restarting the worker won't fix it — it just causes a restart loop.
 
 ```typescript
 // Liveness — always 200 if process is running
-app.get('/health/live', (_req, res) => {
-  res.json({ status: 'ok' });
-});
+app.get('/healthz', (_req, res) => { res.json({ status: 'ok' }); });
 
 // Readiness — checks dependencies
-app.get('/health/ready', async (_req, res) => {
+app.get('/readyz', async (_req, res) => {
   if (isShuttingDown) return res.status(503).json({ status: 'draining' });
   const [redisOk, rpcOk] = await Promise.allSettled([
     redis.ping().then(() => true).catch(() => false),
@@ -413,9 +401,7 @@ app.get('/health/ready', async (_req, res) => {
 });
 ```
 
-Railway only supports `healthcheckPath` (liveness). Use `/health/live` there. Deploy readiness checks via internal monitoring (Sentry, Better Stack).
-
-Full implementation: `references/resilience-examples.md` → `health-endpoint.ts`
+Railway only supports `healthcheckPath` (liveness). Use `/healthz` there. Use `/readyz` for internal monitoring.
 
 ---
 
@@ -453,12 +439,6 @@ export const rpcPolicy = wrap(cbPolicy, bulkPolicy, retryPolicy, timeoutPolicy);
 const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 ```
 
-**Why this order:**
-- Timeout innermost: limits single-attempt duration.
-- Retry wraps timeout: retries failed/timed-out attempts.
-- Bulkhead wraps retry: caps total concurrent chains.
-- Circuit breaker outermost: skips the whole stack when service is known-bad.
-
 ---
 
 ## 13. Anti-Patterns
@@ -471,12 +451,17 @@ const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 | No circuit breaker on RPC | One slow endpoint starves the event loop | Always wrap external calls |
 | Global catch-all retry | Retries auth failures, 404s, etc. | Use `handleType(NetworkError)` or error filter |
 | Timeout without AbortSignal | Underlying call keeps running after timeout fires | Use `AbortSignal.timeout()` or viem `timeout` option |
-| Bulkhead too large | Provides false sense of safety; allows overload | Size to actual resource limits (DB conns, RPC quota) |
+| Bulkhead too large | Provides false sense of safety; allows overload | Size to actual resource limits |
 | Missing `finally` in bulkhead wrapper | Active count never decrements on error | Cockatiel handles this; manual impls must use `finally` |
 | Shutdown without draining duels | Active duel left in ACTIVE with no resolution | Track active duels; wait with timeout |
 | `process.exit()` before Redis quit | Pub/sub messages lost; inconsistent state | Always `await redis.quit()` before exit |
 | No jitter on retry | Thundering herd — all workers retry simultaneously | `ExponentialBackoff` uses decorrelated jitter by default |
 | Sharing one circuit breaker across subsystems | Redis failure trips RPC circuit breaker | Separate circuit breakers per subsystem |
+| `process.on()` instead of `process.once()` | Handler fires multiple times during shutdown | Use `process.once()` |
+| Using WS close code 1000 | Client may not auto-reconnect | Use 1001 Going Away |
+| No hard watchdog | Process hangs if a step deadlocks | Always set `setTimeout(process.exit(1), ...)` |
+| `redis.disconnect()` on shutdown | Buffered writes lost | Always `redis.quit()` |
+| Submitting new txs during drain | Nonce gaps, partial state | Check `!accepting` guard in NonceQueue |
 
 ---
 
@@ -484,12 +469,13 @@ const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 
 | Topic | Location |
 |---|---|
-| Full code examples | `references/resilience-examples.md` |
+| Full resilience code examples | `references/resilience-examples.md` |
 | Startup sequence + health state machine | `references/lifecycle-management.md` |
+| Full GracefulShutdown class (WS drain, nonce flush, event cleanup) | `references/graceful-shutdown.md` |
 | Operator wallet / nonce queue | `.claude/skills/operator-wallet-management` |
-| On-chain event listener / WS reconnect | `.claude/skills/evm-event-listener` |
-| Railway deploy config | `.claude/skills/railway-general-knowledge` (if available) |
-| WebSocket protocol / matchmaking | `.claude/skills/ws-protocol` (if available) |
+| On-chain event listener / WS reconnect | `.claude/skills/on-chain-event-listener` |
+| Railway deploy config | `.claude/skills/railway-general-knowledge` |
+| WebSocket protocol / matchmaking | `.claude/skills/ws-protocol` |
 | cockatiel docs | https://github.com/connor4312/cockatiel |
 | viem fallback transport | https://viem.sh/docs/clients/transports/fallback.html |
 | AWS backoff+jitter article | https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ |
