@@ -1,28 +1,39 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Sun, Moon } from '@phosphor-icons/react';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+
+function applyTheme(next: 'dark' | 'light') {
+  const html = document.documentElement;
+  html.classList.remove('dark', 'light');
+  html.classList.add(next);
+  localStorage.setItem('theme', next);
+}
 
 export function ThemeToggle() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
-  useEffect(() => {
+  // External system sync: read localStorage + system preference on mount,
+  // then apply to DOM. Cannot be derived state (requires browser APIs).
+  useMountEffect(() => {
     const stored = localStorage.getItem('theme');
+    let initial: 'dark' | 'light' = 'dark';
     if (stored === 'light' || stored === 'dark') {
-      setTheme(stored);
+      initial = stored;
     } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-      setTheme('light');
+      initial = 'light';
     }
-  }, []);
+    setTheme(initial);
+    applyTheme(initial);
+  });
 
-  useEffect(() => {
-    const html = document.documentElement;
-    html.classList.remove('dark', 'light');
-    html.classList.add(theme);
-    localStorage.setItem('theme', theme);
-  }, [theme]);
-
-  const toggle = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  function toggle() {
+    // DOM mutation happens in the event handler — no effect needed
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    applyTheme(next);
+  }
 
   return (
     <button

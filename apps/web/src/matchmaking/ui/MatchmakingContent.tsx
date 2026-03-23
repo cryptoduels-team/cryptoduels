@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
@@ -18,6 +18,7 @@ import {
   getTierById,
 } from '@/matchmaking/data/mock-matchmaking';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type Phase = 'searching' | 'found';
 
@@ -45,55 +46,46 @@ export function MatchmakingContent() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
 
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const phaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Tick elapsed time while searching
-  useEffect(() => {
-    if (phase !== 'searching') return;
-    timerRef.current = setInterval(() => {
+  // External system sync: start all timers on mount.
+  // Phase transitions and navigation happen inside callbacks (event-driven),
+  // avoiding effects that watch React state.
+  useMountEffect(() => {
+    // Tick elapsed time while searching
+    elapsedTimerRef.current = setInterval(() => {
       setElapsedMs((ms) => ms + 1000);
     }, 1000);
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [phase]);
 
-  // Auto-transition to found after SEARCH_DURATION_MS
-  useEffect(() => {
-    phaseTimerRef.current = setTimeout(() => {
+    // Auto-transition to found after SEARCH_DURATION_MS; then start countdown
+    const phaseTimer = setTimeout(() => {
+      // Stop the elapsed timer when match is found
+      if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
+
       setPhase('found');
-    }, SEARCH_DURATION_MS);
-    return () => {
-      if (phaseTimerRef.current) clearTimeout(phaseTimerRef.current);
-    };
-  }, []);
 
-  // Countdown when found
-  useEffect(() => {
-    if (phase !== 'found') return;
-    countdownRef.current = setInterval(() => {
-      setCountdown((c) => {
-        const next = c - 1;
-        if (next <= 0) {
-          clearInterval(countdownRef.current!);
-          return 0;
-        }
-        return next;
-      });
-    }, 1000);
+      // Start countdown directly in the phase callback — no effect watching phase
+      countdownRef.current = setInterval(() => {
+        setCountdown((c) => {
+          const next = c - 1;
+          if (next <= 0) {
+            clearInterval(countdownRef.current!);
+            // Navigate directly when countdown hits 0 — no effect watching countdown
+            router.push('/duel');
+            return 0;
+          }
+          return next;
+        });
+      }, 1000);
+    }, SEARCH_DURATION_MS);
+
     return () => {
+      clearTimeout(phaseTimer);
+      if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
       if (countdownRef.current) clearInterval(countdownRef.current);
     };
-  }, [phase]);
-
-  // Navigate to duel when countdown reaches 0
-  useEffect(() => {
-    if (phase === 'found' && countdown === 0) {
-      router.push('/duel');
-    }
-  }, [phase, countdown, router]);
+  });
 
   function handleCancel() {
     router.push('/lobby');
