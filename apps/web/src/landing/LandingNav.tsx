@@ -2,9 +2,11 @@
 
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { FloatingNav } from '@/shared/ui/FloatingNav';
+import { useRoutePrefetch } from '@/shared/hooks/useRoutePrefetch';
 
 export function LandingNav() {
   const { isConnected, address, balance, openConnectModal } = useWallet();
+  useRoutePrefetch();
 
   return (
     <div className="sticky top-0 z-40 flex justify-center px-4 pt-0">

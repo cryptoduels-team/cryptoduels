@@ -5,6 +5,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
 import { WalletShell } from '@/wallet/WalletShell';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
+import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import './globals.css';
 
 const outfit = Outfit({
@@ -56,6 +57,7 @@ export default function RootLayout({
         {process.env.NODE_ENV === 'development' && <Agentation endpoint="http://localhost:4747" />}
         <SpeedInsights />
         <Analytics />
+        <ServiceWorkerProvider />
       </body>
     </html>
   );

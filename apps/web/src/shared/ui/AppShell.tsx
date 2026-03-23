@@ -3,9 +3,11 @@
 import type { ReactNode } from 'react';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { FloatingNav } from '@/shared/ui/FloatingNav';
+import { useRoutePrefetch } from '@/shared/hooks/useRoutePrefetch';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { isConnected, address, balance, openConnectModal } = useWallet();
+  useRoutePrefetch();
 
   return (
     <>

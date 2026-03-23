@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 import withBundleAnalyzer from '@next/bundle-analyzer';
 import { withSentryConfig } from '@sentry/nextjs';
+import withSerwist from '@serwist/next';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@cryptoduels/shared'],
@@ -26,13 +27,19 @@ const nextConfig: NextConfig = {
   },
 };
 
+const withSerwistConfig = withSerwist({
+  swSrc: 'src/sw.ts',
+  swDest: 'public/sw.js',
+  disable: process.env.NODE_ENV === 'development',
+});
+
 const withAnalyzer = withBundleAnalyzer({ enabled: process.env.ANALYZE === 'true' });
 
 const configWithAnalyzer = process.env.ANALYZE === 'true'
   ? withAnalyzer(nextConfig)
   : nextConfig;
 
-export default withSentryConfig(configWithAnalyzer, {
+export default withSentryConfig(withSerwistConfig(configWithAnalyzer), {
   // Suppress source map upload until DSN is configured in CI
   silent: true,
   sourcemaps: {
