@@ -1,19 +1,25 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { DuelContent } from '@/duels/ui/DuelContent';
 
 export const metadata: Metadata = {
   title: 'Duelo — CryptoDuels',
 };
 
-/** Stub page — duel resolution screen (Batch 6). */
-export default function DuelPage() {
+function DuelFallback() {
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background">
       <p className="font-display text-[22px] font-semibold text-text-secondary">
-        Duelo en progreso...
-      </p>
-      <p className="font-mono text-[13px] text-text-dimmed mt-2">
-        (Pantalla de resolución — próximo batch)
+        Cargando duelo...
       </p>
     </div>
+  );
+}
+
+export default function DuelPage() {
+  return (
+    <Suspense fallback={<DuelFallback />}>
+      <DuelContent />
+    </Suspense>
   );
 }

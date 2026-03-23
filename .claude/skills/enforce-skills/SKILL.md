@@ -2,7 +2,7 @@
 name: enforce-skills
 description: >-
   Fuerza la lectura de skills relevantes ANTES de implementar. Lee el indice
-  de CLAUDE.md, detecta skills pertinentes por triggers + archivos afectados,
+  de AGENTS.md (indice principal de skills con triggers), detecta skills pertinentes por triggers + archivos afectados,
   y usa carga por fases: brief resumido upfront + lectura profunda on-demand
   segun avanza la implementacion. Sin limite de skills.
   Usar como /enforce-skills <descripcion de tarea>.
@@ -88,7 +88,9 @@ Extraer del argumento (o del contexto de la conversacion si no hay argumento):
 
 ### Paso 2: Match contra el indice
 
-Leer `CLAUDE.md` y parsear la tabla de skills. Para cada skill, evaluar:
+Leer `AGENTS.md` como índice principal de skills (contiene tablas de auto-invocación con triggers, archivos, y descripciones). También revisar `CLAUDE.md` para reglas específicas del proyecto que no son skills (convenciones, gotchas, entorno), pero las skills NO se especifican ahí.
+
+Para cada skill en `AGENTS.md`, evaluar:
 
 **A. Match por triggers** — comparar los conceptos de la tarea contra los triggers de cada skill.
 Coincidencia = al menos 1 trigger presente. Case-insensitive, match parcial permitido

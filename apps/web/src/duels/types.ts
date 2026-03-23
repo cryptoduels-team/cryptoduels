@@ -1,7 +1,18 @@
 // Duel types — import directly from shared package:
 //   import type { Duel } from '@cryptoduels/shared/src/types/duel'
 //
-// This file will hold frontend-specific duel types (UI state, animation state)
+// This file holds frontend-specific duel types (UI state, animation state)
 // that don't belong in the shared package.
 
-export {};
+export type DuelPhase = 'resolving' | 'result';
+export type DuelOutcome = 'win' | 'lose';
+
+export interface DuelResult {
+  outcome: DuelOutcome;
+  playerResult: string;   // e.g. "HEADS", "6", "87"
+  opponentResult: string; // e.g. "TAILS", "3", "42"
+  prizeAmount: string;    // e.g. "9.60" (win) or "5.00" (loss = entry)
+  entryAmount: string;    // e.g. "5.00"
+  feeAmount: string;      // e.g. "0.40"
+  txHash: string;         // mock tx hash
+}

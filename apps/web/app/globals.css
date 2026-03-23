@@ -103,6 +103,24 @@
   --matchmaking-glow-searching: rgba(16, 185, 129, 0.08);
   --matchmaking-glow-found: rgba(16, 185, 129, 0.133);
 
+  /* Duel resolution */
+  --duel-card-bg: #141417;
+  --duel-card-inner-bg: #18181b;
+  --duel-card-border-neutral: rgba(63, 63, 70, 0.4);
+  --duel-card-border-winner: rgba(16, 185, 129, 1);
+  --duel-card-border-loser: rgba(39, 39, 42, 1);
+  --duel-card-border-resolving-player: rgba(16, 185, 129, 0.4);
+  --duel-card-border-resolving-opponent: rgba(39, 116, 202, 0.4);
+  --duel-card-glow-winner: rgba(16, 185, 129, 0.25);
+  --duel-result-win: #34d399;
+  --duel-result-lose: #71717a;
+  --duel-badge-winner-bg: rgba(16, 185, 129, 0.15);
+  --duel-badge-winner-border: rgba(16, 185, 129, 0.3);
+  --duel-badge-loser-bg: rgba(113, 113, 122, 0.1);
+  --duel-badge-loser-border: rgba(113, 113, 122, 0.2);
+  --duel-glow-win: rgba(16, 185, 129, 0.12);
+  --duel-glow-lose: rgba(244, 63, 94, 0.06);
+
   /* Shadows (tinted, never pure black) */
   --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
   --shadow-md: 0 4px 12px rgba(10, 10, 10, 0.4);
@@ -217,6 +235,12 @@
   --color-accent-ring-outer-glow: var(--accent-ring-outer-glow);
   --color-inset-highlight: var(--inset-highlight);
 
+  /* Duel resolution tokens */
+  --color-duel-card-bg: var(--duel-card-bg);
+  --color-duel-card-inner-bg: var(--duel-card-inner-bg);
+  --color-duel-result-win: var(--duel-result-win);
+  --color-duel-result-lose: var(--duel-result-lose);
+
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
@@ -262,7 +286,8 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-glow-pulse,
   .animate-pulse-ring-inner,
-  .animate-pulse-ring-outer {
+  .animate-pulse-ring-outer,
+  .animate-pulse {
     animation: none;
   }
 }

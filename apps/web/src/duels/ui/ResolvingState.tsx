@@ -1,0 +1,63 @@
+import { ShieldCheck } from '@phosphor-icons/react';
+import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
+
+interface ResolvingStateProps {
+  playerAddress: string;
+  opponentAddress: string;
+}
+
+export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStateProps) {
+  return (
+    <div className="flex w-full flex-col items-center gap-8">
+      {/* Heading */}
+      <h1 className="font-display text-[36px] font-bold text-foreground">
+        Resolviendo...
+      </h1>
+
+      {/* Cards row */}
+      <div
+        className="flex items-center gap-8"
+        aria-label="Jugadores enfrentados"
+      >
+        <DuelPlayerCard
+          variant="resolving"
+          address={playerAddress}
+          label="Tú"
+          isYou={true}
+        />
+
+        {/* VS */}
+        <span
+          className="font-display text-[32px] font-bold text-accent select-none"
+          style={{ textShadow: '0 0 24px var(--accent-border-translucent)' }}
+          aria-hidden="true"
+        >
+          VS
+        </span>
+
+        <DuelPlayerCard
+          variant="resolving"
+          address={opponentAddress}
+          label="Oponente"
+          isYou={false}
+        />
+      </div>
+
+      {/* VRF status */}
+      <div className="flex flex-col items-center gap-2" aria-live="polite" aria-atomic="true">
+        <p className="font-display text-[18px] font-medium text-foreground">
+          Resolviendo on-chain...
+        </p>
+        <p className="font-body text-[12px] text-text-dimmed">VRF callback pendiente</p>
+      </div>
+
+      {/* Footer verification badge */}
+      <div className="flex items-center gap-2 pt-2">
+        <ShieldCheck size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
+        <span className="font-body text-[12px] text-text-dimmed">
+          Resultado verificado en Ronin blockchain
+        </span>
+      </div>
+    </div>
+  );
+}
