@@ -345,35 +345,46 @@ const invalidateEscrow = () =>
 
 ### Sincronización WebSocket → Query Cache
 
+El hook `useWebSocket` acepta un callback `onMessage` — la invalidación se hace
+event-driven, NO con useEffect observando `lastMessage`.
+
 ```ts
-// WebSocket empuja eventos → invalida queries
 // duels/hooks/use-ws-sync.ts
-import { useEffect } from "react";
+import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { useWebSocket } from "@/ws/hooks/use-websocket";
+import type { WsMessage } from "@/shared/types/ws";
 
 export function useWsSyncQueries(address: string) {
   const queryClient = useQueryClient();
-  const { lastMessage } = useWebSocket();
 
-  useEffect(() => {
-    if (!lastMessage) return;
-    const msg = JSON.parse(lastMessage);
+  // Event-driven: el callback se ejecuta cuando llega un mensaje WS
+  // NO useEffect — el WebSocket hook invoca onMessage directamente
+  const handleWsMessage = useCallback(
+    (msg: WsMessage) => {
+      switch (msg.type) {
+        case "DUEL_RESOLVED":
+          queryClient.invalidateQueries({ queryKey: queryKeys.duels.detail(msg.duelId) });
+          queryClient.invalidateQueries({ queryKey: queryKeys.wallet.escrow(address) });
+          queryClient.invalidateQueries({ queryKey: queryKeys.duels.history(address) });
+          break;
+        case "MATCH_FOUND":
+          queryClient.invalidateQueries({ queryKey: queryKeys.duels.active(address) });
+          break;
+      }
+    },
+    [address, queryClient],
+  );
 
-    switch (msg.type) {
-      case "DUEL_RESOLVED":
-        queryClient.invalidateQueries({ queryKey: queryKeys.duels.detail(msg.duelId) });
-        queryClient.invalidateQueries({ queryKey: queryKeys.wallet.escrow(address) });
-        queryClient.invalidateQueries({ queryKey: queryKeys.duels.history(address) });
-        break;
-      case "MATCH_FOUND":
-        queryClient.invalidateQueries({ queryKey: queryKeys.duels.active(address) });
-        break;
-    }
-  }, [lastMessage, address, queryClient]);
+  // useWebSocket registra el callback internamente via useMountEffect
+  useWebSocket({ onMessage: handleWsMessage });
 }
 ```
+
+**Regla**: NUNCA `useEffect` + `lastMessage` para reaccionar a WS. Usar callback
+`onMessage` pasado al hook de WebSocket. El hook gestiona la suscripción con
+`useMountEffect` internamente.
 
 ---
 
@@ -456,6 +467,7 @@ queryOptions({
 | Anti-pattern | Correcto |
 |---|---|
 | `useEffect` + `useState` para fetch | `useQuery` siempre |
+| `useEffect` + `lastMessage` para WS sync | Callback `onMessage` pasado al hook WS (event-driven) |
 | `queryKey: ["balance"]` (sin address) | `queryKey: ["wallet", "balance", address]` (específico) |
 | USDC como `number` o `float` | USDC como `string` BigInt serializado |
 | `invalidateQueries()` sin queryKey | Siempre scope específico, nunca invalidar todo |
