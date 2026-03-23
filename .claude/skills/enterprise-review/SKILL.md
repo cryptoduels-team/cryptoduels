@@ -66,6 +66,21 @@ git diff main...HEAD
 
 Si no hay diff (branch = main), PARAR y pedir al usuario que cree una rama.
 
+3. **Enforce-skills**: antes de R1, ejecutar enforce-skills inline sobre los archivos del diff.
+   Esto carga las reglas relevantes de las skills del proyecto Y verifica que los cambios
+   tienen SDD artifacts asociados (si es código nuevo, no fixes).
+
+4. **SDD cross-reference**: si el diff corresponde a un cambio con SDD artifacts en engram,
+   verificar que la implementación cumple con las specs. Incluir en R1 Discovery:
+   - ¿Los archivos creados coinciden con el file tree del design?
+   - ¿Las interfaces implementadas coinciden con las specs?
+   - ¿Se completaron todos los tasks del breakdown?
+
+5. **Engram context**: cargar contexto previo antes de empezar
+   - `mem_context(project: "cryptoduels")` — sesiones recientes
+   - `mem_search(query: "review/{branch-name}")` → si ya existe un review para este branch, mostrar dashboard y preguntar si re-review
+   - `mem_search(query: "sdd/{change-name}")` → artifacts SDD para cross-reference
+
 ## Ronda 1 — Discovery
 
 **Objetivo**: encontrar todos los problemas. Cast wide net.
@@ -80,14 +95,15 @@ Invocar `/pr-review-toolkit:review-pr` que lanza agentes especializados:
 
 Esperar el reporte consolidado.
 
-### Paso 1.2: Enforce-skills inline
+### Paso 1.2: Enforce-skills + SDD cross-reference
 
-Analizar los archivos tocados en el diff y cargar skills relevantes:
-
-1. Parsear los archivos del diff
+1. Parsear archivos del diff
 2. Match contra el indice de CLAUDE.md (misma logica que enforce-skills Paso 2)
-3. Leer skills Core (post-training + archivos principales)
+3. Leer skills Core
 4. Compilar reglas aplicables al diff
+5. **SDD check**: buscar artifacts en engram (`sdd/{change-name}/spec`, `design`, `tasks`)
+   - Si existen, cross-reference: ¿la implementación cumple las specs?
+   - Reportar discrepancias como findings MEDIUM o HIGH según severidad
 
 **No invocar `/enforce-skills` como skill separada** — ejecutar su logica inline.
 
@@ -264,6 +280,32 @@ After final round, display:
 | VERDICT: {CLEARED/BLOCKED} — {summary}                              |
 +====================================================================+
 ```
+
+### Persistencia en Engram
+
+Al completar cada ronda, guardar estado:
+
+```
+mem_save(
+  title: "Enterprise review R{N} — {branch}",
+  type: "decision",
+  topic_key: "review/{branch-name}/R{N}",
+  content: findings, fixes applied, build status
+)
+```
+
+Al completar R3, guardar resumen ejecutivo:
+
+```
+mem_save(
+  title: "Enterprise review complete — {branch}",
+  type: "decision",
+  topic_key: "review/{branch-name}/state",
+  content: full dashboard + metrics + narrative + commits
+)
+```
+
+Esto permite que futuras sesiones detecten si un branch ya fue reviewed y a qué commit.
 
 ## Cross-Model Adversarial Review (Optional)
 

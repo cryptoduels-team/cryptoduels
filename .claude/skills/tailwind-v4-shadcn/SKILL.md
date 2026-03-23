@@ -501,5 +501,52 @@ Fix: usar `bg-background` (fondo principal), `bg-card` (surfaces), o `bg-muted` 
 
 ---
 
+## Anti-patron: Tailwind class ordering inconsistency
+
+Clases deben seguir la convención layout-first: `flex` → sizing (`w-full`, `h-*`) → spacing (`gap-*`, `p-*`, `m-*`) → alignment (`items-*`, `justify-*`) → visual (`bg-*`, `text-*`, `border-*`, `rounded-*`).
+
+```tsx
+// MAL: orden aleatorio
+<div className="flex items-center gap-2 w-full bg-card rounded-md p-3">
+// BIEN: layout → sizing → spacing → alignment → visual
+<div className="flex w-full p-3 gap-2 items-center bg-card rounded-md">
+```
+
+Detectado en 5+ archivos durante Batch 3+4 review. No afecta resultado visual pero dificulta lectura y diff.
+
+---
+
+## Anti-patron: Dual shadow conflict (shadow utility + arbitrary property)
+
+Usar `shadow-[var(--x)]` (utilidad) Y `[box-shadow:...]` (propiedad arbitraria) en el mismo elemento. Solo la ultima declaracion en el CSS compiled gana — la primera queda como no-op.
+
+```tsx
+// MAL: dos declaraciones de shadow — solo la ultima aplica
+<div className="shadow-[var(--shadow-card)] [box-shadow:0_2px_8px_rgba(0,0,0,0.3)]">
+// BIEN: una sola declaracion
+<div className="shadow-[var(--shadow-card)]">
+```
+
+Preferir siempre el token CSS variable sobre el valor hardcoded.
+
+---
+
+## Anti-patron: Ternary string concatenation en vez de cn()
+
+Duplicar clases base en ambas ramas del ternario es propenso a errores y difícil de mantener.
+
+```tsx
+// MAL: clases base duplicadas en ambas ramas
+<div className={active ? 'flex items-center gap-2 text-primary' : 'flex items-center gap-2 text-muted'}>
+// BIEN: base una vez, solo la clase condicional varía
+<div className={cn('flex items-center gap-2', active ? 'text-primary' : 'text-muted')}>
+// O con && para un solo estado
+<div className={cn('flex items-center gap-2', active && 'text-primary')}>
+```
+
+Requiere importar `cn` desde `@/lib/utils`. Descubierto en Batch 3+4 review.
+
+---
+
 Skill v4.3.0 | 2026-03-20 | tailwindcss@4.2.2
 Changelog: v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features (text-shadow, masks, drop-shadow color, overflow-wrap), v4.2 recursion bug #19726, deprecation start-*/end-*, shadcn/ui updates (data-slot, sonner, forwardRef removal), fixed v4.2 date typo | v4.1.0 Actualizado a 4.2.1, @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix movida a references/ | v4.0.0 Error #10: Turbopack CSS tree-shaking | v3.1.0 Next.js/PostCSS | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial

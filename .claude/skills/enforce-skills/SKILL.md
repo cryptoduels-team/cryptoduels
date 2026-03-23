@@ -40,6 +40,42 @@ relevantes. Pero leerlas todas de golpe satura el contexto. La solucion es
 que aplican al archivo/capa que se esta editando. No es necesario retener 18
 skills simultaneamente — solo las activas para el paso actual.
 
+## SDD Integration (OBLIGATORIO)
+
+Cuando enforce-skills se invoca para una tarea de implementación (no para review o análisis):
+
+1. **Antes del brief**: verificar si existe un artifact SDD para el cambio actual
+   - `mem_search(query: "sdd/{change-name}", project: "cryptoduels")`
+   - Si NO existe → lanzar `sdd-explore` + `sdd-propose` antes de compilar el brief
+   - Si existe → incorporar las specs/design/tasks del SDD al brief
+
+2. **El brief incluye**: además de las reglas de skills, los artefactos SDD relevantes
+   - Spec requirements que aplican al archivo que se va a tocar
+   - Design decisions que afectan la implementación
+   - Task checklist para tracking
+
+3. **Durante implementación**: cada archivo completado marca su task correspondiente
+
+Esto garantiza que enforce-skills no solo carga conocimiento, sino que también verifica
+que hay un plan antes de ejecutar.
+
+### Protocolo Engram en enforce-skills
+
+**Antes del brief (lectura)**:
+1. `mem_context(project: "cryptoduels")` — contexto reciente de sesiones anteriores
+2. `mem_search(query: "sdd/{change-name}")` → buscar artifacts SDD existentes
+3. `mem_search(query: "review/{branch-name}")` → buscar reviews previos
+4. Si hay resultados → `mem_get_observation(id)` para contenido completo
+
+**Después del brief (escritura)**:
+5. `mem_save` el brief compilado con topic_key `enforce-skills/{change-name}/brief`
+   - type: `decision`
+   - Incluir: skills cargadas, reglas obligatorias, anti-patrones
+
+**Durante implementación (escritura)**:
+6. Cada descubrimiento no obvio durante la implementación → `mem_save` inmediato
+7. Si una skill tiene gaps → `mem_save` el gap con topic_key `skill-gaps/{skill-name}`
+
 ## Algoritmo (8 pasos)
 
 ### Paso 1: Parsear la tarea
