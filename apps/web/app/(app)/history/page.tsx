@@ -4,7 +4,8 @@ import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
 import { MOCK_DUELS } from '@/history/data/mock-duels';
 
 export const metadata: Metadata = {
-  title: 'Historial',
+  title: 'Historial — CryptoDuels',
+  description: 'Revisa tu historial de duelos, estadísticas y resultados verificados on-chain.',
 };
 
 export default function HistoryPage() {

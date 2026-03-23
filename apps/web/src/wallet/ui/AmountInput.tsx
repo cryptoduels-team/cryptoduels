@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 interface AmountInputProps {
   value: string;
   onChange: (value: string) => void;
+  id?: string;
   label?: string;
   sublabel?: string;
   placeholder?: string;
@@ -14,6 +15,7 @@ interface AmountInputProps {
 export function AmountInput({
   value,
   onChange,
+  id = 'amount-input',
   label = 'Cantidad',
   sublabel,
   placeholder = '0.00',
@@ -33,7 +35,7 @@ export function AmountInput({
         <div className="flex items-center justify-between">
           {label && (
             <label
-              htmlFor="amount-input"
+              htmlFor={id}
               className="font-body text-[13px] font-medium text-text-secondary"
             >
               {label}
@@ -55,7 +57,7 @@ export function AmountInput({
         )}
       >
         <input
-          id="amount-input"
+          id={id}
           type="text"
           inputMode="decimal"
           value={value}

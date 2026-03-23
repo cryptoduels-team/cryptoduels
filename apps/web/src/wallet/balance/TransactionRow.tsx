@@ -56,7 +56,7 @@ export function TransactionRow({ tx }: TransactionRowProps) {
       rel="noopener noreferrer"
       className={cn(
         'flex w-full items-center gap-3 px-5 py-4',
-        'transition-colors hover:bg-white/[0.02]',
+        'transition-colors hover:bg-foreground/[0.02]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
       )}
       aria-label={`${tx.description} — ${config.sign}${tx.amount} USDC, ${tx.relativeTime}`}
@@ -92,7 +92,7 @@ export function TransactionRow({ tx }: TransactionRowProps) {
             Pendiente
           </span>
         ) : (
-          <span className="h-2 w-2 rounded-full bg-accent" aria-label="Confirmado" />
+          <span className="h-2 w-2 rounded-full bg-accent" role="img" aria-label="Confirmado" />
         )}
       </div>
     </a>

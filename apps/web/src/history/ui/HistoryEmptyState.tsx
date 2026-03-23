@@ -7,9 +7,9 @@ export function HistoryEmptyState() {
     <div className="flex flex-col items-center justify-center px-4 py-16">
       {/* Page header */}
       <div className="mb-10 flex flex-col items-center gap-1.5">
-        <EyebrowBadge>Your History</EyebrowBadge>
+        <EyebrowBadge>Tu historial</EyebrowBadge>
         <h1 className="font-display text-[32px] font-bold tracking-[-0.05rem] text-foreground">
-          Duel History
+          Historial de duelos
         </h1>
       </div>
 
@@ -41,7 +41,7 @@ export function HistoryEmptyState() {
           {/* CTA */}
           <Link
             href="/lobby"
-            className="flex items-center justify-center rounded-full bg-accent px-8 py-[14px] font-display text-[15px] font-semibold text-white transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="flex items-center justify-center rounded-full bg-accent px-8 py-[14px] font-display text-[15px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             Ir al Lobby
           </Link>

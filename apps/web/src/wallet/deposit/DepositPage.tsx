@@ -8,12 +8,13 @@ import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 import { DEPOSIT_QUICK_AMOUNTS } from '@/wallet/data/mock-transactions';
 import { cn } from '@/shared/lib/cn';
+import { isPositiveUSDC, formatUSDCDisplay } from '@/shared/lib/usdc';
 
 export function DepositPage() {
   const [amount, setAmount] = useState('50.00');
   const [step] = useState<1 | 2>(1);
 
-  const hasAmount = amount !== '' && parseFloat(amount) > 0;
+  const hasAmount = amount !== '' && isPositiveUSDC(amount);
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
@@ -86,7 +87,7 @@ export function DepositPage() {
               disabled={!hasAmount}
               className={cn(
                 'flex w-full items-center justify-center rounded-full py-4',
-                'font-display text-[16px] font-bold text-white',
+                'font-display text-[16px] font-bold text-accent-foreground',
                 'transition-colors focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
@@ -96,7 +97,7 @@ export function DepositPage() {
               )}
               aria-disabled={!hasAmount}
             >
-              {hasAmount ? `Aprobar ${parseFloat(amount).toFixed(2)} USDC` : 'Aprobar USDC'}
+              {hasAmount ? `Aprobar ${formatUSDCDisplay(amount)} USDC` : 'Aprobar USDC'}
             </button>
 
             <div className="h-px bg-border-subtle" aria-hidden="true" />

@@ -8,6 +8,7 @@ import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/mock-transactions';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { cn } from '@/shared/lib/cn';
+import { isPositiveUSDC, compareUSDC, formatUSDCDisplay } from '@/shared/lib/usdc';
 
 function truncateAddress(address: string): string {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
@@ -18,9 +19,9 @@ export function WithdrawPage() {
   const [amount, setAmount] = useState('50.00');
 
   const availableBalance = balance;
-  const hasAmount = amount !== '' && parseFloat(amount) > 0;
+  const hasAmount = amount !== '' && isPositiveUSDC(amount);
   const exceedsBalance =
-    hasAmount && parseFloat(amount) > parseFloat(availableBalance);
+    hasAmount && compareUSDC(amount, availableBalance) > 0;
 
   function handleMax() {
     setAmount(availableBalance);
@@ -64,7 +65,7 @@ export function WithdrawPage() {
             <div className="flex items-end justify-between">
               <div className="flex flex-col gap-0.5">
                 <span className="font-body text-[10px] font-semibold uppercase tracking-[0.1em] text-text-dimmed">
-                  Disponible Para Retirar
+                  Disponible para retirar
                 </span>
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono text-[26px] font-bold leading-none text-foreground">
@@ -131,7 +132,7 @@ export function WithdrawPage() {
               disabled={!hasAmount || exceedsBalance}
               className={cn(
                 'flex w-full items-center justify-center rounded-full py-4',
-                'font-display text-[16px] font-bold text-white',
+                'font-display text-[16px] font-bold text-accent-foreground',
                 'transition-colors focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
@@ -144,7 +145,7 @@ export function WithdrawPage() {
               {exceedsBalance
                 ? 'Saldo insuficiente'
                 : hasAmount
-                ? `Retirar ${parseFloat(amount).toFixed(2)} USDC`
+                ? `Retirar ${formatUSDCDisplay(amount)} USDC`
                 : 'Retirar USDC'}
             </button>
 

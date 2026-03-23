@@ -29,7 +29,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-1">
           <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-            Actividad Reciente
+            Actividad reciente
           </span>
           <h2 className="font-display text-[26px] font-bold tracking-[-0.3px] text-foreground">
             Transacciones
@@ -60,7 +60,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
       {/* View all link */}
       {transactions.length > 0 && (
         <Link
-          href="/historial"
+          href="/history"
           className={cn(
             'flex items-center gap-1.5 self-start',
             'font-body text-[13px] font-medium text-text-muted',
