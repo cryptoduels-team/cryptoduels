@@ -28,12 +28,13 @@ export function GameCard({ game, isActive, onClick }: GameCardProps) {
       type="button"
       aria-pressed={isActive}
       onClick={onClick}
+      style={isActive ? { borderColor: 'var(--accent)' } : undefined}
       className={cn(
-        'w-full rounded-[2rem] p-1.5 text-left transition-all duration-200',
+        'w-full rounded-[2rem] border p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isActive
-          ? 'border border-accent bg-background-subtle [box-shadow:0_0_20px_var(--accent-glow),var(--shadow-glow-accent)]'
-          : 'border border-border-subtle bg-background-subtle hover:border-border-bright',
+          ? 'border-transparent bg-background-subtle ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
+          : 'border-border-subtle bg-background-subtle hover:border-border-bright',
       )}
     >
       {/* Inner bezel */}

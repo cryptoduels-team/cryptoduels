@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Circle, Clock } from '@phosphor-icons/react';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { GameCard } from '@/lobby/ui/GameCard';
@@ -9,6 +10,7 @@ import { SearchButton } from '@/lobby/ui/SearchButton';
 import { MOCK_GAMES, MOCK_TIERS, MOCK_STATS } from '@/lobby/data/mock-lobby';
 
 export function LobbyContent() {
+  const router = useRouter();
   const [selectedGameId, setSelectedGameId] = useState<number | null>(null);
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
 
@@ -23,7 +25,8 @@ export function LobbyContent() {
   }
 
   function handleSearch() {
-    // TODO: connect to matchmaking WebSocket
+    if (selectedGameId === null || selectedTierId === null) return;
+    router.push(`/matchmaking?game=${selectedGameId}&tier=${selectedTierId}`);
   }
 
   const canSearch = selectedGameId !== null && selectedTierId !== null;

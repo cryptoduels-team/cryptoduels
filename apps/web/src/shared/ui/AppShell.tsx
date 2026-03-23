@@ -9,7 +9,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <div className="sticky top-0 z-40 flex justify-center px-4 pt-0">
+      <div className="pointer-events-none sticky top-0 z-40 flex justify-center px-4 pt-0">
         <FloatingNav
           variant={isConnected ? 'authenticated' : 'public'}
           balance={isConnected ? balance : undefined}

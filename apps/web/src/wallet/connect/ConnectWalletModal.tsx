@@ -2,6 +2,7 @@
 
 import { ShieldCheck, Key, Link as LinkIcon, Question, X } from '@phosphor-icons/react';
 import Link from 'next/link';
+import { Dialog as DialogPrimitive } from 'radix-ui';
 import {
   Dialog,
   DialogTitle,
@@ -25,9 +26,11 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
     onOpenChange(false);
   }
 
+  if (!open) return null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPortal>
+      <DialogPortal forceMount>
         {/* Custom overlay: dark + emerald radial glow */}
         <DialogOverlay
           className={cn(
@@ -47,15 +50,15 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
         </DialogOverlay>
 
         {/* Modal — double-bezel card */}
-        <div
+        <DialogPrimitive.Content
           className={cn(
             'fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
             'w-full max-w-[448px] px-4',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
             'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
             'duration-200',
+            'outline-none',
           )}
-          data-state={open ? 'open' : 'closed'}
         >
           {/* Outer bezel */}
           <div
@@ -166,7 +169,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
               </div>
             </div>
           </div>
-        </div>
+        </DialogPrimitive.Content>
       </DialogPortal>
     </Dialog>
   );

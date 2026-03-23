@@ -5,12 +5,13 @@ interface PlayerCircleProps {
   address?: string;
   label: string;
   variant?: 'player' | 'opponent' | 'searching';
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl';
 }
 
 const sizeConfig = {
-  md: { circle: 'h-20 w-20', text: 'text-[10px]', label: 'text-[11px]' },
-  lg: { circle: 'h-[120px] w-[120px]', text: 'text-[11px]', label: 'text-[13px]' },
+  md: { circle: 'h-20 w-20', text: 'text-[10px]', label: 'text-[11px]', qText: 'text-[28px]' },
+  lg: { circle: 'h-[120px] w-[120px]', text: 'text-[11px]', label: 'text-[13px]', qText: 'text-[36px]' },
+  xl: { circle: 'h-[140px] w-[140px]', text: 'text-[11px]', label: 'text-[12px]', qText: 'text-[52px]' },
 };
 
 const variantConfig = {
@@ -55,7 +56,7 @@ export function PlayerCircle({
         aria-label={isSearching ? 'Buscando oponente' : address ?? label}
       >
         {isSearching ? (
-          <span className="font-display text-[28px] font-bold text-text-muted select-none">
+          <span className={cn('font-display font-bold text-accent select-none', sizes.qText)}>
             ?
           </span>
         ) : address ? (

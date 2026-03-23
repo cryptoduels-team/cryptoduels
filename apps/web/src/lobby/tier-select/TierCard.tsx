@@ -13,12 +13,13 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
       type="button"
       aria-pressed={isSelected}
       onClick={onClick}
+      style={isSelected ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' } : undefined}
       className={cn(
-        'w-full rounded-[24px] p-[16px] text-left transition-all duration-200',
+        'w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isSelected
-          ? 'border border-accent bg-background-surface shadow-[var(--shadow-glow-accent)]'
-          : 'border border-border bg-background-surface hover:border-border-bright',
+          ? 'border-transparent bg-background-surface ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
+          : 'border-border bg-background-surface hover:border-border-bright',
       )}
     >
       {/* Amount row */}

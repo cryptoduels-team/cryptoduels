@@ -43,7 +43,12 @@
   --accent-glow-soft: rgba(16, 185, 129, 0.05);
   --accent-glow-shadow: 0 0 24px rgba(16, 185, 129, 0.15);
   --accent-glow-text: 0 0 24px rgba(16, 185, 129, 0.33);
-  --accent-bg-faint: rgba(16, 185, 129, 0.03);
+  --accent-bg-faint: rgba(16, 185, 129, 0.08);
+  --accent-text-glow: rgba(16, 185, 129, 0.33);
+  --accent-border-translucent: rgba(16, 185, 129, 0.4);
+  --accent-ring-outer: rgba(16, 185, 129, 0.18);
+  --accent-ring-outer-glow: rgba(16, 185, 129, 0.13);
+  --inset-highlight: rgba(255, 255, 255, 0.05);
 
   /* Danger (Rose — losses, errors) */
   --danger: #f43f5e;
@@ -88,11 +93,21 @@
   --game-card-icon-bg-active: rgba(16, 185, 129, 0.145);
   --game-card-icon-bg-default: rgba(16, 185, 129, 0.082);
 
+  /* Matchmaking */
+  --opponent-blue: #3b82f6;
+  --opponent-blue-glow: rgba(59, 130, 246, 0.2);
+  --opponent-blue-glow-strong: rgba(59, 130, 246, 0.33);
+  --opponent-bg: #0f1a1f;
+  --searching-bg: #0f1a15;
+  --danger-border-muted: rgba(244, 63, 94, 0.5);
+  --matchmaking-glow-searching: rgba(16, 185, 129, 0.08);
+  --matchmaking-glow-found: rgba(16, 185, 129, 0.133);
+
   /* Shadows (tinted, never pure black) */
   --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
   --shadow-md: 0 4px 12px rgba(10, 10, 10, 0.4);
   --shadow-lg: 0 8px 24px rgba(10, 10, 10, 0.5);
-  --shadow-glow-accent: 0 0 20px rgba(16, 185, 129, 0.15);
+  --shadow-glow-accent: 0 0 24px rgba(16, 185, 129, 0.40);
   --shadow-glow-danger: 0 0 20px rgba(244, 63, 94, 0.15);
   --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
@@ -192,6 +207,16 @@
   --color-wallet-option-muted-bg: var(--wallet-option-muted-bg);
   --color-wallet-option-muted-border: var(--wallet-option-muted-border);
 
+  /* Matchmaking tokens */
+  --color-opponent-blue: var(--opponent-blue);
+  --color-opponent-bg: var(--opponent-bg);
+  --color-searching-bg: var(--searching-bg);
+  --color-accent-text-glow: var(--accent-text-glow);
+  --color-accent-border-translucent: var(--accent-border-translucent);
+  --color-accent-ring-outer: var(--accent-ring-outer);
+  --color-accent-ring-outer-glow: var(--accent-ring-outer-glow);
+  --color-inset-highlight: var(--inset-highlight);
+
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
@@ -211,6 +236,26 @@
 
 .animate-glow-pulse {
   animation: glow-pulse 3s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 1; }
+  70% { transform: scale(1.15); opacity: 0.5; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse-ring-outer {
+  0% { transform: scale(1); opacity: 0.7; }
+  70% { transform: scale(1.1); opacity: 0.3; }
+  100% { transform: scale(1); opacity: 0.7; }
+}
+
+.animate-pulse-ring-inner {
+  animation: pulse-ring 2.4s ease-in-out infinite;
+}
+
+.animate-pulse-ring-outer {
+  animation: pulse-ring-outer 2.4s ease-in-out infinite 0.4s;
 }
 
 /* Base styles */
