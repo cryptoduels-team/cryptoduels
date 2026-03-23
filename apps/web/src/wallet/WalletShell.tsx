@@ -5,7 +5,7 @@ import { MockWalletProvider, useWallet } from '@/wallet/context/MockWalletProvid
 import { ConnectWalletModal } from '@/wallet/connect/ConnectWalletModal';
 
 function WalletModal() {
-  const { isConnectModalOpen, openConnectModal: _open, closeConnectModal, connect, isConnecting } = useWallet();
+  const { isConnectModalOpen, closeConnectModal, connect, isConnecting } = useWallet();
 
   return (
     <ConnectWalletModal

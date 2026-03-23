@@ -32,7 +32,7 @@ export function WalletOption({
       onClick={onClick}
       className={cn(
         'group w-full rounded-2xl border text-left transition-all duration-200',
-        'px-4 pt-4 pb-3 flex flex-col gap-1.5',
+        'flex flex-col gap-1.5 px-4 pt-4 pb-3',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--modal-inner)]',
         muted
           ? [
@@ -48,11 +48,11 @@ export function WalletOption({
       aria-label={`Conectar con ${name}`}
     >
       {/* Main row */}
-      <div className="flex items-center justify-between w-full">
+      <div className="flex w-full items-center justify-between">
         <div className="flex items-center gap-3">
           {/* Icon container */}
           <div
-            className="h-10 w-10 rounded-[10px] flex items-center justify-center shrink-0"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
             style={{ backgroundColor: iconBg }}
           >
             {icon}
@@ -90,7 +90,7 @@ export function WalletOption({
             'transition-transform duration-200 group-hover:translate-x-0.5',
             muted ? 'text-text-dimmed' : 'text-text-muted',
           )}
-          aria-hidden
+          aria-hidden="true"
         />
       </div>
 

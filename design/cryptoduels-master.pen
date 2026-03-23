@@ -140,82 +140,6 @@
                 },
                 {
                   "type": "frame",
-                  "id": "jIf7D",
-                  "name": "Theme Toggle",
-                  "width": 32,
-                  "height": 32,
-                  "fill": "#27272a",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 1,
-                    "fill": "#3f3f46"
-                  },
-                  "justifyContent": "center",
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "ellipse",
-                      "id": "Aho8e",
-                      "name": "moon-icon",
-                      "fill": "#fafafa",
-                      "width": 14,
-                      "height": 14
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "eu1Sd",
-                  "name": "Language Switcher",
-                  "height": 28,
-                  "fill": "#27272a",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 1,
-                    "fill": "#3f3f46"
-                  },
-                  "padding": [
-                    0,
-                    10
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "gwISb",
-                      "name": "lang-es",
-                      "fill": "#ffffff",
-                      "content": "ES",
-                      "fontFamily": "Outfit",
-                      "fontSize": 11,
-                      "fontWeight": "700"
-                    },
-                    {
-                      "type": "text",
-                      "id": "IPuHm",
-                      "name": "lang-sep",
-                      "fill": "#3f3f46",
-                      "content": " | ",
-                      "fontFamily": "Outfit",
-                      "fontSize": 11,
-                      "fontWeight": "normal"
-                    },
-                    {
-                      "type": "text",
-                      "id": "7663z",
-                      "name": "lang-en",
-                      "fill": "#71717a",
-                      "content": "EN",
-                      "fontFamily": "Outfit",
-                      "fontSize": 11,
-                      "fontWeight": "700"
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
                   "id": "woTWT",
                   "name": "Spacer",
                   "width": "fill_container",
@@ -7346,7 +7270,8 @@
               "content": "P2P duels with VRF-verified results. No house edge. Connect, deposit, and challenge opponents in seconds.",
               "lineHeight": 1.6,
               "fontFamily": "Inter",
-              "fontSize": 18
+              "fontSize": 18,
+              "fontWeight": "normal"
             },
             {
               "type": "frame",
@@ -7465,7 +7390,8 @@
                       "fill": "#52525b",
                       "content": "VRF Verified",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -7500,7 +7426,8 @@
                       "fill": "#52525b",
                       "content": "Exact Approval",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -7535,7 +7462,8 @@
                       "fill": "#52525b",
                       "content": "Instant Settlement",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -7635,7 +7563,8 @@
                   "fill": "#71717a",
                   "content": "0x4f2a…",
                   "fontFamily": "JetBrains Mono",
-                  "fontSize": 11
+                  "fontSize": 11,
+                  "fontWeight": "normal"
                 },
                 {
                   "type": "text",
@@ -7715,7 +7644,8 @@
                   "fill": "#71717a",
                   "content": "0x8b1c…",
                   "fontFamily": "JetBrains Mono",
-                  "fontSize": 11
+                  "fontSize": 11,
+                  "fontWeight": "normal"
                 },
                 {
                   "type": "text",
@@ -8005,7 +7935,8 @@
                       "content": "Heads or tails. Pure chance. Call it right and take the prize pool.",
                       "lineHeight": 1.5,
                       "fontFamily": "Inter",
-                      "fontSize": 14
+                      "fontSize": 14,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "frame",
@@ -8029,7 +7960,8 @@
                           "fill": "#3f3f46",
                           "content": "~8 seconds",
                           "fontFamily": "JetBrains Mono",
-                          "fontSize": 12
+                          "fontSize": 12,
+                          "fontWeight": "normal"
                         }
                       ]
                     }
@@ -8116,7 +8048,8 @@
                           "fill": "#71717a",
                           "content": "Roll higher than your opponent. Best number wins the prize pool.",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
@@ -8140,7 +8073,8 @@
                               "fill": "#3f3f46",
                               "content": "~9 seconds",
                               "fontFamily": "JetBrains Mono",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -8230,7 +8164,8 @@
                           "fill": "#71717a",
                           "content": "Draw 1-100. Highest number takes the prize pool.",
                           "fontFamily": "Inter",
-                          "fontSize": 13
+                          "fontSize": 13,
+                          "fontWeight": "normal"
                         },
                         {
                           "type": "frame",
@@ -8254,7 +8189,8 @@
                               "fill": "#3f3f46",
                               "content": "~8 seconds",
                               "fontFamily": "JetBrains Mono",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -8360,7 +8296,8 @@
                       "content": "Link your Ronin wallet",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -8430,7 +8367,8 @@
                       "content": "Add USDC to your balance",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -8500,7 +8438,8 @@
                       "content": "Pick a game, find an opponent",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     }
                   ]
                 },
@@ -8570,7 +8509,8 @@
                       "content": "Collect your prize pool",
                       "textAlign": "center",
                       "fontFamily": "Inter",
-                      "fontSize": 12
+                      "fontSize": 12,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -8625,7 +8565,8 @@
                   "fill": "#52525b",
                   "content": "Duels Played",
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "normal"
                 }
               ]
             },
@@ -8662,7 +8603,8 @@
                   "fill": "#52525b",
                   "content": "Active Players",
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "normal"
                 }
               ]
             },
@@ -8699,7 +8641,8 @@
                   "fill": "#52525b",
                   "content": "Total Prize Pool",
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "normal"
                 }
               ]
             }
@@ -8777,7 +8720,8 @@
               "content": "Connect your wallet and play in under 60 seconds.",
               "textAlign": "center",
               "fontFamily": "Inter",
-              "fontSize": 18
+              "fontSize": 18,
+              "fontWeight": "normal"
             },
             {
               "type": "frame",
@@ -8811,7 +8755,8 @@
               "content": "Built on Ronin  ·  VRF Verified  ·  Open Source",
               "textAlign": "center",
               "fontFamily": "Inter",
-              "fontSize": 13
+              "fontSize": 13,
+              "fontWeight": "normal"
             }
           ]
         },
@@ -8844,26 +8789,158 @@
               "type": "frame",
               "id": "W6HyQ",
               "name": "footer-left",
-              "layout": "vertical",
-              "gap": 6,
+              "gap": 12,
+              "alignItems": "center",
               "children": [
                 {
-                  "type": "text",
-                  "id": "EekvB",
-                  "fill": "#52525b",
-                  "content": "CryptoDuels",
-                  "fontFamily": "Outfit",
-                  "fontSize": 16,
-                  "fontWeight": "700",
-                  "letterSpacing": -0.2
+                  "type": "frame",
+                  "id": "KN8ca",
+                  "name": "brandStack",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "EekvB",
+                      "fill": "#52525b",
+                      "content": "CryptoDuels",
+                      "fontFamily": "Outfit",
+                      "fontSize": 16,
+                      "fontWeight": "700",
+                      "letterSpacing": -0.2
+                    },
+                    {
+                      "type": "text",
+                      "id": "cvBUu",
+                      "fill": "#3f3f46",
+                      "content": "© 2026 CryptoDuels",
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
                 },
                 {
-                  "type": "text",
-                  "id": "cvBUu",
-                  "fill": "#3f3f46",
-                  "content": "© 2026 CryptoDuels",
-                  "fontFamily": "Inter",
-                  "fontSize": 12
+                  "type": "frame",
+                  "id": "UhcL7",
+                  "name": "Theme Toggle",
+                  "width": 28,
+                  "height": 28,
+                  "fill": "#18181b",
+                  "cornerRadius": 9999,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#27272a"
+                  },
+                  "layout": "none",
+                  "children": [
+                    {
+                      "type": "ellipse",
+                      "id": "psFtL",
+                      "x": 10,
+                      "y": 10,
+                      "name": "sun-center",
+                      "fill": "#f59e0b",
+                      "width": 8,
+                      "height": 8
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 1,
+                      "id": "6ill0",
+                      "x": 13,
+                      "y": 3,
+                      "name": "ray-top",
+                      "fill": "#f59e0b",
+                      "width": 2,
+                      "height": 3
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 1,
+                      "id": "YIDOM",
+                      "x": 13,
+                      "y": 22,
+                      "name": "ray-bottom",
+                      "fill": "#f59e0b",
+                      "width": 2,
+                      "height": 3
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 1,
+                      "id": "adYtM",
+                      "x": 3,
+                      "y": 13,
+                      "name": "ray-left",
+                      "fill": "#f59e0b",
+                      "width": 3,
+                      "height": 2
+                    },
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": 1,
+                      "id": "GXIE3",
+                      "x": 22,
+                      "y": 13,
+                      "name": "ray-right",
+                      "fill": "#f59e0b",
+                      "width": 3,
+                      "height": 2
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "NHLEI",
+                  "name": "Language Switcher",
+                  "height": 24,
+                  "fill": "#18181b",
+                  "cornerRadius": 9999,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#27272a"
+                  },
+                  "gap": 4,
+                  "padding": [
+                    3,
+                    8
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "gB5IE",
+                      "name": "lang-es",
+                      "fill": "#ffffff",
+                      "content": "ES",
+                      "fontFamily": "Outfit",
+                      "fontSize": 10,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "EGF88",
+                      "name": "lang-sep",
+                      "fill": "#52525b",
+                      "content": " | ",
+                      "fontFamily": "Outfit",
+                      "fontSize": 10,
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "3wkzw",
+                      "name": "lang-en",
+                      "fill": "#71717a",
+                      "content": "EN",
+                      "fontFamily": "Outfit",
+                      "fontSize": 10,
+                      "fontWeight": "600"
+                    }
+                  ]
                 }
               ]
             },
@@ -8880,7 +8957,8 @@
                   "fill": "#52525b",
                   "content": "Games",
                   "fontFamily": "Inter",
-                  "fontSize": 13
+                  "fontSize": 13,
+                  "fontWeight": "normal"
                 },
                 {
                   "type": "text",
@@ -8888,7 +8966,8 @@
                   "fill": "#52525b",
                   "content": "Docs",
                   "fontFamily": "Inter",
-                  "fontSize": 13
+                  "fontSize": 13,
+                  "fontWeight": "normal"
                 },
                 {
                   "type": "text",
@@ -8896,7 +8975,8 @@
                   "fill": "#52525b",
                   "content": "GitHub",
                   "fontFamily": "Inter",
-                  "fontSize": 13
+                  "fontSize": 13,
+                  "fontWeight": "normal"
                 },
                 {
                   "type": "text",
@@ -8904,7 +8984,8 @@
                   "fill": "#52525b",
                   "content": "Twitter / X",
                   "fontFamily": "Inter",
-                  "fontSize": 13
+                  "fontSize": 13,
+                  "fontWeight": "normal"
                 }
               ]
             }
@@ -8956,7 +9037,8 @@
                   "fill": "#52525b",
                   "content": "Duels Played",
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "normal"
                 }
               ]
             },
@@ -8992,7 +9074,8 @@
                   "fill": "#52525b",
                   "content": "Active Players",
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "normal"
                 }
               ]
             },
@@ -9028,7 +9111,8 @@
                   "fill": "#52525b",
                   "content": "Total Prize Pool",
                   "fontFamily": "Inter",
-                  "fontSize": 12
+                  "fontSize": 12,
+                  "fontWeight": "normal"
                 }
               ]
             }
@@ -10012,7 +10096,8 @@
                   "fill": "#52525b",
                   "content": "–",
                   "fontFamily": "JetBrains Mono",
-                  "fontSize": 15
+                  "fontSize": 15,
+                  "fontWeight": "normal"
                 },
                 {
                   "type": "text",
@@ -12013,1490 +12098,6 @@
                   ]
                 }
               ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "1UUbp",
-      "x": 0,
-      "y": 4920,
-      "name": "15 — Landing: Hero (Light Mode)",
-      "clip": true,
-      "width": 1440,
-      "height": 900,
-      "fill": "#fafafa",
-      "layout": "none",
-      "children": [
-        {
-          "type": "ellipse",
-          "id": "zZmRX",
-          "x": 600,
-          "y": -100,
-          "name": "bg-glow-hero",
-          "fill": {
-            "type": "gradient",
-            "gradientType": "radial",
-            "enabled": true,
-            "rotation": 0,
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "colors": [
-              {
-                "color": "#10b98108",
-                "position": 0
-              },
-              {
-                "color": "#10b98100",
-                "position": 1
-              }
-            ]
-          },
-          "width": 800,
-          "height": 800
-        },
-        {
-          "type": "ellipse",
-          "id": "klIOd",
-          "x": -150,
-          "y": 200,
-          "name": "bg-glow-left",
-          "fill": {
-            "type": "gradient",
-            "gradientType": "radial",
-            "enabled": true,
-            "rotation": 0,
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "colors": [
-              {
-                "color": "#10b98105",
-                "position": 0
-              },
-              {
-                "color": "#10b98100",
-                "position": 1
-              }
-            ]
-          },
-          "width": 500,
-          "height": 500
-        },
-        {
-          "type": "frame",
-          "id": "XD9tK",
-          "x": 120,
-          "y": 24,
-          "name": "nav-bar",
-          "width": 1200,
-          "height": 56,
-          "fill": "#ffffffcc",
-          "cornerRadius": 9999,
-          "stroke": {
-            "align": "inside",
-            "thickness": 1,
-            "fill": "#e4e4e7"
-          },
-          "effect": {
-            "type": "background_blur",
-            "radius": 16
-          },
-          "padding": [
-            0,
-            28
-          ],
-          "justifyContent": "space_between",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "text",
-              "id": "49ryq",
-              "name": "nav-logo",
-              "fill": "#09090b",
-              "content": "CryptoDuels",
-              "fontFamily": "Outfit",
-              "fontSize": 18,
-              "fontWeight": "700",
-              "letterSpacing": -0.3
-            },
-            {
-              "type": "frame",
-              "id": "DZEas",
-              "name": "nav-links",
-              "gap": 40,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "rmKlG",
-                  "fill": "#52525b",
-                  "content": "Games",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "text",
-                  "id": "O0OTt",
-                  "fill": "#52525b",
-                  "content": "How it Works",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "text",
-                  "id": "3SsoB",
-                  "fill": "#52525b",
-                  "content": "FAQ",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "500"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "WudPV",
-              "name": "connect-btn",
-              "height": 36,
-              "fill": "#10b981",
-              "cornerRadius": 9999,
-              "padding": [
-                0,
-                20
-              ],
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "ucWLw",
-                  "fill": "#ffffff",
-                  "content": "Connect Wallet",
-                  "fontFamily": "Outfit",
-                  "fontSize": 14,
-                  "fontWeight": "600"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "HJZGB",
-          "x": 80,
-          "y": 110,
-          "name": "left-column",
-          "width": 760,
-          "layout": "vertical",
-          "gap": 36,
-          "children": [
-            {
-              "type": "frame",
-              "id": "DlQAr",
-              "name": "eyebrow-pill",
-              "fill": "#10b98114",
-              "cornerRadius": 9999,
-              "stroke": {
-                "align": "inside",
-                "thickness": 1,
-                "fill": "#10b98130"
-              },
-              "padding": [
-                6,
-                14
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "jhHT8",
-                  "fill": "#10b981",
-                  "content": "LIVE ON RONIN",
-                  "fontFamily": "Inter",
-                  "fontSize": 11,
-                  "fontWeight": "700",
-                  "letterSpacing": 2
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "hw7Rt",
-              "name": "headline-block",
-              "layout": "vertical",
-              "gap": 2,
-              "children": [
-                {
-                  "type": "text",
-                  "id": "O1W3B",
-                  "fill": "#09090b",
-                  "textGrowth": "fixed-width",
-                  "width": 680,
-                  "content": "Duel for USDC.",
-                  "lineHeight": 1,
-                  "fontFamily": "Outfit",
-                  "fontSize": 68,
-                  "fontWeight": "700",
-                  "letterSpacing": -2
-                },
-                {
-                  "type": "text",
-                  "id": "lJHXi",
-                  "fill": "#10b981",
-                  "textGrowth": "fixed-width",
-                  "width": 680,
-                  "content": "Win Instantly.",
-                  "lineHeight": 1,
-                  "fontFamily": "Outfit",
-                  "fontSize": 68,
-                  "fontWeight": "700",
-                  "letterSpacing": -2
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "id": "bMelP",
-              "name": "subheadline",
-              "fill": "#71717a",
-              "textGrowth": "fixed-width",
-              "width": 520,
-              "content": "P2P duels with VRF-verified results. No house edge. Connect, deposit, and challenge opponents in seconds.",
-              "lineHeight": 1.6,
-              "fontFamily": "Inter",
-              "fontSize": 18
-            },
-            {
-              "type": "frame",
-              "id": "iLpde",
-              "name": "cta-row",
-              "gap": 16,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "HEGUP",
-                  "name": "primary-cta",
-                  "height": 56,
-                  "fill": "#10b981",
-                  "cornerRadius": 9999,
-                  "gap": 12,
-                  "padding": [
-                    8,
-                    8,
-                    8,
-                    28
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "xg0VE",
-                      "fill": "#ffffff",
-                      "content": "Start Playing",
-                      "fontFamily": "Outfit",
-                      "fontSize": 18,
-                      "fontWeight": "600"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "X7pef",
-                      "name": "arrow-circle",
-                      "width": 40,
-                      "height": 40,
-                      "fill": "#0d9669",
-                      "cornerRadius": 9999,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "icon_font",
-                          "id": "SxCCr",
-                          "width": 18,
-                          "height": 18,
-                          "iconFontName": "arrow-right",
-                          "iconFontFamily": "lucide",
-                          "fill": "#ffffff"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "QiAg2",
-                  "name": "secondary-cta",
-                  "height": 56,
-                  "fill": "#00000000",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 1,
-                    "fill": "#d4d4d8"
-                  },
-                  "padding": [
-                    0,
-                    28
-                  ],
-                  "justifyContent": "center",
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "VArnU",
-                      "fill": "#ffffff",
-                      "content": "How it Works",
-                      "fontFamily": "Outfit",
-                      "fontSize": 18,
-                      "fontWeight": "500"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "DGFar",
-              "name": "trust-badges",
-              "gap": 20,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "mtDi0",
-                  "name": "badge-vrf",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon_font",
-                      "id": "aiptd",
-                      "width": 14,
-                      "height": 14,
-                      "iconFontName": "shield-check",
-                      "iconFontFamily": "lucide",
-                      "fill": "#52525b"
-                    },
-                    {
-                      "type": "text",
-                      "id": "edIwl",
-                      "fill": "#52525b",
-                      "content": "VRF Verified",
-                      "fontFamily": "Inter",
-                      "fontSize": 12
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "XYbRV",
-                  "fill": "#d4d4d8",
-                  "content": "·",
-                  "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "vL5Nh",
-                  "name": "badge-lock",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon_font",
-                      "id": "6NnWS",
-                      "width": 14,
-                      "height": 14,
-                      "iconFontName": "lock",
-                      "iconFontFamily": "lucide",
-                      "fill": "#52525b"
-                    },
-                    {
-                      "type": "text",
-                      "id": "9O6mw",
-                      "fill": "#52525b",
-                      "content": "Exact Approval",
-                      "fontFamily": "Inter",
-                      "fontSize": 12
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "emh1u",
-                  "fill": "#d4d4d8",
-                  "content": "·",
-                  "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "xluwI",
-                  "name": "badge-lightning",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon_font",
-                      "id": "UmR4o",
-                      "width": 14,
-                      "height": 14,
-                      "iconFontName": "zap",
-                      "iconFontFamily": "lucide",
-                      "fill": "#52525b"
-                    },
-                    {
-                      "type": "text",
-                      "id": "4BsJ2",
-                      "fill": "#52525b",
-                      "content": "Instant Settlement",
-                      "fontFamily": "Inter",
-                      "fontSize": 12
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "TwQKl",
-          "x": 860,
-          "y": 130,
-          "name": "right-visual",
-          "width": 540,
-          "height": 660,
-          "layout": "vertical",
-          "gap": 24,
-          "justifyContent": "center",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "ellipse",
-              "id": "LJLEz",
-              "name": "right-glow",
-              "fill": {
-                "type": "gradient",
-                "gradientType": "radial",
-                "enabled": true,
-                "rotation": 0,
-                "size": {
-                  "width": 1,
-                  "height": 1
-                },
-                "colors": [
-                  {
-                    "color": "#10b98112",
-                    "position": 0
-                  },
-                  {
-                    "color": "#10b98100",
-                    "position": 1
-                  }
-                ]
-              },
-              "width": 480,
-              "height": 480
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "bO01U",
-          "x": 870,
-          "y": 280,
-          "name": "duel-cards",
-          "width": 500,
-          "gap": 16,
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "frame",
-              "id": "p2ZPh",
-              "name": "player-a-card",
-              "width": 180,
-              "fill": "#ffffff",
-              "cornerRadius": 16,
-              "stroke": {
-                "align": "inside",
-                "thickness": 1,
-                "fill": "#e4e4e7"
-              },
-              "layout": "vertical",
-              "gap": 12,
-              "padding": [
-                24,
-                20
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "VnVWg",
-                  "name": "player-avatar",
-                  "width": 56,
-                  "height": 56,
-                  "fill": "#f4f4f5",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 2,
-                    "fill": "#10b98130"
-                  }
-                },
-                {
-                  "type": "text",
-                  "id": "bK3dm",
-                  "fill": "#71717a",
-                  "content": "0x4f2a…",
-                  "fontFamily": "JetBrains Mono",
-                  "fontSize": 11
-                },
-                {
-                  "type": "text",
-                  "id": "3mLGT",
-                  "fill": "#09090b",
-                  "content": "5.00 USDC",
-                  "fontFamily": "Outfit",
-                  "fontSize": 15,
-                  "fontWeight": "600"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "S6bJC",
-              "name": "vs-circle",
-              "width": 44,
-              "height": 44,
-              "fill": "#10b981",
-              "cornerRadius": 9999,
-              "stroke": {
-                "align": "inside",
-                "thickness": 2,
-                "fill": "#0d9669"
-              },
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "sbeD2",
-                  "fill": "#ffffff",
-                  "content": "VS",
-                  "fontFamily": "Outfit",
-                  "fontSize": 13,
-                  "fontWeight": "700"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "xNv9r",
-              "name": "player-b-card",
-              "width": 180,
-              "fill": "#ffffff",
-              "cornerRadius": 16,
-              "stroke": {
-                "align": "inside",
-                "thickness": 1,
-                "fill": "#e4e4e7"
-              },
-              "layout": "vertical",
-              "gap": 12,
-              "padding": [
-                24,
-                20
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "GOsgy",
-                  "name": "player-avatar-b",
-                  "width": 56,
-                  "height": 56,
-                  "fill": "#f4f4f5",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 2,
-                    "fill": "#3f3f4640"
-                  }
-                },
-                {
-                  "type": "text",
-                  "id": "YfMG9",
-                  "fill": "#71717a",
-                  "content": "0x8b1c…",
-                  "fontFamily": "JetBrains Mono",
-                  "fontSize": 11
-                },
-                {
-                  "type": "text",
-                  "id": "HYkYm",
-                  "fill": "#09090b",
-                  "content": "5.00 USDC",
-                  "fontFamily": "Outfit",
-                  "fontSize": 15,
-                  "fontWeight": "600"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "eA0fb",
-          "x": 980,
-          "y": 510,
-          "name": "prize-tag",
-          "width": 200,
-          "fill": "#f0faf5",
-          "cornerRadius": 12,
-          "stroke": {
-            "align": "inside",
-            "thickness": 1,
-            "fill": "#10b98140"
-          },
-          "layout": "vertical",
-          "gap": 4,
-          "padding": [
-            14,
-            24
-          ],
-          "justifyContent": "center",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "text",
-              "id": "5qFy9",
-              "fill": "#10b98180",
-              "content": "PRIZE POOL",
-              "fontFamily": "Inter",
-              "fontSize": 10,
-              "fontWeight": "700",
-              "letterSpacing": 2
-            },
-            {
-              "type": "text",
-              "id": "j3YqI",
-              "fill": "#10b981",
-              "effect": {
-                "type": "shadow",
-                "shadowType": "outer",
-                "color": "#10b98155",
-                "blur": 24
-              },
-              "content": "9.60 USDC",
-              "fontFamily": "Outfit",
-              "fontSize": 28,
-              "fontWeight": "700",
-              "letterSpacing": -0.5
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "t3dqD",
-          "x": 1050,
-          "y": 210,
-          "name": "coin-visual",
-          "width": 56,
-          "height": 56,
-          "fill": "#10b98118",
-          "cornerRadius": 9999,
-          "stroke": {
-            "align": "inside",
-            "thickness": 1,
-            "fill": "#10b98140"
-          },
-          "justifyContent": "center",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "icon_font",
-              "id": "UWGX9",
-              "width": 24,
-              "height": 24,
-              "iconFontName": "coins",
-              "iconFontFamily": "lucide",
-              "fill": "#10b981"
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "TNriI",
-          "x": 690,
-          "y": 840,
-          "name": "scroll-hint",
-          "width": 60,
-          "layout": "vertical",
-          "gap": 6,
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "icon_font",
-              "id": "iOIwo",
-              "width": 16,
-              "height": 16,
-              "iconFontName": "chevron-down",
-              "iconFontFamily": "lucide",
-              "fill": "#3f3f46"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "tsGBK",
-      "x": 0,
-      "y": 5920,
-      "name": "16 — Landing: Hero (English)",
-      "clip": true,
-      "width": 1440,
-      "height": 900,
-      "fill": "#0a0a0a",
-      "layout": "none",
-      "children": [
-        {
-          "type": "ellipse",
-          "id": "ImdGZ",
-          "x": 600,
-          "y": -100,
-          "name": "bg-glow-hero",
-          "fill": {
-            "type": "gradient",
-            "gradientType": "radial",
-            "enabled": true,
-            "rotation": 0,
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "colors": [
-              {
-                "color": "#10b98108",
-                "position": 0
-              },
-              {
-                "color": "#10b98100",
-                "position": 1
-              }
-            ]
-          },
-          "width": 800,
-          "height": 800
-        },
-        {
-          "type": "ellipse",
-          "id": "rnsNE",
-          "x": -150,
-          "y": 200,
-          "name": "bg-glow-left",
-          "fill": {
-            "type": "gradient",
-            "gradientType": "radial",
-            "enabled": true,
-            "rotation": 0,
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "colors": [
-              {
-                "color": "#10b98105",
-                "position": 0
-              },
-              {
-                "color": "#10b98100",
-                "position": 1
-              }
-            ]
-          },
-          "width": 500,
-          "height": 500
-        },
-        {
-          "type": "frame",
-          "id": "eWjoK",
-          "x": 120,
-          "y": 24,
-          "name": "nav-bar",
-          "width": 1200,
-          "height": 56,
-          "fill": "#ffffff0d",
-          "cornerRadius": 9999,
-          "stroke": {
-            "align": "inside",
-            "thickness": 1,
-            "fill": "#ffffff14"
-          },
-          "effect": {
-            "type": "background_blur",
-            "radius": 16
-          },
-          "padding": [
-            0,
-            28
-          ],
-          "justifyContent": "space_between",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "text",
-              "id": "iMP9J",
-              "name": "nav-logo",
-              "fill": "#ffffff",
-              "content": "CryptoDuels",
-              "fontFamily": "Outfit",
-              "fontSize": 18,
-              "fontWeight": "700",
-              "letterSpacing": -0.3
-            },
-            {
-              "type": "frame",
-              "id": "vJMZP",
-              "name": "nav-links",
-              "gap": 40,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "RK9cD",
-                  "fill": "#a1a1aa",
-                  "content": "Lobby",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "text",
-                  "id": "5EZHx",
-                  "fill": "#a1a1aa",
-                  "content": "Wallet",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "500"
-                },
-                {
-                  "type": "text",
-                  "id": "SSu6B",
-                  "fill": "#a1a1aa",
-                  "content": "History",
-                  "fontFamily": "Inter",
-                  "fontSize": 14,
-                  "fontWeight": "500"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "UHVVS",
-              "name": "connect-btn",
-              "height": 36,
-              "fill": "#10b981",
-              "cornerRadius": 9999,
-              "padding": [
-                0,
-                20
-              ],
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "yMxN2",
-                  "fill": "#ffffff",
-                  "content": "Connect Wallet",
-                  "fontFamily": "Outfit",
-                  "fontSize": 14,
-                  "fontWeight": "600"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "z3Rxx",
-          "x": 80,
-          "y": 110,
-          "name": "left-column",
-          "width": 760,
-          "layout": "vertical",
-          "gap": 36,
-          "children": [
-            {
-              "type": "frame",
-              "id": "fWA1m",
-              "name": "eyebrow-pill",
-              "fill": "#10b98114",
-              "cornerRadius": 9999,
-              "stroke": {
-                "align": "inside",
-                "thickness": 1,
-                "fill": "#10b98130"
-              },
-              "padding": [
-                6,
-                14
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "oy6XL",
-                  "fill": "#10b981",
-                  "content": "LIVE ON RONIN",
-                  "fontFamily": "Inter",
-                  "fontSize": 11,
-                  "fontWeight": "700",
-                  "letterSpacing": 2
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "FmyIY",
-              "name": "headline-block",
-              "layout": "vertical",
-              "gap": 2,
-              "children": [
-                {
-                  "type": "text",
-                  "id": "Salbg",
-                  "fill": "#ffffff",
-                  "textGrowth": "fixed-width",
-                  "width": 680,
-                  "content": "Duel for USDC.",
-                  "lineHeight": 1,
-                  "fontFamily": "Outfit",
-                  "fontSize": 68,
-                  "fontWeight": "700",
-                  "letterSpacing": -2
-                },
-                {
-                  "type": "text",
-                  "id": "59fnh",
-                  "fill": "#10b981",
-                  "textGrowth": "fixed-width",
-                  "width": 680,
-                  "content": "Win Instantly.",
-                  "lineHeight": 1,
-                  "fontFamily": "Outfit",
-                  "fontSize": 68,
-                  "fontWeight": "700",
-                  "letterSpacing": -2
-                }
-              ]
-            },
-            {
-              "type": "text",
-              "id": "ZP7Lp",
-              "name": "subheadline",
-              "fill": "#a1a1aa",
-              "textGrowth": "fixed-width",
-              "width": 520,
-              "content": "P2P duels with VRF-verified results. No house edge. Connect, deposit, and challenge opponents in seconds.",
-              "lineHeight": 1.6,
-              "fontFamily": "Inter",
-              "fontSize": 18
-            },
-            {
-              "type": "frame",
-              "id": "heYDv",
-              "name": "cta-row",
-              "gap": 16,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "qgW9U",
-                  "name": "primary-cta",
-                  "height": 56,
-                  "fill": "#10b981",
-                  "cornerRadius": 9999,
-                  "gap": 12,
-                  "padding": [
-                    8,
-                    8,
-                    8,
-                    28
-                  ],
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "hJCul",
-                      "fill": "#ffffff",
-                      "content": "Start Playing",
-                      "fontFamily": "Outfit",
-                      "fontSize": 18,
-                      "fontWeight": "600"
-                    },
-                    {
-                      "type": "frame",
-                      "id": "C63Eq",
-                      "name": "arrow-circle",
-                      "width": 40,
-                      "height": 40,
-                      "fill": "#0d9669",
-                      "cornerRadius": 9999,
-                      "justifyContent": "center",
-                      "alignItems": "center",
-                      "children": [
-                        {
-                          "type": "icon_font",
-                          "id": "VhTEj",
-                          "width": 18,
-                          "height": 18,
-                          "iconFontName": "arrow-right",
-                          "iconFontFamily": "lucide",
-                          "fill": "#ffffff"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "frame",
-                  "id": "pu4pl",
-                  "name": "secondary-cta",
-                  "height": 56,
-                  "fill": "#00000000",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 1,
-                    "fill": "#3f3f46"
-                  },
-                  "padding": [
-                    0,
-                    28
-                  ],
-                  "justifyContent": "center",
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "text",
-                      "id": "3axgg",
-                      "fill": "#ffffff",
-                      "content": "How it Works",
-                      "fontFamily": "Outfit",
-                      "fontSize": 18,
-                      "fontWeight": "500"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "zd0Tk",
-              "name": "trust-badges",
-              "gap": 20,
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "a3e96",
-                  "name": "badge-vrf",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon_font",
-                      "id": "AaFFl",
-                      "width": 14,
-                      "height": 14,
-                      "iconFontName": "shield-check",
-                      "iconFontFamily": "lucide",
-                      "fill": "#52525b"
-                    },
-                    {
-                      "type": "text",
-                      "id": "iHofR",
-                      "fill": "#52525b",
-                      "content": "VRF Verified",
-                      "fontFamily": "Inter",
-                      "fontSize": 12
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "K2WAQ",
-                  "fill": "#3f3f46",
-                  "content": "·",
-                  "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "ThhJm",
-                  "name": "badge-lock",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon_font",
-                      "id": "XRY3T",
-                      "width": 14,
-                      "height": 14,
-                      "iconFontName": "lock",
-                      "iconFontFamily": "lucide",
-                      "fill": "#52525b"
-                    },
-                    {
-                      "type": "text",
-                      "id": "WfpzU",
-                      "fill": "#52525b",
-                      "content": "Exact Approval",
-                      "fontFamily": "Inter",
-                      "fontSize": 12
-                    }
-                  ]
-                },
-                {
-                  "type": "text",
-                  "id": "VJjTR",
-                  "fill": "#3f3f46",
-                  "content": "·",
-                  "fontFamily": "Inter",
-                  "fontSize": 12,
-                  "fontWeight": "normal"
-                },
-                {
-                  "type": "frame",
-                  "id": "xx6S3",
-                  "name": "badge-lightning",
-                  "gap": 6,
-                  "alignItems": "center",
-                  "children": [
-                    {
-                      "type": "icon_font",
-                      "id": "f8Tgw",
-                      "width": 14,
-                      "height": 14,
-                      "iconFontName": "zap",
-                      "iconFontFamily": "lucide",
-                      "fill": "#52525b"
-                    },
-                    {
-                      "type": "text",
-                      "id": "Ku955",
-                      "fill": "#52525b",
-                      "content": "Instant Settlement",
-                      "fontFamily": "Inter",
-                      "fontSize": 12
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "ZayTd",
-          "x": 860,
-          "y": 130,
-          "name": "right-visual",
-          "width": 540,
-          "height": 660,
-          "layout": "vertical",
-          "gap": 24,
-          "justifyContent": "center",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "ellipse",
-              "id": "Kodn7",
-              "name": "right-glow",
-              "fill": {
-                "type": "gradient",
-                "gradientType": "radial",
-                "enabled": true,
-                "rotation": 0,
-                "size": {
-                  "width": 1,
-                  "height": 1
-                },
-                "colors": [
-                  {
-                    "color": "#10b98112",
-                    "position": 0
-                  },
-                  {
-                    "color": "#10b98100",
-                    "position": 1
-                  }
-                ]
-              },
-              "width": 480,
-              "height": 480
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "2BdKO",
-          "x": 870,
-          "y": 280,
-          "name": "duel-cards",
-          "width": 500,
-          "gap": 16,
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "frame",
-              "id": "PUPH9",
-              "name": "player-a-card",
-              "width": 180,
-              "fill": "#131316",
-              "cornerRadius": 16,
-              "stroke": {
-                "align": "inside",
-                "thickness": 1,
-                "fill": "#27272a"
-              },
-              "layout": "vertical",
-              "gap": 12,
-              "padding": [
-                24,
-                20
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "C6dR8",
-                  "name": "player-avatar",
-                  "width": 56,
-                  "height": 56,
-                  "fill": "#1e1e22",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 2,
-                    "fill": "#10b98130"
-                  }
-                },
-                {
-                  "type": "text",
-                  "id": "SaVco",
-                  "fill": "#71717a",
-                  "content": "0x4f2a…",
-                  "fontFamily": "JetBrains Mono",
-                  "fontSize": 11
-                },
-                {
-                  "type": "text",
-                  "id": "GAzxg",
-                  "fill": "#e4e4e7",
-                  "content": "5.00 USDC",
-                  "fontFamily": "Outfit",
-                  "fontSize": 15,
-                  "fontWeight": "600"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "4ecYR",
-              "name": "vs-circle",
-              "width": 44,
-              "height": 44,
-              "fill": "#10b981",
-              "cornerRadius": 9999,
-              "stroke": {
-                "align": "inside",
-                "thickness": 2,
-                "fill": "#0d9669"
-              },
-              "justifyContent": "center",
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "text",
-                  "id": "M9rca",
-                  "fill": "#ffffff",
-                  "content": "VS",
-                  "fontFamily": "Outfit",
-                  "fontSize": 13,
-                  "fontWeight": "700"
-                }
-              ]
-            },
-            {
-              "type": "frame",
-              "id": "VAtrl",
-              "name": "player-b-card",
-              "width": 180,
-              "fill": "#131316",
-              "cornerRadius": 16,
-              "stroke": {
-                "align": "inside",
-                "thickness": 1,
-                "fill": "#27272a"
-              },
-              "layout": "vertical",
-              "gap": 12,
-              "padding": [
-                24,
-                20
-              ],
-              "alignItems": "center",
-              "children": [
-                {
-                  "type": "frame",
-                  "id": "8N5fh",
-                  "name": "player-avatar-b",
-                  "width": 56,
-                  "height": 56,
-                  "fill": "#1e1e22",
-                  "cornerRadius": 9999,
-                  "stroke": {
-                    "align": "inside",
-                    "thickness": 2,
-                    "fill": "#3f3f4680"
-                  }
-                },
-                {
-                  "type": "text",
-                  "id": "i8R6E",
-                  "fill": "#71717a",
-                  "content": "0x8b1c…",
-                  "fontFamily": "JetBrains Mono",
-                  "fontSize": 11
-                },
-                {
-                  "type": "text",
-                  "id": "4MUIt",
-                  "fill": "#e4e4e7",
-                  "content": "5.00 USDC",
-                  "fontFamily": "Outfit",
-                  "fontSize": 15,
-                  "fontWeight": "600"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "O4A6Y",
-          "x": 980,
-          "y": 510,
-          "name": "prize-tag",
-          "width": 200,
-          "fill": "#0f1f18",
-          "cornerRadius": 12,
-          "stroke": {
-            "align": "inside",
-            "thickness": 1,
-            "fill": "#10b98140"
-          },
-          "layout": "vertical",
-          "gap": 4,
-          "padding": [
-            14,
-            24
-          ],
-          "justifyContent": "center",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "text",
-              "id": "6TI38",
-              "fill": "#10b98180",
-              "content": "PRIZE POOL",
-              "fontFamily": "Inter",
-              "fontSize": 10,
-              "fontWeight": "700",
-              "letterSpacing": 2
-            },
-            {
-              "type": "text",
-              "id": "KaSdW",
-              "fill": "#10b981",
-              "effect": {
-                "type": "shadow",
-                "shadowType": "outer",
-                "color": "#10b98155",
-                "blur": 24
-              },
-              "content": "9.60 USDC",
-              "fontFamily": "Outfit",
-              "fontSize": 28,
-              "fontWeight": "700",
-              "letterSpacing": -0.5
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "8Fdz8",
-          "x": 1050,
-          "y": 210,
-          "name": "coin-visual",
-          "width": 56,
-          "height": 56,
-          "fill": "#10b98118",
-          "cornerRadius": 9999,
-          "stroke": {
-            "align": "inside",
-            "thickness": 1,
-            "fill": "#10b98140"
-          },
-          "justifyContent": "center",
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "icon_font",
-              "id": "Sw9gd",
-              "width": 24,
-              "height": 24,
-              "iconFontName": "coins",
-              "iconFontFamily": "lucide",
-              "fill": "#10b981"
-            }
-          ]
-        },
-        {
-          "type": "frame",
-          "id": "BCXt2",
-          "x": 690,
-          "y": 840,
-          "name": "scroll-hint",
-          "width": 60,
-          "layout": "vertical",
-          "gap": 6,
-          "alignItems": "center",
-          "children": [
-            {
-              "type": "icon_font",
-              "id": "s6rIA",
-              "width": 16,
-              "height": 16,
-              "iconFontName": "chevron-down",
-              "iconFontFamily": "lucide",
-              "fill": "#3f3f46"
             }
           ]
         }

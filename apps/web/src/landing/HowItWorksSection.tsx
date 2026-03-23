@@ -9,7 +9,7 @@ interface StepProps {
 
 function Step({ number, icon, title, description }: StepProps) {
   return (
-    <li className="step-item flex flex-col items-center gap-2.5 flex-1 min-w-0">
+    <li className="step-item flex flex-1 min-w-0 flex-col items-center gap-2.5">
       {/* Emerald number circle */}
       <div
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent"

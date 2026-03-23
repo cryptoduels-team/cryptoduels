@@ -22,7 +22,7 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
       )}
     >
       {/* Amount row */}
-      <div className="flex items-end gap-1 w-full">
+      <div className="flex w-full items-end gap-1">
         <span className="font-mono text-[22px] font-bold leading-none text-foreground">
           {tier.amount}
         </span>

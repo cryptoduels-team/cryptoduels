@@ -2291,6 +2291,10 @@
     "--light-text-secondary": {
       "type": "color",
       "value": "#71717a"
+    },
+    "--text-dimmed": {
+      "type": "color",
+      "value": "#52525b"
     }
   }
 }

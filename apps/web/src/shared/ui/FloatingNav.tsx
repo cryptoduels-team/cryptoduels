@@ -90,7 +90,7 @@ export function FloatingNav({ variant = 'public', balance, address, onConnectCli
           onClick={onConnectClick}
           className={cn(
             'rounded-full h-9 px-5 py-1.5',
-            'font-display text-[14px] font-semibold text-white',
+            'font-display text-[14px] font-semibold text-accent-foreground',
             'bg-accent hover:bg-accent-hover transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}

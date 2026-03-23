@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       </div>
 
-      <main className="min-h-[100dvh]">{children}</main>
+      <main>{children}</main>
     </>
   );
 }

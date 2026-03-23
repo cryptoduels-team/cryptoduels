@@ -1,4 +1,5 @@
 import { Coin, DiceFive, ArrowsDownUp, Timer } from '@phosphor-icons/react/dist/ssr';
+import { cn } from '@/shared/lib/cn';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 interface GameCardProps {
@@ -11,13 +12,7 @@ interface GameCardProps {
 
 function GameCard({ icon, title, description, duration, align }: GameCardProps) {
   return (
-    <div
-      className={
-        align === 'right'
-          ? 'game-card-item ml-auto max-w-2xl'
-          : 'game-card-item max-w-2xl'
-      }
-    >
+    <div className={cn('game-card-item max-w-2xl', align === 'right' && 'ml-auto')}>
       {/* Outer bezel */}
       <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}

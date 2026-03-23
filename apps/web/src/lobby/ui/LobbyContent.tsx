@@ -13,29 +13,30 @@ export function LobbyContent() {
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
 
   function handleSelectGame(id: number) {
-    setSelectedGameId(id);
-    // Reset tier selection when game changes
-    if (id !== selectedGameId) {
-      setSelectedTierId(null);
-    }
+    setSelectedGameId((prev) => {
+      // Reset tier selection when game changes
+      if (id !== prev) {
+        setSelectedTierId(null);
+      }
+      return id;
+    });
   }
 
   function handleSearch() {
-    // Placeholder — will connect to matchmaking WebSocket
-    console.log('[LobbyContent] search:', { gameId: selectedGameId, tierId: selectedTierId });
+    // TODO: connect to matchmaking WebSocket
   }
 
   const canSearch = selectedGameId !== null && selectedTierId !== null;
 
   return (
-    <div className="flex w-full gap-12 px-[60px] py-[40px]">
+    <div className="flex w-full flex-col gap-6 px-4 py-[40px] sm:px-8 lg:flex-row lg:gap-12 lg:px-[60px]">
       {/* Left Column — game selector */}
-      <div className="flex w-[760px] shrink-0 flex-col gap-7">
+      <div className="flex w-full shrink-0 flex-col gap-7 lg:w-[760px]">
         {/* Header */}
         <div className="flex flex-col gap-2.5">
           <EyebrowBadge>SELECT GAME</EyebrowBadge>
           <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
-            Elige tu Juego
+            Elige tu juego
           </h1>
           <p className="font-display text-[16px] font-normal text-text-secondary">
             Duelos P2P en Ronin. Resultados verificados por VRF.
@@ -61,7 +62,7 @@ export function LobbyContent() {
         <div className="flex flex-col gap-2">
           <EyebrowBadge>ENTRY FEE</EyebrowBadge>
           <h2 className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-foreground">
-            Tarifa de Entrada
+            Tarifa de entrada
           </h2>
         </div>
 

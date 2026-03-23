@@ -32,7 +32,7 @@ export function GameCard({ game, isActive, onClick }: GameCardProps) {
         'w-full rounded-[2rem] p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isActive
-          ? 'border border-accent bg-background-subtle shadow-[var(--shadow-glow-accent)] [box-shadow:0_0_20px_var(--accent-glow),var(--shadow-glow-accent)]'
+          ? 'border border-accent bg-background-subtle [box-shadow:0_0_20px_var(--accent-glow),var(--shadow-glow-accent)]'
           : 'border border-border-subtle bg-background-subtle hover:border-border-bright',
       )}
     >

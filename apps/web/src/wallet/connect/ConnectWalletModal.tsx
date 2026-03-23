@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck, Key, Link as LinkIcon, Question } from '@phosphor-icons/react';
+import { ShieldCheck, Key, Link as LinkIcon, Question, X } from '@phosphor-icons/react';
 import Link from 'next/link';
 import {
   Dialog,
@@ -40,8 +40,8 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
         >
           {/* Emerald glow behind modal */}
           <div
-            className="absolute inset-0 pointer-events-none"
-            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            aria-hidden="true"
             style={{ background: 'var(--modal-glow)' }}
           />
         </DialogOverlay>
@@ -59,12 +59,12 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
         >
           {/* Outer bezel */}
           <div
-            className="rounded-[24px] p-2 border border-[var(--border-subtle)]"
+            className="rounded-[24px] border border-[var(--border-subtle)] p-2"
             style={{ backgroundColor: 'var(--modal-outer)' }}
           >
             {/* Inner card */}
             <div
-              className="rounded-[18px] px-7 pt-7 pb-6 flex flex-col gap-5"
+              className="flex flex-col gap-5 rounded-[18px] px-7 pt-7 pb-6"
               style={{ backgroundColor: 'var(--modal-inner)' }}
             >
               {/* Header row: close button */}
@@ -74,7 +74,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                   onClick={() => onOpenChange(false)}
                   disabled={isConnecting}
                   className={cn(
-                    'h-8 w-8 rounded-full flex items-center justify-center',
+                    'flex h-8 w-8 items-center justify-center rounded-full',
                     'bg-[var(--background-elevated)] text-text-muted',
                     'hover:text-foreground transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
@@ -82,10 +82,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                   )}
                   aria-label="Cerrar"
                 >
-                  {/* X icon via SVG — no Lucide, no extra import */}
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-                    <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                  </svg>
+                  <X size={14} weight="light" aria-hidden="true" />
                 </button>
               </div>
 
@@ -98,7 +95,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                     style={{
                       background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
                     }}
-                    aria-hidden
+                    aria-hidden="true"
                   />
                   <span className="font-display text-[14px] font-bold text-foreground tracking-[-0.3px]">
                     CryptoDuels
@@ -120,7 +117,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                 <WalletOption
                   name="Ronin Wallet"
                   description="Extensión de navegador"
-                  icon={<ShieldCheck size={20} weight="light" color="#ffffff" />}
+                  icon={<ShieldCheck size={20} weight="light" className="text-accent-foreground" />}
                   iconBg="var(--wallet-ronin)"
                   onClick={handleWalletClick}
                   disabled={isConnecting}
@@ -128,7 +125,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                 <WalletOption
                   name="Ronin Waypoint"
                   description="Email o red social — sin extensión"
-                  icon={<Key size={20} weight="light" color="#ffffff" />}
+                  icon={<Key size={20} weight="light" className="text-accent-foreground" />}
                   iconBg="var(--wallet-waypoint)"
                   badge="NUEVO"
                   onClick={handleWalletClick}
@@ -146,7 +143,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
               </div>
 
               {/* Divider */}
-              <div className="h-px bg-[var(--border-subtle)]" aria-hidden />
+              <div className="h-px bg-[var(--border-subtle)]" aria-hidden="true" />
 
               {/* Footer */}
               <div className="flex flex-col items-center gap-2 text-center">
@@ -163,7 +160,7 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                   href="/help/wallet"
                   className="inline-flex items-center gap-1 font-body text-[12px] text-accent hover:text-accent-hover transition-colors"
                 >
-                  <Question size={14} weight="light" aria-hidden />
+                  <Question size={14} weight="light" aria-hidden="true" />
                   ¿Qué es una wallet?
                 </Link>
               </div>

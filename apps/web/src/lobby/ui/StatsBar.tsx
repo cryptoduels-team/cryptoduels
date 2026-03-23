@@ -9,17 +9,13 @@ interface StatsBarProps {
 export function StatsBar({ stats }: StatsBarProps) {
   return (
     <footer
-      className="flex h-[52px] w-full items-center border-t px-[60px]"
-      style={{
-        backgroundColor: 'var(--stats-bar-bg)',
-        borderTopColor: 'var(--stats-bar-border)',
-      }}
+      className="hidden lg:flex h-[52px] w-full items-center border-t border-t-stats-bar-border bg-stats-bar-bg px-4 sm:px-8 lg:px-[60px]"
       aria-label="Estadísticas del jugador (demo)"
     >
       {/* Record */}
       <div className="flex items-center gap-1.5">
         <span className="font-display text-[12px] font-normal text-text-dimmed">
-          Tu Récord:
+          Tu récord:
         </span>
         <span className="font-mono text-[12px] font-semibold text-accent">
           {stats.wins}V
@@ -36,7 +32,7 @@ export function StatsBar({ stats }: StatsBarProps) {
       {/* Earnings */}
       <div className="flex items-center gap-1.5">
         <span className="font-display text-[12px] font-normal text-text-dimmed">
-          Total Ganado:
+          Total ganado:
         </span>
         <USDCAmount amount={stats.earnings} size="sm" variant="neutral" />
       </div>
