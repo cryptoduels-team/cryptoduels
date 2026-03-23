@@ -85,6 +85,26 @@
   --wallet-option-muted-bg: #1f1f22;
   --wallet-option-muted-border: #2d2d32;
 
+  /* Wallet screens */
+  --background-sunken: #0f0f12;
+  --wallet-step-active: #10b981;
+  --wallet-step-inactive: #27272a;
+  --wallet-step-inactive-border: #3f3f46;
+  --wallet-step-line-active: #10b981;
+  --wallet-step-line-inactive: #27272a;
+  --wallet-step-text-active: #10b981;
+  --wallet-step-text-inactive: #52525b;
+  --tx-deposit: #10b981;
+  --tx-deposit-bg: rgba(16, 185, 129, 0.082);
+  --tx-withdraw: #f43f5e;
+  --tx-withdraw-bg: rgba(244, 63, 94, 0.063);
+  --tx-win: #10b981;
+  --tx-win-bg: rgba(16, 185, 129, 0.082);
+  --tx-loss: #f43f5e;
+  --tx-loss-bg: rgba(244, 63, 94, 0.063);
+  --amount-input-bg: #0f0f12;
+  --amount-input-border: #27272a;
+
   /* Stats Bar */
   --stats-bar-bg: #0f0f10;
   --stats-bar-border: #18181b;
@@ -102,6 +122,18 @@
   --danger-border-muted: rgba(244, 63, 94, 0.5);
   --matchmaking-glow-searching: rgba(16, 185, 129, 0.08);
   --matchmaking-glow-found: rgba(16, 185, 129, 0.133);
+
+  /* Game type colors */
+  --game-coin-flip: #f59e0b;
+  --game-dice-roll: #8b5cf6;
+  --game-higher-lower: #3b82f6;
+
+  /* History table */
+  --history-table-bg: #0f0f12;
+  --history-table-border: #1e1e22;
+  --history-row-alt: rgba(255, 255, 255, 0.016);
+  --history-result-won-bg: rgba(16, 185, 129, 0.094);
+  --history-result-lost-bg: rgba(244, 63, 94, 0.094);
 
   /* Duel resolution */
   --duel-card-bg: #141417;
@@ -205,6 +237,22 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  /* Wallet screen tokens */
+  --color-background-sunken: var(--background-sunken);
+  --color-wallet-step-active: var(--wallet-step-active);
+  --color-wallet-step-inactive: var(--wallet-step-inactive);
+  --color-wallet-step-inactive-border: var(--wallet-step-inactive-border);
+  --color-wallet-step-line-active: var(--wallet-step-line-active);
+  --color-wallet-step-line-inactive: var(--wallet-step-line-inactive);
+  --color-wallet-step-text-active: var(--wallet-step-text-active);
+  --color-wallet-step-text-inactive: var(--wallet-step-text-inactive);
+  --color-tx-deposit: var(--tx-deposit);
+  --color-tx-withdraw: var(--tx-withdraw);
+  --color-tx-win: var(--tx-win);
+  --color-tx-loss: var(--tx-loss);
+  --color-amount-input-bg: var(--amount-input-bg);
+  --color-amount-input-border: var(--amount-input-border);
+
   /* Stats bar tokens */
   --color-stats-bar-bg: var(--stats-bar-bg);
   --color-stats-bar-border: var(--stats-bar-border);
@@ -234,6 +282,18 @@
   --color-accent-ring-outer: var(--accent-ring-outer);
   --color-accent-ring-outer-glow: var(--accent-ring-outer-glow);
   --color-inset-highlight: var(--inset-highlight);
+
+  /* Game type color tokens */
+  --color-game-coin-flip: var(--game-coin-flip);
+  --color-game-dice-roll: var(--game-dice-roll);
+  --color-game-higher-lower: var(--game-higher-lower);
+
+  /* History table tokens */
+  --color-history-table-bg: var(--history-table-bg);
+  --color-history-table-border: var(--history-table-border);
+  --color-history-row-alt: var(--history-row-alt);
+  --color-history-result-won-bg: var(--history-result-won-bg);
+  --color-history-result-lost-bg: var(--history-result-lost-bg);
 
   /* Duel resolution tokens */
   --color-duel-card-bg: var(--duel-card-bg);

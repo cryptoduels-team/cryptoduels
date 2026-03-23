@@ -1,11 +1,15 @@
 'use client';
 
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
+import type { Transaction } from '@/wallet/data/mock-transactions';
 
 interface WalletContextValue {
   address: string | null;
   isConnected: boolean;
   balance: string;
+  escrowBalance: string;
+  transactions: Transaction[];
   isConnecting: boolean;
   connect: () => Promise<void>;
   disconnect: () => void;
@@ -16,8 +20,9 @@ interface WalletContextValue {
 
 const WalletContext = createContext<WalletContextValue | null>(null);
 
-const MOCK_ADDRESS = '0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9f0e';
-const MOCK_BALANCE = '150.00';
+const MOCK_ADDRESS = '0x7a3Fc5D8bF91e22849FF7E8B5cDE18A31F4c8b12';
+const MOCK_BALANCE = '250.00';
+const MOCK_ESCROW = '0.00';
 
 export function MockWalletProvider({ children }: { children: ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
@@ -53,6 +58,8 @@ export function MockWalletProvider({ children }: { children: ReactNode }) {
         address,
         isConnected,
         balance: isConnected ? MOCK_BALANCE : '0.00',
+        escrowBalance: MOCK_ESCROW,
+        transactions: isConnected ? MOCK_TRANSACTIONS : [],
         isConnecting,
         connect,
         disconnect,

@@ -1,0 +1,47 @@
+import { Info, LockSimple } from '@phosphor-icons/react/dist/ssr';
+import { cn } from '@/shared/lib/cn';
+
+interface EscrowCardProps {
+  escrowBalance: string;
+  className?: string;
+}
+
+export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
+  const hasEscrow = escrowBalance !== '0.00';
+
+  return (
+    <div
+      className={cn(
+        'rounded-[16px] border border-border-subtle p-1',
+        'bg-background-sunken',
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between rounded-[12px] bg-background-subtle px-5 py-4 shadow-[var(--shadow-inner)]">
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-border">
+            <LockSimple
+              size={14}
+              weight="bold"
+              className={cn(hasEscrow ? 'text-warning' : 'text-text-muted')}
+            />
+          </span>
+          <div className="flex flex-col gap-0.5">
+            <span className="font-body text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+              En Escrow
+            </span>
+            <div className="flex items-baseline gap-2">
+              <span className="font-mono text-[22px] font-semibold leading-none text-text-dimmed">
+                {escrowBalance}
+              </span>
+              <span className="font-mono text-[14px] font-medium text-usdc/60">
+                USDC
+              </span>
+            </div>
+          </div>
+        </div>
+        <Info size={18} weight="light" className="text-text-muted" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
