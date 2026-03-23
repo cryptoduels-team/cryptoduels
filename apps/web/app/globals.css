@@ -346,15 +346,50 @@
   animation: pulse-ring-outer 2.4s ease-in-out infinite 0.4s;
 }
 
-/* Accessibility: disable custom animations for users who prefer reduced motion */
+/* ===== Reduce motion: OS preference + data attribute override ===== */
 @media (prefers-reduced-motion: reduce) {
-  .animate-glow-pulse,
-  .animate-pulse-ring-inner,
-  .animate-pulse-ring-outer,
-  .animate-pulse {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
+
+/* Programmatic override via data attribute */
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ===== CSS-native state animations (HeroUI pattern) ===== */
+
+/* Press feedback — no JS needed */
+button[data-pressed="true"],
+[role="button"][data-pressed="true"] {
+  transform: scale(0.97);
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ===== CSS Architecture =====
+ * Base tokens: :root variables
+ * Theme mapping: @theme inline
+ * Base styles: body / * resets
+ * Animations: keyframes + custom animation classes
+ * Motion: prefers-reduced-motion + data-reduce-motion override
+ * State: data-pressed and future CSS-native state attributes
+ *
+ * When this file exceeds 400 lines, split into:
+ * @import "./tokens/base.css" layer(base);
+ * @import "./tokens/theme.css" layer(theme);
+ * @import "./tokens/components.css" layer(components);
+ * ============================= */
 
 /* Base styles */
 body {

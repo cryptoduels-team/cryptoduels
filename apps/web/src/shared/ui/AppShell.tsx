@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         />
       </div>
 
-      <main>{children}</main>
+      <main data-slot="main">{children}</main>
     </>
   );
 }

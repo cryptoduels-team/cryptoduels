@@ -482,6 +482,37 @@ Docs oficiales:
 
 ---
 
+## CSS animations via data attributes (patrón HeroUI)
+
+Vincular animaciones CSS a estados de datos/ARIA en vez de JS — cero runtime overhead, GPU-accelerated:
+
+```css
+[data-entering] { @apply animate-in zoom-in-90 fade-in-0 duration-200; }
+[data-exiting]  { @apply animate-out zoom-out-95 fade-out-0 duration-150; }
+
+button[data-pressed="true"] { transform: scale(0.97); transition: transform 100ms; }
+[aria-pressed="true"] { @apply ring-1 ring-accent/30; border-color: var(--accent); }
+```
+
+Cuándo usar: transitions de estado (hover, pressed, entering, exiting). Para secuencias complejas o VRF coordination, seguir usando Framer Motion.
+
+---
+
+## Selective CSS imports (patrón performance)
+
+Si `globals.css` supera ~500 líneas, separar por layer para facilitar mantenimiento y tree-shaking:
+
+```css
+@import "tailwindcss";
+@import "./tokens/base.css" layer(base);
+@import "./tokens/theme.css" layer(theme);
+@import "./tokens/components.css" layer(components);
+```
+
+Turbopack tree-shakes CSS no importado por rutas activas. Cada dominio puede tener su propio CSS con import condicional.
+
+---
+
 ## Anti-Pattern: Hardcoded colors in components
 NEVER use hex/rgba values in Tailwind className:
 - `bg-[#131316]` → `bg-background-subtle`

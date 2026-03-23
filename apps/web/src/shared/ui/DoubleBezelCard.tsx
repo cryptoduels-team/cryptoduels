@@ -15,6 +15,7 @@ export function DoubleBezelCard({
 }: DoubleBezelCardProps) {
   return (
     <div
+      data-slot="card-outer"
       className={cn(
         'rounded-[2rem] p-1.5',
         variant === 'default' && 'border border-border-subtle bg-background-subtle',
@@ -25,6 +26,7 @@ export function DoubleBezelCard({
       )}
     >
       <div
+        data-slot="card-inner"
         className={cn(
           'rounded-[calc(2rem-6px)] shadow-[var(--shadow-inner)] px-6 py-[22px]',
           variant === 'active' ? 'bg-[var(--accent-bg-faint)]' : 'bg-background-surface',

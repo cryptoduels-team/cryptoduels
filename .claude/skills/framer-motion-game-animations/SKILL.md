@@ -301,6 +301,36 @@ useEffect(() => {
 </MotionConfig>
 ```
 
+### data-reduce-motion attribute (adoptado de HeroUI v3)
+
+Además de `prefers-reduced-motion` CSS, soportar un atributo HTML para control programático (toggle de accesibilidad en UI, tests automatizados, demos):
+
+```css
+/* Respetar OS preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* Override via data attribute */
+[data-reduce-motion="true"] *, [data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+```
+
+Integración con Framer Motion en `MotionConfig`:
+
+```tsx
+// En el root layout — leer antes de hidratar para evitar flash
+const reduceMotion = document.documentElement.dataset.reduceMotion === 'true';
+<MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
+```
+
+`data-reduce-motion="false"` fuerza animaciones incluso si el OS las desactiva (útil en demos). Complementa `reducedMotion="user"` — no lo reemplaza.
+
 ---
 
 ## 10. Winner/Loser Feedback

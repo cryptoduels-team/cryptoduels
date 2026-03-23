@@ -23,6 +23,7 @@ export function FloatingNav({ variant = 'public', balance, address, onConnectCli
 
   return (
     <nav
+      data-slot="nav"
       className={cn(
         'pointer-events-auto mx-auto mt-6 flex w-max items-center justify-between gap-10',
         'h-[56px] rounded-full px-7',

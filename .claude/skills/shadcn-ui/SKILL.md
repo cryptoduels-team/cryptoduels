@@ -348,6 +348,25 @@ Radix Accordion → Collapsible usa `useLayoutEffect` para medir `getBoundingCli
 
 > **Nota:** Todos los primitivos shadcn/ui (CLI v4+) emiten `data-slot="<nombre>"` (ej: `data-slot="dialog-content"`). Usarlo en CSS global es el patron recomendado para overrides de estilo sin tocar el componente.
 
+### Global component overrides via data-slot (patrón BEM adoptado de HeroUI)
+
+Para overrides globales de componentes shadcn sin necesidad de `className` prop threading por cada uso:
+
+```css
+/* En globals.css — override global de todos los Button primary */
+@layer components {
+  [data-slot="button"][data-variant="primary"] {
+    @apply bg-accent hover:bg-accent-hover active:scale-[0.97];
+  }
+  /* Dialog sin fondo blur por defecto */
+  [data-slot="dialog-overlay"] {
+    @apply backdrop-blur-sm;
+  }
+}
+```
+
+Ventaja: targeting CSS preciso sin acoplamiento a clases Tailwind internas del componente. Si shadcn actualiza sus clases internas, el override sobrevive. Combinable con ARIA: `[data-slot="button"][aria-disabled="true"]`.
+
 ## Validation and Quality
 
 Before committing components:
