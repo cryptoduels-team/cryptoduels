@@ -27,9 +27,11 @@
 
   /* Accent (Emerald — wins, success, positive) */
   --accent: #10b981;
+  --accent-dark: #059669;
   --accent-hover: #34d399;
   --accent-muted: #064e3b;
   --accent-glow: rgba(16, 185, 129, 0.15);
+  --accent-glow-hover: rgba(16, 185, 129, 0.12);
 
   /* Accent decorative (glows, borders at opacity) */
   --accent-border-subtle: rgba(16, 185, 129, 0.19);
@@ -53,6 +55,28 @@
   /* USDC Brand */
   --usdc: #2775ca;
   --usdc-muted: #1a3a5c;
+
+  /* Nav */
+  --nav-border: rgba(255, 255, 255, 0.06);
+  --nav-glass: rgba(24, 24, 27, 0.8);
+
+  /* Modal */
+  --modal-overlay: rgba(0, 0, 0, 0.8);
+  --modal-glow: radial-gradient(ellipse 500px 400px at center, rgba(16, 185, 129, 0.08) 0%, transparent 100%);
+  --modal-outer: #131316;
+  --modal-inner: #18181b;
+
+  /* Wallet option accents */
+  --wallet-ronin: #1d4ed8;
+  --wallet-ronin-icon-bg: #1d4ed8;
+  --wallet-waypoint: #7c3aed;
+  --wallet-waypoint-icon-bg: #7c3aed;
+  --wallet-walletconnect: #1a3a5c;
+  --wallet-walletconnect-icon: #3b82f6;
+
+  /* Wallet option muted state (WalletConnect / disabled appearance) */
+  --wallet-option-muted-bg: #1f1f22;
+  --wallet-option-muted-border: #2d2d32;
 
   /* Shadows (tinted, never pure black) */
   --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
@@ -107,8 +131,10 @@
   --color-text-accent: var(--text-accent);
 
   --color-accent: var(--accent);
+  --color-accent-dark: var(--accent-dark);
   --color-accent-hover: var(--accent-hover);
   --color-accent-muted: var(--accent-muted);
+  --color-accent-glow-hover: var(--accent-glow-hover);
 
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);
@@ -134,6 +160,22 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  /* Nav tokens */
+  --color-nav-border: var(--nav-border);
+  --color-nav-glass: var(--nav-glass);
+
+  /* Modal tokens */
+  --color-modal-outer: var(--modal-outer);
+  --color-modal-inner: var(--modal-inner);
+
+  /* Wallet accent tokens */
+  --color-wallet-ronin: var(--wallet-ronin);
+  --color-wallet-waypoint: var(--wallet-waypoint);
+  --color-wallet-walletconnect: var(--wallet-walletconnect);
+  --color-wallet-walletconnect-icon: var(--wallet-walletconnect-icon);
+  --color-wallet-option-muted-bg: var(--wallet-option-muted-bg);
+  --color-wallet-option-muted-border: var(--wallet-option-muted-border);
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);

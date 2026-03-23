@@ -1,0 +1,19 @@
+'use client';
+
+import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { FloatingNav } from '@/shared/ui/FloatingNav';
+
+export function LandingNav() {
+  const { isConnected, address, balance, openConnectModal } = useWallet();
+
+  return (
+    <div className="sticky top-0 z-40 flex justify-center px-4 pt-0">
+      <FloatingNav
+        variant={isConnected ? 'authenticated' : 'public'}
+        balance={isConnected ? balance : undefined}
+        address={isConnected ? address ?? undefined : undefined}
+        onConnectClick={openConnectModal}
+      />
+    </div>
+  );
+}

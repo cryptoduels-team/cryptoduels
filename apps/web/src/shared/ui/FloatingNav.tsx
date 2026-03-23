@@ -9,6 +9,7 @@ interface FloatingNavProps {
   variant?: 'public' | 'authenticated';
   balance?: string;
   address?: string;
+  onConnectClick?: () => void;
 }
 
 const NAV_LINKS = [
@@ -17,7 +18,7 @@ const NAV_LINKS = [
   { label: 'Historial', href: '/history' },
 ] as const;
 
-export function FloatingNav({ variant = 'public', balance, address }: FloatingNavProps) {
+export function FloatingNav({ variant = 'public', balance, address, onConnectClick }: FloatingNavProps) {
   const pathname = usePathname();
 
   return (
@@ -86,6 +87,7 @@ export function FloatingNav({ variant = 'public', balance, address }: FloatingNa
       ) : (
         <button
           type="button"
+          onClick={onConnectClick}
           className={cn(
             'rounded-full h-9 px-5 py-1.5',
             'font-display text-[14px] font-semibold text-white',

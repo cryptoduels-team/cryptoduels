@@ -1,4 +1,4 @@
-import { FloatingNav } from '@/shared/ui/FloatingNav';
+import { LandingNav } from '@/landing/LandingNav';
 import { HeroReveal } from '@/landing/HeroReveal';
 import { HeroSection } from '@/landing/HeroSection';
 import { GamesSection } from '@/landing/GamesSection';
@@ -11,7 +11,7 @@ import { ScrollReveal } from '@/landing/ScrollReveal';
 export default function HomePage() {
   return (
     <>
-      <FloatingNav variant="public" />
+      <LandingNav />
       <main>
         <HeroReveal><HeroSection /></HeroReveal>
         <ScrollReveal staggerSelector=".game-card-item" stagger={0.2}>
