@@ -247,9 +247,13 @@
   --color-wallet-step-text-active: var(--wallet-step-text-active);
   --color-wallet-step-text-inactive: var(--wallet-step-text-inactive);
   --color-tx-deposit: var(--tx-deposit);
+  --color-tx-deposit-bg: var(--tx-deposit-bg);
   --color-tx-withdraw: var(--tx-withdraw);
+  --color-tx-withdraw-bg: var(--tx-withdraw-bg);
   --color-tx-win: var(--tx-win);
+  --color-tx-win-bg: var(--tx-win-bg);
   --color-tx-loss: var(--tx-loss);
+  --color-tx-loss-bg: var(--tx-loss-bg);
   --color-amount-input-bg: var(--amount-input-bg);
   --color-amount-input-border: var(--amount-input-border);
 

@@ -61,9 +61,9 @@ export function HistoryContent() {
     <div className="flex flex-col gap-8 px-8 pb-16 pt-8">
       {/* Page header */}
       <div className="flex flex-col items-center gap-1.5 pb-2 text-center">
-        <EyebrowBadge>Your History</EyebrowBadge>
+        <EyebrowBadge>Tu historial</EyebrowBadge>
         <h1 className="font-display text-[32px] font-bold tracking-[-0.05rem] text-foreground">
-          Duel History
+          Historial de duelos
         </h1>
         <div className="flex items-center gap-1.5 text-text-muted" aria-hidden="true">
           <ShieldCheck size={14} weight="light" />
