@@ -1,5 +1,3 @@
-'use client';
-
 import { X } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { formatElapsedTime, MOCK_QUEUE_COUNT } from '@/matchmaking/data/mock-matchmaking';
@@ -25,7 +23,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
         >
           {formatElapsedTime(elapsedMs)}
         </span>
-        <span className="font-body text-[14px] font-normal text-border-bright">
+        <span className="font-body text-[14px] font-normal text-text-muted">
           Jugadores en cola: {MOCK_QUEUE_COUNT}
         </span>
       </div>
@@ -48,7 +46,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       </button>
 
       {/* Bottom info */}
-      <p className="font-body text-[12px] font-normal text-border-bright text-center max-w-xs mt-2">
+      <p className="font-body text-[12px] font-normal text-text-muted text-center max-w-xs mt-2">
         Tus fondos permanecen en tu balance hasta ser emparejado
       </p>
     </div>

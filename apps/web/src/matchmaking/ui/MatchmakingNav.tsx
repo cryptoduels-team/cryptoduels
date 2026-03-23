@@ -1,5 +1,3 @@
-'use client';
-
 import Link from 'next/link';
 import { ArrowLeft } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';

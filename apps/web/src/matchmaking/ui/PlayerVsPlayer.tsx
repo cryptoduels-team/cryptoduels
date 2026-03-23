@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 
@@ -7,7 +8,7 @@ interface PlayerVsPlayerProps {
   phase: 'searching' | 'found';
 }
 
-function CircleLabel({ children, className }: { children: React.ReactNode; className?: string }) {
+function CircleLabel({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span className={cn('font-mono text-[12px] font-normal text-text-dimmed', className)}>
       {children}
@@ -96,14 +97,10 @@ function OpponentCircleFound({ address }: { address: string }) {
           </span>
           <div className="mt-1 flex items-center gap-1">
             <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: 'var(--opponent-blue)' }}
+              className="h-1.5 w-1.5 rounded-full bg-opponent-blue"
               aria-hidden="true"
             />
-            <span
-              className="font-display text-[11px] font-medium"
-              style={{ color: 'var(--opponent-blue)' }}
-            >
+            <span className="font-display text-[11px] font-medium text-opponent-blue">
               Oponente
             </span>
           </div>

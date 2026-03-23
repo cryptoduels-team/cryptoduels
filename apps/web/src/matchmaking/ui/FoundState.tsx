@@ -1,7 +1,3 @@
-'use client';
-
-import { cn } from '@/shared/lib/cn';
-
 interface FoundStateProps {
   countdown: number;
 }
@@ -20,7 +16,6 @@ export function FoundState({ countdown }: FoundStateProps) {
       {/* Countdown */}
       <p
         className="font-mono text-[20px] font-normal text-foreground text-center tabular-nums"
-        aria-live="polite"
         aria-label={`El duelo comienza en ${countdown} segundos`}
       >
         Duelo comienza en{' '}
@@ -29,13 +24,13 @@ export function FoundState({ countdown }: FoundStateProps) {
       </p>
 
       {/* VRF row */}
-      <div className={cn('flex items-center gap-2 mt-2')}>
+      <div className="flex items-center gap-2 mt-2">
         {/* Spinner */}
         <span
           className="inline-block h-3 w-3 rounded-full border-[1.5px] border-[var(--accent-border-translucent)] border-t-accent animate-spin"
           aria-hidden="true"
         />
-        <span className="font-body text-[12px] font-normal text-border-bright">
+        <span className="font-body text-[12px] font-normal text-text-muted">
           VRF generando resultado on-chain...
         </span>
       </div>

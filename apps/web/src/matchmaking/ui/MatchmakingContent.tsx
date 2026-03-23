@@ -75,19 +75,25 @@ export function MatchmakingContent() {
     if (phase !== 'found') return;
     countdownRef.current = setInterval(() => {
       setCountdown((c) => {
-        if (c <= 1) {
+        const next = c - 1;
+        if (next <= 0) {
           clearInterval(countdownRef.current!);
-          // Navigate to duel (stub)
-          router.push('/duel');
           return 0;
         }
-        return c - 1;
+        return next;
       });
     }, 1000);
     return () => {
       if (countdownRef.current) clearInterval(countdownRef.current);
     };
-  }, [phase, router]);
+  }, [phase]);
+
+  // Navigate to duel when countdown reaches 0
+  useEffect(() => {
+    if (phase === 'found' && countdown === 0) {
+      router.push('/duel');
+    }
+  }, [phase, countdown, router]);
 
   function handleCancel() {
     router.push('/lobby');

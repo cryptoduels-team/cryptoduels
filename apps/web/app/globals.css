@@ -258,6 +258,15 @@
   animation: pulse-ring-outer 2.4s ease-in-out infinite 0.4s;
 }
 
+/* Accessibility: disable custom animations for users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-glow-pulse,
+  .animate-pulse-ring-inner,
+  .animate-pulse-ring-outer {
+    animation: none;
+  }
+}
+
 /* Base styles */
 body {
   background-color: var(--background);
