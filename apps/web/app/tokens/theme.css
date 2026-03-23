@@ -1,0 +1,130 @@
+/* ============================================
+   CryptoDuels Design Tokens — Tailwind v4 theme mapping
+   ============================================ */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-background-surface: var(--background-surface);
+  --color-background-elevated: var(--background-elevated);
+  --color-background-subtle: var(--background-subtle);
+
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-bright: var(--border-bright);
+
+  --color-foreground: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-dimmed: var(--text-dimmed);
+  --color-text-accent: var(--text-accent);
+
+  --color-accent: var(--accent);
+  --color-accent-dark: var(--accent-dark);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-muted: var(--accent-muted);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-glow-hover: var(--accent-glow-hover);
+
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-muted: var(--danger-muted);
+
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+
+  --color-usdc: var(--usdc);
+  --color-usdc-muted: var(--usdc-muted);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Wallet screen tokens */
+  --color-background-sunken: var(--background-sunken);
+  --color-wallet-step-active: var(--wallet-step-active);
+  --color-wallet-step-inactive: var(--wallet-step-inactive);
+  --color-wallet-step-inactive-border: var(--wallet-step-inactive-border);
+  --color-wallet-step-line-active: var(--wallet-step-line-active);
+  --color-wallet-step-line-inactive: var(--wallet-step-line-inactive);
+  --color-wallet-step-text-active: var(--wallet-step-text-active);
+  --color-wallet-step-text-inactive: var(--wallet-step-text-inactive);
+  --color-tx-deposit: var(--tx-deposit);
+  --color-tx-deposit-bg: var(--tx-deposit-bg);
+  --color-tx-withdraw: var(--tx-withdraw);
+  --color-tx-withdraw-bg: var(--tx-withdraw-bg);
+  --color-tx-win: var(--tx-win);
+  --color-tx-win-bg: var(--tx-win-bg);
+  --color-tx-loss: var(--tx-loss);
+  --color-tx-loss-bg: var(--tx-loss-bg);
+  --color-amount-input-bg: var(--amount-input-bg);
+  --color-amount-input-border: var(--amount-input-border);
+
+  /* Stats bar tokens */
+  --color-stats-bar-bg: var(--stats-bar-bg);
+  --color-stats-bar-border: var(--stats-bar-border);
+
+  /* Nav tokens */
+  --color-nav-border: var(--nav-border);
+  --color-nav-glass: var(--nav-glass);
+
+  /* Modal tokens */
+  --color-modal-outer: var(--modal-outer);
+  --color-modal-inner: var(--modal-inner);
+
+  /* Wallet accent tokens */
+  --color-wallet-ronin: var(--wallet-ronin);
+  --color-wallet-waypoint: var(--wallet-waypoint);
+  --color-wallet-walletconnect: var(--wallet-walletconnect);
+  --color-wallet-walletconnect-icon: var(--wallet-walletconnect-icon);
+  --color-wallet-option-muted-bg: var(--wallet-option-muted-bg);
+  --color-wallet-option-muted-border: var(--wallet-option-muted-border);
+
+  /* Matchmaking tokens */
+  --color-opponent-blue: var(--opponent-blue);
+  --color-opponent-bg: var(--opponent-bg);
+  --color-searching-bg: var(--searching-bg);
+  --color-accent-text-glow: var(--accent-text-glow);
+  --color-accent-border-translucent: var(--accent-border-translucent);
+  --color-accent-ring-outer: var(--accent-ring-outer);
+  --color-accent-ring-outer-glow: var(--accent-ring-outer-glow);
+  --color-inset-highlight: var(--inset-highlight);
+
+  /* Game type color tokens */
+  --color-game-coin-flip: var(--game-coin-flip);
+  --color-game-dice-roll: var(--game-dice-roll);
+  --color-game-higher-lower: var(--game-higher-lower);
+
+  /* History table tokens */
+  --color-history-table-bg: var(--history-table-bg);
+  --color-history-table-border: var(--history-table-border);
+  --color-history-row-alt: var(--history-row-alt);
+  --color-history-result-won-bg: var(--history-result-won-bg);
+  --color-history-result-lost-bg: var(--history-result-lost-bg);
+
+  /* Duel resolution tokens */
+  --color-duel-card-bg: var(--duel-card-bg);
+  --color-duel-card-inner-bg: var(--duel-card-inner-bg);
+  --color-duel-result-win: var(--duel-result-win);
+  --color-duel-result-lose: var(--duel-result-lose);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+
+  --font-display: 'Outfit', sans-serif;
+  --font-body: 'Geist Sans', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', monospace;
+}

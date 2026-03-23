@@ -28,6 +28,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'CryptoDuels — P2P Duels on Ronin',
   description: 'Duelos P2P con USDC en la blockchain Ronin. Resultados verificados por VRF.',
+  manifest: '/manifest.json',
 };
 
 export const viewport: Viewport = {

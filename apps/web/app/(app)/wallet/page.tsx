@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { HydrationBoundary, dehydrate } from '@tanstack/react-query';
 import { WalletOverview } from '@/wallet/balance/WalletOverview';
+import getQueryClient from '@/lib/get-query-client';
 
 export const metadata: Metadata = {
   title: 'Wallet — CryptoDuels',
@@ -7,5 +9,13 @@ export const metadata: Metadata = {
 };
 
 export default function WalletPage() {
-  return <WalletOverview />;
+  const queryClient = getQueryClient();
+  // When real data arrives, prefetch here:
+  // void queryClient.prefetchQuery(walletBalanceOptions(address));
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <WalletOverview />
+    </HydrationBoundary>
+  );
 }

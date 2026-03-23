@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { MatchmakingContent } from '@/matchmaking/ui/MatchmakingContent';
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 
 export const metadata: Metadata = {
   title: 'Matchmaking — CryptoDuels',
@@ -9,8 +10,10 @@ export const metadata: Metadata = {
 
 export default function MatchmakingPage() {
   return (
-    <Suspense fallback={null}>
-      <MatchmakingContent />
-    </Suspense>
+    <ErrorBoundary title="Error al buscar oponente">
+      <Suspense fallback={null}>
+        <MatchmakingContent />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
+    "analyze": "ANALYZE=true next build",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -12,7 +13,9 @@
   "dependencies": {
     "@cryptoduels/shared": "workspace:*",
     "@gsap/react": "^2.1.2",
+    "@next/bundle-analyzer": "^16.2.1",
     "@phosphor-icons/react": "^2.1.0",
+    "@sentry/nextjs": "^10.45.0",
     "@tanstack/react-query": "^5.95.2",
     "@tanstack/react-query-devtools": "^5.95.2",
     "@tanstack/react-table": "^8.21.3",

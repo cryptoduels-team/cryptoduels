@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { DuelContent } from '@/duels/ui/DuelContent';
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 
 export const metadata: Metadata = {
   title: 'Duelo — CryptoDuels',
@@ -18,8 +19,10 @@ function DuelFallback() {
 
 export default function DuelPage() {
   return (
-    <Suspense fallback={<DuelFallback />}>
-      <DuelContent />
-    </Suspense>
+    <ErrorBoundary title="Error cargando el duelo">
+      <Suspense fallback={<DuelFallback />}>
+        <DuelContent />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -230,6 +230,8 @@ Prefer `useGSAP` — it handles StrictMode, deps, and revertOnUpdate that
 
 | Anti-pattern | Why it fails | Fix |
 |---|---|---|
+| `gsap.from()` for SSR content | Sets `opacity:0` on hydration — if animation races with React, elements stay invisible | **ALWAYS `gsap.fromTo()`** — defines both initial AND final state. Guarantees visibility even if animation is interrupted. Confirmed bug in CryptoDuels landing. |
+| `ssr: false` dynamic import on wrapper components | Children don't render on server NOR client until import resolves — blank sections | Re-export normally, let GSAP init client-side as progressive enhancement |
 | `gsap.to()` in `useEffect` without context | Memory leak on unmount | Use `useGSAP` or `gsap.context()` |
 | `registerPlugin` inside a hook | Re-registers every render | Move to module scope |
 | Event handler tween without `contextSafe` | Tween not tracked, leaks | Wrap with `contextSafe` |
