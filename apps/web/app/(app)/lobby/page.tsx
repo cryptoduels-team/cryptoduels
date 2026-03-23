@@ -1,10 +1,19 @@
+import type { Metadata } from 'next';
+import { LobbyContent } from '@/lobby/ui/LobbyContent';
+import { StatsBar } from '@/lobby/ui/StatsBar';
+import { MOCK_STATS } from '@/lobby/data/mock-lobby';
+
+export const metadata: Metadata = {
+  title: 'Lobby',
+};
+
 export default function LobbyPage() {
   return (
-    <div className="px-8 pt-8">
-      <h1 className="font-display text-4xl font-bold tracking-tighter">
-        Lobby
-      </h1>
-      <p className="mt-2 text-text-secondary">Game selection coming soon</p>
+    <div className="flex min-h-[100dvh] flex-col">
+      <div className="flex-1">
+        <LobbyContent />
+      </div>
+      <StatsBar stats={MOCK_STATS} />
     </div>
   );
 }

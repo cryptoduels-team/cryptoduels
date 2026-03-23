@@ -1,0 +1,23 @@
+import { TierCard } from '@/lobby/tier-select/TierCard';
+import type { MockTier } from '@/lobby/data/mock-lobby';
+
+interface TierGridProps {
+  tiers: MockTier[];
+  selectedTierId: number | null;
+  onSelectTier: (id: number) => void;
+}
+
+export function TierGrid({ tiers, selectedTierId, onSelectTier }: TierGridProps) {
+  return (
+    <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Selecciona tu tarifa de entrada">
+      {tiers.map((tier) => (
+        <TierCard
+          key={tier.id}
+          tier={tier}
+          isSelected={selectedTierId === tier.id}
+          onClick={() => onSelectTier(tier.id)}
+        />
+      ))}
+    </div>
+  );
+}
