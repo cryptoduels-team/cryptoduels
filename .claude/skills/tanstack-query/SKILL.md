@@ -421,29 +421,36 @@ export function useDuelHistory(address: string) {
 
 ```tsx
 // components/query-error-boundary.tsx
-"use client";
-import { QueryErrorResetBoundary } from "@tanstack/react-query";
-import { ErrorBoundary } from "react-error-boundary";
+'use client';
 
-export function QueryBoundary({ children }: { children: React.ReactNode }) {
+import { unstable_catchError as catchError, type ErrorInfo } from 'next/error';
+import { QueryErrorResetBoundary } from '@tanstack/react-query';
+
+function QueryErrorFallback(
+  props: { title?: string },
+  { unstable_retry: retry }: ErrorInfo,
+) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
-        <ErrorBoundary
-          onReset={reset}
-          fallbackRender={({ resetErrorBoundary, error }) => (
-            <div role="alert">
-              <p>Error cargando datos: {error.message}</p>
-              <button onClick={resetErrorBoundary}>Reintentar</button>
-            </div>
-          )}
-        >
-          {children}
-        </ErrorBoundary>
+        <div role="alert">
+          <p>{props.title ?? 'Error cargando datos'}</p>
+          <button
+            type="button"
+            onClick={() => {
+              reset();  // clear TanStack Query error state
+              retry();  // re-fetch server data + re-render
+            }}
+          >
+            Reintentar
+          </button>
+        </div>
       )}
     </QueryErrorResetBoundary>
   );
 }
+
+export const QueryBoundary = catchError(QueryErrorFallback);
 ```
 
 ### Retry config por query

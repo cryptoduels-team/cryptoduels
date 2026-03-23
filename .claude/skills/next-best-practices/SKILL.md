@@ -81,6 +81,71 @@ Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContex
 - `forbidden()`, `unauthorized()`: errores de auth (v15+)
 - En catch blocks con Next.js internals: `unstable_rethrow(error)` para no capturar errores de navegacion
 
+## Error Boundaries — `unstable_catchError` (Next.js 16.2+)
+
+**Reemplaza `react-error-boundary`** en App Router. Razones:
+1. `react-error-boundary` intercepta `notFound()`, `redirect()`, `unauthorized()` — rompe el framework
+2. `resetErrorBoundary()` NO re-fetches server data — el usuario ve datos stale
+
+### Patron correcto
+
+```tsx
+// shared/ui/ErrorBoundary.tsx
+'use client';
+
+import { unstable_catchError as catchError, type ErrorInfo } from 'next/error';
+
+function ErrorFallback(
+  props: { title?: string },
+  { unstable_retry: retry }: ErrorInfo,
+) {
+  return (
+    <div role="alert">
+      <p>{props.title ?? 'Algo salió mal'}</p>
+      <button type="button" onClick={() => retry()}>Reintentar</button>
+    </div>
+  );
+}
+
+export default catchError(ErrorFallback);
+```
+
+### Uso en pages
+
+```tsx
+// app/(app)/wallet/page.tsx
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { Suspense } from 'react';
+
+export default function WalletPage() {
+  return (
+    <ErrorBoundary title="Error cargando wallet">
+      <Suspense fallback={<WalletSkeleton />}>
+        <WalletContent />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+```
+
+### retry() vs reset()
+- `retry()` — re-fetch servidor + re-render subtree. Usar para errores de datos.
+- `reset()` — solo limpia estado error. Usar para errores puramente cliente.
+
+### Para try/catch en Server Components
+Usar `unstable_rethrow` de `next/navigation` para no capturar errores internos:
+
+```ts
+import { unstable_rethrow } from 'next/navigation';
+
+try {
+  const data = await fetchData();
+} catch (err) {
+  unstable_rethrow(err); // re-throws notFound(), redirect(), etc.
+  throw new Error('Failed to load data');
+}
+```
+
 ## Route Handlers
 
 ```typescript
@@ -293,7 +358,7 @@ export default nextConfig
 ### Anti-patrones
 
 - **NO duplicar JSON-LD nonce pattern sin utilidad compartida** — El patron async headers() → get nonce → reportError → script tag aparece en 3+ archivos (root layout, marketing layout, marketing page). Extraer a `<JsonLd data={obj} module="name" />` compartido cuando se necesite un 4to uso. Descubierto en enterprise-review 2026-02-26. Ver: `src/app/layout.tsx`, `src/app/(marketing)/layout.tsx`, `src/app/(marketing)/page.tsx`
-- **NO usar Suspense sin DomainErrorBoundary** — Suspense NO es error boundary. Si el async child lanza, el error escapa al 500 genérico sin captura Sentry. SIEMPRE envolver `<DomainErrorBoundary><Suspense>...</Suspense></DomainErrorBoundary>`. Descubierto en enterprise-review 2026-03-01. Ver: `src/app/(dashboard)/admin/page.tsx`, `src/app/(dashboard)/dashboard/page.tsx`
+- **NO usar Suspense sin error boundary** — Suspense NO es error boundary. Si el async child lanza, el error escapa al 500 genérico sin captura Sentry. SIEMPRE envolver con un `catchError` boundary: `<ErrorBoundary><Suspense>...</Suspense></ErrorBoundary>`. Preferir `unstable_catchError` de `next/error` sobre `react-error-boundary` — maneja `notFound()`/`redirect()` correctamente y `retry()` re-fetches server data. Descubierto en enterprise-review 2026-03-01. Ver: `src/app/(dashboard)/admin/page.tsx`, `src/app/(dashboard)/dashboard/page.tsx`
 - **NO hardcodear sufijo en title metadata** — Usar solo el nombre de la seccion (`title: "Lobby"`) y dejar que el `template: '%s — CryptoDuels'` del root layout lo aplique. Hardcodear `"Lobby | CryptoDuels"` causa drift cuando el template cambia.
 - **NO usar `useEffect` directamente** — `useEffect` es la fuente #1 de race conditions, loops infinitos y bugs de dependencias. Usar en su lugar:
   - **Estado derivado** → calcular en render, no sincronizar con effect
