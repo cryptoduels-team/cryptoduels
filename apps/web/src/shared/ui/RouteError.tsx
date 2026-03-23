@@ -8,7 +8,7 @@ export function RouteError({
   reset: () => void;
 }) {
   return (
-    <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-4 px-4">
+    <div role="alert" aria-live="assertive" className="flex min-h-[60dvh] flex-col items-center justify-center gap-4 px-4">
       <h2 className="font-display text-xl font-bold text-foreground">
         Algo salió mal
       </h2>

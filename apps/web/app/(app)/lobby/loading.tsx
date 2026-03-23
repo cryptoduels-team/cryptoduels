@@ -2,7 +2,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 export default function LobbyLoading() {
   return (
-    <div className="flex w-full flex-col gap-6 px-4 py-[40px] sm:px-8 lg:flex-row lg:gap-12 lg:px-[60px]">
+    <div role="status" aria-busy="true" aria-label="Cargando lobby" className="flex w-full flex-col gap-6 px-4 py-[40px] sm:px-8 lg:flex-row lg:gap-12 lg:px-[60px]">
       <div className="flex w-full shrink-0 flex-col gap-7 lg:w-[760px]">
         <Skeleton className="h-10 w-48" />
         <div className="flex flex-col gap-3.5">
