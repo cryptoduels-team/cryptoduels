@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import { type PaginationState, type SortingState } from '@tanstack/react-table';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+import { DataTable } from '@/shared/ui/DataTable';
 import { StatsRow } from '@/history/ui/StatsRow';
 import { FilterBar } from '@/history/ui/FilterBar';
-import { DuelTable } from '@/history/ui/DuelTable';
 import { Pagination } from '@/history/ui/Pagination';
+import { duelColumns } from '@/history/ui/duel-columns';
 import { MOCK_DUELS, MOCK_HISTORY_STATS } from '@/history/data/mock-duels';
 import type { FilterId } from '@/history/data/types';
 
@@ -31,19 +33,29 @@ function applyFilter(duels: typeof MOCK_DUELS, filter: FilterId) {
 
 export function HistoryContent() {
   const [activeFilter, setActiveFilter] = useState<FilterId>('all');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: PAGE_SIZE,
+  });
 
   function handleFilterChange(filter: FilterId) {
     setActiveFilter(filter);
-    setCurrentPage(1);
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }
 
   const filtered = applyFilter(MOCK_DUELS, activeFilter);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
+    pagination.pageIndex * PAGE_SIZE,
+    (pagination.pageIndex + 1) * PAGE_SIZE,
   );
+
+  // Bridge TanStack PaginationState (0-indexed) to existing Pagination component (1-indexed)
+  const currentPage = pagination.pageIndex + 1;
+  function handlePageChange(page: number) {
+    setPagination((prev) => ({ ...prev, pageIndex: page - 1 }));
+  }
 
   return (
     <div className="flex flex-col gap-8 px-8 pb-16 pt-8">
@@ -69,19 +81,17 @@ export function HistoryContent() {
       {/* Filter bar */}
       <FilterBar activeFilter={activeFilter} onFilterChange={handleFilterChange} />
 
-      {/* Table or empty filter state */}
-      {paginated.length > 0 ? (
-        <DuelTable duels={paginated} />
-      ) : (
-        <div
-          className="flex items-center justify-center rounded-2xl border border-border-subtle bg-background-subtle py-16"
-          role="status"
-        >
-          <p className="font-body text-[14px] text-text-muted">
-            Sin resultados para este filtro.
-          </p>
-        </div>
-      )}
+      {/* Data table */}
+      <DataTable
+        columns={duelColumns}
+        data={paginated}
+        rowCount={filtered.length}
+        sorting={sorting}
+        onSortingChange={setSorting}
+        pagination={pagination}
+        onPaginationChange={setPagination}
+        emptyMessage="Sin resultados para este filtro."
+      />
 
       {/* Pagination — only show when there are results */}
       {filtered.length > PAGE_SIZE && (
@@ -90,7 +100,7 @@ export function HistoryContent() {
           totalPages={totalPages}
           totalItems={filtered.length}
           pageSize={PAGE_SIZE}
-          onPageChange={setCurrentPage}
+          onPageChange={handlePageChange}
         />
       )}
     </div>

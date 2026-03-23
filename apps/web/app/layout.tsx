@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Outfit, Geist, Geist_Mono } from 'next/font/google';
 import { Agentation } from 'agentation';
 import { WalletShell } from '@/wallet/WalletShell';
+import { QueryProvider } from '@/shared/providers/QueryProvider';
 import './globals.css';
 
 const outfit = Outfit({
@@ -39,7 +40,9 @@ export default function RootLayout({
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
         <WalletShell>
-          {children}
+          <QueryProvider>
+            {children}
+          </QueryProvider>
         </WalletShell>
         {process.env.NODE_ENV === 'development' && <Agentation endpoint="http://localhost:4747" />}
       </body>
