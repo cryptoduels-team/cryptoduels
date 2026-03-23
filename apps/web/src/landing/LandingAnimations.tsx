@@ -1,18 +1,16 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-
-export const HeroReveal = dynamic(
-  () => import('@/landing/HeroReveal').then((m) => ({ default: m.HeroReveal })),
-  { ssr: false },
-);
-
-export const ScrollReveal = dynamic(
-  () => import('@/landing/ScrollReveal').then((m) => ({ default: m.ScrollReveal })),
-  { ssr: false },
-);
-
-export const StatsCounter = dynamic(
-  () => import('@/landing/StatsCounter').then((m) => ({ default: m.StatsCounter })),
-  { ssr: false },
-);
+/**
+ * GSAP animation wrappers — loaded normally (NOT ssr: false).
+ *
+ * These are wrapper components with children. Using ssr: false would prevent
+ * children from rendering on the server AND client until the dynamic import
+ * resolves — causing blank sections on the landing page.
+ *
+ * Instead, we re-export them as normal client components. GSAP initializes
+ * only on the client (via useGSAP hook) as progressive enhancement.
+ * The children always render immediately.
+ */
+export { HeroReveal } from '@/landing/HeroReveal';
+export { ScrollReveal } from '@/landing/ScrollReveal';
+export { StatsCounter } from '@/landing/StatsCounter';

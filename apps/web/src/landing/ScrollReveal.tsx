@@ -33,32 +33,39 @@ export function ScrollReveal({
         // Batch mode: stagger multiple children
         const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
         if (elements.length) {
-          gsap.from(elements, {
-            y: 60,
-            opacity: 0,
+          // Use fromTo (not from) to guarantee final visible state
+          gsap.fromTo(elements,
+            { y: 60, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.8,
+              stagger,
+              ease: 'power3.out',
+              scrollTrigger: {
+                trigger: container,
+                start: 'top 85%',
+                toggleActions: 'play none none none',
+              },
+            },
+          );
+        }
+      } else {
+        // Single element reveal
+        gsap.fromTo(container,
+          { y: 40, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
             duration: 0.8,
-            stagger,
             ease: 'power3.out',
             scrollTrigger: {
               trigger: container,
               start: 'top 85%',
               toggleActions: 'play none none none',
             },
-          });
-        }
-      } else {
-        // Single element reveal
-        gsap.from(container, {
-          y: 40,
-          opacity: 0,
-          duration: 0.8,
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: container,
-            start: 'top 85%',
-            toggleActions: 'play none none none',
           },
-        });
+        );
       }
     },
     { scope: containerRef },
