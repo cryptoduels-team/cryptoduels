@@ -1,6 +1,8 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Outfit, Geist, Geist_Mono } from 'next/font/google';
 import { Agentation } from 'agentation';
+import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Analytics } from '@vercel/analytics/next';
 import { WalletShell } from '@/wallet/WalletShell';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import './globals.css';
@@ -28,6 +30,12 @@ export const metadata: Metadata = {
   description: 'Duelos P2P con USDC en la blockchain Ronin. Resultados verificados por VRF.',
 };
 
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#0a0a0a',
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -45,6 +53,8 @@ export default function RootLayout({
           </QueryProvider>
         </WalletShell>
         {process.env.NODE_ENV === 'development' && <Agentation endpoint="http://localhost:4747" />}
+        <SpeedInsights />
+        <Analytics />
       </body>
     </html>
   );

@@ -7,14 +7,14 @@ import { useGSAP } from '@gsap/react';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-interface StatItem {
+export interface StatItem {
   label: string;
   value: number;
   prefix?: string;
   suffix?: string;
 }
 
-interface StatsCounterProps {
+export interface StatsCounterProps {
   stats: StatItem[];
 }
 

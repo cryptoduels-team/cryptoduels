@@ -403,3 +403,13 @@ body {
 * {
   border-color: var(--border);
 }
+
+/* ===== Touch optimization: eliminate 300ms tap delay ===== */
+button,
+[role="button"],
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}

@@ -1,14 +1,14 @@
-import { StatsCounter } from '@/landing/StatsCounter';
+import { StatsCounter } from '@/landing/LandingAnimations';
 
 const STATS = [
-  { label: 'Duelos jugados', value: 2450, suffix: '+' },
-  { label: 'Jugadores activos', value: 147 },
-  { label: 'Prize pool total', value: 48720, prefix: '$' },
+  { label: 'Duelos jugados (demo)', value: 2450, suffix: '+' },
+  { label: 'Jugadores activos (demo)', value: 147 },
+  { label: 'Premio acumulado (demo)', value: 48720, prefix: '$' },
 ];
 
 export function StatsSection() {
   return (
-    <section aria-label="Estadísticas de la plataforma" className="py-8">
+    <section aria-label="Estadísticas de demostración" className="py-8">
       <div className="mx-auto max-w-[1400px] px-6">
         <div className="rounded-2xl border border-border-subtle bg-background-subtle py-[18px] shadow-[var(--shadow-inner)]">
           <StatsCounter stats={STATS} />

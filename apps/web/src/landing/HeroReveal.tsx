@@ -6,7 +6,7 @@ import { useGSAP } from '@gsap/react';
 
 gsap.registerPlugin(useGSAP);
 
-interface HeroRevealProps {
+export interface HeroRevealProps {
   children: React.ReactNode;
 }
 

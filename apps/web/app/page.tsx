@@ -1,12 +1,11 @@
 import { LandingNav } from '@/landing/LandingNav';
-import { HeroReveal } from '@/landing/HeroReveal';
+import { HeroReveal, ScrollReveal } from '@/landing/LandingAnimations';
 import { HeroSection } from '@/landing/HeroSection';
 import { GamesSection } from '@/landing/GamesSection';
 import { HowItWorksSection } from '@/landing/HowItWorksSection';
 import { StatsSection } from '@/landing/StatsSection';
 import { CTASection } from '@/landing/CTASection';
 import { Footer } from '@/landing/Footer';
-import { ScrollReveal } from '@/landing/ScrollReveal';
 
 export default function HomePage() {
   return (
