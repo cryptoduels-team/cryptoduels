@@ -235,6 +235,17 @@ Uso: La skill se activa automaticamente cuando trabajes con <tema>.
 Para invocarla manualmente: /learn <tema> (ya esta creada).
 ```
 
+#### Step 8: Sincronizar indice de skills
+
+Ejecutar `/skill-sync` automaticamente para actualizar las tablas de auto-invocacion
+en `AGENTS.md` y `CLAUDE.md` con la nueva skill. Esto garantiza que la skill recien
+creada aparezca en el indice y sea descubrible por `enforce-skills` y otros agentes.
+
+Si `/skill-sync` no esta disponible, hacer el sync manual:
+1. Leer `AGENTS.md`, encontrar la tabla del scope correspondiente
+2. Añadir entrada con triggers de la nueva skill
+3. Leer `CLAUDE.md`, añadir a la tabla de skills de conocimiento/dominio
+
 ---
 
 ## Flags

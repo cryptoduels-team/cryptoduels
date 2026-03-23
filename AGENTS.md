@@ -263,6 +263,11 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Implementar data fetching patterns | `next-best-practices` | cuando trabajes con Next.js App Router, RSC, data fetching, metadata, o route handlers |
 | Configurar metadata/SEO | `next-best-practices` | cuando trabajes con Next.js App Router, RSC, data fetching, metadata, o route handlers |
 | Optimizar imagenes/fonts | `next-best-practices` | cuando trabajes con Next.js App Router, RSC, data fetching, metadata, o route handlers |
+| Implementar useQuery o useMutation | `tanstack-query` | cuando uses useQuery, useMutation, queryClient, invalidateQueries, QueryClientProvider, staleTime, queryKey, tanstack, react-query, data fetching, cache, optimistic updates, prefetch, o HydrationBoundary |
+| Configurar QueryClient en App Router | `tanstack-query` | cuando uses useQuery, useMutation, queryClient, invalidateQueries, QueryClientProvider, staleTime, queryKey, tanstack, react-query, data fetching, cache, optimistic updates, prefetch, o HydrationBoundary |
+| Invalidar cache o hacer prefetch | `tanstack-query` | cuando uses useQuery, useMutation, queryClient, invalidateQueries, QueryClientProvider, staleTime, queryKey, tanstack, react-query, data fetching, cache, optimistic updates, prefetch, o HydrationBoundary |
+| Implementar optimistic updates con rollback | `tanstack-query` | cuando uses useQuery, useMutation, queryClient, invalidateQueries, QueryClientProvider, staleTime, queryKey, tanstack, react-query, data fetching, cache, optimistic updates, prefetch, o HydrationBoundary |
+| Coordinar TanStack Query con Wagmi v2 | `tanstack-query` | cuando uses useQuery, useMutation, queryClient, invalidateQueries, QueryClientProvider, staleTime, queryKey, tanstack, react-query, data fetching, cache, optimistic updates, prefetch, o HydrationBoundary |
 | Implementar rate limiting API | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
 | Proteger contra DDoS/abuso | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
 | Configurar throttling por usuario/IP | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |

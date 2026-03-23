@@ -213,6 +213,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 | **Debugging** | `systematic-debugging` |
 | **TypeScript** | `typescript-expert`, `typescript-advanced-types` |
 | **Next.js** | `next-best-practices`, `nextjs16-skills`, `nextjs-rate-limiting-protection` |
+| **Data Fetching** | `tanstack-query` |
 | **UI/CSS** | `shadcn-ui`, `tailwind-v4-shadcn`, `web-design-guidelines`, `landing-page-patterns` |
 | **Arquitectura** | `clean-architecture`, `clean-code`, `api-patterns`, `state-machine-patterns`, `error-handling-patterns` |
 | **Patrones** | `idempotency-patterns`, `money-decimal-handling`, `logging-best-practices` |
