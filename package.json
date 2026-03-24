@@ -14,6 +14,18 @@
     "lint:biome": "biome lint .",
     "postinstall": "node scripts/fix-biome-shim.mjs"
   },
+  "pnpm": {
+    "overrides": {
+      "@sentry/cli": "^3.3.3"
+    },
+    "packageExtensions": {
+      "@sentry/cli": {
+        "dependencies": {
+          "undici": "*"
+        }
+      }
+    }
+  },
   "devDependencies": {
     "@biomejs/biome": "^2.4.8",
     "turbo": "^2.5.0",
