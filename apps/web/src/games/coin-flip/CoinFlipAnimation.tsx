@@ -32,7 +32,6 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (prefersReduced) {
-      // Instant reveal — skip all physics
       setAnimPhase('reveal');
       const timer = setTimeout(() => {
         setAnimPhase('feedback');
@@ -41,56 +40,63 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       return () => clearTimeout(timer);
     }
 
-    // Phase 1: Suspense spin — fast continuous loop
-    suspenseRef.current = animate(
-      '#coin-flip-body',
-      { rotateY: [0, 360] },
-      { duration: 0.4, repeat: Infinity, ease: 'linear' }
-    ) as unknown as ReturnType<typeof animate>;
+    // Track timers for cleanup
+    let flipTimer: ReturnType<typeof setTimeout>;
+    let doneTimer: ReturnType<typeof setTimeout>;
 
-    // Phase 2: After ~2s suspense, flip to result
-    const flipTimer = setTimeout(async () => {
-      (suspenseRef.current as unknown as { stop: () => void } | null)?.stop?.();
-      setAnimPhase('flipping');
+    // Wait for AnimatePresence enter transition (300ms) before starting animation
+    const startDelay = setTimeout(async () => {
+      const el = document.getElementById('coin-flip-body');
+      if (!el) return;
 
-      // 5 full rotations + land on final face
-      // HEADS = 0°, TAILS = 180° (or 1800° + 180° = multiples of 360 + offset)
-      const faceAngle = isHeads ? 0 : 180;
-      const totalRotation = 360 * 5 + faceAngle;
-
-      await animate(
+      // Phase 1: Suspense spin — fast continuous loop
+      suspenseRef.current = animate(
         '#coin-flip-body',
-        { rotateY: totalRotation },
-        { duration: 1.5, ease: [0.22, 1, 0.36, 1] }
-      );
+        { rotateY: [0, 360] },
+        { duration: 0.4, repeat: Infinity, ease: 'linear' },
+      ) as ReturnType<typeof animate>;
 
-      // Phase 3: Spring landing bounce
-      setAnimPhase('landed');
-      await animate(
-        '#coin-flip-body',
-        { rotateY: [totalRotation, totalRotation - 12, totalRotation] },
-        { duration: 0.35, ease: 'easeOut' }
-      );
+      // Phase 2: After 2s suspense, flip to result
+      flipTimer = setTimeout(async () => {
+        (suspenseRef.current as { stop: () => void } | null)?.stop?.();
+        setAnimPhase('flipping');
 
-      // Phase 4: Result text reveal
-      setAnimPhase('reveal');
-      await animate(
-        '#coin-result-text',
-        { opacity: [0, 1], scale: [0.6, 1.08, 1] },
-        { duration: 0.45, ease: 'easeOut' }
-      );
+        const faceAngle = isHeads ? 0 : 180;
+        const totalRotation = 360 * 5 + faceAngle;
 
-      // Phase 5: Winner/loser feedback
-      setAnimPhase('feedback');
+        await animate(
+          '#coin-flip-body',
+          { rotateY: totalRotation },
+          { duration: 1.5, ease: [0.22, 1, 0.36, 1] },
+        );
 
-      // Hold, then complete
-      const doneTimer = setTimeout(onComplete, 600);
-      return () => clearTimeout(doneTimer);
-    }, 2000);
+        // Phase 3: Spring landing bounce
+        setAnimPhase('landed');
+        await animate(
+          '#coin-flip-body',
+          { rotateY: [totalRotation, totalRotation - 12, totalRotation] },
+          { duration: 0.35, ease: 'easeOut' },
+        );
+
+        // Phase 4: Result text reveal
+        setAnimPhase('reveal');
+        await animate(
+          '#coin-result-text',
+          { opacity: [0, 1], scale: [0.6, 1.08, 1] },
+          { duration: 0.45, ease: 'easeOut' },
+        );
+
+        // Phase 5: Feedback + complete
+        setAnimPhase('feedback');
+        doneTimer = setTimeout(onComplete, 600);
+      }, 2000);
+    }, 350);
 
     return () => {
+      clearTimeout(startDelay);
       clearTimeout(flipTimer);
-      (suspenseRef.current as unknown as { stop: () => void } | null)?.stop?.();
+      clearTimeout(doneTimer);
+      (suspenseRef.current as { stop: () => void } | null)?.stop?.();
     };
   });
 

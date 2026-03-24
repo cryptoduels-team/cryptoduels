@@ -73,7 +73,7 @@ export function MatchmakingContent() {
         if (count <= 0) {
           clearInterval(countdownRef.current!);
           // Navigate OUTSIDE of setState updater to avoid "setState during render"
-          router.push('/duel');
+          router.push(`/duel?game=${gameId}&tier=${tierId}`);
         }
       }, 1000);
     }, SEARCH_DURATION_MS);
