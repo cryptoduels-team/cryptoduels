@@ -150,6 +150,14 @@
   --duel-glow-win: rgba(16, 185, 129, 0.12);
   --duel-glow-lose: rgba(244, 63, 94, 0.06);
 
+  /* Coin Flip game visual */
+  --coin-heads-bg: #10b981;
+  --coin-heads-border: #059669;
+  --coin-tails-bg: #3b82f6;
+  --coin-tails-border: #2563eb;
+  --coin-edge: #a3a3a3;
+  --coin-shadow: rgba(0, 0, 0, 0.3);
+
   /* Shadows (tinted, never pure black) */
   --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
   --shadow-md: 0 4px 12px rgba(10, 10, 10, 0.4);

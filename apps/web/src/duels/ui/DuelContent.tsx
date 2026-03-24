@@ -14,11 +14,13 @@ import {
   MOCK_OPPONENT_ADDRESS,
   generateMockResult,
 } from '@/duels/data/mock-duel';
+import { getGame } from '@/games/registry';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import type { DuelPhase, DuelResult } from '@/duels/types';
+import type { GameResult } from '@/games/types';
 
 const GAME_ICONS: Record<number, Icon> = {
   0: CoinVertical,
@@ -48,18 +50,36 @@ export function DuelContent() {
 
   const [phase, setPhase] = useState<DuelPhase>('resolving');
   const [result, setResult] = useState<DuelResult | null>(null);
+  const [gameResult, setGameResult] = useState<GameResult | null>(null);
 
-  // Sync with external system (mock VRF): transition after delay.
-  // State mutation happens inside the timer callback — no effects watching phase.
+  const gamePlugin = getGame(gameId);
+
+  // Sync with external system (mock VRF): resolve after delay, then play animation.
   useMountEffect(() => {
     const timer = setTimeout(() => {
       const mockResult = generateMockResult(gameId, tierId);
       setResult(mockResult);
-      setPhase('result');
+
+      // If the game has an animation plugin, play it before showing result.
+      if (gamePlugin) {
+        const seed = BigInt(Date.now());
+        const resolved = gamePlugin.interpretResult(seed, [
+          playerAddress,
+          MOCK_OPPONENT_ADDRESS,
+        ]);
+        setGameResult(resolved);
+        setPhase('animating');
+      } else {
+        setPhase('result');
+      }
     }, RESOLVE_DURATION_MS);
 
     return () => clearTimeout(timer);
   });
+
+  function handleAnimationComplete() {
+    setPhase('result');
+  }
 
   function handlePlayAgain() {
     router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
@@ -113,7 +133,7 @@ export function DuelContent() {
       {/* Phase content */}
       <div className="relative z-10 mt-12 flex w-full max-w-[1392px] flex-col items-center">
         <AnimatePresence mode="wait">
-          {phase === 'resolving' ? (
+          {phase === 'resolving' && (
             <motion.div
               key="resolving"
               variants={phaseVariants}
@@ -128,7 +148,26 @@ export function DuelContent() {
                 opponentAddress={MOCK_OPPONENT_ADDRESS}
               />
             </motion.div>
-          ) : result ? (
+          )}
+
+          {phase === 'animating' && gamePlugin && gameResult && (
+            <motion.div
+              key="animating"
+              variants={phaseVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.3 }}
+              className="flex w-full flex-col items-center"
+            >
+              <gamePlugin.Animation
+                result={gameResult}
+                onComplete={handleAnimationComplete}
+              />
+            </motion.div>
+          )}
+
+          {phase === 'result' && result && (
             <motion.div
               key="result"
               variants={phaseVariants}
@@ -145,7 +184,7 @@ export function DuelContent() {
                 onPlayAgain={handlePlayAgain}
               />
             </motion.div>
-          ) : null}
+          )}
         </AnimatePresence>
       </div>
     </div>

@@ -1,11 +1,11 @@
 import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
-import type { DuelOutcome } from '@/duels/types';
+import type { DuelOutcome, DuelPhase } from '@/duels/types';
 
 interface DuelContextPillProps {
   gameName: string;
   GameIcon: Icon;
-  phase: 'resolving' | 'result';
+  phase: DuelPhase;
   outcome?: DuelOutcome;
   entryAmount: string;
   prizeAmount?: string;
@@ -30,7 +30,7 @@ export function DuelContextPill({
         'border border-[var(--border)] bg-background-surface',
         className,
       )}
-      aria-label={`Contexto del duelo: ${gameName}, ${phase === 'resolving' ? `entrada ${entryAmount} USDC` : outcome === 'win' ? `ganaste ${prizeAmount} USDC` : `perdiste ${entryAmount} USDC`}`}
+      aria-label={`Contexto del duelo: ${gameName}, ${phase !== 'result' ? `entrada ${entryAmount} USDC` : outcome === 'win' ? `ganaste ${prizeAmount} USDC` : `perdiste ${entryAmount} USDC`}`}
     >
       {/* Game section */}
       <div className="flex items-center gap-2">
@@ -44,7 +44,7 @@ export function DuelContextPill({
       <div className="h-1 w-1 rounded-full bg-border-bright" aria-hidden="true" />
 
       {/* Amount section — phase-dependent */}
-      {phase === 'resolving' ? (
+      {phase !== 'result' ? (
         <div className="flex items-baseline gap-1">
           <span className="font-mono text-[13px] font-semibold text-foreground">{entryAmount}</span>
           <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>

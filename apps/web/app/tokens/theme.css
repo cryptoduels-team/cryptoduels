@@ -112,6 +112,13 @@
   --color-history-result-won-bg: var(--history-result-won-bg);
   --color-history-result-lost-bg: var(--history-result-lost-bg);
 
+  /* Coin Flip game tokens */
+  --color-coin-heads-bg: var(--coin-heads-bg);
+  --color-coin-heads-border: var(--coin-heads-border);
+  --color-coin-tails-bg: var(--coin-tails-bg);
+  --color-coin-tails-border: var(--coin-tails-border);
+  --color-coin-edge: var(--coin-edge);
+
   /* Duel resolution tokens */
   --color-duel-card-bg: var(--duel-card-bg);
   --color-duel-card-inner-bg: var(--duel-card-inner-bg);

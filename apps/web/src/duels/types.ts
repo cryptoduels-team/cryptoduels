@@ -4,7 +4,7 @@
 // This file holds frontend-specific duel types (UI state, animation state)
 // that don't belong in the shared package.
 
-export type DuelPhase = 'resolving' | 'result';
+export type DuelPhase = 'resolving' | 'animating' | 'result';
 export type DuelOutcome = 'win' | 'lose';
 
 export interface DuelResult {
