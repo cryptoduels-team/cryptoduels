@@ -49,16 +49,25 @@
 }
 
 /* ===== Reduce motion: OS preference + data attribute override ===== */
-/* Game animations (data-game-animation) are EXCLUDED — they are core gameplay, not decorative.
-   Only data-reduce-motion="true" on <html> disables game animations (explicit user opt-out). */
 @media (prefers-reduced-motion: reduce) {
-  *:not([data-game-animation] *):not([data-game-animation]),
+  *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Game animations ALWAYS play — they are core gameplay, not decorative.
+     Higher specificity ([attr] > *) overrides the global kill above. */
+  [data-game-animation],
+  [data-game-animation] *,
+  [data-game-animation] *::before,
+  [data-game-animation] *::after {
+    animation-duration: revert !important;
+    animation-iteration-count: revert !important;
+    transition-duration: revert !important;
   }
 }
 
