@@ -79,12 +79,18 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
         );
 
         // Phase 4: Result text reveal
+        // Set phase first, then wait for React to render #coin-result-text
         setAnimPhase('reveal');
-        await animate(
-          '#coin-result-text',
-          { opacity: [0, 1], scale: [0.6, 1.08, 1] },
-          { duration: 0.45, ease: 'easeOut' },
-        );
+        await new Promise((r) => requestAnimationFrame(r));
+
+        const resultEl = document.getElementById('coin-result-text');
+        if (resultEl) {
+          await animate(
+            '#coin-result-text',
+            { opacity: [0, 1], scale: [0.6, 1.08, 1] },
+            { duration: 0.45, ease: 'easeOut' },
+          );
+        }
 
         // Phase 5: Feedback + complete
         setAnimPhase('feedback');
