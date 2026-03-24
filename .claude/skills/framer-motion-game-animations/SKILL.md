@@ -331,6 +331,24 @@ const reduceMotion = document.documentElement.dataset.reduceMotion === 'true';
 
 `data-reduce-motion="false"` fuerza animaciones incluso si el OS las desactiva (útil en demos). Complementa `reducedMotion="user"` — no lo reemplaza.
 
+### CRITICAL: Game animations IGNORE prefers-reduced-motion
+
+Las animaciones de juego (coin flip, dice roll, higher/lower) son **gameplay esencial**, no decorativas. El usuario NECESITA ver la moneda girar para entender el resultado del duelo.
+
+- **NO** usar `prefers-reduced-motion` para decidir si saltar animaciones de juego
+- **SÍ** respetar `data-reduce-motion="true"` en `<html>` como opt-out explícito del usuario
+- **SÍ** respetar `prefers-reduced-motion` para animaciones de UI (landing scroll, page transitions, hover effects)
+
+```ts
+// Game animations: check data attribute, NOT OS media query
+const forceSkip = document.documentElement.dataset.reduceMotion === 'true';
+
+// UI animations: check OS preference (normal pattern)
+const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+```
+
+**Bug real encontrado**: Windows "Efectos de animación" desactivado → Chrome reporta `prefers-reduced-motion: reduce` → coin flip se saltaba completamente → usuario veía solo el resultado sin animación. Playwright no reproducía el bug porque usa configuración por defecto del browser.
+
 ---
 
 ## 10. Winner/Loser Feedback

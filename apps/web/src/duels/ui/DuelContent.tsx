@@ -60,7 +60,6 @@ export function DuelContent() {
       const mockResult = generateMockResult(gameId, tierId);
       setResult(mockResult);
 
-      // If the game has an animation plugin, play it before showing result.
       if (gamePlugin) {
         const seed = BigInt(Date.now());
         const resolved = gamePlugin.interpretResult(seed, [
