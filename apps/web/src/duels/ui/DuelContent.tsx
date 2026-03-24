@@ -132,6 +132,12 @@ export function DuelContent() {
 
       {/* Phase content */}
       <div className="relative z-10 mt-12 flex w-full max-w-[1392px] flex-col items-center">
+        {/*
+          resolving + result phases use AnimatePresence for enter/exit transitions.
+          The 'animating' phase is intentionally OUTSIDE AnimatePresence:
+          AnimatePresence sets opacity:0 on enter, which per CSS spec forces
+          transform-style:flat on all descendants, breaking the 3D coin flip.
+        */}
         <AnimatePresence mode="wait">
           {phase === 'resolving' && (
             <motion.div
@@ -146,23 +152,6 @@ export function DuelContent() {
               <ResolvingState
                 playerAddress={playerAddress}
                 opponentAddress={MOCK_OPPONENT_ADDRESS}
-              />
-            </motion.div>
-          )}
-
-          {phase === 'animating' && gamePlugin && gameResult && (
-            <motion.div
-              key="animating"
-              variants={phaseVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              className="flex w-full flex-col items-center"
-            >
-              <gamePlugin.Animation
-                result={gameResult}
-                onComplete={handleAnimationComplete}
               />
             </motion.div>
           )}
@@ -186,6 +175,18 @@ export function DuelContent() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Game animation — NO AnimatePresence, NO motion.div opacity wrapper.
+            Mounts immediately when phase='animating' so the coin 3D context
+            is fully established before any CSS animation fires. */}
+        {phase === 'animating' && gamePlugin && gameResult && (
+          <div className="flex w-full flex-col items-center">
+            <gamePlugin.Animation
+              result={gameResult}
+              onComplete={handleAnimationComplete}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
@@ -9,12 +9,17 @@ import type { GameAnimationProps } from '@/games/types';
 type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 
 /**
- * Coin Flip animation — fully DECLARATIVE Framer Motion.
+ * Coin Flip animation — CSS-first 3D, Framer Motion only for non-3D elements.
  *
- * No useAnimate, no document.getElementById, no imperative timing.
- * Phase state drives animation props directly via motion.div animate prop.
+ * Architecture (proven working pattern):
+ * - Single perspective container here (NOT in CoinVisual)
+ * - No motion.div or opacity wrapper around the 3D coin
+ *   (opacity on ancestor forces transform-style: flat per CSS spec)
+ * - Suspense spin: CSS @keyframe class toggle on the coin body
+ * - Flip: CSS transition on rotateY prop
+ * - Framer Motion: ONLY text, glow, pulse ring (non-3D elements)
  *
- * Flow: suspense (2s spin) → flipping (1.5s decel) → reveal (result text) → feedback → onComplete
+ * Flow: suspense (2s CSS spin) → flipping (1.5s CSS transition) → reveal → feedback → onComplete
  */
 export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<AnimPhase>('suspense');
@@ -25,15 +30,12 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
     ? 'var(--coin-heads-glow)'
     : 'var(--coin-tails-glow)';
 
-  // Detect reduced motion
   const prefersReduced =
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Drive phase transitions with timers on mount
   useMountEffect(() => {
     if (prefersReduced) {
-      // Instant result
       const faceAngle = isHeads ? 0 : 180;
       setRotateY(faceAngle);
       setPhase('reveal');
@@ -45,22 +47,22 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       return () => clearTimeout(t1);
     }
 
-    // Phase 1→2: After 2s suspense, start flip
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    // Phase 1→2: After 2s suspense spin, start the flip
     const t1 = setTimeout(() => {
       const faceAngle = isHeads ? 0 : 180;
-      const totalRotation = 360 * 5 + faceAngle;
-      setRotateY(totalRotation);
+      // 5 full rotations + land on the correct face
+      setRotateY(360 * 5 + faceAngle);
       setPhase('flipping');
 
-      // Phase 2→3: After 1.5s flip, show result
+      // Phase 2→3: CSS transition duration is 1.5s
       const t2 = setTimeout(() => {
         setPhase('reveal');
 
-        // Phase 3→4: After 0.5s reveal, show feedback
         const t3 = setTimeout(() => {
           setPhase('feedback');
 
-          // Phase 4→done: After 0.8s, complete
           const t4 = setTimeout(onComplete, 800);
           timers.push(t4);
         }, 500);
@@ -69,14 +71,14 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       timers.push(t2);
     }, 2000);
 
-    const timers: ReturnType<typeof setTimeout>[] = [t1];
+    timers.push(t1);
     return () => timers.forEach(clearTimeout);
   });
 
+  const isSuspense = phase === 'suspense';
+  const isFlipping = phase === 'flipping';
   const showResult = phase === 'reveal' || phase === 'feedback';
   const showFeedback = phase === 'feedback';
-
-  const isSuspenseSpin = phase === 'suspense';
 
   return (
     <div
@@ -84,11 +86,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       aria-live="polite"
       aria-label={showResult ? `Resultado: ${result.winnerDisplay}` : 'Resolviendo duelo...'}
     >
-      {/* Coin */}
+      {/* Coin scene */}
       <div className="relative flex items-center justify-center">
-        {/* Suspense pulse ring */}
+        {/* Suspense pulse ring — Framer Motion OK (not an ancestor of the 3D coin) */}
         <AnimatePresence>
-          {isSuspenseSpin && (
+          {isSuspense && (
             <motion.div
               key="pulse-ring"
               className="absolute rounded-full"
@@ -105,10 +107,10 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
           )}
         </AnimatePresence>
 
-        {/* Feedback glow */}
+        {/* Feedback glow — sibling of coin scene, not an ancestor */}
         {showFeedback && (
           <motion.div
-            className="absolute rounded-full"
+            className="absolute rounded-full pointer-events-none"
             style={{
               width: 200,
               height: 200,
@@ -120,49 +122,42 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
           />
         )}
 
-        {/* Coin wrapper with perspective */}
-        <div style={{ perspective: 800 }}>
-          <motion.div
-            style={{
-              transformStyle: 'preserve-3d',
-              willChange: isSuspenseSpin || phase === 'flipping' ? 'transform' : 'auto',
-            }}
-            animate={
-              showFeedback
-                ? { scale: 1.1 }
-                : { scale: 1 }
-            }
+        {/*
+          SINGLE perspective container.
+          No motion.div here — opacity:0 on any ancestor flattens preserve-3d per CSS spec.
+          Feedback scale bump is applied via CSS transform directly on this wrapper div.
+        */}
+        <div
+          style={{
+            perspective: 800,
+            transform: showFeedback ? 'scale(1.1)' : 'scale(1)',
+            transition: showFeedback ? 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+          }}
+        >
+          {/*
+            CoinVisual receives:
+            - className="animate-coin-spin" during suspense (CSS keyframe, infinite)
+            - rotateY=1800+face + CSS transition during flipping
+            - static rotateY after flip
+            No motion.div wrapper — preserves transform-style: preserve-3d
+          */}
+          <CoinVisual
+            rotateY={isSuspense ? 0 : rotateY}
+            size={160}
+            className={isSuspense ? 'animate-coin-spin' : ''}
             transition={
-              showFeedback
-                ? { type: 'spring', stiffness: 300, damping: 15 }
-                : { duration: 0.2 }
+              isFlipping
+                ? 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'none'
             }
-          >
-            {/*
-              Suspense: CSS keyframe animation (fast spin, infinite)
-              Flipping: Framer Motion controls rotateY via CoinVisual prop
-              After flip: static at final angle
-            */}
-            <div className={isSuspenseSpin ? 'animate-coin-spin' : ''}>
-              <CoinVisual
-                rotateY={isSuspenseSpin ? 0 : rotateY}
-                glowColor={showFeedback ? winnerGlow : undefined}
-                size={160}
-                transition={
-                  phase === 'flipping'
-                    ? 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)'
-                    : 'none'
-                }
-              />
-            </div>
-          </motion.div>
+          />
         </div>
       </div>
 
-      {/* Status text */}
+      {/* Status text — Framer Motion OK (not part of 3D context) */}
       <div className="h-16 flex items-center justify-center">
         <AnimatePresence mode="wait">
-          {isSuspenseSpin && (
+          {isSuspense && (
             <motion.p
               key="waiting"
               initial={{ opacity: 0, y: 8 }}
@@ -175,7 +170,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
             </motion.p>
           )}
 
-          {phase === 'flipping' && (
+          {isFlipping && (
             <motion.p
               key="flipping"
               initial={{ opacity: 0, y: 8 }}
