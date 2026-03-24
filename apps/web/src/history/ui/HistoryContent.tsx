@@ -10,6 +10,7 @@ import { FilterBar } from '@/history/ui/FilterBar';
 import { Pagination } from '@/history/ui/Pagination';
 import { duelColumns } from '@/history/ui/duel-columns';
 import { MOCK_DUELS, MOCK_HISTORY_STATS } from '@/history/data/mock-duels';
+import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
 import type { FilterId } from '@/history/data/types';
 
 const PAGE_SIZE = 8;
@@ -38,6 +39,10 @@ export function HistoryContent() {
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
+
+  if (MOCK_DUELS.length === 0) {
+    return <HistoryEmptyState />;
+  }
 
   function handleFilterChange(filter: FilterId) {
     setActiveFilter(filter);

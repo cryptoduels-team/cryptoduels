@@ -72,13 +72,13 @@ export function MatchmakingContent() {
       let count = COUNTDOWN_SECONDS;
       const interval = setInterval(() => {
         count -= 1;
-        setCountdown(count);
         if (count <= 0) {
           clearInterval(interval);
           countdownRef.current = null;
-          // Navigate OUTSIDE of setState updater to avoid "setState during render"
           router.push(`/duel?game=${gameId}&tier=${tierId}`);
+          return;
         }
+        setCountdown(count);
       }, 1000);
       countdownRef.current = interval;
     }, SEARCH_DURATION_MS);

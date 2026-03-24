@@ -164,7 +164,7 @@ export const MOCK_DUELS: DuelRecord[] = [
     gameId: 'dice-roll',
     gameName: 'Dice Roll',
     opponent: '0x9a00b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8',
-    opponentShort: '0x9gH0...y7Z8',
+    opponentShort: '0x9a00...f7a8',
     result: 'won',
     amount: '96.00',
     relativeTime: '1w ago',

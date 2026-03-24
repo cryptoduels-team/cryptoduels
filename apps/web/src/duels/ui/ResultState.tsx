@@ -32,7 +32,6 @@ export function ResultState({
           'font-display text-[36px] font-bold',
           isWin ? 'text-accent' : 'text-text-secondary',
         )}
-        aria-live="assertive"
       >
         {isWin ? '¡Ganaste!' : 'Perdiste'}
       </h1>

@@ -1,12 +1,11 @@
+'use client';
+
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
 import { USDCAmount } from '@/shared/ui/USDCAmount';
-import type { MockStats } from '@/lobby/data/mock-lobby';
+import { MOCK_STATS } from '@/lobby/data/mock-lobby';
 
-interface StatsBarProps {
-  stats: MockStats;
-}
-
-export function StatsBar({ stats }: StatsBarProps) {
+export function StatsBar() {
+  const stats = MOCK_STATS;
   return (
     <footer
       className="hidden lg:flex h-[52px] w-full items-center border-t border-t-stats-bar-border bg-stats-bar-bg px-4 sm:px-8 lg:px-[60px]"
