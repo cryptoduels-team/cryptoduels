@@ -1,3 +1,8 @@
+import { assertMockMode } from '@/shared/lib/env';
+
+// @security Mock data must never execute in production.
+assertMockMode('mock-lobby');
+
 export interface MockGame {
   id: number;
   name: string;

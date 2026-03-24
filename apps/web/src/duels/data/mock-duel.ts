@@ -1,6 +1,10 @@
+import { assertMockMode } from '@/shared/lib/env';
 import { MOCK_TIERS } from '@/lobby/data/mock-lobby';
-import { interpretResult as coinFlipInterpret } from '@/games/coin-flip/resolver';
+import type { GameResult } from '@/games/types';
 import type { DuelResult } from '@/duels/types';
+
+// @security Mock data must never execute in production.
+assertMockMode('mock-duel');
 
 export const RESOLVE_DURATION_MS = 3000;
 
@@ -32,20 +36,54 @@ function mockTxHash(): string {
   return '0x' + Array.from({ length: 64 }, () => randomFrom(hex.split(''))).join('');
 }
 
-export function generateMockResult(gameId: number, tierId: number): DuelResult {
+/**
+ * @security Generate a cryptographically unbiased mock seed via crypto.getRandomValues.
+ *
+ * Date.now() is biased toward even numbers (millisecond resolution produces seeds where
+ * bit 0 cycles slowly) and is unsuitable as a randomness source. This function produces
+ * a uniform 256-bit value matching the entropy range of the on-chain VRF seed.
+ *
+ * In production this seed MUST come from the `DuelResolved` on-chain event — never
+ * generated client-side. This helper is ONLY for mock/development mode.
+ */
+export function generateMockSeed(): bigint {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return bytes.reduce(
+    (acc, byte, i) => acc | (BigInt(byte) << BigInt(i * 8)),
+    0n,
+  );
+}
+
+/**
+ * Build a DuelResult from an already-resolved GameResult and a shared seed.
+ *
+ * Accepts the seed and gameResult produced by `generateMockSeed` + `interpretResult`
+ * so that the mock outcome and the animation seed are always identical — no divergence.
+ *
+ * @param seed       - The seed used to produce gameResult (for non-plugin games).
+ * @param gameResult - The resolved GameResult from the plugin, or null for unimplemented games.
+ * @param gameId     - The gameType integer.
+ * @param tierId     - The tier index.
+ * @param playerAddress - The current player's address.
+ */
+export function generateMockResultFromSeed(
+  seed: bigint,
+  gameResult: GameResult | null,
+  gameId: number,
+  tierId: number,
+  playerAddress: string = MOCK_PLAYER_ADDRESS,
+): DuelResult {
   const tier = MOCK_TIERS.find((t) => t.id === tierId) ?? MOCK_TIERS[0];
 
-  if (gameId === 0) {
-    // Coin Flip — derive outcome from resolver so mock stays consistent with animation.
-    const seed = BigInt(Date.now());
-    const resolved = coinFlipInterpret(seed, [MOCK_PLAYER_ADDRESS, MOCK_OPPONENT_ADDRESS]);
-    const outcome: 'win' | 'lose' =
-      resolved.winnerId === MOCK_PLAYER_ADDRESS ? 'win' : 'lose';
+  if (gameId === 0 && gameResult !== null) {
+    // Coin Flip — derive outcome from the shared GameResult (same seed as animation).
+    const outcome: 'win' | 'lose' = gameResult.winnerId === playerAddress ? 'win' : 'lose';
 
     return {
       outcome,
-      playerResult: outcome === 'win' ? resolved.winnerDisplay : resolved.loserDisplay,
-      opponentResult: outcome === 'win' ? resolved.loserDisplay : resolved.winnerDisplay,
+      playerResult: outcome === 'win' ? gameResult.winnerDisplay : gameResult.loserDisplay,
+      opponentResult: outcome === 'win' ? gameResult.loserDisplay : gameResult.winnerDisplay,
       prizeAmount: tier.prizePool,
       entryAmount: tier.amount,
       feeAmount: tier.fee,
@@ -53,8 +91,8 @@ export function generateMockResult(gameId: number, tierId: number): DuelResult {
     };
   }
 
-  // Fallback for unimplemented games
-  const outcome: 'win' | 'lose' = Math.random() > 0.5 ? 'win' : 'lose';
+  // Fallback for unimplemented games — use seed bit 0 for deterministic outcome.
+  const outcome: 'win' | 'lose' = seed % 2n === 0n ? 'win' : 'lose';
   const gameValues = MOCK_RESULTS_BY_GAME[gameId] ?? MOCK_RESULTS_BY_GAME[1];
   const playerResult = randomFrom(gameValues.playerValues);
   const opponentResult = randomFrom(gameValues.opponentValues);

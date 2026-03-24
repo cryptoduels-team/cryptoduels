@@ -1,3 +1,8 @@
+import { assertMockMode } from '@/shared/lib/env';
+
+// @security Mock data must never execute in production.
+assertMockMode('mock-transactions');
+
 export type TransactionType = 'deposit' | 'withdraw' | 'win' | 'loss';
 export type TransactionStatus = 'confirmed' | 'pending';
 

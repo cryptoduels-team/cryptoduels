@@ -102,26 +102,39 @@ src/games/
 ### Interfaz de un Plugin
 ```typescript
 interface GamePlugin {
-  id: number;              // Debe coincidir con gameType en el contrato
+  id: number;    // Debe coincidir con gameType en el contrato
   name: string;
   description: string;
-  icon: React.ComponentType;
-  rules: string;
+  icon: string;  // Nombre del icono Phosphor (variante Light)
   Animation: React.ComponentType<GameAnimationProps>;
-  interpretResult: (seed: bigint) => GameResult;
+
+  /**
+   * Deriva el resultado del duelo a partir del seed VRF on-chain y las dos
+   * direcciones de jugador.
+   *
+   * Diseño intencional: recibe `players` explícitamente (no `winner: 1|2`) porque:
+   *  1. El frontend ya tiene ambas direcciones del evento `DuelCreated`.
+   *  2. Devolver direcciones concretas elimina la ambigüedad de "quién es player1"
+   *     en el call site — el resolver es dueño del mapping.
+   *  3. Paridad con el contrato: el resolver on-chain opera sobre las mismas
+   *     direcciones emitidas en `DuelCreated`, garantizando output idéntico.
+   *
+   * @security El `seed` SIEMPRE debe obtenerse del evento `DuelResolved` on-chain.
+   * Nunca del WebSocket — ese canal es solo para notificación rápida.
+   */
+  interpretResult: (seed: bigint, players: [string, string]) => GameResult;
 }
 
 interface GameAnimationProps {
-  seed: bigint;
-  player1: string;     // address
-  player2: string;     // address
-  isPlayer1: boolean;  // ¿soy player1?
+  result: GameResult;
   onComplete: () => void;
 }
 
 interface GameResult {
-  winner: 1 | 2;
-  details: Record<string, unknown>;  // datos específicos del juego
+  winnerId: string;       // dirección Ethereum del ganador
+  loserId: string;        // dirección Ethereum del perdedor
+  winnerDisplay: string;  // p.ej. "HEADS" / "6" / "78"
+  loserDisplay: string;   // p.ej. "TAILS" / "3" / "42"
 }
 ```
 

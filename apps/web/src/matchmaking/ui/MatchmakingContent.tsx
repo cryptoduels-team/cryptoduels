@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
+import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
@@ -28,6 +29,7 @@ const GAME_ICONS: Record<number, Icon> = {
   2: ArrowsDownUp,
 };
 
+// Fallback address used only when the wallet is not yet connected (mock mode only).
 const FALLBACK_PLAYER_ADDRESS = '0x7a3F0000000000000000000000000000000000012';
 
 export function MatchmakingContent() {
@@ -35,11 +37,13 @@ export function MatchmakingContent() {
   const params = useSearchParams();
   const { address, balance } = useWallet();
 
-  const gameId = Number(params.get('game') ?? '0');
-  const tierId = Number(params.get('tier') ?? '0');
-  const game = getGameById(gameId);
-  const tier = getTierById(tierId);
-  const GameIcon = GAME_ICONS[gameId] ?? CoinVertical;
+  // Validate URL params — redirect to lobby on any invalid/missing value.
+  const gameId = validateGameId(params.get('game'));
+  const tierId = validateTierId(params.get('tier'));
+
+  const game = gameId !== null ? getGameById(gameId) : undefined;
+  const tier = tierId !== null ? getTierById(tierId) : undefined;
+  const GameIcon = gameId !== null ? (GAME_ICONS[gameId] ?? CoinVertical) : CoinVertical;
   const playerAddress = address ?? FALLBACK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<Phase>('searching');
@@ -53,6 +57,11 @@ export function MatchmakingContent() {
   // Phase transitions and navigation happen inside callbacks (event-driven),
   // avoiding effects that watch React state.
   useMountEffect(() => {
+    if (gameId === null || tierId === null) {
+      router.replace('/lobby');
+      return;
+    }
+
     // Tick elapsed time while searching
     elapsedTimerRef.current = setInterval(() => {
       setElapsedMs((ms) => ms + 1000);
@@ -84,6 +93,11 @@ export function MatchmakingContent() {
       if (countdownRef.current) clearInterval(countdownRef.current);
     };
   });
+
+  // Return null while redirect is in-flight (gameId/tierId null branch).
+  if (gameId === null || tierId === null) {
+    return null;
+  }
 
   function handleCancel() {
     router.push('/lobby');

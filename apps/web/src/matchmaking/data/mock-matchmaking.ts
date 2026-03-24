@@ -1,5 +1,9 @@
+import { assertMockMode } from '@/shared/lib/env';
 import { MOCK_GAMES, MOCK_TIERS } from '@/lobby/data/mock-lobby';
 import type { MockGame, MockTier } from '@/lobby/data/mock-lobby';
+
+// @security Mock data must never execute in production.
+assertMockMode('mock-matchmaking');
 
 export const SEARCH_DURATION_MS = 5000;
 export const COUNTDOWN_SECONDS = 3;

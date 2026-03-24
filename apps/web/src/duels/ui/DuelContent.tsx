@@ -6,13 +6,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
+import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { getGameById, getTierById } from '@/matchmaking/data/mock-matchmaking';
+import { getTierById } from '@/matchmaking/data/mock-matchmaking';
 import {
   RESOLVE_DURATION_MS,
   MOCK_OPPONENT_ADDRESS,
-  generateMockResult,
+  generateMockSeed,
+  generateMockResultFromSeed,
 } from '@/duels/data/mock-duel';
 import { getGame } from '@/games/registry';
 import { DuelNav } from '@/duels/ui/DuelNav';
@@ -28,6 +30,7 @@ const GAME_ICONS: Record<number, Icon> = {
   2: ArrowsDownUp,
 };
 
+// Fallback address used only when the wallet is not yet connected (mock mode only).
 const FALLBACK_PLAYER_ADDRESS = '0x7a3F0000000000000000000000000000000000012';
 
 const phaseVariants = {
@@ -41,31 +44,49 @@ export function DuelContent() {
   const params = useSearchParams();
   const { address, balance } = useWallet();
 
-  const gameId = Number(params.get('game') ?? '0');
-  const tierId = Number(params.get('tier') ?? '1');
-  const game = getGameById(gameId);
-  const tier = getTierById(tierId);
-  const GameIcon = GAME_ICONS[gameId] ?? CoinVertical;
+  // Validate URL params — redirect to lobby on any invalid/missing value.
+  const gameId = validateGameId(params.get('game'));
+  const tierId = validateTierId(params.get('tier'));
+
+  const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
+  const tier = tierId !== null ? getTierById(tierId) : undefined;
+  const GameIcon = gameId !== null ? (GAME_ICONS[gameId] ?? CoinVertical) : CoinVertical;
   const playerAddress = address ?? FALLBACK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<DuelPhase>('resolving');
   const [result, setResult] = useState<DuelResult | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
 
-  const gamePlugin = getGame(gameId);
-
-  // Sync with external system (mock VRF): resolve after delay, then play animation.
+  // Redirect to lobby if params are invalid. Runs on mount before any timer fires.
   useMountEffect(() => {
+    if (gameId === null || tierId === null) {
+      router.replace('/lobby');
+      return;
+    }
+
+    // @security In production, replace this entire block with an on-chain event listener
+    // for `DuelResolved`. The seed MUST come from the blockchain — never client-generated.
+    // generateMockSeed() is a development-only stub.
     const timer = setTimeout(() => {
-      const mockResult = generateMockResult(gameId, tierId);
+      // Generate ONE seed used for BOTH the game result and the animation.
+      // This prevents result/animation divergence that existed when each generated its own seed.
+      const mockSeed = generateMockSeed();
+
+      const resolved = gamePlugin
+        ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS])
+        : null;
+
+      const mockResult = generateMockResultFromSeed(
+        mockSeed,
+        resolved,
+        gameId,
+        tierId,
+        playerAddress,
+      );
+
       setResult(mockResult);
 
-      if (gamePlugin) {
-        const seed = BigInt(Date.now());
-        const resolved = gamePlugin.interpretResult(seed, [
-          playerAddress,
-          MOCK_OPPONENT_ADDRESS,
-        ]);
+      if (resolved !== null) {
         setGameResult(resolved);
         setPhase('animating');
       } else {
@@ -81,7 +102,13 @@ export function DuelContent() {
   }
 
   function handlePlayAgain() {
+    if (gameId === null || tierId === null) return;
     router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
+  }
+
+  // Return null while redirect is in-flight (gameId/tierId null branch).
+  if (gameId === null || tierId === null) {
+    return null;
   }
 
   const isWin = result?.outcome === 'win';
@@ -119,7 +146,7 @@ export function DuelContent() {
       {/* Context pill */}
       <div className="relative z-10 mt-8">
         <DuelContextPill
-          gameName={game?.name ?? 'Coin Flip'}
+          gameName={gamePlugin?.name ?? 'Coin Flip'}
           GameIcon={GameIcon}
           phase={phase}
           outcome={result?.outcome}

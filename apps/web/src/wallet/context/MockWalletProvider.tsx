@@ -1,6 +1,10 @@
 'use client';
 
+import { assertMockMode } from '@/shared/lib/env';
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+
+// @security Mock wallet provider must never execute in production.
+assertMockMode('MockWalletProvider');
 import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
 import type { Transaction } from '@/wallet/data/mock-transactions';
 
