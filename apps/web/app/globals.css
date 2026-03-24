@@ -49,8 +49,10 @@
 }
 
 /* ===== Reduce motion: OS preference + data attribute override ===== */
+/* Game animations (data-game-animation) are EXCLUDED — they are core gameplay, not decorative.
+   Only data-reduce-motion="true" on <html> disables game animations (explicit user opt-out). */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not([data-game-animation] *):not([data-game-animation]),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
@@ -60,7 +62,7 @@
   }
 }
 
-/* Programmatic override via data attribute */
+/* Programmatic override — affects ALL animations including games (explicit user choice) */
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,
 [data-reduce-motion="true"] *::after {
