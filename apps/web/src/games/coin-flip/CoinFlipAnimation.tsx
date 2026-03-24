@@ -146,29 +146,33 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
           )}
         </AnimatePresence>
 
-        {/* Coin with will-change only during active animation */}
-        <motion.div
-          id="coin-flip-body"
-          style={{
-            willChange: showFeedback ? 'auto' : 'transform',
-          }}
-          animate={
-            showFeedback
-              ? { scale: 1.12 }
-              : { scale: 1 }
-          }
-          transition={
-            showFeedback
-              ? { type: 'spring', stiffness: 300, damping: 15, mass: 0.8 }
-              : { type: 'spring', stiffness: 200, damping: 20 }
-          }
-        >
-          <CoinVisual
-            rotateY={0}
-            glowColor={showFeedback ? winnerGlow : undefined}
-            size={160}
-          />
-        </motion.div>
+        {/* Perspective wrapper — required so Framer Motion rotateY renders in 3D */}
+        <div style={{ perspective: 800 }}>
+          {/* Coin with will-change only during active animation */}
+          <motion.div
+            id="coin-flip-body"
+            style={{
+              willChange: showFeedback ? 'auto' : 'transform',
+              transformStyle: 'preserve-3d',
+            }}
+            animate={
+              showFeedback
+                ? { scale: 1.12 }
+                : { scale: 1 }
+            }
+            transition={
+              showFeedback
+                ? { type: 'spring', stiffness: 300, damping: 15, mass: 0.8 }
+                : { type: 'spring', stiffness: 200, damping: 20 }
+            }
+          >
+            <CoinVisual
+              rotateY={0}
+              glowColor={showFeedback ? winnerGlow : undefined}
+              size={160}
+            />
+          </motion.div>
+        </div>
       </div>
 
       {/* Status text */}

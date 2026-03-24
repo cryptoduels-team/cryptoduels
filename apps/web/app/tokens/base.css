@@ -159,6 +159,12 @@
   --coin-shadow: rgba(0, 0, 0, 0.3);
   --coin-heads-glow: rgba(16, 185, 129, 0.55);
   --coin-tails-glow: rgba(59, 130, 246, 0.55);
+  --coin-face-text: rgba(255, 255, 255, 0.9);
+  --coin-face-subtext: rgba(255, 255, 255, 0.55);
+  --coin-inset-highlight: rgba(255, 255, 255, 0.25);
+  --coin-inset-highlight-subtle: rgba(255, 255, 255, 0.2);
+  --coin-inset-shadow: rgba(0, 0, 0, 0.3);
+  --coin-text-shadow: rgba(0, 0, 0, 0.4);
 
   /* Shadows (tinted, never pure black) */
   --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
