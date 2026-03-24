@@ -1,11 +1,12 @@
 import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
 import { Coin, DiceFive, TrendUp, ArrowSquareOut, Question } from '@phosphor-icons/react/dist/ssr';
+import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import type { DuelRecord, GameId } from '@/history/data/types';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
-const GAME_ICON_MAP: Record<GameId, React.ElementType> = {
+const GAME_ICON_MAP: Record<GameId, Icon> = {
   'coin-flip': Coin,
   'dice-roll': DiceFive,
   'higher-lower': TrendUp,
@@ -19,8 +20,7 @@ const GAME_ICON_COLOR: Record<GameId, string> = {
 
 const col = createColumnHelper<DuelRecord>();
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const duelColumns: ColumnDef<DuelRecord, any>[] = [
+export const duelColumns: ColumnDef<DuelRecord, unknown>[] = [
   col.display({
     id: 'game',
     header: 'Juego',

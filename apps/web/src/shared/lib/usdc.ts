@@ -33,6 +33,7 @@ export function isPositiveUSDC(amount: string): boolean {
 
 /** Format a USDC string to 2 decimal places for display. */
 export function formatUSDCDisplay(amount: string): string {
-  const [whole = '0', frac = ''] = amount.split('.');
+  const safe = sanitizeUSDCString(amount);
+  const [whole = '0', frac = ''] = safe.split('.');
   return `${whole}.${frac.padEnd(2, '0').slice(0, 2)}`;
 }

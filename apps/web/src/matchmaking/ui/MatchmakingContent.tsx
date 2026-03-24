@@ -154,7 +154,7 @@ export function MatchmakingContent() {
           gameName={game?.name ?? 'Coin Flip'}
           GameIcon={GameIcon}
           entryAmount={tier?.amount ?? '0.00'}
-          tierLabel={`Tier ${tierId + 1}`}
+          tierLabel={`Tier ${tierId}`}
         />
       </div>
 

@@ -153,7 +153,7 @@ export function DuelContent() {
           outcome={result?.outcome}
           entryAmount={tier?.amount ?? '0.00'}
           prizeAmount={result?.prizeAmount}
-          tierLabel={`Tier ${tierId + 1}`}
+          tierLabel={`Tier ${tierId}`}
         />
       </div>
 
