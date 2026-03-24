@@ -1,4 +1,4 @@
-import { X } from '@phosphor-icons/react';
+import { X } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import { formatElapsedTime, MOCK_QUEUE_COUNT } from '@/matchmaking/data/mock-matchmaking';
 

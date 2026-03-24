@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react';
+import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react/dist/ssr';
 import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
@@ -90,6 +90,7 @@ export function DuelContent() {
         setGameResult(resolved);
         setPhase('animating');
       } else {
+        console.warn('[DuelContent] No plugin registered for gameId:', gameId);
         setPhase('result');
       }
     }, RESOLVE_DURATION_MS);
@@ -150,7 +151,7 @@ export function DuelContent() {
           GameIcon={GameIcon}
           phase={phase}
           outcome={result?.outcome}
-          entryAmount={tier?.amount ?? '5.00'}
+          entryAmount={tier?.amount ?? '0.00'}
           prizeAmount={result?.prizeAmount}
           tierLabel={`Tier ${tierId + 1}`}
         />

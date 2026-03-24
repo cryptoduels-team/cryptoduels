@@ -58,34 +58,49 @@ export function TransactionList({ transactions, className }: TransactionListProp
         ) : (
           table.getRowModel().rows.map((row, index) => {
             const tx = row.original;
-            const explorerUrl = `${RONIN_EXPLORER_BASE}/${tx.txHash}`;
+            const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(tx.txHash ?? '');
+            const explorerUrl = isValidTxHash ? `${RONIN_EXPLORER_BASE}/${tx.txHash}` : undefined;
             const cells = row.getVisibleCells();
+            const rowContent = (
+              <>
+                {/* Type icon cell */}
+                {flexRender(cells[0].column.columnDef.cell, cells[0].getContext())}
+
+                {/* Description cell (flex-1) */}
+                <div className="min-w-0 flex-1">
+                  {flexRender(cells[1].column.columnDef.cell, cells[1].getContext())}
+                </div>
+
+                {/* Amount + status cell */}
+                {flexRender(cells[2].column.columnDef.cell, cells[2].getContext())}
+              </>
+            );
 
             return (
               <div key={row.id} role="listitem">
                 {index > 0 && <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />}
-                <a
-                  href={explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(
-                    'flex w-full items-center gap-3 px-5 py-4',
-                    'transition-colors hover:bg-foreground/[0.02]',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
-                  )}
-                  aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
-                >
-                  {/* Type icon cell */}
-                  {flexRender(cells[0].column.columnDef.cell, cells[0].getContext())}
-
-                  {/* Description cell (flex-1) */}
-                  <div className="min-w-0 flex-1">
-                    {flexRender(cells[1].column.columnDef.cell, cells[1].getContext())}
+                {explorerUrl ? (
+                  <a
+                    href={explorerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      'flex w-full items-center gap-3 px-5 py-4',
+                      'transition-colors hover:bg-foreground/[0.02]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                    )}
+                    aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
+                  >
+                    {rowContent}
+                  </a>
+                ) : (
+                  <div
+                    className="flex w-full items-center gap-3 px-5 py-4"
+                    aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
+                  >
+                    {rowContent}
                   </div>
-
-                  {/* Amount + status cell */}
-                  {flexRender(cells[2].column.columnDef.cell, cells[2].getContext())}
-                </a>
+                )}
               </div>
             );
           })

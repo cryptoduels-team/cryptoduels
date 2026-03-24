@@ -1,7 +1,7 @@
 'use client';
 
 import { assertMockMode } from '@/shared/lib/env';
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
 // @security Mock wallet provider must never execute in production.
 assertMockMode('MockWalletProvider');
@@ -34,27 +34,27 @@ export function MockWalletProvider({ children }: { children: ReactNode }) {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
 
-  const connect = useCallback(async () => {
+  async function connect() {
     setIsConnecting(true);
     await new Promise<void>((resolve) => setTimeout(resolve, 1500));
     setAddress(MOCK_ADDRESS);
     setIsConnected(true);
     setIsConnecting(false);
     setIsConnectModalOpen(false);
-  }, []);
+  }
 
-  const disconnect = useCallback(() => {
+  function disconnect() {
     setAddress(null);
     setIsConnected(false);
-  }, []);
+  }
 
-  const openConnectModal = useCallback(() => {
+  function openConnectModal() {
     setIsConnectModalOpen(true);
-  }, []);
+  }
 
-  const closeConnectModal = useCallback(() => {
+  function closeConnectModal() {
     setIsConnectModalOpen(false);
-  }, []);
+  }
 
   return (
     <WalletContext.Provider

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Circle, Clock } from '@phosphor-icons/react';
+import { Circle, Clock } from '@phosphor-icons/react/dist/ssr';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';

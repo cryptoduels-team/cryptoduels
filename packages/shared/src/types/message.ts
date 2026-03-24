@@ -3,7 +3,11 @@ import type { GameType } from './duel';
 // Client → Server
 export type ClientMessage =
   | { readonly type: 'auth:siwe'; readonly payload: { message: string; signature: string } }
-  | { readonly type: 'queue:join'; readonly payload: { gameType: GameType; tier: number } }
+  | {
+      readonly type: 'queue:join';
+      /** tier must be a valid tier ID (1–6) */
+      readonly payload: { gameType: GameType; tier: number };
+    }
   | { readonly type: 'queue:leave' }
   | { readonly type: 'ping' };
 
@@ -19,16 +23,30 @@ export type ServerMessage =
   | {
       readonly type: 'match:found';
       readonly payload: {
-        duelId: bigint;
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        duelId: string;
         opponent: `0x${string}`;
         gameType: GameType;
-        entryAmount: bigint;
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        entryAmount: string;
       };
     }
-  | { readonly type: 'duel:resolving'; readonly payload: { duelId: bigint } }
+  | {
+      readonly type: 'duel:resolving';
+      readonly payload: {
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        duelId: string;
+      };
+    }
   | {
       readonly type: 'duel:resolved';
-      readonly payload: { duelId: bigint; seed: bigint; winner: `0x${string}` };
+      readonly payload: {
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        duelId: string;
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        seed: string;
+        winner: `0x${string}`;
+      };
     }
   | { readonly type: 'error'; readonly payload: { code: string; message: string } }
   | { readonly type: 'pong' };

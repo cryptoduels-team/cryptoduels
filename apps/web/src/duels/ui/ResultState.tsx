@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowsClockwise, ArrowSquareOut, ArrowLeft } from '@phosphor-icons/react';
+import { ArrowsClockwise, ArrowSquareOut, ArrowLeft } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 import type { DuelResult } from '@/duels/types';

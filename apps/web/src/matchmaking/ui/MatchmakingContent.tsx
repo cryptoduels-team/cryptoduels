@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react';
+import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react/dist/ssr';
 import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
@@ -74,17 +74,22 @@ export function MatchmakingContent() {
 
       setPhase('found');
 
-      // Start countdown directly in the phase callback — no effect watching phase
+      // Start countdown directly in the phase callback — no effect watching phase.
+      // Assign to ref synchronously before any tick fires so the cleanup below
+      // always has a valid handle even if the component unmounts between the
+      // setTimeout callback and the first interval tick.
       let count = COUNTDOWN_SECONDS;
-      countdownRef.current = setInterval(() => {
+      const interval = setInterval(() => {
         count -= 1;
         setCountdown(count);
         if (count <= 0) {
-          clearInterval(countdownRef.current!);
+          clearInterval(interval);
+          countdownRef.current = null;
           // Navigate OUTSIDE of setState updater to avoid "setState during render"
           router.push(`/duel?game=${gameId}&tier=${tierId}`);
         }
       }, 1000);
+      countdownRef.current = interval;
     }, SEARCH_DURATION_MS);
 
     return () => {
@@ -148,7 +153,7 @@ export function MatchmakingContent() {
         <ContextPill
           gameName={game?.name ?? 'Coin Flip'}
           GameIcon={GameIcon}
-          entryAmount={tier?.amount ?? '1.00'}
+          entryAmount={tier?.amount ?? '0.00'}
           tierLabel={`Tier ${tierId + 1}`}
         />
       </div>

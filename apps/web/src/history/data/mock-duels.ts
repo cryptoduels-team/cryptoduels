@@ -1,4 +1,8 @@
+import { assertMockMode } from '@/shared/lib/env';
 import type { DuelRecord, HistoryStats } from './types';
+
+// @security Mock data must never execute in production.
+assertMockMode('mock-duels');
 
 export const MOCK_DUELS: DuelRecord[] = [
   {
@@ -159,7 +163,7 @@ export const MOCK_DUELS: DuelRecord[] = [
     id: 'd-015',
     gameId: 'dice-roll',
     gameName: 'Dice Roll',
-    opponent: '0x9gH0i1J2k3L4m5N6o7P8q9R0s1T2u3V4w5X6y7Z8',
+    opponent: '0x9a00b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8',
     opponentShort: '0x9gH0...y7Z8',
     result: 'won',
     amount: '96.00',

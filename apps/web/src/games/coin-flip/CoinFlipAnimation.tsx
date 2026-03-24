@@ -42,12 +42,15 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       const faceAngle = isHeads ? 0 : 180;
       setRotateY(faceAngle);
       setPhase('reveal');
-      const t1 = setTimeout(() => {
+      let skipT2: ReturnType<typeof setTimeout> | null = null;
+      const skipT1 = setTimeout(() => {
         setPhase('feedback');
-        const t2 = setTimeout(onComplete, 500);
-        return () => clearTimeout(t2);
+        skipT2 = setTimeout(onComplete, 500);
       }, 300);
-      return () => clearTimeout(t1);
+      return () => {
+        clearTimeout(skipT1);
+        if (skipT2 !== null) clearTimeout(skipT2);
+      };
     }
 
     const timers: ReturnType<typeof setTimeout>[] = [];

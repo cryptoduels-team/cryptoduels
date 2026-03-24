@@ -90,6 +90,9 @@ export function generateMockResultFromSeed(
 
   // Fallback for unimplemented games — use seed bit 0 for deterministic outcome.
   const outcome: 'win' | 'lose' = seed % 2n === 0n ? 'win' : 'lose';
+  if (!(gameId in MOCK_RESULTS_BY_GAME)) {
+    console.warn('[mock-duel] No result pool for gameId', gameId, '— using fallback');
+  }
   const gameValues = MOCK_RESULTS_BY_GAME[gameId] ?? MOCK_RESULTS_BY_GAME[1];
   const playerResult = randomFrom(gameValues.playerValues);
   const opponentResult = randomFrom(gameValues.opponentValues);

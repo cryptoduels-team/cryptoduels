@@ -1,4 +1,5 @@
-import { CoinVertical, DiceFive, ArrowsDownUp, ArrowRight, type Icon } from '@phosphor-icons/react';
+import { CoinVertical, DiceFive, ArrowsDownUp, ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import type { MockGame } from '@/lobby/data/mock-lobby';
 

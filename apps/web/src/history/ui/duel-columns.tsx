@@ -1,5 +1,5 @@
-import { createColumnHelper } from '@tanstack/react-table';
-import { Coin, DiceFive, TrendUp, ArrowSquareOut } from '@phosphor-icons/react/dist/ssr';
+import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
+import { Coin, DiceFive, TrendUp, ArrowSquareOut, Question } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import type { DuelRecord, GameId } from '@/history/data/types';
 
@@ -19,7 +19,8 @@ const GAME_ICON_COLOR: Record<GameId, string> = {
 
 const col = createColumnHelper<DuelRecord>();
 
-export const duelColumns = [
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const duelColumns: ColumnDef<DuelRecord, any>[] = [
   col.display({
     id: 'game',
     header: 'Juego',
@@ -27,6 +28,15 @@ export const duelColumns = [
       const { gameId, gameName } = row.original;
       const GameIcon = GAME_ICON_MAP[gameId];
       const iconColor = GAME_ICON_COLOR[gameId];
+      if (!GameIcon) {
+        console.warn('[duel-columns] Unknown gameId, rendering fallback icon:', gameId);
+        return (
+          <div className="flex items-center gap-2">
+            <Question size={16} weight="light" className="text-text-dimmed" aria-hidden="true" />
+            <span className="font-body text-[13px] font-medium text-foreground/90">{gameName}</span>
+          </div>
+        );
+      }
       return (
         <div className="flex items-center gap-2">
           <GameIcon size={16} weight="light" className={iconColor} aria-hidden="true" />
@@ -97,6 +107,8 @@ export const duelColumns = [
     header: 'Verificar',
     cell: ({ row }) => {
       const { txHash, gameName, relativeTime } = row.original;
+      const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(txHash ?? '');
+      if (!isValidTxHash) return null;
       const explorerUrl = `${RONIN_EXPLORER_BASE}/${txHash}`;
       return (
         <a

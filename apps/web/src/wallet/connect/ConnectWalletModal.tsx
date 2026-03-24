@@ -1,6 +1,7 @@
 'use client';
 
-import { ShieldCheck, Key, Link as LinkIcon, Question, X } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { ShieldCheck, Key, Link as LinkIcon, Question, X } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import {
@@ -26,9 +27,17 @@ export function ConnectWalletModal({
   onConnect,
   isConnecting,
 }: ConnectWalletModalProps) {
+  const [connectError, setConnectError] = useState<string | null>(null);
+
   async function handleWalletClick() {
-    await onConnect();
-    onOpenChange(false);
+    setConnectError(null);
+    try {
+      await onConnect();
+      onOpenChange(false);
+    } catch (err) {
+      console.error('[ConnectWalletModal] Connection failed:', err);
+      setConnectError('No se pudo conectar la wallet. Por favor intenta de nuevo.');
+    }
   }
 
   if (!open) return null;
@@ -152,6 +161,13 @@ export function ConnectWalletModal({
                   disabled={isConnecting}
                 />
               </div>
+
+              {/* Connection error */}
+              {connectError && (
+                <p role="alert" className="text-center font-body text-[13px] text-red-400">
+                  {connectError}
+                </p>
+              )}
 
               {/* Divider */}
               <div className="h-px bg-[var(--border-subtle)]" aria-hidden="true" />

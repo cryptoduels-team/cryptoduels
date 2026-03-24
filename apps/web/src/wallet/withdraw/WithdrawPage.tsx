@@ -9,10 +9,7 @@ import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/mock-transactions';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { cn } from '@/shared/lib/cn';
 import { isPositiveUSDC, compareUSDC, formatUSDCDisplay } from '@/shared/lib/usdc';
-
-function truncateAddress(address: string): string {
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
-}
+import { truncateAddress } from '@/shared/lib/format';
 
 export function WithdrawPage() {
   const { balance, address } = useWallet();

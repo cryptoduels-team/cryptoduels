@@ -1,15 +1,17 @@
-export const enum DuelStatus {
-  PENDING = 0,
-  ACTIVE = 1,
-  RESOLVED = 2,
-  CANCELLED = 3,
-}
+export const DuelStatus = {
+  PENDING: 0,
+  ACTIVE: 1,
+  RESOLVED: 2,
+  CANCELLED: 3,
+} as const;
+export type DuelStatus = (typeof DuelStatus)[keyof typeof DuelStatus];
 
-export const enum GameType {
-  COIN_FLIP = 0,
-  DICE = 1,
-  HIGHER_LOWER = 2,
-}
+export const GameType = {
+  COIN_FLIP: 0,
+  DICE: 1,
+  HIGHER_LOWER: 2,
+} as const;
+export type GameType = (typeof GameType)[keyof typeof GameType];
 
 export interface Duel {
   readonly id: bigint;
