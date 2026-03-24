@@ -4,24 +4,19 @@ import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HeroSection() {
   return (
-    <section
-      className="relative overflow-hidden pt-24 pb-32"
-      aria-labelledby="hero-heading"
-    >
+    <section className="relative overflow-hidden pt-24 pb-32" aria-labelledby="hero-heading">
       {/* Background glows */}
       <div
         className="pointer-events-none absolute right-[10%] top-[-100px] h-[800px] w-[800px] rounded-full"
         style={{
-          background:
-            'radial-gradient(circle, var(--accent-glow-medium) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, var(--accent-glow-medium) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
       <div
         className="pointer-events-none absolute left-[-150px] top-[200px] h-[500px] w-[500px] rounded-full"
         style={{
-          background:
-            'radial-gradient(circle, var(--accent-glow-soft) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, var(--accent-glow-soft) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
@@ -45,8 +40,8 @@ export function HeroSection() {
             </div>
 
             <p className="hero-subheadline max-w-[520px] text-lg leading-relaxed text-text-secondary">
-              Duelos P2P con resultados verificados por VRF. Sin ventaja de la casa.
-              Conecta, deposita y reta a oponentes en segundos.
+              Duelos P2P con resultados verificados por VRF. Sin ventaja de la casa. Conecta,
+              deposita y reta a oponentes en segundos.
             </p>
 
             {/* CTA row */}
@@ -85,17 +80,31 @@ export function HeroSection() {
             {/* Trust badges */}
             <div className="hero-trust flex flex-wrap items-center gap-5">
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <ShieldCheck size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <ShieldCheck
+                  size={14}
+                  weight="light"
+                  className="text-text-dimmed"
+                  aria-hidden="true"
+                />
                 VRF Verificado
               </span>
-              <span className="text-xs text-text-dimmed" aria-hidden="true">·</span>
+              <span className="text-xs text-text-dimmed" aria-hidden="true">
+                ·
+              </span>
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
                 <Lock size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 Aprobación exacta
               </span>
-              <span className="text-xs text-text-dimmed" aria-hidden="true">·</span>
+              <span className="text-xs text-text-dimmed" aria-hidden="true">
+                ·
+              </span>
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <Lightning size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <Lightning
+                  size={14}
+                  weight="light"
+                  className="text-text-dimmed"
+                  aria-hidden="true"
+                />
                 Liquidación instantánea
               </span>
             </div>
@@ -123,7 +132,9 @@ export function HeroSection() {
               <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
                 <div className="h-14 w-14 rounded-full border-2 border-accent/30 bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x4f2a…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
+                <span className="font-display text-[15px] font-semibold text-foreground">
+                  5.00 USDC
+                </span>
               </div>
 
               {/* VS circle */}
@@ -135,7 +146,9 @@ export function HeroSection() {
               <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
                 <div className="h-14 w-14 rounded-full border-2 border-border-bright bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x8b1c…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground">5.00 USDC</span>
+                <span className="font-display text-[15px] font-semibold text-foreground">
+                  5.00 USDC
+                </span>
               </div>
             </div>
 

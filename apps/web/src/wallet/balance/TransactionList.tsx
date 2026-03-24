@@ -2,11 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
-} from '@tanstack/react-table';
+import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { cn } from '@/shared/lib/cn';
 import { transactionColumns } from '@/wallet/balance/transaction-columns';
 import type { Transaction } from '@/wallet/data/mock-transactions';
@@ -21,12 +17,8 @@ interface TransactionListProps {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-12">
-      <span className="font-body text-[14px] text-text-muted">
-        Sin transacciones aún
-      </span>
-      <span className="font-body text-[12px] text-text-dimmed">
-        Tu historial aparecerá aquí
-      </span>
+      <span className="font-body text-[14px] text-text-muted">Sin transacciones aún</span>
+      <span className="font-body text-[12px] text-text-dimmed">Tu historial aparecerá aquí</span>
     </div>
   );
 }
@@ -71,9 +63,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
 
             return (
               <div key={row.id} role="listitem">
-                {index > 0 && (
-                  <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />
-                )}
+                {index > 0 && <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />}
                 <a
                   href={explorerUrl}
                   target="_blank"

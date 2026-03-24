@@ -23,7 +23,12 @@ interface CoinVisualProps {
   className?: string;
 }
 
-export function CoinVisual({ rotateY, size = 160, transition = 'none', className }: CoinVisualProps) {
+export function CoinVisual({
+  rotateY,
+  size = 160,
+  transition = 'none',
+  className,
+}: CoinVisualProps) {
   const edgeWidth = Math.round(size * 0.075);
 
   return (

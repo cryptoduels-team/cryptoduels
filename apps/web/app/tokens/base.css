@@ -35,7 +35,7 @@
   /* Accent decorative (glows, borders at opacity) */
   --accent-border-subtle: rgba(16, 185, 129, 0.19);
   --accent-bg-subtle: rgba(16, 185, 129, 0.08);
-  --accent-glow-strong: rgba(16, 185, 129, 0.10);
+  --accent-glow-strong: rgba(16, 185, 129, 0.1);
   --accent-glow-medium: rgba(16, 185, 129, 0.08);
   --accent-glow-soft: rgba(16, 185, 129, 0.05);
   --accent-glow-shadow: 0 0 24px rgba(16, 185, 129, 0.15);
@@ -66,7 +66,11 @@
 
   /* Modal */
   --modal-overlay: rgba(0, 0, 0, 0.8);
-  --modal-glow: radial-gradient(ellipse 500px 400px at center, rgba(16, 185, 129, 0.08) 0%, transparent 100%);
+  --modal-glow: radial-gradient(
+    ellipse 500px 400px at center,
+    rgba(16, 185, 129, 0.08) 0%,
+    transparent 100%
+  );
   --modal-outer: #131316;
   --modal-inner: #18181b;
 
@@ -170,7 +174,7 @@
   --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.3);
   --shadow-md: 0 4px 12px rgba(10, 10, 10, 0.4);
   --shadow-lg: 0 8px 24px rgba(10, 10, 10, 0.5);
-  --shadow-glow-accent: 0 0 24px rgba(16, 185, 129, 0.40);
+  --shadow-glow-accent: 0 0 24px rgba(16, 185, 129, 0.4);
   --shadow-glow-danger: 0 0 20px rgba(244, 63, 94, 0.15);
   --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 

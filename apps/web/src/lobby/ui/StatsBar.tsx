@@ -14,16 +14,10 @@ export function StatsBar({ stats }: StatsBarProps) {
     >
       {/* Record */}
       <div className="flex items-center gap-1.5">
-        <span className="font-display text-[12px] font-normal text-text-dimmed">
-          Tu récord:
-        </span>
-        <span className="font-mono text-[12px] font-semibold text-accent">
-          {stats.wins}V
-        </span>
+        <span className="font-display text-[12px] font-normal text-text-dimmed">Tu récord:</span>
+        <span className="font-mono text-[12px] font-semibold text-accent">{stats.wins}V</span>
         <span className="font-mono text-[12px] font-normal text-text-dimmed">–</span>
-        <span className="font-mono text-[12px] font-semibold text-danger">
-          {stats.losses}D
-        </span>
+        <span className="font-mono text-[12px] font-semibold text-danger">{stats.losses}D</span>
       </div>
 
       {/* Separator */}
@@ -31,9 +25,7 @@ export function StatsBar({ stats }: StatsBarProps) {
 
       {/* Earnings */}
       <div className="flex items-center gap-1.5">
-        <span className="font-display text-[12px] font-normal text-text-dimmed">
-          Total ganado:
-        </span>
+        <span className="font-display text-[12px] font-normal text-text-dimmed">Total ganado:</span>
         <USDCAmount amount={stats.earnings} size="sm" variant="neutral" />
       </div>
 

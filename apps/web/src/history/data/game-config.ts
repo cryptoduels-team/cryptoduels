@@ -2,8 +2,8 @@ import type { GameId } from './types';
 
 export interface GameConfig {
   name: string;
-  iconName: string;   // Phosphor icon name
-  iconColor: string;  // Tailwind text color using CSS token
+  iconName: string; // Phosphor icon name
+  iconColor: string; // Tailwind text color using CSS token
 }
 
 export const GAME_CONFIG: Record<GameId, GameConfig> = {

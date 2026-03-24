@@ -12,11 +12,6 @@
     "declarationMap": true,
     "sourceMap": true
   },
-  "include": [
-    "hardhat.config.ts",
-    "deploy/**/*.ts",
-    "test/**/*.ts",
-    "scripts/**/*.ts"
-  ],
+  "include": ["hardhat.config.ts", "deploy/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"],
   "exclude": ["node_modules", "artifacts", "cache"]
 }

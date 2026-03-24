@@ -10,21 +10,11 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
   return (
     <div className="flex w-full flex-col items-center gap-8">
       {/* Heading */}
-      <h1 className="font-display text-[36px] font-bold text-foreground">
-        Resolviendo...
-      </h1>
+      <h1 className="font-display text-[36px] font-bold text-foreground">Resolviendo...</h1>
 
       {/* Cards row */}
-      <div
-        className="flex items-center gap-8"
-        aria-label="Jugadores enfrentados"
-      >
-        <DuelPlayerCard
-          variant="resolving"
-          address={playerAddress}
-          label="Tú"
-          isYou={true}
-        />
+      <div className="flex items-center gap-8" aria-label="Jugadores enfrentados">
+        <DuelPlayerCard variant="resolving" address={playerAddress} label="Tú" isYou={true} />
 
         {/* VS */}
         <span

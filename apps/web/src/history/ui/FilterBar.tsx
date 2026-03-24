@@ -24,11 +24,7 @@ interface FilterBarProps {
 
 export function FilterBar({ activeFilter, onFilterChange }: FilterBarProps) {
   return (
-    <div
-      className="flex flex-wrap items-center gap-2"
-      role="group"
-      aria-label="Filtrar duelos"
-    >
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar duelos">
       {FILTER_OPTIONS.map((option) => {
         const isActive = activeFilter === option.id;
         return (

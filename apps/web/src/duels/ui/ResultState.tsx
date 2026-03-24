@@ -38,10 +38,7 @@ export function ResultState({
       </h1>
 
       {/* Cards row */}
-      <div
-        className="flex items-center gap-8"
-        aria-label="Resultado del duelo"
-      >
+      <div className="flex items-center gap-8" aria-label="Resultado del duelo">
         <DuelPlayerCard
           variant={playerCardVariant}
           address={playerAddress}
@@ -78,9 +75,7 @@ export function ResultState({
               +{result.prizeAmount} USDC
             </p>
             <p className="font-body text-[14px] text-text-muted">Añadido a tu balance</p>
-            <p className="font-body text-[12px] text-text-dimmed">
-              Fee: {result.feeAmount} USDC
-            </p>
+            <p className="font-body text-[12px] text-text-dimmed">Fee: {result.feeAmount} USDC</p>
           </>
         ) : (
           <>

@@ -35,9 +35,7 @@ export function DuelContextPill({
       {/* Game section */}
       <div className="flex items-center gap-2">
         <GameIcon size={16} weight="light" className="text-accent" aria-hidden="true" />
-        <span className="font-display text-[13px] font-medium text-text-secondary">
-          {gameName}
-        </span>
+        <span className="font-display text-[13px] font-medium text-text-secondary">{gameName}</span>
       </div>
 
       {/* Dot separator */}

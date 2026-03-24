@@ -35,9 +35,7 @@ const withSerwistConfig = withSerwist({
 
 const withAnalyzer = withBundleAnalyzer({ enabled: process.env.ANALYZE === 'true' });
 
-const configWithAnalyzer = process.env.ANALYZE === 'true'
-  ? withAnalyzer(nextConfig)
-  : nextConfig;
+const configWithAnalyzer = process.env.ANALYZE === 'true' ? withAnalyzer(nextConfig) : nextConfig;
 
 export default withSentryConfig(withSerwistConfig(configWithAnalyzer), {
   // Suppress source map upload until DSN is configured in CI

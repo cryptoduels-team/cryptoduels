@@ -34,16 +34,11 @@ export function AmountInput({
       {(label || sublabel) && (
         <div className="flex items-center justify-between">
           {label && (
-            <label
-              htmlFor={id}
-              className="font-body text-[13px] font-medium text-text-secondary"
-            >
+            <label htmlFor={id} className="font-body text-[13px] font-medium text-text-secondary">
               {label}
             </label>
           )}
-          {sublabel && (
-            <span className="font-body text-[12px] text-text-dimmed">{sublabel}</span>
-          )}
+          {sublabel && <span className="font-body text-[12px] text-text-dimmed">{sublabel}</span>}
         </div>
       )}
 

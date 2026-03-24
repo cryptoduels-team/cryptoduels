@@ -9,7 +9,11 @@ interface TierGridProps {
 
 export function TierGrid({ tiers, selectedTierId, onSelectTier }: TierGridProps) {
   return (
-    <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Selecciona tu tarifa de entrada">
+    <div
+      className="grid grid-cols-2 gap-2.5"
+      role="group"
+      aria-label="Selecciona tu tarifa de entrada"
+    >
       {tiers.map((tier) => (
         <TierCard
           key={tier.id}

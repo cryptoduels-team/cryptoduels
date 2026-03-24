@@ -13,7 +13,11 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
       type="button"
       aria-pressed={isSelected}
       onClick={onClick}
-      style={isSelected ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' } : undefined}
+      style={
+        isSelected
+          ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' }
+          : undefined
+      }
       className={cn(
         'w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
@@ -27,9 +31,7 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
         <span className="font-mono text-[22px] font-bold leading-none text-foreground">
           {tier.amount}
         </span>
-        <span className="font-mono text-[11px] font-medium leading-[1.6] text-usdc">
-          USDC
-        </span>
+        <span className="font-mono text-[11px] font-medium leading-[1.6] text-usdc">USDC</span>
       </div>
 
       {/* Prize pool */}

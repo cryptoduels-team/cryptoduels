@@ -20,8 +20,7 @@ export function WithdrawPage() {
 
   const availableBalance = balance;
   const hasAmount = amount !== '' && isPositiveUSDC(amount);
-  const exceedsBalance =
-    hasAmount && compareUSDC(amount, availableBalance) > 0;
+  const exceedsBalance = hasAmount && compareUSDC(amount, availableBalance) > 0;
 
   function handleMax() {
     setAmount(availableBalance);
@@ -71,9 +70,7 @@ export function WithdrawPage() {
                   <span className="font-mono text-[26px] font-bold leading-none text-foreground">
                     {availableBalance}
                   </span>
-                  <span className="font-mono text-[14px] font-semibold text-usdc">
-                    USDC
-                  </span>
+                  <span className="font-mono text-[14px] font-semibold text-usdc">USDC</span>
                 </div>
               </div>
               <button
@@ -92,10 +89,7 @@ export function WithdrawPage() {
               </button>
             </div>
 
-            <AmountInput
-              value={amount}
-              onChange={setAmount}
-            />
+            <AmountInput value={amount} onChange={setAmount} />
 
             <QuickAmountPills
               amounts={WITHDRAW_QUICK_AMOUNTS}
@@ -120,9 +114,7 @@ export function WithdrawPage() {
                     {address ? truncateAddress(address) : '0x0000...0000'}
                   </span>
                 </div>
-                <span className="font-body text-[11px] text-text-dimmed">
-                  Wallet conectada
-                </span>
+                <span className="font-body text-[11px] text-text-dimmed">Wallet conectada</span>
               </div>
             </div>
 
@@ -145,8 +137,8 @@ export function WithdrawPage() {
               {exceedsBalance
                 ? 'Saldo insuficiente'
                 : hasAmount
-                ? `Retirar ${formatUSDCDisplay(amount)} USDC`
-                : 'Retirar USDC'}
+                  ? `Retirar ${formatUSDCDisplay(amount)} USDC`
+                  : 'Retirar USDC'}
             </button>
 
             <div className="h-px bg-border-subtle" aria-hidden="true" />
@@ -154,19 +146,34 @@ export function WithdrawPage() {
             {/* Notes */}
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-1.5">
-                <ArrowsLeftRight size={12} weight="light" className="shrink-0 text-text-dimmed" aria-hidden="true" />
+                <ArrowsLeftRight
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
                 <span className="font-body text-[11px] text-text-dimmed">
                   Los retiros se procesan on-chain — una sola transacción
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <GasPump size={12} weight="light" className="shrink-0 text-text-dimmed" aria-hidden="true" />
+                <GasPump
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
                 <span className="font-body text-[11px] text-text-dimmed">
                   Gas pagado por tu wallet en RON
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Clock size={12} weight="light" className="shrink-0 text-text-dimmed" aria-hidden="true" />
+                <Clock
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
                 <span className="font-body text-[11px] text-text-dimmed">
                   Normalmente completa en ~6 segundos
                 </span>

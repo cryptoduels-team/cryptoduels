@@ -49,10 +49,7 @@ function mockTxHash(): string {
 export function generateMockSeed(): bigint {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
-  return bytes.reduce(
-    (acc, byte, i) => acc | (BigInt(byte) << BigInt(i * 8)),
-    0n,
-  );
+  return bytes.reduce((acc, byte, i) => acc | (BigInt(byte) << BigInt(i * 8)), 0n);
 }
 
 /**

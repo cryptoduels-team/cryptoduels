@@ -20,7 +20,12 @@ interface ConnectWalletModalProps {
   isConnecting: boolean;
 }
 
-export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting }: ConnectWalletModalProps) {
+export function ConnectWalletModal({
+  open,
+  onOpenChange,
+  onConnect,
+  isConnecting,
+}: ConnectWalletModalProps) {
   async function handleWalletClick() {
     await onConnect();
     onOpenChange(false);
@@ -96,7 +101,8 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                   <div
                     className="h-[22px] w-[22px] rounded-[6px]"
                     style={{
-                      background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
+                      background:
+                        'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -137,7 +143,9 @@ export function ConnectWalletModal({ open, onOpenChange, onConnect, isConnecting
                 <WalletOption
                   name="WalletConnect"
                   description="Escanear código QR"
-                  icon={<LinkIcon size={20} weight="light" color="var(--wallet-walletconnect-icon)" />}
+                  icon={
+                    <LinkIcon size={20} weight="light" color="var(--wallet-walletconnect-icon)" />
+                  }
                   iconBg="var(--wallet-walletconnect)"
                   muted
                   onClick={handleWalletClick}

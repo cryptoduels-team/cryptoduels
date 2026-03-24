@@ -13,7 +13,6 @@ export function WalletOverview() {
     <div className="min-h-[100dvh] bg-background px-4 pb-16 pt-8 sm:px-6 lg:px-[60px]">
       {/* Two-column layout */}
       <div className="mx-auto flex max-w-[1320px] flex-col gap-10 lg:flex-row lg:items-start lg:gap-[60px]">
-
         {/* Left column: balance + escrow + action buttons */}
         <div className="flex flex-col gap-6 lg:w-[756px] lg:shrink-0">
           <div className="flex flex-col gap-3">

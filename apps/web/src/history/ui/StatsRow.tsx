@@ -12,9 +12,7 @@ export function StatsRow({ stats }: StatsRowProps) {
       aria-label="Estadísticas de duelos"
     >
       {/* Total duels */}
-      <span className="font-bold text-foreground pr-4">
-        {stats.totalDuels} Duelos
-      </span>
+      <span className="font-bold text-foreground pr-4">{stats.totalDuels} Duelos</span>
 
       {/* Divider */}
       <span className="h-5 w-px bg-border-bright shrink-0" aria-hidden="true" />
@@ -30,9 +28,7 @@ export function StatsRow({ stats }: StatsRowProps) {
       <span className="h-5 w-px bg-border-bright shrink-0" aria-hidden="true" />
 
       {/* Win rate */}
-      <span className="font-semibold text-accent pl-4">
-        Win Rate: {stats.winRate}
-      </span>
+      <span className="font-semibold text-accent pl-4">Win Rate: {stats.winRate}</span>
     </div>
   );
 }

@@ -1,24 +1,38 @@
 {
-  "outputStyle": "cryptoduels",
-  "statusLine": {
-    "command": ".claude/statusline.sh",
-    "padding": 0,
-    "type": "command"
-  },
-  "enabledPlugins": {
-    "skill-creator@claude-plugins-official": true,
-    "claude-code-setup@claude-plugins-official": true
-  },
   "permissions": {
     "allow": [
-      "Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch",
-      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git branch:*)",
-      "Bash(git add:*)", "Bash(git checkout:*)", "Bash(git stash:*)", "Bash(git fetch:*)",
-      "Bash(npm:*)", "Bash(npx:*)", "Bash(turbo:*)",
-      "Bash(gh:*)", "Bash(ls:*)", "Bash(mkdir:*)", "Bash(cat:*)",
-      "Bash(wc:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(which:*)",
-      "Bash(echo:*)", "Bash(pwd:*)", "Bash(cp:*)", "Bash(mv:*)",
-      "Bash(hardhat:*)", "Bash(forge:*)",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git branch:*)",
+      "Bash(git add:*)",
+      "Bash(git checkout:*)",
+      "Bash(git stash:*)",
+      "Bash(git fetch:*)",
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(turbo:*)",
+      "Bash(gh:*)",
+      "Bash(ls:*)",
+      "Bash(mkdir:*)",
+      "Bash(cat:*)",
+      "Bash(wc:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(which:*)",
+      "Bash(echo:*)",
+      "Bash(pwd:*)",
+      "Bash(cp:*)",
+      "Bash(mv:*)",
+      "Bash(hardhat:*)",
+      "Bash(forge:*)",
       "mcp__plugin_engram_engram__mem_save",
       "mcp__plugin_engram_engram__mem_search",
       "mcp__plugin_engram_engram__mem_context",
@@ -34,15 +48,15 @@
       "mcp__plugin_engram_engram__mem_suggest_topic_key",
       "mcp__plugin_engram_engram__mem_capture_passive"
     ],
+    "deny": [
+      "Bash(rm -rf /:*)",
+      "Bash(sudo rm -rf:*)"
+    ],
     "ask": [
       "Bash(git commit:*)",
       "Bash(git push:*)",
       "Bash(git rebase:*)",
       "Bash(git reset --hard:*)"
-    ],
-    "deny": [
-      "Bash(rm -rf /:*)",
-      "Bash(sudo rm -rf:*)"
     ]
   },
   "hooks": {
@@ -99,6 +113,17 @@
         "hooks": [
           {
             "type": "command",
+            "command": "bash .claude/hooks/biome-format.sh",
+            "timeout": 15,
+            "statusMessage": "Formatting..."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
             "command": "bash .claude/hooks/typecheck-on-save.sh"
           }
         ]
@@ -131,5 +156,21 @@
         ]
       }
     ]
-  }
+  },
+  "statusLine": {
+    "type": "command",
+    "command": ".claude/statusline.sh",
+    "padding": 0
+  },
+  "enabledPlugins": {
+    "skill-creator@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": true,
+    "github@claude-plugins-official": true,
+    "ralph-loop@claude-plugins-official": true,
+    "hookify@claude-plugins-official": true,
+    "semgrep@claude-plugins-official": true,
+    "postman@claude-plugins-official": true,
+    "railway@claude-plugins-official": true
+  },
+  "outputStyle": "cryptoduels"
 }

@@ -3,8 +3,10 @@ name: enterprise-review
 description: >-
   Review PR enterprise en 3 rondas automaticas: Discovery, Hardening, Polish.
   Usa /pr-review-toolkit:review-pr como motor de analisis en cada ronda,
-  aplica enforce-skills para cargar conocimiento relevante, cross-ref contra
-  specs si existen, y anota anti-patrones confirmados en skills.
+  Semgrep Pro (security-audit + OWASP Top 10) en R2 Hardening,
+  /simplify en R3 Polish, aplica enforce-skills para cargar conocimiento
+  relevante, cross-ref contra specs si existen, y anota anti-patrones
+  confirmados en skills.
   Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready.
   Usar como /enterprise-review [PR-number o branch].
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
@@ -41,6 +43,8 @@ Before reporting findings in any round, classify each one:
 **Protocol**: AUTO-FIX items are applied silently during each round. ASK items are collected and reported to the user between rounds. Reference this table in steps that involve finding/fixing issues.
 
 ## Mandato Enterprise
+
+> **CryptoDuels es un proyecto serio, no un proyecto local para cuatro gatos o de clase. Exijo soluciones Enterprise-grade (escalables, seguras y mantenibles) al nivel de estándares de Google, Microsoft y Apple. Descarta cualquier parche, solución temporal o código de baja calidad. Queremos siempre Production-ready.**
 
 Este review aplica estandares de ingenieria de Google, Microsoft y Apple:
 
@@ -157,22 +161,47 @@ Continuar directamente a R2 (sin pedir confirmacion).
 
 Invocar `/pr-review-toolkit:review-pr` de nuevo sobre el diff actualizado.
 
-### Paso 2.2: Verificar root-cause de fixes R1
+### Paso 2.2: Semgrep Security Scan
+
+Ejecutar Semgrep sobre los archivos del diff para detectar vulnerabilidades que el analisis estatico de pr-review-toolkit no cubre (injection, OWASP, crypto misuse, etc.):
+
+```bash
+export PATH="$PATH:/c/Users/chris/AppData/Roaming/Python/Python314/Scripts" && export PYTHONUTF8=1 && semgrep scan --pro --config p/security-audit --config p/owasp-top-ten --include "*.ts" --include "*.tsx" --include "*.sol" --include "*.py" --include "*.mjs" --include "*.js" --exclude "node_modules" --exclude ".next" --exclude "dist" --text
+```
+
+**Clasificacion de hallazgos Semgrep**:
+
+| Severidad Semgrep | Severidad Enterprise Review | Accion |
+|--------------------|----------------------------|--------|
+| **ERROR** | **CRITICAL** | Fix inmediato antes de continuar |
+| **WARNING** | **HIGH** | Fix en esta ronda (R2) |
+| **INFO** | **MEDIUM** | Fix en esta ronda (R2) o R3 si es menor |
+
+**Si Semgrep reporta hallazgos**:
+1. Clasificar cada hallazgo segun la tabla anterior
+2. Para CRITICAL y HIGH: corregir usando enforce-skills (SDD) — leer archivo, aplicar fix root-cause, verificar
+3. Para MEDIUM: incluir en el lote de fixes de Paso 2.4
+4. Re-ejecutar Semgrep despues de los fixes para confirmar que los hallazgos se resolvieron
+5. Si quedan hallazgos CRITICAL sin resolver, **NO avanzar a R3** — el gate bloquea
+
+**Si Semgrep no reporta hallazgos**: continuar al siguiente paso normalmente.
+
+### Paso 2.3: Verificar root-cause de fixes R1
 
 Para cada fix de R1, verificar:
 - El fix resuelve el problema raiz, no solo el sintoma?
 - Se introdujeron efectos secundarios?
 - El patron aplicado es consistente con el resto del codebase?
 
-### Paso 2.3: Aplicar fixes MEDIUM + nuevos hallazgos
+### Paso 2.4: Aplicar fixes MEDIUM + nuevos hallazgos
 
-Misma metodologia que R1: leer, fix root-cause, verificar.
+Misma metodologia que R1: leer, fix root-cause, verificar. Incluir hallazgos MEDIUM de Semgrep en este lote.
 
 > Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
 
-### Paso 2.4: Gate R2
+### Paso 2.5: Gate R2
 
-Mismos gates que R1. Si pasa, commit: `fix(review): R2 hardening — N fixes (M:X new:Y)`
+Mismos gates que R1. Si pasa, commit: `fix(review): R2 hardening — N fixes (M:X new:Y semgrep:Z)`
 
 Continuar directamente a R3 (sin pedir confirmacion).
 
@@ -187,13 +216,23 @@ Continuar directamente a R3 (sin pedir confirmacion).
 Invocar `/pr-review-toolkit:review-pr` una ultima vez.
 Foco en: code-simplifier (claridad), type-design-analyzer (tipos finales).
 
-### Paso 3.2: Aplicar fixes LOW + simplificaciones
+### Paso 3.2: Simplificacion con /simplify
 
-Solo cambios que mejoran legibilidad sin alterar comportamiento.
+Invocar `/simplify` sobre los archivos del diff para detectar oportunidades de:
+- Reutilizacion de codigo (DRY)
+- Reduccion de complejidad ciclomatica
+- Extraccion de funciones/componentes
+- Eliminacion de abstracciones innecesarias
+
+Integrar los hallazgos de `/simplify` en el lote de fixes LOW.
+
+### Paso 3.3: Aplicar fixes LOW + simplificaciones
+
+Solo cambios que mejoran legibilidad sin alterar comportamiento. Incluir hallazgos de `/simplify`.
 
 > Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
 
-### Paso 3.3: Anotar anti-patrones en skills
+### Paso 3.4: Anotar anti-patrones en skills
 
 **Criterios para anotar**:
 - El patron aparecio en **2+ archivos** (no es un one-off)
@@ -205,7 +244,7 @@ Solo cambios que mejoran legibilidad sin alterar comportamiento.
 2. Abrir la skill relevante con Read tool
 3. Agregar a su seccion de anti-patrones
 
-### Paso 3.4: Gate R3 + Commit
+### Paso 3.5: Gate R3 + Commit
 
 Commit: `fix(review): R3 polish — N fixes + M anti-patterns annotated`
 
@@ -227,6 +266,7 @@ Despues de R3, generar resumen ejecutivo en espanol natural.
 | HIGH corregidos | | | | |
 | MEDIUM corregidos | | | | |
 | LOW corregidos | | | | |
+| Semgrep hallazgos | — | | — | |
 | Skills cargadas | | | | |
 | Anti-patrones anotados | — | — | | |
 
@@ -306,6 +346,62 @@ mem_save(
 ```
 
 Esto permite que futuras sesiones detecten si un branch ya fue reviewed y a qué commit.
+
+## Fase Final: Ship (opcional)
+
+Despues de completar las 3 rondas y generar el Resumen Final + Dashboard, evaluar si el PR esta listo para ship.
+
+### Paso F.1: Verificar issues CRITICAL pendientes
+
+Revisar el dashboard final y los hallazgos de R1-R3:
+- Contar issues CRITICAL que quedaron sin resolver (ASK items rechazados por el usuario, o items que no se pudieron corregir)
+- Contar issues HIGH que quedaron sin resolver
+
+### Paso F.2: Decision de ship
+
+| Situacion | Accion |
+|-----------|--------|
+| **0 CRITICAL sin resolver** | Ir a Paso F.3 — ofrecer ship |
+| **1+ CRITICAL sin resolver** | Ir a Paso F.4 — reportar bloqueo |
+
+### Paso F.3: Ofrecer ship al usuario
+
+Si no quedan issues CRITICAL sin resolver, mostrar checkpoint:
+
+```
++====================================================================+
+|                         SHIP CHECKPOINT                             |
++====================================================================+
+| VERDICT: CLEARED — Review completado sin issues criticos.           |
+|                                                                     |
+| Quieres que ejecute /ship para crear el PR?                        |
+|   > Si  — invoco /ship ahora                                       |
+|   > No  — termino el review aqui                                    |
++====================================================================+
+```
+
+- Si el usuario responde **si** → invocar `/ship` para crear el PR
+- Si el usuario responde **no** → terminar normalmente con el Resumen Final ya generado
+
+### Paso F.4: Bloqueo por issues criticos
+
+Si quedan issues CRITICAL sin resolver, NO ofrecer ship. En su lugar, reportar:
+
+```
++====================================================================+
+|                         SHIP BLOCKED                                |
++====================================================================+
+| VERDICT: BLOCKED — {N} issue(s) CRITICAL sin resolver.              |
+|                                                                     |
+| Issues pendientes:                                                  |
+|   1. {descripcion del issue CRITICAL}                               |
+|   2. ...                                                            |
+|                                                                     |
+| Resolver estos issues antes de hacer ship.                          |
++====================================================================+
+```
+
+Terminar el review reportando los issues pendientes. El usuario puede resolver manualmente y re-ejecutar `/enterprise-review` o invocar `/ship` por su cuenta.
 
 ## Cross-Model Adversarial Review (Optional)
 

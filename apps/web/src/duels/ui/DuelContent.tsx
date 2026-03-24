@@ -207,10 +207,7 @@ export function DuelContent() {
             is fully established before any CSS animation fires. */}
         {phase === 'animating' && gamePlugin && gameResult && (
           <div className="flex w-full flex-col items-center">
-            <gamePlugin.Animation
-              result={gameResult}
-              onComplete={handleAnimationComplete}
-            />
+            <gamePlugin.Animation result={gameResult} onComplete={handleAnimationComplete} />
           </div>
         )}
       </div>

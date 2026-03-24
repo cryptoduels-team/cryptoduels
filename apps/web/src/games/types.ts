@@ -4,7 +4,7 @@ export interface GameResult {
   winnerId: string;
   loserId: string;
   winnerDisplay: string; // e.g. "HEADS" / "6" / "78"
-  loserDisplay: string;  // e.g. "TAILS" / "3" / "42"
+  loserDisplay: string; // e.g. "TAILS" / "3" / "42"
 }
 
 export interface GameAnimationProps {

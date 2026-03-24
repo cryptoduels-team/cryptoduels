@@ -27,9 +27,7 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
               <h3 className="font-display text-[22px] font-semibold leading-none tracking-[-0.3px] text-foreground">
                 {title}
               </h3>
-              <p className="text-sm leading-relaxed text-text-muted">
-                {description}
-              </p>
+              <p className="text-sm leading-relaxed text-text-muted">{description}</p>
               <div className="flex items-center gap-2">
                 <Timer size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 <span className="font-mono text-xs text-text-dimmed">{duration}</span>
@@ -44,11 +42,7 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
 
 export function GamesSection() {
   return (
-    <section
-      className="py-24"
-      aria-labelledby="games-heading"
-      id="juegos"
-    >
+    <section className="py-24" aria-labelledby="games-heading" id="juegos">
       <div className="mx-auto max-w-[1400px] px-6">
         {/* Header */}
         <div className="mb-12 flex flex-col gap-3">

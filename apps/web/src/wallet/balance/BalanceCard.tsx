@@ -20,13 +20,9 @@ export function BalanceCard({ balance, className }: BalanceCardProps) {
             <span className="font-mono text-[56px] font-bold leading-none tracking-[-0.06em] text-foreground">
               {balance}
             </span>
-            <span className="font-mono text-[20px] font-semibold text-usdc">
-              USDC
-            </span>
+            <span className="font-mono text-[20px] font-semibold text-usdc">USDC</span>
           </div>
-          <span className="font-body text-[13px] text-text-dimmed">
-            ≈ ${balance} USD
-          </span>
+          <span className="font-body text-[13px] text-text-dimmed">≈ ${balance} USD</span>
         </div>
 
         <div className="flex items-center gap-3">

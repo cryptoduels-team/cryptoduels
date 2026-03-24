@@ -1,17 +1,26 @@
-@import 'tailwindcss';
-@import 'tw-animate-css';
-@import './tokens/base.css';
-@import './tokens/theme.css';
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tokens/base.css";
+@import "./tokens/theme.css";
 
 /* Animations */
 @keyframes glow-pulse {
-  0%, 100% { opacity: 0.15; }
-  50% { opacity: 0.3; }
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }
 
 @keyframes coin-spin {
-  from { transform: rotateY(0deg); }
-  to { transform: rotateY(360deg); }
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
 }
 
 .animate-coin-spin {
@@ -24,15 +33,33 @@
 }
 
 @keyframes pulse-ring {
-  0% { transform: scale(1); opacity: 1; }
-  70% { transform: scale(1.15); opacity: 0.5; }
-  100% { transform: scale(1); opacity: 1; }
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 @keyframes pulse-ring-outer {
-  0% { transform: scale(1); opacity: 0.7; }
-  70% { transform: scale(1.1); opacity: 0.3; }
-  100% { transform: scale(1); opacity: 0.7; }
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.1);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
 }
 
 .animate-pulse-ring-inner {
@@ -49,25 +76,24 @@
 }
 
 /* ===== Reduce motion: OS preference + data attribute override ===== */
+/* Game animations ([data-game-animation]) are EXCLUDED from the kill rule.
+   They are core gameplay (coin flip, dice roll) — seeing the result is essential.
+   Users who need accommodation use data-reduce-motion="true" on <html> (below).
+
+   Why :not() exclusion instead of revert/unset override?
+   - `revert !important` reverts to user-agent origin which has NO animation →
+     resolves to initial (0s), killing the animation. Broken.
+   - `unset !important` on non-inherited props equals `initial` → also 0s/none. Broken.
+   - Override with explicit values requires knowing every animation's duration. Fragile.
+   - :not() with Selectors Level 4 complex selectors prevents the kill rule from
+     ever applying, so .animate-coin-spin's normal cascade values just work.
+     Supported: Chrome 88+, Firefox 84+, Safari 14+ (all 2021+). */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *:not([data-game-animation]):not([data-game-animation] *) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-
-  /* Game animations ALWAYS play — they are core gameplay, not decorative.
-     Higher specificity ([attr] > *) overrides the global kill above. */
-  [data-game-animation],
-  [data-game-animation] *,
-  [data-game-animation] *::before,
-  [data-game-animation] *::after {
-    animation-duration: revert !important;
-    animation-iteration-count: revert !important;
-    transition-duration: revert !important;
   }
 }
 

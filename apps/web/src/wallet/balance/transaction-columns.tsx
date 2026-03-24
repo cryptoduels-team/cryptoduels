@@ -82,9 +82,7 @@ export const transactionColumns = [
         <span className="truncate font-body text-[14px] font-medium text-foreground/90">
           {row.original.description}
         </span>
-        <span className="font-body text-[12px] text-text-dimmed">
-          {row.original.relativeTime}
-        </span>
+        <span className="font-body text-[12px] text-text-dimmed">{row.original.relativeTime}</span>
       </div>
     ),
   }),
@@ -97,18 +95,15 @@ export const transactionColumns = [
       return (
         <div className="flex flex-col items-end gap-0.5">
           <span className={cn('font-mono text-[14px] font-semibold', config.amountColor)}>
-            {config.sign}{row.original.amount} USDC
+            {config.sign}
+            {row.original.amount} USDC
           </span>
           {row.original.status === 'pending' ? (
             <span className="rounded-full bg-warning/10 px-2 py-0.5 font-body text-[10px] font-semibold uppercase tracking-wide text-warning">
               Pendiente
             </span>
           ) : (
-            <span
-              className="h-2 w-2 rounded-full bg-accent"
-              role="img"
-              aria-label="Confirmado"
-            />
+            <span className="h-2 w-2 rounded-full bg-accent" role="img" aria-label="Confirmado" />
           )}
         </div>
       );

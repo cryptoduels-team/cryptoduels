@@ -25,11 +25,7 @@ export function Pagination({
   const canGoNext = currentPage < totalPages;
 
   return (
-    <div
-      className="flex items-center justify-between"
-      role="navigation"
-      aria-label="Paginación"
-    >
+    <div className="flex items-center justify-between" role="navigation" aria-label="Paginación">
       <span className="font-body text-[13px] text-text-dimmed">
         Mostrando {start}–{end} de {totalItems}
       </span>

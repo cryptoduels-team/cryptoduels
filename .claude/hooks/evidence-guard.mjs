@@ -31,7 +31,7 @@ const TEST_PATTERNS = [
   /npx\s+turbo\s+run\s+(test|build)/,
 ];
 
-const isTestCommand = TEST_PATTERNS.some(p => p.test(command));
+const isTestCommand = TEST_PATTERNS.some((p) => p.test(command));
 
 if (!isTestCommand) {
   console.log(JSON.stringify({}));
@@ -68,6 +68,8 @@ if (entries.length > 50) entries = entries.slice(-50);
 writeFileSync(evidencePath, JSON.stringify(entries, null, 2));
 
 const status = evidence.passed ? 'PASS' : 'FAIL';
-console.log(JSON.stringify({
-  additionalContext: `Evidence Guard: ${command.substring(0, 80)} → ${status} (recorded at ${evidence.timestamp})`,
-}));
+console.log(
+  JSON.stringify({
+    additionalContext: `Evidence Guard: ${command.substring(0, 80)} → ${status} (recorded at ${evidence.timestamp})`,
+  }),
+);

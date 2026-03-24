@@ -3,6 +3,13 @@
     "agentation": {
       "command": "cmd",
       "args": ["/c", "npx", "-y", "agentation-mcp", "server"]
+    },
+    "railway": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@railway/mcp-server"],
+      "env": {
+        "RAILWAY_API_TOKEN": "${RAILWAY_API_TOKEN}"
+      }
     }
   }
 }

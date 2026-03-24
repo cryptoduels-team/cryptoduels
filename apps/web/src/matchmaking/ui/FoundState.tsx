@@ -18,8 +18,7 @@ export function FoundState({ countdown }: FoundStateProps) {
         className="font-mono text-[20px] font-normal text-foreground text-center tabular-nums"
         aria-label={`El duelo comienza en ${countdown} segundos`}
       >
-        Duelo comienza en{' '}
-        <span className="text-accent font-semibold">{countdown}</span>
+        Duelo comienza en <span className="text-accent font-semibold">{countdown}</span>
         ...
       </p>
 

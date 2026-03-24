@@ -13,7 +13,15 @@ interface DuelPlayerCardProps {
   isYou: boolean;
 }
 
-function AddressDisplay({ address, label, isYou }: { address: string; label: string; isYou: boolean }) {
+function AddressDisplay({
+  address,
+  label,
+  isYou,
+}: {
+  address: string;
+  label: string;
+  isYou: boolean;
+}) {
   const dotColor = isYou ? 'bg-accent' : 'bg-opponent-blue';
   const labelColor = isYou ? 'text-accent' : 'text-opponent-blue';
 
@@ -23,9 +31,7 @@ function AddressDisplay({ address, label, isYou }: { address: string; label: str
         <span className={cn('h-1.5 w-1.5 rounded-full', dotColor)} aria-hidden="true" />
         <span className={cn('font-display text-[12px] font-semibold', labelColor)}>{label}</span>
       </div>
-      <span className="font-mono text-[11px] text-text-muted">
-        {truncateAddress(address)}
-      </span>
+      <span className="font-mono text-[11px] text-text-muted">{truncateAddress(address)}</span>
     </div>
   );
 }
@@ -145,9 +151,7 @@ export function DuelPlayerCard({
         <AddressDisplay address={address} label={label} isYou={isYou} />
 
         {/* Winner/Loser badge — shown on result variants */}
-        {(variant === 'winner' || variant === 'loser') && (
-          <ResultBadge variant={variant} />
-        )}
+        {(variant === 'winner' || variant === 'loser') && <ResultBadge variant={variant} />}
 
         {/* Resolving status line */}
         {isResolving && (

@@ -8,9 +8,14 @@
     "test": "turbo run test",
     "lint": "turbo run lint",
     "type-check": "turbo run type-check",
-    "compile": "turbo run compile"
+    "compile": "turbo run compile",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint:biome": "biome lint .",
+    "postinstall": "node scripts/fix-biome-shim.mjs"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.4.8",
     "turbo": "^2.5.0",
     "typescript": "~5.7.0"
   }

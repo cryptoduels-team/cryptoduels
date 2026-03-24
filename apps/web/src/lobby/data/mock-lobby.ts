@@ -54,12 +54,12 @@ export const MOCK_GAMES: MockGame[] = [
 
 // Amounts and prizes match docs/ECONOMY.md exactly
 export const MOCK_TIERS: MockTier[] = [
-  { id: 0, amount: '1.00',   prizePool: '1.90',   fee: '0.10', feeLabel: '5% fee',   feeBps: 500 },
-  { id: 1, amount: '5.00',   prizePool: '9.60',   fee: '0.40', feeLabel: '4% fee',   feeBps: 400 },
-  { id: 2, amount: '10.00',  prizePool: '19.30',  fee: '0.70', feeLabel: '3.5% fee', feeBps: 350 },
-  { id: 3, amount: '25.00',  prizePool: '48.50',  fee: '1.50', feeLabel: '3% fee',   feeBps: 300 },
-  { id: 4, amount: '50.00',  prizePool: '97.50',  fee: '2.50', feeLabel: '2.5% fee', feeBps: 250 },
-  { id: 5, amount: '100.00', prizePool: '196.00', fee: '4.00', feeLabel: '2% fee',   feeBps: 200 },
+  { id: 0, amount: '1.00', prizePool: '1.90', fee: '0.10', feeLabel: '5% fee', feeBps: 500 },
+  { id: 1, amount: '5.00', prizePool: '9.60', fee: '0.40', feeLabel: '4% fee', feeBps: 400 },
+  { id: 2, amount: '10.00', prizePool: '19.30', fee: '0.70', feeLabel: '3.5% fee', feeBps: 350 },
+  { id: 3, amount: '25.00', prizePool: '48.50', fee: '1.50', feeLabel: '3% fee', feeBps: 300 },
+  { id: 4, amount: '50.00', prizePool: '97.50', fee: '2.50', feeLabel: '2.5% fee', feeBps: 250 },
+  { id: 5, amount: '100.00', prizePool: '196.00', fee: '4.00', feeLabel: '2% fee', feeBps: 200 },
 ];
 
 export const MOCK_STATS: MockStats = {

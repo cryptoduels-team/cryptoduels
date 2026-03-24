@@ -1,22 +1,16 @@
 export type GameId = 'coin-flip' | 'dice-roll' | 'higher-lower';
 export type DuelResult = 'won' | 'lost';
-export type FilterId =
-  | 'all'
-  | 'wins'
-  | 'losses'
-  | 'coin-flip'
-  | 'dice-roll'
-  | 'higher-lower';
+export type FilterId = 'all' | 'wins' | 'losses' | 'coin-flip' | 'dice-roll' | 'higher-lower';
 
 export interface DuelRecord {
   id: string;
   gameId: GameId;
   gameName: string;
-  opponent: string;       // Full address (0x...)
-  opponentShort: string;  // Truncated (0xB2e1...4c7D)
+  opponent: string; // Full address (0x...)
+  opponentShort: string; // Truncated (0xB2e1...4c7D)
   result: DuelResult;
-  amount: string;         // Prize received or entry lost, e.g. "9.60"
-  relativeTime: string;   // e.g. "2h ago"
+  amount: string; // Prize received or entry lost, e.g. "9.60"
+  relativeTime: string; // e.g. "2h ago"
   txHash: string;
 }
 

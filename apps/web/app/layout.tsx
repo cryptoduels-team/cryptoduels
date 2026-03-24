@@ -38,11 +38,7 @@ export const viewport: Viewport = {
   themeColor: '#0a0a0a',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="es"
@@ -50,9 +46,7 @@ export default function RootLayout({
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
         <WalletShell>
-          <QueryProvider>
-            {children}
-          </QueryProvider>
+          <QueryProvider>{children}</QueryProvider>
         </WalletShell>
         {process.env.NODE_ENV === 'development' && <Agentation endpoint="http://localhost:4747" />}
         <SpeedInsights />

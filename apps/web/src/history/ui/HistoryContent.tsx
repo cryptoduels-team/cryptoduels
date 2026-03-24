@@ -67,9 +67,7 @@ export function HistoryContent() {
         </h1>
         <div className="flex items-center gap-1.5 text-text-muted" aria-hidden="true">
           <ShieldCheck size={14} weight="light" />
-          <span className="font-body text-[13px]">
-            Todos los resultados verificados on-chain
-          </span>
+          <span className="font-body text-[13px]">Todos los resultados verificados on-chain</span>
         </div>
       </div>
 

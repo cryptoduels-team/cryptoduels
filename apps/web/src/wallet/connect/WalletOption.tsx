@@ -95,9 +95,7 @@ export function WalletOption({
       </div>
 
       {/* Description */}
-      <p className="font-body text-[12px] text-text-muted pl-[52px]">
-        {description}
-      </p>
+      <p className="font-body text-[12px] text-text-muted pl-[52px]">{description}</p>
     </button>
   );
 }

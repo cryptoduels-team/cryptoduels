@@ -38,11 +38,7 @@
     {
       "id": "sourcify-verification",
       "prompt": "How do I verify a contract on Ronin using Sourcify?",
-      "expected_patterns": [
-        "sourcify.roninchain.com/server/",
-        "NOT etherscan",
-        "trailing slash"
-      ],
+      "expected_patterns": ["sourcify.roninchain.com/server/", "NOT etherscan", "trailing slash"],
       "expected_conventions": [
         "URL must have trailing slash: .../server/",
         "Use --endpoint flag with hardhat sourcify task",

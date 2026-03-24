@@ -1,10 +1,4 @@
-import {
-  CoinVertical,
-  DiceFive,
-  ArrowsDownUp,
-  ArrowRight,
-  type Icon,
-} from '@phosphor-icons/react';
+import { CoinVertical, DiceFive, ArrowsDownUp, ArrowRight, type Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import type { MockGame } from '@/lobby/data/mock-lobby';
 
@@ -55,11 +49,7 @@ export function GameCard({ game, isActive, onClick }: GameCardProps) {
             )}
             aria-hidden="true"
           >
-            <GameIcon
-              size={28}
-              weight="light"
-              className="text-accent"
-            />
+            <GameIcon size={28} weight="light" className="text-accent" />
           </div>
 
           {/* Text */}

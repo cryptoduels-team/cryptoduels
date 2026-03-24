@@ -25,7 +25,9 @@ function Step({ number, icon, title, description }: StepProps) {
 
       {/* Text */}
       <p className="font-display text-sm font-semibold text-text-soft">{title}</p>
-      <p className="max-w-[140px] text-center text-xs leading-relaxed text-text-dimmed">{description}</p>
+      <p className="max-w-[140px] text-center text-xs leading-relaxed text-text-dimmed">
+        {description}
+      </p>
     </li>
   );
 }
@@ -40,11 +42,7 @@ function StepDivider() {
 
 export function HowItWorksSection() {
   return (
-    <section
-      className="py-24"
-      aria-labelledby="how-heading"
-      id="how-it-works"
-    >
+    <section className="py-24" aria-labelledby="how-heading" id="how-it-works">
       <div className="mx-auto max-w-[1400px] px-6">
         {/* Header */}
         <div className="mb-7">

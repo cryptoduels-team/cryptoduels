@@ -67,7 +67,12 @@ export function DepositPage() {
 
             {/* Fee info */}
             <div className="flex items-center gap-2">
-              <ShieldCheck size={14} weight="light" className="shrink-0 text-accent" aria-hidden="true" />
+              <ShieldCheck
+                size={14}
+                weight="light"
+                className="shrink-0 text-accent"
+                aria-hidden="true"
+              />
               <span className="font-body text-[13px] font-medium text-accent">
                 Sin comisión de depósito
               </span>
@@ -75,7 +80,12 @@ export function DepositPage() {
 
             {/* Trust note */}
             <div className="flex items-start gap-1.5">
-              <Lock size={12} weight="light" className="mt-0.5 shrink-0 text-text-dimmed" aria-hidden="true" />
+              <Lock
+                size={12}
+                weight="light"
+                className="mt-0.5 shrink-0 text-text-dimmed"
+                aria-hidden="true"
+              />
               <span className="font-body text-[11px] text-text-dimmed">
                 Aprobación exacta — nunca pedimos acceso ilimitado a tu USDC
               </span>
@@ -91,9 +101,7 @@ export function DepositPage() {
                 'transition-colors focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
-                hasAmount
-                  ? 'bg-accent hover:bg-accent-hover'
-                  : 'cursor-not-allowed bg-accent/40',
+                hasAmount ? 'bg-accent hover:bg-accent-hover' : 'cursor-not-allowed bg-accent/40',
               )}
               aria-disabled={!hasAmount}
             >
@@ -108,7 +116,12 @@ export function DepositPage() {
                 Paso 1 de 2: Aprueba tu wallet para transferir USDC
               </p>
               <div className="flex items-center gap-1.5">
-                <ShieldCheck size={12} weight="light" className="shrink-0 text-text-dimmed" aria-hidden="true" />
+                <ShieldCheck
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
                 <span className="font-body text-[11px] text-text-dimmed">
                   Solo aprobación exacta — revocada tras el depósito
                 </span>

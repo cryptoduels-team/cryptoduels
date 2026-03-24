@@ -64,9 +64,7 @@ function OpponentCircleSearching() {
         role="img"
         aria-label="Buscando oponente"
       >
-        <span className="font-display text-[52px] font-bold text-accent select-none">
-          ?
-        </span>
+        <span className="font-display text-[52px] font-bold text-accent select-none">?</span>
       </div>
       <CircleLabel>Buscando...</CircleLabel>
     </div>
@@ -96,10 +94,7 @@ function OpponentCircleFound({ address }: { address: string }) {
             ...{address.slice(-4)}
           </span>
           <div className="mt-1 flex items-center gap-1">
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-opponent-blue"
-              aria-hidden="true"
-            />
+            <span className="h-1.5 w-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
             <span className="font-display text-[11px] font-medium text-opponent-blue">
               Oponente
             </span>
@@ -113,10 +108,7 @@ function OpponentCircleFound({ address }: { address: string }) {
 
 export function PlayerVsPlayer({ playerAddress, opponentAddress, phase }: PlayerVsPlayerProps) {
   return (
-    <div
-      className="flex items-center justify-center gap-16"
-      aria-label="Jugadores enfrentados"
-    >
+    <div className="flex items-center justify-center gap-16" aria-label="Jugadores enfrentados">
       <PlayerCircleXl address={playerAddress} />
 
       {/* VS */}

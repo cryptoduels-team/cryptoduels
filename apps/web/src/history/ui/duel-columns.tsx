@@ -1,10 +1,5 @@
 import { createColumnHelper } from '@tanstack/react-table';
-import {
-  Coin,
-  DiceFive,
-  TrendUp,
-  ArrowSquareOut,
-} from '@phosphor-icons/react/dist/ssr';
+import { Coin, DiceFive, TrendUp, ArrowSquareOut } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import type { DuelRecord, GameId } from '@/history/data/types';
 
@@ -34,15 +29,8 @@ export const duelColumns = [
       const iconColor = GAME_ICON_COLOR[gameId];
       return (
         <div className="flex items-center gap-2">
-          <GameIcon
-            size={16}
-            weight="light"
-            className={iconColor}
-            aria-hidden="true"
-          />
-          <span className="font-body text-[13px] font-medium text-foreground/90">
-            {gameName}
-          </span>
+          <GameIcon size={16} weight="light" className={iconColor} aria-hidden="true" />
+          <span className="font-body text-[13px] font-medium text-foreground/90">{gameName}</span>
         </div>
       );
     },
@@ -52,9 +40,7 @@ export const duelColumns = [
     id: 'opponent',
     header: 'Oponente',
     cell: ({ getValue }) => (
-      <span className="font-mono text-[13px] text-text-secondary">
-        {getValue()}
-      </span>
+      <span className="font-mono text-[13px] text-text-secondary">{getValue()}</span>
     ),
   }),
 
@@ -70,7 +56,8 @@ export const duelColumns = [
             isWin ? 'text-accent' : 'text-danger',
           )}
         >
-          {isWin ? '+' : '-'}{row.original.amount} USDC
+          {isWin ? '+' : '-'}
+          {row.original.amount} USDC
         </span>
       );
     },
@@ -101,9 +88,7 @@ export const duelColumns = [
     id: 'resolvedAt',
     header: 'Fecha',
     cell: ({ getValue }) => (
-      <span className="font-body text-[13px] text-text-dimmed">
-        {getValue()}
-      </span>
+      <span className="font-body text-[13px] text-text-dimmed">{getValue()}</span>
     ),
   }),
 

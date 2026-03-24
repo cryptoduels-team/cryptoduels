@@ -129,6 +129,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 ### General
 
 - Máximo 400 líneas por archivo. Código en **inglés**, UI en español.
+- **pnpm obligatorio** (`packageManager: pnpm@9.15.0`). NEVER `npm install` ni `yarn` — usar `pnpm add`, `pnpm install`, `pnpm run`.
 - NUNCA carpetas genéricas `components/`, `services/`, `utils/` en la raíz — van dentro de su dominio.
 - Bug fix: test que falle PRIMERO, luego corregir.
 - Importación explícita, NEVER barrel imports. Importar desde archivo fuente directo.
@@ -153,8 +154,10 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - App Router (`app/`) = route groups mínimos que importan de los dominios.
 - Accesibilidad obligatoria: HTML semántico, ARIA roles, focus management.
 - `min-h-[100dvh]` en vez de `h-screen` (fix iOS Safari viewport bug).
+- React Compiler activo (`babel-plugin-react-compiler`). NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza automáticamente. Evitar patrones que rompan las Rules of React (mutación de estado, efectos en render).
 - Icons: `@phosphor-icons/react` (Light). No Lucide, no FontAwesome.
 - shadcn/ui customizado — nunca en estado default genérico.
+- Tailwind CSS v4 pinned (`4.0.7`, NO `^`). NO actualizar sin validar breaking changes en tokens y `@theme` inline.
 - Redirect URLs validadas contra allow-list. NEVER redirect a URLs externas sin validar.
 - Cero hex literals en componentes. Todo color via token: `bg-background-subtle`, no `bg-[#131316]`. Si falta un token, crearlo en `globals.css` primero.
 
@@ -173,6 +176,15 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - Solo tipos, constantes y validación transversal.
 - NEVER lógica de negocio ni dependencias de runtime.
 - Exportar tipos con `type` keyword explícito.
+
+## Rules (auto-loaded)
+
+Las instrucciones específicas por dominio pueden organizarse en `.claude/rules/` con `paths` frontmatter para cargar solo cuando se trabaja en archivos relevantes. Ejemplo:
+- `.claude/rules/contracts.md` — paths: `contracts/**`
+- `.claude/rules/frontend.md` — paths: `apps/web/**`
+- `.claude/rules/worker.md` — paths: `apps/worker/**`
+
+Los subdirectorios del monorepo también soportan su propio `CLAUDE.md` que se carga automáticamente al trabajar en ese directorio.
 
 ## Flujo de Git
 
@@ -237,7 +249,7 @@ Detalle de auto-invocación en `AGENTS.md`.
 | `docs/ARCHITECTURE.md` | Diagrama componentes, modelo confianza |
 | `docs/CONVENTIONS.md` | Convenciones vivas — restricciones, imports, a11y, PRs |
 
-**Leer el doc relevante ANTES de implementar.** Los docs son la fuente de verdad.
+**Leer el doc relevante ANTES de implementar.** Los docs son la fuente de verdad. Usar `@docs/SPEC.md`, `@docs/RONIN.md`, etc. para inline import cuando se necesite contexto completo.
 
 ## Entorno de Desarrollo
 

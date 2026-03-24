@@ -66,3 +66,22 @@ Duplicar clases base en ambas ramas del ternario es propenso a errores y difíci
 ```
 
 Requiere importar `cn` desde `@/lib/utils`. Descubierto en Batch 3+4 review.
+
+---
+
+## Anti-patron: Raw button className duplicado en lugar de <Button>
+
+Copiar un string largo de clases Tailwind en múltiples componentes de error en vez de usar el primitivo `<Button>` compartido. Crea drift silencioso cuando se actualiza el diseño.
+
+```tsx
+// MAL: className idéntico hardcodeado en ErrorBoundary.tsx Y RouteError.tsx
+<button className="rounded-full bg-accent px-6 py-2 text-sm font-medium text-accent-foreground hover:bg-accent-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+
+// BIEN: usar <Button> con className override solo para la forma
+<Button className="rounded-full" onClick={reset}>Reintentar</Button>
+
+// BIEN para not-found.tsx (Link como botón): usar asChild
+<Button asChild size="sm"><Link href="/">Volver al inicio</Link></Button>
+```
+
+Descubierto en R3 Polish (enterprise-review). Afectó: `ErrorBoundary.tsx`, `RouteError.tsx`, `not-found.tsx`.

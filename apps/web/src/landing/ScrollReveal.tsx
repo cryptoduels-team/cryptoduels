@@ -34,7 +34,8 @@ export function ScrollReveal({
         const elements = gsap.utils.toArray(staggerSelector, container) as Element[];
         if (elements.length) {
           // Use fromTo (not from) to guarantee final visible state
-          gsap.fromTo(elements,
+          gsap.fromTo(
+            elements,
             { y: 60, opacity: 0 },
             {
               y: 0,
@@ -52,7 +53,8 @@ export function ScrollReveal({
         }
       } else {
         // Single element reveal
-        gsap.fromTo(container,
+        gsap.fromTo(
+          container,
           { y: 40, opacity: 0 },
           {
             y: 0,

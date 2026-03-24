@@ -26,9 +26,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   const [rotateY, setRotateY] = useState(0);
   const isHeads = result.winnerDisplay === 'HEADS';
 
-  const winnerGlow = isHeads
-    ? 'var(--coin-heads-glow)'
-    : 'var(--coin-tails-glow)';
+  const winnerGlow = isHeads ? 'var(--coin-heads-glow)' : 'var(--coin-tails-glow)';
 
   // Game animations ALWAYS play — they are core gameplay, not decorative.
   // prefers-reduced-motion is respected for UI transitions (landing, page nav)
@@ -36,8 +34,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   // Users who need accommodation can use data-reduce-motion="true" on <html>
   // which we check separately for an explicit opt-out.
   const forceSkip =
-    typeof document !== 'undefined' &&
-    document.documentElement.dataset.reduceMotion === 'true';
+    typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
 
   useMountEffect(() => {
     if (forceSkip) {
@@ -152,11 +149,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
             rotateY={isSuspense ? 0 : rotateY}
             size={160}
             className={isSuspense ? 'animate-coin-spin' : ''}
-            transition={
-              isFlipping
-                ? 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)'
-                : 'none'
-            }
+            transition={isFlipping ? 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)' : 'none'}
           />
         </div>
       </div>

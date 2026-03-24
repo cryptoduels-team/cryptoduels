@@ -30,8 +30,10 @@ try {
     const pkg = JSON.parse(readFileSync(filePath, 'utf8'));
     const deps = Object.keys(pkg.dependencies || {});
     const devDeps = Object.keys(pkg.devDependencies || {});
-    const depSample = deps.length > 5 ? deps.slice(-5).join(', ') + '...' : deps.join(', ') || '(none)';
-    const devSample = devDeps.length > 5 ? devDeps.slice(-5).join(', ') + '...' : devDeps.join(', ') || '(none)';
+    const depSample =
+      deps.length > 5 ? deps.slice(-5).join(', ') + '...' : deps.join(', ') || '(none)';
+    const devSample =
+      devDeps.length > 5 ? devDeps.slice(-5).join(', ') + '...' : devDeps.join(', ') || '(none)';
     depInfo = `\nCurrent deps (${deps.length}): ${depSample}`;
     depInfo += `\nCurrent devDeps (${devDeps.length}): ${devSample}`;
   }
@@ -45,6 +47,8 @@ const relativePath = filePath
   .replace(/^.*\/(apps|packages|contracts)\//, '$1/')
   .replace(/^.*\/\.claude\//, '.claude/');
 
-console.log(JSON.stringify({
-  additionalContext: `DEPENDENCY WATCH: ${relativePath} modified.${depInfo}\nReview new dependencies for supply chain risk. Each new dep in a crypto project is an attack surface.`
-}));
+console.log(
+  JSON.stringify({
+    additionalContext: `DEPENDENCY WATCH: ${relativePath} modified.${depInfo}\nReview new dependencies for supply chain risk. Each new dep in a crypto project is an attack surface.`,
+  }),
+);

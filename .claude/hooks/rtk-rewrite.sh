@@ -31,6 +31,12 @@ if echo "$CMD" | grep -qE '[|><]|&&|\|\||;'; then
   exit 0
 fi
 
+# Skip git commit/push/rebase (rtk.exe triggers GGA code review on these)
+if echo "$CMD" | grep -qE '^git (commit|push|rebase|reset|merge|cherry-pick|revert|tag)'; then
+  echo '{"decision":"allow"}'
+  exit 0
+fi
+
 # Skip commands that don't benefit from compression
 if echo "$CMD" | grep -qE '^(cd |export |source |echo |cat |mkdir |cp |mv |rm |chmod |pwd|which |ls )'; then
   echo '{"decision":"allow"}'

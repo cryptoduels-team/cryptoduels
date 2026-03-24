@@ -77,28 +77,15 @@ export function LobbyContent() {
         />
 
         {/* Online indicators */}
-        <div
-          className="flex items-center justify-center gap-5"
-          aria-label="Estado del lobby"
-        >
+        <div className="flex items-center justify-center gap-5" aria-label="Estado del lobby">
           <div className="flex items-center gap-1.5">
-            <Circle
-              size={7}
-              weight="fill"
-              className="text-accent"
-              aria-hidden="true"
-            />
+            <Circle size={7} weight="fill" className="text-accent" aria-hidden="true" />
             <span className="font-display text-[12px] font-normal text-text-secondary">
               {MOCK_STATS.playersOnline} jugadores online
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Clock
-              size={13}
-              weight="light"
-              className="text-text-dimmed"
-              aria-hidden="true"
-            />
+            <Clock size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
             <span className="font-display text-[12px] font-normal text-text-secondary">
               Espera media: {MOCK_STATS.avgWaitTime}
             </span>

@@ -12,7 +12,9 @@ export default function HomePage() {
     <>
       <LandingNav />
       <main>
-        <HeroReveal><HeroSection /></HeroReveal>
+        <HeroReveal>
+          <HeroSection />
+        </HeroReveal>
         <ScrollReveal staggerSelector=".game-card-item" stagger={0.2}>
           <GamesSection />
         </ScrollReveal>

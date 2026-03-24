@@ -9,10 +9,10 @@ export type DuelOutcome = 'win' | 'lose';
 
 export interface DuelResult {
   outcome: DuelOutcome;
-  playerResult: string;   // e.g. "HEADS", "6", "87"
+  playerResult: string; // e.g. "HEADS", "6", "87"
   opponentResult: string; // e.g. "TAILS", "3", "42"
-  prizeAmount: string;    // e.g. "9.60" (win) or "5.00" (loss = entry)
-  entryAmount: string;    // e.g. "5.00"
-  feeAmount: string;      // e.g. "0.40"
-  txHash: string;         // mock tx hash
+  prizeAmount: string; // e.g. "9.60" (win) or "5.00" (loss = entry)
+  entryAmount: string; // e.g. "5.00"
+  feeAmount: string; // e.g. "0.40"
+  txHash: string; // mock tx hash
 }
