@@ -12,6 +12,11 @@ export interface GameAnimationProps {
   onComplete: () => void;
 }
 
+/**
+ * Runtime plugin: combines display metadata with animation + result logic.
+ * `id` corresponds to `GameMeta.id` in `@cryptoduels/shared/src/constants/games`.
+ * Display fields (name, description) should mirror the shared GameMeta values.
+ */
 export interface GamePlugin {
   id: number;
   name: string;

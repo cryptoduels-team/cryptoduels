@@ -10,8 +10,29 @@ if (!dsn && process.env.NODE_ENV === 'production') {
 
 Sentry.init({
   dsn,
+  enabled: process.env.NODE_ENV === 'production',
   tracesSampleRate: 0.1,
+
+  // Session Replay: only capture on errors (GDPR-compliant — no passive recording)
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
-  enabled: process.env.NODE_ENV === 'production',
+
+  integrations: [
+    Sentry.replayIntegration({
+      maskAllText: true,
+      maskAllInputs: true,
+      blockAllMedia: true,
+    }),
+  ],
+
+  enableLogs: true,
+
+  ignoreErrors: [
+    'ResizeObserver loop',
+    'AbortError',
+    'ChunkLoadError',
+    /Loading chunk .* failed/,
+    'Network request failed',
+    'Load failed',
+  ],
 });

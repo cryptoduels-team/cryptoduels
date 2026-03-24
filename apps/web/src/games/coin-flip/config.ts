@@ -1,11 +1,14 @@
 import type { GamePlugin } from '@/games/types';
+import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
 import { interpretResult } from '@/games/coin-flip/resolver';
 
+const meta = GAME_META[0]; // GameType.COIN_FLIP = 0
+
 export const coinFlipPlugin: GamePlugin = {
-  id: 0,
-  name: 'Coin Flip',
-  description: 'Cara o cruz — 50/50 puro',
+  id: meta.id,
+  name: meta.name,
+  description: meta.description,
   icon: 'CoinVertical',
   Animation: CoinFlipAnimation,
   interpretResult,

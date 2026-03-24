@@ -1,4 +1,5 @@
 import { assertMockMode } from '@/shared/lib/env';
+import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 
 // @security Mock data must never execute in production.
 assertMockMode('mock-lobby');
@@ -28,29 +29,21 @@ export interface MockStats {
   avgWaitTime: string;
 }
 
-export const MOCK_GAMES: MockGame[] = [
-  {
-    id: 0,
-    name: 'Coin Flip',
-    description: 'Cara o cruz. Azar puro, resultado instantáneo.',
-    iconName: 'CoinVertical',
-    duration: '~8s por duelo',
-  },
-  {
-    id: 1,
-    name: 'Dice Roll',
-    description: 'Lanza el dado. El número más alto gana.',
-    iconName: 'DiceFive',
-    duration: '~9s por duelo',
-  },
-  {
-    id: 2,
-    name: 'Higher / Lower',
-    description: 'Saca un número del 1–100. El más alto gana.',
-    iconName: 'ArrowsDownUp',
-    duration: '~8s por duelo',
-  },
-];
+// Icon names are mock-specific (Phosphor icon strings for ICON_MAP in GameCard).
+// name/description/durationSeconds are derived from the shared GAME_META source of truth.
+const GAME_ICONS: Record<number, string> = {
+  0: 'CoinVertical',
+  1: 'DiceFive',
+  2: 'ArrowsDownUp',
+};
+
+export const MOCK_GAMES: MockGame[] = Object.values(GAME_META).map((meta) => ({
+  id: meta.id,
+  name: meta.name,
+  description: meta.description,
+  iconName: GAME_ICONS[meta.id] ?? 'CoinVertical',
+  duration: `~${meta.durationSeconds}s por duelo`,
+}));
 
 // Amounts and prizes match docs/ECONOMY.md exactly. IDs are 1-indexed to match packages/shared/src/constants/tiers.ts
 export const MOCK_TIERS: MockTier[] = [
