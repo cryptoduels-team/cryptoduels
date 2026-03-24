@@ -8,12 +8,14 @@ export function RouteError({
   reset: () => void;
 }) {
   return (
-    <div role="alert" aria-live="assertive" className="flex min-h-[60dvh] flex-col items-center justify-center gap-4 px-4">
-      <h2 className="font-display text-xl font-bold text-foreground">
-        Algo salió mal
-      </h2>
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="flex min-h-[60dvh] flex-col items-center justify-center gap-4 px-4"
+    >
+      <h2 className="font-display text-xl font-bold text-foreground">Algo salió mal</h2>
       <p className="text-center text-sm text-text-muted">
-        {error.digest ? `Error: ${error.digest}` : 'Se produjo un error inesperado'}
+        Se produjo un error inesperado{error.digest ? ` (ref: ${error.digest})` : ''}
       </p>
       <button
         type="button"
