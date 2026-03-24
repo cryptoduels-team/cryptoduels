@@ -15,12 +15,11 @@ export function WithdrawPage() {
   const { balance, address } = useWallet();
   const [amount, setAmount] = useState('50.00');
 
-  const availableBalance = balance;
   const hasAmount = amount !== '' && isPositiveUSDC(amount);
-  const exceedsBalance = hasAmount && compareUSDC(amount, availableBalance) > 0;
+  const exceedsBalance = hasAmount && compareUSDC(amount, balance) > 0;
 
   function handleMax() {
-    setAmount(availableBalance);
+    setAmount(balance);
   }
 
   return (
@@ -65,7 +64,7 @@ export function WithdrawPage() {
                 </span>
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono text-[26px] font-bold leading-none text-foreground">
-                    {availableBalance}
+                    {balance}
                   </span>
                   <span className="font-mono text-[14px] font-semibold text-usdc">USDC</span>
                 </div>

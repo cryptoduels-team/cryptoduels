@@ -2,8 +2,6 @@
 
 import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react/dist/ssr';
-import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
@@ -18,19 +16,12 @@ import {
   getGameById,
   getTierById,
 } from '@/matchmaking/data/mock-matchmaking';
+import { MOCK_PLAYER_ADDRESS } from '@/duels/data/mock-duel';
+import { getGameIcon } from '@/games/registry';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type Phase = 'searching' | 'found';
-
-const GAME_ICONS: Record<number, Icon> = {
-  0: CoinVertical,
-  1: DiceFive,
-  2: ArrowsDownUp,
-};
-
-// Fallback address used only when the wallet is not yet connected (mock mode only).
-const FALLBACK_PLAYER_ADDRESS = '0x7a3F0000000000000000000000000000000000012';
 
 export function MatchmakingContent() {
   const router = useRouter();
@@ -43,8 +34,8 @@ export function MatchmakingContent() {
 
   const game = gameId !== null ? getGameById(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const GameIcon = gameId !== null ? (GAME_ICONS[gameId] ?? CoinVertical) : CoinVertical;
-  const playerAddress = address ?? FALLBACK_PLAYER_ADDRESS;
+  const GameIcon = getGameIcon(gameId ?? 0);
+  const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);

@@ -20,6 +20,7 @@ interface DataTableProps<TData> {
   pagination?: PaginationState;
   onPaginationChange?: OnChangeFn<PaginationState>;
   emptyMessage?: string;
+  ariaLabel?: string;
 }
 
 export function DataTable<TData>({
@@ -31,6 +32,7 @@ export function DataTable<TData>({
   pagination,
   onPaginationChange,
   emptyMessage = 'Sin resultados.',
+  ariaLabel,
 }: DataTableProps<TData>) {
   const table = useReactTable<TData>({
     data,
@@ -52,7 +54,7 @@ export function DataTable<TData>({
     <div
       className="overflow-hidden rounded-2xl border border-history-table-border bg-history-table-bg"
       role="region"
-      aria-label="Tabla de datos"
+      aria-label={ariaLabel ?? 'Tabla de datos'}
     >
       <Table>
         <TableHeader>

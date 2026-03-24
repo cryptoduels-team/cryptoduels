@@ -11,7 +11,9 @@ export const RESOLVE_DURATION_MS = 3000;
 export const MOCK_OPPONENT_ADDRESS = '0xB2e14a8c91f3d4E6789aAbB0123456789aBcDeF0';
 
 // Placeholder player address used when no wallet is connected.
-const MOCK_PLAYER_ADDRESS = '0x7a3F0000000000000000000000000000000000012';
+export const MOCK_PLAYER_ADDRESS = '0x7a3F0000000000000000000000000000000000012';
+
+const HEX_CHARS = '0123456789abcdef'.split('');
 
 // Non-coin-flip games: static value pools for games without plugins yet.
 const MOCK_RESULTS_BY_GAME: Record<number, { playerValues: string[]; opponentValues: string[] }> = {
@@ -32,8 +34,7 @@ function randomFrom<T>(arr: T[]): T {
 }
 
 function mockTxHash(): string {
-  const hex = '0123456789abcdef';
-  return '0x' + Array.from({ length: 64 }, () => randomFrom(hex.split(''))).join('');
+  return '0x' + Array.from({ length: 64 }, () => randomFrom(HEX_CHARS)).join('');
 }
 
 /**

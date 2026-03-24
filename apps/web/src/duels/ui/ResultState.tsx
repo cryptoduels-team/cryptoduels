@@ -123,7 +123,7 @@ export function ResultState({
               'flex items-center gap-2 rounded-full px-7 py-3.5',
               'font-display text-[15px] font-medium text-text-secondary',
               'border border-[var(--border-bright)]',
-              'hover:text-foreground hover:border-[var(--accent-border-subtle)] transition-colors',
+              'hover:text-foreground hover:border-accent-border-subtle transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}
             aria-label="Ver transacción en Ronin blockchain (abre en nueva pestaña)"

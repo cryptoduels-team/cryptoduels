@@ -73,7 +73,7 @@ export function WalletOption({
                 className={cn(
                   'inline-flex items-center rounded-full px-2 py-0.5',
                   'font-display text-[10px] font-semibold uppercase tracking-[0.12em]',
-                  'border border-[var(--accent-border-subtle)] bg-[var(--accent-bg-subtle)] text-accent',
+                  'border border-accent-border-subtle bg-accent-bg-subtle text-accent',
                 )}
               >
                 {badge}

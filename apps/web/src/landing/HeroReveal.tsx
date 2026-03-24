@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -7,7 +8,7 @@ import { useGSAP } from '@gsap/react';
 gsap.registerPlugin(useGSAP);
 
 export interface HeroRevealProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export function HeroReveal({ children }: HeroRevealProps) {

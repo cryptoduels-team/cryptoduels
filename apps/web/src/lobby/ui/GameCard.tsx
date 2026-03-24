@@ -36,7 +36,7 @@ export function GameCard({ game, isActive, onClick }: GameCardProps) {
       <div
         className={cn(
           'rounded-[calc(2rem-6px)] px-6 py-[22px] shadow-[var(--shadow-inner)] transition-colors duration-200',
-          isActive ? 'bg-[var(--accent-bg-faint)]' : 'bg-background-surface',
+          isActive ? 'bg-accent-bg-faint' : 'bg-background-surface',
         )}
       >
         <div className="flex items-center gap-5">

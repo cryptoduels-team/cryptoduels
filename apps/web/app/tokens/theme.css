@@ -24,6 +24,9 @@
   --color-accent-muted: var(--accent-muted);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-glow-hover: var(--accent-glow-hover);
+  --color-accent-border-subtle: var(--accent-border-subtle);
+  --color-accent-bg-subtle: var(--accent-bg-subtle);
+  --color-accent-bg-faint: var(--accent-bg-faint);
 
   --color-danger: var(--danger);
   --color-danger-hover: var(--danger-hover);

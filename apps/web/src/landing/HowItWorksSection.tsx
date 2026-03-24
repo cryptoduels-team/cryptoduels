@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { Wallet, ArrowDown, Sword, Trophy } from '@phosphor-icons/react/dist/ssr';
 
 interface StepProps {
   number: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   title: string;
   description: string;
 }

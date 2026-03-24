@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 interface DoubleBezelCardProps {
-  children: React.ReactNode;
+  children: ReactNode;
   variant?: 'default' | 'active' | 'muted';
   className?: string;
   outerClassName?: string;
@@ -29,7 +30,7 @@ export function DoubleBezelCard({
         data-slot="card-inner"
         className={cn(
           'rounded-[calc(2rem-6px)] shadow-[var(--shadow-inner)] px-6 py-[22px]',
-          variant === 'active' ? 'bg-[var(--accent-bg-faint)]' : 'bg-background-surface',
+          variant === 'active' ? 'bg-accent-bg-faint' : 'bg-background-surface',
           className,
         )}
       >

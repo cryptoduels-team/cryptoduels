@@ -51,7 +51,7 @@ export function ContextPill({
         className={cn(
           'rounded-full px-2.5 py-1',
           'font-body text-[12px] font-semibold text-accent',
-          'border border-[var(--accent-border-subtle)] bg-[var(--accent-bg-subtle)]',
+          'border border-accent-border-subtle bg-accent-bg-subtle',
         )}
       >
         {tierLabel}

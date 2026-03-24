@@ -9,7 +9,7 @@ export const SEARCH_DURATION_MS = 5000;
 export const COUNTDOWN_SECONDS = 3;
 export const MOCK_QUEUE_COUNT = 23;
 
-export const MOCK_OPPONENT_ADDRESS = '0xB2e14a8c91f3d4E6789aAbB0123456789aBcDeF0';
+export { MOCK_OPPONENT_ADDRESS } from '@/duels/data/mock-duel';
 
 export function getGameById(id: number): MockGame | undefined {
   return MOCK_GAMES.find((g) => g.id === id);

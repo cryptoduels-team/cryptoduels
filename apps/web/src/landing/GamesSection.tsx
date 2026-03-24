@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { Coin, DiceFive, ArrowsDownUp, Timer } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 interface GameCardProps {
-  icon: React.ReactNode;
+  icon: ReactNode;
   title: string;
   description: string;
   duration: string;

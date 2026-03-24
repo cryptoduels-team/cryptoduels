@@ -2,6 +2,18 @@ import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import type { DuelOutcome, DuelPhase } from '@/duels/types';
 
+function buildContextLabel(
+  gameName: string,
+  phase: string,
+  outcome: string | undefined,
+  entryAmount: string,
+  prizeAmount: string | undefined,
+): string {
+  if (phase !== 'result') return `Contexto del duelo: ${gameName}, entrada ${entryAmount} USDC`;
+  if (outcome === 'win') return `Contexto del duelo: ${gameName}, ganaste ${prizeAmount} USDC`;
+  return `Contexto del duelo: ${gameName}, perdiste ${entryAmount} USDC`;
+}
+
 interface DuelContextPillProps {
   gameName: string;
   GameIcon: Icon;
@@ -30,7 +42,7 @@ export function DuelContextPill({
         'border border-[var(--border)] bg-background-surface',
         className,
       )}
-      aria-label={`Contexto del duelo: ${gameName}, ${phase !== 'result' ? `entrada ${entryAmount} USDC` : outcome === 'win' ? `ganaste ${prizeAmount} USDC` : `perdiste ${entryAmount} USDC`}`}
+      aria-label={buildContextLabel(gameName, phase, outcome, entryAmount, prizeAmount)}
     >
       {/* Game section */}
       <div className="flex items-center gap-2">
@@ -72,7 +84,7 @@ export function DuelContextPill({
         className={cn(
           'rounded-full px-2.5 py-1',
           'font-body text-[11px] font-semibold text-accent',
-          'border border-[var(--accent-border-subtle)] bg-[var(--accent-bg-subtle)]',
+          'border border-accent-border-subtle bg-accent-bg-subtle',
         )}
       >
         {tierLabel}

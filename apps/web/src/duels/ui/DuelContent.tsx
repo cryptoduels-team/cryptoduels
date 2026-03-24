@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react/dist/ssr';
-import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
@@ -12,11 +10,12 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { getTierById } from '@/matchmaking/data/mock-matchmaking';
 import {
   RESOLVE_DURATION_MS,
+  MOCK_PLAYER_ADDRESS,
   MOCK_OPPONENT_ADDRESS,
   generateMockSeed,
   generateMockResultFromSeed,
 } from '@/duels/data/mock-duel';
-import { getGame } from '@/games/registry';
+import { getGame, getGameIcon } from '@/games/registry';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
@@ -24,14 +23,10 @@ import { ResultState } from '@/duels/ui/ResultState';
 import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
 
-const GAME_ICONS: Record<number, Icon> = {
-  0: CoinVertical,
-  1: DiceFive,
-  2: ArrowsDownUp,
-};
-
-// Fallback address used only when the wallet is not yet connected (mock mode only).
-const FALLBACK_PLAYER_ADDRESS = '0x7a3F0000000000000000000000000000000000012';
+function getGlowColor(phase: DuelPhase, isWin: boolean): string {
+  if (phase === 'resolving') return 'var(--matchmaking-glow-searching)';
+  return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
+}
 
 const phaseVariants = {
   initial: { opacity: 0, y: 20 },
@@ -50,8 +45,8 @@ export function DuelContent() {
 
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const GameIcon = gameId !== null ? (GAME_ICONS[gameId] ?? CoinVertical) : CoinVertical;
-  const playerAddress = address ?? FALLBACK_PLAYER_ADDRESS;
+  const GameIcon = getGameIcon(gameId ?? 0);
+  const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<DuelPhase>('resolving');
   const [result, setResult] = useState<DuelResult | null>(null);
@@ -113,12 +108,7 @@ export function DuelContent() {
   }
 
   const isWin = result?.outcome === 'win';
-  const glowColor =
-    phase === 'resolving'
-      ? 'var(--matchmaking-glow-searching)'
-      : isWin
-        ? 'var(--duel-glow-win)'
-        : 'var(--duel-glow-lose)';
+  const glowColor = getGlowColor(phase, isWin);
 
   return (
     <div
