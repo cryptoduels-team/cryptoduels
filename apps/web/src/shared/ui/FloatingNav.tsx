@@ -18,7 +18,12 @@ const NAV_LINKS = [
   { label: 'Historial', href: '/history' },
 ] as const;
 
-export function FloatingNav({ variant = 'public', balance, address, onConnectClick }: FloatingNavProps) {
+export function FloatingNav({
+  variant = 'public',
+  balance,
+  address,
+  onConnectClick,
+}: FloatingNavProps) {
   const pathname = usePathname();
 
   return (
@@ -76,10 +81,7 @@ export function FloatingNav({ variant = 'public', balance, address, onConnectCli
             className="flex items-center gap-1.5 rounded-full bg-background-elevated px-3 py-1.5"
             aria-label={`Wallet conectada: ${address}`}
           >
-            <span
-              className="h-1.5 w-1.5 rounded-full bg-accent"
-              aria-hidden="true"
-            />
+            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
             <span className="font-mono text-[12px] font-normal text-text-secondary">
               {truncateAddress(address)}
             </span>

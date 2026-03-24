@@ -26,10 +26,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      className={cn(
-        'flex flex-col items-center justify-center gap-4 py-16 text-center',
-        className,
-      )}
+      className={cn('flex flex-col items-center justify-center gap-4 py-16 text-center', className)}
       role="status"
       aria-label={title}
     >
@@ -43,9 +40,7 @@ export function EmptyState({
 
       {/* Text */}
       <div className="flex flex-col gap-1.5">
-        <h3 className="font-display text-[16px] font-semibold text-foreground">
-          {title}
-        </h3>
+        <h3 className="font-display text-[16px] font-semibold text-foreground">{title}</h3>
         <p className="max-w-[280px] text-[14px] leading-relaxed text-text-secondary">
           {description}
         </p>

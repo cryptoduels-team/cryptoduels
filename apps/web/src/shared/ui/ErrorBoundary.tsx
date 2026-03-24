@@ -6,10 +6,7 @@ interface ErrorBoundaryOwnProps {
   title?: string;
 }
 
-function ErrorFallback(
-  { title }: ErrorBoundaryOwnProps,
-  { unstable_retry: retry }: ErrorInfo,
-) {
+function ErrorFallback({ title }: ErrorBoundaryOwnProps, { unstable_retry: retry }: ErrorInfo) {
   return (
     <div
       role="alert"

@@ -15,7 +15,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <FloatingNav
           variant={isConnected ? 'authenticated' : 'public'}
           balance={isConnected ? balance : undefined}
-          address={isConnected ? address ?? undefined : undefined}
+          address={isConnected ? (address ?? undefined) : undefined}
           onConnectClick={openConnectModal}
         />
       </div>

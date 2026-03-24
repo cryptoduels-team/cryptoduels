@@ -48,11 +48,10 @@ export function USDCAmount({
   return (
     <span className={cn('inline-flex items-baseline gap-1 font-mono', className)}>
       <span className={cn(sizeConfig[size].amount, variantConfig[variant])}>
-        {prefix}{amount}
+        {prefix}
+        {amount}
       </span>
-      <span className={cn(sizeConfig[size].label, 'text-usdc')}>
-        USDC
-      </span>
+      <span className={cn(sizeConfig[size].label, 'text-usdc')}>USDC</span>
     </span>
   );
 }
