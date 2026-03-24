@@ -9,6 +9,16 @@
   50% { opacity: 0.3; }
 }
 
+@keyframes coin-spin {
+  from { transform: rotateY(0deg); }
+  to { transform: rotateY(360deg); }
+}
+
+.animate-coin-spin {
+  animation: coin-spin 0.4s linear infinite;
+  transform-style: preserve-3d;
+}
+
 .animate-glow-pulse {
   animation: glow-pulse 3s ease-in-out infinite;
 }

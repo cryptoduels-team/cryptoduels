@@ -14,9 +14,11 @@ interface CoinVisualProps {
   glowColor?: string;
   /** Diameter in px. Default 160. */
   size?: number;
+  /** CSS transition for rotateY changes. Default: none. */
+  transition?: string;
 }
 
-export function CoinVisual({ rotateY, glowColor, size = 160 }: CoinVisualProps) {
+export function CoinVisual({ rotateY, glowColor, size = 160, transition = 'none' }: CoinVisualProps) {
   const edgeWidth = Math.round(size * 0.075);
 
   return (
@@ -50,7 +52,7 @@ export function CoinVisual({ rotateY, glowColor, size = 160 }: CoinVisualProps) 
           position: 'relative',
           transformStyle: 'preserve-3d',
           transform: `rotateY(${rotateY}deg)`,
-          transition: 'none', // Framer Motion controls transitions externally
+          transition,
           borderRadius: '50%',
         }}
       >
