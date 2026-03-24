@@ -95,8 +95,8 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   });
 
   const winnerGlow = isHeads
-    ? 'rgba(16, 185, 129, 0.55)'  // emerald — HEADS win
-    : 'rgba(59, 130, 246, 0.55)'; // blue — TAILS win
+    ? 'var(--coin-heads-glow)'
+    : 'var(--coin-tails-glow)';
 
   const isSuspense = animPhase === 'suspense';
   const showResult = animPhase === 'reveal' || animPhase === 'feedback';
@@ -142,15 +142,13 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
           }}
           animate={
             showFeedback
-              ? {
-                  scale: [1, 1.12, 1],
-                }
-              : {}
+              ? { scale: 1.12 }
+              : { scale: 1 }
           }
           transition={
             showFeedback
-              ? { type: 'spring', stiffness: 200, damping: 14 }
-              : {}
+              ? { type: 'spring', stiffness: 300, damping: 15, mass: 0.8 }
+              : { type: 'spring', stiffness: 200, damping: 20 }
           }
         >
           <CoinVisual

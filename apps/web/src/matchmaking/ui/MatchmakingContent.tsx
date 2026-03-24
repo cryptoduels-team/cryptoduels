@@ -66,17 +66,15 @@ export function MatchmakingContent() {
       setPhase('found');
 
       // Start countdown directly in the phase callback — no effect watching phase
+      let count = COUNTDOWN_SECONDS;
       countdownRef.current = setInterval(() => {
-        setCountdown((c) => {
-          const next = c - 1;
-          if (next <= 0) {
-            clearInterval(countdownRef.current!);
-            // Navigate directly when countdown hits 0 — no effect watching countdown
-            router.push('/duel');
-            return 0;
-          }
-          return next;
-        });
+        count -= 1;
+        setCountdown(count);
+        if (count <= 0) {
+          clearInterval(countdownRef.current!);
+          // Navigate OUTSIDE of setState updater to avoid "setState during render"
+          router.push('/duel');
+        }
       }, 1000);
     }, SEARCH_DURATION_MS);
 
