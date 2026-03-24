@@ -235,6 +235,24 @@ export function NewGameAnimation({ seed, winner, player1, player2, onComplete }:
 }
 ```
 
+### Animation Requirements (MANDATORY)
+
+These rules are confirmed from coin flip debugging. Violating any of them causes silent visual failures that Playwright tests do NOT reproduce.
+
+1. **Add `data-game-animation` to the container div** — exempts the animation from the global `prefers-reduced-motion` CSS kill rule. Without it, Windows users with "Animation effects" OFF see no animation.
+
+2. **NEVER check `window.matchMedia('(prefers-reduced-motion: reduce)')` to skip game animations** — this fires for Windows users with system animation effects disabled. Check `document.documentElement.dataset.reduceMotion === 'true'` only (explicit user opt-out).
+
+3. **Render `data-game-animation` wrapper OUTSIDE AnimatePresence** — `AnimatePresence` sets `opacity: 0` on entering children. CSS spec: `opacity < 1` on any ancestor forces `transform-style: flat`, which kills `preserve-3d` and `backfaceVisibility`. Game animation must be in a sibling or parent of AnimatePresence, never a child.
+
+4. **Single perspective container** — if the game visual has 3D transforms, one parent sets `perspective: 800`. The inner visual component (coin body, dice face) must NOT set its own `perspective`. Double perspective flattens the 3D context in Chrome.
+
+5. **No `motion.div` as direct ancestor of 3D CSS** — Framer Motion animates `opacity` on `motion.div`. If a `motion.div` is an ancestor of an element with `transform-style: preserve-3d`, the opacity animation at any value < 1 will flatten the 3D.
+
+6. **CSS keyframes for continuous suspense spin, CSS transition for deterministic flip result** — Framer Motion for non-3D siblings (text reveal, glow pulse, winner ring).
+
+Cross-ref: `framer-motion-game-animations` skill §9 and §11 for full patterns and CSS specificity override.
+
 ### `config.ts` — Plugin Export
 
 ```typescript

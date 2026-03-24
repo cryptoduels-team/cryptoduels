@@ -401,6 +401,33 @@ button[data-pressed="true"] { transform: scale(0.97); transition: transform 100m
 
 Cuándo usar: transitions de estado (hover, pressed, entering, exiting). Para secuencias complejas o VRF coordination, seguir usando Framer Motion.
 
+## data-game-animation — Exempt Gameplay from prefers-reduced-motion Kill
+
+The global kill rule inside `@media (prefers-reduced-motion: reduce)` silences ALL CSS animations. Game animations (coin flip, dice roll) are essential gameplay, not decoration — they must play regardless of the OS setting. Use the `data-game-animation` attribute on the container div to exempt it via higher specificity:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  /* Game containers are EXEMPT — specificity [0,1,0] beats [0,0,0] */
+  [data-game-animation] * {
+    animation-duration: revert !important;
+    transition-duration: revert !important;
+  }
+}
+```
+
+```tsx
+// Wrap game animation OUTSIDE AnimatePresence
+<div data-game-animation>
+  <CoinFlipAnimation ... />
+</div>
+```
+
+Anti-pattern: checking `window.matchMedia('(prefers-reduced-motion: reduce)')` in JS to skip game animations — this fires for Windows users with "Animation effects" OFF, making the game unplayable without any visible setting to fix. Check `document.documentElement.dataset.reduceMotion === 'true'` instead (explicit user opt-out). See `framer-motion-game-animations` skill §9 for full pattern.
+
 ---
 
 ## Selective CSS imports (patrón performance)

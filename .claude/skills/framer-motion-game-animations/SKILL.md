@@ -349,6 +349,30 @@ const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').mat
 
 **Bug real encontrado**: Windows "Efectos de animación" desactivado → Chrome reporta `prefers-reduced-motion: reduce` → coin flip se saltaba completamente → usuario veía solo el resultado sin animación. Playwright no reproducía el bug porque usa configuración por defecto del browser.
 
+**CSS specificity override for game animation containers** — the global kill rule `* { animation-duration: 0.01ms !important }` fires inside `@media (prefers-reduced-motion: reduce)`. To exempt game animation containers, add `data-game-animation` attribute to the container div and override in CSS:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  /* Global kill for UI animations */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  /* Gameplay containers are EXEMPT — higher specificity wins */
+  [data-game-animation] * {
+    animation-duration: revert !important;
+    transition-duration: revert !important;
+  }
+}
+```
+
+```tsx
+// In the game animation wrapper div — NOT inside AnimatePresence
+<div data-game-animation>
+  <CoinFlipAnimation ... />
+</div>
+```
+
 ---
 
 ## 10. Winner/Loser Feedback
@@ -402,6 +426,10 @@ const loserVariants = {
 | `rotateY` without `perspective` on parent | Set `perspective: 800` on container |
 | Missing `backfaceVisibility: 'hidden'` | Both faces need it for clean 3D flip |
 | Skipping `MotionConfig reducedMotion` | Always wrap app root |
+| **opacity on ancestor of 3D element** | CSS spec: `opacity < 1` on any ancestor forces `transform-style: flat`, killing `preserve-3d` and `backfaceVisibility`. `motion.div` entering via AnimatePresence starts at `opacity: 0` → flattens all 3D children. Render game animation OUTSIDE AnimatePresence. |
+| **double perspective container** | If `CoinFlipAnimation` wraps in `perspective: 800` AND the inner `CoinVisual` also sets `perspective`, Chrome flattens the 3D context. Single perspective container in the parent; the visual component is just the coin body with no perspective of its own. |
+| **game animation inside AnimatePresence** | AnimatePresence sets `opacity: 0` on enter — this flattens any 3D CSS inside. Keep the `<div data-game-animation>` wrapper OUTSIDE AnimatePresence; only text/feedback siblings go inside. |
+| **checking OS media query for game skip** | `window.matchMedia('(prefers-reduced-motion: reduce)')` skips game animations for users with Windows animation effects OFF. Check `document.documentElement.dataset.reduceMotion === 'true'` instead. Playwright uses browser defaults so this bug doesn't appear in automated tests. |
 
 ---
 

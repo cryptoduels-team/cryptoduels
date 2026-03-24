@@ -239,6 +239,7 @@ Prefer `useGSAP` — it handles StrictMode, deps, and revertOnUpdate that
 | Mix GSAP + Framer Motion in one tree | Conflicting transform state | Separate into distinct trees |
 | `gsap.globalTimeline` in React | Cannot be scoped | Use `useGSAP` scope |
 | Missing `'use client'` on GSAP component | SSR crash | Add directive |
+| **opacity on ancestor of 3D GSAP element** | Same CSS spec rule that affects Framer Motion: any ancestor with `opacity < 1` forces `transform-style: flat` — kills `preserve-3d` and `backfaceVisibility`. GSAP animating a parent's `opacity` from 0 on enter will flatten any 3D CSS inside. Keep 3D animation containers outside opacity-transitioning parents. Cross-ref: `framer-motion-game-animations` skill §11 for the full 3D context pattern. |
 
 ## 10. Cross-References
 
