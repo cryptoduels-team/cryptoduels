@@ -46,8 +46,9 @@ export function FloatingNav({
             const start = window.scrollY;
             if (start === 0) return;
             const startTime = performance.now();
-            const duration = 200;
-            const ease = (t: number) => 1 - (1 - t) ** 3; // cubic ease-out
+            const duration = 600;
+            // Apple-style ease: slow start, smooth acceleration, soft landing
+            const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
             const step = (now: number) => {
               const progress = Math.min((now - startTime) / duration, 1);
               window.scrollTo(0, start * (1 - ease(progress)));
