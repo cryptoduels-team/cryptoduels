@@ -86,6 +86,9 @@
 - Never expose full opponent wallet address before match confirmation. (WARNING)
 - `perMessageDeflate: false` on WS in production — prevents CRIME compression attack. (WARNING)
 - Never log WS payloads or auth tokens — log connection events only. (WARNING)
+- Next.js version MUST be checked against security advisories before each production deploy. Pin exact version, not `^`. CVE-2026-27979 (DoS), CVE-2025-55182 (RCE CVSS 10.0) affected 16.0–16.1.6. (BLOCKER)
+- Smart contract invariants MUST have fuzz/property-based tests (Foundry `forge invariant` or Echidna). Unit tests alone are insufficient per OWASP SC 2026 — Business Logic flaws caused $905M in losses. (BLOCKER)
+- Operator wallet: volume cap per period + key rotation plan. Compromised operator key = ability to call `createDuel` on behalf of any player. (WARNING)
 
 ## Naming
 
