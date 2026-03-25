@@ -36,10 +36,16 @@ export function FloatingNav({
       )}
       aria-label="Navegación principal"
     >
-      {/* Logo */}
+      {/* Logo — scrolls to top if already on landing, navigates otherwise */}
       <Link
         href="/"
         className="font-display text-[18px] font-bold tracking-[-0.3px] text-foreground hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        onClick={(e) => {
+          if (pathname === '/') {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        }}
       >
         CryptoDuels
       </Link>

@@ -53,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             src="https://unpkg.com/react-scan/dist/auto.global.js"
             crossOrigin="anonymous"
             nonce={nonce}
+            suppressHydrationWarning
           />
         )}
         <WalletShell>
