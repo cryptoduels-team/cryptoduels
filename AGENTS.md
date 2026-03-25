@@ -5,6 +5,7 @@
 - Code and identifiers in English. UI text in Spanish (español de España, norma RAE).
 - Spanish capitalization: only the first word of a title/heading is capitalized, never title case. "Cara o cruz", not "Cara o Cruz". "Tarifa de entrada", not "Tarifa de Entrada".
 - Max 400 lines per file.
+- **Screaming architecture**: folders named by business domain (`duels/`, `games/`, `wallet/`, `lobby/`, `matchmaking/`, `history/`, `auth/`), NEVER by technical layer. Forbidden at workspace root: `components/`, `services/`, `utils/`, `helpers/`, `hooks/`, `lib/` (except `src/shared/` and `src/lib/` which are the designated cross-cutting locations).
 - No over-engineering. Only add what's directly requested.
 - No unnecessary comments, docstrings, or type annotations on unchanged code.
 - Prefer editing existing files over creating new ones.
