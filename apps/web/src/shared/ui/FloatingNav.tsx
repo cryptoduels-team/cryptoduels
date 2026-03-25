@@ -43,7 +43,17 @@ export function FloatingNav({
         onClick={(e) => {
           if (pathname === '/') {
             e.preventDefault();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            const start = window.scrollY;
+            if (start === 0) return;
+            const startTime = performance.now();
+            const duration = 200;
+            const ease = (t: number) => 1 - (1 - t) ** 3; // cubic ease-out
+            const step = (now: number) => {
+              const progress = Math.min((now - startTime) / duration, 1);
+              window.scrollTo(0, start * (1 - ease(progress)));
+              if (progress < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
           }
         }}
       >
