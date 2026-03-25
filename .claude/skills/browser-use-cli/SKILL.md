@@ -44,9 +44,12 @@ Aliases: `bu`, `browser-use`, `browser`, `browseruse`.
 | Command | Purpose |
 |---|---|
 | `bu open <url>` | Navigate to URL, start session |
+| `bu back` | Go back in browser history |
 | `bu state` | List all interactive elements with indices — **run before every interaction** |
 | `bu click <index>` | Click element by index |
 | `bu input <index> "text"` | Type into input field by index |
+| `bu select <index> "value"` | Select dropdown option by index |
+| `bu upload <index> <path>` | Upload file to file input element |
 | `bu screenshot [path]` | Take screenshot; specify path or output is base64 |
 | `bu eval "js"` | Execute JavaScript in page context |
 | `bu sessions` | List active sessions |
@@ -156,14 +159,18 @@ Use `--session NAME` when testing multiple flows in parallel (e.g., two players 
 | Flag | Purpose |
 |---|---|
 | `--headed` | Show browser window (required for visual QA, MetaMask popups) |
+| `--browser chromium` | Use headless Chromium (default) |
+| `--browser real` | Use real Chrome install (combine with `--profile`) |
+| `--browser remote` | Connect to cloud/remote browser |
 | `--profile "Default"` | Use real Chrome profile with extensions (MetaMask, Ronin Wallet) |
-| `--connect` | Attach to an already-running Chrome instance |
-| `--cdp-url <url>` | Connect via Chrome DevTools Protocol URL |
+| `--connect` | Auto-discover running Chrome via CDP |
+| `--cdp-url <url>` | Connect via Chrome DevTools Protocol URL (HTTP or WebSocket CDP URL) |
 | `--session NAME` | Named session for parallel browser instances |
 | `--json` | JSON output for scripting / parsing results |
 | `--full` | Full-page screenshot (captures below the fold) |
+| `--mcp` | Run as MCP server via stdin/stdout |
 
-Note: `--profile` and `--connect` are mutually exclusive.
+Note: `--profile` and `--connect` are mutually exclusive. CLI uses CDP — Chrome/Chromium only; Firefox and Safari not supported.
 
 ---
 
@@ -298,12 +305,14 @@ PYTHONIOENCODING=utf-8 bu get bbox <index>
 
 ---
 
-## 13. Hover / Double-click / Right-click
+## 13. More Interaction Commands
 
 ```bash
 PYTHONIOENCODING=utf-8 bu hover <index>
 PYTHONIOENCODING=utf-8 bu dblclick <index>
 PYTHONIOENCODING=utf-8 bu rightclick <index>
+PYTHONIOENCODING=utf-8 bu select <index> "option value"   # select dropdown
+PYTHONIOENCODING=utf-8 bu upload <index> /path/to/file    # file input upload
 ```
 
 ---
@@ -340,12 +349,13 @@ PYTHONIOENCODING=utf-8 bu type "text here"
 
 ---
 
-## 17. Scroll
+## 17. Scroll / Back
 
 ```bash
 PYTHONIOENCODING=utf-8 bu scroll down
 PYTHONIOENCODING=utf-8 bu scroll up
 PYTHONIOENCODING=utf-8 bu scroll down --amount 500
+PYTHONIOENCODING=utf-8 bu back                        # browser history back
 ```
 
 ---
@@ -370,6 +380,7 @@ Skip wallet reconnection in repeated QA sessions.
 PYTHONIOENCODING=utf-8 bu cookies get
 PYTHONIOENCODING=utf-8 bu cookies get --url http://localhost:3000
 PYTHONIOENCODING=utf-8 bu cookies set auth_token my_value --domain localhost --secure
+PYTHONIOENCODING=utf-8 bu cookies set auth_token my_value --same-site Strict --expires 1735689600
 PYTHONIOENCODING=utf-8 bu cookies clear
 PYTHONIOENCODING=utf-8 bu cookies export session.json
 PYTHONIOENCODING=utf-8 bu cookies import session.json
@@ -379,7 +390,7 @@ PYTHONIOENCODING=utf-8 bu cookies import session.json
 
 ## 20. Tunnel (share local dev server)
 
-Share dev server for mobile device testing.
+Share dev server for mobile device testing or cloud browser access.
 
 ```bash
 PYTHONIOENCODING=utf-8 bu tunnel 3000           # starts Cloudflare tunnel, returns public URL
@@ -392,9 +403,12 @@ PYTHONIOENCODING=utf-8 bu tunnel stop --all
 
 ## 21. Python Persistent Session
 
+`browser` object: `browser.url`, `browser.title`, `browser.html`, `browser.goto(url)`, `browser.click(index)`, etc.
+
 ```bash
-PYTHONIOENCODING=utf-8 bu python "result = page.title()"
+PYTHONIOENCODING=utf-8 bu python "result = browser.title"
 PYTHONIOENCODING=utf-8 bu python "print(result)"    # variables persist
+PYTHONIOENCODING=utf-8 bu python --vars             # show all defined variables
 PYTHONIOENCODING=utf-8 bu python --file script.py
 PYTHONIOENCODING=utf-8 bu python --reset            # clear state
 ```
@@ -404,14 +418,26 @@ PYTHONIOENCODING=utf-8 bu python --reset            # clear state
 ## 22. Setup / Health
 
 ```bash
-browser-use doctor    # validate installation
-browser-use setup     # configure
-browser-use init      # generate starter script
+browser-use doctor                       # validate installation
+browser-use setup                        # configure (interactive wizard)
+browser-use install                      # install Chromium browser
+browser-use init                         # interactive template selection
+browser-use init --list                  # list available templates
+browser-use init --template basic        # generate specific template
+browser-use init --output script.py      # specify output file
+browser-use init --force                 # overwrite existing files
 ```
 
 ---
 
-## 23. Windows Stale Daemon Cleanup
+## 23. Cloud Browser & Profile Sync
+
+For remote/cloud browser usage and syncing local Chrome profiles to cloud.
+See: `references/cloud-profile.md`
+
+---
+
+## 24. Windows Stale Daemon Cleanup
 
 When `bu` hangs or a session gets stuck on Windows:
 
@@ -428,7 +454,7 @@ rm -f ~/.browser-use/*.sock ~/.browser-use/*.pid
 
 ---
 
-## 24. Environment Variables
+## 25. Environment Variables
 
 ```
 BROWSER_USE_SESSION   — default session name
@@ -440,7 +466,7 @@ Config file: `~/.browser-use/config.json`
 
 ---
 
-## 25. CryptoDuels QA Patterns (updated)
+## 26. CryptoDuels QA Patterns (updated)
 
 ### Reliable screenshot with wait
 
