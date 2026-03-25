@@ -1,15 +1,14 @@
-import type { GameType } from '../types/duel';
 import { GameType as GT } from '../types/duel';
 
 export interface GameMeta {
-  readonly id: GameType;
+  readonly id: GT;
   readonly name: string;
   readonly slug: string;
   readonly description: string;
   readonly durationSeconds: number;
 }
 
-export const GAME_META: Readonly<Record<GameType, GameMeta>> = {
+export const GAME_META: Readonly<Record<GT, GameMeta>> = {
   [GT.COIN_FLIP]: {
     id: GT.COIN_FLIP,
     name: 'Cara o cruz',
@@ -34,11 +33,11 @@ export const GAME_META: Readonly<Record<GameType, GameMeta>> = {
 } as const;
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
-export const GAME_LABELS: Record<GameType, string> = Object.fromEntries(
+export const GAME_LABELS: Record<GT, string> = Object.fromEntries(
   Object.values(GAME_META).map((g) => [g.id, g.name]),
-) as Record<GameType, string>;
+) as Record<GT, string>;
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
-export const GAME_DURATIONS: Record<GameType, number> = Object.fromEntries(
+export const GAME_DURATIONS: Record<GT, number> = Object.fromEntries(
   Object.values(GAME_META).map((g) => [g.id, g.durationSeconds]),
-) as Record<GameType, number>;
+) as Record<GT, number>;

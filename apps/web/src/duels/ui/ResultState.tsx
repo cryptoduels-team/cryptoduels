@@ -33,6 +33,7 @@ export function ResultState({
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={isWin ? spring.bouncy : spring.smooth}
+        aria-live="assertive"
         className={cn(
           'font-display text-[36px] font-bold',
           isWin ? 'text-accent' : 'text-text-secondary',

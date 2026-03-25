@@ -65,8 +65,8 @@ export default function proxy(request: NextRequest) {
   // HDR-1: Enforce CSP on the response (browser only reads response headers).
   response.headers.set('Content-Security-Policy', csp);
 
-  // HDR-2: HSTS — 2 years, include subdomains, preload list eligible.
-  response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  // HDR-2: HSTS — 2 years. Add includeSubDomains + preload after verifying all subdomains serve HTTPS.
+  response.headers.set('Strict-Transport-Security', 'max-age=63072000');
 
   // HDR-3: Prevent browsers from MIME-sniffing a response away from declared type.
   response.headers.set('X-Content-Type-Options', 'nosniff');

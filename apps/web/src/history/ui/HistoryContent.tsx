@@ -33,16 +33,18 @@ function applyFilter(duels: typeof MOCK_DUELS, filter: FilterId) {
 }
 
 export function HistoryContent() {
+  // MOCK_DUELS is a module-level constant: this guard is always evaluated before
+  // any hooks, so it is safe to return early here without violating Rules of React.
+  if (MOCK_DUELS.length === 0) {
+    return <HistoryEmptyState />;
+  }
+
   const [activeFilter, setActiveFilter] = useState<FilterId>('all');
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: PAGE_SIZE,
   });
-
-  if (MOCK_DUELS.length === 0) {
-    return <HistoryEmptyState />;
-  }
 
   function handleFilterChange(filter: FilterId) {
     setActiveFilter(filter);
