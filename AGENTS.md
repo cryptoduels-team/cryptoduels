@@ -157,6 +157,10 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Patron commit-reveal para RPS | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
 | Rock Paper Scissors con elección real | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
 | Running browser-use or bu CLI commands | `browser-use-cli` | when running browser-use or bu CLI commands, verifying dev server visually, taking QA screenshots, or automating browser interactions during development |
+| Crear Pull Request con descripcion de calidad | `github-pr` | cuando crees un PR, escribas descripcion de PR, prepares commits para review, o uses gh pr create |
+| Escribir titulo y body de PR convencional | `github-pr` | cuando crees un PR, escribas descripcion de PR, prepares commits para review, o uses gh pr create |
+| Deploying apps/web/ to Vercel | `deploy-to-vercel` | cuando se deploya el frontend a Vercel, se crea preview deployment, o se configura el proyecto en Vercel |
+| Creating Vercel preview or production deployment | `deploy-to-vercel` | cuando se deploya el frontend a Vercel, se crea preview deployment, o se configura el proyecto en Vercel |
 | Revisar seguridad full-stack (WS, CSP, SIWE, ERC-20, anti-cheat) | `blockchain-game-security` | cuando revises PRs con seguridad, implementes auth/sesion, cambies CSP/headers, modifiques flujos de aprobacion USDC, o hardenes paths de fondos |
 | Implementar o auditar headers HTTP de seguridad | `blockchain-game-security` | cuando configures CSP, HSTS, X-Content-Type-Options u otros security headers en proxy.ts |
 | Hardening de sesiones SIWE y nonces | `blockchain-game-security` | cuando implementes autenticacion SIWE, session fixation, replay attacks, o nonce management en el worker |
@@ -365,6 +369,8 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | implementar useVerifyDuelResult | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
 | watch DuelResolved event en React | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
 | seed interpretation por game type en frontend | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend |
+| Disenar UI premium con fisica de movimiento tipo Apple | `apple-experience` | cuando diseñes UI premium, animaciones con spring physics, micro-interacciones satisfactorias, o componentes que se sientan vivos |
+| Animar con spring physics o peso fisico | `apple-experience` | cuando diseñes UI premium, animaciones con spring physics, micro-interacciones satisfactorias, o componentes que se sientan vivos |
 | Redesign existing website to premium quality | `redesign-skill` | cuando hagas redesign de UI existente, mejores calidad visual, o identifiques patrones genéricos de AI |
 | Apply high-end visual design standards | `soft-skill` | cuando diseñes UI de alta calidad, apliques design system premium, o quieras output nivel agencia |
 | Apply industrial brutalist aesthetics | `brutalist-skill` | cuando diseñes interfaces brutalistas, dashboards industriales, o editorial sites con estética táctica |
@@ -380,6 +386,8 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Mockear TanStack Query en tests | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
 | Mockear Framer Motion o AnimatePresence | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
 | Configurar Vitest + jsdom para Next.js | `react-component-testing` | cuando escribas test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test |
+| Usar PPR, use cache, cacheLife o cacheTag en Next.js 16 | `next-cache-components` | cuando uses Cache Components, PPR, use cache directive, cacheLife, cacheTag, updateTag, o Partial Prerendering en Next.js 16 |
+| Implementar Partial Prerendering en Next.js 16 | `next-cache-components` | cuando uses Cache Components, PPR, use cache directive, cacheLife, cacheTag, updateTag, o Partial Prerendering en Next.js 16 |
 
 #### GSAP
 
@@ -413,6 +421,8 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Escribir codigo limpio | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
 | Revisar calidad de codigo | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
 | Refactorizar para claridad | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
+| Usar Zod 4 para validacion de esquemas | `zod-4` | cuando uses Zod para validacion, migres de Zod v3 a v4, o necesites breaking changes de Zod 4 |
+| Migrar de Zod v3 a Zod 4 | `zod-4` | cuando uses Zod para validacion, migres de Zod v3 a v4, o necesites breaking changes de Zod 4 |
 | Defining WebSocket message schemas | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
 | Validating API input or blockchain event data | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
 | Creating shared validation schemas | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
