@@ -9,6 +9,8 @@
 - No over-engineering. Only add what's directly requested.
 - No unnecessary comments, docstrings, or type annotations on unchanged code.
 - Prefer editing existing files over creating new ones.
+- No TODOs, FIXMEs, or placeholder comments in committed code — complete the work or open a GitHub issue.
+- No `console.log` residual — use structured logging (`console.error` with JSON) or remove entirely.
 
 ## TypeScript / JavaScript
 
@@ -18,6 +20,9 @@
 - Use `satisfies` for constraint validation preserving literal types.
 - Exhaustive checks with `never` in switch statements.
 - No `as` casting without justification — prefer discriminated unions.
+- No `enum` keyword — use `as const` object + union type (`typeof X[keyof typeof X]`). Tree-shakeable, no runtime overhead.
+- `import type` mandatory for type-only imports — enforces erasure at compile time.
+- `forwardRef` is obsolete — React 19 passes `ref` directly as a prop. (BLOCKER)
 
 ## React / Next.js
 
@@ -29,6 +34,12 @@
 - Always `next/link` for internal navigation, never `<a href>`.
 - No `dangerouslySetInnerHTML` with user data.
 - Wrap `useSearchParams()` in `<Suspense>`.
+- No `useEffect` for data fetching — use TanStack Query or Server Components.
+- Error boundaries mandatory on routes handling funds (wallet, duel, deposit, withdraw).
+- `aria-live` mandatory on components displaying game results or transaction status.
+- HTML semántico: `<button>` for actions, `<a>` for navigation, `<nav>`, `<main>`, `<section>` for landmarks.
+- `min-h-[100dvh]` instead of `h-screen` (iOS Safari viewport bug).
+- Zero hex literals in className — all colors via design system tokens. If a token is missing, create it in `globals.css` first.
 
 ## Solidity (Ronin)
 
@@ -40,6 +51,7 @@
 - Re-verify balances atomically in `createDuel()` (race condition with `withdraw()`).
 - Verify `duel.status == ACTIVE` in VRF callback (late callbacks).
 - `withdraw()` and `cancelDuel()` must NEVER be paused.
+- Emit events for EVERY operation that moves funds or changes state — events are the on-chain audit trail.
 
 ## Security
 
@@ -55,6 +67,8 @@
 - Code touching funds (deposit, withdraw, fee, prize, escrow) MUST have `// @security` comment explaining the flow and validations. (WARNING — Google standard: security-critical paths are self-documented for reviewers.)
 - NEVER trust WebSocket data alone for displaying results with fund implications — always verify against on-chain event. WS is optimistic, chain is canonical. (BLOCKER — compromised WS could show fake results.)
 - Static configuration registries (game registry, tier config, fee tables) MUST use `Object.freeze()` — prevents runtime mutation via browser console. (WARNING — defense in depth.)
+- No `target="_blank"` without `rel="noopener noreferrer"` on external links. (WARNING)
+- Redirect URLs validated against allow-list — NEVER redirect to unvalidated external URLs. (BLOCKER)
 
 ## Naming
 
@@ -66,6 +80,7 @@
 - Bug fix: test that fails FIRST, then fix.
 - Tests must hit real database/blockchain, not mocks (for integration tests).
 - `loadFixture` for Hardhat test setup.
+- No `.only` or `.skip` in committed tests — blocks CI and hides failures. (BLOCKER)
 
 ## Git
 
