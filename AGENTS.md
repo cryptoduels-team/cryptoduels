@@ -52,6 +52,9 @@
 - Verify `duel.status == ACTIVE` in VRF callback (late callbacks).
 - `withdraw()` and `cancelDuel()` must NEVER be paused.
 - Emit events for EVERY operation that moves funds or changes state — events are the on-chain audit trail.
+- NEVER `block.timestamp` or `block.number` as randomness source — only VRF. (BLOCKER — miner-influenceable.)
+- Commit-reveal: hash choice BEFORE requesting VRF, never after. Reveal phase must set `revealed` flag atomically with check-effects. (BLOCKER)
+- No `approve()` to change existing allowance — use `safeIncreaseAllowance`/`safeDecreaseAllowance` to prevent race condition. (BLOCKER)
 
 ## Security
 
@@ -69,6 +72,20 @@
 - Static configuration registries (game registry, tier config, fee tables) MUST use `Object.freeze()` — prevents runtime mutation via browser console. (WARNING — defense in depth.)
 - No `target="_blank"` without `rel="noopener noreferrer"` on external links. (WARNING)
 - Redirect URLs validated against allow-list — NEVER redirect to unvalidated external URLs. (BLOCKER)
+- CSP nonce must be generated per-request in `proxy.ts`, never static. `unsafe-eval` forbidden in production. (BLOCKER)
+- HSTS header: `max-age=63072000; includeSubDomains; preload`. (BLOCKER)
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. (WARNING)
+- WebSocket: validate `Origin` header on upgrade — deny unknown origins. `maxPayload: 64KB`. (BLOCKER)
+- WS rate-limit per `(playerId, messageType)` — reject floods. (BLOCKER)
+- SIWE tokens MUST include `expirationTime`; verify `domain`, `uri`, `chainId` on server. Nonce server-generated, session-bound. (BLOCKER)
+- Tokens/nonces in `httpOnly` cookies, NEVER `localStorage`. Cookies: `SameSite=Strict` + `Secure` + `httpOnly`. (BLOCKER)
+- Server Actions MUST verify `session.playerId` before mutating state — no trust in client-provided identity. (BLOCKER)
+- Player wallet address ONLY from `useAccount()` — never from URL params or WS messages. (BLOCKER)
+- UI MUST show exact approval amount — "Aprobar ∞" prohibited. Revoke allowance after deposit. (WARNING)
+- Worker is authoritative — client sends intent, never outcome. State machine in worker rejects out-of-sequence messages. (BLOCKER)
+- Never expose full opponent wallet address before match confirmation. (WARNING)
+- `perMessageDeflate: false` on WS in production — prevents CRIME compression attack. (WARNING)
+- Never log WS payloads or auth tokens — log connection events only. (WARNING)
 
 ## Naming
 
@@ -137,6 +154,11 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Patron commit-reveal para RPS | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
 | Rock Paper Scissors con elección real | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
 | Running browser-use or bu CLI commands | `browser-use-cli` | when running browser-use or bu CLI commands, verifying dev server visually, taking QA screenshots, or automating browser interactions during development |
+| Revisar seguridad full-stack (WS, CSP, SIWE, ERC-20, anti-cheat) | `blockchain-game-security` | cuando revises PRs con seguridad, implementes auth/sesion, cambies CSP/headers, modifiques flujos de aprobacion USDC, o hardenes paths de fondos |
+| Implementar o auditar headers HTTP de seguridad | `blockchain-game-security` | cuando configures CSP, HSTS, X-Content-Type-Options u otros security headers en proxy.ts |
+| Hardening de sesiones SIWE y nonces | `blockchain-game-security` | cuando implementes autenticacion SIWE, session fixation, replay attacks, o nonce management en el worker |
+| Validar rate limiting de mensajes WebSocket | `blockchain-game-security` | cuando configures rate limiting de WS, CSWSH prevention, o message validation en el worker |
+| Revisar flujo de aprobacion ERC-20 USDC | `blockchain-game-security` | cuando cambies approve(), allowance, o flujo de deposito USDC en el frontend |
 | Visual verification of dev server after npm run dev | `browser-use-cli` | when running browser-use or bu CLI commands, verifying dev server visually, taking QA screenshots, or automating browser interactions during development |
 | QA screenshot of wallet connect or deposit flow | `browser-use-cli` | when running browser-use or bu CLI commands, verifying dev server visually, taking QA screenshots, or automating browser interactions during development |
 | Autonomously critique a web page with design annotations | `agentation-self-driving` | cuando el usuario pida "critique this page", "add design annotations", "self-driving mode", o "auto-annotate" |
