@@ -14,6 +14,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/quality-criteria.md` — load only when evaluating or scoring the quality of a generated skill
+> - `references/research-methodology.md` — load only when choosing between research strategies (Context7 vs web vs codebase analysis)
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Learn — Creador Automatico de Skills
 
 Investigar un tema usando multiples fuentes y generar una skill lista para produccion
@@ -226,6 +234,17 @@ Fuentes:
 Uso: La skill se activa automaticamente cuando trabajes con <tema>.
 Para invocarla manualmente: /learn <tema> (ya esta creada).
 ```
+
+#### Step 8: Sincronizar indice de skills
+
+Ejecutar `/skill-sync` automaticamente para actualizar las tablas de auto-invocacion
+en `AGENTS.md` y `CLAUDE.md` con la nueva skill. Esto garantiza que la skill recien
+creada aparezca en el indice y sea descubrible por `enforce-skills` y otros agentes.
+
+Si `/skill-sync` no esta disponible, hacer el sync manual:
+1. Leer `AGENTS.md`, encontrar la tabla del scope correspondiente
+2. Añadir entrada con triggers de la nueva skill
+3. Leer `CLAUDE.md`, añadir a la tabla de skills de conocimiento/dominio
 
 ---
 

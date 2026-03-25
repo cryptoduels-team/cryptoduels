@@ -16,6 +16,15 @@ metadata:
 
 > Verificado: 2026-03-18
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/component-architecture.md` — load only when reviewing or designing component architecture patterns
+> - `references/design-tokens.md` — load only when working with design tokens or theming
+> - `references/theming-architecture.md` — load only when designing or auditing the theming system
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Web Interface Guidelines
 
 Review files for compliance with Web Interface Guidelines. Las 10 reglas core estan inlineadas abajo; para el set completo, hacer WebFetch del source URL.
@@ -89,3 +98,27 @@ When a user provides a file or pattern argument:
 3. Output findings using terse `file:line` format
 
 If no files specified, ask the user which files to review.
+
+## CryptoDuels Convention Checklist
+
+Adicionalmente a las 10 reglas core, verificar en cada review:
+
+| Convencion | Correcto | Incorrecto |
+|------------|----------|------------|
+| Icons | `@phosphor-icons/react` (Light) | `lucide-react`, FontAwesome, Material |
+| Toasts | `sileo` / Sileo | `sonner`, `react-toastify`, `react-hot-toast` |
+| Layout height | `min-h-[100dvh]` | `h-screen` (iOS Safari bug) |
+| Fonts | `font-outfit` (headings), `font-geist-sans` (body), `font-geist-mono` (code) | Otros fonts sin justificacion |
+| Imports | Importar desde archivo fuente directo | Barrel imports (`from '@/components'`) |
+| USDC | `BigInt`, `formatUnits`/`parseUnits` de viem, 6 decimales | `parseFloat`, `toFixed`, `Number()` |
+| Lenguaje P2P | "duel/challenge/entry fee/prize pool" | "bet/gamble/wager/casino" |
+
+## Cross-References
+
+| Skill | Relacion | Cuando leer |
+|-------|----------|-------------|
+| `tailwind-v4-shadcn` | Design tokens, variantes CVA, componentes shadcn | Implementar los fixes del review |
+| `framer-motion-game-animations` | Animaciones — verificar `prefers-reduced-motion` | Review de componentes animados |
+| `sileo-toast-notifications` | Toast correcto para CryptoDuels | Reemplazar Sonner/otros toasts |
+| `landing-page-patterns` | Patrones visuales especificos de la landing | Review de marketing pages |
+| `frontend-web3` | Componentes Web3: wallet, USDC, aprobaciones | Review de componentes de wallet/duel |

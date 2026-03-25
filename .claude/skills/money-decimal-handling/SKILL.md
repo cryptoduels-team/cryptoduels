@@ -11,6 +11,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/rounding-strategies.md` — load only when choosing a rounding strategy (ROUND_DOWN vs ROUND_HALF_EVEN, etc.)
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 > Verificado: 2026-03-18
 
 # Money & Decimal Handling
@@ -288,3 +295,12 @@ const ops = totalFee - ron - treasury  // Garantiza sum == totalFee
 |---------|-------------|-------------|
 | `references/rounding-strategies.md` | Comparativa de modos de redondeo con ejemplos numericos | Decidir estrategia de redondeo para fees |
 | `docs/ECONOMY.md` | Tiers, fees, distribucion completa | Implementar economia del juego |
+
+## CryptoDuels Cross-References
+
+| Necesidad | Skill |
+|-----------|-------|
+| Validar inputs USDC del usuario (Zod schemas) | `data-validation-patterns` |
+| Serializar BigInt en API responses y WS messages | `api-patterns` |
+| Manejo de errores en calculos de fees y precision | `error-handling-patterns` |
+| Cachear tiers y fee configs en Redis | `caching-strategies` |

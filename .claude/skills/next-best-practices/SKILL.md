@@ -11,7 +11,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18. Proyecto CryptoDuels usa `next@^16.1.7`, `react@^19.2.4`. Turbopack default en dev+build.
+> Verificado: 2026-03-20. Proyecto CryptoDuels usa `next@^16.1.7`, `react@^19.2.4`. Ultimo estable: 16.2.0 (2026-03-18). Turbopack default en dev+build.
+
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/nextjs-best-practices-extended.md` — load only when needing deeper coverage beyond what the main SKILL.md provides (advanced caching, streaming, advanced RSC patterns)
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
 # Next.js Best Practices
 
@@ -73,6 +80,71 @@ Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContex
 - `redirect(url)`, `permanentRedirect(url)`: redireccion desde server
 - `forbidden()`, `unauthorized()`: errores de auth (v15+)
 - En catch blocks con Next.js internals: `unstable_rethrow(error)` para no capturar errores de navegacion
+
+## Error Boundaries — `unstable_catchError` (Next.js 16.2+)
+
+**Reemplaza `react-error-boundary`** en App Router. Razones:
+1. `react-error-boundary` intercepta `notFound()`, `redirect()`, `unauthorized()` — rompe el framework
+2. `resetErrorBoundary()` NO re-fetches server data — el usuario ve datos stale
+
+### Patron correcto
+
+```tsx
+// shared/ui/ErrorBoundary.tsx
+'use client';
+
+import { unstable_catchError as catchError, type ErrorInfo } from 'next/error';
+
+function ErrorFallback(
+  props: { title?: string },
+  { unstable_retry: retry }: ErrorInfo,
+) {
+  return (
+    <div role="alert">
+      <p>{props.title ?? 'Algo salió mal'}</p>
+      <button type="button" onClick={() => retry()}>Reintentar</button>
+    </div>
+  );
+}
+
+export default catchError(ErrorFallback);
+```
+
+### Uso en pages
+
+```tsx
+// app/(app)/wallet/page.tsx
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { Suspense } from 'react';
+
+export default function WalletPage() {
+  return (
+    <ErrorBoundary title="Error cargando wallet">
+      <Suspense fallback={<WalletSkeleton />}>
+        <WalletContent />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+```
+
+### retry() vs reset()
+- `retry()` — re-fetch servidor + re-render subtree. Usar para errores de datos.
+- `reset()` — solo limpia estado error. Usar para errores puramente cliente.
+
+### Para try/catch en Server Components
+Usar `unstable_rethrow` de `next/navigation` para no capturar errores internos:
+
+```ts
+import { unstable_rethrow } from 'next/navigation';
+
+try {
+  const data = await fetchData();
+} catch (err) {
+  unstable_rethrow(err); // re-throws notFound(), redirect(), etc.
+  throw new Error('Failed to load data');
+}
+```
 
 ## Route Handlers
 
@@ -230,6 +302,38 @@ import FAQWrapper from "./faq-wrapper"
 - Intercepting: `(.)segment` para modals. Cerrar con `router.back()`
 - Pattern modal: `@modal/(.)photo/[id]/page.tsx` intercepta `/photo/[id]`
 
+## v16.2 Config Reference (nuevo)
+
+```typescript
+// next.config.ts — opciones añadidas en 16.2
+const nextConfig: NextConfig = {
+  // Browser console logs → terminal en dev (16.2)
+  logging: {
+    browserToTerminal: true,   // true = todos | 'warn' | 'error' (default)
+  },
+
+  // Build Adapters (stable en 16.2, antes alpha)
+  // adapterPath: './my-adapter/dist/index.js',
+}
+```
+
+### transitionTypes en Link (16.2)
+
+Trigger animaciones View Transition distintas según el tipo de navegación. Solo App Router.
+
+```tsx
+import Link from 'next/link'
+
+<Link href="/lobby" transitionTypes={['slide-in']}>
+  Ir al Lobby
+</Link>
+
+// En la ViewTransition — react responde al tipo
+<ViewTransition name="slide">
+  <div>...</div>
+</ViewTransition>
+```
+
 ## v16 Config Reference
 
 ```typescript
@@ -254,8 +358,12 @@ export default nextConfig
 ### Anti-patrones
 
 - **NO duplicar JSON-LD nonce pattern sin utilidad compartida** — El patron async headers() → get nonce → reportError → script tag aparece en 3+ archivos (root layout, marketing layout, marketing page). Extraer a `<JsonLd data={obj} module="name" />` compartido cuando se necesite un 4to uso. Descubierto en enterprise-review 2026-02-26. Ver: `src/app/layout.tsx`, `src/app/(marketing)/layout.tsx`, `src/app/(marketing)/page.tsx`
-- **NO usar Suspense sin DomainErrorBoundary** — Suspense NO es error boundary. Si el async child lanza, el error escapa al 500 genérico sin captura Sentry. SIEMPRE envolver `<DomainErrorBoundary><Suspense>...</Suspense></DomainErrorBoundary>`. Descubierto en enterprise-review 2026-03-01. Ver: `src/app/(dashboard)/admin/page.tsx`, `src/app/(dashboard)/dashboard/page.tsx`
+- **NO usar Suspense sin error boundary** — Suspense NO es error boundary. Si el async child lanza, el error escapa al 500 genérico sin captura Sentry. SIEMPRE envolver con un `catchError` boundary: `<ErrorBoundary><Suspense>...</Suspense></ErrorBoundary>`. Preferir `unstable_catchError` de `next/error` sobre `react-error-boundary` — maneja `notFound()`/`redirect()` correctamente y `retry()` re-fetches server data. Descubierto en enterprise-review 2026-03-01. Ver: `src/app/(dashboard)/admin/page.tsx`, `src/app/(dashboard)/dashboard/page.tsx`
 - **NO hardcodear sufijo en title metadata** — Usar solo el nombre de la seccion (`title: "Lobby"`) y dejar que el `template: '%s — CryptoDuels'` del root layout lo aplique. Hardcodear `"Lobby | CryptoDuels"` causa drift cuando el template cambia.
+- **NO usar `prefers-reduced-motion` media query para saltar animaciones de juego** — `window.matchMedia('(prefers-reduced-motion: reduce)')` devuelve `true` para usuarios de Windows con "Efectos de animación" desactivados en Configuración del sistema. El global CSS kill (`* { animation-duration: 0.01ms !important }`) dentro de `@media (prefers-reduced-motion: reduce)` silencia toda animación CSS incluyendo coin flip, dice roll, etc. Fix: usar atributo `data-game-animation` en el contenedor de animación de juego con override de especificidad CSS. Playwright no reproduce este bug porque usa la configuración por defecto del browser. Ver `framer-motion-game-animations` skill §9 y `tailwind-v4-shadcn` skill § data-game-animation para el patrón completo.
+
+- **`forwardRef` is obsolete in React 19** — pass `ref` directly as a prop. Components receive `ref` in their props object automatically.
+
 - **NO usar `useEffect` directamente** — `useEffect` es la fuente #1 de race conditions, loops infinitos y bugs de dependencias. Usar en su lugar:
   - **Estado derivado** → calcular en render, no sincronizar con effect
   - **Event handlers** → lógica en `onClick`/`onSubmit`, no en effects

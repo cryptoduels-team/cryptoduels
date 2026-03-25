@@ -26,6 +26,13 @@ metadata:
   priority: 75
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/waypoint-examples.md` — load only when implementing Waypoint SDK code (keylessWalletConfig, JWKS validation, fiat on-ramp)
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Ronin Waypoint Integration
 
 ## 1. What is Waypoint

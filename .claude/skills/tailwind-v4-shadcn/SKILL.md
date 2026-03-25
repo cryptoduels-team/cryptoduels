@@ -14,6 +14,16 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/architecture.md` — load only when making decisions about the overall Tailwind v4 + shadcn architecture
+> - `references/common-gotchas.md` — load only when debugging a specific error or unexpected behavior (errors 1-10)
+> - `references/turbopack-tree-shaking.md` — load only when troubleshooting Turbopack CSS tree-shaking issues
+> - `references/anti-patterns.md` — load only when reviewing code for hardcoded colors, shadow conflicts, class ordering, or cn() usage
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Tailwind v4 + shadcn/ui Production Stack
 
 Versions: tailwindcss@4.x (tested 4.0.6, 4.1.18, 4.2.2) | Production-tested: WordPress Auditor
@@ -232,77 +242,15 @@ No agregar otro `@layer base` si shadcn init ya agrego uno. Un solo bloque.
 
 ### 6. @theme inline rompe Dark Mode en multi-tema
 
-[GitHub #18560](https://github.com/tailwindlabs/tailwindcss/discussions/18560)
-
-`@theme inline` inlinea VALORES en build time. Cuando dark mode cambia las variables CSS, las utilidades no se actualizan porque referenciaron valores hardcoded.
-
-```css
-/* Para multi-tema: usar @theme SIN inline */
-@custom-variant dark (&:where([data-mode=dark], [data-mode=dark] *));
-
-@theme {
-  --color-text-primary: var(--color-slate-900);
-  --color-bg-primary: var(--color-white);
-}
-
-@layer theme {
-  [data-mode="dark"] {
-    --color-text-primary: var(--color-white);
-    --color-bg-primary: var(--color-slate-900);
-  }
-}
-```
-
-Usar `inline`: tema unico + dark mode toggle (shadcn default).
-NO usar `inline`: multi-tema (data-theme="blue"|"green"|etc), switching dinamico.
-
-> Adam Wathan: "It's more idiomatic in v4 for the actual generated CSS to reference your theme variables. I would personally only use inline when things don't work without it."
+`@theme inline` inlinea valores en build time — no responde a cambios CSS en runtime. Usar `@theme` sin `inline` para multi-tema (data-theme="blue"|"green"). Para dark mode simple (toggle único), `@theme inline` es correcto. Full pattern con `@custom-variant dark`: [references/common-gotchas.md](references/common-gotchas.md#6).
 
 ### 7. @apply con @layer base/components (Breaking Change v4)
 
-[GitHub #17082](https://github.com/tailwindlabs/tailwindcss/discussions/17082)
-
-v4 no "hijackea" `@layer` nativo. Solo clases definidas con `@utility` estan disponibles para `@apply`.
-
-```css
-/* v3 (funcionaba) */
-@layer components { .custom-button { @apply px-4 py-2 bg-blue-500; } }
-
-/* v4 (requerido) */
-@utility custom-button { @apply px-4 py-2 bg-blue-500; }
-
-/* O usar CSS nativo */
-@layer base {
-  .custom-button {
-    padding: 1rem 0.5rem;
-    background-color: theme(colors.blue.500);
-  }
-}
-```
+v4 no hijackea `@layer` nativo — solo clases `@utility` disponibles para `@apply`. Fix: usar `@utility custom-button { @apply px-4 py-2; }` en vez de `@layer components { .custom-button {...} }`. Ejemplos completos: [references/common-gotchas.md](references/common-gotchas.md#7).
 
 ### 8. @layer base Styles no se aplican
 
-[GitHub #16002](https://github.com/tailwindlabs/tailwindcss/discussions/16002) | [#18123](https://github.com/tailwindlabs/tailwindcss/discussions/18123)
-
-v4 usa CSS layers nativos. Si no se importan en orden correcto, la precedencia se rompe.
-
-**Opcion 1**: Definir layers explicitamente:
-```css
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/base.css" layer(base);
-@import "tailwindcss/components.css" layer(components);
-@import "tailwindcss/utilities.css" layer(utilities);
-
-@layer base { body { background-color: var(--background); } }
-```
-
-**Opcion 2 (recomendada)**: No usar `@layer base`, definir estilos en root level:
-```css
-@import "tailwindcss";
-
-:root { --background: hsl(0 0% 100%); }
-body { background-color: var(--background); }
-```
+v4 usa CSS layers nativos — orden de import importa. Recomendado: definir estilos en root level sin `@layer base`. Si se necesita, importar con `layer(base)` explícito. Ver: [references/common-gotchas.md](references/common-gotchas.md#8).
 
 ---
 
@@ -327,45 +275,11 @@ body { background-color: var(--background); }
 
 ### 9. Turbopack + Route Groups: Responsive Classes Missing (Dev Only)
 
-Turbopack (Next.js 16 dev) con Tailwind v4 JIT **no genera clases responsive** (`sm:`, `lg:`, `2xl:`) que solo se referencian dentro de route groups con parentesis como `(marketing)/`. Non-prefixed utilities del mismo archivo SI se generan. Production builds (webpack + `@tailwindcss/postcss`) NO estan afectados.
-
-`@source`, `@source inline(...)`, y safelist files no funcionan — Turbopack los ignora.
-
-**Workaround**: usar solo clases responsive que ya estan generadas por archivos fuera del route group.
-
-```tsx
-// MAL: sm:grid-cols-4 solo en (marketing)/page.tsx → NO generada en dev
-<div className="grid grid-cols-2 sm:grid-cols-4">
-
-// BIEN: lg:grid-cols-4 tambien en kpi-grid.tsx → SI generada
-<div className="grid grid-cols-2 lg:grid-cols-4">
-```
-
-**Equivalencias comunes**: `sm:text-4xl` → `md:text-4xl`, `sm:grid-cols-4` → `lg:grid-cols-4`, `md:grid-cols-4` → `sm:grid-cols-2 lg:grid-cols-4`.
-
-**Arbitrary values con CSS functions tampoco se generan** en Turbopack:
-
-```tsx
-// MAL: clamp() dentro de [] → clase NO generada, computa 0px
-<section className="py-[clamp(4rem,6vw,7rem)]">
-
-// BIEN: style prop bypasses Tailwind completamente
-<section style={{ paddingBlock: 'clamp(4rem, 6vw, 7rem)' }}>
-```
-
-**Patron enterprise para fluid spacing** (Apple, Stripe, Linear): usar `style={{ paddingBlock }}` con `clamp()` para spacing vertical que escala con viewport. `paddingBlock` es shorthand CSS moderno para `padding-top` + `padding-bottom`.
+Responsive classes (`sm:`, `lg:`) not generated in route groups like `(marketing)/` in Turbopack dev. Use classes referenced outside the route group. For `clamp()` values: `style={{ paddingBlock: 'clamp(...)' }}` bypasses Tailwind. Full workarounds and equivalency table: [references/common-gotchas.md](references/common-gotchas.md#9).
 
 ### 10. Turbopack CSS Tree-Shaking (Dev Only)
 
-Turbopack (Next.js 16 dev) + `@tailwindcss/postcss` aplica **tree-shaking agresivo** a globals.css. Production builds NO afectados.
-
-**Resumen**: Turbopack elimina `.class-name` selectors, `@layer base { .class }`, `@utility` page-specific, `:root` vars no mapeadas en `@theme`, `@media` con `[data-attr]`, y `@source`/`@source inline(...)`. Sobreviven: `:root` vars en `@theme` graph, selectores de elemento (`body`), `.dark` via `@custom-variant`, React `style` prop, y `<style dangerouslySetInnerHTML>`.
-
-**Critico**: Turbopack elimina **propiedades individuales** dentro de `:root` no mapeadas via `@theme` (property-level tree-shaking).
-
-**Fix**: Design tokens como constante TypeScript (`satisfies Record<string, CSSProperties>`) + `style` prop para valores no en `@theme`. Para media queries: `<style dangerouslySetInnerHTML>` inline.
-
-Matriz completa con ejemplos: ver [`references/turbopack-tree-shaking.md`](references/turbopack-tree-shaking.md)
+Turbopack strips `.class-name` selectors, `:root` vars not in `@theme`, `@utility` page-specific, `@media [data-attr]`. Fix: design tokens as TypeScript constants + `style` prop; `<style dangerouslySetInnerHTML>` for media queries. Full matrix: [references/turbopack-tree-shaking.md](references/turbopack-tree-shaking.md)
 
 ---
 
@@ -473,11 +387,85 @@ Docs oficiales:
 
 ---
 
-## Anti-patron: bg-white hardcoded sin variante dark
+## CSS animations via data attributes (patrón HeroUI)
 
-**NO usar `bg-white` en componentes** — Descubierto en audit-full 2026-02-27.
-`bg-white` no responde a dark mode. Detectado en 3+ archivos de dashboard/cards.
-Fix: usar `bg-background` (fondo principal), `bg-card` (surfaces), o `bg-muted` (areas secundarias). Estos tokens cambian automaticamente con el tema via CSS variables.
+Vincular animaciones CSS a estados de datos/ARIA en vez de JS — cero runtime overhead, GPU-accelerated:
+
+```css
+[data-entering] { @apply animate-in zoom-in-90 fade-in-0 duration-200; }
+[data-exiting]  { @apply animate-out zoom-out-95 fade-out-0 duration-150; }
+
+button[data-pressed="true"] { transform: scale(0.97); transition: transform 100ms; }
+[aria-pressed="true"] { @apply ring-1 ring-accent/30; border-color: var(--accent); }
+```
+
+Cuándo usar: transitions de estado (hover, pressed, entering, exiting). Para secuencias complejas o VRF coordination, seguir usando Framer Motion.
+
+## data-game-animation — Exempt Gameplay from prefers-reduced-motion Kill
+
+The global kill rule inside `@media (prefers-reduced-motion: reduce)` silences ALL CSS animations. Game animations (coin flip, dice roll) are essential gameplay, not decoration — they must play regardless of the OS setting. Use the `data-game-animation` attribute on the container div to exempt it via higher specificity:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  /* Game containers are EXEMPT — specificity [0,1,0] beats [0,0,0] */
+  [data-game-animation] * {
+    animation-duration: revert !important;
+    transition-duration: revert !important;
+  }
+}
+```
+
+```tsx
+// Wrap game animation OUTSIDE AnimatePresence
+<div data-game-animation>
+  <CoinFlipAnimation ... />
+</div>
+```
+
+Anti-pattern: checking `window.matchMedia('(prefers-reduced-motion: reduce)')` in JS to skip game animations — this fires for Windows users with "Animation effects" OFF, making the game unplayable without any visible setting to fix. Check `document.documentElement.dataset.reduceMotion === 'true'` instead (explicit user opt-out). See `framer-motion-game-animations` skill §9 for full pattern.
+
+---
+
+## Selective CSS imports (patrón performance)
+
+Si `globals.css` supera ~500 líneas, separar por layer para facilitar mantenimiento y tree-shaking:
+
+```css
+@import "tailwindcss";
+@import "./tokens/base.css" layer(base);
+@import "./tokens/theme.css" layer(theme);
+@import "./tokens/components.css" layer(components);
+```
+
+Turbopack tree-shakes CSS no importado por rutas activas. Cada dominio puede tener su propio CSS con import condicional.
+
+---
+
+## Anti-Patterns
+
+Key rules (full catalog with code examples in [references/anti-patterns.md](references/anti-patterns.md)):
+- **NO hardcoded colors**: `bg-[#131316]` → `bg-background-subtle`. Hex/rgba breaks dark mode (broke CryptoDuels light mode)
+- **NO `bg-white`**: use `bg-background`, `bg-card`, `bg-muted` — auto-responds to theme
+- **NO dual shadow**: `shadow-[var(--x)]` + `[box-shadow:...]` on same element — only last wins
+- **Class ordering**: layout → sizing → spacing → alignment → visual (`flex w-full p-3 gap-2 items-center bg-card`)
+- **Use `cn()`**: never duplicate base classes in ternary branches
+
+### cn() Usage Rule
+- Use `cn()` ONLY when classes are conditional (dynamic). Wrapping static classes in `cn()` is unnecessary overhead.
+```tsx
+// GOOD — conditional
+<div className={cn("p-4", isActive && "bg-accent")} />
+
+// BAD — no conditions, cn() is useless
+<div className={cn("p-4 rounded-lg border")} />
+
+// GOOD — just use className directly
+<div className="p-4 rounded-lg border" />
+```
 
 ---
 

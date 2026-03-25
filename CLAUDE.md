@@ -20,7 +20,7 @@ Este archivo proporciona contexto a Claude Code para trabajar con el código de 
 - **Wallet:** `@sky-mavis/tanto-widget` (Wagmi v2 + viem)
 - **Backend:** Node.js worker, `ws` (NO Socket.IO), auth SIWE (EIP-4361)
 - **Hosting:** Vercel (frontend), Railway (backend worker)
-- **Testing:** Hardhat + Chai/Mocha — **Testnet:** Saigon (202601)
+- **Testing:** Hardhat + Chai/Mocha (contratos), Vitest 4.1+ (worker) — **Testnet:** Saigon (202601)
 - **Monorepo:** Turborepo
 
 ## Modelo por Tarea
@@ -53,6 +53,11 @@ cd apps/web && npm run build
 # Backend
 cd apps/worker && npm run dev
 cd apps/worker && npm run build
+
+# Worker tests
+cd apps/worker && npx vitest
+cd apps/worker && npx vitest run          # CI mode (no watch)
+cd apps/worker && npx vitest --reporter=agent  # Reduced output for AI
 
 # Monorepo (raíz)
 npx turbo run build
@@ -123,7 +128,9 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 
 ### General
 
-- Máximo 400 líneas por archivo. Código en **inglés**, UI en español.
+- Máximo 400 líneas por archivo. Código en **inglés**, UI en **español de España (norma RAE)**.
+- **Sin title case** en español: solo mayúscula en la primera palabra de títulos/headings. "Cara o cruz", no "Cara o Cruz".
+- **pnpm obligatorio** (`packageManager: pnpm@9.15.0`). NEVER `npm install` ni `yarn` — usar `pnpm add`, `pnpm install`, `pnpm run`.
 - NUNCA carpetas genéricas `components/`, `services/`, `utils/` en la raíz — van dentro de su dominio.
 - Bug fix: test que falle PRIMERO, luego corregir.
 - Importación explícita, NEVER barrel imports. Importar desde archivo fuente directo.
@@ -137,6 +144,7 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - `withdraw()` y `cancelDuel()` NEVER se pausan.
 - `inDuel` mapping obligatorio — NEVER dos duelos simultáneos por jugador.
 - Verificar `duel.status == ACTIVE` en callback VRF (late callbacks).
+- Emitir eventos para TODA operación que mueva fondos o cambie estado. Los eventos son la audit trail on-chain.
 
 ### Frontend (`apps/web/`)
 
@@ -147,8 +155,12 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - App Router (`app/`) = route groups mínimos que importan de los dominios.
 - Accesibilidad obligatoria: HTML semántico, ARIA roles, focus management.
 - `min-h-[100dvh]` en vez de `h-screen` (fix iOS Safari viewport bug).
+- React Compiler activo (`babel-plugin-react-compiler`). NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza automáticamente. Evitar patrones que rompan las Rules of React (mutación de estado, efectos en render).
 - Icons: `@phosphor-icons/react` (Light). No Lucide, no FontAwesome.
 - shadcn/ui customizado — nunca en estado default genérico.
+- Tailwind CSS v4 pinned (`4.0.7`, NO `^`). NO actualizar sin validar breaking changes en tokens y `@theme` inline.
+- Redirect URLs validadas contra allow-list. NEVER redirect a URLs externas sin validar.
+- Cero hex literals en componentes. Todo color via token: `bg-background-subtle`, no `bg-[#131316]`. Si falta un token, crearlo en `globals.css` primero.
 
 ### Backend (`apps/worker/`)
 
@@ -156,12 +168,24 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 - Nonce queue para operator transactions. Reconstruir estado de duelos al arrancar.
 - WS + HTTP en el mismo `process.env.PORT`. Heartbeat ping/pong cada 30s.
 - Graceful shutdown: `drainingSeconds = 30` para conexiones activas.
+- Upload validation: verificar por content signature (magic bytes), NEVER por extensión de archivo.
+- Log critico obligatorio para: deposits, withdrawals, duel creation/resolution, operator tx, fee collection. Formato structured (JSON) con `action`, `playerId`, `amount`, `txHash`, `timestamp`.
+- Tests con Vitest 4.1+ (`vitest --pool=forks`). Alternativas evaluadas: Jest (más lento), Mocha (sin ESM nativo limpio). Pendiente validar: compatibilidad viem BigInt assertions + ws mocking + fake timers para heartbeat.
 
 ### Shared (`packages/shared/`)
 
 - Solo tipos, constantes y validación transversal.
 - NEVER lógica de negocio ni dependencias de runtime.
 - Exportar tipos con `type` keyword explícito.
+
+## Rules (auto-loaded)
+
+Las instrucciones específicas por dominio pueden organizarse en `.claude/rules/` con `paths` frontmatter para cargar solo cuando se trabaja en archivos relevantes. Ejemplo:
+- `.claude/rules/contracts.md` — paths: `contracts/**`
+- `.claude/rules/frontend.md` — paths: `apps/web/**`
+- `.claude/rules/worker.md` — paths: `apps/worker/**`
+
+Los subdirectorios del monorepo también soportan su propio `CLAUDE.md` que se carga automáticamente al trabajar en ese directorio.
 
 ## Flujo de Git
 
@@ -198,10 +222,11 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 
 | Categoría | Skills |
 |-----------|--------|
-| **Testing** | `test-driven-development`, `testing-patterns`, `e2e-testing-patterns`, `verification-before-completion` |
+| **Testing** | `test-driven-development`, `testing-patterns`, `e2e-testing-patterns`, `verification-before-completion`, `react-component-testing` |
 | **Debugging** | `systematic-debugging` |
 | **TypeScript** | `typescript-expert`, `typescript-advanced-types` |
 | **Next.js** | `next-best-practices`, `nextjs16-skills`, `nextjs-rate-limiting-protection` |
+| **Data Fetching** | `tanstack-query`, `tanstack-table` |
 | **UI/CSS** | `shadcn-ui`, `tailwind-v4-shadcn`, `web-design-guidelines`, `landing-page-patterns` |
 | **Arquitectura** | `clean-architecture`, `clean-code`, `api-patterns`, `state-machine-patterns`, `error-handling-patterns` |
 | **Patrones** | `idempotency-patterns`, `money-decimal-handling`, `logging-best-practices` |
@@ -225,7 +250,7 @@ Detalle de auto-invocación en `AGENTS.md`.
 | `docs/ARCHITECTURE.md` | Diagrama componentes, modelo confianza |
 | `docs/CONVENTIONS.md` | Convenciones vivas — restricciones, imports, a11y, PRs |
 
-**Leer el doc relevante ANTES de implementar.** Los docs son la fuente de verdad.
+**Leer el doc relevante ANTES de implementar.** Los docs son la fuente de verdad. Usar `@docs/SPEC.md`, `@docs/RONIN.md`, etc. para inline import cuando se necesite contexto completo.
 
 ## Entorno de Desarrollo
 

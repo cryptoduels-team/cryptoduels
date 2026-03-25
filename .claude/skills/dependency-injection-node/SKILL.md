@@ -25,6 +25,13 @@ metadata:
   priority: 70
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/di-examples.md` — load only when needing concrete composition root or factory function code examples
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Dependency Injection — Node.js Worker (No Framework)
 
 ## 1. Why DI Without Frameworks

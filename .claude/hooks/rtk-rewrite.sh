@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # rtk-rewrite.sh — PreToolUse hook for Bash
+# Guard: ensure jq is in PATH (Chocolatey on Windows)
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Prepends rtk to supported commands for token compression
 
 INPUT=$(cat)
@@ -27,6 +29,12 @@ fi
 
 # Skip complex commands (pipes, redirects, multiline, chained)
 if echo "$CMD" | grep -qE '[|><]|&&|\|\||;'; then
+  echo '{"decision":"allow"}'
+  exit 0
+fi
+
+# Skip git commands that don't benefit from output compression
+if echo "$CMD" | grep -qE '^git (commit|push|rebase|reset|merge|cherry-pick|revert|tag|add|rm|mv|checkout|restore|stash|fetch|pull|clone|init|remote|submodule)'; then
   echo '{"decision":"allow"}'
   exit 0
 fi

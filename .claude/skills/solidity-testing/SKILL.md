@@ -28,23 +28,34 @@ metadata:
   priority: 80
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/hardhat-helpers.md` — load only when using network helpers (time, mine, snapshots)
+> - `references/solidity-fuzz-testing.md` — load only when setting up fuzz/property-based tests
+> - `references/test-organization.md` — load only when structuring the test suite or CI pipeline
+> - `references/upgrade-testing.md` — load only when writing UUPS upgrade tests
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Solidity Testing — CryptoDuels
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | 3.x (o 2.x legacy) |
+| Framework | Hardhat | 3.x (production-ready, beta status) |
 | Toolbox | `@nomicfoundation/hardhat-toolbox` | Latest |
-| Deploy | `hardhat-deploy` | Latest |
+| Deploy | `hardhat-deploy` | v1.x (HH2) — v2 rewrite (rocketh-based) released but HH3 port in-progress |
 | Assertions | Chai + `@nomicfoundation/hardhat-chai-matchers` | Via toolbox |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
-| Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales |
-| Coverage | Built-in (HH3) o `solidity-coverage` (HH2) | — |
-| Gas Reporter | `hardhat-gas-reporter` | Latest |
-| Language | TypeScript (strict) | 5.x |
+| Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
+| Coverage | Built-in (HH3 `--coverage`) o `solidity-coverage` (HH2) | — |
+| Gas Reporter | `hardhat-gas-reporter` v2.3+ | Etherscan V2 API — nueva config `etherscan` key |
+| Language | TypeScript (strict) | 5.x (5.7.3+ si usando Wagmi v3) |
 
-> **Hardhat 3**: Coverage built-in (`--coverage`), Solidity tests nativos (`.t.sol`), fuzz nativo (`testFuzz_`). Para HH2, `solidity-coverage` es plugin separado.
+> **Hardhat 3 status (2026)**: Production-ready, beta label. Built-in gas reporting coming soon (not yet released). OP Stack simulation, Rust-powered core, first-class Solidity tests, HH3 Viem/Ethers plugins improved. `hardhat-deploy` HH3 port still in progress — use HH2 for deploy scripts until ported.
+> **hardhat-deploy v2**: Full rewrite using rocketh (modular). v1 API still stable for HH2. v2 adds Diamond support and browser-compatible deployments.
 
 ## Test File Organization
 
@@ -393,7 +404,7 @@ Coverage ejecuta con gas limits altos e ignora EIP-170. **No asumir** que tests 
 REPORT_GAS=true npx hardhat test
 ```
 
-**hardhat.config.ts**:
+**hardhat.config.ts** (v2.3+ — Etherscan V2 API, single key for all networks):
 ```typescript
 import "hardhat-gas-reporter";
 
@@ -403,9 +414,13 @@ const config: HardhatUserConfig = {
     currency: "USD",
     gasPrice: 20, // Ronin floor: 20 gwei
     coinmarketcap: process.env.CMC_API_KEY, // optional USD conversion
+    // v2.3+: replaces deprecated L1Etherscan/L2Etherscan options
+    etherscan: process.env.ETHERSCAN_API_KEY, // single key for all networks
   },
 };
 ```
+
+> **gas-reporter v2 note**: `L1Etherscan`/`L2Etherscan` deprecated as of v2.3.0. Use `etherscan` key instead. Etherscan now requires API key for gas price data on all networks. HH3 has built-in gas reporting in development (not yet released) — `hardhat-gas-reporter` is still needed for HH2/HH3 today.
 
 ### Gas Budgets
 

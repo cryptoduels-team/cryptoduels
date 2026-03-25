@@ -26,6 +26,13 @@ metadata:
   priority: 60
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/sli-slo-examples.md` — load only when defining specific SLIs, SLOs, or dashboard configurations
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Observability: SLI/SLO Framework for CryptoDuels
 
 ## 1. SLI vs SLO vs SLA

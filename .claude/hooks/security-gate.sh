@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # security-gate.sh — PreToolUse hook for Write/Edit
+# Guard: ensure jq is in PATH (Chocolatey on Windows)
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Warns about security anti-patterns in source code
 
 INPUT=$(cat)

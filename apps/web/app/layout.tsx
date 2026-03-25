@@ -1,0 +1,71 @@
+import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
+import { Outfit, Geist, Geist_Mono } from 'next/font/google';
+import { Agentation } from 'agentation';
+import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Analytics } from '@vercel/analytics/next';
+import { WalletShell } from '@/wallet/WalletShell';
+import { QueryProvider } from '@/shared/providers/QueryProvider';
+import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
+import './globals.css';
+
+const outfit = Outfit({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-display',
+});
+
+const geistSans = Geist({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-body',
+});
+
+const geistMono = Geist_Mono({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-mono',
+});
+
+export const metadata: Metadata = {
+  title: 'CryptoDuels — P2P Duels on Ronin',
+  description: 'Duelos P2P con USDC en la blockchain Ronin. Resultados verificados por VRF.',
+  manifest: '/manifest.json',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#0a0a0a',
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') ?? '';
+
+  return (
+    <html
+      lang="es"
+      className={`${outfit.variable} ${geistSans.variable} ${geistMono.variable} dark`}
+    >
+      <body className="min-h-[100dvh] bg-background text-foreground antialiased">
+        {process.env.NODE_ENV === 'development' && (
+          <script
+            src="https://unpkg.com/react-scan/dist/auto.global.js"
+            crossOrigin="anonymous"
+            nonce={nonce}
+            suppressHydrationWarning
+          />
+        )}
+        <WalletShell>
+          <QueryProvider>{children}</QueryProvider>
+        </WalletShell>
+        {process.env.NODE_ENV === 'development' && (
+          <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
+        )}
+        <SpeedInsights />
+        <Analytics />
+        <ServiceWorkerProvider />
+      </body>
+    </html>
+  );
+}

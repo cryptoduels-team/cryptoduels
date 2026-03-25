@@ -1,0 +1,110 @@
+import { assertMockMode } from '@/shared/lib/env';
+import { MOCK_TIERS } from '@/lobby/data/mock-lobby';
+import type { GameResult } from '@/games/types';
+import type { DuelResult } from '@/duels/types';
+
+// @security Mock data must never execute in production.
+assertMockMode('mock-duel');
+
+export const RESOLVE_DURATION_MS = 3000;
+
+export const MOCK_OPPONENT_ADDRESS = '0xB2e14a8c91f3d4E6789aAbB0123456789aBcDeF0';
+
+// Placeholder player address used when no wallet is connected.
+export const MOCK_PLAYER_ADDRESS = '0x7a3F000000000000000000000000000000000012';
+
+const HEX_CHARS = '0123456789abcdef'.split('');
+
+// Non-coin-flip games: static value pools for games without plugins yet.
+const MOCK_RESULTS_BY_GAME: Record<number, { playerValues: string[]; opponentValues: string[] }> = {
+  // Dice Roll: 1–6
+  1: {
+    playerValues: ['1', '2', '3', '4', '5', '6'],
+    opponentValues: ['1', '2', '3', '4', '5', '6'],
+  },
+  // Higher/Lower: 1–100 (sample values)
+  2: {
+    playerValues: ['87', '34', '65', '12', '91', '47', '73', '28'],
+    opponentValues: ['42', '78', '19', '56', '83', '31', '62', '95'],
+  },
+};
+
+function randomFrom<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function mockTxHash(): string {
+  return '0x' + Array.from({ length: 64 }, () => randomFrom(HEX_CHARS)).join('');
+}
+
+/**
+ * @security Generate a cryptographically unbiased mock seed via crypto.getRandomValues.
+ *
+ * Date.now() is biased toward even numbers (millisecond resolution produces seeds where
+ * bit 0 cycles slowly) and is unsuitable as a randomness source. This function produces
+ * a uniform 256-bit value matching the entropy range of the on-chain VRF seed.
+ *
+ * In production this seed MUST come from the `DuelResolved` on-chain event — never
+ * generated client-side. This helper is ONLY for mock/development mode.
+ */
+export function generateMockSeed(): bigint {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return bytes.reduce((acc, byte, i) => acc | (BigInt(byte) << BigInt(i * 8)), 0n);
+}
+
+/**
+ * Build a DuelResult from an already-resolved GameResult and a shared seed.
+ *
+ * Accepts the seed and gameResult produced by `generateMockSeed` + `interpretResult`
+ * so that the mock outcome and the animation seed are always identical — no divergence.
+ *
+ * @param seed       - The seed used to produce gameResult (for non-plugin games).
+ * @param gameResult - The resolved GameResult from the plugin, or null for unimplemented games.
+ * @param gameId     - The gameType integer.
+ * @param tierId     - The tier index.
+ * @param playerAddress - The current player's address.
+ */
+export function generateMockResultFromSeed(
+  seed: bigint,
+  gameResult: GameResult | null,
+  gameId: number,
+  tierId: number,
+  playerAddress: string = MOCK_PLAYER_ADDRESS,
+): DuelResult {
+  const tier = MOCK_TIERS.find((t) => t.id === tierId) ?? MOCK_TIERS[0];
+
+  if (gameId === 0 && gameResult !== null) {
+    // Coin Flip — derive outcome from the shared GameResult (same seed as animation).
+    const outcome: 'win' | 'lose' = gameResult.winnerId === playerAddress ? 'win' : 'lose';
+
+    return {
+      outcome,
+      playerResult: outcome === 'win' ? gameResult.winnerDisplay : gameResult.loserDisplay,
+      opponentResult: outcome === 'win' ? gameResult.loserDisplay : gameResult.winnerDisplay,
+      prizeAmount: tier.prizePool,
+      entryAmount: tier.amount,
+      feeAmount: tier.fee,
+      txHash: mockTxHash(),
+    };
+  }
+
+  // Fallback for unimplemented games — use seed bit 0 for deterministic outcome.
+  const outcome: 'win' | 'lose' = seed % 2n === 0n ? 'win' : 'lose';
+  if (!(gameId in MOCK_RESULTS_BY_GAME)) {
+    console.warn('[mock-duel] No result pool for gameId', gameId, '— using fallback');
+  }
+  const gameValues = MOCK_RESULTS_BY_GAME[gameId] ?? MOCK_RESULTS_BY_GAME[1];
+  const playerResult = randomFrom(gameValues.playerValues);
+  const opponentResult = randomFrom(gameValues.opponentValues);
+
+  return {
+    outcome,
+    playerResult,
+    opponentResult,
+    prizeAmount: tier.prizePool,
+    entryAmount: tier.amount,
+    feeAmount: tier.fee,
+    txHash: mockTxHash(),
+  };
+}

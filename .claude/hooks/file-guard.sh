@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # file-guard.sh — PreToolUse hook for Read/Write/Edit
+# Guard: ensure jq is in PATH (Chocolatey on Windows)
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Enforces .agentignore rules
 
 INPUT=$(cat)

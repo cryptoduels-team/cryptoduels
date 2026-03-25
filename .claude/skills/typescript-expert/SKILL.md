@@ -11,7 +11,16 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18. CryptoDuels usa `typescript: "6.0.0-rc"` → actualizar a `"~6.0.2"`. TS 6.0 stable released Mar 17, 2026. Ultimo release basado en JS antes de TS 7.0 (Go nativo, mid-2026).
+> Verificado: 2026-03-20. CryptoDuels usa `typescript: "6.0.0-rc"` → actualizar a `"~6.0.2"`. TS 6.0 stable released Mar 17, 2026. Ultimo release basado en JS antes de TS 7.0 (Go nativo, mid-2026).
+
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/tsconfig-strict.json` — load only when configuring or auditing `tsconfig.json` strict settings
+> - `references/typescript-cheatsheet.md` — load only when looking up a specific TypeScript pattern or syntax
+> - `references/utility-types.ts` — load only when working with advanced utility types or type-level programming
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
 # TypeScript Expert
 
@@ -117,6 +126,18 @@ const config = {
 // const assertions para inference maxima
 const routes = ['/home', '/about', '/contact'] as const
 type Route = typeof routes[number] // '/home' | '/about' | '/contact'
+```
+
+### Const-Derived Types (Single Source of Truth)
+Define the `const` object first, derive the type via `typeof`. Never maintain a type and a const separately:
+```typescript
+// GOOD — single source of truth
+const GAME_TYPES = { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2 } as const;
+type GameType = typeof GAME_TYPES[keyof typeof GAME_TYPES]; // 0 | 1 | 2
+
+// BAD — two sources that can drift
+type GameType = 0 | 1 | 2;
+const GAME_TYPES = { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2 };
 ```
 
 ## Performance Optimization

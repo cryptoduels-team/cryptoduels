@@ -1,0 +1,162 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tokens/base.css";
+@import "./tokens/theme.css";
+
+/* Animations */
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes coin-spin {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+.animate-coin-spin {
+  animation: coin-spin 0.4s linear infinite;
+  transform-style: preserve-3d;
+}
+
+.animate-glow-pulse {
+  animation: glow-pulse 3s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-ring-outer {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.1);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+}
+
+.animate-pulse-ring-inner {
+  animation: pulse-ring 2.4s ease-in-out infinite;
+}
+
+.animate-pulse-ring-outer {
+  animation: pulse-ring-outer 2.4s ease-in-out infinite 0.4s;
+}
+
+/* Promote pulse-ring animations to compositor layer */
+[class*="animate-pulse-ring"] {
+  will-change: transform, opacity;
+}
+
+/* ===== Reduce motion: OS preference + data attribute override ===== */
+/* Game animations ([data-game-animation]) are EXCLUDED from the kill rule.
+   They are core gameplay (coin flip, dice roll) — seeing the result is essential.
+   Users who need accommodation use data-reduce-motion="true" on <html> (below).
+
+   Why :not() exclusion instead of revert/unset override?
+   - `revert !important` reverts to user-agent origin which has NO animation →
+     resolves to initial (0s), killing the animation. Broken.
+   - `unset !important` on non-inherited props equals `initial` → also 0s/none. Broken.
+   - Override with explicit values requires knowing every animation's duration. Fragile.
+   - :not() with Selectors Level 4 complex selectors prevents the kill rule from
+     ever applying, so .animate-coin-spin's normal cascade values just work.
+     Supported: Chrome 88+, Firefox 84+, Safari 14+ (all 2021+). */
+@media (prefers-reduced-motion: reduce) {
+  *:not([data-game-animation]):not([data-game-animation] *) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Programmatic override — affects ALL animations including games (explicit user choice) */
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ===== CSS-native state animations (HeroUI pattern) ===== */
+
+/* Press feedback — no JS needed */
+button[data-pressed="true"],
+[role="button"][data-pressed="true"] {
+  transform: scale(0.97);
+  transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Press feedback utility — CSS-only, no JS required */
+.press-feedback {
+  transition: transform 100ms var(--ease-interactive);
+}
+.press-feedback:active {
+  transform: scale(0.97);
+}
+
+/* Tabular numbers for monospaced numeric display */
+.font-mono,
+[class*="font-geist-mono"] {
+  font-feature-settings:
+    "kern" 1,
+    "liga" 0,
+    "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Base styles */
+body {
+  background-color: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings:
+    "kern" 1,
+    "liga" 1;
+  font-optical-sizing: auto;
+}
+
+* {
+  border-color: var(--border);
+}
+
+/* ===== Touch optimization: eliminate 300ms tap delay ===== */
+button,
+[role="button"],
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}

@@ -28,6 +28,13 @@ metadata:
   priority: 75
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/eda-examples.md` — load only when implementing the typed EventEmitter, domain events, or CQRS patterns
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Event-Driven Architecture — CryptoDuels Worker
 
 ## 1. CryptoDuels Event Flow

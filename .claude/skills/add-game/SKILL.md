@@ -29,6 +29,13 @@ metadata:
   priority: 75
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/rps-example.md` — load only when implementing a Rock-Paper-Scissors style game or need a concrete new-game implementation reference
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Add Game — End-to-End Guide
 
 > Add a new instant P2P game to CryptoDuels across all 4 layers.
@@ -192,10 +199,10 @@ apps/web/src/games/<game-name>/
 ```typescript
 import type { GameResult } from "../types";
 
-export function interpretResult(seed: bigint): GameResult {
+export function interpretResult(seed: bigint, players: [string, string]): GameResult {
   // Mirror the EXACT Solidity logic using BigInt arithmetic
   // Use same bit shifts: seed % Nn, (seed >> 8n) % Nn, (seed >> 16n) % 2n
-  // Return { player1Value, player2Value, winnerId: 1 | 2 }
+  // Return { winnerId, loserId, winnerDisplay, loserDisplay } — all strings (addresses / display values)
 }
 ```
 
@@ -212,7 +219,7 @@ Key rules:
 import { motion } from "framer-motion";
 import type { GameAnimationProps } from "../types";
 
-export function NewGameAnimation({ seed, winner, player1, player2, onComplete }: GameAnimationProps) {
+export function NewGameAnimation({ result, onComplete }: GameAnimationProps) {
   // ~2-3 seconds animation
   // Call onComplete() when animation finishes
   // Use Framer Motion for smooth transitions
@@ -228,20 +235,36 @@ export function NewGameAnimation({ seed, winner, player1, player2, onComplete }:
 }
 ```
 
+### Animation Requirements (MANDATORY)
+
+These rules are confirmed from coin flip debugging. Violating any of them causes silent visual failures that Playwright tests do NOT reproduce.
+
+1. **Add `data-game-animation` to the container div** — exempts the animation from the global `prefers-reduced-motion` CSS kill rule. Without it, Windows users with "Animation effects" OFF see no animation.
+
+2. **NEVER check `window.matchMedia('(prefers-reduced-motion: reduce)')` to skip game animations** — this fires for Windows users with system animation effects disabled. Check `document.documentElement.dataset.reduceMotion === 'true'` only (explicit user opt-out).
+
+3. **Render `data-game-animation` wrapper OUTSIDE AnimatePresence** — `AnimatePresence` sets `opacity: 0` on entering children. CSS spec: `opacity < 1` on any ancestor forces `transform-style: flat`, which kills `preserve-3d` and `backfaceVisibility`. Game animation must be in a sibling or parent of AnimatePresence, never a child.
+
+4. **Single perspective container** — if the game visual has 3D transforms, one parent sets `perspective: 800`. The inner visual component (coin body, dice face) must NOT set its own `perspective`. Double perspective flattens the 3D context in Chrome.
+
+5. **No `motion.div` as direct ancestor of 3D CSS** — Framer Motion animates `opacity` on `motion.div`. If a `motion.div` is an ancestor of an element with `transform-style: preserve-3d`, the opacity animation at any value < 1 will flatten the 3D.
+
+6. **CSS keyframes for continuous suspense spin, CSS transition for deterministic flip result** — Framer Motion for non-3D siblings (text reveal, glow pulse, winner ring).
+
+Cross-ref: `framer-motion-game-animations` skill §9 and §11 for full patterns and CSS specificity override.
+
 ### `config.ts` — Plugin Export
 
 ```typescript
 import type { GamePlugin } from "../types";
 import { NewGameAnimation } from "./animation";
 import { interpretResult } from "./resolver";
-import { GameIcon } from "./icon"; // or use a Lucide icon
 
 export const newGame: GamePlugin = {
   id: 3, // MUST match contract gameType
   name: "New Game",
   description: "Short description for lobby UI",
-  icon: GameIcon,
-  rules: "Human-readable rules text",
+  icon: "PhosphorIconName", // Phosphor icon name string (Light variant), e.g. "DiceFive"
   Animation: NewGameAnimation,
   interpretResult,
 };
@@ -327,11 +350,19 @@ describe("GameResolver ↔ interpretResult parity", () => {
     deriveTestSeed(1, 0, 0),
   ];
 
+  // Two fixed addresses that mirror DuelCreated player1/player2
+  const PLAYERS: [string, string] = [
+    "0x0000000000000000000000000000000000000001",
+    "0x0000000000000000000000000000000000000002",
+  ];
+
   KNOWN_SEEDS.forEach((seed) => {
     it(`game ${GAME_TYPE} seed ${seed} matches`, async () => {
       const onChainWinner = await gameResolver.resolve(GAME_TYPE, seed);
-      const frontendResult = interpretResult(seed);
-      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+      const frontendResult = interpretResult(seed, PLAYERS);
+      // onChainWinner is 1 (P1) or 2 (P2); map to address for comparison
+      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(frontendResult.winnerId).to.equal(expectedWinner);
     });
   });
 
@@ -340,8 +371,9 @@ describe("GameResolver ↔ interpretResult parity", () => {
     const randomSeed = BigInt(ethers.hexlify(ethers.randomBytes(32)));
     it(`fuzz seed ${i}: ${randomSeed}`, async () => {
       const onChainWinner = await gameResolver.resolve(GAME_TYPE, randomSeed);
-      const frontendResult = interpretResult(randomSeed);
-      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+      const frontendResult = interpretResult(randomSeed, PLAYERS);
+      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(frontendResult.winnerId).to.equal(expectedWinner);
     });
   }
 });
@@ -417,3 +449,47 @@ Use this as a copy-paste starting point when adding any new game.
 | `deploy-ronin` skill | Deploy + Sourcify procedure | Deploying resolver |
 | `defi-security` skill §Threat Model | VRF security, admin safety | Security review |
 | `docs/GAMES.md` | Game specs, future games | General reference |
+
+---
+
+### Animation Error Handling
+
+The `Animation` component MUST be wrapped in an error boundary. If it throws during the result phase (Framer Motion internal error, undefined prop, etc.), the player must still see their result.
+
+**Required pattern in DuelContent:**
+```tsx
+<ErrorBoundary fallback={<TextOnlyResult result={result} />}>
+  <GameAnimation result={result} onComplete={handleComplete} />
+</ErrorBoundary>
+```
+
+**TextOnlyResult** shows: game icon + "You won/lost" + prize amount. No animation, no 3D. Always works.
+
+**Anti-pattern:** Letting the animation crash bubble to the route-level error boundary — this loses the entire duel context and forces a full page reload.
+
+---
+
+### Accessibility Checklist (per game)
+
+Every game plugin MUST implement:
+
+1. **Result announcement**: `aria-live="assertive"` region that announces the outcome in plain text:
+   - "Coin Flip: Heads. You won 9.60 USDC"
+   - "Dice Roll: You rolled 5, opponent rolled 3. You won 19.30 USDC"
+2. **Game icon**: `aria-label` on the game icon (e.g., `aria-label="Coin Flip"`)
+3. **Focus management**: after animation completes, programmatically move focus to the result container
+4. **Color-blind safe**: winner/loser feedback MUST NOT rely on color alone. Add icon (checkmark/X) + text label ("Won"/"Lost") alongside the green/red visual
+5. **Keyboard navigation**: game selector tiles must work with arrow keys (`role="radiogroup"` + `role="radio"`)
+
+---
+
+### Fairness Disclosure UX
+
+After result display, show a "Verify on-chain" section:
+
+1. **VRF Transaction Hash**: link to `https://app.roninchain.com/tx/{vrfTxHash}`
+2. **Raw Seed**: display the `randomSeed` from the `DuelResolved` event
+3. **Algorithm**: show the formula used (e.g., "seed % 2 → Heads/Tails")
+4. **Independent Verification**: text explaining "Anyone can verify this result by reading the DuelResolved event on-chain and applying the game formula to the seed"
+
+This is a trust differentiator — CryptoDuels is provably fair, and the UI should make that visible.

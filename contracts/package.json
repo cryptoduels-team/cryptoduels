@@ -1,0 +1,22 @@
+{
+  "name": "@cryptoduels/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:saigon": "hardhat deploy --network saigon",
+    "deploy:mainnet": "hardhat deploy --network mainnet",
+    "verify:saigon": "hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon",
+    "verify:mainnet": "hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network mainnet",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "^5.1.0",
+    "dotenv": "^16.4.0",
+    "hardhat": "^2.22.0",
+    "hardhat-deploy": "^0.14.0",
+    "typescript": "~5.7.0"
+  }
+}

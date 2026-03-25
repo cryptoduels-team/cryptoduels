@@ -161,3 +161,14 @@ References:
 - [Logging Sucks](https://loggingsucks.com)
 - [Observability Wide Events 101](https://boristane.com/blog/observability-wide-events-101/)
 - [Stripe - Canonical Log Lines](https://stripe.com/blog/canonical-log-lines)
+
+## CryptoDuels Cross-References
+
+| Necesidad | Skill |
+|-----------|-------|
+| SLIs/SLOs y alertas sobre wide events | `observability-sli-slo` |
+| Logging de errores — qué loggear y cómo | `error-handling-patterns` |
+| Wide events en handlers de eventos on-chain | `event-driven-architecture` |
+| Circuit breaker y retry — loggear intentos fallidos | `resilience-patterns` |
+| Structured logs para Sentry (error tracking) | `sentry` |
+| Monitoring en Vercel + log drains | `monitoring-observability` |

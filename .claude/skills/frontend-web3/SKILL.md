@@ -32,9 +32,20 @@ metadata:
   priority: 80
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/tanto-widget-setup.md` — load only when setting up or troubleshooting the Tanto Widget / wallet provider configuration
+> - `references/wagmi-contract-patterns.md` — load only when implementing on-chain reads, writes, or event watchers with Wagmi
+> - `references/game-plugin-system.md` — load only when implementing game plugins, `interpretResult` logic, or the WS client hook
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Frontend Web3 — CryptoDuels
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
+
+> **Wagmi v3 released**: Breaking changes from v2. See §14 for migration notes. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support.
 
 **Complementary skills (do NOT duplicate):**
 - `shadcn-ui` → UI components, theming
@@ -252,54 +263,10 @@ useWatchContractEvent({
 
 ## 7. WebSocket Client + SIWE (Client-Side)
 
-```typescript
-import { SiweMessage } from "siwe";
-import { useSignMessage, useAccount } from "wagmi";
+Full `useWebSocket` hook with SIWE authentication in [references/game-plugin-system.md](references/game-plugin-system.md).
 
-function useWebSocket(url: string) {
-  const { address, chainId } = useAccount();
-  const { signMessageAsync } = useSignMessage();
-  const wsRef = useRef<WebSocket | null>(null);
-
-  useEffect(() => {
-    if (!address) return;
-    const ws = new WebSocket(url);
-    wsRef.current = ws;
-
-    ws.onmessage = async (event) => {
-      const msg = JSON.parse(event.data);
-
-      if (msg.type === "nonce") {
-        // Build SIWE message
-        const siweMessage = new SiweMessage({
-          domain: window.location.host,
-          address,
-          chainId: chainId ?? 2020,
-          uri: url,
-          version: "1",
-          statement: "Sign in to CryptoDuels",
-          nonce: msg.nonce,
-        });
-
-        const messageStr = siweMessage.prepareMessage();
-        const signature = await signMessageAsync({ message: messageStr });
-
-        ws.send(JSON.stringify({
-          type: "auth",
-          message: messageStr,
-          signature,
-        }));
-      }
-    };
-
-    return () => ws.close();
-  }, [address, url]);
-
-  return wsRef;
-}
-```
-
-- Use `useSignMessage` from Wagmi to sign SIWE
+Key rules:
+- Use `useSignMessage` from Wagmi to sign SIWE message received from server
 - Reconnection with exponential backoff + jitter (see `ws-protocol` skill §Reconnect)
 - Do NOT maintain on-chain event subscriptions from frontend — all via backend worker
 
@@ -307,82 +274,12 @@ function useWebSocket(url: string) {
 
 ## 8. Game Plugin System
 
-```typescript
-// apps/web/src/games/types.ts
-interface GamePlugin {
-  id: number;           // MUST match contract gameType (0=CoinFlip, 1=Dice, 2=HigherLower)
-  name: string;
-  description: string;
-  icon: React.ComponentType;
-  rules: string;
-  Animation: React.ComponentType<GameAnimationProps>;
-  interpretResult: (seed: bigint) => GameResult;
-}
+Full interface definitions, plugin registry, and all `interpretResult` implementations (CoinFlip, Dice, HigherLower) in [references/game-plugin-system.md](references/game-plugin-system.md). Load when implementing game plugins.
 
-interface GameAnimationProps {
-  seed: bigint;
-  winner: `0x${string}`;
-  player1: `0x${string}`;
-  player2: `0x${string}`;
-  onComplete: () => void;
-}
-
-interface GameResult {
-  player1Value: string;   // Display value ("Heads", "4", "72")
-  player2Value: string;
-  winnerId: 1 | 2;
-}
-```
-
-### Plugin Registry
-```typescript
-// apps/web/src/games/registry.ts
-import { coinFlip } from "./coin-flip/config";
-import { dice } from "./dice/config";
-import { higherLower } from "./higher-lower/config";
-
-export const games: Record<number, GamePlugin> = {
-  0: coinFlip,
-  1: dice,
-  2: higherLower,
-};
-```
-
-### interpretResult Logic (Mirrors On-Chain)
-```typescript
-// CoinFlip (gameType 0)
-interpretResult: (seed: bigint) => ({
-  player1Value: seed % 2n === 0n ? "Heads" : "Tails",
-  player2Value: seed % 2n === 0n ? "Tails" : "Heads",
-  winnerId: seed % 2n === 0n ? 1 : 2,
-});
-
-// Dice (gameType 1)
-interpretResult: (seed: bigint) => {
-  const p1 = Number(seed % 6n) + 1;
-  const p2 = Number((seed >> 8n) % 6n) + 1;
-  const tiebreak = Number((seed >> 16n) % 2n);
-  return {
-    player1Value: String(p1),
-    player2Value: String(p2),
-    winnerId: p1 > p2 ? 1 : p1 < p2 ? 2 : tiebreak === 0 ? 1 : 2,
-  };
-};
-
-// HigherLower (gameType 2)
-interpretResult: (seed: bigint) => {
-  const p1 = Number(seed % 100n) + 1;
-  const p2 = Number((seed >> 8n) % 100n) + 1;
-  const tiebreak = Number((seed >> 16n) % 2n);
-  return {
-    player1Value: String(p1),
-    player2Value: String(p2),
-    winnerId: p1 > p2 ? 1 : p1 < p2 ? 2 : tiebreak === 0 ? 1 : 2,
-  };
-};
-```
-
-`interpretResult` is for **display only** — the contract determines the actual winner.
+Key rules:
+- `GamePlugin.id` MUST match contract `gameType` (0=CoinFlip, 1=Dice, 2=HigherLower)
+- `interpretResult` is for display only — the contract determines the actual winner
+- Dice tiebreak: `(seed >> 16n) % 2n` — deterministic, not random
 
 ---
 
@@ -455,8 +352,37 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 | `useEffect` to init WS | Custom hook `useWebSocket` with cleanup + reconnect |
 | Render balance unformatted | `formatUnits(balance, 6)` + show max 2 decimals |
 | `JSON.stringify(bigintValue)` | Convert to string first: `balance.toString()` |
+| Upgrade wagmi to v3 | Pin to wagmi v2.x — tanto-widget requires v2. v3 renames hooks and changes connectors API. |
 
 ---
+
+## 14. Wagmi v3 & Viem v2 Updates (2025–2026)
+
+### Wagmi v3 (DO NOT upgrade yet — wait for tanto-widget support)
+
+tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "^2"` in `package.json`.
+
+Key v3 renames/removals for future migration:
+- `useConnect().connectors` → `useConnectors()` hook
+- `useDisconnect().connectors` → `useConnections()` + map `.connector`
+- `useSwitchChain().chains` → `useChains()`
+- `useAccount` → `useConnection`, `useAccountEffect` → `useConnectionEffect`
+- Custom mutate names → `mutate`/`mutateAsync` (TanStack Query alignment)
+- TypeScript minimum: 5.7.3 (was 5.0.4)
+
+### Viem v2 (current: 2.47.x) — Key Updates
+
+- **`getBalance` multicall batching**: Enable `batch: { multicall: true }` on `createPublicClient` to batch `eth_call` requests — reduces Ronin RPC usage (100 req/s / 140k/day limit).
+- **`call`/`estimateGas` default to `pending` block**: Fine for CryptoDuels.
+- **`parseEventLogs` RpcLog normalization**: Fixed — use for `DuelResolved` log parsing.
+
+```typescript
+const client = createPublicClient({
+  chain: ronin,
+  transport: http(),
+  batch: { multicall: true }, // batches multiple eth_call into one
+});
+```
 
 ## 13. Reference Map
 

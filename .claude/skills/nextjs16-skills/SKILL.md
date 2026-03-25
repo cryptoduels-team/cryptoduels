@@ -1,6 +1,6 @@
 ---
 name: nextjs16-skills
-description: Key facts and links for Next.js 16 (v16.1.7). Use for planning, writing, and troubleshooting Next.js 16 changes.
+description: Key facts and links for Next.js 16 (v16.2.0). Use for planning, writing, and troubleshooting Next.js 16 changes.
 trigger: "cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16"
 scope: frontend
 auto_invoke:
@@ -11,15 +11,23 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18. Proyecto CryptoDuels usa `next@^16.1.6`, `react@^19.2.4`. Ultimo estable: 16.1.7 (2026-03-16). No existe 16.2 estable — solo canary.
+> Verificado: 2026-03-20. Proyecto CryptoDuels usa `next@^16.1.6`, `react@^19.2.4`. Ultimo estable: **16.2.0** (2026-03-18). Evaluar upgrade cuando sea conveniente.
+
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/app-router-patterns.md` — load only when implementing advanced App Router patterns specific to Next.js 16
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
 ## Links
 
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current version reference: v16.1.7 (CryptoDuels: `next@^16.1.6`)
+- Current version reference: v16.2.0 (CryptoDuels: `next@^16.1.6`, pendiente upgrade)
 - 16.1 blog: https://nextjs.org/blog/next-16-1
+- 16.2 blog: https://nextjs.org/blog/next-16-2
 
 ## Upgrade
 
@@ -37,6 +45,49 @@ npx create-next-app@latest
 Codemod covers (high-level): moves Turbopack config, migrates `next lint` → ESLint CLI, migrates `middleware` → `proxy`, removes some `unstable_` prefixes, removes route-level `experimental_ppr`.
 
 TypeScript: also upgrade `@types/react` and `@types/react-dom`.
+
+## What's New (v16.2 — 2026-03-18)
+
+> Upgrade: `npm install next@latest react@latest react-dom@latest`
+
+- **`transitionTypes` en `<Link>`**: nueva prop `transitionTypes={['slide-in']}` — pasa tipos a `React.addTransitionType` para triggear animaciones View Transition distintas según contexto de navegación. Solo App Router.
+- **Build Adapters estables**: `adapterPath` promovido a opción top-level estable (antes alpha). Permite deployment platforms y custom integrations modificar el build output.
+- **`browserToTerminal` logging**: por defecto solo errores. Configurable en `next.config.ts` via `logging.browserToTerminal`.
+- **`AGENTS.md` en `create-next-app`**: nuevos proyectos incluyen `AGENTS.md` que instruye a agentes IA (Claude Code, Cursor) a leer docs bundleados en `node_modules/next/dist/docs/` antes de escribir código. 100% pass rate en evals vs 79% sin él.
+- **`@vercel/next-browser`** (experimental): CLI que expone component tree, props, hooks, PPR shells, screenshots vía shell commands para agentes IA. `npx skills add vercel-labs/next-browser`.
+- **~400% faster `next dev` startup**, ~50% faster rendering.
+- **Redesigned default error page**.
+
+### browserToTerminal Config (16.2)
+
+```typescript
+// next.config.ts
+const nextConfig = {
+  logging: {
+    browserToTerminal: true,   // true = todos, 'warn', 'error' (default)
+  },
+}
+```
+
+### transitionTypes en Link (16.2)
+
+```tsx
+import Link from 'next/link'
+
+// Trigger animaciones View Transition específicas por ruta
+<Link href="/lobby" transitionTypes={['slide-in']}>
+  Ir al Lobby
+</Link>
+```
+
+### Build Adapters (16.2, stable)
+
+```typescript
+// next.config.ts — para deployment platforms custom
+const nextConfig = {
+  adapterPath: './my-adapter/dist/index.js',  // top-level, ya no experimental
+}
+```
 
 ## What's New (v16)
 

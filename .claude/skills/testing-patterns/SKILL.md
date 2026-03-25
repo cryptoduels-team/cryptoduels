@@ -356,3 +356,15 @@ test('creates DOM element', () => {
 - **NO reimplementar lógica de producción en mocks** — Copiar la implementación de una función en un `vi.fn()` acopla el test a la implementación. Si la producción cambia, el mock diverge silenciosamente. Fix: usar `vi.fn()` simple y assertar argumentos de llamada; testear la función real en su propio test unitario.
 
 > **Remember:** Tests are documentation. If someone can't understand what the code does from the tests, rewrite them.
+
+## Cross-References
+
+| Skill | Relacion | Cuando leer |
+|-------|----------|-------------|
+| `solidity-testing` | Hardhat + Chai/Mocha, loadFixture, coverage para contratos | Tests de contratos Solidity |
+| `contract-invariant-testing` | Invariant testing, property-based testing para contratos | Verificar invariantes del vault |
+| `e2e-testing-patterns` | Playwright, flujos completos connect→deposit→duel | Tests E2E de la plataforma |
+| `test-driven-development` | Ciclo red-green-refactor, Iron Law TDD | Proceso de escritura de tests |
+| `data-validation-patterns` | Validacion de inputs USDC, BigInt, direcciones | Tests de validacion de datos |
+| `concurrency-patterns` | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |
+| `dependency-injection-node` | Inyeccion de dependencias para facilitar testeo con DI | Container swap en tests de servicios |

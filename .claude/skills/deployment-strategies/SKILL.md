@@ -195,9 +195,12 @@ Un progressive rollout solo funciona si puedes **medir el impacto** en cada fase
 | Necesidad | Skill |
 |---|---|
 | CI/CD workflows | `github-actions-templates` |
-| Feature flags | `feature-flags` |
-| Monitoring post-deploy | `monitoring-observability` |
-| Migraciones de DB | `database-migration` |
-| Changelog y releases | `changelog-automation` |
+| Monitoring post-deploy (Sentry, Speed Insights) | `monitoring-observability` |
+| Performance testing antes de deploy | `performance-load-testing` |
+| Resilencia post-deploy (circuit breaker, retry) | `resilience-patterns` |
+| Secrets de Vercel/Railway por entorno | `secrets-management` |
+| Deploy al worker en Railway | `railway-general-knowledge` |
+| Monorepo Turborepo — build pipelines | `turborepo-monorepo` |
+| Deploy de contratos Ronin (Saigon/mainnet) | `deploy-ronin` |
 
 > Verificado: 2026-03-18 — Fuentes: vercel.com/docs, vercel.com/changelog (Rolling Releases nativo en Vercel 2026)

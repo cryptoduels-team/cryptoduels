@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react';
+import { Coin, DiceFive, ArrowsDownUp, Timer } from '@phosphor-icons/react/dist/ssr';
+import { cn } from '@/shared/lib/cn';
+import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+
+interface GameCardProps {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  duration: string;
+  align: 'left' | 'right';
+}
+
+function GameCard({ icon, title, description, duration, align }: GameCardProps) {
+  return (
+    <div className={cn('game-card-item max-w-2xl', align === 'right' && 'ml-auto')}>
+      {/* Outer bezel */}
+      <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
+        {/* Inner bezel */}
+        <div className="rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
+          <div className="flex items-start gap-5">
+            {/* Icon wrap */}
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent">
+              {icon}
+            </div>
+
+            <div className="flex flex-col gap-2.5 min-w-0">
+              <h3 className="font-display text-[22px] font-semibold leading-none tracking-[-0.3px] text-foreground">
+                {title}
+              </h3>
+              <p className="text-sm leading-relaxed text-text-muted">{description}</p>
+              <div className="flex items-center gap-2">
+                <Timer size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <span className="font-mono text-xs text-text-dimmed">{duration}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function GamesSection() {
+  return (
+    <section className="py-24" aria-labelledby="games-heading" id="juegos">
+      <div className="mx-auto max-w-[1400px] px-6">
+        {/* Header */}
+        <div className="mb-12 flex flex-col gap-3">
+          <EyebrowBadge>Juegos instantáneos</EyebrowBadge>
+          <h2
+            id="games-heading"
+            className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-bold tracking-[-0.025em] text-foreground"
+          >
+            Tres formas de competir
+          </h2>
+        </div>
+
+        {/* Zig-zag cards */}
+        <div className="flex flex-col gap-4">
+          <GameCard
+            align="left"
+            icon={<Coin size={22} weight="light" aria-hidden="true" />}
+            title="Cara o cruz"
+            description="Cara o cruz. Azar puro. Acierta y llévate el bote."
+            duration="~8 segundos"
+          />
+          <GameCard
+            align="right"
+            icon={<DiceFive size={22} weight="light" aria-hidden="true" />}
+            title="Lanza dados"
+            description="Tira el dado. El mayor gana. El número más alto se lleva el bote."
+            duration="~9 segundos"
+          />
+          <GameCard
+            align="left"
+            icon={<ArrowsDownUp size={22} weight="light" aria-hidden="true" />}
+            title="Mayor/menor"
+            description="Número del 1 al 100. El mayor gana y cobra el bote."
+            duration="~8 segundos"
+          />
+        </div>
+      </div>
+    </section>
+  );
+}

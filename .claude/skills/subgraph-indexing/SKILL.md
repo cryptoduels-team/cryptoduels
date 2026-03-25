@@ -28,6 +28,13 @@ metadata:
   priority: 60
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/subgraph-examples.md` — load only when writing AssemblyScript handlers, schema, or GraphQL queries
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Subgraph Indexing — CryptoDuels on Ronin
 
 ## 1. Why Subgraph (Not the Event Listener)

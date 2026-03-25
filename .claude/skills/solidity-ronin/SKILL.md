@@ -30,6 +30,16 @@ metadata:
   priority: 90
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/gas-optimization.md` — load only when optimizing gas costs
+> - `references/testing-patterns.md` — load only when writing Hardhat tests
+> - `references/uups-hardhat-deploy.md` — load only when setting up UUPS proxy deployment scripts
+> - `references/vrf-integration.md` — load only when implementing VRF request/callback logic
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Solidity on Ronin — CryptoDuels Smart Contract Skill
 
 ## Ronin Gotchas (CRITICAL — overrides general knowledge)
@@ -47,7 +57,9 @@ These 10 rules override default Solidity/EVM knowledge. Violating any = broken d
 | 7 | **No returnbomb** | Do not return arbitrary amounts of data to callers. |
 | 8 | **CREATE2 factory `0x4e59b...` blacklisted** | Use alternative factory `0x47211409ff98f42834203db289387c71e2275eae` if needed. |
 | 9 | **Sourcify URL needs trailing slash** | `https://sourcify.roninchain.com/server/` — without `/` it 404s. |
-| 10 | **EVM version = Cancun** | Transient storage (`TSTORE`/`TLOAD`) available. Set in hardhat config. |
+| 10 | **EVM version = Cancun (or later)** | Transient storage (`TSTORE`/`TLOAD`) available. Set `evmVersion: "cancun"` (or "prague"/"fusaka") in hardhat config. Default as of Solidity 0.8.30 is `prague`; 0.8.31+ defaults to `fusaka`. Pin explicitly. |
+| 11 | **Solidity 0.8.34 required if `--via-ir`** | Bug in 0.8.28–0.8.33: deleting transient + persistent vars of the same type in IR pipeline emits wrong opcode (`sstore`/`tstore` mixed). Not a risk without `--via-ir`. Update if using IR pipeline. |
+| 12 | **OZ v5.5 import shift** | `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ReentrancyGuardTransient` are now in `@openzeppelin/contracts` (not `-upgradeable`). Aliases exist in v5.5 but **will be removed** in the next major. Update imports proactively. |
 
 ## Contract Architecture
 
@@ -99,6 +111,15 @@ Ronin VRF is native (not Chainlink). The contract must:
 ## OpenZeppelin v5 Upgradeable Patterns
 
 All OZ contracts must be the `-Upgradeable` variant. Import from `@openzeppelin/contracts-upgradeable`.
+
+> **OZ v5.5 import change**: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, and `ReentrancyGuardTransient` are now **stateless** and live in `@openzeppelin/contracts` (non-upgradeable package). In v5.5 aliases still work but **will be removed in the next major version**. Update imports now:
+> ```solidity
+> // Before (v5.0–v5.4 style — still works in v5.5 but deprecated)
+> import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+> // After (v5.5+ style — use directly from contracts, not contracts-upgradeable)
+> import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
+> ```
+> `ReentrancyGuardUpgradeable` (the upgradeable variant used in `initialize`) is still in `contracts-upgradeable` — this only affects the base stateless `ReentrancyGuard`.
 
 ```solidity
 // SPDX-License-Identifier: MIT
@@ -203,6 +224,20 @@ uint256 feeRON = (fee * 2000) / 10000;       // 20%
 uint256 feeTreasury = (fee * 2000) / 10000;   // 20%
 uint256 feeOps = fee - feeRON - feeTreasury;  // 60% (remainder avoids rounding loss)
 ```
+
+## Solidity Version Notes (post-0.8.28)
+
+The project targets `pragma solidity 0.8.28`. Key awareness for newer versions:
+
+| Version | Notable Change | Impact |
+|---------|---------------|--------|
+| 0.8.29 | Custom storage layouts, Osaka EVM, EOF backend (experimental) | Low — none used |
+| 0.8.30 | Default EVM → `prague` | Pin `evmVersion: "cancun"` explicitly if targeting Cancun |
+| 0.8.31 | Default EVM → `fusaka`, CLZ opcode, deprecation warnings for 0.9.0 (`send`/`transfer`, ABI coder v1) | Pin EVM version; review 0.9.0 deprecations |
+| 0.8.32–33 | Bugfix releases only | Low |
+| **0.8.34** | **Critical IR bugfix**: `delete` on transient + persistent same-type vars in `--via-ir` mixed opcodes | Upgrade if using `--via-ir` + transient storage deletes |
+
+**Action**: Pin `solc: "0.8.28"` in hardhat config explicitly. If upgrading, review EVM version default changes.
 
 ## Gas Optimization
 

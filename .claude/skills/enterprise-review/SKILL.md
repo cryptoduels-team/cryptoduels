@@ -3,8 +3,10 @@ name: enterprise-review
 description: >-
   Review PR enterprise en 3 rondas automaticas: Discovery, Hardening, Polish.
   Usa /pr-review-toolkit:review-pr como motor de analisis en cada ronda,
-  aplica enforce-skills para cargar conocimiento relevante, cross-ref contra
-  specs si existen, y anota anti-patrones confirmados en skills.
+  Semgrep Pro (security-audit + OWASP Top 10) en R2 Hardening,
+  /simplify en R3 Polish, aplica enforce-skills para cargar conocimiento
+  relevante, cross-ref contra specs si existen, y anota anti-patrones
+  confirmados en skills.
   Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready.
   Usar como /enterprise-review [PR-number o branch].
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
@@ -14,11 +16,35 @@ auto_invoke:
   - "validar production-ready"
   - "auditar calidad de codigo"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
+cross-references:
+  - skills/qa-visual
+  - skills/ship
 ---
 
 # Enterprise Review — 3 Rondas Automaticas
 
+## Fix-First Classification
+
+Before reporting findings in any round, classify each one:
+
+| AUTO-FIX (apply silently) | ASK (requires human judgment) |
+|---------------------------|-------------------------------|
+| Dead code, unused vars/imports | Security: auth, XSS, reentrancy, fund loss |
+| Stale/misleading comments | Race conditions, concurrency |
+| Magic numbers → named constants | Architecture/design decisions |
+| Missing explicit return types | Large changes (>20 lines) |
+| Barrel imports → direct imports | Remove functionality |
+| `h-screen` → `min-h-[100dvh]` | Change public API |
+| Lucide → Phosphor icons | Business logic changes |
+| Sonner → Sileo refs | Enum completeness (state machines) |
+| `console.log` residual | |
+| N+1 queries obvios | |
+
+**Protocol**: AUTO-FIX items are applied silently during each round. ASK items are collected and reported to the user between rounds. Reference this table in steps that involve finding/fixing issues.
+
 ## Mandato Enterprise
+
+> **CryptoDuels es un proyecto serio, no un proyecto local para cuatro gatos o de clase. Exijo soluciones Enterprise-grade (escalables, seguras y mantenibles) al nivel de estándares de Google, Microsoft y Apple. Descarta cualquier parche, solución temporal o código de baja calidad. Queremos siempre Production-ready.**
 
 Este review aplica estandares de ingenieria de Google, Microsoft y Apple:
 
@@ -44,6 +70,21 @@ git diff main...HEAD
 
 Si no hay diff (branch = main), PARAR y pedir al usuario que cree una rama.
 
+3. **Enforce-skills**: antes de R1, ejecutar enforce-skills inline sobre los archivos del diff.
+   Esto carga las reglas relevantes de las skills del proyecto Y verifica que los cambios
+   tienen SDD artifacts asociados (si es código nuevo, no fixes).
+
+4. **SDD cross-reference**: si el diff corresponde a un cambio con SDD artifacts en engram,
+   verificar que la implementación cumple con las specs. Incluir en R1 Discovery:
+   - ¿Los archivos creados coinciden con el file tree del design?
+   - ¿Las interfaces implementadas coinciden con las specs?
+   - ¿Se completaron todos los tasks del breakdown?
+
+5. **Engram context**: cargar contexto previo antes de empezar
+   - `mem_context(project: "cryptoduels")` — sesiones recientes
+   - `mem_search(query: "review/{branch-name}")` → si ya existe un review para este branch, mostrar dashboard y preguntar si re-review
+   - `mem_search(query: "sdd/{change-name}")` → artifacts SDD para cross-reference
+
 ## Ronda 1 — Discovery
 
 **Objetivo**: encontrar todos los problemas. Cast wide net.
@@ -58,14 +99,15 @@ Invocar `/pr-review-toolkit:review-pr` que lanza agentes especializados:
 
 Esperar el reporte consolidado.
 
-### Paso 1.2: Enforce-skills inline
+### Paso 1.2: Enforce-skills + SDD cross-reference
 
-Analizar los archivos tocados en el diff y cargar skills relevantes:
-
-1. Parsear los archivos del diff
+1. Parsear archivos del diff
 2. Match contra el indice de CLAUDE.md (misma logica que enforce-skills Paso 2)
-3. Leer skills Core (post-training + archivos principales)
+3. Leer skills Core
 4. Compilar reglas aplicables al diff
+5. **SDD check**: buscar artifacts en engram (`sdd/{change-name}/spec`, `design`, `tasks`)
+   - Si existen, cross-reference: ¿la implementación cumple las specs?
+   - Reportar discrepancias como findings MEDIUM o HIGH según severidad
 
 **No invocar `/enforce-skills` como skill separada** — ejecutar su logica inline.
 
@@ -77,6 +119,8 @@ Analizar los archivos tocados en el diff y cargar skills relevantes:
 | **HIGH** | Logica incorrecta, violacion arquitectura, invariante rota | Fix en esta ronda |
 | **MEDIUM** | Code smell, naming, falta de validacion no-critica | Fix en R2 |
 | **LOW** | Estilo, simplificacion, mejora menor | Fix en R3 |
+
+> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
 
 ### Paso 1.4: Aplicar fixes CRITICAL + HIGH
 
@@ -117,20 +161,47 @@ Continuar directamente a R2 (sin pedir confirmacion).
 
 Invocar `/pr-review-toolkit:review-pr` de nuevo sobre el diff actualizado.
 
-### Paso 2.2: Verificar root-cause de fixes R1
+### Paso 2.2: Semgrep Security Scan
+
+Ejecutar Semgrep sobre los archivos del diff para detectar vulnerabilidades que el analisis estatico de pr-review-toolkit no cubre (injection, OWASP, crypto misuse, etc.):
+
+```bash
+export PATH="$PATH:/c/Users/chris/AppData/Roaming/Python/Python314/Scripts" && export PYTHONUTF8=1 && semgrep scan --pro --config p/security-audit --config p/owasp-top-ten --include "*.ts" --include "*.tsx" --include "*.sol" --include "*.py" --include "*.mjs" --include "*.js" --exclude "node_modules" --exclude ".next" --exclude "dist" --text
+```
+
+**Clasificacion de hallazgos Semgrep**:
+
+| Severidad Semgrep | Severidad Enterprise Review | Accion |
+|--------------------|----------------------------|--------|
+| **ERROR** | **CRITICAL** | Fix inmediato antes de continuar |
+| **WARNING** | **HIGH** | Fix en esta ronda (R2) |
+| **INFO** | **MEDIUM** | Fix en esta ronda (R2) o R3 si es menor |
+
+**Si Semgrep reporta hallazgos**:
+1. Clasificar cada hallazgo segun la tabla anterior
+2. Para CRITICAL y HIGH: corregir usando enforce-skills (SDD) — leer archivo, aplicar fix root-cause, verificar
+3. Para MEDIUM: incluir en el lote de fixes de Paso 2.4
+4. Re-ejecutar Semgrep despues de los fixes para confirmar que los hallazgos se resolvieron
+5. Si quedan hallazgos CRITICAL sin resolver, **NO avanzar a R3** — el gate bloquea
+
+**Si Semgrep no reporta hallazgos**: continuar al siguiente paso normalmente.
+
+### Paso 2.3: Verificar root-cause de fixes R1
 
 Para cada fix de R1, verificar:
 - El fix resuelve el problema raiz, no solo el sintoma?
 - Se introdujeron efectos secundarios?
 - El patron aplicado es consistente con el resto del codebase?
 
-### Paso 2.3: Aplicar fixes MEDIUM + nuevos hallazgos
+### Paso 2.4: Aplicar fixes MEDIUM + nuevos hallazgos
 
-Misma metodologia que R1: leer, fix root-cause, verificar.
+Misma metodologia que R1: leer, fix root-cause, verificar. Incluir hallazgos MEDIUM de Semgrep en este lote.
 
-### Paso 2.4: Gate R2
+> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
 
-Mismos gates que R1. Si pasa, commit: `fix(review): R2 hardening — N fixes (M:X new:Y)`
+### Paso 2.5: Gate R2
+
+Mismos gates que R1. Si pasa, commit: `fix(review): R2 hardening — N fixes (M:X new:Y semgrep:Z)`
 
 Continuar directamente a R3 (sin pedir confirmacion).
 
@@ -145,11 +216,23 @@ Continuar directamente a R3 (sin pedir confirmacion).
 Invocar `/pr-review-toolkit:review-pr` una ultima vez.
 Foco en: code-simplifier (claridad), type-design-analyzer (tipos finales).
 
-### Paso 3.2: Aplicar fixes LOW + simplificaciones
+### Paso 3.2: Simplificacion con /simplify
 
-Solo cambios que mejoran legibilidad sin alterar comportamiento.
+Invocar `/simplify` sobre los archivos del diff para detectar oportunidades de:
+- Reutilizacion de codigo (DRY)
+- Reduccion de complejidad ciclomatica
+- Extraccion de funciones/componentes
+- Eliminacion de abstracciones innecesarias
 
-### Paso 3.3: Anotar anti-patrones en skills
+Integrar los hallazgos de `/simplify` en el lote de fixes LOW.
+
+### Paso 3.3: Aplicar fixes LOW + simplificaciones
+
+Solo cambios que mejoran legibilidad sin alterar comportamiento. Incluir hallazgos de `/simplify`.
+
+> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
+
+### Paso 3.4: Anotar anti-patrones en skills
 
 **Criterios para anotar**:
 - El patron aparecio en **2+ archivos** (no es un one-off)
@@ -161,7 +244,7 @@ Solo cambios que mejoran legibilidad sin alterar comportamiento.
 2. Abrir la skill relevante con Read tool
 3. Agregar a su seccion de anti-patrones
 
-### Paso 3.4: Gate R3 + Commit
+### Paso 3.5: Gate R3 + Commit
 
 Commit: `fix(review): R3 polish — N fixes + M anti-patterns annotated`
 
@@ -183,6 +266,7 @@ Despues de R3, generar resumen ejecutivo en espanol natural.
 | HIGH corregidos | | | | |
 | MEDIUM corregidos | | | | |
 | LOW corregidos | | | | |
+| Semgrep hallazgos | — | | — | |
 | Skills cargadas | | | | |
 | Anti-patrones anotados | — | — | | |
 
@@ -202,6 +286,151 @@ el estado del PR en 30 segundos.]
 
 [Items que no se pudieron resolver en el review.]
 ```
+
+## Review Dashboard
+
+### Persistence (Engram)
+
+After completing each round, save state to Engram:
+- **Topic key**: `review/{branch-name}/state`
+- **Data**: branch, commit SHA, timestamp, findings by severity, round status
+
+### Pre-Review Check
+
+When starting `enterprise-review` or `ship`:
+1. Query Engram for `review/{branch-name}/state`
+2. If review exists for current HEAD → show "Already reviewed" + dashboard, skip
+3. If review exists but HEAD changed → show "Stale review — N commits since last review"
+4. If no review → proceed normally
+
+### Dashboard Format
+
+After final round, display:
+
+```
++====================================================================+
+|                    REVIEW READINESS DASHBOARD                       |
++====================================================================+
+| Review          | Last Run            | Commit   | Status           |
+|-----------------|---------------------|----------|------------------|
+| Enterprise R1   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
+| Enterprise R2   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
+| Enterprise R3   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
++--------------------------------------------------------------------+
+| VERDICT: {CLEARED/BLOCKED} — {summary}                              |
++====================================================================+
+```
+
+### Persistencia en Engram
+
+Al completar cada ronda, guardar estado:
+
+```
+mem_save(
+  title: "Enterprise review R{N} — {branch}",
+  type: "decision",
+  topic_key: "review/{branch-name}/R{N}",
+  content: findings, fixes applied, build status
+)
+```
+
+Al completar R3, guardar resumen ejecutivo:
+
+```
+mem_save(
+  title: "Enterprise review complete — {branch}",
+  type: "decision",
+  topic_key: "review/{branch-name}/state",
+  content: full dashboard + metrics + narrative + commits
+)
+```
+
+Esto permite que futuras sesiones detecten si un branch ya fue reviewed y a qué commit.
+
+## Fase Final: Ship (opcional)
+
+Despues de completar las 3 rondas y generar el Resumen Final + Dashboard, evaluar si el PR esta listo para ship.
+
+### Paso F.1: Verificar issues CRITICAL pendientes
+
+Revisar el dashboard final y los hallazgos de R1-R3:
+- Contar issues CRITICAL que quedaron sin resolver (ASK items rechazados por el usuario, o items que no se pudieron corregir)
+- Contar issues HIGH que quedaron sin resolver
+
+### Paso F.2: Decision de ship
+
+| Situacion | Accion |
+|-----------|--------|
+| **0 CRITICAL sin resolver** | Ir a Paso F.3 — ofrecer ship |
+| **1+ CRITICAL sin resolver** | Ir a Paso F.4 — reportar bloqueo |
+
+### Paso F.3: Ofrecer ship al usuario
+
+Si no quedan issues CRITICAL sin resolver, mostrar checkpoint:
+
+```
++====================================================================+
+|                         SHIP CHECKPOINT                             |
++====================================================================+
+| VERDICT: CLEARED — Review completado sin issues criticos.           |
+|                                                                     |
+| Quieres que ejecute /ship para crear el PR?                        |
+|   > Si  — invoco /ship ahora                                       |
+|   > No  — termino el review aqui                                    |
++====================================================================+
+```
+
+- Si el usuario responde **si** → invocar `/ship` para crear el PR
+- Si el usuario responde **no** → terminar normalmente con el Resumen Final ya generado
+
+### Paso F.4: Bloqueo por issues criticos
+
+Si quedan issues CRITICAL sin resolver, NO ofrecer ship. En su lugar, reportar:
+
+```
++====================================================================+
+|                         SHIP BLOCKED                                |
++====================================================================+
+| VERDICT: BLOCKED — {N} issue(s) CRITICAL sin resolver.              |
+|                                                                     |
+| Issues pendientes:                                                  |
+|   1. {descripcion del issue CRITICAL}                               |
+|   2. ...                                                            |
+|                                                                     |
+| Resolver estos issues antes de hacer ship.                          |
++====================================================================+
+```
+
+Terminar el review reportando los issues pendientes. El usuario puede resolver manualmente y re-ejecutar `/enterprise-review` o invocar `/ship` por su cuenta.
+
+## Cross-Model Adversarial Review (Optional)
+
+### Trigger
+
+Activate when:
+- Flag `--adversarial` is passed
+- OR diff touches `contracts/`, `auth/`, `wallet/` directories
+
+### Process
+
+1. Launch sub-agent with **different model** (if main review used Opus → use Sonnet, and vice versa)
+2. Sub-agent receives clean diff only — NO findings from R1-R3
+3. Focus areas: security, logic errors, edge cases, fund loss potential
+4. Each finding includes a confidence score (0-100%)
+
+### Reconciliation
+
+After cross-model review completes:
+
+| Situation | Label |
+|-----------|-------|
+| Finding only in cross-model | `CROSS-MODEL FINDING` — new perspective |
+| Finding in both reviews | `CONFIRMED (both models)` — high confidence |
+| Contradictory findings | `CONFLICTING` — flag for human review |
+
+### Integration with Fix-First
+
+Cross-model findings follow the same Fix-First Classification table. AUTO-FIX items are applied; ASK items are reported with their confidence scores.
 
 ## Reglas del skill
 

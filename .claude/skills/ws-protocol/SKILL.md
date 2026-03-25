@@ -21,6 +21,16 @@ metadata:
   priority: 80
 ---
 
+> Verificado: 2026-03-20. `ws` latest: **8.19.0**. Nuevo: opcion `closeTimeout` (duración espera cierre graceful, default 30000ms). Node.js 22 LTS tiene WebSocket nativo pero solo cliente — para servidor seguir usando `ws`. No breaking changes en API.
+
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/ronin-event-subscription.md` — load only when implementing on-chain event subscription inside the WS worker
+> - `references/siwe-auth-flow.md` — load only when implementing or debugging the SIWE authentication handshake
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # WebSocket Protocol — CryptoDuels Worker
 
 ## Protocol Overview
@@ -67,7 +77,9 @@ const wss = new WebSocketServer({
 - `perMessageDeflate: false` — compression overhead exceeds savings for messages <1KB
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
-**Required deps**: `ws`, `siwe`, `zod`
+**ws 8.19.0**: nuevo `closeTimeout` en cliente (ms espera cierre graceful, default 30000). Node.js 22 LTS tiene `WebSocket` global nativo pero solo como cliente — para servidor seguir usando `ws`.
+
+**Required deps**: `ws@^8.19.0`, `siwe`, `zod`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---
@@ -134,13 +146,15 @@ wss.on("connection", (ws: AuthenticatedWebSocket, request: IncomingMessage) => {
 
 ## Authentication (SIWE)
 
-Summarized flow (deep dive in [references/siwe-auth-flow.md](references/siwe-auth-flow.md)):
+> **Deep dive for SIWE**: See [`siwe-authentication`](../siwe-authentication/SKILL.md) for backend verification with `viem/siwe`, Redis nonce management (GETDEL), JWT session lifecycle, Waypoint JWT validation, and EIP-1271. This section covers only the WS transport layer of auth.
+
+Summarized WS auth flow (full SIWE detail in [references/siwe-auth-flow.md](references/siwe-auth-flow.md)):
 
 1. Client opens WS connection (unauthenticated)
 2. Server generates random nonce, stores in `Map<nonce, { createdAt }>`, sends as first message
 3. Client builds SIWE message (domain, address, chainId, nonce, issuedAt), signs with wallet
 4. Client sends `{ type: "auth", message: "<siwe-string>", signature: "0x..." }`
-5. Server verifies with `siwe` package: signature, nonce, domain, chainId, expiration
+5. Server verifies with `viem/siwe`: signature, nonce, domain, chainId, expiration
 6. If OK → register session (`sessions.set(address, ws)`), invalidate nonce, send `{ type: "auth_success" }`
 7. If FAIL → `ws.close(4001, "Authentication failed")`
 8. Auth timeout: no auth in 10s → `ws.close(4001, "Auth timeout")`
@@ -313,7 +327,7 @@ Range 4000-4999 is for custom application codes (RFC 6455).
 
 ## Rate Limiting per Connection
 
-Token bucket per connection with per-type limits:
+Token bucket algorithm per connection. Full implementation in [references/rate-limiting.md](references/rate-limiting.md).
 
 | Message Type | Capacity | Refill/sec |
 |-------------|----------|-----------|
@@ -321,55 +335,7 @@ Token bucket per connection with per-type limits:
 | `cancel_queue` | 3 | 1 |
 | Other | 10 | 5 |
 
-```typescript
-interface TokenBucket {
-  tokens: number;
-  capacity: number;
-  refillRate: number; // tokens per second
-  lastRefill: number; // timestamp
-}
-
-const RATE_LIMITS: Record<string, { capacity: number; refillRate: number }> = {
-  join_queue: { capacity: 3, refillRate: 1 },
-  cancel_queue: { capacity: 3, refillRate: 1 },
-  _default: { capacity: 10, refillRate: 5 },
-};
-
-const buckets = new WeakMap<AuthenticatedWebSocket, Map<string, TokenBucket>>();
-
-function checkRateLimit(ws: AuthenticatedWebSocket, messageType?: string): boolean {
-  const type = messageType ?? "_default";
-  const config = RATE_LIMITS[type] ?? RATE_LIMITS._default;
-
-  let wsBuckets = buckets.get(ws);
-  if (!wsBuckets) { wsBuckets = new Map(); buckets.set(ws, wsBuckets); }
-
-  let bucket = wsBuckets.get(type);
-  const now = Date.now();
-  if (!bucket) {
-    bucket = { tokens: config.capacity, capacity: config.capacity, refillRate: config.refillRate, lastRefill: now };
-    wsBuckets.set(type, bucket);
-  }
-
-  // Refill
-  const elapsed = (now - bucket.lastRefill) / 1000;
-  bucket.tokens = Math.min(bucket.capacity, bucket.tokens + elapsed * bucket.refillRate);
-  bucket.lastRefill = now;
-
-  if (bucket.tokens < 1) {
-    sendError(ws, "RATE_LIMITED");
-    ws.rateLimitViolations++;
-    if (ws.rateLimitViolations >= 3) {
-      ws.close(4003, "Rate limit exceeded");
-    }
-    return false;
-  }
-
-  bucket.tokens--;
-  return true;
-}
-```
-
+Key rules:
 - 3 rate-limit violations → `ws.close(4003)` (persistent abuse)
 - Max connections per IP: 3 (enforced in upgrade handler)
 - Max connections per address: 1 (enforced in session map)
@@ -449,23 +415,13 @@ The frontend must implement:
 
 ## Upgrade Handler with Connection Limits
 
-Origin validation + IP connection limits. Full implementation in [references/siwe-auth-flow.md](references/siwe-auth-flow.md).
+Origin validation + IP connection limits. Full implementation in [references/siwe-auth-flow.md](references/siwe-auth-flow.md) (SIWE handshake) and [references/rate-limiting.md](references/rate-limiting.md) (token bucket + upgrade handler).
 
-```typescript
-const connectionsByIp = new Map<string, number>();
-const MAX_CONNECTIONS_PER_IP = 3;
-
-server.on("upgrade", (request, socket, head) => {
-  socket.on("error", console.error);
-
-  // 1. Origin validation (prevent CSWSH) — reject non-allowed origins
-  // 2. IP connection limit — max 3 per IP, respond 429
-  // 3. Track IP count, decrement on close
-  // 4. wss.handleUpgrade → wss.emit("connection")
-
-  // See references/siwe-auth-flow.md for full implementation
-});
-```
+Steps:
+1. Origin validation (prevent CSWSH) — reject non-allowed origins
+2. IP connection limit — max 3 per IP, respond 429
+3. Track IP count, decrement on close
+4. `wss.handleUpgrade` → `wss.emit("connection")`
 
 ---
 
@@ -491,6 +447,7 @@ server.on("upgrade", (request, socket, head) => {
 |-----------|---------|-------------|
 | [references/siwe-auth-flow.md](references/siwe-auth-flow.md) | Complete SIWE handshake, nonce management, `siwe` package API | Implementing auth |
 | [references/ronin-event-subscription.md](references/ronin-event-subscription.md) | Ronin WS RPC, event filters, polling fallback, replay | Implementing event listener |
+| [references/rate-limiting.md](references/rate-limiting.md) | Token bucket full impl, upgrade handler with IP limits | Implementing rate limiting |
 | `api-patterns` skill | Message types and formats (join_queue, duel_matched, etc.) | Defining handlers |
 | `state-machine-patterns` skill | Worker mirror, side effects, notifyPlayers integration | Integrating state with WS |
 | `idempotency-patterns` skill | VRF callback handler, nonce queue, mutex | Processing on-chain events |

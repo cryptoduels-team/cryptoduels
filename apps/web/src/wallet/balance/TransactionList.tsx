@@ -1,0 +1,128 @@
+'use client';
+
+import Link from 'next/link';
+import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import { cn } from '@/shared/lib/cn';
+import { transactionColumns } from '@/wallet/balance/transaction-columns';
+import type { Transaction } from '@/wallet/data/mock-transactions';
+
+const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
+
+interface TransactionListProps {
+  transactions: Transaction[];
+  className?: string;
+}
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 py-12">
+      <span className="font-body text-[14px] text-text-muted">Sin transacciones aún</span>
+      <span className="font-body text-[12px] text-text-dimmed">Tu historial aparecerá aquí</span>
+    </div>
+  );
+}
+
+export function TransactionList({ transactions, className }: TransactionListProps) {
+  const table = useReactTable<Transaction>({
+    data: transactions,
+    columns: transactionColumns,
+    getCoreRowModel: getCoreRowModel(),
+    manualSorting: true,
+    manualPagination: true,
+    manualFiltering: true,
+  });
+
+  return (
+    <div className={cn('flex flex-col gap-5', className)}>
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-1">
+          <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+            Actividad reciente
+          </span>
+          <h2 className="font-display text-[26px] font-bold tracking-[-0.3px] text-foreground">
+            Transacciones
+          </h2>
+        </div>
+      </div>
+
+      {/* List card */}
+      <div
+        className="overflow-hidden rounded-[16px] border border-border-subtle bg-background-sunken"
+        role="list"
+        aria-label="Transacciones recientes"
+      >
+        {transactions.length === 0 ? (
+          <EmptyState />
+        ) : (
+          table.getRowModel().rows.map((row, index) => {
+            const tx = row.original;
+            const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(tx.txHash ?? '');
+            const explorerUrl = isValidTxHash ? `${RONIN_EXPLORER_BASE}/${tx.txHash}` : undefined;
+            const cells = row.getVisibleCells();
+            const rowContent = (
+              <>
+                {/* Type icon cell */}
+                {flexRender(cells[0].column.columnDef.cell, cells[0].getContext())}
+
+                {/* Description cell (flex-1) */}
+                <div className="min-w-0 flex-1">
+                  {flexRender(cells[1].column.columnDef.cell, cells[1].getContext())}
+                </div>
+
+                {/* Amount + status cell */}
+                {flexRender(cells[2].column.columnDef.cell, cells[2].getContext())}
+              </>
+            );
+
+            return (
+              <div key={row.id} role="listitem">
+                {index > 0 && <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />}
+                {explorerUrl ? (
+                  <a
+                    href={explorerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(
+                      'flex w-full items-center gap-3 px-5 py-4',
+                      'transition-colors hover:bg-foreground/[0.02]',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                    )}
+                    aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
+                  >
+                    {rowContent}
+                  </a>
+                ) : (
+                  <div
+                    className="flex w-full items-center gap-3 px-5 py-4"
+                    aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
+                  >
+                    {rowContent}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* View all link */}
+      {transactions.length > 0 && (
+        <Link
+          href="/history"
+          className={cn(
+            'flex items-center gap-1.5 self-start',
+            'font-body text-[13px] font-medium text-text-muted',
+            'transition-colors hover:text-text-secondary',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+            'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          )}
+        >
+          Ver todo el historial
+          <ArrowRight size={14} weight="light" aria-hidden="true" />
+        </Link>
+      )}
+    </div>
+  );
+}

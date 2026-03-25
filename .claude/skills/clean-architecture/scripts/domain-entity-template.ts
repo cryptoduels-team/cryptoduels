@@ -18,17 +18,17 @@
 // Domain Errors
 // ============================================================================
 
-import { DomainError, BusinessRuleError } from '@/domain/errors'
+import { DomainError, BusinessRuleError } from '@/domain/errors';
 
 /**
  * Domain-specific error for this entity.
  * Extends BusinessRuleError (422) so handleServiceError() maps it automatically.
  */
 export class EntityBusinessError extends BusinessRuleError {
-    constructor(message: string) {
-        super(message)
-        this.name = 'EntityBusinessError'
-    }
+  constructor(message: string) {
+    super(message);
+    this.name = 'EntityBusinessError';
+  }
 }
 
 // ============================================================================
@@ -40,22 +40,22 @@ export class EntityBusinessError extends BusinessRuleError {
  * Events are immutable records of something that happened.
  */
 interface DomainEvent {
-    readonly type: string
-    readonly entityId: string
-    readonly occurredAt: Date
+  readonly type: string;
+  readonly entityId: string;
+  readonly occurredAt: Date;
 }
 
 interface EntityCreatedEvent extends DomainEvent {
-    readonly type: 'ENTITY_CREATED'
+  readonly type: 'ENTITY_CREATED';
 }
 
 interface EntityStatusChangedEvent extends DomainEvent {
-    readonly type: 'ENTITY_STATUS_CHANGED'
-    readonly previousStatus: EntityStatus
-    readonly newStatus: EntityStatus
+  readonly type: 'ENTITY_STATUS_CHANGED';
+  readonly previousStatus: EntityStatus;
+  readonly newStatus: EntityStatus;
 }
 
-type EntityEvent = EntityCreatedEvent | EntityStatusChangedEvent
+type EntityEvent = EntityCreatedEvent | EntityStatusChangedEvent;
 
 // ============================================================================
 // Value Objects (Immutable)
@@ -71,28 +71,28 @@ type EntityEvent = EntityCreatedEvent | EntityStatusChangedEvent
  * - Validated on creation — invalid state is impossible
  */
 class EntityPriority {
-    private constructor(
-        readonly category: string,
-        readonly level: number
-    ) {}
+  private constructor(
+    readonly category: string,
+    readonly level: number,
+  ) {}
 
-    static create(category: string, level: number): EntityPriority {
-        if (!category || category.trim().length === 0) {
-            throw new EntityBusinessError('Category cannot be empty')
-        }
-        if (level < 1 || level > 5) {
-            throw new EntityBusinessError('Priority level must be 1-5')
-        }
-        return new EntityPriority(category.trim(), level)
+  static create(category: string, level: number): EntityPriority {
+    if (!category || category.trim().length === 0) {
+      throw new EntityBusinessError('Category cannot be empty');
     }
+    if (level < 1 || level > 5) {
+      throw new EntityBusinessError('Priority level must be 1-5');
+    }
+    return new EntityPriority(category.trim(), level);
+  }
 
-    get isHighPriority(): boolean {
-        return this.level >= 4
-    }
+  get isHighPriority(): boolean {
+    return this.level >= 4;
+  }
 
-    equals(other: EntityPriority): boolean {
-        return this.category === other.category && this.level === other.level
-    }
+  equals(other: EntityPriority): boolean {
+    return this.category === other.category && this.level === other.level;
+  }
 }
 
 // ============================================================================
@@ -104,31 +104,31 @@ class EntityPriority {
  * Using a const object + type union (project convention) instead of enum.
  */
 const ENTITY_STATUS = {
-    DRAFT: 'DRAFT',
-    ACTIVE: 'ACTIVE',
-    ARCHIVED: 'ARCHIVED',
-    DELETED: 'DELETED',
-} as const
+  DRAFT: 'DRAFT',
+  ACTIVE: 'ACTIVE',
+  ARCHIVED: 'ARCHIVED',
+  DELETED: 'DELETED',
+} as const;
 
-type EntityStatus = (typeof ENTITY_STATUS)[keyof typeof ENTITY_STATUS]
+type EntityStatus = (typeof ENTITY_STATUS)[keyof typeof ENTITY_STATUS];
 
 /**
  * Valid state transitions map.
  * Defined separately from the model so it can be tested independently.
  */
 const VALID_TRANSITIONS: Record<EntityStatus, readonly EntityStatus[]> = {
-    DRAFT: ['ACTIVE', 'DELETED'],
-    ACTIVE: ['ARCHIVED', 'DELETED'],
-    ARCHIVED: ['ACTIVE', 'DELETED'],
-    DELETED: [], // Terminal state
-}
+  DRAFT: ['ACTIVE', 'DELETED'],
+  ACTIVE: ['ARCHIVED', 'DELETED'],
+  ARCHIVED: ['ACTIVE', 'DELETED'],
+  DELETED: [], // Terminal state
+};
 
 function isValidTransition(from: EntityStatus, to: EntityStatus): boolean {
-    return (VALID_TRANSITIONS[from] as readonly string[]).includes(to)
+  return (VALID_TRANSITIONS[from] as readonly string[]).includes(to);
 }
 
 function getAvailableTransitions(from: EntityStatus): EntityStatus[] {
-    return [...VALID_TRANSITIONS[from]]
+  return [...VALID_TRANSITIONS[from]];
 }
 
 // ============================================================================
@@ -144,26 +144,26 @@ function getAvailableTransitions(from: EntityStatus): EntityStatus[] {
  * - Dates as native Date objects
  */
 interface EntityData {
-    id: string
-    name: string
-    status: EntityStatus
-    description: string | null
-    createdAt: Date
-    updatedAt: Date
+  id: string;
+  name: string;
+  status: EntityStatus;
+  description: string | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 /**
  * Entity with relations for display purposes.
  */
 interface EntityWithRelations extends EntityData {
-    owner: {
-        id: string
-        nombre: string
-    }
-    items: Array<{
-        id: string
-        value: number // Decimal converted in infrastructure layer
-    }>
+  owner: {
+    id: string;
+    nombre: string;
+  };
+  items: Array<{
+    id: string;
+    value: number; // Decimal converted in infrastructure layer
+  }>;
 }
 
 // ============================================================================
@@ -182,82 +182,82 @@ interface EntityWithRelations extends EntityData {
  * - Easy to test (pure functions)
  */
 const EntityModel = {
-    /**
-     * Validates a state transition. Throws if invalid.
-     */
-    validateTransition(currentStatus: EntityStatus, newStatus: EntityStatus): void {
-        if (!isValidTransition(currentStatus, newStatus)) {
-            const available = getAvailableTransitions(currentStatus)
-            throw new EntityBusinessError(
-                `Cannot transition from ${currentStatus} to ${newStatus}. ` +
-                `Valid transitions: ${available.join(', ') || 'none (terminal state)'}`
-            )
-        }
-    },
+  /**
+   * Validates a state transition. Throws if invalid.
+   */
+  validateTransition(currentStatus: EntityStatus, newStatus: EntityStatus): void {
+    if (!isValidTransition(currentStatus, newStatus)) {
+      const available = getAvailableTransitions(currentStatus);
+      throw new EntityBusinessError(
+        `Cannot transition from ${currentStatus} to ${newStatus}. ` +
+          `Valid transitions: ${available.join(', ') || 'none (terminal state)'}`,
+      );
+    }
+  },
 
-    /**
-     * Determines dates to set when transitioning.
-     */
-    getDatesForTransition(newStatus: EntityStatus): Record<string, Date> {
-        const now = new Date()
-        switch (newStatus) {
-            case 'ACTIVE':
-                return { activatedAt: now }
-            case 'ARCHIVED':
-                return { archivedAt: now }
-            default:
-                return {}
-        }
-    },
+  /**
+   * Determines dates to set when transitioning.
+   */
+  getDatesForTransition(newStatus: EntityStatus): Record<string, Date> {
+    const now = new Date();
+    switch (newStatus) {
+      case 'ACTIVE':
+        return { activatedAt: now };
+      case 'ARCHIVED':
+        return { archivedAt: now };
+      default:
+        return {};
+    }
+  },
 
-    /**
-     * Whether the entity can be edited (only in DRAFT).
-     */
-    canEdit(status: EntityStatus): boolean {
-        return status === 'DRAFT'
-    },
+  /**
+   * Whether the entity can be edited (only in DRAFT).
+   */
+  canEdit(status: EntityStatus): boolean {
+    return status === 'DRAFT';
+  },
 
-    /**
-     * Whether the entity can be deleted.
-     */
-    canDelete(status: EntityStatus): boolean {
-        return isValidTransition(status, 'DELETED')
-    },
+  /**
+   * Whether the entity can be deleted.
+   */
+  canDelete(status: EntityStatus): boolean {
+    return isValidTransition(status, 'DELETED');
+  },
 
-    /**
-     * Calculate aging (days in current state).
-     */
-    calculateAging(createdAt: Date): {
-        days: number
-        alertLevel: 'normal' | 'warning' | 'critical'
-    } {
-        const now = new Date()
-        const days = Math.floor((now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24))
+  /**
+   * Calculate aging (days in current state).
+   */
+  calculateAging(createdAt: Date): {
+    days: number;
+    alertLevel: 'normal' | 'warning' | 'critical';
+  } {
+    const now = new Date();
+    const days = Math.floor((now.getTime() - createdAt.getTime()) / (1000 * 60 * 60 * 24));
 
-        let alertLevel: 'normal' | 'warning' | 'critical' = 'normal'
-        if (days >= 30) alertLevel = 'critical'
-        else if (days >= 14) alertLevel = 'warning'
+    let alertLevel: 'normal' | 'warning' | 'critical' = 'normal';
+    if (days >= 30) alertLevel = 'critical';
+    else if (days >= 14) alertLevel = 'warning';
 
-        return { days, alertLevel }
-    },
+    return { days, alertLevel };
+  },
 
-    /**
-     * Create a domain event for a status change.
-     */
-    createStatusChangeEvent(
-        entityId: string,
-        previousStatus: EntityStatus,
-        newStatus: EntityStatus
-    ): EntityStatusChangedEvent {
-        return {
-            type: 'ENTITY_STATUS_CHANGED',
-            entityId,
-            previousStatus,
-            newStatus,
-            occurredAt: new Date(),
-        }
-    },
-}
+  /**
+   * Create a domain event for a status change.
+   */
+  createStatusChangeEvent(
+    entityId: string,
+    previousStatus: EntityStatus,
+    newStatus: EntityStatus,
+  ): EntityStatusChangedEvent {
+    return {
+      type: 'ENTITY_STATUS_CHANGED',
+      entityId,
+      previousStatus,
+      newStatus,
+      occurredAt: new Date(),
+    };
+  },
+};
 
 // ============================================================================
 // Repository Port (Interface)
@@ -267,26 +267,26 @@ const EntityModel = {
  * Filters for querying entities.
  */
 interface EntityFilters {
-    status?: EntityStatus
-    ownerId?: string
-    search?: string
+  status?: EntityStatus;
+  ownerId?: string;
+  search?: string;
 }
 
 /**
  * Input for creating a new entity.
  */
 interface CreateEntityInput {
-    name: string
-    description?: string | null
-    ownerId: string
+  name: string;
+  description?: string | null;
+  ownerId: string;
 }
 
 /**
  * Input for updating entity status.
  */
 interface UpdateEntityStatusInput {
-    status: EntityStatus
-    reason?: string
+  status: EntityStatus;
+  reason?: string;
 }
 
 /**
@@ -296,30 +296,30 @@ interface UpdateEntityStatusInput {
  * The infrastructure layer (PrismaEntityRepository) IMPLEMENTS it.
  */
 interface EntityRepository {
-    /**
-     * Find all entities matching filters.
-     */
-    findAll(filters: EntityFilters, limit?: number): Promise<EntityWithRelations[]>
+  /**
+   * Find all entities matching filters.
+   */
+  findAll(filters: EntityFilters, limit?: number): Promise<EntityWithRelations[]>;
 
-    /**
-     * Find entity by ID with relations.
-     */
-    findById(id: string): Promise<EntityWithRelations | null>
+  /**
+   * Find entity by ID with relations.
+   */
+  findById(id: string): Promise<EntityWithRelations | null>;
 
-    /**
-     * Create a new entity.
-     */
-    create(data: CreateEntityInput, userId: string): Promise<EntityData>
+  /**
+   * Create a new entity.
+   */
+  create(data: CreateEntityInput, userId: string): Promise<EntityData>;
 
-    /**
-     * Update entity status.
-     */
-    updateStatus(id: string, data: UpdateEntityStatusInput): Promise<EntityData>
+  /**
+   * Update entity status.
+   */
+  updateStatus(id: string, data: UpdateEntityStatusInput): Promise<EntityData>;
 
-    /**
-     * Count entities matching filters.
-     */
-    count(filters: EntityFilters): Promise<number>
+  /**
+   * Count entities matching filters.
+   */
+  count(filters: EntityFilters): Promise<number>;
 }
 
 // ============================================================================
@@ -327,36 +327,31 @@ interface EntityRepository {
 // ============================================================================
 
 export {
-    // Errors
-    EntityBusinessError,
-
-    // Value Objects
-    EntityPriority,
-
-    // Status
-    ENTITY_STATUS,
-    isValidTransition,
-    getAvailableTransitions,
-
-    // Domain Model
-    EntityModel,
-}
+  // Errors
+  EntityBusinessError,
+  // Value Objects
+  EntityPriority,
+  // Status
+  ENTITY_STATUS,
+  isValidTransition,
+  getAvailableTransitions,
+  // Domain Model
+  EntityModel,
+};
 
 export type {
-    // Events
-    DomainEvent,
-    EntityEvent,
-    EntityCreatedEvent,
-    EntityStatusChangedEvent,
-
-    // Entity
-    EntityStatus,
-    EntityData,
-    EntityWithRelations,
-
-    // Repository Port
-    EntityFilters,
-    CreateEntityInput,
-    UpdateEntityStatusInput,
-    EntityRepository,
-}
+  // Events
+  DomainEvent,
+  EntityEvent,
+  EntityCreatedEvent,
+  EntityStatusChangedEvent,
+  // Entity
+  EntityStatus,
+  EntityData,
+  EntityWithRelations,
+  // Repository Port
+  EntityFilters,
+  CreateEntityInput,
+  UpdateEntityStatusInput,
+  EntityRepository,
+};

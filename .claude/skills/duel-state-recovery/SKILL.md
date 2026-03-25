@@ -1,0 +1,497 @@
+---
+name: duel-state-recovery
+description: >-
+  Worker state recovery for CryptoDuels on restart, crash, or deploy.
+  Covers checkpoint persistence (Redis), on-chain event replay with viem getLogs
+  (Ronin 200-block chunking, reorg handling), in-memory state reconstruction
+  (active duels, pending VRF, matchmaking queues), VRF callback recovery,
+  queue reconciliation, startup sequence with health gates, incremental vs full
+  recovery strategies, and error handling during recovery.
+  Triggers on worker restart, state recovery, checkpoint, bootstrap, replay,
+  reconcile, startup sequence, getLogs backfill, pending VRF, queue sync.
+trigger: "cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado"
+scope: backend
+auto_invoke:
+  - "Implementing worker startup and state recovery after crash or deploy"
+  - "Replaying on-chain events from last checkpoint block"
+  - "Reconciling Redis queue state with on-chain duel state"
+  - "Handling VRF callbacks that arrived while worker was down"
+  - "Setting up readiness gates before accepting WebSocket connections"
+allowed-tools: Read Edit Write Glob Grep Bash
+metadata:
+  filePattern:
+    - "**/recovery/**"
+    - "**/startup/**"
+    - "**/checkpoint/**"
+    - "**/bootstrap/**"
+    - "**/*recovery*"
+    - "**/*checkpoint*"
+    - "**/*bootstrap*"
+    - "**/*startup*"
+  bashPattern:
+    - "recovery"
+    - "restart"
+    - "checkpoint"
+    - "bootstrap"
+    - "replay"
+    - "reconcile"
+  priority: 88
+---
+
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
+
+# Duel State Recovery — CryptoDuels Worker
+
+## 1. Why Recovery Is Needed
+
+The CryptoDuels worker runs on Railway and restarts on every deploy, OOM kill, or crash. State that lives only in memory is lost. At restart the worker must reconstruct:
+
+| State | Storage | Recovery Method |
+|---|---|---|
+| Active duels (ACTIVE, not resolved) | On-chain + Redis | Replay `DuelCreated` / `DuelResolved` events |
+| Pending VRF (requested, no callback yet) | On-chain | Read `duel.status` via `readContract` |
+| Matchmaking queue (waiting players) | Redis | Reconcile against on-chain duel status |
+| Last processed block | Redis checkpoint | Read before replay |
+| Operator nonce | On-chain | `getTransactionCount(operator, 'pending')` |
+| SIWE sessions | Redis TTL | No recovery needed — sessions expire naturally |
+
+**Cross-references:**
+- `operator-wallet-management` — nonce recovery on restart
+- `resilience-patterns` — startup sequence, health gates
+- `evm-event-listener` — event subscription after recovery completes
+- `matchmaking-engine` — queue state structure being reconciled
+- `event-driven-architecture` — domain events emitted during recovery
+
+---
+
+## 2. Startup Sequence Diagram
+
+```
+Process starts
+      │
+      ▼
+┌─────────────────────────────┐
+│ 1. Validate env vars        │ ← process.exit(1) on missing
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 2. Connect Redis            │ ← retry 3×, 1s apart; fatal if fails
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 3. Connect Ronin RPC        │ ← verify with getBlockNumber(); fatal
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 4. Load checkpoint block    │ ← Redis key: checkpoint:lastBlock
+└─────────────┬───────────────┘
+              │
+      ┌───────┴───────┐
+      │               │
+  gap < 1000      gap >= 1000
+  (short down)   (long down / first boot)
+      │               │
+      ▼               ▼
+Incremental       Full rebuild
+replay from       from deploy
+checkpoint        block (or 0)
+      │               │
+      └───────┬───────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 5. Replay events in chunks  │ ← 200 blocks/chunk, Ronin limit
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 6. Reconstruct duel map     │ ← created - resolved = active
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 7. Recover pending VRF      │ ← readContract for each active duel
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 8. Sync operator nonce      │ ← getTransactionCount pending
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 9. Reconcile queues         │ ← remove in-duel players from queue
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 10. Start WS server         │ ← only now accept connections
+└─────────────┬───────────────┘
+              │
+              ▼
+┌─────────────────────────────┐
+│ 11. Set state → ready       │ ← /health/ready returns 200
+└─────────────────────────────┘
+```
+
+**Rule**: Never accept WS connections before step 10. Never skip nonce sync (step 8) — a stale nonce causes all operator txs to fail.
+
+---
+
+## 3. Checkpoint Persistence
+
+```typescript
+// Redis keys
+const CHECKPOINT_KEY = 'recovery:checkpoint:lastBlock';
+
+// Read checkpoint at startup
+async function loadCheckpoint(redis: Redis): Promise<bigint> {
+  const stored = await redis.get(CHECKPOINT_KEY);
+  return stored ? BigInt(stored) : DEPLOY_BLOCK; // fallback to contract deploy block
+}
+
+// Atomic checkpoint update — call after successfully processing each chunk
+async function saveCheckpoint(redis: Redis, blockNumber: bigint): Promise<void> {
+  await redis.set(CHECKPOINT_KEY, blockNumber.toString());
+}
+```
+
+**Per-event-type vs single checkpoint**: Use a single global checkpoint keyed to the highest block processed across all event types. Separate checkpoints per event add complexity without benefit — all events come from the same contract on the same chain.
+
+**DEPLOY_BLOCK** is the block where the Vault contract was deployed. Store it as a constant or env var — prevents scanning from genesis.
+
+---
+
+## 4. On-Chain Event Replay
+
+Ronin's `getLogs` max block range is **200 blocks per query**. Always chunk.
+
+```typescript
+import { parseAbiItem, type PublicClient } from 'viem';
+
+const CHUNK_SIZE = 200n; // Ronin hard limit
+const CONFIRMATION_DEPTH = 5n; // reorg safety: only process confirmed blocks
+
+const DuelCreatedEvent = parseAbiItem(
+  'event DuelCreated(bytes32 indexed duelId, address indexed playerA, address indexed playerB, uint256 entryAmount, uint8 gameType)'
+);
+const DuelResolvedEvent = parseAbiItem(
+  'event DuelResolved(bytes32 indexed duelId, address indexed winner, uint256 prizePool)'
+);
+
+async function replayEvents(
+  client: PublicClient,
+  redis: Redis,
+  vaultAddress: `0x${string}`,
+  fromBlock: bigint,
+  toBlock: bigint
+): Promise<DuelEvent[]> {
+  const events: DuelEvent[] = [];
+  const safeToBlock = toBlock - CONFIRMATION_DEPTH;
+
+  for (let start = fromBlock; start <= safeToBlock; start += CHUNK_SIZE) {
+    const end = start + CHUNK_SIZE - 1n < safeToBlock ? start + CHUNK_SIZE - 1n : safeToBlock;
+
+    const [created, resolved] = await Promise.all([
+      client.getLogs({ address: vaultAddress, event: DuelCreatedEvent, fromBlock: start, toBlock: end }),
+      client.getLogs({ address: vaultAddress, event: DuelResolvedEvent, fromBlock: start, toBlock: end }),
+    ]);
+
+    events.push(...created.map(log => ({ type: 'created' as const, log })));
+    events.push(...resolved.map(log => ({ type: 'resolved' as const, log })));
+
+    // Checkpoint after each chunk so a mid-replay crash resumes from here
+    await saveCheckpoint(redis, end);
+  }
+
+  // Sort by blockNumber + logIndex to maintain causal order
+  return events.sort((a, b) =>
+    Number(a.log.blockNumber - b.log.blockNumber) || Number(a.log.logIndex - b.log.logIndex)
+  );
+}
+```
+
+**Reorg handling**: The `CONFIRMATION_DEPTH = 5` constant means the worker only processes blocks at least 5 deep. Ronin has ~3s block times and fast finality, but shallow reorgs still occur. Increase to 10 for extra safety on mainnet.
+
+**Rate limit**: Ronin HTTP is 100 req/s. Two parallel `getLogs` calls per chunk = 2 req per iteration. With 200-block chunks at ~36k blocks/day, a 24h downtime requires ~180 chunks = 360 requests. Well within limits.
+
+---
+
+## 5. State Reconstruction
+
+```typescript
+interface ActiveDuel {
+  duelId: `0x${string}`;
+  playerA: `0x${string}`;
+  playerB: `0x${string}`;
+  entryAmount: bigint;
+  gameType: number;
+  createdAtBlock: bigint;
+  vrfPending: boolean;
+}
+
+function reconstructDuelMap(events: DuelEvent[]): Map<string, ActiveDuel> {
+  const duels = new Map<string, ActiveDuel>();
+
+  for (const { type, log } of events) {
+    if (type === 'created') {
+      const { duelId, playerA, playerB, entryAmount, gameType } = log.args;
+      duels.set(duelId, {
+        duelId,
+        playerA,
+        playerB,
+        entryAmount,
+        gameType,
+        createdAtBlock: log.blockNumber,
+        vrfPending: false,
+      });
+    } else if (type === 'resolved') {
+      duels.delete(log.args.duelId); // resolved → not active
+    }
+  }
+
+  return duels; // remaining entries are active (created but not resolved)
+}
+```
+
+---
+
+## 6. VRF Callback Recovery
+
+VRF callbacks can arrive while the worker is down. The callback is handled on-chain by the Vault contract — the worker only needs to detect that it happened and update its in-memory state.
+
+```typescript
+import { type PublicClient } from 'viem';
+
+// ABI fragment for on-chain duel status check
+const VAULT_ABI = [
+  {
+    name: 'getDuel',
+    type: 'function',
+    stateMutability: 'view',
+    inputs: [{ name: 'duelId', type: 'bytes32' }],
+    outputs: [{
+      type: 'tuple',
+      components: [
+        { name: 'status', type: 'uint8' },   // 0=NONE 1=ACTIVE 2=RESOLVED 3=CANCELLED
+        { name: 'winner', type: 'address' },
+        { name: 'vrfRequestId', type: 'bytes32' },
+      ],
+    }],
+  },
+] as const;
+
+enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
+
+async function recoverVrfState(
+  client: PublicClient,
+  vaultAddress: `0x${string}`,
+  activeDuels: Map<string, ActiveDuel>
+): Promise<void> {
+  const checks = Array.from(activeDuels.values()).map(async (duel) => {
+    const result = await client.readContract({
+      address: vaultAddress,
+      abi: VAULT_ABI,
+      functionName: 'getDuel',
+      args: [duel.duelId],
+    });
+
+    if (result.status === DuelStatus.RESOLVED) {
+      // VRF callback arrived while worker was down — remove from active map
+      activeDuels.delete(duel.duelId);
+    } else if (result.vrfRequestId !== '0x' + '0'.repeat(64)) {
+      // VRF was requested — mark as pending so worker monitors the callback
+      duel.vrfPending = true;
+    }
+  });
+
+  // Batch in groups of 20 to respect RPC concurrency limits
+  for (let i = 0; i < checks.length; i += 20) {
+    await Promise.all(checks.slice(i, i + 20));
+  }
+}
+```
+
+**Late VRF fulfillment**: If the duel is still ACTIVE on-chain with a `vrfRequestId` set, the VRF callback is still incoming. The worker must subscribe to the `DuelResolved` event (via `evm-event-listener` skill) to catch it when it arrives.
+
+---
+
+## 7. Queue Reconciliation
+
+```typescript
+async function reconcileQueues(
+  redis: Redis,
+  activeDuels: Map<string, ActiveDuel>
+): Promise<void> {
+  const playersInDuel = new Set<string>(
+    Array.from(activeDuels.values()).flatMap(d => [d.playerA.toLowerCase(), d.playerB.toLowerCase()])
+  );
+
+  const queueKeys = await redis.keys('queue:*'); // e.g. queue:coinflip:1, queue:dice:2
+  for (const key of queueKeys) {
+    const members = await redis.lrange(key, 0, -1);
+    for (const member of members) {
+      const { playerId } = JSON.parse(member) as { playerId: string };
+      if (playersInDuel.has(playerId.toLowerCase())) {
+        await redis.lrem(key, 0, member); // remove all occurrences
+        console.info({ action: 'queue_reconcile_remove', playerId, queue: key });
+      }
+    }
+  }
+
+  // Remove stale queue entries older than MAX_QUEUE_AGE_MS
+  const MAX_QUEUE_AGE_MS = 5 * 60 * 1000; // 5 minutes
+  const now = Date.now();
+  for (const key of queueKeys) {
+    const members = await redis.lrange(key, 0, -1);
+    for (const member of members) {
+      const entry = JSON.parse(member) as { playerId: string; enqueuedAt: number };
+      if (now - entry.enqueuedAt > MAX_QUEUE_AGE_MS) {
+        await redis.lrem(key, 0, member);
+        console.info({ action: 'queue_reconcile_stale', playerId: entry.playerId, queue: key });
+      }
+    }
+  }
+}
+```
+
+---
+
+## 8. Incremental vs Full Recovery
+
+| Strategy | When | fromBlock |
+|---|---|---|
+| Incremental | gap < 1000 blocks (~50 min) | last checkpoint |
+| Full rebuild | gap >= 1000 blocks or first boot | `DEPLOY_BLOCK` constant |
+
+```typescript
+const INCREMENTAL_THRESHOLD_BLOCKS = 1000n; // ~50 min at Ronin 3s/block
+
+async function chooseRecoveryStrategy(client: PublicClient, checkpoint: bigint) {
+  const gap = await client.getBlockNumber() - checkpoint;
+  return gap < INCREMENTAL_THRESHOLD_BLOCKS ? 'incremental' : 'full';
+}
+```
+
+**Threshold rationale**: 1000 blocks = ~50 minutes. Below that, incremental replay takes < 10 chunks and completes in seconds. Above it, a full rebuild is safer — the checkpoint itself may be stale if the process was killed before it could flush.
+
+---
+
+## 9. Health Gates
+
+Two distinct endpoints. Never conflate them:
+
+| Probe | Path | During Recovery | After Ready | Action on failure |
+|---|---|---|---|---|
+| Liveness | `GET /health/live` | 200 (process alive) | 200 | Railway restarts pod |
+| Readiness | `GET /health/ready` | 503 `recovering` | 200 `ready` | Stop routing traffic |
+
+```typescript
+type WorkerState = 'starting' | 'recovering' | 'ready' | 'draining';
+let workerState: WorkerState = 'starting';
+
+app.get('/health/live', (_req, res) => res.json({ status: 'ok', state: workerState }));
+
+app.get('/health/ready', (_req, res) => {
+  if (workerState !== 'ready') return res.status(503).json({ status: workerState });
+  res.json({ status: 'ready' });
+});
+
+// Reject WS upgrades until recovery complete
+wsServer.on('headers', () => {
+  if (workerState !== 'ready') throw new Error('Worker not ready');
+});
+```
+
+Railway `healthcheckPath` should point to `/health/live`. Full Railway config: `resilience-patterns` skill → section 9.
+
+---
+
+## 10. Error Handling During Recovery
+
+| Failure | Action | Rationale |
+|---|---|---|
+| RPC unreachable during replay | `process.exit(1)` | Railway restarts; do not accept connections with incomplete state |
+| Redis unreachable at checkpoint load | `process.exit(1)` | Cannot recover without checkpoint; fatal |
+| Recovery takes > 2 minutes | `process.exit(1)` via `setTimeout` | Hung replay; Railway retry is safer than unknown state |
+| Partial event chunk failure | Log + exit | Skip-and-continue risks silent data loss |
+
+```typescript
+// Hard 2-minute timeout — exit and let Railway restart
+const timer = setTimeout(() => {
+  console.error({ action: 'recovery_timeout' });
+  process.exit(1);
+}, 120_000);
+
+try {
+  workerState = 'recovering';
+  const checkpoint = await loadCheckpoint(redis).catch(() => DEPLOY_BLOCK);
+  const strategy = await chooseRecoveryStrategy(client, checkpoint);
+  const events = await replayEvents(client, redis, vaultAddress,
+    strategy === 'full' ? DEPLOY_BLOCK : checkpoint,
+    await client.getBlockNumber()
+  ).catch(err => { console.error({ action: 'replay_failed', error: String(err) }); process.exit(1); });
+  const activeDuels = reconstructDuelMap(events);
+  await recoverVrfState(client, vaultAddress, activeDuels);
+  await reconcileQueues(redis, activeDuels);
+  workerState = 'ready';
+  console.info({ action: 'recovery_complete', activeDuels: activeDuels.size, strategy });
+} finally {
+  clearTimeout(timer);
+}
+```
+
+**Alert rule**: Log `recovery_timeout` and `replay_failed` to Sentry with `level: 'fatal'` — these require ops intervention.
+
+---
+
+## 11. Recovery Playbook
+
+| Scenario | Symptom | Recovery Action |
+|---|---|---|
+| Normal deploy | Worker restarts, short gap | Incremental replay from checkpoint; < 30s |
+| OOM kill | Process killed mid-operation | Checkpoint may be 1 chunk behind; incremental replay |
+| Long outage (> 50 min) | Checkpoint stale | Full rebuild from deploy block |
+| RPC down at startup | `replay_failed` in logs | Worker exits; Railway retries; RPC must recover first |
+| Redis down at startup | Cannot load checkpoint | Worker exits; fatal; Redis must recover first |
+| Corrupt checkpoint | Gap looks wrong | Delete `recovery:checkpoint:lastBlock` from Redis; next boot does full rebuild |
+| VRF resolved while down | Duel stuck ACTIVE in memory | `recoverVrfState` detects via `readContract`; removes from active map |
+| Player in queue + in duel | Duplicate matchmaking | `reconcileQueues` removes from queue before WS opens |
+
+**Emergency reset**: `redis-cli DEL recovery:checkpoint:lastBlock` — next boot does full rebuild from `DEPLOY_BLOCK`.
+
+---
+
+## 12. Common Pitfalls
+
+| Pitfall | Problem | Fix |
+|---|---|---|
+| Not sorting events by blockNumber+logIndex | Duel appears resolved before created | Always sort before reconstructing state |
+| getLogs without block chunking | Ronin returns error for > 200 block range | Always chunk with `CHUNK_SIZE = 200n` |
+| Saving checkpoint before processing chunk | Crash mid-chunk skips events | Save checkpoint only after processing each chunk |
+| Accepting WS before recovery complete | Players join with stale matchmaking state | Gate WS upgrade on `workerState === 'ready'` |
+| Reading `DuelCreated` only (not `DuelResolved`) | Active duel map includes resolved duels | Always replay both event types; subtract resolved |
+| Not confirming blocks (CONFIRMATION_DEPTH = 0) | Shallow reorg can corrupt state | Use `CONFIRMATION_DEPTH = 5` minimum |
+| Concurrency: too many parallel readContract calls | RPC rate limit exceeded (100 req/s HTTP) | Batch VRF checks in groups of 20 |
+| No recovery timeout | RPC hangs forever; worker never becomes ready | Set a hard 2-minute timeout; exit and let Railway retry |
+| Nonce not synced after recovery | First operator tx uses stale nonce; fails | Always sync nonce (see `operator-wallet-management`) after event replay |
+| Full rebuild every restart | Slow startup even for short downtime | Use incremental/full threshold based on block gap |
+
+---
+
+## 13. Reference Map
+
+| Topic | Location |
+|---|---|
+| Event subscription (running state) | `.claude/skills/evm-event-listener` |
+| Startup sequence + health state machine | `.claude/skills/resilience-patterns` |
+| Queue state structure | `.claude/skills/matchmaking-engine` |
+| Operator nonce recovery | `.claude/skills/operator-wallet-management` |
+| Domain events during recovery | `.claude/skills/event-driven-architecture` |
+| viem getLogs docs | https://viem.sh/docs/actions/public/getLogs.html |
+| Ronin RPC limits | CLAUDE.md → Gotchas de Ronin section |

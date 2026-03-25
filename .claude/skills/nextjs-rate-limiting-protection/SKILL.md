@@ -2,7 +2,7 @@
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
 version: "2.0"
-verificado: 2026-03-18
+verificado: 2026-03-20
 next_version: "16.1.7"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
@@ -20,17 +20,64 @@ Advanced rate limiting patterns for Next.js 16+ serverless APIs with sliding win
 
 ## Cambio Clave: Next.js 16 — `middleware.ts` → `proxy.ts`
 
-A partir de Next.js 16, `middleware.ts` fue **renombrado a `proxy.ts`** y la función exportada pasa de `middleware()` a `proxy()`. No es solo un rename:
+A partir de Next.js 16, `middleware.ts` fue **renombrado a `proxy.ts`** y la función exportada pasa de `middleware()` a `proxy()`. Este cambio tiene implicaciones arquitecturales importantes:
 
 | Aspecto | `middleware.ts` (Next.js ≤15) | `proxy.ts` (Next.js 16+) |
 |---------|-------------------------------|--------------------------|
 | Estado | Deprecado (muestra warning) | Actual |
-| Runtime | Edge Runtime | **Node.js Runtime** |
+| Runtime | Edge Runtime | **Node.js Runtime** (no configurable) |
 | Node.js APIs | No disponibles | Disponibles |
-| Rate limiting | Soportado | Soportado |
+| Response bodies | `NextResponse.json(...)` OK | **PROHIBIDO** — solo redirect/rewrite/headers |
 | Matcher config | Igual | Igual |
+| Rate limit 429 | Desde middleware | **Desde Route Handler** |
 
-**Migración**: Renombrar archivo y función. La lógica se mantiene igual.
+### Limitacion Critica: `proxy.ts` NO puede retornar response bodies
+
+**`proxy.ts` solo puede**: rewrite, redirect, y modificar headers. **No puede** devolver `NextResponse.json(...)`.
+
+Esto cambia el patron de rate limiting: la respuesta 429 debe generarse en el **Route Handler**, no en `proxy.ts`.
+
+```typescript
+// proxy.ts — SOLO puede marcar, no responder
+export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/api')) {
+    const ip = ipAddress(request) ?? '127.0.0.1'
+    const { success } = await ratelimit.limit(ip)
+
+    if (!success) {
+      // Reescribir a un route handler dedicado para 429
+      return NextResponse.rewrite(new URL('/api/rate-limited', request.url))
+      // O: pasar info via header y manejar en el Route Handler
+      return NextResponse.next({
+        headers: { 'x-rate-limited': 'true', 'x-retry-after': '60' }
+      })
+    }
+  }
+  return NextResponse.next()
+}
+
+export const config = { matcher: '/api/:path*' }
+```
+
+```typescript
+// app/api/route.ts — detectar el header y retornar 429 aqui
+export async function GET(request: Request) {
+  if (request.headers.get('x-rate-limited') === 'true') {
+    const retryAfter = request.headers.get('x-retry-after') ?? '60'
+    return Response.json(
+      { error: 'Rate limit exceeded' },
+      { status: 429, headers: { 'Retry-After': retryAfter } }
+    )
+  }
+  // ... logica normal
+}
+```
+
+**Alternativa recomendada**: implementar rate limiting **dentro del Route Handler** directamente (sin depender de proxy.ts para la respuesta 429).
+
+**Migración**: Ejecutar codemod oficial: `npx @next/codemod@canary middleware-to-proxy .`
+
+> **Contexto CVE-2025-29927**: En marzo 2025, un bug critico permitia bypasear middleware via el header `x-middleware-subrequest`. La respuesta del equipo Next.js fue redisenar el layer y mover lógica sensible de auth/rate-limiting hacia Route Handlers — esta es la razon de fondo del rename. **Nunca depender exclusivamente de `proxy.ts` para seguridad critica.**
 
 > **Nota**: Al correr en Node.js runtime, las soluciones in-memory funcionan mejor que en Edge (sin las limitaciones de cold starts del Edge runtime). Sin embargo, para producción distribuida sigue siendo necesario Redis/Upstash.
 
@@ -44,43 +91,73 @@ A partir de Next.js 16, `middleware.ts` fue **renombrado a `proxy.ts`** y la fun
 
 ## Critical Rules
 
-**Proxy First**: Always implement rate limiting in `proxy.ts` before requests reach API routes
+**Rate Limiting en Route Handlers**: `proxy.ts` NO puede retornar response bodies (429). El chequeo va en `proxy.ts`, pero la respuesta va en el Route Handler.
 
 ```typescript
-// proxy.ts (Next.js 16+, reemplaza middleware.ts)
+// proxy.ts (Next.js 16+) — SOLO marca via header, no responde
 import { NextRequest, NextResponse } from 'next/server'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { Ratelimit } from '@upstash/ratelimit'
+import { Redis } from '@upstash/redis'
 import { ipAddress } from '@vercel/functions'
+
+const ratelimit = new Ratelimit({
+  redis: Redis.fromEnv(),
+  limiter: Ratelimit.slidingWindow(100, '60 s'),
+  prefix: 'cryptoduels',
+})
 
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api')) {
-    const ip = ipAddress(request)
-    const userId = request.headers.get('x-user-id')
+    const ip = ipAddress(request) ?? '127.0.0.1'
+    const { success, limit, remaining, reset } = await ratelimit.limit(ip)
 
-    const { rateLimited, resetTime } = await checkRateLimit({
-      key: userId ? `user:${userId}` : `ip:${ip}`,
-      request
-    })
-
-    if (rateLimited) {
-      return NextResponse.json(
-        { error: 'Rate limit exceeded', resetTime },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': resetTime.toString(),
-            'X-RateLimit-Remaining': '0'
-          }
+    if (!success) {
+      // NO usar NextResponse.json() — proxy.ts no puede retornar bodies
+      // Pasar info via headers al Route Handler
+      return NextResponse.next({
+        headers: {
+          'x-rate-limited': 'true',
+          'x-ratelimit-limit': limit.toString(),
+          'x-ratelimit-remaining': '0',
+          'x-ratelimit-reset': reset.toString(),
         }
-      )
+      })
     }
   }
-
   return NextResponse.next()
 }
 
-export const config = {
-  matcher: '/api/:path*'
+export const config = { matcher: '/api/:path*' }
+```
+
+```typescript
+// lib/check-rate-limited.ts — helper para Route Handlers
+export function getRateLimitHeaders(request: Request) {
+  const limited = request.headers.get('x-rate-limited') === 'true'
+  if (!limited) return null
+  return {
+    limit: request.headers.get('x-ratelimit-limit') ?? '100',
+    reset: request.headers.get('x-ratelimit-reset') ?? '0',
+  }
+}
+
+// app/api/duels/route.ts — responder 429 desde el Route Handler
+export async function POST(request: Request) {
+  const rl = getRateLimitHeaders(request)
+  if (rl) {
+    return Response.json(
+      { error: 'Rate limit exceeded' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': Math.ceil((Number(rl.reset) - Date.now()) / 1000).toString(),
+          'X-RateLimit-Limit': rl.limit,
+          'X-RateLimit-Remaining': '0',
+        }
+      }
+    )
+  }
+  // ... logica del endpoint
 }
 ```
 
@@ -365,10 +442,12 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 ## Common Mistakes
 
+- **`NextResponse.json()` en `proxy.ts`**: En Next.js 16+, `proxy.ts` no puede retornar response bodies. Pasar via headers y responder desde el Route Handler.
 - **Memory leaks in serverless**: Clean up expired rate limit data to prevent memory bloat. En Next.js 16+ (Node.js runtime) esto es menos problemático pero sigue aplicando
 - **Missing IP forwarding**: Always check `x-forwarded-for` header for real client IP behind proxies. Preferir `ipAddress()` de `@vercel/functions` en Vercel
 - **Inconsistent user identification**: Use stable user IDs from JWT tokens, not session cookies
-- **No proteger Server Actions**: Son endpoints HTTP publicos, necesitan rate limiting igual que API routes
-- **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. El antiguo sigue funcionando pero muestra deprecation warning
+- **No proteger Server Actions**: Son endpoints HTTP publicos, necesitan rate limiting igual que API routes (ver patron `rateLimitAction`)
+- **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. Codemod: `npx @next/codemod@canary middleware-to-proxy .`
+- **Seguridad exclusiva en `proxy.ts`**: Post CVE-2025-29927, nunca depender solo de `proxy.ts` para auth/rate-limiting. Siempre tener fallback en Route Handlers.
 - **Missing burst protection**: Sliding windows alone allow sudden spikes — combine with token buckets
 - **In-memory en produccion distribuida**: Usar Redis/Upstash cuando hay multiples instancias. In-memory solo para desarrollo o single-instance

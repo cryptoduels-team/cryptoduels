@@ -11,13 +11,21 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Context Economy
+
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/config-files.md` — load only when setting up Sentry from scratch or copying config file contents
+> - `references/ai-agent-monitoring.md` — load only when setting up Sentry monitoring for AI agents or LLM tracing
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
 # Sentry — Next.js 16
 
 ## Contexto CryptoDuels
 
 ```
-SDK: @sentry/nextjs ^10.44.0 (v10 usa OpenTelemetry v2 internamente)
-Verificado: 2026-03-18 (actualizado: 10.43→10.44)
+SDK: @sentry/nextjs ^10.45.0 (v10 usa OpenTelemetry v2 internamente)
+Verificado: 2026-03-20 (actualizado: 10.44→10.45)
 Stack: Next.js 16 App Router (frontend), Node.js worker (backend), Solidity contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
@@ -43,156 +51,19 @@ El wizard crea 5 archivos automaticamente. Verificar que todos existan:
 
 ## Archivos de Configuracion
 
-### instrumentation-client.ts (antes sentry.client.config.ts)
+El wizard genera 5 archivos. Ver [`references/config-files.md`](references/config-files.md) para el contenido completo de cada uno. Cargar al configurar Sentry desde cero.
 
-Desde SDK 9.9.0+ y Next.js 15.3+, el wizard genera `instrumentation-client.ts` en lugar de `sentry.client.config.ts`. Ambos funcionan, pero `instrumentation-client.ts` es requerido para Turbopack.
+| Archivo | Runtime | Que hace |
+|---------|---------|----------|
+| `instrumentation-client.ts` | Browser | Error tracking + replay + vitals (reemplaza `sentry.client.config.ts` en Turbopack) |
+| `sentry.server.config.ts` | Node.js | API routes + services |
+| `sentry.edge.config.ts` | Edge | proxy.ts + edge functions |
+| `instrumentation.ts` | Server | Register hook + onRequestError |
+| `next.config.ts` | Build | Source maps + build options |
 
-```typescript
-import * as Sentry from '@sentry/nextjs'
+Opciones clave en `withSentryConfig`: `tunnelRoute: '/monitoring'`, `widenClientFileUpload: true`, `sourcemaps.filesToDeleteAfterUpload`, `treeshake.removeDebugLogging: true`, `_experimental.vercelCronMonitoring: true`.
 
-Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  environment: process.env.NODE_ENV,
-
-  // Performance: 10% en prod, 100% en dev
-  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-
-  // Structured logging
-  enableLogs: true,
-
-  // PII stripping en logs antes de enviar (GDPR)
-  beforeSendLog: (log) => {
-    // Eliminar attrs con PII si es necesario
-    return log
-  },
-
-  // Session Replay — GDPR compliant
-  integrations: [
-    Sentry.replayIntegration({
-      maskAllText: true,       // OBLIGATORIO: ocultar texto (DNI, IBAN, email)
-      maskAllInputs: true,     // OBLIGATORIO: ocultar inputs (forms con DNI, IBAN)
-      blockAllMedia: true,     // OBLIGATORIO: no grabar media
-    }),
-  ],
-  replaysSessionSampleRate: 0,    // No grabar sesiones normales
-  replaysOnErrorSampleRate: 1.0,  // Grabar 100% de sesiones con error
-
-  // Filtrar errores ruidosos
-  ignoreErrors: [
-    'ResizeObserver loop',
-    'Non-Error promise rejection',
-    /Loading chunk \d+ failed/,
-    'AbortError',
-    'ChunkLoadError',
-  ],
-})
-```
-
-### sentry.server.config.ts
-
-```typescript
-import * as Sentry from '@sentry/nextjs'
-
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment: process.env.NODE_ENV,
-  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-  enableLogs: true,
-})
-```
-
-### sentry.edge.config.ts
-
-```typescript
-import * as Sentry from '@sentry/nextjs'
-
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment: process.env.NODE_ENV,
-  tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-})
-```
-
-### instrumentation.ts
-
-```typescript
-import * as Sentry from '@sentry/nextjs'
-
-export async function register() {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
-    await import('./sentry.server.config')
-  }
-  if (process.env.NEXT_RUNTIME === 'edge') {
-    await import('./sentry.edge.config')
-  }
-}
-
-// Captura errores de Server Components, proxy, API routes
-export const onRequestError = Sentry.captureRequestError
-```
-
-### next.config.ts (withSentryConfig)
-
-```typescript
-import { withSentryConfig } from '@sentry/nextjs'
-
-export default withSentryConfig(nextConfig, {
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-
-  // Solo logear uploads en CI
-  silent: !process.env.CI,
-
-  // Source maps de mas archivos (stack traces legibles)
-  widenClientFileUpload: true,
-
-  // Eliminar source maps del bundle despues de upload (10.44+)
-  sourcemaps: {
-    filesToDeleteAfterUpload: ['.next/static/**/*.map'],
-  },
-
-  // Evita ad-blockers ruteando via tu servidor
-  tunnelRoute: '/monitoring',
-
-  // Cron monitors automaticos para vercel.json crons
-  automaticVercelMonitors: true,
-
-  // Tree-shaking: eliminar logger debug en produccion
-  webpack: {
-    treeshake: {
-      removeDebugLogging: true,
-    },
-  },
-
-  // Turbopack (Next.js 16 default bundler) — experimental
-  _experimental: {
-    // thirdPartyErrorFilterIntegration con Turbopack (requiere Next.js 16+)
-    turbopackApplicationKey: 'cryptoduels',
-    // Anotacion de componentes React en Turbopack builds (Replay + breadcrumbs)
-    turbopackReactComponentAnnotation: {
-      enabled: true,
-    },
-    // Auto-crear cron monitors desde Vercel Cron Jobs (10.44+, experimental)
-    vercelCronMonitoring: true,
-  },
-})
-```
-
-## Variables de Entorno
-
-```env
-# .env.local (NUNCA commitear)
-NEXT_PUBLIC_SENTRY_DSN=https://xxx@o123.ingest.sentry.io/456
-SENTRY_DSN=https://xxx@o123.ingest.sentry.io/456
-SENTRY_ORG=cryptoduels
-SENTRY_PROJECT=cryptoduels-web
-SENTRY_AUTH_TOKEN=sntrys_xxx
-
-# Vercel: Settings → Environment Variables (todos)
-```
-
-**Importante**: `NEXT_PUBLIC_SENTRY_DSN` (client-side) y `SENTRY_DSN` (server-side) pueden ser el mismo valor. El DSN NO es un secreto — es un endpoint publico. El `SENTRY_AUTH_TOKEN` SI es secreto (uploads source maps).
+Variables de entorno requeridas: `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`. El DSN NO es secreto; el auth token SI.
 
 ## Captura de Errores
 
@@ -324,34 +195,19 @@ if (error) {
 ### Console → Sentry (opcional)
 
 ```typescript
-// En sentry.server.config.ts
-Sentry.init({
-  // ...
-  integrations: [
-    Sentry.consoleLoggingIntegration({
-      levels: ['warn', 'error'], // Solo warn y error
-    }),
-  ],
-})
+// sentry.server.config.ts — captura warn/error de console automáticamente
+Sentry.init({ integrations: [Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] })] })
 ```
 
 ## Span Metrics — Metricas Custom
 
-Agregar metricas a spans existentes (no requiere setup extra):
-
 ```typescript
 const span = Sentry.getActiveSpan()
-if (span) {
-  span.setAttribute('database.rows_affected', 42)
-  span.setAttribute('cache.hit_rate', 0.85)
-
-  // Multiples metricas
-  span.setAttributes({
-    'duels.active': activeDuels.length,
-    'vrf.callback_ms': vrfDuration,
-    'matchmaking.queue_size': queueSize,
-  })
-}
+span?.setAttributes({
+  'duels.active': activeDuels.length,
+  'vrf.callback_ms': vrfDuration,
+  'matchmaking.queue_size': queueSize,
+})
 ```
 
 ## Crons Monitoring
@@ -389,20 +245,19 @@ Si el cron no ejecuta o excede `maxRuntime`, Sentry genera alerta.
 
 ## Session Replay — GDPR
 
-Session Replay graba la sesion del usuario para reproducir errores. **CRITICO para GDPR**:
+Session Replay graba sesión para reproducir errores. Configuración: ver `instrumentation-client.ts` arriba.
 
-```typescript
-Sentry.replayIntegration({
-  maskAllText: true,       // Reemplaza texto con ****
-  maskAllInputs: true,     // Reemplaza inputs (forms DNI, IBAN, email)
-  blockAllMedia: true,     // No graba imagenes/video
-  // Opcional: unmasking selectivo (solo si no hay PII)
-  unmask: ['.safe-to-show'],
-})
-```
-
-- `replaysOnErrorSampleRate: 1.0` — graba 100% de sesiones con error
+- `replaysOnErrorSampleRate: 1.0` — graba 100% sesiones con error
 - `replaysSessionSampleRate: 0` — NO graba sesiones normales (privacidad + cuota)
+- `unmask: ['.safe-to-show']` — unmasking selectivo para elementos sin PII
+
+## Server Actions & Route Handlers
+
+Ver ejemplos completos en [`references/config-files.md`](references/config-files.md).
+
+- **`withServerActionInstrumentation`**: conecta traces client→server, adjunta formData. Necesario para Webpack; Turbopack auto-instrumenta en la mayoría de casos.
+- **`wrapApiHandlerWithSentry`**: para Route Handlers que Sentry no captura automáticamente.
+- **User Feedback Widget**: `Sentry.feedbackIntegration({ colorScheme: 'dark', triggerLabel: 'Reportar problema' })` en `instrumentation-client.ts`.
 
 ## AI Agent Monitoring
 
@@ -438,6 +293,8 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 - [ ] `widenClientFileUpload: true` (source maps completos)
 - [ ] `sourcemaps.filesToDeleteAfterUpload` configurado (no exponer .map en prod)
 - [ ] `_experimental.vercelCronMonitoring: true` (cron monitoring experimental, 10.44+)
+- [ ] `withServerActionInstrumentation` en Server Actions críticos (createDuel, withdraw)
+- [ ] `feedbackIntegration()` si se quiere widget de reporte de bugs
 - [ ] `treeshake.removeDebugLogging: true` (bundle size)
 - [ ] `Sentry.setUser()` en login
 - [ ] Error boundary `src/app/error.tsx`
@@ -447,41 +304,18 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 
 ## Anti-Patrones
 
-```typescript
-// MAL: tracesSampleRate 1.0 en produccion (volumen + coste)
-tracesSampleRate: 1.0
-// BIEN: 0.1 (10%) — suficiente para detectar tendencias
-
-// MAL: Session Replay sin masking (viola GDPR)
-Sentry.replayIntegration()
-// BIEN: maskAllText: true, blockAllMedia: true
-
-// MAL: capturar TODOS los errores manualmente
-catch (e) { Sentry.captureException(e) }
-// BIEN: Sentry auto-captura. Solo manual para contexto extra
-
-// MAL: no usar tunnelRoute (ad-blockers bloquean ingest.sentry.io)
-// BIEN: tunnelRoute: '/monitoring'
-
-// MAL: DSN en .env commiteado
-// BIEN: solo en .env.local y Vercel env vars
-
-// MAL: ignoreErrors vacio (inbox lleno de ruido)
-// BIEN: filtrar ResizeObserver, AbortError, chunk loading
-
-// MAL: replaysSessionSampleRate alto (graba todo, mucha cuota)
-replaysSessionSampleRate: 0.1  // 10% de sesiones normales
-// BIEN: 0 normal, 1.0 solo en error
-
-// MAL: sendDefaultPii en client (v10+ no incluye IP por defecto — bien para GDPR)
-Sentry.init({ sendDefaultPii: true }) // Solo si necesitas IP explicitamente
-// BIEN: omitir sendDefaultPii (privacidad por defecto)
-
-// MAL: console.error/warn en codigo GDPR-critical (llegan a Sentry como breadcrumbs sin tags/filtrado)
-console.error('[consent] Unexpected error:', err)
-// BIEN: reportClientError/reportClientWarning con domain+action tags para observabilidad estructurada
-// Descubierto: enterprise-review 2026-02-27. Ver: src/lib/report-client-error.ts
-```
+| MAL | BIEN |
+|-----|------|
+| `tracesSampleRate: 1.0` en prod | `0.1` (10%) |
+| `replayIntegration()` sin masking | `maskAllText: true, blockAllMedia: true` (GDPR) |
+| `catch (e) { Sentry.captureException(e) }` en todo | Solo manual para contexto extra — auto-captura ya activa |
+| Sin `tunnelRoute` | `tunnelRoute: '/monitoring'` (ad-blockers bloquean ingest.sentry.io) |
+| DSN en `.env` commiteado | Solo en `.env.local` y Vercel env vars |
+| `ignoreErrors: []` vacío | Filtrar ResizeObserver, AbortError, ChunkLoadError |
+| `replaysSessionSampleRate: 0.1` | `0` normal, `1.0` solo en error |
+| `sendDefaultPii: true` en client | Omitir — v10+ no incluye IP por defecto (privacidad) |
+| `console.error` en código GDPR-crítico | `reportClientError/reportClientWarning` con domain+action tags — descubierto enterprise-review 2026-02-27 |
+| `connection()` / auth DENTRO de `withMonitor` callback | `await connection()` + auth ANTES de `withMonitor()` — Sentry marca check-in `in_progress` antes de ejecutar el callback, causando falsos positivos — descubierto enterprise-review 2026-03-01 |
 
 ## Arbol de Decision
 
@@ -505,7 +339,3 @@ console.error('[consent] Unexpected error:', err)
 | `references/alerting-strategy.md` de monitoring-observability | Alertas por severidad P0-P3 | Configurar alertas Sentry |
 | `references/ai-agent-monitoring.md` | AI Agent Monitoring detallado: setup, gen_ai.* attrs, dashboard, MCP | Implementar AI agent monitoring |
 
-## Anti-patrones
-
-- **NO poner `connection()` ni auth dentro del callback de `withMonitor`** — Descubierto en enterprise-review 2026-03-01.
-  Sentry marca check-in `in_progress` antes de ejecutar el callback. Si auth o connection() estan dentro, requests no autenticados consumen check-in slots y el monitor muestra falsos `in_progress`. Fix: `await connection()` + `verifyCronAuth()` ANTES de `withMonitor()`, solo business logic dentro del callback. Ver: `src/app/api/cron/renewal-alerts/route.ts`

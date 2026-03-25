@@ -50,7 +50,7 @@ La primera impresion se forma en 5 segundos. Todo lo critico debe estar visible 
 ```tsx
 // src/app/(marketing)/components/hero-section.tsx
 import { Button } from '@/components/ui/button'
-import { Swords } from 'lucide-react'
+import { Sword } from '@phosphor-icons/react'
 
 export function HeroSection() {
   return (
@@ -67,7 +67,7 @@ export function HeroSection() {
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button size="lg" className="gap-2">
-                <Swords className="h-4 w-4" /> Jugar Ahora
+                <Sword size={16} /> Jugar Ahora
               </Button>
               <Button size="lg" variant="outline">Como funciona</Button>
             </div>
@@ -125,12 +125,12 @@ export function HeroSection() {
 ## Feature Grid Pattern — Games Showcase
 
 ```tsx
-import { Coins, Dice6, TrendingUp } from 'lucide-react'
+import { Coin, Dice, TrendingUp } from '@phosphor-icons/react'
 
 const games = [
-  { icon: Coins, title: 'Cara o Cruz',
+  { icon: Coin, title: 'Cara o Cruz',
     description: 'Clasico 50/50. El VRF decide. Resultado en menos de 3 segundos.' },
-  { icon: Dice6, title: 'Dados',
+  { icon: Dice, title: 'Dados',
     description: 'Cada jugador tira un dado. El numero mas alto gana.' },
   { icon: TrendingUp, title: 'Higher / Lower',
     description: 'Recibe un numero del 1 al 100. El mas alto se lleva el premio.' },
@@ -218,5 +218,9 @@ BIEN: Links directos al explorer de Ronin con contratos verificados
 | `web-design-guidelines` | Spacing, contraste, accesibilidad | Visual design y a11y |
 | `tailwind-v4-shadcn` | Design tokens y variantes CVA | Consistencia visual |
 | `core-web-vitals` | LCP, CLS, INP optimization | Performance |
+| `framer-motion-game-animations` | Animaciones de moneda, dados, partidas | Hero section y game showcase |
+| `siwe-authentication` | Flujo connect-wallet en la landing | CTA "Conectar Wallet" |
+| `sileo-toast-notifications` | Feedback al conectar wallet o errores | Interacciones CTA |
+| `frontend-web3` | Tanto widget, Wagmi v2, aprobacion USDC | Seccion "Como funciona" |
 
 > Verificado: 2026-03-18 — Fuentes: gam3s.gg, blockmanity.com (Web3 gaming 2026: stablecoins, play-to-own, sustainability > speculation). Patrones vigentes.

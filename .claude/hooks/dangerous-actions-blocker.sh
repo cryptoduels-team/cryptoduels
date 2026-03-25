@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # dangerous-actions-blocker.sh — PreToolUse hook for Bash
+# Guard: ensure jq is in PATH (Chocolatey on Windows)
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Blocks destructive commands before execution
 
 INPUT=$(cat)

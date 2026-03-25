@@ -19,7 +19,7 @@
 
 // === CONFIGURE THESE FOR YOUR GAME ===
 const GAME_TYPE = 3; // Change to your game's gameType
-const RESOLVER_ADDRESS = "0x..."; // GameResolver address on local node
+const RESOLVER_ADDRESS = '0x...'; // GameResolver address on local node
 const NUM_RANDOM_SEEDS = 100;
 
 // Import your game's interpretResult:
@@ -27,14 +27,14 @@ const NUM_RANDOM_SEEDS = 100;
 
 // === TEMPLATE CODE (adapt as needed) ===
 
-import { ethers } from "ethers";
+import { ethers } from 'ethers';
 
 const RESOLVER_ABI = [
-  "function resolve(uint8 gameType, uint256 seed) external pure returns (uint8 winner)",
+  'function resolve(uint8 gameType, uint256 seed) external pure returns (uint8 winner)',
 ];
 
 async function main() {
-  const provider = new ethers.JsonRpcProvider("http://127.0.0.1:8545");
+  const provider = new ethers.JsonRpcProvider('http://127.0.0.1:8545');
   const resolver = new ethers.Contract(RESOLVER_ADDRESS, RESOLVER_ABI, provider);
 
   console.log(`Parity check: gameType=${GAME_TYPE}, seeds=${NUM_RANDOM_SEEDS}`);
@@ -81,11 +81,11 @@ async function main() {
   if (failed > 0) {
     process.exit(1);
   } else {
-    console.log("All parity checks passed!");
+    console.log('All parity checks passed!');
   }
 }
 
 main().catch((err) => {
-  console.error("Parity check failed:", err);
+  console.error('Parity check failed:', err);
   process.exit(1);
 });

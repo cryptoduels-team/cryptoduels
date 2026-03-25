@@ -1,0 +1,34 @@
+{
+  "name": "cryptoduels",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "type-check": "turbo run type-check",
+    "compile": "turbo run compile",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint:biome": "biome lint .",
+    "postinstall": "node scripts/fix-biome-shim.mjs"
+  },
+  "pnpm": {
+    "overrides": {
+      "@sentry/cli": "^3.3.3"
+    },
+    "packageExtensions": {
+      "@sentry/cli": {
+        "dependencies": {
+          "undici": "*"
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.8",
+    "turbo": "^2.5.0",
+    "typescript": "~5.7.0"
+  }
+}

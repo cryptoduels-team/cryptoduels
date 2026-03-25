@@ -74,27 +74,24 @@ import type { GameResult } from "../types";
 
 const CHOICES = ["Rock", "Paper", "Scissors"] as const;
 
-export function interpretResult(seed: bigint): GameResult {
+export function interpretResult(seed: bigint, players: [string, string]): GameResult {
   const p1 = Number(seed % 3n);
   const p2 = Number((seed >> 8n) % 3n);
 
+  let p1Wins: boolean;
   if (p1 === p2) {
     // Tie → tiebreaker
-    const tieWinner = Number((seed >> 16n) % 2n) === 0 ? 1 : 2;
-    return {
-      player1Value: CHOICES[p1],
-      player2Value: CHOICES[p2],
-      winnerId: tieWinner as 1 | 2,
-    };
+    p1Wins = Number((seed >> 16n) % 2n) === 0;
+  } else {
+    // P1 wins when (p2 + 1) % 3 === p1
+    p1Wins = (p2 + 1) % 3 === p1;
   }
 
-  // P1 wins when (p2 + 1) % 3 === p1
-  const p1Wins = (p2 + 1) % 3 === p1;
-
   return {
-    player1Value: CHOICES[p1],
-    player2Value: CHOICES[p2],
-    winnerId: p1Wins ? 1 : 2,
+    winnerId: p1Wins ? players[0] : players[1],
+    loserId: p1Wins ? players[1] : players[0],
+    winnerDisplay: CHOICES[p1Wins ? p1 : p2],
+    loserDisplay: CHOICES[p1Wins ? p2 : p1],
   };
 }
 ```
@@ -109,7 +106,6 @@ export function interpretResult(seed: bigint): GameResult {
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { GameAnimationProps } from "../types";
-import { interpretResult } from "./resolver";
 
 const CHOICE_EMOJI: Record<string, string> = {
   Rock: "✊",
@@ -117,9 +113,8 @@ const CHOICE_EMOJI: Record<string, string> = {
   Scissors: "✌️",
 };
 
-export function RPSAnimation({ seed, onComplete }: GameAnimationProps) {
+export function RPSAnimation({ result, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<"shake" | "reveal">("shake");
-  const result = interpretResult(seed);
 
   return (
     <div className="flex items-center justify-center gap-12">
@@ -137,7 +132,7 @@ export function RPSAnimation({ seed, onComplete }: GameAnimationProps) {
           else onComplete();
         }}
       >
-        {phase === "shake" ? "✊" : CHOICE_EMOJI[result.player1Value]}
+        {phase === "shake" ? "✊" : CHOICE_EMOJI[result.winnerDisplay]}
       </motion.div>
 
       <span className="text-2xl font-bold text-muted-foreground">VS</span>
@@ -152,7 +147,7 @@ export function RPSAnimation({ seed, onComplete }: GameAnimationProps) {
         }
         transition={{ duration: phase === "shake" ? 1.5 : 0.3 }}
       >
-        {phase === "shake" ? "✊" : CHOICE_EMOJI[result.player2Value]}
+        {phase === "shake" ? "✊" : CHOICE_EMOJI[result.loserDisplay]}
       </motion.div>
     </div>
   );
@@ -167,14 +162,12 @@ export function RPSAnimation({ seed, onComplete }: GameAnimationProps) {
 import type { GamePlugin } from "../types";
 import { RPSAnimation } from "./animation";
 import { interpretResult } from "./resolver";
-import { Swords } from "lucide-react"; // or custom icon
 
 export const rockPaperScissors: GamePlugin = {
   id: 3,
   name: "Rock Paper Scissors",
   description: "Classic RPS — choose your weapon!",
-  icon: Swords,
-  rules: "Rock beats Scissors, Scissors beats Paper, Paper beats Rock. Tie? Random tiebreaker decides.",
+  icon: "Sword", // Phosphor icon name (Light variant)
   Animation: RPSAnimation,
   interpretResult,
 };
@@ -252,11 +245,17 @@ describe("RPS: GameResolver ↔ interpretResult parity", () => {
     deriveTestSeed(0, 0, 1), // Rock vs Rock → Tie → P2
   ];
 
+  const PLAYERS: [string, string] = [
+    "0x0000000000000000000000000000000000000001",
+    "0x0000000000000000000000000000000000000002",
+  ];
+
   KNOWN_SEEDS.forEach((seed) => {
     it(`seed ${seed} matches on-chain`, async () => {
       const onChainWinner = await gameResolver.resolve(GAME_TYPE, seed);
-      const frontendResult = interpretResult(seed);
-      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+      const frontendResult = interpretResult(seed, PLAYERS);
+      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(frontendResult.winnerId).to.equal(expectedWinner);
     });
   });
 
@@ -265,8 +264,9 @@ describe("RPS: GameResolver ↔ interpretResult parity", () => {
     const randomSeed = BigInt(ethers.hexlify(ethers.randomBytes(32)));
     it(`fuzz ${i}`, async () => {
       const onChainWinner = await gameResolver.resolve(GAME_TYPE, randomSeed);
-      const frontendResult = interpretResult(randomSeed);
-      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+      const frontendResult = interpretResult(randomSeed, PLAYERS);
+      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(frontendResult.winnerId).to.equal(expectedWinner);
     });
   }
 });

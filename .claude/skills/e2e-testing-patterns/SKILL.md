@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-03-18. Ultima estable: v1.58.2 (2026-02-06). v1.59 en desarrollo.
+> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-03-20. Ultima estable: v1.58.2 (2026-02-06). v1.59 en desarrollo.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -88,6 +88,12 @@ E2E tests live in `tests/e2e/` with the `.spec.ts` extension. Run with `npx play
 ## Locator Best Practices
 
 Playwright locators auto-wait and auto-retry. Always prefer semantic locators over CSS selectors.
+
+### Selector Priority (strict order)
+1. `getByRole` — accessible name (buttons, links, headings)
+2. `getByLabel` — form fields with labels
+3. `getByText` — visible text content
+4. `getByTestId` — last resort only when semantic selectors are impossible
 
 **Locator priority (best to worst):**
 
@@ -394,47 +400,92 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 9. **Mock external services** -- use `page.route()` for third-party APIs
 10. **Run in CI with retries** -- set `retries: 2` in CI to handle transient failures
 
-## Playwright 1.58 Changes
+## Changelog por Version (v1.49–v1.58)
 
-> v1.58.0 (2026-01-30) — v1.58.2 (2026-02-06, ultima estable)
+### v1.49–v1.51 (Nov 2024–Mar 2025) — Aria Snapshots + Flaky Detection + AI Prompts
 
-### Removals
+- **`toMatchAriaSnapshot()`** (v1.49) — valida estructura de accesibilidad como YAML. Usar con `--update-snapshots` para regenerar.
+- **Nuevo Chromium headless** (v1.49) — channel `'chromium'` usa el headless real Chrome. Puede requerir actualizar snapshots.
+- **`expect(locator).toContainClass()`** (v1.50) — assert de class names individuales sin match exacto.
+- **`testConfig.failOnFlakyTests`** (v1.50) — falla el run si detecta flakiness. Util en CI/CD.
+- **Aria Snapshots `/children` y `/url`** (v1.50) — matching estricto de hijos y validacion de URLs.
+- **AI prompt en tests fallidos** (v1.51) — reporte HTML adjunta prompt con contexto para Copilot/Claude. Boton "Copy prompt".
+- `locator.filter({ visible: true })` (v1.51) — filtrar por visibilidad.
+- Eliminados (v1.50): `_react`/`_vue` selectors, opcion `devtools` de `browserType.launch()`, macOS 13 WebKit.
 
-| Eliminado | Alternativa |
-|-----------|-------------|
-| `_react` y `_vue` selectors | Usar locators estandar (getByRole, getByTestId) |
-| `:light` selector engine suffix | Usar CSS selectors estandar |
-| `devtools` option en `browserType.launch()` | Usar `args: ['--auto-open-devtools-for-tabs']` |
-| macOS 13 support para WebKit | Actualizar macOS o mantener version anterior |
+### v1.52–v1.53 (Abr–Jun 2025) — Workers por Proyecto + Locators Describibles
 
-### Nuevas APIs y Features
+- **`testProject.workers`** — numero de workers por proyecto individual (el limite global `testConfig.workers` sigue aplicando).
+- `testResult.annotations` — annotations por retry.
+- **`locator.describe('descripcion')`** — descripcion legible para mejores mensajes de error en fallos.
+- **`locator.description`** — property que retorna la descripcion.
+- **Integracion GitHub Copilot** — al fallar un test en VS Code, icono ✨ genera fix contextual.
+
+```typescript
+const submitBtn = page.getByRole('button', { name: 'Crear Duelo' }).describe('submit duel button');
+```
+
+### v1.54 (Jul 2025) — Aria Snapshot Refs + Breaking Changes en `route()`
+
+- **`locator.ariaSnapshot({ ref: true })`** — genera referencias por elemento reutilizables para localizacion posterior.
+- **Breaking**: Patrones glob en `page.route()` ya no soportan `?` y `[]`. Usar regex en su lugar.
+- **Breaking**: `route.continue()` ya no permite override del header `Cookie`. Usar `browserContext.addCookies()`.
+- macOS 13 deprecated para WebKit.
+
+```typescript
+// ANTES (roto en v1.54+)
+await page.route('**/api/duels?id=*', handler);
+// AHORA — usar regex
+await page.route(/\/api\/duels\?id=/, handler);
+```
+
+### v1.55 (Ago 2025) — Codegen Assertions + `titlePath`
+
+- **Codegen genera `toBeVisible()`** automaticamente para interacciones comunes (habilitar en Codegen settings).
+- **`testStepInfo.titlePath`** — path completo desde archivo de test incluye test y step names.
+- Dropped: Chromium manifest v2. Agregado: Debian 13 "Trixie".
+
+### v1.56 (Nov 2025) — Page Console/Error/Request Snapshots
+
+- **`page.consoleMessages()`** y **`page.pageErrors()`** — recuperar mensajes de consola y errores recientes.
+- **`page.requests()`** — recuperar network requests recientes.
+- **`--test-list` / `--test-list-invert`** flags — especificar tests manualmente desde un archivo.
+- Aria snapshots ahora incluyen placeholder text de inputs en la comparacion.
+- HTML reporter y UI Mode: merge de archivos colapsando bloques en lista unificada.
+- `browserContext.on('backgroundpage')` deprecated.
+
+```typescript
+// Debug de errores y consola en tests
+test('no console errors on duel page', async ({ page }) => {
+  await page.goto('/duelos');
+  const errors = page.pageErrors();
+  const consoleErrors = page.consoleMessages().filter(m => m.type() === 'error');
+  expect(errors).toHaveLength(0);
+  expect(consoleErrors).toHaveLength(0);
+});
+```
+
+### v1.57 (Dic 2025) — Chrome for Testing + `page.accessibility` Removed
+
+- **Chrome for Testing** — Playwright cambia de Chromium a Chrome for Testing builds (headed: `chrome`, headless: `chrome-headless-shell`). Arm64 Linux sigue con Chromium. Los tests no deberan romperse.
+- **`testConfig.webServer.wait`** — regex para esperar hasta que el log del webserver coincida antes de ejecutar tests.
+- **`worker.on('console')`** — evento para mensajes de consola dentro de web workers.
+- **`page.accessibility` ELIMINADO** — estaba deprecated 3 anos. Usar `@axe-core/playwright` para accesibilidad.
+
+```typescript
+// ANTES (eliminado en v1.57)
+const snapshot = await page.accessibility.snapshot();
+// AHORA — usar axe
+import AxeBuilder from '@axe-core/playwright';
+const results = await new AxeBuilder({ page }).analyze();
+```
+
+### v1.58 (Ene 2026) — HTML Report + Token-Efficient CLI
 
 - `browserType.connectOverCDP()` acepta opcion `isLocal` para optimizar conexiones locales.
-- **`testConfig.failOnFlakyTests`** — falla el test run si detecta tests flaky. Util en CI/CD.
-- **`testConfig.webServer.wait`** — espera hasta que los logs del webserver coincidan con una regex antes de ejecutar tests.
-- **`expect(locator).toContainClass()`** — assert ergonomico de class names individuales.
-- **Aria Snapshots** — nuevas propiedades `/children` (matching estricto) y `/url` (para links).
-
-### Playwright Agents (LLM-driven)
-
-Tres agentes para testing asistido por IA:
-
-| Agente | Funcion |
-|--------|---------|
-| `planner` | Explora la app y genera un test plan en Markdown |
-| `generator` | Transforma el plan en archivos `.spec.ts` |
-| `healer` | Ejecuta tests y repara automaticamente los que fallan |
-
-### HTML Report Improvements
-
-- Tab Timeline en Speedboard para merged reports.
-- Theme `'system'` que sigue dark/light del OS.
-- `Cmd/Ctrl+F` en code editors dentro del reporte.
-- Panel Network reorganizado con JSON auto-formateado.
-
-### Token-Efficient CLI Mode
-
-Nuevo modo `playwright-cli` optimizado para coding agents — reduce tokens enviados al LLM al no forzar snapshots.
+- **HTML Report**: Tab Timeline en Speedboard para merged reports, theme `'system'` (sigue dark/light del OS), `Cmd/Ctrl+F` en code editors, panel Network con JSON auto-formateado.
+- **`playwright-cli` mode** — optimizado para coding agents, reduce tokens al no forzar snapshots.
+- **Playwright Agents (LLM-driven)**: `planner` (genera plan en Markdown), `generator` (genera `.spec.ts`), `healer` (repara tests fallidos automaticamente).
 
 ## Common Pitfalls
 

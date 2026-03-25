@@ -1,0 +1,216 @@
+/* ============================================
+   CryptoDuels Design Tokens — Base (:root variables)
+   Source of truth: design/design-system.pen
+   ============================================ */
+
+:root {
+  /* Backgrounds */
+  --background: #0a0a0a;
+  --background-surface: #18181b;
+  --background-elevated: #27272a;
+  --background-subtle: #131316;
+
+  /* Borders */
+  --border: #27272a;
+  --border-subtle: #1e1e22;
+  --border-bright: #3f3f46;
+
+  /* Text */
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --text-dimmed: #52525b;
+  --text-accent: #34d399;
+
+  /* Accent (Emerald — wins, success, positive) */
+  --accent: #10b981;
+  --accent-foreground: #ffffff;
+  --accent-foreground-muted: rgba(255, 255, 255, 0.6);
+  --accent-dark: #059669;
+  --accent-hover: #34d399;
+  --accent-muted: #064e3b;
+  --accent-glow: rgba(16, 185, 129, 0.15);
+  --accent-glow-hover: rgba(16, 185, 129, 0.12);
+
+  /* Accent decorative (glows, borders at opacity) */
+  --accent-border-subtle: rgba(16, 185, 129, 0.19);
+  --accent-bg-subtle: rgba(16, 185, 129, 0.08);
+  --accent-glow-strong: rgba(16, 185, 129, 0.1);
+  --accent-glow-medium: rgba(16, 185, 129, 0.08);
+  --accent-glow-soft: rgba(16, 185, 129, 0.05);
+  --accent-glow-shadow: 0 0 24px rgba(16, 185, 129, 0.15);
+  --accent-glow-text: 0 0 24px rgba(16, 185, 129, 0.33);
+  --accent-bg-faint: rgba(16, 185, 129, 0.08);
+  --accent-text-glow: rgba(16, 185, 129, 0.33);
+  --accent-border-translucent: rgba(16, 185, 129, 0.4);
+  --accent-ring-outer: rgba(16, 185, 129, 0.18);
+  --accent-ring-outer-glow: rgba(16, 185, 129, 0.13);
+  --inset-highlight: rgba(255, 255, 255, 0.05);
+
+  /* Danger (Rose — losses, errors) */
+  --danger: #f43f5e;
+  --danger-hover: #fb7185;
+  --danger-muted: #4c0519;
+
+  /* Warning (Amber) */
+  --warning: #f59e0b;
+  --warning-muted: #451a03;
+
+  /* USDC Brand */
+  --usdc: #2775ca;
+  --usdc-muted: #1a3a5c;
+
+  /* Nav */
+  --nav-border: rgba(255, 255, 255, 0.06);
+  --nav-glass: rgba(24, 24, 27, 0.8);
+
+  /* Modal */
+  --modal-overlay: rgba(0, 0, 0, 0.8);
+  --modal-glow: radial-gradient(
+    ellipse 500px 400px at center,
+    rgba(16, 185, 129, 0.08) 0%,
+    transparent 100%
+  );
+  --modal-outer: #131316;
+  --modal-inner: #18181b;
+
+  /* Wallet option accents */
+  --wallet-ronin: #1d4ed8;
+  --wallet-ronin-icon-bg: #1d4ed8;
+  --wallet-waypoint: #7c3aed;
+  --wallet-waypoint-icon-bg: #7c3aed;
+  --wallet-walletconnect: #1a3a5c;
+  --wallet-walletconnect-icon: #3b82f6;
+
+  /* Wallet option muted state (WalletConnect / disabled appearance) */
+  --wallet-option-muted-bg: #1f1f22;
+  --wallet-option-muted-border: #2d2d32;
+
+  /* Wallet screens */
+  --background-sunken: #0f0f12;
+  --wallet-step-active: #10b981;
+  --wallet-step-inactive: #27272a;
+  --wallet-step-inactive-border: #3f3f46;
+  --wallet-step-line-active: #10b981;
+  --wallet-step-line-inactive: #27272a;
+  --wallet-step-text-active: #10b981;
+  --wallet-step-text-inactive: #52525b;
+  --tx-deposit: #10b981;
+  --tx-deposit-bg: rgba(16, 185, 129, 0.082);
+  --tx-withdraw: #f43f5e;
+  --tx-withdraw-bg: rgba(244, 63, 94, 0.063);
+  --tx-win: #10b981;
+  --tx-win-bg: rgba(16, 185, 129, 0.082);
+  --tx-loss: #f43f5e;
+  --tx-loss-bg: rgba(244, 63, 94, 0.063);
+  --amount-input-bg: #0f0f12;
+  --amount-input-border: #27272a;
+
+  /* Stats Bar */
+  --stats-bar-bg: #0f0f10;
+  --stats-bar-border: #18181b;
+
+  /* Lobby game card */
+  --game-card-icon-bg-active: rgba(16, 185, 129, 0.145);
+  --game-card-icon-bg-default: rgba(16, 185, 129, 0.082);
+
+  /* Matchmaking */
+  --opponent-blue: #3b82f6;
+  --opponent-blue-glow: rgba(59, 130, 246, 0.2);
+  --opponent-blue-glow-strong: rgba(59, 130, 246, 0.33);
+  --opponent-bg: #0f1a1f;
+  --searching-bg: #0f1a15;
+  --danger-border-muted: rgba(244, 63, 94, 0.5);
+  --matchmaking-glow-searching: rgba(16, 185, 129, 0.08);
+  --matchmaking-glow-found: rgba(16, 185, 129, 0.133);
+
+  /* Game type colors */
+  --game-coin-flip: #f59e0b;
+  --game-dice-roll: #8b5cf6;
+  --game-higher-lower: #3b82f6;
+
+  /* History table */
+  --history-table-bg: #0f0f12;
+  --history-table-border: #1e1e22;
+  --history-row-alt: rgba(255, 255, 255, 0.016);
+  --history-result-won-bg: rgba(16, 185, 129, 0.094);
+  --history-result-lost-bg: rgba(244, 63, 94, 0.094);
+
+  /* Duel resolution */
+  --duel-card-bg: #141417;
+  --duel-card-inner-bg: #18181b;
+  --duel-card-border-neutral: rgba(63, 63, 70, 0.4);
+  --duel-card-border-winner: rgba(16, 185, 129, 1);
+  --duel-card-border-loser: rgba(39, 39, 42, 1);
+  --duel-card-border-resolving-player: rgba(16, 185, 129, 0.4);
+  --duel-card-border-resolving-opponent: rgba(39, 116, 202, 0.4);
+  --duel-card-glow-winner: rgba(16, 185, 129, 0.25);
+  --duel-result-win: #34d399;
+  --duel-result-lose: #71717a;
+  --duel-badge-winner-bg: rgba(16, 185, 129, 0.15);
+  --duel-badge-winner-border: rgba(16, 185, 129, 0.3);
+  --duel-badge-loser-bg: rgba(113, 113, 122, 0.1);
+  --duel-badge-loser-border: rgba(113, 113, 122, 0.2);
+  --duel-glow-win: rgba(16, 185, 129, 0.12);
+  --duel-glow-lose: rgba(244, 63, 94, 0.06);
+
+  /* Coin Flip game visual */
+  --coin-heads-bg: #10b981;
+  --coin-heads-border: #059669;
+  --coin-tails-bg: #3b82f6;
+  --coin-tails-border: #2563eb;
+  --coin-edge: #a3a3a3;
+  --coin-shadow: rgba(0, 0, 0, 0.3);
+  --coin-heads-glow: rgba(16, 185, 129, 0.55);
+  --coin-tails-glow: rgba(59, 130, 246, 0.55);
+  --coin-face-text: rgba(255, 255, 255, 0.9);
+  --coin-face-subtext: rgba(255, 255, 255, 0.55);
+  --coin-inset-highlight: rgba(255, 255, 255, 0.25);
+  --coin-inset-highlight-subtle: rgba(255, 255, 255, 0.2);
+  --coin-inset-shadow: rgba(0, 0, 0, 0.3);
+  --coin-text-shadow: rgba(0, 0, 0, 0.4);
+
+  /* Shadows — Apple dark mode layered approach (multiple layers, no pure black) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.18);
+  --shadow-md:
+    0 2px 4px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.12), 0 8px 16px rgba(0, 0, 0, 0.14);
+  --shadow-lg:
+    0 4px 8px rgba(0, 0, 0, 0.08), 0 8px 16px rgba(0, 0, 0, 0.1), 0 16px 32px rgba(0, 0, 0, 0.12),
+    0 32px 64px rgba(0, 0, 0, 0.14);
+  --shadow-hover: 0 4px 8px rgba(0, 0, 0, 0.1), 0 8px 24px rgba(0, 0, 0, 0.15);
+  --shadow-glow-accent: 0 0 24px rgba(16, 185, 129, 0.4);
+  --shadow-glow-danger: 0 0 20px rgba(244, 63, 94, 0.15);
+  --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  /* Easing curves — for CSS-only transitions where springs aren't available */
+  --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --ease-interactive: cubic-bezier(0.2, 0, 0, 1);
+  --ease-premium: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Border Radii */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2rem;
+  --radius-full: 9999px;
+
+  /* shadcn/ui compatibility */
+  --radius: 0.75rem;
+  --foreground: var(--text-primary);
+  --card: var(--background-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--background-surface);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--background-elevated);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--background-subtle);
+  --muted-foreground: var(--text-muted);
+  --destructive: var(--danger);
+  --destructive-foreground: #ffffff;
+  --input: var(--border);
+  --ring: var(--accent);
+}

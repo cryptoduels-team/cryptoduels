@@ -15,7 +15,7 @@ description: Senior UI/UX Engineer. Architect digital interfaces overriding defa
 ## 2. DEFAULT ARCHITECTURE & CONVENTIONS
 Unless the user explicitly specifies a different stack, adhere to these structural constraints to maintain consistency:
 
-* **DEPENDENCY VERIFICATION [MANDATORY]:** Before importing ANY 3rd party library (e.g. `framer-motion`, `lucide-react`, `zustand`), you MUST check `package.json`. If the package is missing, you MUST output the installation command (e.g. `npm install package-name`) before providing the code. **Never** assume a library exists.
+* **DEPENDENCY VERIFICATION [MANDATORY]:** Before importing ANY 3rd party library (e.g. `motion` (formerly `framer-motion`), `lucide-react`, `zustand`), you MUST check `package.json`. If the package is missing, you MUST output the installation command (e.g. `npm install package-name`) before providing the code. **Never** assume a library exists.
 * **Framework & Interactivity:** React or Next.js. Default to Server Components (`RSC`).
     * **RSC SAFETY:** Global state works ONLY in Client Components. In Next.js, wrap providers in a `"use client"` component.
     * **INTERACTIVITY ISOLATION:** If Sections 4 or 7 (Motion/Liquid Glass) are active, the specific interactive UI component MUST be extracted as an isolated leaf component with `'use client'` at the very top. Server Components must exclusively render static layouts.
@@ -39,6 +39,7 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
 * **Display/Headlines:** Default to `text-4xl md:text-6xl tracking-tighter leading-none`.
     * **ANTI-SLOP:** Discourage `Inter` for "Premium" or "Creative" vibes. Force unique character using `Geist`, `Outfit`, `Cabinet Grotesk`, or `Satoshi`.
     * **TECHNICAL UI RULE:** Serif fonts are strictly BANNED for Dashboard/Software UIs. For these contexts, use exclusively high-end Sans-Serif pairings (`Geist` + `Geist Mono` or `Satoshi` + `JetBrains Mono`).
+    * **OPENTYPE (Tailwind v4.2+):** Use `font-features-*` utilities for fine-grained OpenType control — e.g., `font-features-liga font-features-kern` to enable ligatures and kerning. Supersedes raw `font-feature-settings` CSS.
 * **Body/Paragraphs:** Default to `text-base text-gray-600 leading-relaxed max-w-[65ch]`.
 
 **Rule 2: Color Calibration**
@@ -98,6 +99,7 @@ To actively combat generic AI designs, systematically implement these high-end c
 To guarantee a premium, non-generic output, you MUST strictly avoid these common AI design signatures unless explicitly requested:
 
 ### Visual & CSS
+* **NO Hardcoded Hex in Components:** Every color must come from a CSS variable token. `bg-[#131316]` is banned — use `bg-background-subtle`. This is critical for theme switching and design system consistency.
 * **NO Neon/Outer Glows:** Do not use default `box-shadow` glows or auto-glows. Use inner borders or subtle tinted shadows.
 * **NO Pure Black:** Never use `#000000`. Use Off-Black, Zinc-950, or Charcoal.
 * **NO Oversaturated Accents:** Desaturate accents to blend elegantly with neutrals.
@@ -210,7 +212,7 @@ All cards must contain **"Perpetual Micro-Interactions."** Use the following Fra
 ### C. The 5-Card Archetypes (Micro-Animation Specs)
 Implement these specific micro-animations when constructing Bento grids (e.g., Row 1: 3 cols | Row 2: 2 cols split 70/30):
 1. **The Intelligent List:** A vertical stack of items with an infinite auto-sorting loop. Items swap positions using `layoutId`, simulating an AI prioritizing tasks in real-time.
-2. **The Command Input:** A search/AI bar with a multi-step Typewriter Effect. It cycles through complex prompts, including a blinking cursor and a "processing" state with a shimmering loading gradient.
+2. **The Command Input:** A search/AI bar with a multi-step Typewriter Effect. It cycles through complex prompts, including a blinking cursor and a "processing" state with a shimmering loading gradient. **Motion+ shortcut:** If `motion-plus` is installed (v2.11.1+), use the built-in `<Typewriter>` or `<ScrambleText>` primitives instead of hand-rolling character animation logic.
 3. **The Live Status:** A scheduling interface with "breathing" status indicators. Include a pop-up notification badge that emerges with an "Overshoot" spring effect, stays for 3 seconds, and vanishes.
 4. **The Wide Data Stream:** A horizontal "Infinite Carousel" of data cards or metrics. Ensure the loop is seamless (using `x: ["0%", "-100%"]`) with a speed that feels effortless.
 5. **The Contextual UI (Focus Mode):** A document view that animates a staggered highlight of a text block, followed by a "Float-in" of a floating action toolbar with micro-icons.

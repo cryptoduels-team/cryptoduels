@@ -296,3 +296,14 @@ duel.isActive = true; duel.isResolved = true
 | `docs/GAMES.md` | Logica de juegos (seed → resultado) | Implementar GameResolver |
 | `contracts/src/CryptoDuelsVault.sol` | Implementacion on-chain | Extender contrato |
 | `packages/shared/src/duel-status.ts` | Enum y transition map compartido | Usar en worker/frontend |
+
+## CryptoDuels Cross-References
+
+| Necesidad | Skill |
+|-----------|-------|
+| Idempotencia en transiciones (VRF duplicates) | `idempotency-patterns` |
+| Errores tipados por transicion invalida | `error-handling-patterns` |
+| Concurrencia — mutex por jugador en worker | `concurrency-patterns` |
+| Side effects via eventos on-chain confirmados | `event-driven-architecture` |
+| Escuchar eventos DuelCreated / DuelResolved | `on-chain-event-listener` |
+| Saga pattern para flujos multi-step (matchmaking → duel → resolve) | `saga-orchestration` |
