@@ -1,6 +1,10 @@
+'use client';
+
+import { motion } from 'framer-motion';
 import { CoinVertical, DiceFive, ArrowsDownUp, ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
+import { spring } from '@/shared/lib/motion';
 import type { MockGame } from '@/lobby/data/mock-lobby';
 
 const ICON_MAP: Record<string, Icon> = {
@@ -19,11 +23,13 @@ export function GameCard({ game, isActive, onClick }: GameCardProps) {
   const GameIcon = ICON_MAP[game.iconName] ?? CoinVertical;
 
   return (
-    <button
+    <motion.button
       type="button"
       aria-pressed={isActive}
       onClick={onClick}
       style={isActive ? { borderColor: 'var(--accent)' } : undefined}
+      whileTap={{ scale: 0.97 }}
+      transition={spring.press}
       className={cn(
         'w-full rounded-[2rem] border p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
@@ -75,6 +81,6 @@ export function GameCard({ game, isActive, onClick }: GameCardProps) {
           </div>
         </div>
       </div>
-    </button>
+    </motion.button>
   );
 }

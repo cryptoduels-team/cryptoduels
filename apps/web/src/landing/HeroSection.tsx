@@ -4,7 +4,7 @@ import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HeroSection() {
   return (
-    <section className="relative overflow-hidden pt-24 pb-32" aria-labelledby="hero-heading">
+    <section className="relative overflow-hidden pt-28 pb-36" aria-labelledby="hero-heading">
       {/* Background glows */}
       <div
         className="pointer-events-none absolute right-[10%] top-[-100px] h-[800px] w-[800px] rounded-full"
@@ -48,7 +48,7 @@ export function HeroSection() {
             <div className="hero-ctas flex flex-wrap items-center gap-4">
               <Link
                 href="/lobby"
-                className="group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-white transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="press-feedback group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-white transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Empezar a jugar
@@ -70,7 +70,7 @@ export function HeroSection() {
 
               <Link
                 href="#how-it-works"
-                className="inline-flex h-14 items-center rounded-full border border-border-bright px-7 font-display text-lg font-medium text-foreground transition-colors duration-200 hover:border-border-bright hover:bg-background-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="press-feedback inline-flex h-14 items-center rounded-full border border-border-bright px-7 font-display text-lg font-medium text-foreground transition-colors duration-200 hover:border-border-bright hover:bg-background-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Cómo funciona

@@ -16,17 +16,17 @@ export function HeroReveal({ children }: HeroRevealProps) {
 
   useGSAP(
     () => {
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.8 } });
+      const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.0 } });
 
       // Use fromTo (not from) to guarantee final visible state even if animation is interrupted
-      tl.fromTo('.hero-eyebrow', { y: 60, opacity: 0 }, { y: 0, opacity: 1 })
-        .fromTo('.hero-headline', { y: 60, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.5')
-        .fromTo('.hero-subheadline', { y: 40, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.4')
+      tl.fromTo('.hero-eyebrow', { y: 30, opacity: 0 }, { y: 0, opacity: 1 })
+        .fromTo('.hero-headline', { y: 30, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.5')
+        .fromTo('.hero-subheadline', { y: 24, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.4')
         .fromTo('.hero-ctas', { y: 30, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.3')
         .fromTo('.hero-trust', { y: 20, opacity: 0 }, { y: 0, opacity: 1 }, '-=0.2')
         .fromTo(
           '.hero-visual',
-          { opacity: 0, scale: 0.95 },
+          { opacity: 0, scale: 0.97 },
           { opacity: 1, scale: 1, duration: 1 },
           '-=0.6',
         );

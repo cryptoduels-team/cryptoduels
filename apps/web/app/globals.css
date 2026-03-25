@@ -116,6 +116,24 @@ button[data-pressed="true"],
   transition: transform 100ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Press feedback utility — CSS-only, no JS required */
+.press-feedback {
+  transition: transform 100ms var(--ease-interactive);
+}
+.press-feedback:active {
+  transform: scale(0.97);
+}
+
+/* Tabular numbers for monospaced numeric display */
+.font-mono,
+[class*="font-geist-mono"] {
+  font-feature-settings:
+    "kern" 1,
+    "liga" 0,
+    "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Base styles */
 body {
   background-color: var(--background);
@@ -123,6 +141,10 @@ body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings:
+    "kern" 1,
+    "liga" 1;
+  font-optical-sizing: auto;
 }
 
 * {

@@ -1,3 +1,8 @@
+'use client';
+
+import { motion, AnimatePresence } from 'framer-motion';
+import { spring } from '@/shared/lib/motion';
+
 interface FoundStateProps {
   countdown: number;
 }
@@ -6,19 +11,34 @@ export function FoundState({ countdown }: FoundStateProps) {
   return (
     <div className="flex flex-col items-center gap-4" role="status" aria-live="assertive">
       {/* Match found heading */}
-      <h2
+      <motion.h2
+        initial={{ opacity: 0, scale: 0.85, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={spring.bouncy}
         className="font-display text-[36px] font-bold tracking-[-0.02em] text-accent text-center"
         style={{ textShadow: '0 0 32px var(--accent-text-glow)' }}
       >
         ¡Oponente encontrado!
-      </h2>
+      </motion.h2>
 
       {/* Countdown */}
       <p
         className="font-mono text-[20px] font-normal text-foreground text-center tabular-nums"
         aria-label={`El duelo comienza en ${countdown} segundos`}
       >
-        Duelo comienza en <span className="text-accent font-semibold">{countdown}</span>
+        Duelo comienza en{' '}
+        <AnimatePresence mode="popLayout">
+          <motion.span
+            key={countdown}
+            initial={{ opacity: 0, scale: 1.4, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.7, y: 4 }}
+            transition={spring.snappy}
+            className="inline-block text-accent font-semibold"
+          >
+            {countdown}
+          </motion.span>
+        </AnimatePresence>
         ...
       </p>
 

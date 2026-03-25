@@ -1,4 +1,8 @@
+'use client';
+
+import { motion } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
+import { spring } from '@/shared/lib/motion';
 import type { MockTier } from '@/lobby/data/mock-lobby';
 
 interface TierCardProps {
@@ -9,10 +13,12 @@ interface TierCardProps {
 
 export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
   return (
-    <button
+    <motion.button
       type="button"
       aria-pressed={isSelected}
       onClick={onClick}
+      whileTap={{ scale: 0.97 }}
+      transition={spring.press}
       style={
         isSelected
           ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' }
@@ -43,6 +49,6 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
       <div className="mt-0.5 font-mono text-[10px] font-normal text-text-dimmed">
         {tier.feeLabel}
       </div>
-    </button>
+    </motion.button>
   );
 }

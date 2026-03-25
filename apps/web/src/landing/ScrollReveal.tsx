@@ -37,13 +37,13 @@ export function ScrollReveal({
           // Use fromTo (not from) to guarantee final visible state
           gsap.fromTo(
             elements,
-            { y: 60, opacity: 0 },
+            { y: 30, opacity: 0 },
             {
               y: 0,
               opacity: 1,
               duration: 0.8,
               stagger,
-              ease: 'power3.out',
+              ease: 'expo.out',
               scrollTrigger: {
                 trigger: container,
                 start: 'top 85%',
@@ -56,12 +56,12 @@ export function ScrollReveal({
         // Single element reveal
         gsap.fromTo(
           container,
-          { y: 40, opacity: 0 },
+          { y: 24, opacity: 0 },
           {
             y: 0,
             opacity: 1,
             duration: 0.8,
-            ease: 'power3.out',
+            ease: 'expo.out',
             scrollTrigger: {
               trigger: container,
               start: 'top 85%',

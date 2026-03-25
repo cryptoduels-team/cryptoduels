@@ -1,5 +1,9 @@
+'use client';
+
+import { motion } from 'framer-motion';
 import { X } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
+import { spring } from '@/shared/lib/motion';
 import { formatElapsedTime, MOCK_QUEUE_COUNT } from '@/matchmaking/data/mock-matchmaking';
 
 interface SearchingStateProps {
@@ -29,9 +33,11 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       </div>
 
       {/* Cancel button */}
-      <button
+      <motion.button
         type="button"
         onClick={onCancel}
+        whileTap={{ scale: 0.97 }}
+        transition={spring.press}
         className={cn(
           'mt-2 flex h-[46px] items-center gap-2 rounded-full px-8',
           'bg-transparent font-display text-[15px] font-semibold text-danger',
@@ -43,7 +49,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       >
         <X size={16} weight="light" aria-hidden="true" />
         Cancelar
-      </button>
+      </motion.button>
 
       {/* Bottom info */}
       <p className="font-body text-[12px] font-normal text-text-muted text-center max-w-xs mt-2">

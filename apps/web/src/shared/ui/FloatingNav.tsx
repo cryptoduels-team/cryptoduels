@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
+import { spring } from '@/shared/lib/motion';
 
 interface FloatingNavProps {
   variant?: 'public' | 'authenticated';
@@ -66,14 +68,20 @@ export function FloatingNav({
         {NAV_LINKS.map(({ label, href }) => {
           const isActive = pathname === href || pathname.startsWith(href + '/');
           return (
-            <li key={href}>
+            <li key={href} className="relative">
+              {isActive && (
+                <motion.span
+                  layoutId="nav-indicator"
+                  className="absolute inset-0 rounded-full bg-accent/10"
+                  transition={spring.snappy}
+                  aria-hidden="true"
+                />
+              )}
               <Link
                 href={href}
                 className={cn(
-                  'rounded-full px-3 py-1.5 font-display text-[14px] font-medium transition-colors',
-                  isActive
-                    ? 'bg-accent/10 text-accent'
-                    : 'text-text-secondary hover:text-foreground',
+                  'relative z-10 rounded-full px-3 py-1.5 font-display text-[14px] font-medium transition-colors',
+                  isActive ? 'text-accent' : 'text-text-secondary hover:text-foreground',
                 )}
                 aria-current={isActive ? 'page' : undefined}
               >

@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import { ArrowsClockwise, ArrowSquareOut, ArrowLeft } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
+import { spring } from '@/shared/lib/motion';
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 import type { DuelResult } from '@/duels/types';
 
@@ -27,14 +29,17 @@ export function ResultState({
   return (
     <div className="flex w-full flex-col items-center gap-8">
       {/* Heading */}
-      <h1
+      <motion.h1
+        initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={isWin ? spring.bouncy : spring.smooth}
         className={cn(
           'font-display text-[36px] font-bold',
           isWin ? 'text-accent' : 'text-text-secondary',
         )}
       >
         {isWin ? '¡Ganaste!' : 'Perdiste'}
-      </h1>
+      </motion.h1>
 
       {/* Cards row */}
       <div className="flex items-center gap-8" aria-label="Resultado del duelo">
@@ -67,12 +72,15 @@ export function ResultState({
       <div className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
         {isWin ? (
           <>
-            <p
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...spring.snappy, delay: 0.15 }}
               className="font-mono text-[32px] font-semibold text-duel-result-win"
               aria-label={`Ganaste ${result.prizeAmount} USDC`}
             >
               +{result.prizeAmount} USDC
-            </p>
+            </motion.p>
             <p className="font-body text-[14px] text-text-muted">Añadido a tu balance</p>
             <p className="font-body text-[12px] text-text-dimmed">
               Comisión: {result.feeAmount} USDC
@@ -80,12 +88,15 @@ export function ResultState({
           </>
         ) : (
           <>
-            <p
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...spring.smooth, delay: 0.15 }}
               className="font-mono text-[26px] font-semibold text-danger"
               aria-label={`Perdiste ${result.entryAmount} USDC`}
             >
               -{result.entryAmount} USDC
-            </p>
+            </motion.p>
             <p className="font-body text-[14px] text-text-muted">Deducido de tu balance</p>
           </>
         )}
@@ -98,9 +109,11 @@ export function ResultState({
         aria-label="Acciones"
       >
         {/* Primary: play again */}
-        <button
+        <motion.button
           type="button"
           onClick={onPlayAgain}
+          whileTap={{ scale: 0.97 }}
+          transition={spring.press}
           className={cn(
             'flex items-center gap-2 rounded-full px-8 py-3.5',
             'font-display text-[15px] font-semibold text-accent-foreground',
@@ -112,7 +125,7 @@ export function ResultState({
         >
           <ArrowsClockwise size={16} weight="light" aria-hidden="true" />
           {isWin ? 'Jugar de nuevo' : 'Intentar de nuevo'}
-        </button>
+        </motion.button>
 
         {/* Secondary: view on-chain — only rendered when txHash is a valid hex */}
         {/^0x[\da-fA-F]{64}$/.test(result.txHash ?? '') && (
