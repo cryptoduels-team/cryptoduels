@@ -1,11 +1,9 @@
 ---
 name: enforce-skills
 description: >-
-  Fuerza la lectura de skills relevantes ANTES de implementar. Lee el indice
-  de AGENTS.md (indice principal de skills con triggers), detecta skills pertinentes por triggers + archivos afectados,
-  y usa carga por fases: brief resumido upfront + lectura profunda on-demand
-  segun avanza la implementacion. Sin limite de skills.
-  Usar como /enforce-skills <descripcion de tarea>.
+  Pipeline unificado: carga skills relevantes (4 fases) + ejecuta el trabajo
+  via SDD (Spec-Driven Development). Verboso por defecto — reporta cada paso
+  al usuario. Usar como /enforce-skills <descripcion de tarea>.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
@@ -15,206 +13,336 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 ---
 
-# Enforce Skills — Carga Obligatoria de Conocimiento
+# Enforce Skills — Pipeline de Conocimiento + SDD
 
-## Problema que resuelve
+## Problema
 
-El contexto pasivo (triggers en el indice) no basta — las skills se ignoran y se
-implementa desde pre-training. Este comando **fuerza** la lectura real de cada
-SKILL.md relevante y compila reglas concretas antes de tocar codigo.
+Sin carga explicita, las skills se ignoran y se implementa desde pre-training.
+Sin SDD, se implementa sin plan. Este comando fuerza ambas cosas en un pipeline
+unico y reporta cada paso al usuario.
 
-## Metodologia: Carga por Fases
+## Pipeline completo (hasta 9 pasos)
 
-No hay limite de skills. Una tarea puede necesitar 4 o 18 — cargar todas las
-relevantes. Pero leerlas todas de golpe satura el contexto. La solucion es
-**cuatro fases**:
+```
+[1] Parsear tarea + clasificar complejidad
+[2] Inventario de skills        ← Fase 1
+[3] Clasificar y leer Core      ← Fase 1
+[4] Buscar contexto Engram
+[5] Compilar y presentar Brief
+[6] Confirmar con usuario
+[7] SDD: explorar + proponer + spec + design + tasks   ← solo SUSTANCIAL
+[8] Aplicar (con Deep-read + Recall + Evolve)           ← Fases 2, 3, 4
+[9] SDD: verificar                                      ← solo SUSTANCIAL
+```
 
-| Fase | Cuando | Que se hace |
-|------|--------|-------------|
-| **1. Inventario** | Antes de implementar | Detectar TODAS las skills relevantes. Leer solo † (post-training) completas. Del resto, extraer 1-2 reglas clave del titulo/descripcion |
-| **2. Deep-read** | Al empezar cada subtarea | Leer completa la skill que aplica a lo que se esta tocando AHORA |
-| **3. Recall** | Si aparece duda o patron desconocido | Releer la skill especifica que cubre ese patron |
-| **4. Evolve** | Si la skill tiene gaps, info desactualizada, o falta un patron | Invocar `learn` o `update-skills` para enriquecer/corregir la skill en el acto |
+## Clasificacion de complejidad
 
-**Regla de oro**: en cualquier momento, tener en mente las reglas de las skills
-que aplican al archivo/capa que se esta editando. No es necesario retener 18
-skills simultaneamente — solo las activas para el paso actual.
+En el Paso 1, clasificar la tarea en uno de tres niveles:
 
-## SDD Integration (OBLIGATORIO)
+| Nivel | Criterio | Pipeline |
+|-------|----------|----------|
+| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 1-5 (brief) + aplicar directo. Sin SDD. |
+| **MODERADO** | 2 archivos, feature localizada, refactor acotado | Pasos 1-6 + aplicar con Deep-read/Recall/Evolve. Sin SDD formal. |
+| **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 1-9 con SDD. |
 
-Cuando enforce-skills se invoca para una tarea de implementación (no para review o análisis):
+**Imprimir la clasificacion al usuario:**
+```
+Complejidad: TRIVIAL — 1 archivo, fix puntual. SDD no aplica.
+Complejidad: MODERADO — 3 archivos, feature localizada. Aplicar con skills, sin SDD formal.
+Complejidad: SUSTANCIAL — 8 archivos, feature cross-cutting. Pipeline SDD completo.
+```
 
-1. **Antes del brief**: verificar si existe un artifact SDD para el cambio actual
-   - `mem_search(query: "sdd/{change-name}", project: "cryptoduels")`
-   - Si NO existe → lanzar `sdd-explore` + `sdd-propose` antes de compilar el brief
-   - Si existe → incorporar las specs/design/tasks del SDD al brief
+SDD es un protocolo de ingenieria excelente, pero lanzar 7 fases para un fix de 1 archivo
+es sobre-ingenieria. La carga de skills (Pasos 1-5) SIEMPRE se ejecuta. SDD (Pasos 7 y 9)
+solo cuando la complejidad lo justifica.
 
-2. **El brief incluye**: además de las reglas de skills, los artefactos SDD relevantes
-   - Spec requirements que aplican al archivo que se va a tocar
-   - Design decisions que afectan la implementación
-   - Task checklist para tracking
+---
 
-3. **Durante implementación**: cada archivo completado marca su task correspondiente
+## VERBOSIDAD OBLIGATORIA
 
-Esto garantiza que enforce-skills no solo carga conocimiento, sino que también verifica
-que hay un plan antes de ejecutar.
+Cada paso DEBE imprimir output visible. No es opcional. Formato:
 
-### Protocolo Engram en enforce-skills
+```
+━━━ Paso N/9: [Nombre del paso] ━━━
+```
 
-**Antes del brief (lectura)**:
-1. `mem_context(project: "cryptoduels")` — contexto reciente de sesiones anteriores
-2. `mem_search(query: "sdd/{change-name}")` → buscar artifacts SDD existentes
-3. `mem_search(query: "review/{branch-name}")` → buscar reviews previos
-4. Si hay resultados → `mem_get_observation(id)` para contenido completo
+Dentro de cada paso, cada accion individual se reporta con prefijo:
 
-**Después del brief (escritura)**:
-5. `mem_save` el brief compilado con topic_key `enforce-skills/{change-name}/brief`
-   - type: `decision`
-   - Incluir: skills cargadas, reglas obligatorias, anti-patrones
+| Prefijo | Significado |
+|---------|-------------|
+| `[MATCH]` | Skill detectada por trigger o archivo |
+| `[SKIP]` | Skill descartada (no matchea) |
+| `[READ]` | Leyendo archivo de skill completo |
+| `[DEEP]` | Deep-read de skill Soporte al tocar esa capa |
+| `[RECALL]` | Recargando skill por patron desconocido |
+| `[EVOLVE]` | Skill con gap detectado |
+| `[ENGRAM]` | Operacion de memoria persistente |
+| `[SDD]` | Operacion del pipeline SDD |
 
-**Durante implementación (escritura)**:
-6. Cada descubrimiento no obvio durante la implementación → `mem_save` inmediato
-7. Si una skill tiene gaps → `mem_save` el gap con topic_key `skill-gaps/{skill-name}`
+### Ejemplo de output esperado
 
-## Algoritmo (8 pasos)
+```
+━━━ Paso 1/9: Parsear tarea ━━━
+Descripcion: Implementar deposit flow USDC en frontend
+Archivos inferidos: apps/web/src/wallet/**, apps/web/src/shared/**
+Conceptos: USDC, deposit, approve, Wagmi, wallet
 
-### Paso 1: Parsear la tarea
+━━━ Paso 2/9: Inventario de skills ━━━
+Leyendo AGENTS.md para match de triggers + archivos...
 
-Extraer del argumento (o del contexto de la conversacion si no hay argumento):
+[MATCH] frontend-web3         — trigger: "USDC deposit/withdraw"
+[MATCH] usdc-erc20-approval   — trigger: "approve USDC, deposit flow"
+[MATCH] shadcn-ui             — archivo: apps/web/src/components/**
+[MATCH] tailwind-v4-shadcn    — archivo: apps/web/**
+[MATCH] next-best-practices   — trigger: "Next.js App Router"
+[SKIP]  solidity-ronin        — no matchea archivos ni triggers
+[SKIP]  ws-protocol           — no matchea archivos ni triggers
+[SKIP]  deploy-ronin          — no matchea archivos ni triggers
+... (listar TODAS)
 
-- **Descripcion**: que se va a implementar
-- **Archivos**: que archivos se van a crear/modificar (inferir de la descripcion si no se dan)
-- **Conceptos**: palabras clave tecnicas mencionadas
+Skills detectadas: 8 | Descartadas: 47
 
-### Paso 2: Match contra el indice
+━━━ Paso 3/9: Clasificar y leer Core ━━━
+Core (lectura completa ahora):
+[READ] frontend-web3          — post-training + archivo principal
+[READ] usdc-erc20-approval    — post-training + trigger directo
 
-Leer `AGENTS.md` como índice principal de skills (contiene tablas de auto-invocación con triggers, archivos, y descripciones). También revisar `CLAUDE.md` para reglas específicas del proyecto que no son skills (convenciones, gotchas, entorno), pero las skills NO se especifican ahí.
+Soporte (deep-read al tocar esa capa):
+  shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code...
 
-Para cada skill en `AGENTS.md`, evaluar:
+━━━ Paso 4/9: Buscar contexto Engram ━━━
+[ENGRAM] mem_context → 3 observaciones recientes
+[ENGRAM] mem_search("sdd/deposit-flow") → no encontrado
+[ENGRAM] mem_search("deposit USDC") → 1 resultado (id: 847)
+[ENGRAM] mem_get_observation(847) → decision previa sobre approval flow
+```
 
-**A. Match por triggers** — comparar los conceptos de la tarea contra los triggers de cada skill.
-Coincidencia = al menos 1 trigger presente. Case-insensitive, match parcial permitido
-(e.g., "solidity" matchea "solidity-ronin").
+CADA skill en AGENTS.md debe aparecer como [MATCH] o [SKIP]. Sin excepciones.
 
-**B. Match por archivos** — si se conocen los archivos afectados:
+---
+
+## Paso 1: Parsear la tarea
+
+Extraer del argumento o del contexto de conversacion:
+
+- **Descripcion**: que se va a implementar (1 linea)
+- **Archivos**: que archivos se van a crear/modificar (inferir si no se dan)
+- **Conceptos**: palabras clave tecnicas (para match contra triggers)
+- **change-name**: slug para SDD topic keys (ej: `deposit-flow`, `lobby-redesign`)
+
+Imprimir los 4 campos al usuario.
+
+## Paso 2: Inventario — Match contra indice
+
+Leer `AGENTS.md` completo. Para CADA skill en las tablas de auto-invocacion:
+
+**A. Match por triggers** — comparar conceptos de la tarea contra triggers de cada skill.
+Case-insensitive, match parcial permitido (ej: "solidity" matchea "solidity-ronin").
+
+**B. Match por archivos** — si los archivos afectados caen en el scope de la skill:
 
 | Patron de archivo | Skills auto-incluidas |
 |---|---|
-| `contracts/**` | solidity-ronin, deploy-ronin |
-| `apps/web/src/games/**` | add-game |
-| `apps/worker/**` | ws-protocol |
-| `apps/web/src/components/**` | frontend conventions |
-| `packages/shared/**` | cryptoduels-conventions |
-| `docs/**` | cryptoduels-conventions |
+| `contracts/**` | solidity-ronin, deploy-ronin, defi-security, solidity-testing |
+| `apps/web/**` | next-best-practices, tailwind-v4-shadcn, shadcn-ui |
+| `apps/web/src/games/**` | add-game, framer-motion-game-animations |
+| `apps/worker/**` | ws-protocol, resilience-patterns |
+| `packages/shared/**` | clean-architecture |
 
-**C. Skills transversales** — siempre incluir para tareas de implementacion:
-- `cryptoduels-conventions` (reglas base del proyecto)
+**C. Transversales** — siempre incluir: `clean-code`.
 
-**D. Prioridad †** — skills post-training van PRIMERO en la lista (pre-training incorrecto).
+**D. Prioridad** — skills marcadas con `(post-training)` van primero.
 
-**Sin limite**: incluir TODAS las skills relevantes. No recortar.
+Imprimir CADA skill como `[MATCH]` o `[SKIP]` con razon.
+Al final: `Skills detectadas: N | Descartadas: M`
 
-### Paso 3: Clasificar en tiers
+## Paso 3: Clasificar y leer Core
 
-Separar las skills detectadas en dos tiers:
+Separar en dos tiers:
 
-| Tier | Criterio | Accion en Fase 1 |
-|------|----------|-------------------|
-| **Core** | Post-training (†) + las que tocan el archivo principal de la tarea | Leer SKILL.md **completo** ahora |
-| **Soporte** | Match por archivo secundario, transversales, o match parcial | Registrar en el brief con 1-2 reglas clave. Deep-read cuando se toque esa capa |
+| Tier | Criterio | Accion |
+|------|----------|--------|
+| **Core** | Post-training + las que tocan archivos principales de la tarea | `Read(".claude/skills/{id}/SKILL.md")` completo AHORA |
+| **Soporte** | Match por archivo secundario, transversales, match parcial | Registrar con 1-2 reglas clave. Deep-read cuando se toque esa capa |
 
-Esto evita leer 18 archivos de golpe pero garantiza que ninguna se pierda.
+Imprimir `[READ] skill-id — razon` por cada Core leida.
+Si el SKILL.md referencia `references/`, leer tambien.
 
-### Paso 4: Leer skills Core
-
-Para cada skill **Core**, leer el archivo completo:
+## Paso 4: Buscar contexto Engram
 
 ```
-Read(".claude/skills/{id}/SKILL.md")
+[ENGRAM] mem_context(project: "cryptoduels")
+[ENGRAM] mem_search(query: "sdd/{change-name}", project: "cryptoduels")
+[ENGRAM] mem_search(query: "review/{branch-name}", project: "cryptoduels")
+[ENGRAM] mem_search(query: "{conceptos relevantes}", project: "cryptoduels")
 ```
 
-Si el SKILL.md referencia archivos en `references/` que sean relevantes a la tarea,
-leerlos tambien.
+Si hay resultados, `mem_get_observation(id)` para contenido completo.
+Imprimir cada operacion y resultado (encontrado/no encontrado).
 
-**CRITICO**: No saltar este paso. Leer el archivo real, no confiar en la descripcion del indice.
+## Paso 5: Compilar y presentar el Brief
 
-### Paso 5: Compilar y presentar el Brief
-
-Formato de output:
+Formato exacto:
 
 ```markdown
-## Skills Brief — [titulo corto de la tarea]
+## Skills Brief — [titulo corto]
 
 ### Skills detectadas (N total)
 
-**Core (leer ahora):**
-| # | Skill | † | Razon del match |
-|---|-------|---|-----------------|
-| 1 | skill-id | †? | trigger: "keyword" / archivo: path |
+**Core (leidas):**
+| # | Skill | Razon del match |
+|---|-------|-----------------|
+| 1 | skill-id | trigger: "keyword" / archivo: path |
 
-**Soporte (deep-read al tocar esa capa):**
-| # | Skill | † | Regla clave resumida | Cuando leer |
-|---|-------|---|---------------------|-------------|
-| 5 | skill-id | | "Siempre usar X" | Al editar contracts/ |
+**Soporte (deep-read pendiente):**
+| # | Skill | Regla clave | Cuando leer |
+|---|-------|-------------|-------------|
+| 5 | skill-id | "Siempre usar X" | Al editar contracts/ |
 
-### Reglas obligatorias (de skills Core)
-1. **[skill-id]** Regla concreta...
+### Reglas obligatorias
+1. **[skill-id]** Regla concreta extraida de la lectura...
 2. **[skill-id]** Regla concreta...
 
 ### Anti-patrones
 1. **[skill-id]** NO hacer X porque Y
 
-### Checklist pre-implementacion
-- [ ] **[skill-id]** Verificar que...
+### Contexto Engram
+- [topic-key] — resumen de 1 linea del contenido encontrado
+- (o "Sin contexto previo relevante")
+
+### SDD Status
+- Artifacts existentes: (listar o "ninguno — se crearan en Paso 7")
 ```
 
-### Paso 6: Confirmar
+## Paso 6: Confirmar
 
-Presentar el brief al usuario. **No escribir codigo hasta que el usuario confirme** o
-diga que proceda.
+Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 
-### Paso 7: Deep-read durante implementacion
+- **TRIVIAL**: `"Brief compilado con N skills. Aplicar fix directo?"`
+- **MODERADO**: `"Brief compilado con N skills. Aplicar con Deep-read?"`
+- **SUSTANCIAL**: `"Brief compilado con N skills. Proceder con SDD pipeline?"`
 
-Al empezar a trabajar en cada parte de la tarea:
+**No escribir codigo hasta que el usuario confirme.**
 
-1. Revisar la tabla de **Soporte** — si alguna skill aplica al archivo que se va a tocar
-2. Leer esa skill completa (`Read(".claude/skills/{id}/SKILL.md")`)
-3. Incorporar sus reglas al trabajo en curso
-4. Si aparece un patron no cubierto por ninguna skill cargada → buscar en el indice,
-   leer la skill relevante (**Fase 3: Recall**)
+Si la complejidad es TRIVIAL o MODERADO, saltar al Paso 8 directamente (aplicar).
 
-### Paso 8: Evolve — skills como documentos vivos
+## Paso 7: SDD Pipeline (solo SUSTANCIAL)
 
-Las skills NO son guias inamovibles. Pueden tener gaps, estar desactualizadas, o no
-cubrir un patron que acaba de aparecer. Durante la implementacion, si se detecta
-cualquiera de estos casos, **actuar de inmediato**:
+**Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
 
-| Señal | Accion | Skill a invocar |
-|-------|--------|-----------------|
-| La skill referencia una API/version que ya no existe o cambio | Actualizar la skill con info correcta | `update-skills` |
-| Un patron necesario para la tarea no esta cubierto por ninguna skill | Investigar y crear/enriquecer la skill | `learn` (si tema nuevo) o `update-skills` (si es extension) |
-| La skill contradice la realidad del proyecto (ej: recomienda algo que se descarto) | Corregir la skill para alinear con el proyecto | `update-skills` |
-| Se descubre una best practice no documentada durante la tarea | Incorporarla a la skill relevante | `update-skills` |
+Ejecutar SDD en orden. Cada fase se reporta:
+
+```
+━━━ Paso 7/9: SDD Pipeline ━━━
+
+[SDD] Verificando artifacts existentes...
+[SDD] sdd/{change-name}/explore   → no existe
+[SDD] sdd/{change-name}/proposal  → no existe
+
+[SDD] Ejecutando sdd-explore...
+      Investigando codebase + skills cargadas para: {descripcion}
+      ... (output del explore)
+
+[SDD] Ejecutando sdd-propose...
+      Propuesta: {titulo}
+      ... (resumen de propuesta)
+
+[SDD] Ejecutando sdd-spec...
+[SDD] Ejecutando sdd-design...
+[SDD] Ejecutando sdd-tasks...
+      Tasks generadas: N
+```
+
+### Logica de salto
+
+Si un artifact SDD ya existe (encontrado en Engram en Paso 4):
+- Imprimir `[SDD] sdd/{change-name}/spec → encontrado (id: X), saltando`
+- Usar el artifact existente, no regenerar
+- Si el artifact esta desactualizado vs el codebase actual, avisar al usuario
+
+### Topic keys SDD
+
+| Artifact | Topic Key |
+|----------|-----------|
+| Exploration | `sdd/{change-name}/explore` |
+| Proposal | `sdd/{change-name}/proposal` |
+| Spec | `sdd/{change-name}/spec` |
+| Design | `sdd/{change-name}/design` |
+| Tasks | `sdd/{change-name}/tasks` |
+| Apply progress | `sdd/{change-name}/apply-progress` |
+
+Cada artifact generado se guarda en Engram con `mem_save`.
+
+## Paso 8: Aplicar (con Deep-read + Recall + Evolve)
+
+Ejecutar las tasks del SDD. Por cada task/archivo:
+
+### Deep-read (Fase 2)
+Antes de tocar un archivo, revisar la tabla de Soporte:
+```
+[DEEP] Leyendo skill shadcn-ui para archivo wallet/DepositForm.tsx...
+```
+
+### Recall (Fase 3)
+Si aparece un patron no cubierto por skills cargadas:
+```
+[RECALL] Patron desconocido: "spring physics animation"
+[RECALL] Buscando en AGENTS.md... encontrado: framer-motion-game-animations
+[RECALL] Leyendo skill framer-motion-game-animations...
+```
+
+### Evolve (Fase 4)
+Si una skill tiene gaps, info desactualizada, o falta un patron:
+```
+[EVOLVE] Skill frontend-web3 no cubre Wagmi v2.14 hook useSimulateContract
+[EVOLVE] Sugiriendo: invocar update-skills para enriquecer frontend-web3
+```
 
 **Flujo Evolve:**
+1. Detectar gap al leer/usar la skill
+2. Imprimir `[EVOLVE]` con detalle del gap
+3. Preguntar al usuario si actualizar ahora o anotar para despues
+4. Si confirma → invocar `learn` (tema nuevo) o `update-skills` (enriquecer)
+5. Continuar con la skill actualizada
 
-1. **Detectar**: al leer una skill (Fase 1, 2 o 3), notar si algo esta incompleto, incorrecto o ausente
-2. **Señalar**: informar al usuario: "La skill `{id}` no cubre X / tiene info desactualizada sobre Y"
-3. **Proponer**: sugerir si usar `learn` (tema completamente nuevo) o `update-skills` (enriquecer existente)
-4. **Actualizar**: si el usuario confirma, invocar la skill correspondiente para actualizar el contenido
-5. **Continuar**: con la skill ya corregida, retomar la implementacion con las reglas actualizadas
+**Criterio**: solo activar Evolve cuando el gap afecta la calidad de la
+implementacion en curso. Cambios cosmeticos → anotar para despues.
 
-**Criterio clave**: no parar la tarea para actualizar skills por detalles menores. Solo
-activar Evolve cuando el gap afecta directamente a la calidad de la implementacion
-en curso. Cambios cosmeticos o mejoras que no impactan la tarea actual → anotar para
-despues.
+### Progreso de tasks
+Cada task completada se reporta:
+```
+[SDD] Task 1/5 completada: crear DepositForm component
+[SDD] Task 2/5 en progreso: integrar approve flow...
+```
+
+Guardar progreso en Engram: `sdd/{change-name}/apply-progress`
+
+## Paso 9: Verificar (solo SUSTANCIAL)
+
+**Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
+
+```
+━━━ Paso 9/9: Verificar ━━━
+
+[SDD] Ejecutando sdd-verify contra spec...
+[SDD] Verificacion: X/Y requisitos cumplidos
+[SDD] Pendientes: (listar si hay)
+```
+
+Guardar resultado en Engram: `sdd/{change-name}/verify-report`
+
+---
 
 ## Reglas de este comando
 
-- **NO implementa nada** — solo carga conocimiento y compila reglas
-- **Si durante la implementacion se descubre una skill relevante no cargada**, pausar y leerla (Recall)
-- **Si una skill tiene info incorrecta o incompleta que afecta la tarea**, activar Evolve (Paso 8)
-- **Skills son documentos vivos** — no tratarlas como verdades absolutas. Pueden estar desactualizadas
-- **Siempre usar para tareas de mas de 1 archivo** — tareas triviales (typo, 1 linea) no lo necesitan
-- **El brief es contrato** — si una regla del brief se viola, es un bug
-- **Deep-read es obligatorio** — al tocar una capa con skills Soporte, leer ANTES de editar
+1. **Skills SIEMPRE, SDD solo cuando toca** — la carga de skills (Pasos 1-5) se ejecuta siempre. SDD (Pasos 7, 9) solo para complejidad SUSTANCIAL
+2. **Verbosidad obligatoria** — cada paso imprime output visible. Sin silencio
+3. **CADA skill evaluada** — todas las skills de AGENTS.md aparecen como MATCH o SKIP
+4. **Brief es contrato** — violar una regla del brief es un bug
+5. **Deep-read es obligatorio** — al tocar una capa con skills Soporte, leer ANTES de editar
+6. **No codigo sin confirmacion** — el brief se presenta y se espera confirmacion
+7. **SDD artifacts se reusan** — si ya existen, no regenerar (salvo que esten obsoletos)
+8. **Engram siempre** — leer antes, guardar despues. Brief, artifacts, progreso, descubrimientos
+9. **Evolve no bloquea** — solo cuando el gap afecta la implementacion actual
+10. **Skills son documentos vivos** — no tratarlas como verdades absolutas
+11. **No sobre-ingenieria** — SDD para un fix de 1 archivo es over-engineering. Clasificar complejidad primero

@@ -267,3 +267,210 @@ No permanent fix needed — just prefix every call.
 | Session lingers and consumes memory | Always `bu close` or `bu close --all` when done |
 | Command hangs waiting for page load | Add `--timeout 10000` (ms) if the dev server is slow to start |
 | `bu state` shows 0 elements | Page is still loading — wait 1–2s and retry, or check dev server is running |
+
+---
+
+## 11. Wait / Synchronization
+
+Critical for reliable QA — always wait before screenshot.
+
+```bash
+PYTHONIOENCODING=utf-8 bu wait selector ".hero-section"
+PYTHONIOENCODING=utf-8 bu wait selector ".hero-section" --timeout 5000
+PYTHONIOENCODING=utf-8 bu wait selector ".modal" --state hidden
+PYTHONIOENCODING=utf-8 bu wait text "Ganaste"
+```
+
+---
+
+## 12. Get / Data Retrieval
+
+Read DOM without screenshots. Useful for verifying balances, game results, form values.
+
+```bash
+PYTHONIOENCODING=utf-8 bu get title
+PYTHONIOENCODING=utf-8 bu get html --selector ".wallet-balance"
+PYTHONIOENCODING=utf-8 bu get text <index>
+PYTHONIOENCODING=utf-8 bu get value <index>
+PYTHONIOENCODING=utf-8 bu get attributes <index>
+PYTHONIOENCODING=utf-8 bu get bbox <index>
+```
+
+---
+
+## 13. Hover / Double-click / Right-click
+
+```bash
+PYTHONIOENCODING=utf-8 bu hover <index>
+PYTHONIOENCODING=utf-8 bu dblclick <index>
+PYTHONIOENCODING=utf-8 bu rightclick <index>
+```
+
+---
+
+## 14. Keyboard Commands
+
+Dismiss modals, confirm dialogs, select all text.
+
+```bash
+PYTHONIOENCODING=utf-8 bu keys "Enter"
+PYTHONIOENCODING=utf-8 bu keys "Escape"
+PYTHONIOENCODING=utf-8 bu keys "Control+a"
+```
+
+---
+
+## 15. Coordinate Click
+
+When element indices are unreliable (canvas, overlapping elements).
+
+```bash
+PYTHONIOENCODING=utf-8 bu click <x> <y>
+```
+
+---
+
+## 16. Type (into focused element)
+
+Faster than `input <index>` for already-focused fields.
+
+```bash
+PYTHONIOENCODING=utf-8 bu type "text here"
+```
+
+---
+
+## 17. Scroll
+
+```bash
+PYTHONIOENCODING=utf-8 bu scroll down
+PYTHONIOENCODING=utf-8 bu scroll up
+PYTHONIOENCODING=utf-8 bu scroll down --amount 500
+```
+
+---
+
+## 18. Tab Management
+
+Essential for MetaMask popup handling (wallet opens new tab on connect).
+
+```bash
+PYTHONIOENCODING=utf-8 bu switch <tab-number>    # 0-indexed
+PYTHONIOENCODING=utf-8 bu close-tab
+PYTHONIOENCODING=utf-8 bu close-tab <tab-number>
+```
+
+---
+
+## 19. Cookie Management
+
+Skip wallet reconnection in repeated QA sessions.
+
+```bash
+PYTHONIOENCODING=utf-8 bu cookies get
+PYTHONIOENCODING=utf-8 bu cookies get --url http://localhost:3000
+PYTHONIOENCODING=utf-8 bu cookies set auth_token my_value --domain localhost --secure
+PYTHONIOENCODING=utf-8 bu cookies clear
+PYTHONIOENCODING=utf-8 bu cookies export session.json
+PYTHONIOENCODING=utf-8 bu cookies import session.json
+```
+
+---
+
+## 20. Tunnel (share local dev server)
+
+Share dev server for mobile device testing.
+
+```bash
+PYTHONIOENCODING=utf-8 bu tunnel 3000           # starts Cloudflare tunnel, returns public URL
+PYTHONIOENCODING=utf-8 bu tunnel list
+PYTHONIOENCODING=utf-8 bu tunnel stop 3000
+PYTHONIOENCODING=utf-8 bu tunnel stop --all
+```
+
+---
+
+## 21. Python Persistent Session
+
+```bash
+PYTHONIOENCODING=utf-8 bu python "result = page.title()"
+PYTHONIOENCODING=utf-8 bu python "print(result)"    # variables persist
+PYTHONIOENCODING=utf-8 bu python --file script.py
+PYTHONIOENCODING=utf-8 bu python --reset            # clear state
+```
+
+---
+
+## 22. Setup / Health
+
+```bash
+browser-use doctor    # validate installation
+browser-use setup     # configure
+browser-use init      # generate starter script
+```
+
+---
+
+## 23. Windows Stale Daemon Cleanup
+
+When `bu` hangs or a session gets stuck on Windows:
+
+```bash
+wmic process where "name='python.exe' and commandline like '%browser%use%'" get processid
+taskkill /PID <pid> /F
+```
+
+Then delete stale files:
+
+```bash
+rm -f ~/.browser-use/*.sock ~/.browser-use/*.pid
+```
+
+---
+
+## 24. Environment Variables
+
+```
+BROWSER_USE_SESSION   — default session name
+BROWSER_USE_API_KEY   — API key for cloud
+BROWSER_USE_HOME      — override config directory
+```
+
+Config file: `~/.browser-use/config.json`
+
+---
+
+## 25. CryptoDuels QA Patterns (updated)
+
+### Reliable screenshot with wait
+
+```bash
+PYTHONIOENCODING=utf-8 bu open http://localhost:3000 --headed
+PYTHONIOENCODING=utf-8 bu wait selector ".hero-section" --timeout 5000
+PYTHONIOENCODING=utf-8 bu screenshot --full landing.png
+```
+
+### Read wallet balance without screenshot
+
+```bash
+PYTHONIOENCODING=utf-8 bu get html --selector ".wallet-balance"
+```
+
+### MetaMask tab handling
+
+```bash
+PYTHONIOENCODING=utf-8 bu click <connect-btn-index>
+PYTHONIOENCODING=utf-8 bu switch 1          # MetaMask popup
+PYTHONIOENCODING=utf-8 bu screenshot metamask.png
+PYTHONIOENCODING=utf-8 bu switch 0          # back to app
+```
+
+### Skip wallet reconnect across sessions
+
+```bash
+# Export after connecting:
+PYTHONIOENCODING=utf-8 bu cookies export auth.json
+
+# Next session — import instead of reconnecting:
+PYTHONIOENCODING=utf-8 bu cookies import auth.json
+```

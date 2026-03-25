@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ShieldCheck, Lock, Lightning } from '@phosphor-icons/react/dist/ssr';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
-import { SmoothScrollButton } from '@/landing/SmoothScrollButton';
+import { ScrollToButton } from '@/landing/ScrollToButton';
 
 export function HeroSection() {
   return (
@@ -69,7 +69,13 @@ export function HeroSection() {
                 </span>
               </Link>
 
-              <SmoothScrollButton targetId="how-it-works" />
+              <ScrollToButton
+                targetId="how-it-works"
+                className="press-feedback inline-flex h-14 items-center rounded-full border border-border-bright px-7 font-display text-lg font-medium text-foreground transition-colors duration-200 hover:border-border-bright hover:bg-background-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
+              >
+                Cómo funciona
+              </ScrollToButton>
             </div>
 
             {/* Trust badges */}

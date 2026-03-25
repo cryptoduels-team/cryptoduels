@@ -150,9 +150,10 @@ For web: use `overscroll-behavior: contain` to prevent browser bounce, then impl
 - State changes that the user initiated and expects: toggle ON/OFF should be near-instant (100-150ms)
 - Repeated actions: if a user clicks a button 10 times, the animation should not make them wait 10 times
 - Content-critical transitions: loading states should appear immediately, not fade in
-- User preference: ALWAYS respect `prefers-reduced-motion` — fall back to opacity-only transitions
+- User preference: respect `prefers-reduced-motion` for DECORATIVE animations (parallax, background effects, celebratory bounces). **Exception for CryptoDuels**: navigational scroll animations (logo scroll-to-top, anchor scroll) ALWAYS animate with 600ms easeInOutCubic regardless of `prefers-reduced-motion`, because Windows enables it by default without user awareness, and scroll animation is spatial orientation, not decoration.
 
 ```css
+/* Apply to decorative animations only — NOT to navigational scroll */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
