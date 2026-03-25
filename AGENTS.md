@@ -2,7 +2,8 @@
 
 ## General
 
-- Code and identifiers in English. UI text in Spanish.
+- Code and identifiers in English. UI text in Spanish (español de España, norma RAE).
+- Spanish capitalization: only the first word of a title/heading is capitalized, never title case. "Cara o cruz", not "Cara o Cruz". "Tarifa de entrada", not "Tarifa de Entrada".
 - Max 400 lines per file.
 - No over-engineering. Only add what's directly requested.
 - No unnecessary comments, docstrings, or type annotations on unchanged code.

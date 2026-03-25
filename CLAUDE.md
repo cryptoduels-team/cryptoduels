@@ -128,7 +128,8 @@ Tres capas: **Smart Contracts** (`contracts/`) → **Backend Worker** (`apps/wor
 
 ### General
 
-- Máximo 400 líneas por archivo. Código en **inglés**, UI en español.
+- Máximo 400 líneas por archivo. Código en **inglés**, UI en **español de España (norma RAE)**.
+- **Sin title case** en español: solo mayúscula en la primera palabra de títulos/headings. "Cara o cruz", no "Cara o Cruz".
 - **pnpm obligatorio** (`packageManager: pnpm@9.15.0`). NEVER `npm install` ni `yarn` — usar `pnpm add`, `pnpm install`, `pnpm run`.
 - NUNCA carpetas genéricas `components/`, `services/`, `utils/` en la raíz — van dentro de su dominio.
 - Bug fix: test que falle PRIMERO, luego corregir.
