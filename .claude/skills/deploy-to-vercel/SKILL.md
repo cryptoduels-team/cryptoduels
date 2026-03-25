@@ -2,247 +2,212 @@
 name: deploy-to-vercel
 description: Deploy applications and websites to Vercel. Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment".
 metadata:
-  author: vercel
-  version: "3.0.0"
+  author: vercel (adapted for CryptoDuels)
+  version: "4.0.0"
 ---
 
-# Deploy to Vercel
+# Deploy to Vercel — CryptoDuels
 
-Deploy any project to Vercel. **Always deploy as preview** (not production) unless the user explicitly asks for production.
+Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorepo. **Always deploy as preview** unless the user explicitly asks for production.
 
-The goal is to get the user into the best long-term setup: their project linked to Vercel with git-push deploys. Every method below tries to move the user closer to that state.
+---
+
+## CryptoDuels Monorepo Configuration
+
+```
+cryptoduels/              ← monorepo root
+├── apps/
+│   └── web/             ← Next.js frontend — this is what Vercel builds
+├── packages/
+│   └── shared/
+├── turbo.json
+└── pnpm-workspace.yaml
+```
+
+### Vercel Project Settings (Dashboard → Settings → Build & Deployment)
+
+| Setting | Value |
+|---------|-------|
+| **Root Directory** | `apps/web` |
+| **Build Command** | `cd ../.. && npx turbo run build --filter=web` |
+| **Install Command** | `pnpm install` (auto-detected from root) |
+| **Node.js Version** | 22 (required — v20 causes vague build errors) |
+
+> Why `cd ../..`? Vercel sets the working directory to `apps/web`. We must navigate to the monorepo root to run `turbo`, which reads `turbo.json` and resolves workspace dependencies.
+
+### Turborepo Cache — Environment Variable Declarations
+
+`NEXT_PUBLIC_*` variables are inlined at build time by Next.js. Declare them in `turbo.json` so Turborepo invalidates cache when they change:
+
+```json
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "env": [
+        "NEXT_PUBLIC_WS_URL",
+        "NEXT_PUBLIC_CHAIN_ID",
+        "NEXT_PUBLIC_USDC_ADDRESS",
+        "NEXT_PUBLIC_VAULT_ADDRESS"
+      ],
+      "outputs": [".next/**", "!.next/cache/**"]
+    }
+  }
+}
+```
+
+Without these declarations, Turborepo may serve a stale cached build with old env values baked in — a hard-to-debug issue.
+
+---
+
+## Required Environment Variables
+
+Set in Vercel Dashboard → Settings → Environment Variables. Each variable can have different values per environment (Production / Preview / Development).
+
+| Variable | Environments | Description |
+|----------|-------------|-------------|
+| `NEXT_PUBLIC_WS_URL` | Production, Preview | Worker WebSocket URL (`wss://ws.cryptoduels.gg` in prod) |
+| `NEXT_PUBLIC_CHAIN_ID` | Production, Preview | `2020` (mainnet) or `202601` (Saigon testnet) |
+| `NEXT_PUBLIC_USDC_ADDRESS` | Production, Preview | USDC contract address per network |
+| `NEXT_PUBLIC_VAULT_ADDRESS` | Production, Preview | Vault contract address per network |
+| `SENTRY_DSN` | Production, Preview | Sentry error tracking DSN |
+| `SENTRY_AUTH_TOKEN` | Production, Preview | Sentry source maps upload token |
+| `SENTRY_ORG` | Production, Preview | Sentry organization slug |
+| `SENTRY_PROJECT` | Production, Preview | Sentry project slug |
+
+**Tip:** Use different values for Preview vs Production — e.g., point Preview at the Saigon testnet worker, Production at mainnet.
+
+After adding or changing any environment variable, **redeploy** — variables are baked into the Next.js build and don't hot-reload.
+
+To sync local dev environment from Vercel:
+```bash
+vercel env pull .env.local
+```
+
+---
+
+## CSP / Nonce Note
+
+Our `proxy.ts` middleware generates a per-request nonce injected into CSP headers. This means:
+
+- **All pages are dynamically rendered** — no static HTML shell at CDN edge.
+- `unsafe-eval` is allowed in dev/preview (for Turbopack HMR); **blocked in production**.
+- **Do NOT enable `cacheComponents: true`** in `next.config.ts` — nonce-based CSP and PPR/Cache Components are fundamentally incompatible (static shell scripts have no access to the per-request nonce). See `next-cache-components` skill for details.
+
+---
 
 ## Step 1: Gather Project State
-
-Run all four checks before deciding which method to use:
 
 ```bash
 # 1. Check for a git remote
 git remote get-url origin 2>/dev/null
 
-# 2. Check if locally linked to a Vercel project (either file means linked)
+# 2. Check if locally linked to a Vercel project
 cat .vercel/project.json 2>/dev/null || cat .vercel/repo.json 2>/dev/null
 
 # 3. Check if the Vercel CLI is installed and authenticated
 vercel whoami 2>/dev/null
 
-# 4. List available teams (if authenticated)
+# 4. List available teams
 vercel teams list --format json 2>/dev/null
 ```
 
 ### Team selection
 
-If the user belongs to multiple teams, present all available team slugs as a bulleted list and ask which one to deploy to. Once the user picks a team, proceed immediately to the next step — do not ask for additional confirmation.
+If the user belongs to multiple teams, present all team slugs as a bulleted list and ask which one. Once selected, pass `--scope <team-slug>` on all subsequent CLI commands.
 
-Pass the team slug via `--scope` on all subsequent CLI commands (`vercel deploy`, `vercel link`, `vercel inspect`, etc.):
+If already linked (`.vercel/project.json` or `.vercel/repo.json` exists), the `orgId` in those files determines the team — no need to ask.
 
-```bash
-vercel deploy [path] -y --no-wait --scope <team-slug>
-```
+**Do NOT** use `vercel project inspect`, `vercel ls`, or `vercel link` to detect state in an unlinked directory — they will prompt interactively. Only `vercel whoami` is safe to run anywhere.
 
-If the project is already linked (`.vercel/project.json` or `.vercel/repo.json` exists), the `orgId` in those files determines the team — no need to ask again. If there is only one team (or just a personal account), skip the prompt and use it directly.
-
-**About the `.vercel/` directory:** A linked project has either:
-- `.vercel/project.json` — created by `vercel link` (single project linking). Contains `projectId` and `orgId`.
-- `.vercel/repo.json` — created by `vercel link --repo` (repo-based linking). Contains `orgId`, `remoteName`, and a `projects` array mapping directories to Vercel project IDs.
-
-Either file means the project is linked. Check for both.
-
-**Do NOT** use `vercel project inspect`, `vercel ls`, or `vercel link` to detect state in an unlinked directory — without a `.vercel/` config, they will interactively prompt (or with `--yes`, silently link as a side-effect). Only `vercel whoami` is safe to run anywhere.
+---
 
 ## Step 2: Choose a Deploy Method
 
-### Linked (`.vercel/` exists) + has git remote → Git Push
+### Linked + has git remote → Git Push (preferred)
 
-This is the ideal state. The project is linked and has git integration.
-
-1. **Ask the user before pushing.** Never push without explicit approval:
+1. Ask the user before pushing:
    ```
    This project is connected to Vercel via git. I can commit and push to
    trigger a deployment. Want me to proceed?
    ```
 
-2. **Commit and push:**
+2. Commit and push:
    ```bash
    git add .
-   git commit -m "deploy: <description of changes>"
+   git commit -m "deploy: <description>"
    git push
    ```
-   Vercel automatically builds from the push. Non-production branches get preview deployments; the production branch (usually `main`) gets a production deployment.
+   Non-production branches → Preview deployment. `main` → Production deployment.
 
-3. **Retrieve the preview URL.** If the CLI is authenticated:
+3. Retrieve the preview URL (if CLI authenticated):
    ```bash
    sleep 5
    vercel ls --format json
    ```
-   The JSON output has a `deployments` array. Find the latest entry — its `url` field is the preview URL.
-
-   If the CLI is not authenticated, tell the user to check the Vercel dashboard or the commit status checks on their git provider for the preview URL.
+   Find the latest entry in the `deployments` array — its `url` field is the preview URL.
 
 ---
 
-### Linked (`.vercel/` exists) + no git remote → `vercel deploy`
-
-The project is linked but there's no git repo. Deploy directly with the CLI.
+### Linked + no git remote → `vercel deploy`
 
 ```bash
-vercel deploy [path] -y --no-wait
+vercel deploy apps/web -y --no-wait
 ```
 
-Use `--no-wait` so the CLI returns immediately with the deployment URL instead of blocking until the build finishes (builds can take a while). Then check on the deployment status with:
+For production (only if user explicitly asks):
+```bash
+vercel deploy apps/web --prod -y --no-wait
+```
 
+Check status:
 ```bash
 vercel inspect <deployment-url>
 ```
 
-For production deploys (only if user explicitly asks):
-```bash
-vercel deploy [path] --prod -y --no-wait
-```
-
 ---
 
-### Not linked + CLI is authenticated → Link first, then deploy
+### Not linked + CLI authenticated → Link first, then deploy
 
-The CLI is working but the project isn't linked yet. This is the opportunity to get the user into the best state.
+1. Ask which team (if multiple).
 
-1. **Ask the user which team to deploy to.** Present the team slugs from Step 1 as a bulleted list. If there's only one team (or just a personal account), skip this step.
-
-2. **Once a team is selected, proceed directly to linking.** Tell the user what will happen but do not ask for separate confirmation:
-   ```
-   Linking this project to <team name> on Vercel. This will create a Vercel
-   project to deploy to and enable automatic deployments on future git pushes.
-   ```
-
-3. **If a git remote exists**, use repo-based linking with the selected team scope:
+2. Link with repo-based linking (preferred — matches by git remote URL):
    ```bash
    vercel link --repo --scope <team-slug>
    ```
-   This reads the git remote URL and matches it to existing Vercel projects that deploy from that repo. It creates `.vercel/repo.json`. This is much more reliable than `vercel link` (without `--repo`), which tries to match by directory name and often fails when the local folder and Vercel project are named differently.
-
-   **If there is no git remote**, fall back to standard linking:
+   If no git remote:
    ```bash
    vercel link --scope <team-slug>
    ```
-   This prompts the user to select or create a project. It creates `.vercel/project.json`.
 
-4. **Then deploy using the best available method:**
-   - If a git remote exists → commit and push (see git push method above)
-   - If no git remote → `vercel deploy [path] -y --no-wait --scope <team-slug>`, then `vercel inspect <url>` to check status
+3. Verify Vercel project settings (Root Directory = `apps/web`, build command as above).
+
+4. Deploy using the best available method (git push if remote exists, else `vercel deploy`).
 
 ---
 
 ### Not linked + CLI not authenticated → Install, auth, link, deploy
 
-The Vercel CLI isn't set up at all.
+```bash
+# Install CLI (pnpm, as per project convention)
+pnpm add -g vercel
 
-1. **Install the CLI (if not already installed):**
-   ```bash
-   npm install -g vercel
-   ```
+# Authenticate
+vercel login
+```
 
-2. **Authenticate:**
-   ```bash
-   vercel login
-   ```
-   The user completes auth in their browser. If running in a non-interactive environment where login is not possible, skip to the **no-auth fallback** below.
-
-3. **Ask which team to deploy to** — present team slugs from `vercel teams list --format json` as a bulleted list. If only one team / personal account, skip. Once selected, proceed immediately.
-
-4. **Link the project** with the selected team scope (use `--repo` if a git remote exists, plain `vercel link` otherwise):
-   ```bash
-   vercel link --repo --scope <team-slug>   # if git remote exists
-   vercel link --scope <team-slug>          # if no git remote
-   ```
-
-5. **Deploy** using the best available method (git push if remote exists, otherwise `vercel deploy -y --no-wait --scope <team-slug>`, then `vercel inspect <url>` to check status).
+Then link and deploy as above.
 
 ---
 
-### No-Auth Fallback — claude.ai sandbox
-
-**When to use:** Last resort when the CLI can't be installed or authenticated in the claude.ai sandbox. This requires no authentication — it returns a **Preview URL** (live site) and a **Claim URL** (transfer to your Vercel account).
+### No-Auth Fallback (Claude Code terminal)
 
 ```bash
-bash /mnt/skills/user/deploy-to-vercel/resources/deploy.sh [path]
+bash ~/.claude/skills/deploy-to-vercel/resources/deploy.sh apps/web
 ```
-
-**Arguments:**
-- `path` - Directory to deploy, or a `.tgz` file (defaults to current directory)
-
-**Examples:**
-```bash
-# Deploy current directory
-bash /mnt/skills/user/deploy-to-vercel/resources/deploy.sh
-
-# Deploy specific project
-bash /mnt/skills/user/deploy-to-vercel/resources/deploy.sh /path/to/project
-
-# Deploy existing tarball
-bash /mnt/skills/user/deploy-to-vercel/resources/deploy.sh /path/to/project.tgz
-```
-
-The script auto-detects the framework from `package.json`, packages the project (excluding `node_modules`, `.git`, `.env`), uploads it, and waits for the build to complete.
 
 **Tell the user:** "Your deployment is ready at [previewUrl]. Claim it at [claimUrl] to manage your deployment."
-
----
-
-### No-Auth Fallback — Codex sandbox
-
-**When to use:** In the Codex sandbox where the CLI may not be authenticated. Codex runs in a sandboxed environment by default — try the CLI first, and fall back to the deploy script if auth fails.
-
-1. **Check whether the Vercel CLI is installed** (no escalation needed for this check):
-   ```bash
-   command -v vercel
-   ```
-
-2. **If `vercel` is installed**, try deploying with the CLI:
-   ```bash
-   vercel deploy [path] -y --no-wait
-   ```
-
-3. **If `vercel` is not installed, or the CLI fails with "No existing credentials found"**, use the fallback script:
-   ```bash
-   skill_dir="<path-to-skill>"
-
-   # Deploy current directory
-   bash "$skill_dir/resources/deploy-codex.sh"
-
-   # Deploy specific project
-   bash "$skill_dir/resources/deploy-codex.sh" /path/to/project
-
-   # Deploy existing tarball
-   bash "$skill_dir/resources/deploy-codex.sh" /path/to/project.tgz
-   ```
-
-The script handles framework detection, packaging, and deployment. It waits for the build to complete and returns JSON with `previewUrl` and `claimUrl`.
-
-**Tell the user:** "Your deployment is ready at [previewUrl]. Claim it at [claimUrl] to manage your deployment."
-
-**Escalated network access:** Only escalate the actual deploy command if sandboxing blocks the network call (`sandbox_permissions=require_escalated`). Do **not** escalate the `command -v vercel` check.
-
----
-
-## Agent-Specific Notes
-
-### Claude Code / terminal-based agents
-
-You have full shell access. Do NOT use the `/mnt/skills/` path. Follow the decision flow above using the CLI directly.
-
-For the no-auth fallback, run the deploy script from the skill's installed location:
-```bash
-bash ~/.claude/skills/deploy-to-vercel/resources/deploy.sh [path]
-```
-The path may vary depending on where the user installed the skill.
-
-### Sandboxed environments (claude.ai)
-
-You likely cannot run `vercel login` or `git push`. Go directly to the **no-auth fallback — claude.ai sandbox**.
-
-### Codex
-
-Codex runs in a sandbox. Check if the CLI is available first, then fall back to the deploy script. Go to the **no-auth fallback — Codex sandbox**.
 
 ---
 
@@ -250,18 +215,9 @@ Codex runs in a sandbox. Check if the CLI is available first, then fall back to 
 
 Always show the user the deployment URL.
 
-- **Git push:** Use `vercel ls --format json` to find the preview URL. If the CLI isn't authenticated, tell the user to check the Vercel dashboard or commit status checks.
-- **CLI deploy:** Show the URL returned by `vercel deploy --no-wait`. Use `vercel inspect <url>` to check build status and report it to the user.
-- **No-auth fallback:** Show both the preview URL and the claim URL:
-  ```
-  Deployment successful!
-
-  Preview URL: https://my-app-abc123.vercel.app
-  Claim URL:   https://vercel.com/claim-deployment?code=...
-
-  View your site at the Preview URL.
-  To transfer this deployment to your Vercel account, visit the Claim URL.
-  ```
+- **Git push:** Use `vercel ls --format json` to find the preview URL. If CLI isn't authenticated, tell the user to check the Vercel dashboard or commit status checks.
+- **CLI deploy:** Show the URL returned by `vercel deploy --no-wait`. Use `vercel inspect <url>` to check build status.
+- **No-auth fallback:** Show both preview URL and claim URL.
 
 **Do not** curl or fetch the deployed URL to verify it works. Just return the link.
 
@@ -269,28 +225,29 @@ Always show the user the deployment URL.
 
 ## Troubleshooting
 
-### Network Egress Error (claude.ai)
+### Build fails with "Cannot find module" or workspace resolution errors
 
-If deployment fails due to network restrictions on claude.ai, tell the user:
+Cause: Vercel ran `npm install` instead of `pnpm install`, or install ran inside `apps/web` instead of the monorepo root.
+
+Fix: In Vercel Dashboard → Settings → Build & Deployment:
+- Install Command: `pnpm install` (run from root, Vercel handles this automatically when Root Directory is `apps/web`)
+- Ensure `pnpm-workspace.yaml` is in the monorepo root
+
+### Env variables appear stale after redeploy
+
+Cause: Turborepo served a cached build with old inlined `NEXT_PUBLIC_*` values.
+
+Fix: Declare all `NEXT_PUBLIC_*` variables in `turbo.json` under `tasks.build.env`. After adding new variables, always trigger a fresh deploy (not from cache).
+
+### Network Egress Error (claude.ai sandbox)
 
 ```
 Deployment failed due to network restrictions. To fix this:
-
 1. Go to https://claude.ai/settings/capabilities
 2. Add *.vercel.com to the allowed domains
 3. Try deploying again
 ```
 
-### Escalated Network Access (Codex / sandboxed environments)
-
-If deployment fails due to network issues (timeouts, DNS errors, connection resets) in a sandboxed environment, rerun with escalated permissions (`sandbox_permissions=require_escalated`). Do not escalate the initial CLI availability check — only escalate the actual deploy command.
-
-Example guidance to the user:
-```
-The deploy needs escalated network access to deploy to Vercel. I can rerun
-the command with escalated permissions — want me to proceed?
-```
-
 ### CLI Auth Failure
 
-If `vercel login` or `vercel deploy` fails with authentication errors, fall back to the no-auth deploy script (claude.ai or Codex variant, depending on the environment).
+Fall back to the no-auth deploy script (see above).
