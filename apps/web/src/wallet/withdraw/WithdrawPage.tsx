@@ -30,7 +30,7 @@ export function WithdrawPage() {
           Retirar USDC
         </h1>
         <p className="font-body text-[15px] text-text-secondary text-center">
-          Fondos enviados directamente a tu wallet
+          Fondos enviados directamente a tu billetera
         </p>
       </div>
 
@@ -48,7 +48,7 @@ export function WithdrawPage() {
             'transition-colors hover:text-text-secondary',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
           )}
-          aria-label="Volver a wallet"
+          aria-label="Volver a billetera"
         >
           <ArrowLeft size={14} weight="light" aria-hidden="true" />
           Volver
@@ -110,7 +110,7 @@ export function WithdrawPage() {
                     {address ? truncateAddress(address) : '0x0000...0000'}
                   </span>
                 </div>
-                <span className="font-body text-[11px] text-text-dimmed">Wallet conectada</span>
+                <span className="font-body text-[11px] text-text-dimmed">Billetera conectada</span>
               </div>
             </div>
 
@@ -160,7 +160,7 @@ export function WithdrawPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Gas pagado por tu wallet en RON
+                  Gas pagado por tu billetera en RON
                 </span>
               </div>
               <div className="flex items-center gap-1.5">

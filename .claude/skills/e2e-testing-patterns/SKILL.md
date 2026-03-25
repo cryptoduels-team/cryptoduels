@@ -89,6 +89,12 @@ E2E tests live in `tests/e2e/` with the `.spec.ts` extension. Run with `npx play
 
 Playwright locators auto-wait and auto-retry. Always prefer semantic locators over CSS selectors.
 
+### Selector Priority (strict order)
+1. `getByRole` — accessible name (buttons, links, headings)
+2. `getByLabel` — form fields with labels
+3. `getByText` — visible text content
+4. `getByTestId` — last resort only when semantic selectors are impossible
+
 **Locator priority (best to worst):**
 
 | Method | When to Use | Example |

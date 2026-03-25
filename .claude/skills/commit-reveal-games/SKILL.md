@@ -366,6 +366,50 @@ export const rockPaperScissorsCommitReveal: CommitRevealPlugin = {
 
 ---
 
+### Salt Recovery
+
+If the player clears localStorage or switches device between commit and reveal, they CANNOT reveal their choice. The opponent wins by timeout claim. This is an inherent risk of commit-reveal.
+
+**Mitigation UX:**
+1. **Pre-commit warning**: "Your secret choice will be stored locally. Do not clear browser data until the game resolves (~5 minutes)."
+2. **Salt backup**: Offer "Copy recovery key" button after commit. The recovery key = `base64(JSON.stringify({ salt, choice, duelId }))`. Player can paste it on another device.
+3. **Import flow**: On the reveal page, if salt is missing from localStorage, show "Import recovery key" input before showing the timeout countdown.
+4. **sessionStorage backup**: Also persist to sessionStorage as secondary store (survives page reload but not tab close — an extra safety net).
+
+**Anti-pattern:** Silently losing the salt and showing "You lost by timeout" with no explanation of what happened or why.
+
+**On-chain reality:** There is NO contract-level salt recovery mechanism. If the salt is lost, the timeout claim is the correct outcome. The mitigations above are UX-only.
+
+---
+
+### Single-Commit Timeout
+
+If Player A commits but Player B never does, Player A is stuck in `waiting-opponent` state indefinitely. The current contract only handles the reveal-phase timeout (both committed, one doesn't reveal).
+
+**Required: Commit-phase timeout**
+
+Add to `CommitRevealResolver.sol`:
+```solidity
+uint256 public constant COMMIT_DEADLINE_BLOCKS = 100; // ~5 minutes on Ronin (3s blocks)
+
+function claimCommitTimeout(uint256 duelId) external {
+    Duel storage duel = duels[duelId];
+    require(duel.status == DuelStatus.COMMIT_PHASE, "Not in commit phase");
+    require(block.number > duel.createdAtBlock + COMMIT_DEADLINE_BLOCKS, "Deadline not reached");
+    require(duel.commitHash[msg.sender] != bytes32(0), "Caller has not committed");
+    require(duel.commitHash[_opponent(duelId, msg.sender)] == bytes32(0), "Opponent already committed");
+
+    // Refund both players (neither played)
+    _cancelDuel(duelId);
+}
+```
+
+**Frontend:** Show countdown "Waiting for opponent to choose... (4:32 remaining)" with a "Cancel and refund" button that becomes active after COMMIT_DEADLINE_BLOCKS.
+
+**Anti-pattern:** Relying on the backend to detect abandoned commits — the timeout MUST be enforceable on-chain by the player themselves.
+
+---
+
 ## Referencia Cruzada
 
 | Skill / Doc | Cuándo leer |

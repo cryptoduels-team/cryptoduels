@@ -362,6 +362,8 @@ export default nextConfig
 - **NO hardcodear sufijo en title metadata** — Usar solo el nombre de la seccion (`title: "Lobby"`) y dejar que el `template: '%s — CryptoDuels'` del root layout lo aplique. Hardcodear `"Lobby | CryptoDuels"` causa drift cuando el template cambia.
 - **NO usar `prefers-reduced-motion` media query para saltar animaciones de juego** — `window.matchMedia('(prefers-reduced-motion: reduce)')` devuelve `true` para usuarios de Windows con "Efectos de animación" desactivados en Configuración del sistema. El global CSS kill (`* { animation-duration: 0.01ms !important }`) dentro de `@media (prefers-reduced-motion: reduce)` silencia toda animación CSS incluyendo coin flip, dice roll, etc. Fix: usar atributo `data-game-animation` en el contenedor de animación de juego con override de especificidad CSS. Playwright no reproduce este bug porque usa la configuración por defecto del browser. Ver `framer-motion-game-animations` skill §9 y `tailwind-v4-shadcn` skill § data-game-animation para el patrón completo.
 
+- **`forwardRef` is obsolete in React 19** — pass `ref` directly as a prop. Components receive `ref` in their props object automatically.
+
 - **NO usar `useEffect` directamente** — `useEffect` es la fuente #1 de race conditions, loops infinitos y bugs de dependencias. Usar en su lugar:
   - **Estado derivado** → calcular en render, no sincronizar con effect
   - **Event handlers** → lógica en `onClick`/`onSubmit`, no en effects

@@ -45,6 +45,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${outfit.variable} ${geistSans.variable} ${geistMono.variable} dark`}
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
+        {process.env.NODE_ENV === 'development' && (
+          <script src="https://unpkg.com/react-scan/dist/auto.global.js" crossOrigin="anonymous" />
+        )}
         <WalletShell>
           <QueryProvider>{children}</QueryProvider>
         </WalletShell>

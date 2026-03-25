@@ -122,7 +122,7 @@ export function ConnectWalletModal({
 
                 <div className="flex flex-col gap-1.5">
                   <DialogTitle className="font-display text-[24px] font-bold text-foreground tracking-[-0.5px]">
-                    Conectar Wallet
+                    Conectar Billetera
                   </DialogTitle>
                   <DialogDescription className="font-body text-[14px] text-text-muted">
                     Elige cómo conectarte

@@ -14,7 +14,7 @@ interface FloatingNavProps {
 
 const NAV_LINKS = [
   { label: 'Lobby', href: '/lobby' },
-  { label: 'Wallet', href: '/wallet' },
+  { label: 'Billetera', href: '/wallet' },
   { label: 'Historial', href: '/history' },
 ] as const;
 
@@ -98,7 +98,7 @@ export function FloatingNav({
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}
         >
-          Conectar Wallet
+          Conectar Billetera
         </button>
       )}
     </nav>

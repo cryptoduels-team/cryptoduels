@@ -454,6 +454,19 @@ Key rules (full catalog with code examples in [references/anti-patterns.md](refe
 - **Class ordering**: layout → sizing → spacing → alignment → visual (`flex w-full p-3 gap-2 items-center bg-card`)
 - **Use `cn()`**: never duplicate base classes in ternary branches
 
+### cn() Usage Rule
+- Use `cn()` ONLY when classes are conditional (dynamic). Wrapping static classes in `cn()` is unnecessary overhead.
+```tsx
+// GOOD — conditional
+<div className={cn("p-4", isActive && "bg-accent")} />
+
+// BAD — no conditions, cn() is useless
+<div className={cn("p-4 rounded-lg border")} />
+
+// GOOD — just use className directly
+<div className="p-4 rounded-lg border" />
+```
+
 ---
 
 Skill v4.3.0 | 2026-03-20 | tailwindcss@4.2.2

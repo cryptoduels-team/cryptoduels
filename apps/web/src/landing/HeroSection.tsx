@@ -25,17 +25,17 @@ export function HeroSection() {
         <div className="grid grid-cols-1 gap-16 md:grid-cols-[55fr_45fr] md:items-center">
           {/* Left column */}
           <div className="flex flex-col gap-9">
-            <EyebrowBadge className="hero-eyebrow self-start">Live on Ronin</EyebrowBadge>
+            <EyebrowBadge className="hero-eyebrow self-start">En vivo en Ronin</EyebrowBadge>
 
             <div className="hero-headline flex flex-col gap-0.5">
               <h1
                 id="hero-heading"
                 className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-bold leading-none tracking-[-0.03em] text-foreground"
               >
-                Duel for USDC.
+                Duelos por USDC.
               </h1>
               <span className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-bold leading-none tracking-[-0.03em] text-accent">
-                Win Instantly.
+                Gana al instante.
               </span>
             </div>
 
@@ -158,7 +158,7 @@ export function HeroSection() {
               style={{ boxShadow: 'var(--accent-glow-shadow)' }}
             >
               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent/50">
-                Prize Pool
+                Bote
               </span>
               <span
                 className="font-display text-[28px] font-bold leading-none tracking-[-0.5px] text-accent"

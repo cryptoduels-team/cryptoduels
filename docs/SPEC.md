@@ -304,10 +304,9 @@ interface GamePlugin {
   id: number;              // Debe coincidir con el gameType en el contrato
   name: string;
   description: string;
-  icon: React.ComponentType;
-  rules: string;
+  icon: string;            // Nombre del icono Phosphor (variante Light)
   Animation: React.ComponentType<GameAnimationProps>;
-  interpretResult: (seed: bigint) => GameResult;
+  interpretResult: (seed: bigint, players: [string, string]) => GameResult;
 }
 ```
 

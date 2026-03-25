@@ -12,8 +12,8 @@ export function interpretResult(seed: bigint, players: [string, string]): GameRe
 
   const winnerId = isHeads ? players[0] : players[1];
   const loserId = isHeads ? players[1] : players[0];
-  const winnerDisplay = isHeads ? 'HEADS' : 'TAILS';
-  const loserDisplay = isHeads ? 'TAILS' : 'HEADS';
+  const winnerDisplay = isHeads ? 'CARA' : 'CRUZ';
+  const loserDisplay = isHeads ? 'CRUZ' : 'CARA';
 
   return { winnerId, loserId, winnerDisplay, loserDisplay };
 }

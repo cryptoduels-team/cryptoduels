@@ -64,7 +64,7 @@ export function HowItWorksSection() {
             number="1"
             icon={<Wallet size={20} weight="light" />}
             title="Conectar"
-            description="Vincula tu wallet Ronin"
+            description="Vincula tu billetera Ronin"
           />
           <StepDivider />
           <Step
@@ -85,7 +85,7 @@ export function HowItWorksSection() {
             number="4"
             icon={<Trophy size={20} weight="light" />}
             title="Ganar"
-            description="Cobra tu prize pool"
+            description="Cobra tu bote"
           />
         </ol>
       </div>

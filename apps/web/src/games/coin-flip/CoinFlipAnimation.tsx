@@ -24,7 +24,7 @@ type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<AnimPhase>('suspense');
   const [rotateY, setRotateY] = useState(0);
-  const isHeads = result.winnerDisplay === 'HEADS';
+  const isHeads = result.winnerDisplay === 'CARA';
 
   const winnerGlow = isHeads ? 'var(--coin-heads-glow)' : 'var(--coin-tails-glow)';
 

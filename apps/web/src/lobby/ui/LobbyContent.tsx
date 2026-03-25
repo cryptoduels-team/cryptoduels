@@ -37,7 +37,7 @@ export function LobbyContent() {
       <div className="flex w-full shrink-0 flex-col gap-7 lg:w-[760px]">
         {/* Header */}
         <div className="flex flex-col gap-2.5">
-          <EyebrowBadge>SELECT GAME</EyebrowBadge>
+          <EyebrowBadge>ELIGE TU JUEGO</EyebrowBadge>
           <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
             Elige tu juego
           </h1>
@@ -63,7 +63,7 @@ export function LobbyContent() {
       <div className="flex flex-1 flex-col gap-6">
         {/* Header */}
         <div className="flex flex-col gap-2">
-          <EyebrowBadge>ENTRY FEE</EyebrowBadge>
+          <EyebrowBadge>TARIFA DE ENTRADA</EyebrowBadge>
           <h2 className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-foreground">
             Tarifa de entrada
           </h2>

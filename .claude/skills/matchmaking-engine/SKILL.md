@@ -426,7 +426,43 @@ Metrics to track per queue:
 | Notifying players before Redis state is written | Race: player receives DUEL_CREATED, reconnects, no duel state found | Write Redis state before WS notification |
 | Tick runs while pairing still in-flight | Two ticks pair the same players | Use a running-flag or `p-limit(1)` per queue during tick |
 
-## 14. Cross-References
+## 14. Queue Depth Communication to Frontend
+
+The frontend needs real-time queue depth and estimated wait time to show players "47 players online" and "~12s average wait."
+
+**Redis data (already exists):**
+- Queue depth: `ZCARD matchmaking:{gameType}:{tier}`
+- Recent match rate: track via `INCR matchmaking:matches:{gameType}:{tier}:minute:{timestamp}` with 5min TTL
+
+**New WS message type:**
+```typescript
+// ServerMessage (add to packages/shared/src/types/message.ts)
+interface MatchmakingStatsMessage {
+  type: 'matchmaking_stats';
+  data: {
+    gameType: number;
+    tier: number;
+    queueDepth: number;
+    estimatedWaitSeconds: number;
+    recentMatches: number; // matches in last 5 minutes
+  };
+}
+```
+
+**Push strategy:**
+1. Send stats immediately when player joins queue (initial snapshot)
+2. Broadcast updated stats every 5 seconds to all players in the same queue
+3. On match (pair extracted), broadcast updated depth to remaining queue members
+
+**Estimated wait formula:**
+```
+avgMatchTimeSeconds = (5 * 60) / max(recentMatches, 1)  // 5-min window
+estimatedWait = avgMatchTimeSeconds * (positionInQueue / 2) // pairs
+```
+
+**Anti-pattern:** Polling from the frontend — the backend should push stats proactively since it already tracks the data.
+
+## 15. Cross-References
 
 | Topic | Skill / Resource |
 |---|---|

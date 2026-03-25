@@ -283,6 +283,82 @@ const { details } = interpretHigherLower(onChainSeed);
 
 ---
 
+### Mid-Session Tab-Close Recovery
+
+If the player closes the tab during VRF verification (WAITING or OPTIMISTIC state), they must be able to return and see their result.
+
+**Persistence strategy:**
+```tsx
+// On state change → persist to sessionStorage
+useEffect(() => {
+  if (state.status !== 'IDLE') {
+    sessionStorage.setItem(`duel:${duelId}`, JSON.stringify({
+      duelId, status: state.status, wsResult: state.wsResult,
+      timestamp: Date.now()
+    }));
+  }
+}, [state, duelId]);
+
+// On mount → restore from sessionStorage
+useEffect(() => {
+  const saved = sessionStorage.getItem(`duel:${duelId}`);
+  if (saved) {
+    const { status, wsResult, timestamp } = JSON.parse(saved);
+    if (Date.now() - timestamp < 60_000) { // 1 minute max staleness
+      restoreState({ status, wsResult });
+    } else {
+      sessionStorage.removeItem(`duel:${duelId}`);
+      // Fall back to chain query: fetch DuelResolved event by duelId
+    }
+  }
+}, [duelId]);
+```
+
+**On restore:** If status was WAITING or OPTIMISTIC, immediately query the chain for `DuelResolved` event via `getLogs` with the `duelId` filter. The VRF may have resolved while the tab was closed.
+
+**Cleanup:** Remove sessionStorage entry when status reaches FINALIZED or TIMEOUT.
+
+---
+
+### Discrepancy Reporting (Observability)
+
+The DISCREPANCY state is a **high-severity security event**. It means the WebSocket reported a different winner than the on-chain result.
+
+**Required actions on DISCREPANCY:**
+1. `Sentry.captureMessage('GAME_RESULT_DISCREPANCY', { level: 'fatal', extra: { duelId, gameType, wsWinner, chainWinner, seed, blockNumber } })`
+2. Console error with structured JSON: `console.error(JSON.stringify({ action: 'RESULT_DISCREPANCY', ...details }))`
+3. UI shows the **chain result** (always authoritative) with a warning banner: "Result verified on-chain. Initial notification was incorrect."
+4. Never show the WS result to the player if it conflicts with the chain
+
+**Anti-pattern:** Showing DISCREPANCY as a user error ("something went wrong, try again"). This is an operator/infrastructure issue that needs investigation.
+
+---
+
+### Block Confirmation Counter (VERIFIED → FINALIZED)
+
+The VERIFIED state means the DuelResolved event was seen. FINALIZED means N block confirmations have passed (default: 3).
+
+**Implementation:**
+```tsx
+const { data: currentBlock } = useBlockNumber({ watch: true, chainId });
+
+useEffect(() => {
+  if (state.status === 'VERIFIED' && state.resolvedAtBlock && currentBlock) {
+    const confirmations = Number(currentBlock - state.resolvedAtBlock);
+    if (confirmations >= REQUIRED_CONFIRMATIONS) {
+      transition('FINALIZED');
+      sessionStorage.removeItem(`duel:${duelId}`);
+    }
+  }
+}, [currentBlock, state]);
+```
+
+**Display:** Show "Confirmed (N/3)" counter during VERIFIED state. Players understand this as "your result is being cemented on the blockchain."
+
+**Note:** Remove the unused `useBlockNumber` import from the hook if not implementing this counter. Dead imports fail strict TypeScript.
+
+---
+
 ## 11. Reference Map
 
 | Reference | When to read |

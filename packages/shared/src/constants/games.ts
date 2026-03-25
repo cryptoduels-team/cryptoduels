@@ -12,21 +12,21 @@ export interface GameMeta {
 export const GAME_META: Readonly<Record<GameType, GameMeta>> = {
   [GT.COIN_FLIP]: {
     id: GT.COIN_FLIP,
-    name: 'Coin Flip',
+    name: 'Cara o cruz',
     slug: 'coin-flip',
     description: 'Cara o cruz. Azar puro, resultado instantáneo.',
     durationSeconds: 8,
   },
   [GT.DICE]: {
     id: GT.DICE,
-    name: 'Dice Roll',
+    name: 'Lanza dados',
     slug: 'dice-roll',
     description: 'Lanza el dado. El número más alto gana.',
     durationSeconds: 9,
   },
   [GT.HIGHER_LOWER]: {
     id: GT.HIGHER_LOWER,
-    name: 'Higher / Lower',
+    name: 'Mayor/menor',
     slug: 'higher-lower',
     description: 'Saca un número del 1–100. El más alto gana.',
     durationSeconds: 8,

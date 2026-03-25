@@ -12,9 +12,9 @@ const FILTER_OPTIONS: FilterOption[] = [
   { id: 'all', label: 'Todos' },
   { id: 'wins', label: 'Victorias' },
   { id: 'losses', label: 'Derrotas' },
-  { id: 'coin-flip', label: 'Coin Flip' },
-  { id: 'dice-roll', label: 'Dice Roll' },
-  { id: 'higher-lower', label: 'Higher/Lower' },
+  { id: 'coin-flip', label: 'Cara o cruz' },
+  { id: 'dice-roll', label: 'Lanza dados' },
+  { id: 'higher-lower', label: 'Mayor/menor' },
 ];
 
 interface FilterBarProps {

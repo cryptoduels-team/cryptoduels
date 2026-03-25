@@ -128,6 +128,18 @@ const routes = ['/home', '/about', '/contact'] as const
 type Route = typeof routes[number] // '/home' | '/about' | '/contact'
 ```
 
+### Const-Derived Types (Single Source of Truth)
+Define the `const` object first, derive the type via `typeof`. Never maintain a type and a const separately:
+```typescript
+// GOOD — single source of truth
+const GAME_TYPES = { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2 } as const;
+type GameType = typeof GAME_TYPES[keyof typeof GAME_TYPES]; // 0 | 1 | 2
+
+// BAD — two sources that can drift
+type GameType = 0 | 1 | 2;
+const GAME_TYPES = { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2 };
+```
+
 ## Performance Optimization
 
 ### Type Checking

@@ -47,12 +47,33 @@ export const MOCK_GAMES: MockGame[] = Object.values(GAME_META).map((meta) => ({
 
 // Amounts and prizes match docs/ECONOMY.md exactly. IDs are 1-indexed to match packages/shared/src/constants/tiers.ts
 export const MOCK_TIERS: MockTier[] = [
-  { id: 1, amount: '1.00', prizePool: '1.90', fee: '0.10', feeLabel: '5% fee', feeBps: 500 },
-  { id: 2, amount: '5.00', prizePool: '9.60', fee: '0.40', feeLabel: '4% fee', feeBps: 400 },
-  { id: 3, amount: '10.00', prizePool: '19.30', fee: '0.70', feeLabel: '3.5% fee', feeBps: 350 },
-  { id: 4, amount: '25.00', prizePool: '48.50', fee: '1.50', feeLabel: '3% fee', feeBps: 300 },
-  { id: 5, amount: '50.00', prizePool: '97.50', fee: '2.50', feeLabel: '2.5% fee', feeBps: 250 },
-  { id: 6, amount: '100.00', prizePool: '196.00', fee: '4.00', feeLabel: '2% fee', feeBps: 200 },
+  { id: 1, amount: '1.00', prizePool: '1.90', fee: '0.10', feeLabel: '5% comisión', feeBps: 500 },
+  { id: 2, amount: '5.00', prizePool: '9.60', fee: '0.40', feeLabel: '4% comisión', feeBps: 400 },
+  {
+    id: 3,
+    amount: '10.00',
+    prizePool: '19.30',
+    fee: '0.70',
+    feeLabel: '3.5% comisión',
+    feeBps: 350,
+  },
+  { id: 4, amount: '25.00', prizePool: '48.50', fee: '1.50', feeLabel: '3% comisión', feeBps: 300 },
+  {
+    id: 5,
+    amount: '50.00',
+    prizePool: '97.50',
+    fee: '2.50',
+    feeLabel: '2.5% comisión',
+    feeBps: 250,
+  },
+  {
+    id: 6,
+    amount: '100.00',
+    prizePool: '196.00',
+    fee: '4.00',
+    feeLabel: '2% comisión',
+    feeBps: 200,
+  },
 ];
 
 export const MOCK_STATS: MockStats = {

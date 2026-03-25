@@ -43,7 +43,7 @@ export function StatsBar() {
       <div className="flex items-center gap-1.5" aria-label="Verificado por Ronin VRF">
         <ShieldCheck size={13} weight="light" className="text-text-dimmed" />
         <span className="font-display text-[11px] font-normal text-text-dimmed">
-          Powered by Ronin VRF
+          Verificado por Ronin VRF
         </span>
       </div>
     </footer>

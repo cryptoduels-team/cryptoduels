@@ -75,7 +75,7 @@ export function CoinVisual({
             userSelect: 'none',
           }}
         >
-          H
+          C
         </span>
         <span
           style={{
@@ -88,7 +88,7 @@ export function CoinVisual({
             userSelect: 'none',
           }}
         >
-          HEADS
+          CARA
         </span>
       </div>
 
@@ -123,7 +123,7 @@ export function CoinVisual({
             userSelect: 'none',
           }}
         >
-          T
+          X
         </span>
         <span
           style={{
@@ -136,7 +136,7 @@ export function CoinVisual({
             userSelect: 'none',
           }}
         >
-          TAILS
+          CRUZ
         </span>
       </div>
     </div>

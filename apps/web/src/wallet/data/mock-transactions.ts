@@ -29,7 +29,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-2',
     type: 'win',
-    description: 'Victoria: Cara o Cruz',
+    description: 'Victoria: Cara o cruz',
     amount: '9.60',
     relativeTime: 'Hace 3 horas',
     status: 'confirmed',

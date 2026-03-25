@@ -10,24 +10,21 @@ interface GamePlugin {
   id: number;           // MUST match contract gameType (0=CoinFlip, 1=Dice, 2=HigherLower)
   name: string;
   description: string;
-  icon: React.ComponentType;
-  rules: string;
+  icon: string;         // Phosphor icon name (Light variant), e.g. "CoinVertical"
   Animation: React.ComponentType<GameAnimationProps>;
-  interpretResult: (seed: bigint) => GameResult;
+  interpretResult: (seed: bigint, players: [string, string]) => GameResult;
 }
 
 interface GameAnimationProps {
-  seed: bigint;
-  winner: `0x${string}`;
-  player1: `0x${string}`;
-  player2: `0x${string}`;
+  result: GameResult;
   onComplete: () => void;
 }
 
 interface GameResult {
-  player1Value: string;   // Display value ("Heads", "4", "72")
-  player2Value: string;
-  winnerId: 1 | 2;
+  winnerId: string;       // Ethereum address of the winner
+  loserId: string;        // Ethereum address of the loser
+  winnerDisplay: string;  // e.g. "HEADS" / "6" / "78"
+  loserDisplay: string;   // e.g. "TAILS" / "3" / "42"
 }
 ```
 
@@ -50,33 +47,42 @@ export const games: Record<number, GamePlugin> = {
 
 ```typescript
 // CoinFlip (gameType 0)
-interpretResult: (seed: bigint) => ({
-  player1Value: seed % 2n === 0n ? "Heads" : "Tails",
-  player2Value: seed % 2n === 0n ? "Tails" : "Heads",
-  winnerId: seed % 2n === 0n ? 1 : 2,
-});
+// players = [player1Address, player2Address] from DuelCreated event
+interpretResult: (seed: bigint, players: [string, string]) => {
+  const isHeads = seed % 2n === 0n;
+  return {
+    winnerId: isHeads ? players[0] : players[1],
+    loserId: isHeads ? players[1] : players[0],
+    winnerDisplay: isHeads ? "HEADS" : "TAILS",
+    loserDisplay: isHeads ? "TAILS" : "HEADS",
+  };
+};
 
 // Dice (gameType 1)
-interpretResult: (seed: bigint) => {
+interpretResult: (seed: bigint, players: [string, string]) => {
   const p1 = Number(seed % 6n) + 1;
   const p2 = Number((seed >> 8n) % 6n) + 1;
   const tiebreak = Number((seed >> 16n) % 2n);
+  const p1Wins = p1 > p2 || (p1 === p2 && tiebreak === 0);
   return {
-    player1Value: String(p1),
-    player2Value: String(p2),
-    winnerId: p1 > p2 ? 1 : p1 < p2 ? 2 : tiebreak === 0 ? 1 : 2,
+    winnerId: p1Wins ? players[0] : players[1],
+    loserId: p1Wins ? players[1] : players[0],
+    winnerDisplay: String(p1Wins ? p1 : p2),
+    loserDisplay: String(p1Wins ? p2 : p1),
   };
 };
 
 // HigherLower (gameType 2)
-interpretResult: (seed: bigint) => {
+interpretResult: (seed: bigint, players: [string, string]) => {
   const p1 = Number(seed % 100n) + 1;
   const p2 = Number((seed >> 8n) % 100n) + 1;
   const tiebreak = Number((seed >> 16n) % 2n);
+  const p1Wins = p1 > p2 || (p1 === p2 && tiebreak === 0);
   return {
-    player1Value: String(p1),
-    player2Value: String(p2),
-    winnerId: p1 > p2 ? 1 : p1 < p2 ? 2 : tiebreak === 0 ? 1 : 2,
+    winnerId: p1Wins ? players[0] : players[1],
+    loserId: p1Wins ? players[1] : players[0],
+    winnerDisplay: String(p1Wins ? p1 : p2),
+    loserDisplay: String(p1Wins ? p2 : p1),
   };
 };
 ```

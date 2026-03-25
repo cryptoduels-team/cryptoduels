@@ -61,22 +61,22 @@ export function GamesSection() {
           <GameCard
             align="left"
             icon={<Coin size={22} weight="light" aria-hidden="true" />}
-            title="Coin Flip"
-            description="Cara o cruz. Azar puro. Acierta y llévate el prize pool."
+            title="Cara o cruz"
+            description="Cara o cruz. Azar puro. Acierta y llévate el bote."
             duration="~8 segundos"
           />
           <GameCard
             align="right"
             icon={<DiceFive size={22} weight="light" aria-hidden="true" />}
-            title="Dice Roll"
-            description="Tira el dado. El mayor gana. El número más alto se lleva el prize pool."
+            title="Lanza dados"
+            description="Tira el dado. El mayor gana. El número más alto se lleva el bote."
             duration="~9 segundos"
           />
           <GameCard
             align="left"
             icon={<ArrowsDownUp size={22} weight="light" aria-hidden="true" />}
-            title="Higher / Lower"
-            description="Número del 1 al 100. El mayor gana y cobra el prize pool."
+            title="Mayor/menor"
+            description="Número del 1 al 100. El mayor gana y cobra el bote."
             duration="~8 segundos"
           />
         </div>

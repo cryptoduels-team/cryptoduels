@@ -199,10 +199,10 @@ apps/web/src/games/<game-name>/
 ```typescript
 import type { GameResult } from "../types";
 
-export function interpretResult(seed: bigint): GameResult {
+export function interpretResult(seed: bigint, players: [string, string]): GameResult {
   // Mirror the EXACT Solidity logic using BigInt arithmetic
   // Use same bit shifts: seed % Nn, (seed >> 8n) % Nn, (seed >> 16n) % 2n
-  // Return { player1Value, player2Value, winnerId: 1 | 2 }
+  // Return { winnerId, loserId, winnerDisplay, loserDisplay } — all strings (addresses / display values)
 }
 ```
 
@@ -219,7 +219,7 @@ Key rules:
 import { motion } from "framer-motion";
 import type { GameAnimationProps } from "../types";
 
-export function NewGameAnimation({ seed, winner, player1, player2, onComplete }: GameAnimationProps) {
+export function NewGameAnimation({ result, onComplete }: GameAnimationProps) {
   // ~2-3 seconds animation
   // Call onComplete() when animation finishes
   // Use Framer Motion for smooth transitions
@@ -259,14 +259,12 @@ Cross-ref: `framer-motion-game-animations` skill §9 and §11 for full patterns 
 import type { GamePlugin } from "../types";
 import { NewGameAnimation } from "./animation";
 import { interpretResult } from "./resolver";
-import { GameIcon } from "./icon"; // or use a Lucide icon
 
 export const newGame: GamePlugin = {
   id: 3, // MUST match contract gameType
   name: "New Game",
   description: "Short description for lobby UI",
-  icon: GameIcon,
-  rules: "Human-readable rules text",
+  icon: "PhosphorIconName", // Phosphor icon name string (Light variant), e.g. "DiceFive"
   Animation: NewGameAnimation,
   interpretResult,
 };
@@ -352,11 +350,19 @@ describe("GameResolver ↔ interpretResult parity", () => {
     deriveTestSeed(1, 0, 0),
   ];
 
+  // Two fixed addresses that mirror DuelCreated player1/player2
+  const PLAYERS: [string, string] = [
+    "0x0000000000000000000000000000000000000001",
+    "0x0000000000000000000000000000000000000002",
+  ];
+
   KNOWN_SEEDS.forEach((seed) => {
     it(`game ${GAME_TYPE} seed ${seed} matches`, async () => {
       const onChainWinner = await gameResolver.resolve(GAME_TYPE, seed);
-      const frontendResult = interpretResult(seed);
-      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+      const frontendResult = interpretResult(seed, PLAYERS);
+      // onChainWinner is 1 (P1) or 2 (P2); map to address for comparison
+      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(frontendResult.winnerId).to.equal(expectedWinner);
     });
   });
 
@@ -365,8 +371,9 @@ describe("GameResolver ↔ interpretResult parity", () => {
     const randomSeed = BigInt(ethers.hexlify(ethers.randomBytes(32)));
     it(`fuzz seed ${i}: ${randomSeed}`, async () => {
       const onChainWinner = await gameResolver.resolve(GAME_TYPE, randomSeed);
-      const frontendResult = interpretResult(randomSeed);
-      expect(frontendResult.winnerId).to.equal(Number(onChainWinner));
+      const frontendResult = interpretResult(randomSeed, PLAYERS);
+      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(frontendResult.winnerId).to.equal(expectedWinner);
     });
   }
 });
@@ -442,3 +449,47 @@ Use this as a copy-paste starting point when adding any new game.
 | `deploy-ronin` skill | Deploy + Sourcify procedure | Deploying resolver |
 | `defi-security` skill §Threat Model | VRF security, admin safety | Security review |
 | `docs/GAMES.md` | Game specs, future games | General reference |
+
+---
+
+### Animation Error Handling
+
+The `Animation` component MUST be wrapped in an error boundary. If it throws during the result phase (Framer Motion internal error, undefined prop, etc.), the player must still see their result.
+
+**Required pattern in DuelContent:**
+```tsx
+<ErrorBoundary fallback={<TextOnlyResult result={result} />}>
+  <GameAnimation result={result} onComplete={handleComplete} />
+</ErrorBoundary>
+```
+
+**TextOnlyResult** shows: game icon + "You won/lost" + prize amount. No animation, no 3D. Always works.
+
+**Anti-pattern:** Letting the animation crash bubble to the route-level error boundary — this loses the entire duel context and forces a full page reload.
+
+---
+
+### Accessibility Checklist (per game)
+
+Every game plugin MUST implement:
+
+1. **Result announcement**: `aria-live="assertive"` region that announces the outcome in plain text:
+   - "Coin Flip: Heads. You won 9.60 USDC"
+   - "Dice Roll: You rolled 5, opponent rolled 3. You won 19.30 USDC"
+2. **Game icon**: `aria-label` on the game icon (e.g., `aria-label="Coin Flip"`)
+3. **Focus management**: after animation completes, programmatically move focus to the result container
+4. **Color-blind safe**: winner/loser feedback MUST NOT rely on color alone. Add icon (checkmark/X) + text label ("Won"/"Lost") alongside the green/red visual
+5. **Keyboard navigation**: game selector tiles must work with arrow keys (`role="radiogroup"` + `role="radio"`)
+
+---
+
+### Fairness Disclosure UX
+
+After result display, show a "Verify on-chain" section:
+
+1. **VRF Transaction Hash**: link to `https://app.roninchain.com/tx/{vrfTxHash}`
+2. **Raw Seed**: display the `randomSeed` from the `DuelResolved` event
+3. **Algorithm**: show the formula used (e.g., "seed % 2 → Heads/Tails")
+4. **Independent Verification**: text explaining "Anyone can verify this result by reading the DuelResolved event on-chain and applying the game formula to the seed"
+
+This is a trust differentiator — CryptoDuels is provably fair, and the UI should make that visible.

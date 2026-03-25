@@ -28,7 +28,7 @@ export function StatsRow({ stats }: StatsRowProps) {
       <span className="h-5 w-px bg-border-bright shrink-0" aria-hidden="true" />
 
       {/* Win rate */}
-      <span className="font-semibold text-accent pl-4">Win Rate: {stats.winRate}</span>
+      <span className="font-semibold text-accent pl-4">% victorias: {stats.winRate}</span>
     </div>
   );
 }

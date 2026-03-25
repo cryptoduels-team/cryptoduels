@@ -30,6 +30,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/game-sequences.md` — load only when implementing multi-phase animation sequences for a specific game (coin flip, dice, higher/lower)
+> - `references/animation-advanced.md` — load only when implementing visibilitychange handling, color-blind feedback, or frame budget detection
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -476,3 +477,23 @@ Do not import both `gsap` and `motion`/`framer-motion` in the same component or 
 | Game plugin system | `frontend-web3` skill | How GamePlugin integrates animation |
 | Accessibility + focus | `web-design-guidelines` skill | ARIA, focus management during animations |
 | GSAP landing page animations | `gsap-react`, `gsap-scrolltrigger` skills | Landing page only — never in domain folders |
+
+---
+
+### Page Visibility / Background Tab Handling
+
+Listen to `visibilitychange`: call `controls.stop()` when `document.hidden`, `controls.start(currentPhase)` on resume. Without this, `requestAnimationFrame` halts but `setTimeout` still fires — the suspense timer finishes while the visual hasn't progressed (desync).
+
+> Full code: `references/animation-advanced.md` § Page Visibility
+
+### Color-Blind Safe Feedback
+
+Winner/loser feedback MUST include icon + text label, not color alone (~8% of males are color-blind). Required pattern: `<CheckCircle>` + "Won" / `<XCircle>` + "Lost" alongside the green/red glow.
+
+> Full code with Phosphor icons: `references/animation-advanced.md` § Color-Blind Safe Feedback
+
+### Animation Frame Budget
+
+Target 16ms/frame (60fps). Per-frame budget: CSS 3D ~4ms, Framer Motion ~2ms, React reconciliation ~2ms, headroom ~8ms. Degradation ladder when exceeded: reduce glow → replace `box-shadow` with `opacity` → fall back to 2D → skip animation. Detect via `PerformanceObserver` longtask entries.
+
+> Detection snippet + full ladder: `references/animation-advanced.md` § Animation Frame Budget
