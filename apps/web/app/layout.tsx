@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { Outfit, Geist, Geist_Mono } from 'next/font/google';
 import { Agentation } from 'agentation';
 import { SpeedInsights } from '@vercel/speed-insights/next';
@@ -38,15 +39,21 @@ export const viewport: Viewport = {
   themeColor: '#0a0a0a',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') ?? '';
+
   return (
     <html
       lang="es"
       className={`${outfit.variable} ${geistSans.variable} ${geistMono.variable} dark`}
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
-        {process.env.NODE_ENV === 'development' && (
-          <script src="https://unpkg.com/react-scan/dist/auto.global.js" crossOrigin="anonymous" />
+        {process.env.NEXT_PUBLIC_REACT_SCAN === 'true' && (
+          <script
+            src="https://unpkg.com/react-scan/dist/auto.global.js"
+            crossOrigin="anonymous"
+            nonce={nonce}
+          />
         )}
         <WalletShell>
           <QueryProvider>{children}</QueryProvider>
