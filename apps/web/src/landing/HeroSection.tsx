@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ShieldCheck, Lock, Lightning } from '@phosphor-icons/react/dist/ssr';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+import { SmoothScrollButton } from '@/landing/SmoothScrollButton';
 
 export function HeroSection() {
   return (
@@ -68,28 +69,7 @@ export function HeroSection() {
                 </span>
               </Link>
 
-              <button
-                type="button"
-                className="press-feedback inline-flex h-14 items-center rounded-full border border-border-bright px-7 font-display text-lg font-medium text-foreground transition-colors duration-200 hover:border-border-bright hover:bg-background-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                onClick={() => {
-                  const target = document.getElementById('how-it-works');
-                  if (!target) return;
-                  const start = window.scrollY;
-                  const end = target.getBoundingClientRect().top + window.scrollY;
-                  const distance = end - start;
-                  const startTime = performance.now();
-                  const duration = 600;
-                  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-                  const step = (now: number) => {
-                    const progress = Math.min((now - startTime) / duration, 1);
-                    window.scrollTo(0, start + distance * ease(progress));
-                    if (progress < 1) requestAnimationFrame(step);
-                  };
-                  requestAnimationFrame(step);
-                }}
-              >
-                Cómo funciona
-              </button>
+              <SmoothScrollButton targetId="how-it-works" />
             </div>
 
             {/* Trust badges */}
