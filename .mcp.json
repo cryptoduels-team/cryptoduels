@@ -2,7 +2,7 @@
   "mcpServers": {
     "agentation": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "agentation-mcp", "server"]
+      "args": ["/c", "npx", "-y", "agentation-mcp", "server", "--http-url", "http://localhost:4747"]
     },
     "railway": {
       "command": "cmd",

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # rtk-rewrite.sh — PreToolUse hook for Bash
+# Guard: ensure jq is in PATH (Chocolatey on Windows)
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Prepends rtk to supported commands for token compression
 
 INPUT=$(cat)

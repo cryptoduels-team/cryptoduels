@@ -60,31 +60,25 @@
     ]
   },
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/agentation-check.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/rtk-rewrite.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/dangerous-actions-blocker.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \".claude/hooks/dangerous-command-guard.mjs\""
+            "command": "bash .claude/hooks/bash-pretool-guard.sh"
           }
         ]
       },
@@ -155,6 +149,17 @@
           }
         ]
       }
+    ],
+    "Notification": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/identity-reinjection.sh"
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
@@ -165,12 +170,10 @@
   "enabledPlugins": {
     "skill-creator@claude-plugins-official": true,
     "claude-code-setup@claude-plugins-official": true,
-    "github@claude-plugins-official": true,
     "ralph-loop@claude-plugins-official": true,
     "hookify@claude-plugins-official": true,
     "semgrep@claude-plugins-official": true,
-    "postman@claude-plugins-official": true,
-    "railway@claude-plugins-official": true
+    "postman@claude-plugins-official": true
   },
   "outputStyle": "cryptoduels"
 }

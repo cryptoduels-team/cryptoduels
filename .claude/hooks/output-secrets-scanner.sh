@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # output-secrets-scanner.sh — PostToolUse hook for Bash
+# Guard: ensure jq is in PATH (Chocolatey on Windows)
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Scans outputs for accidentally leaked secrets
 
 INPUT=$(cat)

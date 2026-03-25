@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # typecheck-on-save.sh — PostToolUse hook for Write/Edit
-# Runs type checking after file modifications
+# Guard: ensure jq is in PATH (Chocolatey on Windows)
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
+# Lightweight syntax check using Biome's parser (not full tsc).
+# Full typecheck runs at build time (turbo run build) — not per-edit.
 
 INPUT=$(cat)
 TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')
@@ -15,29 +18,23 @@ if [ -z "$FILE" ]; then
   exit 0
 fi
 
-PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-
-# TypeScript files
-if echo "$FILE" | grep -qEi '\.(ts|tsx)$'; then
-  if command -v npx &>/dev/null; then
-    ERRORS=$(cd "$PROJECT_DIR" && npx tsc --noEmit --pretty false 2>&1 | head -20)
-    if [ $? -ne 0 ] && [ -n "$ERRORS" ]; then
-      ERRORS_ESCAPED=$(echo "$ERRORS" | sed 's/"/\\"/g' | tr '\n' ' ')
-      echo "{\"systemMessage\":\"TypeScript errors after edit: ${ERRORS_ESCAPED}\"}"
-      exit 0
-    fi
-  fi
+# Only TypeScript source files
+if ! echo "$FILE" | grep -qEi '\.(ts|tsx)$'; then
+  exit 0
 fi
 
-# Solidity files
-if echo "$FILE" | grep -qEi '\.sol$'; then
-  if [ -f "$PROJECT_DIR/contracts/hardhat.config.ts" ] || [ -f "$PROJECT_DIR/contracts/hardhat.config.js" ]; then
-    ERRORS=$(cd "$PROJECT_DIR/contracts" && npx hardhat compile 2>&1 | grep -i "error" | head -10)
-    if [ -n "$ERRORS" ]; then
-      ERRORS_ESCAPED=$(echo "$ERRORS" | sed 's/"/\\"/g' | tr '\n' ' ')
-      echo "{\"systemMessage\":\"Solidity compile errors: ${ERRORS_ESCAPED}\"}"
-      exit 0
-    fi
+# Skip non-source files
+if echo "$FILE" | grep -qEi '(\.d\.ts|\.test\.|\.spec\.|node_modules|\.next)'; then
+  exit 0
+fi
+
+# Use Biome check (fast — parser only, no full type resolution)
+# This catches syntax errors, import issues, and lint violations in < 500ms
+if command -v npx &>/dev/null && [ -f "biome.json" ]; then
+  ERRORS=$(npx biome check --no-errors-on-unmatched "$FILE" 2>&1 | grep -i "error\|invalid" | head -5)
+  if [ -n "$ERRORS" ]; then
+    ERRORS_ESCAPED=$(echo "$ERRORS" | sed 's/"/\\"/g' | tr '\n' ' ')
+    echo "{\"systemMessage\":\"Biome errors in $(basename "$FILE"): ${ERRORS_ESCAPED}\"}"
   fi
 fi
 
