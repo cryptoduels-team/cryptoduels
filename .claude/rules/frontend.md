@@ -16,6 +16,6 @@ paths:
 - React Compiler activo (`babel-plugin-react-compiler`). NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza automaticamente. Evitar patrones que rompan las Rules of React (mutacion de estado, efectos en render).
 - Icons: `@phosphor-icons/react` (Light). No Lucide, no FontAwesome.
 - shadcn/ui customizado — nunca en estado default generico.
-- Tailwind CSS v4 pinned (`4.0.7`, NO `^`). NO actualizar sin validar breaking changes en tokens y `@theme` inline.
+- Tailwind CSS v4 pinned (`4.2.2`, NO `^`). NO actualizar sin validar breaking changes en tokens y `@theme` inline.
 - Redirect URLs validadas contra allow-list. NEVER redirect a URLs externas sin validar.
 - Cero hex literals en componentes. Todo color via token: `bg-background-subtle`, no `bg-[#131316]`. Si falta un token, crearlo en `globals.css` primero.

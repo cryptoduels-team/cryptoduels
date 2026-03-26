@@ -78,7 +78,7 @@ cryptoduels/
 - `@roninchain/vrf` — Integración VRF nativo de Ronin (VRFConsumer)
 - `hardhat` — Compilación, testing, deployment
 - `hardhat-deploy` — **Requerido por Ronin** para deployments (NO usar `openzeppelin-upgrades`)
-- `@nomicfoundation/hardhat-toolbox` — Ethers, chai, coverage
+- `hardhat-deploy` v2 + rocketh — Deploy scripts, UUPS proxy support
 
 ### Frontend
 - `next` — Framework web

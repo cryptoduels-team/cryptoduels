@@ -584,7 +584,7 @@ Usa `eth_feeHistory` con últimos 20 bloques al percentil 60.
 ## SIWE con Ronin Wallet
 
 Implementación de Sign-In With Ethereum (EIP-4361) para Ronin:
-- Package: `siwe@1.1.6` + `ethers@5.6.9` (o usar viem)
+- Package: `siwe@3` + `ethers@5.6.9` (o usar viem)
 - Construir `SiweMessage` con domain, address, chainId (2020), nonce, statement
 - Firmar via `provider.request({ method: "personal_sign" })`
 - **Gold Standard recomienda EIP-712** en vez de personal_sign para mejor UX

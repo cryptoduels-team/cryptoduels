@@ -41,9 +41,11 @@ export default withSentryConfig(withSerwistConfig(configWithAnalyzer), {
   silent: !process.env.CI,
   tunnelRoute: '/monitoring',
   widenClientFileUpload: true,
-  disableLogger: true,
-  automaticVercelMonitors: true,
   sourcemaps: {
     deleteSourcemapsAfterUpload: true,
+  },
+  webpack: {
+    treeshake: { removeDebugLogging: true },
+    automaticVercelMonitors: true,
   },
 });
