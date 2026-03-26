@@ -187,6 +187,42 @@ const ClientMessage = z.discriminatedUnion("type", [
 
 Range 4000-4999 is for custom application codes (RFC 6455).
 
+### Standard Close Codes for Smart Reconnection
+
+| Code | Name | Client Behavior |
+|------|------|----------------|
+| 1012 | Service Restart | Reconnect immediately — server is restarting (deploy), will be back shortly |
+| 1013 | Try Again Later | Reconnect with exponential backoff — server is overloaded, back off to reduce pressure |
+
+**Usage**: Send `1012` during Railway zero-downtime deploys (graceful shutdown signals restart, not permanent down). Send `1013` when connection count exceeds soft limit or memory pressure is high.
+
+### Reserved Codes — NEVER Send Manually
+
+| Code | Name | Why Reserved |
+|------|------|-------------|
+| 1005 | No Status Received | Assigned by runtime when close frame has no status code |
+| 1006 | Abnormal Closure | Assigned by runtime when connection drops without close frame (e.g., network loss) |
+| 1015 | TLS Handshake Failure | Assigned by TLS layer, never reaches application code |
+
+Sending these manually violates RFC 6455 and causes undefined behavior in browsers.
+
+### Application Code Range
+
+Codes 4000-4999 are free for application use (RFC 6455 §7.4.2). CryptoDuels uses 4001-4009 (see table above). When adding new codes, use the next sequential value and document in this table.
+
+### Client-Side Backpressure Monitoring
+
+Use `ws.bufferedAmount` to detect when the outbound buffer is building up faster than the network can drain. If `bufferedAmount` exceeds a threshold (e.g., 64KB), pause sending non-critical messages (queue updates) until it drops. This prevents OOM on slow mobile connections and avoids the browser silently dropping frames.
+
+```typescript
+// Before sending non-critical messages
+if (ws.bufferedAmount > 64 * 1024) {
+  // Skip or queue — backpressure detected
+  return;
+}
+ws.send(payload);
+```
+
 ---
 
 ## Rate Limiting per Connection

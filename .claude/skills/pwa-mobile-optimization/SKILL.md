@@ -189,7 +189,88 @@ Move to React Native when PWA is not enough:
 | Enabling SW in development | SW caches aggressively — disable in dev, test in `next build && next start` |
 | `user-scalable: yes` on inputs | iOS auto-zooms on inputs with font-size < 16px — set min font-size 16px |
 
-## 10. Reference Map
+## 10. Push Notifications for Matchmaking
+
+### Use Case
+
+Notify the player when an opponent is found while the browser tab is in the background — "Oponente encontrado".
+
+### Permission Timing (CRITICAL)
+
+`Notification.permission === "denied"` is **IRREVERSIBLE** — the user must manually re-enable in browser settings. NEVER request permission on page load.
+
+| Moment | Action |
+|--------|--------|
+| Page load | Do NOT request permission |
+| First matchmaking queue entry | Show contextual prompt: "Quieres recibir notificaciones cuando encontremos un oponente?" → then `Notification.requestPermission()` |
+| Already granted | Skip prompt, notify directly |
+| Already denied | Show in-app banner explaining how to re-enable in settings |
+
+### Implementation
+
+```typescript
+// Request at the RIGHT moment — first queue join
+async function requestNotificationPermission(): Promise<boolean> {
+  if (!("Notification" in window)) return false;
+  if (Notification.permission === "granted") return true;
+  if (Notification.permission === "denied") return false; // irreversible
+
+  const result = await Notification.requestPermission();
+  return result === "granted";
+}
+
+// Show notification via Service Worker (persists even if tab closes)
+async function notifyMatchFound(gameType: string, tier: string) {
+  const reg = await navigator.serviceWorker.ready;
+  await reg.showNotification("Oponente encontrado", {
+    body: `Tu duelo de ${gameType} (${tier}) esta listo`,
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    tag: "match-found",       // deduplicates — only one "match-found" at a time
+    renotify: true,           // vibrate even if replacing existing tag
+    requireInteraction: true, // don't auto-dismiss
+    data: { url: "/lobby" },  // for click handler in SW
+  });
+}
+```
+
+```typescript
+// In service worker (sw.ts) — handle notification click
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url ?? "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((clients) => {
+      // Focus existing tab if open, otherwise open new
+      const existing = clients.find((c) => c.url.includes(url));
+      if (existing) return existing.focus();
+      return self.clients.openWindow(url);
+    }),
+  );
+});
+```
+
+### Platform Notes
+
+| Platform | Support |
+|----------|---------|
+| Chrome / Edge / Firefox (desktop + Android) | Full support |
+| Safari macOS 12.1+ | Full support |
+| iOS Safari (browser tab) | NOT supported — notifications only work in installed PWA |
+| iOS Safari (installed PWA, 16.4+) | Supported — must request permission after user gesture |
+
+### Anti-Patterns
+
+| Anti-Pattern | Correct |
+|--------------|---------|
+| Request permission on page load | Request on first matchmaking queue entry |
+| Use `new Notification()` directly | Use `ServiceWorkerRegistration.showNotification()` — works in background |
+| Skip `tag` option | Always use `tag: "match-found"` to prevent notification spam |
+| Ignore denied state | Show in-app fallback explaining how to re-enable |
+
+---
+
+## 11. Reference Map
 
 | Skill | When to use |
 |-------|-------------|

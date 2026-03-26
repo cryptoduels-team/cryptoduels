@@ -22,3 +22,54 @@ export function truncateAddress(address: string): string {
   if (address.length < 10) return address;
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
+
+// ---------------------------------------------------------------------------
+// Intl-based formatters — locale es-ES (norma RAE)
+// ---------------------------------------------------------------------------
+
+const dateFormatter = new Intl.DateTimeFormat('es-ES', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
+const relativeFormatter = new Intl.RelativeTimeFormat('es', {
+  numeric: 'auto',
+});
+
+/**
+ * Format a BigInt USDC amount (6 decimals) with es-ES locale separators.
+ * Uses string-safe BigInt math — never converts to floating point.
+ * Returns "1.234,56" format.
+ */
+export function formatUSDCIntl(amount: bigint): string {
+  const raw = formatUSDC(amount, 6);
+  const [whole, frac] = raw.split('.');
+  const withThousands = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const trimmed = frac.replace(/0+$/, '') || '00';
+  const padded = trimmed.length < 2 ? trimmed.padEnd(2, '0') : trimmed;
+  return `${withThousands},${padded}`;
+}
+
+/** Format a BigInt USDC amount with prefix. Returns "USDC 1.234,56". */
+export function formatUSDCWithPrefix(amount: bigint): string {
+  return `USDC ${formatUSDCIntl(amount)}`;
+}
+
+/** Format a date as "26 mar 2026, 16:30" (es-ES medium/short). */
+export function formatDate(date: Date): string {
+  return dateFormatter.format(date);
+}
+
+/** Format relative time: "hace 3 minutos", "ayer", "hace 2 horas". */
+export function timeAgo(date: Date): string {
+  const diffMs = date.getTime() - Date.now();
+  const diffSec = Math.round(diffMs / 1000);
+  const diffMin = Math.round(diffSec / 60);
+  const diffHr = Math.round(diffMin / 60);
+  const diffDay = Math.round(diffHr / 24);
+
+  if (Math.abs(diffSec) < 60) return relativeFormatter.format(diffSec, 'second');
+  if (Math.abs(diffMin) < 60) return relativeFormatter.format(diffMin, 'minute');
+  if (Math.abs(diffHr) < 24) return relativeFormatter.format(diffHr, 'hour');
+  return relativeFormatter.format(diffDay, 'day');
+}
