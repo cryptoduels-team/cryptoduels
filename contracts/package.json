@@ -17,6 +17,6 @@
     "dotenv": "^16.4.0",
     "hardhat": "^2.22.0",
     "hardhat-deploy": "^0.14.0",
-    "typescript": "~5.7.0"
+    "typescript": "~6.0.2"
   }
 }
