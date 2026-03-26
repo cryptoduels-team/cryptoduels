@@ -6,13 +6,13 @@ Status: Pre-implementation audit of all game-related skills
 CRITICAL (fix before implementing games)
 ================================================================================
 
-1. interpretResult signature mismatch
+1. [DONE 2026-03-25] interpretResult signature mismatch
    - frontend-web3/references/game-plugin-system.md: interpretResult(seed: bigint) => GameResult
    - docs/GAMES.md: interpretResult(seed: bigint, players: [string, string]) => GameResult
    - Impact: new game developer uses wrong signature depending on which doc they read first
    - Fix: align both to the canonical signature, update GamePlugin interface
 
-2. GamePlugin.icon type inconsistency
+2. [DONE 2026-03-25] GamePlugin.icon type inconsistency
    - docs/GAMES.md: icon is string (Phosphor icon name)
    - frontend-web3/references/game-plugin-system.md: icon is React.ComponentType
    - Impact: type mismatch at compile time when implementing new games
@@ -22,7 +22,7 @@ CRITICAL (fix before implementing games)
 HIGH PRIORITY (fix during game implementation)
 ================================================================================
 
-3. No error boundary for game animations
+3. [DONE 2026-03-26 — skill updated] No error boundary for game animations
    - Skills: add-game, framer-motion-game-animations
    - Problem: if Animation component throws during result phase, player sees frozen UI
    - Fix: add onError prop + fallback to text-only result display in add-game checklist
@@ -34,7 +34,7 @@ HIGH PRIORITY (fix during game implementation)
    - Fix: persist duelId + verification status to sessionStorage, restore on mount
    - Add: section "Mid-Session Tab-Close Recovery" to game-result-verification
 
-5. Screen reader does not announce game result
+5. [DONE 2026-03-26 — skill updated] Screen reader does not announce game result
    - Skills: add-game, framer-motion-game-animations, game-result-verification
    - Problem: blind user sees animation but hears nothing
    - Fix: aria-live="assertive" region with "Coin Flip: Heads. You won 9.60 USDC"
@@ -67,39 +67,39 @@ HIGH PRIORITY (fix during game implementation)
 MEDIUM PRIORITY (address during implementation)
 ================================================================================
 
-10. No game analytics event definitions
+10. [DONE 2026-03-26 — skill updated] No game analytics event definitions
     - Problem: no tracking of win rates, game type distribution, tier popularity, funnel
     - Add: define events (game_selected, queue_joined, duel_resolved, verification_completed)
     - Add: anomaly detection guidance (statistical win rate deviation per address)
 
-11. No E2E test for full game lifecycle
+11. [DONE 2026-03-26 — skill updated] No E2E test for full game lifecycle
     - Problem: no Playwright test covers connect→deposit→queue→match→animate→verify→balance
     - Add: E2E test strategy section to add-game or e2e-testing-patterns
     - Include: VRF callback mocking for test environment
 
-12. No fairness disclosure UX
+12. [DONE 2026-03-26 — skill updated] No fairness disclosure UX
     - Problem: player cannot verify their result on-chain from the UI
     - Add: "Verify on Ronin Explorer" link with VRF tx hash after result
     - Add: standalone verification page where anyone can enter duelId and reproduce outcome
 
-13. No replay data model or history page guidance
+13. [DONE 2026-03-26 — skill updated] No replay data model or history page guidance
     - Problem: no schema for reconstructing past games, no shareable replay URL
     - Add: define replay fields (duelId, gameType, players, seed, blockNumber, prize)
     - Add: guidance on fetching historical DuelResolved events via getLogs
 
-14. Background tab breaks animation timing
+14. [DONE 2026-03-26 — skill updated] Background tab breaks animation timing
     - Skill: framer-motion-game-animations
     - Problem: Page Visibility API not handled — timer desyncs if tab goes to background
     - Fix: pause suspense loop on visibilitychange, resume on focus
     - Add: "Page Visibility / Background Tab Handling" section
 
-15. Color-blind unsafe winner/loser feedback
+15. [DONE 2026-03-26 — skill updated] Color-blind unsafe winner/loser feedback
     - Skill: framer-motion-game-animations
     - Problem: green=win, red=loss with no alternative for dichromats (~8% of males)
     - Fix: add icon (checkmark/X) + text ("Won"/"Lost") alongside color
     - Add: "Color-Blind Safe Feedback" section
 
-16. No optimistic updates on queue join
+16. [DEFERRED — needs WebSocket hook] No optimistic updates on queue join
     - Skills: matchmaking-engine, frontend-web3
     - Problem: UI waits for WS ack before showing "searching" state
     - Fix: transition to searching immediately on send, revert if WS returns error
@@ -129,7 +129,7 @@ LOW PRIORITY (post-MVP)
     - GamePlugin.rules and GamePlugin.description are plain strings, not i18n keys
     - Number formatting for prize amounts varies by locale
 
-21. Mobile scroll/orientation lock during animation
+21. [DONE 2026-03-26] Mobile scroll/orientation lock during animation
     - Swipe during coin flip scrolls the page
     - Fix: overscroll-behavior: contain on game container
     - Orientation change mid-animation breaks 3D perspective
@@ -149,7 +149,7 @@ LOW PRIORITY (post-MVP)
     - Not mentioned in matchmaking-engine
     - A client could spam join/leave to disrupt queue ordering
 
-25. Deep-linking into game+tier
+25. [DONE 2026-03-26] Deep-linking into game+tier
     - No guidance on shareable URLs like ?game=coinflip&tier=2 for marketing
     - Lobby should parse URL params and pre-select game+tier
 
