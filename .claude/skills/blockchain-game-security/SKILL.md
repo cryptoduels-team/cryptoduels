@@ -325,6 +325,39 @@ hashes for any CDN-loaded scripts, regular dependency updates reviewed in PRs.
 
 ---
 
+## 6b. Self-Match Prevention
+
+**On-chain**: `require(player1 != player2)` in `createDuel` — absolute guarantee, cannot be bypassed.
+
+**Off-chain**: Mutex per player + `inDuel` check before queue join. A player already in queue or in a duel cannot join again.
+
+**Economic**: Fees make self-matching unprofitable. Both sides pay the fee, so the net result is always a loss:
+`loss = 2 * entryAmount * feeBps / 10000` per self-match.
+
+**Post-MVP heuristics**:
+- IP-based detection: flag if same IP queues for same tier within short window
+- Deposit age requirements: require deposit to be N blocks old before first duel (prevents sybil flash-deposit patterns)
+
+## 6c. Disconnect Abuse Prevention
+
+- Duel is **IRREVERSIBLE** once VRF request is sent (`vrfRequestId != 0`).
+- **Disconnect during VRF wait**: Worker resolves normally, credits winner. Disconnected player sees result on reconnect via balance sync.
+- **Disconnect during matchmaking**: Grace period (5s), then remove from queue. No penalty.
+- **Anti-pattern**: Allowing cancel after VRF request — this MUST be blocked (see defi-security VRF Front-Running Prevention).
+
+## 6d. Bot Farming Detection
+
+| Control | Threshold | Action |
+|---------|-----------|--------|
+| Duel rate limit | Max 10 duels/hour per address | Reject queue join, notify player |
+| Concurrent queue joins | Max 3 per IP | Block additional joins from that IP |
+| Win rate anomaly | >3 sigma deviation over 50+ duels | Flag for manual review |
+| Minimum deposit age | N blocks before first duel eligible | Prevents flash-deposit-play-withdraw |
+
+Statistical detection is post-MVP. Rate limits and deposit age are implementable at launch.
+
+---
+
 ## 7. Frontend / Next.js Specific
 
 **RULE FE-1 — Server Actions must validate `session.playerId` before any state mutation** (BLOCKER)

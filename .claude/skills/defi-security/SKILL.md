@@ -377,6 +377,30 @@ function deposit(uint256 amount) external nonReentrant whenNotPaused {
 
 > **Deep dive**: [references/audit-prep.md](references/audit-prep.md) — Full engagement process, NatSpec templates, audit-ready repo structure
 
+## Real-World Hack Lessons
+
+| Hack | Loss | Root Cause | CryptoDuels Lesson |
+|------|------|------------|-------------------|
+| **Ronin Bridge (2022)** | $625M | Operator key = single point of failure | Rate limits on-chain for operator (`maxDuelsPerHour`, `maxUSDCPerHour`). Timelock for admin ops post-MVP. |
+| **Nomad Bridge (2022)** | $190M | Upgrade corrupted storage root — anyone could prove arbitrary messages | Invariant check script after every UUPS upgrade: verify `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` on Saigon before mainnet. |
+| **Euler (2023)** | $197M | Donation without health check allowed insolvent borrows | Verify accounting invariant in every function that moves funds — not just at upgrade time. |
+| **Curve (2023)** | $70M | Vyper compiler bug broke reentrancy guard silently | Don't rely only on `ReentrancyGuard` — also follow CEI pattern manually as defense in depth. |
+
+## VRF Front-Running Prevention
+
+1. **`cancelDuel()` MUST verify `duel.vrfRequestId == 0`** — once VRF is requested, the duel is irreversible. A cancel after VRF request would leave the VRF callback orphaned (funds stuck in escrow).
+2. **VRF callback MUST verify `duel.status == ACTIVE`** — late callbacks silently return (`return`, not `revert`). This makes callbacks idempotent and prevents double-resolution.
+3. **Operator cannot choose WHEN to process callback** — the VRF coordinator calls `rawFulfillRandomSeed` directly. The operator has no front-running window on the result.
+
+## USDC Pause Risk
+
+Circle can pause USDC globally via `pause()` on the token contract. If paused:
+- **No transfers** — `deposit()`, `withdraw()`, and `safeTransfer` all revert.
+- **Existing balances are safe** — on-chain state is unaffected; users just can't move funds.
+- **Degraded mode**: Worker continues matchmaking but blocks new deposits. Show user notice.
+- **Monitor**: Poll `USDC.paused()` state periodically (every 60s). If `true`, enter degraded mode immediately.
+- **Recovery**: When unpaused, resume normal operations. No manual intervention needed.
+
 ## Gotchas — Errores Comunes
 
 | # | Gotcha | Consecuencia | Fix |

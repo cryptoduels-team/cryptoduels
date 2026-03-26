@@ -12,7 +12,9 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lint:biome": "biome lint .",
-    "postinstall": "node scripts/fix-biome-shim.mjs"
+    "postinstall": "node scripts/fix-biome-shim.mjs",
+    "security:audit": "pnpm audit --audit-level=high",
+    "security:solhint": "cd contracts && npx solhint 'contracts/**/*.sol'"
   },
   "pnpm": {
     "overrides": {

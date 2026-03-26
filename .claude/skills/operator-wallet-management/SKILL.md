@@ -436,21 +436,13 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 
 ## 12. Hotspot Mitigation
 
-A **hotspot** is a single shared resource with disproportionate contention that becomes the system bottleneck regardless of how many workers you add.
+| Hotspot | Mitigation | At Scale |
+|---|---|---|
+| **Vault contract** | Batch + async processing | Not shardable (single source of truth) |
+| **Operator wallet** | Nonce queue with Redis INCR (§3) | Multiple operator wallets with round-robin |
+| **Popular tier queue** | Redis sorted set + `ZPOPMIN` | Partition per tier — already isolated |
 
-### CryptoDuels Hotspots
-
-| Hotspot | Why | Mitigation | At Scale |
-|---|---|---|---|
-| **Vault contract** | All deposits/withdrawals funnel through one address | Batch + async processing; group withdrawals in time windows | Not shardable (single source of truth for balances) |
-| **Operator wallet** | Every `createDuel` tx shares one EOA + nonce sequence | Nonce queue with Redis INCR (§3) | Multiple operator wallets with round-robin (`setOperator` per wallet, load-balance by tier) |
-| **Popular tier queue** | One tier (e.g., 5 USDC) gets 80%+ of traffic | Redis sorted set + `ZPOPMIN` (atomic via Lua script) | Partition queues per tier — already isolated by design |
-
-### General Pattern
-
-**Identify** (measure wait time per resource) → **Queue/Batch** (serialize or group) → **Shard** (split if domain allows; Vault cannot) → **Monitor** (`operator.nonce_queue_depth`, `vault.pending_withdrawals`, `tier.queue_wait_ms`).
-
-> **Anti-pattern**: adding more worker instances without addressing the shared resource. Two workers sharing one operator wallet doubles nonce contention — throughput stays flat or degrades.
+**Pattern**: Identify → Queue/Batch → Shard (if domain allows) → Monitor. Anti-pattern: adding workers without fixing the shared resource.
 
 ---
 
@@ -459,30 +451,73 @@ A **hotspot** is a single shared resource with disproportionate contention that 
 | Anti-Pattern | Correct Approach |
 |---|---|
 | Hardcoding `gasPrice` or `gasLimit` | Always `estimateGas()` + clamp to floor |
-| Using `maxPriorityFeePerGas < 20 gwei` | Hard floor 20 gwei — use `defaultPriorityFee` in chain config |
-| Incrementing nonce before `estimateGas` succeeds | Estimate first, increment only on successful send |
+| `maxPriorityFeePerGas < 20 gwei` | Hard floor 20 gwei — use `defaultPriorityFee` in chain config |
+| Incrementing nonce before `estimateGas` | Estimate first, increment only on successful send |
 | Submitting N+1 while N is stuck | Unblock N first via speed-up or cancel |
 | Retrying a reverted transaction | Reverts are logic errors — log, discard, alert |
 | Gas bump < 10% on RBF | Minimum 10% required by EIP-1559 |
-| Not persisting `inFlight` map to Redis | A crash loses all pending tx data — persist on every mutation |
-| Parallel nonce reservation without atomicity | Use Redis INCR — `getTransactionCount` in parallel always produces duplicates |
-| Gas cap too high | Set `MAX_GAS_CAP = 100 gwei` — Ronin is cheap, overpay signals a bug |
-| VRF `msg.value` not reserved before tx | Check vault RON balance > VRF fee before sending `createDuel` |
-| Cancelling without waiting for confirmation | Verify cancel receipt before re-submitting the original operation |
-| Unlimited `approve()` for USDC | Exact approval per operation (Vault does this) |
-| Storing private key in source code or logs | env var minimum; KMS recommended |
-| Using `TransparentProxy` on Ronin | UUPS only — OZ v5 + `hardhat-deploy` |
-| Subscribing to WS events without reconnect | Implement WS reconnect with exponential backoff |
-| Sending createDuel without checking `inDuel` mapping | Worker must verify player not already in duel |
-| Ignoring `onReplaced` callback | Track replacement hashes or you lose visibility on tx fate |
-| No volume cap on createDuel | A matchmaking bug can drain operator RON in minutes — cap tx/hour |
-| Using `watchBlocks` for balance checks | Wastes Ronin WS subscriptions (100/day limit) — use `setInterval` |
-| Pausing matchmaking at WARNING tier | Too aggressive — WARNING still has ~40-200 txs runway. Pause at EMERGENCY |
-| Balance thresholds too low (< 0.1 RON) | By then only ~4 txs left. Use 3-tier: WARNING 5, CRITICAL 1, EMERGENCY 0.1 |
+| Not persisting `inFlight` to Redis | Crash loses pending tx data — persist on every mutation |
+| Parallel nonce without atomicity | Use Redis INCR — `getTransactionCount` in parallel produces duplicates |
+| No volume cap on createDuel | Matchmaking bug can drain operator RON in minutes — cap tx/hour |
+| Storing private key in code or logs | env var minimum; KMS recommended |
+| `watchBlocks` for balance checks | Wastes Ronin WS subscriptions (100/day) — use `setInterval` |
+| Pausing matchmaking at WARNING | Too aggressive — WARNING has ~40-200 txs runway. Pause at EMERGENCY |
 
 ---
 
-## 14. Reference Map
+## 14. Key Compromise Playbook
+
+If the operator private key is leaked or suspected compromised, execute this sequence immediately. Every minute of delay = more duels an attacker can create to drain funds or disrupt the platform.
+
+### Response Steps (in order)
+
+| Step | Action | Who | Time |
+|------|--------|-----|------|
+| 1 | **PAUSE** — call `pause()` on Vault contract | Owner/multisig (NOT operator) | Immediate |
+| 2 | **ROTATE** — deploy new operator EOA, call `setOperator(newAddress)` from owner | Owner/multisig | < 10 min |
+| 3 | **AUDIT** — review all operator transactions in last 24h for anomalies | Dev team | < 1 hour |
+| 4 | **RESUME** — update worker env with new key, redeploy, then `unpause()` | Owner/multisig | After step 3 |
+| 5 | **POST-MORTEM** — determine how the key was leaked, fix root cause | Dev team | < 24 hours |
+
+**Critical**: `pause()` is callable by owner, NOT operator. `withdraw()` and `cancelDuel()` are NOT affected by pause — players can always exit.
+
+**Rotate**: Generate new key (offline/KMS) -> fund new operator with RON -> `vault.setOperator(newAddress)` from owner -> update worker env -> redeploy.
+
+**Audit**: Look for `createDuel` calls with unusual parameters, txs not matching Redis queue entries, unusual gas spending, calls to admin functions (should be zero from operator).
+
+**Post-mortem questions**: Was the key logged accidentally? Was the Railway/CI secret accessed by unauthorized party? Was the key in a git commit (even reverted)? Was a dev machine compromised?
+
+---
+
+## 15. On-Chain Rate Limits
+
+Backend rate limits (volume caps § 10) are the first line of defense, but if the backend itself is compromised, they're useless. On-chain rate limits in the Vault contract are the **last resort** — defense-in-depth that works even when the operator key and backend are both compromised.
+
+### Contract-Level Parameters
+
+| Parameter | Suggested Default | Purpose |
+|-----------|------------------|---------|
+| `maxDuelsPerBlock` | 5 | Max `createDuel` calls per Ronin block (~3s) |
+| `maxTotalEscrowUSDC` | 50,000 USDC (50_000_000_000 raw) | TVL cap — total USDC locked in active duels |
+
+### Implementation Pattern
+
+In `CryptoDuelsVault.sol`: track `_duelsInBlock[block.number]` (mapping) and `totalEscrow` (uint256). In `createDuel`, require both `_duelsInBlock[block.number] < maxDuelsPerBlock` and `totalEscrow + duelEscrow <= maxTotalEscrowUSDC`. In `_resolveDuel`, decrement `totalEscrow`. Both limits configurable via `onlyOwner` setters with events.
+
+### Defense-in-Depth Layers
+
+```
+Layer 1: Backend rate limits (Redis counter, 100 tx/hour)     ← catches bugs
+Layer 2: Operator wallet volume caps (§ 10)                    ← catches runaway loops
+Layer 3: On-chain per-block + TVL limits (this section)        ← catches compromised backend/key
+Layer 4: pause() from owner/multisig                           ← nuclear option
+```
+
+Each layer operates independently. A compromised backend bypasses Layer 1-2 but cannot bypass Layer 3-4. A compromised operator key bypasses Layer 1-3 but cannot bypass Layer 4 (owner-only).
+
+---
+
+## 16. Reference Map
 
 | Skill | When to use |
 |---|---|
