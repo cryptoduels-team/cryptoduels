@@ -1,44 +1,26 @@
-import 'dotenv/config';
-import type { HardhatUserConfig } from 'hardhat/config';
-import '@nomicfoundation/hardhat-toolbox';
-import 'hardhat-deploy';
+import { defineConfig, configVariable } from 'hardhat/config';
 
-const config: HardhatUserConfig = {
-  solidity: {
-    version: '0.8.28',
-    settings: {
-      evmVersion: 'cancun',
-      optimizer: {
-        enabled: true,
-        runs: 200,
-      },
-    },
-  },
+export default defineConfig({
+  solidity: '0.8.28',
   networks: {
     hardhat: {
+      type: 'edr-simulated',
+      chainType: 'generic',
       chainId: 2020,
     },
     saigon: {
-      url: process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc',
+      type: 'http',
+      chainType: 'generic',
+      url: configVariable('SAIGON_RPC_URL'),
       chainId: 202601,
-      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+      accounts: [configVariable('DEPLOYER_PRIVATE_KEY')],
     },
     mainnet: {
-      url: process.env.MAINNET_RPC_URL ?? 'https://api.roninchain.com/rpc',
+      type: 'http',
+      chainType: 'generic',
+      url: configVariable('MAINNET_RPC_URL'),
       chainId: 2020,
-      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+      accounts: [configVariable('DEPLOYER_PRIVATE_KEY')],
     },
   },
-  namedAccounts: {
-    deployer: 0,
-  },
-  paths: {
-    sources: './contracts',
-    tests: './test',
-    cache: './cache',
-    artifacts: './artifacts',
-    deploy: './deploy',
-  },
-};
-
-export default config;
+});
