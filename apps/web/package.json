@@ -16,7 +16,7 @@
     "@gsap/react": "^2.1.2",
     "@next/bundle-analyzer": "^16.2.1",
     "@phosphor-icons/react": "^2.1.0",
-    "@sentry/nextjs": "^10.45.0",
+    "@sentry/nextjs": "^10.46.0",
     "@serwist/next": "^9.5.7",
     "@tanstack/react-query": "^5.95.2",
     "@tanstack/react-query-devtools": "^5.95.2",
@@ -24,7 +24,7 @@
     "@tanstack/react-virtual": "^3.13.23",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
-    "agentation": "^3.0.1",
+    "agentation": "^3.0.2",
     "babel-plugin-react-compiler": "^1.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.0",
@@ -43,7 +43,7 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "tailwindcss": "4.0.7",
+    "tailwindcss": "4.2.2",
     "typescript": "~5.7.0"
   }
 }
