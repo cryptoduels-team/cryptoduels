@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 /**
  * Keeps screen awake during active duels.
  * Auto-releases on background, re-acquires on foreground.
+ * Uses AbortController to prevent stale acquire after cleanup.
  */
 export function useWakeLock(enabled: boolean): void {
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
@@ -12,16 +13,24 @@ export function useWakeLock(enabled: boolean): void {
   useEffect(() => {
     if (!enabled || !('wakeLock' in navigator)) return;
 
+    let aborted = false;
+
     async function acquire() {
       try {
-        wakeLockRef.current = await navigator.wakeLock.request('screen');
+        const sentinel = await navigator.wakeLock.request('screen');
+        if (aborted) {
+          // Cleanup ran while we were awaiting — release immediately
+          sentinel.release();
+          return;
+        }
+        wakeLockRef.current = sentinel;
       } catch {
         // Silently fail — device may not support or page not visible
       }
     }
 
     function handleVisibilityChange() {
-      if (document.visibilityState === 'visible' && enabled) {
+      if (document.visibilityState === 'visible' && !aborted) {
         acquire();
       }
     }
@@ -30,6 +39,7 @@ export function useWakeLock(enabled: boolean): void {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      aborted = true;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       wakeLockRef.current?.release();
       wakeLockRef.current = null;

@@ -2,6 +2,10 @@
  * Format USDC amount from raw bigint (6 decimals) to display string.
  * Shows 2 decimal places by default for clean UI. Use formatUSDCFull
  * for full 6-decimal precision when needed (e.g., fee breakdowns).
+ *
+ * NOTE: Truncates, does NOT round. 1_005_000n → "1.00" not "1.01".
+ * This is intentional — rounding USDC display amounts could show more
+ * than the user actually has. Truncation is conservative and safe.
  */
 export function formatUSDC(amount: bigint, decimals: 2 | 6 = 2): string {
   const negative = amount < 0n;

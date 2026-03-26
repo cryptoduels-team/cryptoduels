@@ -34,7 +34,10 @@ export type ServerMessage =
       readonly correlationId: string;
       readonly payload: { readonly address: `0x${string}` };
     }
-  | { readonly type: 'auth:error'; readonly payload: { readonly reason: string } }
+  | {
+      readonly type: 'auth:error';
+      readonly payload: { readonly code: ErrorCode; readonly reason: string };
+    }
   | {
       readonly type: 'queue:joined';
       readonly correlationId: string;
@@ -60,6 +63,7 @@ export type ServerMessage =
     }
   | {
       readonly type: 'duel:resolving';
+      /** No correlationId — fire-and-forget progress ping. Retry could arrive after duel:resolved, corrupting UI state. */
       readonly payload: {
         /** Decimal string representation of bigint for JSON-safe wire format */
         readonly duelId: string;
