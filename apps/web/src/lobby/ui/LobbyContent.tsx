@@ -1,27 +1,63 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Circle, Clock } from '@phosphor-icons/react/dist/ssr';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Circle, Clock } from '@phosphor-icons/react';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { SearchButton } from '@/lobby/ui/SearchButton';
 import { MOCK_GAMES, MOCK_TIERS, MOCK_STATS } from '@/lobby/data/mock-lobby';
+import type { MockGame, MockTier } from '@/lobby/data/mock-lobby';
 
-export function LobbyContent() {
+function resolveGameParam(param: string | null, games: readonly MockGame[]): number | null {
+  if (param === null) return null;
+  const asNum = Number(param);
+  if (Number.isInteger(asNum) && games.some((g) => g.id === asNum)) return asNum;
+  const byName = games.find(
+    (g) => g.name.toLowerCase().replace(/\s+/g, '-') === param.toLowerCase(),
+  );
+  return byName?.id ?? null;
+}
+
+function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
+  if (param === null) return null;
+  const asNum = Number(param);
+  if (Number.isInteger(asNum) && tiers.some((t) => t.id === asNum)) return asNum;
+  return null;
+}
+
+function LobbyContentSkeleton() {
+  return (
+    <div className="flex w-full flex-col gap-6 px-4 py-[40px] sm:px-8 lg:flex-row lg:gap-12 lg:px-[60px]">
+      <div className="flex w-full shrink-0 flex-col gap-7 lg:w-[760px]">
+        <div className="h-8 w-48 animate-pulse rounded bg-surface-elevated" />
+        <div className="flex flex-col gap-3.5">
+          <div className="h-24 animate-pulse rounded-xl bg-surface-elevated" />
+          <div className="h-24 animate-pulse rounded-xl bg-surface-elevated" />
+          <div className="h-24 animate-pulse rounded-xl bg-surface-elevated" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LobbyContentInner() {
   const router = useRouter();
-  const [selectedGameId, setSelectedGameId] = useState<number | null>(null);
-  const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
+  const searchParams = useSearchParams();
+
+  const [selectedGameId, setSelectedGameId] = useState<number | null>(() =>
+    resolveGameParam(searchParams.get('game'), MOCK_GAMES),
+  );
+  const [selectedTierId, setSelectedTierId] = useState<number | null>(() =>
+    resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
+  );
 
   function handleSelectGame(id: number) {
-    setSelectedGameId((prev) => {
-      // Reset tier selection when game changes
-      if (id !== prev) {
-        setSelectedTierId(null);
-      }
-      return id;
-    });
+    if (id !== selectedGameId) {
+      setSelectedTierId(null);
+    }
+    setSelectedGameId(id);
   }
 
   function handleSearch() {
@@ -77,7 +113,12 @@ export function LobbyContent() {
         />
 
         {/* Online indicators */}
-        <div className="flex items-center justify-center gap-5" aria-label="Estado del lobby">
+        <section
+          className="flex items-center justify-center gap-5"
+          role="status"
+          aria-live="polite"
+          aria-label="Estado del lobby"
+        >
           <div className="flex items-center gap-1.5">
             <Circle size={7} weight="fill" className="text-accent" aria-hidden="true" />
             <span className="font-display text-[12px] font-normal text-text-secondary">
@@ -90,11 +131,19 @@ export function LobbyContent() {
               Espera media: {MOCK_STATS.avgWaitTime}
             </span>
           </div>
-        </div>
+        </section>
 
         {/* CTA */}
         <SearchButton disabled={!canSearch} onClick={handleSearch} />
       </div>
     </div>
+  );
+}
+
+export function LobbyContent() {
+  return (
+    <Suspense fallback={<LobbyContentSkeleton />}>
+      <LobbyContentInner />
+    </Suspense>
   );
 }
