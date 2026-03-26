@@ -37,6 +37,7 @@ metadata:
 > - `references/testing-patterns.md` — load only when writing Hardhat tests
 > - `references/uups-hardhat-deploy.md` — load only when setting up UUPS proxy deployment scripts
 > - `references/vrf-integration.md` — load only when implementing VRF request/callback logic
+> - `references/ronin-l2-migration.md` — load only when working on L2 migration compatibility, gas model changes, or post-migration strategy
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -354,6 +355,56 @@ cd contracts && npx hardhat sourcify --endpoint https://sourcify.roninchain.com/
 | **Chain ID** | 2020 | 202601 |
 | **RPC HTTP** | `https://api.roninchain.com/rpc` | `https://saigon-testnet.roninchain.com/rpc` |
 
+## Ronin L2 Migration (OP Stack)
+
+Ronin is migrating from an Ethereum sidechain to a full Ethereum L2 using **Optimism's OP Stack**. Target: **Q1–Q2 2026** (final hardfork). RON remains the gas token. Data availability via EigenDA.
+
+### New Gas Model: Dual-Fee Structure
+
+Post-migration, every transaction pays **two fees**:
+
+| Component | Description | Impact |
+|-----------|-------------|--------|
+| **L2 execution fee** | Same EVM opcodes, EIP-1559 on L2. Base fee will drop from 20 gwei floor to micro-gwei range. | Execution gets **cheaper** |
+| **L1 data fee** (NEW) | Cost to post tx data to Ethereum via EigenDA. Driven by tx calldata/bytecode size × L1 base fee. | Adds **variable cost** based on L1 congestion |
+
+The L1 data fee can be **90–99% of total cost** during L1 congestion. Post-migration, **optimize calldata size over opcode gas**.
+
+**On-chain estimation** available via OP Stack predeploy `GasPriceOracle` at `0x420000000000000000000000000000000000000F`.
+
+### VRF Impact
+
+Ronin VRF is native (not an OP Stack predeploy) — Sky Mavis must explicitly migrate it.
+
+| Risk | Detail | Mitigation |
+|------|--------|------------|
+| Coordinator address change | Hardfork may redeploy at new address | Make VRF coordinator address configurable via admin setter |
+| `callbackGasLimit` recalibration | L2 gas pricing changes; 500k may be too high/low | Make configurable; monitor post-migration |
+| `gasPriceToFulfill` invalid | Current `basefee * 2 + 20 gwei` assumes 20 gwei floor | Recalculate with new sub-gwei L2 base fee |
+| `msg.value` for VRF fee | Fee formula may change with new gas model | Monitor Ronin docs for updated VRF pricing |
+| `block.number` semantics | 100–200ms blocks vs current 3s; block numbers ≠ L1 blocks | Audit any block-number-dependent timing logic (e.g., `CancelTooEarly`) |
+
+### Contract Compatibility
+
+**Safe (EVM-equivalent):** All Solidity opcodes, OZ contracts, UUPS proxy, `hardhat-deploy`, USDC (ERC-20), custom errors/events, `TSTORE`/`TLOAD`.
+
+**Needs verification post-migration:**
+- VRF Coordinator address
+- Chain ID (may change from 2020) — affects EIP-712 `DOMAIN_SEPARATOR`
+- `block.basefee` returns L2-only base fee (not L1 component)
+- Gas price floor (20 gwei) — likely removed
+- RPC endpoints — will change
+- Sourcify verification endpoint
+
+### Deploy Strategy
+
+1. **Now**: Deploy on current chain. Make VRF params configurable (not hardcoded). Use UUPS proxy for post-migration upgrades. Document storage layout.
+2. **Pre-hardfork**: Test on Ronin L2 testnet when available. Verify VRF, USDC, proxy upgrades work.
+3. **Hardfork window**: `pause()` system. Verify contracts accessible at same addresses. Test VRF callback. Verify USDC. `unpause()`.
+4. **Post-migration**: Update VRF gas params. UUPS upgrade if logic changes needed. Re-verify Sourcify. Monitor gas costs and adjust tier economics if L1 data fee impacts margins.
+
+> **Deep dive**: See [references/ronin-l2-migration.md](references/ronin-l2-migration.md)
+
 ## Reference Map
 
 | File | When to read |
@@ -362,6 +413,7 @@ cd contracts && npx hardhat sourcify --endpoint https://sourcify.roninchain.com/
 | [references/vrf-integration.md](references/vrf-integration.md) | Implementing VRF request/callback, estimating VRF costs, debugging VRF |
 | [references/gas-optimization.md](references/gas-optimization.md) | Optimizing storage layout, reducing gas in hot paths |
 | [references/testing-patterns.md](references/testing-patterns.md) | Writing tests, mocking VRF, test structure, fixtures |
+| [references/ronin-l2-migration.md](references/ronin-l2-migration.md) | L2 migration compatibility, gas model changes, VRF post-migration, deploy strategy |
 
 ## Project Docs (source of truth)
 

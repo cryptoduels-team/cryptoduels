@@ -148,125 +148,48 @@ await expect(page.getByLabel('Email')).toHaveValue('user@example.com');
 
 ## Page Object Model
 
-Encapsulate page logic into classes with typed locators. Each page object owns its locators and exposes user-facing actions.
+Encapsulate page logic into classes. Each page object owns its locators and exposes user-facing actions.
 
 ```typescript
-// tests/e2e/pages/LoginPage.ts
-import { expect, type Locator, type Page } from '@playwright/test';
+// tests/e2e/pages/WalletPage.ts — CryptoDuels example
+export class WalletPage {
+  constructor(readonly page: Page) {}
 
-export class LoginPage {
-  readonly page: Page;
-  readonly emailInput: Locator;
-  readonly passwordInput: Locator;
-  readonly submitButton: Locator;
+  readonly connectButton = this.page.getByRole('button', { name: /conectar wallet/i });
+  readonly balanceDisplay = this.page.getByTestId('usdc-balance');
+  readonly depositInput = this.page.getByLabel(/cantidad/i);
+  readonly depositButton = this.page.getByRole('button', { name: /depositar/i });
 
-  constructor(page: Page) {
-    this.page = page;
-    this.emailInput = page.getByLabel('Email');
-    this.passwordInput = page.getByLabel('Contraseña');
-    this.submitButton = page.getByRole('button', { name: 'Iniciar Sesión' });
+  async connectWallet() {
+    await this.connectButton.click();
+    await expect(this.page.getByTestId('wallet-connected')).toBeVisible({ timeout: 10_000 });
   }
-
-  async goto(): Promise<void> {
-    await this.page.goto('/login');
+  async deposit(amount: string) {
+    await this.depositInput.fill(amount);
+    await this.depositButton.click();
+    await expect(this.page.getByText(/depósito confirmado/i)).toBeVisible({ timeout: 30_000 });
   }
-
-  async login(email: string, password: string): Promise<void> {
-    await this.emailInput.fill(email);
-    await this.passwordInput.fill(password);
-    await this.submitButton.click();
+  async expectBalance(expected: string) {
+    await expect(this.balanceDisplay).toHaveText(expected, { timeout: 15_000 });
   }
 }
-
-// tests/e2e/pages/ClientesPage.ts
-import { expect, type Locator, type Page } from '@playwright/test';
-
-export class ClientesPage {
-  readonly page: Page;
-  readonly newClientButton: Locator;
-  readonly dialog: Locator;
-
-  constructor(page: Page) {
-    this.page = page;
-    this.newClientButton = page.getByRole('button', { name: 'Nuevo Cliente' });
-    this.dialog = page.getByRole('dialog');
-  }
-
-  async goto(): Promise<void> {
-    await this.page.goto('/clientes');
-  }
-
-  async openNewClientDialog(): Promise<void> {
-    await this.newClientButton.click();
-    await expect(this.dialog).toBeVisible();
-  }
-
-  async createClient(name: string, dni: string): Promise<void> {
-    await this.page.locator('input[name="nombre"]').fill(name);
-    await this.page.locator('input[name="dniCif"]').fill(dni);
-    await this.page.getByRole('button', { name: 'Crear Cliente' }).click();
-    await expect(this.dialog).toBeHidden();
-  }
-
-  async expectClientVisible(name: string): Promise<void> {
-    await expect(this.page.getByText(name)).toBeVisible();
-  }
-}
-```
-
-### Using Page Objects in Tests
-
-```typescript
-import { test, expect } from '@playwright/test';
-import { LoginPage } from './pages/LoginPage';
-import { ClientesPage } from './pages/ClientesPage';
-
-test('should create a new client', async ({ page }) => {
-  const loginPage = new LoginPage(page);
-  await loginPage.goto();
-  await loginPage.login('admin@cryptoduels.com', 'admin123');
-  await expect(page).toHaveURL(/dashboard/);
-
-  const clientesPage = new ClientesPage(page);
-  await clientesPage.goto();
-  await clientesPage.openNewClientDialog();
-
-  const name = `Cliente E2E ${Date.now()}`;
-  await clientesPage.createClient(name, 'B12345678');
-  await clientesPage.expectClientVisible(name);
-});
 ```
 
 ## Fixtures
 
-Fixtures provide reusable setup/teardown logic and typed test context. Extend the base `test` object to share common setup across tests.
+Extend `test` to share setup/teardown. See `twoPlayers` fixture in the Duel Lifecycle section below.
 
 ```typescript
-// tests/e2e/fixtures.ts
-import { test as base, type Page } from '@playwright/test';
-import { LoginPage } from './pages/LoginPage';
-
+// tests/e2e/fixtures.ts — basic authenticated fixture
 export const test = base.extend<{ authenticatedPage: Page }>({
   authenticatedPage: async ({ page }, use) => {
-    const loginPage = new LoginPage(page);
-    await loginPage.goto();
-    await loginPage.login(
-      process.env.E2E_ADMIN_EMAIL || 'admin@cryptoduels.com',
-      process.env.E2E_ADMIN_PASSWORD || 'admin123',
-    );
+    await page.goto('/');
+    const wallet = new WalletPage(page);
+    await wallet.connectWallet();
     await use(page);
-    // Teardown runs after the test (optional cleanup)
   },
 });
 export { expect } from '@playwright/test';
-
-// Usage - tests start already authenticated
-import { test, expect } from './fixtures';
-
-test('dashboard shows recent contracts', async ({ authenticatedPage: page }) => {
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  await expect(page.getByText('Contratos Recientes')).toBeVisible();
-});
 ```
 
 ## Waiting Strategies
@@ -295,78 +218,32 @@ await page.goto('/estudios');
 await page.waitForLoadState('networkidle');
 ```
 
-## Network Mocking
+## Network Mocking, Visual Regression, and Accessibility
 
 ```typescript
-// Mock API error responses
-test('shows error when API fails', async ({ page }) => {
-  await page.route('**/api/clientes', (route) => {
-    route.fulfill({
-      status: 500,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: false,
-        error: { code: 'INTERNAL_ERROR', message: 'Error del servidor' },
-      }),
-    });
-  });
+// Mock API error — use page.route() (v1.54+: regex for query params)
+await page.route(/\/api\/duels/, (route) =>
+  route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Server error"}' }),
+);
 
-  await page.goto('/clientes');
-  await expect(page.getByText('Error del servidor')).toBeVisible();
+// Mock slow network for loading states
+await page.route(/\/api\//, async (route) => {
+  await new Promise((r) => setTimeout(r, 2000));
+  await route.continue();
 });
 
-// Mock slow network to test loading states
-test('shows loading state', async ({ page }) => {
-  await page.route('**/api/contratos', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    await route.continue();
-  });
+// Visual regression
+await expect(page).toHaveScreenshot('dashboard.png', { fullPage: true, maxDiffPixels: 100 });
 
-  await page.goto('/contratos');
-  await expect(page.getByText('Cargando')).toBeVisible();
-});
-```
-
-## Visual Regression and Accessibility
-
-```typescript
-// Visual regression with built-in screenshot comparison
-test('dashboard matches snapshot', async ({ page }) => {
-  await page.goto('/dashboard');
-  await page.waitForLoadState('networkidle');
-  await expect(page).toHaveScreenshot('dashboard.png', { fullPage: true, maxDiffPixels: 100 });
-});
-
-// Accessibility testing with @axe-core/playwright
+// Accessibility — axe-core (page.accessibility removed in v1.57)
 import AxeBuilder from '@axe-core/playwright';
-
-test('page has no accessibility violations', async ({ page }) => {
-  await page.goto('/clientes');
-  const results = await new AxeBuilder({ page }).analyze();
-  expect(results.violations).toEqual([]);
-});
+const results = await new AxeBuilder({ page }).analyze();
+expect(results.violations).toEqual([]);
 ```
 
 ## Test Organization with test.step
 
-Use `test.step` to organize complex multi-step flows and get better HTML report output.
-
-```typescript
-test('complete contract creation flow', async ({ page }) => {
-  await test.step('Login as admin', async () => {
-    const loginPage = new LoginPage(page);
-    await loginPage.goto();
-    await loginPage.login('admin@cryptoduels.com', 'admin123');
-  });
-
-  await test.step('Create client', async () => {
-    await page.goto('/clientes');
-    await page.getByRole('button', { name: 'Nuevo Cliente' }).click();
-    await page.locator('input[name="nombre"]').fill('E2E Corp');
-    await page.getByRole('button', { name: 'Crear Cliente' }).click();
-  });
-});
-```
+Use `test.step` for complex multi-step flows — better HTML report output and failure localization. See full duel lifecycle test below for real-world usage.
 
 ## Debugging
 
@@ -402,90 +279,186 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 
 ## Changelog por Version (v1.49–v1.58)
 
-### v1.49–v1.51 (Nov 2024–Mar 2025) — Aria Snapshots + Flaky Detection + AI Prompts
-
-- **`toMatchAriaSnapshot()`** (v1.49) — valida estructura de accesibilidad como YAML. Usar con `--update-snapshots` para regenerar.
-- **Nuevo Chromium headless** (v1.49) — channel `'chromium'` usa el headless real Chrome. Puede requerir actualizar snapshots.
-- **`expect(locator).toContainClass()`** (v1.50) — assert de class names individuales sin match exacto.
-- **`testConfig.failOnFlakyTests`** (v1.50) — falla el run si detecta flakiness. Util en CI/CD.
-- **Aria Snapshots `/children` y `/url`** (v1.50) — matching estricto de hijos y validacion de URLs.
-- **AI prompt en tests fallidos** (v1.51) — reporte HTML adjunta prompt con contexto para Copilot/Claude. Boton "Copy prompt".
-- `locator.filter({ visible: true })` (v1.51) — filtrar por visibilidad.
-- Eliminados (v1.50): `_react`/`_vue` selectors, opcion `devtools` de `browserType.launch()`, macOS 13 WebKit.
-
-### v1.52–v1.53 (Abr–Jun 2025) — Workers por Proyecto + Locators Describibles
-
-- **`testProject.workers`** — numero de workers por proyecto individual (el limite global `testConfig.workers` sigue aplicando).
-- `testResult.annotations` — annotations por retry.
-- **`locator.describe('descripcion')`** — descripcion legible para mejores mensajes de error en fallos.
-- **`locator.description`** — property que retorna la descripcion.
-- **Integracion GitHub Copilot** — al fallar un test en VS Code, icono ✨ genera fix contextual.
+| Version | Fecha | Highlights |
+|---------|-------|------------|
+| v1.49 | Nov 2024 | `toMatchAriaSnapshot()`, nuevo Chromium headless |
+| v1.50 | Ene 2025 | `toContainClass()`, `failOnFlakyTests`, eliminados `_react`/`_vue` selectors |
+| v1.51 | Mar 2025 | AI prompt en tests fallidos, `locator.filter({ visible })` |
+| v1.52–53 | Abr–Jun 2025 | `testProject.workers`, `locator.describe()`, GitHub Copilot integration |
+| v1.54 | Jul 2025 | Aria snapshot refs. **Breaking**: `page.route()` glob no soporta `?`/`[]` — usar regex |
+| v1.55 | Ago 2025 | Codegen genera `toBeVisible()`, `testStepInfo.titlePath` |
+| v1.56 | Nov 2025 | `page.consoleMessages()`, `page.pageErrors()`, `page.requests()` |
+| v1.57 | Dic 2025 | Chrome for Testing builds, `webServer.wait` regex. **`page.accessibility` ELIMINADO** — usar axe |
+| v1.58 | Ene 2026 | `playwright-cli` mode (token-efficient), Playwright Agents (planner/generator/healer) |
 
 ```typescript
-const submitBtn = page.getByRole('button', { name: 'Crear Duelo' }).describe('submit duel button');
-```
-
-### v1.54 (Jul 2025) — Aria Snapshot Refs + Breaking Changes en `route()`
-
-- **`locator.ariaSnapshot({ ref: true })`** — genera referencias por elemento reutilizables para localizacion posterior.
-- **Breaking**: Patrones glob en `page.route()` ya no soportan `?` y `[]`. Usar regex en su lugar.
-- **Breaking**: `route.continue()` ya no permite override del header `Cookie`. Usar `browserContext.addCookies()`.
-- macOS 13 deprecated para WebKit.
-
-```typescript
-// ANTES (roto en v1.54+)
-await page.route('**/api/duels?id=*', handler);
-// AHORA — usar regex
+// v1.54+ — page.route() glob breaking change
+// ANTES (roto): await page.route('**/api/duels?id=*', handler);
 await page.route(/\/api\/duels\?id=/, handler);
-```
 
-### v1.55 (Ago 2025) — Codegen Assertions + `titlePath`
+// v1.56+ — console/error snapshots
+const errors = page.pageErrors();
+const consoleErrors = page.consoleMessages().filter(m => m.type() === 'error');
 
-- **Codegen genera `toBeVisible()`** automaticamente para interacciones comunes (habilitar en Codegen settings).
-- **`testStepInfo.titlePath`** — path completo desde archivo de test incluye test y step names.
-- Dropped: Chromium manifest v2. Agregado: Debian 13 "Trixie".
-
-### v1.56 (Nov 2025) — Page Console/Error/Request Snapshots
-
-- **`page.consoleMessages()`** y **`page.pageErrors()`** — recuperar mensajes de consola y errores recientes.
-- **`page.requests()`** — recuperar network requests recientes.
-- **`--test-list` / `--test-list-invert`** flags — especificar tests manualmente desde un archivo.
-- Aria snapshots ahora incluyen placeholder text de inputs en la comparacion.
-- HTML reporter y UI Mode: merge de archivos colapsando bloques en lista unificada.
-- `browserContext.on('backgroundpage')` deprecated.
-
-```typescript
-// Debug de errores y consola en tests
-test('no console errors on duel page', async ({ page }) => {
-  await page.goto('/duelos');
-  const errors = page.pageErrors();
-  const consoleErrors = page.consoleMessages().filter(m => m.type() === 'error');
-  expect(errors).toHaveLength(0);
-  expect(consoleErrors).toHaveLength(0);
-});
-```
-
-### v1.57 (Dic 2025) — Chrome for Testing + `page.accessibility` Removed
-
-- **Chrome for Testing** — Playwright cambia de Chromium a Chrome for Testing builds (headed: `chrome`, headless: `chrome-headless-shell`). Arm64 Linux sigue con Chromium. Los tests no deberan romperse.
-- **`testConfig.webServer.wait`** — regex para esperar hasta que el log del webserver coincida antes de ejecutar tests.
-- **`worker.on('console')`** — evento para mensajes de consola dentro de web workers.
-- **`page.accessibility` ELIMINADO** — estaba deprecated 3 anos. Usar `@axe-core/playwright` para accesibilidad.
-
-```typescript
-// ANTES (eliminado en v1.57)
-const snapshot = await page.accessibility.snapshot();
-// AHORA — usar axe
+// v1.57+ — accessibility (page.accessibility removed)
 import AxeBuilder from '@axe-core/playwright';
 const results = await new AxeBuilder({ page }).analyze();
 ```
 
-### v1.58 (Ene 2026) — HTML Report + Token-Efficient CLI
+## Full Duel Lifecycle E2E Test
 
-- `browserType.connectOverCDP()` acepta opcion `isLocal` para optimizar conexiones locales.
-- **HTML Report**: Tab Timeline en Speedboard para merged reports, theme `'system'` (sigue dark/light del OS), `Cmd/Ctrl+F` en code editors, panel Network con JSON auto-formateado.
-- **`playwright-cli` mode** — optimizado para coding agents, reduce tokens al no forzar snapshots.
-- **Playwright Agents (LLM-driven)**: `planner` (genera plan en Markdown), `generator` (genera `.spec.ts`), `healer` (repara tests fallidos automaticamente).
+> Detailed code, page objects, and troubleshooting: `references/duel-lifecycle-e2e.md`
+
+### Test Scenario
+
+Two browser contexts (Player A + Player B), each with a connected wallet, execute the full duel lifecycle: **deposit USDC -> join queue -> matchmaking -> VRF resolution -> result animation -> balance verification**. This is the single most critical E2E test for CryptoDuels — if this flow breaks, users cannot play.
+
+### `twoPlayers` Fixture
+
+```typescript
+// tests/e2e/fixtures/two-players.ts
+import { test as base, type BrowserContext, type Page } from '@playwright/test';
+import { WalletPage } from '../pages/WalletPage';
+import { interceptWebSocket } from '../helpers/ws-interceptor';
+
+type TwoPlayersFixture = {
+  playerA: { context: BrowserContext; page: Page; wallet: WalletPage };
+  playerB: { context: BrowserContext; page: Page; wallet: WalletPage };
+};
+
+export const test = base.extend<TwoPlayersFixture>({
+  playerA: async ({ browser }, use) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await interceptWebSocket(page); // BEFORE page.goto
+    await page.goto('/');
+    const wallet = new WalletPage(page);
+    await wallet.connectWallet();
+    await use({ context, page, wallet });
+    await context.close();
+  },
+  playerB: async ({ browser }, use) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await interceptWebSocket(page);
+    await page.goto('/');
+    const wallet = new WalletPage(page);
+    await wallet.connectWallet();
+    await use({ context, page, wallet });
+    await context.close();
+  },
+});
+export { expect } from '@playwright/test';
+```
+
+### The Test (condensed — full version in `references/duel-lifecycle-e2e.md`)
+
+```typescript
+// tests/e2e/duel-lifecycle.spec.ts
+import { test, expect } from './fixtures/two-players';
+import { DuelPage } from './pages/DuelPage';
+import { assertDuelWSProtocol } from './helpers/ws-interceptor';
+
+test('full duel lifecycle: deposit -> queue -> match -> VRF -> result -> balance',
+  async ({ playerA, playerB }) => {
+    // 1. Both deposit USDC
+    await test.step('Deposit USDC', async () => {
+      await Promise.all([playerA.wallet.deposit('10.00'), playerB.wallet.deposit('10.00')]);
+      await Promise.all([playerA.wallet.expectBalance('10.00'), playerB.wallet.expectBalance('10.00')]);
+    });
+
+    const duelA = new DuelPage(playerA.page);
+    const duelB = new DuelPage(playerB.page);
+
+    // 2. Select same game + tier, join queue
+    await test.step('Join queue and match', async () => {
+      for (const d of [duelA, duelB]) { await d.selectGame('Cara o cruz'); await d.selectTier('1 USDC'); }
+      await Promise.all([duelA.joinQueue(), duelB.joinQueue()]);
+      await Promise.all([duelA.waitForMatch(), duelB.waitForMatch()]);
+    });
+
+    // 3. VRF resolution + result animation
+    await test.step('VRF resolution and result', async () => {
+      await Promise.all([duelA.waitForResult(), duelB.waitForResult()]);
+      const results = await Promise.all([duelA.getResult(), duelB.getResult()]);
+      expect(results).toContainEqual(expect.stringMatching(/ganaste/i));
+      expect(results).toContainEqual(expect.stringMatching(/perdiste/i));
+    });
+
+    // 4. Balance verification (winner ~+0.96, loser -1, total = 20 - 0.04 fee)
+    await test.step('Balance verification', async () => {
+      const [balA, balB] = await Promise.all([playerA.wallet.getBalance(), playerB.wallet.getBalance()]);
+      expect(parseFloat(balA) + parseFloat(balB)).toBeCloseTo(20 - 0.04, 2);
+    });
+
+    // 5. WS protocol correctness
+    await test.step('WebSocket protocol', async () => {
+      const msgs = await playerA.page.evaluate(() => (window as any).__wsMessages);
+      await assertDuelWSProtocol(msgs);
+    });
+  },
+);
+```
+
+### VRF Mock Strategy for Test Environments
+
+Real Ronin VRF has unpredictable timing (3-12s). For E2E, deploy a **MockVRFCoordinator** that:
+
+1. Accepts `requestRandomSeed()` with same interface as Ronin VRF
+2. Immediately calls `_fulfillRandomSeed(reqId, deterministicSeed)` on the consumer — no block delay
+3. Uses `keccak256(reqId, configuredSeed)` for deterministic but varied results
+4. Exposes `setSeed(uint256)` to control outcomes per test scenario
+
+```solidity
+// Key function — immediate callback, no waiting
+function requestRandomSeed(address callbackContract, uint256) external payable returns (bytes32) {
+    bytes32 reqId = keccak256(abi.encodePacked(block.number, msg.sender, deterministicSeed));
+    uint256 seed = uint256(keccak256(abi.encodePacked(reqId, deterministicSeed)));
+    IVRFConsumer(callbackContract)._fulfillRandomSeed(reqId, seed);
+    return reqId;
+}
+```
+
+Deploy with: `E2E_VRF_MOCK=true npx hardhat deploy --network saigon --tags mock-vrf`
+
+### WebSocket Test Helpers
+
+Inject a WS interceptor **before** `page.goto()` via `page.addInitScript()`. It hooks the native `WebSocket` constructor to capture all sent/received messages with timestamps. Then assert the expected protocol sequence:
+
+```
+sent: join_queue -> received: matched -> received: vrf_result -> received: duel_resolved
+```
+
+See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `assertDuelWSProtocol()` implementations.
+
+### Assertions at Each Phase
+
+| Phase | Assertion | Timeout |
+|-------|-----------|---------|
+| Wallet connect | `wallet-connected` testId visible | 10s |
+| Deposit | Toast "depósito confirmado" visible, balance updated | 30s (on-chain tx) |
+| Join queue | Matchmaking spinner visible | 2s |
+| Matchmaking | "Oponente encontrado" text visible | 15s |
+| VRF result | Result animation visible, result text appears | 20s (testnet VRF) |
+| Balance | Winner ~+0.96 USDC, loser -1 USDC | 15s |
+| WS protocol | 4 messages in chronological order | Instant (post-hoc) |
+
+### Timeout Strategy
+
+- **Never use `waitForTimeout()`** — always web-first assertions with explicit timeout param
+- VRF on testnet: **20s**. With MockVRF: **5s**. Configure via `E2E_CONFIG.VRF_TIMEOUT`
+- On-chain tx confirmation: **30s** (Ronin ~3s blocks, but can vary)
+- Use `test.slow()` for the lifecycle test in CI — it legitimately takes 30-60s
+
+### Anti-patterns
+
+| Anti-pattern | Why it fails | Correct approach |
+|--------------|-------------|-----------------|
+| Testing steps in isolation | Misses state transitions between phases | Full lifecycle in one `test()` with `test.step()` |
+| Single browser context for both players | Same wallet = same player | Separate `browser.newContext()` per player |
+| `waitForTimeout(6000)` for VRF | Flaky — VRF timing varies | `expect(resultAnimation).toBeVisible({ timeout: 20_000 })` |
+| Asserting exact balance amounts | Fee calculation may change | `toBeCloseTo()` with tolerance, or check relative change |
+| Intercepting WS after page load | Misses the initial connection messages | `interceptWebSocket(page)` BEFORE `page.goto()` |
 
 ## Common Pitfalls
 

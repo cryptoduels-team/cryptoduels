@@ -13,7 +13,7 @@ auto_invoke:
   - "modificar GameResolver.sol"
   - "crear plugin de juego"
   - "extender tipos de duelo"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
     - "**/GameResolver.sol"
@@ -33,6 +33,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/rps-example.md` — load only when implementing a Rock-Paper-Scissors style game or need a concrete new-game implementation reference
+> - `references/animation-a11y-patterns.md` — load only when implementing game animation error handling, Page Visibility API, screen reader announcements, or color-blind safe feedback
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -442,6 +443,7 @@ Use this as a copy-paste starting point when adding any new game.
 | Reference | Content | Read When |
 |-----------|---------|-----------|
 | [references/rps-example.md](references/rps-example.md) | RPS complete template | Adding any new game |
+| [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md) | Error boundary, Page Visibility, screen reader, color-blind patterns | Implementing animation or accessibility |
 | `solidity-ronin` skill | GameResolver arch, VRF callback | Writing the contract |
 | `solidity-testing` skill §Fuzz Tests | Fuzz test patterns | Writing tests |
 | `frontend-web3` skill §8 | GamePlugin interface, interpretResult | Creating frontend plugin |
@@ -452,44 +454,37 @@ Use this as a copy-paste starting point when adding any new game.
 
 ---
 
-### Animation Error Handling
+## Animation Robustness Checklist
 
-The `Animation` component MUST be wrapped in an error boundary. If it throws during the result phase (Framer Motion internal error, undefined prop, etc.), the player must still see their result.
+Every game animation MUST satisfy all items. Violations cause frozen UIs, broken mobile experiences, or invisible results in background tabs. Code patterns: [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md).
 
-**Required pattern in DuelContent:**
-```tsx
-<ErrorBoundary fallback={<TextOnlyResult result={result} />}>
-  <GameAnimation result={result} onComplete={handleComplete} />
-</ErrorBoundary>
-```
-
-**TextOnlyResult** shows: game icon + "You won/lost" + prize amount. No animation, no 3D. Always works.
-
-**Anti-pattern:** Letting the animation crash bubble to the route-level error boundary — this loses the entire duel context and forces a full page reload.
+- [ ] **Error boundary**: Wrap `Animation` in `ErrorBoundary` with `TextOnlyResult` fallback (game icon + "Resultado: [Ganador] gano [amount] USDC"). NEVER let animation crash bubble to route-level error boundary — it loses duel context
+- [ ] **`onError` prop**: Every `Animation` accepts `onError?: (error: Error) => void` for non-throwing failures (canvas, WebGL). Parent switches to `TextOnlyResult` on call
+- [ ] **Page Visibility API**: Listen to `visibilitychange`. Pause animation when `document.hidden`. If >80% complete when hidden, skip to final state on resume. If hidden during VRF wait, skip suspense entirely. NEVER use `setTimeout`/`setInterval` for game animation timing (throttled in background tabs)
+- [ ] **Mobile scroll prevention**: `overscroll-behavior: contain` + `touchAction: none` on `data-game-animation` container during animation. Remove `touchAction: none` after completion
 
 ---
 
-### Accessibility Checklist (per game)
+## Accessibility Checklist
 
-Every game plugin MUST implement:
+Every game plugin MUST implement ALL items (WCAG 2.1 AA). Code patterns: [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md).
 
-1. **Result announcement**: `aria-live="assertive"` region that announces the outcome in plain text:
-   - "Coin Flip: Heads. You won 9.60 USDC"
-   - "Dice Roll: You rolled 5, opponent rolled 3. You won 19.30 USDC"
-2. **Game icon**: `aria-label` on the game icon (e.g., `aria-label="Coin Flip"`)
-3. **Focus management**: after animation completes, programmatically move focus to the result container
-4. **Color-blind safe**: winner/loser feedback MUST NOT rely on color alone. Add icon (checkmark/X) + text label ("Won"/"Lost") alongside the green/red visual
-5. **Keyboard navigation**: game selector tiles must work with arrow keys (`role="radiogroup"` + `role="radio"`)
+- [ ] **Screen reader announcement**: `aria-live="assertive"` region (with `role="status"`, `className="sr-only"`) present in DOM BEFORE result arrives. Announces: `"{gameName}: {resultDisplay}. Ganaste {amount} USDC"` or `"Perdiste"`. Use `assertive` not `polite` — results are time-critical. Text in Spanish matching registry names
+- [ ] **Color-blind safe feedback**: Triple redundancy — icon + text + color. Winners: `Check` icon (Phosphor) + "Ganaste" + green. Losers: `X` icon + "Perdiste" + red. Color is SUPPLEMENTARY, never sole indicator. Min contrast 4.5:1
+- [ ] **`prefers-reduced-motion`**: Check `document.documentElement.dataset.reduceMotion === 'true'` (CryptoDuels explicit opt-out, NOT `prefers-reduced-motion` media query — Windows false positives, see §6 rule 2). Skip all animation, show result with max 200ms opacity fade-in, fire `onComplete()` immediately
+- [ ] **Focus management**: After result renders, focus "Jugar de nuevo" button (or "Volver al lobby", or result container with `tabIndex={-1}` as fallback). Focus MUST move after render, not during animation. Visible focus ring required
+- [ ] **Game icon**: `aria-label={gameName}` + `role="img"` on game icons
+- [ ] **Keyboard navigation**: Game selector tiles use `role="radiogroup"` + `role="radio"` + `aria-checked` + arrow keys. Enter/Space selects
 
 ---
 
 ### Fairness Disclosure UX
 
-After result display, show a "Verify on-chain" section:
+After result display, show a "Verificar en cadena" section:
 
 1. **VRF Transaction Hash**: link to `https://app.roninchain.com/tx/{vrfTxHash}`
 2. **Raw Seed**: display the `randomSeed` from the `DuelResolved` event
-3. **Algorithm**: show the formula used (e.g., "seed % 2 → Heads/Tails")
-4. **Independent Verification**: text explaining "Anyone can verify this result by reading the DuelResolved event on-chain and applying the game formula to the seed"
+3. **Algorithm**: show the formula used (e.g., "seed % 2 → Cara/Cruz")
+4. **Independent Verification**: text explaining "Cualquiera puede verificar este resultado leyendo el evento DuelResolved on-chain y aplicando la fórmula del juego al seed"
 
 This is a trust differentiator — CryptoDuels is provably fair, and the UI should make that visible.

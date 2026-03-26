@@ -79,7 +79,7 @@ const wss = new WebSocketServer({
 
 **ws 8.19.0**: nuevo `closeTimeout` en cliente (ms espera cierre graceful, default 30000). Node.js 22 LTS tiene `WebSocket` global nativo pero solo como cliente — para servidor seguir usando `ws`.
 
-**Required deps**: `ws@^8.19.0`, `siwe`, `zod`
+**Required deps**: `ws@^8.19.0`, `viem`, `zod`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---
@@ -422,6 +422,32 @@ Steps:
 2. IP connection limit — max 3 per IP, respond 429
 3. Track IP count, decrement on close
 4. `wss.handleUpgrade` → `wss.emit("connection")`
+
+---
+
+## Compression Security
+
+`perMessageDeflate: false` is **mandatory** on the `WebSocketServer` for all authenticated connections.
+
+**Why**: The [CRIME attack](https://en.wikipedia.org/wiki/CRIME) exploits TLS-level or WebSocket-level compression to leak secrets (session tokens, SIWE nonces, addresses) via side-channel. When an attacker can inject data into the same compressed stream that contains secrets, they can observe compressed size changes to guess secret bytes one at a time. This applies to `perMessageDeflate` (RFC 7692) because it compresses each message frame — if a message contains both attacker-controlled input and a secret, compression ratio leaks information.
+
+**Rule**: NEVER enable `perMessageDeflate` in production for authenticated connections. The only acceptable exception is a public broadcast channel that carries zero secrets (e.g., a public price ticker with no session data).
+
+**Server config** (already in Server Setup above, repeated for emphasis):
+
+```typescript
+const wss = new WebSocketServer({
+  noServer: true,
+  maxPayload: 4 * 1024,
+  clientTracking: false,
+  perMessageDeflate: false, // REQUIRED — prevents CRIME compression attack
+});
+```
+
+**Additional context**:
+- CryptoDuels messages are ~200 bytes — compression saves almost nothing but adds CPU overhead and zlib memory (~300KB per connection)
+- Even if messages were large, the security risk outweighs bandwidth savings for authenticated channels
+- If you ever add a separate public broadcast `WebSocketServer` (e.g., live duel feed), `perMessageDeflate: true` is acceptable there only if NO secrets appear in the messages
 
 ---
 

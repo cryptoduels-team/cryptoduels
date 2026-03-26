@@ -1,7 +1,6 @@
 ---
 name: monitoring-observability
-description: Monitoring y observabilidad para Next.js en produccion con Sentry, Vercel Analytics, Speed Insights, y alertas. Use when setting up error tracking, performance monitoring, Core Web Vitals, alerting, production dashboards, or log aggregation. Triggers on Sentry, error-tracking, monitoring, observability, Core-Web-Vitals, alerting, performance-dashboard, tracing, Speed-Insights, production-health.
-verified: 2026-03-18
+description: Monitoring y observabilidad para Next.js en produccion con Sentry, Vercel Analytics, Speed Insights, alertas, accounting invariant monitoring, y game analytics. Use when setting up error tracking, performance monitoring, Core Web Vitals, alerting, production dashboards, log aggregation, fund safety checks, or game event analytics. Triggers on Sentry, error-tracking, monitoring, observability, Core-Web-Vitals, alerting, performance-dashboard, tracing, Speed-Insights, production-health, invariant, accounting, game-analytics, win-rate, sybil, anomaly-detection.
 trigger: "cuando configures monitoring, observabilidad, alertas, o dashboards de produccion"
 scope: shared
 auto_invoke:
@@ -281,12 +280,196 @@ export async function GET() {
 > Ver `references/alerting-strategy.md` para la estrategia completa (P0-P3, canales, anti-fatigue).
 > Ver skill `sentry` para anti-patrones y checklist de produccion.
 
+## Accounting Invariant Monitoring
+
+The critical fund-safety invariant for CryptoDuels Vault:
+
+```
+sum(balances[all_players]) + sum(activeEscrows[all_duels]) == USDC.balanceOf(vaultAddress)
+```
+
+If this breaks, funds are either lost, stuck, or being drained. This is the **single most important health check** in the system.
+
+### Why It Can Break
+
+| Cause | Example |
+|-------|---------|
+| Bug in duel resolution | Winner credited but escrow not released |
+| Reentrancy / double-spend | `withdraw()` called before state update |
+| VRF late callback | Callback arrives after duel cancelled, credits winner twice |
+| Operator bug | `createDuel` called with wrong escrow amount |
+| Upgrade regression | UUPS upgrade changes storage layout |
+
+### Verification Script (viem)
+
+```typescript
+// scripts/verify-invariant.ts — uses viem multicall + readContract
+export async function checkInvariant(vault: `0x${string}`, usdc: `0x${string}`, players: `0x${string}`[]) {
+  const client = createPublicClient({ chain: ronin, transport: http() })
+  // 1. Sum player balances via multicall on vault.balances(addr)
+  const results = await client.multicall({ contracts: players.map((addr) => ({
+    address: vault, abi: VAULT_ABI, functionName: 'balances' as const, args: [addr],
+  }))})
+  const totalBalances = results.reduce((sum, b) => sum + (b.result as bigint ?? 0n), 0n)
+  // 2. Sum active escrows: vault.getActiveDuelIds() → vault.duels(id).amount × 2
+  const duelIds = await client.readContract({ address: vault, abi: VAULT_ABI, functionName: 'getActiveDuelIds' })
+  let totalEscrows = 0n
+  for (const id of duelIds) {
+    const duel = await client.readContract({ address: vault, abi: VAULT_ABI, functionName: 'duels', args: [id] })
+    totalEscrows += (duel[2] as bigint) * 2n
+  }
+  // 3. Compare: expected == USDC.balanceOf(vault)
+  const usdcBalance = await client.readContract({ address: usdc, abi: ERC20_ABI, functionName: 'balanceOf', args: [vault] })
+  const delta = usdcBalance - (totalBalances + totalEscrows)
+  return { totalBalances, totalEscrows, usdcBalance, delta, ok: delta === 0n }
+}
+```
+
+### Periodic Verification + Sentry Alert
+
+Run every ~5 min (100 blocks on Ronin) via `setInterval` in the worker or Railway cron:
+
+```typescript
+async function invariantCheckLoop() {
+  const result = await checkInvariant(VAULT, USDC, knownPlayers)
+  if (!result.ok) {
+    Sentry.captureMessage('INVARIANT_VIOLATION', {
+      level: 'fatal',
+      tags: { component: 'vault', check: 'accounting-invariant' },
+      extra: Object.fromEntries(Object.entries(result).map(([k, v]) => [k, String(v)])),
+    })
+    logger.fatal({ action: 'invariant.violation', ...result })
+  }
+}
+setInterval(invariantCheckLoop, 5 * 60 * 1000)
+```
+
+### Railway Health Check Integration
+
+Expose the invariant status in the worker health endpoint so Railway restarts on persistent failure:
+
+```typescript
+// GET /health — extend existing endpoint
+app.get('/health', async (req, res) => {
+  const invariant = await checkInvariant(VAULT, USDC, knownPlayers)
+  if (!invariant.ok) {
+    return res.status(503).json({
+      status: 'unhealthy',
+      reason: 'INVARIANT_VIOLATION',
+      delta: invariant.delta.toString(),
+    })
+  }
+  res.json({ status: 'healthy', invariantDelta: '0' })
+})
+```
+
+### Dashboard Metric
+
+Track `vault.invariant.delta` as a time-series gauge. Any non-zero value triggers P0 alert. Recommended SLO: `delta == 0` at 100% of checks (no error budget — fund safety is binary).
+
+---
+
+## Game Analytics Events
+
+### Event Definitions
+
+| Event | When | Key Properties |
+|-------|------|----------------|
+| `game_selected` | Player clicks a game card | `gameType`, `source` (lobby/featured) |
+| `queue_joined` | Player enters matchmaking | `gameType`, `tierId`, `entryAmount` |
+| `queue_left` | Player leaves queue (timeout/cancel) | `gameType`, `tierId`, `waitDurationMs`, `reason` |
+| `duel_created` | Operator creates on-chain duel | `duelId`, `gameType`, `tierId`, `entryAmount`, `player1`, `player2` |
+| `duel_resolved` | VRF callback resolves duel | `duelId`, `gameType`, `tierId`, `winner`, `loser`, `prizeAmount`, `resolutionMs`, `vrfRequestId` |
+| `verification_completed` | Player verifies result on-chain | `duelId`, `gameType`, `verified` (bool), `verificationMethod` |
+
+### Implementation (Vercel Analytics + structured log)
+
+```typescript
+import { track } from '@vercel/analytics'
+
+// Frontend — user-facing events
+track('game_selected', { gameType: 'CoinFlip', source: 'lobby' })
+track('queue_joined', { gameType: 'CoinFlip', tierId: 'tier-2', entryAmount: '5.00' })
+
+// Backend — system events (structured log, forwarded to Sentry breadcrumbs)
+logger.info({
+  action: 'duel.resolved',
+  duelId: '42',
+  gameType: 'CoinFlip',
+  tierId: 'tier-2',
+  winner: '0xabc...',
+  loser: '0xdef...',
+  prizeAmount: '9.50',
+  resolutionMs: 3200,
+})
+```
+
+### Win Rate Anomaly Detection
+
+Track per-address win rate to detect manipulation or collusion:
+
+```typescript
+interface PlayerStats {
+  address: string
+  wins: number
+  losses: number
+  winRate: number  // wins / (wins + losses)
+}
+
+function detectWinRateAnomaly(
+  player: PlayerStats,
+  globalStats: { meanWinRate: number; stdDev: number },
+  sigmaThreshold = 3,
+): boolean {
+  if (player.wins + player.losses < 20) return false  // minimum sample size
+  const zScore = (player.winRate - globalStats.meanWinRate) / globalStats.stdDev
+  return Math.abs(zScore) > sigmaThreshold
+}
+
+// On anomaly detection:
+if (detectWinRateAnomaly(player, globalStats)) {
+  Sentry.captureMessage('WIN_RATE_ANOMALY', {
+    level: 'warning',
+    tags: { component: 'analytics', detection: 'win-rate' },
+    extra: {
+      address: player.address,
+      winRate: player.winRate,
+      totalDuels: player.wins + player.losses,
+      zScore,
+    },
+  })
+}
+```
+
+Expected win rate for fair VRF games is ~50%. Alert thresholds:
+- **> 3 sigma** (win rate > ~65% over 20+ duels): `warning` — flag for review
+- **> 4 sigma** (win rate > ~70% over 50+ duels): `error` — auto-restrict from matchmaking
+
+### Sybil Detection Signals
+
+Track patterns that suggest one person controlling multiple accounts:
+
+| Signal | How to detect | Action |
+|--------|---------------|--------|
+| Same IP in same queue | Two addresses from same IP join same tier queue | Log + flag |
+| Device fingerprint overlap | Same browser fingerprint across addresses | Log + flag |
+| Coordinated queue timing | Addresses consistently queue within < 2s of each other | Statistical alert |
+| One-sided duels | Same pair of addresses repeatedly, same winner | Block pair |
+
+Implementation: maintain `Map<hashedIP, Set<address>>` in worker memory. On `queue_joined`, check if multiple addresses share the same hashed IP in the same tier queue. Log `sybil.signal` with `hashForPrivacy(ip)` — **never store raw IPs**. Discard map entries after session/TTL.
+
+---
+
 ## Checklist de Produccion (Observabilidad)
 
 - [ ] Sentry configurado (ver skill `sentry`)
 - [ ] SpeedInsights + Analytics en root layout
 - [ ] `/api/health` endpoint con verificacion BD
 - [ ] Alertas configuradas en Sentry (error spike, new issue, cron failure)
+- [ ] Accounting invariant check running every 5 min in worker
+- [ ] `INVARIANT_VIOLATION` Sentry alert configured as P0/fatal
+- [ ] Game analytics events emitting (game_selected, queue_joined, duel_resolved)
+- [ ] Win rate anomaly detection active (3-sigma threshold, 20+ duel minimum)
 
 ## Mapa de Contenido
 

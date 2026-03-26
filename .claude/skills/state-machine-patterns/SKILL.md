@@ -1,6 +1,6 @@
 ---
 name: state-machine-patterns
-description: State machines para flujos de negocio con transition maps, guards, side effects, y testing. Patron CryptoDuels (Record<DuelStatus, DuelStatus[]>) como primary, XState como alternativa para statecharts complejos. Use when implementing pipeline transitions, workflow states, lifecycle management, or validating state changes. Triggers on state-machine, transition-map, pipeline-states, workflow-lifecycle, guard-condition, side-effect-on-transition, state-validation, DuelStateMachine, duel-status, finite-state-machine.
+description: State machines para flujos de negocio con transition maps, guards, side effects, y testing. Patron CryptoDuels (Record<DuelStatus, DuelStatus[]>) como primary, XState como alternativa para statecharts complejos. Incluye 3 domain machines: on-chain verification (pending→finalized), commit-reveal (2-phase games), matchmaking queue lifecycle (idle→in-duel). Use when implementing pipeline transitions, workflow states, lifecycle management, or validating state changes. Triggers on state-machine, transition-map, pipeline-states, workflow-lifecycle, guard-condition, side-effect-on-transition, state-validation, DuelStateMachine, duel-status, finite-state-machine, verification-state, commit-reveal-phase, matchmaking-state, queue-lifecycle.
 trigger: "cuando implementes state machines, transition maps, guards, o lifecycle management"
 scope: shared
 auto_invoke:
@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18
+> Verificado: 2026-03-26
 
 # State Machine Patterns
 
@@ -288,10 +288,119 @@ duel.isActive = true; duel.isResolved = true
 // El worker NUNCA resuelve — solo el contrato via VRF
 ```
 
+## CryptoDuels Domain State Machines
+
+Beyond the core DuelStatus (4 states), CryptoDuels has 3 domain-specific state machines. All follow the `Record<State, State[]>` pattern. Full TypeScript definitions (transition maps, guard functions, side effect registries, anti-patterns) in [references/domain-state-machines.md](references/domain-state-machines.md).
+
+### DuelStatus: VRF callback as state trigger
+
+The VRF callback is the ONLY trigger for `ACTIVE → RESOLVED`. Worker/frontend never decide winners.
+
+```typescript
+// Complete trigger map with on-chain guards:
+// createDuel(p1, p2, tier) ──────── NONE → ACTIVE     guard: slot empty, !inDuel both
+// _fulfillRandomSeed(reqId, seed) ─ ACTIVE → RESOLVED  guard: duel.status == ACTIVE
+// cancelDuel(duelId) ──────────────  ACTIVE → CANCELLED guard: status == ACTIVE + timeout
+// VRF on non-ACTIVE duel ────────── IGNORED (silent return, NOT revert)
+```
+
+```solidity
+// contracts/src/CryptoDuelsVault.sol — VRF callback guard
+function _fulfillRandomSeed(bytes32 reqId, uint256 seed) internal override {
+    uint256 duelId = vrfRequestToDuel[reqId];
+    Duel storage duel = duels[duelId];
+    if (duel.status != DuelStatus.ACTIVE) return; // late/duplicate: silent ignore
+    duel.status = DuelStatus.RESOLVED;
+    // ... resolve game, distribute prize, collect fee, emit DuelResolved
+}
+```
+
+**Why silent return, not revert?** Revert on duplicate VRF wastes gas and confuses monitoring. The `if` guard makes the callback idempotent.
+
+### 1. On-chain verification state machine
+
+Tracks result trust level from WS notification through chain finality. Frontend-only (`apps/web/src/duels/verification/`).
+
+```
+pending → optimistic → verified → finalized
+              ↘ discrepancy (WS ≠ chain — Sentry fatal)
+pending → timeout (no DuelResolved after 30s — cancelDuel CTA)
+```
+
+| Transition | Trigger | Guard |
+|---|---|---|
+| `pending → optimistic` | WS `duel_resolved` msg | `wsResult !== null` |
+| `optimistic → verified` | `DuelResolved` event | `eventDuelId === duelId` |
+| `optimistic → discrepancy` | WS winner !== chain winner | `.toLowerCase()` compare |
+| `verified → finalized` | 3+ block confirmations | `currentBlock - resolvedAtBlock >= 3` |
+| `pending/optimistic → timeout` | 30s elapsed | Timestamp check |
+
+**Critical**: Prize display gated on `verified`, NOT `optimistic`. Chain is truth.
+
+### 2. Commit-reveal state machine (post-MVP, RPS-like)
+
+2-phase on-chain: commit `hash(duelId, choice, salt)` → reveal choice+salt → resolve. Frontend + contract.
+
+```
+idle → selecting → committing → committed → waiting-opponent → revealing → revealed → resolving → resolved
+                                             ↘ commit-timeout
+                                                              ↘ salt-lost
+                                                                          ↘ reveal-timeout
+```
+
+| Transition | Trigger | Guard |
+|---|---|---|
+| `selecting → committing` | Player submits | `0 <= choice <= maxChoice` |
+| `waiting-opponent → revealing` | `BothCommitted` event | Both commits on-chain |
+| `waiting-opponent → commit-timeout` | ~100 blocks | Block number check |
+| `revealing → salt-lost` | Salt missing | `localStorage.getItem(key) === null` |
+| `revealed → reveal-timeout` | Opponent didn't reveal | Block deadline passed |
+
+**Critical**: Salt via `crypto.getRandomValues(32)`, NEVER `Math.random()`. Salt loss = guaranteed timeout loss.
+**Location**: `apps/web/src/games/commit-reveal/`, `contracts/src/CommitRevealResolver.sol`
+
+### 3. Matchmaking queue lifecycle
+
+Player journey lobby → queue → duel. Backend (`apps/worker/src/matchmaking/`) + frontend (`apps/web/src/lobby/`).
+
+```
+idle → joining → queued → matched → creating-duel → in-duel → idle
+                  ↘ leaving → idle
+                  ↘ disconnected → grace-period → restored → queued
+                                                → removed → idle
+                  ↘ queue-timeout → idle
+       ↘ join-failed → idle
+       creating-duel → queued (ROLLBACK on tx failure)
+```
+
+| Transition | Trigger | Guard |
+|---|---|---|
+| `idle → joining` | Player clicks "Join" | `balance >= tier && !inDuel && !inQueue` |
+| `joining → queued` | WS ack | Worker validated all guards |
+| `joining → join-failed` | WS reject | Balance/inDuel/tier/capacity failed |
+| `queued → matched` | Atomic `ZPOPMIN` Lua | Both removed in one op |
+| `creating-duel → queued` | `createDuel` tx failed | **ALWAYS** re-queue both |
+| `grace-period → restored` | WS reconnect within 5s | Timestamp check |
+
+**Optimistic UI**: Frontend moves to `joining` immediately; rolls back on `join-failed`.
+
+### Cross-machine interactions
+
+```
+Matchmaking: in-duel ──────────→ Verification: pending
+DuelStatus: ACTIVE → RESOLVED ─→ Verification: verified (DuelResolved event)
+DuelStatus: ACTIVE → CANCELLED ─→ Matchmaking: idle (refund, re-enable)
+Verification: finalized ────────→ Matchmaking: idle (re-enable join)
+Commit-Reveal: resolved ────────→ Verification: verified (no optimistic phase)
+```
+
+---
+
 ## Mapa de Contenido
 
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
+| `references/domain-state-machines.md` | 3 domain machines: verification, commit-reveal, matchmaking | Implementar cualquiera de las 3 |
 | `docs/SPEC.md` | Spec completa de duelos y flujos | Implementar flujos de negocio |
 | `docs/GAMES.md` | Logica de juegos (seed → resultado) | Implementar GameResolver |
 | `contracts/src/CryptoDuelsVault.sol` | Implementacion on-chain | Extender contrato |
@@ -307,3 +416,6 @@ duel.isActive = true; duel.isResolved = true
 | Side effects via eventos on-chain confirmados | `event-driven-architecture` |
 | Escuchar eventos DuelCreated / DuelResolved | `on-chain-event-listener` |
 | Saga pattern para flujos multi-step (matchmaking → duel → resolve) | `saga-orchestration` |
+| Verification state machine (frontend hook + UI) | `game-result-verification` |
+| Matchmaking queue engine (Redis, pairing, disconnect) | `matchmaking-engine` |
+| Commit-reveal pattern (contract + frontend + WS) | `commit-reveal-games` |
