@@ -107,6 +107,12 @@
   scroll-behavior: auto !important;
 }
 
+/* Scroll lock during game animations — prevents swipe/scroll during coin flip etc. */
+[data-game-animation] {
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+
 /* ===== CSS-native state animations (HeroUI pattern) ===== */
 
 /* Press feedback — no JS needed */
