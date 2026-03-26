@@ -28,6 +28,7 @@ metadata:
     - "siwe"
     - "jsonwebtoken"
     - "jwks-rsa"
+    - "jose"
   priority: 85
 ---
 
@@ -328,40 +329,110 @@ See `gnosis-safe-multisig` skill for Safe deployment on Ronin.
 
 ---
 
-## 9. Waypoint JWT Validation
+## 9. Waypoint JWT Validation (Alternative Auth Flow)
 
-Ronin Waypoint issues JWTs for social-login users (Google, Facebook). These are separate from SIWE session JWTs.
+Ronin Waypoint issues JWTs (ID tokens) for social-login users (Google, Apple, Facebook, email). This is a **completely different auth flow** from SIWE — OAuth/OIDC instead of EIP-4361 signature verification.
+
+### When This Flow Triggers
+
+```
+User clicks "Connect" in tanto-widget
+  ├─ Chooses "Ronin Wallet" (extension/mobile)
+  │   └─> SIWE flow (Section 4) — personal_sign → verify signature
+  │
+  └─ Chooses "Ronin Waypoint" (social login)
+      └─> JWT flow (this section) — id_token → JWKS validation
+```
+
+**Decision tree for the backend auth handler:**
+
+```typescript
+// POST /auth/verify — unified auth endpoint
+if (body.type === "waypoint") {
+  // JWT validation via JWKS
+  const payload = await verifyWaypointJwt(body.idToken);
+  address = payload.sub; // Ronin address from JWT subject
+} else {
+  // SIWE signature verification (default)
+  address = await verifySiweSignature(body.message, body.signature, sessionId);
+}
+// Both paths converge → issue same session JWT (Section 6)
+```
+
+### JWKS & OIDC Configuration
 
 | Property | Value |
 |----------|-------|
-| JWKS URL | `https://waypoint.roninchain.com/.well-known/jwks.json` |
-| Issuer | `https://id.skymavis.com` |
-| Algorithm | EC P-256 (`ES256`) |
-| Key rotation | ~every 6 weeks |
-| JWKS cache TTL | 10 hours (balance freshness vs RPC calls) |
+| JWKS endpoint | `https://waypoint.roninchain.com/.well-known/jwks.json` |
+| OIDC issuer | `https://id.skymavis.com` |
+| OIDC discovery | `https://api-gateway.skymavis.com/account/.well-known/openid-configuration` |
+| Audience | Your Client ID from Developer Console |
+| Algorithm | `RS256` (per official docs; JWKS may also contain EC keys) |
+| Key rotation | Every 6 weeks |
+| Previous key grace | 7 days post-rotation |
+| Recommended cache TTL | 6-12 hours (well within 7-day grace) |
+
+> **Algorithm note:** Official examples use `RS256`, but JWKS may include EC P-256 keys. Use `jose`'s `createRemoteJWKSet` — auto-selects by `kid` match, no algorithm hardcoding needed.
+
+### Code Example with `jose` (Recommended — zero-dep, ESM-native, auto key rotation)
 
 ```typescript
-import jwksRsa from "jwks-rsa";
-import jwt from "jsonwebtoken";
+// apps/worker/src/auth/waypoint-jwt.ts
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 
-const jwksClient = jwksRsa({
-  jwksUri: "https://waypoint.roninchain.com/.well-known/jwks.json",
-  cache: true,
-  cacheMaxAge: 10 * 60 * 60 * 1000, // 10h
-  rateLimit: true,
-});
+interface WaypointPayload extends JWTPayload {
+  sub: string;    // Ronin address (0x...)
+  aud: string;    // Client ID
+  iss: string;    // https://id.skymavis.com
+}
 
-async function verifyWaypointJwt(token: string): Promise<WaypointPayload> {
-  const decoded = jwt.decode(token, { complete: true });
-  const key = await jwksClient.getSigningKey(decoded?.header.kid);
-  return jwt.verify(token, key.getPublicKey(), {
-    algorithms: ["ES256"],
+const JWKS = createRemoteJWKSet(
+  new URL("https://waypoint.roninchain.com/.well-known/jwks.json"),
+  {
+    cooldownDuration: 30_000,      // min 30s between refetches on kid miss
+    cacheMaxAge: 6 * 60 * 60_000,  // 6h cache — rotates every 6 weeks
+  }
+);
+
+const WAYPOINT_CLIENT_ID = process.env.WAYPOINT_CLIENT_ID!;
+
+export async function verifyWaypointJwt(idToken: string): Promise<WaypointPayload> {
+  const { payload } = await jwtVerify(idToken, JWKS, {
     issuer: "https://id.skymavis.com",
-  }) as WaypointPayload;
+    audience: WAYPOINT_CLIENT_ID,
+  });
+
+  if (!payload.sub) throw new AuthError("missing_subject");
+  return payload as WaypointPayload;
 }
 ```
 
-Full implementation: `references/implementation-examples.md` → `waypoint-validator.ts`
+### Frontend → Backend Flow
+
+1. User clicks "Connect" → tanto-widget opens Waypoint popup → social login
+2. Waypoint redirects back → tanto-widget receives `id_token` (JWT)
+3. Frontend sends: `POST /auth/verify { type: "waypoint", idToken: "<jwt>" }`
+4. Backend validates JWT via JWKS → extracts address from `sub` field
+5. Backend issues session (same as SIWE): accessToken (15m) + refreshToken (7d)
+6. Frontend uses accessToken for WS auth (Section 7) — identical from here on
+
+### Session Management
+
+After Waypoint JWT validation, the backend issues **identical session tokens** as the SIWE flow (access token, refresh token, WS auth, revocation). The only difference is how the address is obtained: SIWE recovers it from the signature; Waypoint reads it from the JWT `sub` claim.
+
+### Key Rotation & Gotchas
+
+`jose`'s `createRemoteJWKSet` re-fetches JWKS automatically on `kid` mismatch. `cooldownDuration` prevents hammering. Set cache TTL well under the 7-day grace period. Monitor for `JOSEError: "no applicable key found"` (missed rotation or endpoint unreachable).
+
+| Gotcha | Impact | Mitigation |
+|--------|--------|-----------|
+| Waypoint address ≠ Ronin Wallet address | Same Sky Mavis account has 2 distinct addresses | Store address from active auth method; never cross-derive |
+| `audience` must match Client ID exactly | Any Waypoint JWT accepted without it | Always validate `audience` in `jwtVerify` options |
+| Token expires (default 1h from Console) | Mid-duel expiry | Implement silent re-auth; use refresh tokens |
+| JWKS endpoint unreachable | All Waypoint logins fail | Circuit breaker + fallback error message |
+| `sub` field format | May include `ronin:` prefix in some SDK versions | Normalize: `address.replace(/^ronin:/, "0x")` |
+
+**Env var** for `apps/worker/`: `WAYPOINT_CLIENT_ID=<from-developer-console>`. Full Waypoint integration (frontend, Gas Sponsoring, fiat on-ramp): [`ronin-waypoint-integration`](../ronin-waypoint-integration/SKILL.md)
 
 ---
 
@@ -400,6 +471,11 @@ Full implementation: `references/implementation-examples.md` → `waypoint-valid
 | `algorithm: "none"` in JWT | Explicit `algorithm: "HS256"` always |
 | Ignore Redis errors | Fail closed — reject auth if Redis unreachable |
 | Unlimited refresh tokens | Rotate on each use; revoke old immediately |
+| `jwks-rsa` + `jsonwebtoken` for Waypoint | Use `jose` — zero-dep, ESM-native, auto key rotation |
+| Skip `audience` in Waypoint JWT verify | Always validate `audience === WAYPOINT_CLIENT_ID` |
+| Hardcode `algorithms: ["RS256"]` for Waypoint | Use `jose` `createRemoteJWKSet` — auto-selects by `kid` |
+| Assume Waypoint address = Ronin Wallet address | They are distinct; always use address from active connector |
+| Fetch JWKS on every Waypoint auth request | Use `createRemoteJWKSet` with cache (auto-handles rotation) |
 
 ---
 
@@ -410,6 +486,7 @@ Full implementation: `references/implementation-examples.md` → `waypoint-valid
 | WS server setup, close codes, heartbeat, SIWE in WS context | [`ws-protocol`](../ws-protocol/SKILL.md) |
 | Wallet connection, tanto-widget, Wagmi setup | `frontend-web3` |
 | EIP-1271 Safe/contract wallet on Ronin | `gnosis-safe-multisig` |
+| Waypoint setup, Gas Sponsoring, fiat on-ramp | [`ronin-waypoint-integration`](../ronin-waypoint-integration/SKILL.md) |
 | Full code examples | `references/implementation-examples.md` |
 
 ### references/implementation-examples.md Contents
@@ -420,4 +497,4 @@ Full implementation: `references/implementation-examples.md` → `waypoint-valid
 | `siwe-verifier.ts` | Full `viem/siwe` verify flow with all validations |
 | `jwt-manager.ts` | Issue / verify / refresh JWT with rotating refresh tokens |
 | `ws-auth.ts` | WebSocket post-connect auth with timeout + session eviction |
-| `waypoint-validator.ts` | Waypoint JWT validation via JWKS + `jwks-rsa` |
+| `waypoint-validator.ts` | Waypoint JWT validation via JWKS + `jose` (preferred) or `jwks-rsa` |

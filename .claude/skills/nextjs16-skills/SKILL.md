@@ -275,3 +275,99 @@ Key constraints:
 ### Known Issue: proxy.ts on Windows 11 with `next start`
 
 There is a confirmed upstream bug (vercel/next.js#85243) where `proxy.ts` does not work on Windows 11 when running `next start` (local production mode). This does **NOT** affect `next dev` or Vercel deployments. Since CryptoDuels deploys to Vercel, this bug has no production impact. Use `proxy.ts` as the standard approach. If testing locally with `next start` on Windows 11, be aware of this issue — `next dev` works fine as a workaround for local testing.
+
+## CSP + SRI Integration
+
+### How proxy.ts Generates Per-Request Nonce
+
+`proxy.ts` generates a cryptographically random nonce on every request using `crypto.randomUUID()` encoded as base64. This nonce is:
+1. Injected into the CSP header (`script-src 'nonce-{value}'`)
+2. Passed downstream via the `x-nonce` request header so Server Components and `layout.tsx` can read it with `(await headers()).get('x-nonce')` and attach it to `<Script nonce={nonce}>` tags
+
+This ensures every HTML response has a unique nonce — scripts without a matching nonce are blocked by the browser.
+
+### Subresource Integrity (SRI) in Next.js
+
+SRI adds `integrity="sha256-..."` attributes to `<script>` and `<link>` tags, allowing the browser to verify that fetched resources have not been tampered with (CDN compromise, MITM).
+
+Enable SRI in `next.config.ts`:
+
+```typescript
+const nextConfig = {
+  experimental: {
+    sri: {
+      algorithm: 'sha256', // also supports 'sha384' or 'sha512'
+    },
+  },
+}
+```
+
+**How SRI interacts with nonce-based CSP:**
+- SRI and nonce are **complementary, not conflicting**. They solve different problems:
+  - **Nonce** answers: "Is this script authorized to run?" (injection prevention)
+  - **SRI** answers: "Has this script been modified since build?" (integrity verification)
+- When both are active, the browser checks **both**: the script must have a valid nonce AND a matching integrity hash
+- `'strict-dynamic'` in `script-src` allows nonce-authorized scripts to load child scripts — SRI hashes on those child scripts provide an additional integrity guarantee
+
+**Two CSP strategies depending on rendering mode:**
+
+| Strategy | When | CSP location | Nonce? | SRI? |
+|----------|------|-------------|--------|------|
+| Nonce-based (dynamic) | Pages with `proxy.ts` | `proxy.ts` response header | Yes | Optional (additive) |
+| SRI-only (static) | Fully static pages, ISR | `next.config.ts` `headers()` | No (static = no per-request nonce) | Required |
+
+For CryptoDuels: all pages go through `proxy.ts` (wallet state, auth redirects), so **nonce-based is the primary strategy**. SRI is an additive layer for defense-in-depth.
+
+### The `unsafe-eval` Problem with Wallet SDKs
+
+Web3 wallet SDKs (Wagmi v2, viem, ethers.js) and their dependencies sometimes use `eval()` or `new Function()` at runtime — typically for ABI encoding/decoding, BigInt polyfills, or WASM instantiation. A strict CSP without `unsafe-eval` will block these calls, breaking wallet functionality silently.
+
+**Which SDKs need it:**
+- **viem**: Uses `new Function()` in some ABI codec paths. Breaks without `unsafe-eval` in production
+- **Wagmi v2**: Wraps viem — inherits the same requirement
+- **@sky-mavis/tanto-widget**: Ronin wallet connector — may inject inline scripts during initialization
+- **WalletConnect**: v2 SDK uses dynamic code evaluation for relay protocol
+
+**Workaround hierarchy (most secure first):**
+
+1. **`'wasm-unsafe-eval'`** — Allows only WASM compilation via `WebAssembly.instantiate()`, NOT `eval()` or `new Function()`. If the SDK only needs WASM (not dynamic JS eval), this is the tightest option. Test thoroughly — not all SDK code paths are WASM-only.
+
+2. **`'unsafe-eval'` in development only** — Next.js itself needs `unsafe-eval` in dev for React Fast Refresh / hot module replacement. The official pattern:
+   ```typescript
+   const isDev = process.env.NODE_ENV === 'development'
+   // script-src includes unsafe-eval ONLY in dev
+   `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`
+   ```
+
+3. **`'unsafe-eval'` in production (last resort)** — If wallet SDKs break without it in production, add it but scope the risk:
+   - Combine with `'strict-dynamic'` + nonce (attacker still cannot inject scripts without the nonce)
+   - Document exactly which SDK requires it and pin that SDK version
+   - Monitor SDK changelogs — remove `unsafe-eval` when the SDK drops `eval()` usage
+   - **Never** add `'unsafe-eval'` without also having nonce + `'strict-dynamic'`
+
+**CryptoDuels recommendation:** Start without `unsafe-eval` in production. Run the full connect-deposit-duel-withdraw flow. If the browser console shows CSP violations from viem/Wagmi, add `'unsafe-eval'` with the scoping above. Track removal in a tech debt ticket.
+
+### Why middleware.ts Is Dead
+
+**CVE-2025-29927** (Next.js < 15.2.3): The `x-middleware-subrequest` header could be spoofed by external clients to bypass middleware auth checks entirely. An attacker could send `x-middleware-subrequest: middleware` and skip all middleware logic.
+
+Next.js 16 response:
+- `middleware.ts` is **deprecated** (still works but receives no security investment)
+- `proxy.ts` replaces it, running on Node.js runtime (not Edge), with the spoofable header removed from the request flow
+- `proxy.ts` cannot be bypassed via header injection — the security model is fundamentally different
+
+**Migration is not optional for security-sensitive apps.** CryptoDuels handles wallet auth and CSP — both are security-critical. Use `proxy.ts` exclusively. See "proxy.ts Migration" section above for the migration path.
+
+### Anti-Patterns
+
+| Anti-Pattern | Why Dangerous | Fix |
+|-------------|--------------|-----|
+| Static nonce (hardcoded or env var) | Same nonce across all requests = attacker learns it once, injects forever | Generate per-request in `proxy.ts` via `crypto.randomUUID()` |
+| `'unsafe-inline'` in production `script-src` | Completely nullifies CSP — any injected `<script>` runs | Use nonce-based policy; `'unsafe-inline'` is ignored when nonce is present (per CSP spec) but signals intent confusion |
+| CSP in both `next.config.ts` `headers()` AND `proxy.ts` | Browser enforces intersection of ALL CSP headers — the stricter one wins, often breaking the app. Vercel health checks may also fail | CSP **only** in `proxy.ts`. Use `next.config.ts` `headers()` only for non-CSP security headers on static assets |
+| SRI without testing after SDK upgrades | New SDK version = new hash = integrity mismatch = scripts blocked | Re-run build after every dependency update; SRI hashes are generated at build time automatically |
+| `'unsafe-eval'` without nonce + `'strict-dynamic'` | `unsafe-eval` alone allows attacker to `eval()` any string | Always combine with nonce-based script-src |
+
+### Cross-Reference
+
+For the full CSP header implementation, nonce generation pattern, and security header table, see the `security-hardening-app` skill. That skill owns the canonical CSP policy builder (`buildCsp()`), security header list, and the `proxy.ts` code pattern. This section focuses specifically on how SRI, nonce, and wallet SDK `unsafe-eval` interact in Next.js 16.

@@ -6,9 +6,12 @@ description: >-
   (walletClient, publicClient, watchContractEvent, simulateContract),
   ws library mocking (Server, client, broadcast, close/error events),
   fake timers for heartbeat/queue/reconnect, BigInt assertions, duel state
-  fixtures, async leak detection, and error scenario testing.
+  fixtures, async leak detection, error scenario testing, and Redis integration
+  testing (ioredis-mock for unit tests, testcontainers for integration tests,
+  matchmaking queue pairing, nonce management, rate limiting).
   Triggers on vitest, test.ts, spec.ts, viem mock, ws mock, fake timers,
-  pool:forks, BigInt assertions, duel fixture, heartbeat test.
+  pool:forks, BigInt assertions, duel fixture, heartbeat test, redis test,
+  ioredis-mock, testcontainers, matchmaking test, nonce test, rate limit test.
 trigger: "cuando se escriben o depuran tests del worker Node.js con Vitest"
 scope: backend
 auto_invoke:
@@ -18,6 +21,7 @@ auto_invoke:
   - "Testing heartbeat, queue timeouts, or reconnect with fake timers"
   - "Writing duel lifecycle or matchmaking tests"
   - "Detecting async leaks or unclosed handles in tests"
+  - "Testing Redis-backed matchmaking, nonce management, or rate limiting"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -196,7 +200,240 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | Missing `afterAll(engine.stop)` | Interval keeps firing after test ends, logs noise | Always stop engines/intervals in `afterAll` |
 | `globals: true` in config | Implicit globals hide import errors | Use `globals: false`, import explicitly |
 
-## 12. Reference Map
+## 12. Redis Integration Testing
+
+The worker uses Redis for matchmaking queues, nonce management, and rate limiting.
+Tests need a Redis-like backend — two approaches depending on the test tier.
+
+### Option A: `ioredis-mock` for Unit Tests
+
+API-compatible drop-in for `ioredis`. No external dependency, runs in-process, fast.
+
+```bash
+pnpm add -D ioredis-mock
+```
+
+```typescript
+import Redis from 'ioredis-mock';
+
+function createTestRedis(keyPrefix: string) {
+  return new Redis({ keyPrefix }); // isolated namespace per test
+}
+```
+
+**Limitations**: No real Lua atomicity guarantees, no true concurrency race conditions,
+some commands may behave slightly differently (e.g., `WATCH`/`MULTI` edge cases).
+Good enough for testing business logic, NOT for verifying race condition fixes.
+
+### Option B: Real Redis via `testcontainers` for Integration Tests
+
+Catches race conditions, Lua script atomicity, and pipeline edge cases that mocks miss.
+
+```bash
+pnpm add -D testcontainers @testcontainers/redis
+```
+
+```typescript
+import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import Redis from 'ioredis';
+
+let container: StartedRedisContainer;
+let redis: Redis;
+
+beforeAll(async () => {
+  container = await new RedisContainer().start();
+  redis = new Redis(container.getConnectionUrl());
+}, 30_000); // container startup can take time
+
+afterAll(async () => {
+  await redis.quit();
+  await container.stop();
+});
+```
+
+Tag these tests so CI can skip them when Docker is unavailable:
+```typescript
+describe('matchmaking queue (real Redis)', { tag: ['integration'] }, () => { /* ... */ });
+```
+
+### Setup Pattern: Isolated State Per Test
+
+**Critical**: every test gets a unique `keyPrefix` to prevent cross-test contamination.
+
+```typescript
+import { randomUUID } from 'node:crypto';
+
+let redis: Redis;
+let keyPrefix: string;
+
+beforeEach(() => {
+  keyPrefix = `test:${randomUUID().slice(0, 8)}:`;
+  redis = createTestRedis(keyPrefix); // or new Redis({ ...baseOpts, keyPrefix })
+});
+
+afterEach(async () => {
+  // Flush only this test's keys (safe with keyPrefix)
+  const keys = await redis.keys(`${keyPrefix}*`);
+  if (keys.length > 0) await redis.del(...keys);
+  await redis.quit();
+});
+```
+
+### Testing Matchmaking Queues
+
+Matchmaking uses a sorted set (or list) where players wait, and a Lua script atomically
+extracts a pair when 2+ players are in the same tier queue.
+
+```typescript
+it('atomically pairs two players from the queue', async () => {
+  const queue = new MatchmakingQueue(redis, { keyPrefix });
+
+  // Two players join the same tier
+  await queue.join('player-A', { tier: '5usdc', joinedAt: Date.now() });
+  await queue.join('player-B', { tier: '5usdc', joinedAt: Date.now() });
+
+  // Extract pair — Lua script does ZPOPMIN x2 atomically
+  const pair = await queue.tryMatch('5usdc');
+
+  expect(pair).not.toBeNull();
+  expect(pair!.players).toHaveLength(2);
+  expect(pair!.players).toContain('player-A');
+  expect(pair!.players).toContain('player-B');
+
+  // Queue is now empty
+  const remaining = await queue.size('5usdc');
+  expect(remaining).toBe(0);
+});
+
+it('does not match when only one player in queue', async () => {
+  const queue = new MatchmakingQueue(redis, { keyPrefix });
+  await queue.join('player-A', { tier: '5usdc', joinedAt: Date.now() });
+
+  const pair = await queue.tryMatch('5usdc');
+  expect(pair).toBeNull();
+});
+```
+
+### Testing Nonce Management
+
+The operator sends transactions with sequential nonces. Concurrent sends must not
+produce gaps or duplicates.
+
+```typescript
+it('assigns sequential nonces under concurrent sends', async () => {
+  const nonceManager = new NonceManager(redis, { keyPrefix, startNonce: 42 });
+
+  // Simulate 5 concurrent transaction sends
+  const nonces = await Promise.all(
+    Array.from({ length: 5 }, () => nonceManager.acquireNonce()),
+  );
+
+  // All nonces unique and sequential
+  const sorted = [...nonces].sort((a, b) => a - b);
+  expect(sorted).toEqual([42, 43, 44, 45, 46]);
+
+  // No gaps: next nonce should be 47
+  const next = await nonceManager.acquireNonce();
+  expect(next).toBe(47);
+});
+
+it('reclaims nonce on failed transaction', async () => {
+  const nonceManager = new NonceManager(redis, { keyPrefix, startNonce: 10 });
+
+  const nonce = await nonceManager.acquireNonce();
+  expect(nonce).toBe(10);
+
+  // Transaction failed — return nonce for reuse
+  await nonceManager.releaseNonce(nonce);
+
+  const retried = await nonceManager.acquireNonce();
+  expect(retried).toBe(10); // reused, not 11
+});
+```
+
+### Testing Rate Limiting
+
+Sliding window or token bucket rate limiter backed by Redis.
+
+```typescript
+it('allows N messages then rejects the (N+1)th', async () => {
+  const limiter = new RateLimiter(redis, {
+    keyPrefix,
+    maxRequests: 10,
+    windowMs: 60_000,
+  });
+
+  const playerId = 'player-X';
+
+  // First 10 pass
+  for (let i = 0; i < 10; i++) {
+    const result = await limiter.check(playerId);
+    expect(result.allowed).toBe(true);
+  }
+
+  // 11th rejected
+  const rejected = await limiter.check(playerId);
+  expect(rejected.allowed).toBe(false);
+  expect(rejected.retryAfterMs).toBeGreaterThan(0);
+});
+
+it('resets after window expires', async () => {
+  vi.useFakeTimers();
+  const limiter = new RateLimiter(redis, {
+    keyPrefix,
+    maxRequests: 1,
+    windowMs: 60_000,
+  });
+
+  await limiter.check('player-Y'); // consume the 1 allowed
+  expect((await limiter.check('player-Y')).allowed).toBe(false);
+
+  await vi.advanceTimersByTimeAsync(60_001);
+  expect((await limiter.check('player-Y')).allowed).toBe(true);
+
+  vi.useRealTimers();
+});
+```
+
+### Anti-Pattern: Shared Redis State Between Tests
+
+```typescript
+// BAD — tests depend on execution order, flaky in parallel
+const redis = new Redis(); // shared across all tests in file
+
+describe('queue tests', () => {
+  it('test A adds to queue', async () => { /* ... */ });
+  it('test B reads from queue — FAILS if A didn\'t run first', async () => { /* ... */ });
+});
+
+// GOOD — each test has isolated state via unique keyPrefix
+beforeEach(() => { keyPrefix = `test:${randomUUID().slice(0, 8)}:`; });
+```
+
+### Decision for CryptoDuels
+
+| Context | Strategy | Why |
+|---|---|---|
+| CI (GitHub Actions) | `ioredis-mock` | Fast, no Docker dependency, free tier friendly |
+| Local integration tests | Real Redis (Docker or native) | Catches Lua atomicity bugs, race conditions |
+| `pool: 'forks'` interaction | Each forked process gets its own mock/connection | `keyPrefix` prevents cross-process collision |
+
+Tag convention:
+```typescript
+// Unit tests (ioredis-mock, always run)
+describe('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ });
+
+// Integration tests (real Redis, skipped in CI without Docker)
+describe('matchmaking queue (real Redis)', { tag: ['integration'] }, () => { /* ... */ });
+```
+
+Run selectively:
+```bash
+npx vitest --pool=forks                          # all tests (unit only by default)
+npx vitest --pool=forks --tags integration       # local: include real Redis tests
+```
+
+## 13. Reference Map
 
 | Topic | Reference |
 |---|---|
@@ -204,6 +441,11 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | General test best practices | `.claude/skills/testing-patterns` |
 | Hardhat + Chai (contracts) | `.claude/skills/solidity-testing` |
 | WebSocket protocol spec | `.claude/skills/ws-protocol` |
+| Redis patterns and data structures | `.claude/skills/redis-patterns` |
+| Matchmaking engine design | `.claude/skills/matchmaking-engine` |
+| Operator nonce management | `.claude/skills/operator-wallet-management` |
 | Vitest docs | https://vitest.dev/config/ |
 | viem test utilities | https://viem.sh/docs/utilities/getContract |
 | ws library API | https://github.com/websockets/ws |
+| ioredis-mock | https://github.com/stipsan/ioredis-mock |
+| testcontainers | https://node.testcontainers.org/ |

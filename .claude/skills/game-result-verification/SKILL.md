@@ -9,6 +9,9 @@ auto_invoke:
   - "mostrar resultado verificado on-chain"
   - "watch DuelResolved event en React"
   - "seed interpretation por game type"
+  - "replay de duelo o historial de duelos"
+  - "fairness disclosure o verificación pública"
+  - "página /verify para verificar duelos"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -19,6 +22,9 @@ metadata:
     - "**/useVerify*"
     - "**/DuelResult*"
     - "**/result-verification*"
+    - "**/replay/**"
+    - "**/history/**"
+    - "**/verify/page*"
   bashPattern:
     - "verification"
     - "verify"
@@ -34,6 +40,7 @@ Verify duel outcomes on-chain before showing authoritative results. The WS notif
 
 > **Lazy-load rule**: Do NOT read sub-files upfront. Only load when needed:
 > - `references/hook-implementation.md` — load only when implementing `useVerifyDuelResult` or `DuelResultVerifier`
+> - `references/replay-fairness.md` — load only when implementing replay data model, `/verify` page, or fairness UX
 
 **Complementary skills (do NOT duplicate):**
 - `frontend-web3` → Wagmi hooks, `useWatchContractEvent` setup
@@ -359,7 +366,116 @@ useEffect(() => {
 
 ---
 
-## 11. Reference Map
+## 11. Replay Data Model
+
+Every resolved duel produces a self-contained replay record that anyone can verify independently.
+
+### Schema
+
+```typescript
+// packages/shared/types/replay.ts
+export interface DuelReplay {
+  duelId: `0x${string}`;       // bytes32 — indexed in DuelResolved
+  gameType: number;             // 0=CoinFlip, 1=Dice, 2=HigherLower
+  players: [Address, Address];  // [creator, challenger]
+  seed: bigint;                 // raw VRF output (uint256)
+  blockNumber: bigint;          // block where DuelResolved was emitted
+  txHash: `0x${string}`;       // transaction hash of resolution
+  winner: Address;              // on-chain winner
+  prize: bigint;                // net prize in USDC (6 decimals)
+  fee: bigint;                  // fee collected (6 decimals)
+  timestamp: number;            // block timestamp (unix seconds)
+}
+```
+
+### Fetching Historical Events
+
+Ronin RPC limits `getLogs` to **200 blocks per call**. Chunk requests accordingly:
+
+```typescript
+const CHUNK_SIZE = 200n;
+// Loop fromBlock → toBlock in CHUNK_SIZE increments
+// client.getLogs({ address: vault, event: DUEL_RESOLVED_EVENT, fromBlock: start, toBlock: end })
+// Map logs to DuelReplay with mapLogToReplay()
+```
+
+Full chunked implementation with rate limiting: [references/replay-fairness.md](references/replay-fairness.md)
+
+### Deterministic Reconstruction
+
+Given `seed` + `gameType`, anyone can reproduce the outcome with `interpretSeed()` (§3). This is the core verifiability guarantee — no trust in backend or frontend required.
+
+### Storage Options
+
+| Option | Use case | Trade-off |
+|--------|----------|-----------|
+| The Graph subgraph | Production history page, pagination | Requires subgraph deployment + indexing lag |
+| Local DB (SQLite/Postgres) | Backend worker indexing | Self-hosted, immediate, needs sync logic |
+| On-demand `getLogs` | Standalone `/verify` page | No infra needed, slow for large ranges |
+
+Full implementation details: [references/replay-fairness.md](references/replay-fairness.md)
+
+---
+
+## 12. Fairness Disclosure UX
+
+Fairness verification is a **CORE trust feature** — not optional. Players must be able to independently verify any duel result on-chain.
+
+### Post-Duel "Verify on Ronin Explorer" Link
+
+Every duel result screen MUST include:
+
+```tsx
+// After DuelResolved event received (status === "verified" | "finalized")
+<a
+  href={`https://explorer.roninchain.com/tx/${txHash}`}
+  target="_blank"
+  rel="noopener noreferrer"
+  className="text-sm text-muted-foreground underline"
+>
+  Verificar en Ronin Explorer
+</a>
+```
+
+Additionally show the VRF transaction hash truncated with a copy button:
+
+```tsx
+<span className="font-mono text-xs">
+  {txHash.slice(0, 10)}...{txHash.slice(-8)}
+</span>
+<CopyButton value={txHash} />
+```
+
+### Standalone `/verify` Page
+
+A public page where anyone can verify any duel result:
+
+1. User enters `duelId` (or arrives via `/verify?duel=0x...` deep link)
+2. Page fetches `DuelResolved` event by `duelId` filter via `getLogs`
+3. Displays: seed, gameType, both players, prize, fee, txHash
+4. Runs `interpretSeed(gameType, seed)` client-side — shows computed winner + game details
+5. Shows "Verify on Ronin Explorer" link to the resolution tx
+6. Result is fully reproducible — page works without authentication
+
+### Anti-Patterns
+
+| Anti-pattern | Correct approach |
+|-------------|-----------------|
+| Only showing results from WebSocket | Always link to on-chain tx as source of truth |
+| Hiding VRF seed from players | Display seed and explain it determines the outcome |
+| No way to verify past duels | `/verify` page with duelId lookup |
+| Requiring login to verify results | Verification page is public — no auth needed |
+| "Trust us" without proof | Every result links to explorer tx + shows reproducible seed |
+
+### Shareable Result Links
+
+After every duel, generate a shareable link: `/verify?duel={duelId}`. This lets players share proof of their wins on social media with independently verifiable on-chain data.
+
+Full UX specifications and component structure: [references/replay-fairness.md](references/replay-fairness.md)
+
+---
+
+## 13. Reference Map
 
 | Reference | When to read |
 |-----------|-------------|
@@ -368,3 +484,4 @@ useEffect(() => {
 | `frontend-web3` skill §6 | `useWatchContractEvent` setup |
 | `add-game` skill | Full game plugin structure |
 | `framer-motion-game-animations` skill | Animation components tied to seed |
+| `references/replay-fairness.md` | Replay data model details, `/verify` page spec, subgraph schema |

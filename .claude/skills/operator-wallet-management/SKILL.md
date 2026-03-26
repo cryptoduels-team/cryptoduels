@@ -8,13 +8,16 @@ description: >-
   speed-up and cancel, stuck transaction detection and gap fill, exponential
   gas bump with cap, multi-tx batching with rollback, transaction retry with
   exponential backoff, replacement/speed-up/cancel transactions, balance
-  monitoring (RON gas + VRF reserve), stuck transaction recovery, key
-  storage (env var / KMS), key rotation via setOperator(), and viem
-  walletClient patterns.
+  monitoring (RON gas + VRF reserve, 3-tier threshold alerts, auto-pause
+  matchmaking on emergency), volume caps (Redis counter with TTL,
+  configurable tx/hour limit), stuck transaction recovery, key storage
+  (env var / KMS), key rotation via setOperator(), and viem walletClient
+  patterns.
   Triggers on operator, nonce, nonceQueue, nonce gap, nonce manager,
   gas, transaction, sendTransaction, retry, stuck, pending, balance, RON,
   VRF fee, key rotation, setOperator, walletClient, hot wallet, replacement,
-  speed-up, RBF, createDuel tx, maxFeePerGas, maxPriorityFeePerGas.
+  speed-up, RBF, createDuel tx, maxFeePerGas, maxPriorityFeePerGas,
+  volume cap, tx rate limit, balance monitoring, threshold, alert.
 trigger: "cuando se implementa el operator wallet, se gestionan transacciones del backend, o se recuperan transacciones atascadas"
 scope: backend
 auto_invoke:
@@ -55,6 +58,7 @@ metadata:
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/operator-examples.md` — load only when needing concrete viem walletClient code examples for nonce queue or retry logic
 > - `references/nonce-queue.md` — load only when implementing the Redis-backed nonce queue in detail: `syncNonceFromChain`, `reserveNonce`, in-flight tracker, RBF, batching
+> - `references/balance-monitoring.md` — load only when implementing the balance monitor service, threshold evaluation, webhook alerts, or volume cap logic
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -293,37 +297,115 @@ Full recovery playbook: see [`references/nonce-queue.md`](./references/nonce-que
 
 ---
 
-## 9. Balance Monitoring
+## 9. RON Balance Monitoring & Alerts
 
-| Asset | Source | Warn threshold | Critical threshold | Action on critical |
-|---|---|---|---|---|
-| Operator RON | `getBalance(operator)` | < 0.1 RON | < 0.05 RON | Pause queue + alert |
-| Vault RON (VRF reserve) | `getBalance(vault)` | < 0.5 RON | < 0.2 RON | Alert ops team |
-| USDC invariant | `balanceOf(vault)` vs `sum(balances+escrows)` | any mismatch | any mismatch | Pause + audit |
+The operator needs RON for (1) gas on `createDuel` and (2) VRF `msg.value`. Running out halts all duel creation.
 
-```typescript
-publicClient.watchBlocks({
-  onBlock: async () => {
-    const [operatorBalance, vaultBalance] = await Promise.all([
-      publicClient.getBalance({ address: OPERATOR_ADDRESS }),
-      publicClient.getBalance({ address: VAULT_ADDRESS }),
-    ]);
-    if (operatorBalance < parseEther('0.05')) {
-      await pauseQueue('LOW_RON');
-      await alert('CRITICAL: operator RON below 0.05 — queue paused');
-    }
-    if (vaultBalance < parseEther('0.2')) {
-      await alert('CRITICAL: vault VRF reserve below 0.2 RON');
-    }
-  },
-});
-```
+**Polling strategy**: `setInterval` every 60s (not `watchBlocks` — avoids Ronin WS subscription limits: 100 subs/day).
 
-Alert channels: Telegram bot (`sendMessage`) or Slack `incoming-webhooks`.
+### 9.1 Threshold Tiers
+
+| Tier | Operator RON | Vault RON (VRF) | Action |
+|---|---|---|---|
+| **HEALTHY** | >= 5 | >= 2 | Normal operation |
+| **WARNING** | < 5 | < 2 | Sentry warning |
+| **CRITICAL** | < 1 | < 0.5 | Sentry error + PagerDuty/webhook |
+| **EMERGENCY** | < 0.1 | < 0.1 | **Auto-pause matchmaking** + all alerts |
+
+### 9.2 Alert Integration
+
+| Tier | Sentry | PagerDuty / Webhook | Auto-pause |
+|---|---|---|---|
+| WARNING | `captureMessage` level: warning | No | No |
+| CRITICAL | `captureMessage` level: error | Yes — webhook POST | No |
+| EMERGENCY | `captureException` level: fatal | Yes — P1 incident | **Yes** |
+
+### 9.3 Auto-Pause Matchmaking on EMERGENCY
+
+When operator RON < 0.1 (EMERGENCY), the worker **must** stop accepting new duels:
+
+1. Set `matchmakingPaused = true` — matchmaking checks this before queueing
+2. In-progress duels continue (nonce already assigned)
+3. New `JOIN_QUEUE` WS messages receive: `{ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }`
+4. Resume automatically when balance recovers above WARNING (5 RON)
+5. Log pause/resume transitions with structured JSON
+
+**Why not pause at CRITICAL?** At < 1 RON, operator can still send ~40-200 txs (gas ~0.005-0.025 RON). Pausing too early hurts UX. EMERGENCY (< 0.1 RON) = ~4-20 txs left.
+
+### 9.4 VRF Reserve Monitoring
+
+The Vault pays VRF fees via `msg.value` in `createDuel`. Monitor that vault RON covers pending VRF callbacks:
+
+- Track `duels:pending_vrf` count in Redis (`SCARD`)
+- `reserveNeeded = VRF_FEE_PER_DUEL × (pendingDuels + 10)` (buffer)
+- VRF fee baseline: ~0.01 RON per request (verify on-chain)
+- Alert if `vaultBalance < reserveNeeded`
+
+### 9.5 Dashboard Metrics
+
+| Metric | Type | Description |
+|---|---|---|
+| `operator.ron_balance` | gauge | Current operator RON |
+| `vault.ron_balance` | gauge | Vault RON (VRF reserve) |
+| `operator.tx_per_hour` | counter | createDuel txs in rolling 1h |
+| `operator.projected_runway_hours` | gauge | `balance / (avg_gas × tx_per_hour)` |
+| `operator.alert_tier` | gauge | 0=healthy, 1=warning, 2=critical, 3=emergency |
+| `operator.matchmaking_paused` | gauge | 1 if paused, 0 if active |
+
+### 9.6 USDC Invariant Check
+
+| Asset | Source | Threshold | Action |
+|---|---|---|---|
+| USDC invariant | `balanceOf(vault)` vs `sum(balances+escrows)` | any mismatch | Pause + full audit |
+
+Full implementation (thresholds, evaluateThresholds, webhookAlert, VRF runway calc): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
 
 ---
 
-## 10. Key Storage & Rotation
+## 10. Volume Caps
+
+Volume caps prevent runaway operator spending if a bug causes tx spam. Without caps, a matchmaking loop bug could drain the wallet in minutes.
+
+### 10.1 Configuration
+
+| Parameter | Default | Description |
+|---|---|---|
+| `MAX_CREATE_DUEL_PER_HOUR` | 100 | Max `createDuel` txs per rolling hour |
+| `VOLUME_CAP_WARNING_PCT` | 80 | Alert when this % of cap reached |
+
+### 10.2 Redis Counter with TTL
+
+- Key: `operator:createDuel:count` — `INCR` on each createDuel attempt
+- TTL: 3600s (1 hour), set only on first increment (`count === 1`)
+- **Hard cap**: `count > MAX` → reject tx, Sentry error, webhook alert
+- **Warning**: at 80% of cap → Sentry warning, structured log
+- Crash-safe: Redis persists the counter; TTL auto-resets hourly
+
+### 10.3 Integration with Transaction Lifecycle
+
+Insert **before** `estimateGas` in the tx lifecycle (Section 5):
+
+```
+queue item → checkAndIncrementVolumeCap() → estimateGas() → assign nonce → send
+                     │
+                     └── false → reject + requeue with delay
+```
+
+If `estimateGas` fails after counter increment, count is slightly inflated. Acceptable — safety mechanism, not billing. TTL resets hourly.
+
+### 10.4 Environment Variables
+
+```bash
+MAX_CREATE_DUEL_PER_HOUR=100
+ALERT_WEBHOOK_URL=https://events.pagerduty.com/v2/enqueue
+PAGERDUTY_ROUTING_KEY=<sealed>
+```
+
+Full implementation (checkAndIncrementVolumeCap, webhookAlert): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
+
+---
+
+## 11. Key Storage & Rotation
 
 **Storage tiers:**
 
@@ -352,7 +434,7 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 
 ---
 
-## 11. Anti-Patterns
+## 12. Anti-Patterns
 
 | Anti-Pattern | Correct Approach |
 |---|---|
@@ -373,10 +455,14 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 | Subscribing to WS events without reconnect | Implement WS reconnect with exponential backoff |
 | Sending createDuel without checking `inDuel` mapping | Worker must verify player not already in duel |
 | Ignoring `onReplaced` callback | Track replacement hashes or you lose visibility on tx fate |
+| No volume cap on createDuel | A matchmaking bug can drain operator RON in minutes — cap tx/hour |
+| Using `watchBlocks` for balance checks | Wastes Ronin WS subscriptions (100/day limit) — use `setInterval` |
+| Pausing matchmaking at WARNING tier | Too aggressive — WARNING still has ~40-200 txs runway. Pause at EMERGENCY |
+| Balance thresholds too low (< 0.1 RON) | By then only ~4 txs left. Use 3-tier: WARNING 5, CRITICAL 1, EMERGENCY 0.1 |
 
 ---
 
-## 12. Reference Map
+## 13. Reference Map
 
 | Skill | When to use |
 |---|---|

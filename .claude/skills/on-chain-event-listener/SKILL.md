@@ -202,6 +202,149 @@ Reactivar watchContractEvent
 Reset contador backoff
 ```
 
+## WS→HTTP Polling Fallback Strategy
+
+The worker operates in three modes with automatic switching. WS is primary for real-time push; HTTP polling is the fallback when WS is unavailable; degraded mode activates when both fail.
+
+### Mode Lifecycle
+
+```
+STARTUP → loadCheckpoint → backfill(HTTP) → try WS subscribe
+  WS OK  → WS MODE (primary) ──[trigger]──→ HTTP POLL (fallback)
+  WS FAIL → HTTP POLL (fallback) ──[WS recovered]──→ replay getLogs → WS MODE
+  HTTP POLL ──[3× fail]──→ DEGRADED (alert + exponential retry both)
+```
+
+### Fallback Triggers (WS→HTTP)
+
+Switch from WS to HTTP polling when ANY of these occur:
+
+| Trigger | Detection | Action |
+|---------|-----------|--------|
+| WS disconnect | `onError` / `onclose` event | Save checkpoint, start HTTP poll |
+| 100 sub/day limit hit | Error code or 429 from WS RPC | Log warning, start HTTP poll, skip WS retry until next UTC day |
+| 3 consecutive reconnect failures | Counter in `EventListenerState` | Abandon WS, start HTTP poll, schedule WS retry in 5 min |
+| Watchdog silence | No blocks in 30s (Ronin ~3s/block) | Force reconnect; if that fails → HTTP poll |
+
+### HTTP Polling Configuration
+
+```ts
+// Ronin-specific: max 200 blocks per getLogs call (larger ranges may timeout or error)
+const GETLOGS_BATCH_SIZE = 200n
+
+// Polling interval: respect 100 req/s HTTP limit, leave room for operator txs
+const POLL_INTERVAL_MS = 4_000   // ~0.25 req/s for polling alone
+
+// Each poll cycle = 1 getBlockNumber + N getLogs requests (N = ceil(newBlocks / 200))
+// At 3s/block and 4s interval → ~1-2 new blocks per cycle → 1 getLogs call
+```
+
+**Ronin-specific getLogs limit**: Ronin RPC nodes may timeout or return errors for ranges larger than ~200 blocks. Always chunk with `batchSize = 200n` (not the 500 used in generic examples). This applies to both backfill and steady-state polling.
+
+### Replay on WS Recovery
+
+When WS reconnects after operating in HTTP fallback mode:
+
+```ts
+async function switchToWs(wsClient: PublicClient, handlers: EventHandlers): Promise<void> {
+  // 1. Stop HTTP polling
+  stopHttpPolling()
+
+  // 2. Replay missed blocks (HTTP poll may have a small gap)
+  const lastBlock = await loadCheckpoint()
+  const head = await httpClient.getBlockNumber()
+  if (lastBlock < head) {
+    await backfillLogs(httpClient, contracts, lastBlock + 1n, head, 200n)
+  }
+
+  // 3. Subscribe via WS — events from head onward
+  state.unwatch = subscribeVaultEvents(wsClient, VAULT_ADDRESS, handlers)
+  state.mode = 'ws'
+  metrics.modeSwitch('http', 'ws')
+
+  logger.info({ fromBlock: lastBlock, toBlock: head }, 'Replayed and switched back to WS')
+}
+```
+
+### Deduplication Across Mode Switches
+
+Mode transitions (WS→HTTP, HTTP→WS) create overlap windows where the same event may arrive from both getLogs backfill and WS subscription. The `txHash:logIndex` dedup key (see Event Deduplication section below) handles this — no additional logic needed. The in-memory `Set<string>` catches intra-session duplicates; the DB unique key catches cross-restart duplicates.
+
+### Circuit Breaker (HTTP Polling Failures)
+
+If HTTP polling also fails, enter degraded mode:
+
+```ts
+interface CircuitBreakerState {
+  httpConsecutiveFailures: number
+  mode: 'ws' | 'http' | 'degraded'
+  degradedSince: number | null
+  wsRetryAt: number | null      // Next UTC timestamp to retry WS
+}
+
+const CIRCUIT_OPEN_THRESHOLD = 3      // 3 consecutive HTTP poll failures → degraded
+const DEGRADED_RETRY_BASE_MS = 30_000 // 30s base retry in degraded mode
+
+function onHttpPollError(state: CircuitBreakerState): void {
+  state.httpConsecutiveFailures++
+
+  if (state.httpConsecutiveFailures >= CIRCUIT_OPEN_THRESHOLD) {
+    state.mode = 'degraded'
+    state.degradedSince = Date.now()
+    logger.fatal({ failures: state.httpConsecutiveFailures }, 'DEGRADED MODE — both WS and HTTP failing')
+
+    // Alert ops team (Sentry, PagerDuty, Discord webhook, etc.)
+    alertDegradedMode({
+      wsLastAttempt: state.wsRetryAt,
+      httpFailures: state.httpConsecutiveFailures,
+      lastCheckpoint: loadCheckpointSync(),
+    })
+  }
+}
+
+function onHttpPollSuccess(state: CircuitBreakerState): void {
+  state.httpConsecutiveFailures = 0
+  if (state.mode === 'degraded') {
+    state.mode = 'http'
+    logger.info('Recovered from degraded mode → HTTP polling')
+    metrics.modeSwitch('degraded', 'http')
+  }
+}
+```
+
+In degraded mode:
+- Retry HTTP polling with exponential backoff (30s → 60s → 120s, cap 5 min)
+- Attempt WS reconnect every 5 minutes
+- **No events are processed** — the worker is aware it has a gap
+- On recovery, replay from `lastProcessedBlock + 1` to current head before resuming
+
+### Metrics
+
+```ts
+interface ListenerMetrics {
+  currentMode: 'ws' | 'http' | 'degraded'
+  modeSwitchCount: number          // WS↔HTTP switches since startup
+  wsDisconnects: number            // Total WS disconnections
+  wsSubsUsedToday: number          // Toward 100/day limit
+  httpPollErrors: number           // Total HTTP poll failures
+  lastProcessedBlock: bigint       // Current checkpoint
+  blockLag: bigint                 // headBlock - lastProcessedBlock
+  lastEventAt: number              // Last processed event timestamp
+  degradedTotalMs: number          // Cumulative degraded mode time
+}
+// Alert if blockLag > 50 (~2.5 min) or degradedTotalMs > 0 in 5 min window
+```
+
+### Updated batchSize for Ronin
+
+The backfill function in this skill and reference files uses `batchSize = 500n` in generic examples. **For Ronin, always use `200n`** to avoid timeouts. Update the `backfillLogs` call:
+
+```ts
+// Ronin-safe backfill
+await backfillLogs(httpClient, VAULT_ADDRESS, VAULT_ABI, lastBlock + 1n, currentHead, 200n)
+await backfillLogs(httpClient, VRF_ADDRESS,  VRF_ABI,  lastBlock + 1n, currentHead, 200n)
+```
+
 ## Last Processed Block — Checkpoint
 
 ```ts
@@ -305,21 +448,12 @@ export async function startWorker(): Promise<void> {
 ## Árbol de Decisión
 
 ```
-¿Necesito recibir eventos en tiempo real?
-  └─ Sí → watchContractEvent con webSocket transport
-     ¿RPC soporta WS con API key?
-       └─ Sí (Sky Mavis / Chainstack) → wsClient
-       └─ No → httpClient con poll:true, pollingInterval:4000
-  └─ No (backfill/query histórica) → getLogs con httpClient
-
-¿El WS cayó?
-  └─ Backfill con getLogs desde checkpoint → reconectar WS → reactivar watch
-
-¿Log duplicado?
-  └─ Verificar (txHash, logIndex) en Set/DB → skip si existe
-
-¿Startup?
-  └─ loadCheckpoint → backfill → subscribe → watchdog
+Tiempo real → WS watchContractEvent (wsClient)
+  WS no disponible → HTTP getLogs polling (httpClient, 4s interval)
+  Ambos fallan → Degraded mode (ver WS→HTTP Fallback Strategy)
+Backfill/histórica → getLogs httpClient (batchSize 200n)
+Duplicado → (txHash, logIndex) Set/DB → skip
+Startup → loadCheckpoint → backfill → subscribe → watchdog
 ```
 
 ## Anti-Patrones
@@ -329,7 +463,7 @@ export async function startWorker(): Promise<void> {
 | Confiar en auto-reconnect nativo de viem WS | Eventos perdidos silenciosamente | Implementar reconnect propio con watchdog |
 | `fromBlock: 'latest'` en startup | Pierdes eventos durante downtime | Usar checkpoint persistido |
 | No deduplicar por `(txHash, logIndex)` | Procesar duplicados en backfill+subscribe overlap | Set o unique key en DB |
-| `batchSize` ilimitado en getLogs | Timeout o 429 en Ronin (140k req/día) | Máx 500-1000 bloques por request |
+| `batchSize` > 200 en getLogs on Ronin | Timeout o 429 (140k req/día) | Máx 200 bloques por request |
 | Guardar checkpoint solo al cerrar | Gap de eventos en crash | Guardar tras cada batch exitoso |
 | Usar `watchContractEvent` con `fallback()` transport | El transport type es "fallback", no "webSocket" → polling forzado, no subscriptions | Clientes separados: wsClient + httpClient |
 | Ignorar `log.removed === true` | Estado corrupto en reorgs | Deshacer o reprocessar el evento |

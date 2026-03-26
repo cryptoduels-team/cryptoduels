@@ -3,12 +3,13 @@ name: deploy-ronin
 description: >-
   Deployment operations for Ronin blockchain — Saigon testnet and mainnet.
   Pre-deploy checklists, environment setup, post-deploy initialization (setTier, verify config),
-  health checks, Sourcify verification, ownership transfer, upgrade deploys, and OP Stack L2 migration prep.
+  health checks, Sourcify verification, ownership transfer, upgrade deploys, OP Stack L2 migration prep,
+  soft launch strategy (TVL cap, tier activation), and Ronin Trusted Domain System (TDS) registration.
   Use when deploying contracts, running post-deploy scripts, setting up .env for deploy,
-  verifying on Sourcify, transferring ownership, or preparing for L2 migration.
+  verifying on Sourcify, transferring ownership, preparing for L2 migration, or planning mainnet launch.
   Triggers on deploy, deployment, Saigon, mainnet, Ronin, hardhat deploy, Sourcify, verify,
   allowlist, post-deploy, setTier, ownership, upgrade, migration, L2, OP Stack, env, private key,
-  faucet, gas price, health check, tier configuration.
+  faucet, gas price, health check, tier configuration, TVL cap, soft launch, TDS, verified domain.
 trigger: "cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2"
 scope: contracts
 auto_invoke:
@@ -151,34 +152,11 @@ After deploy, the contract is live but has no tiers configured. Run these script
 ### 1. Configure Tiers
 
 ```typescript
-// scripts/post-deploy/001_set_tiers.ts
-import { ethers } from "hardhat";
-
-async function main() {
-  const vault = await ethers.getContract("CryptoDuelsVault");
-
-  // Tier 1: 5 USDC, 4% fee (400 bps)
-  const tx1 = await vault.setTier(1, ethers.parseUnits("5", 6), 400, true);
-  await tx1.wait();
-  console.log("Tier 1 set: 5 USDC, 4% fee");
-
-  // Tier 2: 25 USDC, 3% fee (300 bps)
-  const tx2 = await vault.setTier(2, ethers.parseUnits("25", 6), 300, true);
-  await tx2.wait();
-  console.log("Tier 2 set: 25 USDC, 3% fee");
-
-  // Tier 3: 100 USDC, 2% fee (200 bps)
-  const tx3 = await vault.setTier(3, ethers.parseUnits("100", 6), 200, true);
-  await tx3.wait();
-  console.log("Tier 3 set: 100 USDC, 2% fee");
-
-  console.log("All tiers configured.");
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+// scripts/post-deploy/001_set_tiers.ts — key logic:
+const vault = await ethers.getContract("CryptoDuelsVault");
+await (await vault.setTier(1, ethers.parseUnits("5", 6), 400, true)).wait();   // 5 USDC, 4%
+await (await vault.setTier(2, ethers.parseUnits("25", 6), 300, true)).wait();  // 25 USDC, 3%
+await (await vault.setTier(3, ethers.parseUnits("100", 6), 200, true)).wait(); // 100 USDC, 2%
 ```
 
 Run: `npx hardhat run scripts/post-deploy/001_set_tiers.ts --network saigon`
@@ -186,36 +164,9 @@ Run: `npx hardhat run scripts/post-deploy/001_set_tiers.ts --network saigon`
 ### 2. Verify Configuration
 
 ```typescript
-// scripts/post-deploy/002_verify_config.ts
-import { ethers } from "hardhat";
-
-async function main() {
-  const vault = await ethers.getContract("CryptoDuelsVault");
-
-  console.log("=== CryptoDuelsVault Configuration ===");
-  console.log("Owner:      ", await vault.owner());
-  console.log("Operator:   ", await vault.operator());
-  console.log("USDC:       ", await vault.usdc());
-  console.log("VRF Coord:  ", await vault.vrfCoordinator());
-  console.log("Fee RON:    ", await vault.feeReceiverRON());
-  console.log("Fee Treasury:", await vault.feeReceiverTreasury());
-  console.log("Fee Ops:    ", await vault.feeReceiverOps());
-
-  for (const tierId of [1, 2, 3]) {
-    const tier = await vault.tiers(tierId);
-    console.log(`\nTier ${tierId}:`);
-    console.log(`  Amount: ${ethers.formatUnits(tier.amount, 6)} USDC`);
-    console.log(`  Fee:    ${tier.feeBps} bps (${Number(tier.feeBps) / 100}%)`);
-    console.log(`  Active: ${tier.active}`);
-  }
-
-  console.log("\n=== Verification complete ===");
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+// scripts/post-deploy/002_verify_config.ts — reads and logs:
+// owner, operator, usdc, vrfCoordinator, feeReceiverRON/Treasury/Ops,
+// and tiers(1..3) { amount, feeBps, active }
 ```
 
 Run: `npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon`
@@ -282,28 +233,11 @@ git commit -m "chore(deploy): add mainnet deployment artifacts"
 After verifying everything works, transfer ownership to a multisig:
 
 ```typescript
-// scripts/post-deploy/003_transfer_ownership.ts
-import { ethers } from "hardhat";
-
-async function main() {
-  const vault = await ethers.getContract("CryptoDuelsVault");
-  const MULTISIG = process.env.MULTISIG_ADDRESS;
-  if (!MULTISIG) throw new Error("MULTISIG_ADDRESS not set");
-
-  console.log("Current owner:", await vault.owner());
-  console.log("Transferring to:", MULTISIG);
-
-  const tx = await vault.transferOwnership(MULTISIG);
-  await tx.wait();
-
-  console.log("New owner:", await vault.owner());
-  console.log("Ownership transferred. Deployer key can now be secured offline.");
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+// scripts/post-deploy/003_transfer_ownership.ts — key logic:
+const vault = await ethers.getContract("CryptoDuelsVault");
+const MULTISIG = process.env.MULTISIG_ADDRESS!;
+await (await vault.transferOwnership(MULTISIG)).wait();
+// Verify: await vault.owner() === MULTISIG
 ```
 
 ## Upgrade Deploy
@@ -418,6 +352,75 @@ Sky Mavis is **sunsetting Skynet services** as part of the permissionless ecosys
 | 4 | Migrate off Skynet RPC | Use Dwellir/Alchemy/QuickNode/Chainstack for production |
 | 5 | Re-test on Saigon post-migration | Saigon is ALREADY L2 — test there before any mainnet deploy |
 | 6 | Budget for L1 data fees | L2 txs include additional EigenDA cost |
+
+## Soft Launch Strategy
+
+Control risk during initial mainnet launch by capping deposits and restricting tiers.
+
+### TVL Cap
+
+Add `maxTVL` to the Vault contract. Check in `deposit()`: `require(totalDeposited + amount <= maxTVL, ExceedsMaxTVL())`. Admin function: `setMaxTVL(uint256) onlyOwner` + emit `MaxTVLUpdated`.
+
+| Phase | maxTVL | Duration | Advance when |
+|-------|--------|----------|--------------|
+| Soft launch | 10,000 USDC | 2–4 weeks | Zero incidents, 50+ unique players |
+| Growth | 50,000 USDC | 4–8 weeks | Stable ops, audit complete |
+| Open | `type(uint256).max` | Ongoing | Full confidence |
+
+### Tier Activation
+
+Start with low tiers only. Admin function: `setTierActive(uint8 tierId, bool active) onlyOwner` — requires `tiers[tierId].amount > 0`, emits `TierActiveUpdated`.
+
+| Phase | Active tiers | Entry amounts |
+|-------|-------------|---------------|
+| Soft launch | Tier 1 only | 1–5 USDC |
+| Growth | Tiers 1–2 | 1–25 USDC |
+| Open | All tiers | 1–100 USDC |
+
+### Monitoring Alerts
+
+| Alert | Threshold | Action |
+|-------|-----------|--------|
+| TVL warning | 80% of maxTVL | Notify team — prepare to raise cap or pause deposits |
+| TVL critical | 95% of maxTVL | Immediate decision: raise cap or pause new deposits |
+| Tier volume spike | >20 duels/hour on a single tier | Review for abuse patterns |
+
+### Post-deploy init for soft launch
+
+```bash
+# Set initial TVL cap (10,000 USDC = 10_000_000_000 in 6 decimals)
+npx hardhat run scripts/post-deploy/004_set_max_tvl.ts --network ronin
+# Configure only Tier 1 as active (Tier 2–3 with active=false)
+npx hardhat run scripts/post-deploy/001_set_tiers.ts --network ronin
+```
+
+## Ronin Trusted Domain System (TDS)
+
+TDS registration makes CryptoDuels appear as **verified** ("Mavis' Friends") in Ronin Wallet. Without it, users see a **yellow "Unverified" warning banner** when connecting — kills trust and conversion.
+
+| Status | User experience |
+|--------|----------------|
+| **Not registered** | Yellow warning: "This site is not verified by Ronin" |
+| **Registered** | Green verified badge — project name and logo shown, no warning |
+
+### Registration process
+
+1. **Prepare assets**: project name, domain (`cryptoduels.gg`), description, logo (SVG/PNG, min 256x256), deployed contract addresses
+2. **Submit PR** to [axieinfinity/ronin-ecosystem-projects](https://github.com/axieinfinity/ronin-ecosystem-projects) on GitHub following their template
+3. **Required in PR**: project name, category (Gaming), domain(s), logo file, contract addresses (mainnet), brief description
+4. **Review**: Sky Mavis reviews — typically **1–2 weeks** for approval
+5. **Merge**: verified status propagates to Ronin Wallet within hours
+
+### Timeline
+
+| Action | When |
+|--------|------|
+| Prepare assets | During Saigon testing phase |
+| Submit TDS PR | **Before mainnet launch** — at least 2 weeks ahead |
+| Approval | 1–2 weeks after submission |
+| Go live | Only after TDS approval (recommended) |
+
+**Not a hard requirement** — the dApp works without TDS, but UX suffers. Submit as soon as mainnet contract addresses are known. Do NOT launch marketing until TDS is approved.
 
 ## Anti-Patterns
 
