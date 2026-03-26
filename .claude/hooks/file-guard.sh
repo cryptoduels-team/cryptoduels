@@ -29,7 +29,10 @@ fi
 
 # Get basename and relative path
 BASENAME=$(basename "$FILE")
-RELPATH=$(echo "$FILE" | sed "s|^$PROJECT_DIR/||" | sed 's|\\|/|g')
+FILE_NORM=$(echo "$FILE" | sed 's|\\|/|g')
+PROJECT_NORM=$(echo "$PROJECT_DIR" | sed 's|\\|/|g')
+# Strip prefix case-insensitively
+RELPATH=$(echo "$FILE_NORM" | sed "s|^$PROJECT_NORM/||I")
 
 while IFS= read -r pattern || [ -n "$pattern" ]; do
   # Skip comments and empty lines

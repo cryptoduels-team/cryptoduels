@@ -3,7 +3,7 @@
 # Trigger: PreToolUse on Bash matching "git commit"
 
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | sed 's|\\|/|g' | grep -o '"command":"[^"]*"' | head -1 | sed 's/"command":"//;s/"//')
+COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
 
 # Only trigger on git commit commands
 if echo "$COMMAND" | grep -qE "git commit"; then

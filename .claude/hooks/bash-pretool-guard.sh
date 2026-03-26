@@ -98,4 +98,4 @@ if [ ! -f "$RTK_PATH" ]; then
 fi
 
 # Rewrite: prepend rtk to supported commands
-echo "{\"decision\":\"allow\",\"tool_input\":{\"command\":\"$RTK_PATH $CMD\"}}"
+jq -n --arg cmd "$RTK_PATH $CMD" '{"decision":"allow","tool_input":{"command":$cmd}}'

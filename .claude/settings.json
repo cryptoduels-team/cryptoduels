@@ -63,7 +63,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash Z:/DEV/cryptoduels/.claude/hooks/agentation-check.sh",
+            "command": "bash .claude/hooks/agentation-check.sh",
             "timeout": 5
           }
         ]
@@ -75,7 +75,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/bash-pretool-guard.sh"
+            "command": "bash .claude/hooks/bash-pretool-guard.sh",
+            "timeout": 5
           }
         ]
       },
@@ -126,7 +127,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/typecheck-on-save.sh"
+            "command": "bash .claude/hooks/typecheck-on-save.sh",
+            "timeout": 10
           }
         ]
       },
