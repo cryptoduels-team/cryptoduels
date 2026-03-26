@@ -11,6 +11,7 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "cmdk": "^1.1.1",
     "@cryptoduels/shared": "workspace:*",
     "@gsap/react": "^2.1.2",
     "@next/bundle-analyzer": "^16.2.1",

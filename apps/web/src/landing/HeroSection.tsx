@@ -41,8 +41,8 @@ export function HeroSection() {
             </div>
 
             <p className="hero-subheadline max-w-[520px] text-lg leading-relaxed text-text-secondary">
-              Duelos P2P con resultados verificados por VRF. Sin ventaja de la casa. Conecta,
-              deposita y reta a oponentes en segundos.
+              Duelos 1 contra 1 con resultados verificados por la blockchain. Sin ventaja de la
+              casa. Conecta, deposita y reta a oponentes en segundos.
             </p>
 
             {/* CTA row */}

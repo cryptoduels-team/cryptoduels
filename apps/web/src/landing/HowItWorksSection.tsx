@@ -51,7 +51,7 @@ export function HowItWorksSection() {
             id="how-heading"
             className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-bold tracking-[-0.5px] text-foreground"
           >
-            Cómo funciona
+            ¿Cómo empiezo a jugar?
           </h2>
         </div>
 

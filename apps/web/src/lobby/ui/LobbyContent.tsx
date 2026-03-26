@@ -39,10 +39,10 @@ export function LobbyContent() {
         <div className="flex flex-col gap-2.5">
           <EyebrowBadge>ELIGE TU JUEGO</EyebrowBadge>
           <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
-            Elige tu juego
+            ¿A qué quieres jugar?
           </h1>
           <p className="font-display text-[16px] font-normal text-text-secondary">
-            Duelos P2P en Ronin. Resultados verificados por VRF.
+            Duelos 1 contra 1 en Ronin. Resultados verificados por la blockchain.
           </p>
         </div>
 
@@ -65,7 +65,7 @@ export function LobbyContent() {
         <div className="flex flex-col gap-2">
           <EyebrowBadge>TARIFA DE ENTRADA</EyebrowBadge>
           <h2 className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-foreground">
-            Tarifa de entrada
+            ¿Cuál es tu entrada?
           </h2>
         </div>
 

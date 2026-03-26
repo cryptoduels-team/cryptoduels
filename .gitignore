@@ -57,3 +57,4 @@ CLAUDE.local.md
 *.tsbuildinfo
 .eslintcache
 .cache/
+.obsidian/

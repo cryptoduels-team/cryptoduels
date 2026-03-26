@@ -52,7 +52,7 @@ export function GamesSection() {
             id="games-heading"
             className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-bold tracking-[-0.025em] text-foreground"
           >
-            Tres formas de competir
+            ¿A qué puedo jugar?
           </h2>
         </div>
 
