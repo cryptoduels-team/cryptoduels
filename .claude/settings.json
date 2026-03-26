@@ -48,10 +48,7 @@
       "mcp__plugin_engram_engram__mem_suggest_topic_key",
       "mcp__plugin_engram_engram__mem_capture_passive"
     ],
-    "deny": [
-      "Bash(rm -rf /:*)",
-      "Bash(sudo rm -rf:*)"
-    ],
+    "deny": ["Bash(rm -rf /:*)", "Bash(sudo rm -rf:*)"],
     "ask": [
       "Bash(git commit:*)",
       "Bash(git push:*)",
@@ -79,6 +76,17 @@
           {
             "type": "command",
             "command": "bash .claude/hooks/bash-pretool-guard.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/security-audit-precommit.sh",
+            "timeout": 15,
+            "statusMessage": "Security audit..."
           }
         ]
       },
@@ -146,6 +154,27 @@
           {
             "type": "command",
             "command": "node \".claude/hooks/dependency-watch.mjs\""
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/solhint-on-sol-edit.sh",
+            "timeout": 10,
+            "statusMessage": "Solhint check..."
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/skill-sync-reminder.sh",
+            "timeout": 3
           }
         ]
       }
