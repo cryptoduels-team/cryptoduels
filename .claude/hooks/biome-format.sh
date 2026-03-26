@@ -5,5 +5,5 @@ FILE=$(node -e "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end'
 
 # Only format file types Biome supports
 if echo "$FILE" | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc|css)$'; then
-  npx biome format --write "$FILE" 2>/dev/null || true
+  pnpm exec biome format --write "$FILE" 2>/dev/null || true
 fi

@@ -31,7 +31,7 @@ fi
 # Use Biome check (fast — parser only, no full type resolution)
 # This catches syntax errors, import issues, and lint violations in < 500ms
 if command -v npx &>/dev/null && [ -f "biome.json" ]; then
-  ERRORS=$(npx biome check --no-errors-on-unmatched "$FILE" 2>&1 | grep -i "error\|invalid" | head -5)
+  ERRORS=$(pnpm exec biome check --no-errors-on-unmatched "$FILE" 2>&1 | grep -i "error\|invalid" | head -5)
   if [ -n "$ERRORS" ]; then
     ERRORS_ESCAPED=$(echo "$ERRORS" | sed 's/"/\\"/g' | tr '\n' ' ')
     echo "{\"systemMessage\":\"Biome errors in $(basename "$FILE"): ${ERRORS_ESCAPED}\"}"
