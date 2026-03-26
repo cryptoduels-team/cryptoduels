@@ -117,8 +117,8 @@ importers:
         specifier: ^19.0.0
         version: 19.2.3(@types/react@19.2.14)
       tailwindcss:
-        specifier: 4.0.7
-        version: 4.0.7
+        specifier: 4.2.2
+        version: 4.2.2
       typescript:
         specifier: ~6.0.0
         version: 6.0.2
@@ -3582,9 +3582,6 @@ packages:
 
   tailwind-merge@3.5.0:
     resolution: {integrity: sha512-I8K9wewnVDkL1NTGoqWmVEIlUcB9gFriAEkXkfCjX5ib8ezGxtR3xD7iZIxrfArjEsH7F1CHD4RFUtxefdqV/A==}
-
-  tailwindcss@4.0.7:
-    resolution: {integrity: sha512-yH5bPPyapavo7L+547h3c4jcBXcrKwybQRjwdEIVAd9iXRvy/3T1CC6XSQEgZtRySjKfqvo3Cc0ZF1DTheuIdA==}
 
   tailwindcss@4.2.2:
     resolution: {integrity: sha512-KWBIxs1Xb6NoLdMVqhbhgwZf2PGBpPEiwOqgI4pFIYbNTfBXiKYyWoTsXgBQ9WFg/OlhnvHaY+AEpW7wSmFo2Q==}
@@ -7259,8 +7256,6 @@ snapshots:
       has-flag: 4.0.0
 
   tailwind-merge@3.5.0: {}
-
-  tailwindcss@4.0.7: {}
 
   tailwindcss@4.2.2: {}
 
