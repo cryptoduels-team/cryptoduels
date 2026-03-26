@@ -1,6 +1,8 @@
 import { defineConfig, configVariable } from 'hardhat/config';
+import HardhatDeploy from 'hardhat-deploy';
 
 export default defineConfig({
+  plugins: [HardhatDeploy],
   solidity: '0.8.28',
   networks: {
     hardhat: {
