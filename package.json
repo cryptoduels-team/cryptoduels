@@ -14,7 +14,10 @@
     "lint:biome": "biome lint .",
     "postinstall": "node scripts/fix-biome-shim.mjs",
     "security:audit": "pnpm audit --audit-level=high",
-    "security:solhint": "cd contracts && npx solhint 'contracts/**/*.sol'"
+    "security:slither": "cd contracts && slither .",
+    "security:solhint": "cd contracts && npx solhint 'contracts/**/*.sol'",
+    "security:aderyn": "cd contracts && aderyn .",
+    "security:all": "pnpm security:audit && pnpm security:solhint"
   },
   "pnpm": {
     "overrides": {

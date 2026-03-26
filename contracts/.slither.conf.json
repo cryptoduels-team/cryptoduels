@@ -1,6 +1,11 @@
 {
-  "filter_paths": ["node_modules", "test", "lib"],
+  "detectors_to_exclude": ["naming-convention", "pragma", "solc-version"],
+  "filter_paths": "node_modules|test|lib|@openzeppelin|hardhat/console.sol",
+  "exclude_dependencies": true,
   "exclude_informational": true,
   "exclude_low": false,
-  "solc_remaps": ["@openzeppelin/=node_modules/@openzeppelin/"]
+  "exclude_medium": false,
+  "exclude_high": false,
+  "solc_remaps": ["@openzeppelin/=node_modules/@openzeppelin/"],
+  "hardhat_ignore_compile": false
 }
