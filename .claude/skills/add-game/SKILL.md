@@ -462,6 +462,7 @@ Every game animation MUST satisfy all items. Violations cause frozen UIs, broken
 - [ ] **`onError` prop**: Every `Animation` accepts `onError?: (error: Error) => void` for non-throwing failures (canvas, WebGL). Parent switches to `TextOnlyResult` on call
 - [ ] **Page Visibility API**: Listen to `visibilitychange`. Pause animation when `document.hidden`. If >80% complete when hidden, skip to final state on resume. If hidden during VRF wait, skip suspense entirely. NEVER use `setTimeout`/`setInterval` for game animation timing (throttled in background tabs)
 - [ ] **Mobile scroll prevention**: `overscroll-behavior: contain` + `touchAction: none` on `data-game-animation` container during animation. Remove `touchAction: none` after completion
+- [ ] **Screen Wake Lock**: Acquire `navigator.wakeLock.request('screen')` when duel becomes active (before VRF wait + animation). Prevents mobile screens from sleeping during the critical result sequence. Feature detect with `if ('wakeLock' in navigator)` — no-op on unsupported browsers. Auto-releases when tab goes to background; re-acquire on `document.addEventListener('visibilitychange', ...)` when `document.visibilityState === 'visible'` and duel is still active. Release explicitly on duel end (result displayed + `onComplete` fired) or page navigation. Wrap in try/catch — `request()` rejects if page is not visible at call time
 
 ---
 

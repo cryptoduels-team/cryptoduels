@@ -38,66 +38,12 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel cubren el 95
 
 ## Los 3 Pilares de Observabilidad
 
-Las metricas te dicen **QUE** esta pasando. Para entender **POR QUE**, necesitas los 3 pilares:
+**Logs** (que paso), **Metricas** (tendencias), **Traces** (el camino completo de una request). Para entender el **por que**, necesitas los 3.
 
-### 1. Logs — Que paso
-
-Registros textuales de lo que hace tu app. Lo critico: **logs estructurados** (JSON con campos fijos) en vez de texto libre.
-
-```typescript
-// MAL: texto libre (inutil a escala)
-console.log("error en algo")
-
-// BIEN: log estructurado (buscable, filtrable, correlacionable)
-logger.fail({
-  action: 'contract.create',
-  requestId: 'req-abc-123',
-  userId: 'usr-456',
-  duration: 234,
-  error: 'VALIDATION_FAILED',
-})
-```
-
-Un log estructurado se puede buscar, filtrar, agregar y correlacionar automaticamente. Texto libre no sirve cuando tenes 10.000 logs por minuto.
-
-> Ver skill `logging-best-practices` para canonical log lines y wide events.
-
-### 2. Metricas — Tendencias y alertas
-
-Numeros agregados: latencia p99, tasa de errores, RPM, uso de CPU. A diferencia de los logs (eventos individuales), las metricas son **agregaciones** que muestran tendencias.
-
-```
-"La latencia p99 subio de 200ms a 800ms en 5 minutos"
-→ Eso es una metrica disparando una alerta
-```
-
-| Metrica | Que mide | Herramienta |
-|---|---|---|
-| Latencia p95/p99 | Tiempo de respuesta (casos lentos) | Sentry Performance |
-| Error rate | % requests con error | Sentry |
-| RPM | Requests por minuto | Vercel Analytics |
-| Core Web Vitals | LCP, INP, CLS | Vercel Speed Insights |
-
-### 3. Traces — El camino completo
-
-El recorrido de una request a traves del sistema: click → proxy → API route → service → DB queries → API externa → response. Un trace muestra **donde se gasto el tiempo y donde fallo**.
-
-```
-[Trace: req-abc-123]
-├── proxy.ts           2ms
-├── GET /api/duels     245ms
-│   ├── verifySession      15ms
-│   ├── DuelService        220ms
-│   │   ├── vault.getDuel    180ms  ← cuello de botella (RPC call)
-│   │   └── transformer      40ms
-│   └── successResponse      10ms
-```
-
-### OpenTelemetry — El Estandar
-
-OpenTelemetry (OTel) es el estandar abierto para instrumentar logs, metricas y traces. Lo soportan Sentry, Datadog, Grafana, New Relic y Vercel. Si instrumentas con OTel, podes cambiar de proveedor sin cambiar codigo.
-
-### En CryptoDuels
+- **Logs**: Structured JSON (ver skill `logging-best-practices`). NEVER `console.log("error en algo")`.
+- **Metricas**: Agregaciones — latencia p99, error rate, RPM. Sentry Performance + Vercel Speed Insights.
+- **Traces**: Request path con tiempos. Sentry Performance con `tracesSampleRate`.
+- **OTel**: Estandar abierto — instrumentar con OpenTelemetry permite cambiar proveedor sin cambiar codigo.
 
 | Pilar | Herramienta | Estado |
 |---|---|---|
@@ -109,35 +55,14 @@ OpenTelemetry (OTel) es el estandar abierto para instrumentar logs, metricas y t
 
 ## SLI / SLO / SLA
 
-Framework para formalizar la salud del servicio:
+**SLI** mide (la metrica concreta), **SLO** aspira (objetivo interno), **SLA** compromete (contractual). No necesitas SLAs dia 1 — empieza con SLIs y SLOs internos. Ver skill `observability-sli-slo` para framework detallado.
 
-| Concepto | Que es | Quien lo define | Consecuencia de no cumplir |
-|---|---|---|---|
-| **SLI** (Service Level Indicator) | La medicion concreta | Ingenieria | Visibilidad del problema |
-| **SLO** (Service Level Objective) | El objetivo interno | Ingenieria + Producto | Se dedica tiempo a mejorar infra |
-| **SLA** (Service Level Agreement) | Compromiso contractual | Negocio + Legal | Creditos, penalidades, perdida de confianza |
-
-**El SLI mide, el SLO aspira, el SLA compromete.**
-
-### SLIs Recomendados para CryptoDuels
-
-| SLI | Medicion | SLO Sugerido |
-|---|---|---|
-| **Disponibilidad** | % requests exitosas (no 5xx) | 99.9% mensual (~43 min downtime/mes) |
-| **Latencia API** | % requests con p99 < 500ms | 99% de requests |
-| **Latencia paginas** | LCP < 2.5s | 90% de pageviews |
-| **Tasa de errores** | % requests 5xx | < 0.1% |
-
-### Cuando Definir Cada Uno
-
-```
-Dia 1 (MVP) → Nada formal. Monitorea lo basico con Sentry + Vercel
-Primeros clientes → Define SLIs. Empieza a medir
-Clientes que pagan → Define SLOs internos. Te dicen cuando algo va mal
-Enterprise / contratos grandes → Define SLAs. Compromiso contractual con penalidades
-```
-
-> No necesitas SLAs dia 1. Pero SLOs internos si — te dicen cuando algo va mal antes de que el cliente se queje.
+| SLI | SLO Sugerido |
+|---|---|
+| Disponibilidad (% no 5xx) | 99.9% mensual |
+| Latencia API p99 | < 500ms |
+| LCP | < 2.5s en 90% de pageviews |
+| Error rate | < 0.1% |
 
 ---
 
@@ -457,6 +382,87 @@ Track patterns that suggest one person controlling multiple accounts:
 | One-sided duels | Same pair of addresses repeatedly, same winner | Block pair |
 
 Implementation: maintain `Map<hashedIP, Set<address>>` in worker memory. On `queue_joined`, check if multiple addresses share the same hashed IP in the same tier queue. Log `sybil.signal` with `hashForPrivacy(ip)` — **never store raw IPs**. Discard map entries after session/TTL.
+
+---
+
+## Frontend Performance Metrics
+
+Custom performance measurement for CryptoDuels-specific timings: VRF wait, WS latency, animation smoothness.
+
+### Custom Marks, Measures, and Observer
+
+```typescript
+// Mark start/end of CryptoDuels-specific operations
+performance.mark("vrf-request-sent");
+// ... VRF callback received via WS ...
+performance.mark("vrf-result-received");
+performance.measure("vrf-wait-time", "vrf-request-sent", "vrf-result-received");
+
+// WS round-trip: performance.mark("ws-send") → mark("ws-ack") → measure("ws-latency", ...)
+
+// PerformanceObserver with buffered:true captures retroactively
+const observer = new PerformanceObserver((list) => {
+  for (const entry of list.getEntries()) {
+    if (entry.name === "vrf-wait-time") {
+      Sentry.metrics.distribution("vrf_wait_ms", entry.duration, { unit: "millisecond" });
+    }
+    if (entry.name === "ws-latency") {
+      Sentry.metrics.distribution("ws_latency_ms", entry.duration, { unit: "millisecond" });
+    }
+  }
+});
+observer.observe({ type: "measure", buffered: true });
+```
+
+### Long Animation Frames (LoAF) Detection
+
+Frames >50ms cause jank during game animations. LoAF API (Chrome 123+, Edge 123+):
+
+```typescript
+if (PerformanceObserver.supportedEntryTypes?.includes("long-animation-frame")) {
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      if (entry.duration > 100) { // only report severe jank
+        Sentry.metrics.distribution("loaf_duration_ms", entry.duration, {
+          unit: "millisecond", tags: { page: window.location.pathname },
+        });
+      }
+    }
+  }).observe({ type: "long-animation-frame", buffered: true });
+}
+```
+
+### Sending Metrics on Page Unload
+
+`navigator.sendBeacon()` sends data without blocking navigation. Use `visibilitychange` (not `beforeunload` — unreliable on mobile). Payload limit ~64KB.
+
+```typescript
+const metricsBuffer: Array<{ name: string; value: number; timestamp: number }> = [];
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && metricsBuffer.length > 0) {
+    navigator.sendBeacon("/api/metrics",
+      new Blob([JSON.stringify(metricsBuffer)], { type: "application/json" }));
+    metricsBuffer.length = 0;
+  }
+});
+```
+
+### Sentry Integration
+
+Use `Sentry.metrics.distribution()` for custom performance data. Alert thresholds in Sentry dashboard:
+- `vrf_wait_ms` p95 > 15s → P1 alert
+- `ws_latency_ms` p95 > 500ms → P2 alert
+- `loaf_duration_ms` count > 10/min → investigate animation perf
+
+### What to Measure
+
+| Metric | Expected range | Alert threshold |
+|--------|---------------|-----------------|
+| VRF wait (duel created → result WS msg) | 3-9s | p95 > 15s |
+| WS latency (send → ACK) | 20-100ms | p95 > 500ms |
+| Animation FPS (rAF loop) | 55-60 fps | < 30 fps sustained |
+| LoAF (browser API, automatic) | < 50ms | > 100ms frames |
 
 ---
 

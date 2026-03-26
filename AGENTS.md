@@ -123,6 +123,7 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Synchronize AGENTS.md after creating or modifying skills | `skill-sync` | después de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
 | Update existing skills with new information | `update-skills` | cuando necesites actualizar skills existentes con información nueva |
 | Research a new topic and create a skill | `learn` | cuando investigues un tema nuevo y necesites crear una skill |
+| Analyze unfamiliar repositories (architecture, execution model, design decisions, risks) | `analyze-new-repo` | analyze repo, new repo, onboard, repo walkthrough, evaluate library |
 | Enforce skills before starting multi-file tasks | `enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar |
 | Review PR enterprise-grade | `enterprise-review` | cuando hagas review de PR enterprise o necesites validación production-ready |
 | Create Pull Requests with conventional commits | `github-pr` | cuando crees PRs, escribas descripciones, o uses gh CLI para pull requests |
@@ -231,6 +232,7 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Test-driven development — fail first, then fix | `test-driven-development` | cuando implementes features o bugfixes, ANTES de escribir código |
 | Testing patterns — unit, integration, mocking strategies | `testing-patterns` | cuando escribas tests unitarios, de integración, o estrategias de mocking |
 | E2E testing with Playwright | `e2e-testing-patterns` | cuando implementes tests E2E con Playwright, debuggees tests flaky, o establezcas estándares |
+| Adversarial browser testing via Expect CLI (scan diff → AI test plan → Playwright execution → video report) | `expect-cli` | expect, adversarial test, browser test, QA, visual test, break it |
 | React component testing with Vitest + RTL | `react-component-testing` | cuando testees componentes React, hooks, TanStack Query mocking, o accesibilidad en tests |
 | Systematic debugging before proposing fixes | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de proponer fixes |
 | Verify completion before claiming done | `verification-before-completion` | cuando vayas a afirmar que el trabajo está completo, ANTES de commit o PR |

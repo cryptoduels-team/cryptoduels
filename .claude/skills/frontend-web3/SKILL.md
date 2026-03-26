@@ -38,6 +38,7 @@ metadata:
 > - `references/tanto-widget-setup.md` — load only when setting up or troubleshooting the Tanto Widget / wallet provider configuration
 > - `references/wagmi-contract-patterns.md` — load only when implementing on-chain reads, writes, or event watchers with Wagmi
 > - `references/game-plugin-system.md` — load only when implementing game plugins, `interpretResult` logic, or the WS client hook
+> - `references/duplicate-tab-prevention.md` — load only when implementing duplicate tab detection or the `useSessionGuard` hook
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -424,12 +425,60 @@ const client = createPublicClient({
 });
 ```
 
-## 15. Reference Map
+## 15. Duplicate Tab Prevention (BroadcastChannel)
+
+Player opens 2 tabs → both connect WS → joins same queue twice. Two layers of defense:
+
+- **Server-side (exists):** Close code `4002 ALREADY_CONNECTED` — authoritative but has a race condition window between tab open and WS connect.
+- **Client-side (complement):** `useSessionGuard()` hook using `BroadcastChannel("cryptoduels_session")`. Detects duplicates **before** WS connects.
+
+Pattern: on mount, broadcast `TAB_OPENED`. A sender does NOT receive its own message — only other tabs do. On receiving `TAB_OPENED`, show blocking modal ("Ya tienes CryptoDuels abierto en otra pestaña") and skip WS connection. Same-origin only. Baseline since March 2022 (all modern browsers).
+
+**Anti-pattern:** Relying only on server-side `4002` detection — race condition window causes poor UX (flash of normal UI → abrupt disconnect).
+
+**Deep dive:** [references/duplicate-tab-prevention.md](references/duplicate-tab-prevention.md) — full `useSessionGuard()` hook, `SessionGuardGate` component, browser support table.
+
+---
+
+## 16. Clipboard for Addresses
+
+Every wallet address, duel ID, and tx hash display MUST have a copy button.
+
+### Pattern
+
+```tsx
+async function copyToClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("Copiado");
+  } catch {
+    toast.error("No se pudo copiar");
+  }
+}
+
+// Usage in component
+<button onClick={() => copyToClipboard(address)} aria-label="Copiar direccion">
+  <CopySimple size={16} weight="light" />
+</button>
+```
+
+### Rules
+
+- `navigator.clipboard.writeText()` is async — requires HTTPS + user gesture (click/tap)
+- No fallback needed — all modern browsers (and Ronin Wallet WebView) support it
+- Always wrap in try/catch — permission can be denied in embedded contexts
+- Show toast feedback: "Copiado" on success, error on failure
+- Apply to: truncated addresses (`0x1234...abcd`), duel IDs, tx hashes in history/receipts
+
+---
+
+## 17. Reference Map
 
 | Reference | Content | When to read |
 |-----------|---------|-------------|
 | [references/tanto-widget-setup.md](references/tanto-widget-setup.md) | Provider tree, config, SSR, theming, webpack fix | Setting up wallet |
 | [references/wagmi-contract-patterns.md](references/wagmi-contract-patterns.md) | Full hooks with types and error handling | Writing contract calls |
+| [references/duplicate-tab-prevention.md](references/duplicate-tab-prevention.md) | `useSessionGuard()` hook, `SessionGuardGate`, BroadcastChannel | Duplicate tab detection |
 | `money-decimal-handling` skill | BigInt, parseUnits, formatUnits, fee math | Any USDC calculation |
 | `ws-protocol` skill | WS server-side, SIWE server verification, reconnect | Integrating WS |
 | `docs/SPEC.md` §7 | Frontend spec, pages, routing | General reference |

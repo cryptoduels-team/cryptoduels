@@ -156,17 +156,8 @@ useEffect(() => {
 ### Variant propagation (stagger)
 
 ```ts
-const container = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.2 }
-  }
-};
-const item = {
-  hidden: { y: 20, opacity: 0 },
-  show: { y: 0, opacity: 1 }
-};
+const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08, delayChildren: 0.2 } } };
+const item = { hidden: { y: 20, opacity: 0 }, show: { y: 0, opacity: 1 } };
 // Parent animate="show" propagates to all motion children using item variants
 ```
 
@@ -213,28 +204,14 @@ const [scope, animate] = useAnimate();
 const suspenseRef = useRef<AnimationPlaybackControls | null>(null);
 const [phase, setPhase] = useState<'suspense' | 'result' | 'feedback'>('suspense');
 
-// Start suspense loop on mount
-useEffect(() => {
-  suspenseRef.current = animate(
-    scope.current,
-    { rotateY: [0, 360] },
-    { duration: 0.4, repeat: Infinity, ease: 'linear' }
-  );
+useEffect(() => { // Start suspense loop on mount
+  suspenseRef.current = animate(scope.current, { rotateY: [0, 360] }, { duration: 0.4, repeat: Infinity, ease: 'linear' });
 }, []);
 
-// Called when WS delivers VRF result
-const handleResult = useCallback(async (result: DuelResult) => {
-  // Stop suspense loop
-  suspenseRef.current?.stop();
-  setPhase('result');
-
-  // Animate to final result state
-  await animate(scope.current, { rotateY: result.isHeads ? 0 : 180 }, {
-    type: 'spring', stiffness: 120, damping: 14
-  });
-
+const handleResult = useCallback(async (result: DuelResult) => { // WS delivers VRF result
+  suspenseRef.current?.stop(); setPhase('result');
+  await animate(scope.current, { rotateY: result.isHeads ? 0 : 180 }, { type: 'spring', stiffness: 120, damping: 14 });
   setPhase('feedback');
-  // Winner/loser feedback runs via variant change
 }, [animate, scope]);
 ```
 
@@ -245,15 +222,9 @@ const handleResult = useCallback(async (result: DuelResult) => {
 ## 8. AnimatePresence — Phase Transitions
 
 ```tsx
-// mode="wait": exit completes before next child enters
-<AnimatePresence mode="wait">
-  <motion.div
-    key={gamePhase}           // key change triggers exit → enter
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -20 }}
-    transition={{ duration: 0.25 }}
-  >
+<AnimatePresence mode="wait">  {/* exit completes before next child enters */}
+  <motion.div key={gamePhase} initial={{ opacity: 0, y: 20 }}
+    animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.25 }}>
     {gamePhase === 'suspense' && <SuspenseView />}
     {gamePhase === 'result' && <ResultView />}
     {gamePhase === 'feedback' && <FeedbackView />}
@@ -261,17 +232,11 @@ const handleResult = useCallback(async (result: DuelResult) => {
 </AnimatePresence>
 ```
 
-**Custom exit with `usePresence`** — when exit animation needs async control:
+**Custom exit with `usePresence`** — async exit control: call `safeToRemove()` when done.
 
 ```tsx
 const [isPresent, safeToRemove] = usePresence();
-
-useEffect(() => {
-  if (!isPresent) {
-    // Run exit sequence, then signal done
-    playExitSequence().then(safeToRemove);
-  }
-}, [isPresent]);
+useEffect(() => { if (!isPresent) playExitSequence().then(safeToRemove); }, [isPresent]);
 ```
 
 ---
@@ -302,76 +267,45 @@ useEffect(() => {
 </MotionConfig>
 ```
 
-### data-reduce-motion attribute (adoptado de HeroUI v3)
+### data-reduce-motion attribute (from HeroUI v3)
 
-Además de `prefers-reduced-motion` CSS, soportar un atributo HTML para control programático (toggle de accesibilidad en UI, tests automatizados, demos):
+HTML attribute for programmatic control (UI toggle, tests, demos). CSS kills UI animations; `data-reduce-motion="false"` forces animations even if OS disables them.
 
 ```css
-/* Respetar OS preference */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
-/* Override via data attribute */
 [data-reduce-motion="true"] *, [data-reduce-motion="true"] *::before,
-[data-reduce-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  transition-duration: 0.01ms !important;
-}
+[data-reduce-motion="true"] *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 ```
 
-Integración con Framer Motion en `MotionConfig`:
-
 ```tsx
-// En el root layout — leer antes de hidratar para evitar flash
 const reduceMotion = document.documentElement.dataset.reduceMotion === 'true';
 <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
 ```
 
-`data-reduce-motion="false"` fuerza animaciones incluso si el OS las desactiva (útil en demos). Complementa `reducedMotion="user"` — no lo reemplaza.
-
 ### CRITICAL: Game animations IGNORE prefers-reduced-motion
 
-Las animaciones de juego (coin flip, dice roll, higher/lower) son **gameplay esencial**, no decorativas. El usuario NECESITA ver la moneda girar para entender el resultado del duelo.
-
-- **NO** usar `prefers-reduced-motion` para decidir si saltar animaciones de juego
-- **SÍ** respetar `data-reduce-motion="true"` en `<html>` como opt-out explícito del usuario
-- **SÍ** respetar `prefers-reduced-motion` para animaciones de UI (landing scroll, page transitions, hover effects)
+Game animations (coin flip, dice roll, higher/lower) are **gameplay-essential**, not decorative. Check `data-reduce-motion="true"` for explicit opt-out, NOT the OS media query. Respect `prefers-reduced-motion` for UI animations only (landing, transitions, hover).
 
 ```ts
-// Game animations: check data attribute, NOT OS media query
-const forceSkip = document.documentElement.dataset.reduceMotion === 'true';
-
-// UI animations: check OS preference (normal pattern)
-const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const forceSkip = document.documentElement.dataset.reduceMotion === 'true'; // Game
+const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; // UI only
 ```
 
-**Bug real encontrado**: Windows "Efectos de animación" desactivado → Chrome reporta `prefers-reduced-motion: reduce` → coin flip se saltaba completamente → usuario veía solo el resultado sin animación. Playwright no reproducía el bug porque usa configuración por defecto del browser.
+**Known bug**: Windows "Animation effects" OFF → Chrome reports `prefers-reduced-motion: reduce` → coin flip skipped entirely. Playwright misses it (uses browser defaults).
 
-**CSS specificity override for game animation containers** — the global kill rule `* { animation-duration: 0.01ms !important }` fires inside `@media (prefers-reduced-motion: reduce)`. To exempt game animation containers, add `data-game-animation` attribute to the container div and override in CSS:
+**CSS override for game containers** — exempt `[data-game-animation]` from the global kill rule:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  /* Global kill for UI animations */
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-  /* Gameplay containers are EXEMPT — higher specificity wins */
-  [data-game-animation] * {
-    animation-duration: revert !important;
-    transition-duration: revert !important;
-  }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  [data-game-animation] * { animation-duration: revert !important; transition-duration: revert !important; }
 }
 ```
 
 ```tsx
-// In the game animation wrapper div — NOT inside AnimatePresence
-<div data-game-animation>
-  <CoinFlipAnimation ... />
-</div>
+<div data-game-animation><CoinFlipAnimation ... /></div>  {/* NOT inside AnimatePresence */}
 ```
 
 ---
@@ -379,32 +313,16 @@ const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').mat
 ## 10. Winner/Loser Feedback
 
 ```tsx
-// Winner: scale up + green glow + stagger prize elements
-const winnerVariants = {
+const winnerVariants = { // scale up + green glow + stagger prize
   hidden: { scale: 0.9, opacity: 0 },
-  show: {
-    scale: 1, opacity: 1,
-    boxShadow: '0 0 32px rgba(34,197,94,0.6)',
-    transition: { staggerChildren: 0.06 }
-  }
+  show: { scale: 1, opacity: 1, boxShadow: '0 0 32px rgba(34,197,94,0.6)', transition: { staggerChildren: 0.06 } }
 };
-
-// Loser: shake + red flash
-const loserVariants = {
+const loserVariants = { // shake + red flash
   idle: { x: 0, opacity: 1 },
-  shake: {
-    x: [0, -8, 8, -6, 6, -4, 4, 0],
-    backgroundColor: ['#1a1a2e', '#450a0a', '#1a1a2e'],
-    transition: { duration: 0.5, ease: 'easeInOut' }
-  }
+  shake: { x: [0,-8,8,-6,6,-4,4,0], backgroundColor: ['#1a1a2e','#450a0a','#1a1a2e'], transition: { duration: 0.5, ease: 'easeInOut' } }
 };
-
-// Usage
-<motion.div
-  variants={phase === 'win' ? winnerVariants : loserVariants}
-  initial="hidden"
-  animate={phase === 'win' ? 'show' : 'shake'}
-/>
+<motion.div variants={phase === 'win' ? winnerVariants : loserVariants}
+  initial="hidden" animate={phase === 'win' ? 'show' : 'shake'} />
 ```
 
 ---
@@ -427,10 +345,10 @@ const loserVariants = {
 | `rotateY` without `perspective` on parent | Set `perspective: 800` on container |
 | Missing `backfaceVisibility: 'hidden'` | Both faces need it for clean 3D flip |
 | Skipping `MotionConfig reducedMotion` | Always wrap app root |
-| **opacity on ancestor of 3D element** | CSS spec: `opacity < 1` on any ancestor forces `transform-style: flat`, killing `preserve-3d` and `backfaceVisibility`. `motion.div` entering via AnimatePresence starts at `opacity: 0` → flattens all 3D children. Render game animation OUTSIDE AnimatePresence. |
-| **double perspective container** | If `CoinFlipAnimation` wraps in `perspective: 800` AND the inner `CoinVisual` also sets `perspective`, Chrome flattens the 3D context. Single perspective container in the parent; the visual component is just the coin body with no perspective of its own. |
-| **game animation inside AnimatePresence** | AnimatePresence sets `opacity: 0` on enter — this flattens any 3D CSS inside. Keep the `<div data-game-animation>` wrapper OUTSIDE AnimatePresence; only text/feedback siblings go inside. |
-| **checking OS media query for game skip** | `window.matchMedia('(prefers-reduced-motion: reduce)')` skips game animations for users with Windows animation effects OFF. Check `document.documentElement.dataset.reduceMotion === 'true'` instead. Playwright uses browser defaults so this bug doesn't appear in automated tests. |
+| **opacity on ancestor of 3D element** | `opacity < 1` forces `transform-style: flat`, killing `preserve-3d`. AnimatePresence starts at `opacity: 0` → flattens 3D children. Render game animation OUTSIDE AnimatePresence. |
+| **double perspective container** | Two nested `perspective` values → Chrome flattens 3D context. Single perspective on parent only. |
+| **game animation inside AnimatePresence** | AnimatePresence `opacity: 0` on enter flattens 3D. Keep `<div data-game-animation>` OUTSIDE AnimatePresence. |
+| **checking OS media query for game skip** | `matchMedia('(prefers-reduced-motion: reduce)')` skips game animations when Windows effects OFF. Check `dataset.reduceMotion === 'true'` instead. Playwright misses this bug. |
 
 ---
 
@@ -480,11 +398,83 @@ Do not import both `gsap` and `motion`/`framer-motion` in the same component or 
 
 ---
 
-### Page Visibility / Background Tab Handling
+## Page Visibility Handling
 
-Listen to `visibilitychange`: call `controls.stop()` when `document.hidden`, `controls.start(currentPhase)` on resume. Without this, `requestAnimationFrame` halts but `setTimeout` still fires — the suspense timer finishes while the visual hasn't progressed (desync).
+### Browser behavior in background tabs
 
-> Full code: `references/animation-advanced.md` § Page Visibility
+| Mechanism | Background behavior |
+|-----------|-------------------|
+| `requestAnimationFrame` | **STOPS completely** — zero callbacks fire |
+| `setTimeout` / `setInterval` | Throttled to max 1 call per 10s after ~10s in background |
+| WebSocket messages | **Still arrive** — tabs with active WS are exempt from throttling |
+
+**Core desync bug**: WS delivers VRF result, state machine advances to `'result'`, but rAF is frozen so suspense animation hasn't progressed. User returns to a stuck/glitched screen.
+
+### API: `document.visibilityState`
+
+Only two values: `"visible"` and `"hidden"`. No `"prerender"` in practice.
+
+**Use `visibilitychange`, NOT `blur`/`focus`.** `blur` fires on window switch even if page is still visible (side-by-side windows, clicking DevTools). Would pause animations while user watches.
+
+```ts
+document.addEventListener('visibilitychange', handler);  // Correct
+// window.addEventListener('blur', handler);  // Wrong — fires on DevTools click
+```
+
+### Pattern: save `wasAnimating` flag, restore on return
+
+```ts
+const wasAnimatingRef = useRef(false);
+useEffect(() => {
+  const handler = () => {
+    if (document.visibilityState === 'hidden') {
+      wasAnimatingRef.current = controls !== null && phase === 'suspense';
+      controls?.stop();
+    } else if (wasAnimatingRef.current) {
+      if (progress > 0.8) {
+        // >80% complete → skip to final state, don't replay tail
+        animate(scope.current, finalKeyframe, { duration: 0 });
+        setPhase('result');
+      } else {
+        controls?.play();
+      }
+      wasAnimatingRef.current = false;
+    }
+  };
+  document.addEventListener('visibilitychange', handler);
+  return () => document.removeEventListener('visibilitychange', handler);
+}, [controls, phase, progress]);
+```
+
+### Mount check — never assume visible
+
+User might open link in background tab (middle-click). Always check on mount:
+
+```ts
+useEffect(() => {
+  if (document.visibilityState === 'hidden') return; // wait for tab focus
+  startSuspenseAnimation();
+}, []);
+```
+
+### VRF result while hidden (Section 7 integration)
+
+VRF arrives via WS even in background (WS exemption). Skip animation entirely:
+
+```ts
+const handleResult = useCallback(async (result: DuelResult) => {
+  suspenseRef.current?.stop();
+  if (document.visibilityState === 'hidden') {
+    setFinalState(result); setPhase('feedback'); return; // skip animation
+  }
+  await animate(scope.current, resultKeyframe(result), {
+    type: 'spring', stiffness: 120, damping: 14
+  });
+  setPhase('feedback');
+}, [animate, scope]);
+```
+
+> Full implementation with edge cases: `references/animation-advanced.md` § Page Visibility
 
 ### Color-Blind Safe Feedback
 
