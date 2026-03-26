@@ -144,12 +144,15 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Writing Solidity contracts for Ronin | `solidity-ronin` | cuando trabajes con Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy |
 | Writing Hardhat tests, coverage, gas reports | `solidity-testing` | cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades |
 | Deploying contracts, configuring .env, Sourcify verification | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2 |
+| Fuzz and invariant testing with Foundry (forge test) | `foundry-fuzz-testing` | fuzz, invariant test, forge test, foundry |
 | Security review, vulnerability analysis, pre-audit hardening | `defi-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorías, o endurezcas contratos |
 | Full-stack security review (web + WebSocket + Solidity) | `blockchain-game-security` | cuando revises PRs con implicaciones de seguridad, implementes auth/session, o toques rutas adyacentes a fondos |
 | Implementing commit-reveal games (player choice before VRF) | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para VRF-instant |
 | Preparing smart contract audit checklist | `contract-security-audit-prep` | (merged into defi-security) cuando prepares auditoría externa o checklist de seguridad |
 | Managing operator wallet and stuck transactions | `operator-wallet-management` | cuando se implementa el operator wallet, se gestionan transacciones del backend, o se recuperan transacciones atascadas |
+| Static analysis of Solidity contracts with Slither | `slither-analysis` | slither, static analysis, security scan solidity |
 | Adding a new game type (GameResolver plugin) | `add-game` | cuando agregues un juego nuevo, modifiques GameResolver, o extiendas tipos de duelo |
+| Static analysis of Solidity contracts with Aderyn (Cyfrin) | `aderyn-analysis` | aderyn, cyfrin, centralization risk |
 | Writing invariant or property-based tests | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | Deploying or configuring Gnosis Safe on Ronin | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
 | Writing UUPS upgradeable contracts | `uups-proxy-patterns` | cuando se implementan contratos upgradeables o se ejecutan upgrades |
