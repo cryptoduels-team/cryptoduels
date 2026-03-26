@@ -34,10 +34,7 @@ metadata:
 
 ## Context Economy
 
-> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/implementation-examples.md` — load only when needing concrete code examples for the SIWE flow or JWT session management
->
-> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+> **Lazy-load rule**: Do NOT read sub-files upfront. Load `references/implementation-examples.md` only when needing concrete code examples.
 
 # SIWE Authentication — CryptoDuels
 
@@ -202,36 +199,102 @@ if (!nonce) throw new AuthError("nonce_expired_or_used");
 
 ---
 
-## 6. Session Lifecycle
+## 6. Session Management Post-SIWE
 
-### Access Token (JWT)
+After SIWE verification (or Waypoint JWT validation) succeeds, the server issues a session token pair.
 
-```typescript
-// Payload
-{ sub: "0xABCD...1234", chainId: 2020, iat: 1710..., exp: 1710... + 900 }
+### Token Pair
 
-// Config
-expiresIn: "15m"
-algorithm: "HS256"
+| Token | Type | Lifetime | Storage |
+|-------|------|----------|---------|
+| Access token | JWT (HS256), payload: `{ sub: address, chainId, iat, exp }` | 15 min | Memory (React state) — never `localStorage` |
+| Refresh token | Opaque (random 32-byte hex) | 7 days | `HttpOnly; Secure; SameSite=Strict` cookie |
+
+Access token is stateless (verified by signature). Refresh token is stateful (validated against Redis).
+
+### Refresh Flow
+
+```
+Client detects 401 or near-expiry → POST /auth/refresh (cookie: refreshToken=<old>)
+
+Server:
+  1. Read refresh token from cookie
+  2. Redis GETDEL session:refresh:{tokenId} → { address, chainId, deviceId }
+  3. If missing → 401 (expired/revoked) → force re-SIWE
+  4. Issue NEW access token (15m) + NEW refresh token (7d)
+  5. Store new refresh in Redis (TTL 7d), set new cookie, return access token
 ```
 
-### Refresh Token
+Old refresh token invalidated atomically via `GETDEL` — prevents reuse even if intercepted.
 
-- Stored as `HttpOnly; Secure; SameSite=Strict` cookie
-- TTL: 7 days
-- Rotation: new refresh token issued on every `/auth/refresh` call
-- Old token invalidated immediately (store in Redis blocklist)
-- Redis key: `session:refresh:{tokenId}` → `{ address, chainId }`
+### Concurrent Sessions (Multi-Device)
+
+Each device gets its own refresh token. Redis keys:
+
+```
+session:player:{address}:devices  →  SET { deviceId1, deviceId2, ... }  TTL 7d
+session:refresh:{tokenId}         →  { address, chainId, deviceId }     TTL 7d
+```
+
+- **Allow**: multiple devices, each with independent refresh cycle
+- **Revoke all**: `POST /auth/disconnect-all` — iterate device set, delete all refresh tokens, blocklist active `jti` values
+- **Password change**: N/A for Web3 (no passwords). "Disconnect all" serves the same purpose
+
+### Session Expiry & Reconnection
+
+| Event | Behavior |
+|-------|----------|
+| WS disconnects (network blip) | Session stays valid — reconnect with same access token |
+| Access token expires during WS | WS stays open (already authed). Next HTTP call triggers refresh |
+| Refresh token expires | Force re-SIWE. WS closed with `4003` if no valid token |
+| Player idle > 7 days | All tokens expired. Full re-SIWE required |
+
+### Redis Session Store
+
+```typescript
+// Key layout:
+// session:refresh:{tokenId}         → JSON { address, chainId, deviceId }  EX 604800 (7d)
+// session:player:{address}:devices  → Redis SET of deviceIds               EX 604800
+// session:revoked:{jti}             → "1"                                  EX 900 (15m)
+
+const tokenId = randomBytes(16).toString("hex");
+const deviceId = deriveDeviceId(req); // fingerprint from User-Agent + IP prefix
+await redis.set(`session:refresh:${tokenId}`, JSON.stringify({ address, chainId, deviceId }), "EX", 604800);
+await redis.sadd(`session:player:${address}:devices`, deviceId);
+await redis.expire(`session:player:${address}:devices`, 604800);
+```
 
 ### Revocation
 
 ```typescript
-// Force logout — add jti to blocklist
-await redis.set(`session:revoked:${jti}`, "1", "EX", 900); // 15min = access token TTL
-// On verify: check blocklist before trusting JWT
+// Force logout — add jti to blocklist with TTL = access token lifetime
+await redis.set(`session:revoked:${jti}`, "1", "EX", 900);
+// On every JWT verify: check blocklist BEFORE trusting the token
 ```
 
 Full implementation: `references/implementation-examples.md` → `jwt-manager.ts`
+
+### Wallet Change Detection
+
+If the player switches wallet in the Ronin Wallet extension (triggers `accountsChanged`):
+
+1. Frontend detects `accountsChanged` from Wagmi/tanto-widget
+2. Clears access token from memory
+3. Calls `POST /auth/logout` to revoke refresh token server-side
+4. Initiates fresh SIWE flow with the new address
+
+**Never** silently migrate a session to a different address — each address is a distinct player identity.
+
+### Session Anti-Patterns
+
+| Anti-Pattern | Risk | Correct Approach |
+|--------------|------|------------------|
+| Never-expiring tokens | Token theft = permanent access | 15m access + 7d refresh with rotation |
+| Session in `localStorage` only | XSS can steal tokens | Access in memory, refresh in `HttpOnly` cookie |
+| Single refresh token for all devices | Revoking one logs out all | Per-device refresh tokens |
+| Ignoring `accountsChanged` | Player acts as wrong identity | Invalidate session, force re-SIWE |
+| Refresh without rotation | Stolen token reusable forever | New token on every `/auth/refresh` |
+| No Redis TTL on sessions | Orphaned sessions accumulate | TTL = refresh token lifetime (7d) |
 
 ---
 
@@ -258,31 +321,6 @@ Key rules:
 - Register address in session map only after JWT verified
 - One session per address — evict old connection on new auth
 - Log address (not token) after successful auth
-
-```typescript
-wss.on("connection", (ws) => {
-  let authed = false;
-  const timer = setTimeout(() => ws.close(4001, "Authentication timeout"), 5_000);
-
-  ws.on("message", (raw) => {
-    const msg = JSON.parse(raw.toString());
-    if (!authed) {
-      if (msg.type !== "auth") return ws.close(4003, "Authenticate first");
-      try {
-        const payload = verifyAccessToken(msg.token);
-        clearTimeout(timer);
-        authed = true;
-        sessions.set(payload.sub, ws);
-        ws.send(JSON.stringify({ type: "auth_ok" }));
-      } catch {
-        ws.close(4003, "Invalid credentials");
-      }
-      return;
-    }
-    // ... handle authenticated messages
-  });
-});
-```
 
 Full implementation with eviction + cleanup: `references/implementation-examples.md` → `ws-auth.ts`
 
@@ -374,51 +412,16 @@ if (body.type === "waypoint") {
 
 > **Algorithm note:** Official examples use `RS256`, but JWKS may include EC P-256 keys. Use `jose`'s `createRemoteJWKSet` — auto-selects by `kid` match, no algorithm hardcoding needed.
 
-### Code Example with `jose` (Recommended — zero-dep, ESM-native, auto key rotation)
+### Code Example
 
-```typescript
-// apps/worker/src/auth/waypoint-jwt.ts
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
-
-interface WaypointPayload extends JWTPayload {
-  sub: string;    // Ronin address (0x...)
-  aud: string;    // Client ID
-  iss: string;    // https://id.skymavis.com
-}
-
-const JWKS = createRemoteJWKSet(
-  new URL("https://waypoint.roninchain.com/.well-known/jwks.json"),
-  {
-    cooldownDuration: 30_000,      // min 30s between refetches on kid miss
-    cacheMaxAge: 6 * 60 * 60_000,  // 6h cache — rotates every 6 weeks
-  }
-);
-
-const WAYPOINT_CLIENT_ID = process.env.WAYPOINT_CLIENT_ID!;
-
-export async function verifyWaypointJwt(idToken: string): Promise<WaypointPayload> {
-  const { payload } = await jwtVerify(idToken, JWKS, {
-    issuer: "https://id.skymavis.com",
-    audience: WAYPOINT_CLIENT_ID,
-  });
-
-  if (!payload.sub) throw new AuthError("missing_subject");
-  return payload as WaypointPayload;
-}
-```
+Use `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet` with JWKS URL + `jwtVerify` with issuer/audience validation. Full example: `references/implementation-examples.md` → `waypoint-validator.ts`
 
 ### Frontend → Backend Flow
 
-1. User clicks "Connect" → tanto-widget opens Waypoint popup → social login
-2. Waypoint redirects back → tanto-widget receives `id_token` (JWT)
-3. Frontend sends: `POST /auth/verify { type: "waypoint", idToken: "<jwt>" }`
-4. Backend validates JWT via JWKS → extracts address from `sub` field
-5. Backend issues session (same as SIWE): accessToken (15m) + refreshToken (7d)
-6. Frontend uses accessToken for WS auth (Section 7) — identical from here on
-
-### Session Management
-
-After Waypoint JWT validation, the backend issues **identical session tokens** as the SIWE flow (access token, refresh token, WS auth, revocation). The only difference is how the address is obtained: SIWE recovers it from the signature; Waypoint reads it from the JWT `sub` claim.
+1. User clicks "Connect" → tanto-widget opens Waypoint popup → social login → receives `id_token`
+2. Frontend sends: `POST /auth/verify { type: "waypoint", idToken: "<jwt>" }`
+3. Backend validates JWT via JWKS → extracts address from `sub` → issues session (Section 6)
+4. Frontend uses accessToken for WS auth (Section 7) — identical from here on
 
 ### Key Rotation & Gotchas
 
@@ -460,22 +463,18 @@ After Waypoint JWT validation, the backend issues **identical session tokens** a
 | `siwe` npm (ethers) | Use `viem/siwe` — project uses viem |
 | `message.validate()` | Use `verifySiweMessage()` — validate() is deprecated |
 | JWT in query param `?token=` | Post-connect first-message pattern |
-| JWT in `localStorage` | Memory (React state) only |
 | Nonce from client request body | Server-generates nonce — client only reads it |
 | `Map` for nonces in production | Redis with TTL + GETDEL |
 | `SET nonce` + `GET` + `DEL` (3 ops) | `GETDEL` (atomic, 1 op) |
 | Hardcoded `chainId: 2020` | Read from `process.env.CHAIN_ID` |
-| Skip domain check | Always `parsed.domain === EXPECTED_DOMAIN` |
-| Skip chainId check | Always `parsed.chainId === EXPECTED_CHAIN_ID` |
-| Long-lived access tokens | 15 min max; rotate via refresh token |
+| Skip domain/chainId check | Always validate both server-side |
 | `algorithm: "none"` in JWT | Explicit `algorithm: "HS256"` always |
 | Ignore Redis errors | Fail closed — reject auth if Redis unreachable |
-| Unlimited refresh tokens | Rotate on each use; revoke old immediately |
 | `jwks-rsa` + `jsonwebtoken` for Waypoint | Use `jose` — zero-dep, ESM-native, auto key rotation |
 | Skip `audience` in Waypoint JWT verify | Always validate `audience === WAYPOINT_CLIENT_ID` |
-| Hardcode `algorithms: ["RS256"]` for Waypoint | Use `jose` `createRemoteJWKSet` — auto-selects by `kid` |
 | Assume Waypoint address = Ronin Wallet address | They are distinct; always use address from active connector |
-| Fetch JWKS on every Waypoint auth request | Use `createRemoteJWKSet` with cache (auto-handles rotation) |
+
+> Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.
 
 ---
 

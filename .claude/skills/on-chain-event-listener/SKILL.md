@@ -272,51 +272,14 @@ Mode transitions (WS→HTTP, HTTP→WS) create overlap windows where the same ev
 
 ### Circuit Breaker (HTTP Polling Failures)
 
-If HTTP polling also fails, enter degraded mode:
-
-```ts
-interface CircuitBreakerState {
-  httpConsecutiveFailures: number
-  mode: 'ws' | 'http' | 'degraded'
-  degradedSince: number | null
-  wsRetryAt: number | null      // Next UTC timestamp to retry WS
-}
-
-const CIRCUIT_OPEN_THRESHOLD = 3      // 3 consecutive HTTP poll failures → degraded
-const DEGRADED_RETRY_BASE_MS = 30_000 // 30s base retry in degraded mode
-
-function onHttpPollError(state: CircuitBreakerState): void {
-  state.httpConsecutiveFailures++
-
-  if (state.httpConsecutiveFailures >= CIRCUIT_OPEN_THRESHOLD) {
-    state.mode = 'degraded'
-    state.degradedSince = Date.now()
-    logger.fatal({ failures: state.httpConsecutiveFailures }, 'DEGRADED MODE — both WS and HTTP failing')
-
-    // Alert ops team (Sentry, PagerDuty, Discord webhook, etc.)
-    alertDegradedMode({
-      wsLastAttempt: state.wsRetryAt,
-      httpFailures: state.httpConsecutiveFailures,
-      lastCheckpoint: loadCheckpointSync(),
-    })
-  }
-}
-
-function onHttpPollSuccess(state: CircuitBreakerState): void {
-  state.httpConsecutiveFailures = 0
-  if (state.mode === 'degraded') {
-    state.mode = 'http'
-    logger.info('Recovered from degraded mode → HTTP polling')
-    metrics.modeSwitch('degraded', 'http')
-  }
-}
-```
+If HTTP polling also fails (3 consecutive failures), enter degraded mode. Track state with `CircuitBreakerState { httpConsecutiveFailures, mode, degradedSince, wsRetryAt }`.
 
 In degraded mode:
-- Retry HTTP polling with exponential backoff (30s → 60s → 120s, cap 5 min)
+- Retry HTTP polling with exponential backoff (30s -> 60s -> 120s, cap 5 min)
 - Attempt WS reconnect every 5 minutes
 - **No events are processed** — the worker is aware it has a gap
 - On recovery, replay from `lastProcessedBlock + 1` to current head before resuming
+- Alert ops team (Sentry/PagerDuty/Discord) immediately on entering degraded mode
 
 ### Metrics
 
@@ -468,6 +431,47 @@ Startup → loadCheckpoint → backfill → subscribe → watchdog
 | Usar `watchContractEvent` con `fallback()` transport | El transport type es "fallback", no "webSocket" → polling forzado, no subscriptions | Clientes separados: wsClient + httpClient |
 | Ignorar `log.removed === true` | Estado corrupto en reorgs | Deshacer o reprocessar el evento |
 | `pollingInterval` < 2000ms con HTTP Ronin | Rate limit (100 req/s, 140k/día) | Mínimo 4000ms para polling |
+
+## Change Data Capture (CDC) Pattern
+
+What CryptoDuels does with on-chain events IS Change Data Capture (CDC): capturing state changes from the smart contract and propagating them to the worker. This framing helps reason about delivery guarantees, consumer lag, and exactly-once processing.
+
+### The Blockchain as a Change Log
+
+| CDC concept      | Database world       | CryptoDuels equivalent                     |
+|------------------|----------------------|--------------------------------------------|
+| Source of truth  | Database table       | Vault smart contract state                 |
+| Change log       | WAL / binlog         | Blockchain event logs (topics + data)      |
+| Change events    | INSERT/UPDATE/DELETE | `Deposited`, `DuelCreated`, `DuelResolved` |
+| Capture mechanism| Debezium             | `getLogs` / `watchContractEvent` via viem  |
+| Consumer         | Kafka consumer       | Worker event handlers                      |
+| Offset           | Consumer offset      | `lastProcessedBlock` (file or Redis)       |
+
+Key insight: **we capture changes as events** instead of polling contract state (`readContract`).
+
+### CDC Delivery Guarantees
+
+At-least-once delivery: reorgs can replay events, mode switches (WS->HTTP) create overlap windows. Consumers MUST be idempotent. Deduplication (`txHash:logIndex`) is the path to effectively exactly-once processing.
+
+Reorgs are analogous to **compensating events**: `log.removed === true` signals the consumer must undo the original state change and apply the replacement. Keep projections simple and reversible.
+
+### Downstream Consumers (Fan-Out)
+
+| Consumer | Purpose | Latency |
+|----------|---------|---------|
+| Internal State (`balanceCache`, `activeDuels`) | Real-time game state | < 1 block (~3s) |
+| WebSocket Notifications | Push updates to players | < 1 block |
+| Analytics / Stats | Player history, statistics | Best-effort |
+| Reconciliation | Verify `sum(balances) == USDC.balanceOf(vault)` | Periodic |
+
+Consumer lag is explicit: `blockLag = currentHead - lastProcessedBlock`. Alert if > 50 blocks (~2.5 min). Always recoverable via checkpoint replay.
+
+### Cross-References
+
+| Skill | Relationship |
+|-------|-------------|
+| `event-driven-architecture` section 13 | Event Sourcing Pattern |
+| `duel-state-recovery` | Replay-from-checkpoint consumer |
 
 ## Mapa de Contenido
 

@@ -282,7 +282,76 @@ it('duel:resolved chain updates cache and notifies', async () => {
 
 **Async handlers** — wrap in `Promise.all` and `await` in tests. Unhandled promise rejections in handlers must be caught and logged — never silently swallowed.
 
-## 11. Anti-Patterns
+## 11. Delivery Semantics Per Layer
+
+Each layer in the CryptoDuels stack has different native delivery guarantees. Understanding these is critical to avoid lost events, duplicate processing, or inconsistent state.
+
+### Layer-by-Layer Analysis
+
+**On-chain events (`getLogs` / WS subscription)** — **At-least-once**
+
+Chain reorgs can replay events: a block gets reverted, its logs disappear, and a new block with the same (or different) transactions takes its place. The listener sees the event again. Additionally, if the worker restarts, it replays from `lastProcessedBlock`, which may re-emit events already processed.
+
+Deduplication key: `txHash + logIndex`. Store processed event keys in a `Set<string>` (in-memory) or persist to disk for crash recovery.
+
+```typescript
+const processedEvents = new Set<string>();
+
+function isDuplicate(txHash: string, logIndex: number): boolean {
+  const key = `${txHash}:${logIndex}`;
+  if (processedEvents.has(key)) return true;
+  processedEvents.add(key);
+  return false;
+}
+```
+
+**VRF callback** — **At-most-once**
+
+The Ronin VRF coordinator calls `_fulfillRandomSeed(bytes32, uint256)` on the contract. If the callback transaction runs out of gas or reverts for any reason, the VRF coordinator does NOT retry. The random seed is lost, and the duel is stuck in `VRF_PENDING` state forever.
+
+Mitigation:
+- Monitor for `VRF_PENDING` duels older than a threshold (e.g., 5 minutes)
+- Alert operator via Sentry/logging
+- Manual recovery: cancel the duel and refund both players via `cancelDuel(duelId, "VRF timeout")`
+- Set adequate gas limits on the callback — never underestimate
+
+**WebSocket to client** — **At-most-once (default) or At-least-once (with ACK)**
+
+Native WS is fire-and-forget. If the client is disconnected at the moment the server sends, the message is lost. For critical messages, the `correlationId + ACK` mechanism (see `ws-protocol` skill, Delivery Semantics section) upgrades this to at-least-once, and client-side deduplication makes it effectively exactly-once.
+
+**Internal event bus (`EventEmitter`)** — **At-most-once**
+
+In-memory `eventemitter3` has no persistence. If a handler throws synchronously, the error propagates and may prevent subsequent handlers from running. If a handler throws asynchronously (unhandled rejection), the event is "delivered" but the side effect is lost. There is no retry, no dead-letter queue.
+
+Mitigation:
+- Wrap every handler in try/catch with structured logging
+- For critical handlers (balance updates), consider a simple retry with exponential backoff
+- Never let one handler's failure block others — catch errors per handler, not per event
+
+### Delivery Semantics Summary Table
+
+| Layer | Native Semantics | Dedup Key | Mitigation Strategy |
+|-------|-----------------|-----------|-------------------|
+| On-chain events (`getLogs`) | At-least-once | `txHash + logIndex` | Deduplicate in event bridge before emitting to bus |
+| VRF callback | At-most-once | N/A (single attempt) | Monitor stuck duels + alert + manual cancel/refund |
+| WebSocket → client | At-most-once | `correlationId` | ACK + retry for critical messages (see `ws-protocol`) |
+| Internal event bus | At-most-once | N/A | try/catch per handler + structured error logging |
+| Operator tx submission | At-least-once | `nonce` | Nonce queue ensures ordering; tx hash dedup on confirmation |
+| HTTP polling fallback | At-least-once | `txHash + logIndex` | Same dedup as getLogs — polling replays overlap ranges |
+
+### Design Implications
+
+1. **The event bridge is the deduplication boundary.** Raw blockchain events enter here and get deduped before hitting the domain bus. This means all downstream handlers can assume events are unique.
+
+2. **VRF is the weakest link.** It is the only at-most-once layer that cannot be upgraded with retries (the VRF coordinator controls delivery). The system must have a monitoring + manual recovery path for stuck duels.
+
+3. **The internal bus is ephemeral.** If the worker crashes mid-event-processing, any in-flight side effects are lost. This is acceptable because crash recovery replays on-chain events (event sourcing lite), which re-triggers all handlers. The replay must suppress WS notifications (`dryRun` mode) to avoid stale messages.
+
+4. **End-to-end exactly-once is impossible.** The system achieves effectively-exactly-once by combining: at-least-once delivery + idempotent processing (dedup at each boundary). This is a standard distributed systems pattern — true exactly-once requires distributed transactions, which are impractical here.
+
+---
+
+## 12. Anti-Patterns
 
 | Anti-pattern                          | Problem                                             | Fix                                              |
 |---------------------------------------|-----------------------------------------------------|--------------------------------------------------|
@@ -298,7 +367,78 @@ it('duel:resolved chain updates cache and notifies', async () => {
 | Not persisting checkpoint block       | Full replay from genesis on every restart           | Save `lastProcessedBlock` to disk after each batch|
 | Emitting during dry-run replay        | Sends stale WS notifications on startup             | Pass `dryRun` flag; suppress bus emissions       |
 
-## 12. Reference Map
+## 13. Event Sourcing Pattern
+
+CryptoDuels already does implicit event sourcing: the worker reconstructs duel state from on-chain events at startup. This section formalizes that pattern.
+
+### The Blockchain IS the Event Log
+
+In traditional event sourcing, you build and maintain an event store. CryptoDuels has one for free: **the Ronin blockchain**. Every state change is already recorded as an immutable, ordered, timestamped event:
+
+| On-chain event    | State change                                      |
+|-------------------|----------------------------------------------------|
+| `Deposited`       | Player balance increases                           |
+| `Withdrawn`       | Player balance decreases                           |
+| `DuelCreated`     | New duel enters PENDING state, escrow locked       |
+| `DuelResolved`    | Winner credited, loser debited, duel finalized     |
+| `DuelCancelled`   | Escrow returned, duel removed                      |
+
+These events are the **single source of truth**. The worker's in-memory state (balance cache, activeDuels map) is a **projection** -- a materialized view derived by replaying events.
+
+### Benefits of Formalizing
+
+1. **Audit trail** -- every fund movement and duel outcome is permanently recorded on-chain with block number, timestamp, and tx hash. No separate audit log needed.
+2. **Replay for debugging** -- reproduce any bug by replaying events from a specific block range. "What happened to duel X?" -> replay `DuelCreated` through `DuelResolved` for that `duelId`.
+3. **Deterministic state reconstruction** -- given the same sequence of events, the worker always produces the same state. No hidden state, no "it works on my machine."
+4. **Duel history** -- player match history, win/loss records, and balance history are all derivable from the event log without any additional storage.
+
+### Implementation: Checkpoint + Replay
+
+The worker does NOT replay from genesis every time. It stores processed events with their resulting state changes and replays from a checkpoint:
+
+```
+Blockchain (event log)
+  Block 1000: Deposited(alice, 10 USDC)
+  Block 1001: Deposited(bob, 10 USDC)
+  Block 1002: DuelCreated(duel-1, alice, bob, 5)
+  Block 1003: DuelResolved(duel-1, alice, 9.5)       <- checkpoint here
+  Block 1004: Deposited(carol, 20 USDC)              <- replay from here
+  Block 1005: DuelCreated(duel-2, alice, carol, 5)
+
+Worker state after replay:
+  balances: { alice: 14.5, bob: 5, carol: 15 }
+  activeDuels: { duel-2: PENDING }
+```
+
+Each processed event is stored with:
+- `txHash:logIndex` -- dedup key
+- `blockNumber` -- ordering and checkpoint reference
+- `eventName` + `args` -- the event data
+- `stateChange` -- what changed in the projection (optional, useful for debugging)
+
+### Don't Over-Engineer
+
+This is **event sourcing lite**, not a full CQRS+ES framework:
+
+| Full event sourcing (overkill)             | CryptoDuels approach (pragmatic)                |
+|--------------------------------------------|-------------------------------------------------|
+| Custom event store database                | Blockchain IS the event store                   |
+| Event versioning and schema evolution      | ABI is the schema; immutable once deployed      |
+| Snapshotting projections to DB             | Checkpoint block number + in-memory rebuild     |
+| Multiple projections from same events      | One projection: the worker's in-memory state    |
+| Command-event separation with saga orchestration | Simple command handlers that emit domain events |
+
+The blockchain gives us immutability, ordering, and durability for free. Don't rebuild what already exists.
+
+### Cross-References
+
+| Skill | Relationship |
+|-------|-------------|
+| `duel-state-recovery` | Implements the actual replay logic at startup |
+| `on-chain-event-listener` | Captures raw events from the blockchain (the CDC layer) |
+| `event-driven-architecture` section 8 | Event sourcing lite (the lightweight version already documented above) |
+
+## 14. Reference Map
 
 | Related skill / file                  | Relationship                                                    |
 |---------------------------------------|-----------------------------------------------------------------|

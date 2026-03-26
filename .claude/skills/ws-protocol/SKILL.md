@@ -28,6 +28,9 @@ metadata:
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/ronin-event-subscription.md` — load only when implementing on-chain event subscription inside the WS worker
 > - `references/siwe-auth-flow.md` — load only when implementing or debugging the SIWE authentication handshake
+> - `references/rate-limiting.md` — load only when implementing rate limiting or upgrade handler with IP limits
+> - `references/connection-lifecycle.md` — load only when implementing connection handler, session map, heartbeat, or auth handler code
+> - `references/delivery-semantics.md` — load only when implementing correlationId ACK system, retry logic, or client-side dedup
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -67,14 +70,14 @@ const wss = new WebSocketServer({
   noServer: true,              // Auth manual in upgrade event
   maxPayload: 4 * 1024,       // 4KB — control JSON only
   clientTracking: false,       // Own Map<address, ws>
-  perMessageDeflate: false,    // Small messages, compression overhead > savings
+  perMessageDeflate: false,    // REQUIRED — prevents CRIME compression attack
 });
 ```
 
 **Key decisions:**
 - `noServer: true` — handle auth in the `upgrade` event before accepting the connection
 - `clientTracking: false` — we maintain our own `Map<string, WebSocket>` indexed by address
-- `perMessageDeflate: false` — compression overhead exceeds savings for messages <1KB
+- `perMessageDeflate: false` — CRIME attack prevention + compression overhead exceeds savings for ~200 byte messages
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
 **ws 8.19.0**: nuevo `closeTimeout` en cliente (ms espera cierre graceful, default 30000). Node.js 22 LTS tiene `WebSocket` global nativo pero solo como cliente — para servidor seguir usando `ws`.
@@ -88,57 +91,17 @@ const wss = new WebSocketServer({
 
 Events to handle on each socket: `message`, `close`, `error`, `pong`.
 
-```typescript
-interface AuthenticatedWebSocket extends WebSocket {
-  address?: string;
-  authenticated: boolean;
-  connectedAt: number;
-  isAlive: boolean;
-  authTimeout?: NodeJS.Timeout;
-  rateLimitViolations: number;
-}
+Key interface and implementation in [references/connection-lifecycle.md](references/connection-lifecycle.md).
 
-wss.on("connection", (ws: AuthenticatedWebSocket, request: IncomingMessage) => {
-  ws.authenticated = false;
-  ws.connectedAt = Date.now();
-  ws.isAlive = true;
-  ws.rateLimitViolations = 0;
+**`AuthenticatedWebSocket` extends WebSocket** with: `address?`, `authenticated`, `connectedAt`, `isAlive`, `authTimeout?`, `rateLimitViolations`.
 
-  // ALWAYS register error handler — without it, errors crash the process
-  ws.on("error", (err) => {
-    console.error(`[ws] Socket error for ${ws.address ?? "unknown"}:`, err.message);
-  });
-
-  ws.on("pong", () => { ws.isAlive = true; });
-
-  // Auth timeout: 10s to authenticate or get kicked
-  ws.authTimeout = setTimeout(() => {
-    if (!ws.authenticated) {
-      ws.close(4001, "Auth timeout");
-    }
-  }, 10_000);
-
-  // Send nonce for SIWE
-  const nonce = generateNonce();
-  ws.send(JSON.stringify({ type: "nonce", nonce }));
-
-  ws.on("message", (data: Buffer) => {
-    if (!ws.authenticated) {
-      handleAuthMessage(ws, data, nonce);
-      return;
-    }
-    handleMessage(ws, data);
-  });
-
-  ws.on("close", () => {
-    if (ws.authTimeout) clearTimeout(ws.authTimeout);
-    if (ws.address) {
-      removeSession(ws.address);
-      matchmakingQueue.removePlayer(ws.address);
-    }
-  });
-});
-```
+**Connection handler rules:**
+1. Register `error` handler FIRST — without it, errors crash the process
+2. Set `isAlive = true`, register `pong` handler
+3. Start 10s auth timeout → `ws.close(4001)` if not authenticated
+4. Send nonce for SIWE as first message
+5. Route messages: unauthenticated → `handleAuthMessage`, authenticated → `handleMessage`
+6. On close: clear auth timeout, remove session, remove from matchmaking queue
 
 **Critical rule**: Reject ALL non-auth messages until `ws.authenticated === true`.
 
@@ -148,7 +111,7 @@ wss.on("connection", (ws: AuthenticatedWebSocket, request: IncomingMessage) => {
 
 > **Deep dive for SIWE**: See [`siwe-authentication`](../siwe-authentication/SKILL.md) for backend verification with `viem/siwe`, Redis nonce management (GETDEL), JWT session lifecycle, Waypoint JWT validation, and EIP-1271. This section covers only the WS transport layer of auth.
 
-Summarized WS auth flow (full SIWE detail in [references/siwe-auth-flow.md](references/siwe-auth-flow.md)):
+WS auth flow (code in [references/connection-lifecycle.md](references/connection-lifecycle.md), full SIWE detail in [references/siwe-auth-flow.md](references/siwe-auth-flow.md)):
 
 1. Client opens WS connection (unauthenticated)
 2. Server generates random nonce, stores in `Map<nonce, { createdAt }>`, sends as first message
@@ -159,98 +122,28 @@ Summarized WS auth flow (full SIWE detail in [references/siwe-auth-flow.md](refe
 7. If FAIL → `ws.close(4001, "Authentication failed")`
 8. Auth timeout: no auth in 10s → `ws.close(4001, "Auth timeout")`
 
-```typescript
-async function handleAuthMessage(ws: AuthenticatedWebSocket, data: Buffer, expectedNonce: string) {
-  let parsed: unknown;
-  try { parsed = JSON.parse(data.toString()); } catch { return; }
-
-  const result = AuthMessage.safeParse(parsed);
-  if (!result.success) { ws.close(4001, "Invalid auth message"); return; }
-
-  try {
-    const address = await verifySiwe(result.data.message, result.data.signature, expectedNonce);
-    ws.authenticated = true;
-    ws.address = address.toLowerCase();
-    if (ws.authTimeout) clearTimeout(ws.authTimeout);
-    registerSession(ws.address, ws);
-    ws.send(JSON.stringify({ type: "auth_success", address: ws.address }));
-  } catch (err) {
-    ws.close(4001, "Authentication failed");
-  }
-}
-```
-
 **ChainId validation**: 2020 (mainnet) or 202601 (Saigon) — per config.
 
 ---
 
 ## Player Session Map
 
-```typescript
-// apps/worker/src/ws/sessions.ts
-const sessions = new Map<string, AuthenticatedWebSocket>();
+Implementation in [references/connection-lifecycle.md](references/connection-lifecycle.md).
 
-function registerSession(address: string, ws: AuthenticatedWebSocket): void {
-  const existing = sessions.get(address);
-  if (existing && existing.readyState === WebSocket.OPEN) {
-    existing.close(4002, "New session opened");
-  }
-  sessions.set(address, ws);
-}
+**API**: `registerSession(address, ws)`, `removeSession(address)`, `notifyPlayer(address, payload)`, `notifyPlayers(addresses, payload)`, `getSession(address)`, `getOnlineCount()`.
 
-function removeSession(address: string): void {
-  sessions.delete(address);
-}
-
-function notifyPlayer(address: string, payload: object): boolean {
-  const ws = sessions.get(address);
-  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-  ws.send(JSON.stringify(payload));
-  return true;
-}
-
-function notifyPlayers(addresses: string[], payload: object): void {
-  const msg = JSON.stringify(payload);
-  for (const addr of addresses) {
-    const ws = sessions.get(addr);
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(msg);
-    }
-  }
-}
-
-function getSession(address: string): AuthenticatedWebSocket | undefined {
-  return sessions.get(address);
-}
-
-function getOnlineCount(): number {
-  return sessions.size;
-}
-```
-
-**1 session per address** — if a player reconnects, the previous session closes with code 4002. Stringify once in `notifyPlayers` to avoid repeated serialization.
+**Key rules:**
+- **1 session per address** — reconnect closes previous session with code 4002
+- `notifyPlayers` stringifies once, sends to all (avoid repeated serialization)
+- Always check `ws.readyState === WebSocket.OPEN` before sending
 
 ---
 
 ## Heartbeat (Ping/Pong)
 
-```typescript
-const HEARTBEAT_INTERVAL = 30_000; // 30s
+Implementation in [references/connection-lifecycle.md](references/connection-lifecycle.md).
 
-const heartbeatTimer = setInterval(() => {
-  for (const ws of sessions.values()) {
-    if (!ws.isAlive) {
-      ws.terminate();
-      if (ws.address) removeSession(ws.address);
-      continue;
-    }
-    ws.isAlive = false;
-    ws.ping();
-  }
-}, HEARTBEAT_INTERVAL);
-```
-
-- Server sends ping (opcode 0x9), browser responds with pong automatically (WS spec)
+- Server sends WS protocol ping (opcode 0x9) every **30s**, browser responds with pong automatically
 - 1 missed pong = `terminate()` — conservative, detects zombies fast
 - `clearInterval(heartbeatTimer)` on server shutdown
 - Browsers CANNOT send protocol-level pings — only the server initiates them
@@ -276,38 +169,9 @@ const ClientMessage = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("cancel_queue") }),
 ]);
-
-function handleMessage(ws: AuthenticatedWebSocket, data: Buffer) {
-  let parsed: unknown;
-  try { parsed = JSON.parse(data.toString()); }
-  catch { return sendError(ws, "INVALID_JSON"); }
-
-  // Rate limit check
-  if (!checkRateLimit(ws, (parsed as { type?: string }).type)) return;
-
-  const result = ClientMessage.safeParse(parsed);
-  if (!result.success) return sendError(ws, "INVALID_MESSAGE");
-
-  // Route to handler based on type
-  switch (result.data.type) {
-    case "join_queue":
-      handleJoinQueue(ws, result.data);
-      break;
-    case "cancel_queue":
-      handleCancelQueue(ws);
-      break;
-  }
-}
-
-function sendError(ws: AuthenticatedWebSocket, code: string, details?: string): void {
-  if (ws.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify({ type: "error", code, ...(details && { details }) }));
-}
 ```
 
-- Zod validates schema per message type
-- `discriminatedUnion` on `type` — efficient and type-safe
-- Invalid messages → error response, do NOT disconnect (could be client bug)
+**Message handler pattern**: Parse JSON → rate limit check → Zod `safeParse` → route by `type` → handler. Invalid messages → error response, do NOT disconnect (could be client bug).
 
 ---
 
@@ -364,46 +228,21 @@ Event → update internal state → `notifyPlayers()` to affected addresses.
 
 ## Graceful Shutdown
 
-```typescript
-async function shutdown() {
-  console.log("[ws] Graceful shutdown initiated");
+Shutdown sequence (in order):
+1. `server.close()` — stop accepting new connections
+2. Notify all clients with `ws.close(4009, "Server shutting down")`
+3. `clearInterval(heartbeatTimer)`
+4. `await nonceQueue.drain()` — wait for pending operator txs
+5. `unwatch()` — unsubscribe from on-chain events
+6. `wss.close()`
+7. `process.exit(0)`
 
-  // 1. Stop accepting new connections
-  server.close();
-
-  // 2. Notify all connected clients
-  const closePromises: Promise<void>[] = [];
-  for (const [address, ws] of sessions) {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.close(4009, "Server shutting down");
-    }
-  }
-
-  // 3. Stop heartbeat
-  clearInterval(heartbeatTimer);
-
-  // 4. Wait for pending operator txs to confirm (nonce queue drain)
-  await nonceQueue.drain();
-
-  // 5. Unsubscribe from on-chain events
-  unwatch();
-
-  // 6. Close WS server
-  wss.close();
-
-  console.log("[ws] Shutdown complete");
-  process.exit(0);
-}
-
-process.on("SIGTERM", shutdown);
-process.on("SIGINT", shutdown);
-```
+Register on both `SIGTERM` and `SIGINT`.
 
 ---
 
 ## Reconnect (Client-Side Guidance)
 
-The frontend must implement:
 - **Exponential backoff with jitter**: `delay = min(baseDelay * 2^attempt + random(0, 1000), 30000)`
 - **Mandatory re-auth**: new connection = new SIWE nonce, new signature
 - **Message queue**: buffer messages during disconnect, flush on reconnect
@@ -429,25 +268,36 @@ Steps:
 
 `perMessageDeflate: false` is **mandatory** on the `WebSocketServer` for all authenticated connections.
 
-**Why**: The [CRIME attack](https://en.wikipedia.org/wiki/CRIME) exploits TLS-level or WebSocket-level compression to leak secrets (session tokens, SIWE nonces, addresses) via side-channel. When an attacker can inject data into the same compressed stream that contains secrets, they can observe compressed size changes to guess secret bytes one at a time. This applies to `perMessageDeflate` (RFC 7692) because it compresses each message frame — if a message contains both attacker-controlled input and a secret, compression ratio leaks information.
+**Why**: The [CRIME attack](https://en.wikipedia.org/wiki/CRIME) exploits compression to leak secrets (session tokens, SIWE nonces, addresses) via side-channel. When attacker-controlled data shares a compressed stream with secrets, compression ratio changes reveal secret bytes.
 
-**Rule**: NEVER enable `perMessageDeflate` in production for authenticated connections. The only acceptable exception is a public broadcast channel that carries zero secrets (e.g., a public price ticker with no session data).
+**Rules:**
+- NEVER enable `perMessageDeflate` in production for authenticated connections
+- Only acceptable exception: public broadcast channel with zero secrets (e.g., price ticker)
+- CryptoDuels messages are ~200 bytes — compression saves nothing but adds CPU + ~300KB/connection zlib memory
 
-**Server config** (already in Server Setup above, repeated for emphasis):
+---
 
-```typescript
-const wss = new WebSocketServer({
-  noServer: true,
-  maxPayload: 4 * 1024,
-  clientTracking: false,
-  perMessageDeflate: false, // REQUIRED — prevents CRIME compression attack
-});
-```
+## Delivery Semantics
 
-**Additional context**:
-- CryptoDuels messages are ~200 bytes — compression saves almost nothing but adds CPU overhead and zlib memory (~300KB per connection)
-- Even if messages were large, the security risk outweighs bandwidth savings for authenticated channels
-- If you ever add a separate public broadcast `WebSocketServer` (e.g., live duel feed), `perMessageDeflate: true` is acceptable there only if NO secrets appear in the messages
+At-most-once (fire-and-forget) for non-critical messages. For critical messages (funds, duel outcomes), we layer `correlationId` + ACK on top. Full implementation in [references/delivery-semantics.md](references/delivery-semantics.md).
+
+**Summary:**
+- Server sends critical message with unique `correlationId`
+- Client ACKs with `{ type: "ack", correlationId }`
+- Server retries unACKed messages (5s timeout, max 3 retries) → **at-least-once**
+- Client deduplicates by `correlationId` with TTL set → effectively **exactly-once**
+
+| Message Type | Guarantee | ACK Required |
+|-------------|-----------|-------------|
+| `duel_resolved` | Exactly-once (via dedup) | Yes |
+| `balance_update` | Exactly-once (via dedup) | Yes |
+| `duel_created` | Exactly-once (via dedup) | Yes |
+| `queue_update` | At-most-once | No |
+| `heartbeat` (pong) | At-most-once | No |
+| `error` | At-most-once | No |
+| `auth_success` | At-most-once | No |
+
+On reconnect, server re-sends any pending ACK messages for the player's address.
 
 ---
 
@@ -471,6 +321,8 @@ const wss = new WebSocketServer({
 
 | Reference | Content | When to read |
 |-----------|---------|-------------|
+| [references/connection-lifecycle.md](references/connection-lifecycle.md) | AuthenticatedWebSocket interface, connection handler, session map, heartbeat, auth handler | Implementing connection/session code |
+| [references/delivery-semantics.md](references/delivery-semantics.md) | correlationId ACK mechanism, client dedup, server retry, delivery guarantee details | Implementing reliable delivery |
 | [references/siwe-auth-flow.md](references/siwe-auth-flow.md) | Complete SIWE handshake, nonce management, `siwe` package API | Implementing auth |
 | [references/ronin-event-subscription.md](references/ronin-event-subscription.md) | Ronin WS RPC, event filters, polling fallback, replay | Implementing event listener |
 | [references/rate-limiting.md](references/rate-limiting.md) | Token bucket full impl, upgrade handler with IP limits | Implementing rate limiting |

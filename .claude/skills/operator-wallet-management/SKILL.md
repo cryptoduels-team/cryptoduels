@@ -434,7 +434,27 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 
 ---
 
-## 12. Anti-Patterns
+## 12. Hotspot Mitigation
+
+A **hotspot** is a single shared resource with disproportionate contention that becomes the system bottleneck regardless of how many workers you add.
+
+### CryptoDuels Hotspots
+
+| Hotspot | Why | Mitigation | At Scale |
+|---|---|---|---|
+| **Vault contract** | All deposits/withdrawals funnel through one address | Batch + async processing; group withdrawals in time windows | Not shardable (single source of truth for balances) |
+| **Operator wallet** | Every `createDuel` tx shares one EOA + nonce sequence | Nonce queue with Redis INCR (§3) | Multiple operator wallets with round-robin (`setOperator` per wallet, load-balance by tier) |
+| **Popular tier queue** | One tier (e.g., 5 USDC) gets 80%+ of traffic | Redis sorted set + `ZPOPMIN` (atomic via Lua script) | Partition queues per tier — already isolated by design |
+
+### General Pattern
+
+**Identify** (measure wait time per resource) → **Queue/Batch** (serialize or group) → **Shard** (split if domain allows; Vault cannot) → **Monitor** (`operator.nonce_queue_depth`, `vault.pending_withdrawals`, `tier.queue_wait_ms`).
+
+> **Anti-pattern**: adding more worker instances without addressing the shared resource. Two workers sharing one operator wallet doubles nonce contention — throughput stays flat or degrades.
+
+---
+
+## 13. Anti-Patterns
 
 | Anti-Pattern | Correct Approach |
 |---|---|
@@ -462,7 +482,7 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 
 ---
 
-## 13. Reference Map
+## 14. Reference Map
 
 | Skill | When to use |
 |---|---|
