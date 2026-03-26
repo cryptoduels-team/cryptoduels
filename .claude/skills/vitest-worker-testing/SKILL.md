@@ -22,7 +22,7 @@ auto_invoke:
   - "Writing duel lifecycle or matchmaking tests"
   - "Detecting async leaks or unclosed handles in tests"
   - "Testing Redis-backed matchmaking, nonce management, or rate limiting"
-allowed-tools: Read Edit Write Glob Grep Bash
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
     - "apps/worker/**/*.test.ts"

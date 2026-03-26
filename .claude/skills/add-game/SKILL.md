@@ -13,7 +13,7 @@ auto_invoke:
   - "modificar GameResolver.sol"
   - "crear plugin de juego"
   - "extender tipos de duelo"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
     - "**/GameResolver.sol"

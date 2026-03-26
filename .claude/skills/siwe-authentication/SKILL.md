@@ -16,7 +16,7 @@ auto_invoke:
   - "Setting up WebSocket authentication"
   - "Managing nonces and session tokens"
   - "Validating Ronin Waypoint JWT tokens"
-allowed-tools: Read Edit Write Glob Grep Bash
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
     - "**/auth/**"

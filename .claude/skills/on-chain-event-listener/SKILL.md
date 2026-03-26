@@ -16,7 +16,7 @@ auto_invoke:
   - "Implementing event listener with reconnection"
   - "Processing DuelCreated/DuelResolved events"
   - "Recovering missed events after worker restart"
-allowed-tools: Read Edit Write Glob Grep Bash
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
     - "**/events/**"

@@ -238,7 +238,7 @@ export async function interceptWebSocket(page: Page): Promise<{
  */
 export async function assertDuelWSProtocol(
   messages: WSMessage[],
-): { joinQueue: WSMessage; matched: WSMessage; vrfResult: WSMessage; duelResolved: WSMessage } {
+): Promise<{ joinQueue: WSMessage; matched: WSMessage; vrfResult: WSMessage; duelResolved: WSMessage }> {
   const joinQueue = messages.find(
     (m) => m.direction === 'sent' && JSON.parse(m.data).type === 'join_queue',
   );

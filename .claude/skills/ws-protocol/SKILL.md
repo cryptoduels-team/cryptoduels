@@ -79,7 +79,7 @@ const wss = new WebSocketServer({
 
 **ws 8.19.0**: nuevo `closeTimeout` en cliente (ms espera cierre graceful, default 30000). Node.js 22 LTS tiene `WebSocket` global nativo pero solo como cliente — para servidor seguir usando `ws`.
 
-**Required deps**: `ws@^8.19.0`, `siwe`, `zod`
+**Required deps**: `ws@^8.19.0`, `viem`, `zod`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---

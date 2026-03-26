@@ -1,5 +1,5 @@
 ---
-name: operator-wallet
+name: operator-wallet-management
 description: >-
   Operator hot wallet management for CryptoDuels backend worker on Ronin.
   Nonce queue with viem nonceManager and Redis INCR, startup sync from chain
@@ -30,7 +30,7 @@ auto_invoke:
   - "Rotating operator keys"
   - "Configuring EIP-1559 gas parameters for operator sends"
   - "Batching multiple duel transactions in sequence"
-allowed-tools: Read Edit Write Glob Grep Bash
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
     - "**/operator/**"

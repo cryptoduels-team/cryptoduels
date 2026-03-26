@@ -1,7 +1,6 @@
 ---
 name: monitoring-observability
 description: Monitoring y observabilidad para Next.js en produccion con Sentry, Vercel Analytics, Speed Insights, alertas, accounting invariant monitoring, y game analytics. Use when setting up error tracking, performance monitoring, Core Web Vitals, alerting, production dashboards, log aggregation, fund safety checks, or game event analytics. Triggers on Sentry, error-tracking, monitoring, observability, Core-Web-Vitals, alerting, performance-dashboard, tracing, Speed-Insights, production-health, invariant, accounting, game-analytics, win-rate, sybil, anomaly-detection.
-verified: 2026-03-18
 trigger: "cuando configures monitoring, observabilidad, alertas, o dashboards de produccion"
 scope: shared
 auto_invoke:
