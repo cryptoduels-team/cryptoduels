@@ -125,6 +125,176 @@ export async function GET(req: Request) {
 
 ---
 
+## Unique ID Generation
+
+### On-Chain: Contract-Authoritative IDs
+
+The `duelId` is an auto-incremented `uint256` inside the smart contract. This is the **single source of truth** for any operation that touches funds (create, resolve, cancel, withdraw). Never generate duel IDs off-chain — the contract owns this counter.
+
+```solidity
+uint256 public nextDuelId; // incremented in createDuel()
+```
+
+### Off-Chain: Correlation IDs
+
+Off-chain systems (WebSocket messages, matchmaking queue, operator tx dedup) need their own IDs for tracking. These are **correlation IDs** — they reference or accompany the on-chain `duelId` but never replace it.
+
+Use cases:
+- **WS message tracking**: client sends action, server replies with same `correlationId`
+- **Matchmaking queue entries**: track queue position before a duel exists on-chain
+- **Operator tx dedup**: prevent duplicate `createDuel` submissions during retries
+- **Share links**: short URL-safe IDs for sharing duel results (`?duel=abc123`)
+
+### Options Compared
+
+| Format | Ordered | Length | Encoding | Sortable | Best For |
+|--------|---------|--------|----------|----------|----------|
+| **UUID v4** | No | 36 chars | Hex + dashes | No | Generic correlationId where order doesn't matter |
+| **UUID v7** | Yes (time) | 36 chars | Hex + dashes | As string (with care) | Duel history queries needing time order |
+| **ULID** | Yes (time) | 26 chars | Crockford Base32 | Yes (string sort = time sort) | Display + sort + DB indexes |
+| **nanoid** | No | Configurable | URL-safe Base64 | No | Short share links, URL slugs |
+
+### Decision for CryptoDuels
+
+| Context | ID Type | Why |
+|---------|---------|-----|
+| Fund operations (create, resolve, cancel) | On-chain `uint256 duelId` | Contract is authoritative. No ambiguity. |
+| Off-chain correlation (WS, queue, dedup) | **ULID** | Time-sortable, no collision across worker instances, 26 chars, string-sortable in DB |
+| Share links | **nanoid** (10-12 chars) | Short, URL-safe, human-friendly |
+
+```typescript
+import { ulid } from 'ulidx'
+
+// Matchmaking queue entry
+const queueEntry = {
+  correlationId: ulid(), // 01HZXK3V7P8QRTG5N2M1JDWC4E
+  player: '0x...',
+  gameType: 0,
+  tierId: 1,
+}
+
+// WS message with correlation
+const wsMessage = {
+  type: 'join_queue',
+  correlationId: ulid(),
+  data: { gameType: 0, tierId: 1 },
+}
+
+// After on-chain creation, link both IDs
+const duel = {
+  duelId: 42n,                    // from contract event
+  correlationId: queueEntry.correlationId, // tracks the full lifecycle
+}
+```
+
+### Package
+
+Use **`ulidx`** (TypeScript-native, zero dependencies, ESM-first). Avoid the original `ulid` package — it is unmaintained and has CJS-only issues in modern ESM setups.
+
+```bash
+pnpm add ulidx
+```
+
+For nanoid (share links only):
+
+```bash
+pnpm add nanoid
+```
+
+### Anti-Patterns
+
+- **Sequential IDs off-chain** — reveals business metrics (total duels, growth rate) and is predictable (attacker can enumerate). Always use random or time+random IDs off-chain.
+- **Using off-chain IDs for fund operations** — the contract `duelId` is the only valid reference for `resolveDuel()`, `cancelDuel()`, etc. Off-chain IDs are for correlation only.
+- **UUID v4 for sortable queries** — if you need time ordering (duel history, audit logs), use ULID or UUID v7. UUID v4 requires a separate `createdAt` column and index.
+- **Generating duel IDs off-chain and passing to contract** — creates race conditions and ID conflicts between worker instances. Let the contract auto-increment.
+
+---
+
+## Unique ID Generation
+
+### On-Chain: Contract-Authoritative IDs
+
+The `duelId` is an auto-incremented `uint256` inside the smart contract. This is the **single source of truth** for any operation that touches funds (create, resolve, cancel, withdraw). Never generate duel IDs off-chain — the contract owns this counter.
+
+```solidity
+uint256 public nextDuelId; // incremented in createDuel()
+```
+
+### Off-Chain: Correlation IDs
+
+Off-chain systems (WebSocket messages, matchmaking queue, operator tx dedup) need their own IDs for tracking. These are **correlation IDs** — they reference or accompany the on-chain `duelId` but never replace it.
+
+Use cases:
+- **WS message tracking**: client sends action, server replies with same `correlationId`
+- **Matchmaking queue entries**: track queue position before a duel exists on-chain
+- **Operator tx dedup**: prevent duplicate `createDuel` submissions during retries
+- **Share links**: short URL-safe IDs for sharing duel results (`?duel=abc123`)
+
+### Options Compared
+
+| Format | Ordered | Length | Encoding | Sortable | Best For |
+|--------|---------|--------|----------|----------|----------|
+| **UUID v4** | No | 36 chars | Hex + dashes | No | Generic correlationId where order doesn't matter |
+| **UUID v7** | Yes (time) | 36 chars | Hex + dashes | As string (with care) | Duel history queries needing time order |
+| **ULID** | Yes (time) | 26 chars | Crockford Base32 | Yes (string sort = time sort) | Display + sort + DB indexes |
+| **nanoid** | No | Configurable | URL-safe Base64 | No | Short share links, URL slugs |
+
+### Decision for CryptoDuels
+
+| Context | ID Type | Why |
+|---------|---------|-----|
+| Fund operations (create, resolve, cancel) | On-chain `uint256 duelId` | Contract is authoritative. No ambiguity. |
+| Off-chain correlation (WS, queue, dedup) | **ULID** | Time-sortable, no collision across worker instances, 26 chars, string-sortable in DB |
+| Share links | **nanoid** (10-12 chars) | Short, URL-safe, human-friendly |
+
+```typescript
+import { ulid } from 'ulidx'
+
+// Matchmaking queue entry
+const queueEntry = {
+  correlationId: ulid(), // 01HZXK3V7P8QRTG5N2M1JDWC4E
+  player: '0x...',
+  gameType: 0,
+  tierId: 1,
+}
+
+// WS message with correlation
+const wsMessage = {
+  type: 'join_queue',
+  correlationId: ulid(),
+  data: { gameType: 0, tierId: 1 },
+}
+
+// After on-chain creation, link both IDs
+const duel = {
+  duelId: 42n,                    // from contract event
+  correlationId: queueEntry.correlationId, // tracks the full lifecycle
+}
+```
+
+### Package
+
+Use **`ulidx`** (TypeScript-native, zero dependencies, ESM-first). Avoid the original `ulid` package — it is unmaintained and has CJS-only issues in modern ESM setups.
+
+```bash
+pnpm add ulidx
+```
+
+For nanoid (share links only):
+
+```bash
+pnpm add nanoid
+```
+
+### Anti-Patterns
+
+- **Sequential IDs off-chain** — reveals business metrics (total duels, growth rate) and is predictable (attacker can enumerate). Always use random or time+random IDs off-chain.
+- **Using off-chain IDs for fund operations** — the contract `duelId` is the only valid reference for `resolveDuel()`, `cancelDuel()`, etc. Off-chain IDs are for correlation only.
+- **UUID v4 for sortable queries** — if you need time ordering (duel history, audit logs), use ULID or UUID v7. UUID v4 requires a separate `createdAt` column and index.
+- **Generating duel IDs off-chain and passing to contract** — creates race conditions and ID conflicts between worker instances. Let the contract auto-increment.
+
+---
+
 ## Decision Checklist
 
 Before designing an API:

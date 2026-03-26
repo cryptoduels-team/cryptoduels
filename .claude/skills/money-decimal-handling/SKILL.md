@@ -245,6 +245,48 @@ export const tierIdSchema = z.number().int().min(0).max(10)
 export const feeBpsSchema = z.number().int().min(0).max(10000)
 ```
 
+## Reconciliation Process
+
+The accounting invariant for CryptoDuels:
+
+```
+sum(playerBalances[]) + sum(activeEscrows[]) == USDC.balanceOf(vault)
+```
+
+### Verification Script
+
+Use viem `multicall` to read all player balances and escrows from the Vault contract, then compare with `USDC.balanceOf(vault)`. Run as a periodic check, not just on-demand.
+
+### Frequency
+
+| Trigger | Interval |
+|---------|----------|
+| Periodic (worker cron) | Every 5 minutes |
+| Post-batch | After every duel resolution batch |
+| On-demand | Admin API endpoint |
+
+### Discrepancy Handling
+
+1. Log to Sentry as `fatal` level with full context (expected vs actual, block number, timestamp)
+2. Pause new deposits (do NOT pause withdrawals — players must always be able to exit)
+3. Alert operator via webhook (PagerDuty/Discord)
+4. Trigger manual investigation
+
+### Root Causes of Drift
+
+| Cause | Mitigation |
+|-------|-----------|
+| Failed VRF callback (gas) | Monitor pending VRF, manual recovery script |
+| Race condition in concurrent resolution | Per-duel mutex, idempotent resolution |
+| Reverted operator tx (nonce gap) | Nonce queue with gap detection |
+| Contract upgrade storage collision | Storage gap pattern, upgrade tests |
+
+### Anti-pattern
+
+Trusting off-chain state (Redis balances, WS notifications) as source of truth for fund amounts. The blockchain is always authoritative — off-chain is a cache.
+
+Cross-reference: `monitoring-observability` covers the Sentry alerting and dashboard side. This section covers the verification logic itself.
+
 ## Anti-Patrones
 
 ```typescript

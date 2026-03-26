@@ -5,10 +5,11 @@ description: >-
   Per-player mutex with Redis SETNX+TTL, distributed locks (Redlock),
   matchmaking race condition prevention, bounded parallelism (p-limit),
   async-mutex for in-process locking, atomic Redis operations (Lua scripts),
-  concurrent WebSocket message ordering, and inDuel on-chain lock pattern.
+  concurrent WebSocket message ordering, inDuel on-chain lock pattern,
+  pessimistic vs optimistic locking strategies, and fencing tokens.
   Triggers on mutex, lock, race condition, concurrent, parallel,
   SETNX, Redlock, p-limit, async-mutex, matchmaking, double-join,
-  bounded concurrency, atomic, Lua script.
+  bounded concurrency, atomic, Lua script, pessimistic, optimistic.
 trigger: "cuando se manejan operaciones concurrentes o se previenen race conditions"
 scope: backend
 auto_invoke:
@@ -16,6 +17,7 @@ auto_invoke:
   - "Preventing matchmaking race conditions"
   - "Bounding concurrent operator transactions"
   - "Using Redis distributed locks"
+  - "Choosing pessimistic vs optimistic locking"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -349,13 +351,84 @@ a stale lock, or a direct contract call bypassing the worker entirely.
 **Never skip the worker-side lock** because the contract exists. Gas waste and reverts degrade UX
 and inflate operator costs.
 
-## 11. Decision Tree
+## 11. Distributed Locking Deep Dive (Redlock)
+
+**Redlock algorithm** (multiple Redis nodes, or single for MVP): (1) get current time, (2) `SET key value NX PX ttl` on each node, (3) lock acquired if majority succeed AND elapsed < TTL, (4) on failure, release ALL nodes.
+
+See §3 and §8 for acquire/release implementation with ioredis.
+
+
+**Anti-pattern: distributed locks for performance**. Distributed locks are for **correctness**
+-- ensuring a player can't be in two duels. They add 2-5ms latency per acquisition. For
+throughput limiting, use a token bucket or `p-limit` (§7) instead.
+
+## 12. Pessimistic vs Optimistic Locking
+
+Two fundamental strategies for preventing concurrent modification of shared state.
+
+**Pessimistic**: Acquire an exclusive lock **before** reading/writing. No other operation
+proceeds until the lock is released. This is the mutex pattern from `3-`5.
+
+
+**Optimistic**: Read state + version, operate, write **only if version unchanged**. Retry on conflict.
+
+
+**Optimistic implementation with Redis WATCH**:
+
+```typescript
+async function optimisticJoinQueue(address: string, tier: number): Promise<boolean> {
+  const MAX_RETRIES = 3;
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    await redis.watch(`player:${address}:state`);
+    const state = await redis.get(`player:${address}:state`);
+    if (state === 'in_duel' || state === 'in_queue') {
+      await redis.unwatch();
+      return false;
+    }
+    const result = await redis.multi()
+      .set(`player:${address}:state`, 'in_queue')
+      .sadd(`matchmaking:queue:tier:${tier}`, address)
+      .exec();
+    if (result) return true; // transaction succeeded
+    // null = key modified by another client, retry
+  }
+  throw new Error(`Optimistic lock failed after ${MAX_RETRIES} retries`);
+}
+```
+
+**Comparison**:
+
+| Aspect | Pessimistic (mutex) | Optimistic (version/nonce) |
+|---|---|---|
+| Lock acquired | Before operation | No lock — conflict at write |
+| Concurrency | Serialized (one at a time) | Parallel reads, serial writes |
+| Retry cost | Waits on lock (blocking) | Retries entire operation |
+| Best when | High contention, expensive ops | Low contention, cheap retries |
+| Failure mode | Deadlock if not released | Starvation under high contention |
+| CryptoDuels use | createDuel, withdrawal, operator tx | Queue join, lobby state checks |
+
+**On-chain parallel**: The `inDuel` mapping in the Vault contract is **pessimistic locking at
+the contract level**. `require(!inDuel[player])` acts as an atomic check-and-set in the EVM --
+only one transaction per block can flip a player's `inDuel` from false to true.
+
+**CryptoDuels decision**:
+
+| Operation | Strategy | Why |
+|---|---|---|
+| createDuel / withdrawal | **Pessimistic** | Moves funds — duplication = loss. Retry cost (gas) too high |
+| Operator tx submission | **Pessimistic** | Nonce must be sequential; parallel = nonce collision |
+| Queue join / lobby browse | **Optimistic OK** | Cheap retries, high read concurrency, rare conflicts |
+| Balance display / reads | **No lock needed** | Read-only, eventual consistency acceptable |
+
+**Rule of thumb**: Money/transactions — pessimistic. Queries/queues with cheap retries — optimistic.
+
+## 13. Decision Tree
 
 | Scenario | Pattern |
 |---|---|
 | Prevent double-join for same player | Redis SETNX lock (§3) |
 | No Redis available / local dev | async-mutex per-key map (§4) |
-| Multiple worker replicas (Railway) | Redlock (§5) |
+| Multiple worker replicas (Railway) | Redlock (§5, §11) |
 | Matchmaking tick — dequeue race | SPOP or Lua atomic pop (§6) |
 | Rate-limiting RPC calls | p-limit (§7) |
 | Read-modify-write in Redis | Lua script (§8) |
@@ -363,8 +436,11 @@ and inflate operator costs.
 | Last-resort duplicate duel prevention | inDuel contract check (§10) |
 | Limit concurrent balance checks | p-limit with higher N (§7) |
 | Long operation exceeds lock TTL | Lock renewal / extend Lua script (§8) |
+| Stale lock after TTL expiry | Fencing token pattern (§11) |
+| Fund operation (deposit/withdraw) | Pessimistic lock (§12) |
+| Queue join with low contention | Optimistic lock with WATCH (§12) |
 
-## 12. Anti-Patterns
+## 14. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |---|---|---|
@@ -380,8 +456,10 @@ and inflate operator costs.
 | Holding lock across `createDuel` tx wait | Lock held for block confirmation time (~3s) | Release after submission, not confirmation |
 | Omitting `finally` in mutex release | Deadlock on exception in critical section | Always `try/finally { release() }` |
 | Growing `playerMutexes` map unbounded | Memory leak over time | Delete mutex on player session end |
+| Distributed lock for rate limiting | Wrong tool -- adds latency, doesn't control rate | Use token bucket or p-limit (§7) |
+| Optimistic lock on fund operations | Retry = potential double-spend or gas waste | Use pessimistic lock for money ops |
 
-## 13. Reference Map
+## 15. Reference Map
 
 | Topic | Reference |
 |---|---|

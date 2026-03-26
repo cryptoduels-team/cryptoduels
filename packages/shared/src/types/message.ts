@@ -9,6 +9,7 @@ export type ClientMessage =
       readonly payload: { gameType: GameType; tier: number };
     }
   | { readonly type: 'queue:leave' }
+  | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };
 
 // Server → Client
@@ -22,6 +23,8 @@ export type ServerMessage =
   | { readonly type: 'queue:left' }
   | {
       readonly type: 'match:found';
+      /** Server includes correlationId for delivery ACK — client must respond with { type: 'ack', correlationId } */
+      readonly correlationId: string;
       readonly payload: {
         /** Decimal string representation of bigint for JSON-safe wire format */
         duelId: string;
@@ -33,6 +36,7 @@ export type ServerMessage =
     }
   | {
       readonly type: 'duel:resolving';
+      readonly correlationId: string;
       readonly payload: {
         /** Decimal string representation of bigint for JSON-safe wire format */
         duelId: string;
@@ -40,6 +44,7 @@ export type ServerMessage =
     }
   | {
       readonly type: 'duel:resolved';
+      readonly correlationId: string;
       readonly payload: {
         /** Decimal string representation of bigint for JSON-safe wire format */
         duelId: string;

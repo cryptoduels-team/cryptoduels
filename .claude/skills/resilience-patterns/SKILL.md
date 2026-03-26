@@ -62,6 +62,7 @@ metadata:
 > - `references/lifecycle-management.md` — load only when implementing worker startup sequence, graceful shutdown, or drain logic
 > - `references/resilience-examples.md` — load only when needing concrete circuit breaker, retry, or timeout code examples
 > - `references/graceful-shutdown.md` — load only when implementing the full shutdown class with WS drain, nonce flush, event checkpoint
+> - `references/high-availability.md` — load only when designing HA strategy, degraded modes, RPC fallback chain, or health check tiers
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -441,7 +442,40 @@ const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 
 ---
 
-## 13. Anti-Patterns
+## 13. High Availability Design
+
+Full detail: `references/high-availability.md`
+
+CryptoDuels handles **real money** — downtime means stuck duels and locked funds. Every availability decision prioritizes fund safety over feature availability.
+
+### Key Concepts
+
+**RPC fallback chain** — Primary WS → Secondary WS → HTTP polling (2s interval). WS for push-based events; HTTP as degraded fallback. Combine viem `fallback()` (section 6) with WS reconnect from `.claude/skills/on-chain-event-listener`.
+
+**Worker failover** — Railway auto-restart (`restartPolicyType = "on_failure"`) + checkpoint recovery on startup (event replay from last saved block + nonce resync). Single-instance by design — accepts < 30s unavailability over distributed leader election complexity. Cross-ref: `.claude/skills/duel-state-recovery`.
+
+**Health check tiers** — Three levels, not one:
+
+| Tier | Endpoint | Checks |
+|---|---|---|
+| Liveness | `/healthz` | None (process alive) |
+| Readiness | `/readyz` | Redis + RPC + nonce synced |
+| Deep health | `/health/detail` | All deps + block height + queue depth + operator RON balance |
+
+**Degraded mode hierarchy** — Four modes, never binary:
+
+| Mode | What works |
+|---|---|
+| Full service | Everything |
+| Read-only | Existing WS open, cached balances; no new duels |
+| Maintenance | Only withdrawals (on-chain, no operator needed) |
+| Offline | Smart contract `withdraw()` / `cancelDuel()` still work directly |
+
+**Anti-pattern: binary up/down** — Always have intermediate degraded states. A worker that can serve withdrawals but not new duels is vastly better than one that crashes entirely.
+
+---
+
+## 14. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |---|---|---|
@@ -465,13 +499,14 @@ const block = await rpcPolicy.execute(signal => publicClient.getBlockNumber());
 
 ---
 
-## 14. Reference Map
+## 15. Reference Map
 
 | Topic | Location |
 |---|---|
 | Full resilience code examples | `references/resilience-examples.md` |
 | Startup sequence + health state machine | `references/lifecycle-management.md` |
 | Full GracefulShutdown class (WS drain, nonce flush, event cleanup) | `references/graceful-shutdown.md` |
+| High availability: RPC fallback, failover, degraded modes, health tiers | `references/high-availability.md` |
 | Operator wallet / nonce queue | `.claude/skills/operator-wallet-management` |
 | On-chain event listener / WS reconnect | `.claude/skills/on-chain-event-listener` |
 | Railway deploy config | `.claude/skills/railway-general-knowledge` |
