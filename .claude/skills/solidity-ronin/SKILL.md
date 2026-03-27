@@ -109,6 +109,24 @@ Ronin VRF is native (not Chainlink). The contract must:
 
 > **Deep dive**: See [references/vrf-integration.md](references/vrf-integration.md)
 
+### Modulo Bias Analysis
+
+- `seed % 2` (Coin Flip): **ZERO bias**. 2 divides 2^256 perfectly.
+- `seed % 6` (Dice): bias = 6 / 2^256 ≈ 5.2 × 10^-77. Effectively zero.
+- `seed % 52` (Card draw, future): bias = 52 / 2^256 ≈ 4.5 × 10^-76. Effectively zero.
+- **General rule**: for N < 10^6, modulo bias on a 256-bit seed is negligible.
+- **Anti-pattern**: using modulo with N > 2^128 (not our case).
+- **MUST document this analysis in the audit package** — auditors will ask.
+
+### VRF Attack Vectors
+
+| Vector | Description | Mitigation |
+|--------|-------------|------------|
+| **Withholding** | Ronin validator refuses to deliver VRF callback | Timeout → cancel duel, return escrow |
+| **Re-roll** | Validator reorgs block to get different seed | VRF proof is deterministic from block hash + request nonce. Reorg = same seed |
+| **Coordinator compromise** | VRF coordinator private key leaks, attacker forges proofs | Risk accepted — same level as "Ronin chain compromised". Monitor VRF coordinator address for anomalies |
+| **Re-request** | Contract requests VRF twice for the same duel | Guard: `require(duel.vrfRequestId == 0)` before requesting. Contract MUST NOT allow re-requesting |
+
 ## OpenZeppelin v5 Upgradeable Patterns
 
 All OZ contracts must be the `-Upgradeable` variant. Import from `@openzeppelin/contracts-upgradeable`.

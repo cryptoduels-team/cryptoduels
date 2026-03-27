@@ -177,9 +177,21 @@ usdc.safeTransferFrom(sender, address(this), amount);
 usdc.forceApprove(spender, amount);
 ```
 
-### USDC Blacklist
+### USDC Blacklist Impact Analysis
 
-Si un jugador es blacklisted, `deposit()` y `withdraw()` fallan — fondos quedan atrapados. Mitigacion: mecanismo admin de emergency withdrawal (post-MVP).
+**Scenario**: Player deposits USDC, gets blacklisted by Circle, cannot withdraw.
+
+**Impact**: That player's funds are stuck in the Vault contract forever. Other players unaffected (pull pattern).
+
+**Decision: ACCEPTED RISK.** Rationale:
+1. CryptoDuels cannot control Circle's blacklist decisions
+2. Pull pattern ensures one blacklisted player doesn't block others
+3. "Withdraw to alternate address" feature is complex and introduces its own attack surface
+4. Circle blacklists are rare (~200 addresses globally) and target sanctioned entities, not gamers
+
+**Document in audit package as "known limitation".**
+
+**Monitor**: Subscribe to USDC `Blacklisted(address)` event on Ronin to detect if any deposited player is affected.
 
 ## Threat Model — CryptoDuels
 
@@ -391,6 +403,24 @@ function deposit(uint256 amount) external nonReentrant whenNotPaused {
 1. **`cancelDuel()` MUST verify `duel.vrfRequestId == 0`** — once VRF is requested, the duel is irreversible. A cancel after VRF request would leave the VRF callback orphaned (funds stuck in escrow).
 2. **VRF callback MUST verify `duel.status == ACTIVE`** — late callbacks silently return (`return`, not `revert`). This makes callbacks idempotent and prevents double-resolution.
 3. **Operator cannot choose WHEN to process callback** — the VRF coordinator calls `rawFulfillRandomSeed` directly. The operator has no front-running window on the result.
+
+## Fee-on-Transfer Defense Pattern
+
+USDC currently has NO fee-on-transfer. But if USDC upgrades its proxy (it is a proxy contract), behavior could change silently.
+
+**Defensive pattern**: in `deposit()`, compare `USDC.balanceOf(address(this))` before and after `transferFrom`. Use actual received amount, not the requested amount:
+
+```solidity
+// Defense against fee-on-transfer tokens
+uint256 balanceBefore = usdc.balanceOf(address(this));
+usdc.safeTransferFrom(msg.sender, address(this), amount);
+uint256 actualReceived = usdc.balanceOf(address(this)) - balanceBefore;
+balances[msg.sender] += actualReceived; // NOT += amount
+```
+
+This is standard practice for DeFi protocols that accept arbitrary ERC-20s. For CryptoDuels (USDC-only): **acceptable to skip for MVP** if documented as assumption in `docs/SECURITY.md`. Implement if accepting multiple tokens post-MVP.
+
+**Cross-ref**: `on-chain-event-listener` skill -- USDC Proxy Upgrade Monitoring -- subscribe to `Upgraded` events on the USDC proxy to detect implementation changes early.
 
 ## USDC Pause Risk
 

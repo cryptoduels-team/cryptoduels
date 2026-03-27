@@ -473,6 +473,31 @@ Consumer lag is explicit: `blockLag = currentHead - lastProcessedBlock`. Alert i
 | `event-driven-architecture` section 13 | Event Sourcing Pattern |
 | `duel-state-recovery` | Replay-from-checkpoint consumer |
 
+## USDC Proxy Upgrade Monitoring
+
+USDC is a proxy contract. If Circle upgrades the implementation, behavior could change (fee-on-transfer, pause semantics, blacklist rules). Monitor these low-frequency events:
+
+- **`Upgraded(address implementation)`** on the USDC proxy contract — if implementation changes, alert immediately (Sentry fatal + operator webhook).
+- **`Paused()` / `Unpaused()`** on USDC — enter/exit degraded mode (block new deposits, allow withdrawals).
+- **`Blacklisted(address indexed account)`** — detect if any deposited player is affected. If so, flag their account and prevent new duels.
+
+These are rare events. Poll every 100 blocks (~5 min on Ronin), not real-time WS subscription:
+
+```ts
+// USDC proxy monitoring — separate from main Vault event loop
+const USDC_MONITOR_INTERVAL = 100n // blocks
+
+async function monitorUsdcProxy(httpClient: PublicClient, usdcAddress: Address): Promise<void> {
+  const events = ['Upgraded', 'Paused', 'Unpaused', 'Blacklisted'] as const
+  // Use getLogs with USDC ABI, poll every 100 blocks
+  // On Upgraded: Sentry.captureMessage('USDC implementation changed', 'fatal')
+  // On Paused: enterDegradedMode('usdc_paused')
+  // On Blacklisted: flagPlayer(args.account)
+}
+```
+
+**Why this matters**: The Munchables exploit showed that proxy upgrades can fundamentally change contract behavior. Monitoring the USDC proxy is cheap insurance against silent behavioral changes.
+
 ## Mapa de Contenido
 
 | Archivo | Descripción | Cuándo leer |
