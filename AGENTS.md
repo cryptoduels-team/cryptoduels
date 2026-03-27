@@ -94,6 +94,19 @@
 - `2>/dev/null || true` or `2>/dev/null; exit 0` in hook scripts — this pattern silently swallows errors and gives false confidence. Capture output, check exit code, report failures explicitly. (BLOCKER)
 - `assertMockMode()` must be in the mock MODULE (the file exporting MOCK_* data), NOT in every component that imports it. If the mock file already has the guard, importing components are safe. Check the source module before flagging. (WARNING)
 
+## Design Quality Rules (UI Components)
+
+These rules apply to `.tsx` files in `apps/web/src/` that render visible UI (not types, hooks, or utilities):
+
+| # | Rule | Severity | Applies to |
+|---|------|----------|------------|
+| D1 | Game components (`games/**/*.tsx`) MUST import from `framer-motion`. Static mount = BLOCKER. | BLOCKER | `apps/web/src/games/**/*.tsx` |
+| D2 | `ease-linear` is BANNED in interactive/game components. Use spring physics from `shared/lib/motion.ts`. Exception: progress bars with `scaleX` transform only. | BLOCKER | `apps/web/src/games/**/*.tsx` |
+| D3 | New UI components with buttons MUST have `whileHover` + `whileTap` (Framer Motion) or `press-feedback` + `hover:` (CSS). Dead buttons = BLOCKER. | BLOCKER | `apps/web/src/**/*.tsx` |
+| D4 | State transitions in interactive components MUST use `AnimatePresence`. Hard DOM swaps between states (conditional returns without exit animations) = WARNING for non-game, BLOCKER for game components. | WARNING/BLOCKER | `apps/web/src/**/*.tsx` |
+| D5 | `animate-pulse` (CSS) is BANNED in game components. Use Framer Motion `animate` with spring or custom keyframes. | WARNING | `apps/web/src/games/**/*.tsx` |
+| D6 | Animating `width`, `height`, `top`, `left` via style prop = WARNING. Use `transform` (scale, translate) for GPU-composited animation. | WARNING | `apps/web/src/**/*.tsx` |
+
 ## Naming
 
 - No casino terminology: never "bet/gamble/wager". Always "duel/challenge/entry fee/prize pool".
