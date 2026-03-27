@@ -74,8 +74,9 @@ export function generateMockResultFromSeed(
 ): DuelResult {
   const tier = MOCK_TIERS.find((t) => t.id === tierId) ?? MOCK_TIERS[0];
 
-  if (gameId === 0 && gameResult !== null) {
-    // Coin Flip — derive outcome from the shared GameResult (same seed as animation).
+  // When a game plugin resolved the result, use it directly (not the fallback pool).
+  // This ensures animation and result screen show the same values.
+  if (gameResult !== null) {
     const outcome: 'win' | 'lose' = gameResult.winnerId === playerAddress ? 'win' : 'lose';
 
     return {
