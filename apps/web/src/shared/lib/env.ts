@@ -19,6 +19,11 @@ export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_MOCK_MODE === 'true';
  * @param context - Human-readable label identifying the calling module.
  */
 export function assertMockMode(context: string): void {
+  if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
+    throw new Error(
+      `[${context}] Mock mode is DISABLED in production builds regardless of NEXT_PUBLIC_MOCK_MODE`,
+    );
+  }
   if (!IS_MOCK_MODE) {
     throw new Error(
       `[SECURITY] Mock code executed outside mock mode: ${context}. ` +

@@ -17,8 +17,8 @@
     "@cryptoduels/shared": "workspace:*",
     "dotenv": "^17.0.0",
     "ioredis": "^5.4.0",
-    "siwe": "^3.0.0",
-    "viem": "^2.21.0",
+    "siwe": "3.0.0",
+    "viem": "2.21.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {

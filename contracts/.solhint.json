@@ -3,7 +3,7 @@
   "rules": {
     "func-visibility": ["warn", { "ignoreConstructors": true }],
     "not-rely-on-time": "warn",
-    "reentrancy": "warn",
+    "reentrancy": "error",
     "avoid-low-level-calls": "warn",
     "no-empty-blocks": "off",
     "compiler-version": ["error", "^0.8.28"],

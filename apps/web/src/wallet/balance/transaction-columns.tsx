@@ -115,6 +115,8 @@ export const transactionColumns = [
     header: '',
     cell: ({ row }) => {
       const { txHash, description, relativeTime } = row.original;
+      const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(txHash ?? '');
+      if (!isValidTxHash) return null;
       const explorerUrl = `${RONIN_EXPLORER_BASE}/${txHash}`;
       return (
         <a
