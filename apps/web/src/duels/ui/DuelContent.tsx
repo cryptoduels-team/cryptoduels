@@ -49,7 +49,7 @@ export function DuelContent() {
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const GameIcon = getGameIcon(gameId ?? 0);
-  const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
+  const playerAddress: `0x${string}` = (address as `0x${string}` | null) ?? MOCK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
   const [result, setResult] = useState<DuelResult | null>(null);
@@ -74,7 +74,7 @@ export function DuelContent() {
   // Resolve the duel: generate mock seed, compute result, transition to animation/result.
   // @security In production, replace with an on-chain event listener for `DuelResolved`.
   // The seed MUST come from the blockchain — never client-generated.
-  function resolveDuel(choices?: Readonly<Record<string, string>>) {
+  function resolveDuel(choices?: Readonly<Record<`0x${string}`, string>>) {
     if (gameId === null || tierId === null) {
       console.error(
         JSON.stringify({ action: 'resolveDuel', error: 'missing_params', gameId, tierId }),
