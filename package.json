@@ -12,8 +12,8 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lint:biome": "biome lint .",
-    "postinstall": "node scripts/fix-biome-shim.mjs && pnpm audit --audit-level=high || echo 'WARNING: Vulnerabilities found. Run pnpm audit for details.'",
-    "security:audit": "pnpm audit --audit-level=high",
+    "postinstall": "node scripts/fix-biome-shim.mjs && pnpm audit --audit-level=moderate || echo 'WARNING: Vulnerabilities found. Run pnpm audit for details.'",
+    "security:audit": "pnpm audit --audit-level=moderate",
     "security:slither": "cd contracts && slither .",
     "security:solhint": "cd contracts && npx solhint 'contracts/**/*.sol'",
     "security:aderyn": "cd contracts && aderyn .",
@@ -21,7 +21,8 @@
   },
   "pnpm": {
     "overrides": {
-      "@sentry/cli": "^3.3.3"
+      "@sentry/cli": "^3.3.3",
+      "brace-expansion": ">=5.0.5"
     },
     "packageExtensions": {
       "@sentry/cli": {
