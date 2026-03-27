@@ -330,7 +330,7 @@ export function DuelContent() {
         {phase === 'animating' && gamePlugin && gameResult && (
           <ErrorBoundary title="Error en la animación">
             <div className="flex w-full flex-col items-center">
-              <gamePlugin.Animation result={gameResult} onComplete={handleAnimationComplete} />
+              <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
             </div>
           </ErrorBoundary>
         )}
