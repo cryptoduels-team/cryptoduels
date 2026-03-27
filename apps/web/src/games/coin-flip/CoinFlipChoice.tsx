@@ -77,7 +77,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             transition={spring.snappy}
             className="font-display text-lg text-text-secondary"
           >
-            Tu oponente esta eligiendo lado...
+            Tu oponente está eligiendo lado...
           </motion.p>
           <div className="flex items-center gap-2">
             <motion.div className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-elevated">
@@ -185,7 +185,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             transition={spring.bouncy}
             className="font-display text-2xl font-bold tracking-tight text-foreground md:text-3xl"
           >
-            {isUrgent ? 'Decide ya!' : 'Te toca elegir!'}
+            {isUrgent ? '¡Decide ya!' : '¡Te toca elegir!'}
           </motion.h2>
 
           {/* Choice buttons */}
