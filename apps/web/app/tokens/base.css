@@ -170,15 +170,9 @@
   --coin-inset-shadow: rgba(0, 0, 0, 0.3);
   --coin-text-shadow: rgba(0, 0, 0, 0.4);
 
-  /* === Dice === */
-  --dice-bg: #8b5cf6;
-  --dice-border: #7c3aed;
-  --dice-dot: rgba(255, 255, 255, 0.9);
-  --dice-shadow: rgba(0, 0, 0, 0.3);
-  --dice-glow-win: rgba(139, 92, 246, 0.55);
+  /* === Dice (game-specific, not in platform palette) === */
+  --dice-glow-win: rgba(16, 185, 129, 0.55);
   --dice-glow-lose: rgba(244, 63, 94, 0.4);
-  --dice-inset-highlight: rgba(255, 255, 255, 0.15);
-  --dice-dot-shadow: rgba(0, 0, 0, 0.2);
 
   /* Shadows — Apple dark mode layered approach (multiple layers, no pure black) */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.18);

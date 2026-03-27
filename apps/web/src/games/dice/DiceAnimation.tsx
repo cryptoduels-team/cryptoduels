@@ -17,10 +17,23 @@ import type { GameAnimationProps } from '@/games/types';
  * - Reveal: CSS transition on transform via FACE_ROTATIONS
  * - Framer Motion: ONLY text, glow, pulse ring (non-3D elements)
  *
- * Flow: suspense (2s tumble) → rolling (2s settling) → [tie?] → reveal → feedback → onComplete
+ * Flow WITHOUT tie:
+ *   suspense(2s) -> rolling(2s) -> reveal(1s) -> feedback(0.8s)
+ *
+ * Flow WITH tie:
+ *   suspense(2s) -> rolling(1.5s) -> tied-reveal(1s) -> tie-text(0.5s)
+ *   -> reroll-tumble(1.5s) -> reroll-reveal(1s) -> feedback(0.8s)
  */
 
-type DicePhase = 'suspense' | 'rolling' | 'reveal' | 'tie' | 'feedback';
+type DicePhase =
+  | 'suspense'
+  | 'rolling'
+  | 'tied-reveal'
+  | 'tie-text'
+  | 'reroll-tumble'
+  | 'reroll-reveal'
+  | 'reveal'
+  | 'feedback';
 
 export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<DicePhase>('suspense');
@@ -32,9 +45,18 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
   const loserRoll = (rawLoser >= 1 && rawLoser <= 6 ? rawLoser : 1) as 1 | 2 | 3 | 4 | 5 | 6;
   const isTie = result.winnerDisplay === result.loserDisplay;
 
+  // For tie re-roll animation, we need to show different numbers.
+  // The seed is embedded in the result — extract re-roll visuals from it.
+  // We store them as state derived once; for the re-roll we use the actual winner/loser
+  // display to determine who "wins" the visual re-roll.
+  const tiedValue = isTie ? winnerRoll : (1 as 1 | 2 | 3 | 4 | 5 | 6);
+
+  // Re-roll faces: winner shows 6, loser shows 1 for maximum visual drama.
+  // This is cosmetic — the actual result comes from the VRF seed, not the re-roll display.
+  const REROLL_WINNER_FACE = 6 as 1 | 2 | 3 | 4 | 5 | 6;
+  const REROLL_LOSER_FACE = 1 as 1 | 2 | 3 | 4 | 5 | 6;
+
   // Game animations ALWAYS play — they are core gameplay, not decorative.
-  // prefers-reduced-motion is respected for UI transitions but NOT for game results.
-  // Users who need accommodation use data-reduce-motion="true" on <html>.
   const forceSkip =
     typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
 
@@ -46,31 +68,60 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
     }
 
     const timers: ReturnType<typeof setTimeout>[] = [];
-    const tieDelay = isTie ? 500 : 0;
+    let elapsed = 0;
 
-    // Phase: suspense → rolling (dice settle from tumble to final face)
-    timers.push(setTimeout(() => setPhase('rolling'), 2000));
+    const schedule = (fn: () => void, delay: number) => {
+      elapsed += delay;
+      timers.push(setTimeout(fn, elapsed));
+    };
 
-    // Phase: rolling → tie or reveal
-    timers.push(setTimeout(() => setPhase(isTie ? 'tie' : 'reveal'), 4000));
-
-    // Phase: tie → reveal (extra beat for tie text)
     if (isTie) {
-      timers.push(setTimeout(() => setPhase('reveal'), 4500));
+      // Tie flow: suspense -> rolling -> tied-reveal -> tie-text -> reroll-tumble -> reroll-reveal -> feedback -> complete
+      schedule(() => setPhase('rolling'), 2000);
+      schedule(() => setPhase('tied-reveal'), 1500);
+      schedule(() => setPhase('tie-text'), 1000);
+      schedule(() => setPhase('reroll-tumble'), 500);
+      schedule(() => setPhase('reroll-reveal'), 1500);
+      schedule(() => setPhase('feedback'), 1000);
+      schedule(() => onComplete(), 800);
+    } else {
+      // Normal flow: suspense -> rolling -> reveal -> feedback -> complete
+      schedule(() => setPhase('rolling'), 2000);
+      schedule(() => setPhase('reveal'), 2000);
+      schedule(() => setPhase('feedback'), 1000);
+      schedule(() => onComplete(), 800);
     }
-
-    // Phase: reveal → feedback
-    timers.push(setTimeout(() => setPhase('feedback'), 5000 + tieDelay));
-
-    // Complete
-    timers.push(setTimeout(() => onComplete(), 5800 + tieDelay));
 
     return () => timers.forEach(clearTimeout);
   });
 
   const isSuspense = phase === 'suspense';
-  const showResult = phase === 'reveal' || phase === 'feedback';
+  const isTiedReveal = phase === 'tied-reveal';
+  const isTieText = phase === 'tie-text';
+  const isRerollTumble = phase === 'reroll-tumble';
+  const isRerollReveal = phase === 'reroll-reveal';
+  const showFinalResult = phase === 'reveal' || phase === 'feedback';
   const showFeedback = phase === 'feedback';
+
+  // Determine which face each die shows based on current phase
+  const getWinnerFace = (): 1 | 2 | 3 | 4 | 5 | 6 => {
+    if (isTiedReveal || isTieText) return tiedValue;
+    if (isRerollReveal || showFinalResult) return isTie ? REROLL_WINNER_FACE : winnerRoll;
+    return winnerRoll;
+  };
+
+  const getLoserFace = (): 1 | 2 | 3 | 4 | 5 | 6 => {
+    if (isTiedReveal || isTieText) return tiedValue;
+    if (isRerollReveal || showFinalResult) return isTie ? REROLL_LOSER_FACE : loserRoll;
+    return loserRoll;
+  };
+
+  const winnerFace = getWinnerFace();
+  const loserFace = getLoserFace();
+
+  // Display values for text
+  const displayWinner = showFinalResult ? (isTie ? REROLL_WINNER_FACE : winnerRoll) : winnerFace;
+  const displayLoser = showFinalResult ? (isTie ? REROLL_LOSER_FACE : loserRoll) : loserFace;
 
   return (
     <div
@@ -78,8 +129,8 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
       className="flex flex-col items-center gap-6"
       aria-live="assertive"
       aria-label={
-        showResult
-          ? `Resultado: ${result.winnerDisplay} contra ${result.loserDisplay}`
+        showFinalResult
+          ? `Resultado: ${displayWinner} contra ${displayLoser}`
           : 'Resolviendo duelo...'
       }
     >
@@ -128,9 +179,9 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
           }}
         >
           <DiceVisual
-            face={winnerRoll}
+            face={winnerFace}
             size={80}
-            isRolling={isSuspense}
+            isRolling={isSuspense || isRerollTumble}
           />
         </div>
 
@@ -138,7 +189,7 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
         <motion.span
           className="text-lg font-bold text-text-dimmed select-none"
           style={{ fontFamily: 'var(--font-display)' }}
-          animate={{ opacity: isSuspense ? 0.5 : 1 }}
+          animate={{ opacity: isSuspense || isRerollTumble ? 0.5 : 1 }}
           transition={{ duration: 0.3 }}
         >
           vs
@@ -150,12 +201,14 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
             perspective: 600,
             transform: showFeedback ? 'scale(0.95)' : 'scale(1)',
             transition: showFeedback ? 'transform 0.3s ease-out' : 'none',
+            opacity: showFeedback ? 0.5 : 1,
           }}
         >
           <DiceVisual
-            face={loserRoll}
+            face={loserFace}
             size={80}
-            isRolling={isSuspense}
+            isRolling={isSuspense || isRerollTumble}
+            isDimmed={showFeedback}
           />
         </div>
       </div>
@@ -189,9 +242,30 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
             </motion.p>
           )}
 
-          {phase === 'tie' && (
+          {phase === 'tied-reveal' && (
+            <motion.div
+              key="tied-reveal"
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={spring.playful}
+              className="flex flex-col items-center gap-1"
+            >
+              <span
+                className="text-3xl font-bold tracking-wider"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {tiedValue} vs {tiedValue}
+              </span>
+            </motion.div>
+          )}
+
+          {phase === 'tie-text' && (
             <motion.p
-              key="tie"
+              key="tie-text"
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, y: -8 }}
@@ -199,11 +273,24 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
               className="text-sm font-bold"
               style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
             >
-              ¡Empate! Desempatando...
+              ¡Empate! Tirando de nuevo...
             </motion.p>
           )}
 
-          {phase === 'reveal' && (
+          {phase === 'reroll-tumble' && (
+            <motion.p
+              key="reroll-tumble"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="text-sm text-text-muted"
+            >
+              Desempate...
+            </motion.p>
+          )}
+
+          {(phase === 'reroll-reveal' || phase === 'reveal') && (
             <motion.div
               key="reveal"
               initial={{ opacity: 0, scale: 0.6 }}
@@ -216,10 +303,10 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
                 className="text-3xl font-bold tracking-wider"
                 style={{
                   fontFamily: 'var(--font-display)',
-                  color: 'var(--dice-bg)',
+                  color: 'var(--accent)',
                 }}
               >
-                {winnerRoll} vs {loserRoll}
+                {displayWinner} vs {displayLoser}
               </span>
             </motion.div>
           )}
@@ -236,11 +323,11 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
                 className="text-3xl font-bold tracking-wider"
                 style={{
                   fontFamily: 'var(--font-display)',
-                  color: 'var(--dice-bg)',
+                  color: 'var(--accent)',
                   textShadow: `0 0 24px var(--dice-glow-win)`,
                 }}
               >
-                {winnerRoll} vs {loserRoll}
+                {displayWinner} vs {displayLoser}
               </span>
               <motion.span
                 initial={{ opacity: 0, y: 4 }}
