@@ -99,6 +99,20 @@ src/games/
   registry.ts         -- registro de juegos disponibles
 ```
 
+### Modo de resolución por plugin
+
+Cada juego declara su `resolutionMode` en la configuración del plugin. Este campo determina qué camino toma el resultado:
+
+| `resolutionMode` | Dónde se calcula el resultado | Contrato implicado |
+|------------------|-------------------------------|--------------------|
+| `'vrf'` | **On-chain**, en `GameResolver.resolve(gameType, seed)` durante el callback VRF | `GameResolver.sol` |
+| `'skill'` | **En el worker**, tras verificar el replay de acciones. Publica `replayHash` on-chain | `resolveSkillDuel(duelId, winner, replayHash)` |
+
+**Regla de diseño**: Si el juego puede resolverse con un seed VRF (resultado determinístico dado el seed), DEBE usar `resolutionMode: 'vrf'`. Mover esa lógica al worker cuando puede estar on-chain es un anti-patrón de seguridad.
+
+- **Juegos VRF**: `interpretResult` en el plugin TypeScript es solo para **display** — replica la misma lógica que el contrato Solidity para mostrar la animación. La fuente de verdad es siempre el evento `DuelResolved` on-chain.
+- **Juegos Skill**: `interpretResult` en el worker **es** la resolución real. El resultado se publica on-chain con un hash de replay para auditabilidad y disputa.
+
 ### Interfaz de un Plugin
 ```typescript
 interface GamePlugin {
@@ -106,6 +120,15 @@ interface GamePlugin {
   name: string;
   description: string;
   icon: string;  // Nombre del icono Phosphor (variante Light)
+
+  /**
+   * 'vrf'   → resultado calculado ON-CHAIN en GameResolver.sol durante el callback VRF.
+   *           interpretResult aquí es solo para display (animar el resultado).
+   * 'skill' → resultado calculado en el WORKER tras verificar el replay de acciones.
+   *           interpretResult aquí es la resolución real; publica replayHash on-chain.
+   */
+  resolutionMode: 'vrf' | 'skill';
+
   Animation: React.ComponentType<GameAnimationProps>;
 
   /**
@@ -121,6 +144,8 @@ interface GamePlugin {
    *
    * @security El `seed` SIEMPRE debe obtenerse del evento `DuelResolved` on-chain.
    * Nunca del WebSocket — ese canal es solo para notificación rápida.
+   *
+   * Para juegos 'skill': recibe el log de acciones en lugar del seed VRF.
    */
   interpretResult: (seed: bigint, players: [string, string]) => GameResult;
 }

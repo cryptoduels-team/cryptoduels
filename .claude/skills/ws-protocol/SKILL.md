@@ -467,6 +467,43 @@ async function verifyAuth(message: string, signature: string): Promise<AuthResul
 
 ---
 
+## Game State Sync Protocol
+
+CryptoDuels has TWO sync models depending on game type:
+
+### VRF Games (Coin Flip, Dice, Higher/Lower) — No Real-Time Sync
+
+No bidirectional game state needed. Flow is purely event-driven:
+
+```
+Client → Server: { type: "join_queue", gameType: 0, tierId: 1 }
+Server → Client: { type: "match_found", duelId, opponent }
+Server → Client: { type: "duel_resolving", duelId }     // VRF requested
+Server → Client: { type: "duel_resolved", correlationId, duelId, winner, seed, gameType }  // exactly-once via ACK
+```
+
+Animation is cosmetic — the result is already determined on-chain before the client even starts animating.
+
+### Skill Games (Pong, Chess) — Real-Time Bidirectional Sync
+
+| Direction | Message | Rate |
+|-----------|---------|------|
+| Client → Server | `{ type: "game:input", payload: { action: "move_paddle", y: 150, seq: 42, t: 1234567890 } }` | Up to 60/sec |
+| Server → Client | `{ type: "game:state", payload: { ball: {x,y,vx,vy}, paddles: [{y},{y}], score: [3,2], tick: 1200 } }` | 20Hz (every 50ms) |
+| Server → Client | `{ type: "game:end", correlationId, payload: { winner, replayHash, finalScore } }` | Exactly-once via ACK |
+
+**State authority**: Server sends authoritative state. Client interpolates between updates for smooth rendering. Client prediction is optional (for responsiveness) but server state always wins on conflict.
+
+**Anti-patterns**:
+- Client-authoritative state ("I scored a point") — NEVER accept outcome claims from client
+- Sending full state at 60Hz — use 20Hz with client interpolation
+- No sequence numbers on inputs — makes replay log reconstruction impossible
+
+> Cross-ref: `blockchain-game-security` skill §6 Hybrid Resolution Model for how skill game results reach the contract.
+> Cross-ref: `add-game` skill §10 Skill Game Security Checklist for input validation rules.
+
+---
+
 ## Gotchas — Errores Comunes en WebSocket
 
 | # | Gotcha | Consecuencia | Fix |

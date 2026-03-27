@@ -58,6 +58,13 @@ Ronin está migrando a OP Stack L2. El chain ID mainnet se mantiene en 2020. Hab
 - **On-chain**: Todo lo que involucra fondos, aleatoriedad y resolución de juegos
 - **Off-chain**: Matchmaking en tiempo real, notificaciones, UX
 
+### Modelo híbrido de resolución (dos caminos)
+
+La resolución de duelos sigue uno de dos caminos según el tipo de juego:
+
+- **Camino VRF** (`resolutionMode: 'vrf'`): El resultado se calcula **completamente on-chain** en `_fulfillRandomSeed` → `GameResolver.resolve()`. El worker solo escucha el evento `DuelResolved` para notificar a los jugadores. Es trustless — el backend no puede influir en el resultado. Todos los juegos del MVP usan este camino.
+- **Camino Skill** (`resolutionMode: 'skill'`): El resultado lo calcula el **worker** tras verificar el replay de acciones. Llama `resolveSkillDuel(duelId, winner, replayHash)` en el contrato para publicar el resultado y el hash del replay on-chain. Es trusted pero auditable y disputable. Para juegos post-MVP (ajedrez, trivia, etc.).
+
 ### Componentes
 
 ```
@@ -397,7 +404,8 @@ interface GamePlugin {
 - Fee split puede redirigir % a staking/rewards del token
 
 ### Juegos con turnos (post-MVP)
-- Patrón "escrow sin VRF": el contrato bloquea fondos, el backend maneja turnos, reporta resultado
+- Patrón "escrow sin VRF" → `resolutionMode: 'skill'`: el contrato bloquea fondos, el worker maneja turnos y calcula el resultado, llama `resolveSkillDuel(duelId, winner, replayHash)` para publicar on-chain
+- El `replayHash` permite auditar cualquier resolución — cualquier nodo puede re-ejecutar el replay y verificar que el resultado es correcto
 - Se necesitará un sistema de disputa para juegos con estado complejo
 
 ### Geo-blocking (si se necesita)

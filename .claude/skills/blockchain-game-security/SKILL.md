@@ -280,7 +280,56 @@ Permit2 approval grants the contract permission to spend any ERC-20 on behalf of
 
 ---
 
-## 6. P2P Game Integrity (Anti-Cheat)
+## 6. Hybrid Resolution Model
+
+CryptoDuels uses TWO resolution paths depending on game type:
+
+| Path | Games | Authority | Dispute |
+|------|-------|-----------|---------|
+| VRF (trustless) | Coin Flip, Dice, Higher/Lower | On-chain `_fulfillRandomSeed` | None needed — deterministic |
+| Skill (operator) | Pong, Chess (future) | Worker calls `resolveSkillDuel(duelId, winner, replayHash)` | 10-min dispute window |
+
+**VRF path**: `_fulfillRandomSeed(bytes32 reqId, uint256 seed)` calculates winner ON-CHAIN from `seed + gameType + players` via `GameResolver.resolve()`. Worker only observes `DuelResolved` event. NOBODY can manipulate results.
+
+**Skill path**: Worker determines winner from authoritative game state. Calls `resolveSkillDuel(duelId, winner, replayHash)` passing winner address + keccak256 hash of the full replay log. Contract stores hash on-chain.
+
+**Dispute window**: 10 minutes post-resolution. Anyone can submit the replay log; contract verifies `keccak256(replayLog) == storedHash`. Community/admin reviews the replay for cheating.
+
+**Anti-pattern**: Using worker to resolve VRF games. If `seed % 2` can be computed in Solidity, DO IT IN SOLIDITY — never trust off-chain for what can be trustless.
+
+> Deep dive: [references/hybrid-resolution-security.md](references/hybrid-resolution-security.md)
+
+---
+
+## 6a. VRF Fairness Guarantees
+
+- **Ronin VRF**: validator cannot choose seed (deterministic from block hash + request nonce)
+- **Unpredictable**: nobody can predict seed before callback (commit-reveal by VRF coordinator)
+- **Deterministic**: `interpretResult` MUST be deterministic — same seed + same players = same winner ALWAYS
+- **Statistical**: over 1000 duels, player1 win rate should converge to 50% +/- 3%
+
+**Game formulas** (all computed on-chain in `GameResolver.resolve()`):
+- Coin Flip: `seed % 2` → 0=P1, 1=P2
+- Dice: `(seed % 6) + 1` vs `((seed >> 8) % 6) + 1`, tiebreaker `(seed >> 16) % 2`
+- Higher/Lower: `(seed % 100) + 1` vs `((seed >> 8) % 100) + 1`, tiebreaker `(seed >> 16) % 2`
+
+**Modulo bias**: `seed % N` over `uint256` has bias ~10^-77 for N < 2^128 — negligible. Dice (N=6) divides 2^256 evenly enough. Anti-pattern: using modulo for non-power-of-2 ranges where N is large (not applicable to our games).
+
+---
+
+## 6b. Collusion and Win Trading Detection
+
+| Control | Implementation | Threshold |
+|---------|---------------|-----------|
+| Pair tracking | Redis sorted set `collu:{addrA}:{addrB}` with INCR + 24h TTL | Alert at 3+ matches in 24h with >80% one-sided |
+| Random matchmaking | Shuffle queue, NOT FIFO | Never match same pair twice in a row |
+| Post-MVP anomaly | Isolation Forest on (address, win_rate, opponent_diversity, time_pattern) | Flag for manual review |
+
+**Key rule**: Matchmaking MUST be randomized. FIFO queues allow coordinated queue timing for guaranteed pair matching.
+
+---
+
+## 6c. P2P Game Integrity (Anti-Cheat)
 
 **RULE GAME-1 — Authoritative server for all game state; client sends intent, not outcome** (BLOCKER)
 | CWE-602 | OWASP A01:2025 Broken Access Control |
@@ -325,7 +374,7 @@ hashes for any CDN-loaded scripts, regular dependency updates reviewed in PRs.
 
 ---
 
-## 6b. Self-Match Prevention
+## 6d. Self-Match Prevention
 
 **On-chain**: `require(player1 != player2)` in `createDuel` — absolute guarantee, cannot be bypassed.
 
@@ -338,14 +387,14 @@ hashes for any CDN-loaded scripts, regular dependency updates reviewed in PRs.
 - IP-based detection: flag if same IP queues for same tier within short window
 - Deposit age requirements: require deposit to be N blocks old before first duel (prevents sybil flash-deposit patterns)
 
-## 6c. Disconnect Abuse Prevention
+## 6e. Disconnect Abuse Prevention
 
 - Duel is **IRREVERSIBLE** once VRF request is sent (`vrfRequestId != 0`).
 - **Disconnect during VRF wait**: Worker resolves normally, credits winner. Disconnected player sees result on reconnect via balance sync.
 - **Disconnect during matchmaking**: Grace period (5s), then remove from queue. No penalty.
 - **Anti-pattern**: Allowing cancel after VRF request — this MUST be blocked (see defi-security VRF Front-Running Prevention).
 
-## 6d. Bot Farming Detection
+## 6f. Bot Farming Detection
 
 | Control | Threshold | Action |
 |---------|-----------|--------|
@@ -433,6 +482,9 @@ Adding or modifying game resolution logic on-chain?
 Adding or upgrading UUPS proxy / contract admin?
   → SC-6, SC-7, SC-8
 
+Adding or modifying game resolution logic (VRF or skill)?
+  → §6 Hybrid Resolution Model, §6a VRF Fairness, §6b Collusion Detection
+
 Adding or modifying game state in the worker?
   → GAME-1, GAME-2, GAME-3, GAME-4, GAME-6
 
@@ -458,3 +510,4 @@ Modifying proxy.ts (Next.js routing/headers)?
 | `references/csp-implementation.md` | Ejemplo completo de proxy.ts con CSP + nonce (Next.js 16) | Al implementar proxy.ts desde cero |
 | `references/ws-security-checklist.md` | Checklist exhaustivo WS para code review | En PR review de worker |
 | `references/approval-attack-patterns.md` | ERC-20 multiple-withdrawal y casos reales 2024-2025 | Al auditar flujo de aprobacion USDC |
+| `references/hybrid-resolution-security.md` | Hybrid resolution model deep dive — VRF vs skill games, dispute window, resolveSkillDuel | Al implementar skill games o revisar resolution paths |
