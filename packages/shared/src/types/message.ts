@@ -110,9 +110,11 @@ export type ServerMessage =
     }
   | {
       readonly type: 'duel:choice_made';
-      /** No correlationId — fire-and-forget notification. Losing this message only delays UI update; duel:resolving follows immediately. */
+      /** No correlationId — fire-and-forget. Client MUST filter by duelId to ignore stale messages.
+       *  May arrive AFTER duel:resolving due to network reordering. */
       readonly payload: {
         readonly duelId: string;
+        readonly choice: CoinSide;
         readonly wasManual: boolean;
       };
     }
