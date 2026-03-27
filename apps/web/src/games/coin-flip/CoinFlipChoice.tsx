@@ -16,22 +16,24 @@ interface CoinFlipChoiceProps {
 export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoiceProps) {
   const [timeLeft, setTimeLeft] = useState(CHOICE_TIMEOUT_MS);
   const [chosen, setChosen] = useState<CoinSide | null>(null);
+  const [timedOut, setTimedOut] = useState(false);
 
   // Timer: decrement only, no side effects in updater
   useEffect(() => {
-    if (chosen !== null) return;
+    if (chosen !== null || timedOut) return;
     const interval = setInterval(() => {
       setTimeLeft((prev) => Math.max(0, prev - TICK_INTERVAL_MS));
     }, TICK_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [chosen]);
+  }, [chosen, timedOut]);
 
-  // Timeout detection: separate effect observing timeLeft
+  // Timeout detection: fires exactly once via timedOut guard
   useEffect(() => {
-    if (timeLeft <= 0 && chosen === null) {
+    if (timeLeft <= 0 && chosen === null && !timedOut) {
+      setTimedOut(true);
       onTimeout();
     }
-  }, [timeLeft, chosen, onTimeout]);
+  }, [timeLeft, chosen, timedOut, onTimeout]);
 
   const handleChoice = (side: CoinSide) => {
     if (chosen !== null) return;
@@ -79,7 +81,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
         <button
           type="button"
           onClick={() => handleChoice('CARA')}
-          className="flex flex-col items-center gap-2 rounded-xl bg-surface-elevated px-8 py-4 transition-transform press-feedback hover:bg-surface-hover"
+          className="flex flex-col items-center gap-2 rounded-xl bg-surface-elevated px-8 py-4 transition-transform press-feedback hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <CoinVertical size={40} weight="fill" className="text-accent" />
           <span className="font-display text-base font-semibold text-foreground">Cara</span>
@@ -88,7 +90,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
         <button
           type="button"
           onClick={() => handleChoice('CRUZ')}
-          className="flex flex-col items-center gap-2 rounded-xl bg-surface-elevated px-8 py-4 transition-transform press-feedback hover:bg-surface-hover"
+          className="flex flex-col items-center gap-2 rounded-xl bg-surface-elevated px-8 py-4 transition-transform press-feedback hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <CoinVertical size={40} weight="light" className="text-accent" />
           <span className="font-display text-base font-semibold text-foreground">Cruz</span>

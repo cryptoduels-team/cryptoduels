@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
@@ -62,33 +62,59 @@ export function DuelContent() {
     return buf[0]! % 2 === 0;
   });
 
+  // Timer ref for cleanup — prevents orphaned setTimeout on unmount
+  const resolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
+    };
+  }, []);
+
   // Resolve the duel: generate mock seed, compute result, transition to animation/result.
   // @security In production, replace with an on-chain event listener for `DuelResolved`.
   // The seed MUST come from the blockchain — never client-generated.
   function resolveDuel(choices?: Readonly<Record<string, string>>) {
-    if (gameId === null || tierId === null) return;
+    if (gameId === null || tierId === null) {
+      console.error(
+        JSON.stringify({ action: 'resolveDuel', error: 'missing_params', gameId, tierId }),
+      );
+      return;
+    }
 
-    const mockSeed = generateMockSeed();
+    try {
+      const mockSeed = generateMockSeed();
 
-    const resolved = gamePlugin
-      ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
-      : null;
+      const resolved = gamePlugin
+        ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
+        : null;
 
-    const mockResult = generateMockResultFromSeed(
-      mockSeed,
-      resolved,
-      gameId,
-      tierId,
-      playerAddress,
-    );
+      const mockResult = generateMockResultFromSeed(
+        mockSeed,
+        resolved,
+        gameId,
+        tierId,
+        playerAddress,
+      );
 
-    setResult(mockResult);
+      setResult(mockResult);
 
-    if (resolved !== null) {
-      setGameResult(resolved);
-      setPhase('animating');
-    } else {
-      console.error(JSON.stringify({ action: 'resolveDuel', error: 'no_plugin', gameId }));
+      if (resolved !== null) {
+        setGameResult(resolved);
+        setPhase('animating');
+      } else {
+        console.error(JSON.stringify({ action: 'resolveDuel', error: 'no_plugin', gameId }));
+        setPhase('result');
+      }
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          action: 'resolveDuel',
+          error: 'interpretResult_failed',
+          gameId,
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      );
       setPhase('result');
     }
   }
@@ -100,8 +126,23 @@ export function DuelContent() {
       return;
     }
 
-    // Coin Flip starts in 'choosing' phase — resolve is triggered by choice handlers.
-    if (gameId === 0) return;
+    // Coin Flip: chooser sees choice UI, non-chooser skips to resolving with random side.
+    if (gameId === 0) {
+      if (!isChooser) {
+        // Non-chooser: simulate opponent making a choice after a brief delay
+        const buf = new Uint8Array(1);
+        crypto.getRandomValues(buf);
+        const opponentChoice: CoinSide = buf[0]! % 2 === 0 ? 'CARA' : 'CRUZ';
+        setPlayerChoice(opponentChoice === 'CARA' ? 'CRUZ' : 'CARA');
+        const choices = {
+          [MOCK_OPPONENT_ADDRESS]: opponentChoice,
+          [playerAddress]: opponentChoice === 'CARA' ? 'CRUZ' : 'CARA',
+        } as const;
+        setPhase('resolving');
+        resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+      }
+      return;
+    }
 
     const timer = setTimeout(() => resolveDuel(), RESOLVE_DURATION_MS);
     return () => clearTimeout(timer);
@@ -116,8 +157,8 @@ export function DuelContent() {
       [MOCK_OPPONENT_ADDRESS]: choice === 'CARA' ? 'CRUZ' : 'CARA',
     } as const;
 
-    // Brief resolving animation before result
-    setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+    // Brief resolving animation before result — tracked for cleanup on unmount
+    resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
   }
 
   function handleChoiceTimeout() {
@@ -133,7 +174,7 @@ export function DuelContent() {
       [MOCK_OPPONENT_ADDRESS]: randomChoice === 'CARA' ? 'CRUZ' : 'CARA',
     } as const;
 
-    setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+    resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
   }
 
   function handleAnimationComplete() {
