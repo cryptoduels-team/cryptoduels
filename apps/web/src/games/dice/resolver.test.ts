@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { interpretResult, extractRolls } from './resolver';
+import { interpretResult, extractRolls, extractRerollValues } from './resolver';
 
 const PLAYER_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const PLAYER_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -193,5 +193,56 @@ describe('interpretResult', () => {
       expect(result.winnerDisplay).toBe('5');
       expect(result.loserDisplay).toBe('2');
     });
+  });
+});
+
+describe('extractRerollValues', () => {
+  it('returns values in 1-6 range', () => {
+    const seed = 0xABCDEF1234567890n;
+    const { p1Reroll, p2Reroll } = extractRerollValues(seed);
+    expect(p1Reroll).toBeGreaterThanOrEqual(1);
+    expect(p1Reroll).toBeLessThanOrEqual(6);
+    expect(p2Reroll).toBeGreaterThanOrEqual(1);
+    expect(p2Reroll).toBeLessThanOrEqual(6);
+  });
+
+  it('never returns a tie (p1Reroll !== p2Reroll)', () => {
+    // Test many seeds to confirm the no-tie guarantee
+    for (let i = 0n; i < 100n; i++) {
+      const seed = i * 0x1234567890ABCDEFn;
+      const { p1Reroll, p2Reroll } = extractRerollValues(seed);
+      expect(p1Reroll).not.toBe(p2Reroll);
+    }
+  });
+
+  it('adjusts correctly when raw values would tie at 6', () => {
+    // Craft a seed where (seed >> 24) % 6 + 1 === (seed >> 32) % 6 + 1 === 6
+    // (seed >> 24) % 6 = 5, (seed >> 32) % 6 = 5
+    // Try seed = 5 << 24 | 5 << 32 = 5 * 2^24 + 5 * 2^32
+    // (seed >> 24) = 5 + 5 * 256 = 1285. 1285 % 6 = 1 (not 5). Need to brute force.
+    // Simpler: just find a seed that produces a tie and verify adjustment
+    let tieSeed: bigint | null = null;
+    for (let i = 0n; i < 10000n; i++) {
+      const s = i;
+      const raw1 = Number(((s >> 24n) % 6n) + 1n);
+      const raw2 = Number(((s >> 32n) % 6n) + 1n);
+      if (raw1 === raw2) {
+        tieSeed = s;
+        break;
+      }
+    }
+    expect(tieSeed).not.toBeNull();
+    const { p1Reroll, p2Reroll } = extractRerollValues(tieSeed!);
+    expect(p1Reroll).not.toBe(p2Reroll);
+    expect(p1Reroll).toBeGreaterThanOrEqual(1);
+    expect(p1Reroll).toBeLessThanOrEqual(6);
+  });
+
+  it('is deterministic — same seed same result', () => {
+    const seed = 0xDEADBEEFCAFEBABEn;
+    const result1 = extractRerollValues(seed);
+    const result2 = extractRerollValues(seed);
+    expect(result1.p1Reroll).toBe(result2.p1Reroll);
+    expect(result1.p2Reroll).toBe(result2.p2Reroll);
   });
 });

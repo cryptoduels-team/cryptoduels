@@ -12,6 +12,23 @@ export function extractRolls(seed: bigint): { p1Roll: number; p2Roll: number } {
 }
 
 /**
+ * Extract re-roll display values from higher seed bits for tie animation.
+ * These are purely visual — the actual winner is already decided by the tiebreaker.
+ * The re-roll shows different numbers so the viewer sees a clear winner on round 2.
+ *
+ * Guarantees: p1Reroll !== p2Reroll (no second visual tie).
+ */
+export function extractRerollValues(seed: bigint): { p1Reroll: number; p2Reroll: number } {
+  let p1 = Number(((seed >> 24n) % 6n) + 1n);
+  let p2 = Number(((seed >> 32n) % 6n) + 1n);
+  // Ensure reroll produces a visual winner (no second tie)
+  if (p1 === p2) {
+    p1 = p1 < 6 ? p1 + 1 : p1 - 1;
+  }
+  return { p1Reroll: p1, p2Reroll: p2 };
+}
+
+/**
  * Dice resolver — deterministic, mirrors on-chain logic.
  * Each player rolls 1d6. Higher number wins. Tie → tiebreaker from seed.
  *

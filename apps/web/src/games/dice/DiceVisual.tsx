@@ -10,16 +10,19 @@
  * Framer Motion for text/glow OUTSIDE this component.
  * The PARENT is responsible for providing the perspective container.
  *
- * Uses only CSS transforms + tokens — no images, no hex literals.
+ * Visual language: premium frosted-surface die using platform tokens.
+ * No custom dice colors — uses --background-elevated, --border-subtle, --foreground.
  */
 
 interface DiceVisualProps {
-  /** Which face to show to the viewer (1–6). */
+  /** Which face to show to the viewer (1-6). */
   face: 1 | 2 | 3 | 4 | 5 | 6;
   /** Side length in px. Default 80. */
   size?: number;
   /** When true, applies animate-dice-tumble (CSS keyframe, infinite). */
   isRolling?: boolean;
+  /** Dim the die (loser state). */
+  isDimmed?: boolean;
   /** Extra className on the cube body. */
   className?: string;
 }
@@ -35,7 +38,7 @@ const FACE_ROTATIONS: Record<number, string> = {
 };
 
 /**
- * Dot positions in a 3×3 grid. Each entry is [row, col] where 0 = top/left, 2 = bottom/right.
+ * Dot positions in a 3x3 grid. Each entry is [row, col] where 0 = top/left, 2 = bottom/right.
  */
 const DOT_LAYOUTS: Record<number, [number, number][]> = {
   1: [[1, 1]],
@@ -63,6 +66,7 @@ function DiceFace({ value, size }: { value: number; size: number }) {
   const dotSize = Math.round(size * 0.16);
   const padding = Math.round(size * 0.18);
   const cellSize = (size - padding * 2) / 2; // distance between grid positions
+  const radius = size * 0.15;
 
   return (
     <div
@@ -70,10 +74,13 @@ function DiceFace({ value, size }: { value: number; size: number }) {
         position: 'absolute',
         width: size,
         height: size,
-        borderRadius: size * 0.15,
-        background: 'var(--dice-bg)',
-        border: '2px solid var(--dice-border)',
-        boxShadow: `inset 0 2px 6px var(--dice-inset-highlight), 0 4px 12px var(--dice-shadow)`,
+        borderRadius: radius,
+        background: 'var(--background-elevated)',
+        border: '1px solid var(--border-subtle)',
+        boxShadow: `
+          inset 0 1px 0 rgba(255, 255, 255, 0.06),
+          var(--shadow-md)
+        `.trim(),
         backfaceVisibility: 'hidden',
         WebkitBackfaceVisibility: 'hidden',
       }}
@@ -86,8 +93,8 @@ function DiceFace({ value, size }: { value: number; size: number }) {
             width: dotSize,
             height: dotSize,
             borderRadius: '50%',
-            background: 'var(--dice-dot)',
-            boxShadow: 'inset 0 1px 2px var(--dice-dot-shadow)',
+            background: 'var(--text-primary)',
+            boxShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.15)',
             top: padding + row * cellSize - dotSize / 2,
             left: padding + col * cellSize - dotSize / 2,
           }}
@@ -101,6 +108,7 @@ export function DiceVisual({
   face,
   size = 80,
   isRolling = false,
+  isDimmed = false,
   className,
 }: DiceVisualProps) {
   const half = size / 2;
@@ -123,7 +131,8 @@ export function DiceVisual({
         position: 'relative',
         transformStyle: 'preserve-3d',
         transform: isRolling ? undefined : FACE_ROTATIONS[face],
-        transition: isRolling ? 'none' : 'transform 0.8s cubic-bezier(0.22, 1, 0.36, 1)',
+        transition: isRolling ? 'none' : 'transform 0.8s var(--ease-premium)',
+        opacity: isDimmed ? 0.5 : 1,
       }}
     >
       {([1, 2, 3, 4, 5, 6] as const).map((faceValue) => (
