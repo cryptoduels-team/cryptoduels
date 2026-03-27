@@ -249,6 +249,7 @@ Detalle de auto-invocación en `AGENTS.md`.
 | `docs/STACK.md` | Stack tecnológico, dependencias |
 | `docs/ARCHITECTURE.md` | Diagrama componentes, modelo confianza |
 | `docs/CONVENTIONS.md` | Convenciones vivas — restricciones, imports, a11y, PRs |
+| `docs/COMPETITORS.md` | Estudio de mercado, competidores, ideas post-MVP |
 
 **Leer el doc relevante ANTES de implementar.** Los docs son la fuente de verdad. Usar `@docs/SPEC.md`, `@docs/RONIN.md`, etc. para inline import cuando se necesite contexto completo.
 
