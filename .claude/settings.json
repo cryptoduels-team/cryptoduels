@@ -75,6 +75,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git push *)",
             "command": "bash .claude/hooks/bash-pretool-guard.sh",
             "timeout": 5
           }
@@ -85,6 +86,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git commit *)",
             "command": "bash .claude/hooks/security-audit-precommit.sh",
             "timeout": 15,
             "statusMessage": "Security audit..."
@@ -116,6 +118,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Edit(**/*.{ts,tsx,js,jsx,json})",
             "command": "bash .claude/hooks/biome-format.sh",
             "timeout": 15,
             "statusMessage": "Formatting..."
@@ -127,6 +130,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Edit(apps/web/**/*.{ts,tsx})",
             "command": "bash .claude/hooks/typecheck-on-save.sh",
             "timeout": 10
           }
@@ -137,6 +141,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git commit *)",
             "command": "node \".claude/hooks/evidence-guard.mjs\""
           }
         ]
@@ -146,6 +151,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Bash(git *)",
             "command": "bash .claude/hooks/output-secrets-scanner.sh"
           }
         ]
@@ -155,6 +161,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Edit(**/package.json)",
             "command": "node \".claude/hooks/dependency-watch.mjs\""
           }
         ]
@@ -164,6 +171,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Edit(**/*.sol)",
             "command": "bash .claude/hooks/solhint-on-sol-edit.sh",
             "timeout": 10,
             "statusMessage": "Solhint check..."
@@ -175,6 +183,7 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Edit(.claude/skills/**)",
             "command": "bash .claude/hooks/skill-sync-reminder.sh",
             "timeout": 3
           }
