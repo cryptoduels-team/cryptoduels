@@ -12,7 +12,7 @@ if echo "$FILE_PATH" | grep -qiE "contracts/.*\.sol$"; then
   RELATIVE_PATH="${FILE_PATH#$REPO_ROOT/contracts/}"
   cd "$REPO_ROOT/contracts" || exit 0
   # Run solhint once, capture output and exit code together
-  OUTPUT=$(pnpm exec solhint "$RELATIVE_PATH" 2>&1)
+  OUTPUT=$(npx solhint "$RELATIVE_PATH" 2>&1)
   EXIT_CODE=$?
   if [ $EXIT_CODE -ne 0 ]; then
     echo "SOLHINT ERRORS in $RELATIVE_PATH:"

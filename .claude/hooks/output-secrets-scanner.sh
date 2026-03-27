@@ -11,7 +11,8 @@ if [ "$TOOL" != "Bash" ]; then
   exit 0
 fi
 
-OUTPUT=$(echo "$INPUT" | jq -r '.tool_output.stdout // empty')
+# Handle both string and object formats for tool_output
+OUTPUT=$(echo "$INPUT" | jq -r 'if (.tool_output | type) == "string" then .tool_output elif (.tool_output | type) == "object" then (.tool_output.stdout // empty) else empty end' 2>/dev/null)
 
 if [ -z "$OUTPUT" ]; then
   exit 0
