@@ -145,6 +145,7 @@ Case-insensitive, match parcial permitido (ej: "solidity" matchea "solidity-roni
 |---|---|
 | `contracts/**` | solidity-ronin, deploy-ronin, defi-security, solidity-testing |
 | `apps/web/**` | next-best-practices, tailwind-v4-shadcn, shadcn-ui |
+| `apps/web/src/**/*.tsx` (UI components) | taste-skill, apple-experience, soft-skill |
 | `apps/web/src/games/**` | add-game, framer-motion-game-animations |
 | `apps/worker/**` | ws-protocol, resilience-patterns |
 | `packages/shared/**` | clean-architecture |
@@ -332,6 +333,18 @@ Guardar progreso en Engram: `sdd/{change-name}/apply-progress`
 Guardar resultado en Engram: `sdd/{change-name}/verify-report`
 
 ---
+
+## Mandatory Design Skills for UI Work
+
+**Design skills are MANDATORY for UI work.** If the task creates or modifies `.tsx` files
+with visible UI (not types/hooks/utilities), the following skills MUST be in the Core tier:
+- `taste-skill` — Premium design standards
+- `apple-experience` — Motion physics, psychology, micro-interactions
+- `soft-skill` — Anti-generic-AI patterns
+
+Failure to load these skills for UI work is a pipeline violation. GGA will catch
+design quality issues at commit time (rules D1-D6), but loading skills early
+produces better results than fixing at review time.
 
 ## Reglas de este comando
 
