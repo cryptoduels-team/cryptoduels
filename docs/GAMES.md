@@ -28,6 +28,24 @@ Lógica frontend (display):
   yourSide = (you == player1) ? "HEADS" : "TAILS"
 ```
 
+### Fase de eleccion (v2)
+
+Tras el emparejamiento, uno de los dos jugadores (elegido 50/50 aleatoriamente por el servidor)
+tiene 10 segundos para elegir Cara o Cruz:
+
+1. `match:found` — ambos jugadores notificados
+2. `duel:choice_required` — servidor elige al azar quien decide
+3. El jugador elegido tiene 10s para enviar `duel:choose` con `CARA` o `CRUZ`
+4. Si no elige en 10s — servidor asigna lado aleatoriamente
+5. `duel:choice_made` — ambos notificados
+6. `setChoice()` on-chain — contrato almacena la eleccion
+7. VRF request — `duel:resolving` — `duel:resolved`
+
+**On-chain**: `setChoice(duelId, choice)` almacena la eleccion antes del VRF.
+La resolucion usa la eleccion: `isHeads ? caraPlayer : cruzPlayer`.
+
+**Probabilidad**: 50/50 sin cambio. La eleccion solo da agencia psicologica al jugador.
+
 ---
 
 ### 2. Dados (Dice Roll)

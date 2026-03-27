@@ -1,4 +1,4 @@
-import type { GameType } from './duel';
+import type { GameType, CoinSide } from './duel';
 
 /** Error codes for the `error` server message. Defined here for type-safe client switching. */
 export type ErrorCode =
@@ -10,6 +10,8 @@ export type ErrorCode =
   | 'INVALID_TIER'
   | 'INSUFFICIENT_BALANCE'
   | 'RATE_LIMITED'
+  | 'CHOICE_TIMEOUT'
+  | 'CHOICE_INVALID'
   | 'INTERNAL_ERROR';
 
 // Client → Server
@@ -24,6 +26,10 @@ export type ClientMessage =
       readonly payload: { readonly gameType: GameType; readonly tier: number };
     }
   | { readonly type: 'queue:leave' }
+  | {
+      readonly type: 'duel:choose';
+      readonly payload: { readonly duelId: string; readonly choice: CoinSide };
+    }
   | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };
 
@@ -91,6 +97,23 @@ export type ServerMessage =
         /** Decimal string representation of bigint for JSON-safe wire format */
         readonly duelId: string;
         readonly reason: string;
+      };
+    }
+  | {
+      readonly type: 'duel:choice_required';
+      readonly correlationId: string;
+      readonly payload: {
+        readonly duelId: string;
+        readonly chooser: `0x${string}`;
+        readonly timeoutMs: number;
+      };
+    }
+  | {
+      readonly type: 'duel:choice_made';
+      /** No correlationId — fire-and-forget notification. Losing this message only delays UI update; duel:resolving follows immediately. */
+      readonly payload: {
+        readonly duelId: string;
+        readonly wasManual: boolean;
       };
     }
   | {

@@ -1,17 +1,40 @@
-import type { GameResult } from '@/games/types';
+import type { GameResult } from '../types';
 
 /**
- * Mirrors GameResolver.sol CoinFlip logic exactly.
- * seed % 2n === 0n → HEADS → player at index 0 wins.
- * seed % 2n === 1n → TAILS → player at index 1 wins.
+ * Coin Flip resolver — deterministic, mirrors on-chain logic.
  *
- * MUST produce identical results to the on-chain GameResolver for every seed.
+ * With choices: the player who chose the winning side wins.
+ * Without choices (legacy): player[0] = CARA, player[1] = CRUZ.
  */
-export function interpretResult(seed: bigint, players: [string, string]): GameResult {
+export function interpretResult(
+  seed: bigint,
+  players: [string, string],
+  choices?: Readonly<Record<string, string>>,
+): GameResult {
   const isHeads = seed % 2n === 0n;
 
-  const winnerId = isHeads ? players[0] : players[1];
-  const loserId = isHeads ? players[1] : players[0];
+  let caraPlayer: string;
+  let cruzPlayer: string;
+
+  if (choices && Object.keys(choices).length > 0) {
+    const caraEntry = Object.entries(choices).find(([, side]) => side === 'CARA');
+    const cruzEntry = Object.entries(choices).find(([, side]) => side === 'CRUZ');
+
+    if (!caraEntry || !cruzEntry) {
+      throw new Error(
+        `Invalid choices: must contain exactly one CARA and one CRUZ. Got: ${JSON.stringify(choices)}`,
+      );
+    }
+
+    caraPlayer = caraEntry[0];
+    cruzPlayer = cruzEntry[0];
+  } else {
+    caraPlayer = players[0];
+    cruzPlayer = players[1];
+  }
+
+  const winnerId = isHeads ? caraPlayer : cruzPlayer;
+  const loserId = isHeads ? cruzPlayer : caraPlayer;
   const winnerDisplay = isHeads ? 'CARA' : 'CRUZ';
   const loserDisplay = isHeads ? 'CRUZ' : 'CARA';
 

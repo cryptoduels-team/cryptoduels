@@ -25,3 +25,6 @@ export interface Duel {
   readonly createdAt: number;
   readonly resolvedAt: number | null;
 }
+
+/** Side choice for Coin Flip */
+export type CoinSide = 'CARA' | 'CRUZ';

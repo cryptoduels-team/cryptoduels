@@ -42,5 +42,9 @@ export interface GamePlugin {
    * @param seed    - The uint256 VRF seed emitted by `DuelResolved`.
    * @param players - Tuple of [player1Address, player2Address] from `DuelCreated`.
    */
-  interpretResult: (seed: bigint, players: [string, string]) => GameResult;
+  interpretResult: (
+    seed: bigint,
+    players: [string, string],
+    choices?: Readonly<Record<string, string>>,
+  ) => GameResult;
 }
