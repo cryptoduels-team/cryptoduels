@@ -89,6 +89,10 @@
 - Next.js version MUST be checked against security advisories before each production deploy. Pin exact version, not `^`. CVE-2026-27979 (DoS), CVE-2025-55182 (RCE CVSS 10.0) affected 16.0–16.1.6. (BLOCKER)
 - Smart contract invariants MUST have fuzz/property-based tests (Foundry `forge invariant` or Echidna). Unit tests alone are insufficient per OWASP SC 2026 — Business Logic flaws caused $905M in losses. (BLOCKER)
 - Operator wallet: volume cap per period + key rotation plan. Compromised operator key = ability to call `createDuel` on behalf of any player. (WARNING)
+- `Number()`, `parseFloat()`, or `parseInt()` on any value derived from USDC amounts (BigInt). Use string manipulation or BigInt arithmetic only. Floating point loses precision at amounts > $16M (2^53 limit with 6 decimals). (BLOCKER)
+- New `ServerMessage` variant added without `correlationId` — verify this is intentional. Messages affecting player state or funds (match:found, duel:resolved, duel:cancelled) MUST have correlationId for exactly-once delivery. Progress pings (duel:resolving) are fire-and-forget. (WARNING)
+- `2>/dev/null || true` or `2>/dev/null; exit 0` in hook scripts — this pattern silently swallows errors and gives false confidence. Capture output, check exit code, report failures explicitly. (BLOCKER)
+- `assertMockMode()` must be in the mock MODULE (the file exporting MOCK_* data), NOT in every component that imports it. If the mock file already has the guard, importing components are safe. Check the source module before flagging. (WARNING)
 
 ## Naming
 
