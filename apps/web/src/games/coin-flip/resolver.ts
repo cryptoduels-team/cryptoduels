@@ -9,7 +9,7 @@ import type { GameResult } from '../types';
 export function interpretResult(
   seed: bigint,
   players: [string, string],
-  choices?: Readonly<Record<string, string>>,
+  choices?: Readonly<Record<`0x${string}`, string>>,
 ): GameResult {
   const isHeads = seed % 2n === 0n;
 

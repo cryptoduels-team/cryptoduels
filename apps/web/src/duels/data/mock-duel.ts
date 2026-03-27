@@ -8,10 +8,10 @@ assertMockMode('mock-duel');
 
 export const RESOLVE_DURATION_MS = 3000;
 
-export const MOCK_OPPONENT_ADDRESS = '0xB2e14a8c91f3d4E6789aAbB0123456789aBcDeF0';
+export const MOCK_OPPONENT_ADDRESS: `0x${string}` = '0xB2e14a8c91f3d4E6789aAbB0123456789aBcDeF0';
 
 // Placeholder player address used when no wallet is connected.
-export const MOCK_PLAYER_ADDRESS = '0x7a3F000000000000000000000000000000000012';
+export const MOCK_PLAYER_ADDRESS: `0x${string}` = '0x7a3F000000000000000000000000000000000012';
 
 const HEX_CHARS = '0123456789abcdef'.split('');
 
@@ -92,7 +92,9 @@ export function generateMockResultFromSeed(
   // Fallback for unimplemented games — use seed bit 0 for deterministic outcome.
   const outcome: 'win' | 'lose' = seed % 2n === 0n ? 'win' : 'lose';
   if (!(gameId in MOCK_RESULTS_BY_GAME)) {
-    console.warn('[mock-duel] No result pool for gameId', gameId, '— using fallback');
+    console.error(
+      JSON.stringify({ action: 'generateMockResult', error: 'no_result_pool', gameId }),
+    );
   }
   const gameValues = MOCK_RESULTS_BY_GAME[gameId] ?? MOCK_RESULTS_BY_GAME[1];
   const playerResult = randomFrom(gameValues.playerValues);

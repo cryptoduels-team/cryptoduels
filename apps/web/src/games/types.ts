@@ -42,12 +42,12 @@ export interface GamePlugin {
    * @param seed    - The uint256 VRF seed emitted by `DuelResolved`.
    * @param players - Tuple of [player1Address, player2Address] from `DuelCreated`.
    * @param choices - Optional player-to-choice map for games with pre-VRF selection (e.g. Coin Flip).
-   *                  Keys are player addresses, values are game-specific choice strings.
+   *                  Keys are hex addresses (`0x${string}`), values are game-specific choice strings.
    *                  Games without choices (Dice, Higher/Lower) ignore this parameter.
    */
   interpretResult: (
     seed: bigint,
     players: [string, string],
-    choices?: Readonly<Record<string, string>>,
+    choices?: Readonly<Record<`0x${string}`, string>>,
   ) => GameResult;
 }
