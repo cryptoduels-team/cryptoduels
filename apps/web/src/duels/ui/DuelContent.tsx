@@ -7,7 +7,13 @@ import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { getTierById } from '@/matchmaking/data/mock-matchmaking';
+// @security MOCK TRANSITION: In production, replace mock-duel imports with:
+// 1. On-chain event listener (useWatchContractEvent for DuelResolved)
+// 2. WebSocket handler (duel:resolving, duel:resolved messages)
+// 3. Remove generateMockSeed/generateMockResultFromSeed entirely
+// assertMockMode in mock-duel.ts will throw if accidentally imported in production.
 import {
   RESOLVE_DURATION_MS,
   MOCK_PLAYER_ADDRESS,
@@ -18,6 +24,7 @@ import {
 import { getGame, getGameIcon } from '@/games/registry';
 import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
@@ -49,12 +56,18 @@ export function DuelContent() {
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const GameIcon = getGameIcon(gameId ?? 0);
+  // Safe cast: useWallet().address is always 0x-prefixed hex or null (Wagmi v2 contract)
   const playerAddress: `0x${string}` = (address as `0x${string}` | null) ?? MOCK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
   const [result, setResult] = useState<DuelResult | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
+  // @security RECONNECT: If WS disconnects during 'choosing' phase, the server-side
+  // 10s timeout (docs/GAMES.md §v2 step 4) is the safety net. On reconnect, the client
+  // should query current duel state. If choice window expired, server already assigned
+  // a random side and proceeded to VRF. Client transitions to 'resolving' on reconnect.
+
   // @security MOCK ONLY: In production, the SERVER decides who chooses via
   // duel:choice_required message. Client-side randomness is for mock mode only.
   const [isChooser] = useState(() => {
@@ -62,6 +75,8 @@ export function DuelContent() {
     crypto.getRandomValues(buf);
     return buf[0]! % 2 === 0;
   });
+
+  useWakeLock(phase !== 'result'); // Keep screen awake during choosing/resolving/animating
 
   // Timer ref for cleanup — prevents orphaned setTimeout on unmount
   const resolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -183,6 +198,11 @@ export function DuelContent() {
     resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
   }
 
+  // @note Page Visibility: browser may throttle timers in background tabs.
+  // Animation onComplete may be delayed but will still fire. No action needed
+  // unless animation uses requestAnimationFrame (which IS throttled to 0fps).
+  // CoinFlipAnimation uses setTimeout chains, which are throttled to 1/sec in background.
+  // Worst case: animation takes longer in background, but result is correct.
   function handleAnimationComplete() {
     setPhase('result');
   }
@@ -308,9 +328,11 @@ export function DuelContent() {
             Mounts immediately when phase='animating' so the coin 3D context
             is fully established before any CSS animation fires. */}
         {phase === 'animating' && gamePlugin && gameResult && (
-          <div className="flex w-full flex-col items-center">
-            <gamePlugin.Animation result={gameResult} onComplete={handleAnimationComplete} />
-          </div>
+          <ErrorBoundary title="Error en la animación">
+            <div className="flex w-full flex-col items-center">
+              <gamePlugin.Animation result={gameResult} onComplete={handleAnimationComplete} />
+            </div>
+          </ErrorBoundary>
         )}
       </div>
     </div>
