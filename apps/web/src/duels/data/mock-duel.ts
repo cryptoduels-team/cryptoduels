@@ -90,7 +90,8 @@ export function generateMockResultFromSeed(
     };
   }
 
-  // Fallback for unimplemented games — use seed bit 0 for deterministic outcome.
+  // Fallback for games WITHOUT a plugin. If a plugin exists, gameResult should never be null.
+  console.error(JSON.stringify({ action: 'generateMockResult', error: 'fallback_used', gameId }));
   const outcome: 'win' | 'lose' = seed % 2n === 0n ? 'win' : 'lose';
   if (!(gameId in MOCK_RESULTS_BY_GAME)) {
     console.error(
