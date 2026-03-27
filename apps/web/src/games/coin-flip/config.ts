@@ -11,6 +11,7 @@ export const coinFlipPlugin: GamePlugin = {
   name: meta.name,
   description: meta.description,
   icon: 'CoinVertical',
+  resolutionMode: 'vrf',
   Animation: CoinFlipAnimation,
   interpretResult,
 };

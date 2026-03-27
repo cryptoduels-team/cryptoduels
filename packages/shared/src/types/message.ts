@@ -26,9 +26,16 @@ export type ClientMessage =
       readonly payload: { readonly gameType: GameType; readonly tier: number };
     }
   | { readonly type: 'queue:leave' }
+  // @security RATE LIMIT: Server MUST rate-limit duel:choose to 1 per duelId per player.
+  // Reject duplicates with CHOICE_INVALID error. See blockchain-game-security skill §6f.
   | {
       readonly type: 'duel:choose';
-      readonly payload: { readonly duelId: string; readonly choice: CoinSide };
+      readonly requestId: string;
+      readonly payload: {
+        readonly duelId: string;
+        readonly choice: CoinSide;
+        readonly timestamp: number;
+      };
     }
   | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };
@@ -42,6 +49,8 @@ export type ServerMessage =
     }
   | {
       readonly type: 'auth:error';
+      /** No correlationId — auth errors are connection-level, not request-level.
+       *  Only one auth:siwe can be in-flight at a time per connection. */
       readonly payload: { readonly code: ErrorCode; readonly reason: string };
     }
   | {
@@ -53,7 +62,11 @@ export type ServerMessage =
         readonly position: number;
       };
     }
-  | { readonly type: 'queue:left' }
+  | {
+      readonly type: 'queue:left';
+      /** No correlationId — fire-and-forget ack of queue:leave. Losing this is harmless;
+       *  client already knows it left. No retry needed. */
+    }
   | {
       readonly type: 'match:found';
       /** Client must respond with { type: 'ack', correlationId }. Server retries up to 3x at 5s intervals. */
@@ -120,6 +133,8 @@ export type ServerMessage =
     }
   | {
       readonly type: 'error';
+      /** No correlationId — generic error may not correlate to a specific request.
+       *  Client uses ErrorCode to determine which flow failed. */
       readonly payload: { readonly code: ErrorCode; readonly message: string };
     }
   | { readonly type: 'pong' };
