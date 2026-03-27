@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
@@ -9,6 +10,8 @@ import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+// @security All mock modules below have assertMockMode() at module scope —
+// they throw in production builds regardless of env var misconfiguration.
 import {
   SEARCH_DURATION_MS,
   COUNTDOWN_SECONDS,
@@ -23,6 +26,7 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type Phase = 'searching' | 'found';
 
+/** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/matchmaking/page.tsx`. */
 export function MatchmakingContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -34,7 +38,7 @@ export function MatchmakingContent() {
 
   const game = gameId !== null ? getGameById(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const GameIcon = getGameIcon(gameId ?? 0);
+  const GameIcon = gameId !== null ? getGameIcon(gameId) : getGameIcon(0);
   const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<Phase>('searching');
@@ -75,7 +79,8 @@ export function MatchmakingContent() {
         if (count <= 0) {
           clearInterval(interval);
           countdownRef.current = null;
-          router.push(`/duel?game=${gameId}&tier=${tierId}`);
+          // Unique key forces DuelContent remount (same route = stale state otherwise)
+          router.push(`/duel?game=${gameId}&tier=${tierId}&k=${crypto.randomUUID()}`);
           return;
         }
         setCountdown(count);
@@ -108,18 +113,19 @@ export function MatchmakingContent() {
         'bg-background px-6 pt-6',
       )}
     >
-      {/* Background glow — intensifies on found */}
+      {/* Background glow — GPU-safe: fixed size + scale instead of animating width/height */}
       <div
         className="pointer-events-none absolute left-1/2 top-[180px] -translate-x-1/2"
         aria-hidden="true"
         style={{
-          width: isFound ? 700 : 600,
-          height: isFound ? 400 : 320,
+          width: 700,
+          height: 400,
           borderRadius: '50%',
           background: isFound
             ? 'radial-gradient(ellipse at center, var(--matchmaking-glow-found) 0%, transparent 70%)'
             : 'radial-gradient(ellipse at center, var(--matchmaking-glow-searching) 0%, transparent 70%)',
-          transition: 'width 0.8s ease, height 0.8s ease, background 0.8s ease',
+          transform: `translateX(-50%) scale(${isFound ? 1 : 0.857})`,
+          transition: 'transform 0.8s ease-out, background 0.8s ease-out',
         }}
       />
 
@@ -142,7 +148,7 @@ export function MatchmakingContent() {
       {/* Context pill */}
       <div className="relative z-10 mt-8">
         <ContextPill
-          gameName={game?.name ?? 'Coin Flip'}
+          gameName={game?.name ?? ''}
           GameIcon={GameIcon}
           entryAmount={tier?.amount ?? '0.00'}
           tierLabel={`Tier ${tierId}`}
@@ -159,12 +165,18 @@ export function MatchmakingContent() {
       </div>
 
       {/* State content — searching or found */}
-      <div className="relative z-10 mt-8 flex flex-col items-center">
-        {isFound ? (
-          <FoundState countdown={countdown} />
-        ) : (
-          <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
-        )}
+      <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
+        <AnimatePresence mode="wait">
+          {isFound ? (
+            <motion.div key="found" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <FoundState countdown={countdown} />
+            </motion.div>
+          ) : (
+            <motion.div key="searching" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
