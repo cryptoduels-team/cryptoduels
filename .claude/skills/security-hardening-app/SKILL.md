@@ -456,6 +456,32 @@ If a new third-party service needs browser connectivity (analytics, feature flag
 
 ---
 
+## DDoS Defense Stack
+
+Gaming was the #1 targeted sector for DDoS in 2025 (94% YoY increase per Cloudflare). CryptoDuels needs layered defense:
+
+| Layer | Defense | Config |
+|-------|---------|--------|
+| **Edge** | Cloudflare Spectrum for WS protection (free tier covers 1 domain). Alternative: Cloudflare Proxy in front of Railway | Spectrum on `wss://ws.cryptoduels.gg` |
+| **Connection** | Max 3 WS connections per IP, idle timeout 60s, max message size 4KB | Enforced in upgrade handler (see `ws-protocol` skill) |
+| **Application** | Per-player rate limit (Redis sliding window, already covered above) + per-IP rate limit (60 msg/min) | Per-IP uses same Redis sliding window, key: `rl:ip:{ip}:global` |
+| **Infrastructure** | Railway auto-scaling, health checks trigger failover | `healthcheckPath: /health` in `railway.toml` |
+
+Per-IP rate limiting is separate from per-player: an unauthenticated attacker can flood connections before SIWE auth completes. The IP limit catches this.
+
+## Operational Security (OpSec)
+
+| Rule | Detail |
+|------|--------|
+| Key sharing | NEVER share operator private key via Slack/Discord/email |
+| Key storage | Railway sealed environment variables (encrypted at rest, not visible in logs) |
+| Deployer key | Hardware wallet (Ledger) for mainnet. Testnet can use hot wallet |
+| npm supply chain | Verify packages before install: `pnpm why <package>`, check maintainer, check Socket.dev alerts |
+| Account 2FA | Enable 2FA on GitHub, npm, Railway, Vercel — all accounts with deploy access |
+| Admin operations | Multisig for admin operations post-MVP (see `gnosis-safe-multisig` skill) |
+
+**Lesson from Munchables hack (2024)**: insider threat is real. A developer with deploy access inserted a backdoor. Multisig ensures no single person can execute admin operations unilaterally.
+
 ## Reference Map
 
 | Skill | When to use |

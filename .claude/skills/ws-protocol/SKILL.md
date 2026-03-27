@@ -405,6 +405,25 @@ ws.send(JSON.stringify({ type: 'error', detail: `Invalid game: ${msg.gameType}` 
 ws.send(JSON.stringify({ type: 'error', code: 'INVALID_GAME_TYPE' }));
 ```
 
+### Server Authority Principle
+
+RULE: NEVER trust client-sent values for: tier, amount, gameType, duelId. Server MUST look up the player's actual queue entry, balance, and duel state from Redis/memory.
+
+- Client sends intent ("I want to join tier 2"), server validates ("does this player have enough balance for tier 2?").
+- Even if client sends `{ tier: 99, amount: "999999999999" }`, server rejects with validation error.
+- This is defense-in-depth: even if Zod schema validation passes, semantic validation must follow.
+
+```typescript
+// BAD — trusts client amount
+const amount = msg.amount; // attacker sends 999999999999
+
+// GOOD — server derives amount from tier config
+const tier = TIER_CONFIG[msg.tierId];
+if (!tier) return sendError(ws, 'INVALID_TIER');
+if (playerBalance < tier.entryAmount) return sendError(ws, 'INSUFFICIENT_BALANCE');
+const amount = tier.entryAmount; // server-authoritative
+```
+
 ### Rate Limit Reinforcement
 
 Max **60 messages/minute** per connection (global, across all message types). This is enforced via the token bucket in [references/rate-limiting.md](references/rate-limiting.md). The per-type limits (§ Rate Limiting per Connection) are stricter subsets within this global cap.
