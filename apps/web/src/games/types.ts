@@ -9,6 +9,8 @@ export interface GameResult {
 
 export interface GameAnimationProps {
   result: GameResult;
+  /** Address of the current player — used to map winner/loser to "you"/"opponent" */
+  playerAddress: string;
   onComplete: () => void;
 }
 

@@ -35,7 +35,7 @@ type DicePhase =
   | 'reveal'
   | 'feedback';
 
-export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
+export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<DicePhase>('suspense');
 
   // Validated: resolver.ts guarantees winnerDisplay/loserDisplay are "1"-"6"
@@ -43,6 +43,11 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
   const rawLoser = Number(result.loserDisplay);
   const winnerRoll = (rawWinner >= 1 && rawWinner <= 6 ? rawWinner : 1) as 1 | 2 | 3 | 4 | 5 | 6;
   const loserRoll = (rawLoser >= 1 && rawLoser <= 6 ? rawLoser : 1) as 1 | 2 | 3 | 4 | 5 | 6;
+
+  // Map winner/loser to "you" and "opponent"
+  const isPlayerWinner = result.winnerId === playerAddress;
+  const myRoll = isPlayerWinner ? winnerRoll : loserRoll;
+  const opponentRoll = isPlayerWinner ? loserRoll : winnerRoll;
   const isTie = result.winnerDisplay === result.loserDisplay;
 
   // For tie re-roll animation, we need to show different numbers.
@@ -103,25 +108,36 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
   const showFinalResult = phase === 'reveal' || phase === 'feedback';
   const showFeedback = phase === 'feedback';
 
-  // Determine which face each die shows based on current phase
-  const getWinnerFace = (): 1 | 2 | 3 | 4 | 5 | 6 => {
+  // Determine which face each die shows based on current phase.
+  // Left die = "Tu", Right die = "Oponente". Mapped via playerAddress.
+  const getMyFace = (): 1 | 2 | 3 | 4 | 5 | 6 => {
     if (isTiedReveal || isTieText) return tiedValue;
-    if (isRerollReveal || showFinalResult) return isTie ? REROLL_WINNER_FACE : winnerRoll;
-    return winnerRoll;
+    if (isRerollReveal || showFinalResult) {
+      if (!isTie) return myRoll;
+      return isPlayerWinner ? REROLL_WINNER_FACE : REROLL_LOSER_FACE;
+    }
+    return myRoll;
   };
 
-  const getLoserFace = (): 1 | 2 | 3 | 4 | 5 | 6 => {
+  const getOpponentFace = (): 1 | 2 | 3 | 4 | 5 | 6 => {
     if (isTiedReveal || isTieText) return tiedValue;
-    if (isRerollReveal || showFinalResult) return isTie ? REROLL_LOSER_FACE : loserRoll;
-    return loserRoll;
+    if (isRerollReveal || showFinalResult) {
+      if (!isTie) return opponentRoll;
+      return isPlayerWinner ? REROLL_LOSER_FACE : REROLL_WINNER_FACE;
+    }
+    return opponentRoll;
   };
 
-  const winnerFace = getWinnerFace();
-  const loserFace = getLoserFace();
+  const myFace = getMyFace();
+  const opponentFace = getOpponentFace();
 
   // Display values for text
-  const displayWinner = showFinalResult ? (isTie ? REROLL_WINNER_FACE : winnerRoll) : winnerFace;
-  const displayLoser = showFinalResult ? (isTie ? REROLL_LOSER_FACE : loserRoll) : loserFace;
+  const displayMy = showFinalResult
+    ? (isTie ? (isPlayerWinner ? REROLL_WINNER_FACE : REROLL_LOSER_FACE) : myRoll)
+    : myFace;
+  const displayOpponent = showFinalResult
+    ? (isTie ? (isPlayerWinner ? REROLL_LOSER_FACE : REROLL_WINNER_FACE) : opponentRoll)
+    : opponentFace;
 
   return (
     <div
@@ -130,7 +146,7 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
       aria-live="assertive"
       aria-label={
         showFinalResult
-          ? `Resultado: ${displayWinner} contra ${displayLoser}`
+          ? `Resultado: Tú ${displayMy} — Oponente ${displayOpponent}`
           : 'Resolviendo duelo...'
       }
     >
@@ -170,16 +186,17 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
           />
         )}
 
-        {/* Winner die */}
+        {/* Your die (left) */}
         <div
           style={{
             perspective: 600,
-            transform: showFeedback ? 'scale(1.1)' : 'scale(1)',
+            transform: showFeedback ? (isPlayerWinner ? 'scale(1.1)' : 'scale(0.95)') : 'scale(1)',
             transition: showFeedback ? 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+            opacity: showFeedback && !isPlayerWinner ? 0.5 : 1,
           }}
         >
           <DiceVisual
-            face={winnerFace}
+            face={myFace}
             size={80}
             isRolling={isSuspense || isRerollTumble}
           />
@@ -195,20 +212,20 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
           vs
         </motion.span>
 
-        {/* Loser die */}
+        {/* Opponent die (right) */}
         <div
           style={{
             perspective: 600,
-            transform: showFeedback ? 'scale(0.95)' : 'scale(1)',
+            transform: showFeedback ? (isPlayerWinner ? 'scale(0.95)' : 'scale(1.1)') : 'scale(1)',
             transition: showFeedback ? 'transform 0.3s ease-out' : 'none',
-            opacity: showFeedback ? 0.5 : 1,
+            opacity: showFeedback && isPlayerWinner ? 0.5 : 1,
           }}
         >
           <DiceVisual
-            face={loserFace}
+            face={opponentFace}
             size={80}
             isRolling={isSuspense || isRerollTumble}
-            isDimmed={showFeedback}
+            isDimmed={showFeedback && isPlayerWinner}
           />
         </div>
       </div>
@@ -306,7 +323,7 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
                   color: 'var(--accent)',
                 }}
               >
-                {displayWinner} vs {displayLoser}
+                {displayMy} vs {displayOpponent}
               </span>
             </motion.div>
           )}
@@ -327,7 +344,7 @@ export function DiceAnimation({ result, onComplete }: GameAnimationProps) {
                   textShadow: `0 0 24px var(--dice-glow-win)`,
                 }}
               >
-                {displayWinner} vs {displayLoser}
+                {displayMy} vs {displayOpponent}
               </span>
               <motion.span
                 initial={{ opacity: 0, y: 4 }}
