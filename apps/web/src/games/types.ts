@@ -22,6 +22,8 @@ export interface GamePlugin {
   name: string;
   description: string;
   icon: string; // Phosphor icon name (Light variant)
+  /** Resolution mode: 'vrf' = on-chain VRF callback, 'skill' = worker-determined */
+  resolutionMode: 'vrf' | 'skill';
   Animation: React.ComponentType<GameAnimationProps>;
 
   /**

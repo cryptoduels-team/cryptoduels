@@ -6,6 +6,9 @@ import type { GameResult } from '../types';
  * With choices: the player who chose the winning side wins.
  * Without choices (legacy): player[0] = CARA, player[1] = CRUZ.
  */
+// @security PARITY: This resolver MUST produce identical results to GameResolver.sol.
+// When the contract is written, add a parity test that runs both and compares outputs.
+// See docs/GAMES.md §v2 for the on-chain choice mapping.
 export function interpretResult(
   seed: bigint,
   players: [string, string],

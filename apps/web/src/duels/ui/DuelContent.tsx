@@ -55,7 +55,8 @@ export function DuelContent() {
   const [result, setResult] = useState<DuelResult | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
-  // 50/50 whether current player is the chooser (mock — production: server decides)
+  // @security MOCK ONLY: In production, the SERVER decides who chooses via
+  // duel:choice_required message. Client-side randomness is for mock mode only.
   const [isChooser] = useState(() => {
     const buf = new Uint8Array(1);
     crypto.getRandomValues(buf);
@@ -157,7 +158,9 @@ export function DuelContent() {
       [MOCK_OPPONENT_ADDRESS]: choice === 'CARA' ? 'CRUZ' : 'CARA',
     } as const;
 
-    // Brief resolving animation before result — tracked for cleanup on unmount
+    // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
+    // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
+    // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
     resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
   }
 
@@ -174,6 +177,9 @@ export function DuelContent() {
       [MOCK_OPPONENT_ADDRESS]: randomChoice === 'CARA' ? 'CRUZ' : 'CARA',
     } as const;
 
+    // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
+    // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
+    // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
     resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
   }
 

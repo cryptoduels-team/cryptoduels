@@ -28,7 +28,12 @@ export type ClientMessage =
   | { readonly type: 'queue:leave' }
   | {
       readonly type: 'duel:choose';
-      readonly payload: { readonly duelId: string; readonly choice: CoinSide };
+      readonly requestId: string;
+      readonly payload: {
+        readonly duelId: string;
+        readonly choice: CoinSide;
+        readonly timestamp: number;
+      };
     }
   | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };
