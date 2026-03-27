@@ -410,7 +410,38 @@ Before shipping a new game, verify ALL items:
 
 ---
 
-## 10. Design Constraints
+## 10. Skill Game Security Checklist
+
+When adding a skill game (Pong, Chess, etc. — NOT VRF games), verify ALL items:
+
+- [ ] **Server is AUTHORITATIVE**: client sends inputs (paddle position, chess move), server validates + simulates
+- [ ] **Never trust client state**: position, score, time are all server-reconstructed from input log
+- [ ] **Input validation per game**:
+  - Pong: paddle Y within bounds, movement speed capped at `MAX_SPEED` per tick
+  - Chess: validate move with chess.js (or equivalent), reject illegal moves immediately
+  - Generic: every input has timestamp, sequence number, within physically possible range
+- [ ] **Fixed tick rate**: server simulates at fixed rate (60Hz for Pong, per-move for Chess)
+- [ ] **Lag compensation**: accept inputs up to 200ms late, reject older (no lag switching exploit)
+- [ ] **Disconnect handling**:
+  - Pong: opponent auto-wins after 5s disconnect (ball keeps moving, AI does nothing)
+  - Chess: clock keeps running, timeout = loss
+  - Generic: grace period (5s), then forfeit
+- [ ] **Replay log**: server stores ALL inputs with timestamps. Hash published on-chain with result
+- [ ] **Anti-cheat rate limit**: max 60 inputs/sec for Pong, 1 move/sec for Chess
+
+### Recommended Libraries for Skill Games
+
+| Library | License | Use Case |
+|---------|---------|----------|
+| **Colyseus** | MIT | Authoritative multiplayer game server. Room-based, state sync, reconnection. Consider for Pong |
+| **chess.js** | MIT | Move validation, FEN/PGN support. Use for Chess move legality |
+| Custom physics | — | Pong: simple fixed-step AABB collision. Server-side Box2D is overkill |
+
+> Cross-ref: `blockchain-game-security` skill §6 Hybrid Resolution Model for contract-level skill game resolution.
+
+---
+
+## 11. Design Constraints
 
 | Constraint | Rule |
 |------------|------|
@@ -423,7 +454,7 @@ Before shipping a new game, verify ALL items:
 
 ---
 
-## 11. Complete Example: Rock-Paper-Scissors
+## 12. Complete Example: Rock-Paper-Scissors
 
 See [references/rps-example.md](references/rps-example.md) for a full implementation template of RPS (gameType 3), including:
 - Algorithm design (VRF-instant, outcomes matrix)
@@ -438,7 +469,7 @@ Use this as a copy-paste starting point when adding any new game.
 
 ---
 
-## 12. Reference Map
+## 13. Reference Map
 
 | Reference | Content | Read When |
 |-----------|---------|-----------|

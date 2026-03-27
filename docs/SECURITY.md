@@ -77,28 +77,44 @@
 
 ## Modelo de Confianza
 
+### Arquitectura de resolución de dos caminos
+
+CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
+
+| Tipo de juego | ¿Quién calcula el resultado? | Confianza | Función |
+|---------------|------------------------------|-----------|---------|
+| **VRF** (azar puro) | El contrato, en `_fulfillRandomSeed` | **Trustless** — el worker solo observa el evento, no puede influir |
+| **Skill** (habilidad) | El worker, tras verificar el replay | **Trusted** — el worker llama `resolveSkillDuel(duelId, winner, replayHash)` |
+
+**Juegos VRF (MVP)**: Cara o Cruz, Dados, Higher/Lower. El seed llega del oracle on-chain, `GameResolver.resolve()` determina el ganador completamente on-chain. El worker escucha el evento `DuelResolved` para notificar a los jugadores, pero no interviene en la resolución.
+
+**Juegos Skill (post-MVP)**: Ajedrez, Trivia, etc. El resultado lo calcula el worker tras observar las acciones de ambos jugadores. Publica un `replayHash` on-chain para auditabilidad. Estos duelos son **disputables** — si un jugador no acepta el resultado, puede abrir una disputa.
+
+**Anti-patrón crítico**: implementar la resolución de un juego VRF en el worker cuando puede hacerse on-chain. Si el seed ya está disponible en el contrato, el `GameResolver` debe calcularlo — no el backend.
+
 ```
-                    ┌─────────────────────┐
-                    │   TRUSTLESS         │
-                    │   (on-chain)        │
-                    │                     │
-                    │ • Custodia fondos   │
-                    │ • Resolución VRF    │
-                    │ • Fee distribution  │
-                    │ • Withdraw anytime  │
-                    └─────────┬───────────┘
-                              │
-                    ┌─────────▼───────────┐
-                    │   TRUSTED           │
-                    │   (off-chain)       │
-                    │                     │
-                    │ • Matchmaking       │
-                    │ • Notificaciones    │
-                    │ • UX en tiempo real │
-                    └─────────────────────┘
+                    ┌──────────────────────────────────┐
+                    │   TRUSTLESS (on-chain)            │
+                    │                                   │
+                    │ • Custodia de fondos              │
+                    │ • Resolución VRF (CoinFlip, Dice, │
+                    │   HigherLower) — cálculo on-chain │
+                    │ • Fee distribution                │
+                    │ • Withdraw anytime                │
+                    └─────────────┬────────────────────┘
+                                  │
+                    ┌─────────────▼────────────────────┐
+                    │   TRUSTED (off-chain)             │
+                    │                                   │
+                    │ • Matchmaking                     │
+                    │ • Notificaciones (observa eventos)│
+                    │ • UX en tiempo real               │
+                    │ • Resolución skill games          │
+                    │   (post-MVP, disputable)          │
+                    └──────────────────────────────────┘
 ```
 
-**El backend es un "facilitador optimista"**: si miente o falla, lo peor que pasa es que no se crean duelos. Nunca puede robar fondos ni alterar resultados.
+**El backend es un "facilitador optimista"**: si miente o falla, lo peor que pasa es que no se crean duelos. Nunca puede robar fondos ni alterar resultados de juegos VRF. En juegos skill, el `replayHash` on-chain permite auditar cualquier resolución.
 
 ---
 
