@@ -8,12 +8,14 @@ FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null |
 
 # Only trigger on .sol files in contracts/
 if echo "$FILE_PATH" | grep -qiE "contracts/.*\.sol$"; then
-  cd "$(git rev-parse --show-toplevel 2>/dev/null || echo .)/contracts" || exit 0
+  REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || echo ".")
+  RELATIVE_PATH="${FILE_PATH#$REPO_ROOT/contracts/}"
+  cd "$REPO_ROOT/contracts" || exit 0
   # Run solhint once, capture output and exit code together
-  OUTPUT=$(pnpm exec solhint "$FILE_PATH" 2>&1)
+  OUTPUT=$(pnpm exec solhint "$RELATIVE_PATH" 2>&1)
   EXIT_CODE=$?
   if [ $EXIT_CODE -ne 0 ]; then
-    echo "SOLHINT ERRORS in $FILE_PATH:"
+    echo "SOLHINT ERRORS in $RELATIVE_PATH:"
     echo "$OUTPUT"
     exit 1
   fi

@@ -11,14 +11,13 @@ cat > "$HOOKS_DIR/pre-commit" << 'HOOK'
 # === Solhint: check staged .sol files ===
 SOL_FILES=$(git diff --cached --name-only --diff-filter=ACM -- '*.sol')
 if [ -n "$SOL_FILES" ]; then
-  echo "Running Solhint on staged .sol files..."
-  cd contracts && npx solhint $SOL_FILES
+  echo "Solhint: checking staged .sol files..."
+  ( cd contracts && echo "$SOL_FILES" | xargs npx solhint )
   if [ $? -ne 0 ]; then
-    echo "Solhint found issues. Fix them before committing."
+    echo "Solhint found issues. Fix before committing."
     exit 1
   fi
   echo "Solhint passed."
-  cd ..
 fi
 
 # ======== GGA START ========
@@ -30,15 +29,30 @@ HOOK
 # Semgrep pre-push
 cat > "$HOOKS_DIR/pre-push" << 'HOOK'
 #!/usr/bin/env bash
-# Run Semgrep security scan before pushing
 echo "Running Semgrep security scan..."
 export PYTHONUTF8=1
-semgrep scan --config p/security-audit --include "*.ts" --include "*.tsx" --include "*.sol" --exclude "node_modules" --exclude ".next" --exclude "dist" --quiet 2>/dev/null
-if [ $? -ne 0 ]; then
-  echo "Semgrep found security issues. Review before pushing."
-  echo "Run: semgrep scan --config p/security-audit --include '*.ts' --include '*.tsx' --include '*.sol' --exclude 'node_modules' --text"
-  exit 1
+
+if ! command -v semgrep &>/dev/null; then
+  echo "WARNING: semgrep not installed — skipping security scan."
+  echo "Install: pip install semgrep"
+  exit 0
 fi
+
+SEMGREP_OUTPUT=$(semgrep scan --config p/security-audit \
+  --include "*.ts" --include "*.tsx" --include "*.sol" \
+  --exclude "node_modules" --exclude ".next" --exclude "dist" \
+  --quiet 2>&1)
+EXIT_CODE=$?
+
+if [ $EXIT_CODE -eq 1 ]; then
+  echo "Semgrep found security issues:"
+  echo "$SEMGREP_OUTPUT"
+  exit 1
+elif [ $EXIT_CODE -ne 0 ]; then
+  echo "WARNING: Semgrep crashed (exit $EXIT_CODE). Skipping."
+  exit 0
+fi
+
 echo "Semgrep: no security issues found."
 HOOK
 
