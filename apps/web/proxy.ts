@@ -12,6 +12,7 @@
  *   HDR-6  Permissions-Policy        Disable dangerous browser APIs.
  *   HDR-7  Cross-Origin-Opener-Policy  Isolate browsing context from opener.
  *   HDR-8  Cross-Origin-Resource-Policy  Block cross-origin resource reads.
+ *   HDR-9  Cross-Origin-Embedder-Policy Credentialless — isolate without breaking 3P scripts.
  *
  * NOTE: Auth logic must NOT live here — use Layouts or Route Handlers instead.
  * CVE-2025-29927: middleware.ts was deprecated; proxy.ts runs on Node.js (not
@@ -31,8 +32,7 @@ export default function proxy(request: NextRequest) {
     ? [
         process.env.NEXT_PUBLIC_WS_URL ?? 'wss://ws.cryptoduels.gg',
         'https://api.roninchain.com',
-        'https://explorer.roninchain.com',
-        // Sentry tunnel — same origin route, already covered by 'self'
+        'https://*.ingest.sentry.io',
       ].join(' ')
     : 'ws://localhost:* http://localhost:* wss://localhost:*';
 
@@ -65,8 +65,8 @@ export default function proxy(request: NextRequest) {
   // HDR-1: Enforce CSP on the response (browser only reads response headers).
   response.headers.set('Content-Security-Policy', csp);
 
-  // HDR-2: HSTS — 2 years. Add includeSubDomains + preload after verifying all subdomains serve HTTPS.
-  response.headers.set('Strict-Transport-Security', 'max-age=63072000');
+  // HDR-2: HSTS — 2 years, includeSubDomains + preload for HSTS preload list eligibility.
+  response.headers.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
 
   // HDR-3: Prevent browsers from MIME-sniffing a response away from declared type.
   response.headers.set('X-Content-Type-Options', 'nosniff');
@@ -88,6 +88,9 @@ export default function proxy(request: NextRequest) {
 
   // HDR-8: Block cross-origin reads of our resources (images, scripts, etc.).
   response.headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+
+  // HDR-9: Isolate browsing context — credentialless allows third-party scripts (Sentry, Analytics).
+  response.headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
 
   return response;
 }

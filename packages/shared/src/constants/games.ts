@@ -8,7 +8,7 @@ export interface GameMeta {
   readonly durationSeconds: number;
 }
 
-export const GAME_META: Readonly<Record<GT, GameMeta>> = {
+export const GAME_META: Readonly<Record<GT, GameMeta>> = Object.freeze({
   [GT.COIN_FLIP]: {
     id: GT.COIN_FLIP,
     name: 'Cara o cruz',
@@ -30,14 +30,17 @@ export const GAME_META: Readonly<Record<GT, GameMeta>> = {
     description: 'Saca un número del 1–100. El más alto gana.',
     durationSeconds: 8,
   },
-} as const;
+} as const);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
-export const GAME_LABELS: Record<GT, string> = Object.fromEntries(
-  Object.values(GAME_META).map((g) => [g.id, g.name]),
-) as Record<GT, string>;
+export const GAME_LABELS: Record<GT, string> = Object.freeze(
+  Object.fromEntries(Object.values(GAME_META).map((g) => [g.id, g.name])) as Record<GT, string>,
+);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
-export const GAME_DURATIONS: Record<GT, number> = Object.fromEntries(
-  Object.values(GAME_META).map((g) => [g.id, g.durationSeconds]),
-) as Record<GT, number>;
+export const GAME_DURATIONS: Record<GT, number> = Object.freeze(
+  Object.fromEntries(Object.values(GAME_META).map((g) => [g.id, g.durationSeconds])) as Record<
+    GT,
+    number
+  >,
+);
