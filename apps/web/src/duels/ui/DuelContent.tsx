@@ -16,6 +16,8 @@ import {
   generateMockResultFromSeed,
 } from '@/duels/data/mock-duel';
 import { getGame, getGameIcon } from '@/games/registry';
+import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
+import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
@@ -24,7 +26,7 @@ import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
-  if (phase === 'resolving') return 'var(--matchmaking-glow-searching)';
+  if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
 }
 
@@ -34,6 +36,7 @@ const phaseVariants = {
   exit: { opacity: 0, y: -20 },
 };
 
+/** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/duel/page.tsx`. */
 export function DuelContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -48,9 +51,47 @@ export function DuelContent() {
   const GameIcon = getGameIcon(gameId ?? 0);
   const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
 
-  const [phase, setPhase] = useState<DuelPhase>('resolving');
+  const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
   const [result, setResult] = useState<DuelResult | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
+  const [playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
+  // 50/50 whether current player is the chooser (mock — production: server decides)
+  const [isChooser] = useState(() => {
+    const buf = new Uint8Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0]! % 2 === 0;
+  });
+
+  // Resolve the duel: generate mock seed, compute result, transition to animation/result.
+  // @security In production, replace with an on-chain event listener for `DuelResolved`.
+  // The seed MUST come from the blockchain — never client-generated.
+  function resolveDuel(choices?: Readonly<Record<string, string>>) {
+    if (gameId === null || tierId === null) return;
+
+    const mockSeed = generateMockSeed();
+
+    const resolved = gamePlugin
+      ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
+      : null;
+
+    const mockResult = generateMockResultFromSeed(
+      mockSeed,
+      resolved,
+      gameId,
+      tierId,
+      playerAddress,
+    );
+
+    setResult(mockResult);
+
+    if (resolved !== null) {
+      setGameResult(resolved);
+      setPhase('animating');
+    } else {
+      console.error(JSON.stringify({ action: 'resolveDuel', error: 'no_plugin', gameId }));
+      setPhase('result');
+    }
+  }
 
   // Redirect to lobby if params are invalid. Runs on mount before any timer fires.
   useMountEffect(() => {
@@ -59,39 +100,41 @@ export function DuelContent() {
       return;
     }
 
-    // @security In production, replace this entire block with an on-chain event listener
-    // for `DuelResolved`. The seed MUST come from the blockchain — never client-generated.
-    // generateMockSeed() is a development-only stub.
-    const timer = setTimeout(() => {
-      // Generate ONE seed used for BOTH the game result and the animation.
-      // This prevents result/animation divergence that existed when each generated its own seed.
-      const mockSeed = generateMockSeed();
+    // Coin Flip starts in 'choosing' phase — resolve is triggered by choice handlers.
+    if (gameId === 0) return;
 
-      const resolved = gamePlugin
-        ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS])
-        : null;
-
-      const mockResult = generateMockResultFromSeed(
-        mockSeed,
-        resolved,
-        gameId,
-        tierId,
-        playerAddress,
-      );
-
-      setResult(mockResult);
-
-      if (resolved !== null) {
-        setGameResult(resolved);
-        setPhase('animating');
-      } else {
-        console.warn('[DuelContent] No plugin registered for gameId:', gameId);
-        setPhase('result');
-      }
-    }, RESOLVE_DURATION_MS);
-
+    const timer = setTimeout(() => resolveDuel(), RESOLVE_DURATION_MS);
     return () => clearTimeout(timer);
   });
+
+  function handleChoice(choice: CoinSide) {
+    setPlayerChoice(choice);
+    setPhase('resolving');
+
+    const choices = {
+      [playerAddress]: choice,
+      [MOCK_OPPONENT_ADDRESS]: choice === 'CARA' ? 'CRUZ' : 'CARA',
+    } as const;
+
+    // Brief resolving animation before result
+    setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+  }
+
+  function handleChoiceTimeout() {
+    // Server would assign randomly — for mock, use crypto RNG
+    const buf = new Uint8Array(1);
+    crypto.getRandomValues(buf);
+    const randomChoice: CoinSide = buf[0]! % 2 === 0 ? 'CARA' : 'CRUZ';
+    setPlayerChoice(randomChoice);
+    setPhase('resolving');
+
+    const choices = {
+      [playerAddress]: randomChoice,
+      [MOCK_OPPONENT_ADDRESS]: randomChoice === 'CARA' ? 'CRUZ' : 'CARA',
+    } as const;
+
+    setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+  }
 
   function handleAnimationComplete() {
     setPhase('result');
@@ -147,8 +190,11 @@ export function DuelContent() {
         />
       </div>
 
-      {/* Phase content */}
-      <div className="relative z-10 mt-12 flex w-full max-w-[1392px] flex-col items-center">
+      {/* Phase content — aria-live notifies screen readers of phase transitions */}
+      <div
+        className="relative z-10 mt-12 flex w-full max-w-[1392px] flex-col items-center"
+        aria-live="polite"
+      >
         {/*
           resolving + result phases use AnimatePresence for enter/exit transitions.
           The 'animating' phase is intentionally OUTSIDE AnimatePresence:
@@ -156,6 +202,24 @@ export function DuelContent() {
           transform-style:flat on all descendants, breaking the 3D coin flip.
         */}
         <AnimatePresence mode="wait">
+          {phase === 'choosing' && (
+            <motion.div
+              key="choosing"
+              variants={phaseVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.3 }}
+              className="flex w-full flex-col items-center"
+            >
+              <CoinFlipChoice
+                isChooser={isChooser}
+                onChoice={handleChoice}
+                onTimeout={handleChoiceTimeout}
+              />
+            </motion.div>
+          )}
+
           {phase === 'resolving' && (
             <motion.div
               key="resolving"
