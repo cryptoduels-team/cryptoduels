@@ -32,12 +32,13 @@ export function GameCard({
       whileHover={isComingSoon ? undefined : { scale: 1.01 }}
       whileTap={isComingSoon ? undefined : { scale: 0.98 }}
       transition={spring.interactive}
+      style={isActive ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' } : undefined}
       className={cn(
         'w-full rounded-2xl border p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isComingSoon && 'pointer-events-none opacity-50',
         isActive
-          ? 'border-accent bg-background-subtle ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
+          ? 'border-transparent ring-1 ring-accent/40 [box-shadow:var(--shadow-glow-accent)]'
           : 'border-border-subtle bg-background-subtle hover:border-border-bright',
       )}
     >
