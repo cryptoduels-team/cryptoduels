@@ -23,6 +23,7 @@ import { mapPongResult } from '@/games/pong/resolver';
  * --------------------------------------------------------------------------- */
 
 interface PongGameProps {
+  /** Used in production for WebSocket paddle:move events. Unused in mock mode. */
   duelId: string;
   playerAddress: string;
   opponentAddress: string;
@@ -30,21 +31,33 @@ interface PongGameProps {
   onGameOver: (result: GameResult) => void;
 }
 
-/* Canvas colors — hex required, mapped to design tokens:
- * --background    → #0d0d0f
- * --surface-elevated → #1e1e24
- * --foreground    → #e2e8f0
- * --accent        → #a78bfa
- * --danger        → #ef4444
- * --text-dimmed   → #6b7280
+interface CanvasColors {
+  bg: string;
+  line: string;
+  paddle: string;
+  ball: string;
+  score: string;
+  timer: string;
+  danger: string;
+}
+
+/** Read design tokens once from CSS custom properties.
+ * Canvas 2D context requires string colors, not CSS variables.
+ * This reads them at init time — zero per-frame overhead.
  */
-const BG = '#0d0d0f';
-const LINE = '#1e1e24';
-const PADDLE_COLOR = '#e2e8f0';
-const BALL_COLOR = '#a78bfa';
-const SCORE_COLOR = '#a78bfa';
-const TIMER_COLOR = '#6b7280';
-const DANGER_COLOR = '#ef4444';
+function getCanvasColors(): CanvasColors {
+  const s = getComputedStyle(document.documentElement);
+  const v = (name: string) => s.getPropertyValue(name).trim() || '#000';
+  return {
+    bg: v('--background'),
+    line: v('--surface-elevated'),
+    paddle: v('--foreground'),
+    ball: v('--accent'),
+    score: v('--accent'),
+    timer: v('--text-dimmed'),
+    danger: v('--danger'),
+  };
+}
 
 /* ------------------------------ Draw (pure, module scope) ----------------- */
 
@@ -52,17 +65,17 @@ function drawFrame(
   ctx: CanvasRenderingContext2D,
   canvas: HTMLCanvasElement,
   s: PongState,
-  serving: boolean,
+  colors: CanvasColors,
 ): void {
   const sx = canvas.width / FIELD_WIDTH;
   const sy = canvas.height / FIELD_HEIGHT;
 
   // Background
-  ctx.fillStyle = BG;
+  ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Center dashed line
-  ctx.strokeStyle = LINE;
+  ctx.strokeStyle = colors.line;
   ctx.setLineDash([8 * sy, 8 * sy]);
   ctx.lineWidth = 2 * sx;
   ctx.beginPath();
@@ -72,7 +85,7 @@ function drawFrame(
   ctx.setLineDash([]);
 
   // Paddles
-  ctx.fillStyle = PADDLE_COLOR;
+  ctx.fillStyle = colors.paddle;
   const drawPaddle = (x: number, y: number) => {
     ctx.fillRect(
       (x - PADDLE_WIDTH / 2) * sx,
@@ -85,13 +98,13 @@ function drawFrame(
   drawPaddle(FIELD_WIDTH - PADDLE_MARGIN, s.p2Y);
 
   // Ball
-  ctx.fillStyle = BALL_COLOR;
+  ctx.fillStyle = colors.ball;
   ctx.beginPath();
   ctx.arc(s.ball.x * sx, s.ball.y * sy, (BALL_SIZE / 2) * sx, 0, Math.PI * 2);
   ctx.fill();
 
   // Score
-  ctx.fillStyle = SCORE_COLOR;
+  ctx.fillStyle = colors.score;
   ctx.font = `bold ${32 * sx}px monospace`;
   ctx.textAlign = 'center';
   ctx.fillText(String(s.score.p1), canvas.width * 0.35, 40 * sy);
@@ -99,20 +112,20 @@ function drawFrame(
 
   // Timer
   const secs = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
-  ctx.fillStyle = secs <= 10 ? DANGER_COLOR : TIMER_COLOR;
+  ctx.fillStyle = secs <= 10 ? colors.danger : colors.timer;
   ctx.font = `${16 * sx}px monospace`;
   ctx.fillText(`${secs}s`, canvas.width / 2, 25 * sy);
 
   // Sudden death indicator
   if (secs === 0) {
-    ctx.fillStyle = DANGER_COLOR;
+    ctx.fillStyle = colors.danger;
     ctx.font = `bold ${12 * sx}px sans-serif`;
     ctx.fillText('MUERTE SÚBITA', canvas.width / 2, 42 * sy);
   }
 
   // Serve indicator
-  if (serving) {
-    ctx.fillStyle = TIMER_COLOR;
+  if (s.serving) {
+    ctx.fillStyle = colors.timer;
     ctx.font = `${14 * sx}px sans-serif`;
     ctx.fillText('Sirviendo...', canvas.width / 2, canvas.height / 2 + 30 * sy);
   }
@@ -209,6 +222,7 @@ export function PongGame({
     const ctx: CanvasRenderingContext2D = maybeCtx;
 
     const s = stateRef.current;
+    const colors = getCanvasColors();
     let lastTime = performance.now();
     let animId: number;
 
@@ -250,7 +264,7 @@ export function PongGame({
             s.score[scorer]++;
             if (s.score[scorer] >= POINTS_TO_WIN) {
               endGame(scorer);
-              drawFrame(ctx, canvas, s, s.serving);
+              drawFrame(ctx, canvas, s, colors);
               return;
             }
             s.ball = resetBall(scorer === 'p1' ? 'left' : 'right');
@@ -262,7 +276,7 @@ export function PongGame({
           if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
             const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
             endGame(winner);
-            drawFrame(ctx, canvas, s, s.serving);
+            drawFrame(ctx, canvas, s, colors);
             return;
           }
           // If tied at timeout → sudden death (game continues)
@@ -272,12 +286,12 @@ export function PongGame({
             crypto.getRandomValues(buf);
             const winner = buf[0]! < 128 ? 'p1' : 'p2';
             endGame(winner);
-            drawFrame(ctx, canvas, s, s.serving);
+            drawFrame(ctx, canvas, s, colors);
             return;
           }
         }
 
-        drawFrame(ctx, canvas, s, s.serving);
+        drawFrame(ctx, canvas, s, colors);
         animId = requestAnimationFrame(loop);
       } catch (err) {
         console.error('[PongGame] Game loop crashed:', err);
