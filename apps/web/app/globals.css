@@ -3,6 +3,31 @@
 @import "./tokens/base.css";
 @import "./tokens/theme.css";
 
+/* ─── Sileo toast tokens ─── */
+:root {
+  --sileo-state-success: var(--accent);
+  --sileo-state-error: var(--danger);
+  --sileo-state-warning: var(--warning);
+  --sileo-state-info: var(--usdc);
+  --sileo-state-loading: var(--text-muted);
+  --sileo-state-action: var(--accent);
+  --sileo-width: 360px;
+}
+
+/* Sileo dark theme adjustments */
+[data-sileo-description] {
+  color: var(--text-secondary) !important;
+}
+
+[data-sileo-title] {
+  font-family: var(--font-body) !important;
+}
+
+[data-sileo-button] {
+  font-family: var(--font-body) !important;
+  font-weight: 500 !important;
+}
+
 /* Animations */
 @keyframes glow-pulse {
   0%,

@@ -68,7 +68,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === 'development' && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
         )}
-        <Toaster position="bottom-right" theme="dark" />
+        {/* theme="light" produces rgba(255,255,255,0.5) description text — correct for dark fill.
+            Sileo's "dark" theme would produce dark text on dark fill (unreadable). */}
+        <Toaster
+          position="bottom-right"
+          theme="light"
+          options={{
+            // Exception: SVG fill requires literal color — CSS var() not supported in SVG paint attributes.
+            // Token: --background-surface (#18181b)
+            fill: '#18181b',
+            roundness: 16,
+            duration: 5000,
+          }}
+        />
         <SpeedInsights />
         <Analytics />
         <ServiceWorkerProvider />
