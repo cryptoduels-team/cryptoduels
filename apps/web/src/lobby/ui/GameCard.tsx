@@ -24,11 +24,9 @@ export function GameCard({
   isComingSoon = false,
 }: GameCardProps) {
   return (
-    <motion.button
-      type="button"
-      tabIndex={isComingSoon ? -1 : 0}
+    <motion.div
+      role="group"
       aria-label={`${title} — ${isComingSoon ? 'Próximamente' : duration}`}
-      aria-disabled={isComingSoon}
       whileHover={isComingSoon ? undefined : { scale: 1.01 }}
       whileTap={isComingSoon ? undefined : { scale: 0.98 }}
       transition={spring.interactive}
@@ -85,6 +83,6 @@ export function GameCard({
           </div>
         </div>
       </div>
-    </motion.button>
+    </motion.div>
   );
 }

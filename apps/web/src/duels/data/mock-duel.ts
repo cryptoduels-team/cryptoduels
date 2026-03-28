@@ -1,5 +1,6 @@
 import { assertMockMode } from '@/shared/lib/env';
 import { MOCK_TIERS } from '@/lobby/data/mock-lobby';
+import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { GameResult } from '@/games/types';
 import type { DuelResult } from '@/duels/types';
 
@@ -17,13 +18,11 @@ const HEX_CHARS = '0123456789abcdef'.split('');
 
 // Non-coin-flip games: static value pools for games without plugins yet.
 const MOCK_RESULTS_BY_GAME: Record<number, { playerValues: string[]; opponentValues: string[] }> = {
-  // Dice Roll: 1–6
-  1: {
+  [GameType.DICE]: {
     playerValues: ['1', '2', '3', '4', '5', '6'],
     opponentValues: ['1', '2', '3', '4', '5', '6'],
   },
-  // Higher/Lower: 1–100 (sample values)
-  2: {
+  [GameType.HIGHER_LOWER]: {
     playerValues: ['87', '34', '65', '12', '91', '47', '73', '28'],
     opponentValues: ['42', '78', '19', '56', '83', '31', '62', '95'],
   },
@@ -89,7 +88,7 @@ export function generateMockResultFromSeed(
       // Re-roll display values must match the animation constants:
       // Dice: REROLL_WINNER=6, REROLL_LOSER=1 (DiceAnimation.tsx)
       // Higher/Lower: REROLL_WINNER=99, REROLL_LOSER=1 (HigherLowerAnimation.tsx)
-      const isHigherLower = gameId === 2;
+      const isHigherLower = gameId === GameType.HIGHER_LOWER;
       const rerollWinner = isHigherLower ? '99' : '6';
       const rerollLoser = '1';
       playerDisplay = outcome === 'win' ? rerollWinner : rerollLoser;
