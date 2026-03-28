@@ -33,22 +33,29 @@ test.describe('Landing page', () => {
   });
 
   test('games section shows all game types', async ({ page }) => {
+    const gamesSection = page.locator('#juegos');
+
+    // Scroll to games section to trigger GSAP ScrollReveal animations
+    await gamesSection.scrollIntoViewIfNeeded();
+
     // Section heading
     await expect(page.getByRole('heading', { name: /qué puedo jugar/i })).toBeVisible();
 
-    // Three game cards
-    await expect(page.getByRole('heading', { name: 'Juegos rápidos' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Ajedrez' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Pong' })).toBeVisible();
+    // Three game cards (h3 headings inside GamesSection) — wait for GSAP to reveal
+    await expect(gamesSection.getByRole('heading', { name: 'Juegos rápidos' })).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByRole('heading', { name: 'Ajedrez' })).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByRole('heading', { name: 'Pong' })).toBeVisible({ timeout: 8000 });
 
-    // Mini-game badges inside the instant games card
-    await expect(page.getByText('Cara o cruz')).toBeVisible();
-    await expect(page.getByText('Dados')).toBeVisible();
-    await expect(page.getByText('Mayor/menor')).toBeVisible();
+    // Mini-game badges inside the instant games card — use exact match to avoid
+    // matching the description paragraph that also contains these game names
+    await expect(gamesSection.getByText('Cara o cruz', { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByText('Dados', { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByText('Mayor/menor', { exact: true })).toBeVisible({ timeout: 8000 });
 
-    // Coming soon badges
-    const comingSoon = page.getByText('Próximamente');
-    expect(await comingSoon.count()).toBe(2);
+    // Coming soon badges — each "coming soon" card has both a badge span and a
+    // duration text with "Próximamente" (2 cards × 2 occurrences = 4 total)
+    const comingSoon = gamesSection.getByText('Próximamente');
+    expect(await comingSoon.count()).toBe(4);
   });
 
   test('"Cómo funciona" section is visible with 4 steps', async ({ page }) => {
@@ -57,15 +64,15 @@ test.describe('Landing page', () => {
 
     await expect(page.getByRole('heading', { name: /Cómo empiezo a jugar/i })).toBeVisible();
 
-    // Four steps
-    await expect(page.getByText('Conectar', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Depositar')).toBeVisible();
-    await expect(page.getByText('Competir')).toBeVisible();
-    await expect(page.getByText('Ganar')).toBeVisible();
+    // Four steps — scoped to the how-it-works section to avoid nav/other matches
+    await expect(section.getByText('Conectar', { exact: true })).toBeVisible();
+    await expect(section.getByText('Depositar', { exact: true })).toBeVisible();
+    await expect(section.getByText('Competir', { exact: true })).toBeVisible();
+    await expect(section.getByText('Ganar', { exact: true })).toBeVisible();
 
     // Step descriptions
-    await expect(page.getByText('Vincula tu billetera Ronin')).toBeVisible();
-    await expect(page.getByText('Añade USDC a tu balance')).toBeVisible();
+    await expect(section.getByText('Vincula tu billetera Ronin')).toBeVisible();
+    await expect(section.getByText('Añade USDC a tu balance')).toBeVisible();
   });
 
   test('stats section shows demo numbers', async ({ page }) => {
@@ -86,7 +93,8 @@ test.describe('Landing page', () => {
     const footer = page.locator('footer');
     await expect(footer).toBeVisible();
 
-    await expect(footer.getByText('CryptoDuels')).toBeVisible();
+    // Footer has "CryptoDuels" brand and "© 2026 CryptoDuels" — use first()
+    await expect(footer.getByText('CryptoDuels').first()).toBeVisible();
     await expect(footer.getByText(/2026/)).toBeVisible();
 
     // Navigation links in footer
@@ -97,23 +105,25 @@ test.describe('Landing page', () => {
   });
 
   test('scroll animations reveal elements on scroll', async ({ page }) => {
-    // Games section cards have .game-card-item class, animated by ScrollReveal.
+    // Games section cards have .game-card-item class, animated by ScrollReveal (GSAP).
     // Scroll down to trigger them.
-    const gamesHeading = page.getByRole('heading', { name: /qué puedo jugar/i });
+    const gamesSection = page.locator('#juegos');
 
     // Scroll the games section into view
-    await gamesHeading.scrollIntoViewIfNeeded();
+    await gamesSection.scrollIntoViewIfNeeded();
 
     // After scrolling, the game cards should become visible (animation completes)
+    // Use a generous timeout since GSAP ScrollTrigger may need time to fire in headless
     await expect(
-      page.getByRole('heading', { name: 'Juegos rápidos' }),
-    ).toBeVisible({ timeout: 5000 });
+      gamesSection.getByRole('heading', { name: 'Juegos rápidos' }),
+    ).toBeVisible({ timeout: 8000 });
 
     // Scroll to "How it works" section
-    const howHeading = page.getByRole('heading', { name: /Cómo empiezo a jugar/i });
-    await howHeading.scrollIntoViewIfNeeded();
+    const howSection = page.locator('#how-it-works');
+    await howSection.scrollIntoViewIfNeeded();
 
-    await expect(page.getByText('Competir')).toBeVisible({ timeout: 5000 });
+    // "Competir" step — scoped to avoid duplicate matches
+    await expect(howSection.getByText('Competir', { exact: true })).toBeVisible({ timeout: 8000 });
   });
 
   test('landing nav logo links to home', async ({ page }) => {

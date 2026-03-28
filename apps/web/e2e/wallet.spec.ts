@@ -34,8 +34,9 @@ test.describe('Wallet overview page', () => {
     // Transaction list header
     await expect(page.getByRole('heading', { name: 'Transacciones', level: 2 })).toBeVisible();
 
-    // 8 transaction items in the list
-    const listItems = page.getByRole('listitem');
+    // 8 transaction items in the list — scope to the list container to exclude nav <li> items
+    const txList = page.locator('[aria-label="Transacciones recientes"]');
+    const listItems = txList.getByRole('listitem');
     await expect(listItems).toHaveCount(8);
   });
 
@@ -143,7 +144,10 @@ test.describe('Wallet withdraw page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/wallet');
     await connectWallet(page);
-    await page.goto('/wallet/withdraw');
+    // Navigate via the withdraw link to preserve wallet connection state
+    // (page.goto would reset React state)
+    await page.getByRole('link', { name: 'Ir a retirar USDC' }).click();
+    await page.waitForURL('**/wallet/withdraw');
   });
 
   test('loads with heading', async ({ page }) => {
@@ -154,9 +158,11 @@ test.describe('Wallet withdraw page', () => {
   });
 
   test('shows destination address when connected (truncated 0x7a3F...)', async ({ page }) => {
-    // The truncated mock address should appear in the destination section
-    await expect(page.getByText(/0x7a3F/)).toBeVisible();
-    await expect(page.getByText('Billetera conectada')).toBeVisible();
+    // The truncated mock address appears in both nav and destination —
+    // scope to the main content area to avoid strict mode violation
+    const main = page.getByRole('main');
+    await expect(main.getByText(/0x7a3F/)).toBeVisible();
+    await expect(main.getByText('Billetera conectada')).toBeVisible();
   });
 
   test('"Max" button fills with full balance (250.00)', async ({ page }) => {

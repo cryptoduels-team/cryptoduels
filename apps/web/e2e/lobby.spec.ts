@@ -38,9 +38,10 @@ test.describe('Lobby page', () => {
     const tierButtons = tierGrid.getByRole('button');
     await expect(tierButtons).toHaveCount(6);
 
-    // Verify each tier amount is visible
+    // Verify each tier amount is visible — use exact match to avoid
+    // substring collisions (e.g. "5.00" matching inside "50.00")
     for (const amount of ['1.00', '5.00', '10.00', '25.00', '50.00', '100.00']) {
-      await expect(tierGrid.getByText(amount)).toBeVisible();
+      await expect(tierGrid.getByText(amount, { exact: true }).first()).toBeVisible();
     }
   });
 

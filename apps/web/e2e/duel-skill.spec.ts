@@ -42,9 +42,21 @@ test.describe('Skill duel — Chess', () => {
     await expect(resignBtn).toBeVisible({ timeout: 10_000 });
     await resignBtn.click();
 
-    // Step 2: Button now shows "Confirmar" with aria-label "Confirmar rendición"
+    // Step 2: Button now shows "Confirmar" with aria-label "Confirmar rendición".
+    // Note: The bot may make a move which resets confirmResign state (race condition).
+    // If the confirm button doesn't appear, click Rendirse again to retry.
     const confirmBtn = page.getByRole('button', { name: 'Confirmar rendición' });
-    await expect(confirmBtn).toBeVisible({ timeout: 3_000 });
+    try {
+      await confirmBtn.waitFor({ state: 'visible', timeout: 2_000 });
+    } catch {
+      // Bot move reset the confirm state — click Rendirse again
+      const retryBtn = page.getByRole('button', { name: 'Rendirse' });
+      if (await retryBtn.isVisible()) {
+        await retryBtn.click();
+        await confirmBtn.waitFor({ state: 'visible', timeout: 2_000 });
+      }
+    }
+
     await expect(confirmBtn).toHaveText(/Confirmar/);
 
     // Step 3: Click confirm — game ends and transitions to result
@@ -128,8 +140,9 @@ test.describe('Skill duel — Pong', () => {
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveText('Perdiste');
 
-    // Should show USDC amount deducted
-    await expect(page.getByText(/USDC/).first()).toBeVisible();
+    // Should show USDC amount deducted in the result summary
+    const resultSummary = page.locator('[aria-label="Resumen del resultado"]');
+    await expect(resultSummary.getByText(/USDC/).first()).toBeVisible();
   });
 
   test('"Jugar de nuevo" works after skill game forfeit', async ({ page }) => {

@@ -45,15 +45,17 @@ test.describe('VRF duel flow', () => {
     await page.goto('/duel?game=1&tier=1&k=test-key');
     await waitForResult(page);
 
-    // The result summary shows USDC amounts (win: +X USDC, lose: -X USDC)
-    await expect(page.getByText(/USDC/).first()).toBeVisible();
+    // The result summary shows USDC amounts (win: "+X USDC", lose: "-X USDC")
+    // Scope to the result summary area to avoid matching USDC in nav/pills
+    const resultSummary = page.locator('[aria-label="Resumen del resultado"]');
+    await expect(resultSummary.getByText(/USDC/).first()).toBeVisible();
   });
 
   test('"Jugar de nuevo" or "Intentar de nuevo" button is visible and navigates to matchmaking', async ({ page }) => {
     await page.goto('/duel?game=1&tier=1&k=test-key');
     await waitForResult(page);
 
-    // The play-again button text depends on outcome
+    // The play-again button text depends on outcome — use aria-label which is always set
     const playAgainBtn = page.getByRole('button', { name: /jugar de nuevo|intentar de nuevo/i });
     await expect(playAgainBtn).toBeVisible();
 

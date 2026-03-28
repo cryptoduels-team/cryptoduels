@@ -37,9 +37,10 @@ test.describe('Floating nav on /lobby', () => {
     await page.getByText('Ronin Wallet').click();
     await expect(page.getByText(/0x7a3F/i)).toBeVisible({ timeout: 5000 });
 
-    // Balance should show 250.00 USDC
-    await expect(page.getByText('250.00')).toBeVisible();
-    await expect(page.getByText('USDC')).toBeVisible();
+    // Balance should show 250.00 USDC in the nav balance pill
+    const nav = page.getByRole('navigation', { name: /Navegación principal/i });
+    await expect(nav.getByText('250.00')).toBeVisible();
+    await expect(nav.getByText('USDC')).toBeVisible();
   });
 
   test('nav links work: Lobby, Historial, Billetera', async ({ page }) => {

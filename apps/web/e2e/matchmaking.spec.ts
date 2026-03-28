@@ -36,8 +36,9 @@ test.describe('Matchmaking page', () => {
     // Wait for "found" phase (~5s search duration)
     await expect(page.getByText('¡Oponente encontrado!')).toBeVisible({ timeout: 8_000 });
 
-    // Opponent label should appear
-    await expect(page.getByText('Oponente')).toBeVisible();
+    // Opponent label should appear inside the circle — scope to avoid
+    // strict mode when "Oponente" appears in both aria-label and visible text
+    await expect(page.getByText('Oponente', { exact: true }).first()).toBeVisible();
   });
 
   test('countdown 3→2→1 is visible after match found', async ({ page }) => {
@@ -87,8 +88,8 @@ test.describe('Matchmaking page', () => {
     // Wait for found state where game name is revealed
     await expect(page.getByText('¡Oponente encontrado!')).toBeVisible({ timeout: 8_000 });
 
-    // Chess game name should be displayed
-    await expect(page.getByText('Ajedrez')).toBeVisible();
+    // Chess game name should be displayed — use first() to avoid matching nav text
+    await expect(page.getByText('Ajedrez', { exact: true }).first()).toBeVisible();
   });
 
   test('pong mode shows game-specific context', async ({ page }) => {
@@ -97,7 +98,7 @@ test.describe('Matchmaking page', () => {
     // Wait for found state where game name is revealed
     await expect(page.getByText('¡Oponente encontrado!')).toBeVisible({ timeout: 8_000 });
 
-    // Pong game name should be displayed
-    await expect(page.getByText('Pong')).toBeVisible();
+    // Pong game name should be displayed — use first() to avoid matching nav text
+    await expect(page.getByText('Pong', { exact: true }).first()).toBeVisible();
   });
 });
