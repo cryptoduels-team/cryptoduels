@@ -11,5 +11,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    env: {
+      NEXT_PUBLIC_MOCK_MODE: 'true',
+    },
   },
 });

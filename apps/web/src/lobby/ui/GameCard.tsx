@@ -13,6 +13,7 @@ interface GameCardProps {
   duration: string;
   isActive?: boolean;
   isComingSoon?: boolean;
+  onClick?: () => void;
 }
 
 export function GameCard({
@@ -22,11 +23,15 @@ export function GameCard({
   duration,
   isActive = false,
   isComingSoon = false,
+  onClick,
 }: GameCardProps) {
+  const Tag = onClick && !isComingSoon ? motion.button : motion.div;
+
   return (
-    <motion.div
-      role="group"
+    <Tag
+      role={onClick && !isComingSoon ? 'button' : 'group'}
       aria-label={`${title} — ${isComingSoon ? 'Próximamente' : duration}`}
+      onClick={isComingSoon ? undefined : onClick}
       whileHover={isComingSoon ? undefined : { scale: 1.01 }}
       whileTap={isComingSoon ? undefined : { scale: 0.98 }}
       transition={spring.interactive}
@@ -35,6 +40,7 @@ export function GameCard({
         'w-full rounded-2xl border p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isComingSoon && 'pointer-events-none opacity-50',
+        onClick && !isComingSoon && 'cursor-pointer',
         isActive
           ? 'border-transparent ring-1 ring-accent/40 [box-shadow:var(--shadow-glow-accent)]'
           : 'border-border-subtle bg-background-subtle hover:border-border-bright',
@@ -83,6 +89,6 @@ export function GameCard({
           </div>
         </div>
       </div>
-    </motion.div>
+    </Tag>
   );
 }

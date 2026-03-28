@@ -25,6 +25,7 @@ import { getGame, getGameIcon } from '@/games/registry';
 import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
@@ -101,7 +102,7 @@ export function DuelContent() {
     try {
       const mockSeed = generateMockSeed();
 
-      const resolved = gamePlugin
+      const resolved = gamePlugin && gamePlugin.resolutionMode === 'vrf'
         ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
         : null;
 
@@ -227,6 +228,17 @@ export function DuelContent() {
     return null;
   }
 
+  // Skill games (chess, pong) have their own component
+  if (gamePlugin && 'GameComponent' in gamePlugin) {
+    return (
+      <SkillDuelContent
+        gamePlugin={gamePlugin as import('@/games/types').GamePlugin & { resolutionMode: 'skill' }}
+        gameId={gameId}
+        tierId={tierId}
+      />
+    );
+  }
+
   const isWin = result?.outcome === 'win';
   const glowColor = getGlowColor(phase, isWin);
 
@@ -337,7 +349,7 @@ export function DuelContent() {
         {/* Game animation — NO AnimatePresence, NO motion.div opacity wrapper.
             Mounts immediately when phase='animating' so the coin 3D context
             is fully established before any CSS animation fires. */}
-        {phase === 'animating' && gamePlugin && gameResult && (
+        {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
           <ErrorBoundary title="Error en la animación">
             <div className="flex w-full flex-col items-center">
               <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />

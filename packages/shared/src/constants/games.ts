@@ -30,6 +30,13 @@ export const GAME_META: Readonly<Record<GT, GameMeta>> = Object.freeze({
     description: 'Saca un número del 1–100. El más alto gana.',
     durationSeconds: 8,
   },
+  [GT.CHESS]: {
+    id: GT.CHESS,
+    name: 'Ajedrez',
+    slug: 'chess',
+    description: 'Estrategia pura. 1 minuto por jugador.',
+    durationSeconds: 120,
+  },
 } as const);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */

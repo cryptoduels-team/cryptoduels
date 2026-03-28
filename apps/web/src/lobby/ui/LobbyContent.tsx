@@ -47,6 +47,8 @@ function LobbyContentSkeleton() {
   );
 }
 
+type GameMode = 'instant' | 'chess';
+
 function LobbyContentInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -54,10 +56,15 @@ function LobbyContentInner() {
   const [selectedTierId, setSelectedTierId] = useState<number | null>(() =>
     resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
   );
+  const [selectedMode, setSelectedMode] = useState<GameMode>('instant');
 
   function handleSearch() {
     if (selectedTierId === null) return;
-    router.push(`/matchmaking?tier=${selectedTierId}`);
+    if (selectedMode === 'chess') {
+      router.push(`/matchmaking?game=3&tier=${selectedTierId}`);
+    } else {
+      router.push(`/matchmaking?tier=${selectedTierId}`);
+    }
   }
 
   const canSearch = selectedTierId !== null;
@@ -68,12 +75,16 @@ function LobbyContentInner() {
         {/* Left column — game selection */}
         <div className="flex w-full flex-col gap-7 lg:w-[760px] lg:shrink-0">
           <div className="flex flex-col gap-3">
-            <EyebrowBadge>DUELOS INSTANTÁNEOS</EyebrowBadge>
+            <EyebrowBadge>
+              {selectedMode === 'chess' ? 'DUELOS DE HABILIDAD' : 'DUELOS INSTANTÁNEOS'}
+            </EyebrowBadge>
             <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
-              Juegos rápidos
+              {selectedMode === 'chess' ? 'Ajedrez' : 'Juegos rápidos'}
             </h1>
             <p className="text-[16px] text-text-secondary">
-              El juego se asigna al azar al emparejarte. Duelos P2P con USDC.
+              {selectedMode === 'chess'
+                ? 'Estrategia pura contra otro jugador. Duelos P2P con USDC.'
+                : 'El juego se asigna al azar al emparejarte. Duelos P2P con USDC.'}
             </p>
           </div>
 
@@ -83,14 +94,16 @@ function LobbyContentInner() {
               title="Juegos rápidos"
               description="Cara o cruz, dados y mayor/menor al azar"
               duration="~8 segundos"
-              isActive
+              isActive={selectedMode === 'instant'}
+              onClick={() => setSelectedMode('instant')}
             />
             <GameCard
               icon={Crown}
               title="Ajedrez"
               description="Estrategia pura contra otro jugador"
-              duration="Próximamente"
-              isComingSoon
+              duration="1 minuto bala"
+              isActive={selectedMode === 'chess'}
+              onClick={() => setSelectedMode('chess')}
             />
             <GameCard
               icon={GameController}
