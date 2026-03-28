@@ -1,12 +1,15 @@
 version: 2
 
+# pnpm monorepo: single lockfile at root covers all workspaces.
+# Dependabot scans pnpm-lock.yaml in "/" and detects all workspace deps.
+# See: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file#directories
+
 updates:
-  # Root monorepo (Turborepo + shared tooling)
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "daily"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 15
     labels:
       - "dependencies"
     commit-message:
@@ -14,118 +17,25 @@ updates:
       prefix-development: "chore(deps-dev)"
       include: "scope"
     groups:
+      # Group minor+patch to reduce PR noise
       minor-and-patch:
         update-types:
           - "minor"
           - "patch"
     ignore:
+      # Tailwind CSS 4.2.2 pinned — never auto-update (breaking token changes)
       - dependency-name: "tailwindcss"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@sentry/cli"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
-
-  # Smart contracts — Hardhat + Solidity tooling
-  - package-ecosystem: "npm"
-    directory: "/contracts"
-    schedule:
-      interval: "daily"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-    commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(deps-dev)"
-      include: "scope"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-    ignore:
-      - dependency-name: "@sentry/cli"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      # Major version locks — review manually
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
       - dependency-name: "hardhat"
         update-types: ["version-update:semver-major"]
       - dependency-name: "hardhat-deploy"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "@nomicfoundation/hardhat-toolbox"
+      - dependency-name: "next"
         update-types: ["version-update:semver-major"]
-
-  # Frontend — Next.js 16.2
-  - package-ecosystem: "npm"
-    directory: "/apps/web"
-    schedule:
-      interval: "daily"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-    commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(deps-dev)"
-      include: "scope"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-    ignore:
-      - dependency-name: "tailwindcss"
-        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
       - dependency-name: "@sentry/cli"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-
-  # Backend worker — Node.js
-  - package-ecosystem: "npm"
-    directory: "/apps/worker"
-    schedule:
-      interval: "daily"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-    commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(deps-dev)"
-      include: "scope"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-    ignore:
-      - dependency-name: "@sentry/cli"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "typescript"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-
-  # Shared package — types, constants, validators
-  - package-ecosystem: "npm"
-    directory: "/packages/shared"
-    schedule:
-      interval: "daily"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-    commit-message:
-      prefix: "chore(deps)"
-      prefix-development: "chore(deps-dev)"
-      include: "scope"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
-    ignore:
-      - dependency-name: "@sentry/cli"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
