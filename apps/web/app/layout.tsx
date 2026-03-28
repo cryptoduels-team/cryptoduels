@@ -68,7 +68,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === 'development' && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
         )}
-        <Toaster position="bottom-right" theme="dark" />
+        <Toaster
+          position="bottom-right"
+          theme="light"
+          options={{
+            fill: '#18181b', /* --background-surface */
+            roundness: 16,
+            duration: 5000,
+          }}
+        />
         <SpeedInsights />
         <Analytics />
         <ServiceWorkerProvider />
