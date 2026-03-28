@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Chess } from 'chess.js';
 import { Flag, Handshake } from '@phosphor-icons/react';
@@ -344,11 +345,11 @@ export function ChessGame({
   }
 
   // Cleanup draw timer on unmount
-  useEffect(() => {
+  useMountEffect(() => {
     return () => {
       if (drawTimerRef.current) clearTimeout(drawTimerRef.current);
     };
-  }, []);
+  });
 
   /* ----------------------------- Truncate address — imported from shared -- */
 

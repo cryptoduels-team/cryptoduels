@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
@@ -81,11 +81,11 @@ export function DuelContent() {
   // Timer ref for cleanup — prevents orphaned setTimeout on unmount
   const resolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  useMountEffect(() => {
     return () => {
       if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
     };
-  }, []);
+  });
 
   // Resolve the duel: generate mock seed, compute result, transition to animation/result.
   // @security In production, replace with an on-chain event listener for `DuelResolved`.
@@ -230,6 +230,8 @@ export function DuelContent() {
   if (gamePlugin && 'GameComponent' in gamePlugin) {
     return (
       <SkillDuelContent
+        // Cast justified: 'GameComponent' in gamePlugin narrows at runtime but TS
+        // cannot narrow a discriminated union via an `in` guard on the component key.
         gamePlugin={gamePlugin as import('@/games/types').GamePlugin & { resolutionMode: 'skill' }}
         gameId={gameId}
         tierId={tierId}

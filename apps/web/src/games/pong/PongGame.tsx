@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flag } from '@phosphor-icons/react';
 import { spring } from '@/shared/lib/motion';
@@ -148,11 +149,11 @@ export function PongGame({
   }, [pendingResult, onGameOver]);
 
   // Clean up forfeit confirmation timeout on unmount
-  useEffect(() => {
+  useMountEffect(() => {
     return () => {
       if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
     };
-  }, []);
+  });
 
   function endGame(winner: 'p1' | 'p2') {
     if (gameOverRef.current) return;
@@ -175,7 +176,7 @@ export function PongGame({
 
   /* ------------------------------ Input tracking -------------------------- */
 
-  useEffect(() => {
+  useMountEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -215,7 +216,7 @@ export function PongGame({
       canvas.removeEventListener('touchstart', onTouchMove);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, []);
+  });
 
   /* ------------------------------ Game loop ------------------------------- */
 

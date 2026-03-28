@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motion } from 'framer-motion';
 import { Chessboard } from 'react-chessboard';
 import type { PieceHandlerArgs, PieceDropHandlerArgs } from 'react-chessboard';
@@ -82,7 +83,7 @@ export function ChessBoard({
 
   // Track container width for any external consumers; the board itself
   // fills its container via CSS, but we keep this for potential future use.
-  useEffect(() => {
+  useMountEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
@@ -95,7 +96,7 @@ export function ChessBoard({
 
     observer.observe(container);
     return () => observer.disconnect();
-  }, []);
+  });
 
   /**
    * Only allow dragging pieces that belong to the player's color.
