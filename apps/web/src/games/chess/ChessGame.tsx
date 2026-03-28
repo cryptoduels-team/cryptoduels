@@ -327,6 +327,10 @@ export function ChessGame({
         boardOrientation={playerColor}
         disabled={gameOver || !isPlayerTurn}
         lastMove={lastMove}
+        getLegalMoves={(square) => {
+          const moves = game.moves({ square, verbose: true });
+          return moves.map((m) => ({ to: m.to, isCapture: !!m.captured }));
+        }}
       />
 
       {/* Player clock */}
