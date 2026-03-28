@@ -1,7 +1,9 @@
 'use client';
 
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
+import { spring } from '@/shared/lib/motion';
 
 type CardVariant = 'resolving' | 'winner' | 'loser';
 
@@ -129,23 +131,43 @@ export function DuelPlayerCard({
         className="flex h-full w-full flex-col items-center justify-center gap-4 rounded-[16px] px-5 py-6"
         style={{ background: innerBg }}
       >
-        {/* Resolving: "?" pulse placeholder */}
-        {isResolving && <ResolvingPlaceholder />}
-
-        {/* Result: large result text */}
-        {!isResolving && resultText && (
-          <div className="flex flex-col items-center gap-1">
-            <span
-              className={cn(
-                'font-mono text-[40px] font-bold leading-none',
-                variant === 'winner' ? 'text-duel-result-win' : 'text-duel-result-lose',
-              )}
-              aria-label={`Resultado: ${resultText}`}
+        {/* Resolving ↔ Result: AnimatePresence for smooth variant transitions */}
+        <AnimatePresence mode="wait">
+          {isResolving ? (
+            <motion.div
+              key="resolving"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={spring.smooth}
             >
-              {resultText}
-            </span>
-          </div>
-        )}
+              <ResolvingPlaceholder />
+            </motion.div>
+          ) : resultText ? (
+            <motion.div
+              key="result"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              transition={spring.bouncy}
+              className="flex flex-col items-center gap-1"
+            >
+              <span
+                className={cn(
+                  'text-center font-bold leading-none',
+                  // Short values (numbers 1-100): large mono. Long text (Jaque mate): smaller display.
+                  resultText.length <= 3
+                    ? 'font-mono text-[40px]'
+                    : 'font-display text-[22px]',
+                  variant === 'winner' ? 'text-duel-result-win' : 'text-duel-result-lose',
+                )}
+                aria-label={`Resultado: ${resultText}`}
+              >
+                {resultText}
+              </span>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
         {/* Address + label */}
         <AddressDisplay address={address} label={label} isYou={isYou} />
