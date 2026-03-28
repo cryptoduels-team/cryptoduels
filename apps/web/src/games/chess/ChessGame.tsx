@@ -5,8 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Chess } from 'chess.js';
 import { Flag, Handshake } from '@phosphor-icons/react';
 import { spring } from '@/shared/lib/motion';
+import { truncateAddress } from '@/shared/lib/format';
 import { ChessBoard } from '@/games/chess/ChessBoard';
-import { ChessClocks } from '@/games/chess/ChessClocks';
 import { getRandomMove, getBotDelay } from '@/games/chess/MockChessBot';
 import { mapChessResult } from '@/games/chess/resolver';
 import type { GameResult } from '@/games/types';
@@ -40,9 +40,8 @@ const CLOCK_TICK_MS = 100;
 /**
  * Main chess game component with interactive board, clocks, and controls.
  *
- * MOCK mode: No WebSocket integration — moves are played against a random bot.
- * When WS integration is added, the bot logic will be replaced with server
- * messages via the `chess:move_made` event.
+ * @security MOCK ONLY: Moves are played against a local random bot.
+ * Production uses WebSocket chess:move_made events from the worker.
  */
 export function ChessGame({
   duelId: _duelId,
@@ -202,12 +201,17 @@ export function ChessGame({
   function handlePieceDrop(sourceSquare: string, targetSquare: string): boolean {
     if (gameOver || !isPlayerTurn) return false;
 
-    // Attempt the move — chess.js validates legality
-    const move = game.move({
-      from: sourceSquare,
-      to: targetSquare,
-      promotion: 'q', // Always promote to queen for simplicity
-    });
+    // Attempt the move — chess.js throws on illegal moves (v1.0+)
+    let move;
+    try {
+      move = game.move({
+        from: sourceSquare,
+        to: targetSquare,
+        promotion: 'q', // Always promote to queen for simplicity
+      });
+    } catch {
+      return false; // Illegal move — snap piece back silently
+    }
 
     if (!move) return false;
 
@@ -254,12 +258,7 @@ export function ChessGame({
     };
   }, []);
 
-  /* ----------------------------- Truncate address ------------------------- */
-
-  function truncateAddress(addr: string): string {
-    if (addr.length <= 10) return addr;
-    return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
-  }
+  /* ----------------------------- Truncate address — imported from shared -- */
 
   /* -------------------------------- Render --------------------------------- */
 
@@ -415,16 +414,19 @@ function ClockRow({
   return (
     <motion.div
       animate={{ scale: isActive ? 1.02 : 1 }}
-      transition={{ duration: 0.2 }}
+      transition={spring.gentle}
       className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-all duration-200 ${borderClass}`}
       aria-label={`${label}: ${display}`}
     >
       <span className="text-[10px] uppercase tracking-widest text-text-dimmed">
         {label}
       </span>
+      {/* Intentional tween (not spring): spring with repeatType:"mirror" produces
+         irregular timing on infinite loops, which is undesirable for a steady
+         clock warning blink. Tween guarantees uniform 1s cadence. */}
       <motion.span
         animate={isDanger && isActive ? { opacity: [1, 0.5, 1] } : { opacity: 1 }}
-        transition={isDanger && isActive ? { duration: 1, repeat: Infinity } : { duration: 0.2 }}
+        transition={isDanger && isActive ? { duration: 1, repeat: Infinity } : spring.gentle}
         className={`font-mono text-lg font-bold tabular-nums ${colorClass}`}
       >
         {display}
