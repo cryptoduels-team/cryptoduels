@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react';
-import { Coin, DiceFive, ArrowsDownUp, Timer } from '@phosphor-icons/react/dist/ssr';
+import {
+  Lightning,
+  Crown,
+  GameController,
+  CoinVertical,
+  DiceFive,
+  ArrowsDownUp,
+  Timer,
+} from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
@@ -9,15 +17,37 @@ interface GameCardProps {
   description: string;
   duration: string;
   align: 'left' | 'right';
+  comingSoon?: boolean;
+  children?: ReactNode;
 }
 
-function GameCard({ icon, title, description, duration, align }: GameCardProps) {
+function GameCard({
+  icon,
+  title,
+  description,
+  duration,
+  align,
+  comingSoon = false,
+  children,
+}: GameCardProps) {
   return (
-    <div className={cn('game-card-item max-w-2xl', align === 'right' && 'ml-auto')}>
+    <div
+      className={cn(
+        'game-card-item max-w-2xl',
+        align === 'right' && 'ml-auto',
+        comingSoon && 'opacity-70',
+      )}
+    >
       {/* Outer bezel */}
       <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}
-        <div className="rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
+        <div className="relative rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
+          {comingSoon && (
+            <span className="absolute right-3 top-3 rounded-full border border-border bg-background-subtle px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text-dimmed">
+              Próximamente
+            </span>
+          )}
+
           <div className="flex items-start gap-5">
             {/* Icon wrap */}
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent">
@@ -28,15 +58,49 @@ function GameCard({ icon, title, description, duration, align }: GameCardProps) 
               <h3 className="font-display text-[22px] font-semibold leading-none tracking-[-0.3px] text-foreground">
                 {title}
               </h3>
-              <p className="text-sm leading-relaxed text-text-muted">{description}</p>
+              <p className="text-sm leading-relaxed text-text-muted">
+                {description}
+              </p>
+
+              {children}
+
               <div className="flex items-center gap-2">
-                <Timer size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
-                <span className="font-mono text-xs text-text-dimmed">{duration}</span>
+                <Timer
+                  size={13}
+                  weight="light"
+                  className="text-text-dimmed"
+                  aria-hidden="true"
+                />
+                <span className="font-mono text-xs text-text-dimmed">
+                  {duration}
+                </span>
               </div>
             </div>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function MiniGameBadges() {
+  const games = [
+    { icon: CoinVertical, label: 'Cara o cruz' },
+    { icon: DiceFive, label: 'Dados' },
+    { icon: ArrowsDownUp, label: 'Mayor/menor' },
+  ];
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {games.map(({ icon: Icon, label }) => (
+        <span
+          key={label}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background-subtle px-2.5 py-1 text-xs text-text-muted"
+        >
+          <Icon size={14} weight="light" aria-hidden="true" />
+          {label}
+        </span>
+      ))}
     </div>
   );
 }
@@ -60,24 +124,32 @@ export function GamesSection() {
         <div className="flex flex-col gap-4">
           <GameCard
             align="left"
-            icon={<Coin size={22} weight="light" aria-hidden="true" />}
-            title="Cara o cruz"
-            description="Cara o cruz. Azar puro. Acierta y llévate el bote."
+            icon={<Lightning size={22} weight="light" aria-hidden="true" />}
+            title="Juegos rápidos"
+            description="Cara o cruz, dados y mayor/menor. El juego se elige al azar al emparejarte. Duelos instantáneos con USDC."
             duration="~8 segundos"
-          />
+          >
+            <MiniGameBadges />
+          </GameCard>
+
           <GameCard
             align="right"
-            icon={<DiceFive size={22} weight="light" aria-hidden="true" />}
-            title="Lanza dados"
-            description="Tira el dado. El mayor gana. El número más alto se lleva el bote."
-            duration="~9 segundos"
+            icon={<Crown size={22} weight="light" aria-hidden="true" />}
+            title="Ajedrez"
+            description="Estrategia pura contra otro jugador. El que gane, cobra."
+            duration="Próximamente"
+            comingSoon
           />
+
           <GameCard
             align="left"
-            icon={<ArrowsDownUp size={22} weight="light" aria-hidden="true" />}
-            title="Mayor/menor"
-            description="Número del 1 al 100. El mayor gana y cobra el bote."
-            duration="~8 segundos"
+            icon={
+              <GameController size={22} weight="light" aria-hidden="true" />
+            }
+            title="Pong"
+            description="Reflejos contra reflejos en tiempo real. El primero en llegar a 5, gana."
+            duration="Próximamente"
+            comingSoon
           />
         </div>
       </div>
