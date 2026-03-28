@@ -13,15 +13,22 @@ Este archivo proporciona contexto a Claude Code para trabajar con el código de 
 ## Stack Tecnológico
 
 - **Blockchain:** Ronin (EVM, Chain ID 2020, EIP-1559 activo)
-- **Smart Contracts:** Solidity 0.8.28, Hardhat, `hardhat-deploy`, OpenZeppelin UUPS
+- **Smart Contracts:** Solidity 0.8.28, Hardhat 3, `hardhat-deploy`, OpenZeppelin UUPS, viem 2.47.5
 - **VRF:** Ronin VRF nativo (pago directo `msg.value`, NO subscriptions)
 - **USDC:** CCIP Bridged (`0x0b7007c13325c48911f73a2dad5fa5dcbf808adc`, 6 decimales)
-- **Frontend:** Next.js 16.2 (App Router), TypeScript strict, Tailwind CSS + shadcn/ui + tailwind-animations, Framer Motion
-- **Wallet:** `@sky-mavis/tanto-widget` (Wagmi v2 + viem)
-- **Backend:** Node.js worker, `ws` (NO Socket.IO), auth SIWE (EIP-4361)
+- **Frontend:** Next.js 16.2 (App Router), TypeScript ~6.0, Tailwind CSS 4.2.2 + shadcn/ui + tw-animate-css, React 19
+- **Animaciones:** GSAP 3.14 (landing/scroll) + Framer Motion 12 (game UI)
+- **Wallet:** `@sky-mavis/tanto-widget` + Wagmi v2 + viem *(planificado — no instalado aún)*
+- **Backend:** Node.js worker, `ws` (NO Socket.IO), auth SIWE (EIP-4361), viem 2.21.0, ioredis
 - **Hosting:** Vercel (frontend), Railway (backend worker)
-- **Testing:** Hardhat + Chai/Mocha (contratos), Vitest 4.1+ (worker) — **Testnet:** Saigon (202601)
-- **Monorepo:** Turborepo
+- **Testing:** Hardhat 3 + `node:test` (contratos), Vitest 4.1+ (worker + frontend) — **Testnet:** Saigon (202601)
+- **Linter:** Biome 2.4 (reemplaza ESLint + Prettier)
+- **PWA:** Serwist 9.5 (service worker, offline)
+- **Error Tracking:** Sentry (`@sentry/nextjs` 10.46)
+- **Analytics:** Vercel Analytics + Speed Insights
+- **Games:** chess.js 1.4 + react-chessboard 5.10
+- **React Compiler:** `babel-plugin-react-compiler` 1.0
+- **Monorepo:** Turborepo, pnpm 9.15
 
 ## Modelo por Tarea
 
@@ -47,12 +54,12 @@ cd contracts && npx hardhat deploy --network saigon
 cd contracts && npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
 
 # Frontend
-cd apps/web && npm run dev
-cd apps/web && npm run build
+cd apps/web && pnpm run dev
+cd apps/web && pnpm run build
 
 # Backend
-cd apps/worker && npm run dev
-cd apps/worker && npm run build
+cd apps/worker && pnpm run dev
+cd apps/worker && pnpm run build
 
 # Worker tests
 cd apps/worker && npx vitest
