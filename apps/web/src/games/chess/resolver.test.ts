@@ -10,8 +10,8 @@ describe('mapChessResult', () => {
 
     expect(result.winnerId).toBe(PLAYER_A);
     expect(result.loserId).toBe(PLAYER_B);
-    expect(result.winnerDisplay).toBe('checkmate');
-    expect(result.loserDisplay).toBe('checkmate');
+    expect(result.winnerDisplay).toBe('Jaque mate');
+    expect(result.loserDisplay).toBe('Jaque mate');
     expect(result.isTie).toBe(false);
   });
 
@@ -20,7 +20,7 @@ describe('mapChessResult', () => {
 
     expect(result.winnerId).toBe(PLAYER_B);
     expect(result.loserId).toBe(PLAYER_A);
-    expect(result.winnerDisplay).toBe('timeout');
+    expect(result.winnerDisplay).toBe('Tiempo agotado');
     expect(result.isTie).toBe(false);
   });
 
@@ -29,7 +29,7 @@ describe('mapChessResult', () => {
 
     expect(result.winnerId).toBe(PLAYER_A);
     expect(result.loserId).toBe(PLAYER_B);
-    expect(result.winnerDisplay).toBe('resign');
+    expect(result.winnerDisplay).toBe('Rendición');
     expect(result.isTie).toBe(false);
   });
 
@@ -38,8 +38,8 @@ describe('mapChessResult', () => {
 
     expect(result.winnerId).toBe('');
     expect(result.loserId).toBe('');
-    expect(result.winnerDisplay).toBe('draw');
-    expect(result.loserDisplay).toBe('draw');
+    expect(result.winnerDisplay).toBe('Tablas');
+    expect(result.loserDisplay).toBe('Tablas');
     expect(result.isTie).toBe(true);
   });
 
@@ -48,8 +48,8 @@ describe('mapChessResult', () => {
 
     expect(result.winnerId).toBe('');
     expect(result.loserId).toBe('');
-    expect(result.winnerDisplay).toBe('stalemate');
-    expect(result.loserDisplay).toBe('stalemate');
+    expect(result.winnerDisplay).toBe('Tablas (ahogado)');
+    expect(result.loserDisplay).toBe('Tablas (ahogado)');
     expect(result.isTie).toBe(true);
   });
 

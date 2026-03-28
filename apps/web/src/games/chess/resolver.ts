@@ -2,6 +2,15 @@ import type { GameResult } from '../types';
 
 type ChessEndReason = 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate';
 
+/** Spanish labels for chess end reasons (UI strings). */
+const REASON_LABELS: Record<string, string> = {
+  checkmate: 'Jaque mate',
+  timeout: 'Tiempo agotado',
+  resign: 'Rendición',
+  draw: 'Tablas',
+  stalemate: 'Tablas (ahogado)',
+};
+
 /**
  * Maps a chess game-over result to the standard GameResult format.
  *
@@ -17,12 +26,14 @@ export function mapChessResult(
   loser: string,
   reason: ChessEndReason,
 ): GameResult {
+  const label = REASON_LABELS[reason] ?? reason;
+
   if (winner === null) {
     return {
       winnerId: '',
       loserId: '',
-      winnerDisplay: reason,
-      loserDisplay: reason,
+      winnerDisplay: label,
+      loserDisplay: label,
       isTie: true,
     };
   }
@@ -30,8 +41,8 @@ export function mapChessResult(
   return {
     winnerId: winner,
     loserId: loser,
-    winnerDisplay: reason,
-    loserDisplay: reason,
+    winnerDisplay: label,
+    loserDisplay: label,
     isTie: false,
   };
 }
