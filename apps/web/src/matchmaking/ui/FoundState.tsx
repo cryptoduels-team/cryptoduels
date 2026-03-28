@@ -5,9 +5,10 @@ import { spring } from '@/shared/lib/motion';
 
 interface FoundStateProps {
   countdown: number;
+  gameName?: string;
 }
 
-export function FoundState({ countdown }: FoundStateProps) {
+export function FoundState({ countdown, gameName }: FoundStateProps) {
   return (
     <div className="flex flex-col items-center gap-4" role="status" aria-live="assertive">
       {/* Match found heading */}
@@ -20,6 +21,18 @@ export function FoundState({ countdown }: FoundStateProps) {
       >
         ¡Oponente encontrado!
       </motion.h2>
+
+      {/* Game reveal */}
+      {gameName && (
+        <motion.p
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...spring.snappy, delay: 0.15 }}
+          className="font-display text-[20px] font-semibold text-accent text-center"
+        >
+          {gameName}
+        </motion.p>
+      )}
 
       {/* Countdown */}
       <p

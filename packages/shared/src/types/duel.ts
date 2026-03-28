@@ -13,6 +13,12 @@ export const GameType = {
 } as const;
 export type GameType = (typeof GameType)[keyof typeof GameType];
 
+/** Game categories for matchmaking queue separation */
+export type GameCategory = 'instant' | 'skill';
+
+/** All instant game types — unified into a single queue */
+export const INSTANT_GAME_TYPES = [GameType.COIN_FLIP, GameType.DICE, GameType.HIGHER_LOWER] as const;
+
 export interface Duel {
   readonly id: bigint;
   readonly gameType: GameType;
