@@ -169,6 +169,12 @@ Separar en dos tiers:
 Imprimir `[READ] skill-id — razon` por cada Core leida.
 Si el SKILL.md referencia `references/`, leer tambien.
 
+### Conflict check
+
+Si 2+ skills Core estan cargadas, consultar `.claude/conflict-precedents.md` para
+identificar conflictos conocidos entre ellas. Incluir las resoluciones relevantes
+en la seccion "Reglas obligatorias" del Brief.
+
 ## Paso 4: Buscar contexto Engram
 
 ```

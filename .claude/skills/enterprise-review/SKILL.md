@@ -105,6 +105,12 @@ Esperar el reporte consolidado.
 2. Match contra el indice de CLAUDE.md (misma logica que enforce-skills Paso 2)
 3. Leer skills Core
 4. Compilar reglas aplicables al diff
+
+### Conflict precedent check
+
+Si el diff toca codigo donde 2+ skills tienen jurisdiccion (ej: security + clean-code
+en un error handler), consultar `.claude/conflict-precedents.md` antes de clasificar
+el hallazgo. Aplicar la resolucion pre-definida, no la opinion del reviewer.
 5. **SDD check**: buscar artifacts en engram (`sdd/{change-name}/spec`, `design`, `tasks`)
    - Si existen, cross-reference: ¿la implementación cumple las specs?
    - Reportar discrepancias como findings MEDIUM o HIGH según severidad
@@ -350,6 +356,17 @@ Esto permite que futuras sesiones detecten si un branch ya fue reviewed y a qué
 ## Fase Final: Ship (opcional)
 
 Despues de completar las 3 rondas y generar el Resumen Final + Dashboard, evaluar si el PR esta listo para ship.
+
+### Paso F.0: Sprint Journal
+
+Antes de ofrecer ship, generar un sprint journal (skill `sprint-journal`) con:
+- Decisiones tomadas durante el review
+- Hallazgos por severidad (tabla R1+R2+R3)
+- Scope drift (ejecutar `bash .claude/hooks/scope-drift.sh`)
+- Security grade (Semgrep + GGA results)
+- Metricas (tests antes/despues, TS errors)
+
+Guardar en engram con topic_key `sprint/{branch-name}`.
 
 ### Paso F.1: Verificar issues CRITICAL pendientes
 
