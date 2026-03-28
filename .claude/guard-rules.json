@@ -1,0 +1,354 @@
+{
+  "version": 1,
+  "description": "CryptoDuels guard rules — patrones de comandos peligrosos. Referencia consolidada para hooks y skills.",
+  "updated": "2026-03-28",
+  "rules": {
+    "block": [
+      {
+        "id": "mass-delete-root",
+        "pattern": "rm\\s+-rf\\s+(/|~|\\.)\\s*$",
+        "category": "mass-deletion",
+        "reason": "Elimina filesystem completo, home o cwd",
+        "alternative": "rm -rf ./specific-directory"
+      },
+      {
+        "id": "mass-delete-sudo",
+        "pattern": "sudo\\s+rm\\s+-rf",
+        "category": "mass-deletion",
+        "reason": "rm -rf con privilegios elevados",
+        "alternative": "rm -rf ./specific-directory (sin sudo)"
+      },
+      {
+        "id": "git-clean-force",
+        "pattern": "git\\s+clean\\s+-[a-z]*f",
+        "category": "mass-deletion",
+        "reason": "Elimina archivos no rastreados irreversiblemente",
+        "alternative": "git clean -n (dry run primero)"
+      },
+      {
+        "id": "git-clean-fdx",
+        "pattern": "git\\s+clean\\s+-fdx",
+        "category": "mass-deletion",
+        "reason": "Elimina archivos no rastreados e ignorados (node_modules, .env, builds)",
+        "alternative": "git clean -ndx (dry run), luego git clean -fd selectivo"
+      },
+      {
+        "id": "force-push-main",
+        "pattern": "git\\s+push\\s+.*--force.*\\s+(main|master)",
+        "category": "history-destruction",
+        "reason": "Reescribe historial compartido en main/master",
+        "alternative": "git push --force-with-lease origin feature-branch"
+      },
+      {
+        "id": "force-push-main-reversed",
+        "pattern": "git\\s+push\\s+.*\\s+(main|master).*--force",
+        "category": "history-destruction",
+        "reason": "Reescribe historial compartido en main/master (orden invertido)",
+        "alternative": "git push --force-with-lease origin feature-branch"
+      },
+      {
+        "id": "force-push-bare",
+        "pattern": "git\\s+push\\s+.*--force(?!-with-lease)",
+        "category": "history-destruction",
+        "reason": "Force push sin --force-with-lease pierde commits de otros",
+        "alternative": "git push --force-with-lease"
+      },
+      {
+        "id": "direct-push-main",
+        "pattern": "git\\s+push\\s+.*(main|master)",
+        "category": "history-destruction",
+        "reason": "Push directo a main — usar PR con review",
+        "alternative": "git push origin feature/branch-name && gh pr create"
+      },
+      {
+        "id": "git-reset-hard",
+        "pattern": "git\\s+reset\\s+--hard",
+        "category": "history-destruction",
+        "reason": "Descarta todos los cambios locales irreversiblemente",
+        "alternative": "git stash o git reset --soft"
+      },
+      {
+        "id": "git-branch-force-delete",
+        "pattern": "git\\s+branch\\s+-D",
+        "category": "history-destruction",
+        "reason": "Elimina rama sin verificar si esta mergeada",
+        "alternative": "git branch -d (falla si no esta mergeada)"
+      },
+      {
+        "id": "git-rebase-interactive-main",
+        "pattern": "git\\s+rebase\\s+-i.*main",
+        "category": "history-destruction",
+        "reason": "Rebase interactivo contra main reescribe historial publico",
+        "alternative": "git rebase main (sin -i) o merge"
+      },
+      {
+        "id": "git-checkout-dot",
+        "pattern": "git\\s+checkout\\s+\\.",
+        "category": "history-destruction",
+        "reason": "Descarta todos los cambios no staged",
+        "alternative": "git checkout -- archivo-especifico"
+      },
+      {
+        "id": "git-restore-dot",
+        "pattern": "git\\s+restore\\s+\\.",
+        "category": "history-destruction",
+        "reason": "Descarta todos los cambios no staged",
+        "alternative": "git restore archivo-especifico"
+      },
+      {
+        "id": "drop-database",
+        "pattern": "DROP\\s+(DATABASE|SCHEMA)",
+        "category": "database-destruction",
+        "reason": "Elimina base de datos completa",
+        "alternative": "DROP TABLE especifica con backup previo"
+      },
+      {
+        "id": "drop-table",
+        "pattern": "DROP\\s+TABLE",
+        "category": "database-destruction",
+        "reason": "Elimina tabla completa",
+        "alternative": "Verificar nombre y hacer backup antes"
+      },
+      {
+        "id": "truncate-table",
+        "pattern": "TRUNCATE\\s+TABLE",
+        "category": "database-destruction",
+        "reason": "Elimina todos los registros sin log de transaccion",
+        "alternative": "DELETE FROM con WHERE clause"
+      },
+      {
+        "id": "mainnet-deploy-no-tags",
+        "pattern": "hardhat\\s+deploy\\s+--network\\s+mainnet(?!.*--tags)",
+        "category": "production-access",
+        "reason": "Deploy mainnet sin --tags despliega TODOS los contratos",
+        "alternative": "hardhat deploy --network mainnet --tags VaultV2"
+      },
+      {
+        "id": "mainnet-deploy-no-review",
+        "pattern": "hardhat\\s+deploy\\s+--network\\s+(mainnet|ronin)\\s*$",
+        "category": "production-access",
+        "reason": "Deploy mainnet requiere review previo y checklist",
+        "alternative": "Seguir checklist en docs/PHASES.md antes de deploy"
+      },
+      {
+        "id": "npm-publish",
+        "pattern": "npm\\s+publish",
+        "category": "production-access",
+        "reason": "Publicacion a npm registry — no aplica a este proyecto",
+        "alternative": "No publicar paquetes (monorepo privado)"
+      },
+      {
+        "id": "no-verify-commit",
+        "pattern": "git\\s+commit.*--no-verify",
+        "category": "security-degradation",
+        "reason": "Salta hooks pre-commit (lint, audit, conventional commit check)",
+        "alternative": "git commit (con hooks habilitados)"
+      },
+      {
+        "id": "no-verify-push",
+        "pattern": "git\\s+push.*--no-verify",
+        "category": "security-degradation",
+        "reason": "Salta hooks pre-push",
+        "alternative": "git push (con hooks habilitados)"
+      },
+      {
+        "id": "chmod-777",
+        "pattern": "chmod\\s+777",
+        "category": "security-degradation",
+        "reason": "Permisos world-writable — riesgo de seguridad",
+        "alternative": "chmod 755 (dirs) o chmod 644 (files)"
+      },
+      {
+        "id": "curl-pipe-sh",
+        "pattern": "curl.*\\|\\s*(sh|bash)",
+        "category": "security-degradation",
+        "reason": "Ejecuta codigo remoto sin verificacion",
+        "alternative": "curl -o script.sh URL && cat script.sh && bash script.sh"
+      },
+      {
+        "id": "wget-pipe-sh",
+        "pattern": "wget.*\\|\\s*(sh|bash)",
+        "category": "security-degradation",
+        "reason": "Ejecuta codigo remoto sin verificacion",
+        "alternative": "wget -O script.sh URL && cat script.sh && bash script.sh"
+      },
+      {
+        "id": "fork-bomb",
+        "pattern": ":\\(\\)\\s*\\{",
+        "category": "security-degradation",
+        "reason": "Fork bomb — colapsa el sistema",
+        "alternative": "No ejecutar"
+      },
+      {
+        "id": "hardcoded-private-key",
+        "pattern": "0x[0-9a-fA-F]{64}",
+        "category": "secrets-exposure",
+        "reason": "Clave privada hardcodeada en comando",
+        "alternative": "Usar variable de entorno: $OPERATOR_PRIVATE_KEY"
+      },
+      {
+        "id": "env-in-commit",
+        "pattern": "git\\s+add.*\\.env",
+        "category": "secrets-exposure",
+        "reason": "Archivo .env contiene secretos — nunca commitear",
+        "alternative": "Agregar .env a .gitignore y usar .env.example"
+      },
+      {
+        "id": "private-key-in-code",
+        "pattern": "(OPERATOR_PRIVATE_KEY|DEPLOYER_PRIVATE_KEY)\\s*=\\s*[\"']?[a-zA-Z0-9_-]{20,}",
+        "category": "secrets-exposure",
+        "reason": "Clave privada hardcodeada en codigo fuente",
+        "alternative": "Leer de process.env en runtime"
+      },
+      {
+        "id": "api-key-in-url",
+        "pattern": "wss?://.*[?&]api[_-]?key=",
+        "category": "secrets-exposure",
+        "reason": "API key expuesta en URL — visible en logs",
+        "alternative": "Enviar API key en headers (X-API-Key)"
+      },
+      {
+        "id": "eval-dynamic",
+        "pattern": "eval\\s*\\(.*\\$",
+        "category": "security-degradation",
+        "reason": "eval() con input dinamico — injection risk",
+        "alternative": "Usar alternativa segura (Function constructor, JSON.parse, etc.)"
+      },
+      {
+        "id": "unlimited-usdc-approval",
+        "pattern": "approve\\s*\\(.*MaxUint256|approve\\s*\\(.*type\\(uint256\\)\\.max",
+        "category": "cryptoduels-specific",
+        "reason": "Aprobacion USDC ilimitada — riesgo si el contrato se compromete",
+        "alternative": "Aprobacion exacta: approve(vault, depositAmount)"
+      },
+      {
+        "id": "skip-vrf-check",
+        "pattern": "duel\\.status\\s*!=\\s*DuelStatus\\.ACTIVE.*continue|fulfillRandom.*without.*status.*check",
+        "category": "cryptoduels-specific",
+        "reason": "VRF callbacks tardios pueden resolver duelos ya cancelados",
+        "alternative": "Verificar duel.status == ACTIVE antes de procesar VRF callback"
+      },
+      {
+        "id": "modify-operator-key-runtime",
+        "pattern": "OPERATOR_PRIVATE_KEY\\s*=(?!.*process\\.env)",
+        "category": "cryptoduels-specific",
+        "reason": "La operator key solo se lee de env vars, nunca se modifica en runtime",
+        "alternative": "setOperator() on-chain para rotar, env var para storage"
+      },
+      {
+        "id": "selfdestruct",
+        "pattern": "selfdestruct|SELFDESTRUCT",
+        "category": "cryptoduels-specific",
+        "reason": "selfdestruct no funciona en Ronin (EIP-6780 + restrictions)",
+        "alternative": "Usar patron pause/upgrade en su lugar"
+      },
+      {
+        "id": "create2-blacklisted",
+        "pattern": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+        "category": "cryptoduels-specific",
+        "reason": "Factory CREATE2 blacklisted en Ronin",
+        "alternative": "Usar 0x47211... (factory permitida)"
+      },
+      {
+        "id": "require-string",
+        "pattern": "require\\s*\\([^,]+,\\s*[\"']",
+        "category": "cryptoduels-specific",
+        "reason": "Convencion: custom errors, no require con strings (ahorra gas)",
+        "alternative": "if (!condition) revert CustomError();"
+      },
+      {
+        "id": "pausable-withdraw",
+        "pattern": "whenNotPaused.*withdraw|withdraw.*whenNotPaused",
+        "category": "cryptoduels-specific",
+        "reason": "withdraw() y cancelDuel() NUNCA se pausan — fondos del usuario",
+        "alternative": "Solo pausar createDuel, deposit, matchmaking"
+      }
+    ],
+    "warn": [
+      {
+        "id": "npm-install",
+        "pattern": "^npm\\s+(install|add|ci|update|remove)",
+        "category": "package-manager",
+        "reason": "El proyecto usa pnpm exclusivamente",
+        "alternative": "pnpm install / pnpm add / pnpm remove"
+      },
+      {
+        "id": "yarn-install",
+        "pattern": "^yarn\\s+(install|add|remove)",
+        "category": "package-manager",
+        "reason": "El proyecto usa pnpm exclusivamente",
+        "alternative": "pnpm install / pnpm add / pnpm remove"
+      },
+      {
+        "id": "npx-global-install",
+        "pattern": "npm\\s+install\\s+-g",
+        "category": "package-manager",
+        "reason": "Usar pnpm para instalaciones globales tambien",
+        "alternative": "pnpm add -g package-name"
+      },
+      {
+        "id": "barrel-import",
+        "pattern": "from\\s+['\"]\\./index['\"]|from\\s+['\"]\\.\\./(components|services|utils)['\"]$",
+        "category": "conventions",
+        "reason": "No usar barrel imports — importar desde archivo fuente directo",
+        "alternative": "import { X } from './dominio/archivo-especifico'"
+      },
+      {
+        "id": "h-screen",
+        "pattern": "h-screen(?!.*dvh)",
+        "category": "conventions",
+        "reason": "h-screen tiene bug en iOS Safari viewport",
+        "alternative": "min-h-[100dvh]"
+      },
+      {
+        "id": "use-memo-manual",
+        "pattern": "useMemo\\(|useCallback\\(",
+        "category": "conventions",
+        "reason": "React Compiler optimiza automaticamente — no usar manualmente",
+        "alternative": "Dejar que React Compiler maneje la memorizacion"
+      },
+      {
+        "id": "hex-literal-component",
+        "pattern": "(bg|text|border|fill|stroke)-\\[#[0-9a-fA-F]+\\]",
+        "category": "conventions",
+        "reason": "Cero hex literals en componentes — usar tokens de diseno",
+        "alternative": "bg-background-subtle, text-foreground, etc."
+      },
+      {
+        "id": "innerHTML-assignment",
+        "pattern": "\\.innerHTML\\s*=",
+        "category": "security-degradation",
+        "reason": "innerHTML es vector XSS — usar alternativas seguras",
+        "alternative": "textContent, React JSX, o sanitizar con DOMPurify"
+      },
+      {
+        "id": "weak-hash-password",
+        "pattern": "(md5|sha1)\\s*\\(.*password",
+        "category": "security-degradation",
+        "reason": "MD5/SHA1 inseguros para passwords",
+        "alternative": "bcrypt, scrypt, o argon2"
+      },
+      {
+        "id": "hardhat-upgrades-plugin",
+        "pattern": "@openzeppelin/hardhat-upgrades",
+        "category": "cryptoduels-specific",
+        "reason": "Plugin no compatible con Ronin (ProxyAdmin no whitelisted)",
+        "alternative": "hardhat-deploy con UUPS proxy pattern"
+      },
+      {
+        "id": "gas-hardcode",
+        "pattern": "gasPrice\\s*:\\s*\\d+|gasLimit\\s*:\\s*\\d{4,}",
+        "category": "cryptoduels-specific",
+        "reason": "Ronin usa EIP-1559 — no hardcodear gas values",
+        "alternative": "Usar estimateGas() o Gas Suggestion API de Ronin"
+      },
+      {
+        "id": "socket-io",
+        "pattern": "socket\\.io|from\\s+['\"]socket\\.io",
+        "category": "cryptoduels-specific",
+        "reason": "El proyecto usa ws (WebSocket nativo), no Socket.IO",
+        "alternative": "import { WebSocketServer } from 'ws'"
+      }
+    ]
+  }
+}

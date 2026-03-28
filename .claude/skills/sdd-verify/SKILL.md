@@ -86,6 +86,21 @@ PARA CADA DECISION en design:
 `- Flag: WARNING si se encuentra desviacion (puede ser una mejora valida)
 ```
 
+### Paso 4b: Scope Drift Check
+
+Before verifying specs compliance, check for scope drift:
+```bash
+bash .claude/hooks/scope-drift.sh
+```
+
+If the script reports `"status":"drift"`:
+- **Unplanned files** (`+`): Verify they are justified (discovered dependencies, necessary refactors). Flag unjustified drift as a WARNING finding.
+- **Missing planned files** (`-`): Check if they were intentionally skipped or if work is incomplete. Flag as WARNING or CRITICAL depending on whether the missing files contain core requirements.
+
+If the script reports `"status":"no_plan"` or `"status":"no_files_in_plan"`, skip this check and note it in the report.
+
+Include the scope drift results in the verification report under a new **Scope Drift** section between Coherencia and Tests.
+
 ### Paso 5: Comprobar Tests (Estatico)
 
 Verifica que existen archivos de test y que cubren los escenarios correctos:
@@ -269,6 +284,18 @@ Retorna al orquestador el mismo contenido que guardaste en Engram:
 |----------|----------|-------|
 | {nombre decision} | Si | |
 | {nombre decision} | Desviacion | {como y por que} |
+
+---
+
+### Scope Drift
+| Metrica | Valor |
+|---------|-------|
+| Archivos planificados | {N} |
+| Archivos modificados | {N} |
+| No planificados | {N} |
+| Planificados sin modificar | {N} |
+
+{Si hay drift, listar archivos no planificados (+) y faltantes (-) con justificacion}
 
 ---
 
