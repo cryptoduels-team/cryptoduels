@@ -2,22 +2,14 @@
 
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { CoinVertical, DiceFive, ArrowsDownUp, Circle, Clock } from '@phosphor-icons/react';
-import { cn } from '@/shared/lib/cn';
-import { spring } from '@/shared/lib/motion';
+import { Lightning, Crown, GameController, Circle, Clock } from '@phosphor-icons/react';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { SearchButton } from '@/lobby/ui/SearchButton';
+import { GameCard } from '@/lobby/ui/GameCard';
 // @security Mock modules have assertMockMode() at module scope — throw in production.
 import { MOCK_TIERS, MOCK_STATS } from '@/lobby/data/mock-lobby';
 import type { MockTier } from '@/lobby/data/mock-lobby';
-
-const INSTANT_GAMES = [
-  { icon: CoinVertical, label: 'Cara o cruz' },
-  { icon: DiceFive, label: 'Lanza dados' },
-  { icon: ArrowsDownUp, label: 'Mayor/menor' },
-] as const;
 
 function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
   if (param === null) return null;
@@ -28,14 +20,27 @@ function resolveTierParam(param: string | null, tiers: readonly MockTier[]): num
 
 function LobbyContentSkeleton() {
   return (
-    <div className="flex w-full flex-col items-center gap-6 px-4 py-[40px] sm:px-8 lg:px-[60px]">
-      <div className="flex w-full max-w-[560px] flex-col items-center gap-7">
-        <div className="h-8 w-48 animate-pulse rounded bg-surface-elevated" />
-        <div className="h-12 w-64 animate-pulse rounded-xl bg-surface-elevated" />
-        <div className="grid w-full grid-cols-3 gap-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-20 animate-pulse rounded-xl bg-surface-elevated" />
-          ))}
+    <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
+      <div className="flex w-full max-w-[1320px] flex-col gap-12 lg:flex-row">
+        {/* Left skeleton */}
+        <div className="flex w-full flex-col gap-7 lg:w-[760px]">
+          <div className="h-8 w-48 animate-pulse rounded bg-surface-elevated" />
+          <div className="h-12 w-64 animate-pulse rounded-xl bg-surface-elevated" />
+          <div className="flex flex-col gap-3.5">
+            {Array.from({ length: 3 }, (_, i) => (
+              <div key={i} className="h-[118px] animate-pulse rounded-2xl bg-surface-elevated" />
+            ))}
+          </div>
+        </div>
+        {/* Right skeleton */}
+        <div className="flex flex-1 flex-col gap-6">
+          <div className="h-8 w-40 animate-pulse rounded bg-surface-elevated" />
+          <div className="grid grid-cols-2 gap-2.5">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="h-[100px] animate-pulse rounded-xl bg-surface-elevated" />
+            ))}
+          </div>
+          <div className="h-[52px] animate-pulse rounded-full bg-surface-elevated" />
         </div>
       </div>
     </div>
@@ -58,54 +63,51 @@ function LobbyContentInner() {
   const canSearch = selectedTierId !== null;
 
   return (
-    <div className="flex w-full flex-col items-center gap-6 px-4 py-[40px] sm:px-8 lg:px-[60px]">
-      <div className="flex w-full max-w-[560px] flex-col items-center gap-8">
-        {/* Header */}
-        <div className="flex flex-col items-center gap-3 text-center">
-          <EyebrowBadge>DUELOS INSTANTÁNEOS</EyebrowBadge>
-          <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
-            Juegos rápidos
-          </h1>
-          <p className="max-w-[440px] font-display text-[16px] font-normal text-text-secondary">
-            Duelos 1v1 al azar. Al emparejarte, el juego se asigna automáticamente.
-          </p>
+    <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
+      <div className="flex w-full max-w-[1320px] flex-col gap-12 lg:flex-row">
+        {/* Left column — game selection */}
+        <div className="flex w-full flex-col gap-7 lg:w-[760px] lg:shrink-0">
+          <div className="flex flex-col gap-3">
+            <EyebrowBadge>DUELOS INSTANTÁNEOS</EyebrowBadge>
+            <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
+              Juegos rápidos
+            </h1>
+            <p className="text-[16px] text-text-secondary">
+              El juego se asigna al azar al emparejarte. Duelos P2P con USDC.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3.5">
+            <GameCard
+              icon={Lightning}
+              title="Juegos rápidos"
+              description="Cara o cruz, dados y mayor/menor al azar"
+              duration="~8 segundos"
+              isActive
+            />
+            <GameCard
+              icon={Crown}
+              title="Ajedrez"
+              description="Estrategia pura contra otro jugador"
+              duration="Próximamente"
+              isComingSoon
+            />
+            <GameCard
+              icon={GameController}
+              title="Pong"
+              description="Reflejos contra reflejos en tiempo real"
+              duration="Próximamente"
+              isComingSoon
+            />
+          </div>
         </div>
 
-        {/* Game badges row */}
-        <div
-          className="flex items-center gap-3"
-          role="list"
-          aria-label="Juegos disponibles"
-        >
-          {INSTANT_GAMES.map((game, i) => {
-            const GameIcon = game.icon;
-            return (
-              <motion.div
-                key={game.label}
-                role="listitem"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ ...spring.snappy, delay: i * 0.08 }}
-                className={cn(
-                  'flex items-center gap-2 rounded-full px-4 py-2',
-                  'border border-border bg-background-surface',
-                )}
-              >
-                <GameIcon size={18} weight="light" className="text-accent" aria-hidden="true" />
-                <span className="font-display text-[13px] font-semibold text-text-secondary">
-                  {game.label}
-                </span>
-              </motion.div>
-            );
-          })}
-        </div>
-
-        {/* Tier selection */}
-        <div className="flex w-full flex-col gap-4">
-          <div className="flex flex-col items-center gap-2">
+        {/* Right column — tier selection */}
+        <div className="flex flex-1 flex-col gap-6">
+          <div className="flex flex-col gap-3">
             <EyebrowBadge>TARIFA DE ENTRADA</EyebrowBadge>
             <h2 className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-foreground">
-              Elige tu entrada
+              Tarifa de entrada
             </h2>
           </div>
 
