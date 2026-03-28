@@ -47,7 +47,7 @@ function LobbyContentSkeleton() {
   );
 }
 
-type GameMode = 'instant' | 'chess';
+type GameMode = 'instant' | 'chess' | 'pong';
 
 function LobbyContentInner() {
   const router = useRouter();
@@ -62,6 +62,8 @@ function LobbyContentInner() {
     if (selectedTierId === null) return;
     if (selectedMode === 'chess') {
       router.push(`/matchmaking?game=3&tier=${selectedTierId}`);
+    } else if (selectedMode === 'pong') {
+      router.push(`/matchmaking?game=4&tier=${selectedTierId}`);
     } else {
       router.push(`/matchmaking?tier=${selectedTierId}`);
     }
@@ -76,15 +78,21 @@ function LobbyContentInner() {
         <div className="flex w-full flex-col gap-7 lg:w-[760px] lg:shrink-0">
           <div className="flex flex-col gap-3">
             <EyebrowBadge>
-              {selectedMode === 'chess' ? 'DUELOS DE HABILIDAD' : 'DUELOS INSTANTÁNEOS'}
+              {selectedMode === 'instant' ? 'DUELOS INSTANTÁNEOS' : 'DUELOS DE HABILIDAD'}
             </EyebrowBadge>
             <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
-              {selectedMode === 'chess' ? 'Ajedrez' : 'Juegos rápidos'}
+              {selectedMode === 'chess'
+                ? 'Ajedrez'
+                : selectedMode === 'pong'
+                  ? 'Pong'
+                  : 'Juegos rápidos'}
             </h1>
             <p className="text-[16px] text-text-secondary">
               {selectedMode === 'chess'
                 ? 'Estrategia pura contra otro jugador. Duelos P2P con USDC.'
-                : 'El juego se asigna al azar al emparejarte. Duelos P2P con USDC.'}
+                : selectedMode === 'pong'
+                  ? 'Reflejos contra reflejos en tiempo real. Duelos P2P con USDC.'
+                  : 'El juego se asigna al azar al emparejarte. Duelos P2P con USDC.'}
             </p>
           </div>
 
@@ -109,8 +117,9 @@ function LobbyContentInner() {
               icon={GameController}
               title="Pong"
               description="Reflejos contra reflejos en tiempo real"
-              duration="Próximamente"
-              isComingSoon
+              duration="~1 minuto"
+              isActive={selectedMode === 'pong'}
+              onClick={() => setSelectedMode('pong')}
             />
           </div>
         </div>

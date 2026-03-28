@@ -77,10 +77,16 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
         ? 'win'
         : 'lose';
 
+    // Map winner/loser display to player/opponent based on who won.
+    // winnerDisplay = winner's value, loserDisplay = loser's value.
+    // If the player won, playerResult = winnerDisplay; if lost, playerResult = loserDisplay.
+    const playerDisplay = outcome === 'win' ? result.winnerDisplay : result.loserDisplay;
+    const opponentDisplay = outcome === 'win' ? result.loserDisplay : result.winnerDisplay;
+
     const builtResult: DuelResult = {
       outcome,
-      playerResult: result.winnerDisplay,
-      opponentResult: result.loserDisplay,
+      playerResult: playerDisplay,
+      opponentResult: opponentDisplay,
       prizeAmount: tier?.prizePool ?? '0.00',
       entryAmount: tier?.amount ?? '0.00',
       feeAmount: tier?.fee ?? '0.00',

@@ -1,0 +1,289 @@
+'use client';
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Flag } from '@phosphor-icons/react';
+import { spring } from '@/shared/lib/motion';
+import type { GameResult } from '@/games/types';
+import {
+  FIELD_WIDTH, FIELD_HEIGHT, PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_MARGIN,
+  BALL_SIZE, POINTS_TO_WIN, SERVE_PAUSE_MS,
+  createInitialState, clampPaddleY, updateBall,
+  checkPaddleCollision, checkScore, resetBall,
+} from '@/games/pong/PongPhysics';
+import { getBotTargetY } from '@/games/pong/MockPongBot';
+import { mapPongResult } from '@/games/pong/resolver';
+
+/* ---------------------------------------------------------------------------
+ * Pong — real-time Canvas game with mock bot opponent.
+ *
+ * @security MOCK ONLY: Bot plays locally. Production uses WebSocket
+ * paddle:move events from the real opponent via the worker.
+ * --------------------------------------------------------------------------- */
+
+interface PongGameProps {
+  duelId: string;
+  playerAddress: string;
+  opponentAddress: string;
+  playerColor: 'white' | 'black'; // 'white' = left paddle, 'black' = right
+  onGameOver: (result: GameResult) => void;
+}
+
+/* Canvas colors — hex required, mapped to design tokens:
+ * --background    → #0d0d0f
+ * --surface-elevated → #1e1e24
+ * --foreground    → #e2e8f0
+ * --accent        → #a78bfa
+ * --danger        → #ef4444
+ * --text-dimmed   → #6b7280
+ */
+const BG = '#0d0d0f';
+const LINE = '#1e1e24';
+const PADDLE_COLOR = '#e2e8f0';
+const BALL_COLOR = '#a78bfa';
+const SCORE_COLOR = '#a78bfa';
+const TIMER_COLOR = '#6b7280';
+const DANGER_COLOR = '#ef4444';
+
+export function PongGame({
+  playerAddress, opponentAddress, playerColor, onGameOver,
+}: PongGameProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stateRef = useRef(createInitialState());
+  const mouseYRef = useRef(FIELD_HEIGHT / 2);
+  const serveTimerRef = useRef(SERVE_PAUSE_MS);
+
+  const [gameOver, setGameOver] = useState(false);
+  const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
+
+  const playerSide = playerColor === 'white' ? 'p1Y' : 'p2Y';
+  const botSide = playerColor === 'white' ? 'p2Y' : 'p1Y';
+
+  // Defer onGameOver to avoid setState-during-render
+  useEffect(() => {
+    if (pendingResult) onGameOver(pendingResult);
+  }, [pendingResult, onGameOver]);
+
+  const endGame = useCallback((winner: 'p1' | 'p2', reason: 'points' | 'time' | 'forfeit') => {
+    if (gameOver) return;
+    setGameOver(true);
+
+    const s = stateRef.current;
+    const p1Addr = playerColor === 'white' ? playerAddress : opponentAddress;
+    const p2Addr = playerColor === 'white' ? opponentAddress : playerAddress;
+    const winnerAddr = winner === 'p1' ? p1Addr : p2Addr;
+    const loserAddr = winner === 'p1' ? p2Addr : p1Addr;
+    const wScore = winner === 'p1' ? s.score.p1 : s.score.p2;
+    const lScore = winner === 'p1' ? s.score.p2 : s.score.p1;
+
+    setPendingResult(mapPongResult(winnerAddr, loserAddr, wScore, lScore));
+  }, [gameOver, playerColor, playerAddress, opponentAddress]);
+
+  /* ------------------------------ Mouse tracking -------------------------- */
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    function onMove(e: MouseEvent) {
+      const rect = canvas!.getBoundingClientRect();
+      mouseYRef.current = ((e.clientY - rect.top) / rect.height) * FIELD_HEIGHT;
+    }
+    canvas.addEventListener('mousemove', onMove);
+    return () => canvas.removeEventListener('mousemove', onMove);
+  }, []);
+
+  /* ------------------------------ Game loop ------------------------------- */
+
+  useEffect(() => {
+    if (gameOver) return;
+    const s = stateRef.current;
+    let lastTime = performance.now();
+    let animId: number;
+
+    // Initial serve after pause
+    let needsServe = true;
+
+    function loop(now: number) {
+      const dt = Math.min(now - lastTime, 50);
+      lastTime = now;
+
+      if (s.serving) {
+        serveTimerRef.current -= dt;
+        if (serveTimerRef.current <= 0) {
+          s.serving = false;
+          serveTimerRef.current = SERVE_PAUSE_MS;
+          if (needsServe) {
+            s.ball = resetBall('right');
+            needsServe = false;
+          }
+        }
+      } else {
+        // Update paddles
+        s[playerSide] = clampPaddleY(mouseYRef.current);
+        s[botSide] = getBotTargetY(s.ball.y, s[botSide], dt);
+
+        // Physics
+        s.ball = updateBall(s.ball, dt);
+
+        // Paddle collisions
+        const leftHit = checkPaddleCollision(s.ball, s.p1Y, 'left');
+        if (leftHit) s.ball = leftHit;
+        const rightHit = checkPaddleCollision(s.ball, s.p2Y, 'right');
+        if (rightHit) s.ball = rightHit;
+
+        // Scoring
+        const scorer = checkScore(s.ball);
+        if (scorer) {
+          s.score[scorer]++;
+          if (s.score[scorer] >= POINTS_TO_WIN) {
+            endGame(scorer, 'points');
+            drawFrame(s);
+            return;
+          }
+          s.ball = resetBall(scorer === 'p1' ? 'left' : 'right');
+          s.serving = true;
+        }
+
+        // Timer
+        s.timeRemainingMs -= dt;
+        if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
+          const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
+          endGame(winner, 'time');
+          drawFrame(s);
+          return;
+        }
+        // If tied at timeout → sudden death (game continues)
+      }
+
+      drawFrame(s);
+      animId = requestAnimationFrame(loop);
+    }
+
+    animId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(animId);
+  }, [gameOver, playerSide, botSide, endGame]);
+
+  /* ------------------------------ Draw ----------------------------------- */
+
+  function drawFrame(s: typeof stateRef.current) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const sx = canvas.width / FIELD_WIDTH;
+    const sy = canvas.height / FIELD_HEIGHT;
+
+    // Background
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Center dashed line
+    ctx.strokeStyle = LINE;
+    ctx.setLineDash([8 * sy, 8 * sy]);
+    ctx.lineWidth = 2 * sx;
+    ctx.beginPath();
+    ctx.moveTo(canvas.width / 2, 0);
+    ctx.lineTo(canvas.width / 2, canvas.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Paddles
+    ctx.fillStyle = PADDLE_COLOR;
+    const drawPaddle = (x: number, y: number) => {
+      ctx.fillRect(
+        (x - PADDLE_WIDTH / 2) * sx,
+        (y - PADDLE_HEIGHT / 2) * sy,
+        PADDLE_WIDTH * sx,
+        PADDLE_HEIGHT * sy,
+      );
+    };
+    drawPaddle(PADDLE_MARGIN, s.p1Y);
+    drawPaddle(FIELD_WIDTH - PADDLE_MARGIN, s.p2Y);
+
+    // Ball
+    ctx.fillStyle = BALL_COLOR;
+    ctx.beginPath();
+    ctx.arc(s.ball.x * sx, s.ball.y * sy, (BALL_SIZE / 2) * sx, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Score
+    ctx.fillStyle = SCORE_COLOR;
+    ctx.font = `bold ${32 * sx}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(s.score.p1), canvas.width * 0.35, 40 * sy);
+    ctx.fillText(String(s.score.p2), canvas.width * 0.65, 40 * sy);
+
+    // Timer
+    const secs = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
+    ctx.fillStyle = secs <= 10 ? DANGER_COLOR : TIMER_COLOR;
+    ctx.font = `${16 * sx}px monospace`;
+    ctx.fillText(`${secs}s`, canvas.width / 2, 25 * sy);
+
+    // Serve indicator
+    if (s.serving) {
+      ctx.fillStyle = TIMER_COLOR;
+      ctx.font = `${14 * sx}px sans-serif`;
+      ctx.fillText('Sirviendo...', canvas.width / 2, canvas.height / 2 + 30 * sy);
+    }
+  }
+
+  /* ------------------------------ Forfeit -------------------------------- */
+
+  function handleForfeit() {
+    if (!confirmForfeit) { setConfirmForfeit(true); return; }
+    const loserSide = playerColor === 'white' ? 'p1' : 'p2';
+    const winnerSide = loserSide === 'p1' ? 'p2' : 'p1';
+    endGame(winnerSide, 'forfeit');
+  }
+
+  /* ------------------------------ Render --------------------------------- */
+
+  return (
+    <div className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
+      <motion.canvas
+        ref={canvasRef}
+        width={800}
+        height={500}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3 }}
+        className="w-full max-w-[800px] cursor-none rounded-lg"
+        style={{ aspectRatio: '8 / 5', border: '1px solid var(--border-subtle)' }}
+        aria-label="Campo de Pong"
+      />
+
+      <AnimatePresence mode="wait">
+        {gameOver ? (
+          <motion.p
+            key="result"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={spring.bouncy}
+            className="font-display text-lg font-bold text-accent"
+          >
+            {pendingResult?.winnerId === playerAddress ? '¡Victoria!' : 'Derrota'}
+          </motion.p>
+        ) : (
+          <motion.button
+            key="forfeit"
+            type="button"
+            onClick={handleForfeit}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            transition={spring.press}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger"
+          >
+            <Flag size={16} weight="light" />
+            {confirmForfeit ? '¿Seguro?' : 'Rendirse'}
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

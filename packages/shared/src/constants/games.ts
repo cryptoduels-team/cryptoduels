@@ -37,6 +37,13 @@ export const GAME_META: Readonly<Record<GT, GameMeta>> = Object.freeze({
     description: 'Estrategia pura. 1 minuto por jugador.',
     durationSeconds: 120,
   },
+  [GT.PONG]: {
+    id: GT.PONG,
+    name: 'Pong',
+    slug: 'pong',
+    description: 'Reflejos contra reflejos en tiempo real.',
+    durationSeconds: 120,
+  },
 } as const);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
