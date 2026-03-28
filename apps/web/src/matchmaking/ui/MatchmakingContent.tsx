@@ -75,7 +75,8 @@ export function MatchmakingContent() {
       // Stop the elapsed timer when match is found
       if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
 
-      // Mock: server assigns random game from instant pool
+      // Mock only — modulo bias (~0.4%) acceptable here.
+      // Production: server uses rejection sampling or VRF-based assignment.
       const buf = new Uint8Array(1);
       crypto.getRandomValues(buf);
       const randomGame = INSTANT_GAME_TYPES[buf[0]! % INSTANT_GAME_TYPES.length]!;
