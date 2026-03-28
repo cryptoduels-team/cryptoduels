@@ -3,6 +3,24 @@
 @import "./tokens/base.css";
 @import "./tokens/theme.css";
 
+/* ─── CSS Performance — MDN modern features ─── */
+
+/* Deferred rendering for off-screen content — MDN content-visibility */
+.content-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 500px;
+}
+
+/* CSS containment for isolated components — MDN CSS Containment */
+.contain-strict {
+  contain: layout style paint;
+}
+
+/* Native form control theming — MDN accent-color */
+:root {
+  accent-color: var(--accent);
+}
+
 /* ─── Sileo toast tokens ─── */
 :root {
   --sileo-state-success: var(--accent);
