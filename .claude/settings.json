@@ -90,6 +90,29 @@
             "command": "bash .claude/hooks/security-audit-precommit.sh",
             "timeout": 15,
             "statusMessage": "Security audit..."
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "bash .claude/hooks/conventional-commit-check.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(npm *)",
+            "command": "bash .claude/hooks/pnpm-enforcement.sh",
+            "timeout": 3
+          },
+          {
+            "type": "command",
+            "if": "Bash(yarn *)",
+            "command": "bash .claude/hooks/pnpm-enforcement.sh",
+            "timeout": 3
           }
         ]
       },
@@ -186,6 +209,85 @@
             "if": "Edit(.claude/skills/**)",
             "command": "bash .claude/hooks/skill-sync-reminder.sh",
             "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx,sol})",
+            "command": "bash .claude/hooks/file-size-guard.sh",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(apps/web/**/*.tsx)",
+            "command": "bash .claude/hooks/hex-literal-detector.sh",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/convention-reminder.sh",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(packages/shared/**)",
+            "command": "bash .claude/hooks/shared-types-change.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/*.sol)",
+            "command": "bash .claude/hooks/solidity-compile-check.sh",
+            "timeout": 15,
+            "statusMessage": "Compiling Solidity..."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/notify-stop.sh",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/hooks/session-start-context.sh",
+            "timeout": 5
           }
         ]
       }

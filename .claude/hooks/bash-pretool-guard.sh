@@ -70,6 +70,17 @@ elif echo "$STRIPPED" | grep -qEi 'git\s+branch\s+-D'; then
   exit 0
 fi
 
+# === BRANCH NAME VALIDATION ===
+
+# Branch name validation on push
+if echo "$CMD" | grep -q "git push"; then
+  BRANCH=$(git branch --show-current 2>/dev/null)
+  if [ -n "$BRANCH" ] && ! echo "$BRANCH" | grep -qP '^(feature|fix|refactor|chore|docs|review|release)/'; then
+    echo '{"decision":"block","reason":"BLOCKED: Branch '"'"''"$BRANCH"''"'"' does not follow naming convention (feature/|fix/|refactor/|chore/|docs/|review/|release/)"}'
+    exit 0
+  fi
+fi
+
 # === RTK REWRITE ===
 
 # Skip commands that don't produce useful output for compression

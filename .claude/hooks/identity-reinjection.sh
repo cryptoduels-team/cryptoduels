@@ -12,7 +12,15 @@ fi
 IDENTITY=$(cat "$IDENTITY_FILE" | sed 's/"/\\"/g' | tr '\n' ' ')
 
 if [ -n "$IDENTITY" ]; then
-  echo "{\"systemMessage\":\"Agent identity reminder: ${IDENTITY}\"}"
+  # Add git context
+  BRANCH=$(git branch --show-current 2>/dev/null)
+  RECENT=$(git log --oneline -3 2>/dev/null | sed 's/"/\\"/g' | tr '\n' ' ')
+  GIT_CTX=""
+  if [ -n "$BRANCH" ]; then
+    GIT_CTX="\\nBranch: ${BRANCH}"
+    [ -n "$RECENT" ] && GIT_CTX="${GIT_CTX}\\nRecent: ${RECENT}"
+  fi
+  echo "{\"systemMessage\":\"Agent identity reminder: ${IDENTITY}${GIT_CTX}\"}"
 fi
 
 exit 0
