@@ -1,52 +1,55 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { CoinVertical, DiceFive, ArrowsDownUp, ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import type { Icon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
-import type { MockGame } from '@/lobby/data/mock-lobby';
-
-const ICON_MAP: Record<string, Icon> = {
-  CoinVertical,
-  DiceFive,
-  ArrowsDownUp,
-};
 
 interface GameCardProps {
-  game: MockGame;
-  isActive: boolean;
-  onClick: () => void;
+  icon: Icon;
+  title: string;
+  description: string;
+  duration: string;
+  isActive?: boolean;
+  isComingSoon?: boolean;
 }
 
-export function GameCard({ game, isActive, onClick }: GameCardProps) {
-  const GameIcon = ICON_MAP[game.iconName] ?? CoinVertical;
-
+export function GameCard({
+  icon: GameIcon,
+  title,
+  description,
+  duration,
+  isActive = false,
+  isComingSoon = false,
+}: GameCardProps) {
   return (
     <motion.button
       type="button"
-      aria-pressed={isActive}
-      onClick={onClick}
-      style={isActive ? { borderColor: 'var(--accent)' } : undefined}
-      whileTap={{ scale: 0.97 }}
-      transition={spring.press}
+      tabIndex={isComingSoon ? -1 : 0}
+      aria-label={`${title} — ${isComingSoon ? 'Próximamente' : duration}`}
+      aria-disabled={isComingSoon}
+      whileHover={isComingSoon ? undefined : { scale: 1.01 }}
+      whileTap={isComingSoon ? undefined : { scale: 0.98 }}
+      transition={spring.interactive}
       className={cn(
-        'w-full rounded-[2rem] border p-1.5 text-left transition-all duration-200',
+        'w-full rounded-2xl border p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+        isComingSoon && 'pointer-events-none opacity-50',
         isActive
-          ? 'border-transparent bg-background-subtle ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
+          ? 'border-accent bg-background-subtle ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
           : 'border-border-subtle bg-background-subtle hover:border-border-bright',
       )}
     >
       {/* Inner bezel */}
       <div
         className={cn(
-          'rounded-[calc(2rem-6px)] px-6 py-[22px] shadow-[var(--shadow-inner)] transition-colors duration-200',
+          'rounded-[calc(1rem-6px)] px-6 py-[22px] shadow-[var(--shadow-inner)] transition-colors duration-200',
           isActive ? 'bg-accent-bg-faint' : 'bg-background-surface',
         )}
       >
         <div className="flex items-center gap-5">
-          {/* Icon */}
+          {/* Icon container */}
           <div
             className={cn(
               'flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl transition-colors duration-200',
@@ -59,16 +62,16 @@ export function GameCard({ game, isActive, onClick }: GameCardProps) {
             <GameIcon size={28} weight="light" className="text-accent" />
           </div>
 
-          {/* Text */}
+          {/* Text block */}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-display text-[18px] font-semibold leading-tight text-foreground">
-              {game.name}
+              {title}
             </span>
             <span className="font-display text-[13px] font-normal leading-snug text-text-muted">
-              {game.description}
+              {description}
             </span>
             <span className="font-mono text-[11px] font-normal text-text-dimmed">
-              {game.duration}
+              {duration}
             </span>
           </div>
 
