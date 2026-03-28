@@ -131,6 +131,16 @@ export function DuelContent() {
           message: err instanceof Error ? err.message : String(err),
         }),
       );
+      // Fallback result so UI is not blank
+      setResult({
+        outcome: 'lose',
+        playerResult: '?',
+        opponentResult: '?',
+        prizeAmount: '0.00',
+        entryAmount: tier?.amount ?? '0.00',
+        feeAmount: '0.00',
+        txHash: '',
+      });
       setPhase('result');
     }
   }

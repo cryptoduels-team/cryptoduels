@@ -48,7 +48,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
   const isPlayerWinner = result.winnerId === playerAddress;
   const myRoll = isPlayerWinner ? winnerRoll : loserRoll;
   const opponentRoll = isPlayerWinner ? loserRoll : winnerRoll;
-  const isTie = result.winnerDisplay === result.loserDisplay;
+  const isTie = result.isTie;
 
   // For tie re-roll animation, we need to show different numbers.
   // The seed is embedded in the result — extract re-roll visuals from it.

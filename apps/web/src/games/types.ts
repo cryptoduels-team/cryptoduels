@@ -5,6 +5,8 @@ export interface GameResult {
   loserId: string;
   winnerDisplay: string; // e.g. "HEADS" / "6" / "78"
   loserDisplay: string; // e.g. "TAILS" / "3" / "42"
+  /** True when the initial rolls tied and a tiebreaker decided the winner (Dice). */
+  isTie: boolean;
 }
 
 export interface GameAnimationProps {
