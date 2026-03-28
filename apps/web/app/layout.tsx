@@ -4,10 +4,12 @@ import { Outfit, Geist, Geist_Mono } from 'next/font/google';
 import { Agentation } from 'agentation';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
+import { Toaster } from 'sileo';
 import { WalletShell } from '@/wallet/WalletShell';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
+import 'sileo/styles.css';
 import './globals.css';
 
 const outfit = Outfit({
@@ -66,6 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {process.env.NODE_ENV === 'development' && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
         )}
+        <Toaster position="bottom-right" theme="dark" />
         <SpeedInsights />
         <Analytics />
         <ServiceWorkerProvider />
