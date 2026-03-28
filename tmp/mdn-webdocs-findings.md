@@ -2,7 +2,35 @@
 
 Fuente: x.com/MozDevNet (58 publicaciones analizadas, 2026-03-28)
 
-## Aplicables ahora
+## Implementados (PR #90)
+
+### content-visibility: auto
+Aplicado a: landing sections (Games, HowItWorks, Stats, CTA, Footer) + history table body.
+Renderizado diferido off-screen — ganancia de rendimiento gratuita.
+
+### CSS Containment (contain: layout style paint)
+Aplicado a: GameCard, TierCard, ResultState, TableRow.
+Browser optimiza subarboles independientemente.
+
+### accent-color: var(--accent)
+Aplicado en :root. Tematiza checkboxes, radios, range inputs nativos.
+
+### aria-orientation + roles semanticos
+TierGrid: role="radiogroup" aria-orientation="horizontal"
+FilterBar: role="toolbar" aria-orientation="horizontal"
+Game modes: role="radiogroup" aria-orientation="vertical"
+
+### useScrollEnd hook
+Creado en shared/hooks/useScrollEnd.ts. Hook nativo para evento scrollend.
+No integrado en componentes aun — listo para lazy loading / analytics.
+
+### Audit: structuredClone() + Set methods
+0 instancias de JSON.parse(JSON.stringify) — codebase limpio.
+0 candidatos para Set.intersection/union/difference — no aplica.
+
+---
+
+## Pendientes para futuro
 
 ### 1. Navigation API — sucesor moderno de History API
 Diseñado para SPAs. Control centralizado de navegacion con eventos detallados
