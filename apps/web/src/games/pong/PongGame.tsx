@@ -101,7 +101,7 @@ function drawFrame(
   ctx.fillText(`${secs}s`, width / 2, 25 * sy);
 
   // Sudden death indicator
-  if (secs === 0) {
+  if (secs === 0 && s.score.p1 === s.score.p2) {
     ctx.fillStyle = tokens.danger;
     ctx.font = `bold ${12 * sx}px sans-serif`;
     ctx.fillText('MUERTE SÚBITA', width / 2, 42 * sy);
