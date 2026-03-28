@@ -79,10 +79,27 @@ export function generateMockResultFromSeed(
   if (gameResult !== null) {
     const outcome: 'win' | 'lose' = gameResult.winnerId === playerAddress ? 'win' : 'lose';
 
+    // When there is a tie (Dice/Higher-Lower), the animation shows a re-roll with
+    // cosmetic values (6 vs 1 for Dice, 99 vs 1 for H/L). The result screen must
+    // match what the animation last showed — the re-roll values, not the tied originals.
+    let playerDisplay = outcome === 'win' ? gameResult.winnerDisplay : gameResult.loserDisplay;
+    let opponentDisplay = outcome === 'win' ? gameResult.loserDisplay : gameResult.winnerDisplay;
+
+    if (gameResult.isTie) {
+      // Re-roll display values must match the animation constants:
+      // Dice: REROLL_WINNER=6, REROLL_LOSER=1 (DiceAnimation.tsx)
+      // Higher/Lower: REROLL_WINNER=99, REROLL_LOSER=1 (HigherLowerAnimation.tsx)
+      const isHigherLower = gameId === 2;
+      const rerollWinner = isHigherLower ? '99' : '6';
+      const rerollLoser = '1';
+      playerDisplay = outcome === 'win' ? rerollWinner : rerollLoser;
+      opponentDisplay = outcome === 'win' ? rerollLoser : rerollWinner;
+    }
+
     return {
       outcome,
-      playerResult: outcome === 'win' ? gameResult.winnerDisplay : gameResult.loserDisplay,
-      opponentResult: outcome === 'win' ? gameResult.loserDisplay : gameResult.winnerDisplay,
+      playerResult: playerDisplay,
+      opponentResult: opponentDisplay,
       prizeAmount: tier.prizePool,
       entryAmount: tier.amount,
       feeAmount: tier.fee,
