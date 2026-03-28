@@ -25,6 +25,22 @@ const SELECTED_SQUARE_STYLE = { backgroundColor: 'rgba(167, 139, 250, 0.25)' };
 /** Legal move target highlight — maps to var(--accent) at 12% opacity */
 const LEGAL_MOVE_STYLE = { backgroundColor: 'rgba(167, 139, 250, 0.12)' };
 
+/** Dot/ring style for legal move indicators */
+const LEGAL_DOT_STYLE = {
+  background: 'radial-gradient(circle, rgba(167, 139, 250, 0.35) 25%, transparent 25%)',
+  borderRadius: '50%',
+};
+/** Ring style for capture targets (square occupied by enemy piece) */
+const LEGAL_CAPTURE_STYLE = {
+  background: 'radial-gradient(circle, transparent 55%, rgba(167, 139, 250, 0.35) 55%)',
+  borderRadius: '50%',
+};
+
+interface LegalMove {
+  to: string;
+  isCapture: boolean;
+}
+
 interface ChessBoardProps {
   /** Current board position in FEN notation */
   position: string;
@@ -36,6 +52,8 @@ interface ChessBoardProps {
   disabled?: boolean;
   /** Optional: highlight the last move (from → to) */
   lastMove?: { from: string; to: string } | null;
+  /** Returns legal moves for a given square — used for move indicators */
+  getLegalMoves?: (square: string) => LegalMove[];
 }
 
 /**
@@ -53,9 +71,12 @@ export function ChessBoard({
   boardOrientation,
   disabled = false,
   lastMove = null,
+  getLegalMoves,
 }: ChessBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(400);
+  const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+  const [legalTargets, setLegalTargets] = useState<LegalMove[]>([]);
 
   // Track container width for any external consumers; the board itself
   // fills its container via CSS, but we keep this for potential future use.
@@ -86,14 +107,41 @@ export function ChessBoard({
   }
 
   /**
-   * Build custom square styles for last-move highlight.
+   * Show legal move indicators when a piece is picked up.
+   */
+  function handleDragStart({ piece, square }: PieceHandlerArgs) {
+    if (!getLegalMoves) return;
+    const pieceColor = piece.pieceType[0] === 'w' ? 'white' : 'black';
+    if (pieceColor !== boardOrientation) return;
+    setSelectedSquare(square);
+    setLegalTargets(getLegalMoves(square));
+  }
+
+  function handleDragEnd() {
+    setSelectedSquare(null);
+    setLegalTargets([]);
+  }
+
+  /**
+   * Build custom square styles: last-move highlight + legal move indicators.
    */
   function getSquareStyles(): Record<string, React.CSSProperties> {
     const styles: Record<string, React.CSSProperties> = {};
 
+    // Last move highlight
     if (lastMove) {
       styles[lastMove.from] = SELECTED_SQUARE_STYLE;
       styles[lastMove.to] = LEGAL_MOVE_STYLE;
+    }
+
+    // Selected piece highlight
+    if (selectedSquare) {
+      styles[selectedSquare] = SELECTED_SQUARE_STYLE;
+    }
+
+    // Legal move indicators (dots for empty, rings for captures)
+    for (const move of legalTargets) {
+      styles[move.to] = move.isCapture ? LEGAL_CAPTURE_STYLE : LEGAL_DOT_STYLE;
     }
 
     return styles;
@@ -126,6 +174,8 @@ export function ChessBoard({
           animationDurationInMs: 150,
           allowDragging: !disabled,
           canDragPiece,
+          onPieceDragStart: handleDragStart,
+          onPieceDragEnd: handleDragEnd,
           onPieceDrop: handlePieceDrop,
           lightSquareStyle: { backgroundColor: LIGHT_SQUARE_HEX },
           darkSquareStyle: { backgroundColor: DARK_SQUARE_HEX },
