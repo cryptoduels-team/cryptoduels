@@ -9,6 +9,7 @@ import { spring } from '@/shared/lib/motion';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { SearchButton } from '@/lobby/ui/SearchButton';
+// @security Mock modules have assertMockMode() at module scope — throw in production.
 import { MOCK_TIERS, MOCK_STATS } from '@/lobby/data/mock-lobby';
 import type { MockTier } from '@/lobby/data/mock-lobby';
 
@@ -61,12 +62,12 @@ function LobbyContentInner() {
       <div className="flex w-full max-w-[560px] flex-col items-center gap-8">
         {/* Header */}
         <div className="flex flex-col items-center gap-3 text-center">
-          <EyebrowBadge>DUELOS INSTANTANEOS</EyebrowBadge>
+          <EyebrowBadge>DUELOS INSTANTÁNEOS</EyebrowBadge>
           <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
-            Juegos rapidos
+            Juegos rápidos
           </h1>
           <p className="max-w-[440px] font-display text-[16px] font-normal text-text-secondary">
-            Duelos 1v1 al azar. Al emparejarte, el juego se asigna automaticamente.
+            Duelos 1v1 al azar. Al emparejarte, el juego se asigna automáticamente.
           </p>
         </div>
 
@@ -87,7 +88,7 @@ function LobbyContentInner() {
                 transition={{ ...spring.snappy, delay: i * 0.08 }}
                 className={cn(
                   'flex items-center gap-2 rounded-full px-4 py-2',
-                  'border border-[var(--border)] bg-background-surface',
+                  'border border-border bg-background-surface',
                 )}
               >
                 <GameIcon size={18} weight="light" className="text-accent" aria-hidden="true" />
