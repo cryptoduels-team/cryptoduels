@@ -11,6 +11,7 @@ import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import type { GameType } from '@cryptoduels/shared/src/types/duel';
 // @security All mock modules below have assertMockMode() at module scope —
 // they throw in production builds regardless of env var misconfiguration.
@@ -27,8 +28,7 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type Phase = 'searching' | 'found';
 
-/** Instant game type IDs matching GameType enum values */
-const INSTANT_GAME_IDS = [0, 1, 2] as const;
+// INSTANT_GAME_TYPES imported from shared — single source of truth
 
 /** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/matchmaking/page.tsx`. */
 export function MatchmakingContent() {
@@ -45,14 +45,14 @@ export function MatchmakingContent() {
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
-  const [assignedGameId, setAssignedGameId] = useState<number | null>(null);
+  const [assignedGameId, setAssignedGameId] = useState<GameType | null>(null);
 
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Derived from assignedGameId once known
   const assignedGameName =
-    assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
+    assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon =
     assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
@@ -78,7 +78,7 @@ export function MatchmakingContent() {
       // Mock: server assigns random game from instant pool
       const buf = new Uint8Array(1);
       crypto.getRandomValues(buf);
-      const randomGame = INSTANT_GAME_IDS[buf[0]! % INSTANT_GAME_IDS.length]!;
+      const randomGame = INSTANT_GAME_TYPES[buf[0]! % INSTANT_GAME_TYPES.length]!;
       setAssignedGameId(randomGame);
 
       setPhase('found');
