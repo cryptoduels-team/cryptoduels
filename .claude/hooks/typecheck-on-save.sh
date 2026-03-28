@@ -38,4 +38,11 @@ if command -v npx &>/dev/null && [ -f "biome.json" ]; then
   fi
 fi
 
+# Dead import detection
+UNUSED=$(pnpm exec biome lint --only=lint/correctness/noUnusedImports "$FILE" 2>&1 | head -5)
+if [ -n "$UNUSED" ] && echo "$UNUSED" | grep -q "noUnusedImports"; then
+  UNUSED_ESCAPED=$(echo "$UNUSED" | sed 's/"/\\"/g' | tr '\n' ' ')
+  echo "{\"systemMessage\":\"Unused imports in $(basename "$FILE"): ${UNUSED_ESCAPED}\"}"
+fi
+
 exit 0
