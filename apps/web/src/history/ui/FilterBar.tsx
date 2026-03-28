@@ -24,7 +24,7 @@ interface FilterBarProps {
 
 export function FilterBar({ activeFilter, onFilterChange }: FilterBarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar duelos">
+    <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-orientation="horizontal" aria-label="Filtrar duelos">
       {FILTER_OPTIONS.map((option) => {
         const isActive = activeFilter === option.id;
         return (
@@ -34,7 +34,7 @@ export function FilterBar({ activeFilter, onFilterChange }: FilterBarProps) {
             onClick={() => onFilterChange(option.id)}
             aria-pressed={isActive}
             className={cn(
-              'rounded-full px-4 py-[7px]',
+              'press-feedback rounded-full px-4 py-[7px]',
               'font-body text-[13px] transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               isActive
