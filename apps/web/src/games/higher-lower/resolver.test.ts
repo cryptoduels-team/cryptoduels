@@ -8,36 +8,28 @@ const players: [string, string] = [PLAYER_A, PLAYER_B];
 /**
  * Helper: construct a seed that produces specific Higher/Lower values.
  *
- * p1Value = (seed % 100) + 1
- * p2Value = ((seed >> 8) % 100) + 1
- * tiebreaker = (seed >> 16) % 2  →  0 = p1 wins, 1 = p2 wins
+ * p1Value = (seed % 100) + 1                → uses full seed mod 100
+ * p2Value = ((seed >> 128) % 100) + 1       → high 128 bits mod 100
+ * tiebreaker = (seed >> 16) % 2             → bit 16
  *
- * Since 256 mod 100 = 56, the p2 byte bleeds into the p1 modulo.
- * We compensate by adjusting the low byte so the full seed % 100 is correct.
+ * Higher bits bleed into lower modulos, so we solve top-down:
+ * 1. Place p2 byte at bits 128+
+ * 2. Add tie bit at bit 16
+ * 3. Compensate low byte so full seed % 100 hits p1 target
  */
 function makeSeed(p1Value: number, p2Value: number, tieP1Wins = true): bigint {
-  // We need:
-  //   seed % 100 = p1Value - 1
-  //   (seed >> 8) % 100 = p2Value - 1
-  //   (seed >> 16) % 2 = tieP1Wins ? 0 : 1
-  //
-  // Bit layout: [tieBit @ 16] [p2Adj @ 8..15] [p1Adj @ 0..7]
-  // Upper bits bleed into lower modulos (256 % 100 = 56), so we solve top-down.
-  const tieBit = tieP1Wins ? 0n : 1n;
-  const tieVal = tieBit << 16n; // value at bit 16
+  // Step 1: p2 in high half — (seed >> 128) % 100 = p2Value - 1
+  const p2Part = BigInt(p2Value - 1) << 128n;
 
-  // (seed >> 8) = (tieVal >> 8) + p2Byte = tieBit * 256 + p2Byte
-  // We need (tieBit * 256 + p2Byte) % 100 = p2Value - 1
-  const p2Target = BigInt(p2Value - 1);
-  const tieBleedIntoP2 = (tieBit * 256n) % 100n; // 0 or 56
-  const p2Byte = ((p2Target - tieBleedIntoP2) % 100n + 100n) % 100n;
+  // Step 2: tie bit at position 16
+  const tiePart = tieP1Wins ? 0n : (1n << 16n);
 
-  const highPart = tieVal + (p2Byte << 8n);
+  const highPart = p2Part + tiePart;
 
-  // seed = highPart + lowByte. seed % 100 must equal p1Value - 1.
+  // Step 3: highPart bleeds into seed % 100, so compensate with low byte
   const p1Target = BigInt(p1Value - 1);
-  const bleedIntoP1 = highPart % 100n;
-  const lowByte = ((p1Target - bleedIntoP1) % 100n + 100n) % 100n;
+  const bleed = highPart % 100n;
+  const lowByte = ((p1Target - bleed) % 100n + 100n) % 100n;
 
   return highPart + lowByte;
 }

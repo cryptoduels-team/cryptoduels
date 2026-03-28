@@ -9,18 +9,11 @@ import type { GameAnimationProps } from '@/games/types';
 
 /**
  * Higher/Lower duel animation — Framer Motion throughout (no CSS 3D needed).
- *
  * Each player draws a number 1-100. Higher number wins.
  * Tie flow includes a dramatic re-roll sequence.
  *
- * Flow WITHOUT tie:
- *   suspense(2s) -> reveal-player(1.5s) -> reveal-opponent(1.5s) -> comparison(0.5s) -> feedback(0.8s)
- *   Total: ~6.3s
- *
- * Flow WITH tie:
- *   suspense(2s) -> reveal-player(1.5s) -> reveal-opponent(1s) -> tied-reveal(1s) -> tie-text(0.5s)
- *   -> reroll-scramble(1.5s) -> reroll-reveal(1s) -> comparison(0.5s) -> feedback(0.8s)
- *   Total: ~9.8s
+ * Normal: suspense(2s) → reveal-player(1.5s) → reveal-opponent(1.5s) → comparison(0.5s) → feedback(0.8s) ≈ 6.3s
+ * Tie:    + tied-reveal(1s) → tie-text(0.5s) → reroll-scramble(1.5s) → reroll-reveal(1s) ≈ 9.8s
  */
 
 type HLPhase =
@@ -34,12 +27,86 @@ type HLPhase =
   | 'comparison'
   | 'feedback';
 
+const slideIn = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 } } as const;
+const scaleIn = { initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, y: -8 } } as const;
+const displayStyle = (color: string) => ({ fontFamily: 'var(--font-display)', color }) as const;
+
+function StatusText({ phase, myDisplay, opponentDisplay, isPlayerWinner, tiedValue }: {
+  phase: HLPhase; myDisplay: number; opponentDisplay: number; isPlayerWinner: boolean; tiedValue: number;
+}) {
+  return (
+    <div className="h-16 flex items-center justify-center">
+      <AnimatePresence mode="wait">
+        {phase === 'suspense' && (
+          <motion.p key="suspense" {...slideIn} transition={{ duration: 0.25 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+            Resolviendo en cadena...
+          </motion.p>
+        )}
+        {phase === 'reveal-player' && (
+          <motion.p key="reveal-player" {...slideIn} transition={{ duration: 0.2 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+            Tu número...
+          </motion.p>
+        )}
+        {phase === 'reveal-opponent' && (
+          <motion.p key="reveal-opponent" {...slideIn} transition={{ duration: 0.2 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+            Número del oponente...
+          </motion.p>
+        )}
+        {phase === 'tied-reveal' && (
+          <motion.div key="tied-reveal" {...scaleIn} transition={spring.playful} className="flex flex-col items-center gap-1">
+            <span className="text-3xl font-bold tracking-wider" style={displayStyle('var(--text-primary)')}>
+              {tiedValue} vs {tiedValue}
+            </span>
+          </motion.div>
+        )}
+        {phase === 'tie-text' && (
+          <motion.p key="tie-text" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, y: -8 }}
+            transition={spring.bouncy} className="text-sm font-bold" style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}>
+            ¡Empate! Sacando de nuevo...
+          </motion.p>
+        )}
+        {phase === 'reroll-scramble' && (
+          <motion.p key="reroll-scramble" {...slideIn} transition={{ duration: 0.2 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+            Desempate...
+          </motion.p>
+        )}
+        {(phase === 'reroll-reveal' || phase === 'comparison') && (
+          <motion.div key="reveal-final" {...scaleIn} transition={spring.playful} className="flex flex-col items-center gap-1">
+            <span className="text-3xl font-bold tracking-wider" style={displayStyle('var(--accent)')}>
+              {myDisplay} vs {opponentDisplay}
+            </span>
+          </motion.div>
+        )}
+        {phase === 'feedback' && (
+          <motion.div key="feedback" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }} className="flex flex-col items-center gap-1">
+            <span className="text-3xl font-bold tracking-wider"
+              style={{ ...displayStyle('var(--accent)'), textShadow: '0 0 24px var(--accent-border-translucent)' }}>
+              {myDisplay} vs {opponentDisplay}
+            </span>
+            <motion.span initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1, duration: 0.25 }} className="text-xs tracking-widest uppercase" style={{ color: 'var(--text-muted)' }}>
+              {isPlayerWinner ? '¡Has ganado el duelo!' : 'Has perdido el duelo'}
+            </motion.span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function HigherLowerAnimation({ result, playerAddress, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<HLPhase>('suspense');
 
   // Parse display values (resolver guarantees "1"-"100" strings)
   const rawWinner = Number(result.winnerDisplay);
   const rawLoser = Number(result.loserDisplay);
+  if (rawWinner < 1 || rawWinner > 100 || !Number.isFinite(rawWinner)) {
+    console.error(JSON.stringify({ action: 'HigherLowerAnimation', error: 'invalid_winner_display', raw: result.winnerDisplay }));
+  }
+  if (rawLoser < 1 || rawLoser > 100 || !Number.isFinite(rawLoser)) {
+    console.error(JSON.stringify({ action: 'HigherLowerAnimation', error: 'invalid_loser_display', raw: result.loserDisplay }));
+  }
   const winnerValue = rawWinner >= 1 && rawWinner <= 100 ? rawWinner : 50;
   const loserValue = rawLoser >= 1 && rawLoser <= 100 ? rawLoser : 25;
 
@@ -50,10 +117,10 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
   const isTie = result.isTie;
 
   // Tied value (both players got the same number in the initial draw)
-  const tiedValue = isTie ? winnerValue : 50;
+  const tiedValue = winnerValue; // Safe in both paths — only used in tie phases
 
-  // Re-roll values: winner shows 99, loser shows 1 for maximum visual drama.
-  // Cosmetic only — the actual result comes from the VRF seed.
+  // Visual-only: the real tiebreaker is a 50/50 from seed bits, not a number comparison.
+  // These values create drama but have no bearing on the actual result.
   const REROLL_WINNER = 99;
   const REROLL_LOSER = 1;
 
@@ -257,154 +324,13 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
       </div>
 
       {/* Status text */}
-      <div className="h-16 flex items-center justify-center">
-        <AnimatePresence mode="wait">
-          {phase === 'suspense' && (
-            <motion.p
-              key="suspense"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
-              className="text-sm"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              Resolviendo en cadena...
-            </motion.p>
-          )}
-
-          {phase === 'reveal-player' && (
-            <motion.p
-              key="reveal-player"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="text-sm"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              Tu número...
-            </motion.p>
-          )}
-
-          {phase === 'reveal-opponent' && (
-            <motion.p
-              key="reveal-opponent"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="text-sm"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              Número del oponente...
-            </motion.p>
-          )}
-
-          {phase === 'tied-reveal' && (
-            <motion.div
-              key="tied-reveal"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={spring.playful}
-              className="flex flex-col items-center gap-1"
-            >
-              <span
-                className="text-3xl font-bold tracking-wider"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {tiedValue} vs {tiedValue}
-              </span>
-            </motion.div>
-          )}
-
-          {phase === 'tie-text' && (
-            <motion.p
-              key="tie-text"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={spring.bouncy}
-              className="text-sm font-bold"
-              style={{
-                color: 'var(--warning)',
-                fontFamily: 'var(--font-display)',
-              }}
-            >
-              ¡Empate! Sacando de nuevo...
-            </motion.p>
-          )}
-
-          {phase === 'reroll-scramble' && (
-            <motion.p
-              key="reroll-scramble"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="text-sm"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              Desempate...
-            </motion.p>
-          )}
-
-          {(phase === 'reroll-reveal' || phase === 'comparison') && (
-            <motion.div
-              key="reveal-final"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={spring.playful}
-              className="flex flex-col items-center gap-1"
-            >
-              <span
-                className="text-3xl font-bold tracking-wider"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  color: 'var(--accent)',
-                }}
-              >
-                {displayMyFinal} vs {displayOpponentFinal}
-              </span>
-            </motion.div>
-          )}
-
-          {phase === 'feedback' && (
-            <motion.div
-              key="feedback"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="flex flex-col items-center gap-1"
-            >
-              <span
-                className="text-3xl font-bold tracking-wider"
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  color: 'var(--accent)',
-                  textShadow: '0 0 24px var(--accent-border-translucent)',
-                }}
-              >
-                {displayMyFinal} vs {displayOpponentFinal}
-              </span>
-              <motion.span
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1, duration: 0.25 }}
-                className="text-xs tracking-widest uppercase"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                gana el duelo
-              </motion.span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <StatusText
+        phase={phase}
+        myDisplay={displayMyFinal}
+        opponentDisplay={displayOpponentFinal}
+        isPlayerWinner={isPlayerWinner}
+        tiedValue={tiedValue}
+      />
     </div>
   );
 }
