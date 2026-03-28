@@ -27,7 +27,7 @@ export function ResultState({
   const opponentCardVariant = isWin ? 'loser' : 'winner';
 
   return (
-    <div className="contain-strict flex w-full flex-col items-center gap-8">
+    <div className="flex w-full flex-col items-center gap-8">
       {/* Heading */}
       <motion.h1
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
