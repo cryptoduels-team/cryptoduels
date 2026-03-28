@@ -1,3 +1,5 @@
+import { cryptoRandomSignedFloat } from '@/shared/lib/random';
+
 /** Pong physics engine — pure functions, no side effects.
  *
  * All dimensions are in game units (not pixels). The Canvas renderer
@@ -120,9 +122,7 @@ export function checkScore(ball: BallState): 'p1' | 'p2' | null {
 
 export function resetBall(serveTowards: 'left' | 'right'): BallState {
   const dir = serveTowards === 'left' ? -1 : 1;
-  const buf = new Uint8Array(1);
-  crypto.getRandomValues(buf);
-  const angleVar = ((buf[0]! / 255) - 0.5) * 0.6;
+  const angleVar = cryptoRandomSignedFloat() * 0.6;
 
   return {
     x: FIELD_WIDTH / 2,

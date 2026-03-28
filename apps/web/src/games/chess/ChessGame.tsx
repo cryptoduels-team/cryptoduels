@@ -21,7 +21,8 @@ interface ChessGameProps {
   duelId: string;
   playerAddress: string;
   opponentAddress: string;
-  playerColor: 'white' | 'black';
+  /** 'first' = white (moves first), 'second' = black */
+  playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
 }
 
@@ -94,9 +95,12 @@ export function ChessGame({
   duelId: _duelId,
   playerAddress,
   opponentAddress,
-  playerColor,
+  playerSide,
   onGameOver,
 }: ChessGameProps) {
+  // Derive chess-specific color from generic side assignment
+  const playerColor: 'white' | 'black' = playerSide === 'first' ? 'white' : 'black';
+
   // Core game state
   const gameRef = useRef(new Chess());
   const [fen, setFen] = useState(gameRef.current.fen());

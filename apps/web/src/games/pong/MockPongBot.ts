@@ -1,4 +1,5 @@
 import { assertMockMode } from '@/shared/lib/env';
+import { cryptoRandomSignedFloat } from '@/shared/lib/random';
 import { clampPaddleY, MAX_PADDLE_SPEED } from '@/games/pong/PongPhysics';
 
 assertMockMode('MockPongBot');
@@ -11,9 +12,7 @@ const BOT_IMPRECISION_PX = 30;
  * @security MOCK ONLY: Production uses real opponent inputs via WebSocket.
  */
 export function getBotTargetY(ballY: number, currentY: number, dtMs: number): number {
-  const buf = new Uint8Array(1);
-  crypto.getRandomValues(buf);
-  const offset = ((buf[0]! / 255) - 0.5) * BOT_IMPRECISION_PX * 2;
+  const offset = cryptoRandomSignedFloat() * BOT_IMPRECISION_PX * 2;
   const target = ballY + offset;
 
   const maxDelta = MAX_PADDLE_SPEED * 0.8 * (dtMs / 1000);

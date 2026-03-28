@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
+import { cryptoRandomByte } from '@/shared/lib/random';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { getTierById } from '@/matchmaking/data/mock-matchmaking';
@@ -56,11 +57,9 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [duelResult, setDuelResult] = useState<DuelResult | null>(null);
 
-  // Mock color assignment — crypto-secure random
-  const [playerColor] = useState<'white' | 'black'>(() => {
-    const buf = new Uint8Array(1);
-    crypto.getRandomValues(buf);
-    return buf[0]! % 2 === 0 ? 'white' : 'black';
+  // Mock side assignment — crypto-secure random
+  const [playerSide] = useState<'first' | 'second'>(() => {
+    return cryptoRandomByte() % 2 === 0 ? 'first' : 'second';
   });
 
   useWakeLock(phase !== 'result');
@@ -162,7 +161,7 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
                   duelId={`mock-${gameId}-${tierId}`}
                   playerAddress={playerAddress}
                   opponentAddress={MOCK_OPPONENT_ADDRESS}
-                  playerColor={playerColor}
+                  playerSide={playerSide}
                   onGameOver={handleGameOver}
                 />
               </ErrorBoundary>

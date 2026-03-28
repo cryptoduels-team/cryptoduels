@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
+import { cryptoRandomByte } from '@/shared/lib/random';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
@@ -72,9 +73,7 @@ export function DuelContent() {
   // @security MOCK ONLY: In production, the SERVER decides who chooses via
   // duel:choice_required message. Client-side randomness is for mock mode only.
   const [isChooser] = useState(() => {
-    const buf = new Uint8Array(1);
-    crypto.getRandomValues(buf);
-    return buf[0]! % 2 === 0;
+    return cryptoRandomByte() % 2 === 0;
   });
 
   useWakeLock(phase !== 'result'); // Keep screen awake during choosing/resolving/animating
@@ -160,9 +159,7 @@ export function DuelContent() {
     if (gameId === 0) {
       if (!isChooser) {
         // Non-chooser: simulate opponent making a choice after a brief delay
-        const buf = new Uint8Array(1);
-        crypto.getRandomValues(buf);
-        const opponentChoice: CoinSide = buf[0]! % 2 === 0 ? 'CARA' : 'CRUZ';
+        const opponentChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
         setPlayerChoice(opponentChoice === 'CARA' ? 'CRUZ' : 'CARA');
         const choices = {
           [MOCK_OPPONENT_ADDRESS]: opponentChoice,
@@ -195,9 +192,7 @@ export function DuelContent() {
 
   function handleChoiceTimeout() {
     // Server would assign randomly — for mock, use crypto RNG
-    const buf = new Uint8Array(1);
-    crypto.getRandomValues(buf);
-    const randomChoice: CoinSide = buf[0]! % 2 === 0 ? 'CARA' : 'CRUZ';
+    const randomChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
     setPlayerChoice(randomChoice);
     setPhase('resolving');
 

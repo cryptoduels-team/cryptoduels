@@ -4,22 +4,17 @@ import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Chessboard } from 'react-chessboard';
 import type { PieceHandlerArgs, PieceDropHandlerArgs } from 'react-chessboard';
+import { getCanvasTokens, type CanvasTokens } from '@/games/shared/canvas-tokens';
 
 /* ---------------------------------------------------------------------------
  * CryptoDuels dark theme for react-chessboard v5.
  *
- * react-chessboard requires hex values — it does not resolve CSS custom
- * properties. These hex values correspond to our design tokens:
- *
- *   --surface-elevated  →  #1e1e24  (light squares)
- *   --background-subtle →  #131316  (dark squares)
- *   --accent            →  #a78bfa  (selected square highlight)
+ * react-chessboard requires inline style values — it does not resolve CSS
+ * custom properties. Square colors are read from design tokens at mount time
+ * via getCanvasTokens(). Accent overlays still use rgba() with hardcoded RGB
+ * channels because extracting channels from a computed color string requires
+ * parsing that is not worth the complexity.
  * --------------------------------------------------------------------------- */
-
-/** Light square — maps to var(--surface-elevated) */
-const LIGHT_SQUARE_HEX = '#1e1e24';
-/** Dark square — maps to var(--background-subtle) */
-const DARK_SQUARE_HEX = '#131316';
 /** Selected/move-from square highlight — maps to var(--accent) at 25% opacity */
 const SELECTED_SQUARE_STYLE = { backgroundColor: 'rgba(167, 139, 250, 0.25)' };
 /** Legal move target highlight — maps to var(--accent) at 12% opacity */
@@ -77,6 +72,13 @@ export function ChessBoard({
   const [containerWidth, setContainerWidth] = useState(400);
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [legalTargets, setLegalTargets] = useState<LegalMove[]>([]);
+
+  // Read design tokens once on mount — react-chessboard needs inline hex/rgb values.
+  const tokensRef = useRef<CanvasTokens | null>(null);
+  if (tokensRef.current === null && typeof document !== 'undefined') {
+    tokensRef.current = getCanvasTokens();
+  }
+  const tokens = tokensRef.current;
 
   // Track container width for any external consumers; the board itself
   // fills its container via CSS, but we keep this for potential future use.
@@ -212,8 +214,8 @@ export function ChessBoard({
           onPieceDrag: handlePieceDrag,
           onSquareClick: handleSquareClick,
           onPieceDrop: handlePieceDrop,
-          lightSquareStyle: { backgroundColor: LIGHT_SQUARE_HEX },
-          darkSquareStyle: { backgroundColor: DARK_SQUARE_HEX },
+          lightSquareStyle: { backgroundColor: tokens?.surfaceElevated ?? '#1e1e24' },
+          darkSquareStyle: { backgroundColor: tokens?.backgroundSubtle ?? '#131316' },
           squareStyles: getSquareStyles(),
           boardStyle: {
             borderRadius: '8px',
