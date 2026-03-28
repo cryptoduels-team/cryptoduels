@@ -153,6 +153,16 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Override LLM truncation for exhaustive output | `output-skill` | cuando necesites output completo sin truncar, código exhaustivo, o generación sin placeholders |
 | Setting up a subgraph for Ronin contracts | `subgraph-indexing` | cuando se implementa indexación de eventos o leaderboards |
 | Setting up or modifying turbo.json | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
+| Generate sprint journal entry after significant work | `sprint-journal` | después de merge PR, enterprise review, o completar feature significativo |
+| SDD: Initialize project context | `sdd-init` | cuando el usuario diga "sdd init", "iniciar sdd", "openspec init" |
+| SDD: Explore and investigate ideas | `sdd-explore` | cuando el orquestador lance exploración de un tema o feature |
+| SDD: Create change proposal | `sdd-propose` | cuando el orquestador lance creación de proposal para un change |
+| SDD: Write specifications (delta specs) | `sdd-spec` | cuando el orquestador lance escritura de specs para un change |
+| SDD: Create technical design document | `sdd-design` | cuando el orquestador lance diseño técnico para un change |
+| SDD: Break down change into task checklist | `sdd-tasks` | cuando el orquestador lance task breakdown para un change |
+| SDD: Implement tasks from change | `sdd-apply` | cuando el orquestador lance implementación de tareas |
+| SDD: Verify implementation matches specs | `sdd-verify` | cuando el orquestador lance verificación de un change |
+| SDD: Archive completed change | `sdd-archive` | cuando el orquestador lance archivado de un change completado |
 
 ### Contratos (scope: contracts, vault, resolver)
 
@@ -191,6 +201,7 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | Implementing fault tolerance, graceful shutdown, connection draining | `resilience-patterns` | cuando se implementa tolerancia a fallos, graceful shutdown, inicialización del worker, o drenado de conexiones |
 | Writing or debugging worker tests with Vitest | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
 | Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
+| Chess cheating detection and prevention | `chess-anti-cheat` | chess, anti-cheat, cheating, engine detection, Stockfish, timing analysis, fair play |
 
 ### Frontend (scope: frontend, lobby, games, wallet)
 
