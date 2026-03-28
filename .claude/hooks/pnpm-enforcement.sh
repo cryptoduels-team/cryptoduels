@@ -3,7 +3,7 @@
 # Event: PreToolUse(Bash) | if: Bash(npm *) or Bash(yarn *)
 
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | grep -oP '"command"\s*:\s*"([^"]+)"' | head -1 | sed 's/.*"command"\s*:\s*"//;s/"$//')
+COMMAND=$(echo "$INPUT" | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
 
 case "$COMMAND" in
   npm\ install*|npm\ add*|npm\ ci*|npm\ update*|npm\ remove*)

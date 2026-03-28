@@ -75,7 +75,7 @@ fi
 # Branch name validation on push
 if echo "$CMD" | grep -q "git push"; then
   BRANCH=$(git branch --show-current 2>/dev/null)
-  if [ -n "$BRANCH" ] && ! echo "$BRANCH" | grep -qP '^(feature|fix|refactor|chore|docs|review|release)/'; then
+  if [ -n "$BRANCH" ] && ! echo "$BRANCH" | grep -qE '^(feature|fix|refactor|chore|docs|review|release)/'; then
     echo '{"decision":"block","reason":"BLOCKED: Branch '"'"''"$BRANCH"''"'"' does not follow naming convention (feature/|fix/|refactor/|chore/|docs/|review/|release/)"}'
     exit 0
   fi
