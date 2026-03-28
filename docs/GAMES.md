@@ -10,6 +10,23 @@ Los tres juegos del MVP son de resultado inmediato. El VRF genera un `uint256` a
 
 ---
 
+## Modelo de juegos unificados
+
+Los tres juegos instantaneos (Cara o cruz, Dados, Mayor/menor) comparten una **unica cola de
+emparejamiento**. El jugador elige un tier (cuota de entrada) y se une a la cola. Al emparejarse,
+el servidor asigna aleatoriamente uno de los tres juegos. El jugador no elige el juego.
+
+**Por que**: Los tres juegos son azar puro (50/50). La eleccion del jugador no anade valor
+estrategico. Una cola unica maximiza la velocidad de emparejamiento y anade un elemento de
+sorpresa.
+
+**Flujo**: Lobby → elige tier → cola unica → match → juego aleatorio → VRF resuelve → ganador
+
+**Juegos futuros de habilidad** (Ajedrez, Pong) tendran colas separadas porque la eleccion
+del juego SI importa — cada uno requiere habilidades diferentes.
+
+---
+
 ### 1. Cara o Cruz (Coin Flip)
 
 | Aspecto | Detalle |

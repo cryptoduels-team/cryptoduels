@@ -195,6 +195,7 @@ cryptoduels/
 | Decisión | Elección | Razón |
 |----------|----------|-------|
 | Matchmaking | Off-chain (backend) | Evita gas por cada join/leave de cola |
+| Cola de juegos instantaneos | Cola unica por tier (sin gameType) | Los 3 juegos son 50/50 — cola unica maximiza velocidad de emparejamiento. El servidor asigna el juego aleatoriamente tras el match. |
 | Fondos | On-chain (contrato) | Seguridad, transparencia, sin custodia |
 | Aleatoriedad | VRF nativo Ronin | Verificable, barato (~$0.08), nativo del ecosistema |
 | Resolución | On-chain (GameResolver) | Determinista, auditable, trustless |

@@ -232,7 +232,7 @@ El fee se cobra en USDC. Las wallets de destino se configuran en el contrato. La
 ### Worker de Matchmaking (Node.js)
 - **Hosting**: Railway o Fly.io (~$5/mes) — necesita persistencia de conexión WebSocket
 - **Responsabilidades**:
-  - Colas de matchmaking en memoria: `Map<"gameType-tier", Queue<PlayerEntry>>`
+  - Colas de matchmaking en memoria: `Map<"tier", Queue<PlayerEntry>>`
   - WebSocket server para comunicación en tiempo real con frontends
   - Operator wallet: firma y envía `createDuel()` al contrato
   - Escucha eventos `DuelResolved` del contrato y notifica jugadores
@@ -247,6 +247,8 @@ El fee se cobra en USDC. Las wallets de destino se configuran en el contrato. La
 - **Método**: SIWE (Sign-In With Ethereum) — estándar EIP-4361
 - **Incluye**: domain, nonce, expiry → protección contra replay attacks
 - **Flujo**: Frontend genera mensaje SIWE → usuario firma con Ronin Wallet → backend verifica firma
+
+**Instant games queue**: Coin Flip, Dice y Higher/Lower comparten una unica cola de matchmaking por tier. El servidor asigna el juego aleatoriamente (con distribucion uniforme) tras el emparejamiento. El mensaje `queue:join` omite `gameType` para juegos instantaneos — el servidor lo selecciona. El mensaje `match:found` siempre incluye el `gameType` asignado.
 
 ### Validaciones del Backend
 Antes de agregar un jugador a la cola:
