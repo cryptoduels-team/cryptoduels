@@ -7,7 +7,7 @@ import { spring } from '@/shared/lib/motion';
 import type { GameResult } from '@/games/types';
 import {
   FIELD_WIDTH, FIELD_HEIGHT, PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_MARGIN,
-  BALL_SIZE, POINTS_TO_WIN, SERVE_PAUSE_MS,
+  BALL_SIZE, POINTS_TO_WIN, SERVE_PAUSE_MS, SUDDEN_DEATH_MAX_MS,
   createInitialState, clampPaddleY, updateBall,
   checkPaddleCollision, checkScore, resetBall,
 } from '@/games/pong/PongPhysics';
@@ -103,6 +103,13 @@ function drawFrame(
   ctx.font = `${16 * sx}px monospace`;
   ctx.fillText(`${secs}s`, canvas.width / 2, 25 * sy);
 
+  // Sudden death indicator
+  if (secs === 0) {
+    ctx.fillStyle = DANGER_COLOR;
+    ctx.font = `bold ${12 * sx}px sans-serif`;
+    ctx.fillText('MUERTE SÚBITA', canvas.width / 2, 42 * sy);
+  }
+
   // Serve indicator
   if (serving) {
     ctx.fillStyle = TIMER_COLOR;
@@ -123,6 +130,14 @@ export function PongGame({
   const gameOverRef = useRef(false);
   const resultSentRef = useRef(false);
   const forfeitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Stable refs for props used inside closures (endGame, game loop)
+  const playerColorRef = useRef(playerColor);
+  const playerAddressRef = useRef(playerAddress);
+  const opponentAddressRef = useRef(opponentAddress);
+  playerColorRef.current = playerColor;
+  playerAddressRef.current = playerAddress;
+  opponentAddressRef.current = opponentAddress;
 
   const [gameOver, setGameOver] = useState(false);
   const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
@@ -152,8 +167,11 @@ export function PongGame({
     setGameOver(true);
 
     const s = stateRef.current;
-    const p1Addr = playerColor === 'white' ? playerAddress : opponentAddress;
-    const p2Addr = playerColor === 'white' ? opponentAddress : playerAddress;
+    const color = playerColorRef.current;
+    const pAddr = playerAddressRef.current;
+    const oAddr = opponentAddressRef.current;
+    const p1Addr = color === 'white' ? pAddr : oAddr;
+    const p2Addr = color === 'white' ? oAddr : pAddr;
     const winnerAddr = winner === 'p1' ? p1Addr : p2Addr;
     const loserAddr = winner === 'p1' ? p2Addr : p1Addr;
     const wScore = winner === 'p1' ? s.score.p1 : s.score.p2;
@@ -248,6 +266,15 @@ export function PongGame({
             return;
           }
           // If tied at timeout → sudden death (game continues)
+          if (s.timeRemainingMs <= -SUDDEN_DEATH_MAX_MS) {
+            // Sudden death cap: random winner if still tied after 30s
+            const buf = new Uint8Array(1);
+            crypto.getRandomValues(buf);
+            const winner = buf[0]! < 128 ? 'p1' : 'p2';
+            endGame(winner);
+            drawFrame(ctx, canvas, s, s.serving);
+            return;
+          }
         }
 
         drawFrame(ctx, canvas, s, s.serving);

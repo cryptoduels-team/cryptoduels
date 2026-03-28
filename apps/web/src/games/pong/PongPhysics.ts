@@ -21,6 +21,7 @@ export const MAX_PADDLE_SPEED = 600; // game units per second
 export const POINTS_TO_WIN = 5;
 export const GAME_DURATION_MS = 60_000;
 export const SERVE_PAUSE_MS = 800;
+export const SUDDEN_DEATH_MAX_MS = 30_000;
 
 /* ----------------------------- Types ------------------------------------- */
 
