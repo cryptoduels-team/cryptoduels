@@ -23,7 +23,8 @@ export type ClientMessage =
   | {
       readonly type: 'queue:join';
       /** tier must be a valid tier ID (1–6) */
-      readonly payload: { readonly gameType: GameType; readonly tier: number };
+      // gameType omitted = instant games pool (server assigns randomly)
+      readonly payload: { readonly tier: number; readonly gameType?: GameType };
     }
   | { readonly type: 'queue:leave' }
   // @security RATE LIMIT: Server MUST rate-limit duel:choose to 1 per duelId per player.
@@ -57,7 +58,7 @@ export type ServerMessage =
       readonly type: 'queue:joined';
       readonly correlationId: string;
       readonly payload: {
-        readonly gameType: GameType;
+        readonly gameType?: GameType;
         readonly tier: number;
         readonly position: number;
       };

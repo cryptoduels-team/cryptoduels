@@ -1,9 +1,10 @@
 import type { Icon } from '@phosphor-icons/react';
+import { Shuffle } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 
 interface ContextPillProps {
-  gameName: string;
-  GameIcon: Icon;
+  gameName?: string;
+  GameIcon?: Icon;
   entryAmount: string;
   tierLabel: string;
   className?: string;
@@ -16,6 +17,9 @@ export function ContextPill({
   tierLabel,
   className,
 }: ContextPillProps) {
+  const displayName = gameName ?? 'Juego aleatorio';
+  const DisplayIcon = GameIcon ?? Shuffle;
+
   return (
     <div
       className={cn(
@@ -23,13 +27,13 @@ export function ContextPill({
         'border border-[var(--border)] bg-background-surface',
         className,
       )}
-      aria-label={`Contexto del duelo: ${gameName}, entrada ${entryAmount} USDC, ${tierLabel}`}
+      aria-label={`Contexto del duelo: ${displayName}, entrada ${entryAmount} USDC, ${tierLabel}`}
     >
       {/* Game section */}
       <div className="flex items-center gap-2">
-        <GameIcon size={18} weight="light" className="text-accent" aria-hidden="true" />
+        <DisplayIcon size={18} weight="light" className="text-accent" aria-hidden="true" />
         <span className="font-display text-[14px] font-semibold text-text-secondary">
-          {gameName}
+          {displayName}
         </span>
       </div>
 

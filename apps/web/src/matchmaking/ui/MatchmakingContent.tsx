@@ -4,19 +4,20 @@ import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
-import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import { validateTierId } from '@/shared/lib/validate-params';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import type { GameType } from '@cryptoduels/shared/src/types/duel';
 // @security All mock modules below have assertMockMode() at module scope —
 // they throw in production builds regardless of env var misconfiguration.
 import {
   SEARCH_DURATION_MS,
   COUNTDOWN_SECONDS,
   MOCK_OPPONENT_ADDRESS,
-  getGameById,
   getTierById,
 } from '@/matchmaking/data/mock-matchmaking';
 import { MOCK_PLAYER_ADDRESS } from '@/duels/data/mock-duel';
@@ -26,33 +27,40 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type Phase = 'searching' | 'found';
 
+/** Instant game type IDs matching GameType enum values */
+const INSTANT_GAME_IDS = [0, 1, 2] as const;
+
 /** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/matchmaking/page.tsx`. */
 export function MatchmakingContent() {
   const router = useRouter();
   const params = useSearchParams();
   const { address, balance } = useWallet();
 
-  // Validate URL params — redirect to lobby on any invalid/missing value.
-  const gameId = validateGameId(params.get('game'));
+  // Only tierId from URL — game is assigned by server (mock: random)
   const tierId = validateTierId(params.get('tier'));
 
-  const game = gameId !== null ? getGameById(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const GameIcon = gameId !== null ? getGameIcon(gameId) : getGameIcon(0);
   const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
+  const [assignedGameId, setAssignedGameId] = useState<number | null>(null);
 
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Derived from assignedGameId once known
+  const assignedGameName =
+    assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
+  const AssignedGameIcon =
+    assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   // External system sync: start all timers on mount.
   // Phase transitions and navigation happen inside callbacks (event-driven),
   // avoiding effects that watch React state.
   useMountEffect(() => {
-    if (gameId === null || tierId === null) {
+    if (tierId === null) {
       router.replace('/lobby');
       return;
     }
@@ -67,12 +75,15 @@ export function MatchmakingContent() {
       // Stop the elapsed timer when match is found
       if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
 
+      // Mock: server assigns random game from instant pool
+      const buf = new Uint8Array(1);
+      crypto.getRandomValues(buf);
+      const randomGame = INSTANT_GAME_IDS[buf[0]! % INSTANT_GAME_IDS.length]!;
+      setAssignedGameId(randomGame);
+
       setPhase('found');
 
       // Start countdown directly in the phase callback — no effect watching phase.
-      // Assign to ref synchronously before any tick fires so the cleanup below
-      // always has a valid handle even if the component unmounts between the
-      // setTimeout callback and the first interval tick.
       let count = COUNTDOWN_SECONDS;
       const interval = setInterval(() => {
         count -= 1;
@@ -82,8 +93,8 @@ export function MatchmakingContent() {
           // Unique key forces DuelContent remount (same route = stale state otherwise)
           const bytes = new Uint8Array(8);
           crypto.getRandomValues(bytes);
-          const key = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-          router.push(`/duel?game=${gameId}&tier=${tierId}&k=${key}`);
+          const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+          router.push(`/duel?game=${randomGame}&tier=${tierId}&k=${key}`);
           return;
         }
         setCountdown(count);
@@ -98,8 +109,8 @@ export function MatchmakingContent() {
     };
   });
 
-  // Return null while redirect is in-flight (gameId/tierId null branch).
-  if (gameId === null || tierId === null) {
+  // Return null while redirect is in-flight (tierId null branch).
+  if (tierId === null) {
     return null;
   }
 
@@ -151,8 +162,8 @@ export function MatchmakingContent() {
       {/* Context pill */}
       <div className="relative z-10 mt-8">
         <ContextPill
-          gameName={game?.name ?? ''}
-          GameIcon={GameIcon}
+          gameName={assignedGameName}
+          GameIcon={AssignedGameIcon}
           entryAmount={tier?.amount ?? '0.00'}
           tierLabel={`Tier ${tierId}`}
         />
@@ -172,7 +183,7 @@ export function MatchmakingContent() {
         <AnimatePresence mode="wait">
           {isFound ? (
             <motion.div key="found" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <FoundState countdown={countdown} />
+              <FoundState countdown={countdown} gameName={assignedGameName} />
             </motion.div>
           ) : (
             <motion.div key="searching" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

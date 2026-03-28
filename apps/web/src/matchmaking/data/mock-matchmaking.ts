@@ -1,6 +1,6 @@
 import { assertMockMode } from '@/shared/lib/env';
-import { MOCK_GAMES, MOCK_TIERS } from '@/lobby/data/mock-lobby';
-import type { MockGame, MockTier } from '@/lobby/data/mock-lobby';
+import { MOCK_TIERS } from '@/lobby/data/mock-lobby';
+import type { MockTier } from '@/lobby/data/mock-lobby';
 
 // @security Mock data must never execute in production.
 assertMockMode('mock-matchmaking');
@@ -10,10 +10,6 @@ export const COUNTDOWN_SECONDS = 3;
 export const MOCK_QUEUE_COUNT = 23;
 
 export { MOCK_OPPONENT_ADDRESS } from '@/duels/data/mock-duel';
-
-export function getGameById(id: number): MockGame | undefined {
-  return MOCK_GAMES.find((g) => g.id === id);
-}
 
 export function getTierById(id: number): MockTier | undefined {
   return MOCK_TIERS.find((t) => t.id === id);
