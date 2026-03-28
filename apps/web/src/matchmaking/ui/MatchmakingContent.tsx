@@ -4,15 +4,14 @@ import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
-import { validateTierId } from '@/shared/lib/validate-params';
+import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
-import type { GameType } from '@cryptoduels/shared/src/types/duel';
+import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 // @security All mock modules below have assertMockMode() at module scope —
 // they throw in production builds regardless of env var misconfiguration.
 import {
@@ -36,8 +35,12 @@ export function MatchmakingContent() {
   const params = useSearchParams();
   const { address, balance } = useWallet();
 
-  // Only tierId from URL — game is assigned by server (mock: random)
+  // tierId always from URL — game is assigned by server (mock: random) for instant,
+  // or pre-selected for skill games (e.g. ?game=3 for chess).
   const tierId = validateTierId(params.get('tier'));
+  const preselectedGameId = validateGameId(params.get('game'));
+  const isSkillGame = preselectedGameId !== null
+    && (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
@@ -45,14 +48,16 @@ export function MatchmakingContent() {
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
-  const [assignedGameId, setAssignedGameId] = useState<GameType | null>(null);
+  const [assignedGameId, setAssignedGameId] = useState<number | null>(
+    isSkillGame ? preselectedGameId : null,
+  );
 
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Derived from assignedGameId once known
   const assignedGameName =
-    assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
+    assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
   const AssignedGameIcon =
     assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
@@ -75,12 +80,18 @@ export function MatchmakingContent() {
       // Stop the elapsed timer when match is found
       if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
 
-      // Mock only — modulo bias (~0.4%) acceptable here.
-      // Production: server uses rejection sampling or VRF-based assignment.
-      const buf = new Uint8Array(1);
-      crypto.getRandomValues(buf);
-      const randomGame = INSTANT_GAME_TYPES[buf[0]! % INSTANT_GAME_TYPES.length]!;
-      setAssignedGameId(randomGame);
+      // Determine game: preselected for skill games, random for instant
+      let chosenGame: number;
+      if (isSkillGame && preselectedGameId !== null) {
+        chosenGame = preselectedGameId;
+      } else {
+        // Mock only — modulo bias (~0.4%) acceptable here.
+        // Production: server uses rejection sampling or VRF-based assignment.
+        const buf = new Uint8Array(1);
+        crypto.getRandomValues(buf);
+        chosenGame = INSTANT_GAME_TYPES[buf[0]! % INSTANT_GAME_TYPES.length]!;
+      }
+      setAssignedGameId(chosenGame);
 
       setPhase('found');
 
@@ -95,7 +106,7 @@ export function MatchmakingContent() {
           const bytes = new Uint8Array(8);
           crypto.getRandomValues(bytes);
           const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-          router.push(`/duel?game=${randomGame}&tier=${tierId}&k=${key}`);
+          router.push(`/duel?game=${chosenGame}&tier=${tierId}&k=${key}`);
           return;
         }
         setCountdown(count);

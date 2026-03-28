@@ -12,6 +12,9 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'CHOICE_TIMEOUT'
   | 'CHOICE_INVALID'
+  | 'ILLEGAL_MOVE'
+  | 'NOT_YOUR_TURN'
+  | 'CHESS_GAME_NOT_FOUND'
   | 'INTERNAL_ERROR';
 
 // Client → Server
@@ -37,6 +40,26 @@ export type ClientMessage =
         readonly choice: CoinSide;
         readonly timestamp: number;
       };
+    }
+  | {
+      readonly type: 'chess:move';
+      readonly payload: {
+        readonly duelId: string;
+        readonly move: string;
+        readonly fen: string;
+      };
+    }
+  | {
+      readonly type: 'chess:resign';
+      readonly payload: { readonly duelId: string };
+    }
+  | {
+      readonly type: 'chess:draw_offer';
+      readonly payload: { readonly duelId: string };
+    }
+  | {
+      readonly type: 'chess:draw_accept';
+      readonly payload: { readonly duelId: string };
     }
   | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };
@@ -130,6 +153,53 @@ export type ServerMessage =
         readonly duelId: string;
         readonly choice: CoinSide;
         readonly wasManual: boolean;
+      };
+    }
+  | {
+      readonly type: 'chess:game_start';
+      readonly correlationId: string;
+      readonly payload: {
+        readonly duelId: string;
+        readonly color: 'white' | 'black';
+        readonly opponentAddress: `0x${string}`;
+        readonly timeMs: number;
+      };
+    }
+  | {
+      readonly type: 'chess:move_made';
+      /** No correlationId — broadcast to both players after each move */
+      readonly payload: {
+        readonly duelId: string;
+        readonly move: string;
+        readonly fen: string;
+        readonly whiteTimeMs: number;
+        readonly blackTimeMs: number;
+      };
+    }
+  | {
+      readonly type: 'chess:game_over';
+      readonly correlationId: string;
+      readonly payload: {
+        readonly duelId: string;
+        readonly winner: `0x${string}` | null;
+        readonly reason: 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate';
+        readonly replayHash: string;
+      };
+    }
+  | {
+      readonly type: 'chess:draw_offered';
+      /** No correlationId — fire-and-forget notification to opponent */
+      readonly payload: {
+        readonly duelId: string;
+        readonly by: `0x${string}`;
+      };
+    }
+  | {
+      readonly type: 'chess:opponent_disconnected';
+      /** No correlationId — informational */
+      readonly payload: {
+        readonly duelId: string;
+        readonly gracePeriodMs: number;
       };
     }
   | {
