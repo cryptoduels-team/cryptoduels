@@ -26,7 +26,7 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
           : undefined
       }
       className={cn(
-        'contain-strict w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
+        'w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isSelected
           ? 'border-transparent bg-background-surface ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
