@@ -27,7 +27,7 @@ function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn('[&_tr:last-child]:border-0', className)}
+      className={cn('content-deferred [&_tr:last-child]:border-0', className)}
       {...props}
     />
   );
@@ -48,7 +48,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'border-b border-history-table-border/40 transition-colors',
+        'contain-strict border-b border-history-table-border/40 transition-colors',
         'hover:bg-foreground/[0.025]',
         'data-[state=selected]:bg-foreground/[0.04]',
         className,

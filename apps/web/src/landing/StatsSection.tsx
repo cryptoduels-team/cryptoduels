@@ -8,7 +8,7 @@ const STATS = [
 
 export function StatsSection() {
   return (
-    <section aria-label="Estadísticas de demostración" className="py-8">
+    <section aria-label="Estadísticas de demostración" className="content-deferred py-8">
       <div className="mx-auto max-w-[1400px] px-6">
         <div className="rounded-2xl border border-border-subtle bg-background-subtle py-[18px] shadow-[var(--shadow-inner)]">
           <StatsCounter stats={STATS} />

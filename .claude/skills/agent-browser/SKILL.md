@@ -17,25 +17,24 @@ no Node.js, no Playwright overhead. ~93% less context than Playwright MCP.
 
 ## Instalación (Windows 11 + pnpm)
 
-pnpm tiene un bug con `PNPM_HOME` en Git Bash en Windows. Instalar via npx
-o npm directamente:
+**OBLIGATORIO: instalación global** — `npx agent-browser` lee `.npmrc` del proyecto
+y lanza 5 warnings por cada invocación (pnpm keys que npm no entiende). Además,
+npx tarda 3-5s por comando vs 0.3s con el binario global.
+
+```powershell
+# Instalar desde PowerShell (el hook del proyecto bloquea npm install -g en Git Bash)
+npm install -g agent-browser
+```
 
 ```bash
-# Opción 1: npx (sin instalación global)
-npx agent-browser install    # descarga Chrome for Testing
-npx agent-browser snapshot   # funciona sin instalar globalmente
+# En Git Bash / Claude Code: agregar npm global al PATH
+export PATH="$PATH:/c/Users/chris/AppData/Roaming/npm"
 
-# Opción 2: npm global (funciona en Git Bash)
-# NOTA: el hook del proyecto bloquea npm install -g
-# Instalar desde PowerShell externo:
-#   npm install -g agent-browser
-#   agent-browser install
-
-# Opción 3: desde fuente (requiere Rust)
-git clone https://github.com/vercel-labs/agent-browser
-cd agent-browser && pnpm install && pnpm build && pnpm build:native
-pnpm link --global
+# Verificar (debe responder en <0.5s sin warnings)
+agent-browser --version
 ```
+
+**NUNCA usar `npx agent-browser`** — siempre `agent-browser` directo.
 
 **Gotcha Windows**: El binario nativo (`agent-browser-win32-x64.exe`) existe
 en `%APPDATA%\npm\node_modules\agent-browser\bin\` pero Git Bash puede no
@@ -135,9 +134,53 @@ existen en posición correcta, comparar antes/después de un cambio de UI.
 
 **Solo funciona con Chrome/Chromium CDP. No funciona con Safari/WebDriver.**
 
-## --auto-connect (Windows: bug conocido)
+## Conectar al navegador real del usuario (MÉTODO VERIFICADO)
 
-Descubre Chrome corriendo sin especificar puerto.
+Método probado y funcional en Windows 11 (2026-03-28, agent-browser v0.22.3).
+
+### Paso 1 — Lanzar Chrome con CDP habilitado
+
+El usuario ejecuta esto en **PowerShell** (no Git Bash):
+
+```powershell
+Start-Process "C:\Program Files\Google\Chrome\Application\chrome.exe" -ArgumentList "--remote-debugging-port=9222","--remote-allow-origins=*","--user-data-dir=C:\Users\chris\AppData\Local\Google\Chrome\User Data\agent-browser-debug","http://localhost:3000"
+```
+
+Esto abre una instancia de Chrome separada (perfil dedicado, no toca el Chrome normal)
+con CDP activo en puerto 9222. El usuario ve y controla el mismo navegador.
+
+### Paso 2 — Verificar que el puerto está activo
+
+```powershell
+netstat -ano | findstr 9222
+# Debe mostrar: TCP 127.0.0.1:9222 ... LISTENING
+```
+
+### Paso 3 — Conectar agent-browser desde Git Bash / Claude Code
+
+```bash
+agent-browser --cdp 9222 get url                    # verificar conexión
+agent-browser --cdp 9222 open http://localhost:3000  # navegar
+agent-browser --cdp 9222 snapshot -i                 # snapshot interactivos
+agent-browser --cdp 9222 click @e1                   # interactuar
+agent-browser --cdp 9222 screenshot page.png         # captura
+```
+
+Todos los comandos requieren `--cdp 9222`. El usuario ve cada acción en tiempo real
+en su Chrome.
+
+### Troubleshooting
+
+| Problema | Causa | Solución |
+|----------|-------|----------|
+| `Timeout connecting to CDP at 127.0.0.1:9222` | Chrome no se lanzó con `--remote-debugging-port` | Cerrar Chrome y relanzar con el comando de Paso 1 |
+| `Port 9222 not found` en netstat | El flag no se aplicó (comando truncado) | Copiar el comando completo en una línea, usar `Start-Process` |
+| `& "C:\Program..."` no funciona en Git Bash | Sintaxis PowerShell | Usar PowerShell, no Git Bash, para lanzar Chrome |
+| Chrome abre pero sin CDP | `--user-data-dir` apunta a perfil existente con Chrome ya abierto | Cerrar TODAS las instancias de Chrome antes de lanzar |
+
+### --auto-connect (alternativa)
+
+Descubre Chrome corriendo sin especificar puerto. Menos fiable en Windows.
 
 ```bash
 agent-browser --auto-connect open https://cryptoduels.gg
@@ -145,28 +188,99 @@ agent-browser --auto-connect open https://cryptoduels.gg
 AGENT_BROWSER_AUTO_CONNECT=1 agent-browser snapshot
 ```
 
-**Bug #835 (Windows 11, v0.20.10)** — RESUELTO en PR #840 (16 Mar 2026):
-- Error: `CDP WebSocket connect failed: IO error: ... (os error 10061)`
-- Causa: stale `DevToolsActivePort`, errores Windows no incluidos en retry
-- Fix: actualizar a versión post-PR #840 (`agent-browser upgrade`)
-- Workaround temporal: `agent-browser close` antes de cada sesión
+Solo funciona si Chrome se lanzó con `--remote-debugging-port`. Si Chrome se abrió
+normalmente (doble click), auto-connect no encontrará CDP y fallará.
 
-**Alternativa más fiable en Windows**: usar `--cdp` con puerto explícito:
+## Conectar a pestañas reales del usuario
 
-```powershell
-# PowerShell — lanzar Chrome con debugging dedicado
-$profile = "$env:LOCALAPPDATA\Google\Chrome\User Data\agent-browser-debug"
-New-Item -ItemType Directory -Force -Path $profile | Out-Null
-& "C:\Program Files\Google\Chrome\Application\chrome.exe" `
-  --remote-debugging-port=9222 `
-  --remote-allow-origins=* `
-  --user-data-dir="$profile" about:blank
-```
+agent-browser se conecta a **UNA sola pestaña**. Cuando usas `open`, navega esa
+pestaña — NO abre pestañas nuevas. Si el usuario tiene varias pestañas, agent-browser
+toma una (la primera en la lista CDP).
+
+### Listar todas las pestañas
 
 ```bash
-# Git Bash — conectar al puerto explícito
-agent-browser --cdp 9222 snapshot
-agent-browser --cdp 9222 open https://localhost:3000
+curl -s http://127.0.0.1:9222/json/list | python3 -c "
+import json, sys
+tabs = json.load(sys.stdin)
+for t in tabs:
+    if t.get('type') == 'page':
+        print(t['id'][:8] + ' | ' + t['title'][:50] + ' | ' + t['url'][:60])
+"
+```
+
+Filtrar por `type: "page"` — ignorar iframes, workers, service_workers.
+
+### Cambiar de pestaña
+
+`curl -s http://127.0.0.1:9222/json/activate/{TAB_ID}` activa la pestaña
+visualmente, PERO agent-browser sigue conectado a su pestaña original. Para
+cambiar realmente:
+
+```bash
+# Opción 1: desconectar y reconectar (toma la primera pestaña de la lista)
+agent-browser close
+agent-browser --cdp 9222 snapshot -i
+
+# Opción 2: navegar la pestaña conectada a la URL deseada
+agent-browser --cdp 9222 open "{url_de_la_pestaña_objetivo}"
+```
+
+### Leer sin navegar
+
+Usar `eval` y `snapshot` para inspeccionar contenido sin cambiar la página.
+**NUNCA** usar `open` en una pestaña que el usuario está usando activamente
+salvo que lo pida explícitamente.
+
+```bash
+agent-browser --cdp 9222 eval '(function(){ return document.title; })()'
+agent-browser --cdp 9222 snapshot -i -c
+```
+
+### IIFE obligatorio en eval
+
+Después del primer `eval`, las siguientes llamadas que usen `const`/`let`
+fallan con "Identifier already declared". Siempre envolver en IIFE:
+
+```bash
+agent-browser --cdp 9222 eval '(function(){ /* tu código */ })()'
+agent-browser --cdp 9222 eval '(() => { return document.querySelectorAll("a").length; })()'
+```
+
+### Sitios con virtual scroll (X.com, etc.)
+
+X.com usa virtual DOM — solo ~5 tweets en el DOM a la vez. Para leer más:
+
+1. Pedir al usuario que haga scroll manualmente (más fiable)
+2. Luego usar `window.scrollTo(0, position)` para recorrer el contenido pre-cargado
+3. Selector para tweets: `[data-testid="tweetText"]`
+4. Recoger en lotes, deduplicar por primeros 80 caracteres
+
+### Múltiples pestañas con la misma URL
+
+Si el usuario tiene 2 pestañas de `x.com/SomeProfile`, la lista CDP muestra
+ambas. Distinguir por título: X.com muestra `"x.com/handle"` vs
+`"Full Name (@handle) / X"` dependiendo del estado de la pestaña.
+
+### Workflow práctico completo
+
+```bash
+# 1. Listar pestañas para encontrar la que el usuario quiere
+curl -s http://127.0.0.1:9222/json/list | python3 -c "
+import json, sys
+tabs = json.load(sys.stdin)
+for t in tabs:
+    if t.get('type') == 'page':
+        print(t['id'][:8] + ' | ' + t['title'][:50] + ' | ' + t['url'][:60])
+"
+
+# 2. Si agent-browser está en la pestaña equivocada, desconectar y reconectar
+agent-browser close
+agent-browser --cdp 9222 open "{url_de_la_pestaña_objetivo}"
+
+# 3. Leer sin tocar
+agent-browser --cdp 9222 eval '(function(){ return document.title; })()'
+agent-browser --cdp 9222 snapshot -i -c
 ```
 
 ## Viewport y Dispositivos
@@ -245,6 +359,10 @@ Ver `references/qa-patterns.md` para workflows completos de:
 | No cerrar daemon | Leaked processes, estado sucio | `agent-browser close` al final |
 | `--auto-connect` en Windows <PR#840 | Bug OS error 10061 | Actualizar o usar `--cdp 9222` |
 | Usar `npm install -g` en este proyecto | Hook lo bloquea | PowerShell externo o npx |
+| `curl .../json/close/{ID}` en pestaña del usuario | Cierra la pestaña PERMANENTEMENTE | NUNCA cerrar pestañas del usuario — solo `agent-browser close` (desconecta el daemon) |
+| `open` en pestaña activa del usuario | Navega y pierde lo que el usuario estaba viendo | Usar `eval` / `snapshot` para leer sin navegar |
+| `eval` con `const`/`let` sin IIFE | "Identifier already declared" en 2do+ eval | Envolver SIEMPRE en `(function(){ ... })()` |
+| `npx agent-browser` | 3-5s overhead + npm warnings por comando | Usar `agent-browser` directo (global) |
 
 ## Árbol de Decisión: ¿Cuándo usar agent-browser vs alternativas?
 

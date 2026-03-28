@@ -11,7 +11,8 @@ export function TierGrid({ tiers, selectedTierId, onSelectTier }: TierGridProps)
   return (
     <div
       className="grid grid-cols-2 gap-2.5"
-      role="group"
+      role="radiogroup"
+      aria-orientation="horizontal"
       aria-label="Selecciona tu tarifa de entrada"
     >
       {tiers.map((tier) => (

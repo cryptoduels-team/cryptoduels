@@ -17,6 +17,7 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
       type="button"
       aria-pressed={isSelected}
       onClick={onClick}
+      whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.97 }}
       transition={spring.press}
       style={
@@ -25,7 +26,7 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
           : undefined
       }
       className={cn(
-        'w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
+        'contain-strict w-full rounded-[24px] border p-[16px] text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isSelected
           ? 'border-transparent bg-background-surface ring-1 ring-accent/30 [box-shadow:var(--shadow-glow-accent)]'
