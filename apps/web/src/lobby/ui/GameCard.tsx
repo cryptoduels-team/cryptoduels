@@ -37,7 +37,7 @@ export function GameCard({
       transition={spring.interactive}
       style={isActive ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' } : undefined}
       className={cn(
-        'contain-strict w-full rounded-2xl border p-1.5 text-left transition-all duration-200',
+        'w-full rounded-2xl border p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isComingSoon && 'pointer-events-none opacity-50',
         onClick && !isComingSoon && 'cursor-pointer',
