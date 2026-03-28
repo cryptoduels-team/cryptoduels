@@ -274,7 +274,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/notify-stop.sh",
+            "command": "powershell.exe -Command \"[Console]::Beep(800, 200); [Console]::Beep(1000, 200)\"",
             "timeout": 3
           }
         ]
