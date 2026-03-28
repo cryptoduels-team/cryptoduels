@@ -107,19 +107,50 @@ export function ChessBoard({
   }
 
   /**
-   * Show legal move indicators when a piece is picked up.
+   * Show legal move indicators when a piece is clicked or dragged.
+   * v5 API: onPieceClick (click), onPieceDrag (during drag), onSquareClick (deselect).
    */
-  function handleDragStart({ piece, square }: PieceHandlerArgs) {
-    if (!getLegalMoves) return;
+  function handlePieceClick({ piece, square }: PieceHandlerArgs) {
+    if (!getLegalMoves || disabled) return;
     const pieceColor = piece.pieceType[0] === 'w' ? 'white' : 'black';
     if (pieceColor !== boardOrientation) return;
-    setSelectedSquare(square);
-    setLegalTargets(getLegalMoves(square));
+
+    // Toggle: clicking same piece deselects, different piece selects
+    if (selectedSquare === square) {
+      setSelectedSquare(null);
+      setLegalTargets([]);
+    } else {
+      setSelectedSquare(square);
+      setLegalTargets(getLegalMoves(square));
+    }
   }
 
-  function handleDragEnd() {
+  function handleSquareClick({ square }: { piece: unknown; square: string }) {
+    // If a piece is selected and user clicks a legal target, try to move
+    if (selectedSquare && legalTargets.some((m) => m.to === square)) {
+      const success = onPieceDrop(selectedSquare, square);
+      if (success) {
+        setSelectedSquare(null);
+        setLegalTargets([]);
+      }
+      return;
+    }
+    // Otherwise deselect
     setSelectedSquare(null);
     setLegalTargets([]);
+  }
+
+  /**
+   * Also show indicators during drag (v5 fires onPieceDrag continuously).
+   */
+  function handlePieceDrag({ piece, square }: PieceHandlerArgs) {
+    if (!getLegalMoves || disabled || !square) return;
+    const pieceColor = piece.pieceType[0] === 'w' ? 'white' : 'black';
+    if (pieceColor !== boardOrientation) return;
+    if (selectedSquare !== square) {
+      setSelectedSquare(square);
+      setLegalTargets(getLegalMoves(square));
+    }
   }
 
   /**
@@ -152,6 +183,9 @@ export function ChessBoard({
    */
   function handlePieceDrop({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean {
     if (!targetSquare) return false;
+    // Clear indicators after drop
+    setSelectedSquare(null);
+    setLegalTargets([]);
     return onPieceDrop(sourceSquare, targetSquare);
   }
 
@@ -174,8 +208,9 @@ export function ChessBoard({
           animationDurationInMs: 150,
           allowDragging: !disabled,
           canDragPiece,
-          onPieceDragStart: handleDragStart,
-          onPieceDragEnd: handleDragEnd,
+          onPieceClick: handlePieceClick,
+          onPieceDrag: handlePieceDrag,
+          onSquareClick: handleSquareClick,
           onPieceDrop: handlePieceDrop,
           lightSquareStyle: { backgroundColor: LIGHT_SQUARE_HEX },
           darkSquareStyle: { backgroundColor: DARK_SQUARE_HEX },
