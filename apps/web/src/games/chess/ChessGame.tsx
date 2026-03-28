@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Chess } from 'chess.js';
 import { Flag, Handshake } from '@phosphor-icons/react';
@@ -21,7 +22,8 @@ interface ChessGameProps {
   duelId: string;
   playerAddress: string;
   opponentAddress: string;
-  playerColor: 'white' | 'black';
+  /** 'first' = white (moves first), 'second' = black */
+  playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
 }
 
@@ -94,9 +96,12 @@ export function ChessGame({
   duelId: _duelId,
   playerAddress,
   opponentAddress,
-  playerColor,
+  playerSide,
   onGameOver,
 }: ChessGameProps) {
+  // Derive chess-specific color from generic side assignment
+  const playerColor: 'white' | 'black' = playerSide === 'first' ? 'white' : 'black';
+
   // Core game state
   const gameRef = useRef(new Chess());
   const [fen, setFen] = useState(gameRef.current.fen());
@@ -109,6 +114,7 @@ export function ChessGame({
 
   // Game flow state
   const [gameOver, setGameOver] = useState(false);
+  const gameOverRef = useRef(false);
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
   const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
   const [confirmResign, setConfirmResign] = useState(false);
@@ -127,47 +133,43 @@ export function ChessGame({
   const opponentColor = playerColor === 'white' ? 'black' : 'white';
 
   // Map color to address
-  const addressForColor = useCallback(
-    (color: 'white' | 'black') =>
-      color === playerColor ? playerAddress : opponentAddress,
-    [playerColor, playerAddress, opponentAddress],
-  );
+  function addressForColor(color: 'white' | 'black') {
+    return color === playerColor ? playerAddress : opponentAddress;
+  }
 
   /* -------------------------------- End game -------------------------------- */
 
-  const endGame = useCallback(
-    (
-      winner: 'white' | 'black' | null,
-      reason: 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate',
-    ) => {
-      if (gameOver) return;
-      setGameOver(true);
-      setGameOverReason(reason);
+  function endGame(
+    winner: 'white' | 'black' | null,
+    reason: 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate',
+  ) {
+    if (gameOverRef.current) return;
+    gameOverRef.current = true;
+    setGameOver(true);
+    setGameOverReason(reason);
 
-      const winnerAddr = winner ? addressForColor(winner) : null;
-      const loserAddr = winner
-        ? addressForColor(winner === 'white' ? 'black' : 'white')
-        : opponentAddress;
+    const winnerAddr = winner ? addressForColor(winner) : null;
+    const loserAddr = winner
+      ? addressForColor(winner === 'white' ? 'black' : 'white')
+      : opponentAddress;
 
-      // Anti-cheat: run timing analysis on game end
-      const timing = analyzeTimingAnomaly(moveLogRef.current);
-      if (timing.suspicious) {
-        console.error(JSON.stringify({
-          action: 'chess:anticheat',
-          alert: 'timing_anomaly',
-          cv: timing.cv,
-          playerMoves: timing.playerMoveCount,
-          playerAddress,
-        }));
-      }
+    // Anti-cheat: run timing analysis on game end
+    const timing = analyzeTimingAnomaly(moveLogRef.current);
+    if (timing.suspicious) {
+      console.error(JSON.stringify({
+        action: 'chess:anticheat',
+        alert: 'timing_anomaly',
+        cv: timing.cv,
+        playerMoves: timing.playerMoveCount,
+        playerAddress,
+      }));
+    }
 
-      const result = mapChessResult(winnerAddr, loserAddr, reason);
-      // Defer onGameOver via state to avoid setState-during-render
-      // when endGame is called from the clock tick useEffect
-      setPendingResult(result);
-    },
-    [gameOver, addressForColor, opponentAddress, playerAddress],
-  );
+    const result = mapChessResult(winnerAddr, loserAddr, reason);
+    // Defer onGameOver via state to avoid setState-during-render
+    // when endGame is called from the clock tick useEffect
+    setPendingResult(result);
+  }
 
   // Notify parent when a result is ready — separated from endGame to avoid
   // "Cannot update component while rendering" when called from useEffect tick
@@ -215,11 +217,12 @@ export function ChessGame({
     }, CLOCK_TICK_MS);
 
     return () => clearInterval(interval);
-  }, [activeColor, gameOver, endGame]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeColor, gameOver]);
 
   /* ----------------------------- Check game state ------------------------- */
 
-  const checkGameState = useCallback(() => {
+  function checkGameState() {
     if (game.isCheckmate()) {
       // The side whose turn it is has been checkmated — the OTHER side wins
       const winner = game.turn() === 'w' ? 'black' : 'white';
@@ -235,7 +238,7 @@ export function ChessGame({
       return true;
     }
     return false;
-  }, [game, endGame]);
+  }
 
   /* ----------------------------- Bot move --------------------------------- */
 
@@ -271,7 +274,8 @@ export function ChessGame({
     }, delay);
 
     return () => clearTimeout(timer);
-  }, [fen, gameOver, isPlayerTurn, game, checkGameState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen, gameOver, isPlayerTurn]);
 
   /* ----------------------------- Player move ------------------------------ */
 
@@ -341,11 +345,11 @@ export function ChessGame({
   }
 
   // Cleanup draw timer on unmount
-  useEffect(() => {
+  useMountEffect(() => {
     return () => {
       if (drawTimerRef.current) clearTimeout(drawTimerRef.current);
     };
-  }, []);
+  });
 
   /* ----------------------------- Truncate address — imported from shared -- */
 

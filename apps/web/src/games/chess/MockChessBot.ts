@@ -1,5 +1,6 @@
 import type { Chess } from 'chess.js';
 import { assertMockMode } from '@/shared/lib/env';
+import { cryptoRandomByte } from '@/shared/lib/random';
 
 assertMockMode('MockChessBot');
 
@@ -15,9 +16,7 @@ export function getRandomMove(game: Chess): string | null {
   const moves = game.moves({ verbose: true });
   if (moves.length === 0) return null;
 
-  const buf = new Uint8Array(1);
-  crypto.getRandomValues(buf);
-  const index = buf[0]! % moves.length;
+  const index = cryptoRandomByte() % moves.length;
   const move = moves[index]!;
 
   // LAN format: "e2e4", "e7e8q" (with promotion)
@@ -29,7 +28,5 @@ export function getRandomMove(game: Chess): string | null {
  * Fast for bullet — 300–800ms with crypto-random jitter.
  */
 export function getBotDelay(): number {
-  const buf = new Uint8Array(1);
-  crypto.getRandomValues(buf);
-  return 300 + (buf[0]! % 500);
+  return 300 + (cryptoRandomByte() % 500);
 }

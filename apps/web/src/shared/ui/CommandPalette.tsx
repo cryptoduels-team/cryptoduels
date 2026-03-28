@@ -2,7 +2,8 @@
 
 import { Command } from 'cmdk';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motion, AnimatePresence } from 'framer-motion';
 import { spring } from '@/shared/lib/motion';
 import {
@@ -52,7 +53,7 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
-  useEffect(() => {
+  useMountEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
@@ -61,7 +62,7 @@ export function CommandPalette() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, []);
+  });
 
   const go = (path: string) => {
     router.push(path);

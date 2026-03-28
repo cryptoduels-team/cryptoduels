@@ -11,6 +11,7 @@ export const GameType = {
   DICE: 1,
   HIGHER_LOWER: 2,
   CHESS: 3,
+  PONG: 4,
 } as const;
 export type GameType = (typeof GameType)[keyof typeof GameType];
 
@@ -21,7 +22,7 @@ export type GameCategory = 'instant' | 'skill';
 export const INSTANT_GAME_TYPES = Object.freeze([GameType.COIN_FLIP, GameType.DICE, GameType.HIGHER_LOWER] as const);
 
 /** All skill-based game types — each gets its own dedicated queue */
-export const SKILL_GAME_TYPES = Object.freeze([GameType.CHESS] as const);
+export const SKILL_GAME_TYPES = Object.freeze([GameType.CHESS, GameType.PONG] as const);
 
 export interface Duel {
   readonly id: bigint;

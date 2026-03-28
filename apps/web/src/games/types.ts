@@ -20,7 +20,12 @@ export interface SkillGameProps {
   duelId: string;
   playerAddress: string;
   opponentAddress: string;
-  playerColor: 'white' | 'black';
+  /**
+   * Player assignment: 'first' or 'second'. Each game interprets this:
+   * - Chess: first = white (moves first), second = black
+   * - Pong: first = left paddle, second = right paddle
+   */
+  playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
 }
 

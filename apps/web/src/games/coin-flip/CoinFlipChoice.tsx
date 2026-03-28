@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CoinVertical } from '@phosphor-icons/react';
 import { spring } from '@/shared/lib/motion';
@@ -27,20 +27,29 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
   const [chosen, setChosen] = useState<CoinSide | null>(null);
   const [timedOut, setTimedOut] = useState(false);
 
+  // Stable refs for values used inside the interval closure to avoid stale captures
+  const timedOutRef = useRef(false);
+  const chosenRef = useRef<CoinSide | null>(null);
+  const onTimeoutRef = useRef(onTimeout);
+  timedOutRef.current = timedOut;
+  chosenRef.current = chosen;
+  onTimeoutRef.current = onTimeout;
+
   useEffect(() => {
     if (chosen !== null || timedOut) return;
     const interval = setInterval(() => {
-      setTimeLeft((prev) => Math.max(0, prev - TICK_INTERVAL_MS));
+      setTimeLeft((prev) => {
+        const next = Math.max(0, prev - TICK_INTERVAL_MS);
+        if (next <= 0 && !timedOutRef.current && chosenRef.current === null) {
+          timedOutRef.current = true;
+          setTimedOut(true);
+          onTimeoutRef.current();
+        }
+        return next;
+      });
     }, TICK_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [chosen, timedOut]);
-
-  useEffect(() => {
-    if (timeLeft <= 0 && chosen === null && !timedOut) {
-      setTimedOut(true);
-      onTimeout();
-    }
-  }, [timeLeft, chosen, timedOut, onTimeout]);
 
   const handleChoice = (side: CoinSide) => {
     if (chosen !== null) return;
@@ -66,7 +75,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
         >
           <motion.div
             animate={{ rotateY: 360 }}
-            transition={{ duration: 3, repeat: Infinity, ease: 'linear' }}
+            transition={{ duration: 3, repeat: Infinity, ease: [0.45, 0.05, 0.55, 0.95] }}
             style={{ transformStyle: 'preserve-3d' }}
           >
             <CoinVertical size={48} weight="light" className="text-accent" />
@@ -172,7 +181,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
           {/* Spinning coin icon */}
           <motion.div
             animate={{ rotateY: 360 }}
-            transition={{ duration: isUrgent ? 1 : 2.5, repeat: Infinity, ease: 'linear' }}
+            transition={{ duration: isUrgent ? 1 : 2.5, repeat: Infinity, ease: [0.45, 0.05, 0.55, 0.95] }}
             style={{ transformStyle: 'preserve-3d' }}
           >
             <CoinVertical size={40} weight="duotone" className="text-accent" />

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
+import { cryptoRandomByte } from '@/shared/lib/random';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
@@ -11,7 +12,7 @@ import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
+import { type GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 // @security All mock modules below have assertMockMode() at module scope —
 // they throw in production builds regardless of env var misconfiguration.
 import {
@@ -87,9 +88,7 @@ export function MatchmakingContent() {
       } else {
         // Mock only — modulo bias (~0.4%) acceptable here.
         // Production: server uses rejection sampling or VRF-based assignment.
-        const buf = new Uint8Array(1);
-        crypto.getRandomValues(buf);
-        chosenGame = INSTANT_GAME_TYPES[buf[0]! % INSTANT_GAME_TYPES.length]!;
+        chosenGame = INSTANT_GAME_TYPES[cryptoRandomByte() % INSTANT_GAME_TYPES.length]!;
       }
       setAssignedGameId(chosenGame);
 

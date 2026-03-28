@@ -47,7 +47,25 @@ function LobbyContentSkeleton() {
   );
 }
 
-type GameMode = 'instant' | 'chess';
+type GameMode = 'instant' | 'chess' | 'pong';
+
+const MODE_COPY: Record<GameMode, { eyebrow: string; title: string; description: string }> = {
+  instant: {
+    eyebrow: 'DUELOS INSTANTÁNEOS',
+    title: 'Juegos rápidos',
+    description: 'El juego se asigna al azar al emparejarte. Duelos P2P con USDC.',
+  },
+  chess: {
+    eyebrow: 'DUELOS DE HABILIDAD',
+    title: 'Ajedrez',
+    description: 'Estrategia pura contra otro jugador. Duelos P2P con USDC.',
+  },
+  pong: {
+    eyebrow: 'DUELOS DE HABILIDAD',
+    title: 'Pong',
+    description: 'Reflejos contra reflejos en tiempo real. Duelos P2P con USDC.',
+  },
+};
 
 function LobbyContentInner() {
   const router = useRouter();
@@ -62,6 +80,8 @@ function LobbyContentInner() {
     if (selectedTierId === null) return;
     if (selectedMode === 'chess') {
       router.push(`/matchmaking?game=3&tier=${selectedTierId}`);
+    } else if (selectedMode === 'pong') {
+      router.push(`/matchmaking?game=4&tier=${selectedTierId}`);
     } else {
       router.push(`/matchmaking?tier=${selectedTierId}`);
     }
@@ -75,16 +95,12 @@ function LobbyContentInner() {
         {/* Left column — game selection */}
         <div className="flex w-full flex-col gap-7 lg:w-[760px] lg:shrink-0">
           <div className="flex flex-col gap-3">
-            <EyebrowBadge>
-              {selectedMode === 'chess' ? 'DUELOS DE HABILIDAD' : 'DUELOS INSTANTÁNEOS'}
-            </EyebrowBadge>
+            <EyebrowBadge>{MODE_COPY[selectedMode].eyebrow}</EyebrowBadge>
             <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
-              {selectedMode === 'chess' ? 'Ajedrez' : 'Juegos rápidos'}
+              {MODE_COPY[selectedMode].title}
             </h1>
             <p className="text-[16px] text-text-secondary">
-              {selectedMode === 'chess'
-                ? 'Estrategia pura contra otro jugador. Duelos P2P con USDC.'
-                : 'El juego se asigna al azar al emparejarte. Duelos P2P con USDC.'}
+              {MODE_COPY[selectedMode].description}
             </p>
           </div>
 
@@ -109,8 +125,9 @@ function LobbyContentInner() {
               icon={GameController}
               title="Pong"
               description="Reflejos contra reflejos en tiempo real"
-              duration="Próximamente"
-              isComingSoon
+              duration="~1 minuto"
+              isActive={selectedMode === 'pong'}
+              onClick={() => setSelectedMode('pong')}
             />
           </div>
         </div>
