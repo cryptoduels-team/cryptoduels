@@ -13,16 +13,17 @@ import { sileo } from 'sileo';
 
 /** Max concurrent toasts to prevent stacking overload. */
 const MAX_TOASTS = 3;
-let activeCount = 0;
+const activeIds = new Set<string>();
 
 function guardedEmit(fn: () => string): string {
-  if (activeCount >= MAX_TOASTS) sileo.clear('bottom-right');
-  activeCount++;
+  if (activeIds.size >= MAX_TOASTS) {
+    sileo.clear('bottom-right');
+    activeIds.clear();
+  }
   const id = fn();
-  // Auto-decrement after default duration (6s) + buffer
-  setTimeout(() => {
-    activeCount = Math.max(0, activeCount - 1);
-  }, 7_000);
+  activeIds.add(id);
+  // Auto-cleanup after Sileo's configured duration (5s) + animation buffer
+  setTimeout(() => activeIds.delete(id), 6000);
   return id;
 }
 
@@ -52,8 +53,14 @@ export const toast = {
    * Use for persistent states like WS disconnect.
    */
   sticky(title: string, description?: string): string {
-    activeCount++;
-    return sileo.warning({ title, description, duration: null });
+    if (activeIds.size >= MAX_TOASTS) {
+      sileo.clear('bottom-right');
+      activeIds.clear();
+    }
+    const id = sileo.warning({ title, description, duration: null });
+    activeIds.add(id);
+    // No auto-cleanup — must be dismissed manually
+    return id;
   },
 
   /**
@@ -66,7 +73,11 @@ export const toast = {
     successFn?: (data: T) => { title: string; description?: string },
     errorFn?: (err: unknown) => { title: string; description?: string },
   ): Promise<T> {
-    activeCount++;
+    // Track by promise — single toast lifecycle
+    const trackId = `tx-${Date.now()}`;
+    activeIds.add(trackId);
+    promise.finally(() => activeIds.delete(trackId));
+
     return sileo.promise(promise, {
       loading: { title: loadingTitle },
       success: successFn ?? (() => ({ title: 'Transacción confirmada' })),
@@ -93,13 +104,13 @@ export const toast = {
 
   /** Dismiss a specific toast by ID. */
   dismiss(id: string): void {
-    activeCount = Math.max(0, activeCount - 1);
+    activeIds.delete(id);
     sileo.dismiss(id);
   },
 
   /** Clear all toasts. */
   clear(): void {
-    activeCount = 0;
+    activeIds.clear();
     sileo.clear('bottom-right');
   },
 } as const;

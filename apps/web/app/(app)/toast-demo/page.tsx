@@ -5,9 +5,11 @@
  */
 'use client';
 
+import { notFound } from 'next/navigation';
 import { toast } from '@/shared/lib/toast';
 
 export default function ToastDemoPage() {
+  if (process.env.NODE_ENV !== 'development') notFound();
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-background p-8">
       <h1 className="font-display text-2xl font-bold text-foreground">Toast demo</h1>
