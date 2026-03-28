@@ -36,6 +36,51 @@ const INITIAL_TIME_MS = 60_000;
 const CLOCK_TICK_MS = 100;
 
 /* ---------------------------------------------------------------------------
+ * Helpers
+ * --------------------------------------------------------------------------- */
+
+/**
+ * Check if the given color has sufficient material to deliver checkmate.
+ * FIDE rule: if your opponent's clock runs out but you cannot checkmate
+ * by any legal sequence of moves, the result is a draw (not a win).
+ *
+ * Insufficient material (cannot mate):
+ * - King alone
+ * - King + bishop
+ * - King + knight
+ *
+ * Sufficient material (can mate):
+ * - King + queen, rook, or pawn
+ * - King + 2 bishops
+ * - King + bishop + knight
+ * - King + 2+ knights (mate is possible in theory)
+ */
+function hasMatingMaterial(game: InstanceType<typeof Chess>, color: 'w' | 'b'): boolean {
+  const board = game.board();
+  const pieces: string[] = [];
+
+  for (const row of board) {
+    for (const sq of row) {
+      if (sq && sq.color === color && sq.type !== 'k') {
+        pieces.push(sq.type);
+      }
+    }
+  }
+
+  // No pieces besides king = cannot mate
+  if (pieces.length === 0) return false;
+
+  // Any queen, rook, or pawn = can mate
+  if (pieces.some((p) => p === 'q' || p === 'r' || p === 'p')) return true;
+
+  // 2+ pieces (any combination of bishops/knights) = can mate
+  if (pieces.length >= 2) return true;
+
+  // Exactly 1 piece: bishop or knight alone cannot mate
+  return false;
+}
+
+/* ---------------------------------------------------------------------------
  * Component
  * --------------------------------------------------------------------------- */
 
@@ -148,7 +193,10 @@ export function ChessGame({
         setWhiteTimeMs((prev) => {
           const next = prev - delta;
           if (next <= 0) {
-            endGame('black', 'timeout');
+            // FIDE rule: if the winner cannot checkmate by any legal sequence,
+            // timeout = draw (not victory). Check if black has mating material.
+            const winner = hasMatingMaterial(game, 'b') ? 'black' : null;
+            endGame(winner, winner ? 'timeout' : 'draw');
             return 0;
           }
           return next;
@@ -157,7 +205,8 @@ export function ChessGame({
         setBlackTimeMs((prev) => {
           const next = prev - delta;
           if (next <= 0) {
-            endGame('white', 'timeout');
+            const winner = hasMatingMaterial(game, 'w') ? 'white' : null;
+            endGame(winner, winner ? 'timeout' : 'draw');
             return 0;
           }
           return next;
