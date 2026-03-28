@@ -3,6 +3,7 @@ import type { Icon } from '@phosphor-icons/react';
 import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react/dist/ssr';
 import { coinFlipPlugin } from '@/games/coin-flip/config';
 import { dicePlugin } from '@/games/dice/config';
+import { higherLowerPlugin } from '@/games/higher-lower/config';
 
 /**
  * Static game plugin registry keyed by gameType integer.
@@ -13,6 +14,7 @@ import { dicePlugin } from '@/games/dice/config';
 const REGISTRY: Readonly<Record<number, GamePlugin>> = Object.freeze({
   0: coinFlipPlugin,
   1: dicePlugin,
+  2: higherLowerPlugin,
 });
 
 export function getGame(gameType: number): GamePlugin | undefined {
