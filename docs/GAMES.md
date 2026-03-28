@@ -222,3 +222,7 @@ interface GameResult {
 | Pong / Mini-juego arcade | Tiempo real | Alta | Requiere sincronización P2P o servidor de estado |
 
 Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend gestiona turnos, sistema de disputa.
+
+### Anti-cheat
+Resolucion por worker (`resolveSkillDuel`). Analisis post-partida con Stockfish (ACPL, timing CV).
+Detalles en skill `chess-anti-cheat` y `docs/SECURITY.md`.

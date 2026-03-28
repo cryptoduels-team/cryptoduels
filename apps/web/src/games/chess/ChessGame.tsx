@@ -9,6 +9,8 @@ import { truncateAddress } from '@/shared/lib/format';
 import { ChessBoard } from '@/games/chess/ChessBoard';
 import { getRandomMove, getBotDelay } from '@/games/chess/MockChessBot';
 import { mapChessResult } from '@/games/chess/resolver';
+import { analyzeTimingAnomaly } from '@/games/chess/anticheat';
+import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
 import type { GameResult } from '@/games/types';
 
 /* ---------------------------------------------------------------------------
@@ -70,6 +72,9 @@ export function ChessGame({
   // Timer refs
   const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Anti-cheat: move log (useRef to avoid re-renders)
+  const moveLogRef = useRef<MoveLogEntry[]>([]);
+
   // Derived state
   const game = gameRef.current;
   const activeColor = gameOver ? null : (game.turn() === 'w' ? 'white' : 'black');
@@ -99,12 +104,24 @@ export function ChessGame({
         ? addressForColor(winner === 'white' ? 'black' : 'white')
         : opponentAddress;
 
+      // Anti-cheat: run timing analysis on game end
+      const timing = analyzeTimingAnomaly(moveLogRef.current);
+      if (timing.suspicious) {
+        console.error(JSON.stringify({
+          action: 'chess:anticheat',
+          alert: 'timing_anomaly',
+          cv: timing.cv,
+          playerMoves: timing.playerMoveCount,
+          playerAddress,
+        }));
+      }
+
       const result = mapChessResult(winnerAddr, loserAddr, reason);
       // Defer onGameOver via state to avoid setState-during-render
       // when endGame is called from the clock tick useEffect
       setPendingResult(result);
     },
-    [gameOver, addressForColor, opponentAddress],
+    [gameOver, addressForColor, opponentAddress, playerAddress],
   );
 
   // Notify parent when a result is ready — separated from endGame to avoid
@@ -185,8 +202,19 @@ export function ChessGame({
       const to = uci.slice(2, 4);
       const promotion = uci.length > 4 ? uci[4] : undefined;
 
+      // Capture state before the move for the log
+      const previousFen = game.fen();
+      const legalMovesBeforeMove = game.moves().length;
+
       const move = game.move({ from, to, promotion });
       if (move) {
+        moveLogRef.current.push({
+          move: uci,
+          fen: previousFen,
+          timestamp: Date.now(),
+          legalMoves: legalMovesBeforeMove,
+          isPlayer: false,
+        });
         setFen(game.fen());
         setLastMove({ from: move.from, to: move.to });
         checkGameState();
@@ -201,6 +229,10 @@ export function ChessGame({
   function handlePieceDrop(sourceSquare: string, targetSquare: string): boolean {
     if (gameOver || !isPlayerTurn) return false;
 
+    // Capture state before the move for the anti-cheat log
+    const previousFen = game.fen();
+    const legalMovesBeforeMove = game.moves().length;
+
     // Attempt the move — chess.js throws on illegal moves (v1.0+)
     let move;
     try {
@@ -214,6 +246,14 @@ export function ChessGame({
     }
 
     if (!move) return false;
+
+    moveLogRef.current.push({
+      move: `${sourceSquare}${targetSquare}`,
+      fen: previousFen,
+      timestamp: Date.now(),
+      legalMoves: legalMovesBeforeMove,
+      isPlayer: true,
+    });
 
     setFen(game.fen());
     setLastMove({ from: move.from, to: move.to });

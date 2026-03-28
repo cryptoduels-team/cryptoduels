@@ -138,6 +138,25 @@ CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
 
 ---
 
+## Anti-cheat: ajedrez
+
+El ajedrez es el unico juego de habilidad donde la asistencia de motor es el vector de ataque principal.
+
+### Defensa en profundidad (3 fases)
+1. **Servidor autoritativo**: worker valida todos los movimientos con chess.js
+2. **Deteccion estadistica post-partida**: ACPL, timing CV, engine correlation
+3. **Flagging multi-partida**: score acumulado por wallet en Redis
+
+### Politica de sanciones
+- Los fondos depositados NUNCA se confiscan
+- withdraw() siempre disponible independientemente del estado de la cuenta
+- Escalonamiento: monitoreo → restriccion → suspension → ban
+- Proceso de apelacion desde el dia 1
+
+Ver skill `chess-anti-cheat` para implementacion detallada.
+
+---
+
 ## Checklist de Auditoría
 
 - [ ] Reentrancy en withdraw y resolución (guard + check-effects-interactions pattern)
