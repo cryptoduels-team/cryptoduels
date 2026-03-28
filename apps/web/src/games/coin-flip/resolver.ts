@@ -41,5 +41,5 @@ export function interpretResult(
   const winnerDisplay = isHeads ? 'CARA' : 'CRUZ';
   const loserDisplay = isHeads ? 'CRUZ' : 'CARA';
 
-  return { winnerId, loserId, winnerDisplay, loserDisplay };
+  return { winnerId, loserId, winnerDisplay, loserDisplay, isTie: false };
 }

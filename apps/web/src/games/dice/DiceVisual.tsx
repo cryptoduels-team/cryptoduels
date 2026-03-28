@@ -111,6 +111,11 @@ export function DiceVisual({
   isDimmed = false,
   className,
 }: DiceVisualProps) {
+  const safeFace = face >= 1 && face <= 6 ? face : 1;
+  if (face !== safeFace) {
+    console.error(JSON.stringify({ action: 'DiceVisual', error: 'invalid_face', face }));
+  }
+
   const half = size / 2;
 
   // Build face transform strings with actual half value
@@ -130,7 +135,7 @@ export function DiceVisual({
         height: size,
         position: 'relative',
         transformStyle: 'preserve-3d',
-        transform: isRolling ? undefined : FACE_ROTATIONS[face],
+        transform: isRolling ? undefined : FACE_ROTATIONS[safeFace],
         transition: isRolling ? 'none' : 'transform 0.8s var(--ease-premium)',
         opacity: isDimmed ? 0.5 : 1,
       }}

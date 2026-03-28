@@ -80,7 +80,10 @@ export function MatchmakingContent() {
           clearInterval(interval);
           countdownRef.current = null;
           // Unique key forces DuelContent remount (same route = stale state otherwise)
-          router.push(`/duel?game=${gameId}&tier=${tierId}&k=${crypto.randomUUID()}`);
+          const bytes = new Uint8Array(8);
+          crypto.getRandomValues(bytes);
+          const key = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+          router.push(`/duel?game=${gameId}&tier=${tierId}&k=${key}`);
           return;
         }
         setCountdown(count);
@@ -124,7 +127,7 @@ export function MatchmakingContent() {
           background: isFound
             ? 'radial-gradient(ellipse at center, var(--matchmaking-glow-found) 0%, transparent 70%)'
             : 'radial-gradient(ellipse at center, var(--matchmaking-glow-searching) 0%, transparent 70%)',
-          transform: `translateX(-50%) scale(${isFound ? 1 : 0.857})`,
+          transform: `scale(${isFound ? 1 : 0.857})`,
           transition: 'transform 0.8s ease-out, background 0.8s ease-out',
         }}
       />
