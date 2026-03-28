@@ -41,6 +41,9 @@ interface PongGameProps {
 const CANVAS_WIDTH = 800;
 const CANVAS_HEIGHT = 500;
 
+/** Keyboard paddle speed in game units per second (frame-rate independent). */
+const KEYBOARD_PADDLE_SPEED = 500;
+
 function drawFrame(
   ctx: CanvasRenderingContext2D,
   width: number,   // logical width (e.g. 800)
@@ -120,6 +123,7 @@ export function PongGame({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(createInitialState());
   const mouseYRef = useRef(FIELD_HEIGHT / 2);
+  const keysDownRef = useRef(new Set<string>());
   const serveTimerRef = useRef(SERVE_PAUSE_MS);
   const gameOverRef = useRef(false);
   const resultSentRef = useRef(false);
@@ -196,25 +200,37 @@ export function PongGame({
     }
 
     // Keyboard (accessibility: W/S or ArrowUp/ArrowDown)
-    const KEYBOARD_SPEED = 8; // pixels per keydown event in game units
+    // Uses continuous key-state tracking for smooth, frame-rate-independent movement.
+    // Movement is applied in the game loop (rAF), not on keydown events.
+    const GAME_KEYS = ['arrowup', 'arrowdown', 'w', 's'];
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'ArrowUp' || e.key === 'w') {
-        mouseYRef.current = Math.max(0, mouseYRef.current - KEYBOARD_SPEED);
-      } else if (e.key === 'ArrowDown' || e.key === 's') {
-        mouseYRef.current = Math.min(FIELD_HEIGHT, mouseYRef.current + KEYBOARD_SPEED);
+      const key = e.key.toLowerCase();
+      if (GAME_KEYS.includes(key)) {
+        e.preventDefault(); // Prevent page scroll for arrow keys
+        keysDownRef.current.add(key);
       }
+    }
+    function onKeyUp(e: KeyboardEvent) {
+      keysDownRef.current.delete(e.key.toLowerCase());
+    }
+    function onBlur() {
+      keysDownRef.current.clear();
     }
 
     canvas.addEventListener('mousemove', onMove);
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     canvas.addEventListener('touchstart', onTouchMove, { passive: false });
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
 
     return () => {
       canvas.removeEventListener('mousemove', onMove);
       canvas.removeEventListener('touchmove', onTouchMove);
       canvas.removeEventListener('touchstart', onTouchMove);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   });
 
@@ -263,6 +279,16 @@ export function PongGame({
             }
           }
         } else {
+          // Apply keyboard input (continuous key-state → smooth dt-scaled movement)
+          const keys = keysDownRef.current;
+          if (keys.has('arrowup') || keys.has('w')) {
+            mouseYRef.current -= KEYBOARD_PADDLE_SPEED * (dt / 1000);
+          }
+          if (keys.has('arrowdown') || keys.has('s')) {
+            mouseYRef.current += KEYBOARD_PADDLE_SPEED * (dt / 1000);
+          }
+          mouseYRef.current = Math.max(0, Math.min(FIELD_HEIGHT, mouseYRef.current));
+
           // Update paddles
           s[playerPaddle] = clampPaddleY(mouseYRef.current);
           s[botPaddle] = getBotTargetY(s.ball.y, s[botPaddle], dt);
