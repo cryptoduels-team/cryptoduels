@@ -1,0 +1,58 @@
+import { type Page, expect } from '@playwright/test';
+
+/** Navigate to lobby and select a game mode + tier, then click search. */
+export async function startDuel(
+  page: Page,
+  mode: 'instant' | 'chess' | 'pong' = 'instant',
+  tierIndex = 0,
+): Promise<void> {
+  await page.goto('/lobby');
+
+  // Select game mode
+  if (mode === 'chess') {
+    await page.getByRole('button', { name: /ajedrez/i }).click();
+  } else if (mode === 'pong') {
+    await page.getByRole('button', { name: /pong/i }).click();
+  }
+  // instant is default, no click needed
+
+  // Select first tier
+  const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
+  await tierGrid.getByRole('button').nth(tierIndex).click();
+
+  // Click search
+  await page.getByRole('button', { name: /buscar oponente/i }).click();
+
+  // Wait for matchmaking page
+  await page.waitForURL('**/matchmaking**');
+}
+
+/** Wait for matchmaking to complete and land on duel page. */
+export async function waitForDuel(page: Page): Promise<void> {
+  // Matchmaking takes ~8s (5s search + 3s countdown)
+  await page.waitForURL('**/duel**', { timeout: 15_000 });
+}
+
+/** Wait for duel result to appear. */
+export async function waitForResult(page: Page): Promise<void> {
+  // VRF games show "¡Ganaste!" or "Perdiste" in ResultState.
+  // Skill games may also show "¡Victoria!" or "Derrota" in PongGame before transitioning.
+  await expect(
+    page.getByText(/¡Ganaste!|Perdiste|¡Victoria!|Derrota/i).first(),
+  ).toBeVisible({ timeout: 30_000 });
+}
+
+/** Connect the mock wallet via the floating nav. */
+export async function connectWallet(page: Page): Promise<void> {
+  // Click connect button in nav — opens the ConnectWalletModal
+  const connectBtn = page.getByRole('button', { name: /conectar billetera/i });
+  if (await connectBtn.isVisible()) {
+    await connectBtn.click();
+
+    // Click "Ronin Wallet" option inside the modal to trigger mock connection
+    await page.getByText('Ronin Wallet').click();
+
+    // Wait for mock connection (1.5s delay) — address appears in nav
+    await expect(page.getByText(/0x7a3F/i)).toBeVisible({ timeout: 5_000 });
+  }
+}
