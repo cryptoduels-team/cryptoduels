@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flag } from '@phosphor-icons/react';
 import { spring } from '@/shared/lib/motion';
@@ -11,6 +11,7 @@ import {
   createInitialState, clampPaddleY, updateBall,
   checkPaddleCollision, checkScore, resetBall,
 } from '@/games/pong/PongPhysics';
+import type { PongState } from '@/games/pong/PongPhysics';
 import { getBotTargetY } from '@/games/pong/MockPongBot';
 import { mapPongResult } from '@/games/pong/resolver';
 
@@ -45,6 +46,73 @@ const SCORE_COLOR = '#a78bfa';
 const TIMER_COLOR = '#6b7280';
 const DANGER_COLOR = '#ef4444';
 
+/* ------------------------------ Draw (pure, module scope) ----------------- */
+
+function drawFrame(
+  ctx: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  s: PongState,
+  serving: boolean,
+): void {
+  const sx = canvas.width / FIELD_WIDTH;
+  const sy = canvas.height / FIELD_HEIGHT;
+
+  // Background
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Center dashed line
+  ctx.strokeStyle = LINE;
+  ctx.setLineDash([8 * sy, 8 * sy]);
+  ctx.lineWidth = 2 * sx;
+  ctx.beginPath();
+  ctx.moveTo(canvas.width / 2, 0);
+  ctx.lineTo(canvas.width / 2, canvas.height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Paddles
+  ctx.fillStyle = PADDLE_COLOR;
+  const drawPaddle = (x: number, y: number) => {
+    ctx.fillRect(
+      (x - PADDLE_WIDTH / 2) * sx,
+      (y - PADDLE_HEIGHT / 2) * sy,
+      PADDLE_WIDTH * sx,
+      PADDLE_HEIGHT * sy,
+    );
+  };
+  drawPaddle(PADDLE_MARGIN, s.p1Y);
+  drawPaddle(FIELD_WIDTH - PADDLE_MARGIN, s.p2Y);
+
+  // Ball
+  ctx.fillStyle = BALL_COLOR;
+  ctx.beginPath();
+  ctx.arc(s.ball.x * sx, s.ball.y * sy, (BALL_SIZE / 2) * sx, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Score
+  ctx.fillStyle = SCORE_COLOR;
+  ctx.font = `bold ${32 * sx}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText(String(s.score.p1), canvas.width * 0.35, 40 * sy);
+  ctx.fillText(String(s.score.p2), canvas.width * 0.65, 40 * sy);
+
+  // Timer
+  const secs = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
+  ctx.fillStyle = secs <= 10 ? DANGER_COLOR : TIMER_COLOR;
+  ctx.font = `${16 * sx}px monospace`;
+  ctx.fillText(`${secs}s`, canvas.width / 2, 25 * sy);
+
+  // Serve indicator
+  if (serving) {
+    ctx.fillStyle = TIMER_COLOR;
+    ctx.font = `${14 * sx}px sans-serif`;
+    ctx.fillText('Sirviendo...', canvas.width / 2, canvas.height / 2 + 30 * sy);
+  }
+}
+
+/* ------------------------------ Component --------------------------------- */
+
 export function PongGame({
   playerAddress, opponentAddress, playerColor, onGameOver,
 }: PongGameProps) {
@@ -52,6 +120,9 @@ export function PongGame({
   const stateRef = useRef(createInitialState());
   const mouseYRef = useRef(FIELD_HEIGHT / 2);
   const serveTimerRef = useRef(SERVE_PAUSE_MS);
+  const gameOverRef = useRef(false);
+  const resultSentRef = useRef(false);
+  const forfeitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [gameOver, setGameOver] = useState(false);
   const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
@@ -60,13 +131,24 @@ export function PongGame({
   const playerSide = playerColor === 'white' ? 'p1Y' : 'p2Y';
   const botSide = playerColor === 'white' ? 'p2Y' : 'p1Y';
 
-  // Defer onGameOver to avoid setState-during-render
+  // @security Defer onGameOver to avoid setState-during-render; guard with ref to prevent multi-fire
   useEffect(() => {
-    if (pendingResult) onGameOver(pendingResult);
+    if (pendingResult && !resultSentRef.current) {
+      resultSentRef.current = true;
+      onGameOver(pendingResult);
+    }
   }, [pendingResult, onGameOver]);
 
-  const endGame = useCallback((winner: 'p1' | 'p2', reason: 'points' | 'time' | 'forfeit') => {
-    if (gameOver) return;
+  // Clean up forfeit confirmation timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
+    };
+  }, []);
+
+  function endGame(winner: 'p1' | 'p2') {
+    if (gameOverRef.current) return;
+    gameOverRef.current = true;
     setGameOver(true);
 
     const s = stateRef.current;
@@ -78,7 +160,7 @@ export function PongGame({
     const lScore = winner === 'p1' ? s.score.p2 : s.score.p1;
 
     setPendingResult(mapPongResult(winnerAddr, loserAddr, wScore, lScore));
-  }, [gameOver, playerColor, playerAddress, opponentAddress]);
+  }
 
   /* ------------------------------ Mouse tracking -------------------------- */
 
@@ -96,7 +178,18 @@ export function PongGame({
   /* ------------------------------ Game loop ------------------------------- */
 
   useEffect(() => {
-    if (gameOver) return;
+    if (gameOverRef.current) return;
+    const maybeCanvas = canvasRef.current;
+    if (!maybeCanvas) return;
+    const maybeCtx = maybeCanvas.getContext('2d');
+    if (!maybeCtx) {
+      console.error('[PongGame] Failed to acquire 2d canvas context');
+      return;
+    }
+    // Rebind so TypeScript narrows the types inside the closure
+    const canvas: HTMLCanvasElement = maybeCanvas;
+    const ctx: CanvasRenderingContext2D = maybeCtx;
+
     const s = stateRef.current;
     let lastTime = performance.now();
     let animId: number;
@@ -105,137 +198,86 @@ export function PongGame({
     let needsServe = true;
 
     function loop(now: number) {
-      const dt = Math.min(now - lastTime, 50);
-      lastTime = now;
+      try {
+        const dt = Math.min(now - lastTime, 50);
+        lastTime = now;
 
-      if (s.serving) {
-        serveTimerRef.current -= dt;
-        if (serveTimerRef.current <= 0) {
-          s.serving = false;
-          serveTimerRef.current = SERVE_PAUSE_MS;
-          if (needsServe) {
-            s.ball = resetBall('right');
-            needsServe = false;
+        if (s.serving) {
+          serveTimerRef.current -= dt;
+          if (serveTimerRef.current <= 0) {
+            s.serving = false;
+            serveTimerRef.current = SERVE_PAUSE_MS;
+            if (needsServe) {
+              s.ball = resetBall('right');
+              needsServe = false;
+            }
           }
-        }
-      } else {
-        // Update paddles
-        s[playerSide] = clampPaddleY(mouseYRef.current);
-        s[botSide] = getBotTargetY(s.ball.y, s[botSide], dt);
+        } else {
+          // Update paddles
+          s[playerSide] = clampPaddleY(mouseYRef.current);
+          s[botSide] = getBotTargetY(s.ball.y, s[botSide], dt);
 
-        // Physics
-        s.ball = updateBall(s.ball, dt);
+          // Physics
+          s.ball = updateBall(s.ball, dt);
 
-        // Paddle collisions
-        const leftHit = checkPaddleCollision(s.ball, s.p1Y, 'left');
-        if (leftHit) s.ball = leftHit;
-        const rightHit = checkPaddleCollision(s.ball, s.p2Y, 'right');
-        if (rightHit) s.ball = rightHit;
+          // Paddle collisions
+          const leftHit = checkPaddleCollision(s.ball, s.p1Y, 'left');
+          if (leftHit) s.ball = leftHit;
+          const rightHit = checkPaddleCollision(s.ball, s.p2Y, 'right');
+          if (rightHit) s.ball = rightHit;
 
-        // Scoring
-        const scorer = checkScore(s.ball);
-        if (scorer) {
-          s.score[scorer]++;
-          if (s.score[scorer] >= POINTS_TO_WIN) {
-            endGame(scorer, 'points');
-            drawFrame(s);
+          // Scoring
+          const scorer = checkScore(s.ball);
+          if (scorer) {
+            s.score[scorer]++;
+            if (s.score[scorer] >= POINTS_TO_WIN) {
+              endGame(scorer);
+              drawFrame(ctx, canvas, s, s.serving);
+              return;
+            }
+            s.ball = resetBall(scorer === 'p1' ? 'left' : 'right');
+            s.serving = true;
+          }
+
+          // Timer
+          s.timeRemainingMs -= dt;
+          if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
+            const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
+            endGame(winner);
+            drawFrame(ctx, canvas, s, s.serving);
             return;
           }
-          s.ball = resetBall(scorer === 'p1' ? 'left' : 'right');
-          s.serving = true;
+          // If tied at timeout → sudden death (game continues)
         }
 
-        // Timer
-        s.timeRemainingMs -= dt;
-        if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
-          const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
-          endGame(winner, 'time');
-          drawFrame(s);
-          return;
-        }
-        // If tied at timeout → sudden death (game continues)
+        drawFrame(ctx, canvas, s, s.serving);
+        animId = requestAnimationFrame(loop);
+      } catch (err) {
+        console.error('[PongGame] Game loop crashed:', err);
+        // @security End game as forfeit to prevent stuck duel
+        const botWinner = botSide === 'p2Y' ? 'p2' : 'p1';
+        endGame(botWinner);
+        return;
       }
-
-      drawFrame(s);
-      animId = requestAnimationFrame(loop);
     }
 
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [gameOver, playerSide, botSide, endGame]);
-
-  /* ------------------------------ Draw ----------------------------------- */
-
-  function drawFrame(s: typeof stateRef.current) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const sx = canvas.width / FIELD_WIDTH;
-    const sy = canvas.height / FIELD_HEIGHT;
-
-    // Background
-    ctx.fillStyle = BG;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Center dashed line
-    ctx.strokeStyle = LINE;
-    ctx.setLineDash([8 * sy, 8 * sy]);
-    ctx.lineWidth = 2 * sx;
-    ctx.beginPath();
-    ctx.moveTo(canvas.width / 2, 0);
-    ctx.lineTo(canvas.width / 2, canvas.height);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Paddles
-    ctx.fillStyle = PADDLE_COLOR;
-    const drawPaddle = (x: number, y: number) => {
-      ctx.fillRect(
-        (x - PADDLE_WIDTH / 2) * sx,
-        (y - PADDLE_HEIGHT / 2) * sy,
-        PADDLE_WIDTH * sx,
-        PADDLE_HEIGHT * sy,
-      );
-    };
-    drawPaddle(PADDLE_MARGIN, s.p1Y);
-    drawPaddle(FIELD_WIDTH - PADDLE_MARGIN, s.p2Y);
-
-    // Ball
-    ctx.fillStyle = BALL_COLOR;
-    ctx.beginPath();
-    ctx.arc(s.ball.x * sx, s.ball.y * sy, (BALL_SIZE / 2) * sx, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Score
-    ctx.fillStyle = SCORE_COLOR;
-    ctx.font = `bold ${32 * sx}px monospace`;
-    ctx.textAlign = 'center';
-    ctx.fillText(String(s.score.p1), canvas.width * 0.35, 40 * sy);
-    ctx.fillText(String(s.score.p2), canvas.width * 0.65, 40 * sy);
-
-    // Timer
-    const secs = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
-    ctx.fillStyle = secs <= 10 ? DANGER_COLOR : TIMER_COLOR;
-    ctx.font = `${16 * sx}px monospace`;
-    ctx.fillText(`${secs}s`, canvas.width / 2, 25 * sy);
-
-    // Serve indicator
-    if (s.serving) {
-      ctx.fillStyle = TIMER_COLOR;
-      ctx.font = `${14 * sx}px sans-serif`;
-      ctx.fillText('Sirviendo...', canvas.width / 2, canvas.height / 2 + 30 * sy);
-    }
-  }
+  }, [playerSide, botSide]);
 
   /* ------------------------------ Forfeit -------------------------------- */
 
   function handleForfeit() {
-    if (!confirmForfeit) { setConfirmForfeit(true); return; }
+    if (!confirmForfeit) {
+      setConfirmForfeit(true);
+      if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
+      forfeitTimeoutRef.current = setTimeout(() => setConfirmForfeit(false), 3000);
+      return;
+    }
+    if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
     const loserSide = playerColor === 'white' ? 'p1' : 'p2';
     const winnerSide = loserSide === 'p1' ? 'p2' : 'p1';
-    endGame(winnerSide, 'forfeit');
+    endGame(winnerSide);
   }
 
   /* ------------------------------ Render --------------------------------- */
