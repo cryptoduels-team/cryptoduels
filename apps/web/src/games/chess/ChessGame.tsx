@@ -64,6 +64,7 @@ export function ChessGame({
   // Game flow state
   const [gameOver, setGameOver] = useState(false);
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
+  const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
   const [confirmResign, setConfirmResign] = useState(false);
   const [drawOffered, setDrawOffered] = useState(false);
 
@@ -100,10 +101,20 @@ export function ChessGame({
         : opponentAddress;
 
       const result = mapChessResult(winnerAddr, loserAddr, reason);
-      onGameOver(result);
+      // Defer onGameOver via state to avoid setState-during-render
+      // when endGame is called from the clock tick useEffect
+      setPendingResult(result);
     },
-    [gameOver, addressForColor, opponentAddress, onGameOver],
+    [gameOver, addressForColor, opponentAddress],
   );
+
+  // Notify parent when a result is ready — separated from endGame to avoid
+  // "Cannot update component while rendering" when called from useEffect tick
+  useEffect(() => {
+    if (pendingResult) {
+      onGameOver(pendingResult);
+    }
+  }, [pendingResult, onGameOver]);
 
   /* ------------------------------ Clock tick ------------------------------ */
 

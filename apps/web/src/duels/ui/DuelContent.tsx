@@ -153,6 +153,9 @@ export function DuelContent() {
       return;
     }
 
+    // Skill games are handled by SkillDuelContent — no VRF timer needed
+    if (gamePlugin && 'GameComponent' in gamePlugin) return;
+
     // Coin Flip: chooser sees choice UI, non-chooser skips to resolving with random side.
     if (gameId === 0) {
       if (!isChooser) {
