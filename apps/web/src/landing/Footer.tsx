@@ -4,7 +4,7 @@ import { LanguageSwitcher } from '@/shared/ui/LanguageSwitcher';
 
 export function Footer() {
   return (
-    <footer className="content-deferred border-t border-background-surface py-0">
+    <footer className="border-t border-background-surface py-0">
       <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-6 px-20 py-8 md:flex-row md:items-center">
         {/* Left */}
         <div className="flex flex-wrap items-center gap-3">

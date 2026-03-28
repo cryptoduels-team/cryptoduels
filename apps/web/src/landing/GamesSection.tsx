@@ -33,7 +33,7 @@ function GameCard({
   return (
     <div
       className={cn(
-        'contain-strict game-card-item max-w-2xl',
+        'game-card-item max-w-2xl',
         align === 'right' && 'ml-auto',
         comingSoon && 'opacity-70',
       )}
@@ -107,7 +107,7 @@ function MiniGameBadges() {
 
 export function GamesSection() {
   return (
-    <section className="content-deferred py-24" aria-labelledby="games-heading" id="juegos">
+    <section className="py-24" aria-labelledby="games-heading" id="juegos">
       <div className="mx-auto max-w-[1400px] px-6">
         {/* Header */}
         <div className="mb-12 flex flex-col gap-3">

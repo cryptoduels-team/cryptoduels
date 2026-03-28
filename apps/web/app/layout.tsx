@@ -49,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="es"
       className={`${outfit.variable} ${geistSans.variable} ${geistMono.variable} dark`}
+      suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
         {/* @security DEV ONLY: react-scan loaded from CDN without SRI.

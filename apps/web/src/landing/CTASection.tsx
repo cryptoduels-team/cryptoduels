@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 export function CTASection() {
   return (
-    <section className="content-deferred relative overflow-hidden py-32" aria-labelledby="cta-heading">
+    <section className="relative overflow-hidden py-32" aria-labelledby="cta-heading">
       {/* Background glow */}
       <div
         className="pointer-events-none absolute left-1/2 top-[-100px] h-[700px] w-[700px] -translate-x-1/2 rounded-full"
