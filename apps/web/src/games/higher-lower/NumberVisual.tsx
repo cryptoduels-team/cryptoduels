@@ -33,28 +33,31 @@ export function NumberVisual({
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
+    // Always clear existing interval first (prevents leak on rapid re-renders)
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+
     if (!isRevealed) {
       // Scramble: cosmetic only — Math.random is fine (not game logic, purely visual)
       intervalRef.current = setInterval(() => {
         setDisplayValue(Math.floor(Math.random() * 100) + 1);
       }, 50);
-      return () => {
-        if (intervalRef.current) clearInterval(intervalRef.current);
-      };
+    } else {
+      setDisplayValue(value);
     }
 
-    // Revealed: snap to final value
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    setDisplayValue(value);
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
   }, [isRevealed, value]);
 
   // Format: always 2 chars wide for visual stability
-  const formatted = isRevealed
-    ? String(displayValue).padStart(2, '\u2007') // figure space for mono alignment
-    : String(displayValue).padStart(2, '\u2007');
+  const formatted = String(displayValue).padStart(2, '\u2007');
 
   return (
     <motion.div
