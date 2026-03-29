@@ -13,9 +13,20 @@ export function cryptoRandomByte(): number {
   return buf[0]!;
 }
 
-/** Return a cryptographically random float in [0, 1). */
+/** Return a cryptographically random integer in [0, max). Bias-free via rejection sampling. */
+export function cryptoRandomInt(max: number): number {
+  if (max <= 0 || max > 256) throw new RangeError('cryptoRandomInt: max must be 1-256');
+  const limit = 256 - (256 % max);
+  let val: number;
+  do { val = cryptoRandomByte(); } while (val >= limit);
+  return val % max;
+}
+
+/** Return a cryptographically random float in [0, 1) with 32-bit granularity. */
 export function cryptoRandomFloat(): number {
-  return cryptoRandomByte() / 256;
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0]! / 0x100000000;
 }
 
 /** Return a cryptographically random float in [-0.5, 0.5). */

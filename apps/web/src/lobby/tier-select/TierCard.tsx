@@ -15,7 +15,8 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
   return (
     <motion.button
       type="button"
-      aria-pressed={isSelected}
+      role="radio"
+      aria-checked={isSelected}
       onClick={onClick}
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.97 }}

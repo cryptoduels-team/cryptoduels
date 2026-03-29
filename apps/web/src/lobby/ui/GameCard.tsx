@@ -29,7 +29,8 @@ export function GameCard({
 
   return (
     <Tag
-      role={onClick && !isComingSoon ? 'button' : 'group'}
+      role="radio"
+      aria-checked={isActive}
       aria-label={`${title} — ${isComingSoon ? 'Próximamente' : duration}`}
       onClick={isComingSoon ? undefined : onClick}
       whileHover={isComingSoon ? undefined : { scale: 1.01 }}

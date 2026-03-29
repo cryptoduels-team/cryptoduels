@@ -12,6 +12,9 @@ import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider'
 import 'sileo/styles.css';
 import './globals.css';
 
+/** SVG paint attributes don't support CSS var() — token: --background-surface */
+const TOASTER_FILL = '#18181b';
+
 const outfit = Outfit({
   subsets: ['latin'],
   display: 'swap',
@@ -75,9 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           position="bottom-right"
           theme="light"
           options={{
-            // Exception: SVG fill requires literal color — CSS var() not supported in SVG paint attributes.
-            // Token: --background-surface (#18181b)
-            fill: '#18181b',
+            fill: TOASTER_FILL,
             roundness: 16,
             duration: 5000,
           }}

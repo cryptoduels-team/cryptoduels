@@ -1,6 +1,6 @@
 import type { Chess } from 'chess.js';
 import { assertMockMode } from '@/shared/lib/env';
-import { cryptoRandomByte } from '@/shared/lib/random';
+import { cryptoRandomByte, cryptoRandomInt } from '@/shared/lib/random';
 
 assertMockMode('MockChessBot');
 
@@ -16,7 +16,7 @@ export function getRandomMove(game: Chess): string | null {
   const moves = game.moves({ verbose: true });
   if (moves.length === 0) return null;
 
-  const index = cryptoRandomByte() % moves.length;
+  const index = cryptoRandomInt(moves.length);
   const move = moves[index]!;
 
   // LAN format: "e2e4", "e7e8q" (with promotion)

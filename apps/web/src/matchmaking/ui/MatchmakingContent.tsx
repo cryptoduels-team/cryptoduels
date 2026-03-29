@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
-import { cryptoRandomByte } from '@/shared/lib/random';
+import { cryptoRandomInt } from '@/shared/lib/random';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
@@ -86,9 +86,7 @@ export function MatchmakingContent() {
       if (isSkillGame && preselectedGameId !== null) {
         chosenGame = preselectedGameId;
       } else {
-        // Mock only — modulo bias (~0.4%) acceptable here.
-        // Production: server uses rejection sampling or VRF-based assignment.
-        chosenGame = INSTANT_GAME_TYPES[cryptoRandomByte() % INSTANT_GAME_TYPES.length]!;
+        chosenGame = INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)]!;
       }
       setAssignedGameId(chosenGame);
 
