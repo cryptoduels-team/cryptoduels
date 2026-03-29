@@ -2,13 +2,17 @@
 
 import { useWsContext } from '@/ws/WebSocketProvider';
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
+import { cn } from '@/shared/lib/cn';
 
-const STATUS_CONFIG: Record<WsConnectionState, { label: string; className: string }> = {
-  connecting: { label: 'Conectando...', className: 'text-yellow-400' },
-  authenticating: { label: 'Autenticando...', className: 'text-yellow-400' },
-  connected: { label: 'Conectado', className: 'text-green-400' },
-  reconnecting: { label: 'Reconectando...', className: 'text-orange-400' },
-  disconnected: { label: 'Desconectado', className: 'text-red-400' },
+const STATUS_CONFIG: Record<
+  WsConnectionState,
+  { label: string; textClass: string; dotClass: string }
+> = {
+  connecting: { label: 'Conectando...', textClass: 'text-yellow-400', dotClass: 'bg-yellow-400 animate-pulse' },
+  authenticating: { label: 'Autenticando...', textClass: 'text-yellow-400', dotClass: 'bg-yellow-400 animate-pulse' },
+  connected: { label: 'Conectado', textClass: 'text-green-400', dotClass: 'bg-green-400' },
+  reconnecting: { label: 'Reconectando...', textClass: 'text-orange-400', dotClass: 'bg-yellow-400 animate-pulse' },
+  disconnected: { label: 'Desconectado', textClass: 'text-red-400', dotClass: 'bg-red-400' },
 };
 
 /**
@@ -17,17 +21,14 @@ const STATUS_CONFIG: Record<WsConnectionState, { label: string; className: strin
  */
 export function ConnectionStatus() {
   const { state } = useWsContext();
-  const { label, className } = STATUS_CONFIG[state];
+  const { label, textClass, dotClass } = STATUS_CONFIG[state];
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 text-xs font-medium ${className}`}
+      className={cn('inline-flex items-center gap-1.5 text-xs font-medium', textClass)}
       aria-live="polite"
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${state === 'connected' ? 'bg-green-400' : state === 'disconnected' ? 'bg-red-400' : 'bg-yellow-400 animate-pulse'}`}
-        aria-hidden="true"
-      />
+      <span className={cn('h-1.5 w-1.5 rounded-full', dotClass)} aria-hidden="true" />
       {label}
     </span>
   );

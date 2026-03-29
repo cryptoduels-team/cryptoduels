@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useWatchContractEvent } from 'wagmi';
+import * as Sentry from '@sentry/nextjs';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 
@@ -58,12 +59,15 @@ export function useDuelResultVerification(
           // Cross-validate against WS result
           if (wsWinner && result.winner.toLowerCase() !== wsWinner.toLowerCase()) {
             setState('mismatch');
-            console.error(
-              '[duel-verification] MISMATCH: WS winner=%s, chain winner=%s, duelId=%s',
-              wsWinner,
-              result.winner,
-              duelId?.toString(),
-            );
+            Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
+              level: 'fatal',
+              tags: { security: 'result-mismatch' },
+              extra: {
+                wsWinner,
+                chainWinner: result.winner,
+                duelId: duelId?.toString(),
+              },
+            });
           } else {
             setState('verified');
           }

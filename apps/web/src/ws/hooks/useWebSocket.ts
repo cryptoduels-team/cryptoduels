@@ -1,10 +1,9 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccount, useSignMessage } from 'wagmi';
 import { SiweMessage } from 'siwe';
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { CHAIN_ID } from '@/contracts/addresses';
 
 const isBrowser = typeof window !== 'undefined';
@@ -185,13 +184,19 @@ export function useWebSocket({
   // Keep ref in sync with latest connect callback
   connectRef.current = connect;
 
-  // Connect/disconnect reactively on wallet state change
-  useMountEffect(() => {
+  // Connect/disconnect reactively on wallet state change.
+  // Must react to isConnected/address changes — useMountEffect (empty deps)
+  // would miss wallet connections that happen after initial page load.
+  useEffect(() => {
     mountedRef.current = true;
 
     if (isConnected && address) {
       attemptsRef.current = 0;
-      connect();
+      connectRef.current();
+    } else {
+      // Wallet disconnected — close WS cleanly
+      wsRef.current?.close(1000, 'wallet_disconnected');
+      setState('disconnected');
     }
 
     return () => {
@@ -199,7 +204,7 @@ export function useWebSocket({
       if (timerRef.current) clearTimeout(timerRef.current);
       wsRef.current?.close(1000, 'unmount');
     };
-  });
+  }, [isConnected, address]);
 
   const disconnect = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
