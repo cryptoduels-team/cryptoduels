@@ -9,8 +9,6 @@ import { z } from 'zod';
 
 // --- Inbound (Client → Server) ---
 
-const hexAddress = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
-
 export const AuthMessageSchema = z.object({
   type: z.literal('auth:siwe'),
   payload: z.object({

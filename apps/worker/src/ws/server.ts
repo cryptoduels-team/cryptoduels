@@ -14,12 +14,14 @@ import { CLOSE_CODES } from './close-codes.js';
 import { handleAuthMessage, handleMessage, type HandlerDeps } from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
 import type { Config } from '../config.js';
+import type { NonceManager } from '../auth/nonce.js';
 
 const MAX_CONNECTIONS_PER_IP = 3;
 const AUTH_TIMEOUT_MS = 10_000; // 10 seconds
 
 export interface WsServerDeps extends HandlerDeps {
   readonly config: Config;
+  readonly nonceManager: NonceManager;
 }
 
 export class WsServer {
@@ -116,8 +118,7 @@ export class WsServer {
       }, AUTH_TIMEOUT_MS);
 
       // Generate and send nonce for SIWE
-      const nonce = this.deps.sessions.onlineCount; // Will be replaced with NonceManager
-      ws.expectedNonce = this.generateNonce();
+      ws.expectedNonce = this.deps.nonceManager.generate();
       ws.send(JSON.stringify({ type: 'nonce', nonce: ws.expectedNonce }));
 
       // Message routing
@@ -153,24 +154,9 @@ export class WsServer {
     });
   }
 
-  /** Generate nonce using the NonceManager from deps */
-  private generateNonce(): string {
-    // This is wired to the NonceManager from auth/nonce.ts
-    // The actual nonce generation happens there
-    const { nonceManager } = this.deps as unknown as { nonceManager: { generate(): string } };
-    if (nonceManager && typeof nonceManager.generate === 'function') {
-      return nonceManager.generate();
-    }
-    // Fallback: crypto random (should not reach here in production)
-    return crypto.randomUUID().replace(/-/g, '');
-  }
-
   /** Close the WebSocket server */
   close(): void {
     this.wss.close();
     logger.info('ws:server_closed');
   }
 }
-
-// Use node:crypto for fallback nonce
-import crypto from 'node:crypto';

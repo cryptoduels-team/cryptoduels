@@ -6,8 +6,7 @@
  * On shutdown, drains pending queue items.
  */
 
-import type { PublicClient, WalletClient } from 'viem';
-import type { PrivateKeyAccount } from 'viem/accounts';
+import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
 
 interface QueuedTx {

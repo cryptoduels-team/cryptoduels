@@ -15,13 +15,13 @@ import type { SessionManager } from '../ws/sessions.js';
 import type { MatchmakingQueue } from '../matchmaking/queue.js';
 import crypto from 'node:crypto';
 
-/** Set of processed event keys (txHash:logIndex) for deduplication */
-const processedEvents = new Set<string>();
-
 /** Max size of dedup set before cleanup (oldest entries removed) */
 const MAX_PROCESSED_EVENTS = 10_000;
 
 export class EventProcessor {
+  /** Set of processed event keys (txHash:logIndex) for deduplication */
+  private readonly processedEvents = new Set<string>();
+
   constructor(
     private readonly duelState: DuelStateManager,
     private readonly sessions: SessionManager,
@@ -38,15 +38,15 @@ export class EventProcessor {
   private processLog(log: Log): void {
     // Deduplication: skip already-processed events
     const eventKey = `${log.transactionHash}:${log.logIndex}`;
-    if (processedEvents.has(eventKey)) return;
-    processedEvents.add(eventKey);
+    if (this.processedEvents.has(eventKey)) return;
+    this.processedEvents.add(eventKey);
 
     // Cleanup dedup set if too large
-    if (processedEvents.size > MAX_PROCESSED_EVENTS) {
-      const entries = Array.from(processedEvents);
+    if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
+      const entries = Array.from(this.processedEvents);
       const toDelete = entries.slice(0, entries.length - MAX_PROCESSED_EVENTS / 2);
       for (const key of toDelete) {
-        processedEvents.delete(key);
+        this.processedEvents.delete(key);
       }
     }
 

@@ -97,7 +97,7 @@ export async function handleMessage(
   try {
     parsed = JSON.parse(data.toString());
   } catch {
-    sendError(ws, 'INTERNAL_ERROR', 'Invalid JSON');
+    sendError(ws, 'INVALID_JSON');
     return;
   }
 
@@ -107,7 +107,7 @@ export async function handleMessage(
       address: ws.address,
       errors: result.error.issues.map((i) => i.message),
     });
-    sendError(ws, 'INTERNAL_ERROR', 'Invalid message format');
+    sendError(ws, 'INVALID_MESSAGE');
     return;
   }
 
@@ -117,7 +117,7 @@ export async function handleMessage(
   if (msg.type !== 'auth:siwe') {
     if (!checkRateLimit(ws, msg.type)) {
       ws.rateLimitViolations++;
-      sendError(ws, 'RATE_LIMITED', 'Too many requests');
+      sendError(ws, 'RATE_LIMITED');
       if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
         ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
       }
@@ -150,10 +150,10 @@ export async function handleMessage(
       break;
     case 'auth:siwe':
       // Should never reach here — auth is handled before authentication
-      sendError(ws, 'INTERNAL_ERROR', 'Already authenticated');
+      sendError(ws, 'ALREADY_AUTHENTICATED');
       break;
     default:
-      sendError(ws, 'INTERNAL_ERROR', 'Unknown message type');
+      sendError(ws, 'UNKNOWN_MESSAGE_TYPE');
   }
 }
 
@@ -167,7 +167,7 @@ async function handleQueueJoin(
 
   const tier = TIERS.find((t) => t.id === payload.tier);
   if (!tier) {
-    sendError(ws, 'INVALID_TIER', 'Tier not found');
+    sendError(ws, 'INVALID_TIER');
     return;
   }
 
@@ -176,7 +176,7 @@ async function handleQueueJoin(
 
   const result = deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
   if (!result.success) {
-    sendError(ws, result.errorCode!, result.errorMessage!);
+    sendError(ws, result.errorCode!);
     return;
   }
 
@@ -201,6 +201,16 @@ async function handleQueueJoin(
       gameType,
     });
 
+    // Notify both players that matchmaking succeeded — actual duelId will come
+    // from the DuelCreated on-chain event via EventProcessor
+    deps.sessions.notifyPlayers([match.player1, match.player2], {
+      type: 'match:pending',
+      payload: {
+        gameType,
+        tier: tier.id,
+      },
+    });
+
     // Trigger duel creation on-chain
     deps.duelCreator
       .createDuel(match.player1, match.player2, gameType, tier.id)
@@ -211,19 +221,6 @@ async function handleQueueJoin(
           error: err instanceof Error ? err.message : String(err),
         });
       });
-
-    // Notify both players
-    const duelCorrelationId = crypto.randomUUID();
-    deps.sessions.notifyPlayers([match.player1, match.player2], {
-      type: 'match:found',
-      correlationId: duelCorrelationId,
-      payload: {
-        duelId: 'pending', // Will be updated when DuelCreated event arrives
-        opponent: '', // Each player gets the other's address below
-        gameType,
-        entryAmount: tier.entryAmount.toString(),
-      },
-    });
   }
 }
 
@@ -248,7 +245,7 @@ function sendMessage(ws: WebSocket, payload: object): void {
   }
 }
 
-/** Send an error message to a WebSocket */
-function sendError(ws: WebSocket, code: string, message: string): void {
-  sendMessage(ws, { type: 'error', payload: { code, message } });
+/** Send an error message to a WebSocket — code only, never reflect client data */
+function sendError(ws: WebSocket, code: string): void {
+  sendMessage(ws, { type: 'error', payload: { code } });
 }

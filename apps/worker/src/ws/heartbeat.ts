@@ -18,6 +18,7 @@ export class Heartbeat {
   /** Start the heartbeat loop */
   start(): void {
     this.timer = setInterval(() => this.tick(), HEARTBEAT_INTERVAL_MS);
+    this.timer.unref(); // Prevent timer from keeping process alive during shutdown
     logger.info('heartbeat:started', { intervalMs: HEARTBEAT_INTERVAL_MS });
   }
 

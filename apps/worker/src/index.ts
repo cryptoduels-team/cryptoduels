@@ -107,7 +107,7 @@ async function main(): Promise<void> {
     matchmaking,
     duelCreator,
     nonceManager,
-  } as any);
+  });
 
   const heartbeat = new Heartbeat(sessions);
   heartbeat.start();
