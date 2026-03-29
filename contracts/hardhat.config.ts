@@ -1,9 +1,17 @@
 import { defineConfig, configVariable } from 'hardhat/config';
 import HardhatDeploy from 'hardhat-deploy';
+import HardhatNodeTestRunner from '@nomicfoundation/hardhat-node-test-runner';
+import HardhatViem from '@nomicfoundation/hardhat-viem';
 
 export default defineConfig({
-  plugins: [HardhatDeploy],
-  solidity: '0.8.28',
+  plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem],
+  solidity: {
+    version: '0.8.28',
+    settings: {
+      optimizer: { enabled: true, runs: 200 },
+      evmVersion: 'cancun',
+    },
+  },
   networks: {
     hardhat: {
       type: 'edr-simulated',
