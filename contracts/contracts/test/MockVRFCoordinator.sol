@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+/**
+ * @title MockVRFCoordinator
+ * @notice Simulates Ronin VRF coordinator for Hardhat tests.
+ * @dev Stores request hashes and provides a helper to trigger callbacks
+ *      with controlled seeds for deterministic testing.
+ */
+contract MockVRFCoordinator {
+    uint256 private _nonce;
+
+    event RandomnessRequested(bytes32 reqHash, address consumer);
+
+    /**
+     * @notice Simulates VRF randomness request. Generates a deterministic reqHash.
+     * @dev Accepts RON payment via msg.value (mimics real coordinator).
+     */
+    function requestRandomness(
+        uint256, /* callbackGasLimit */
+        uint256, /* gasPriceToFulfill */
+        address /* sender */
+    ) external payable returns (bytes32 reqHash) {
+        unchecked {
+            reqHash = keccak256(abi.encodePacked(msg.sender, ++_nonce));
+        }
+        emit RandomnessRequested(reqHash, msg.sender);
+    }
+
+    /**
+     * @notice Simulate oracle callback with a specific seed.
+     * @param consumer The VRFConsumer contract to call.
+     * @param reqHash The request hash to fulfill.
+     * @param randomSeed The seed to deliver.
+     */
+    function fulfillRandomSeed(
+        address consumer,
+        bytes32 reqHash,
+        uint256 randomSeed
+    ) external {
+        // solhint-disable-next-line avoid-low-level-calls
+        (bool success, bytes memory reason) = consumer.call(
+            abi.encodeWithSignature(
+                "rawFulfillRandomSeed(bytes32,uint256)",
+                reqHash,
+                randomSeed
+            )
+        );
+        if (!success) {
+            // Bubble up the revert reason
+            assembly {
+                revert(add(reason, 32), mload(reason))
+            }
+        }
+    }
+}

@@ -1,0 +1,453 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {AccessControlUpgradeable} from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
+import {VRFConsumer} from "./vendor/VRFConsumer.sol";
+import {IGameResolver} from "./interfaces/IGameResolver.sol";
+
+/**
+ * @title CryptoDuelsVault
+ * @author CryptoDuels
+ * @notice Custodial vault for P2P duels on Ronin. Manages deposits, escrows,
+ *         VRF-based game resolution, and fee distribution.
+ * @dev UUPS upgradeable via hardhat-deploy. VRF coordinator is immutable
+ *      (set in constructor). Fee wallets for RON and Treasury are immutable
+ *      (set in initialize). Only feeReceiverOps is mutable.
+ *
+ *      Security invariants (must ALWAYS hold):
+ *        1. sum(balances[]) + sum(activeEscrows[]) == USDC.balanceOf(this)
+ *        2. A player cannot be in two duels simultaneously (inDuel mapping)
+ *        3. Only VRF coordinator can resolve duels
+ *        4. Fee never exceeds configured bps
+ *        5. withdraw() and cancelDuel() MUST work during pause
+ */
+contract CryptoDuelsVault is
+    UUPSUpgradeable,
+    PausableUpgradeable,
+    ReentrancyGuard,
+    AccessControlUpgradeable,
+    VRFConsumer
+{
+    using SafeERC20 for IERC20;
+
+    // ─── Roles ──────────────────────────────────────────────────────────
+
+    bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
+
+    // ─── Constants ──────────────────────────────────────────────────────
+
+    /// @notice Blocks to wait before a duel can be cancelled (~5 min on Ronin).
+    uint256 public constant CANCEL_DELAY = 100;
+
+    /// @notice Maximum fee in basis points (10% hard cap).
+    uint16 public constant MAX_FEE_BPS = 1000;
+
+    /// @notice VRF callback gas budget.
+    uint256 private constant VRF_CALLBACK_GAS_LIMIT = 500_000;
+
+    // ─── Enums & Structs ────────────────────────────────────────────────
+
+    enum DuelStatus {
+        NONE,
+        ACTIVE,
+        RESOLVED,
+        CANCELLED
+    }
+
+    struct TierConfig {
+        uint256 amount;
+        uint16 feeBps;
+        bool active;
+    }
+
+    struct Duel {
+        address player1;
+        address player2;
+        uint256 amount;
+        uint8 gameType;
+        uint8 tier;
+        DuelStatus status;
+        uint256 createdBlock;
+        bytes32 vrfRequestHash;
+    }
+
+    // ─── Storage (append-only, order matters for upgrades) ──────────────
+
+    IERC20 public usdc;
+    address public gameResolver;
+
+    /// @notice Immutable fee wallet: 20% for RON governance.
+    address public feeReceiverRON;
+    /// @notice Immutable fee wallet: 20% for treasury.
+    address public feeReceiverTreasury;
+    /// @notice Mutable fee wallet: 60% for operations.
+    address public feeReceiverOps;
+
+    uint256 public duelCounter;
+
+    mapping(address => uint256) public balances;
+    mapping(uint256 => Duel) public duels;
+    mapping(bytes32 => uint256) public vrfRequestToDuelId;
+    mapping(uint8 => TierConfig) public tiers;
+    mapping(address => bool) public inDuel;
+
+    /// @notice Total USDC held in active duel escrows.
+    uint256 public totalEscrow;
+
+    /// @dev Reserved storage for future upgrades.
+    uint256[40] private __gap;
+
+    // ─── Events ─────────────────────────────────────────────────────────
+
+    event Deposited(address indexed player, uint256 amount);
+    event Withdrawn(address indexed player, uint256 amount);
+    event DuelCreated(
+        uint256 indexed duelId,
+        address indexed player1,
+        address indexed player2,
+        uint8 gameType,
+        uint8 tier,
+        uint256 amount
+    );
+    event DuelResolved(
+        uint256 indexed duelId,
+        address indexed winner,
+        uint256 seed,
+        uint8 gameType,
+        uint256 prize,
+        uint256 fee
+    );
+    event DuelCancelled(uint256 indexed duelId);
+    event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
+    event FeeReceiverOpsUpdated(address indexed oldReceiver, address indexed newReceiver);
+    event TierUpdated(uint8 indexed tierId, uint256 amount, uint16 feeBps, bool active);
+
+    // ─── Errors ─────────────────────────────────────────────────────────
+
+    error ZeroAddress();
+    error ZeroAmount();
+    error InsufficientBalance(address player, uint256 required, uint256 available);
+    error PlayerInDuel(address player);
+    error InvalidTier(uint8 tier);
+    error TierNotActive(uint8 tier);
+    error DuelNotActive(uint256 duelId, DuelStatus currentStatus);
+    error CancelTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
+    error NotDuelParticipant(uint256 duelId, address caller);
+    error FeeBpsTooHigh(uint16 feeBps, uint16 maxFeeBps);
+    error FeeReceiverImmutable();
+
+    // ─── Constructor (implementation only) ──────────────────────────────
+
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor(address _vrfCoordinator) VRFConsumer(_vrfCoordinator) {
+        _disableInitializers();
+    }
+
+    // ─── Initializer ────────────────────────────────────────────────────
+
+    /**
+     * @notice Initialize the vault proxy. Called once after deploy.
+     * @param _owner Admin (DEFAULT_ADMIN_ROLE). Should be a Gnosis Safe.
+     * @param _operator Backend wallet that calls createDuel.
+     * @param _feeRON 20% fee wallet (IMMUTABLE after init).
+     * @param _feeTreasury 20% fee wallet (IMMUTABLE after init).
+     * @param _feeOps 60% fee wallet (mutable by admin).
+     * @param _gameResolver Address of the GameResolver contract.
+     * @param _usdc Address of the USDC token on Ronin.
+     */
+    function initialize(
+        address _owner,
+        address _operator,
+        address _feeRON,
+        address _feeTreasury,
+        address _feeOps,
+        address _gameResolver,
+        address _usdc
+    ) external initializer {
+        if (_owner == address(0)) revert ZeroAddress();
+        if (_operator == address(0)) revert ZeroAddress();
+        if (_feeRON == address(0)) revert ZeroAddress();
+        if (_feeTreasury == address(0)) revert ZeroAddress();
+        if (_feeOps == address(0)) revert ZeroAddress();
+        if (_gameResolver == address(0)) revert ZeroAddress();
+        if (_usdc == address(0)) revert ZeroAddress();
+
+        __Pausable_init();
+        __AccessControl_init();
+
+        _grantRole(DEFAULT_ADMIN_ROLE, _owner);
+        _grantRole(OPERATOR_ROLE, _operator);
+
+        feeReceiverRON = _feeRON;
+        feeReceiverTreasury = _feeTreasury;
+        feeReceiverOps = _feeOps;
+        gameResolver = _gameResolver;
+        usdc = IERC20(_usdc);
+    }
+
+    // ─── Player Functions ───────────────────────────────────────────────
+
+    /**
+     * @notice Deposit USDC into the vault. Caller's balance is credited.
+     * @dev Uses SafeERC20. Caller must approve this contract first.
+     * @param amount Amount of USDC (6 decimals) to deposit.
+     */
+    function deposit(uint256 amount) external nonReentrant whenNotPaused {
+        if (amount == 0) revert ZeroAmount();
+
+        balances[msg.sender] += amount;
+        usdc.safeTransferFrom(msg.sender, address(this), amount);
+
+        emit Deposited(msg.sender, amount);
+    }
+
+    /**
+     * @notice Withdraw USDC from the vault to caller's wallet.
+     * @dev NEVER paused — users must always access their funds.
+     * @param amount Amount of USDC (6 decimals) to withdraw.
+     */
+    function withdraw(uint256 amount) external nonReentrant {
+        if (amount == 0) revert ZeroAmount();
+        uint256 bal = balances[msg.sender];
+        if (bal < amount) revert InsufficientBalance(msg.sender, amount, bal);
+
+        // Effects before interactions (CEI)
+        balances[msg.sender] = bal - amount;
+
+        // Interaction
+        usdc.safeTransfer(msg.sender, amount);
+
+        emit Withdrawn(msg.sender, amount);
+    }
+
+    /**
+     * @notice Cancel an active duel after CANCEL_DELAY blocks.
+     * @dev NEVER paused — players must always recover their funds.
+     *      Only callable by duel participants. Returns escrow to both players.
+     * @param duelId The duel to cancel.
+     */
+    function cancelDuel(uint256 duelId) external nonReentrant {
+        Duel storage duel = duels[duelId];
+
+        if (duel.status != DuelStatus.ACTIVE) {
+            revert DuelNotActive(duelId, duel.status);
+        }
+        if (msg.sender != duel.player1 && msg.sender != duel.player2) {
+            revert NotDuelParticipant(duelId, msg.sender);
+        }
+
+        uint256 requiredBlock = duel.createdBlock + CANCEL_DELAY;
+        if (block.number <= requiredBlock) {
+            revert CancelTooEarly(duelId, block.number, requiredBlock);
+        }
+
+        // Effects
+        duel.status = DuelStatus.CANCELLED;
+        inDuel[duel.player1] = false;
+        inDuel[duel.player2] = false;
+        balances[duel.player1] += duel.amount;
+        balances[duel.player2] += duel.amount;
+
+        unchecked {
+            totalEscrow -= duel.amount * 2;
+        }
+
+        emit DuelCancelled(duelId);
+    }
+
+    // ─── Operator Functions ─────────────────────────────────────────────
+
+    /**
+     * @notice Create a duel between two players. Requests VRF for resolution.
+     * @dev Only callable by OPERATOR_ROLE. Atomically re-verifies balances on-chain.
+     *      msg.value is forwarded to the VRF coordinator as payment.
+     * @param p1 Player 1 address.
+     * @param p2 Player 2 address.
+     * @param gameType Game type ID (0=CoinFlip, 1=Dice, 2=HigherLower).
+     * @param tierId Tier ID for entry amount and fee.
+     */
+    function createDuel(
+        address p1,
+        address p2,
+        uint8 gameType,
+        uint8 tierId
+    ) external payable onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant {
+        TierConfig memory tier = tiers[tierId];
+        if (tier.amount == 0) revert InvalidTier(tierId);
+        if (!tier.active) revert TierNotActive(tierId);
+        if (p1 == address(0) || p2 == address(0)) revert ZeroAddress();
+
+        // Atomic balance verification
+        uint256 amount = tier.amount;
+        if (balances[p1] < amount) revert InsufficientBalance(p1, amount, balances[p1]);
+        if (balances[p2] < amount) revert InsufficientBalance(p2, amount, balances[p2]);
+
+        // inDuel guard: prevent simultaneous duels
+        if (inDuel[p1]) revert PlayerInDuel(p1);
+        if (inDuel[p2]) revert PlayerInDuel(p2);
+
+        // Effects: move funds to escrow
+        balances[p1] -= amount;
+        balances[p2] -= amount;
+        inDuel[p1] = true;
+        inDuel[p2] = true;
+        totalEscrow += amount * 2;
+
+        uint256 duelId;
+        unchecked {
+            duelId = ++duelCounter;
+        }
+
+        // Request VRF
+        uint256 gasPriceToFulfill = block.basefee * 2 + 20 gwei;
+        bytes32 reqHash = _requestRandomness(
+            msg.value,
+            VRF_CALLBACK_GAS_LIMIT,
+            gasPriceToFulfill,
+            msg.sender
+        );
+
+        // Store duel
+        duels[duelId] = Duel({
+            player1: p1,
+            player2: p2,
+            amount: amount,
+            gameType: gameType,
+            tier: tierId,
+            status: DuelStatus.ACTIVE,
+            createdBlock: block.number,
+            vrfRequestHash: reqHash
+        });
+        vrfRequestToDuelId[reqHash] = duelId;
+
+        emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
+    }
+
+    // ─── VRF Callback ───────────────────────────────────────────────────
+
+    /**
+     * @notice Called by VRF coordinator via rawFulfillRandomSeed.
+     * @dev Resolves the duel, distributes prize and fees.
+     *      If duel was already cancelled, silently returns (late callback safe).
+     */
+    function _fulfillRandomSeed(
+        bytes32 reqHash,
+        uint256 randomSeed
+    ) internal override nonReentrant {
+        uint256 duelId = vrfRequestToDuelId[reqHash];
+        Duel storage duel = duels[duelId];
+
+        // Late callback protection: if cancelled, do nothing
+        if (duel.status != DuelStatus.ACTIVE) return;
+
+        // Resolve game
+        uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, randomSeed);
+
+        // Calculate fee and prize
+        TierConfig memory tier = tiers[duel.tier];
+        uint256 pot = duel.amount * 2;
+        uint256 fee = (pot * tier.feeBps) / 10_000;
+        uint256 prize = pot - fee;
+
+        // Effects: update state BEFORE external calls (CEI)
+        address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
+        duel.status = DuelStatus.RESOLVED;
+        inDuel[duel.player1] = false;
+        inDuel[duel.player2] = false;
+        balances[winnerAddr] += prize;
+
+        unchecked {
+            totalEscrow -= pot;
+        }
+
+        // Interactions: distribute fees to 3 wallets
+        if (fee > 0) {
+            _distributeFee(fee);
+        }
+
+        emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
+    }
+
+    // ─── Admin Functions ────────────────────────────────────────────────
+
+    /**
+     * @notice Configure a tier's entry amount, fee, and active status.
+     * @param tierId Tier identifier (1-255).
+     * @param amount Entry amount in USDC (6 decimals).
+     * @param feeBps Fee in basis points (max MAX_FEE_BPS).
+     * @param active Whether the tier accepts new duels.
+     */
+    function setTier(
+        uint8 tierId,
+        uint256 amount,
+        uint16 feeBps,
+        bool active
+    ) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (tierId == 0) revert InvalidTier(tierId);
+        if (feeBps > MAX_FEE_BPS) revert FeeBpsTooHigh(feeBps, MAX_FEE_BPS);
+
+        tiers[tierId] = TierConfig({amount: amount, feeBps: feeBps, active: active});
+
+        emit TierUpdated(tierId, amount, feeBps, active);
+    }
+
+    /**
+     * @notice Update the GameResolver address.
+     * @dev Only call when no ACTIVE duels exist. New resolver applies to future duels.
+     */
+    function setGameResolver(address _resolver) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_resolver == address(0)) revert ZeroAddress();
+        address old = gameResolver;
+        gameResolver = _resolver;
+        emit GameResolverUpdated(old, _resolver);
+    }
+
+    /**
+     * @notice Update the operations fee wallet (60%).
+     * @dev feeReceiverRON and feeReceiverTreasury are IMMUTABLE.
+     */
+    function setFeeReceiverOps(address _feeOps) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_feeOps == address(0)) revert ZeroAddress();
+        address old = feeReceiverOps;
+        feeReceiverOps = _feeOps;
+        emit FeeReceiverOpsUpdated(old, _feeOps);
+    }
+
+    /// @notice Pause deposit and createDuel. withdraw and cancelDuel remain active.
+    function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _pause();
+    }
+
+    /// @notice Unpause deposit and createDuel.
+    function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _unpause();
+    }
+
+    // ─── Internal ───────────────────────────────────────────────────────
+
+    /**
+     * @notice Distribute fee to 3 wallets: 20% RON, 20% Treasury, 60% Ops.
+     * @dev Uses remainder for Ops to avoid rounding loss.
+     */
+    function _distributeFee(uint256 fee) internal {
+        uint256 feeRON = (fee * 2_000) / 10_000;
+        uint256 feeTreasury = (fee * 2_000) / 10_000;
+        uint256 feeOps = fee - feeRON - feeTreasury; // remainder = 60%
+
+        usdc.safeTransfer(feeReceiverRON, feeRON);
+        usdc.safeTransfer(feeReceiverTreasury, feeTreasury);
+        usdc.safeTransfer(feeReceiverOps, feeOps);
+    }
+
+    /// @dev UUPS upgrade authorization. Only admin (Gnosis Safe) can upgrade.
+    function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
+
+    /// @notice Accept RON deposits (for VRF refunds from coordinator).
+    receive() external payable {}
+}
