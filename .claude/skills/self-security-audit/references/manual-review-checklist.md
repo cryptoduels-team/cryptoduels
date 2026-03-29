@@ -1,5 +1,7 @@
 # Manual Review Checklist — CryptoDuels
 
+> Para checklist OWASP SC completo, ver skill `defi-security`. Para headers/CSP/CORS, ver `security-hardening-app`.
+
 ## Cuándo usar
 
 Fase 5 de la auditoría. Ejecutar DESPUÉS de invariant testing y formal verification.

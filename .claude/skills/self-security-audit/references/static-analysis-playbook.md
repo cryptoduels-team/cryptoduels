@@ -1,5 +1,7 @@
 # Static Analysis Playbook — CryptoDuels
 
+> Para configuracion detallada de detectors y false positives, ver skills `slither-analysis` y `aderyn-analysis`.
+
 ## Cuándo usar
 
 Fase 2 de la auditoría. Ejecutar DESPUÉS del threat model (Fase 1).

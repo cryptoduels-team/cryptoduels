@@ -23,6 +23,24 @@ auto_invoke:
 - Trimestralmente como revisión de mantenimiento
 - Después de agregar un nuevo juego (nuevo GameResolver)
 
+## Mapa de skills de seguridad
+
+Esta skill orquesta 9 skills de seguridad especializadas. Cargar la skill
+indicada en cada fase para obtener configuracion detallada y checklists.
+
+| Fase | Skills a cargar | Que aportan |
+|------|----------------|-------------|
+| 1. Threat Model | `defi-security`, `blockchain-game-security` | Vectores de ataque, threat model STRIDE, OWASP SC Top 10 |
+| 2. Static Analysis | `slither-analysis`, `aderyn-analysis` | Config de detectors, false positives Ronin/UUPS, triage |
+| 3. Invariant Testing | `contract-invariant-testing` (no es de seguridad pero es critica aqui) | Foundry invariants, Echidna, handler contracts |
+| 4. Formal Verification | (sin skill dedicada — usar references/invariant-tests.md) | Certora CVL specs |
+| 5. Manual Review | `defi-security` + `security-hardening-app` + `vulnerability-scanner` | OWASP SC checklist, CSP/CORS/headers, supply chain |
+| 6. Continuous | `blockchain-game-security` + `gnosis-safe-multisig` | GGA rules para CI, multisig para owner operations |
+
+**Skills complementarias** (cargar segun contexto):
+- `chess-anti-cheat` — cuando audites juegos de habilidad (timing analysis, engine detection)
+- `gnosis-safe-multisig` — cuando configures ownership del Vault (transferOwnership a Safe)
+
 ## Toolchain completo (todo gratis)
 
 ### Capa de contratos
@@ -77,6 +95,8 @@ Adaptada de Trail of Bits, OpenZeppelin y Cyfrin. Estimación total: ~20h para u
 
 ### Fase 1: Threat Model (~2h)
 
+> Cargar `defi-security` para threat model completo y `blockchain-game-security` para vectores full-stack.
+
 Documentar activos, actores, superficie de ataque antes de tocar herramientas.
 
 **Ejecutar:** Ver `references/threat-model-template.md`
@@ -89,6 +109,8 @@ Checklist rápido:
 - [ ] Threat model documentado en `docs/SECURITY.md`
 
 ### Fase 2: Análisis estático automatizado (~1h)
+
+> Cargar `slither-analysis` para config de detectors y `aderyn-analysis` para centralización.
 
 Ejecutar todas las herramientas estáticas, triagear resultados.
 
@@ -103,6 +125,8 @@ Checklist rápido:
 - [ ] TODOS los findings documentados (incluso false positives)
 
 ### Fase 3: Invariant Testing (~4h)
+
+> Ver tambien skill `contract-invariant-testing` para patrones Foundry/Echidna avanzados.
 
 Las 4 invariantes formales del Vault — el corazón de la seguridad.
 
@@ -130,6 +154,8 @@ Checklist rápido:
 
 ### Fase 5: Revisión manual (~4h)
 
+> Cargar `security-hardening-app` para CSP/CORS/headers y `vulnerability-scanner` para OWASP/supply chain.
+
 OWASP SC Top 10 (2026) + 12 vectores específicos de CryptoDuels.
 
 **Ejecutar:** Ver `references/manual-review-checklist.md`
@@ -142,6 +168,8 @@ Checklist rápido:
 - [ ] Testing dinámico: ZAP baseline + WS fuzzing
 
 ### Fase 6: Seguridad continua
+
+> Cargar `blockchain-game-security` para GGA CI rules y `gnosis-safe-multisig` para setup de owner.
 
 Pipeline CI, monitoreo on-chain, bug bounty, incident response.
 

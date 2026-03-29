@@ -1,5 +1,7 @@
 # Continuous Security — CryptoDuels
 
+> Para reglas GGA de CI, ver `blockchain-game-security`. Para multisig owner operations, ver `gnosis-safe-multisig`.
+
 ## Cuándo usar
 
 Fase 6 de la auditoría. Configurar DESPUÉS de completar fases 1-5.
