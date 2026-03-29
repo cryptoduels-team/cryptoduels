@@ -118,7 +118,7 @@ function drawFrame(
 /* ------------------------------ Component --------------------------------- */
 
 export function PongGame({
-  playerAddress, opponentAddress, playerSide, onGameOver,
+  duelId: _duelId, playerAddress, opponentAddress, playerSide, onGameOver,
 }: PongGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(createInitialState());
@@ -369,8 +369,6 @@ export function PongGame({
     <div className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
       <motion.canvas
         ref={canvasRef}
-        width={CANVAS_WIDTH}
-        height={CANVAS_HEIGHT}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.3 }}

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 /**
  * Fires callback when scrolling ends on the target element (or window).
@@ -10,10 +10,13 @@ export function useScrollEnd(
   callback: () => void,
   target?: React.RefObject<HTMLElement | null>,
 ): void {
+  const callbackRef = useRef(callback);
+  callbackRef.current = callback;
+
   useEffect(() => {
     const el = target?.current ?? window;
-    const handler = () => callback();
+    const handler = () => callbackRef.current();
     el.addEventListener('scrollend', handler, { passive: true });
     return () => el.removeEventListener('scrollend', handler);
-  }, [callback, target]);
+  }, [target]);
 }

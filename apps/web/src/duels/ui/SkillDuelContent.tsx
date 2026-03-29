@@ -17,6 +17,7 @@ import { ResultState } from '@/duels/ui/ResultState';
 import type { DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
 import type { GamePlugin } from '@/games/types';
+import { phaseVariants } from '@/duels/lib/phase-variants';
 
 type SkillPhase = 'playing' | 'result';
 
@@ -24,12 +25,6 @@ function getGlowColor(phase: SkillPhase, isWin: boolean): string {
   if (phase === 'playing') return 'var(--matchmaking-glow-searching)';
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
 }
-
-const phaseVariants = {
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -20 },
-};
 
 interface SkillDuelContentProps {
   gamePlugin: GamePlugin & { resolutionMode: 'skill' };

@@ -76,9 +76,9 @@ export function ChessBoard({
 
   // Read design tokens once on mount — react-chessboard needs inline hex/rgb values.
   const tokensRef = useRef<CanvasTokens | null>(null);
-  if (tokensRef.current === null && typeof document !== 'undefined') {
+  useMountEffect(() => {
     tokensRef.current = getCanvasTokens();
-  }
+  });
   const tokens = tokensRef.current;
 
   // Track container width for any external consumers; the board itself
@@ -114,7 +114,7 @@ export function ChessBoard({
    * v5 API: onPieceClick (click), onPieceDrag (during drag), onSquareClick (deselect).
    */
   function handlePieceClick({ piece, square }: PieceHandlerArgs) {
-    if (!getLegalMoves || disabled) return;
+    if (!getLegalMoves || disabled || !square) return;
     const pieceColor = piece.pieceType[0] === 'w' ? 'white' : 'black';
     if (pieceColor !== boardOrientation) return;
 

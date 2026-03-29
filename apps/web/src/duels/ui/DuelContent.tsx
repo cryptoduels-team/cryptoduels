@@ -33,17 +33,23 @@ import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
+import { phaseVariants } from '@/duels/lib/phase-variants';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
 }
 
-const phaseVariants = {
-  initial: { opacity: 0, y: 20 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -20 },
-};
+function buildMockChoices(
+  playerAddr: `0x${string}`,
+  opponentAddr: `0x${string}`,
+  playerChoice: CoinSide,
+): Record<string, CoinSide> {
+  return {
+    [playerAddr]: playerChoice,
+    [opponentAddr]: playerChoice === 'CARA' ? 'CRUZ' : 'CARA',
+  };
+}
 
 /** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/duel/page.tsx`. */
 export function DuelContent() {
@@ -86,6 +92,10 @@ export function DuelContent() {
       if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
     };
   });
+
+  function scheduleResolve(choices: Record<string, CoinSide>) {
+    resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+  }
 
   // Resolve the duel: generate mock seed, compute result, transition to animation/result.
   // @security In production, replace with an on-chain event listener for `DuelResolved`.
@@ -160,13 +170,10 @@ export function DuelContent() {
       if (!isChooser) {
         // Non-chooser: simulate opponent making a choice after a brief delay
         const opponentChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-        setPlayerChoice(opponentChoice === 'CARA' ? 'CRUZ' : 'CARA');
-        const choices = {
-          [MOCK_OPPONENT_ADDRESS]: opponentChoice,
-          [playerAddress]: opponentChoice === 'CARA' ? 'CRUZ' : 'CARA',
-        } as const;
+        const assignedChoice: CoinSide = opponentChoice === 'CARA' ? 'CRUZ' : 'CARA';
+        setPlayerChoice(assignedChoice);
         setPhase('resolving');
-        resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+        scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, assignedChoice));
       }
       return;
     }
@@ -179,15 +186,10 @@ export function DuelContent() {
     setPlayerChoice(choice);
     setPhase('resolving');
 
-    const choices = {
-      [playerAddress]: choice,
-      [MOCK_OPPONENT_ADDRESS]: choice === 'CARA' ? 'CRUZ' : 'CARA',
-    } as const;
-
     // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
     // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
     // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
-    resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+    scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, choice));
   }
 
   function handleChoiceTimeout() {
@@ -196,15 +198,10 @@ export function DuelContent() {
     setPlayerChoice(randomChoice);
     setPhase('resolving');
 
-    const choices = {
-      [playerAddress]: randomChoice,
-      [MOCK_OPPONENT_ADDRESS]: randomChoice === 'CARA' ? 'CRUZ' : 'CARA',
-    } as const;
-
     // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
     // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
     // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
-    resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+    scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, randomChoice));
   }
 
   // @note Page Visibility: browser may throttle timers in background tabs.
