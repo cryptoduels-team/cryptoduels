@@ -2,24 +2,56 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowLeft, ArrowsLeftRight, GasPump, Clock } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowLeft,
+  ArrowsLeftRight,
+  GasPump,
+  Clock,
+  SpinnerGap,
+} from '@phosphor-icons/react';
+import { useAccount } from 'wagmi';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/mock-transactions';
-import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
+import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
 import { cn } from '@/shared/lib/cn';
 import { isPositiveUSDC, compareUSDC, formatUSDCDisplay } from '@/shared/lib/usdc';
 import { truncateAddress } from '@/shared/lib/format';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 
 export function WithdrawPage() {
-  const { balance, address } = useWallet();
+  const { address } = useAccount();
+  const { formatted: balance } = usePlayerBalance(address);
+  const { step, error: withdrawError, isBusy, withdraw, reset } = useWithdrawFlow();
   const [amount, setAmount] = useState('50.00');
 
+  // Use vault balance (on-chain read) for available amount
+  const displayBalance = balance ?? '0';
+
   const hasAmount = amount !== '' && isPositiveUSDC(amount);
-  const exceedsBalance = hasAmount && compareUSDC(amount, balance) > 0;
+  const exceedsBalance = hasAmount && compareUSDC(amount, displayBalance) > 0;
 
   function handleMax() {
-    setAmount(balance);
+    setAmount(displayBalance);
+  }
+
+  async function handleWithdraw() {
+    if (step === 'done' || step === 'error') {
+      reset();
+      return;
+    }
+    if (IS_MOCK_MODE) return;
+    await withdraw(amount);
+  }
+
+  function getButtonLabel(): string {
+    if (step === 'done') return 'Retirado';
+    if (step === 'error') return 'Reintentar';
+    if (step === 'withdrawing') return 'Confirma en wallet...';
+    if (step === 'confirming') return 'Confirmando retiro...';
+    if (exceedsBalance) return 'Saldo insuficiente';
+    return hasAmount ? `Retirar ${formatUSDCDisplay(amount)} USDC` : 'Retirar USDC';
   }
 
   return (
@@ -64,7 +96,7 @@ export function WithdrawPage() {
                 </span>
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono text-[26px] font-bold leading-none text-foreground">
-                    {balance}
+                    {displayBalance}
                   </span>
                   <span className="font-mono text-[14px] font-semibold text-usdc">USDC</span>
                 </div>
@@ -79,9 +111,9 @@ export function WithdrawPage() {
                   'transition-colors hover:bg-accent/[0.14]',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 )}
-                aria-label="Seleccionar monto máximo disponible"
+                aria-label="Seleccionar monto maximo disponible"
               >
-                Máx
+                Max
               </button>
             </div>
 
@@ -117,25 +149,39 @@ export function WithdrawPage() {
             {/* CTA */}
             <button
               type="button"
-              disabled={!hasAmount || exceedsBalance}
+              disabled={!hasAmount || exceedsBalance || isBusy}
+              onClick={handleWithdraw}
               className={cn(
-                'flex w-full items-center justify-center rounded-full py-4',
+                'flex w-full items-center justify-center gap-2 rounded-full py-4',
                 'font-display text-[16px] font-bold text-accent-foreground',
                 'transition-colors focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
-                hasAmount && !exceedsBalance
+                hasAmount && !exceedsBalance && !isBusy
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
+                step === 'done' && 'bg-green-600 hover:bg-green-700',
               )}
-              aria-disabled={!hasAmount || exceedsBalance}
+              aria-busy={isBusy}
+              aria-disabled={!hasAmount || exceedsBalance || isBusy}
             >
-              {exceedsBalance
-                ? 'Saldo insuficiente'
-                : hasAmount
-                  ? `Retirar ${formatUSDCDisplay(amount)} USDC`
-                  : 'Retirar USDC'}
+              {isBusy && (
+                <SpinnerGap
+                  size={16}
+                  weight="bold"
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              {getButtonLabel()}
             </button>
+
+            {/* Error */}
+            {withdrawError && (
+              <p role="alert" className="text-center font-body text-[13px] text-red-400">
+                {withdrawError}
+              </p>
+            )}
 
             <div className="h-px bg-border-subtle" aria-hidden="true" />
 
@@ -149,7 +195,7 @@ export function WithdrawPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Los retiros se procesan on-chain — una sola transacción
+                  Los retiros se procesan on-chain -- una sola transaccion
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
