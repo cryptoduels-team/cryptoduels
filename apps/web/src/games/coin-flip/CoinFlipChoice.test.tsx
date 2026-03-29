@@ -56,10 +56,12 @@ vi.mock('@phosphor-icons/react', () => ({
 }));
 
 import { CoinFlipChoice } from './CoinFlipChoice';
+import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import type { Mock } from 'vitest';
 
 describe('CoinFlipChoice', () => {
-  let onChoice: ReturnType<typeof vi.fn>;
-  let onTimeout: ReturnType<typeof vi.fn>;
+  let onChoice: Mock<(choice: CoinSide) => void>;
+  let onTimeout: Mock<() => void>;
 
   beforeEach(() => {
     vi.useFakeTimers();
