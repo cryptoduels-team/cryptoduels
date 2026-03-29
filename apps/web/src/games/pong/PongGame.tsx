@@ -118,7 +118,7 @@ function drawFrame(
 /* ------------------------------ Component --------------------------------- */
 
 export function PongGame({
-  playerAddress, opponentAddress, playerSide, onGameOver,
+  duelId: _duelId, playerAddress, opponentAddress, playerSide, onGameOver,
 }: PongGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(createInitialState());
