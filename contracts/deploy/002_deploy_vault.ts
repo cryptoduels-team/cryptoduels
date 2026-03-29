@@ -49,6 +49,13 @@ export default deployScript(
       );
     }
 
+    // Validate format even for hardcoded fallbacks (defensive)
+    for (const [name, addr] of [["USDC", usdcAddress], ["VRF", vrfAddress]] as const) {
+      if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) {
+        throw new Error(`Invalid ${name} address: "${addr}"`);
+      }
+    }
+
     // Validate all required env vars BEFORE deploying (fail-fast)
     const operatorAddress = requireEnv("OPERATOR_ADDRESS");
     const feeRonAddress = requireEnv("FEE_RON_ADDRESS");
