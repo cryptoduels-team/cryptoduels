@@ -697,6 +697,49 @@ describe("CryptoDuelsVault", () => {
       );
     });
 
+    it("claimFees emits FeesClaimed event", async () => {
+      const { vault, vrfCoordinator, feeRON, publicClient } =
+        await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+
+      const hash = await vault.write.claimFees([feeRON.account.address]);
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const event = receipt.logs.find((log) => {
+        try {
+          const decoded = decodeEventLog({
+            abi: vault.abi,
+            data: log.data,
+            topics: log.topics,
+          });
+          return decoded.eventName === "FeesClaimed";
+        } catch {
+          return false;
+        }
+      });
+      assert.ok(event, "FeesClaimed event not found");
+    });
+
+    it("fees route to updated feeReceiverOps after setFeeReceiverOps", async () => {
+      const { vault, vrfCoordinator, outsider, feeOps } =
+        await withActiveDuelFixture();
+
+      // Change ops wallet before resolution
+      await vault.write.setFeeReceiverOps([outsider.account.address]);
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+
+      // New ops wallet should have accumulated fees
+      const newOpsFees = await vault.read.accumulatedFees([outsider.account.address]);
+      assert.equal(newOpsFees, 240000n); // 60% of 0.40 USDC fee
+
+      // Old ops wallet should have 0
+      const oldOpsFees = await vault.read.accumulatedFees([feeOps.account.address]);
+      assert.equal(oldOpsFees, 0n);
+    });
+
     it("fee + prize = pot (no dust lost)", async () => {
       const { vault, vrfCoordinator, player1 } =
         await withActiveDuelFixture();

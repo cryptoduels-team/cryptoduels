@@ -200,7 +200,9 @@ contract CryptoDuelsVault is
 
     /**
      * @notice Deposit USDC into the vault. Caller's balance is credited.
-     * @dev Uses SafeERC20. Caller must approve this contract first.
+     * @dev Uses balance-before/after pattern as defense against fee-on-transfer
+     *      tokens. Credits actual received amount, not requested amount.
+     *      Caller must approve this contract for at least `amount` first.
      * @param amount Amount of USDC (6 decimals) to deposit.
      */
     function deposit(uint256 amount) external nonReentrant whenNotPaused {
@@ -360,7 +362,7 @@ contract CryptoDuelsVault is
         uint256 fee = (pot * tier.feeBps) / 10_000;
         uint256 prize = pot - fee;
 
-        // Effects: update state BEFORE external calls (CEI)
+        // Effects: update state before fee accumulation
         address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
         duel.status = DuelStatus.RESOLVED;
         inDuel[duel.player1] = false;
