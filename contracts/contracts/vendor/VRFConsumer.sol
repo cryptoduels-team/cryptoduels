@@ -14,6 +14,7 @@ abstract contract VRFConsumer {
     address private immutable _vrfCoordinator;
 
     error OnlyCoordinatorCanFulfill(address have, address want);
+    error VRFRequestFailed();
 
     /// @param coordinator Address of the VRF Coordinator contract.
     constructor(address coordinator) {
@@ -54,7 +55,7 @@ abstract contract VRFConsumer {
                 sender
             )
         );
-        require(success, "VRF request failed");
+        if (!success) revert VRFRequestFailed();
         reqHash = abi.decode(result, (bytes32));
     }
 

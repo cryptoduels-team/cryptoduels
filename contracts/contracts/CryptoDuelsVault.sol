@@ -100,8 +100,11 @@ contract CryptoDuelsVault is
     /// @notice Total USDC held in active duel escrows.
     uint256 public totalEscrow;
 
+    /// @notice Accumulated fees per receiver (pull pattern to prevent blacklist DoS).
+    mapping(address => uint256) public accumulatedFees;
+
     /// @dev Reserved storage for future upgrades.
-    uint256[40] private __gap;
+    uint256[39] private __gap;
 
     // ─── Events ─────────────────────────────────────────────────────────
 
@@ -127,6 +130,8 @@ contract CryptoDuelsVault is
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
     event FeeReceiverOpsUpdated(address indexed oldReceiver, address indexed newReceiver);
     event TierUpdated(uint8 indexed tierId, uint256 amount, uint16 feeBps, bool active);
+    event FeesAccumulated(address indexed receiver, uint256 amount);
+    event FeesClaimed(address indexed receiver, uint256 amount);
 
     // ─── Errors ─────────────────────────────────────────────────────────
 
@@ -141,6 +146,7 @@ contract CryptoDuelsVault is
     error NotDuelParticipant(uint256 duelId, address caller);
     error FeeBpsTooHigh(uint16 feeBps, uint16 maxFeeBps);
     error FeeReceiverImmutable();
+    error SelfDuel(address player);
 
     // ─── Constructor (implementation only) ──────────────────────────────
 
@@ -201,10 +207,15 @@ contract CryptoDuelsVault is
     function deposit(uint256 amount) external nonReentrant whenNotPaused {
         if (amount == 0) revert ZeroAmount();
 
-        balances[msg.sender] += amount;
+        // CEI: interaction first to get actual received amount (fee-on-transfer defense)
+        uint256 balanceBefore = usdc.balanceOf(address(this));
         usdc.safeTransferFrom(msg.sender, address(this), amount);
+        uint256 actualReceived = usdc.balanceOf(address(this)) - balanceBefore;
 
-        emit Deposited(msg.sender, amount);
+        // Effect: credit actual received, not requested amount
+        balances[msg.sender] += actualReceived;
+
+        emit Deposited(msg.sender, actualReceived);
     }
 
     /**
@@ -253,10 +264,7 @@ contract CryptoDuelsVault is
         inDuel[duel.player2] = false;
         balances[duel.player1] += duel.amount;
         balances[duel.player2] += duel.amount;
-
-        unchecked {
-            totalEscrow -= duel.amount * 2;
-        }
+        totalEscrow -= duel.amount * 2;
 
         emit DuelCancelled(duelId);
     }
@@ -282,6 +290,7 @@ contract CryptoDuelsVault is
         if (tier.amount == 0) revert InvalidTier(tierId);
         if (!tier.active) revert TierNotActive(tierId);
         if (p1 == address(0) || p2 == address(0)) revert ZeroAddress();
+        if (p1 == p2) revert SelfDuel(p1);
 
         // Atomic balance verification
         uint256 amount = tier.amount;
@@ -361,10 +370,7 @@ contract CryptoDuelsVault is
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
-
-        unchecked {
-            totalEscrow -= pot;
-        }
+        totalEscrow -= pot;
 
         // Interactions: distribute fees to 3 wallets
         if (fee > 0) {
@@ -432,17 +438,42 @@ contract CryptoDuelsVault is
     // ─── Internal ───────────────────────────────────────────────────────
 
     /**
-     * @notice Distribute fee to 3 wallets: 20% RON, 20% Treasury, 60% Ops.
-     * @dev Uses remainder for Ops to avoid rounding loss.
+     * @notice Accumulate fee for 3 wallets: 20% RON, 20% Treasury, 60% Ops.
+     * @dev Uses pull pattern — fees are accumulated, not transferred during resolution.
+     *      This prevents a blacklisted fee wallet from blocking duel resolution.
+     *      Uses remainder for Ops to avoid rounding loss.
      */
     function _distributeFee(uint256 fee) internal {
         uint256 feeRON = (fee * 2_000) / 10_000;
         uint256 feeTreasury = (fee * 2_000) / 10_000;
         uint256 feeOps = fee - feeRON - feeTreasury; // remainder = 60%
 
-        usdc.safeTransfer(feeReceiverRON, feeRON);
-        usdc.safeTransfer(feeReceiverTreasury, feeTreasury);
-        usdc.safeTransfer(feeReceiverOps, feeOps);
+        accumulatedFees[feeReceiverRON] += feeRON;
+        accumulatedFees[feeReceiverTreasury] += feeTreasury;
+        accumulatedFees[feeReceiverOps] += feeOps;
+
+        emit FeesAccumulated(feeReceiverRON, feeRON);
+        emit FeesAccumulated(feeReceiverTreasury, feeTreasury);
+        emit FeesAccumulated(feeReceiverOps, feeOps);
+    }
+
+    /**
+     * @notice Claim accumulated fees for a receiver wallet.
+     * @dev Anyone can trigger the claim for any receiver. Pull pattern ensures
+     *      a blacklisted receiver doesn't block other operations.
+     * @param receiver The fee receiver address to claim for.
+     */
+    function claimFees(address receiver) external nonReentrant {
+        uint256 amount = accumulatedFees[receiver];
+        if (amount == 0) revert ZeroAmount();
+
+        // Effects before interactions (CEI)
+        accumulatedFees[receiver] = 0;
+
+        // Interaction
+        usdc.safeTransfer(receiver, amount);
+
+        emit FeesClaimed(receiver, amount);
     }
 
     /// @dev UUPS upgrade authorization. Only admin (Gnosis Safe) can upgrade.

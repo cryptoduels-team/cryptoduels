@@ -296,6 +296,20 @@ describe("CryptoDuelsVault", () => {
       );
     });
 
+    it("reverts for self-duel (p1 == p2)", async () => {
+      const { vault, player1, operator } = await withDepositsFixture();
+      await assert.rejects(
+        vault.write.createDuel(
+          [player1.account.address, player1.account.address, 0, 1],
+          { account: operator.account, value: parseUnits("0.02", 18) }
+        ),
+        (err: any) => {
+          assert.ok(err.message.includes("SelfDuel"));
+          return true;
+        }
+      );
+    });
+
     it("reverts for inactive tier", async () => {
       const { vault, player1, player2, operator } =
         await withDepositsFixture();
@@ -626,8 +640,8 @@ describe("CryptoDuelsVault", () => {
   // ─── Fee Distribution ───────────────────────────────────────────────
 
   describe("fee distribution", () => {
-    it("splits fee 20/20/60 to three wallets", async () => {
-      const { vault, usdc, vrfCoordinator, feeRON, feeTreasury, feeOps } =
+    it("accumulates fee 20/20/60 to three wallets", async () => {
+      const { vault, vrfCoordinator, feeRON, feeTreasury, feeOps } =
         await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
@@ -641,15 +655,46 @@ describe("CryptoDuelsVault", () => {
       // feeRON = 400000 * 2000 / 10000 = 80000 (0.08 USDC)
       // feeTreasury = 80000 (0.08 USDC)
       // feeOps = 400000 - 80000 - 80000 = 240000 (0.24 USDC)
-      const ronBalance = await usdc.read.balanceOf([feeRON.account.address]);
-      const treasuryBalance = await usdc.read.balanceOf([
+      const ronFees = await vault.read.accumulatedFees([feeRON.account.address]);
+      const treasuryFees = await vault.read.accumulatedFees([
         feeTreasury.account.address,
       ]);
-      const opsBalance = await usdc.read.balanceOf([feeOps.account.address]);
+      const opsFees = await vault.read.accumulatedFees([feeOps.account.address]);
 
-      assert.equal(ronBalance, 80000n);
-      assert.equal(treasuryBalance, 80000n);
-      assert.equal(opsBalance, 240000n);
+      assert.equal(ronFees, 80000n);
+      assert.equal(treasuryFees, 80000n);
+      assert.equal(opsFees, 240000n);
+    });
+
+    it("claimFees transfers accumulated USDC to receiver", async () => {
+      const { vault, usdc, vrfCoordinator, feeRON } =
+        await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[7],
+        0n,
+      ]);
+
+      // Claim fees for RON receiver
+      const balanceBefore = await usdc.read.balanceOf([feeRON.account.address]);
+      await vault.write.claimFees([feeRON.account.address]);
+      const balanceAfter = await usdc.read.balanceOf([feeRON.account.address]);
+
+      assert.equal(balanceAfter - balanceBefore, 80000n);
+      assert.equal(await vault.read.accumulatedFees([feeRON.account.address]), 0n);
+    });
+
+    it("claimFees reverts on zero accumulated", async () => {
+      const { vault, feeRON } = await deployFixture();
+      await assert.rejects(
+        vault.write.claimFees([feeRON.account.address]),
+        (err: any) => {
+          assert.ok(err.message.includes("ZeroAmount"));
+          return true;
+        }
+      );
     });
 
     it("fee + prize = pot (no dust lost)", async () => {
@@ -776,30 +821,50 @@ describe("CryptoDuelsVault", () => {
   // ─── Accounting Invariant ───────────────────────────────────────────
 
   describe("accounting invariant", () => {
-    it("sum(balances) + totalEscrow == USDC.balanceOf(vault) after deposit", async () => {
-      const { vault, usdc, player1, player2 } = await withDepositsFixture();
-
-      const p1Bal = await vault.read.balances([player1.account.address]);
-      const p2Bal = await vault.read.balances([player2.account.address]);
+    /** Helper: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault) */
+    async function checkInvariant(
+      vault: any,
+      usdc: any,
+      players: string[],
+      feeReceivers: string[]
+    ) {
+      let sumBalances = 0n;
+      for (const player of players) {
+        sumBalances += await vault.read.balances([player]);
+      }
       const escrow = await vault.read.totalEscrow();
+      let sumFees = 0n;
+      for (const receiver of feeReceivers) {
+        sumFees += await vault.read.accumulatedFees([receiver]);
+      }
       const contractUsdc = await usdc.read.balanceOf([vault.address]);
+      assert.equal(
+        sumBalances + escrow + sumFees,
+        contractUsdc,
+        `INVARIANT VIOLATED: ${sumBalances} + ${escrow} + ${sumFees} != ${contractUsdc}`
+      );
+    }
 
-      assert.equal(p1Bal + p2Bal + escrow, contractUsdc);
+    it("sum(balances) + totalEscrow + accumulatedFees == USDC.balanceOf(vault) after deposit", async () => {
+      const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps } = await withDepositsFixture();
+      await checkInvariant(
+        vault, usdc,
+        [player1.account.address, player2.account.address],
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      );
     });
 
     it("invariant holds after duel creation", async () => {
-      const { vault, usdc, player1, player2 } = await withActiveDuelFixture();
-
-      const p1Bal = await vault.read.balances([player1.account.address]);
-      const p2Bal = await vault.read.balances([player2.account.address]);
-      const escrow = await vault.read.totalEscrow();
-      const contractUsdc = await usdc.read.balanceOf([vault.address]);
-
-      assert.equal(p1Bal + p2Bal + escrow, contractUsdc);
+      const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps } = await withActiveDuelFixture();
+      await checkInvariant(
+        vault, usdc,
+        [player1.account.address, player2.account.address],
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      );
     });
 
-    it("invariant holds after resolution (fees transferred out)", async () => {
-      const { vault, usdc, vrfCoordinator, player1, player2 } =
+    it("invariant holds after resolution (fees accumulated)", async () => {
+      const { vault, usdc, vrfCoordinator, player1, player2, feeRON, feeTreasury, feeOps } =
         await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
@@ -809,42 +874,58 @@ describe("CryptoDuelsVault", () => {
         0n,
       ]);
 
-      const p1Bal = await vault.read.balances([player1.account.address]);
-      const p2Bal = await vault.read.balances([player2.account.address]);
-      const escrow = await vault.read.totalEscrow();
-      const contractUsdc = await usdc.read.balanceOf([vault.address]);
+      await checkInvariant(
+        vault, usdc,
+        [player1.account.address, player2.account.address],
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      );
+    });
 
-      assert.equal(p1Bal + p2Bal + escrow, contractUsdc);
+    it("invariant holds after fee claim", async () => {
+      const { vault, usdc, vrfCoordinator, player1, player2, feeRON, feeTreasury, feeOps } =
+        await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+
+      // Claim all fees
+      await vault.write.claimFees([feeRON.account.address]);
+      await vault.write.claimFees([feeTreasury.account.address]);
+      await vault.write.claimFees([feeOps.account.address]);
+
+      await checkInvariant(
+        vault, usdc,
+        [player1.account.address, player2.account.address],
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      );
     });
 
     it("invariant holds after cancellation", async () => {
-      const { vault, usdc, player1, player2, testClient } =
+      const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
         await withActiveDuelFixture();
 
       await testClient.mine({ blocks: 101 });
       await vault.write.cancelDuel([1n], { account: player1.account });
 
-      const p1Bal = await vault.read.balances([player1.account.address]);
-      const p2Bal = await vault.read.balances([player2.account.address]);
-      const escrow = await vault.read.totalEscrow();
-      const contractUsdc = await usdc.read.balanceOf([vault.address]);
-
-      assert.equal(p1Bal + p2Bal + escrow, contractUsdc);
+      await checkInvariant(
+        vault, usdc,
+        [player1.account.address, player2.account.address],
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      );
     });
 
     it("invariant holds after withdrawal", async () => {
-      const { vault, usdc, player1, player2 } = await withDepositsFixture();
+      const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps } = await withDepositsFixture();
 
       await vault.write.withdraw([parseUnits("30", 6)], {
         account: player1.account,
       });
 
-      const p1Bal = await vault.read.balances([player1.account.address]);
-      const p2Bal = await vault.read.balances([player2.account.address]);
-      const escrow = await vault.read.totalEscrow();
-      const contractUsdc = await usdc.read.balanceOf([vault.address]);
-
-      assert.equal(p1Bal + p2Bal + escrow, contractUsdc);
+      await checkInvariant(
+        vault, usdc,
+        [player1.account.address, player2.account.address],
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      );
     });
   });
 });
