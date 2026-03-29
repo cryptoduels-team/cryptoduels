@@ -1,7 +1,12 @@
 import type { NextConfig } from 'next';
 import withBundleAnalyzer from '@next/bundle-analyzer';
 import { withSentryConfig } from '@sentry/nextjs';
-import withSerwist from '@serwist/next';
+
+// Use require() for @serwist/next to avoid CJS/ESM conflict.
+// The static import fails because brace-expansion (CJS dep of minimatch in @serwist/next)
+// doesn't provide a named 'default' export, and Next.js compiles next.config.ts to CJS via require().
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const withSerwist = require('@serwist/next').default as typeof import('@serwist/next').default;
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@cryptoduels/shared'],
