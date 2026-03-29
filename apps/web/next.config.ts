@@ -2,12 +2,6 @@ import type { NextConfig } from 'next';
 import withBundleAnalyzer from '@next/bundle-analyzer';
 import { withSentryConfig } from '@sentry/nextjs';
 
-// Use require() for @serwist/next to avoid CJS/ESM conflict.
-// The static import fails because brace-expansion (CJS dep of minimatch in @serwist/next)
-// doesn't provide a named 'default' export, and Next.js compiles next.config.ts to CJS via require().
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const withSerwist = require('@serwist/next').default as typeof import('@serwist/next').default;
-
 const nextConfig: NextConfig = {
   transpilePackages: ['@cryptoduels/shared'],
   turbopack: {},
@@ -32,17 +26,27 @@ const nextConfig: NextConfig = {
   },
 };
 
-const withSerwistConfig = withSerwist({
-  swSrc: 'src/sw.ts',
-  swDest: 'public/sw.js',
-  disable: process.env.NODE_ENV === 'development',
-});
+// @serwist/next uses brace-expansion (CJS) which breaks Next.js 16's ESM bundler on Vercel.
+// Skip Serwist on Vercel builds — PWA service worker is pre-built and committed to public/sw.js.
+// Locally, Serwist compiles the SW from src/sw.ts on each dev/build cycle.
+let configWithSerwist: NextConfig = nextConfig;
+if (!process.env.VERCEL) {
+  // Dynamic import avoided — top-level await not supported in next.config.ts.
+  // Instead, conditionally require only when NOT on Vercel.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const withSerwist = require('@serwist/next').default;
+  configWithSerwist = withSerwist({
+    swSrc: 'src/sw.ts',
+    swDest: 'public/sw.js',
+    disable: process.env.NODE_ENV === 'development',
+  })(nextConfig);
+}
 
 const withAnalyzer = withBundleAnalyzer({ enabled: process.env.ANALYZE === 'true' });
 
-const configWithAnalyzer = process.env.ANALYZE === 'true' ? withAnalyzer(nextConfig) : nextConfig;
+const configWithAnalyzer = process.env.ANALYZE === 'true' ? withAnalyzer(configWithSerwist) : configWithSerwist;
 
-export default withSentryConfig(withSerwistConfig(configWithAnalyzer), {
+export default withSentryConfig(configWithAnalyzer, {
   silent: !process.env.CI,
   tunnelRoute: '/monitoring',
   widenClientFileUpload: true,
