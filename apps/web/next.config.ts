@@ -12,16 +12,20 @@ const nextConfig: NextConfig = {
       'framer-motion',
       '@tanstack/react-query',
       '@tanstack/react-table',
+      'wagmi',
+      'viem',
     ],
   },
   webpack: (config) => {
-    // Required for WalletConnect / web3 libraries
+    // Required for WalletConnect / Waypoint / web3 libraries
     config.resolve.fallback = {
       ...config.resolve.fallback,
       fs: false,
       net: false,
       tls: false,
     };
+    // WalletConnect transitive deps that break in browser bundle
+    config.externals.push('pino-pretty', 'lokijs', 'encoding');
     return config;
   },
 };

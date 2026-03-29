@@ -7,6 +7,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { Toaster } from 'sileo';
 import { WalletShell } from '@/wallet/WalletShell';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
+import { WsShell } from '@/ws/WsShell';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import 'sileo/styles.css';
@@ -66,7 +67,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
         )}
         <WalletShell>
-          <QueryProvider>{children}</QueryProvider>
+          <QueryProvider>
+            <WsShell>{children}</WsShell>
+          </QueryProvider>
         </WalletShell>
         <CommandPalette />
         {process.env.NODE_ENV === 'development' && (

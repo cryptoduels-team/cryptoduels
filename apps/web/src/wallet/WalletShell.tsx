@@ -18,18 +18,29 @@ const MockWalletShellInner = dynamic(
 );
 
 /**
+ * Web3ShellInner — loaded when NOT in mock mode.
+ *
+ * Uses next/dynamic to code-split the entire Wagmi + Tanto Widget bundle.
+ * In mock mode this module is never downloaded.
+ */
+const Web3ShellInner = dynamic(
+  () => import('@/wallet/providers/Web3Provider').then((m) => m.Web3Provider),
+  { ssr: true },
+);
+
+/**
  * WalletShell — root wallet provider wrapper.
  *
  * In mock mode: renders MockWalletProvider + ConnectWalletModal.
- * In production (no mock): passthrough — children render unwrapped.
- * When the real Tanto/Wagmi provider is added, it will replace the
- * passthrough branch.
+ * In real mode: renders Web3Provider (Wagmi + TantoProvider).
+ *
+ * Both branches are code-split via next/dynamic so the unused path
+ * is never downloaded in client bundles.
  */
 export function WalletShell({ children }: { children: ReactNode }) {
-  if (!IS_MOCK_MODE) {
-    // Production: passthrough until Tanto/Wagmi provider is integrated
-    return <>{children}</>;
+  if (IS_MOCK_MODE) {
+    return <MockWalletShellInner>{children}</MockWalletShellInner>;
   }
 
-  return <MockWalletShellInner>{children}</MockWalletShellInner>;
+  return <Web3ShellInner>{children}</Web3ShellInner>;
 }

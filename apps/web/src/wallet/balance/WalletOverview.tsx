@@ -1,13 +1,28 @@
 'use client';
 
+import { useAccount } from 'wagmi';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
 import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { TransactionList } from '@/wallet/balance/TransactionList';
-import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 
+/**
+ * WalletOverview — main wallet page content.
+ *
+ * In real mode: reads vault balance on-chain via usePlayerBalance.
+ * In mock mode: still renders but balance will show "0" (mock provider
+ * provides balance through its own context — the mock wallet pages
+ * import from MockWalletProvider directly).
+ */
 export function WalletOverview() {
-  const { balance, escrowBalance, transactions } = useWallet();
+  const { address } = useAccount();
+  const { formatted: balance } = usePlayerBalance(address);
+
+  // In mock mode, display static mock data
+  const displayBalance = IS_MOCK_MODE ? '250.00' : (balance ?? '0');
+  const displayEscrow = '0.00';
 
   return (
     <div className="min-h-[100dvh] bg-background px-4 pb-16 pt-8 sm:px-6 lg:px-[60px]">
@@ -22,13 +37,13 @@ export function WalletOverview() {
             </h1>
           </div>
 
-          <BalanceCard balance={balance} />
-          <EscrowCard escrowBalance={escrowBalance} />
+          <BalanceCard balance={displayBalance} />
+          <EscrowCard escrowBalance={displayEscrow} />
         </div>
 
         {/* Right column: transactions */}
         <div className="min-w-0 flex-1">
-          <TransactionList transactions={transactions} />
+          <TransactionList transactions={[]} />
         </div>
       </div>
     </div>
