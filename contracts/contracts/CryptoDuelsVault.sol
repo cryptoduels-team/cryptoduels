@@ -21,7 +21,7 @@ import {IGameResolver} from "./interfaces/IGameResolver.sol";
  *      (set in initialize). Only feeReceiverOps is mutable.
  *
  *      Security invariants (must ALWAYS hold):
- *        1. sum(balances[]) + sum(activeEscrows[]) == USDC.balanceOf(this)
+ *        1. sum(balances[]) + totalEscrow + sum(accumulatedFees[]) == USDC.balanceOf(this)
  *        2. A player cannot be in two duels simultaneously (inDuel mapping)
  *        3. Only VRF coordinator can resolve duels
  *        4. Fee never exceeds configured bps
@@ -145,7 +145,6 @@ contract CryptoDuelsVault is
     error CancelTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
     error NotDuelParticipant(uint256 duelId, address caller);
     error FeeBpsTooHigh(uint16 feeBps, uint16 maxFeeBps);
-    error FeeReceiverImmutable();
     error SelfDuel(address player);
 
     // ─── Constructor (implementation only) ──────────────────────────────
@@ -308,10 +307,7 @@ contract CryptoDuelsVault is
         inDuel[p2] = true;
         totalEscrow += amount * 2;
 
-        uint256 duelId;
-        unchecked {
-            duelId = ++duelCounter;
-        }
+        uint256 duelId = ++duelCounter;
 
         // Request VRF
         uint256 gasPriceToFulfill = block.basefee * 2 + 20 gwei;
