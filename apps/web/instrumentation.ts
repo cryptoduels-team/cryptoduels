@@ -14,10 +14,7 @@ export async function register() {
     await import('./sentry.server.config');
   }
 
-  if (process.env.NEXT_RUNTIME === 'edge') {
-    // Edge config not yet needed — all routes use Node.js runtime.
-    // await import('./sentry.edge.config');
-  }
+  // Edge runtime: no Sentry config needed — all routes use Node.js runtime.
 }
 
 export const onRequestError = Sentry.captureRequestError;
