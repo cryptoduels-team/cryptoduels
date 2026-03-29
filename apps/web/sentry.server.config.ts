@@ -10,7 +10,9 @@ if (!dsn && process.env.NODE_ENV === 'production') {
 
 Sentry.init({
   dsn,
-  enabled: process.env.NODE_ENV === 'production',
+  // Only enable when DSN is configured — init with enabled:true + dsn:undefined
+  // can cause errors in Sentry internals (enableLogs, tracing) on Vercel serverless.
+  enabled: !!dsn && process.env.NODE_ENV === 'production',
   tracesSampleRate: 0.1,
-  enableLogs: true,
+  enableLogs: !!dsn,
 });

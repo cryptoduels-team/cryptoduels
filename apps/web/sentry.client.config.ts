@@ -10,22 +10,26 @@ if (!dsn && process.env.NODE_ENV === 'production') {
 
 Sentry.init({
   dsn,
-  enabled: process.env.NODE_ENV === 'production',
+  // Only enable when DSN is configured — init with enabled:true + dsn:undefined
+  // can cause errors in Sentry internals (replay, enableLogs) on Vercel serverless.
+  enabled: !!dsn && process.env.NODE_ENV === 'production',
   tracesSampleRate: 0.1,
 
   // Session Replay: only capture on errors (GDPR-compliant — no passive recording)
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
 
-  integrations: [
-    Sentry.replayIntegration({
-      maskAllText: true,
-      maskAllInputs: true,
-      blockAllMedia: true,
-    }),
-  ],
+  integrations: dsn
+    ? [
+        Sentry.replayIntegration({
+          maskAllText: true,
+          maskAllInputs: true,
+          blockAllMedia: true,
+        }),
+      ]
+    : [],
 
-  enableLogs: true,
+  enableLogs: !!dsn,
 
   ignoreErrors: [
     'ResizeObserver loop',
