@@ -6,29 +6,41 @@
 import { NextResponse } from 'next/server';
 
 export async function GET() {
+  const isProd = process.env.NODE_ENV === 'production';
+
   const diagnostics: Record<string, unknown> = {
     ok: true,
     timestamp: new Date().toISOString(),
-    nodeVersion: process.version,
-    env: {
+  };
+
+  // In production, omit environment details to prevent information disclosure.
+  // Only expose diagnostics in non-production environments for debugging.
+  if (!isProd) {
+    diagnostics.nodeVersion = process.version;
+    diagnostics.env = {
       NODE_ENV: process.env.NODE_ENV,
       NEXT_PUBLIC_MOCK_MODE: process.env.NEXT_PUBLIC_MOCK_MODE,
       NEXT_PUBLIC_CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID,
       VERCEL: process.env.VERCEL,
       VERCEL_ENV: process.env.VERCEL_ENV,
-    },
-  };
+    };
+  }
 
-  // Test if imports that the root layout uses work
+  // Test if imports that the root layout uses work.
+  // In production, only report pass/fail — no header names or error messages.
   try {
     const { headers } = await import('next/headers');
     const h = await headers();
     diagnostics.headersWork = true;
-    diagnostics.xNonce = h.get('x-nonce') ? 'present' : 'missing';
-    diagnostics.csp = h.get('Content-Security-Policy') ? 'present' : 'missing';
+    if (!isProd) {
+      diagnostics.xNonce = h.get('x-nonce') ? 'present' : 'missing';
+      diagnostics.csp = h.get('Content-Security-Policy') ? 'present' : 'missing';
+    }
   } catch (e) {
     diagnostics.headersWork = false;
-    diagnostics.headersError = e instanceof Error ? e.message : String(e);
+    if (!isProd) {
+      diagnostics.headersError = e instanceof Error ? e.message : String(e);
+    }
   }
 
   return NextResponse.json(diagnostics);

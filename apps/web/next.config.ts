@@ -33,7 +33,6 @@ let configWithSerwist: NextConfig = nextConfig;
 if (!process.env.VERCEL) {
   // Dynamic import avoided — top-level await not supported in next.config.ts.
   // Instead, conditionally require only when NOT on Vercel.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const withSerwist = require('@serwist/next').default;
   configWithSerwist = withSerwist({
     swSrc: 'src/sw.ts',
