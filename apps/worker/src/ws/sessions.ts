@@ -10,6 +10,9 @@ import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
+/** Skip non-critical sends when outbound buffer exceeds 64KB */
+const BACKPRESSURE_THRESHOLD = 64 * 1024;
+
 export class SessionManager {
   private readonly sessions = new Map<string, AuthenticatedWebSocket>();
 
@@ -35,10 +38,14 @@ export class SessionManager {
     return this.sessions.get(address);
   }
 
-  /** Send a message to a single player. Returns false if not connected. */
+  /** Send a message to a single player. Returns false if not connected or backpressured. */
   notifyPlayer(address: string, payload: object): boolean {
     const ws = this.sessions.get(address);
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    if (ws.bufferedAmount > BACKPRESSURE_THRESHOLD) {
+      logger.warn('ws:backpressure', { address, buffered: ws.bufferedAmount });
+      return false;
+    }
     ws.send(JSON.stringify(payload));
     return true;
   }
@@ -48,7 +55,7 @@ export class SessionManager {
     const msg = JSON.stringify(payload);
     for (const addr of addresses) {
       const ws = this.sessions.get(addr);
-      if (ws && ws.readyState === WebSocket.OPEN) {
+      if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount <= BACKPRESSURE_THRESHOLD) {
         ws.send(msg);
       }
     }

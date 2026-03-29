@@ -115,16 +115,18 @@ export class EventListener {
     if (!this.wsClient) return;
 
     try {
-      this.startWsSubscription();
-      // If subscription succeeds, stop polling
+      // Stop polling BEFORE subscribing to prevent duplicate processing window
       if (this.pollingTimer) {
         clearInterval(this.pollingTimer);
         this.pollingTimer = null;
         this.isPolling = false;
       }
+
+      this.startWsSubscription();
       logger.info('events:ws_reconnected');
     } catch {
-      // WS still down, continue polling
+      // WS still down, resume polling
+      this.startPolling();
     }
   }
 
