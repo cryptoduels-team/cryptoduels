@@ -1,0 +1,281 @@
+/**
+ * Event processor — routes on-chain events to domain handlers.
+ *
+ * Processes DuelCreated, DuelResolved, DuelCancelled events.
+ * Uses idempotency via txHash+logIndex deduplication.
+ * Notifies affected players via WebSocket.
+ */
+
+import type { Log } from 'viem';
+import { decodeEventLog } from 'viem';
+import { vaultAbi } from '../operator/abi.js';
+import { logger } from '../logger.js';
+import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
+import type { SessionManager } from '../ws/sessions.js';
+import type { MatchmakingQueue } from '../matchmaking/queue.js';
+import crypto from 'node:crypto';
+
+/** Max size of dedup set before cleanup (oldest entries removed) */
+const MAX_PROCESSED_EVENTS = 10_000;
+
+export class EventProcessor {
+  /** Set of processed event keys (txHash:logIndex) for deduplication */
+  private readonly processedEvents = new Set<string>();
+
+  constructor(
+    private readonly duelState: DuelStateManager,
+    private readonly sessions: SessionManager,
+    private readonly matchmaking: MatchmakingQueue,
+  ) {}
+
+  /** Process a batch of on-chain event logs */
+  processLogs(logs: Log[]): void {
+    for (const log of logs) {
+      this.processLog(log);
+    }
+  }
+
+  private processLog(log: Log): void {
+    // Deduplication: skip already-processed events
+    const eventKey = `${log.transactionHash}:${log.logIndex}`;
+    if (this.processedEvents.has(eventKey)) return;
+    this.processedEvents.add(eventKey);
+
+    // Cleanup dedup set if too large
+    if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
+      const entries = Array.from(this.processedEvents);
+      const toDelete = entries.slice(0, entries.length - MAX_PROCESSED_EVENTS / 2);
+      for (const key of toDelete) {
+        this.processedEvents.delete(key);
+      }
+    }
+
+    // Decode event — use `as unknown as` since viem's generic return type
+    // doesn't narrow with our const ABI tuple
+    let decoded: { eventName: string; args: unknown };
+    try {
+      decoded = decodeEventLog({
+        abi: vaultAbi,
+        data: log.data,
+        topics: log.topics,
+      }) as unknown as { eventName: string; args: unknown };
+    } catch {
+      logger.warn('events:decode_failed', {
+        txHash: log.transactionHash,
+        logIndex: log.logIndex,
+      });
+      return;
+    }
+
+    const args = decoded.args as Record<string, unknown>;
+
+    switch (decoded.eventName) {
+      case 'DuelCreated':
+        this.handleDuelCreated(args as unknown as DuelCreatedArgs, log);
+        break;
+      case 'DuelResolved':
+        this.handleDuelResolved(args as unknown as DuelResolvedArgs, log);
+        break;
+      case 'DuelCancelled':
+        this.handleDuelCancelled(args as unknown as DuelCancelledArgs, log);
+        break;
+      case 'Deposited':
+        this.handleDeposited(args as unknown as DepositedArgs, log);
+        break;
+      case 'Withdrawn':
+        this.handleWithdrawn(args as unknown as WithdrawnArgs, log);
+        break;
+    }
+  }
+
+  private handleDuelCreated(
+    args: DuelCreatedArgs,
+    log: Log,
+  ): void {
+    const duelId = args.duelId.toString();
+    const player1 = (args.player1 as string).toLowerCase();
+    const player2 = (args.player2 as string).toLowerCase();
+
+    logger.info('event:duel_created', {
+      action: 'duel_creation',
+      duelId,
+      player1,
+      player2,
+      gameType: args.gameType,
+      tierId: args.tierId,
+      entryAmount: args.entryAmount.toString(),
+      txHash: log.transactionHash,
+    });
+
+    this.duelState.addDuel({
+      duelId: args.duelId,
+      player1,
+      player2,
+      gameType: Number(args.gameType),
+      tierId: Number(args.tierId),
+      entryAmount: args.entryAmount,
+      status: WorkerDuelStatus.ACTIVE,
+      seed: null,
+      winner: null,
+      createdAt: Date.now(),
+      resolvedAt: null,
+    });
+
+    // Notify players with duel ID (now known from chain event)
+    const correlationId = crypto.randomUUID();
+
+    this.sessions.notifyPlayer(player1, {
+      type: 'match:found',
+      correlationId,
+      payload: {
+        duelId,
+        opponent: player2 as `0x${string}`,
+        gameType: Number(args.gameType),
+        entryAmount: args.entryAmount.toString(),
+      },
+    });
+
+    this.sessions.notifyPlayer(player2, {
+      type: 'match:found',
+      correlationId: crypto.randomUUID(),
+      payload: {
+        duelId,
+        opponent: player1 as `0x${string}`,
+        gameType: Number(args.gameType),
+        entryAmount: args.entryAmount.toString(),
+      },
+    });
+
+    // Notify both that VRF is being requested
+    this.sessions.notifyPlayers([player1, player2], {
+      type: 'duel:resolving',
+      payload: { duelId },
+    });
+  }
+
+  private handleDuelResolved(
+    args: DuelResolvedArgs,
+    log: Log,
+  ): void {
+    const duelId = args.duelId.toString();
+    const winner = (args.winner as string).toLowerCase();
+
+    logger.info('event:duel_resolved', {
+      action: 'duel_resolution',
+      duelId,
+      winner,
+      seed: args.seed.toString(),
+      gameType: args.gameType,
+      prize: args.prize.toString(),
+      txHash: log.transactionHash,
+    });
+
+    const duel = this.duelState.getDuel(duelId);
+    this.duelState.resolveDuel(duelId, winner, args.seed);
+
+    if (duel) {
+      // Clear inDuel status in matchmaking
+      this.matchmaking.clearDuel(duel.player1);
+      this.matchmaking.clearDuel(duel.player2);
+
+      // Notify both players — critical message with correlationId
+      const correlationId = crypto.randomUUID();
+      this.sessions.notifyPlayers([duel.player1, duel.player2], {
+        type: 'duel:resolved',
+        correlationId,
+        payload: {
+          duelId,
+          seed: args.seed.toString(),
+          winner: winner as `0x${string}`,
+          gameType: Number(args.gameType),
+        },
+      });
+    }
+  }
+
+  private handleDuelCancelled(
+    args: DuelCancelledArgs,
+    log: Log,
+  ): void {
+    const duelId = args.duelId.toString();
+
+    logger.info('event:duel_cancelled', {
+      action: 'duel_cancellation',
+      duelId,
+      txHash: log.transactionHash,
+    });
+
+    const duel = this.duelState.getDuel(duelId);
+    this.duelState.cancelDuel(duelId);
+
+    if (duel) {
+      this.matchmaking.clearDuel(duel.player1);
+      this.matchmaking.clearDuel(duel.player2);
+
+      const correlationId = crypto.randomUUID();
+      this.sessions.notifyPlayers([duel.player1, duel.player2], {
+        type: 'duel:cancelled',
+        correlationId,
+        payload: {
+          duelId,
+          reason: 'Duel cancelled on-chain',
+        },
+      });
+    }
+  }
+
+  private handleDeposited(args: DepositedArgs, log: Log): void {
+    const player = (args.player as string).toLowerCase();
+    logger.info('event:deposited', {
+      action: 'deposit',
+      playerId: player,
+      amount: args.amount.toString(),
+      txHash: log.transactionHash,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
+    const player = (args.player as string).toLowerCase();
+    logger.info('event:withdrawn', {
+      action: 'withdrawal',
+      playerId: player,
+      amount: args.amount.toString(),
+      txHash: log.transactionHash,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+
+// --- Event argument types ---
+
+interface DuelCreatedArgs {
+  readonly duelId: bigint;
+  readonly player1: `0x${string}`;
+  readonly player2: `0x${string}`;
+  readonly gameType: number;
+  readonly tierId: number;
+  readonly entryAmount: bigint;
+}
+
+interface DuelResolvedArgs {
+  readonly duelId: bigint;
+  readonly winner: `0x${string}`;
+  readonly seed: bigint;
+  readonly gameType: number;
+  readonly prize: bigint;
+}
+
+interface DuelCancelledArgs {
+  readonly duelId: bigint;
+}
+
+interface DepositedArgs {
+  readonly player: `0x${string}`;
+  readonly amount: bigint;
+}
+
+interface WithdrawnArgs {
+  readonly player: `0x${string}`;
+  readonly amount: bigint;
+}

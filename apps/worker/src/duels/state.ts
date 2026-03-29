@@ -1,0 +1,133 @@
+/**
+ * In-memory duel state tracking.
+ *
+ * Mirrors on-chain duel state for fast lookups without RPC calls.
+ * Updated by event processor when DuelCreated/DuelResolved/DuelCancelled events arrive.
+ * On restart, state is reconstructed from on-chain events (see events/processor.ts).
+ */
+
+import { logger } from '../logger.js';
+
+export const WorkerDuelStatus = {
+  /** Waiting for VRF callback */
+  ACTIVE: 'ACTIVE',
+  /** VRF callback received, duel resolved */
+  RESOLVED: 'RESOLVED',
+  /** Duel cancelled (timeout, error, or player cancel) */
+  CANCELLED: 'CANCELLED',
+} as const;
+export type WorkerDuelStatus = (typeof WorkerDuelStatus)[keyof typeof WorkerDuelStatus];
+
+export interface WorkerDuel {
+  readonly duelId: bigint;
+  readonly player1: string;
+  readonly player2: string;
+  readonly gameType: number;
+  readonly tierId: number;
+  readonly entryAmount: bigint;
+  status: WorkerDuelStatus;
+  seed: bigint | null;
+  winner: string | null;
+  readonly createdAt: number;
+  resolvedAt: number | null;
+}
+
+export class DuelStateManager {
+  private readonly duels = new Map<string, WorkerDuel>();
+  /** Pending VRF: maps VRF requestId hex to duelId string */
+  private readonly pendingVrf = new Map<string, string>();
+
+  /** Register a new duel from DuelCreated event */
+  addDuel(duel: WorkerDuel): void {
+    const key = duel.duelId.toString();
+    this.duels.set(key, duel);
+    logger.info('duel:tracked', {
+      duelId: key,
+      player1: duel.player1,
+      player2: duel.player2,
+      gameType: duel.gameType,
+    });
+  }
+
+  /** Get a duel by ID */
+  getDuel(duelId: string): WorkerDuel | undefined {
+    return this.duels.get(duelId);
+  }
+
+  /** Mark a duel as resolved */
+  resolveDuel(duelId: string, winner: string, seed: bigint): void {
+    const duel = this.duels.get(duelId);
+    if (!duel) {
+      logger.warn('duel:resolve_unknown', { duelId });
+      return;
+    }
+    if (duel.status !== WorkerDuelStatus.ACTIVE) {
+      logger.warn('duel:resolve_not_active', { duelId, status: duel.status });
+      return;
+    }
+    duel.status = WorkerDuelStatus.RESOLVED;
+    duel.winner = winner;
+    duel.seed = seed;
+    duel.resolvedAt = Date.now();
+    logger.info('duel:resolved', { duelId, winner, gameType: duel.gameType });
+  }
+
+  /** Mark a duel as cancelled */
+  cancelDuel(duelId: string): void {
+    const duel = this.duels.get(duelId);
+    if (!duel) {
+      logger.warn('duel:cancel_unknown', { duelId });
+      return;
+    }
+    duel.status = WorkerDuelStatus.CANCELLED;
+    duel.resolvedAt = Date.now();
+    logger.info('duel:cancelled', { duelId });
+  }
+
+  /** Track a pending VRF request */
+  trackVrfRequest(requestId: string, duelId: string): void {
+    this.pendingVrf.set(requestId, duelId);
+  }
+
+  /** Get the duel ID for a VRF request */
+  getDuelByVrfRequest(requestId: string): string | undefined {
+    return this.pendingVrf.get(requestId);
+  }
+
+  /** Remove VRF tracking after resolution */
+  clearVrfRequest(requestId: string): void {
+    this.pendingVrf.delete(requestId);
+  }
+
+  /** Get all active duels */
+  getActiveDuels(): WorkerDuel[] {
+    return Array.from(this.duels.values()).filter(
+      (d) => d.status === WorkerDuelStatus.ACTIVE,
+    );
+  }
+
+  /** Number of tracked duels */
+  get trackedCount(): number {
+    return this.duels.size;
+  }
+
+  /** Number of pending VRF requests */
+  get pendingVrfCount(): number {
+    return this.pendingVrf.size;
+  }
+
+  /** Cleanup resolved/cancelled duels older than maxAge (milliseconds) */
+  cleanup(maxAgeMs: number = 60 * 60 * 1000): void {
+    const cutoff = Date.now() - maxAgeMs;
+    let cleaned = 0;
+    for (const [key, duel] of this.duels) {
+      if (duel.status !== WorkerDuelStatus.ACTIVE && duel.resolvedAt && duel.resolvedAt < cutoff) {
+        this.duels.delete(key);
+        cleaned++;
+      }
+    }
+    if (cleaned > 0) {
+      logger.debug('duel:cleanup', { cleaned, remaining: this.duels.size });
+    }
+  }
+}
