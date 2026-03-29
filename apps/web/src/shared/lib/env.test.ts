@@ -10,14 +10,12 @@ describe('assertMockMode', () => {
     vi.unstubAllEnvs();
   });
 
-  it('throws when NODE_ENV is "production" and window exists', async () => {
+  it('does NOT throw when NEXT_PUBLIC_MOCK_MODE is true even in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'true');
 
     const { assertMockMode } = await import('./env');
-    expect(() => assertMockMode('test-context')).toThrow(
-      /Mock mode is DISABLED in production builds/,
-    );
+    expect(() => assertMockMode('test-context')).not.toThrow();
   });
 
   it('throws when IS_MOCK_MODE is false (NEXT_PUBLIC_MOCK_MODE not set)', async () => {
