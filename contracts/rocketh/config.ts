@@ -1,4 +1,10 @@
 import type { UserConfig } from "rocketh/types";
+import * as deployExtension from "@rocketh/deploy";
+import * as proxyExtension from "@rocketh/proxy";
+import * as readExecuteExtension from "@rocketh/read-execute";
+import * as viemExtension from "@rocketh/viem";
+
+// ─── Chain Configuration ─────────────────────────────────────────────
 
 export const config = {
   accounts: {
@@ -34,10 +40,7 @@ export const config = {
   },
 } as const satisfies UserConfig;
 
-import * as deployExtension from "@rocketh/deploy";
-import * as proxyExtension from "@rocketh/proxy";
-import * as readExecuteExtension from "@rocketh/read-execute";
-import * as viemExtension from "@rocketh/viem";
+// ─── Rocketh Extensions ──────────────────────────────────────────────
 
 const extensions = {
   ...deployExtension,
