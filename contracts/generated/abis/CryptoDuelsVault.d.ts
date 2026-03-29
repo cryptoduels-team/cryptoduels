@@ -127,11 +127,6 @@ export type Abi_CryptoDuelsVault = [
     "type": "error"
   },
   {
-    "inputs": [],
-    "name": "FeeReceiverImmutable",
-    "type": "error"
-  },
-  {
     "inputs": [
       {
         "internalType": "address",
@@ -235,6 +230,17 @@ export type Abi_CryptoDuelsVault = [
   {
     "inputs": [
       {
+        "internalType": "address",
+        "name": "player",
+        "type": "address"
+      }
+    ],
+    "name": "SelfDuel",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "uint8",
         "name": "tier",
         "type": "uint8"
@@ -257,6 +263,11 @@ export type Abi_CryptoDuelsVault = [
       }
     ],
     "name": "UUPSUnsupportedProxiableUUID",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "VRFRequestFailed",
     "type": "error"
   },
   {
@@ -404,6 +415,44 @@ export type Abi_CryptoDuelsVault = [
       }
     ],
     "name": "FeeReceiverOpsUpdated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "receiver",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "FeesAccumulated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "receiver",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "FeesClaimed",
     "type": "event"
   },
   {
@@ -675,6 +724,25 @@ export type Abi_CryptoDuelsVault = [
         "type": "address"
       }
     ],
+    "name": "accumulatedFees",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
     "name": "balances",
     "outputs": [
       {
@@ -695,6 +763,19 @@ export type Abi_CryptoDuelsVault = [
       }
     ],
     "name": "cancelDuel",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "receiver",
+        "type": "address"
+      }
+    ],
+    "name": "claimFees",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

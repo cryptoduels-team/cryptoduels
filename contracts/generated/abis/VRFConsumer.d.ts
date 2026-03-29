@@ -16,6 +16,11 @@ export type Abi_VRFConsumer = [
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "VRFRequestFailed",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",

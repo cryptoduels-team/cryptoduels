@@ -1,16 +1,13 @@
-import type { HardhatRuntimeEnvironment } from "hardhat/types";
-import type { DeployFunction } from "hardhat-deploy/types";
+import { deployScript, artifacts } from "../rocketh/deploy.js";
 
-const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
-  const { deployments, getNamedAccounts } = hre;
-  const { deploy } = deployments;
-  const { deployer } = await getNamedAccounts();
+export default deployScript(
+  async ({ deploy, namedAccounts }) => {
+    const { deployer } = namedAccounts;
 
-  await deploy("GameResolver", {
-    from: deployer,
-    log: true,
-  });
-};
-
-func.tags = ["GameResolver"];
-export default func;
+    await deploy("GameResolver", {
+      account: deployer,
+      artifact: artifacts.GameResolver,
+    });
+  },
+  { tags: ["GameResolver"] },
+);

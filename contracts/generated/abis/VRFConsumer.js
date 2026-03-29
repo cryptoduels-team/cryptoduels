@@ -16,6 +16,11 @@ export const Abi_VRFConsumer = /** @type {const} **/ ([
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "VRFRequestFailed",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",

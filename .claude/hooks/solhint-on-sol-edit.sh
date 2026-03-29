@@ -9,8 +9,21 @@ FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null |
 # Only trigger on .sol files in contracts/
 if echo "$FILE_PATH" | grep -qiE "contracts/.*\.sol$"; then
   REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || echo ".")
-  RELATIVE_PATH="${FILE_PATH#$REPO_ROOT/contracts/}"
+
+  # Strip to get path relative to contracts/ dir, handling both absolute and relative inputs
+  # Absolute: Z:/DEV/cryptoduels/contracts/contracts/Vault.sol → contracts/Vault.sol
+  # Relative: contracts/contracts/Vault.sol → contracts/Vault.sol
+  RELATIVE_PATH="${FILE_PATH#$REPO_ROOT/}"  # strip repo root if absolute
+  RELATIVE_PATH="${RELATIVE_PATH#contracts/}"  # strip first contracts/ prefix
+
   cd "$REPO_ROOT/contracts" || exit 0
+
+  # Verify file exists before linting
+  if [ ! -f "$RELATIVE_PATH" ]; then
+    echo "WARNING: solhint target not found: $RELATIVE_PATH (from $FILE_PATH)"
+    exit 0
+  fi
+
   # Run solhint once, capture output and exit code together
   OUTPUT=$(npx solhint "$RELATIVE_PATH" 2>&1)
   EXIT_CODE=$?

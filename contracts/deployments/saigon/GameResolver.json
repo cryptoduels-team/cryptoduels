@@ -1,0 +1,116 @@
+{
+  "address": "0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c",
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "uint8",
+          "name": "gameType",
+          "type": "uint8"
+        }
+      ],
+      "name": "InvalidGameType",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint8",
+          "name": "gameType",
+          "type": "uint8"
+        },
+        {
+          "internalType": "uint256",
+          "name": "seed",
+          "type": "uint256"
+        }
+      ],
+      "name": "resolve",
+      "outputs": [
+        {
+          "internalType": "uint8",
+          "name": "winner",
+          "type": "uint8"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    }
+  ],
+  "contractName": "GameResolver",
+  "sourceName": "contracts/GameResolver.sol",
+  "bytecode": "0x6080604052348015600e575f5ffd5b5061022f8061001c5f395ff3fe608060405234801561000f575f5ffd5b5060043610610029575f3560e01c80632c76ae6b1461002d575b5f5ffd5b61004061003b36600461018c565b610056565b60405160ff909116815260200160405180910390f35b5f8260ff165f036100715761006a826100c1565b90506100bb565b8260ff166001036100855761006a826100e1565b8260ff166002036100995761006a82610162565b604051635acdd5c160e01b815260ff8416600482015260240160405180910390fd5b92915050565b5f6100cd6002836101bb565b156100d95760026100bb565b600192915050565b5f806100ee6006846101bb565b6100f99060016101da565b90505f61010b6006600886901c6101bb565b6101169060016101da565b90508082111561012a575060019392505050565b8181111561013c575060029392505050565b61014b6002601086901c6101bb565b1561015757600261015a565b60015b949350505050565b5f8061016f6064846101bb565b61017a9060016101da565b90505f61010b6064600886901c6101bb565b5f5f6040838503121561019d575f5ffd5b823560ff811681146101ad575f5ffd5b946020939093013593505050565b5f826101d557634e487b7160e01b5f52601260045260245ffd5b500690565b808201808211156100bb57634e487b7160e01b5f52601160045260245ffdfea26469706673582212204ba87fdd484158367783175ecd569f283a6380673a68f32708e1dbd8da5b434e64736f6c634300081c0033",
+  "deployedBytecode": "0x608060405234801561000f575f5ffd5b5060043610610029575f3560e01c80632c76ae6b1461002d575b5f5ffd5b61004061003b36600461018c565b610056565b60405160ff909116815260200160405180910390f35b5f8260ff165f036100715761006a826100c1565b90506100bb565b8260ff166001036100855761006a826100e1565b8260ff166002036100995761006a82610162565b604051635acdd5c160e01b815260ff8416600482015260240160405180910390fd5b92915050565b5f6100cd6002836101bb565b156100d95760026100bb565b600192915050565b5f806100ee6006846101bb565b6100f99060016101da565b90505f61010b6006600886901c6101bb565b6101169060016101da565b90508082111561012a575060019392505050565b8181111561013c575060029392505050565b61014b6002601086901c6101bb565b1561015757600261015a565b60015b949350505050565b5f8061016f6064846101bb565b61017a9060016101da565b90505f61010b6064600886901c6101bb565b5f5f6040838503121561019d575f5ffd5b823560ff811681146101ad575f5ffd5b946020939093013593505050565b5f826101d557634e487b7160e01b5f52601260045260245ffd5b500690565b808201808211156100bb57634e487b7160e01b5f52601160045260245ffdfea26469706673582212204ba87fdd484158367783175ecd569f283a6380673a68f32708e1dbd8da5b434e64736f6c634300081c0033",
+  "linkReferences": {},
+  "deployedLinkReferences": {},
+  "immutableReferences": {},
+  "inputSourceName": "project/contracts/GameResolver.sol",
+  "devdoc": {
+    "author": "CryptoDuels",
+    "details": "All functions are pure. No storage, no gas for SSTORE.      Deploy new GameResolver and call vault.setGameResolver() to add games.      Bit allocation per game (non-overlapping ranges from uint256 seed):        - Player 1 value: bits 0-7   (seed % N)        - Player 2 value: bits 8-15  ((seed >> 8) % N)        - Tiebreaker:     bit 16     ((seed >> 16) % 2)      Modulo bias analysis for uint256 seed:        - seed % 2:   zero bias (2 divides 2^256 exactly)        - seed % 6:   bias ~ 6/2^256 ~ 5.2e-77 (negligible)        - seed % 100: bias ~ 100/2^256 ~ 8.6e-76 (negligible)",
+    "errors": {
+      "InvalidGameType(uint8)": [
+        {
+          "details": "Thrown when an unsupported game type is passed."
+        }
+      ]
+    },
+    "kind": "dev",
+    "methods": {
+      "resolve(uint8,uint256)": {
+        "params": {
+          "gameType": "The game identifier (0=CoinFlip, 1=Dice, 2=HigherLower).",
+          "seed": "The VRF random seed (uint256, uniform over 2^256)."
+        },
+        "returns": {
+          "winner": "1 if player1 wins, 2 if player2 wins. NEVER returns 0."
+        }
+      }
+    },
+    "title": "GameResolver",
+    "version": 1
+  },
+  "evm": {
+    "gasEstimates": {
+      "creation": {
+        "codeDepositCost": "111800",
+        "executionCost": "157",
+        "totalCost": "111957"
+      },
+      "external": {
+        "resolve(uint8,uint256)": "infinite"
+      },
+      "internal": {
+        "_resolveCoinFlip(uint256)": "111",
+        "_resolveDice(uint256)": "infinite",
+        "_resolveHigherLower(uint256)": "infinite"
+      }
+    }
+  },
+  "metadata": "{\"compiler\":{\"version\":\"0.8.28+commit.7893614a\"},\"language\":\"Solidity\",\"output\":{\"abi\":[{\"inputs\":[{\"internalType\":\"uint8\",\"name\":\"gameType\",\"type\":\"uint8\"}],\"name\":\"InvalidGameType\",\"type\":\"error\"},{\"inputs\":[{\"internalType\":\"uint8\",\"name\":\"gameType\",\"type\":\"uint8\"},{\"internalType\":\"uint256\",\"name\":\"seed\",\"type\":\"uint256\"}],\"name\":\"resolve\",\"outputs\":[{\"internalType\":\"uint8\",\"name\":\"winner\",\"type\":\"uint8\"}],\"stateMutability\":\"pure\",\"type\":\"function\"}],\"devdoc\":{\"author\":\"CryptoDuels\",\"details\":\"All functions are pure. No storage, no gas for SSTORE.      Deploy new GameResolver and call vault.setGameResolver() to add games.      Bit allocation per game (non-overlapping ranges from uint256 seed):        - Player 1 value: bits 0-7   (seed % N)        - Player 2 value: bits 8-15  ((seed >> 8) % N)        - Tiebreaker:     bit 16     ((seed >> 16) % 2)      Modulo bias analysis for uint256 seed:        - seed % 2:   zero bias (2 divides 2^256 exactly)        - seed % 6:   bias ~ 6/2^256 ~ 5.2e-77 (negligible)        - seed % 100: bias ~ 100/2^256 ~ 8.6e-76 (negligible)\",\"errors\":{\"InvalidGameType(uint8)\":[{\"details\":\"Thrown when an unsupported game type is passed.\"}]},\"kind\":\"dev\",\"methods\":{\"resolve(uint8,uint256)\":{\"params\":{\"gameType\":\"The game identifier (0=CoinFlip, 1=Dice, 2=HigherLower).\",\"seed\":\"The VRF random seed (uint256, uniform over 2^256).\"},\"returns\":{\"winner\":\"1 if player1 wins, 2 if player2 wins. NEVER returns 0.\"}}},\"title\":\"GameResolver\",\"version\":1},\"userdoc\":{\"kind\":\"user\",\"methods\":{\"resolve(uint8,uint256)\":{\"notice\":\"Resolve a game given a type and VRF seed.\"}},\"notice\":\"Stateless game resolution \\u2014 maps a VRF seed to a winner for each game type.\",\"version\":1}},\"settings\":{\"compilationTarget\":{\"project/contracts/GameResolver.sol\":\"GameResolver\"},\"evmVersion\":\"cancun\",\"libraries\":{},\"metadata\":{\"bytecodeHash\":\"ipfs\",\"useLiteralContent\":true},\"optimizer\":{\"enabled\":true,\"runs\":200},\"remappings\":[]},\"sources\":{\"project/contracts/GameResolver.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\r\\npragma solidity 0.8.28;\\r\\n\\r\\nimport {IGameResolver} from \\\"./interfaces/IGameResolver.sol\\\";\\r\\n\\r\\n/**\\r\\n * @title GameResolver\\r\\n * @author CryptoDuels\\r\\n * @notice Stateless game resolution \\u2014 maps a VRF seed to a winner for each game type.\\r\\n * @dev All functions are pure. No storage, no gas for SSTORE.\\r\\n *      Deploy new GameResolver and call vault.setGameResolver() to add games.\\r\\n *\\r\\n *      Bit allocation per game (non-overlapping ranges from uint256 seed):\\r\\n *        - Player 1 value: bits 0-7   (seed % N)\\r\\n *        - Player 2 value: bits 8-15  ((seed >> 8) % N)\\r\\n *        - Tiebreaker:     bit 16     ((seed >> 16) % 2)\\r\\n *\\r\\n *      Modulo bias analysis for uint256 seed:\\r\\n *        - seed % 2:   zero bias (2 divides 2^256 exactly)\\r\\n *        - seed % 6:   bias ~ 6/2^256 ~ 5.2e-77 (negligible)\\r\\n *        - seed % 100: bias ~ 100/2^256 ~ 8.6e-76 (negligible)\\r\\n */\\r\\ncontract GameResolver is IGameResolver {\\r\\n    /// @dev Thrown when an unsupported game type is passed.\\r\\n    error InvalidGameType(uint8 gameType);\\r\\n\\r\\n    /// @inheritdoc IGameResolver\\r\\n    function resolve(uint8 gameType, uint256 seed) external pure override returns (uint8 winner) {\\r\\n        if (gameType == 0) {\\r\\n            return _resolveCoinFlip(seed);\\r\\n        } else if (gameType == 1) {\\r\\n            return _resolveDice(seed);\\r\\n        } else if (gameType == 2) {\\r\\n            return _resolveHigherLower(seed);\\r\\n        } else {\\r\\n            revert InvalidGameType(gameType);\\r\\n        }\\r\\n    }\\r\\n\\r\\n    // \\u2500\\u2500\\u2500 Game Implementations \\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\r\\n\\r\\n    /**\\r\\n     * @notice Coin Flip: seed % 2 -> 0 = Player1, 1 = Player2.\\r\\n     * @dev Zero modulo bias. No tiebreaker needed.\\r\\n     */\\r\\n    function _resolveCoinFlip(uint256 seed) internal pure returns (uint8) {\\r\\n        return seed % 2 == 0 ? 1 : 2;\\r\\n    }\\r\\n\\r\\n    /**\\r\\n     * @notice Dice: each player rolls 1-6. Higher roll wins. Tiebreaker on equal.\\r\\n     * @dev P1 = (seed % 6) + 1, P2 = ((seed >> 8) % 6) + 1.\\r\\n     *      Tie resolved by (seed >> 16) % 2.\\r\\n     */\\r\\n    function _resolveDice(uint256 seed) internal pure returns (uint8) {\\r\\n        uint256 p1 = (seed % 6) + 1;\\r\\n        uint256 p2 = ((seed >> 8) % 6) + 1;\\r\\n        if (p1 > p2) return 1;\\r\\n        if (p2 > p1) return 2;\\r\\n        // Tie: use bit 16\\r\\n        return (seed >> 16) % 2 == 0 ? 1 : 2;\\r\\n    }\\r\\n\\r\\n    /**\\r\\n     * @notice Higher/Lower: each player draws 1-100. Higher value wins. Tiebreaker on equal.\\r\\n     * @dev P1 = (seed % 100) + 1, P2 = ((seed >> 8) % 100) + 1.\\r\\n     *      Tie resolved by (seed >> 16) % 2.\\r\\n     */\\r\\n    function _resolveHigherLower(uint256 seed) internal pure returns (uint8) {\\r\\n        uint256 p1 = (seed % 100) + 1;\\r\\n        uint256 p2 = ((seed >> 8) % 100) + 1;\\r\\n        if (p1 > p2) return 1;\\r\\n        if (p2 > p1) return 2;\\r\\n        // Tie: use bit 16\\r\\n        return (seed >> 16) % 2 == 0 ? 1 : 2;\\r\\n    }\\r\\n}\\r\\n\",\"keccak256\":\"0xc90b9e5541f518dbff4ef8f2447b0fcfe8c0f561c16ad7f104bfb8cedcf0fcd1\",\"license\":\"MIT\"},\"project/contracts/interfaces/IGameResolver.sol\":{\"content\":\"// SPDX-License-Identifier: MIT\\r\\npragma solidity 0.8.28;\\r\\n\\r\\n/**\\r\\n * @title IGameResolver\\r\\n * @notice Interface for the stateless game resolution contract.\\r\\n * @dev Each game type maps a VRF seed to a winner (1 = player1, 2 = player2).\\r\\n *      The resolver is pure \\u2014 no storage, no side effects.\\r\\n */\\r\\ninterface IGameResolver {\\r\\n    /**\\r\\n     * @notice Resolve a game given a type and VRF seed.\\r\\n     * @param gameType The game identifier (0=CoinFlip, 1=Dice, 2=HigherLower).\\r\\n     * @param seed The VRF random seed (uint256, uniform over 2^256).\\r\\n     * @return winner 1 if player1 wins, 2 if player2 wins. NEVER returns 0.\\r\\n     */\\r\\n    function resolve(uint8 gameType, uint256 seed) external pure returns (uint8 winner);\\r\\n}\\r\\n\",\"keccak256\":\"0x574cc8efaa0580559e59bcb1164dd9837b82b9bf5c9a80b3417c71ce3b6f0c32\",\"license\":\"MIT\"}},\"version\":1}",
+  "storageLayout": {
+    "storage": [],
+    "types": null
+  },
+  "userdoc": {
+    "kind": "user",
+    "methods": {
+      "resolve(uint8,uint256)": {
+        "notice": "Resolve a game given a type and VRF seed."
+      }
+    },
+    "notice": "Stateless game resolution — maps a VRF seed to a winner for each game type.",
+    "version": 1
+  },
+  "argsData": "0x",
+  "transaction": {
+    "hash": "0xa92f0e181a768dad2accaf9097f1cf540a3ac5db34b9766bc9cc0ba65c0846af",
+    "nonce": "0x0",
+    "origin": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
+  },
+  "receipt": {
+    "blockHash": "0xf3c2a98a40b69851be33be8fc692fc8f92740a4e6943c07a0861270e2c94a00e",
+    "blockNumber": "0x2d8c531",
+    "transactionIndex": "0x1"
+  }
+}

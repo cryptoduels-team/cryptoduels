@@ -58,3 +58,4 @@ CLAUDE.local.md
 .eslintcache
 .cache/
 .obsidian/
+.vercel
