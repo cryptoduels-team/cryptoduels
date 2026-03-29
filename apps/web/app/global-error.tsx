@@ -45,6 +45,7 @@ export default function GlobalError({
             cursor: 'pointer',
             fontSize: '14px',
             fontWeight: 500,
+            outline: 'revert',
           }}
         >
           Reintentar
