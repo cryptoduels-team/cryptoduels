@@ -117,6 +117,24 @@ el hallazgo. Aplicar la resolucion pre-definida, no la opinion del reviewer.
 
 **No invocar `/enforce-skills` como skill separada** — ejecutar su logica inline.
 
+### Security audit check (condicional)
+
+Si el diff toca capas críticas, cargar `self-security-audit` para R2 Hardening:
+
+| Patrón de archivo | Acción |
+|-------------------|--------|
+| `contracts/**` | Cargar skill — ejecutar Fase 2 (static analysis checklist) en R2 |
+| `apps/worker/src/**/auth/**` | Cargar skill — revisar vectores de auth/session |
+| `apps/web/src/wallet/**` | Cargar skill — revisar vectores de flujo de fondos |
+| `**/operator**` | Cargar skill — revisar vectores de operator wallet |
+
+Si el diff NO toca estas capas → no cargar (evitar ruido en cambios de UI/docs).
+
+Cuando se carga, integrar en R2 Hardening:
+- Ejecutar los comandos de static analysis del playbook contra los archivos del diff
+- Cross-reference findings contra los 12 vectores de ataque del skill
+- Incluir security grade en el sprint journal (Paso F.0)
+
 ### Paso 1.3: Clasificar hallazgos enterprise
 
 | Severidad | Criterio | Accion |
