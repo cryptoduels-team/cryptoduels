@@ -134,7 +134,10 @@ export async function handleMessage(
       handleQueueLeave(ws, deps);
       break;
     case 'duel:choose':
-      // Coin flip choice — to be integrated with duel state
+      // TODO(phase3): Integrate with DuelStateManager — validate duel exists,
+      // player is a participant, status is ACTIVE, and choice window is open.
+      // SECURITY: choice is cosmetic for CoinFlip (VRF determines outcome).
+      // Never use client-sent choice to determine the winner.
       logger.info('duel:choose', {
         address: ws.address,
         duelId: msg.payload.duelId,
@@ -201,8 +204,10 @@ async function handleQueueJoin(
       gameType,
     });
 
-    // Notify both players that matchmaking succeeded — actual duelId will come
-    // from the DuelCreated on-chain event via EventProcessor
+    // ANTI-PATTERN PREVENTION: Do NOT send match:found here — only match:pending.
+    // The authoritative match:found with duelId comes from EventProcessor when
+    // the DuelCreated on-chain event is confirmed. Sending it here would cause
+    // duplicate notifications with stale/missing duelIds.
     deps.sessions.notifyPlayers([match.player1, match.player2], {
       type: 'match:pending',
       payload: {

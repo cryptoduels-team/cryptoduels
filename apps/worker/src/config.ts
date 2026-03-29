@@ -22,6 +22,13 @@ function optional(name: string, fallback: string): string {
   return process.env[name] ?? fallback;
 }
 
+/**
+ * Frozen config object — all fields are immutable after startup.
+ *
+ * SECURITY: `operatorPrivateKey` is intentionally stored here for access by
+ * `operator/clients.ts` only. It MUST NEVER be passed to logger, error
+ * messages, health endpoints, or any serialization path.
+ */
 export const config = Object.freeze({
   port: Number(optional('PORT', '8080')),
   chainId: Number(optional('CHAIN_ID', '202601')),
