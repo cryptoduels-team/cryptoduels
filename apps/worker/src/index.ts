@@ -1,23 +1,198 @@
 /**
  * CryptoDuels Worker — Composition Root
  *
- * This file wires up all dependencies and starts the server.
+ * Wires up all dependencies and starts the server.
  * Business logic lives in domain folders, not here.
+ *
+ * Startup sequence (strict order):
+ * 1. Load config — validate all required env vars
+ * 2. Connect Ronin RPC — verify with getBlockNumber()
+ * 3. Sync nonce counter — getTransactionCount(operator, 'pending')
+ * 4. Start HTTP server (health endpoints)
+ * 5. Start WebSocket server
+ * 6. Start event listener (replay + subscribe)
+ * 7. Set health state → ready
+ *
+ * Shutdown sequence (SIGTERM/SIGINT):
+ * 1. Set state → draining (readyz → 503)
+ * 2. Stop accepting new WS connections
+ * 3. Notify all WS clients with 4009
+ * 4. Stop heartbeat
+ * 5. Drain nonce queue (pending operator txs)
+ * 6. Stop event listener (save checkpoint)
+ * 7. Close WS server
+ * 8. Close HTTP server
+ * 9. process.exit(0)
  */
 
-// Structured logging will replace these placeholders
-// Format: JSON with action, timestamp, and context fields
-const log = (action: string, details?: Record<string, unknown>) =>
-  console.log(JSON.stringify({ action, timestamp: new Date().toISOString(), ...details }));
+import 'dotenv/config';
+import { config } from './config.js';
+import { logger } from './logger.js';
+import { createClients } from './operator/clients.js';
+import { NonceQueue } from './operator/nonce-queue.js';
+import { NonceManager } from './auth/nonce.js';
+import { SiweVerifier } from './auth/siwe.js';
+import { SessionManager } from './ws/sessions.js';
+import { WsServer } from './ws/server.js';
+import { Heartbeat } from './ws/heartbeat.js';
+import { CLOSE_CODES } from './ws/close-codes.js';
+import { MatchmakingQueue } from './matchmaking/queue.js';
+import { DuelCreator } from './duels/creator.js';
+import { DuelStateManager } from './duels/state.js';
+import { EventListener } from './events/listener.js';
+import { EventProcessor } from './events/processor.js';
+import { HealthServer } from './health/server.js';
 
-log('worker:starting');
+async function main(): Promise<void> {
+  logger.info('worker:starting', { chainId: config.chainId, port: config.port });
 
-// TODO: Wire up dependencies:
-// - Redis client (ioredis)
-// - Viem clients (publicClient, walletClient)
-// - WebSocket server (ws)
-// - Event listeners (on-chain events)
-// - Matchmaking engine
-// - Graceful shutdown handlers
+  // --- Step 1: Create RPC clients ---
+  const clients = createClients(config);
 
-export {};
+  // --- Step 2: Verify RPC connectivity ---
+  let blockNumber: bigint;
+  try {
+    blockNumber = await clients.publicClient.getBlockNumber();
+    logger.info('rpc:connected', { blockNumber: blockNumber.toString() });
+  } catch (err) {
+    logger.error('rpc:connection_failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    process.exit(1);
+  }
+
+  // --- Step 3: Sync operator nonce ---
+  const nonceQueue = new NonceQueue(
+    clients.publicClient,
+    clients.operatorAccount.address,
+  );
+  try {
+    await nonceQueue.sync();
+  } catch (err) {
+    logger.error('nonce:sync_failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    process.exit(1);
+  }
+
+  // --- Create domain instances ---
+  const nonceManager = new NonceManager();
+  nonceManager.start();
+
+  const siweVerifier = new SiweVerifier(nonceManager, config);
+  const sessions = new SessionManager();
+  const matchmaking = new MatchmakingQueue();
+  const duelState = new DuelStateManager();
+  const duelCreator = new DuelCreator(
+    clients.walletClient,
+    clients.publicClient,
+    nonceQueue,
+    config,
+  );
+
+  // --- Step 4: Start HTTP server (health checks) ---
+  const healthServer = new HealthServer({
+    publicClient: clients.publicClient,
+    getOnlineCount: () => sessions.onlineCount,
+    getQueueDepth: () => matchmaking.totalWaiting,
+    getActiveDuels: () => duelState.getActiveDuels().length,
+  });
+  await healthServer.listen(config.port);
+
+  // --- Step 5: Start WebSocket server ---
+  const wsServer = new WsServer(healthServer.httpServer, {
+    config,
+    sessions,
+    siweVerifier,
+    matchmaking,
+    duelCreator,
+    nonceManager,
+  } as any);
+
+  const heartbeat = new Heartbeat(sessions);
+  heartbeat.start();
+
+  // --- Step 6: Start event listener ---
+  const eventProcessor = new EventProcessor(duelState, sessions, matchmaking);
+  const eventListener = new EventListener(
+    clients.publicClient,
+    clients.wsPublicClient,
+    config,
+    (logs) => eventProcessor.processLogs(logs),
+  );
+  await eventListener.start();
+
+  // --- Step 7: Set health state → ready ---
+  healthServer.setState('ready');
+  logger.info('worker:ready', {
+    port: config.port,
+    chainId: config.chainId,
+    operator: clients.operatorAccount.address,
+    vault: config.vaultAddress,
+  });
+
+  // --- Periodic cleanup ---
+  const cleanupTimer = setInterval(() => {
+    duelState.cleanup();
+  }, 10 * 60 * 1000); // Every 10 minutes
+  cleanupTimer.unref();
+
+  // --- Graceful shutdown ---
+  let isShuttingDown = false;
+
+  async function shutdown(signal: string): Promise<void> {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+
+    logger.info('worker:shutdown_start', { signal });
+
+    // Hard watchdog — force exit if shutdown takes too long
+    const watchdog = setTimeout(() => {
+      logger.error('worker:shutdown_watchdog', { signal });
+      process.exit(1);
+    }, (config.drainingSeconds - 2) * 1000);
+    watchdog.unref();
+
+    // 1. Set draining state
+    healthServer.setState('draining');
+
+    // 2. Stop accepting new WS connections + notify clients
+    sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
+
+    // 3. Stop heartbeat
+    heartbeat.stop();
+
+    // 4. Clear cleanup timer
+    clearInterval(cleanupTimer);
+
+    // 5. Drain nonce queue (wait for pending operator txs)
+    await nonceQueue.drain(20_000);
+
+    // 6. Stop event listener
+    eventListener.stop();
+
+    // 7. Stop nonce manager
+    nonceManager.stop();
+
+    // 8. Close WS server
+    wsServer.close();
+
+    // 9. Close HTTP server
+    await healthServer.close();
+
+    logger.info('worker:shutdown_complete', { signal });
+    process.exit(0);
+  }
+
+  // Register signal handlers — process.once() to ignore duplicate signals
+  process.once('SIGTERM', () => void shutdown('SIGTERM'));
+  process.once('SIGINT', () => void shutdown('SIGINT'));
+}
+
+main().catch((err) => {
+  logger.error('worker:fatal', {
+    error: err instanceof Error ? err.message : String(err),
+    stack: err instanceof Error ? err.stack : undefined,
+  });
+  process.exit(1);
+});

@@ -1,0 +1,52 @@
+/**
+ * Environment configuration — validated at startup.
+ * Missing required vars cause immediate process.exit(1).
+ */
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    console.error(
+      JSON.stringify({
+        action: 'config:missing_env',
+        variable: name,
+        timestamp: new Date().toISOString(),
+      }),
+    );
+    process.exit(1);
+  }
+  return value;
+}
+
+function optional(name: string, fallback: string): string {
+  return process.env[name] ?? fallback;
+}
+
+export const config = Object.freeze({
+  port: Number(optional('PORT', '8080')),
+  chainId: Number(optional('CHAIN_ID', '202601')),
+
+  roninRpcUrl: required('RONIN_RPC_URL'),
+  roninWsUrl: optional('RONIN_WS_URL', ''),
+  roninWsApiKey: optional('RONIN_WS_API_KEY', ''),
+
+  operatorPrivateKey: required('OPERATOR_PRIVATE_KEY') as `0x${string}`,
+
+  vaultAddress: required('VAULT_ADDRESS') as `0x${string}`,
+  usdcAddress: required('USDC_ADDRESS') as `0x${string}`,
+  vrfAddress: required('VRF_ADDRESS') as `0x${string}`,
+
+  siweDomain: optional('SIWE_DOMAIN', 'cryptoduels.gg'),
+  nodeEnv: optional('NODE_ENV', 'development'),
+
+  /** Allowed origins for WebSocket upgrade */
+  allowedOrigins: optional(
+    'ALLOWED_ORIGINS',
+    'https://cryptoduels.gg,https://www.cryptoduels.gg,http://localhost:3000',
+  ).split(','),
+
+  /** Graceful shutdown drain time in seconds */
+  drainingSeconds: Number(optional('DRAINING_SECONDS', '30')),
+});
+
+export type Config = typeof config;

@@ -1,0 +1,82 @@
+/**
+ * Player session map — Map<address, WebSocket>.
+ *
+ * 1 session per address. Reconnect closes previous session with 4002.
+ * notifyPlayers stringifies once, sends to all (avoids repeated serialization).
+ */
+
+import { WebSocket } from 'ws';
+import { logger } from '../logger.js';
+import { CLOSE_CODES } from './close-codes.js';
+import type { AuthenticatedWebSocket } from './types.js';
+
+export class SessionManager {
+  private readonly sessions = new Map<string, AuthenticatedWebSocket>();
+
+  /** Register a new session. Closes previous session for the same address with 4002. */
+  register(address: string, ws: AuthenticatedWebSocket): void {
+    const existing = this.sessions.get(address);
+    if (existing && existing.readyState === WebSocket.OPEN) {
+      logger.info('session:replaced', { address });
+      existing.close(CLOSE_CODES.SESSION_REPLACED, 'New session opened');
+    }
+    this.sessions.set(address, ws);
+    logger.info('session:registered', { address, online: this.sessions.size });
+  }
+
+  /** Remove a session by address */
+  remove(address: string): void {
+    this.sessions.delete(address);
+    logger.debug('session:removed', { address, online: this.sessions.size });
+  }
+
+  /** Get a session by address */
+  get(address: string): AuthenticatedWebSocket | undefined {
+    return this.sessions.get(address);
+  }
+
+  /** Send a message to a single player. Returns false if not connected. */
+  notifyPlayer(address: string, payload: object): boolean {
+    const ws = this.sessions.get(address);
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(payload));
+    return true;
+  }
+
+  /** Send the same message to multiple players. Stringifies once. */
+  notifyPlayers(addresses: string[], payload: object): void {
+    const msg = JSON.stringify(payload);
+    for (const addr of addresses) {
+      const ws = this.sessions.get(addr);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(msg);
+      }
+    }
+  }
+
+  /** Number of online sessions */
+  get onlineCount(): number {
+    return this.sessions.size;
+  }
+
+  /** Iterate all sessions — used by heartbeat and shutdown */
+  values(): IterableIterator<AuthenticatedWebSocket> {
+    return this.sessions.values();
+  }
+
+  /** All session entries — used by shutdown drain */
+  entries(): IterableIterator<[string, AuthenticatedWebSocket]> {
+    return this.sessions.entries();
+  }
+
+  /** Close all sessions with a given code */
+  closeAll(code: number, reason: string): void {
+    for (const [addr, ws] of this.sessions) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.close(code, reason);
+      }
+    }
+    this.sessions.clear();
+    logger.info('session:closed_all', { code, reason });
+  }
+}

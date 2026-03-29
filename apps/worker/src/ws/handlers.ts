@@ -1,0 +1,254 @@
+/**
+ * WebSocket message handlers.
+ *
+ * Routes validated messages to domain handlers.
+ * Auth messages are handled separately before authentication completes.
+ */
+
+import { WebSocket } from 'ws';
+import { logger } from '../logger.js';
+import { CLOSE_CODES } from './close-codes.js';
+import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
+import { ClientMessageSchema, AuthMessageSchema } from './schemas.js';
+import type { AuthenticatedWebSocket } from './types.js';
+import type { SessionManager } from './sessions.js';
+import type { SiweVerifier } from '../auth/siwe.js';
+import type { MatchmakingQueue } from '../matchmaking/queue.js';
+import type { DuelCreator } from '../duels/creator.js';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import crypto from 'node:crypto';
+
+export interface HandlerDeps {
+  readonly sessions: SessionManager;
+  readonly siweVerifier: SiweVerifier;
+  readonly matchmaking: MatchmakingQueue;
+  readonly duelCreator: DuelCreator;
+}
+
+/**
+ * Handle auth message from unauthenticated connection.
+ * On success: register session, clear auth timeout, send auth_success.
+ * On failure: close with 4001.
+ */
+export async function handleAuthMessage(
+  ws: AuthenticatedWebSocket,
+  data: Buffer,
+  deps: HandlerDeps,
+): Promise<void> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(data.toString());
+  } catch {
+    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+    return;
+  }
+
+  const result = AuthMessageSchema.safeParse(parsed);
+  if (!result.success) {
+    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+    return;
+  }
+
+  if (!ws.expectedNonce) {
+    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+    return;
+  }
+
+  const authResult = await deps.siweVerifier.verify(
+    result.data.payload.message,
+    result.data.payload.signature,
+    ws.expectedNonce,
+  );
+
+  if (!authResult.success || !authResult.address) {
+    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+    return;
+  }
+
+  // Auth successful
+  ws.authenticated = true;
+  ws.address = authResult.address.toLowerCase();
+  if (ws.authTimeout) {
+    clearTimeout(ws.authTimeout);
+    ws.authTimeout = undefined;
+  }
+
+  deps.sessions.register(ws.address, ws);
+
+  const correlationId = crypto.randomUUID();
+  sendMessage(ws, {
+    type: 'auth:success',
+    correlationId,
+    payload: { address: ws.address as `0x${string}` },
+  });
+}
+
+/**
+ * Handle message from authenticated connection.
+ * Validates with Zod, rate-limits, and routes to domain handler.
+ */
+export async function handleMessage(
+  ws: AuthenticatedWebSocket,
+  data: Buffer,
+  deps: HandlerDeps,
+): Promise<void> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(data.toString());
+  } catch {
+    sendError(ws, 'INTERNAL_ERROR', 'Invalid JSON');
+    return;
+  }
+
+  const result = ClientMessageSchema.safeParse(parsed);
+  if (!result.success) {
+    logger.warn('ws:invalid_message', {
+      address: ws.address,
+      errors: result.error.issues.map((i) => i.message),
+    });
+    sendError(ws, 'INTERNAL_ERROR', 'Invalid message format');
+    return;
+  }
+
+  const msg = result.data;
+
+  // Rate limit check (skip for auth — already handled before this function)
+  if (msg.type !== 'auth:siwe') {
+    if (!checkRateLimit(ws, msg.type)) {
+      ws.rateLimitViolations++;
+      sendError(ws, 'RATE_LIMITED', 'Too many requests');
+      if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
+        ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
+      }
+      return;
+    }
+  }
+
+  // Route to handler
+  switch (msg.type) {
+    case 'queue:join':
+      await handleQueueJoin(ws, msg.payload, deps);
+      break;
+    case 'queue:leave':
+      handleQueueLeave(ws, deps);
+      break;
+    case 'duel:choose':
+      // Coin flip choice — to be integrated with duel state
+      logger.info('duel:choose', {
+        address: ws.address,
+        duelId: msg.payload.duelId,
+        choice: msg.payload.choice,
+      });
+      break;
+    case 'ack':
+      // Client acknowledged a critical message — log for delivery tracking
+      logger.debug('ws:ack', { address: ws.address, correlationId: msg.correlationId });
+      break;
+    case 'ping':
+      sendMessage(ws, { type: 'pong' });
+      break;
+    case 'auth:siwe':
+      // Should never reach here — auth is handled before authentication
+      sendError(ws, 'INTERNAL_ERROR', 'Already authenticated');
+      break;
+    default:
+      sendError(ws, 'INTERNAL_ERROR', 'Unknown message type');
+  }
+}
+
+/** Join the matchmaking queue for a specific tier */
+async function handleQueueJoin(
+  ws: AuthenticatedWebSocket,
+  payload: { tier: number; gameType?: number },
+  deps: HandlerDeps,
+): Promise<void> {
+  if (!ws.address) return;
+
+  const tier = TIERS.find((t) => t.id === payload.tier);
+  if (!tier) {
+    sendError(ws, 'INVALID_TIER', 'Tier not found');
+    return;
+  }
+
+  // For instant games, server assigns game type randomly if not specified
+  const gameType = payload.gameType ?? pickRandomInstantGame();
+
+  const result = deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
+  if (!result.success) {
+    sendError(ws, result.errorCode!, result.errorMessage!);
+    return;
+  }
+
+  const correlationId = crypto.randomUUID();
+  sendMessage(ws, {
+    type: 'queue:joined',
+    correlationId,
+    payload: {
+      gameType,
+      tier: tier.id,
+      position: result.position!,
+    },
+  });
+
+  // Check for match
+  const match = deps.matchmaking.tryMatch(tier.id, gameType);
+  if (match) {
+    logger.info('match:found', {
+      player1: match.player1,
+      player2: match.player2,
+      tier: tier.id,
+      gameType,
+    });
+
+    // Trigger duel creation on-chain
+    deps.duelCreator
+      .createDuel(match.player1, match.player2, gameType, tier.id)
+      .catch((err) => {
+        logger.error('duel:create_failed', {
+          player1: match.player1,
+          player2: match.player2,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    // Notify both players
+    const duelCorrelationId = crypto.randomUUID();
+    deps.sessions.notifyPlayers([match.player1, match.player2], {
+      type: 'match:found',
+      correlationId: duelCorrelationId,
+      payload: {
+        duelId: 'pending', // Will be updated when DuelCreated event arrives
+        opponent: '', // Each player gets the other's address below
+        gameType,
+        entryAmount: tier.entryAmount.toString(),
+      },
+    });
+  }
+}
+
+/** Leave the matchmaking queue */
+function handleQueueLeave(ws: AuthenticatedWebSocket, deps: HandlerDeps): void {
+  if (!ws.address) return;
+
+  deps.matchmaking.removePlayer(ws.address);
+  sendMessage(ws, { type: 'queue:left' });
+}
+
+/** Pick a random instant game type */
+function pickRandomInstantGame(): number {
+  const idx = Math.floor(Math.random() * INSTANT_GAME_TYPES.length);
+  return INSTANT_GAME_TYPES[idx]!;
+}
+
+/** Send a typed message to a WebSocket */
+function sendMessage(ws: WebSocket, payload: object): void {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+/** Send an error message to a WebSocket */
+function sendError(ws: WebSocket, code: string, message: string): void {
+  sendMessage(ws, { type: 'error', payload: { code, message } });
+}

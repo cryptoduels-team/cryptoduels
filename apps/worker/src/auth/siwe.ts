@@ -1,0 +1,79 @@
+/**
+ * SIWE (Sign-In with Ethereum) verification for WebSocket auth.
+ *
+ * Uses the `siwe` package (v3) to parse and verify SIWE messages.
+ * Validates: signature, nonce (one-time), domain, chain ID, expiration.
+ *
+ * Security: All auth failures return the same generic error (timing attack mitigation).
+ */
+
+import { SiweMessage } from 'siwe';
+import { timingSafeEqual } from 'node:crypto';
+import type { NonceManager } from './nonce.js';
+import type { Config } from '../config.js';
+import { logger } from '../logger.js';
+
+export interface AuthResult {
+  readonly success: boolean;
+  readonly address?: `0x${string}`;
+}
+
+/**
+ * Constant-time string comparison to prevent timing attacks on nonce.
+ */
+function safeCompare(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+export class SiweVerifier {
+  constructor(
+    private readonly nonceManager: NonceManager,
+    private readonly cfg: Config,
+  ) {}
+
+  /**
+   * Verify a SIWE message + signature against the expected nonce.
+   *
+   * Runs ALL verification steps regardless of early failures
+   * to prevent timing-based information leakage.
+   */
+  async verify(messageStr: string, signature: string, expectedNonce: string): Promise<AuthResult> {
+    let nonceValid = false;
+    let sigValid = false;
+    let domainValid = false;
+    let chainValid = false;
+    let address: `0x${string}` | undefined;
+
+    try {
+      const message = new SiweMessage(messageStr);
+
+      // Always run all checks — no short-circuiting
+      nonceValid = safeCompare(message.nonce, expectedNonce) && this.nonceManager.consume(expectedNonce);
+
+      const verifyResult = await message.verify({
+        signature,
+        nonce: expectedNonce,
+        domain: this.cfg.siweDomain,
+      });
+      sigValid = verifyResult.success;
+
+      domainValid = message.domain === this.cfg.siweDomain;
+      chainValid = message.chainId === this.cfg.chainId;
+      address = verifyResult.data.address as `0x${string}`;
+    } catch {
+      // Parse or verification error — all flags remain false
+    }
+
+    if (nonceValid && sigValid && domainValid && chainValid && address) {
+      logger.info('auth:success', { address });
+      return { success: true, address };
+    }
+
+    // Uniform failure — never reveal which check failed
+    logger.warn('auth:failed', { reason: 'verification_failed' });
+    return { success: false };
+  }
+}

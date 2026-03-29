@@ -1,0 +1,204 @@
+/**
+ * In-memory matchmaking queue.
+ *
+ * Per-tier queue for instant games. When two players are in the same
+ * tier queue, they are matched and a duel is created on-chain.
+ *
+ * Players can only be in one queue at a time (enforced by playerQueues map).
+ */
+
+import { logger } from '../logger.js';
+import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
+
+export interface PlayerEntry {
+  readonly address: string;
+  readonly tierId: number;
+  readonly gameType: number;
+  readonly joinedAt: number;
+}
+
+export interface MatchResult {
+  readonly player1: string;
+  readonly player2: string;
+  readonly tierId: number;
+  readonly gameType: number;
+}
+
+export interface AddResult {
+  readonly success: boolean;
+  readonly position?: number;
+  readonly errorCode?: ErrorCode;
+  readonly errorMessage?: string;
+}
+
+/** Queue key combining tier and game type */
+function queueKey(tierId: number, gameType: number): string {
+  return `${tierId}:${gameType}`;
+}
+
+export class MatchmakingQueue {
+  /** Queue entries by tier:gameType */
+  private readonly queues = new Map<string, PlayerEntry[]>();
+  /** Which queue each player is in (for fast lookup) */
+  private readonly playerQueues = new Map<string, string>();
+  /** Players currently in a duel (cannot join queue) */
+  private readonly inDuel = new Set<string>();
+
+  /**
+   * Add a player to the matchmaking queue.
+   * Returns success with queue position, or error code on failure.
+   */
+  addPlayer(address: string, tierId: number, gameType: number): AddResult {
+    // Check if player is already in a queue
+    if (this.playerQueues.has(address)) {
+      return {
+        success: false,
+        errorCode: 'ALREADY_IN_QUEUE',
+        errorMessage: 'Already in matchmaking queue',
+      };
+    }
+
+    // Check if player is in an active duel
+    if (this.inDuel.has(address)) {
+      return {
+        success: false,
+        errorCode: 'ALREADY_IN_DUEL',
+        errorMessage: 'Already in an active duel',
+      };
+    }
+
+    const key = queueKey(tierId, gameType);
+    let queue = this.queues.get(key);
+    if (!queue) {
+      queue = [];
+      this.queues.set(key, queue);
+    }
+
+    const entry: PlayerEntry = {
+      address,
+      tierId,
+      gameType,
+      joinedAt: Date.now(),
+    };
+
+    queue.push(entry);
+    this.playerQueues.set(address, key);
+
+    logger.info('queue:joined', {
+      address,
+      tierId,
+      gameType,
+      position: queue.length,
+      queueSize: queue.length,
+    });
+
+    return { success: true, position: queue.length };
+  }
+
+  /**
+   * Remove a player from whatever queue they're in.
+   * Returns true if the player was found and removed.
+   */
+  removePlayer(address: string): boolean {
+    const key = this.playerQueues.get(address);
+    if (!key) return false;
+
+    const queue = this.queues.get(key);
+    if (queue) {
+      const idx = queue.findIndex((e) => e.address === address);
+      if (idx !== -1) {
+        queue.splice(idx, 1);
+      }
+      // Clean up empty queues
+      if (queue.length === 0) {
+        this.queues.delete(key);
+      }
+    }
+
+    this.playerQueues.delete(address);
+    logger.info('queue:left', { address });
+    return true;
+  }
+
+  /**
+   * Try to match two players in the same tier+gameType queue.
+   * Returns null if fewer than 2 players are waiting.
+   * FIFO: first two players are matched.
+   */
+  tryMatch(tierId: number, gameType: number): MatchResult | null {
+    const key = queueKey(tierId, gameType);
+    const queue = this.queues.get(key);
+    if (!queue || queue.length < 2) return null;
+
+    // Pop first two (FIFO)
+    const p1 = queue.shift()!;
+    const p2 = queue.shift()!;
+
+    // Clean up player tracking
+    this.playerQueues.delete(p1.address);
+    this.playerQueues.delete(p2.address);
+
+    // Mark both as in duel
+    this.inDuel.add(p1.address);
+    this.inDuel.add(p2.address);
+
+    // Clean up empty queue
+    if (queue.length === 0) {
+      this.queues.delete(key);
+    }
+
+    logger.info('queue:matched', {
+      player1: p1.address,
+      player2: p2.address,
+      tierId,
+      gameType,
+      p1WaitMs: Date.now() - p1.joinedAt,
+      p2WaitMs: Date.now() - p2.joinedAt,
+    });
+
+    return {
+      player1: p1.address,
+      player2: p2.address,
+      tierId,
+      gameType,
+    };
+  }
+
+  /** Mark a player as no longer in a duel (after resolution or cancellation) */
+  clearDuel(address: string): void {
+    this.inDuel.delete(address);
+  }
+
+  /** Check if a player is in the queue */
+  isInQueue(address: string): boolean {
+    return this.playerQueues.has(address);
+  }
+
+  /** Check if a player is in a duel */
+  isInDuel(address: string): boolean {
+    return this.inDuel.has(address);
+  }
+
+  /** Get queue depth for a specific tier+gameType */
+  queueDepth(tierId: number, gameType: number): number {
+    return this.queues.get(queueKey(tierId, gameType))?.length ?? 0;
+  }
+
+  /** Total number of players across all queues */
+  get totalWaiting(): number {
+    return this.playerQueues.size;
+  }
+
+  /** Total number of players in active duels */
+  get totalInDuel(): number {
+    return this.inDuel.size;
+  }
+
+  /** Clear all queues (used during shutdown) */
+  clear(): void {
+    this.queues.clear();
+    this.playerQueues.clear();
+    this.inDuel.clear();
+    logger.info('queue:cleared');
+  }
+}
