@@ -1,0 +1,40 @@
+# Heavy caches
+.turbo/
+.cache/
+coverage/
+lcov-report/
+.nyc_output/
+
+# Build artifacts (Vercel builds fresh)
+dist/
+.next/
+out/
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+
+# Not needed for frontend build
+.claude/
+.github/
+.playwright-mcp/
+.superpowers/
+tmp/
+docs/research/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Secrets
+.env
+.env.local
+.env.*.local
+.env.production
+
+# Playwright test artifacts
+apps/web/e2e-results/
+apps/web/playwright-report/
+apps/web/test-results/
