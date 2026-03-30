@@ -1,21 +1,31 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
 import { USDCAmount } from '@/shared/ui/USDCAmount';
-import { MOCK_STATS } from '@/lobby/data/mock-lobby';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import type { MockStats } from '@/lobby/data/lobby-types';
 
 export function StatsBar() {
-  const stats = MOCK_STATS;
+  const [stats, setStats] = useState<MockStats | null>(null);
+
+  useEffect(() => {
+    if (!IS_MOCK_MODE) return;
+    import('@/lobby/data/mock-lobby').then((mod) => setStats(mod.MOCK_STATS));
+  }, []);
+
+  if (!stats) return null;
+
   return (
     <footer
       className="hidden lg:flex h-[52px] w-full items-center border-t border-t-stats-bar-border bg-stats-bar-bg px-4 sm:px-8 lg:px-[60px]"
-      aria-label="Estadísticas del jugador (demo)"
+      aria-label="Estadisticas del jugador (demo)"
     >
       {/* Record */}
       <div className="flex items-center gap-1.5">
-        <span className="font-display text-[12px] font-normal text-text-dimmed">Tu récord:</span>
+        <span className="font-display text-[12px] font-normal text-text-dimmed">Tu record:</span>
         <span className="font-mono text-[12px] font-semibold text-accent">{stats.wins}V</span>
-        <span className="font-mono text-[12px] font-normal text-text-dimmed">–</span>
+        <span className="font-mono text-[12px] font-normal text-text-dimmed">-</span>
         <span className="font-mono text-[12px] font-semibold text-danger">{stats.losses}D</span>
       </div>
 
@@ -34,7 +44,7 @@ export function StatsBar() {
       {/* Demo indicator */}
       <span
         className="mr-6 font-display text-[10px] font-normal uppercase tracking-widest text-text-dimmed opacity-50"
-        aria-label="Datos de demostración"
+        aria-label="Datos de demostracion"
       >
         demo
       </span>

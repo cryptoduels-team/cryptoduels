@@ -1,26 +1,17 @@
 import { assertMockMode } from '@/shared/lib/env';
+import type { Transaction } from '@/wallet/data/transaction-types';
+
+// Re-export types so existing `import type` consumers don't break.
+export type { Transaction, TransactionType, TransactionStatus } from '@/wallet/data/transaction-types';
 
 // @security Mock data must never execute in production.
 assertMockMode('mock-transactions');
-
-export type TransactionType = 'deposit' | 'withdraw' | 'win' | 'loss';
-export type TransactionStatus = 'confirmed' | 'pending';
-
-export interface Transaction {
-  id: string;
-  type: TransactionType;
-  description: string;
-  amount: string;
-  relativeTime: string;
-  status: TransactionStatus;
-  txHash: string;
-}
 
 export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-1',
     type: 'deposit',
-    description: 'Depósito',
+    description: 'Deposito',
     amount: '50.00',
     relativeTime: 'Hace 2 horas',
     status: 'confirmed',
@@ -49,7 +40,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
     type: 'win',
     description: 'Victoria: Higher/Lower',
     amount: '19.30',
-    relativeTime: 'Hace 1 día',
+    relativeTime: 'Hace 1 dia',
     status: 'confirmed',
     txHash: '0xdef456017890def456017890def456017890def456017890def456017890def4',
   },
@@ -58,16 +49,16 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
     type: 'withdraw',
     description: 'Retiro',
     amount: '25.00',
-    relativeTime: 'Hace 2 días',
+    relativeTime: 'Hace 2 dias',
     status: 'confirmed',
     txHash: '0xef56701289abef56701289abef56701289abef56701289abef56701289abef56',
   },
   {
     id: 'tx-6',
     type: 'deposit',
-    description: 'Depósito',
+    description: 'Deposito',
     amount: '100.00',
-    relativeTime: 'Hace 3 días',
+    relativeTime: 'Hace 3 dias',
     status: 'confirmed',
     txHash: '0xf0678123bcdef0678123bcdef0678123bcdef0678123bcdef0678123bcdef067',
   },
@@ -76,20 +67,17 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
     type: 'win',
     description: 'Victoria: Dados',
     amount: '48.50',
-    relativeTime: 'Hace 4 días',
+    relativeTime: 'Hace 4 dias',
     status: 'confirmed',
     txHash: '0x0789234cdef0789234cdef0789234cdef0789234cdef0789234cdef0789234cd',
   },
   {
     id: 'tx-8',
     type: 'deposit',
-    description: 'Depósito',
+    description: 'Deposito',
     amount: '50.00',
-    relativeTime: 'Hace 5 días',
+    relativeTime: 'Hace 5 dias',
     status: 'pending',
     txHash: '0x189a345def01189a345def01189a345def01189a345def01189a345def01189a',
   },
 ];
-
-export const DEPOSIT_QUICK_AMOUNTS = [10, 25, 50, 100, 250] as const;
-export const WITHDRAW_QUICK_AMOUNTS = [25, 50, 100, 250] as const;

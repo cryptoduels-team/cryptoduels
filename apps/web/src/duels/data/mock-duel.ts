@@ -1,18 +1,19 @@
 import { assertMockMode } from '@/shared/lib/env';
-import { MOCK_TIERS } from '@/lobby/data/mock-lobby';
+import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { GameResult } from '@/games/types';
 import type { DuelResult } from '@/duels/types';
+import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
+
+// Re-export constants so existing mock-internal consumers still work.
+export {
+  RESOLVE_DURATION_MS,
+  MOCK_OPPONENT_ADDRESS,
+  MOCK_PLAYER_ADDRESS,
+} from '@/duels/data/duel-constants';
 
 // @security Mock data must never execute in production.
 assertMockMode('mock-duel');
-
-export const RESOLVE_DURATION_MS = 3000;
-
-export const MOCK_OPPONENT_ADDRESS: `0x${string}` = '0xB2e14a8c91f3d4E6789aAbB0123456789aBcDeF0';
-
-// Placeholder player address used when no wallet is connected.
-export const MOCK_PLAYER_ADDRESS: `0x${string}` = '0x7a3F000000000000000000000000000000000012';
 
 const HEX_CHARS = '0123456789abcdef'.split('');
 
@@ -29,7 +30,9 @@ const MOCK_RESULTS_BY_GAME: Record<number, { playerValues: string[]; opponentVal
 };
 
 function randomFrom<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
+  const bytes = new Uint8Array(1);
+  crypto.getRandomValues(bytes);
+  return arr[bytes[0] % arr.length];
 }
 
 function mockTxHash(): string {

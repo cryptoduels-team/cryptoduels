@@ -8,7 +8,7 @@ import { formatUnits } from 'viem';
 import { StepIndicator } from '@/wallet/deposit/StepIndicator';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
-import { DEPOSIT_QUICK_AMOUNTS } from '@/wallet/data/mock-transactions';
+import { DEPOSIT_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { useDepositFlow, type DepositStep } from '@/wallet/hooks/useDepositFlow';
 import { cn } from '@/shared/lib/cn';
 import { isPositiveUSDC, formatUSDCDisplay } from '@/shared/lib/usdc';
@@ -43,6 +43,9 @@ export function DepositPage() {
   const walletBalanceDisplay =
     usdcBalance !== undefined ? `${formatUnits(usdcBalance, USDC_DECIMALS)} USDC` : '--';
 
+  // @security Deposit flow: exact USDC approval (never unlimited) followed by
+  // vault deposit. Amount validated by isPositiveUSDC before enabling the button.
+  // useDepositFlow handles the 2-step approve+deposit on-chain sequence.
   async function handleDeposit() {
     if (step === 'done' || step === 'error') {
       reset();
@@ -157,7 +160,7 @@ export function DepositPage() {
               className={cn(
                 'flex w-full items-center justify-center gap-2 rounded-full py-4',
                 'font-display text-[16px] font-bold text-accent-foreground',
-                'transition-colors focus-visible:outline-none',
+                'transition-all active:scale-[0.97] focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
                 hasAmount && !isBusy

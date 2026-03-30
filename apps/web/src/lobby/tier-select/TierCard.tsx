@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
-import type { MockTier } from '@/lobby/data/mock-lobby';
+import type { MockTier } from '@/lobby/data/lobby-types';
 
 interface TierCardProps {
   tier: MockTier;

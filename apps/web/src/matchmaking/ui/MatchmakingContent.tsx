@@ -13,17 +13,14 @@ import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import { type GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
-// @security All mock modules below have assertMockMode() at module scope —
-// they throw in production builds regardless of env var misconfiguration.
 import {
   SEARCH_DURATION_MS,
   COUNTDOWN_SECONDS,
-  MOCK_OPPONENT_ADDRESS,
   getTierById,
-} from '@/matchmaking/data/mock-matchmaking';
-import { MOCK_PLAYER_ADDRESS } from '@/duels/data/mock-duel';
+} from '@/matchmaking/data/matchmaking-data';
+import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
-import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type Phase = 'searching' | 'found';

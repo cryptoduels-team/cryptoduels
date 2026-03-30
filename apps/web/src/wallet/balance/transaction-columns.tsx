@@ -7,7 +7,7 @@ import {
   ArrowSquareOut,
 } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
-import type { Transaction, TransactionType } from '@/wallet/data/mock-transactions';
+import type { Transaction, TransactionType } from '@/wallet/data/transaction-types';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
