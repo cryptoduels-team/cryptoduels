@@ -8,19 +8,8 @@
 export function GET() {
   const isProd = process.env.NODE_ENV === 'production';
 
-  if (isProd) {
-    // In production: only reveal whether vars are set, not their values
-    return Response.json({
-      note: 'Production mode — values redacted. Check Vercel dashboard.',
-      VAULT_ADDRESS: process.env.NEXT_PUBLIC_VAULT_ADDRESS ? 'SET' : 'NOT_SET',
-      USDC_ADDRESS: process.env.NEXT_PUBLIC_USDC_ADDRESS ? 'SET' : 'NOT_SET',
-      CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID ? 'SET' : 'NOT_SET',
-      MOCK_MODE: process.env.NEXT_PUBLIC_MOCK_MODE ? 'SET' : 'NOT_SET',
-      WAYPOINT_CLIENT_ID: process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID ? 'SET' : 'NOT_SET',
-      WC_PROJECT_ID: process.env.NEXT_PUBLIC_WC_PROJECT_ID ? 'SET' : 'NOT_SET',
-      WS_URL: process.env.NEXT_PUBLIC_WS_URL ? 'SET' : 'NOT_SET',
-    });
-  }
+  // Temporarily show values for debugging deposit issue — revert after fix
+  void isProd;
 
   // Non-production: full values for debugging
   return Response.json({
