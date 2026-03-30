@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { WagmiProvider } from 'wagmi';
 import { TantoProvider, darkTheme } from '@sky-mavis/tanto-widget';
-import { wagmiConfig } from '@/lib/wagmi';
+import { getWagmiConfig } from '@/lib/wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
 
 /**
@@ -27,10 +27,15 @@ interface Web3ProviderProps {
  * QueryClientProvider is already provided by QueryProvider in layout.tsx,
  * so we do NOT duplicate it here. Wagmi v2 reuses the existing TanStack Query
  * client from the nearest QueryClientProvider.
+ *
+ * This component is loaded via dynamic import with { ssr: false } from
+ * WalletShell.tsx, ensuring tanto-widget and wagmi never execute on the server.
  */
 export function Web3Provider({ children }: Web3ProviderProps) {
+  const config = getWagmiConfig();
+
   return (
-    <WagmiProvider config={wagmiConfig}>
+    <WagmiProvider config={config}>
       <TantoProvider
         theme={tantoTheme}
         config={{
