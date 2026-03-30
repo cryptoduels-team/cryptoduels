@@ -109,7 +109,34 @@ export function useWithdrawFlow() {
 
   const withdraw = useCallback(
     async (amountStr: string) => {
-      if (!address || !publicClient) return;
+      if (!address) {
+        console.error('[useWithdrawFlow] No wallet address — is the wallet connected?');
+        setState({ step: 'error', error: 'Wallet no conectada', txHash: undefined, confirmedAmount: undefined });
+        return;
+      }
+      if (!publicClient) {
+        console.error(
+          '[useWithdrawFlow] publicClient is undefined — Wagmi provider may not be ready. ' +
+            'This often happens when Tanto Widget getProvider fails.',
+        );
+        setState({
+          step: 'error',
+          error: 'Error de conexion con la red. Recarga la pagina e intenta de nuevo.',
+          txHash: undefined,
+          confirmedAmount: undefined,
+        });
+        return;
+      }
+      if (!VAULT_ADDRESS) {
+        console.error('[useWithdrawFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set');
+        setState({
+          step: 'error',
+          error: 'Configuracion incompleta: direccion Vault no configurada',
+          txHash: undefined,
+          confirmedAmount: undefined,
+        });
+        return;
+      }
 
       const amount = parseUnits(amountStr, USDC_DECIMALS);
 

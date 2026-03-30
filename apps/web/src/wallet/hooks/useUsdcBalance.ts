@@ -13,6 +13,8 @@ import { USDC_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
  * @param address - Player wallet address. Pass undefined when disconnected.
  */
 export function useUsdcBalance(address: `0x${string}` | undefined) {
+  const enabled = !!USDC_ADDRESS && !!address;
+
   const { data, isLoading, error, refetch } = useReadContract({
     address: USDC_ADDRESS,
     abi: erc20Abi,
@@ -20,10 +22,25 @@ export function useUsdcBalance(address: `0x${string}` | undefined) {
     args: address ? [address] : undefined,
     chainId: CHAIN_ID,
     query: {
-      enabled: !!USDC_ADDRESS && !!address,
+      enabled,
       refetchInterval: 15_000,
     },
   });
+
+  // Log why the query is disabled — helps diagnose "Balance wallet: --" issues
+  if (!enabled && typeof window !== 'undefined') {
+    if (!USDC_ADDRESS && address) {
+      console.warn(
+        '[useUsdcBalance] Query DISABLED: USDC_ADDRESS is empty. ' +
+          'Set NEXT_PUBLIC_USDC_ADDRESS in env vars.',
+      );
+    }
+  }
+
+  // Surface RPC errors to console
+  if (error) {
+    console.error('[useUsdcBalance] USDC balanceOf() read failed:', error.message);
+  }
 
   const balance = data as bigint | undefined;
 

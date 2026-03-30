@@ -84,7 +84,7 @@ export function useDepositFlow() {
   });
 
   // Current allowance — live read, auto-refreshes
-  const { data: currentAllowance, refetch: refetchAllowance } = useReadContract({
+  const { data: currentAllowance, error: allowanceError, refetch: refetchAllowance } = useReadContract({
     address: USDC_ADDRESS,
     abi: erc20Abi,
     functionName: 'allowance',
@@ -96,8 +96,8 @@ export function useDepositFlow() {
     },
   });
 
-  // USDC wallet balance for pre-flight check
-  const { data: usdcBalance } = useReadContract({
+  // USDC wallet balance for pre-flight check and display
+  const { data: usdcBalance, error: usdcBalanceError } = useReadContract({
     address: USDC_ADDRESS,
     abi: erc20Abi,
     functionName: 'balanceOf',
@@ -105,6 +105,14 @@ export function useDepositFlow() {
     chainId: CHAIN_ID,
     query: { enabled: !!USDC_ADDRESS && !!address },
   });
+
+  // Surface contract read errors to console for debugging
+  if (allowanceError) {
+    console.error('[useDepositFlow] allowance read failed:', allowanceError.message);
+  }
+  if (usdcBalanceError) {
+    console.error('[useDepositFlow] USDC balanceOf read failed:', usdcBalanceError.message);
+  }
 
   /**
    * Schedule a delayed invalidation for all balance/allowance queries.
@@ -169,7 +177,41 @@ export function useDepositFlow() {
 
   const deposit = useCallback(
     async (amountStr: string) => {
-      if (!address || !publicClient) return;
+      if (!address) {
+        console.error('[useDepositFlow] No wallet address — is the wallet connected?');
+        setState((s) => ({ ...s, step: 'error', error: 'Wallet no conectada' }));
+        return;
+      }
+      if (!publicClient) {
+        console.error(
+          '[useDepositFlow] publicClient is undefined — Wagmi provider may not be ready. ' +
+            'This often happens when Tanto Widget getProvider fails.',
+        );
+        setState((s) => ({
+          ...s,
+          step: 'error',
+          error: 'Error de conexion con la red. Recarga la pagina e intenta de nuevo.',
+        }));
+        return;
+      }
+      if (!USDC_ADDRESS) {
+        console.error('[useDepositFlow] USDC_ADDRESS is empty — env var NEXT_PUBLIC_USDC_ADDRESS not set');
+        setState((s) => ({
+          ...s,
+          step: 'error',
+          error: 'Configuracion incompleta: direccion USDC no configurada',
+        }));
+        return;
+      }
+      if (!VAULT_ADDRESS) {
+        console.error('[useDepositFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set');
+        setState((s) => ({
+          ...s,
+          step: 'error',
+          error: 'Configuracion incompleta: direccion Vault no configurada',
+        }));
+        return;
+      }
 
       const amount = parseUnits(amountStr, USDC_DECIMALS);
 

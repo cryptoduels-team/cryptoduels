@@ -37,7 +37,15 @@ function Web3WalletBridge({ children }: { children: ReactNode }) {
   const { disconnect } = useDisconnect();
   const { connectAsync, connectors } = useConnect();
   const { open: isConnectModalOpen, show, hide } = useTantoModal();
-  const { formatted: balance } = usePlayerBalance(address);
+  const { formatted: balance, error: balanceError } = usePlayerBalance(address);
+
+  // Log diagnostics when wallet is connected but balance read fails
+  if (isConnected && balanceError) {
+    console.error(
+      '[Web3WalletBridge] Wallet connected but vault balance read failed:',
+      balanceError.message,
+    );
+  }
 
   async function connect() {
     // Prefer opening the Tanto modal which handles all wallet types.

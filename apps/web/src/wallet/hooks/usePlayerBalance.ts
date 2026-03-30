@@ -86,6 +86,8 @@ export function isAllowanceQuery(
 export function usePlayerBalance(address: `0x${string}` | undefined) {
   const queryClient = useQueryClient();
 
+  const enabled = !!VAULT_ADDRESS && !!address;
+
   const { data, isLoading, error, refetch } = useReadContract({
     address: VAULT_ADDRESS,
     abi: vaultAbi,
@@ -93,10 +95,25 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
     args: address ? [address] : undefined,
     chainId: CHAIN_ID,
     query: {
-      enabled: !!VAULT_ADDRESS && !!address,
+      enabled,
       refetchInterval: 10_000,
     },
   });
+
+  // Log why the query is disabled — helps diagnose "0 USDC" navbar issues
+  if (!enabled && typeof window !== 'undefined') {
+    if (!VAULT_ADDRESS && address) {
+      console.warn(
+        '[usePlayerBalance] Query DISABLED: VAULT_ADDRESS is empty. ' +
+          'Set NEXT_PUBLIC_VAULT_ADDRESS in env vars.',
+      );
+    }
+  }
+
+  // Surface RPC errors to console
+  if (error) {
+    console.error('[usePlayerBalance] vault balances() read failed:', error.message);
+  }
 
   const balance = data as bigint | undefined;
 
