@@ -15,6 +15,9 @@ import type { SessionManager } from './sessions.js';
 import type { SiweVerifier } from '../auth/siwe.js';
 import type { MatchmakingQueue } from '../matchmaking/queue.js';
 import type { DuelCreator } from '../duels/creator.js';
+import type { Config } from '../config.js';
+import type { PublicClient } from 'viem';
+import { scheduleBotMatch, cancelBotMatch } from '../matchmaking/bot.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import crypto from 'node:crypto';
@@ -24,6 +27,8 @@ export interface HandlerDeps {
   readonly siweVerifier: SiweVerifier;
   readonly matchmaking: MatchmakingQueue;
   readonly duelCreator: DuelCreator;
+  readonly config: Config;
+  readonly publicClient: PublicClient;
 }
 
 /**
@@ -197,6 +202,9 @@ async function handleQueueJoin(
   // Check for match
   const match = deps.matchmaking.tryMatch(tier.id, gameType);
   if (match) {
+    // Cancel any pending bot timer for this queue — real match found
+    cancelBotMatch(tier.id, gameType);
+
     logger.info('match:found', {
       player1: match.player1,
       player2: match.player2,
@@ -226,6 +234,15 @@ async function handleQueueJoin(
           error: err instanceof Error ? err.message : String(err),
         });
       });
+  } else {
+    // No immediate match — schedule bot join after delay
+    scheduleBotMatch(tier.id, gameType, {
+      matchmaking: deps.matchmaking,
+      duelCreator: deps.duelCreator,
+      sessions: deps.sessions,
+      publicClient: deps.publicClient,
+      config: deps.config,
+    });
   }
 }
 
@@ -233,6 +250,10 @@ async function handleQueueJoin(
 function handleQueueLeave(ws: AuthenticatedWebSocket, deps: HandlerDeps): void {
   if (!ws.address) return;
 
+  // Cancel any pending bot timer — the waiting player left
+  // We don't know which tier+gameType they were in, but removePlayer handles cleanup.
+  // Bot timers are per queue key, so we iterate all pending timers is not needed;
+  // the bot timer will fire and see an empty queue, doing nothing.
   deps.matchmaking.removePlayer(ws.address);
   sendMessage(ws, { type: 'queue:left' });
 }

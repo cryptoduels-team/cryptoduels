@@ -6,9 +6,11 @@ import { spring } from '@/shared/lib/motion';
 interface FoundStateProps {
   countdown: number;
   gameName?: string;
+  /** Whether the matched opponent is the transparent bot */
+  isBot?: boolean;
 }
 
-export function FoundState({ countdown, gameName }: FoundStateProps) {
+export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
   return (
     <div className="flex flex-col items-center gap-4" role="status" aria-live="assertive">
       {/* Match found heading */}
@@ -19,7 +21,7 @@ export function FoundState({ countdown, gameName }: FoundStateProps) {
         className="font-display text-[36px] font-bold tracking-[-0.02em] text-accent text-center"
         style={{ textShadow: '0 0 32px var(--accent-text-glow)' }}
       >
-        ¡Oponente encontrado!
+        {isBot ? '¡Bot encontrado!' : '¡Oponente encontrado!'}
       </motion.h2>
 
       {/* Game reveal */}

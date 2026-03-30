@@ -42,6 +42,7 @@ import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { HealthServer } from './health/server.js';
+import { cancelAllBotTimers } from './matchmaking/bot.js';
 
 async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
@@ -107,6 +108,7 @@ async function main(): Promise<void> {
     matchmaking,
     duelCreator,
     nonceManager,
+    publicClient: clients.publicClient,
   });
 
   const heartbeat = new Heartbeat(sessions);
@@ -124,11 +126,20 @@ async function main(): Promise<void> {
 
   // --- Step 7: Set health state → ready ---
   healthServer.setState('ready');
+
+  if (config.botEnabled && config.botAddress) {
+    logger.info('bot:enabled', {
+      botAddress: config.botAddress,
+      matchDelayMs: config.botMatchDelayMs,
+    });
+  }
+
   logger.info('worker:ready', {
     port: config.port,
     chainId: config.chainId,
     operator: clients.operatorAccount.address,
     vault: config.vaultAddress,
+    botEnabled: config.botEnabled,
   });
 
   // --- Periodic cleanup ---
@@ -156,7 +167,10 @@ async function main(): Promise<void> {
     // 1. Set draining state
     healthServer.setState('draining');
 
-    // 2. Stop accepting new WS connections + notify clients
+    // 2. Cancel pending bot timers
+    cancelAllBotTimers();
+
+    // 3. Stop accepting new WS connections + notify clients
     sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
 
     // 3. Stop heartbeat

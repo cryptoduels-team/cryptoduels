@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
@@ -14,7 +14,6 @@ import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import { type GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import {
-  SEARCH_DURATION_MS,
   COUNTDOWN_SECONDS,
   getTierById,
 } from '@/matchmaking/data/matchmaking-data';
@@ -22,19 +21,51 @@ import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-co
 import { getGameIcon } from '@/games/registry';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+
+/** Mock search duration — only used in mock mode */
+const MOCK_SEARCH_DURATION_MS = 5000;
 
 type Phase = 'searching' | 'found';
 
-// INSTANT_GAME_TYPES imported from shared — single source of truth
-
 /** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/matchmaking/page.tsx`. */
 export function MatchmakingContent() {
+  if (IS_MOCK_MODE) {
+    return <MockMatchmakingContent />;
+  }
+  return <LiveMatchmakingContent />;
+}
+
+// ─── Live mode: real WebSocket matchmaking ──────────────────────────────
+
+function LiveMatchmakingContent() {
+  // Dynamic import to avoid pulling WS code into mock builds
+  const [WsMatchmaking, setWsMatchmaking] = useState<React.ComponentType | null>(null);
+
+  useEffect(() => {
+    import('@/matchmaking/ui/LiveMatchmaking').then((mod) => {
+      setWsMatchmaking(() => mod.LiveMatchmaking);
+    });
+  }, []);
+
+  if (!WsMatchmaking) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background">
+        <p className="font-display text-[16px] text-text-secondary">Conectando...</p>
+      </div>
+    );
+  }
+
+  return <WsMatchmaking />;
+}
+
+// ─── Mock mode: client-side timers (unchanged from original) ────────────
+
+function MockMatchmakingContent() {
   const router = useRouter();
   const params = useSearchParams();
   const { address, balance } = useWallet();
 
-  // tierId always from URL — game is assigned by server (mock: random) for instant,
-  // or pre-selected for skill games (e.g. ?game=3 for chess).
   const tierId = validateTierId(params.get('tier'));
   const preselectedGameId = validateGameId(params.get('game'));
   const isSkillGame = preselectedGameId !== null
@@ -53,32 +84,24 @@ export function MatchmakingContent() {
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Derived from assignedGameId once known
   const assignedGameName =
     assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
   const AssignedGameIcon =
     assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
-  // External system sync: start all timers on mount.
-  // Phase transitions and navigation happen inside callbacks (event-driven),
-  // avoiding effects that watch React state.
   useMountEffect(() => {
     if (tierId === null) {
       router.replace('/lobby');
       return;
     }
 
-    // Tick elapsed time while searching
     elapsedTimerRef.current = setInterval(() => {
       setElapsedMs((ms) => ms + 1000);
     }, 1000);
 
-    // Auto-transition to found after SEARCH_DURATION_MS; then start countdown
     const phaseTimer = setTimeout(() => {
-      // Stop the elapsed timer when match is found
       if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
 
-      // Determine game: preselected for skill games, random for instant
       let chosenGame: number;
       if (isSkillGame && preselectedGameId !== null) {
         chosenGame = preselectedGameId;
@@ -86,17 +109,14 @@ export function MatchmakingContent() {
         chosenGame = INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)]!;
       }
       setAssignedGameId(chosenGame);
-
       setPhase('found');
 
-      // Start countdown directly in the phase callback — no effect watching phase.
       let count = COUNTDOWN_SECONDS;
       const interval = setInterval(() => {
         count -= 1;
         if (count <= 0) {
           clearInterval(interval);
           countdownRef.current = null;
-          // Unique key forces DuelContent remount (same route = stale state otherwise)
           const bytes = new Uint8Array(8);
           crypto.getRandomValues(bytes);
           const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -106,7 +126,7 @@ export function MatchmakingContent() {
         setCountdown(count);
       }, 1000);
       countdownRef.current = interval;
-    }, SEARCH_DURATION_MS);
+    }, MOCK_SEARCH_DURATION_MS);
 
     return () => {
       clearTimeout(phaseTimer);
@@ -115,10 +135,7 @@ export function MatchmakingContent() {
     };
   });
 
-  // Return null while redirect is in-flight (tierId null branch).
-  if (tierId === null) {
-    return null;
-  }
+  if (tierId === null) return null;
 
   function handleCancel() {
     router.push('/lobby');
@@ -133,7 +150,6 @@ export function MatchmakingContent() {
         'bg-background px-6 pt-6',
       )}
     >
-      {/* Background glow — GPU-safe: fixed size + scale instead of animating width/height */}
       <div
         className="pointer-events-none absolute left-1/2 top-[180px] -translate-x-1/2"
         aria-hidden="true"
@@ -149,7 +165,6 @@ export function MatchmakingContent() {
         }}
       />
 
-      {/* Pulse rings (found state) */}
       {isFound && (
         <div
           className="pointer-events-none absolute"
@@ -160,12 +175,10 @@ export function MatchmakingContent() {
         </div>
       )}
 
-      {/* Nav */}
       <div className="relative z-10 w-full max-w-[1392px]">
         <MatchmakingNav balance={balance} />
       </div>
 
-      {/* Context pill */}
       <div className="relative z-10 mt-8">
         <ContextPill
           gameName={assignedGameName}
@@ -175,7 +188,6 @@ export function MatchmakingContent() {
         />
       </div>
 
-      {/* Circles */}
       <div className="relative z-10 mt-12">
         <PlayerVsPlayer
           playerAddress={playerAddress}
@@ -184,7 +196,6 @@ export function MatchmakingContent() {
         />
       </div>
 
-      {/* State content — searching or found */}
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {isFound ? (

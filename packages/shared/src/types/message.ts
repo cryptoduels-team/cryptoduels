@@ -92,6 +92,15 @@ export type ServerMessage =
        *  client already knows it left. No retry needed. */
     }
   | {
+      readonly type: 'match:pending';
+      /** No correlationId — fire-and-forget progress notification. Indicates match found,
+       *  waiting for on-chain DuelCreated confirmation before sending match:found with duelId. */
+      readonly payload: {
+        readonly gameType: GameType;
+        readonly tier: number;
+      };
+    }
+  | {
       readonly type: 'match:found';
       /** Client must respond with { type: 'ack', correlationId }. Server retries up to 3x at 5s intervals. */
       readonly correlationId: string;
@@ -206,6 +215,6 @@ export type ServerMessage =
       readonly type: 'error';
       /** No correlationId — generic error may not correlate to a specific request.
        *  Client uses ErrorCode to determine which flow failed. */
-      readonly payload: { readonly code: ErrorCode; readonly message: string };
+      readonly payload: { readonly code: ErrorCode; readonly message?: string };
     }
   | { readonly type: 'pong' };

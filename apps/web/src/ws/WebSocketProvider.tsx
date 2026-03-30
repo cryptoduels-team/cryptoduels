@@ -19,6 +19,16 @@ interface WsContextValue {
   activeDuelId: string | null;
   /** Opponent address for the active duel */
   opponent: `0x${string}` | null;
+  /** Whether the bot address is the opponent */
+  isOpponentBot: boolean;
+  /** Assigned game type after match, null if not matched */
+  matchedGameType: number | null;
+  /** Tier ID for the active duel */
+  matchedTierId: number | null;
+  /** Match phase: 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved' */
+  matchPhase: MatchPhase;
+  /** Duel result data from duel:resolved */
+  duelResult: DuelResolvedPayload | null;
 }
 
 const WsContext = createContext<WsContextValue | null>(null);
@@ -92,40 +102,109 @@ export function useWsContext(): WsContextValue {
 
 // --- Game state reducer ---
 
+export type MatchPhase = 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved';
+
+export interface DuelResolvedPayload {
+  readonly duelId: string;
+  readonly seed: string;
+  readonly winner: `0x${string}`;
+  readonly gameType: number;
+}
+
 interface GameState {
   queuePosition: number | null;
   activeDuelId: string | null;
   opponent: `0x${string}` | null;
+  isOpponentBot: boolean;
+  matchedGameType: number | null;
+  matchedTierId: number | null;
+  matchPhase: MatchPhase;
+  duelResult: DuelResolvedPayload | null;
 }
 
 const INITIAL_GAME_STATE: GameState = {
   queuePosition: null,
   activeDuelId: null,
   opponent: null,
+  isOpponentBot: false,
+  matchedGameType: null,
+  matchedTierId: null,
+  matchPhase: 'idle',
+  duelResult: null,
 };
 
-type Action = { type: 'WS_MESSAGE'; payload: ServerMessage };
+type Action = { type: 'WS_MESSAGE'; payload: ServerMessage } | { type: 'RESET' };
+
+/** Bot address from env — used to detect bot opponents on the client side */
+const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
 
 function gameReducer(state: GameState, action: Action): GameState {
+  if (action.type === 'RESET') return INITIAL_GAME_STATE;
   if (action.type !== 'WS_MESSAGE') return state;
 
   const msg = action.payload;
   switch (msg.type) {
     case 'queue:joined':
-      return { ...state, queuePosition: msg.payload.position };
+      return {
+        ...state,
+        queuePosition: msg.payload.position,
+        matchedGameType: msg.payload.gameType ?? null,
+        matchedTierId: msg.payload.tier,
+        matchPhase: 'searching',
+        duelResult: null,
+      };
     case 'queue:left':
-      return { ...state, queuePosition: null };
-    case 'match:found':
+      return {
+        ...state,
+        queuePosition: null,
+        matchPhase: 'idle',
+      };
+    case 'match:pending':
+      return {
+        ...state,
+        matchPhase: 'pending',
+        matchedGameType: msg.payload.gameType,
+        matchedTierId: msg.payload.tier,
+        queuePosition: null,
+      };
+    case 'match:found': {
+      const opponentAddr = msg.payload.opponent;
+      const isBot = BOT_ADDRESS !== '' && opponentAddr.toLowerCase() === BOT_ADDRESS;
       return {
         ...state,
         activeDuelId: msg.payload.duelId,
-        opponent: msg.payload.opponent,
+        opponent: opponentAddr,
+        isOpponentBot: isBot,
+        matchedGameType: msg.payload.gameType,
+        matchPhase: 'matched',
         queuePosition: null,
       };
+    }
+    case 'duel:resolving':
+      return {
+        ...state,
+        matchPhase: 'resolving',
+      };
     case 'duel:resolved':
-      return { ...state, activeDuelId: null, opponent: null };
+      return {
+        ...state,
+        matchPhase: 'resolved',
+        duelResult: {
+          duelId: msg.payload.duelId,
+          seed: msg.payload.seed,
+          winner: msg.payload.winner,
+          gameType: msg.payload.gameType,
+        },
+      };
     case 'duel:cancelled':
-      return { ...state, activeDuelId: null, opponent: null };
+      return {
+        ...state,
+        activeDuelId: null,
+        opponent: null,
+        isOpponentBot: false,
+        matchPhase: 'idle',
+        duelResult: null,
+      };
     default:
       return state;
   }

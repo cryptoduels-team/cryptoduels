@@ -1,0 +1,230 @@
+'use client';
+
+import { useRef, useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
+import { cn } from '@/shared/lib/cn';
+import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
+import { ContextPill } from '@/matchmaking/ui/ContextPill';
+import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
+import { SearchingState } from '@/matchmaking/ui/SearchingState';
+import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import type { GameType } from '@cryptoduels/shared/src/types/duel';
+import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
+import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
+import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
+import { getGameIcon } from '@/games/registry';
+import { useWallet } from '@/wallet/context/WalletContext';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { useWsContext } from '@/ws/WebSocketProvider';
+
+type Phase = 'searching' | 'found';
+
+/**
+ * Live matchmaking — connects to the worker via WebSocket.
+ *
+ * Flow:
+ *   1. Sends `queue:join` with tier (and gameType for skill games)
+ *   2. Waits for `match:pending` then `match:found` from server
+ *   3. On `match:found`: shows opponent, starts countdown, navigates to /duel
+ *
+ * The bot is transparent — if opponent is the bot address, UI shows "Bot".
+ */
+export function LiveMatchmaking() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { address, balance } = useWallet();
+  const ws = useWsContext();
+
+  const tierId = validateTierId(params.get('tier'));
+  const preselectedGameId = validateGameId(params.get('game'));
+  const isSkillGame = preselectedGameId !== null
+    && (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
+
+  const tier = tierId !== null ? getTierById(tierId) : undefined;
+  const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
+
+  const [phase, setPhase] = useState<Phase>('searching');
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
+
+  // Game type is assigned by server for instant games, or pre-selected for skill
+  const assignedGameId = ws.matchedGameType ?? preselectedGameId;
+  const assignedGameName =
+    assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
+  const AssignedGameIcon =
+    assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
+
+  const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const joinedRef = useRef(false);
+
+  // Join the queue on mount
+  useMountEffect(() => {
+    if (tierId === null) {
+      router.replace('/lobby');
+      return;
+    }
+
+    // Wait for WS to be connected before sending queue:join
+    // The effect will re-check when ws.state changes
+    return () => {
+      if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
+      if (countdownRef.current) clearInterval(countdownRef.current);
+    };
+  });
+
+  // Send queue:join when connected
+  useEffect(() => {
+    if (tierId === null || joinedRef.current) return;
+    if (ws.state !== 'connected') return;
+
+    joinedRef.current = true;
+    ws.send({
+      type: 'queue:join',
+      payload: {
+        tier: tierId,
+        ...(isSkillGame && preselectedGameId !== null ? { gameType: preselectedGameId as GameType } : {}),
+      },
+    });
+
+    // Start elapsed timer
+    elapsedTimerRef.current = setInterval(() => {
+      setElapsedMs((ms) => ms + 1000);
+    }, 1000);
+  }, [ws.state, tierId, isSkillGame, preselectedGameId, ws]);
+
+  // React to matchPhase changes from WebSocket reducer
+  useEffect(() => {
+    if (ws.matchPhase === 'pending' || ws.matchPhase === 'matched') {
+      // Stop elapsed timer
+      if (elapsedTimerRef.current) {
+        clearInterval(elapsedTimerRef.current);
+        elapsedTimerRef.current = null;
+      }
+    }
+
+    if (ws.matchPhase === 'matched' && ws.activeDuelId && phase !== 'found') {
+      setPhase('found');
+
+      // Start countdown → navigate to duel
+      let count = COUNTDOWN_SECONDS;
+      const interval = setInterval(() => {
+        count -= 1;
+        if (count <= 0) {
+          clearInterval(interval);
+          countdownRef.current = null;
+          const gameId = ws.matchedGameType ?? 0;
+          const bytes = new Uint8Array(8);
+          crypto.getRandomValues(bytes);
+          const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+          router.push(`/duel?game=${gameId}&tier=${tierId}&duelId=${ws.activeDuelId}&k=${key}`);
+          return;
+        }
+        setCountdown(count);
+      }, 1000);
+      countdownRef.current = interval;
+    }
+  }, [ws.matchPhase, ws.activeDuelId, ws.matchedGameType, tierId, router, phase]);
+
+  if (tierId === null) return null;
+
+  function handleCancel() {
+    ws.send({ type: 'queue:leave' });
+    router.push('/lobby');
+  }
+
+  // Show opponent address — real or bot label
+  const opponentAddress = ws.opponent ?? undefined;
+  const isFound = phase === 'found';
+
+  // Show connection warning when WS is not connected
+  const isWsReady = ws.state === 'connected';
+
+  return (
+    <div
+      className={cn(
+        'relative flex min-h-[100dvh] flex-col items-center',
+        'bg-background px-6 pt-6',
+      )}
+    >
+      {/* Background glow */}
+      <div
+        className="pointer-events-none absolute left-1/2 top-[180px] -translate-x-1/2"
+        aria-hidden="true"
+        style={{
+          width: 700,
+          height: 400,
+          borderRadius: '50%',
+          background: isFound
+            ? 'radial-gradient(ellipse at center, var(--matchmaking-glow-found) 0%, transparent 70%)'
+            : 'radial-gradient(ellipse at center, var(--matchmaking-glow-searching) 0%, transparent 70%)',
+          transform: `scale(${isFound ? 1 : 0.857})`,
+          transition: 'transform 0.8s ease-out, background 0.8s ease-out',
+        }}
+      />
+
+      {/* Pulse rings (found state) */}
+      {isFound && (
+        <div
+          className="pointer-events-none absolute"
+          style={{ top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}
+          aria-hidden="true"
+        >
+          <PulseRings />
+        </div>
+      )}
+
+      {/* Nav */}
+      <div className="relative z-10 w-full max-w-[1392px]">
+        <MatchmakingNav balance={balance} />
+      </div>
+
+      {/* WS connection status */}
+      {!isWsReady && (
+        <div className="relative z-10 mt-4">
+          <span className="font-body text-[13px] text-warning">
+            Conectando al servidor...
+          </span>
+        </div>
+      )}
+
+      {/* Context pill */}
+      <div className="relative z-10 mt-8">
+        <ContextPill
+          gameName={assignedGameName}
+          GameIcon={AssignedGameIcon}
+          entryAmount={tier?.amount ?? '0.00'}
+          tierLabel={`Tier ${tierId}`}
+        />
+      </div>
+
+      {/* Circles */}
+      <div className="relative z-10 mt-12">
+        <PlayerVsPlayer
+          playerAddress={playerAddress}
+          opponentAddress={opponentAddress}
+          phase={phase}
+          isBot={ws.isOpponentBot}
+        />
+      </div>
+
+      {/* State content */}
+      <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
+        <AnimatePresence mode="wait">
+          {isFound ? (
+            <motion.div key="found" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <FoundState countdown={countdown} gameName={assignedGameName} isBot={ws.isOpponentBot} />
+            </motion.div>
+          ) : (
+            <motion.div key="searching" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

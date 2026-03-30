@@ -54,6 +54,16 @@ export const config = Object.freeze({
 
   /** Graceful shutdown drain time in seconds */
   drainingSeconds: Number(optional('DRAINING_SECONDS', '30')),
+
+  // --- Bot configuration ---
+  /** Enable transparent bot opponent for testnet */
+  botEnabled: optional('BOT_ENABLED', 'false') === 'true',
+  /** Bot wallet private key (testnet only) */
+  botPrivateKey: optional('BOT_PRIVATE_KEY', '') as `0x${string}` | '',
+  /** Bot wallet address (derived from private key at startup if not set) */
+  botAddress: optional('BOT_ADDRESS', '') as `0x${string}` | '',
+  /** Delay in ms before bot joins the queue after a real player */
+  botMatchDelayMs: Number(optional('BOT_MATCH_DELAY_MS', '5000')),
 });
 
 export type Config = typeof config;

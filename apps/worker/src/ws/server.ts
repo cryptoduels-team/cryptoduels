@@ -20,7 +20,6 @@ const MAX_CONNECTIONS_PER_IP = 3;
 const AUTH_TIMEOUT_MS = 10_000; // 10 seconds
 
 export interface WsServerDeps extends HandlerDeps {
-  readonly config: Config;
   readonly nonceManager: NonceManager;
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
@@ -8,6 +8,7 @@ import { cryptoRandomByte } from '@/shared/lib/random';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import {
@@ -52,6 +53,35 @@ function buildMockChoices(
 
 /** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/duel/page.tsx`. */
 export function DuelContent() {
+  if (IS_MOCK_MODE) {
+    return <MockDuelContent />;
+  }
+  return <LiveDuelContentLoader />;
+}
+
+/** Dynamic loader for LiveDuelContent — avoids pulling WS code into mock builds */
+function LiveDuelContentLoader() {
+  const [LiveComponent, setLiveComponent] = useState<React.ComponentType | null>(null);
+
+  useEffect(() => {
+    import('@/duels/ui/LiveDuelContent').then((mod) => {
+      setLiveComponent(() => mod.LiveDuelContent);
+    });
+  }, []);
+
+  if (!LiveComponent) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background">
+        <p className="font-display text-[16px] text-text-secondary">Cargando duelo...</p>
+      </div>
+    );
+  }
+
+  return <LiveComponent />;
+}
+
+/** Mock mode duel content — uses client-side RNG and timers */
+function MockDuelContent() {
   const router = useRouter();
   const params = useSearchParams();
   const { address, balance } = useWallet();
