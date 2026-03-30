@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useWriteContract, useAccount, usePublicClient } from 'wagmi';
 import { parseUnits, decodeEventLog, type Hash } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
@@ -53,6 +53,15 @@ export function useWithdrawFlow() {
 
   // Track pending delayed invalidation timers so we can clean up on reset/unmount
   const pendingTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  // Cleanup all pending timers on unmount to prevent stale invalidations
+  useEffect(() => {
+    return () => {
+      for (const timer of pendingTimers.current) {
+        clearTimeout(timer);
+      }
+    };
+  }, []);
 
   const [state, setState] = useState<WithdrawFlowState>({
     step: 'idle',

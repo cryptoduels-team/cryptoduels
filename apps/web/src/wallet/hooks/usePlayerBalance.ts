@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useReadContract } from 'wagmi';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatUnits } from 'viem';
@@ -101,19 +102,23 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
   });
 
   // Log why the query is disabled — helps diagnose "0 USDC" navbar issues
-  if (!enabled && typeof window !== 'undefined') {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional one-time diagnostic
+  useEffect(() => {
     if (!VAULT_ADDRESS && address) {
       console.warn(
         '[usePlayerBalance] Query DISABLED: VAULT_ADDRESS is empty. ' +
           'Set NEXT_PUBLIC_VAULT_ADDRESS in env vars.',
       );
     }
-  }
+  }, [address]);
 
-  // Surface RPC errors to console
-  if (error) {
-    console.error('[usePlayerBalance] vault balances() read failed:', error.message);
-  }
+  // Surface RPC errors to console — guarded by useEffect to avoid per-render spam
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
+  useEffect(() => {
+    if (error) {
+      console.error('[usePlayerBalance] vault balances() read failed:', error.message);
+    }
+  }, [error]);
 
   const balance = data as bigint | undefined;
 

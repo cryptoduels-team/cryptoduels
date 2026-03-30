@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useWriteContract, useReadContract, useAccount, usePublicClient } from 'wagmi';
 import { parseUnits, erc20Abi, decodeEventLog, type Hash, type TransactionReceipt } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
@@ -78,6 +78,15 @@ export function useDepositFlow() {
   // Track pending delayed invalidation timers so we can clean up on reset/unmount
   const pendingTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
+  // Cleanup all pending timers on unmount to prevent stale invalidations
+  useEffect(() => {
+    return () => {
+      for (const timer of pendingTimers.current) {
+        clearTimeout(timer);
+      }
+    };
+  }, []);
+
   const [state, setState] = useState<DepositFlowState>({
     step: 'idle',
     error: null,
@@ -109,13 +118,19 @@ export function useDepositFlow() {
     query: { enabled: !!USDC_ADDRESS && !!address },
   });
 
-  // Surface contract read errors to console for debugging
-  if (allowanceError) {
-    console.error('[useDepositFlow] allowance read failed:', allowanceError.message);
-  }
-  if (usdcBalanceError) {
-    console.error('[useDepositFlow] USDC balanceOf read failed:', usdcBalanceError.message);
-  }
+  // Surface contract read errors — guarded by useEffect to avoid firing every render
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
+  useEffect(() => {
+    if (allowanceError) {
+      console.error('[useDepositFlow] allowance read failed:', allowanceError.message);
+    }
+  }, [allowanceError]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
+  useEffect(() => {
+    if (usdcBalanceError) {
+      console.error('[useDepositFlow] USDC balanceOf read failed:', usdcBalanceError.message);
+    }
+  }, [usdcBalanceError]);
 
   /**
    * Schedule a delayed invalidation for all balance/allowance queries.

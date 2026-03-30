@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useReadContract } from 'wagmi';
 import { erc20Abi, formatUnits } from 'viem';
 import { USDC_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
@@ -27,20 +28,24 @@ export function useUsdcBalance(address: `0x${string}` | undefined) {
     },
   });
 
-  // Log why the query is disabled — helps diagnose "Balance wallet: --" issues
-  if (!enabled && typeof window !== 'undefined') {
+  // Log why the query is disabled — guarded by useEffect to avoid per-render spam
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional one-time diagnostic
+  useEffect(() => {
     if (!USDC_ADDRESS && address) {
       console.warn(
         '[useUsdcBalance] Query DISABLED: USDC_ADDRESS is empty. ' +
           'Set NEXT_PUBLIC_USDC_ADDRESS in env vars.',
       );
     }
-  }
+  }, [address]);
 
   // Surface RPC errors to console
-  if (error) {
-    console.error('[useUsdcBalance] USDC balanceOf() read failed:', error.message);
-  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
+  useEffect(() => {
+    if (error) {
+      console.error('[useUsdcBalance] USDC balanceOf() read failed:', error.message);
+    }
+  }, [error]);
 
   const balance = data as bigint | undefined;
 
