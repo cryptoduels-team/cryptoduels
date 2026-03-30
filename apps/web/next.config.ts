@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 import withBundleAnalyzer from '@next/bundle-analyzer';
-import { withSentryConfig } from '@sentry/nextjs';
+// import { withSentryConfig } from '@sentry/nextjs'; // TEMPORARILY DISABLED for 500 diagnosis
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@cryptoduels/shared'],
@@ -47,17 +47,7 @@ if (!process.env.VERCEL) {
 
 const withAnalyzer = withBundleAnalyzer({ enabled: process.env.ANALYZE === 'true' });
 
-const configWithAnalyzer = process.env.ANALYZE === 'true' ? withAnalyzer(configWithSerwist) : configWithSerwist;
+const finalConfig = process.env.ANALYZE === 'true' ? withAnalyzer(configWithSerwist) : configWithSerwist;
 
-export default withSentryConfig(configWithAnalyzer, {
-  silent: !process.env.CI,
-  tunnelRoute: '/monitoring',
-  widenClientFileUpload: true,
-  sourcemaps: {
-    deleteSourcemapsAfterUpload: true,
-  },
-  webpack: {
-    treeshake: { removeDebugLogging: true },
-    automaticVercelMonitors: true,
-  },
-});
+// TEMPORARILY: export without Sentry wrapping to isolate 500 cause
+export default finalConfig;
