@@ -12,7 +12,24 @@
  */
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
 import { ronin, saigon } from 'viem/chains';
+import { defineChain } from 'viem';
 import { CHAIN_ID } from '@/contracts/addresses';
+
+/**
+ * Saigon testnet with multicall3 disabled.
+ *
+ * After the OP Stack migration (Feb 2026), Saigon's Multicall3 contract at the
+ * standard address (0xcA11bde05977b3631167028862bE2a173976CA11) is not available.
+ * Wagmi v2 uses multicall by default for batched reads — when the contract doesn't
+ * exist, ALL readContract calls fail with "Failed to fetch".
+ */
+const saigonNoMulticall = defineChain({
+  ...saigon,
+  contracts: {
+    ...saigon.contracts,
+    multicall3: undefined,
+  },
+});
 
 const waypointClientId = process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID ?? '';
 const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? '';
@@ -52,7 +69,7 @@ function createWagmiConfig() {
           },
         }
       : {}),
-    chains: [ronin, saigon],
+    chains: [ronin, saigonNoMulticall],
   });
 }
 
