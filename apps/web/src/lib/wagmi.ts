@@ -80,7 +80,3 @@ export function getWagmiConfig() {
   return _config;
 }
 
-/** @deprecated Use getWagmiConfig() for lazy initialization. Kept for backward compat. */
-export const wagmiConfig = typeof window !== 'undefined'
-  ? createWagmiConfig()
-  : (null as unknown as ReturnType<typeof getDefaultConfig>);

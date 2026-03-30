@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { WagmiProvider, useAccount, useDisconnect, useConnect } from 'wagmi';
 import { TantoProvider, darkTheme, useTantoModal } from '@sky-mavis/tanto-widget';
 import { getWagmiConfig } from '@/lib/wagmi';
@@ -40,12 +40,15 @@ function Web3WalletBridge({ children }: { children: ReactNode }) {
   const { formatted: balance, error: balanceError } = usePlayerBalance(address);
 
   // Log diagnostics when wallet is connected but balance read fails
-  if (isConnected && balanceError) {
-    console.error(
-      '[Web3WalletBridge] Wallet connected but vault balance read failed:',
-      balanceError.message,
-    );
-  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
+  useEffect(() => {
+    if (isConnected && balanceError) {
+      console.error(
+        '[Web3WalletBridge] Wallet connected but vault balance read failed:',
+        balanceError.message,
+      );
+    }
+  }, [balanceError, isConnected]);
 
   async function connect() {
     // Prefer opening the Tanto modal which handles all wallet types.
