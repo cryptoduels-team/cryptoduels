@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react';
 import { useWriteContract, useAccount, usePublicClient } from 'wagmi';
 import { parseUnits, type Hash } from 'viem';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { VAULT_ADDRESS, USDC_DECIMALS } from '@/contracts/addresses';
+import { VAULT_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
 
 /**
  * Withdraw step state machine:
@@ -50,6 +50,7 @@ export function useWithdrawFlow() {
           abi: vaultAbi,
           functionName: 'withdraw',
           args: [amount],
+          chainId: CHAIN_ID,
         });
 
         setState({ step: 'confirming', error: null, txHash });

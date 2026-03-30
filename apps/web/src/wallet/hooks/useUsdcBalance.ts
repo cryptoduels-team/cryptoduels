@@ -2,7 +2,7 @@
 
 import { useReadContract } from 'wagmi';
 import { erc20Abi, formatUnits } from 'viem';
-import { USDC_ADDRESS, USDC_DECIMALS } from '@/contracts/addresses';
+import { USDC_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
 
 /**
  * Read the player's USDC balance in their connected wallet (NOT the vault).
@@ -18,6 +18,7 @@ export function useUsdcBalance(address: `0x${string}` | undefined) {
     abi: erc20Abi,
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
+    chainId: CHAIN_ID,
     query: {
       enabled: !!USDC_ADDRESS && !!address,
       refetchInterval: 15_000,

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useWatchContractEvent } from 'wagmi';
 import * as Sentry from '@sentry/nextjs';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { VAULT_ADDRESS } from '@/contracts/addresses';
+import { VAULT_ADDRESS, CHAIN_ID } from '@/contracts/addresses';
 
 export type VerificationState =
   | 'pending'
@@ -44,6 +44,7 @@ export function useDuelResultVerification(
     address: VAULT_ADDRESS,
     abi: vaultAbi,
     eventName: 'DuelResolved',
+    chainId: CHAIN_ID,
     enabled: !!VAULT_ADDRESS && !!duelId,
     onLogs: (logs) => {
       for (const log of logs) {

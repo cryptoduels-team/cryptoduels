@@ -4,7 +4,7 @@ import { useState, useCallback } from 'react';
 import { useWriteContract, useReadContract, useAccount, usePublicClient } from 'wagmi';
 import { parseUnits, erc20Abi, type Hash } from 'viem';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS } from '@/contracts/addresses';
+import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
 
 /**
  * Deposit step state machine:
@@ -61,6 +61,7 @@ export function useDepositFlow() {
     abi: erc20Abi,
     functionName: 'allowance',
     args: address ? [address, VAULT_ADDRESS] : undefined,
+    chainId: CHAIN_ID,
     query: {
       enabled: !!USDC_ADDRESS && !!VAULT_ADDRESS && !!address,
       refetchInterval: 10_000,
@@ -73,6 +74,7 @@ export function useDepositFlow() {
     abi: erc20Abi,
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
+    chainId: CHAIN_ID,
     query: { enabled: !!USDC_ADDRESS && !!address },
   });
 
@@ -109,6 +111,7 @@ export function useDepositFlow() {
             abi: erc20Abi,
             functionName: 'approve',
             args: [VAULT_ADDRESS, amount],
+            chainId: CHAIN_ID,
           });
           setState((s) => ({ ...s, step: 'approve-confirming', approveTxHash }));
           await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
@@ -121,6 +124,7 @@ export function useDepositFlow() {
           abi: vaultAbi,
           functionName: 'deposit',
           args: [amount],
+          chainId: CHAIN_ID,
         });
         setState((s) => ({ ...s, step: 'deposit-confirming', depositTxHash }));
         await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
