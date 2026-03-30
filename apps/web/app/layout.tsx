@@ -66,11 +66,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             suppressHydrationWarning
           />
         )}
-        <WalletShell>
-          <QueryProvider>
+        <QueryProvider>
+          <WalletShell>
             <WsShell>{children}</WsShell>
-          </QueryProvider>
-        </WalletShell>
+          </WalletShell>
+        </QueryProvider>
         <CommandPalette />
         {process.env.NODE_ENV === 'development' && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
