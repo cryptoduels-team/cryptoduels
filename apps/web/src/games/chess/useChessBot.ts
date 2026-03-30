@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type { Chess } from 'chess.js';
-import { getRandomMove, getBotDelay } from '@/games/chess/MockChessBot';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+
+/** Lazily-loaded mock bot functions — only imported when IS_MOCK_MODE is true. */
+type MockBotFns = {
+  getRandomMove: (game: InstanceType<typeof Chess>) => string | null;
+  getBotDelay: () => number;
+};
 
 interface UseChessBotOptions {
   game: InstanceType<typeof Chess>;
@@ -15,6 +21,9 @@ interface UseChessBotOptions {
 /**
  * Handles bot (opponent) move generation in mock mode.
  *
+ * MockChessBot is loaded via dynamic import to avoid triggering
+ * assertMockMode() at module scope in production builds.
+ *
  * @security MOCK ONLY — production uses WebSocket chess:move_made events.
  */
 export function useChessBot({
@@ -26,6 +35,15 @@ export function useChessBot({
   checkGameState,
 }: UseChessBotOptions) {
   const fenRef = useRef(game.fen());
+  const botFnsRef = useRef<MockBotFns | null>(null);
+
+  // Lazily load mock bot functions in mock mode only
+  useEffect(() => {
+    if (!IS_MOCK_MODE || botFnsRef.current) return;
+    import('@/games/chess/MockChessBot').then((mod) => {
+      botFnsRef.current = { getRandomMove: mod.getRandomMove, getBotDelay: mod.getBotDelay };
+    });
+  }, []);
 
   // Track FEN changes to trigger bot moves
   useEffect(() => {
@@ -33,11 +51,15 @@ export function useChessBot({
   }, [game]);
 
   useEffect(() => {
+    if (!IS_MOCK_MODE) return;
     if (gameOver || isPlayerTurn) return;
 
-    const delay = getBotDelay();
+    const fns = botFnsRef.current;
+    if (!fns) return;
+
+    const delay = fns.getBotDelay();
     const timer = setTimeout(() => {
-      const uci = getRandomMove(game);
+      const uci = fns.getRandomMove(game);
       if (!uci) return;
 
       const from = uci.slice(0, 2);

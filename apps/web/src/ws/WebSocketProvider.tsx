@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useReducer } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
-import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ClientMessage, ServerMessage, ErrorCode } from '@cryptoduels/shared/src/types/message';
 import { queryKeys } from '@/lib/query-keys';
+import { toast } from '@/shared/lib/toast';
 
 interface WsContextValue {
   /** Current connection state */
@@ -29,6 +30,8 @@ interface WsContextValue {
   matchPhase: MatchPhase;
   /** Duel result data from duel:resolved */
   duelResult: DuelResolvedPayload | null;
+  /** Last error code from server, null when cleared */
+  lastError: ErrorCode | null;
 }
 
 const WsContext = createContext<WsContextValue | null>(null);
@@ -56,6 +59,12 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const handleMessage = useCallback(
     (msg: ServerMessage) => {
       dispatch({ type: 'WS_MESSAGE', payload: msg });
+
+      // Show toast for server errors so the user knows what went wrong
+      if (msg.type === 'error') {
+        const description = ERROR_DESCRIPTIONS[msg.payload.code] ?? msg.payload.code;
+        toast.error('Error', description);
+      }
 
       // Sync TanStack Query cache on critical events
       if (msg.type === 'duel:resolved') {
@@ -120,6 +129,7 @@ interface GameState {
   matchedTierId: number | null;
   matchPhase: MatchPhase;
   duelResult: DuelResolvedPayload | null;
+  lastError: ErrorCode | null;
 }
 
 const INITIAL_GAME_STATE: GameState = {
@@ -131,7 +141,19 @@ const INITIAL_GAME_STATE: GameState = {
   matchedTierId: null,
   matchPhase: 'idle',
   duelResult: null,
+  lastError: null,
 };
+
+/** Human-readable descriptions for server error codes */
+const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.freeze({
+  QUEUE_FULL: 'La cola está llena. Intenta de nuevo en unos segundos.',
+  ALREADY_IN_QUEUE: 'Ya estás en la cola de emparejamiento.',
+  ALREADY_IN_DUEL: 'Ya tienes un duelo activo.',
+  INVALID_TIER: 'Tier no válido. Vuelve al lobby y selecciona otro.',
+  INSUFFICIENT_BALANCE: 'Saldo insuficiente para esta tarifa de entrada.',
+  RATE_LIMITED: 'Demasiadas peticiones. Espera un momento.',
+  INTERNAL_ERROR: 'Error del servidor. Intenta de nuevo.',
+});
 
 type Action = { type: 'WS_MESSAGE'; payload: ServerMessage } | { type: 'RESET' };
 
@@ -144,6 +166,13 @@ function gameReducer(state: GameState, action: Action): GameState {
 
   const msg = action.payload;
   switch (msg.type) {
+    case 'error':
+      return {
+        ...state,
+        lastError: msg.payload.code,
+        // Reset to idle if still searching — the queue:join failed
+        matchPhase: state.matchPhase === 'searching' ? 'idle' : state.matchPhase,
+      };
     case 'queue:joined':
       return {
         ...state,
@@ -152,6 +181,7 @@ function gameReducer(state: GameState, action: Action): GameState {
         matchedTierId: msg.payload.tier,
         matchPhase: 'searching',
         duelResult: null,
+        lastError: null,
       };
     case 'queue:left':
       return {
