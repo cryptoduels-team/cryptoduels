@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useRef } from 'react';
 import { useWriteContract, useReadContract, useAccount, usePublicClient } from 'wagmi';
-import { parseUnits, erc20Abi, decodeEventLog, type Hash } from 'viem';
+import { parseUnits, erc20Abi, decodeEventLog, type Hash, type TransactionReceipt } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
@@ -64,7 +64,12 @@ const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
 export function useDepositFlow() {
   const { address } = useAccount();
   const publicClient = usePublicClient();
-  const { writeContractAsync } = useWriteContract();
+  // Two separate mutation instances: wagmi v2 useWriteContract uses useMutation
+  // internally. Reusing the same hook for approve + deposit causes the second
+  // writeContractAsync call to silently fail (the wallet prompt never fires)
+  // because the mutation is still in a "success" state from the first call.
+  const { writeContractAsync: writeApprove } = useWriteContract();
+  const { writeContractAsync: writeDeposit } = useWriteContract();
   const queryClient = useQueryClient();
 
   // Track pending delayed invalidation timers so we can clean up on reset/unmount
@@ -193,7 +198,7 @@ export function useDepositFlow() {
         if (needsApprove) {
           // Step 1: Approve exact amount — NEVER MaxUint256
           setState((s) => ({ ...s, step: 'approving' }));
-          const approveTxHash = await writeContractAsync({
+          const approveTxHash = await writeApprove({
             address: USDC_ADDRESS,
             abi: erc20Abi,
             functionName: 'approve',
@@ -213,17 +218,25 @@ export function useDepositFlow() {
           );
         }
 
-        // Step 2: Deposit into vault
+        // Step 2: Simulate deposit before sending (catches revert before wallet prompt)
         setState((s) => ({ ...s, step: 'depositing' }));
-        const depositTxHash = await writeContractAsync({
-          address: VAULT_ADDRESS,
-          abi: vaultAbi,
-          functionName: 'deposit',
-          args: [amount],
-          chainId: CHAIN_ID,
-        });
-        setState((s) => ({ ...s, step: 'deposit-confirming', depositTxHash }));
-        const receipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
+        let depositReceipt: TransactionReceipt;
+        try {
+          const depositTxHash = await writeDeposit({
+            address: VAULT_ADDRESS,
+            abi: vaultAbi,
+            functionName: 'deposit',
+            args: [amount],
+            chainId: CHAIN_ID,
+          });
+          setState((s) => ({ ...s, step: 'deposit-confirming', depositTxHash }));
+          depositReceipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
+        } catch (depositErr) {
+          // Log full error for debugging — parseWriteError strips detail
+          console.error('[useDepositFlow] deposit step failed:', depositErr);
+          throw depositErr;
+        }
+        const receipt = depositReceipt;
 
         // Parse Deposited event from receipt logs — source of truth
         let confirmedAmount = amount; // fallback to requested amount
@@ -253,6 +266,7 @@ export function useDepositFlow() {
         // Schedule delayed invalidation to reconcile with fresh RPC data
         scheduleDelayedInvalidation(address);
       } catch (err: unknown) {
+        console.error('[useDepositFlow] flow error:', err);
         const msg = parseWriteError(err);
         setState((s) => ({ ...s, step: 'error', error: msg }));
       }
@@ -262,7 +276,8 @@ export function useDepositFlow() {
       publicClient,
       usdcBalance,
       refetchAllowance,
-      writeContractAsync,
+      writeApprove,
+      writeDeposit,
       queryClient,
       applyOptimisticUpdate,
       scheduleDelayedInvalidation,
