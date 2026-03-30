@@ -10,8 +10,13 @@
 import * as Sentry from '@sentry/nextjs';
 
 export async function register() {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
-    await import('./sentry.server.config');
+  try {
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
+      await import('./sentry.server.config');
+    }
+  } catch (e) {
+    // Surface the error — if register() throws, ALL routes return 500.
+    console.error('[instrumentation] register() failed:', e);
   }
 
   // Edge runtime: no Sentry config needed — all routes use Node.js runtime.
