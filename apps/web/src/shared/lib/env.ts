@@ -7,7 +7,10 @@
 // In production deployments this MUST be set to 'false' (or omitted — default is false).
 // Any mock file that calls assertMockMode() will throw at runtime if this guard fails,
 // preventing stub data from leaking into production.
-export const IS_MOCK_MODE = process.env.NEXT_PUBLIC_MOCK_MODE === 'true';
+//
+// .trim() guards against Vercel env vars with trailing newlines — `echo "true" |
+// vercel env add` injects '\n', making the raw value "true\n" !== "true".
+export const IS_MOCK_MODE = (process.env.NEXT_PUBLIC_MOCK_MODE ?? '').trim() === 'true';
 
 /**
  * @security Assert that mock code is not executing in production mode.
