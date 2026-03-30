@@ -6,22 +6,21 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { cryptoRandomByte } from '@/shared/lib/random';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
-import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
-import { getTierById } from '@/matchmaking/data/mock-matchmaking';
-// @security MOCK TRANSITION: In production, replace mock-duel imports with:
-// 1. On-chain event listener (useWatchContractEvent for DuelResolved)
-// 2. WebSocket handler (duel:resolving, duel:resolved messages)
-// 3. Remove generateMockSeed/generateMockResultFromSeed entirely
-// assertMockMode in mock-duel.ts will throw if accidentally imported in production.
+import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import {
   RESOLVE_DURATION_MS,
   MOCK_PLAYER_ADDRESS,
   MOCK_OPPONENT_ADDRESS,
-  generateMockSeed,
-  generateMockResultFromSeed,
-} from '@/duels/data/mock-duel';
+} from '@/duels/data/duel-constants';
+// @security MOCK TRANSITION: In production, replace mock-duel imports with:
+// 1. On-chain event listener (useWatchContractEvent for DuelResolved)
+// 2. WebSocket handler (duel:resolving, duel:resolved messages)
+// 3. Remove generateMockSeed/generateMockResultFromSeed entirely
+// Dynamic import: mock-duel.ts has assertMockMode() at module scope — static import
+// would crash when NEXT_PUBLIC_MOCK_MODE=false.
 import { getGame, getGameIcon } from '@/games/registry';
 import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
@@ -100,7 +99,7 @@ export function DuelContent() {
   // Resolve the duel: generate mock seed, compute result, transition to animation/result.
   // @security In production, replace with an on-chain event listener for `DuelResolved`.
   // The seed MUST come from the blockchain — never client-generated.
-  function resolveDuel(choices?: Readonly<Record<`0x${string}`, string>>) {
+  async function resolveDuel(choices?: Readonly<Record<`0x${string}`, string>>) {
     if (gameId === null || tierId === null) {
       console.error(
         JSON.stringify({ action: 'resolveDuel', error: 'missing_params', gameId, tierId }),
@@ -109,6 +108,8 @@ export function DuelContent() {
     }
 
     try {
+      // Dynamic import: mock-duel.ts has assertMockMode() — only loaded in mock mode.
+      const { generateMockSeed, generateMockResultFromSeed } = await import('@/duels/data/mock-duel');
       const mockSeed = generateMockSeed();
 
       const resolved = gamePlugin && gamePlugin.resolutionMode === 'vrf'

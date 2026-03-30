@@ -12,7 +12,7 @@ import {
 import { useAccount } from 'wagmi';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
-import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/mock-transactions';
+import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
 import { cn } from '@/shared/lib/cn';
@@ -36,6 +36,9 @@ export function WithdrawPage() {
     setAmount(displayBalance);
   }
 
+  // @security Withdraw flow: sends USDC from vault to connected wallet.
+  // Amount validated by isPositiveUSDC and compared against on-chain vault balance.
+  // Excess-balance check prevents submitting invalid withdrawal amounts.
   async function handleWithdraw() {
     if (step === 'done' || step === 'error') {
       reset();
@@ -108,7 +111,7 @@ export function WithdrawPage() {
                   'rounded-full px-3.5 py-1.5',
                   'font-body text-[12px] font-semibold text-accent',
                   'bg-accent/[0.094] border border-accent/25',
-                  'transition-colors hover:bg-accent/[0.14]',
+                  'transition-all hover:bg-accent/[0.14] active:scale-[0.95]',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 )}
                 aria-label="Seleccionar monto maximo disponible"
@@ -154,7 +157,7 @@ export function WithdrawPage() {
               className={cn(
                 'flex w-full items-center justify-center gap-2 rounded-full py-4',
                 'font-display text-[16px] font-bold text-accent-foreground',
-                'transition-colors focus-visible:outline-none',
+                'transition-all active:scale-[0.97] focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
                 hasAmount && !exceedsBalance && !isBusy

@@ -1,28 +1,16 @@
 'use client';
 
 import { assertMockMode } from '@/shared/lib/env';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 // @security Mock wallet provider must never execute in production.
 assertMockMode('MockWalletProvider');
 import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
-import type { Transaction } from '@/wallet/data/mock-transactions';
+import { WalletContext } from '@/wallet/context/WalletContext';
 
-interface WalletContextValue {
-  address: string | null;
-  isConnected: boolean;
-  balance: string;
-  escrowBalance: string;
-  transactions: Transaction[];
-  isConnecting: boolean;
-  connect: () => Promise<void>;
-  disconnect: () => void;
-  openConnectModal: () => void;
-  closeConnectModal: () => void;
-  isConnectModalOpen: boolean;
-}
-
-const WalletContext = createContext<WalletContextValue | null>(null);
+// Re-export useWallet so MockWalletShellInner (which is already behind assertMockMode)
+// can keep its existing import path.
+export { useWallet } from '@/wallet/context/WalletContext';
 
 const MOCK_ADDRESS = '0x7a3Fc5D8bF91e22849FF7E8B5cDE18A31F4c8b12';
 const MOCK_BALANCE = '250.00';
@@ -75,12 +63,4 @@ export function MockWalletProvider({ children }: { children: ReactNode }) {
       {children}
     </WalletContext.Provider>
   );
-}
-
-export function useWallet(): WalletContextValue {
-  const ctx = useContext(WalletContext);
-  if (!ctx) {
-    throw new Error('useWallet must be used inside MockWalletProvider');
-  }
-  return ctx;
 }

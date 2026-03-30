@@ -1,10 +1,12 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { X } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
-import { formatElapsedTime, MOCK_QUEUE_COUNT } from '@/matchmaking/data/mock-matchmaking';
+import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 
 interface SearchingStateProps {
   elapsedMs: number;
@@ -12,6 +14,13 @@ interface SearchingStateProps {
 }
 
 export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
+  const [queueCount, setQueueCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!IS_MOCK_MODE) return;
+    import('@/matchmaking/data/mock-matchmaking').then((mod) => setQueueCount(mod.MOCK_QUEUE_COUNT));
+  }, []);
+
   return (
     <div className="flex flex-col items-center gap-4" role="status" aria-live="polite">
       {/* Status text */}
@@ -23,13 +32,15 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       <div className="flex flex-col items-center gap-1.5">
         <span
           className="font-mono text-[24px] font-normal text-text-dimmed tabular-nums"
-          aria-label={`Tiempo de búsqueda: ${formatElapsedTime(elapsedMs)}`}
+          aria-label={`Tiempo de busqueda: ${formatElapsedTime(elapsedMs)}`}
         >
           {formatElapsedTime(elapsedMs)}
         </span>
-        <span className="font-body text-[14px] font-normal text-text-muted">
-          Jugadores en cola: {MOCK_QUEUE_COUNT}
-        </span>
+        {queueCount !== null && (
+          <span className="font-body text-[14px] font-normal text-text-muted">
+            Jugadores en cola: {queueCount}
+          </span>
+        )}
       </div>
 
       {/* Cancel button */}
@@ -45,7 +56,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
           'hover:bg-danger/5 transition-colors',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         )}
-        aria-label="Cancelar búsqueda y volver al lobby"
+        aria-label="Cancelar busqueda y volver al lobby"
       >
         <X size={16} weight="light" aria-hidden="true" />
         Cancelar

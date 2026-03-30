@@ -1,15 +1,15 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Lightning, Crown, GameController, Circle, Clock } from '@phosphor-icons/react';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { SearchButton } from '@/lobby/ui/SearchButton';
 import { GameCard } from '@/lobby/ui/GameCard';
-// @security Mock modules have assertMockMode() at module scope — throw in production.
-import { MOCK_TIERS, MOCK_STATS } from '@/lobby/data/mock-lobby';
-import type { MockTier } from '@/lobby/data/mock-lobby';
+import { MOCK_TIERS } from '@/lobby/data/lobby-types';
+import type { MockTier, MockStats } from '@/lobby/data/lobby-types';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 
 function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
   if (param === null) return null;
@@ -75,6 +75,12 @@ function LobbyContentInner() {
     resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
   );
   const [selectedMode, setSelectedMode] = useState<GameMode>('instant');
+  const [mockStats, setMockStats] = useState<MockStats | null>(null);
+
+  useEffect(() => {
+    if (!IS_MOCK_MODE) return;
+    import('@/lobby/data/mock-lobby').then((mod) => setMockStats(mod.MOCK_STATS));
+  }, []);
 
   function handleSearch() {
     if (selectedTierId === null) return;
@@ -148,25 +154,27 @@ function LobbyContentInner() {
           />
 
           {/* Online indicators */}
-          <section
-            className="flex items-center justify-center gap-5"
-            role="status"
-            aria-live="polite"
-            aria-label="Estado del lobby"
-          >
-            <div className="flex items-center gap-1.5">
-              <Circle size={7} weight="fill" className="text-accent" aria-hidden="true" />
-              <span className="font-display text-[12px] font-normal text-text-secondary">
-                {MOCK_STATS.playersOnline} jugadores online
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Clock size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
-              <span className="font-display text-[12px] font-normal text-text-secondary">
-                Espera media: {MOCK_STATS.avgWaitTime}
-              </span>
-            </div>
-          </section>
+          {mockStats && (
+            <section
+              className="flex items-center justify-center gap-5"
+              role="status"
+              aria-live="polite"
+              aria-label="Estado del lobby"
+            >
+              <div className="flex items-center gap-1.5">
+                <Circle size={7} weight="fill" className="text-accent" aria-hidden="true" />
+                <span className="font-display text-[12px] font-normal text-text-secondary">
+                  {mockStats.playersOnline} jugadores online
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Clock size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <span className="font-display text-[12px] font-normal text-text-secondary">
+                  Espera media: {mockStats.avgWaitTime}
+                </span>
+              </div>
+            </section>
+          )}
 
           {/* CTA */}
           <SearchButton disabled={!canSearch} onClick={handleSearch} />

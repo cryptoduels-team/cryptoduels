@@ -5,7 +5,7 @@ import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { cn } from '@/shared/lib/cn';
 import { transactionColumns } from '@/wallet/balance/transaction-columns';
-import type { Transaction } from '@/wallet/data/mock-transactions';
+import type { Transaction } from '@/wallet/data/transaction-types';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 

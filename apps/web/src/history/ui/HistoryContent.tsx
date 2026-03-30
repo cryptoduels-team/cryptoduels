@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
 import { type PaginationState, type SortingState } from '@tanstack/react-table';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
@@ -9,13 +9,15 @@ import { StatsRow } from '@/history/ui/StatsRow';
 import { FilterBar } from '@/history/ui/FilterBar';
 import { Pagination } from '@/history/ui/Pagination';
 import { duelColumns } from '@/history/ui/duel-columns';
-import { MOCK_DUELS, MOCK_HISTORY_STATS } from '@/history/data/mock-duels';
 import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
-import type { FilterId } from '@/history/data/types';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import type { DuelRecord, HistoryStats, FilterId } from '@/history/data/types';
 
 const PAGE_SIZE = 8;
 
-function applyFilter(duels: typeof MOCK_DUELS, filter: FilterId) {
+const EMPTY_STATS: HistoryStats = { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' };
+
+function applyFilter(duels: DuelRecord[], filter: FilterId) {
   switch (filter) {
     case 'wins':
       return duels.filter((d) => d.result === 'won');
@@ -33,11 +35,9 @@ function applyFilter(duels: typeof MOCK_DUELS, filter: FilterId) {
 }
 
 export function HistoryContent() {
-  // MOCK_DUELS is a module-level constant: this guard is always evaluated before
-  // any hooks, so it is safe to return early here without violating Rules of React.
-  if (MOCK_DUELS.length === 0) {
-    return <HistoryEmptyState />;
-  }
+  const [duels, setDuels] = useState<DuelRecord[]>([]);
+  const [stats, setStats] = useState<HistoryStats>(EMPTY_STATS);
+  const [loaded, setLoaded] = useState(!IS_MOCK_MODE);
 
   const [activeFilter, setActiveFilter] = useState<FilterId>('all');
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -46,12 +46,30 @@ export function HistoryContent() {
     pageSize: PAGE_SIZE,
   });
 
+  // Dynamic import of mock data — only in mock mode, avoids assertMockMode crash
+  useEffect(() => {
+    if (!IS_MOCK_MODE) return;
+    import('@/history/data/mock-duels').then((mod) => {
+      setDuels(mod.MOCK_DUELS);
+      setStats(mod.MOCK_HISTORY_STATS);
+      setLoaded(true);
+    });
+  }, []);
+
+  if (!loaded) {
+    return null; // Brief flash while mock data loads
+  }
+
+  if (duels.length === 0) {
+    return <HistoryEmptyState />;
+  }
+
   function handleFilterChange(filter: FilterId) {
     setActiveFilter(filter);
     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   }
 
-  const filtered = applyFilter(MOCK_DUELS, activeFilter);
+  const filtered = applyFilter(duels, activeFilter);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice(
     pagination.pageIndex * PAGE_SIZE,
@@ -80,7 +98,7 @@ export function HistoryContent() {
 
       {/* Stats row */}
       <div className="flex justify-center">
-        <StatsRow stats={MOCK_HISTORY_STATS} />
+        <StatsRow stats={stats} />
       </div>
 
       {/* Filter bar */}

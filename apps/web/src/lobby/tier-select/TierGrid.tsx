@@ -1,8 +1,8 @@
 import { TierCard } from '@/lobby/tier-select/TierCard';
-import type { MockTier } from '@/lobby/data/mock-lobby';
+import type { MockTier } from '@/lobby/data/lobby-types';
 
 interface TierGridProps {
-  tiers: MockTier[];
+  tiers: readonly MockTier[];
   selectedTierId: number | null;
   onSelectTier: (id: number) => void;
 }

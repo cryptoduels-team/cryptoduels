@@ -1,6 +1,6 @@
 'use client';
 
-import { useWallet } from '@/wallet/context/MockWalletProvider';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { FloatingNav } from '@/shared/ui/FloatingNav';
 import { useRoutePrefetch } from '@/shared/hooks/useRoutePrefetch';
 
