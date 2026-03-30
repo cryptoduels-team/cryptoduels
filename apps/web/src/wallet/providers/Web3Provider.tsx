@@ -24,9 +24,9 @@ interface Web3ProviderProps {
 /**
  * Web3Provider — wraps WagmiProvider + TantoProvider.
  *
- * QueryClientProvider is already provided by QueryProvider in layout.tsx,
- * so we do NOT duplicate it here. Wagmi v2 reuses the existing TanStack Query
- * client from the nearest QueryClientProvider.
+ * QueryClientProvider is provided by QueryProvider in layout.tsx, which wraps
+ * WalletShell (and thus this component). Wagmi v2 reuses the existing TanStack
+ * Query client from the nearest ancestor QueryClientProvider.
  *
  * This component is loaded via dynamic import with { ssr: false } from
  * WalletShell.tsx, ensuring tanto-widget and wagmi never execute on the server.
