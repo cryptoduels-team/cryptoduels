@@ -25,7 +25,7 @@ const MockWalletShellInner = dynamic(
  */
 const Web3ShellInner = dynamic(
   () => import('@/wallet/providers/Web3Provider').then((m) => m.Web3Provider),
-  { ssr: true },
+  { ssr: false },
 );
 
 /**
