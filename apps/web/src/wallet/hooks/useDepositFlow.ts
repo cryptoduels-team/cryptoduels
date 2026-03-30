@@ -63,7 +63,10 @@ const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
  */
 export function useDepositFlow() {
   const { address } = useAccount();
-  const publicClient = usePublicClient();
+  // Pass explicit chainId so publicClient resolves from the configured transport,
+  // NOT from the connected wallet's chain. This prevents undefined when Tanto's
+  // connector initialization errors or when the wallet is on a different chain.
+  const publicClient = usePublicClient({ chainId: CHAIN_ID });
   // Two separate mutation instances: wagmi v2 useWriteContract uses useMutation
   // internally. Reusing the same hook for approve + deposit causes the second
   // writeContractAsync call to silently fail (the wallet prompt never fires)

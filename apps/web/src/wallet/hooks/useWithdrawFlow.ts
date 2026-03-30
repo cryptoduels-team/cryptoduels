@@ -44,7 +44,10 @@ export interface WithdrawFlowState {
  */
 export function useWithdrawFlow() {
   const { address } = useAccount();
-  const publicClient = usePublicClient();
+  // Pass explicit chainId so publicClient resolves from the configured transport,
+  // NOT from the connected wallet's chain. This prevents undefined when Tanto's
+  // connector initialization errors or when the wallet is on a different chain.
+  const publicClient = usePublicClient({ chainId: CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const queryClient = useQueryClient();
 
