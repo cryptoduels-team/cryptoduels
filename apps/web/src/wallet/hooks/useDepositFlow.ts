@@ -1,10 +1,19 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useWriteContract, useReadContract, useAccount, usePublicClient } from 'wagmi';
-import { parseUnits, erc20Abi, type Hash } from 'viem';
+import { parseUnits, erc20Abi, decodeEventLog, type Hash } from 'viem';
+import { useQueryClient } from '@tanstack/react-query';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
+import {
+  isPlayerBalanceQuery,
+  isUsdcBalanceQuery,
+  isAllowanceQuery,
+} from '@/wallet/hooks/usePlayerBalance';
+
+/** Delay before invalidating queries to allow Ronin RPC read cache to expire. */
+const RPC_CACHE_DELAY_MS = 4_000;
 
 /**
  * Deposit step state machine:
@@ -26,6 +35,8 @@ export interface DepositFlowState {
   error: string | null;
   approveTxHash: Hash | undefined;
   depositTxHash: Hash | undefined;
+  /** Amount confirmed via on-chain Deposited event (source of truth). */
+  confirmedAmount: bigint | undefined;
 }
 
 const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
@@ -39,6 +50,13 @@ const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
 /**
  * 2-step deposit flow: approve USDC (exact amount) -> deposit into Vault.
  *
+ * After tx confirmation, the hook:
+ * 1. Parses the `Deposited` event from the receipt — source of truth, no stale reads.
+ * 2. Applies an optimistic update to the vault balance cache (+amount) and USDC balance cache (-amount).
+ * 3. Schedules a delayed invalidation (4s) so the next refetch hits fresh RPC data.
+ *
+ * This eliminates the Ronin public RPC ~3s read-after-write delay from the user's perspective.
+ *
  * @security ALWAYS exact approval. NEVER MaxUint256.
  * @security Re-fetches allowance immediately before writeContractAsync to avoid stale cache.
  * @security Checks wallet USDC balance before approve to avoid wasted gas.
@@ -47,12 +65,17 @@ export function useDepositFlow() {
   const { address } = useAccount();
   const publicClient = usePublicClient();
   const { writeContractAsync } = useWriteContract();
+  const queryClient = useQueryClient();
+
+  // Track pending delayed invalidation timers so we can clean up on reset/unmount
+  const pendingTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const [state, setState] = useState<DepositFlowState>({
     step: 'idle',
     error: null,
     approveTxHash: undefined,
     depositTxHash: undefined,
+    confirmedAmount: undefined,
   });
 
   // Current allowance — live read, auto-refreshes
@@ -78,6 +101,67 @@ export function useDepositFlow() {
     query: { enabled: !!USDC_ADDRESS && !!address },
   });
 
+  /**
+   * Schedule a delayed invalidation for all balance/allowance queries.
+   * Ronin public RPC has ~3s read-after-write lag; we wait 4s to be safe.
+   */
+  const scheduleDelayedInvalidation = useCallback(
+    (playerAddress: `0x${string}`) => {
+      const timer = setTimeout(() => {
+        // Invalidate vault balance
+        queryClient.invalidateQueries({
+          predicate: (query) => isPlayerBalanceQuery(query.queryKey, playerAddress),
+        });
+        // Invalidate USDC wallet balance
+        queryClient.invalidateQueries({
+          predicate: (query) => isUsdcBalanceQuery(query.queryKey, playerAddress),
+        });
+        // Invalidate allowance
+        queryClient.invalidateQueries({
+          predicate: (query) => isAllowanceQuery(query.queryKey, playerAddress),
+        });
+      }, RPC_CACHE_DELAY_MS);
+      pendingTimers.current.push(timer);
+    },
+    [queryClient],
+  );
+
+  /**
+   * Apply optimistic cache updates using the confirmed event amount.
+   * Vault balance increases, USDC wallet balance decreases.
+   */
+  const applyOptimisticUpdate = useCallback(
+    (playerAddress: `0x${string}`, depositedAmount: bigint) => {
+      // Optimistic: vault balance += depositedAmount
+      queryClient.setQueriesData<bigint>(
+        {
+          predicate: (query) => isPlayerBalanceQuery(query.queryKey, playerAddress),
+        },
+        (old) => (old ?? 0n) + depositedAmount,
+      );
+
+      // Optimistic: USDC wallet balance -= depositedAmount
+      queryClient.setQueriesData<bigint>(
+        {
+          predicate: (query) => isUsdcBalanceQuery(query.queryKey, playerAddress),
+        },
+        (old) => {
+          if (old === undefined) return old;
+          return old > depositedAmount ? old - depositedAmount : 0n;
+        },
+      );
+
+      // Optimistic: allowance = 0 (exact approval consumed)
+      queryClient.setQueriesData<bigint>(
+        {
+          predicate: (query) => isAllowanceQuery(query.queryKey, playerAddress),
+        },
+        () => 0n,
+      );
+    },
+    [queryClient],
+  );
+
   const deposit = useCallback(
     async (amountStr: string) => {
       if (!address || !publicClient) return;
@@ -85,6 +169,7 @@ export function useDepositFlow() {
       const amount = parseUnits(amountStr, USDC_DECIMALS);
 
       // Pre-flight: balance check
+      // wagmi v2 useReadContract returns unknown; balanceOf always yields bigint
       if (usdcBalance !== undefined && amount > (usdcBalance as bigint)) {
         setState((s) => ({ ...s, step: 'error', error: 'Saldo USDC insuficiente' }));
         return;
@@ -95,12 +180,14 @@ export function useDepositFlow() {
         error: null,
         approveTxHash: undefined,
         depositTxHash: undefined,
+        confirmedAmount: undefined,
       });
 
       try {
         // Re-fetch allowance right before acting (avoid stale cache)
         const { data: freshAllowance } = await refetchAllowance();
         const needsApprove =
+          // wagmi v2 refetch returns unknown; allowance always yields bigint
           freshAllowance === undefined || (freshAllowance as bigint) < amount;
 
         if (needsApprove) {
@@ -115,6 +202,15 @@ export function useDepositFlow() {
           });
           setState((s) => ({ ...s, step: 'approve-confirming', approveTxHash }));
           await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
+
+          // After approve confirms, optimistically update allowance so deposit step
+          // doesn't re-read a stale zero from RPC
+          queryClient.setQueriesData<bigint>(
+            {
+              predicate: (query) => isAllowanceQuery(query.queryKey, address),
+            },
+            () => amount,
+          );
         }
 
         // Step 2: Deposit into vault
@@ -127,23 +223,64 @@ export function useDepositFlow() {
           chainId: CHAIN_ID,
         });
         setState((s) => ({ ...s, step: 'deposit-confirming', depositTxHash }));
-        await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
+        const receipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
 
-        setState((s) => ({ ...s, step: 'done' }));
+        // Parse Deposited event from receipt logs — source of truth
+        let confirmedAmount = amount; // fallback to requested amount
+        for (const log of receipt.logs) {
+          try {
+            const event = decodeEventLog({
+              abi: vaultAbi,
+              data: log.data,
+              topics: log.topics,
+            });
+            // decodeEventLog with vaultAbi returns a union; narrow via eventName
+            if (event.eventName === 'Deposited' && 'amount' in event.args) {
+              confirmedAmount = event.args.amount as bigint;
+              break;
+            }
+          } catch {
+            // Not a vault event — skip
+          }
+        }
+
+        // Show success IMMEDIATELY — don't block on RPC read
+        setState((s) => ({ ...s, step: 'done', confirmedAmount }));
+
+        // Apply optimistic cache updates from event data
+        applyOptimisticUpdate(address, confirmedAmount);
+
+        // Schedule delayed invalidation to reconcile with fresh RPC data
+        scheduleDelayedInvalidation(address);
       } catch (err: unknown) {
         const msg = parseWriteError(err);
         setState((s) => ({ ...s, step: 'error', error: msg }));
       }
     },
-    [address, publicClient, usdcBalance, refetchAllowance, writeContractAsync],
+    [
+      address,
+      publicClient,
+      usdcBalance,
+      refetchAllowance,
+      writeContractAsync,
+      queryClient,
+      applyOptimisticUpdate,
+      scheduleDelayedInvalidation,
+    ],
   );
 
   const reset = useCallback(() => {
+    // Clear any pending delayed invalidation timers
+    for (const timer of pendingTimers.current) {
+      clearTimeout(timer);
+    }
+    pendingTimers.current = [];
     setState({
       step: 'idle',
       error: null,
       approveTxHash: undefined,
       depositTxHash: undefined,
+      confirmedAmount: undefined,
     });
   }, []);
 
@@ -152,6 +289,7 @@ export function useDepositFlow() {
     deposit,
     reset,
     isBusy: BUSY_STEPS.has(state.step),
+    // wagmi v2 useReadContract data is typed as unknown for non-inferred ABI calls
     currentAllowance: currentAllowance as bigint | undefined,
     usdcBalance: usdcBalance as bigint | undefined,
   };
@@ -163,11 +301,11 @@ export function useDepositFlow() {
 function parseWriteError(err: unknown): string {
   if (err instanceof Error) {
     if (err.message.includes('User rejected') || err.message.includes('user rejected')) {
-      return 'Transaccion cancelada por el usuario';
+      return 'Transacción cancelada por el usuario';
     }
     if (err.message.includes('reverted')) {
       const match = err.message.match(/reason:\s*(.+?)(?:\n|$)/);
-      return match ? `Contrato rechazo: ${match[1]}` : 'Transaccion revertida';
+      return match ? `Contrato rechazó: ${match[1]}` : 'Transacción revertida';
     }
     if (err.message.includes('insufficient funds')) {
       return 'RON insuficiente para gas';
