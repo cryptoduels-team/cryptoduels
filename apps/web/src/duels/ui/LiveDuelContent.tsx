@@ -17,10 +17,11 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { usePublicClient } from 'wagmi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { cryptoRandomByte } from '@/shared/lib/random';
-import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import { validateGameId, validateTierId, validateDuelId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
@@ -41,6 +42,8 @@ import { phaseVariants } from '@/duels/lib/phase-variants';
 import { useWsContext } from '@/ws/WebSocketProvider';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import { formatUnits } from 'viem';
+import { VAULT_ADDRESS, CHAIN_ID } from '@/contracts/addresses';
+import { vaultAbi } from '@/contracts/vault-abi';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
@@ -55,7 +58,7 @@ export function LiveDuelContent() {
 
   const gameId = validateGameId(params.get('game'));
   const tierId = validateTierId(params.get('tier'));
-  const duelId = params.get('duelId');
+  const duelId = validateDuelId(params.get('duelId'));
 
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
@@ -83,54 +86,100 @@ export function LiveDuelContent() {
     }
   });
 
-  // Listen for duel:resolved from WebSocket
-  useEffect(() => {
-    if (resolvedRef.current) return;
-    if (ws.matchPhase !== 'resolved' || !ws.duelResult) return;
+  // @security On-chain verification: reads DuelResolved event to get seed, winner, and txHash.
+  // Both WS and polling paths converge here — WS data alone is never trusted for results.
+  const publicClient = usePublicClient({ chainId: CHAIN_ID });
 
-    // Only process if this is our duel
-    if (duelId && ws.duelResult.duelId !== duelId) return;
+  // Stable ref for the resolve callback — avoids stale closures in async paths
+  const resolveCallbackRef = useRef<{
+    playerAddr: `0x${string}`;
+    opponentAddr: `0x${string}`;
+    choice: CoinSide | null;
+    plugin: typeof gamePlugin;
+    tierCfg: typeof tierConfig;
+    tierData: typeof tier;
+  }>({
+    playerAddr: playerAddress,
+    opponentAddr: opponentAddress,
+    choice: playerChoice,
+    plugin: gamePlugin,
+    tierCfg: tierConfig,
+    tierData: tier,
+  });
+
+  useEffect(() => {
+    resolveCallbackRef.current = {
+      playerAddr: playerAddress,
+      opponentAddr: opponentAddress,
+      choice: playerChoice,
+      plugin: gamePlugin,
+      tierCfg: tierConfig,
+      tierData: tier,
+    };
+  }, [playerAddress, opponentAddress, playerChoice, gamePlugin, tierConfig, tier]);
+
+  /**
+   * Resolve a duel using on-chain event data. Called by both the WS listener
+   * (to verify WS data) and the polling fallback (when WS is missed).
+   *
+   * @security All result data (seed, winner, prize) comes from the on-chain
+   * DuelResolved event — never from WS alone.
+   */
+  async function fetchAndResolveDuel(
+    client: NonNullable<typeof publicClient>,
+    duelIdBn: bigint,
+    fromBlock: bigint,
+  ): Promise<boolean> {
+    if (resolvedRef.current) return false;
+
+    const logs = await client.getContractEvents({
+      address: VAULT_ADDRESS,
+      abi: vaultAbi,
+      eventName: 'DuelResolved',
+      args: { duelId: duelIdBn },
+      fromBlock,
+      toBlock: 'latest',
+    });
+
+    if (logs.length === 0) return false;
+
+    const { playerAddr, opponentAddr, choice, plugin, tierCfg, tierData } = resolveCallbackRef.current;
+
+    const event = logs[0];
+    const seed = event.args.seed!;
+    const winner: `0x${string}` = event.args.winner!;
+    const isWin = winner.toLowerCase() === playerAddr.toLowerCase();
 
     resolvedRef.current = true;
 
-    const seed = BigInt(ws.duelResult.seed);
-    const winner = ws.duelResult.winner;
-    const isWin = winner.toLowerCase() === playerAddress.toLowerCase();
-
-    // Compute game result from seed
-    const choices = playerChoice
-      ? {
-          [playerAddress]: playerChoice,
-          [opponentAddress]: playerChoice === 'CARA' ? 'CRUZ' as CoinSide : 'CARA' as CoinSide,
-        }
+    // @security Compute game result from verified on-chain seed
+    const opposite: CoinSide = choice === 'CARA' ? 'CRUZ' : 'CARA';
+    const choices = choice
+      ? { [playerAddr]: choice, [opponentAddr]: opposite }
       : undefined;
 
-    const resolved = gamePlugin && gamePlugin.resolutionMode === 'vrf'
-      ? gamePlugin.interpretResult(seed, [playerAddress, opponentAddress], choices)
-      : null;
+    const resolved =
+      plugin && plugin.resolutionMode === 'vrf'
+        ? plugin.interpretResult(seed, [playerAddr, opponentAddr], choices)
+        : null;
 
-    // Calculate prize from tier
-    const pot = tierConfig ? tierConfig.entryAmount * 2n : 0n;
-    const fee = tierConfig ? (pot * BigInt(tierConfig.feeBps)) / 10000n : 0n;
+    // @security Prize calculation uses tier config from shared constants, not WS data
+    const pot = tierCfg ? tierCfg.entryAmount * 2n : 0n;
+    const fee = tierCfg ? (pot * BigInt(tierCfg.feeBps)) / 10000n : 0n;
     const prize = pot - fee;
 
-    // Map GameResult fields to display strings
     const isPlayerWinner = resolved
-      ? resolved.winnerId.toLowerCase() === playerAddress.toLowerCase()
+      ? resolved.winnerId.toLowerCase() === playerAddr.toLowerCase()
       : isWin;
 
     const duelResult: DuelResult = {
       outcome: isWin ? 'win' : 'lose',
-      playerResult: resolved
-        ? (isPlayerWinner ? resolved.winnerDisplay : resolved.loserDisplay)
-        : '?',
-      opponentResult: resolved
-        ? (isPlayerWinner ? resolved.loserDisplay : resolved.winnerDisplay)
-        : '?',
-      prizeAmount: isWin ? formatUnits(prize, 6) : formatUnits(tierConfig?.entryAmount ?? 0n, 6),
-      entryAmount: tier?.amount ?? '0.00',
+      playerResult: resolved ? (isPlayerWinner ? resolved.winnerDisplay : resolved.loserDisplay) : '?',
+      opponentResult: resolved ? (isPlayerWinner ? resolved.loserDisplay : resolved.winnerDisplay) : '?',
+      prizeAmount: isWin ? formatUnits(prize, 6) : formatUnits(tierCfg?.entryAmount ?? 0n, 6),
+      entryAmount: tierData?.amount ?? '0.00',
       feeAmount: formatUnits(fee, 6),
-      txHash: '',
+      txHash: event.transactionHash ?? '',
     };
 
     setResult(duelResult);
@@ -141,7 +190,92 @@ export function LiveDuelContent() {
     } else {
       setPhase('result');
     }
-  }, [ws.matchPhase, ws.duelResult, duelId, playerAddress, opponentAddress, gamePlugin, playerChoice, tier, tierConfig]);
+
+    return true;
+  }
+
+  // Listen for duel:resolved from WebSocket, then verify on-chain
+  useEffect(() => {
+    if (resolvedRef.current) return;
+    if (ws.matchPhase !== 'resolved' || !ws.duelResult) return;
+    if (duelId && ws.duelResult.duelId !== duelId) return;
+    if (!publicClient || !VAULT_ADDRESS) return;
+
+    const duelIdBn = BigInt(ws.duelResult.duelId);
+
+    // WS gave us a hint the duel is resolved — verify on-chain before showing result
+    (async () => {
+      try {
+        const duel = await publicClient.readContract({
+          address: VAULT_ADDRESS,
+          abi: vaultAbi,
+          functionName: 'duels',
+          args: [duelIdBn],
+        });
+        const createdBlock = duel[6] as bigint;
+        await fetchAndResolveDuel(publicClient, duelIdBn, createdBlock);
+      } catch (err) {
+        console.error(JSON.stringify({
+          action: 'verify_ws_result_onchain',
+          duelId,
+          error: String(err),
+          timestamp: Date.now(),
+        }));
+      }
+    })();
+  }, [ws.matchPhase, ws.duelResult, duelId, publicClient]);
+
+  // On-chain polling fallback: if WS doesn't deliver duel:resolved within 10s,
+  // poll the contract directly. Handles WS reconnects, missed messages during
+  // page navigation (matchmaking → duel), and fast VRF resolution on testnet.
+  useEffect(() => {
+    if (phase !== 'resolving' || resolvedRef.current || !duelId || !publicClient || !VAULT_ADDRESS) return;
+
+    const INITIAL_DELAY_MS = 10_000;
+    const POLL_INTERVAL_MS = 3_000;
+    const duelIdBn = BigInt(duelId);
+
+    let pollId: ReturnType<typeof setInterval> | undefined;
+
+    const timerId = setTimeout(() => {
+      pollId = setInterval(async () => {
+        if (resolvedRef.current) {
+          clearInterval(pollId);
+          return;
+        }
+
+        try {
+          const duel = await publicClient.readContract({
+            address: VAULT_ADDRESS,
+            abi: vaultAbi,
+            functionName: 'duels',
+            args: [duelIdBn],
+          });
+
+          // duel tuple: [player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash]
+          const status = Number(duel[5]);
+          if (status !== 2) return; // Not resolved yet
+
+          clearInterval(pollId);
+
+          const createdBlock = duel[6] as bigint;
+          await fetchAndResolveDuel(publicClient, duelIdBn, createdBlock);
+        } catch (err) {
+          console.error(JSON.stringify({
+            action: 'poll_duel_fallback',
+            duelId,
+            error: String(err),
+            timestamp: Date.now(),
+          }));
+        }
+      }, POLL_INTERVAL_MS);
+    }, INITIAL_DELAY_MS);
+
+    return () => {
+      clearTimeout(timerId);
+      if (pollId) clearInterval(pollId);
+    };
+  }, [phase, duelId, publicClient]);
 
   // For non-chooser CoinFlip, skip straight to resolving
   useMountEffect(() => {
@@ -308,16 +442,22 @@ export function LiveDuelContent() {
               />
             </motion.div>
           )}
+          {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
+            <motion.div
+              key="animating"
+              variants={phaseVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.3 }}
+              className="flex w-full flex-col items-center"
+            >
+              <ErrorBoundary title="Error en la animacion">
+                <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
+              </ErrorBoundary>
+            </motion.div>
+          )}
         </AnimatePresence>
-
-        {/* Game animation */}
-        {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
-          <ErrorBoundary title="Error en la animacion">
-            <div className="flex w-full flex-col items-center">
-              <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
-            </div>
-          </ErrorBoundary>
-        )}
       </div>
     </div>
   );
