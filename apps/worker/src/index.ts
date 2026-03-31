@@ -178,25 +178,25 @@ async function main(): Promise<void> {
     // 3. Stop accepting new WS connections + notify clients
     sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
 
-    // 3. Stop heartbeat
+    // 4. Stop heartbeat
     heartbeat.stop();
 
-    // 4. Clear cleanup timer
+    // 5. Clear cleanup timer
     clearInterval(cleanupTimer);
 
-    // 5. Drain nonce queue (wait for pending operator txs)
+    // 6. Drain nonce queue (wait for pending operator txs)
     await nonceQueue.drain(20_000);
 
-    // 6. Stop event listener
+    // 7. Stop event listener
     eventListener.stop();
 
-    // 7. Stop nonce manager
+    // 8. Stop nonce manager
     nonceManager.stop();
 
-    // 8. Close WS server
+    // 9. Close WS server
     wsServer.close();
 
-    // 9. Close HTTP server
+    // 10. Close HTTP server
     await healthServer.close();
 
     logger.info('worker:shutdown_complete', { signal });

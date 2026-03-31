@@ -126,18 +126,20 @@ export class EventListener {
     if (!this.wsClient) return;
 
     try {
-      // Stop polling BEFORE subscribing to prevent duplicate processing window
+      // Start WS subscription BEFORE stopping polling — if WS fails,
+      // polling continues uninterrupted. Event dedup prevents double-processing.
+      this.startWsSubscription();
+
+      // WS subscription started — now safe to stop polling
       if (this.pollingTimer) {
         clearInterval(this.pollingTimer);
         this.pollingTimer = null;
         this.isPolling = false;
       }
 
-      this.startWsSubscription();
       logger.info('events:ws_reconnected');
     } catch {
-      // WS still down, resume polling
-      this.startPolling();
+      // WS still down — polling continues (never stopped)
     }
   }
 

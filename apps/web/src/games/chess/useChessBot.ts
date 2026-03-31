@@ -84,6 +84,5 @@ export function useChessBot({
     }, delay);
 
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.fen(), gameOver, isPlayerTurn]);
 }

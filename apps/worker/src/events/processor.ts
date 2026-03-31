@@ -167,6 +167,7 @@ export class EventProcessor {
       seed: args.seed.toString(),
       gameType: args.gameType,
       prize: args.prize.toString(),
+      fee: args.fee.toString(),
       txHash: log.transactionHash,
     });
 
@@ -264,6 +265,7 @@ interface DuelResolvedArgs {
   readonly seed: bigint;
   readonly gameType: number;
   readonly prize: bigint;
+  readonly fee: bigint;
 }
 
 interface DuelCancelledArgs {
