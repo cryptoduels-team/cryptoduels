@@ -116,6 +116,29 @@ export class DuelStateManager {
     return this.pendingVrf.size;
   }
 
+  /**
+   * Clear all duels involving a specific player address.
+   * Used when on-chain state shows the player is NOT in a duel
+   * but in-memory state still has stale ACTIVE entries.
+   */
+  clearPlayerDuels(address: string): void {
+    const normalized = address.toLowerCase();
+    const toDelete: string[] = [];
+    for (const [key, duel] of this.duels) {
+      if (
+        duel.status === WorkerDuelStatus.ACTIVE &&
+        (duel.player1.toLowerCase() === normalized ||
+          duel.player2.toLowerCase() === normalized)
+      ) {
+        toDelete.push(key);
+      }
+    }
+    for (const key of toDelete) {
+      this.duels.delete(key);
+      logger.info('duel:stale_cleared', { duelId: key, player: normalized });
+    }
+  }
+
   /** Cleanup resolved/cancelled duels older than maxAge (milliseconds) */
   cleanup(maxAgeMs: number = 60 * 60 * 1000): void {
     const cutoff = Date.now() - maxAgeMs;

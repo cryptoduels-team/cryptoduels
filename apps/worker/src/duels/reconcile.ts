@@ -1,0 +1,102 @@
+/**
+ * Startup reconciliation — verifies in-memory duel state against on-chain truth.
+ *
+ * On worker restart, the in-memory DuelStateManager may have stale ACTIVE duels
+ * (e.g., if a DuelResolved event was missed due to ABI mismatch or downtime).
+ * This module checks each tracked ACTIVE duel against the on-chain contract
+ * and clears any that have already been resolved or cancelled.
+ */
+
+import type { PublicClient } from 'viem';
+import { logger } from '../logger.js';
+import { DuelStateManager, WorkerDuelStatus } from './state.js';
+import type { MatchmakingQueue } from '../matchmaking/queue.js';
+import { vaultAbi } from '../operator/abi.js';
+import type { Config } from '../config.js';
+
+/** On-chain duel status enum values (matches Solidity DuelStatus) */
+const ON_CHAIN_STATUS = {
+  ACTIVE: 0,
+  RESOLVED: 1,
+  CANCELLED: 2,
+} as const;
+
+/**
+ * Reconcile in-memory duel state with on-chain state.
+ * Called once during startup, after event replay.
+ */
+export async function reconcileDuelState(
+  duelState: DuelStateManager,
+  matchmaking: MatchmakingQueue,
+  publicClient: PublicClient,
+  config: Config,
+): Promise<void> {
+  const activeDuels = duelState.getActiveDuels();
+  if (activeDuels.length === 0) {
+    logger.info('reconcile:skip', { reason: 'no_active_duels' });
+    return;
+  }
+
+  logger.info('reconcile:start', { activeDuelCount: activeDuels.length });
+  let staleCount = 0;
+  let errorCount = 0;
+
+  for (const duel of activeDuels) {
+    const duelId = duel.duelId.toString();
+    try {
+      const onChainDuel = await publicClient.readContract({
+        address: config.vaultAddress as `0x${string}`,
+        abi: vaultAbi,
+        functionName: 'duels',
+        args: [duel.duelId],
+      });
+
+      // duels() returns a struct tuple: (player1, player2, entryAmount, gameType, status, ...)
+      // Cast needed because viem readContract returns opaque type for const ABI tuples.
+      // Index 4 = DuelStatus enum. If the Vault struct changes, this index must be updated.
+      const onChainStatus = Number(
+        (onChainDuel as readonly unknown[])[4],
+      );
+
+      if (onChainStatus !== ON_CHAIN_STATUS.ACTIVE) {
+        const statusName =
+          onChainStatus === ON_CHAIN_STATUS.RESOLVED
+            ? 'RESOLVED'
+            : 'CANCELLED';
+
+        logger.warn('reconcile:stale_duel', {
+          duelId,
+          player1: duel.player1,
+          player2: duel.player2,
+          inMemoryStatus: duel.status,
+          onChainStatus: statusName,
+        });
+
+        // Update in-memory state to match on-chain
+        if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
+          duelState.resolveDuel(duelId, '', 0n);
+        } else {
+          duelState.cancelDuel(duelId);
+        }
+
+        // Clear matchmaking inDuel flags
+        matchmaking.clearDuel(duel.player1);
+        matchmaking.clearDuel(duel.player2);
+
+        staleCount++;
+      }
+    } catch (err) {
+      errorCount++;
+      logger.error('reconcile:rpc_error', {
+        duelId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  logger.info('reconcile:complete', {
+    checked: activeDuels.length,
+    staleCleared: staleCount,
+    errors: errorCount,
+  });
+}

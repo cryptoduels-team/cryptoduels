@@ -20,6 +20,8 @@ import type { PublicClient } from 'viem';
 import { scheduleBotMatch, cancelBotMatch } from '../matchmaking/bot.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { vaultAbi } from '../operator/abi.js';
+import { DuelStateManager } from '../duels/state.js';
 import crypto from 'node:crypto';
 
 export interface HandlerDeps {
@@ -27,6 +29,7 @@ export interface HandlerDeps {
   readonly siweVerifier: SiweVerifier;
   readonly matchmaking: MatchmakingQueue;
   readonly duelCreator: DuelCreator;
+  readonly duelState: DuelStateManager;
   readonly config: Config;
   readonly publicClient: PublicClient;
 }
@@ -139,10 +142,7 @@ export async function handleMessage(
       handleQueueLeave(ws, deps);
       break;
     case 'duel:choose':
-      // TODO(phase3): Integrate with DuelStateManager — validate duel exists,
-      // player is a participant, status is ACTIVE, and choice window is open.
-      // SECURITY: choice is cosmetic for CoinFlip (VRF determines outcome).
-      // Never use client-sent choice to determine the winner.
+      // Cosmetic choice only — VRF determines outcome. See GitHub issue #104.
       logger.info('duel:choose', {
         address: ws.address,
         duelId: msg.payload.duelId,
@@ -182,7 +182,36 @@ async function handleQueueJoin(
   // For instant games, server assigns game type randomly if not specified
   const gameType = payload.gameType ?? pickRandomInstantGame();
 
-  const result = deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
+  let result = deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
+
+  // If rejected due to stale in-memory inDuel state, verify on-chain
+  if (!result.success && result.errorCode === 'ALREADY_IN_DUEL') {
+    try {
+      const onChainInDuel = await deps.publicClient.readContract({
+        address: deps.config.vaultAddress as `0x${string}`,
+        abi: vaultAbi,
+        functionName: 'inDuel',
+        args: [ws.address as `0x${string}`],
+      });
+      if (!onChainInDuel) {
+        // Stale in-memory state — clear it and retry
+        logger.info('duel:stale_state_detected', {
+          address: ws.address,
+          action: 'clearing_stale_duel',
+        });
+        deps.duelState.clearPlayerDuels(ws.address);
+        deps.matchmaking.clearDuel(ws.address);
+        result = deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
+      }
+    } catch (err) {
+      logger.error('duel:on_chain_check_failed', {
+        address: ws.address,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      // If RPC fails, fall through with the original rejection (safe default)
+    }
+  }
+
   if (!result.success) {
     sendError(ws, result.errorCode!);
     return;
@@ -258,9 +287,9 @@ function handleQueueLeave(ws: AuthenticatedWebSocket, deps: HandlerDeps): void {
   sendMessage(ws, { type: 'queue:left' });
 }
 
-/** Pick a random instant game type */
+/** Pick a random instant game type using crypto-safe randomness */
 function pickRandomInstantGame(): number {
-  const idx = Math.floor(Math.random() * INSTANT_GAME_TYPES.length);
+  const idx = crypto.randomInt(INSTANT_GAME_TYPES.length);
   return INSTANT_GAME_TYPES[idx]!;
 }
 

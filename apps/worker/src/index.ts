@@ -43,6 +43,7 @@ import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { HealthServer } from './health/server.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
+import { reconcileDuelState } from './duels/reconcile.js';
 
 async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
@@ -107,6 +108,7 @@ async function main(): Promise<void> {
     siweVerifier,
     matchmaking,
     duelCreator,
+    duelState,
     nonceManager,
     publicClient: clients.publicClient,
   });
@@ -123,6 +125,9 @@ async function main(): Promise<void> {
     (logs) => eventProcessor.processLogs(logs),
   );
   await eventListener.start();
+
+  // --- Step 6b: Reconcile in-memory duel state with on-chain ---
+  await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
   // --- Step 7: Set health state → ready ---
   healthServer.setState('ready');
