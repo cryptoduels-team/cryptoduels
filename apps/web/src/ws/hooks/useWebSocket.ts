@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAccount, useSignMessage } from 'wagmi';
+import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { SiweMessage } from 'siwe';
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { CHAIN_ID } from '@/contracts/addresses';
@@ -52,13 +52,21 @@ export function useWebSocket({
 }: UseWebSocketOptions) {
   const { address, isConnected } = useAccount();
   const { signMessageAsync } = useSignMessage();
+  // Wait for connector client to be ready — wagmi reports isConnected: true
+  // before the injected provider is fully initialized. Without this guard,
+  // signMessageAsync throws immediately and the wallet popup never appears.
+  const { data: connectorClient } = useConnectorClient();
 
   const [state, setState] = useState<WsConnectionState>('disconnected');
   const wsRef = useRef<WebSocket | null>(null);
   const attemptsRef = useRef(0);
+  const authFailuresRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueRef = useRef<Array<{ msg: ClientMessage; expiresAt: number }>>([]);
   const mountedRef = useRef(false);
+
+  /** Max consecutive auth failures before giving up (wallet likely broken) */
+  const MAX_AUTH_FAILURES = 3;
 
   // Stable send — queues if not connected, respects backpressure
   const send = useCallback(
@@ -90,7 +98,7 @@ export function useWebSocket({
   const connectRef = useRef<() => void>(() => {});
 
   const connect = useCallback(() => {
-    if (!isBrowser || !isConnected || !address || !mountedRef.current) return;
+    if (!isBrowser || !isConnected || !address || !connectorClient || !mountedRef.current) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
     setState(attemptsRef.current === 0 ? 'connecting' : 'reconnecting');
@@ -105,14 +113,16 @@ export function useWebSocket({
         return;
       }
 
-      const msg = parsed as { type: string; [key: string]: unknown };
+      // Type guard: server messages are always JSON objects with optional type field
+      if (typeof parsed !== 'object' || parsed === null) return;
+      const msg = parsed as Record<string, unknown>;
 
       // Server sends nonce as first message — format: { type: "nonce", nonce: "..." }
       // or the nonce field may be on the top-level object without a type field.
-      const nonceValue = (msg as Record<string, unknown>).nonce;
+      const nonceValue = msg.nonce;
       if (msg.type === 'nonce' || (typeof nonceValue === 'string' && !msg.type)) {
         setState('authenticating');
-        const nonce = nonceValue as string;
+        const nonce = String(nonceValue);
         try {
           const expirationTime = new Date(Date.now() + 5 * 60 * 1000); // 5 min
           const siwe = new SiweMessage({
@@ -133,16 +143,23 @@ export function useWebSocket({
               payload: { message: messageStr, signature },
             }),
           );
-        } catch {
+        } catch (err) {
+          console.error('[WS] SIWE auth failed', {
+            error: err instanceof Error ? err.message : String(err),
+            attempt: authFailuresRef.current + 1,
+          });
+          authFailuresRef.current += 1;
           ws.close(4001, 'auth_failed');
         }
         return;
       }
 
-      const serverMsg = parsed as ServerMessage;
+      // Discriminated union check — route by type field
+      const serverMsg = parsed as ServerMessage; // safe: validated by type checks below
 
       if (serverMsg.type === 'auth:success') {
         attemptsRef.current = 0;
+        authFailuresRef.current = 0;
         setState('connected');
         flushQueue(ws);
         onMessage?.(serverMsg);
@@ -150,7 +167,9 @@ export function useWebSocket({
       }
 
       if (serverMsg.type === 'auth:error') {
-        // Stop reconnecting on explicit auth rejection
+        // Server explicitly rejected auth — count as failure to prevent
+        // useless reconnect loop against a server that already said no
+        authFailuresRef.current = MAX_AUTH_FAILURES;
         ws.close(4001, 'auth_rejected');
         setState('disconnected');
         return;
@@ -162,11 +181,21 @@ export function useWebSocket({
     ws.onclose = (event: CloseEvent) => {
       if (!mountedRef.current) return;
 
-      // Do not reconnect on explicit auth failures or policy violations
-      const noRetryCodes = new Set([4001, 4002, 4003, 4008]);
+      // Do not reconnect on session-replaced, rate-limited, or policy violations
+      const noRetryCodes = new Set([4002, 4003, 4008]);
       if (noRetryCodes.has(event.code)) {
         setState('disconnected');
         return;
+      }
+
+      // Auth failures (4001): retry up to MAX_AUTH_FAILURES, then stop
+      if (event.code === 4001) {
+        if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
+          console.error('[WS] Auth failed — giving up', { failures: authFailuresRef.current });
+          setState('disconnected');
+          return;
+        }
+        // Fall through to reconnect with backoff
       }
 
       if (attemptsRef.current >= maxAttempts) {
@@ -181,7 +210,7 @@ export function useWebSocket({
     };
 
     ws.onerror = () => ws.close();
-  }, [url, isConnected, address, signMessageAsync, onMessage, flushQueue, maxAttempts]);
+  }, [url, isConnected, address, connectorClient, signMessageAsync, onMessage, flushQueue, maxAttempts]);
 
   // Keep ref in sync with latest connect callback
   connectRef.current = connect;
@@ -192,10 +221,10 @@ export function useWebSocket({
   useEffect(() => {
     mountedRef.current = true;
 
-    if (isConnected && address) {
+    if (isConnected && address && connectorClient) {
       attemptsRef.current = 0;
       connectRef.current();
-    } else {
+    } else if (!isConnected || !address) {
       // Wallet disconnected — close WS cleanly
       wsRef.current?.close(1000, 'wallet_disconnected');
       setState('disconnected');
@@ -206,7 +235,7 @@ export function useWebSocket({
       if (timerRef.current) clearTimeout(timerRef.current);
       wsRef.current?.close(1000, 'unmount');
     };
-  }, [isConnected, address]);
+  }, [isConnected, address, connectorClient]);
 
   const disconnect = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);

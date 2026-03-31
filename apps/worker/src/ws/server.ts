@@ -13,11 +13,10 @@ import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleAuthMessage, handleMessage, type HandlerDeps } from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
-import type { Config } from '../config.js';
 import type { NonceManager } from '../auth/nonce.js';
 
 const MAX_CONNECTIONS_PER_IP = 3;
-const AUTH_TIMEOUT_MS = 10_000; // 10 seconds
+const AUTH_TIMEOUT_MS = 45_000; // 45 seconds — wallet signing popup can be slow
 
 export interface WsServerDeps extends HandlerDeps {
   readonly nonceManager: NonceManager;
@@ -50,9 +49,9 @@ export class WsServer {
         logger.error('ws:upgrade_socket_error', { error: err.message });
       });
 
-      // Origin validation (CSWSH prevention)
+      // Origin validation (CSWSH prevention) — reject missing or unknown origins
       const origin = request.headers.origin;
-      if (origin && !this.deps.config.allowedOrigins.includes(origin)) {
+      if (!origin || !this.deps.config.allowedOrigins.includes(origin)) {
         logger.warn('ws:origin_rejected', { origin });
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();
@@ -108,7 +107,7 @@ export class WsServer {
         ws.isAlive = true;
       });
 
-      // Auth timeout: 10s to authenticate or get kicked
+      // Auth timeout: 45s to authenticate or get kicked (wallet signing popup can be slow)
       ws.authTimeout = setTimeout(() => {
         if (!ws.authenticated) {
           logger.warn('ws:auth_timeout', { connectedAt: ws.connectedAt });
