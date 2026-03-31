@@ -73,7 +73,7 @@ export function createClients(cfg: Config): Clients {
 
   // WebSocket client for real-time event subscription
   let wsPublicClient: PublicClient | null = null;
-  if (cfg.roninWsUrl) {
+  if (cfg.roninWsUrl && cfg.roninWsUrl.startsWith('wss://')) {
     // viem webSocket transport doesn't support custom headers directly.
     // For Ronin mainnet, the API key is passed via the URL or a custom WebSocket implementation.
     // On Saigon testnet, no auth is required.

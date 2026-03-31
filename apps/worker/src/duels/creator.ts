@@ -6,14 +6,26 @@
  */
 
 import type { PublicClient, WalletClient } from 'viem';
-import { parseEther } from 'viem';
+import { parseEther, parseAbi } from 'viem';
 import { vaultAbi } from '../operator/abi.js';
 import { NonceQueue } from '../operator/nonce-queue.js';
 import { logger } from '../logger.js';
 import type { Config } from '../config.js';
 
-/** VRF request fee — 0.01 RON (covers gas + VRF fee on Ronin) */
-const VRF_FEE = parseEther('0.01');
+/**
+ * VRF fee estimation — queries the VRF Coordinator on-chain.
+ *
+ * The fee depends on callbackGasLimit and current gas price.
+ * We add a 50% buffer to handle gas price spikes between estimation
+ * and transaction inclusion. Unused RON is refunded to the operator.
+ */
+const VRF_CALLBACK_GAS_LIMIT = 500_000n;
+const VRF_FEE_BUFFER_BPS = 15_000n; // 150% (1.5x) — generous buffer, refund handles the rest
+const VRF_FEE_FALLBACK = parseEther('0.5'); // Conservative fallback if estimation fails
+
+const vrfCoordinatorAbi = parseAbi([
+  'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
+]);
 
 export class DuelCreator {
   constructor(
@@ -32,6 +44,44 @@ export class DuelCreator {
    * @param tierId - Tier ID (1-6)
    * @returns Transaction hash
    */
+  /**
+   * Estimate VRF fee from the coordinator. Falls back to a conservative
+   * fixed amount if the on-chain estimation fails.
+   */
+  private async estimateVrfFee(): Promise<bigint> {
+    try {
+      const block = await this.publicClient.getBlock();
+      const baseFee = block.baseFeePerGas ?? 20_000_000_000n;
+      const gasPrice = baseFee * 2n + 20_000_000_000n;
+
+      const estimatedFee = await this.publicClient.readContract({
+        address: this.cfg.vrfAddress,
+        abi: vrfCoordinatorAbi,
+        functionName: 'estimateRequestRandomFee',
+        args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
+      });
+
+      // Add buffer: fee * 150% / 100%
+      const bufferedFee = (estimatedFee * VRF_FEE_BUFFER_BPS) / 10_000n;
+
+      logger.debug('vrf:fee_estimated', {
+        action: 'vrf_fee',
+        estimated: estimatedFee.toString(),
+        buffered: bufferedFee.toString(),
+        gasPrice: gasPrice.toString(),
+      });
+
+      return bufferedFee;
+    } catch (err) {
+      logger.warn('vrf:fee_estimation_failed', {
+        action: 'vrf_fee',
+        error: err instanceof Error ? err.message : String(err),
+        fallback: VRF_FEE_FALLBACK.toString(),
+      });
+      return VRF_FEE_FALLBACK;
+    }
+  }
+
   async createDuel(
     player1: string,
     player2: string,
@@ -40,12 +90,16 @@ export class DuelCreator {
   ): Promise<`0x${string}`> {
     const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
 
+    // Estimate VRF fee before creating duel
+    const vrfFee = await this.estimateVrfFee();
+
     logger.info('duel:creating', {
       action: 'duel_creation',
       player1,
       player2,
       gameType,
       tierId,
+      vrfFee: vrfFee.toString(),
     });
 
     const txHash = await this.nonceQueue.enqueue(duelKey, async (nonce) => {
@@ -60,7 +114,7 @@ export class DuelCreator {
           gameType,
           tierId,
         ],
-        value: VRF_FEE,
+        value: vrfFee,
         account: this.walletClient.account!,
         nonce,
       });
