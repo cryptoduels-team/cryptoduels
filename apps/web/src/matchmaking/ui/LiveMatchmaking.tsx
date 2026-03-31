@@ -14,16 +14,18 @@ import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import type { GameType } from '@cryptoduels/shared/src/types/duel';
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
-import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
-type Phase = 'searching' | 'found';
+type Phase = 'searching' | 'found' | 'error';
 
 /**
  * Live matchmaking — connects to the worker via WebSocket.
+ *
+ * Requires `<Suspense>` boundary in parent for `useSearchParams()`.
+ * Provided by `app/(matchmaking)/matchmaking/page.tsx`.
  *
  * Flow:
  *   1. Sends `queue:join` with tier (and gameType for skill games)
@@ -44,7 +46,8 @@ export function LiveMatchmaking() {
     && (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
+  // address is guaranteed non-null after the early return below (!address check)
+  const playerAddress = address ?? '0x0';
 
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -129,6 +132,18 @@ export function LiveMatchmaking() {
     }
   }, [ws.matchPhase, ws.activeDuelId, ws.matchedGameType, tierId, router, phase]);
 
+  // Handle ALREADY_IN_DUEL error — stop searching and show error state
+  useEffect(() => {
+    if (ws.lastError === 'ALREADY_IN_DUEL' && phase === 'searching') {
+      // Stop the elapsed timer
+      if (elapsedTimerRef.current) {
+        clearInterval(elapsedTimerRef.current);
+        elapsedTimerRef.current = null;
+      }
+      setPhase('error');
+    }
+  }, [ws.lastError, phase]);
+
   if (tierId === null) return null;
 
   // Block access without connected wallet
@@ -138,13 +153,15 @@ export function LiveMatchmaking() {
         <p className="font-body text-[15px] text-text-secondary">
           Conecta tu billetera para jugar
         </p>
-        <button
+        <motion.button
           type="button"
           onClick={() => router.push('/lobby')}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
           className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
         >
           Volver al lobby
-        </button>
+        </motion.button>
       </div>
     );
   }
@@ -157,6 +174,7 @@ export function LiveMatchmaking() {
   // Show opponent address — real or bot label
   const opponentAddress = ws.opponent ?? undefined;
   const isFound = phase === 'found';
+  const isError = phase === 'error';
 
   // Show connection warning when WS is not connected
   const isWsReady = ws.state === 'connected';
@@ -224,7 +242,7 @@ export function LiveMatchmaking() {
         <PlayerVsPlayer
           playerAddress={playerAddress}
           opponentAddress={opponentAddress}
-          phase={phase}
+          phase={phase === 'error' ? 'searching' : phase}
           isBot={ws.isOpponentBot}
         />
       </div>
@@ -232,7 +250,28 @@ export function LiveMatchmaking() {
       {/* State content */}
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
         <AnimatePresence mode="wait">
-          {isFound ? (
+          {isError ? (
+            <motion.div
+              key="error"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="flex flex-col items-center gap-4"
+            >
+              <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
+                Tienes un duelo pendiente. Vuelve al lobby para continuar.
+              </p>
+              <motion.button
+                type="button"
+                onClick={() => router.push('/lobby')}
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
+              >
+                Volver al lobby
+              </motion.button>
+            </motion.div>
+          ) : isFound ? (
             <motion.div key="found" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <FoundState countdown={countdown} gameName={assignedGameName} isBot={ws.isOpponentBot} />
             </motion.div>
