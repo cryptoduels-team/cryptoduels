@@ -9,11 +9,14 @@
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
 
+const MAX_NONCE_RETRIES = 3;
+
 interface QueuedTx {
   readonly id: string;
   readonly execute: (nonce: number) => Promise<`0x${string}`>;
   readonly resolve: (txHash: `0x${string}`) => void;
   readonly reject: (err: Error) => void;
+  retries: number;
 }
 
 export class NonceQueue {
@@ -51,7 +54,7 @@ export class NonceQueue {
     }
 
     return new Promise<`0x${string}`>((resolve, reject) => {
-      this.queue.push({ id, execute, resolve, reject });
+      this.queue.push({ id, execute, resolve, reject, retries: 0 });
       this.processNext();
     });
   }
@@ -72,16 +75,24 @@ export class NonceQueue {
       item.resolve(txHash);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
-      logger.error('nonce:failed', {
-        id: item.id,
-        nonce,
-        error: error.message,
-      });
-      // On nonce error, re-sync to recover
-      if (error.message.includes('nonce') || error.message.includes('replacement')) {
+
+      // Auto-retry on nonce mismatch (e.g., manual scripts consumed nonces)
+      const isNonceError = error.message.includes('nonce too low')
+        || error.message.includes('nonce has already been used');
+      if (isNonceError && item.retries < MAX_NONCE_RETRIES) {
+        item.retries++;
+        logger.warn('nonce:stale_retry', { id: item.id, staleNonce: nonce, attempt: item.retries });
         await this.sync().catch(() => {});
+        // Re-queue at front for immediate retry with corrected nonce
+        this.queue.unshift(item);
+      } else {
+        logger.error('nonce:failed', { id: item.id, nonce, error: error.message });
+        // Re-sync on other nonce-related errors too
+        if (error.message.includes('nonce') || error.message.includes('replacement')) {
+          await this.sync().catch(() => {});
+        }
+        item.reject(error);
       }
-      item.reject(error);
     } finally {
       this.inflight--;
       this.processing = false;
