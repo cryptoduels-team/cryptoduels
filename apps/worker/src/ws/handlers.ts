@@ -262,6 +262,20 @@ async function handleQueueJoin(
           player2: match.player2,
           error: err instanceof Error ? err.message : String(err),
         });
+
+        // On failure, clear inDuel status so both players can re-queue
+        deps.matchmaking.clearDuel(match.player1);
+        deps.matchmaking.clearDuel(match.player2);
+
+        // Notify players that the match failed
+        deps.sessions.notifyPlayers([match.player1, match.player2], {
+          type: 'duel:cancelled',
+          correlationId: crypto.randomUUID(),
+          payload: {
+            duelId: '0',
+            reason: 'Duel creation failed',
+          },
+        });
       });
   } else {
     // No immediate match — schedule bot join after delay

@@ -97,7 +97,7 @@ export function LiveMatchmaking() {
     elapsedTimerRef.current = setInterval(() => {
       setElapsedMs((ms) => ms + 1000);
     }, 1000);
-  }, [ws.state, tierId, isSkillGame, preselectedGameId, ws]);
+  }, [ws.state, tierId, isSkillGame, preselectedGameId, ws.send]);
 
   // React to matchPhase changes from WebSocket reducer
   useEffect(() => {
