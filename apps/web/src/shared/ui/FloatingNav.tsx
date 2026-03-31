@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { SignOut } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 import { spring } from '@/shared/lib/motion';
@@ -12,6 +13,7 @@ interface FloatingNavProps {
   balance?: string;
   address?: string;
   onConnectClick?: () => void;
+  onDisconnectClick?: () => void;
 }
 
 const NAV_LINKS = [
@@ -25,6 +27,7 @@ export function FloatingNav({
   balance,
   address,
   onConnectClick,
+  onDisconnectClick,
 }: FloatingNavProps) {
   const pathname = usePathname();
 
@@ -111,11 +114,34 @@ export function FloatingNav({
               {truncateAddress(address)}
             </span>
           </div>
+
+          {/* Disconnect button */}
+          {onDisconnectClick && (
+            <motion.button
+              type="button"
+              onClick={onDisconnectClick}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.92 }}
+              transition={spring.press}
+              className={cn(
+                'flex items-center justify-center rounded-full p-2',
+                'text-text-muted hover:text-foreground transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              )}
+              aria-label="Desconectar billetera"
+              title="Desconectar"
+            >
+              <SignOut size={16} weight="light" />
+            </motion.button>
+          )}
         </div>
       ) : (
-        <button
+        <motion.button
           type="button"
           onClick={onConnectClick}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          transition={spring.press}
           className={cn(
             'rounded-full h-9 px-5 py-1.5',
             'font-display text-[14px] font-semibold text-accent-foreground',
@@ -123,8 +149,8 @@ export function FloatingNav({
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}
         >
-          Conectar Billetera
-        </button>
+          Conectar billetera
+        </motion.button>
       )}
     </nav>
   );

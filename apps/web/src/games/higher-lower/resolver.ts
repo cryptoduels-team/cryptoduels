@@ -3,15 +3,15 @@ import type { GameResult } from '../types';
 /**
  * Extract individual scores from VRF seed.
  *
- * Bit ranges (256-bit seed):
- *   - p1Value: bits 0–127   → (seed % 100) + 1          → 1-100
- *   - p2Value: bits 128–255 → ((seed >> 128) % 100) + 1 → 1-100
- *   - tiebreaker: bit 16    → (seed >> 16) % 2           → 0 or 1 (within low half, no overlap with >> 128)
+ * Bit ranges — MUST match GameResolver.sol exactly:
+ *   - p1Value:    bits 0-7  → (seed % 100) + 1     → 1-100
+ *   - p2Value:    bits 8-15 → ((seed >> 8) % 100) + 1 → 1-100
+ *   - tiebreaker: bit 16   → (seed >> 16) % 2      → 0 or 1
  */
 export function extractValues(seed: bigint): { p1Value: number; p2Value: number } {
   return {
-    p1Value: Number((seed % 100n) + 1n),             // 1-100 (low 128 bits)
-    p2Value: Number(((seed >> 128n) % 100n) + 1n),   // 1-100 (high 128 bits)
+    p1Value: Number((seed % 100n) + 1n),
+    p2Value: Number(((seed >> 8n) % 100n) + 1n),
   };
 }
 

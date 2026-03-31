@@ -101,8 +101,8 @@ export function LiveMatchmaking() {
 
   // React to matchPhase changes from WebSocket reducer
   useEffect(() => {
-    if (ws.matchPhase === 'pending' || ws.matchPhase === 'matched') {
-      // Stop elapsed timer
+    if (ws.matchPhase === 'matched') {
+      // Stop elapsed timer only when opponent is confirmed
       if (elapsedTimerRef.current) {
         clearInterval(elapsedTimerRef.current);
         elapsedTimerRef.current = null;
