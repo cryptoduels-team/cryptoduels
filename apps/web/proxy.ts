@@ -34,7 +34,7 @@ export default function proxy(request: NextRequest) {
   // Dev: allow local WS/HTTP servers (Turbopack HMR, local worker).
   // Prod: only production WS endpoint + Ronin RPC + Sentry tunnel.
   const connectSrcExtra = isProd
-    ? [wsUrl, 'https://api.roninchain.com', 'https://saigon-testnet.roninchain.com', 'https://*.ingest.sentry.io'].join(' ')
+    ? [wsUrl, 'https://api.roninchain.com', 'https://saigon-testnet.roninchain.com', 'https://*.ingest.sentry.io', 'https://x.skymavis.com'].join(' ')
     : 'ws://localhost:* http://localhost:* wss://localhost:*';
 
   // HDR-1: Strict nonce-based CSP.
@@ -44,7 +44,7 @@ export default function proxy(request: NextRequest) {
     `worker-src 'self'`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' blob: data: https://app.roninchain.com`,
-    `font-src 'self'`,
+    `font-src 'self' https://fonts.gstatic.com`,
     `connect-src 'self' ${connectSrcExtra}`,
     `frame-ancestors 'none'`,
     `object-src 'none'`,
