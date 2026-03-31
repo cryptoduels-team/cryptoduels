@@ -137,7 +137,10 @@ export class DuelCreator {
     // On testnet, the VRF coordinator stores pending requests instead of
     // fulfilling synchronously (to avoid reentrancy with nonReentrant on createDuel).
     // We must call fulfillPending() in a separate tx to trigger the VRF callback.
+    // IMPORTANT: wait for createDuel confirmation first — fulfillPending needs the
+    // pending request to exist on-chain, which only happens after the block is mined.
     if (this.cfg.testnetVrfAddress) {
+      await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
       await this.fulfillPendingVrf(txHash);
     }
 
