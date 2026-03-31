@@ -193,7 +193,8 @@ async function main() {
   console.log(`Proxy (unchanged):    ${PROXY_ADDRESS}`);
   console.log(`\nNext steps:`);
   console.log(`  1. Update Railway env: VRF_ADDRESS=${vrfAddress}`);
-  console.log(`  2. Test createDuel — should get instant VRF fulfillment`);
+  console.log(`  2. Update Railway env: TESTNET_VRF_ADDRESS=${vrfAddress}`);
+  console.log(`  3. Redeploy worker — it will call fulfillPending() after each createDuel`);
 }
 
 main().catch((err) => {

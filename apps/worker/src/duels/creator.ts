@@ -134,7 +134,48 @@ export class DuelCreator {
       return hash;
     });
 
+    // On testnet, the VRF coordinator stores pending requests instead of
+    // fulfilling synchronously (to avoid reentrancy with nonReentrant on createDuel).
+    // We must call fulfillPending() in a separate tx to trigger the VRF callback.
+    if (this.cfg.testnetVrfAddress) {
+      await this.fulfillPendingVrf(txHash);
+    }
+
     return txHash;
+  }
+
+  /**
+   * Call fulfillPending() on the TestnetVRFCoordinator via the NonceQueue
+   * to avoid nonce collisions with concurrent createDuel calls.
+   */
+  private async fulfillPendingVrf(createDuelTxHash: `0x${string}`): Promise<void> {
+    const fulfillKey = `fulfillVrf:${createDuelTxHash}`;
+
+    try {
+      const fulfillHash = await this.nonceQueue.enqueue(fulfillKey, async (nonce) => {
+        const hash = await this.walletClient.writeContract({
+          address: this.cfg.testnetVrfAddress as `0x${string}`,
+          abi: parseAbi(['function fulfillPending() external']),
+          functionName: 'fulfillPending',
+          account: this.walletClient.account!,
+          chain: this.walletClient.chain,
+          nonce,
+        });
+        return hash;
+      });
+
+      logger.info('vrf:fulfill_pending_sent', {
+        action: 'vrf_fulfill',
+        txHash: fulfillHash,
+        createDuelTxHash,
+      });
+    } catch (err) {
+      logger.error('vrf:fulfill_pending_failed', {
+        action: 'vrf_fulfill',
+        error: err instanceof Error ? err.message : String(err),
+        createDuelTxHash,
+      });
+    }
   }
 
   /**

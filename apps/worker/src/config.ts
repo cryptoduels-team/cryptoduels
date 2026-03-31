@@ -68,6 +68,9 @@ export const config = Object.freeze({
   botAddress: optional('BOT_ADDRESS', '') as `0x${string}` | '',
   /** Delay in ms before bot joins the queue after a real player */
   botMatchDelayMs: Number(optional('BOT_MATCH_DELAY_MS', '5000')),
+
+  /** Testnet VRF coordinator address — worker calls fulfillPending() after createDuel */
+  testnetVrfAddress: optional('TESTNET_VRF_ADDRESS', '') as `0x${string}` | '',
 });
 
 export type Config = typeof config;
