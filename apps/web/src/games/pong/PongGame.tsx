@@ -13,10 +13,13 @@ import {
   checkPaddleCollision, checkScore, resetBall,
 } from '@/games/pong/PongPhysics';
 import type { PongState } from '@/games/pong/PongPhysics';
-import { getBotTargetY } from '@/games/pong/MockPongBot';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { cryptoRandomByte } from '@/shared/lib/random';
 import { mapPongResult } from '@/games/pong/resolver';
 import { getCanvasTokens, type CanvasTokens } from '@/games/shared/canvas-tokens';
+
+/** Lazily-loaded mock bot function — only imported when IS_MOCK_MODE is true. */
+type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
 
 /* ---------------------------------------------------------------------------
  * Pong — real-time Canvas game with mock bot opponent.
@@ -128,6 +131,7 @@ export function PongGame({
   const gameOverRef = useRef(false);
   const resultSentRef = useRef(false);
   const forfeitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const botFnRef = useRef<BotTargetFn | null>(null);
 
   // Stable refs for props used inside closures (endGame, game loop)
   const playerSideRef = useRef(playerSide);
@@ -158,6 +162,14 @@ export function PongGame({
       if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
     };
   });
+
+  // Lazily load mock bot in mock mode only — avoids assertMockMode() crash in production
+  useEffect(() => {
+    if (!IS_MOCK_MODE || botFnRef.current) return;
+    import('@/games/pong/MockPongBot').then((mod) => {
+      botFnRef.current = mod.getBotTargetY;
+    });
+  }, []);
 
   function endGame(winner: 'p1' | 'p2') {
     if (gameOverRef.current) return;
@@ -291,7 +303,9 @@ export function PongGame({
 
           // Update paddles
           s[playerPaddle] = clampPaddleY(mouseYRef.current);
-          s[botPaddle] = getBotTargetY(s.ball.y, s[botPaddle], dt);
+          s[botPaddle] = botFnRef.current
+            ? botFnRef.current(s.ball.y, s[botPaddle], dt)
+            : clampPaddleY(s.ball.y); // Fallback: track ball exactly until bot loads
 
           // Physics
           s.ball = updateBall(s.ball, dt);
