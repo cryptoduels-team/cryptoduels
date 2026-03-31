@@ -317,8 +317,8 @@ contract CryptoDuelsVault is
             msg.value,
             VRF_CALLBACK_GAS_LIMIT,
             gasPriceToFulfill,
-            msg.sender,
-            msg.sender // refund unused RON to operator
+            address(this), // consumer: vault receives the VRF callback
+            msg.sender     // refund unused RON to operator
         );
 
         // Store duel

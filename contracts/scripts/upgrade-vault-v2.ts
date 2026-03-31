@@ -35,7 +35,7 @@ const saigon: Chain = {
 
 // --- Constants ---
 const PROXY_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
-const VRF_COORDINATOR: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
+const VRF_COORDINATOR: Address = '0xa3d4f4360d55ba94938d1f2dbf19a6812cce61aa';
 
 // ERC-1967 implementation slot
 const IMPL_SLOT: Hex = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
