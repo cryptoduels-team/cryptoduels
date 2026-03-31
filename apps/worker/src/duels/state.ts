@@ -149,8 +149,18 @@ export class DuelStateManager {
         cleaned++;
       }
     }
-    if (cleaned > 0) {
-      logger.debug('duel:cleanup', { cleaned, remaining: this.duels.size });
+
+    // GC stale VRF tracking entries — remove any that reference duels no longer tracked
+    let vrfCleaned = 0;
+    for (const [reqId, duelId] of this.pendingVrf) {
+      if (!this.duels.has(duelId)) {
+        this.pendingVrf.delete(reqId);
+        vrfCleaned++;
+      }
+    }
+
+    if (cleaned > 0 || vrfCleaned > 0) {
+      logger.debug('duel:cleanup', { cleaned, vrfCleaned, remaining: this.duels.size, pendingVrf: this.pendingVrf.size });
     }
   }
 }

@@ -50,7 +50,7 @@ export function scheduleBotMatch(
   gameType: number,
   deps: BotDeps,
 ): void {
-  if (!deps.config.botEnabled || !deps.config.botAddress) return;
+  if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
 
   const key = `${tierId}:${gameType}`;
 

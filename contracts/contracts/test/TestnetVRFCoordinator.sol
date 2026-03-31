@@ -35,8 +35,16 @@ contract TestnetVRFCoordinator {
     PendingRequest[] public pendingRequests;
     uint256 private _nonce;
 
+    /// @notice The deployer address — only account allowed to call fulfillPending().
+    address public immutable owner;
+
     error CallbackFailed(bytes32 reqHash);
     error RefundFailed(address refundAddr);
+    error OnlyOwner();
+
+    constructor() {
+        owner = msg.sender;
+    }
 
     /// @notice Emitted when a new randomness request is queued.
     /// @param reqHash The request identifier.
@@ -77,7 +85,9 @@ contract TestnetVRFCoordinator {
     }
 
     /// @notice Fulfill all pending VRF requests. Called by worker after createDuel.
+    /// @dev Restricted to owner to prevent front-running or griefing on testnet.
     function fulfillPending() external {
+        if (msg.sender != owner) revert OnlyOwner();
         // CEI: copy to memory and delete storage before external calls
         PendingRequest[] memory reqs = pendingRequests;
         delete pendingRequests;
