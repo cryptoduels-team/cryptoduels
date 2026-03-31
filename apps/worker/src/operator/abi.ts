@@ -84,6 +84,7 @@ export const vaultAbi = [
       { indexed: false, name: 'seed', type: 'uint256' },
       { indexed: false, name: 'gameType', type: 'uint8' },
       { indexed: false, name: 'prize', type: 'uint256' },
+      { indexed: false, name: 'fee', type: 'uint256' },
     ],
     name: 'DuelResolved',
     type: 'event',
