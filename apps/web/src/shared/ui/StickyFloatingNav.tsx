@@ -5,7 +5,7 @@ import { FloatingNav } from '@/shared/ui/FloatingNav';
 import { useRoutePrefetch } from '@/shared/hooks/useRoutePrefetch';
 
 export function StickyFloatingNav() {
-  const { isConnected, address, balance, openConnectModal } = useWallet();
+  const { isConnected, address, balance, openConnectModal, disconnect } = useWallet();
   useRoutePrefetch();
 
   return (
@@ -17,6 +17,7 @@ export function StickyFloatingNav() {
         balance={isConnected ? balance : undefined}
         address={isConnected ? (address ?? undefined) : undefined}
         onConnectClick={openConnectModal}
+        onDisconnectClick={isConnected ? disconnect : undefined}
       />
     </div>
   );
