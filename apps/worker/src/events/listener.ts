@@ -12,6 +12,7 @@ import { logger } from '../logger.js';
 import type { Config } from '../config.js';
 
 const POLL_INTERVAL_MS = 3_000; // 3 seconds
+const RONIN_MAX_BLOCK_RANGE = 200n; // Ronin RPC limit for eth_getLogs
 
 export class EventListener {
   private unwatch: (() => void) | null = null;
@@ -80,14 +81,24 @@ export class EventListener {
         const latestBlock = await this.httpClient.getBlockNumber();
         if (latestBlock <= this.lastProcessedBlock) return;
 
-        const logs = await this.httpClient.getContractEvents({
-          address: this.cfg.vaultAddress,
-          abi: vaultAbi,
-          fromBlock: this.lastProcessedBlock + 1n,
-          toBlock: latestBlock,
-        });
+        // Chunk into RONIN_MAX_BLOCK_RANGE segments (Ronin RPC limit)
+        let fromBlock = this.lastProcessedBlock + 1n;
+        while (fromBlock <= latestBlock) {
+          const toBlock = fromBlock + RONIN_MAX_BLOCK_RANGE - 1n < latestBlock
+            ? fromBlock + RONIN_MAX_BLOCK_RANGE - 1n
+            : latestBlock;
 
-        this.processLogs(logs as unknown as Log[]);
+          const logs = await this.httpClient.getContractEvents({
+            address: this.cfg.vaultAddress,
+            abi: vaultAbi,
+            fromBlock,
+            toBlock,
+          });
+
+          this.processLogs(logs as unknown as Log[]);
+          this.lastProcessedBlock = toBlock;
+          fromBlock = toBlock + 1n;
+        }
 
         // Try to reconnect WS periodically
         if (this.wsClient) {
@@ -147,12 +158,10 @@ export class EventListener {
       toBlock: latestBlock.toString(),
     });
 
-    // Ronin has 200-block chunk limit for getLogs
-    const CHUNK_SIZE = 200n;
     let from = this.lastProcessedBlock + 1n;
 
     while (from <= latestBlock) {
-      const to = from + CHUNK_SIZE - 1n > latestBlock ? latestBlock : from + CHUNK_SIZE - 1n;
+      const to = from + RONIN_MAX_BLOCK_RANGE - 1n > latestBlock ? latestBlock : from + RONIN_MAX_BLOCK_RANGE - 1n;
 
       const logs = await this.httpClient.getContractEvents({
         address: this.cfg.vaultAddress,
