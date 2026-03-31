@@ -57,9 +57,14 @@ export type Abi_MockVRFCoordinator = [
         "internalType": "address",
         "name": "",
         "type": "address"
+      },
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
       }
     ],
-    "name": "requestRandomness",
+    "name": "requestRandomSeed",
     "outputs": [
       {
         "internalType": "bytes32",

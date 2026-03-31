@@ -131,6 +131,24 @@ export function LiveMatchmaking() {
 
   if (tierId === null) return null;
 
+  // Block access without connected wallet
+  if (!address) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
+        <p className="font-body text-[15px] text-text-secondary">
+          Conecta tu billetera para jugar
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push('/lobby')}
+          className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
+        >
+          Volver al lobby
+        </button>
+      </div>
+    );
+  }
+
   function handleCancel() {
     ws.send({ type: 'queue:leave' });
     router.push('/lobby');

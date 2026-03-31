@@ -13,13 +13,14 @@ contract MockVRFCoordinator {
     event RandomnessRequested(bytes32 reqHash, address consumer);
 
     /**
-     * @notice Simulates VRF randomness request. Generates a deterministic reqHash.
+     * @notice Simulates VRF randomness request (post OP-Stack migration signature).
      * @dev Accepts RON payment via msg.value (mimics real coordinator).
      */
-    function requestRandomness(
+    function requestRandomSeed(
         uint256, /* callbackGasLimit */
         uint256, /* gasPriceToFulfill */
-        address /* sender */
+        address, /* sender */
+        address  /* refundAddr */
     ) external payable returns (bytes32 reqHash) {
         unchecked {
             reqHash = keccak256(abi.encodePacked(msg.sender, ++_nonce));

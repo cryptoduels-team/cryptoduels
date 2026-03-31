@@ -34,25 +34,30 @@ abstract contract VRFConsumer {
 
     /**
      * @notice Request randomness from the VRF Coordinator.
+     * @dev Post OP-Stack migration, the coordinator exposes `requestRandomSeed`
+     *      with an extra `_refundAddress` parameter for unused RON refunds.
      * @param fee RON to send as payment (msg.value from createDuel).
      * @param callbackGasLimit Gas budget for the callback.
      * @param gasPriceToFulfill Gas price the oracle should use.
      * @param sender Address context for the request.
+     * @param refundAddr Address to refund unused RON (typically the operator).
      * @return reqHash The request identifier.
      */
     function _requestRandomness(
         uint256 fee,
         uint256 callbackGasLimit,
         uint256 gasPriceToFulfill,
-        address sender
+        address sender,
+        address refundAddr
     ) internal returns (bytes32 reqHash) {
         // solhint-disable-next-line avoid-low-level-calls
         (bool success, bytes memory result) = _vrfCoordinator.call{value: fee}(
             abi.encodeWithSignature(
-                "requestRandomness(uint256,uint256,address)",
+                "requestRandomSeed(uint256,uint256,address,address)",
                 callbackGasLimit,
                 gasPriceToFulfill,
-                sender
+                sender,
+                refundAddr
             )
         );
         if (!success) revert VRFRequestFailed();

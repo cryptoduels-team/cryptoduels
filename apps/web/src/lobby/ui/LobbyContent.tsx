@@ -10,6 +10,7 @@ import { GameCard } from '@/lobby/ui/GameCard';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import type { MockTier, MockStats } from '@/lobby/data/lobby-types';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { useWallet } from '@/wallet/context/WalletContext';
 
 function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
   if (param === null) return null;
@@ -70,6 +71,7 @@ const MODE_COPY: Record<GameMode, { eyebrow: string; title: string; description:
 function LobbyContentInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { isConnected, openConnectModal } = useWallet();
 
   const [selectedTierId, setSelectedTierId] = useState<number | null>(() =>
     resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
@@ -83,6 +85,10 @@ function LobbyContentInner() {
   }, []);
 
   function handleSearch() {
+    if (!isConnected) {
+      openConnectModal();
+      return;
+    }
     if (selectedTierId === null) return;
     if (selectedMode === 'chess') {
       router.push(`/matchmaking?game=3&tier=${selectedTierId}`);
@@ -177,7 +183,11 @@ function LobbyContentInner() {
           )}
 
           {/* CTA */}
-          <SearchButton disabled={!canSearch} onClick={handleSearch} />
+          <SearchButton
+            disabled={!canSearch && isConnected}
+            onClick={handleSearch}
+            label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
+          />
         </div>
       </div>
     </div>
