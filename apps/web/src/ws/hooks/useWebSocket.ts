@@ -114,14 +114,16 @@ export function useWebSocket({
         setState('authenticating');
         const nonce = nonceValue as string;
         try {
+          const expirationTime = new Date(Date.now() + 5 * 60 * 1000); // 5 min
           const siwe = new SiweMessage({
             domain: window.location.host,
             address,
             chainId: CHAIN_ID,
-            uri: url,
+            uri: window.location.origin,
             version: '1',
             statement: 'Sign in to CryptoDuels',
             nonce,
+            expirationTime: expirationTime.toISOString(),
           });
           const messageStr = siwe.prepareMessage();
           const signature = await signMessageAsync({ message: messageStr });

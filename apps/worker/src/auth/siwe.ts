@@ -45,29 +45,45 @@ export class SiweVerifier {
     let sigValid = false;
     let domainValid = false;
     let chainValid = false;
+    let uriValid = false;
+    let hasExpiration = false;
     let address: `0x${string}` | undefined;
 
     try {
       const message = new SiweMessage(messageStr);
 
-      // Always run all checks — no short-circuiting
-      nonceValid = safeCompare(message.nonce, expectedNonce) && this.nonceManager.consume(expectedNonce);
+      // Always run all checks — no short-circuiting.
+      // Consume nonce unconditionally to prevent replay attempts on the same nonce.
+      const nonceMatches = safeCompare(message.nonce, expectedNonce);
+      const nonceConsumed = this.nonceManager.consume(expectedNonce);
+      nonceValid = nonceMatches && nonceConsumed;
+
+      // Check message domain against the allowlist of valid SIWE domains.
+      // The signature was made with the client's window.location.host, so we
+      // must pass that same domain to verify() for the signature to validate.
+      domainValid = this.cfg.siweDomains.includes(message.domain);
+
+      // Validate URI against allowed origins to prevent cross-site SIWE replay
+      uriValid = this.cfg.allowedOrigins.includes(message.uri);
+
+      // Enforce expirationTime — reject tokens that never expire
+      hasExpiration = !!message.expirationTime;
 
       const verifyResult = await message.verify({
         signature,
         nonce: expectedNonce,
-        domain: this.cfg.siweDomain,
+        // Pass the message's own domain — the wallet signed with this domain
+        domain: message.domain,
       });
       sigValid = verifyResult.success;
 
-      domainValid = message.domain === this.cfg.siweDomain;
       chainValid = message.chainId === this.cfg.chainId;
       address = verifyResult.data.address as `0x${string}`;
     } catch {
       // Parse or verification error — all flags remain false
     }
 
-    if (nonceValid && sigValid && domainValid && chainValid && address) {
+    if (nonceValid && sigValid && domainValid && chainValid && uriValid && hasExpiration && address) {
       logger.info('auth:success', { address });
       return { success: true, address };
     }

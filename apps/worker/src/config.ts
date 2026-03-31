@@ -43,14 +43,18 @@ export const config = Object.freeze({
   usdcAddress: required('USDC_ADDRESS') as `0x${string}`,
   vrfAddress: required('VRF_ADDRESS') as `0x${string}`,
 
-  siweDomain: optional('SIWE_DOMAIN', 'cryptoduels.gg'),
+  /** Comma-separated list of domains allowed for SIWE authentication */
+  siweDomains: Object.freeze(optional(
+    'SIWE_DOMAINS',
+    optional('SIWE_DOMAIN', 'cryptoduels.gg'),
+  ).split(',').map((d) => d.trim()).filter(Boolean)),
   nodeEnv: optional('NODE_ENV', 'development'),
 
   /** Allowed origins for WebSocket upgrade */
-  allowedOrigins: optional(
+  allowedOrigins: Object.freeze(optional(
     'ALLOWED_ORIGINS',
     'https://cryptoduels.gg,https://www.cryptoduels.gg,http://localhost:3000',
-  ).split(','),
+  ).split(',').map((o) => o.trim()).filter(Boolean)),
 
   /** Graceful shutdown drain time in seconds */
   drainingSeconds: Number(optional('DRAINING_SECONDS', '30')),
