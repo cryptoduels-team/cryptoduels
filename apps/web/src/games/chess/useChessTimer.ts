@@ -91,7 +91,6 @@ export function useChessTimer({
     }, CLOCK_TICK_MS);
 
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeColor, gameOver]);
 
   return { whiteTimeMs, blackTimeMs };

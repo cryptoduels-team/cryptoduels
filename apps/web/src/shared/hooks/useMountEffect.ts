@@ -5,6 +5,6 @@ import { useEffect } from 'react';
  * Prefer derived state or event handlers for all other cases.
  */
 export function useMountEffect(effect: () => void | (() => void)) {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional mount-only effect
   useEffect(effect, []);
 }
