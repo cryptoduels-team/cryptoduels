@@ -15,14 +15,14 @@
     "@openzeppelin/contracts-upgradeable": "^5.1.0",
     "@rocketh/deploy": "^0.19.1",
     "@rocketh/node": "^0.19.3",
-    "@rocketh/proxy": "^0.19.5",
+    "@rocketh/proxy": "^0.19.6",
     "@rocketh/signer": "^0.19.0",
     "@rocketh/viem": "^0.19.0",
     "dotenv": "^17.0.0",
-    "hardhat": "^3.0.0",
+    "hardhat": "^3.3.0",
     "hardhat-deploy": "^2.0.3",
     "rocketh": "^0.19.3",
     "typescript": "~6.0.0",
-    "viem": "2.47.5"
+    "viem": "2.47.6"
   }
 }
