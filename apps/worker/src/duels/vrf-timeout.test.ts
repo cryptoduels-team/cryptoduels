@@ -155,9 +155,20 @@ describe('VrfTimeoutMonitor', () => {
       expect(matchmaking.clearDuel).toHaveBeenCalledWith('0xaaa');
       expect(matchmaking.clearDuel).toHaveBeenCalledWith('0xbbb');
 
-      // WS notification sent
-      expect(sessions.notifyPlayers).toHaveBeenCalledWith(
-        ['0xaaa', '0xbbb'],
+      // WS notification sent individually to each player
+      expect(sessions.notifyPlayer).toHaveBeenCalledWith(
+        '0xaaa',
+        expect.objectContaining({
+          type: 'duel:vrf_timeout',
+          payload: expect.objectContaining({
+            duelId: '1',
+            reason: 'vrf_timeout',
+            action: 'cancel_required',
+          }),
+        }),
+      );
+      expect(sessions.notifyPlayer).toHaveBeenCalledWith(
+        '0xbbb',
         expect.objectContaining({
           type: 'duel:vrf_timeout',
           payload: expect.objectContaining({
@@ -197,7 +208,7 @@ describe('VrfTimeoutMonitor', () => {
       expect(matchmaking.clearDuel).toHaveBeenCalledTimes(2);
 
       // NO WS notification for self-healing (only for ACTIVE timeouts)
-      expect(sessions.notifyPlayers).not.toHaveBeenCalled();
+      expect(sessions.notifyPlayer).not.toHaveBeenCalled();
 
       // Domain event still emitted
       expect(busEmitSpy).toHaveBeenCalledWith(
@@ -215,7 +226,7 @@ describe('VrfTimeoutMonitor', () => {
       const duel = duelState.getDuel('1');
       expect(duel?.status).toBe(WorkerDuelStatus.CANCELLED);
       expect(matchmaking.clearDuel).toHaveBeenCalledTimes(2);
-      expect(sessions.notifyPlayers).not.toHaveBeenCalled();
+      expect(sessions.notifyPlayer).not.toHaveBeenCalled();
     });
 
     it('clears pending VRF tracking for timed-out duels (on-chain ACTIVE)', async () => {
@@ -259,8 +270,9 @@ describe('VrfTimeoutMonitor', () => {
       const monitor = createMonitor();
       await monitor.check();
 
-      expect(sessions.notifyPlayers).toHaveBeenCalledTimes(1);
-      const call = (sessions.notifyPlayers as ReturnType<typeof vi.fn>).mock.calls[0]!;
+      // notifyPlayer called once per player (2 calls total)
+      expect(sessions.notifyPlayer).toHaveBeenCalledTimes(2);
+      const call = (sessions.notifyPlayer as ReturnType<typeof vi.fn>).mock.calls[0]!;
       const message = call[1] as { type: string; correlationId: string };
       expect(message.type).toBe('duel:vrf_timeout');
       expect(message.correlationId).toBeDefined();
@@ -409,8 +421,8 @@ describe('VrfTimeoutMonitor', () => {
       // 7. Verify VRF tracking cleared
       expect(duelState.getDuelByVrfRequest('0xvrfReq')).toBeUndefined();
 
-      // 8. Verify WS notification
-      expect(sessions.notifyPlayers).toHaveBeenCalledTimes(1);
+      // 8. Verify WS notification (2 individual calls: player1 + player2)
+      expect(sessions.notifyPlayer).toHaveBeenCalledTimes(2);
 
       // 9. Verify bus event
       expect(busEvents).toHaveLength(1);
@@ -433,7 +445,7 @@ describe('VrfTimeoutMonitor', () => {
       expect(duelState.getDuel('1')?.status).toBe(WorkerDuelStatus.RESOLVED);
 
       // No player notification (self-healing is silent)
-      expect(sessions.notifyPlayers).not.toHaveBeenCalled();
+      expect(sessions.notifyPlayer).not.toHaveBeenCalled();
 
       // Matchmaking still cleared
       expect(matchmaking.clearDuel).toHaveBeenCalledTimes(2);

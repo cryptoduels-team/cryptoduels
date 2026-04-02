@@ -31,6 +31,8 @@ interface VrfTimeoutMonitorDeps {
 
 export class VrfTimeoutMonitor {
   private timer: ReturnType<typeof setInterval> | null = null;
+  private checking = false;
+  private abortController: AbortController | null = null;
   private readonly deps: VrfTimeoutMonitorDeps;
 
   constructor(deps: VrfTimeoutMonitorDeps) {
@@ -40,6 +42,7 @@ export class VrfTimeoutMonitor {
   /** Start the periodic check. Call after event listener is ready. */
   start(): void {
     if (this.timer) return; // idempotent
+    this.abortController = new AbortController();
     this.timer = setInterval(
       () => void this.check(),
       this.deps.config.vrfCheckIntervalMs,
@@ -53,6 +56,8 @@ export class VrfTimeoutMonitor {
 
   /** Stop the periodic check. Call during graceful shutdown. */
   stop(): void {
+    this.abortController?.abort();
+    this.abortController = null;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
@@ -62,6 +67,16 @@ export class VrfTimeoutMonitor {
 
   /** Single check cycle — public for testing. */
   async check(): Promise<void> {
+    if (this.checking) return;
+    this.checking = true;
+    try {
+      await this.checkInternal();
+    } finally {
+      this.checking = false;
+    }
+  }
+
+  private async checkInternal(): Promise<void> {
     const activeDuels = this.deps.duelState.getActiveDuels();
     if (activeDuels.length === 0) return;
 
@@ -80,6 +95,8 @@ export class VrfTimeoutMonitor {
     let errors = 0;
 
     for (const duel of staleDuels) {
+      if (this.abortController?.signal.aborted) break;
+
       const duelId = duel.duelId.toString();
       const ageMs = now - duel.createdAt;
 
@@ -178,22 +195,28 @@ export class VrfTimeoutMonitor {
             this.deps.duelState.clearVrfRequest(reqId);
           }
 
-          // Notify players
+          // Notify players individually to track delivery
           const correlationId = crypto.randomUUID();
-          this.deps.sessions.notifyPlayers(
-            [duel.player1, duel.player2],
-            {
-              type: 'duel:vrf_timeout',
-              correlationId,
-              payload: {
-                duelId,
-                reason: 'vrf_timeout',
-                action: 'cancel_required',
-                message:
-                  'VRF did not respond. Please cancel the duel to recover your funds.',
-              },
+          const message = {
+            type: 'duel:vrf_timeout' as const,
+            correlationId,
+            payload: {
+              duelId,
+              reason: 'vrf_timeout',
+              action: 'cancel_required',
+              message:
+                'VRF did not respond. Please cancel the duel to recover your funds.',
             },
-          );
+          };
+          const p1Delivered = this.deps.sessions.notifyPlayer(duel.player1, message);
+          const p2Delivered = this.deps.sessions.notifyPlayer(duel.player2, message);
+          if (!p1Delivered || !p2Delivered) {
+            logger.warn('vrf_timeout:notification_undelivered', {
+              duelId,
+              player1Delivered: p1Delivered,
+              player2Delivered: p2Delivered,
+            });
+          }
 
           // Emit domain event
           this.deps.bus.emit('VrfTimeout', {
@@ -235,7 +258,16 @@ export class VrfTimeoutMonitor {
     player1: `0x${string}`,
     player2: `0x${string}`,
   ): Promise<void> {
-    await this.deps.matchmaking.clearDuel(player1);
-    await this.deps.matchmaking.clearDuel(player2);
+    const results = await Promise.allSettled([
+      this.deps.matchmaking.clearDuel(player1),
+      this.deps.matchmaking.clearDuel(player2),
+    ]);
+    for (const r of results) {
+      if (r.status === 'rejected') {
+        logger.error('vrf_timeout:clear_duel_failed', {
+          error: r.reason instanceof Error ? r.reason.message : String(r.reason),
+        });
+      }
+    }
   }
 }
