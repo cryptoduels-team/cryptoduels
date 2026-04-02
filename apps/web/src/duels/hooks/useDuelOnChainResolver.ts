@@ -4,7 +4,7 @@
  * On-chain duel resolution hook — verifies WS results and polls as fallback.
  *
  * Two paths converge here:
- *   1. WS verification: duel:resolved arrives via WS → read on-chain to verify
+ *   1. WS verification: duel:resolved arrives via WS -> read on-chain to verify
  *   2. Polling fallback: if WS misses the message, poll after 10s delay
  *
  * @security All result data (seed, winner, prize) comes from the on-chain
@@ -102,18 +102,25 @@ export function useDuelOnChainResolver({
     onResolvedRef.current = onResolved;
   }, [onResolved]);
 
-  /**
-   * Resolve a duel using on-chain event data. Called by both the WS listener
-   * and the polling fallback.
-   *
-   * @security All result data (seed, winner, prize) comes from the on-chain
-   * DuelResolved event — never from WS alone.
-   */
-  async function fetchAndResolveDuel(
+  // FIX 3 & 5: Store publicClient in a ref so effects don't re-run when it
+  // transitions from undefined -> defined (SSR/hydration). Effects read
+  // publicClientRef.current at call time instead.
+  const publicClientRef = useRef(publicClient);
+  publicClientRef.current = publicClient;
+
+  // FIX 1: Store fetchAndResolveDuel in a ref so it's stable across renders.
+  // A plain function at hook scope is recreated every render and is NOT safe
+  // to reference from useEffect without being in deps. With React Compiler
+  // active, this would be a Rules of React violation.
+  const fetchAndResolveDuelRef = useRef<
+    (client: PublicClient, duelIdBn: bigint, fromBlock: bigint) => Promise<boolean>
+  >(null!);
+
+  fetchAndResolveDuelRef.current = async (
     client: PublicClient,
     duelIdBn: bigint,
     fromBlock: bigint,
-  ): Promise<boolean> {
+  ): Promise<boolean> => {
     if (resolvedRef.current) return false;
 
     const logs = await client.getContractEvents({
@@ -131,8 +138,28 @@ export function useDuelOnChainResolver({
       callbackDataRef.current;
 
     const event = logs[0];
-    const seed = event.args.seed!;
-    const winner: `0x${string}` = event.args.winner!;
+
+    // FIX 4: Guard against undefined args — if viem decode fails partially,
+    // the non-null assertions would throw a TypeError silently caught by
+    // try-catch, causing fetchAndResolveDuel to return false and the UI to
+    // stay stuck in 'resolving' forever.
+    // viem getContractEvents returns args with optional fields for indexed params
+    const winner = event.args?.winner as `0x${string}` | undefined;
+    const seed = event.args?.seed;
+    if (!winner || seed === undefined || seed === null) {
+      console.error(
+        JSON.stringify({
+          action: 'fetch_resolve_duel',
+          error: 'missing_winner_or_seed_in_DuelResolved_event',
+          duelId: duelIdBn.toString(),
+          hasWinner: !!winner,
+          hasSeed: seed !== undefined && seed !== null,
+          timestamp: Date.now(),
+        }),
+      );
+      return false;
+    }
+
     const isWin = winner.toLowerCase() === playerAddr.toLowerCase();
 
     resolvedRef.current = true;
@@ -169,31 +196,37 @@ export function useDuelOnChainResolver({
 
     onResolvedRef.current({ result: duelResult, gameResult: resolved });
     return true;
-  }
+  };
 
   // --- WS verification effect ---
   // Listen for duel:resolved from WebSocket, then verify on-chain.
-  // FIX 2: cancelled flag prevents state updates after unmount.
+  // FIX 5: publicClient removed from deps — read from publicClientRef.current.
+  // FIX 2: cancelled flag checked AFTER fetchAndResolveDuel returns.
   useEffect(() => {
     if (resolvedRef.current) return;
     if (wsMatchPhase !== 'resolved' || !wsDuelResult) return;
     if (duelId && wsDuelResult.duelId !== duelId) return;
-    if (!publicClient || !VAULT_ADDRESS) return;
 
     const duelIdBn = BigInt(wsDuelResult.duelId);
     let cancelled = false;
 
     (async () => {
       try {
-        const duel = await publicClient.readContract({
+        const client = publicClientRef.current;
+        if (!client || !VAULT_ADDRESS) return;
+
+        const duel = await client.readContract({
           address: VAULT_ADDRESS,
           abi: vaultAbi,
           functionName: 'duels',
           args: [duelIdBn],
         });
         if (cancelled) return;
+
+        // viem readContract returns untyped tuple for struct getters
         const createdBlock = duel[6] as bigint;
-        await fetchAndResolveDuel(publicClient, duelIdBn, createdBlock);
+        await fetchAndResolveDuelRef.current(client, duelIdBn, createdBlock);
+        if (cancelled) return; // FIX 2: check again after async work
       } catch (err) {
         if (cancelled) return;
         console.error(JSON.stringify({
@@ -208,14 +241,17 @@ export function useDuelOnChainResolver({
     return () => {
       cancelled = true;
     };
-  }, [wsMatchPhase, wsDuelResult, duelId, publicClient]);
+  }, [wsMatchPhase, wsDuelResult, duelId]); // FIX 5: no publicClient in deps
 
   // --- Polling fallback effect ---
   // If WS doesn't deliver duel:resolved within 10s, poll the contract directly.
   // Handles WS reconnects, missed messages during page navigation
   // (matchmaking -> duel), and fast VRF resolution on testnet.
+  // FIX 3: publicClient removed from deps — read from publicClientRef.current
+  // inside the interval callback. This prevents the 10s timer from resetting
+  // when publicClient transitions from undefined -> defined during hydration.
   useEffect(() => {
-    if (phase !== 'resolving' || resolvedRef.current || !duelId || !publicClient || !VAULT_ADDRESS) return;
+    if (phase !== 'resolving' || resolvedRef.current || !duelId || !VAULT_ADDRESS) return;
 
     const INITIAL_DELAY_MS = 10_000;
     const POLL_INTERVAL_MS = 3_000;
@@ -230,8 +266,12 @@ export function useDuelOnChainResolver({
           return;
         }
 
+        // FIX 3: Read client from ref at call time — may not be ready yet
+        const client = publicClientRef.current;
+        if (!client) return; // not ready yet, skip this tick
+
         try {
-          const duel = await publicClient.readContract({
+          const duel = await client.readContract({
             address: VAULT_ADDRESS,
             abi: vaultAbi,
             functionName: 'duels',
@@ -244,8 +284,9 @@ export function useDuelOnChainResolver({
 
           clearInterval(pollId);
 
+          // viem readContract returns untyped tuple for struct getters
           const createdBlock = duel[6] as bigint;
-          await fetchAndResolveDuel(publicClient, duelIdBn, createdBlock);
+          await fetchAndResolveDuelRef.current(client, duelIdBn, createdBlock);
         } catch (err) {
           console.error(JSON.stringify({
             action: 'poll_duel_fallback',
@@ -261,5 +302,5 @@ export function useDuelOnChainResolver({
       clearTimeout(timerId);
       if (pollId) clearInterval(pollId);
     };
-  }, [phase, duelId, publicClient]);
+  }, [phase, duelId]); // FIX 3: no publicClient in deps
 }
