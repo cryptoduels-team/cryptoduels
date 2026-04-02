@@ -11,11 +11,12 @@
  */
 
 import type { PublicClient } from 'viem';
+import { zeroAddress } from 'viem';
 import crypto from 'node:crypto';
 import { logger } from '../logger.js';
 import { DuelStateManager } from './state.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
-import type { TypedEventBus } from '../infra/event-bus.js';
+import type { TypedEventBus, DomainEvents } from '../infra/event-bus.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { Config } from '../config.js';
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
@@ -101,7 +102,6 @@ export class VrfTimeoutMonitor {
       const ageMs = now - duel.createdAt;
 
       try {
-        // Read on-chain status
         const onChainDuel = await this.deps.publicClient.readContract({
           address: this.deps.config.vaultAddress as `0x${string}`,
           abi: vaultAbi,
@@ -112,65 +112,29 @@ export class VrfTimeoutMonitor {
         const onChainStatus = Number((onChainDuel as readonly unknown[])[4]);
 
         if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-          // Self-healing: event was missed
+          // Self-healing: DuelResolved event was missed
           const onChainSeed = BigInt((onChainDuel as readonly unknown[])[6] as bigint);
           logger.warn('vrf_timeout:self_heal_resolved', {
             duelId,
             seed: onChainSeed.toString(),
             note: 'Winner not available from on-chain tuple read — using placeholder. Reconciliation at next startup will correct.',
           });
-          this.deps.duelState.resolveDuel(
-            duelId,
-            '0x0000000000000000000000000000000000000000' as `0x${string}`,
-            onChainSeed,
-          );
-
-          try {
-            await this.clearMatchmaking(duel.player1, duel.player2);
-          } catch (mmErr) {
-            logger.error('vrf_timeout:clear_matchmaking_failed', { duelId, error: mmErr instanceof Error ? mmErr.message : String(mmErr) });
-          }
-
-          this.deps.bus.emit('VrfTimeout', {
-            duelId,
-            player1: duel.player1,
-            player2: duel.player2,
-            createdAt: duel.createdAt,
-            ageMs,
-            onChainStatus: 'RESOLVED',
-          });
-
+          this.deps.duelState.resolveDuel(duelId, zeroAddress, onChainSeed);
+          await this.finalizeStaleDuel(duel, duelId, ageMs, 'RESOLVED');
           staleFound++;
         } else if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
-          // Self-healing: event was missed
+          // Self-healing: DuelCancelled event was missed
           logger.info('vrf_timeout:already_cancelled', { duelId });
           this.deps.duelState.cancelDuel(duelId);
-
-          try {
-            await this.clearMatchmaking(duel.player1, duel.player2);
-          } catch (mmErr) {
-            logger.error('vrf_timeout:clear_matchmaking_failed', { duelId, error: mmErr instanceof Error ? mmErr.message : String(mmErr) });
-          }
-
-          this.deps.bus.emit('VrfTimeout', {
-            duelId,
-            player1: duel.player1,
-            player2: duel.player2,
-            createdAt: duel.createdAt,
-            ageMs,
-            onChainStatus: 'CANCELLED',
-          });
-
+          await this.finalizeStaleDuel(duel, duelId, ageMs, 'CANCELLED');
           staleFound++;
         } else if (onChainStatus === ON_CHAIN_STATUS.ACTIVE) {
-          // On-chain still ACTIVE — VRF truly stuck
-
+          // On-chain still ACTIVE — VRF truly stuck.
           // RACE CONDITION NOTE: VRF callback may arrive between our on-chain read
-          // and this cancellation. If it does, the EventProcessor will see the duel
-          // as CANCELLED and log a warning. The on-chain state is authoritative —
-          // the next reconciliation at startup will fix any in-memory desync.
-          // This is acceptable because: (1) the race window is <1s, (2) the 5-minute
-          // timeout means VRF is genuinely stuck 99.99% of the time.
+          // and this cancellation. The on-chain state is authoritative — the next
+          // reconciliation at startup will fix any in-memory desync. Acceptable
+          // because: (1) the race window is <1s, (2) the 5-minute timeout means
+          // VRF is genuinely stuck 99.99% of the time.
 
           logger.warn('vrf_timeout:stale_detected', {
             duelId,
@@ -180,63 +144,14 @@ export class VrfTimeoutMonitor {
             createdAt: duel.createdAt,
           });
 
-          // Cancel in-memory
           this.deps.duelState.cancelDuel(duelId);
-
-          try {
-            await this.clearMatchmaking(duel.player1, duel.player2);
-          } catch (mmErr) {
-            logger.error('vrf_timeout:clear_matchmaking_failed', { duelId, error: mmErr instanceof Error ? mmErr.message : String(mmErr) });
-          }
-
-          // Clear VRF tracking
-          const vrfRequests = this.deps.duelState.getVrfRequestsForDuel(duelId);
-          for (const reqId of vrfRequests) {
-            this.deps.duelState.clearVrfRequest(reqId);
-          }
-
-          // Notify players individually to track delivery
-          const correlationId = crypto.randomUUID();
-          const message = {
-            type: 'duel:vrf_timeout' as const,
-            correlationId,
-            payload: {
-              duelId,
-              reason: 'vrf_timeout',
-              action: 'cancel_required',
-              message:
-                'VRF did not respond. Please cancel the duel to recover your funds.',
-            },
-          };
-          const p1Delivered = this.deps.sessions.notifyPlayer(duel.player1, message);
-          const p2Delivered = this.deps.sessions.notifyPlayer(duel.player2, message);
-          if (!p1Delivered || !p2Delivered) {
-            logger.warn('vrf_timeout:notification_undelivered', {
-              duelId,
-              player1Delivered: p1Delivered,
-              player2Delivered: p2Delivered,
-            });
-          }
-
-          // Emit domain event
-          this.deps.bus.emit('VrfTimeout', {
-            duelId,
-            player1: duel.player1,
-            player2: duel.player2,
-            createdAt: duel.createdAt,
-            ageMs,
-            onChainStatus: 'ACTIVE',
-          });
-
+          this.clearVrfTracking(duelId);
+          this.notifyPlayersVrfTimeout(duel, duelId);
+          await this.finalizeStaleDuel(duel, duelId, ageMs, 'ACTIVE');
           staleFound++;
-        } else if (onChainStatus === ON_CHAIN_STATUS.PENDING) {
-          // PENDING status — duel slot not initialized on-chain, skip
-          logger.error('vrf_timeout:unexpected_status_pending', { duelId, rawStatus: onChainStatus });
-          continue;
         } else {
-          // Unknown status — do NOT cancel, log error and skip
+          // PENDING or unknown — do NOT cancel, log error and skip
           logger.error('vrf_timeout:unexpected_status', { duelId, rawStatus: onChainStatus });
-          continue;
         }
       } catch (err) {
         errors++;
@@ -252,6 +167,69 @@ export class VrfTimeoutMonitor {
       staleFound,
       errors,
     });
+  }
+
+  /**
+   * Common finalization for every handled stale duel: clear matchmaking + emit
+   * the VrfTimeout domain event. Matchmaking errors are logged, not thrown.
+   */
+  private async finalizeStaleDuel(
+    duel: { player1: `0x${string}`; player2: `0x${string}`; createdAt: number },
+    duelId: string,
+    ageMs: number,
+    onChainStatus: DomainEvents['VrfTimeout']['onChainStatus'],
+  ): Promise<void> {
+    try {
+      await this.clearMatchmaking(duel.player1, duel.player2);
+    } catch (mmErr) {
+      logger.error('vrf_timeout:clear_matchmaking_failed', {
+        duelId,
+        error: mmErr instanceof Error ? mmErr.message : String(mmErr),
+      });
+    }
+
+    this.deps.bus.emit('VrfTimeout', {
+      duelId,
+      player1: duel.player1,
+      player2: duel.player2,
+      createdAt: duel.createdAt,
+      ageMs,
+      onChainStatus,
+    });
+  }
+
+  /** Remove all VRF request tracking entries for a duel. */
+  private clearVrfTracking(duelId: string): void {
+    const vrfRequests = this.deps.duelState.getVrfRequestsForDuel(duelId);
+    for (const reqId of vrfRequests) {
+      this.deps.duelState.clearVrfRequest(reqId);
+    }
+  }
+
+  /** Send VRF timeout notification to both players, log undelivered. */
+  private notifyPlayersVrfTimeout(
+    duel: { player1: `0x${string}`; player2: `0x${string}` },
+    duelId: string,
+  ): void {
+    const message = {
+      type: 'duel:vrf_timeout' as const,
+      correlationId: crypto.randomUUID(),
+      payload: {
+        duelId,
+        reason: 'vrf_timeout' as const,
+        action: 'cancel_required' as const,
+        message: 'VRF did not respond. Please cancel the duel to recover your funds.',
+      },
+    };
+    const p1Delivered = this.deps.sessions.notifyPlayer(duel.player1, message);
+    const p2Delivered = this.deps.sessions.notifyPlayer(duel.player2, message);
+    if (!p1Delivered || !p2Delivered) {
+      logger.warn('vrf_timeout:notification_undelivered', {
+        duelId,
+        player1Delivered: p1Delivered,
+        player2Delivered: p2Delivered,
+      });
+    }
   }
 
   private async clearMatchmaking(

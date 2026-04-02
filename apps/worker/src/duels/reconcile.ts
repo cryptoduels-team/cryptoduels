@@ -8,12 +8,24 @@
  */
 
 import type { PublicClient } from 'viem';
+import { zeroAddress } from 'viem';
 import { logger } from '../logger.js';
-import { DuelStateManager, WorkerDuelStatus } from './state.js';
+import { DuelStateManager } from './state.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { Config } from '../config.js';
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
+
+/** Human-readable label for an on-chain DuelStatus numeric value. */
+function onChainStatusLabel(status: number): string {
+  switch (status) {
+    case ON_CHAIN_STATUS.PENDING:   return 'PENDING';
+    case ON_CHAIN_STATUS.ACTIVE:    return 'ACTIVE';
+    case ON_CHAIN_STATUS.RESOLVED:  return 'RESOLVED';
+    case ON_CHAIN_STATUS.CANCELLED: return 'CANCELLED';
+    default:                        return `UNKNOWN(${status})`;
+  }
+}
 
 /**
  * Reconcile in-memory duel state with on-chain state.
@@ -59,26 +71,19 @@ export async function reconcileDuelState(
       }
 
       if (onChainStatus !== ON_CHAIN_STATUS.ACTIVE) {
-        const statusName =
-          onChainStatus === ON_CHAIN_STATUS.RESOLVED
-            ? 'RESOLVED'
-            : onChainStatus === ON_CHAIN_STATUS.CANCELLED
-              ? 'CANCELLED'
-              : `UNKNOWN(${onChainStatus})`;
-
         logger.warn('reconcile:stale_duel', {
           duelId,
           player1: duel.player1,
           player2: duel.player2,
           inMemoryStatus: duel.status,
-          onChainStatus: statusName,
+          onChainStatus: onChainStatusLabel(onChainStatus),
         });
 
         // Update in-memory state to match on-chain
         if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
           // Extract seed from on-chain tuple (index 6)
           const onChainSeed = BigInt((onChainDuel as readonly unknown[])[6] as bigint);
-          duelState.resolveDuel(duelId, '0x0000000000000000000000000000000000000000' as `0x${string}`, onChainSeed);
+          duelState.resolveDuel(duelId, zeroAddress, onChainSeed);
         } else if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
           duelState.cancelDuel(duelId);
         } else {

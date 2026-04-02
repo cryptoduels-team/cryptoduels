@@ -13,11 +13,14 @@ import type { HandlerDeps } from '../handlers.js';
 import { sendMessage, sendError } from '../handlers.js';
 import { scheduleBotMatch, cancelBotMatch } from '../../matchmaking/bot.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { INSTANT_GAME_TYPES, type GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { INSTANT_GAME_TYPES, GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../../operator/abi.js';
 import { logger } from '../../logger.js';
 import { createDuelSaga } from '../saga/create-duel-saga.js';
 import crypto from 'node:crypto';
+
+/** Valid GameType numeric values, derived from the shared enum. */
+const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
 
 /** Pick a random instant game type using crypto-safe randomness */
 function pickRandomInstantGame(): GameType {
@@ -39,7 +42,7 @@ export async function handleJoinQueue(
   }
 
   const rawGameType = payload.gameType ?? pickRandomInstantGame();
-  if (rawGameType < 0 || rawGameType > 4) {
+  if (!VALID_GAME_TYPES.has(rawGameType)) {
     sendError(ws, 'CHOICE_INVALID');
     return;
   }

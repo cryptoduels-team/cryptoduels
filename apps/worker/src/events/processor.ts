@@ -8,7 +8,7 @@
 
 import type { Log } from 'viem';
 import { decodeEventLog } from 'viem';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
@@ -18,10 +18,13 @@ import type { TypedEventBus } from '../infra/event-bus.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import crypto from 'node:crypto';
 
-/** Validate and convert a raw bigint/number to a typed GameType */
+/** Valid GameType numeric values, derived from the shared enum. */
+const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
+
+/** Validate and convert a raw bigint/number to a typed GameType. */
 function toGameType(raw: number | bigint): GameType {
   const n = typeof raw === 'bigint' ? Number(raw) : raw;
-  if (n < 0 || n > 4) throw new Error(`Unknown gameType: ${n}`);
+  if (!VALID_GAME_TYPES.has(n)) throw new Error(`Unknown gameType: ${n}`);
   return n as GameType;
 }
 
