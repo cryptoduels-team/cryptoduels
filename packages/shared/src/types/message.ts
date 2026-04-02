@@ -150,6 +150,17 @@ export type ServerMessage =
       };
     }
   | {
+      readonly type: 'duel:vrf_timeout';
+      readonly correlationId: string;
+      readonly payload: {
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        readonly duelId: string;
+        readonly reason: 'vrf_timeout';
+        readonly action: 'cancel_required';
+        readonly message: string;
+      };
+    }
+  | {
       readonly type: 'duel:choice_required';
       readonly correlationId: string;
       readonly payload: {

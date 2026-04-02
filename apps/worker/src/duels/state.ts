@@ -106,6 +106,17 @@ export class DuelStateManager {
     this.pendingVrf.delete(requestId);
   }
 
+  /** Get all pending VRF request IDs associated with a duelId */
+  getVrfRequestsForDuel(duelId: string): string[] {
+    const results: string[] = [];
+    for (const [reqId, trackedDuelId] of this.pendingVrf) {
+      if (trackedDuelId === duelId) {
+        results.push(reqId);
+      }
+    }
+    return results;
+  }
+
   /** Get all active duels */
   getActiveDuels(): WorkerDuel[] {
     return Array.from(this.duels.values()).filter(

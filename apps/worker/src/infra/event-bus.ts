@@ -73,6 +73,16 @@ export interface DomainEvents {
     address: `0x${string}`;
     connected: boolean;
   };
+
+  /** VRF callback timed out for a duel — detected by VrfTimeoutMonitor */
+  VrfTimeout: {
+    duelId: string;
+    player1: `0x${string}`;
+    player2: `0x${string}`;
+    createdAt: number;
+    ageMs: number;
+    onChainStatus: 'ACTIVE' | 'RESOLVED' | 'CANCELLED';
+  };
 }
 
 // ── Type-Safe Event Bus ───────────────────────────────────────────────

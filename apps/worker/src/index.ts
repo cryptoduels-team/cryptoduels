@@ -52,6 +52,7 @@ import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { PlayerMutex } from './infra/player-mutex.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { StatsBroadcaster } from './ws/stats-broadcaster.js';
+import { VrfTimeoutMonitor } from './duels/vrf-timeout.js';
 
 async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
@@ -177,6 +178,17 @@ async function main(): Promise<void> {
   // --- Step 6b: Reconcile in-memory duel state with on-chain ---
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
+  // --- Step 6c: Start VRF timeout monitor ---
+  const vrfTimeoutMonitor = new VrfTimeoutMonitor({
+    duelState,
+    matchmaking,
+    publicClient: clients.publicClient,
+    sessions,
+    bus,
+    config,
+  });
+  vrfTimeoutMonitor.start();
+
   // --- Step 7: Set health state → ready ---
   healthServer.setState('ready');
 
@@ -222,6 +234,9 @@ async function main(): Promise<void> {
 
     // 2. Cancel pending bot timers
     cancelAllBotTimers();
+
+    // 2b. Stop VRF timeout monitor
+    vrfTimeoutMonitor.stop();
 
     // 3. Stop accepting new WS connections + notify clients
     sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');

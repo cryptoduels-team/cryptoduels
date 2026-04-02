@@ -69,6 +69,7 @@ export interface IDuelStateManager {
   trackVrfRequest(requestId: string, duelId: string): void;
   getDuelByVrfRequest(requestId: string): string | undefined;
   clearVrfRequest(requestId: string): void;
+  getVrfRequestsForDuel(duelId: string): string[];
   getActiveDuels(): WorkerDuel[];
   clearPlayerDuels(address: `0x${string}`): void;
   cleanup(maxAgeMs?: number): void;
