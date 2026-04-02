@@ -51,7 +51,7 @@ export class WsServer {
 
       // Origin validation (CSWSH prevention) — reject missing or unknown origins
       const origin = request.headers.origin;
-      if (!origin || !this.deps.config.allowedOrigins.includes(origin)) {
+      if (!origin || !this.deps.config.allowedOrigins.isAllowedOrigin(origin)) {
         logger.warn('ws:origin_rejected', { origin });
         socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
         socket.destroy();

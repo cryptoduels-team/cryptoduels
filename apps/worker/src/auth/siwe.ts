@@ -61,10 +61,10 @@ export class SiweVerifier {
       // Check message domain against the allowlist of valid SIWE domains.
       // The signature was made with the client's window.location.host, so we
       // must pass that same domain to verify() for the signature to validate.
-      domainValid = this.cfg.siweDomains.includes(message.domain);
+      domainValid = this.cfg.siweDomains.isAllowedDomain(message.domain);
 
       // Validate URI against allowed origins to prevent cross-site SIWE replay
-      uriValid = this.cfg.allowedOrigins.includes(message.uri);
+      uriValid = this.cfg.allowedOrigins.isAllowedOrigin(message.uri);
 
       // Enforce expirationTime — reject tokens that never expire
       hasExpiration = !!message.expirationTime;
