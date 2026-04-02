@@ -12,7 +12,7 @@
  */
 import type { AuthenticatedWebSocket } from '../ws/types.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage, ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 
 // ── Matchmaking ───────────────────────────────────────────────────────
 
@@ -32,7 +32,7 @@ export interface MatchResult {
 
 export type AddResult =
   | { readonly success: true; readonly position: number }
-  | { readonly success: false; readonly errorCode: string; readonly errorMessage: string };
+  | { readonly success: false; readonly errorCode: ErrorCode; readonly errorMessage: string };
 
 export interface IMatchmakingQueue {
   addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult>;
@@ -85,7 +85,7 @@ export interface ISessionManager {
   notifyPlayers(addresses: `0x${string}`[], payload: ServerMessage): void;
   get onlineCount(): number;
   values(): IterableIterator<AuthenticatedWebSocket>;
-  entries(): IterableIterator<[string, AuthenticatedWebSocket]>;
+  entries(): IterableIterator<[`0x${string}`, AuthenticatedWebSocket]>;
   closeAll(code: number, reason: string): void;
 }
 

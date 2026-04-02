@@ -19,6 +19,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
+import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 import type {
   IMatchmakingQueue,
   PlayerEntry,
@@ -98,7 +99,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const [ok, value] = result;
 
     if (ok === 0) {
-      const errorCode = value as string;
+      const errorCode = value as ErrorCode;
       const errorMessage = errorCode === 'ALREADY_IN_QUEUE'
         ? 'Already in a queue'
         : 'Currently in a duel';

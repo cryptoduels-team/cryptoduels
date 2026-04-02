@@ -38,7 +38,12 @@ export async function handleJoinQueue(
     return;
   }
 
-  const gameType = (payload.gameType ?? pickRandomInstantGame()) as GameType;
+  const rawGameType = payload.gameType ?? pickRandomInstantGame();
+  if (rawGameType < 0 || rawGameType > 4) {
+    sendError(ws, 'CHOICE_INVALID');
+    return;
+  }
+  const gameType = rawGameType as GameType;
 
   // Use player mutex when available (Redis) to prevent race conditions
   const mutex = deps.playerMutex;
@@ -95,7 +100,7 @@ async function doJoinQueue(
   }
 
   if (!result.success) {
-    sendError(ws, result.errorCode as import('@cryptoduels/shared/src/types/message.js').ErrorCode);
+    sendError(ws, result.errorCode);
     return;
   }
 

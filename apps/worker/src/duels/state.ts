@@ -62,7 +62,14 @@ export class DuelStateManager {
       logger.warn('duel:resolve_unknown', { duelId });
       return;
     }
-    if (duel.status !== WorkerDuelStatus.ACTIVE) {
+    if (duel.status === WorkerDuelStatus.CANCELLED) {
+      // VRF callback arrived after timeout cancellation — on-chain state is authoritative.
+      // Allow the resolution to override the in-memory timeout cancellation.
+      logger.warn('duel:resolve_overriding_cancelled', {
+        duelId,
+        note: 'Late VRF callback overriding timeout cancellation — on-chain resolution is authoritative',
+      });
+    } else if (duel.status !== WorkerDuelStatus.ACTIVE) {
       logger.warn('duel:resolve_not_active', { duelId, status: duel.status });
       return;
     }

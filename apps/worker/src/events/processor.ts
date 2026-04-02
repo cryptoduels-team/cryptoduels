@@ -18,6 +18,13 @@ import type { TypedEventBus } from '../infra/event-bus.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import crypto from 'node:crypto';
 
+/** Validate and convert a raw bigint/number to a typed GameType */
+function toGameType(raw: number | bigint): GameType {
+  const n = typeof raw === 'bigint' ? Number(raw) : raw;
+  if (n < 0 || n > 4) throw new Error(`Unknown gameType: ${n}`);
+  return n as GameType;
+}
+
 /** Max size of dedup set before cleanup (oldest entries removed) */
 const MAX_PROCESSED_EVENTS = 10_000;
 
@@ -110,7 +117,7 @@ export class EventProcessor {
     const duelId = args.duelId.toString();
     const player1 = args.player1.toLowerCase() as `0x${string}`;
     const player2 = args.player2.toLowerCase() as `0x${string}`;
-    const gameType = Number(args.gameType) as GameType;
+    const gameType = toGameType(args.gameType);
 
     logger.info('event:duel_created', {
       action: 'duel_creation',
@@ -175,7 +182,7 @@ export class EventProcessor {
   ): Promise<void> {
     const duelId = args.duelId.toString();
     const winner = args.winner.toLowerCase() as `0x${string}`;
-    const gameType = Number(args.gameType) as GameType;
+    const gameType = toGameType(args.gameType);
 
     logger.info('event:duel_resolved', {
       action: 'duel_resolution',

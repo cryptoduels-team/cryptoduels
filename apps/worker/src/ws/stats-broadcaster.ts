@@ -90,7 +90,7 @@ export class StatsBroadcaster {
       // Broadcast to all connected sessions (payload is tiny and non-sensitive)
       for (const [address, ws] of this.sessions.entries()) {
         if (ws.readyState !== WebSocket.OPEN) continue;
-        this.sessions.notifyPlayer(address as `0x${string}`, message);
+        this.sessions.notifyPlayer(address, message);
       }
     } catch (err) {
       logger.warn('stats:broadcast_failed', {

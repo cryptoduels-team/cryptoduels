@@ -28,8 +28,11 @@ function makeDuel(overrides?: Record<string, unknown>) {
   };
 }
 
-/** On-chain duel tuple shape: (player1, player2, entryAmount, gameType, status, requestId, seed, createdBlock) */
-function makeOnChainDuel(status: number) {
+/**
+ * On-chain duel tuple shape: (player1, player2, entryAmount, gameType, status, requestId, seed, createdBlock)
+ * DuelStatus enum: NONE=0, ACTIVE=1, RESOLVED=2, CANCELLED=3
+ */
+function makeOnChainDuel(status: number, seed = 0n) {
   return [
     '0xaaa',    // player1
     '0xbbb',    // player2
@@ -37,7 +40,7 @@ function makeOnChainDuel(status: number) {
     0,          // gameType
     status,     // DuelStatus enum
     '0x0000000000000000000000000000000000000000000000000000000000000000', // requestId
-    0n,         // seed
+    seed,       // seed
     100n,       // createdBlock
   ] as const;
 }
@@ -73,7 +76,7 @@ function createMockSessions(): ISessionManager {
 
 type MockPublicClient = { readContract: ReturnType<typeof vi.fn> };
 
-function createMockPublicClient(onChainStatus = 0): MockPublicClient {
+function createMockPublicClient(onChainStatus = 1): MockPublicClient {
   return {
     readContract: vi.fn().mockResolvedValue(makeOnChainDuel(onChainStatus)),
   };
@@ -100,7 +103,7 @@ describe('VrfTimeoutMonitor', () => {
     matchmaking = createMockMatchmaking();
     sessions = createMockSessions();
     bus = new TypedEventBus();
-    publicClient = createMockPublicClient(0); // ACTIVE by default
+    publicClient = createMockPublicClient(1); // ACTIVE by default (DuelStatus.ACTIVE=1)
   });
 
   afterEach(() => {
@@ -136,7 +139,7 @@ describe('VrfTimeoutMonitor', () => {
 
     it('handles stale duel with on-chain ACTIVE status — cancels in-memory, notifies players', async () => {
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0)); // ACTIVE
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1)); // ACTIVE
 
       const busEmitSpy = vi.fn();
       bus.on('VrfTimeout', busEmitSpy);
@@ -178,7 +181,7 @@ describe('VrfTimeoutMonitor', () => {
 
     it('handles stale duel with on-chain RESOLVED status — self-heals', async () => {
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1)); // RESOLVED
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(2)); // RESOLVED
 
       const busEmitSpy = vi.fn();
       bus.on('VrfTimeout', busEmitSpy);
@@ -204,7 +207,7 @@ describe('VrfTimeoutMonitor', () => {
 
     it('handles stale duel with on-chain CANCELLED status — self-heals', async () => {
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(2)); // CANCELLED
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(3)); // CANCELLED
 
       const monitor = createMonitor();
       await monitor.check();
@@ -219,7 +222,7 @@ describe('VrfTimeoutMonitor', () => {
       duelState.addDuel(makeDuel());
       duelState.trackVrfRequest('0xreq1', '1');
       duelState.trackVrfRequest('0xreq2', '1');
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0)); // ACTIVE
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1)); // ACTIVE
 
       const monitor = createMonitor();
       await monitor.check();
@@ -231,7 +234,7 @@ describe('VrfTimeoutMonitor', () => {
     it('emits VrfTimeout domain event with correct payload for ACTIVE duels', async () => {
       const createdAt = Date.now() - 10 * 60 * 1000;
       duelState.addDuel(makeDuel({ createdAt }));
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0));
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1));
 
       const busEmitSpy = vi.fn();
       bus.on('VrfTimeout', busEmitSpy);
@@ -251,7 +254,7 @@ describe('VrfTimeoutMonitor', () => {
 
     it('sends duel:vrf_timeout WS message with correlationId', async () => {
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0));
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1));
 
       const monitor = createMonitor();
       await monitor.check();
@@ -271,7 +274,7 @@ describe('VrfTimeoutMonitor', () => {
 
       publicClient.readContract
         .mockRejectedValueOnce(new Error('RPC connection failed'))
-        .mockResolvedValueOnce(makeOnChainDuel(0)); // Second duel succeeds
+        .mockResolvedValueOnce(makeOnChainDuel(1)); // Second duel succeeds (ACTIVE)
 
       const monitor = createMonitor();
       await monitor.check();
@@ -291,8 +294,8 @@ describe('VrfTimeoutMonitor', () => {
       }));
 
       publicClient.readContract
-        .mockResolvedValueOnce(makeOnChainDuel(0))  // duel 1: ACTIVE
-        .mockResolvedValueOnce(makeOnChainDuel(1)); // duel 2: RESOLVED
+        .mockResolvedValueOnce(makeOnChainDuel(1))  // duel 1: ACTIVE
+        .mockResolvedValueOnce(makeOnChainDuel(2)); // duel 2: RESOLVED
 
       const monitor = createMonitor();
       await monitor.check();
@@ -307,7 +310,7 @@ describe('VrfTimeoutMonitor', () => {
         player1: '0x111' as `0x${string}`,
         player2: '0x222' as `0x${string}`,
       }));
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0));
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1));
 
       const monitor = createMonitor();
       await monitor.check();
@@ -322,7 +325,7 @@ describe('VrfTimeoutMonitor', () => {
   describe('start/stop', () => {
     it('start() creates interval timer that fires check()', async () => {
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0));
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1));
 
       const monitor = createMonitor({ vrfCheckIntervalMs: 1000 });
       monitor.start();
@@ -346,7 +349,7 @@ describe('VrfTimeoutMonitor', () => {
       // Advance: should only get one check at each interval, not two
       // (if two timers were created, we'd get double calls)
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0));
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1));
 
       vi.advanceTimersByTime(5000);
       // The async check fires but since we're using fake timers,
@@ -356,7 +359,7 @@ describe('VrfTimeoutMonitor', () => {
 
     it('stop() clears the timer', async () => {
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0));
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1));
 
       const monitor = createMonitor({ vrfCheckIntervalMs: 1000 });
       monitor.start();
@@ -386,7 +389,7 @@ describe('VrfTimeoutMonitor', () => {
       duelState.trackVrfRequest('0xvrfReq', '1');
 
       // 2. Mock on-chain as ACTIVE
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(0));
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1));
 
       // 3. Set up listeners
       const busEvents: Array<Record<string, unknown>> = [];
@@ -421,7 +424,7 @@ describe('VrfTimeoutMonitor', () => {
 
     it('self-healing cycle: missed RESOLVED event detected and synced', async () => {
       duelState.addDuel(makeDuel());
-      publicClient.readContract.mockResolvedValue(makeOnChainDuel(1)); // RESOLVED
+      publicClient.readContract.mockResolvedValue(makeOnChainDuel(2)); // RESOLVED
 
       const monitor = createMonitor();
       await monitor.check();

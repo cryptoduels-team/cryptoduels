@@ -13,13 +13,7 @@ import { DuelStateManager, WorkerDuelStatus } from './state.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { Config } from '../config.js';
-
-/** On-chain duel status enum values (matches Solidity DuelStatus) */
-const ON_CHAIN_STATUS = {
-  ACTIVE: 0,
-  RESOLVED: 1,
-  CANCELLED: 2,
-} as const;
+import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
 
 /**
  * Reconcile in-memory duel state with on-chain state.
@@ -58,11 +52,19 @@ export async function reconcileDuelState(
         (onChainDuel as readonly unknown[])[4],
       );
 
+      if (onChainStatus === ON_CHAIN_STATUS.PENDING) {
+        // PENDING = duel slot not initialized on-chain — unexpected for a tracked duel
+        logger.error('reconcile:unexpected_status_pending', { duelId, rawStatus: onChainStatus });
+        continue;
+      }
+
       if (onChainStatus !== ON_CHAIN_STATUS.ACTIVE) {
         const statusName =
           onChainStatus === ON_CHAIN_STATUS.RESOLVED
             ? 'RESOLVED'
-            : 'CANCELLED';
+            : onChainStatus === ON_CHAIN_STATUS.CANCELLED
+              ? 'CANCELLED'
+              : `UNKNOWN(${onChainStatus})`;
 
         logger.warn('reconcile:stale_duel', {
           duelId,
@@ -74,9 +76,15 @@ export async function reconcileDuelState(
 
         // Update in-memory state to match on-chain
         if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-          duelState.resolveDuel(duelId, '0x0000000000000000000000000000000000000000' as `0x${string}`, 0n);
-        } else {
+          // Extract seed from on-chain tuple (index 6)
+          const onChainSeed = BigInt((onChainDuel as readonly unknown[])[6] as bigint);
+          duelState.resolveDuel(duelId, '0x0000000000000000000000000000000000000000' as `0x${string}`, onChainSeed);
+        } else if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
           duelState.cancelDuel(duelId);
+        } else {
+          // Unknown status — log and skip, don't corrupt in-memory state
+          logger.error('reconcile:unexpected_status', { duelId, rawStatus: onChainStatus });
+          continue;
         }
 
         // Clear matchmaking inDuel flags

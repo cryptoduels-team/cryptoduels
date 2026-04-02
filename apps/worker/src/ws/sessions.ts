@@ -15,7 +15,7 @@ import type { AuthenticatedWebSocket } from './types.js';
 const BACKPRESSURE_THRESHOLD = 64 * 1024;
 
 export class SessionManager {
-  private readonly sessions = new Map<string, AuthenticatedWebSocket>();
+  private readonly sessions = new Map<`0x${string}`, AuthenticatedWebSocket>();
 
   /** Register a new session. Closes previous session for the same address with 4002. */
   register(address: `0x${string}`, ws: AuthenticatedWebSocket): void {
@@ -73,7 +73,7 @@ export class SessionManager {
   }
 
   /** All session entries — used by shutdown drain */
-  entries(): IterableIterator<[string, AuthenticatedWebSocket]> {
+  entries(): IterableIterator<[`0x${string}`, AuthenticatedWebSocket]> {
     return this.sessions.entries();
   }
 

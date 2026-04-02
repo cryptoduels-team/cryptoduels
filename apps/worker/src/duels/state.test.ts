@@ -50,14 +50,26 @@ describe('DuelStateManager', () => {
       expect(duel.resolvedAt).not.toBeNull();
     });
 
-    it('ignores resolve for non-ACTIVE duel', () => {
+    it('ignores resolve for already-RESOLVED duel', () => {
       manager.addDuel(makeDuel());
       manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
-      // Try resolving again
+      // Try resolving again — already RESOLVED, should be ignored
       manager.resolveDuel('1', '0xbbb' as `0x${string}`, 99999n);
 
       const duel = manager.getDuel('1')!;
       expect(duel.winner).toBe('0xaaa'); // First resolution wins
+    });
+
+    it('allows resolve to override CANCELLED duel (late VRF callback)', () => {
+      manager.addDuel(makeDuel());
+      manager.cancelDuel('1');
+      // Late VRF callback arrives after timeout cancellation
+      manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
+
+      const duel = manager.getDuel('1')!;
+      expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
+      expect(duel.winner).toBe('0xaaa');
+      expect(duel.seed).toBe(12345n);
     });
 
     it('warns on unknown duel ID', () => {
