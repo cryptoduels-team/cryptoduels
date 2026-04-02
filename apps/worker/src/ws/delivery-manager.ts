@@ -102,10 +102,11 @@ export class DeliveryManager {
     if (delivery.attempts >= this.maxRetries) {
       // Give up — log and remove
       this.pending.delete(correlationId);
-      logger.warn('delivery:exhausted', {
+      logger.error('delivery:exhausted', {
         correlationId,
         address: delivery.address,
         attempts: delivery.attempts,
+        type: (delivery.message as { type?: string }).type,
       });
       return;
     }

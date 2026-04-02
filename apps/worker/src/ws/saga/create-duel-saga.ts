@@ -51,7 +51,15 @@ export async function createDuelSaga(
       error: err instanceof Error ? err.message : String(err),
     });
 
-    await compensate(match, gameType, tierId, deps, err);
+    try {
+      await compensate(match, gameType, tierId, deps, err);
+    } catch (compErr) {
+      logger.error('saga:compensate:failed', {
+        player1,
+        player2,
+        error: compErr instanceof Error ? compErr.message : String(compErr),
+      });
+    }
   }
 }
 
@@ -67,35 +75,66 @@ async function compensate(
   error: unknown,
 ): Promise<void> {
   const { player1, player2 } = match;
+  const errors: Array<{ step: string; error: string }> = [];
 
   // 1. Clear inDuel flags
-  await deps.matchmaking.clearDuel(player1);
-  await deps.matchmaking.clearDuel(player2);
+  try {
+    await deps.matchmaking.clearDuel(player1);
+  } catch (err) {
+    errors.push({ step: 'clearDuel:p1', error: err instanceof Error ? err.message : String(err) });
+  }
+  try {
+    await deps.matchmaking.clearDuel(player2);
+  } catch (err) {
+    errors.push({ step: 'clearDuel:p2', error: err instanceof Error ? err.message : String(err) });
+  }
 
   // 2. Re-add to queue (they get new timestamps — fair, since the match failed)
-  const r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
-  const r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
+  let r1 = { success: false };
+  let r2 = { success: false };
+  try {
+    r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
+  } catch (err) {
+    errors.push({ step: 'requeue:p1', error: err instanceof Error ? err.message : String(err) });
+  }
+  try {
+    r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
+  } catch (err) {
+    errors.push({ step: 'requeue:p2', error: err instanceof Error ? err.message : String(err) });
+  }
 
   // 3. Notify both players
-  const correlationId = crypto.randomUUID();
-  deps.sessions.notifyPlayers([player1, player2], {
-    type: 'duel:cancelled',
-    correlationId,
-    payload: {
-      duelId: '0',
-      reason: 'Duel creation failed — you have been re-queued',
-    },
-  });
+  try {
+    const correlationId = crypto.randomUUID();
+    deps.sessions.notifyPlayers([player1, player2], {
+      type: 'duel:cancelled',
+      correlationId,
+      payload: {
+        duelId: '0',
+        reason: 'Duel creation failed — you have been re-queued',
+      },
+    });
+  } catch (err) {
+    errors.push({ step: 'notify', error: err instanceof Error ? err.message : String(err) });
+  }
 
   // 4. Wide event log
-  wideLogger.operatorTx({
-    txId: `saga:compensate:${player1}:${player2}`,
-    action: 'createDuel',
-    nonce: -1,
-    durationMs: 0,
-    success: false,
-    error: error instanceof Error ? error.message : String(error),
-  });
+  try {
+    wideLogger.operatorTx({
+      txId: `saga:compensate:${player1}:${player2}`,
+      action: 'createDuel',
+      nonce: -1,
+      durationMs: 0,
+      success: false,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  } catch (err) {
+    errors.push({ step: 'wideLog', error: err instanceof Error ? err.message : String(err) });
+  }
+
+  if (errors.length > 0) {
+    logger.error('saga:compensate:partial_failure', { player1, player2, errors });
+  }
 
   logger.info('saga:compensated', {
     player1,

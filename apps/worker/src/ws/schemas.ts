@@ -56,6 +56,38 @@ export const PingSchema = z.object({
   type: z.literal('ping'),
 });
 
+// --- Chess messages ---
+
+export const ChessMoveSchema = z.object({
+  type: z.literal('chess:move'),
+  payload: z.object({
+    duelId: z.string().min(1).max(78),
+    move: z.string().min(2).max(10), // UCI or SAN notation (e.g. "e2e4", "Nf3")
+    fen: z.string().min(10).max(100), // FEN string
+  }),
+});
+
+export const ChessResignSchema = z.object({
+  type: z.literal('chess:resign'),
+  payload: z.object({
+    duelId: z.string().min(1).max(78),
+  }),
+});
+
+export const ChessDrawOfferSchema = z.object({
+  type: z.literal('chess:draw_offer'),
+  payload: z.object({
+    duelId: z.string().min(1).max(78),
+  }),
+});
+
+export const ChessDrawAcceptSchema = z.object({
+  type: z.literal('chess:draw_accept'),
+  payload: z.object({
+    duelId: z.string().min(1).max(78),
+  }),
+});
+
 /**
  * Discriminated union of all valid client messages.
  * Messages that don't match any variant are rejected.
@@ -67,6 +99,10 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   DuelChooseSchema,
   AckSchema,
   PingSchema,
+  ChessMoveSchema,
+  ChessResignSchema,
+  ChessDrawOfferSchema,
+  ChessDrawAcceptSchema,
 ]);
 
 export type ValidatedClientMessage = z.infer<typeof ClientMessageSchema>;

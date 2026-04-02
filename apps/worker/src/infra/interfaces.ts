@@ -10,7 +10,6 @@
  * - Redis for production / multi-instance
  * - Mock implementations for unit tests
  */
-import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 import type { AuthenticatedWebSocket } from '../ws/types.js';
 
 // ── Matchmaking ───────────────────────────────────────────────────────
@@ -29,12 +28,9 @@ export interface MatchResult {
   readonly gameType: number;
 }
 
-export interface AddResult {
-  readonly success: boolean;
-  readonly position?: number;
-  readonly errorCode?: ErrorCode;
-  readonly errorMessage?: string;
-}
+export type AddResult =
+  | { readonly success: true; readonly position: number }
+  | { readonly success: false; readonly errorCode: string; readonly errorMessage: string };
 
 export interface IMatchmakingQueue {
   addPlayer(address: string, tierId: number, gameType: number): Promise<AddResult>;
@@ -57,9 +53,9 @@ export interface WorkerDuel {
   readonly player2: string;
   readonly gameType: number;
   readonly entryAmount: bigint;
-  status: number; // WorkerDuelStatus
-  seed: bigint | null;
-  winner: string | null;
+  readonly status: number; // WorkerDuelStatus
+  readonly seed: bigint | null;
+  readonly winner: string | null;
   readonly createdAt: number;
 }
 

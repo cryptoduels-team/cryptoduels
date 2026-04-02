@@ -19,6 +19,7 @@ import type { DeliveryManager } from './delivery-manager.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { Config } from '../config.js';
 import type { PublicClient } from 'viem';
+import type { PlayerMutex } from '../infra/player-mutex.js';
 import { DuelStateManager } from '../duels/state.js';
 import { handleJoinQueue } from './commands/join-queue.js';
 import { handleLeaveQueue } from './commands/leave-queue.js';
@@ -35,6 +36,7 @@ export interface HandlerDeps {
   readonly publicClient: PublicClient;
   readonly bus?: TypedEventBus;
   readonly deliveryManager?: DeliveryManager;
+  readonly playerMutex?: PlayerMutex | null;
 }
 
 /**

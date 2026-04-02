@@ -33,6 +33,41 @@ const ATOMIC_PAIR_LUA = readFileSync(
   'utf-8',
 );
 
+/**
+ * Lua script for atomic addPlayer — prevents TOCTOU race condition.
+ * KEYS[1] = player hash key, KEYS[2] = induel set, KEYS[3] = queue sorted set
+ * ARGV[1] = joinedAt, ARGV[2] = tierId, ARGV[3] = gameType, ARGV[4] = address
+ * Returns: [1, position] on success, [0, errorCode] on failure.
+ */
+const ATOMIC_ADD_PLAYER_LUA = `
+local playerKey = KEYS[1]
+local induelKey = KEYS[2]
+local queueKey  = KEYS[3]
+local joinedAt  = ARGV[1]
+local tierId    = ARGV[2]
+local gameType  = ARGV[3]
+local address   = ARGV[4]
+
+-- Check if player already in queue
+if redis.call('EXISTS', playerKey) == 1 then
+  return {0, 'ALREADY_IN_QUEUE'}
+end
+
+-- Check if player in duel
+if redis.call('SISMEMBER', induelKey, address) == 1 then
+  return {0, 'ALREADY_IN_DUEL'}
+end
+
+-- Atomic: ZADD + HSET
+redis.call('ZADD', queueKey, joinedAt, address)
+redis.call('HSET', playerKey, 'tierId', tierId, 'gameType', gameType, 'joinedAt', joinedAt)
+
+-- Get position (0-based rank + 1)
+local rank = redis.call('ZRANK', queueKey, address)
+local position = rank and (rank + 1) or 1
+return {1, position}
+`;
+
 // Redis key prefixes
 const PREFIX = 'mm';
 const QUEUE_KEY = (tierId: number, gameType: number) => `${PREFIX}:queue:${tierId}:${gameType}`;
@@ -43,31 +78,33 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   constructor(private readonly redis: Redis) {}
 
   async addPlayer(address: string, tierId: number, gameType: number): Promise<AddResult> {
-    // Check if already in queue
-    const existing = await this.redis.exists(PLAYER_KEY(address));
-    if (existing) {
-      return { success: false, errorCode: 'ALREADY_IN_QUEUE', errorMessage: 'Already in a queue' };
-    }
-
-    // Check if in duel
-    const inDuel = await this.redis.sismember(INDUEL_KEY, address);
-    if (inDuel) {
-      return { success: false, errorCode: 'ALREADY_IN_DUEL', errorMessage: 'Currently in a duel' };
-    }
-
     const queueKey = QUEUE_KEY(tierId, gameType);
     const joinedAt = Date.now();
 
-    // Atomic: add to queue + store player info
-    const pipeline = this.redis.pipeline();
-    pipeline.zadd(queueKey, joinedAt, address);
-    pipeline.hset(PLAYER_KEY(address), { tierId: String(tierId), gameType: String(gameType), joinedAt: String(joinedAt) });
-    await pipeline.exec();
+    // Atomic check-and-write via Lua — prevents TOCTOU race condition
+    const result = await this.redis.eval(
+      ATOMIC_ADD_PLAYER_LUA,
+      3,
+      PLAYER_KEY(address),
+      INDUEL_KEY,
+      queueKey,
+      String(joinedAt),
+      String(tierId),
+      String(gameType),
+      address,
+    ) as [number, number | string];
 
-    // Get position in queue (0-based rank)
-    const rank = await this.redis.zrank(queueKey, address);
-    const position = rank !== null ? rank + 1 : 1;
+    const [ok, value] = result;
 
+    if (ok === 0) {
+      const errorCode = value as string;
+      const errorMessage = errorCode === 'ALREADY_IN_QUEUE'
+        ? 'Already in a queue'
+        : 'Currently in a duel';
+      return { success: false, errorCode, errorMessage };
+    }
+
+    const position = value as number;
     logger.debug('mm:player_added', { address, tierId, gameType, position });
 
     return { success: true, position };

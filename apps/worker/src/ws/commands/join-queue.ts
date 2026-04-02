@@ -40,7 +40,33 @@ export async function handleJoinQueue(
 
   const gameType = payload.gameType ?? pickRandomInstantGame();
 
-  let result = await deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
+  // Use player mutex when available (Redis) to prevent race conditions
+  const mutex = deps.playerMutex;
+  if (mutex) {
+    const release = await mutex.acquire(ws.address);
+    if (!release) {
+      sendError(ws, 'RATE_LIMITED');
+      return;
+    }
+    try {
+      await doJoinQueue(ws, tier.id, gameType, deps);
+    } finally {
+      await release();
+    }
+  } else {
+    await doJoinQueue(ws, tier.id, gameType, deps);
+  }
+}
+
+async function doJoinQueue(
+  ws: AuthenticatedWebSocket,
+  tierId: number,
+  gameType: number,
+  deps: HandlerDeps,
+): Promise<void> {
+  if (!ws.address) return;
+
+  let result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
 
   // Stale-state recovery: if rejected with ALREADY_IN_DUEL, verify on-chain
   if (!result.success && result.errorCode === 'ALREADY_IN_DUEL') {
@@ -58,7 +84,7 @@ export async function handleJoinQueue(
         });
         deps.duelState.clearPlayerDuels(ws.address);
         await deps.matchmaking.clearDuel(ws.address);
-        result = await deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
+        result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
       }
     } catch (err) {
       logger.error('duel:on_chain_check_failed', {
@@ -69,30 +95,30 @@ export async function handleJoinQueue(
   }
 
   if (!result.success) {
-    sendError(ws, result.errorCode!);
+    sendError(ws, result.errorCode);
     return;
   }
 
   sendMessage(ws, {
     type: 'queue:joined',
     correlationId: crypto.randomUUID(),
-    payload: { gameType, tier: tier.id, position: result.position! },
+    payload: { gameType, tier: tierId, position: result.position },
   });
 
   // Emit MatchmakingUpdated for stats broadcaster
   deps.bus?.emit('MatchmakingUpdated', {
-    tierId: tier.id,
+    tierId,
     gameType,
-    queueDepth: await deps.matchmaking.queueDepth(tier.id, gameType),
+    queueDepth: await deps.matchmaking.queueDepth(tierId, gameType),
   });
 
   // Try immediate match
-  const match = await deps.matchmaking.tryMatch(tier.id, gameType);
+  const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (match) {
-    cancelBotMatch(tier.id, gameType);
-    await createDuelSaga(match, gameType, tier.id, deps);
+    cancelBotMatch(tierId, gameType);
+    await createDuelSaga(match, gameType, tierId, deps);
   } else {
-    scheduleBotMatch(tier.id, gameType, {
+    scheduleBotMatch(tierId, gameType, {
       matchmaking: deps.matchmaking,
       duelCreator: deps.duelCreator,
       sessions: deps.sessions,

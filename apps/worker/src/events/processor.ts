@@ -32,9 +32,20 @@ export class EventProcessor {
   ) {}
 
   /** Process a batch of on-chain event logs */
-  processLogs(logs: Log[]): void {
+  async processLogs(logs: Log[]): Promise<void> {
     for (const log of logs) {
-      this.processLog(log);
+      try {
+        await this.processLog(log);
+      } catch (err) {
+        // Remove from dedup set so it can be retried on next poll
+        const eventKey = `${log.transactionHash}:${log.logIndex}`;
+        this.processedEvents.delete(eventKey);
+        logger.error('events:process_log_failed', {
+          txHash: log.transactionHash,
+          logIndex: log.logIndex,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
   }
 

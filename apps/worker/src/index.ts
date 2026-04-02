@@ -156,6 +156,7 @@ async function main(): Promise<void> {
     publicClient: clients.publicClient,
     bus,
     deliveryManager,
+    playerMutex,
   });
 
   const heartbeat = new Heartbeat(sessions);

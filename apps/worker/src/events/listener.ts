@@ -25,7 +25,7 @@ export class EventListener {
     private readonly httpClient: PublicClient,
     private readonly wsClient: PublicClient | null,
     private readonly cfg: Config,
-    private readonly onLogs: (logs: Log[]) => void,
+    private readonly onLogs: (logs: Log[]) => Promise<void>,
     private readonly checkpointStore?: ICheckpointStore,
   ) {}
 
@@ -62,7 +62,7 @@ export class EventListener {
         address: this.cfg.vaultAddress,
         abi: vaultAbi,
         onLogs: (logs) => {
-          this.processLogs(logs as unknown as Log[]);
+          void this.processLogs(logs as unknown as Log[]);
         },
         onError: (error) => {
           logger.error('events:ws_error', { error: error.message });
@@ -104,8 +104,7 @@ export class EventListener {
             toBlock,
           });
 
-          this.processLogs(logs as unknown as Log[]);
-          this.lastProcessedBlock = toBlock;
+          await this.processLogs(logs as unknown as Log[]);
           fromBlock = toBlock + 1n;
         }
 
@@ -182,7 +181,7 @@ export class EventListener {
       });
 
       if (logs.length > 0) {
-        this.processLogs(logs as unknown as Log[]);
+        await this.processLogs(logs as unknown as Log[]);
       }
 
       from = to + 1n;
@@ -194,15 +193,21 @@ export class EventListener {
   }
 
   /** Process logs, update lastProcessedBlock, and persist checkpoint */
-  private processLogs(logs: Log[]): void {
+  private async processLogs(logs: Log[]): Promise<void> {
+    // Compute the max block BEFORE processing — only advance checkpoint on success
+    let maxBlock = this.lastProcessedBlock;
     for (const log of logs) {
-      if (log.blockNumber && log.blockNumber > this.lastProcessedBlock) {
-        this.lastProcessedBlock = log.blockNumber;
+      if (log.blockNumber && log.blockNumber > maxBlock) {
+        maxBlock = log.blockNumber;
       }
     }
 
     if (logs.length > 0) {
-      this.onLogs(logs);
+      // Await processing — if it throws, checkpoint is NOT advanced
+      await this.onLogs(logs);
+
+      // Only advance checkpoint after successful processing
+      this.lastProcessedBlock = maxBlock;
 
       // Persist checkpoint asynchronously — fire-and-forget, errors are non-fatal
       if (this.checkpointStore) {

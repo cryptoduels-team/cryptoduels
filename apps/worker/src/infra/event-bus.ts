@@ -104,20 +104,31 @@ export class TypedEventBus {
 
   /** Emit a domain event to all subscribers. Errors in subscribers are caught and logged. */
   emit<E extends DomainEventName>(event: E, payload: DomainEvents[E]): void {
-    const listeners = this.emitter.listenerCount(event);
-    if (listeners === 0) {
+    const listeners = this.emitter.rawListeners(event);
+    if (listeners.length === 0) {
       logger.debug('bus:no_listeners', { event });
       return;
     }
 
-    try {
-      this.emitter.emit(event, payload);
-    } catch (err) {
-      // A subscriber threw synchronously — log but don't crash the emitter
-      logger.error('bus:subscriber_error', {
-        event,
-        error: err instanceof Error ? err.message : String(err),
-      });
+    for (const listener of listeners) {
+      try {
+        const result = (listener as (p: DomainEvents[E]) => unknown)(payload);
+        // If the subscriber returns a Promise, attach a .catch() to prevent unhandled rejections
+        if (result != null && typeof (result as Promise<unknown>).catch === 'function') {
+          (result as Promise<unknown>).catch((err: unknown) => {
+            logger.error('bus:async_subscriber_error', {
+              event,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
+        }
+      } catch (err) {
+        // A subscriber threw synchronously — log but don't crash the emitter
+        logger.error('bus:subscriber_error', {
+          event,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
   }
 

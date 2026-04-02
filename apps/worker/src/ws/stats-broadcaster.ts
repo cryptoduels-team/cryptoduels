@@ -70,28 +70,34 @@ export class StatsBroadcaster {
 
   /** Broadcast stats to all connected players */
   private async broadcastAll(): Promise<void> {
-    const totalWaiting = await this.matchmaking.getTotalWaiting();
-    if (totalWaiting === 0) return; // No one to notify
+    try {
+      const totalWaiting = await this.matchmaking.getTotalWaiting();
+      if (totalWaiting === 0) return; // No one to notify
 
-    const totalInDuel = await this.matchmaking.getTotalInDuel();
-    const online = this.sessions.onlineCount;
+      const totalInDuel = await this.matchmaking.getTotalInDuel();
+      const online = this.sessions.onlineCount;
 
-    // Broadcast to all connected sessions
-    for (const [address, ws] of this.sessions.entries()) {
-      if (ws.readyState !== 1) continue; // OPEN = 1
+      // Broadcast to all connected sessions
+      for (const [address, ws] of this.sessions.entries()) {
+        if (ws.readyState !== 1) continue; // OPEN = 1
 
-      // Only send to players who are in a queue (not spectators or idle)
-      if (await this.matchmaking.isInQueue(address)) {
-        const message = {
-          type: 'matchmaking:stats' as const,
-          payload: {
-            totalWaiting,
-            totalInDuel,
-            online,
-          },
-        };
-        this.sessions.notifyPlayer(address, message);
+        // Only send to players who are in a queue (not spectators or idle)
+        if (await this.matchmaking.isInQueue(address)) {
+          const message = {
+            type: 'matchmaking:stats' as const,
+            payload: {
+              totalWaiting,
+              totalInDuel,
+              online,
+            },
+          };
+          this.sessions.notifyPlayer(address, message);
+        }
       }
+    } catch (err) {
+      logger.warn('stats:broadcast_failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 }

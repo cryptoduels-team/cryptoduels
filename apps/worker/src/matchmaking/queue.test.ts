@@ -16,14 +16,18 @@ describe('MatchmakingQueue', () => {
     it('adds a player to the queue and returns position', async () => {
       const result = await queue.addPlayer('0xaaa', 1, 0);
       expect(result.success).toBe(true);
-      expect(result.position).toBe(1);
+      if (result.success) {
+        expect(result.position).toBe(1);
+      }
     });
 
     it('rejects player already in queue', async () => {
       await queue.addPlayer('0xaaa', 1, 0);
       const result = await queue.addPlayer('0xaaa', 2, 0);
       expect(result.success).toBe(false);
-      expect(result.errorCode).toBe('ALREADY_IN_QUEUE');
+      if (!result.success) {
+        expect(result.errorCode).toBe('ALREADY_IN_QUEUE');
+      }
     });
 
     it('rejects player in active duel', async () => {
@@ -34,7 +38,9 @@ describe('MatchmakingQueue', () => {
 
       const result = await queue.addPlayer('0xaaa', 1, 0);
       expect(result.success).toBe(false);
-      expect(result.errorCode).toBe('ALREADY_IN_DUEL');
+      if (!result.success) {
+        expect(result.errorCode).toBe('ALREADY_IN_DUEL');
+      }
     });
 
     it('tracks total waiting count', async () => {
