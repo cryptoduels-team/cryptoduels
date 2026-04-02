@@ -76,7 +76,10 @@ export class PubSubCoordinator {
    * Called when a player connects to this instance.
    */
   async subscribePlayer(address: string): Promise<void> {
-    if (!this.isRunning) return;
+    if (!this.isRunning) {
+      logger.warn('pubsub:subscribe_while_stopped', { address });
+      return;
+    }
     await this.subscriber.subscribe(`${NOTIFY_PREFIX}${address}`);
   }
 
@@ -85,7 +88,10 @@ export class PubSubCoordinator {
    * Called when a player disconnects from this instance.
    */
   async unsubscribePlayer(address: string): Promise<void> {
-    if (!this.isRunning) return;
+    if (!this.isRunning) {
+      logger.warn('pubsub:unsubscribe_while_stopped', { address });
+      return;
+    }
     await this.subscriber.unsubscribe(`${NOTIFY_PREFIX}${address}`);
   }
 

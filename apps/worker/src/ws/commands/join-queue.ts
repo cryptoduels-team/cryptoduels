@@ -22,7 +22,7 @@ import crypto from 'node:crypto';
 /** Pick a random instant game type using crypto-safe randomness */
 function pickRandomInstantGame(): number {
   const idx = crypto.randomInt(INSTANT_GAME_TYPES.length);
-  return INSTANT_GAME_TYPES[idx];
+  return INSTANT_GAME_TYPES[idx]!;
 }
 
 export async function handleJoinQueue(

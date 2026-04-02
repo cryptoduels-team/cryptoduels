@@ -87,17 +87,16 @@ async function main(): Promise<void> {
 
   // --- Step 3b: Connect Redis (optional) ---
   const redisEnabled = config.redisUrl.length > 0;
-  if (redisEnabled) {
-    const redis = getRedisClient({ url: config.redisUrl });
+  const redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
+  if (redis) {
     await redis.connect();
     logger.info('redis:ready', { url: config.redisUrl.replace(/\/\/.*@/, '//<redacted>@') });
   } else {
-    logger.info('redis:disabled', { reason: 'REDIS_URL not set — using in-memory state' });
+    logger.info('redis:disabled', { reason: 'REDIS_URL not set' });
   }
 
   // --- Create infrastructure ---
   const bus = new TypedEventBus();
-  const redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
 
   // Select implementations based on Redis availability
   const checkpointStore: ICheckpointStore = redis
@@ -249,13 +248,13 @@ async function main(): Promise<void> {
     // 10. Disconnect event bus
     bus.removeAllListeners();
 
-    // 10. Disconnect Redis
+    // 11. Disconnect Redis
     if (redisEnabled) await disconnectRedis();
 
-    // 11. Close WS server
+    // 12. Close WS server
     wsServer.close();
 
-    // 12. Close HTTP server
+    // 13. Close HTTP server
     await healthServer.close();
 
     logger.info('worker:shutdown_complete', { signal });

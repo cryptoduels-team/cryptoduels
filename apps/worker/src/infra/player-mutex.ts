@@ -76,7 +76,15 @@ export class PlayerMutex {
     try {
       return await fn();
     } finally {
-      await release();
+      try {
+        await release();
+      } catch (releaseErr) {
+        logger.error('mutex:release_failed', {
+          address,
+          error: releaseErr instanceof Error ? releaseErr.message : String(releaseErr),
+        });
+        // Lock will auto-expire via TTL — recoverable
+      }
     }
   }
 }

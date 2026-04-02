@@ -13,9 +13,11 @@
  * Retrying a revert would be incorrect — the on-chain state won't change.
  */
 import type { PublicClient } from 'viem';
-import { CircuitBreaker, type CircuitBreakerOptions } from './circuit-breaker.js';
+import { CircuitBreaker, type CircuitBreakerOptions, type CircuitState } from './circuit-breaker.js';
 import { withRetry, isTransientError, type RetryOptions } from './retry.js';
 import { logger } from '../logger.js';
+
+const circuitBreakers = new WeakMap<PublicClient, CircuitBreaker>();
 
 export interface ResilientRpcOptions {
   /** Circuit breaker configuration */
@@ -61,6 +63,8 @@ export function wrapWithResilience(
     ...options.circuitBreaker,
   });
 
+  circuitBreakers.set(client, cb);
+
   const retryOpts: RetryOptions = {
     ...DEFAULT_RETRY_OPTIONS,
     ...options.retry,
@@ -94,9 +98,6 @@ export function wrapWithResilience(
 }
 
 /** Get the circuit breaker state for monitoring/health checks. */
-export function getCircuitState(client: PublicClient): string {
-  // The circuit breaker is encapsulated inside the wrapped request.
-  // For observability, we'd need to expose it. For now, this is a placeholder.
-  // Phase 6 (metrics) will expose this properly via /metricsz.
-  return 'unknown';
+export function getCircuitState(client: PublicClient): CircuitState | 'unknown' {
+  return circuitBreakers.get(client)?.currentState ?? 'unknown';
 }

@@ -9,6 +9,7 @@ export async function handleLeaveQueue(
   ws: AuthenticatedWebSocket,
   deps: HandlerDeps,
 ): Promise<void> {
-  await deps.matchmaking.removePlayer(ws.address!);
+  if (!ws.address) return;
+  await deps.matchmaking.removePlayer(ws.address);
   sendMessage(ws, { type: 'queue:left' });
 }
