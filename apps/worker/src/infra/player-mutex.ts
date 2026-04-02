@@ -35,7 +35,7 @@ export class PlayerMutex {
    *   await release();
    * }
    */
-  async acquire(address: string): Promise<(() => Promise<void>) | null> {
+  async acquire(address: `0x${string}`): Promise<(() => Promise<void>) | null> {
     const key = `${LOCK_PREFIX}${address}`;
     const token = randomUUID();
 
@@ -68,7 +68,7 @@ export class PlayerMutex {
    * Execute a function while holding the player lock.
    * Throws if the lock cannot be acquired.
    */
-  async withLock<T>(address: string, fn: () => Promise<T>): Promise<T> {
+  async withLock<T>(address: `0x${string}`, fn: () => Promise<T>): Promise<T> {
     const release = await this.acquire(address);
     if (!release) {
       throw new Error(`Failed to acquire lock for player ${address}`);

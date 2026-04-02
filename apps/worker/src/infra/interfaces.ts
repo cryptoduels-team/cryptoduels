@@ -11,21 +11,23 @@
  * - Mock implementations for unit tests
  */
 import type { AuthenticatedWebSocket } from '../ws/types.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 
 // ── Matchmaking ───────────────────────────────────────────────────────
 
 export interface PlayerEntry {
-  readonly address: string;
+  readonly address: `0x${string}`;
   readonly tierId: number;
-  readonly gameType: number;
+  readonly gameType: GameType;
   readonly joinedAt: number;
 }
 
 export interface MatchResult {
-  readonly player1: string;
-  readonly player2: string;
+  readonly player1: `0x${string}`;
+  readonly player2: `0x${string}`;
   readonly tierId: number;
-  readonly gameType: number;
+  readonly gameType: GameType;
 }
 
 export type AddResult =
@@ -33,13 +35,13 @@ export type AddResult =
   | { readonly success: false; readonly errorCode: string; readonly errorMessage: string };
 
 export interface IMatchmakingQueue {
-  addPlayer(address: string, tierId: number, gameType: number): Promise<AddResult>;
-  removePlayer(address: string): Promise<boolean>;
-  tryMatch(tierId: number, gameType: number): Promise<MatchResult | null>;
-  clearDuel(address: string): Promise<void>;
-  isInQueue(address: string): Promise<boolean>;
-  isInDuel(address: string): Promise<boolean>;
-  queueDepth(tierId: number, gameType: number): Promise<number>;
+  addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult>;
+  removePlayer(address: `0x${string}`): Promise<boolean>;
+  tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null>;
+  clearDuel(address: `0x${string}`): Promise<void>;
+  isInQueue(address: `0x${string}`): Promise<boolean>;
+  isInDuel(address: `0x${string}`): Promise<boolean>;
+  queueDepth(tierId: number, gameType: GameType): Promise<number>;
   getTotalWaiting(): Promise<number>;
   getTotalInDuel(): Promise<number>;
   clear(): Promise<void>;
@@ -49,37 +51,37 @@ export interface IMatchmakingQueue {
 
 export interface WorkerDuel {
   readonly id: string;
-  readonly player1: string;
-  readonly player2: string;
-  readonly gameType: number;
+  readonly player1: `0x${string}`;
+  readonly player2: `0x${string}`;
+  readonly gameType: GameType;
   readonly entryAmount: bigint;
   readonly status: number; // WorkerDuelStatus
   readonly seed: bigint | null;
-  readonly winner: string | null;
+  readonly winner: `0x${string}` | null;
   readonly createdAt: number;
 }
 
 export interface IDuelStateManager {
   addDuel(duel: WorkerDuel): void;
   getDuel(duelId: string): WorkerDuel | undefined;
-  resolveDuel(duelId: string, winner: string, seed: bigint): void;
+  resolveDuel(duelId: string, winner: `0x${string}`, seed: bigint): void;
   cancelDuel(duelId: string): void;
   trackVrfRequest(requestId: string, duelId: string): void;
   getDuelByVrfRequest(requestId: string): string | undefined;
   clearVrfRequest(requestId: string): void;
   getActiveDuels(): WorkerDuel[];
-  clearPlayerDuels(address: string): void;
+  clearPlayerDuels(address: `0x${string}`): void;
   cleanup(maxAgeMs?: number): void;
 }
 
 // ── Sessions ──────────────────────────────────────────────────────────
 
 export interface ISessionManager {
-  register(address: string, ws: AuthenticatedWebSocket): void;
-  remove(address: string): void;
-  get(address: string): AuthenticatedWebSocket | undefined;
-  notifyPlayer(address: string, payload: object): boolean;
-  notifyPlayers(addresses: string[], payload: object): void;
+  register(address: `0x${string}`, ws: AuthenticatedWebSocket): void;
+  remove(address: `0x${string}`): void;
+  get(address: `0x${string}`): AuthenticatedWebSocket | undefined;
+  notifyPlayer(address: `0x${string}`, payload: ServerMessage): boolean;
+  notifyPlayers(addresses: `0x${string}`[], payload: ServerMessage): void;
   get onlineCount(): number;
   values(): IterableIterator<AuthenticatedWebSocket>;
   entries(): IterableIterator<[string, AuthenticatedWebSocket]>;

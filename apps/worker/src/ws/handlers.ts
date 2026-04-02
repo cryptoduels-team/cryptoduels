@@ -6,6 +6,8 @@
  */
 
 import { WebSocket } from 'ws';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
@@ -81,7 +83,7 @@ export async function handleAuthMessage(
 
   // Auth successful
   ws.authenticated = true;
-  ws.address = authResult.address.toLowerCase();
+  ws.address = authResult.address.toLowerCase() as `0x${string}`;
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;
@@ -177,13 +179,13 @@ export async function handleMessage(
 // Saga: duel creation → ws/saga/create-duel-saga.ts
 
 /** Send a typed message to a WebSocket */
-export function sendMessage(ws: WebSocket, payload: object): void {
+export function sendMessage(ws: WebSocket, payload: ServerMessage): void {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(payload));
   }
 }
 
 /** Send an error message to a WebSocket — code only, never reflect client data */
-export function sendError(ws: WebSocket, code: string): void {
+export function sendError(ws: WebSocket, code: ErrorCode): void {
   sendMessage(ws, { type: 'error', payload: { code } });
 }

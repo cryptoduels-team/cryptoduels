@@ -144,11 +144,11 @@ describe('TypedEventBus', () => {
 
     bus.emit('DuelResolved', {
       duelId: '1',
-      winner: '0xaaa',
-      loser: '0xbbb',
-      prize: 1000000n,
-      seed: 12345n,
-      gameType: 0,
+      winner: '0xaaa' as `0x${string}`,
+      loser: '0xbbb' as `0x${string}`,
+      prize: '1000000',
+      seed: '12345',
+      gameType: 0 as import('@cryptoduels/shared/src/types/duel.js').GameType,
       txHash: '0x123',
     });
 
@@ -163,9 +163,9 @@ describe('TypedEventBus', () => {
     bus.on('BalanceChanged', h2);
 
     bus.emit('BalanceChanged', {
-      address: '0xaaa',
+      address: '0xaaa' as `0x${string}`,
       type: 'deposit',
-      amount: 1000000n,
+      amount: '1000000',
       txHash: '0x123',
     });
 
@@ -178,7 +178,7 @@ describe('TypedEventBus', () => {
     const unsub = bus.on('DuelCancelled', handler);
 
     unsub();
-    bus.emit('DuelCancelled', { duelId: '1', player: '0xaaa', txHash: '0x' });
+    bus.emit('DuelCancelled', { duelId: '1', player: '0xaaa' as `0x${string}`, txHash: '0x' });
 
     expect(handler).not.toHaveBeenCalled();
   });
@@ -192,7 +192,7 @@ describe('TypedEventBus', () => {
 
     // Should not throw despite bad handler
     expect(() => bus.emit('MatchmakingUpdated', {
-      tierId: 1, gameType: 0, queueDepth: 5,
+      tierId: 1, gameType: 0 as import('@cryptoduels/shared/src/types/duel.js').GameType, queueDepth: 5,
     })).not.toThrow();
   });
 });

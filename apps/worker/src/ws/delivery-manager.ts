@@ -14,13 +14,14 @@
  * achieves effectively-once semantics.
  */
 import type { AuthenticatedWebSocket } from './types.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 
 export interface PendingDelivery {
   readonly correlationId: string;
-  readonly address: string;
-  readonly message: object;
+  readonly address: `0x${string}`;
+  readonly message: ServerMessage & { correlationId: string };
   attempts: number;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -52,7 +53,7 @@ export class DeliveryManager {
    * Send a critical message and track it for ACK-based retry.
    * The message MUST include a `correlationId` field.
    */
-  trackCritical(address: string, message: object & { correlationId: string }): void {
+  trackCritical(address: `0x${string}`, message: ServerMessage & { correlationId: string }): void {
     const { correlationId } = message;
 
     // Don't double-track
@@ -106,7 +107,7 @@ export class DeliveryManager {
         correlationId,
         address: delivery.address,
         attempts: delivery.attempts,
-        type: (delivery.message as { type?: string }).type,
+        type: delivery.message.type,
       });
       return;
     }

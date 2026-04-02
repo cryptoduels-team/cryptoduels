@@ -16,6 +16,7 @@
  * This replaces the fire-and-forget .catch() in the old handlers.ts with
  * a formal saga that guarantees players are restored to their pre-match state.
  */
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { HandlerDeps } from '../handlers.js';
 import type { MatchResult } from '../../infra/interfaces.js';
 import { logger } from '../../logger.js';
@@ -29,7 +30,7 @@ function errorMsg(err: unknown): string {
 
 export async function createDuelSaga(
   match: MatchResult,
-  gameType: number,
+  gameType: GameType,
   tierId: number,
   deps: HandlerDeps,
 ): Promise<void> {
@@ -74,7 +75,7 @@ export async function createDuelSaga(
  */
 async function compensate(
   match: MatchResult,
-  gameType: number,
+  gameType: GameType,
   tierId: number,
   deps: HandlerDeps,
   error: unknown,

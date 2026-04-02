@@ -221,4 +221,15 @@ export type ServerMessage =
        *  Client uses ErrorCode to determine which flow failed. */
       readonly payload: { readonly code: ErrorCode; readonly message?: string };
     }
-  | { readonly type: 'pong' };
+  | { readonly type: 'pong' }
+  | {
+      readonly type: 'matchmaking:stats';
+      readonly payload: {
+        readonly totalWaiting: number;
+        readonly totalInDuel: number;
+        readonly online: number;
+        readonly tier?: number;
+        readonly gameType?: GameType;
+        readonly queueDepth?: number;
+      };
+    };

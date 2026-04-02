@@ -17,6 +17,7 @@ import type { Redis } from 'ioredis';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
 import type {
   IMatchmakingQueue,
@@ -77,7 +78,7 @@ const INDUEL_KEY = `${PREFIX}:induel`;
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   constructor(private readonly redis: Redis) {}
 
-  async addPlayer(address: string, tierId: number, gameType: number): Promise<AddResult> {
+  async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
     const queueKey = QUEUE_KEY(tierId, gameType);
     const joinedAt = Date.now();
 
@@ -110,7 +111,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return { success: true, position };
   }
 
-  async removePlayer(address: string): Promise<boolean> {
+  async removePlayer(address: `0x${string}`): Promise<boolean> {
     const info = await this.redis.hgetall(PLAYER_KEY(address));
     if (!info.tierId) return false;
 
@@ -125,7 +126,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return true;
   }
 
-  async tryMatch(tierId: number, gameType: number): Promise<MatchResult | null> {
+  async tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
     // Atomic pair extraction via Lua
@@ -156,22 +157,22 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       p2WaitMs: now - Number(score2),
     });
 
-    return { player1: addr1, player2: addr2, tierId, gameType };
+    return { player1: addr1 as `0x${string}`, player2: addr2 as `0x${string}`, tierId, gameType };
   }
 
-  async clearDuel(address: string): Promise<void> {
+  async clearDuel(address: `0x${string}`): Promise<void> {
     await this.redis.srem(INDUEL_KEY, address);
   }
 
-  async isInQueue(address: string): Promise<boolean> {
+  async isInQueue(address: `0x${string}`): Promise<boolean> {
     return (await this.redis.exists(PLAYER_KEY(address))) === 1;
   }
 
-  async isInDuel(address: string): Promise<boolean> {
+  async isInDuel(address: `0x${string}`): Promise<boolean> {
     return (await this.redis.sismember(INDUEL_KEY, address)) === 1;
   }
 
-  async queueDepth(tierId: number, gameType: number): Promise<number> {
+  async queueDepth(tierId: number, gameType: GameType): Promise<number> {
     return this.redis.zcard(QUEUE_KEY(tierId, gameType));
   }
 

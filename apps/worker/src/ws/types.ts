@@ -6,7 +6,7 @@ import type { WebSocket } from 'ws';
 
 export interface AuthenticatedWebSocket extends WebSocket {
   /** Player address (lowercase, set after SIWE auth) */
-  address?: string;
+  address?: `0x${string}`;
   /** Whether SIWE auth has been completed */
   authenticated: boolean;
   /** Timestamp when connection was established */

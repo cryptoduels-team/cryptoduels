@@ -18,6 +18,7 @@
  */
 
 import type { PublicClient } from 'viem';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import type { Config } from '../config.js';
@@ -48,7 +49,7 @@ export interface BotDeps {
  */
 export function scheduleBotMatch(
   tierId: number,
-  gameType: number,
+  gameType: GameType,
   deps: BotDeps,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
@@ -80,7 +81,7 @@ export function scheduleBotMatch(
  * Called when a real player matches before the bot timer fires,
  * or when the waiting player leaves the queue.
  */
-export function cancelBotMatch(tierId: number, gameType: number): void {
+export function cancelBotMatch(tierId: number, gameType: GameType): void {
   const key = `${tierId}:${gameType}`;
   const timer = pendingTimers.get(key);
   if (timer) {
@@ -111,10 +112,10 @@ export function cancelAllBotTimers(): void {
  */
 async function botJoinQueue(
   tierId: number,
-  gameType: number,
+  gameType: GameType,
   deps: BotDeps,
 ): Promise<void> {
-  const botAddress = deps.config.botAddress.toLowerCase();
+  const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
 
   // Check: queue still has someone waiting
   const depth = await deps.matchmaking.queueDepth(tierId, gameType);

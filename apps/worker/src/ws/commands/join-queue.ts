@@ -13,14 +13,14 @@ import type { HandlerDeps } from '../handlers.js';
 import { sendMessage, sendError } from '../handlers.js';
 import { scheduleBotMatch, cancelBotMatch } from '../../matchmaking/bot.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { INSTANT_GAME_TYPES, type GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../../operator/abi.js';
 import { logger } from '../../logger.js';
 import { createDuelSaga } from '../saga/create-duel-saga.js';
 import crypto from 'node:crypto';
 
 /** Pick a random instant game type using crypto-safe randomness */
-function pickRandomInstantGame(): number {
+function pickRandomInstantGame(): GameType {
   const idx = crypto.randomInt(INSTANT_GAME_TYPES.length);
   return INSTANT_GAME_TYPES[idx]!;
 }
@@ -38,7 +38,7 @@ export async function handleJoinQueue(
     return;
   }
 
-  const gameType = payload.gameType ?? pickRandomInstantGame();
+  const gameType = (payload.gameType ?? pickRandomInstantGame()) as GameType;
 
   // Use player mutex when available (Redis) to prevent race conditions
   const mutex = deps.playerMutex;
@@ -61,7 +61,7 @@ export async function handleJoinQueue(
 async function doJoinQueue(
   ws: AuthenticatedWebSocket,
   tierId: number,
-  gameType: number,
+  gameType: GameType,
   deps: HandlerDeps,
 ): Promise<void> {
   if (!ws.address) return;
@@ -95,7 +95,7 @@ async function doJoinQueue(
   }
 
   if (!result.success) {
-    sendError(ws, result.errorCode);
+    sendError(ws, result.errorCode as import('@cryptoduels/shared/src/types/message.js').ErrorCode);
     return;
   }
 

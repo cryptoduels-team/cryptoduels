@@ -8,6 +8,7 @@
 
 import type { Log } from 'viem';
 import { decodeEventLog } from 'viem';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
@@ -107,15 +108,16 @@ export class EventProcessor {
     log: Log,
   ): void {
     const duelId = args.duelId.toString();
-    const player1 = (args.player1 as string).toLowerCase();
-    const player2 = (args.player2 as string).toLowerCase();
+    const player1 = args.player1.toLowerCase() as `0x${string}`;
+    const player2 = args.player2.toLowerCase() as `0x${string}`;
+    const gameType = Number(args.gameType) as GameType;
 
     logger.info('event:duel_created', {
       action: 'duel_creation',
       duelId,
       player1,
       player2,
-      gameType: args.gameType,
+      gameType,
       tierId: args.tierId,
       entryAmount: args.entryAmount.toString(),
       txHash: log.transactionHash,
@@ -125,7 +127,7 @@ export class EventProcessor {
       duelId: args.duelId,
       player1,
       player2,
-      gameType: Number(args.gameType),
+      gameType,
       tierId: Number(args.tierId),
       entryAmount: args.entryAmount,
       status: WorkerDuelStatus.ACTIVE,
@@ -143,8 +145,8 @@ export class EventProcessor {
       correlationId,
       payload: {
         duelId,
-        opponent: player2 as `0x${string}`,
-        gameType: Number(args.gameType),
+        opponent: player2,
+        gameType,
         entryAmount: args.entryAmount.toString(),
       },
     });
@@ -154,8 +156,8 @@ export class EventProcessor {
       correlationId: crypto.randomUUID(),
       payload: {
         duelId,
-        opponent: player1 as `0x${string}`,
-        gameType: Number(args.gameType),
+        opponent: player1,
+        gameType,
         entryAmount: args.entryAmount.toString(),
       },
     });
@@ -172,14 +174,15 @@ export class EventProcessor {
     log: Log,
   ): Promise<void> {
     const duelId = args.duelId.toString();
-    const winner = (args.winner as string).toLowerCase();
+    const winner = args.winner.toLowerCase() as `0x${string}`;
+    const gameType = Number(args.gameType) as GameType;
 
     logger.info('event:duel_resolved', {
       action: 'duel_resolution',
       duelId,
       winner,
       seed: args.seed.toString(),
-      gameType: args.gameType,
+      gameType,
       prize: args.prize.toString(),
       fee: args.fee.toString(),
       txHash: log.transactionHash,
@@ -198,9 +201,9 @@ export class EventProcessor {
         duelId,
         winner,
         loser: duel.player1 === winner ? duel.player2 : duel.player1,
-        prize: args.prize,
-        seed: args.seed,
-        gameType: Number(args.gameType),
+        prize: args.prize.toString(),
+        seed: args.seed.toString(),
+        gameType,
         txHash: log.transactionHash ?? '',
       });
 
@@ -212,8 +215,8 @@ export class EventProcessor {
         payload: {
           duelId,
           seed: args.seed.toString(),
-          winner: winner as `0x${string}`,
-          gameType: Number(args.gameType),
+          winner,
+          gameType,
         },
       });
     }
@@ -257,7 +260,7 @@ export class EventProcessor {
   }
 
   private handleDeposited(args: DepositedArgs, log: Log): void {
-    const player = (args.player as string).toLowerCase();
+    const player = args.player.toLowerCase() as `0x${string}`;
     logger.info('event:deposited', {
       action: 'deposit',
       playerId: player,
@@ -269,7 +272,7 @@ export class EventProcessor {
     this.bus?.emit('BalanceChanged', {
       address: player,
       type: 'deposit',
-      amount: args.amount,
+      amount: args.amount.toString(),
       txHash: log.transactionHash ?? '',
     });
 
@@ -282,7 +285,7 @@ export class EventProcessor {
   }
 
   private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
-    const player = (args.player as string).toLowerCase();
+    const player = args.player.toLowerCase() as `0x${string}`;
     logger.info('event:withdrawn', {
       action: 'withdrawal',
       playerId: player,
@@ -294,7 +297,7 @@ export class EventProcessor {
     this.bus?.emit('BalanceChanged', {
       address: player,
       type: 'withdrawal',
-      amount: args.amount,
+      amount: args.amount.toString(),
       txHash: log.transactionHash ?? '',
     });
 

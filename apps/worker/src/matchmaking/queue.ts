@@ -7,6 +7,7 @@
  * Players can only be in one queue at a time (enforced by playerQueues map).
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
 import type {
   IMatchmakingQueue,
@@ -19,7 +20,7 @@ import type {
 export type { PlayerEntry, MatchResult, AddResult };
 
 /** Queue key combining tier and game type */
-function queueKey(tierId: number, gameType: number): string {
+function queueKey(tierId: number, gameType: GameType): string {
   return `${tierId}:${gameType}`;
 }
 
@@ -39,7 +40,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Add a player to the matchmaking queue.
    * Returns success with queue position, or error code on failure.
    */
-  async addPlayer(address: string, tierId: number, gameType: number): Promise<AddResult> {
+  async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
     // Check if player is already in a queue
     if (this.playerQueues.has(address)) {
       return {
@@ -90,7 +91,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Remove a player from whatever queue they're in.
    * Returns true if the player was found and removed.
    */
-  async removePlayer(address: string): Promise<boolean> {
+  async removePlayer(address: `0x${string}`): Promise<boolean> {
     const key = this.playerQueues.get(address);
     if (!key) return false;
 
@@ -116,7 +117,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Returns null if fewer than 2 players are waiting.
    * FIFO: first two players are matched.
    */
-  async tryMatch(tierId: number, gameType: number): Promise<MatchResult | null> {
+  async tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null> {
     const key = queueKey(tierId, gameType);
     const queue = this.queues.get(key);
     if (!queue || queue.length < 2) return null;
@@ -156,22 +157,22 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   }
 
   /** Mark a player as no longer in a duel (after resolution or cancellation) */
-  async clearDuel(address: string): Promise<void> {
+  async clearDuel(address: `0x${string}`): Promise<void> {
     this.inDuel.delete(address);
   }
 
   /** Check if a player is in the queue */
-  async isInQueue(address: string): Promise<boolean> {
+  async isInQueue(address: `0x${string}`): Promise<boolean> {
     return this.playerQueues.has(address);
   }
 
   /** Check if a player is in a duel */
-  async isInDuel(address: string): Promise<boolean> {
+  async isInDuel(address: `0x${string}`): Promise<boolean> {
     return this.inDuel.has(address);
   }
 
   /** Get queue depth for a specific tier+gameType */
-  async queueDepth(tierId: number, gameType: number): Promise<number> {
+  async queueDepth(tierId: number, gameType: GameType): Promise<number> {
     return this.queues.get(queueKey(tierId, gameType))?.length ?? 0;
   }
 

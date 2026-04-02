@@ -9,6 +9,7 @@
  *   bus.on('DuelResolved', (payload) => { ... });
  */
 import { EventEmitter } from 'node:events';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
 
 // ── Domain Event Definitions ──────────────────────────────────────────
@@ -17,37 +18,37 @@ export interface DomainEvents {
   /** On-chain DuelCreated event confirmed */
   DuelCreated: {
     duelId: string;
-    player1: string;
-    player2: string;
-    gameType: number;
-    entryAmount: bigint;
+    player1: `0x${string}`;
+    player2: `0x${string}`;
+    gameType: GameType;
+    entryAmount: string;
     txHash: string;
   };
 
   /** On-chain DuelResolved event confirmed */
   DuelResolved: {
     duelId: string;
-    winner: string;
-    loser: string;
-    prize: bigint;
-    seed: bigint;
-    gameType: number;
+    winner: `0x${string}`;
+    loser: `0x${string}`;
+    prize: string;
+    seed: string;
+    gameType: GameType;
     txHash: string;
   };
 
   /** On-chain DuelCancelled event confirmed */
   DuelCancelled: {
     duelId: string;
-    player: string;
+    player: `0x${string}`;
     txHash: string;
   };
 
   /** Two players matched in matchmaking queue */
   PlayerMatched: {
-    player1: string;
-    player2: string;
+    player1: `0x${string}`;
+    player2: `0x${string}`;
     tierId: number;
-    gameType: number;
+    gameType: GameType;
     player1WaitMs: number;
     player2WaitMs: number;
   };
@@ -55,21 +56,21 @@ export interface DomainEvents {
   /** Matchmaking queue state changed (join/leave/match) */
   MatchmakingUpdated: {
     tierId: number;
-    gameType: number;
+    gameType: GameType;
     queueDepth: number;
   };
 
   /** On-chain deposit or withdrawal confirmed */
   BalanceChanged: {
-    address: string;
+    address: `0x${string}`;
     type: 'deposit' | 'withdrawal';
-    amount: bigint;
+    amount: string;
     txHash: string;
   };
 
   /** Player connected or disconnected from WebSocket */
   PlayerConnectionChanged: {
-    address: string;
+    address: `0x${string}`;
     connected: boolean;
   };
 }

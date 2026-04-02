@@ -74,7 +74,7 @@ export async function reconcileDuelState(
 
         // Update in-memory state to match on-chain
         if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-          duelState.resolveDuel(duelId, '', 0n);
+          duelState.resolveDuel(duelId, '0x0000000000000000000000000000000000000000' as `0x${string}`, 0n);
         } else {
           duelState.cancelDuel(duelId);
         }

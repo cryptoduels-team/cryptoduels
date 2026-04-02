@@ -14,6 +14,7 @@
  * a client in subscribe mode cannot issue regular commands).
  */
 import type { Redis } from 'ioredis';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { ISessionManager } from './interfaces.js';
 import { logger } from '../logger.js';
 
@@ -56,8 +57,8 @@ export class PubSubCoordinator {
 
         // Per-player notification
         if (channel.startsWith(NOTIFY_PREFIX)) {
-          const address = channel.slice(NOTIFY_PREFIX.length);
-          const payload = JSON.parse(message);
+          const address = channel.slice(NOTIFY_PREFIX.length) as `0x${string}`;
+          const payload = JSON.parse(message) as ServerMessage;
           this.sessions.notifyPlayer(address, payload);
         }
       } catch (err) {
@@ -75,7 +76,7 @@ export class PubSubCoordinator {
    * Subscribe to notifications for a specific player address.
    * Called when a player connects to this instance.
    */
-  async subscribePlayer(address: string): Promise<void> {
+  async subscribePlayer(address: `0x${string}`): Promise<void> {
     if (!this.isRunning) {
       logger.warn('pubsub:subscribe_while_stopped', { address });
       return;
@@ -87,7 +88,7 @@ export class PubSubCoordinator {
    * Unsubscribe from notifications for a player.
    * Called when a player disconnects from this instance.
    */
-  async unsubscribePlayer(address: string): Promise<void> {
+  async unsubscribePlayer(address: `0x${string}`): Promise<void> {
     if (!this.isRunning) {
       logger.warn('pubsub:unsubscribe_while_stopped', { address });
       return;
@@ -100,7 +101,7 @@ export class PubSubCoordinator {
    * If the player is on this instance, it's delivered directly.
    * If on another instance, it goes through Redis pub/sub.
    */
-  async notifyPlayer(address: string, payload: object): Promise<void> {
+  async notifyPlayer(address: `0x${string}`, payload: ServerMessage): Promise<void> {
     // Try local delivery first
     const delivered = this.sessions.notifyPlayer(address, payload);
     if (delivered) return;
@@ -115,7 +116,7 @@ export class PubSubCoordinator {
   /**
    * Publish a broadcast message to all instances.
    */
-  async broadcast(payload: object): Promise<void> {
+  async broadcast(payload: ServerMessage): Promise<void> {
     await this.publisher.publish(BROADCAST_CHANNEL, JSON.stringify(payload));
   }
 

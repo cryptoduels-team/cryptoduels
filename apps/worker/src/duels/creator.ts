@@ -7,6 +7,7 @@
 
 import type { PublicClient, WalletClient } from 'viem';
 import { parseEther, parseAbi } from 'viem';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { NonceQueue } from '../operator/nonce-queue.js';
 import { logger } from '../logger.js';
@@ -84,9 +85,9 @@ export class DuelCreator {
   }
 
   async createDuel(
-    player1: string,
-    player2: string,
-    gameType: number,
+    player1: `0x${string}`,
+    player2: `0x${string}`,
+    gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
     const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
@@ -111,8 +112,8 @@ export class DuelCreator {
         abi: vaultAbi,
         functionName: 'createDuel',
         args: [
-          player1 as `0x${string}`,
-          player2 as `0x${string}`,
+          player1,
+          player2,
           gameType,
           tierId,
         ],

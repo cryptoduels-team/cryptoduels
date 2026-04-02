@@ -14,15 +14,16 @@
  *
  * @see https://www.honeycomb.io/blog/how-are-structured-logs-different-from-events
  */
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
 
 // ── Wide Event Types ──────────────────────────────────────────────────
 
 export interface DuelResolvedEvent {
   readonly duelId: string;
-  readonly winner: string;
-  readonly loser: string;
-  readonly gameType: number;
+  readonly winner: `0x${string}`;
+  readonly loser: `0x${string}`;
+  readonly gameType: GameType;
   readonly tierId: number;
   readonly entryAmount: string; // BigInt as string for JSON safety
   readonly prize: string;
@@ -32,10 +33,10 @@ export interface DuelResolvedEvent {
 }
 
 export interface MatchCreatedEvent {
-  readonly player1: string;
-  readonly player2: string;
+  readonly player1: `0x${string}`;
+  readonly player2: `0x${string}`;
   readonly tierId: number;
-  readonly gameType: number;
+  readonly gameType: GameType;
   readonly player1WaitMs: number;
   readonly player2WaitMs: number;
   readonly queueDepthBefore: number;
@@ -63,7 +64,7 @@ export interface RpcCallEvent {
 }
 
 export interface BalanceChangeEvent {
-  readonly address: string;
+  readonly address: `0x${string}`;
   readonly type: 'deposit' | 'withdrawal';
   readonly amount: string;
   readonly txHash: string;
