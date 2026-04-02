@@ -27,6 +27,7 @@ class Counter {
   private readonly entries = new Map<string, CounterEntry>();
 
   increment(labels: Record<string, string> = {}, delta = 1): void {
+    if (delta < 0) throw new RangeError('Counter delta must be non-negative');
     const key = this.labelKey(labels);
     const entry = this.entries.get(key);
     if (entry) {

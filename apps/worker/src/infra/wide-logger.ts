@@ -71,31 +71,36 @@ export interface BalanceChangeEvent {
 
 // ── Wide Logger ───────────────────────────────────────────────────────
 
+/** Cast a typed event to the logger's Record format */
+function asDetails<T extends object>(event: T): Record<string, unknown> {
+  return event as unknown as Record<string, unknown>;
+}
+
 export const wideLogger = {
   /** Log a complete duel resolution as one canonical line */
   duelResolved(event: DuelResolvedEvent): void {
-    logger.info('wide:duel:resolved', event as unknown as Record<string, unknown>);
+    logger.info('wide:duel:resolved', asDetails(event));
   },
 
   /** Log a matchmaking pair as one canonical line */
   matchCreated(event: MatchCreatedEvent): void {
-    logger.info('wide:match:created', event as unknown as Record<string, unknown>);
+    logger.info('wide:match:created', asDetails(event));
   },
 
   /** Log an operator transaction lifecycle as one canonical line */
   operatorTx(event: OperatorTxEvent): void {
     const level = event.success ? 'info' : 'error';
-    logger[level]('wide:operator:tx', event as unknown as Record<string, unknown>);
+    logger[level]('wide:operator:tx', asDetails(event));
   },
 
   /** Log an RPC call with resilience metrics as one canonical line */
   rpcCall(event: RpcCallEvent): void {
     const level = event.success ? 'debug' : 'warn';
-    logger[level]('wide:rpc:call', event as unknown as Record<string, unknown>);
+    logger[level]('wide:rpc:call', asDetails(event));
   },
 
   /** Log a balance change (deposit/withdrawal) as one canonical line */
   balanceChanged(event: BalanceChangeEvent): void {
-    logger.info('wide:balance:changed', event as unknown as Record<string, unknown>);
+    logger.info('wide:balance:changed', asDetails(event));
   },
 } as const;

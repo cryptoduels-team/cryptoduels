@@ -8,6 +8,7 @@
  * The broadcaster is event-driven: it schedules updates when the bus
  * emits MatchmakingUpdated events, with debounce to avoid flooding.
  */
+import { WebSocket } from 'ws';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import { logger } from '../logger.js';
@@ -88,7 +89,7 @@ export class StatsBroadcaster {
 
       // Broadcast to all connected sessions (payload is tiny and non-sensitive)
       for (const [address, ws] of this.sessions.entries()) {
-        if (ws.readyState !== 1) continue; // OPEN = 1
+        if (ws.readyState !== WebSocket.OPEN) continue;
         this.sessions.notifyPlayer(address, message);
       }
     } catch (err) {

@@ -89,7 +89,10 @@ export async function redisHealthCheck(): Promise<boolean> {
   try {
     const result = await client.ping();
     return result === 'PONG';
-  } catch {
+  } catch (err) {
+    logger.warn('redis:health_check_failed', {
+      error: err instanceof Error ? err.message : String(err),
+    });
     return false;
   }
 }

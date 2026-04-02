@@ -119,19 +119,14 @@ export class CircuitBreaker {
   private transitionTo(newState: CircuitState): void {
     const prevState = this.state;
     this.state = newState;
+    this.halfOpenAttempts = 0;
 
     if (newState === 'OPEN') {
       this.nextAttemptAt = Date.now() + this.resetTimeoutMs;
-      this.halfOpenAttempts = 0;
     }
 
     if (newState === 'CLOSED') {
       this.failures = 0;
-      this.halfOpenAttempts = 0;
-    }
-
-    if (newState === 'HALF_OPEN') {
-      this.halfOpenAttempts = 0;
     }
 
     logger.info('circuit:transition', {

@@ -22,6 +22,11 @@ import { logger } from '../../logger.js';
 import { wideLogger } from '../../infra/wide-logger.js';
 import crypto from 'node:crypto';
 
+/** Extract error message from unknown catch value */
+function errorMsg(err: unknown): string {
+  return errorMsg(err);
+}
+
 export async function createDuelSaga(
   match: MatchResult,
   gameType: number,
@@ -48,7 +53,7 @@ export async function createDuelSaga(
     logger.error('saga:duel:failed', {
       player1,
       player2,
-      error: err instanceof Error ? err.message : String(err),
+      error: errorMsg(err),
     });
 
     try {
@@ -57,7 +62,7 @@ export async function createDuelSaga(
       logger.error('saga:compensate:failed', {
         player1,
         player2,
-        error: compErr instanceof Error ? compErr.message : String(compErr),
+        error: errorMsg(compErr),
       });
     }
   }
@@ -81,12 +86,12 @@ async function compensate(
   try {
     await deps.matchmaking.clearDuel(player1);
   } catch (err) {
-    errors.push({ step: 'clearDuel:p1', error: err instanceof Error ? err.message : String(err) });
+    errors.push({ step: 'clearDuel:p1', error: errorMsg(err) });
   }
   try {
     await deps.matchmaking.clearDuel(player2);
   } catch (err) {
-    errors.push({ step: 'clearDuel:p2', error: err instanceof Error ? err.message : String(err) });
+    errors.push({ step: 'clearDuel:p2', error: errorMsg(err) });
   }
 
   // 2. Re-add to queue (they get new timestamps — fair, since the match failed)
@@ -95,12 +100,12 @@ async function compensate(
   try {
     r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
   } catch (err) {
-    errors.push({ step: 'requeue:p1', error: err instanceof Error ? err.message : String(err) });
+    errors.push({ step: 'requeue:p1', error: errorMsg(err) });
   }
   try {
     r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
   } catch (err) {
-    errors.push({ step: 'requeue:p2', error: err instanceof Error ? err.message : String(err) });
+    errors.push({ step: 'requeue:p2', error: errorMsg(err) });
   }
 
   // 3. Notify both players
@@ -115,7 +120,7 @@ async function compensate(
       },
     });
   } catch (err) {
-    errors.push({ step: 'notify', error: err instanceof Error ? err.message : String(err) });
+    errors.push({ step: 'notify', error: errorMsg(err) });
   }
 
   // 4. Wide event log
@@ -126,10 +131,10 @@ async function compensate(
       nonce: -1,
       durationMs: 0,
       success: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: errorMsg(error),
     });
   } catch (err) {
-    errors.push({ step: 'wideLog', error: err instanceof Error ? err.message : String(err) });
+    errors.push({ step: 'wideLog', error: errorMsg(err) });
   }
 
   if (errors.length > 0) {
