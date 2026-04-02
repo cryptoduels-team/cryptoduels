@@ -33,6 +33,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-02. Zod 4 disponible (ver skill `zod-4` para breaking changes v3→v4). Patrones de validacion vigentes.
+
 # Data Validation Patterns — CryptoDuels
 
 ## 1. Validation Boundaries

@@ -42,6 +42,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. ioredis v5.x (ESM named import: `import { Redis } from 'ioredis'`). Redis 8 GA: 87% faster commands, `ZPOPMIN` nativo desde Redis 6.2 (sigue valido en 8.x), nuevos I/O threads para multi-core.
+
 # Matchmaking Engine — CryptoDuels Worker
 
 ## 1. Core Invariants
@@ -104,7 +106,7 @@ async function atomicPair(
 }
 ```
 
-**Why Lua?** `ZPOPMIN key 2` is a single command in Redis 6.2+ and is atomic. For Redis < 6.2, use the Lua script above. Either way, never `ZRANGE` + `ZREM` as two separate calls.
+**Why Lua?** `ZPOPMIN key 2` is a single command in Redis 6.2+ (confirmed in Redis 8.x) and is atomic. The Lua script above is equivalent and works on all versions. Either way, never `ZRANGE` + `ZREM` as two separate calls.
 
 ## 4. Per-Player Mutex
 
@@ -405,7 +407,7 @@ Metrics to track per queue:
 
 | Scenario | Queue Strategy |
 |---|---|
-| Single Redis instance, single worker | `ZPOPMIN` Lua or Redis 6.2+ native |
+| Single Redis instance, single worker | `ZPOPMIN` nativo (Redis 6.2+/8.x) o Lua |
 | Multi-worker Railway replicas | Same — `ZPOPMIN` is cluster-safe if queue key stays on one shard |
 | Redis Cluster (sharded) | Use hash tag: `matchmaking:{coinflip:1000000}` to pin to one shard |
 | No Redis (local dev) | In-memory `Map<string, SortedEntry[]>` + `async-mutex` per queue |

@@ -210,6 +210,7 @@ Los subdirectorios del monorepo también soportan su propio `CLAUDE.md` que se c
 | Tarea multi-archivo | `/enforce-skills <tarea>` |
 | Investigar tema nuevo | `/learn <tema>` |
 | Actualizar skill existente | `/update-skills <nombre>` |
+| Verificar skills vs proyecto | `/verify-skills --group <grupo>` |
 | Review PR enterprise | `/enterprise-review [PR]` |
 
 ### Skills de dominio CryptoDuels

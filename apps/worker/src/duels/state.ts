@@ -6,6 +6,7 @@
  * On restart, state is reconstructed from on-chain events (see events/processor.ts).
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
 
 export const WorkerDuelStatus = {
@@ -20,16 +21,16 @@ export type WorkerDuelStatus = (typeof WorkerDuelStatus)[keyof typeof WorkerDuel
 
 export interface WorkerDuel {
   readonly duelId: bigint;
-  readonly player1: string;
-  readonly player2: string;
-  readonly gameType: number;
+  readonly player1: `0x${string}`;
+  readonly player2: `0x${string}`;
+  readonly gameType: GameType;
   readonly tierId: number;
   readonly entryAmount: bigint;
-  status: WorkerDuelStatus;
-  seed: bigint | null;
-  winner: string | null;
+  readonly status: WorkerDuelStatus;
+  readonly seed: bigint | null;
+  readonly winner: `0x${string}` | null;
   readonly createdAt: number;
-  resolvedAt: number | null;
+  readonly resolvedAt: number | null;
 }
 
 export class DuelStateManager {
@@ -55,20 +56,30 @@ export class DuelStateManager {
   }
 
   /** Mark a duel as resolved */
-  resolveDuel(duelId: string, winner: string, seed: bigint): void {
+  resolveDuel(duelId: string, winner: `0x${string}`, seed: bigint): void {
     const duel = this.duels.get(duelId);
     if (!duel) {
       logger.warn('duel:resolve_unknown', { duelId });
       return;
     }
-    if (duel.status !== WorkerDuelStatus.ACTIVE) {
+    if (duel.status === WorkerDuelStatus.CANCELLED) {
+      // VRF callback arrived after timeout cancellation — on-chain state is authoritative.
+      // Allow the resolution to override the in-memory timeout cancellation.
+      logger.warn('duel:resolve_overriding_cancelled', {
+        duelId,
+        note: 'Late VRF callback overriding timeout cancellation — on-chain resolution is authoritative',
+      });
+    } else if (duel.status !== WorkerDuelStatus.ACTIVE) {
       logger.warn('duel:resolve_not_active', { duelId, status: duel.status });
       return;
     }
-    duel.status = WorkerDuelStatus.RESOLVED;
-    duel.winner = winner;
-    duel.seed = seed;
-    duel.resolvedAt = Date.now();
+    this.duels.set(duelId, {
+      ...duel,
+      status: WorkerDuelStatus.RESOLVED,
+      winner,
+      seed,
+      resolvedAt: Date.now(),
+    });
     logger.info('duel:resolved', { duelId, winner, gameType: duel.gameType });
   }
 
@@ -79,8 +90,11 @@ export class DuelStateManager {
       logger.warn('duel:cancel_unknown', { duelId });
       return;
     }
-    duel.status = WorkerDuelStatus.CANCELLED;
-    duel.resolvedAt = Date.now();
+    this.duels.set(duelId, {
+      ...duel,
+      status: WorkerDuelStatus.CANCELLED,
+      resolvedAt: Date.now(),
+    });
     logger.info('duel:cancelled', { duelId });
   }
 
@@ -97,6 +111,17 @@ export class DuelStateManager {
   /** Remove VRF tracking after resolution */
   clearVrfRequest(requestId: string): void {
     this.pendingVrf.delete(requestId);
+  }
+
+  /** Get all pending VRF request IDs associated with a duelId */
+  getVrfRequestsForDuel(duelId: string): string[] {
+    const results: string[] = [];
+    for (const [reqId, trackedDuelId] of this.pendingVrf) {
+      if (trackedDuelId === duelId) {
+        results.push(reqId);
+      }
+    }
+    return results;
   }
 
   /** Get all active duels */
@@ -121,7 +146,7 @@ export class DuelStateManager {
    * Used when on-chain state shows the player is NOT in a duel
    * but in-memory state still has stale ACTIVE entries.
    */
-  clearPlayerDuels(address: string): void {
+  clearPlayerDuels(address: `0x${string}`): void {
     const normalized = address.toLowerCase();
     const toDelete: string[] = [];
     for (const [key, duel] of this.duels) {

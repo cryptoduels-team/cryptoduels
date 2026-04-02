@@ -78,10 +78,12 @@ No `<link rel="manifest">` needed — Next.js injects it automatically from `app
 
 ## 4. Service Worker — Serwist
 
-`next-pwa` is unmaintained and webpack-only. **Serwist** is the maintained successor, Turbopack-compatible.
+`next-pwa` is unmaintained. **Serwist** is the maintained successor (Workbox 7 under the hood).
+
+> **CRITICAL**: Serwist requires **webpack**, not Turbopack. Next.js 16 uses Turbopack by default. Add `--webpack` flag to builds: `"build": "next build --webpack"` in `package.json`. Dev can still use Turbopack — only the build step needs webpack for SW generation.
 
 ```bash
-npm install @serwist/next @serwist/precaching @serwist/sw
+pnpm add @serwist/next @serwist/precaching @serwist/sw
 ```
 
 ```js

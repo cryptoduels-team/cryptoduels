@@ -53,6 +53,12 @@ The CLI:
 - Places files in `components/ui/`
 - Updates `components.json` config
 
+**CLI v4 new commands** (March 2026):
+- `npx shadcn info` — shows framework, version, CSS vars, installed components, docs links. Useful for AI agent context.
+- `npx shadcn docs <component>` — get docs, code, and examples for any component from CLI.
+- `npx shadcn add --dry-run <component>` — preview what will be added without writing files.
+- `npx shadcn add --diff <component>` — review payload diff before applying.
+
 ## Project Setup
 
 ### Initial Configuration

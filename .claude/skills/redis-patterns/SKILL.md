@@ -39,6 +39,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. ioredis v5.x (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major). Redis 8 GA: 87% faster commands, 2x throughput con I/O threading (`io-threads`), JSON/TimeSeries/Bloom built-in (no modules separados). Streams: nuevos `XDELEX`/`XACKDEL` en Redis 8.2. Railway provee Redis 7.x por defecto — validar version.
+
 # Redis Patterns — CryptoDuels Worker
 
 ## 1. Redis as the Worker's Only Data Store
@@ -275,7 +277,7 @@ Key commands if adopted: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XPENDIN
 ## 9. Connection Management (ioredis)
 
 ```typescript
-import Redis from "ioredis"
+import { Redis } from "ioredis" // v5+ named import (default import deprecated)
 
 const baseConfig = {
   host: process.env.REDIS_HOST ?? "127.0.0.1",

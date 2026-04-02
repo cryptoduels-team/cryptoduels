@@ -32,6 +32,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Patrones DI sin framework siguen vigentes. Node.js 24 LTS: `require(esm)` estable — simplifica interop ESM/CJS en composition root.
+
 # Dependency Injection — Node.js Worker (No Framework)
 
 ## 1. Why DI Without Frameworks

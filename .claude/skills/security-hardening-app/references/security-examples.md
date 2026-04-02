@@ -22,8 +22,8 @@ export function buildCsp(nonce: string): string {
     "default-src 'self'",
     // Scripts: nonce-based + strict-dynamic (trust is propagated to child scripts)
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${IS_PROD ? '' : " 'unsafe-eval'"}`,
-    // Styles: self + nonce (no unsafe-inline)
-    `style-src 'self' 'nonce-${nonce}'`,
+    // Styles: nonce in production; unsafe-inline in dev (HMR injects styles without nonce)
+    `style-src 'self' ${IS_PROD ? `'nonce-${nonce}'` : "'unsafe-inline'"}`,
     // Images: self + blob (wallet QR codes) + data (icons)
     "img-src 'self' blob: data: https:",
     "font-src 'self'",
@@ -81,7 +81,7 @@ export const SECURITY_HEADERS: Header['headers'] = [
   },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), payment=()',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), unload=()',
   },
   {
     key: 'Cross-Origin-Opener-Policy',
@@ -150,6 +150,7 @@ export function createSecureWsServer(httpServer: Server): WebSocketServer {
   return new WebSocketServer({
     server: httpServer,
     maxPayload: 64 * 1024, // 64 KB — sufficient for all CryptoDuels messages
+    perMessageDeflate: false, // disable compression — prevents CRIME-style attacks
     verifyClient: ({ req }, callback) => {
       if (isOriginAllowed(req)) {
         callback(true);

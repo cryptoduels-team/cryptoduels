@@ -19,6 +19,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-02. `@sentry/nextjs` v**10.47.0**. v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`). Nuevo: `tunnelRoute: "/monitoring"` para bypass ad-blockers, Turbopack support para `thirdPartyErrorFilterIntegration` y component name annotation (`data-sentry-component`). Migracion v9→v10: 8 breaking changes menores. Si `sendDefaultPii` no esta seteado, Sentry NO recolecta IP — comportamiento nuevo desde v10.4.
+
 # Sentry — Next.js 16
 
 ## Contexto CryptoDuels

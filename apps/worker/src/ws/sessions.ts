@@ -6,6 +6,7 @@
  */
 
 import { WebSocket } from 'ws';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import type { AuthenticatedWebSocket } from './types.js';
@@ -14,10 +15,10 @@ import type { AuthenticatedWebSocket } from './types.js';
 const BACKPRESSURE_THRESHOLD = 64 * 1024;
 
 export class SessionManager {
-  private readonly sessions = new Map<string, AuthenticatedWebSocket>();
+  private readonly sessions = new Map<`0x${string}`, AuthenticatedWebSocket>();
 
   /** Register a new session. Closes previous session for the same address with 4002. */
-  register(address: string, ws: AuthenticatedWebSocket): void {
+  register(address: `0x${string}`, ws: AuthenticatedWebSocket): void {
     const existing = this.sessions.get(address);
     if (existing && existing.readyState === WebSocket.OPEN) {
       logger.info('session:replaced', { address });
@@ -28,18 +29,18 @@ export class SessionManager {
   }
 
   /** Remove a session by address */
-  remove(address: string): void {
+  remove(address: `0x${string}`): void {
     this.sessions.delete(address);
     logger.debug('session:removed', { address, online: this.sessions.size });
   }
 
   /** Get a session by address */
-  get(address: string): AuthenticatedWebSocket | undefined {
+  get(address: `0x${string}`): AuthenticatedWebSocket | undefined {
     return this.sessions.get(address);
   }
 
   /** Send a message to a single player. Returns false if not connected or backpressured. */
-  notifyPlayer(address: string, payload: object): boolean {
+  notifyPlayer(address: `0x${string}`, payload: ServerMessage): boolean {
     const ws = this.sessions.get(address);
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
     if (ws.bufferedAmount > BACKPRESSURE_THRESHOLD) {
@@ -51,7 +52,7 @@ export class SessionManager {
   }
 
   /** Send the same message to multiple players. Stringifies once. */
-  notifyPlayers(addresses: string[], payload: object): void {
+  notifyPlayers(addresses: `0x${string}`[], payload: ServerMessage): void {
     const msg = JSON.stringify(payload);
     for (const addr of addresses) {
       const ws = this.sessions.get(addr);
@@ -72,7 +73,7 @@ export class SessionManager {
   }
 
   /** All session entries — used by shutdown drain */
-  entries(): IterableIterator<[string, AuthenticatedWebSocket]> {
+  entries(): IterableIterator<[`0x${string}`, AuthenticatedWebSocket]> {
     return this.sessions.entries();
   }
 

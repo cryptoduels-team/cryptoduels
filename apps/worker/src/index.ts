@@ -44,6 +44,15 @@ import { EventProcessor } from './events/processor.js';
 import { HealthServer } from './health/server.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { reconcileDuelState } from './duels/reconcile.js';
+import { getRedisClient, redisHealthCheck, disconnectRedis } from './infra/redis.js';
+import { TypedEventBus } from './infra/event-bus.js';
+import { InMemoryCheckpointStore, type ICheckpointStore, type IMatchmakingQueue } from './infra/interfaces.js';
+import { RedisCheckpointStore } from './infra/checkpoint-store.js';
+import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
+import { PlayerMutex } from './infra/player-mutex.js';
+import { DeliveryManager } from './ws/delivery-manager.js';
+import { StatsBroadcaster } from './ws/stats-broadcaster.js';
+import { VrfTimeoutMonitor } from './duels/vrf-timeout.js';
 
 async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
@@ -77,13 +86,43 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  // --- Step 3b: Connect Redis (optional) ---
+  const redisEnabled = config.redisUrl.length > 0;
+  const redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
+  if (redis) {
+    await redis.connect();
+    logger.info('redis:ready', { url: config.redisUrl.replace(/\/\/.*@/, '//<redacted>@') });
+  } else {
+    logger.info('redis:disabled', { reason: 'REDIS_URL not set' });
+  }
+
+  // --- Create infrastructure ---
+  const bus = new TypedEventBus();
+
+  // Select implementations based on Redis availability
+  const checkpointStore: ICheckpointStore = redis
+    ? new RedisCheckpointStore(redis)
+    : new InMemoryCheckpointStore();
+
+  const matchmaking: IMatchmakingQueue = redis
+    ? new RedisMatchmakingQueue(redis)
+    : new MatchmakingQueue();
+
+  const playerMutex = redis ? new PlayerMutex(redis) : null;
+
+  logger.info('worker:infra', {
+    redis: redisEnabled,
+    matchmaking: redis ? 'redis' : 'in-memory',
+    checkpoint: redis ? 'redis' : 'in-memory',
+    mutex: redis ? 'redis' : 'none',
+  });
+
   // --- Create domain instances ---
   const nonceManager = new NonceManager();
   nonceManager.start();
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
-  const matchmaking = new MatchmakingQueue();
   const duelState = new DuelStateManager();
   const duelCreator = new DuelCreator(
     clients.walletClient,
@@ -96,12 +135,16 @@ async function main(): Promise<void> {
   const healthServer = new HealthServer({
     publicClient: clients.publicClient,
     getOnlineCount: () => sessions.onlineCount,
-    getQueueDepth: () => matchmaking.totalWaiting,
+    getQueueDepth: () => matchmaking.getTotalWaiting(),
     getActiveDuels: () => duelState.getActiveDuels().length,
+    checkRedis: redisEnabled ? redisHealthCheck : undefined,
   });
   await healthServer.listen(config.port);
 
-  // --- Step 5: Start WebSocket server ---
+  // --- Step 5: Create delivery manager + stats broadcaster ---
+  const deliveryManager = new DeliveryManager(sessions);
+
+  // --- Step 5b: Start WebSocket server ---
   const wsServer = new WsServer(healthServer.httpServer, {
     config,
     sessions,
@@ -111,23 +154,40 @@ async function main(): Promise<void> {
     duelState,
     nonceManager,
     publicClient: clients.publicClient,
+    bus,
+    deliveryManager,
+    playerMutex,
   });
 
   const heartbeat = new Heartbeat(sessions);
   heartbeat.start();
+  const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
+  statsBroadcaster.start();
 
   // --- Step 6: Start event listener ---
-  const eventProcessor = new EventProcessor(duelState, sessions, matchmaking);
+  const eventProcessor = new EventProcessor(duelState, sessions, matchmaking, bus);
   const eventListener = new EventListener(
     clients.publicClient,
     clients.wsPublicClient,
     config,
     (logs) => eventProcessor.processLogs(logs),
+    checkpointStore,
   );
   await eventListener.start();
 
   // --- Step 6b: Reconcile in-memory duel state with on-chain ---
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
+
+  // --- Step 6c: Start VRF timeout monitor ---
+  const vrfTimeoutMonitor = new VrfTimeoutMonitor({
+    duelState,
+    matchmaking,
+    publicClient: clients.publicClient,
+    sessions,
+    bus,
+    config,
+  });
+  vrfTimeoutMonitor.start();
 
   // --- Step 7: Set health state → ready ---
   healthServer.setState('ready');
@@ -175,6 +235,9 @@ async function main(): Promise<void> {
     // 2. Cancel pending bot timers
     cancelAllBotTimers();
 
+    // 2b. Stop VRF timeout monitor
+    vrfTimeoutMonitor.stop();
+
     // 3. Stop accepting new WS connections + notify clients
     sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
 
@@ -193,10 +256,20 @@ async function main(): Promise<void> {
     // 8. Stop nonce manager
     nonceManager.stop();
 
-    // 9. Close WS server
+    // 9. Stop stats broadcaster + delivery manager
+    statsBroadcaster.stop();
+    deliveryManager.clear();
+
+    // 10. Disconnect event bus
+    bus.removeAllListeners();
+
+    // 11. Disconnect Redis
+    if (redisEnabled) await disconnectRedis();
+
+    // 12. Close WS server
     wsServer.close();
 
-    // 10. Close HTTP server
+    // 13. Close HTTP server
     await healthServer.close();
 
     logger.info('worker:shutdown_complete', { signal });

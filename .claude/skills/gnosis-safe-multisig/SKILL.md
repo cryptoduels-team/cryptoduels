@@ -290,6 +290,8 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 | Share Safe signer key with operator key | Keep Safe owners and operator key strictly separated |
 | Execute upgrade with active duels | Drain duel state to zero before any upgrade |
 | Use TransparentProxy or ProxyAdmin pattern | Ronin: UUPS only — ProxyAdmin is not whitelisted |
+| Trust Safe UI blindly without raw TX verification | Bybit Feb 2025: $1.5B stolen via compromised Safe UI — signers approved malicious delegatecall without verifying raw calldata. **Always verify raw TX on a separate device or using cast decode** |
+| Skip hardware wallet for Safe signers | Software wallets are vulnerable to malware. Use Ledger/Trezor for all Safe owners in production |
 
 ---
 

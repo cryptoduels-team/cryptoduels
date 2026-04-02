@@ -54,7 +54,7 @@ metadata:
 | Gas Reporter | `hardhat-gas-reporter` v2.3+ | Etherscan V2 API — nueva config `etherscan` key |
 | Language | TypeScript (strict) | 5.x (5.7.3+ si usando Wagmi v3) |
 
-> **Hardhat 3 status (2026)**: Production-ready, beta label. Built-in gas reporting coming soon (not yet released). OP Stack simulation, Rust-powered core, first-class Solidity tests, HH3 Viem/Ethers plugins improved. `hardhat-deploy` HH3 port still in progress — use HH2 for deploy scripts until ported.
+> **Hardhat 3 status (April 2026)**: v3.3.0 stable. Built-in gas reporting now available: `--gas-stats` (console table), `--gas-stats-json <path>` (JSON export), `--snapshot`/`--snapshot-check` (function gas snapshots). Aggregated stats (min/avg/median/max/count) replace single-value reports. OP Stack simulation, Rust-powered EDR core, first-class Solidity tests. `hardhat-deploy` HH3 port still in progress — use HH2 for deploy scripts until ported.
 > **hardhat-deploy v2**: Full rewrite using rocketh (modular). v1 API still stable for HH2. v2 adds Diamond support and browser-compatible deployments.
 
 ## Test File Organization
@@ -420,7 +420,9 @@ const config: HardhatUserConfig = {
 };
 ```
 
-> **gas-reporter v2 note**: `L1Etherscan`/`L2Etherscan` deprecated as of v2.3.0. Use `etherscan` key instead. Etherscan now requires API key for gas price data on all networks. HH3 has built-in gas reporting in development (not yet released) — `hardhat-gas-reporter` is still needed for HH2/HH3 today.
+> **Hardhat 3.3+ built-in gas stats**: `npx hardhat test --gas-stats` prints aggregated table (min/avg/median/max/count per function). `--gas-stats-json gas-report.json` exports to JSON for CI budgets. `--snapshot` writes gas snapshots per function; `--snapshot-check` fails CI if gas increases beyond threshold. **Replaces `hardhat-gas-reporter`** for HH3 projects.
+>
+> **Legacy gas-reporter v2 note** (HH2 only): `L1Etherscan`/`L2Etherscan` deprecated as of v2.3.0. Use `etherscan` key instead.
 
 ### Gas Budgets
 

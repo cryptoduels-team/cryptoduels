@@ -296,7 +296,9 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 
 Ronin is migrating to an OP Stack L2. Summary here — deep dive in [references/l2-migration-prep.md](references/l2-migration-prep.md).
 
-**Timeline**: Q1-Q2 2026. Saigon testnet migrated to OP Stack L2 on **February 5, 2026** at block **45,528,550**.
+**Timeline**: Q1-Q2 2026 (still on track as of April 2026). Saigon testnet migrated to OP Stack L2 on **February 5, 2026** at block **45,528,550**. Mainnet chain ID stays **2020**.
+
+> **Hardhat 3.3.0** (April 2026): built-in `--gas-stats` and `--snapshot` for deploy cost tracking. Consider using `--gas-stats-json` in CI to monitor deploy costs post-L2 migration.
 
 ### Key L2 Architecture
 

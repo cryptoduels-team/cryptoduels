@@ -2,10 +2,11 @@
 name: security-hardening-app
 description: >-
   Application-level security hardening for CryptoDuels. CSP headers
-  for Next.js (proxy.ts nonce-based), CORS and WebSocket origin validation,
-  per-player rate limiting (Redis sliding window), HTTP security headers,
-  input sanitization with Zod, env var validation at startup, XSS/CSRF
-  prevention, and security checklist for worker + frontend.
+  for Next.js 16 (proxy.ts nonce-based, strict-dynamic), CORS and WebSocket
+  origin validation (CSWSH prevention), per-player rate limiting (Redis
+  sliding window), HTTP security headers, input sanitization with Zod 4,
+  env var validation at startup, XSS/CSRF prevention, supply chain defense,
+  OWASP Top 10:2025 alignment, and security checklist for worker + frontend.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
@@ -25,6 +26,11 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
+  updated: "2026-04-01"
+  versions:
+    nextjs: "16.2"
+    zod: "4.x"
+    owasp: "2025"
 ---
 
 ## Context Economy
@@ -64,21 +70,31 @@ Each layer defends independently. Never rely on a single layer.
 | Clickjacking | Frontend | `X-Frame-Options: DENY` + CSP `frame-ancestors 'none'` |
 | MIME sniffing | Both | `X-Content-Type-Options: nosniff` |
 | Info leakage via headers | Both | Remove `X-Powered-By`, `Server` headers |
-| Supply chain | Both | `npm audit` in CI; lock file committed |
+| Supply chain (OWASP A03) | Both | `pnpm audit` in CI; lock file committed; Socket.dev |
+| Exceptional conditions (OWASP A10) | Both | Zod `.safeParse` + structured error handling; never crash on bad input |
 
-## CSP Headers (Next.js `proxy.ts`)
+## CSP Headers (Next.js 16 `proxy.ts`)
 
 Next.js 16 renames `middleware.ts` → `proxy.ts`. Nonce-based CSP requires
-dynamic rendering (proxy generates a fresh nonce per request).
+dynamic rendering (proxy generates a fresh nonce per request). Next.js
+automatically extracts the nonce from the CSP header and applies it to
+framework-generated `<script>` and `<style>` tags during SSR.
 
 **CryptoDuels-specific directives:**
-- `connect-src`: must allow `wss://ws.cryptoduels.gg` (worker) + Ronin RPC
-- `script-src`: nonce + `strict-dynamic`; no `unsafe-inline`
+- `connect-src`: must allow `wss://ws.cryptoduels.gg` (worker) + Ronin RPC + WalletConnect relay
+- `script-src`: nonce + `strict-dynamic`; no `unsafe-inline`; `'unsafe-eval'` in dev only
+- `style-src`: nonce in production; `'unsafe-inline'` in dev (HMR injects styles without nonce)
 - `frame-ancestors 'none'`: no embedding
 - `upgrade-insecure-requests` in production only
 
+**Known caveats (Next.js 16.2):**
+- `cacheComponents` is **incompatible** with nonce-based CSP (inline `<head>` scripts lose nonce)
+- PPR (Partial Prerendering) is incompatible with nonces (static shell has no nonce)
+- SRI is Webpack-only, not supported with Turbopack (default in Next.js 16)
+- All pages using nonces must be dynamically rendered (no ISR/SSG)
+
 Key pattern — generate nonce in `proxy.ts`, pass via `x-nonce` request header
-so Server Components can read it and add it to `<script>` tags:
+so Server Components can read it via `(await headers()).get('x-nonce')`:
 
 ```ts
 // src/proxy.ts
@@ -100,6 +116,10 @@ export function proxy(request: NextRequest) {
 }
 ```
 
+**CSP rollout strategy**: Deploy `Content-Security-Policy-Report-Only` first
+to detect violations in production traffic without blocking. Once clean, switch
+to enforcing `Content-Security-Policy`.
+
 See `references/security-examples.md` → `csp-config.ts` for the full policy builder.
 
 ## HTTP Security Headers
@@ -113,7 +133,7 @@ Set in `proxy.ts` (dynamic routes) and `next.config.mjs` `headers()` (static ass
 | `X-Frame-Options` | `DENY` | Clickjacking fallback (CSP is primary) |
 | `X-XSS-Protection` | `0` | Disabled — deprecated, rely on CSP instead |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Limit referrer leakage |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Disable unneeded APIs |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), unload=()` | Disable unneeded APIs; `unload=()` enables bfcache |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Process isolation |
 | `Cross-Origin-Resource-Policy` | `same-origin` | Block cross-origin resource loads |
 
@@ -138,12 +158,13 @@ const ALLOWED_ORIGINS = new Set(
 );
 ```
 
-## WebSocket Origin Validation
+## WebSocket Origin Validation (CSWSH Prevention)
 
 WebSocket handshake is HTTP; the browser sends the `Origin` header automatically.
 The server **must** reject upgrades from unlisted origins — browsers cannot forge
-this header, but non-browser tools can. Origin validation blocks browser-based
-CSRF-style WS attacks from malicious pages.
+this header, but non-browser tools can. Origin validation blocks **Cross-Site
+WebSocket Hijacking (CSWSH)** — an attack where a malicious page opens a WS
+connection using the victim's browser cookies/context.
 
 ```ts
 // apps/worker/src/ws/origin-validator.ts
@@ -168,9 +189,12 @@ Wire into `ws` server via `verifyClient`:
 const wss = new WebSocketServer({
   server,
   maxPayload: 64 * 1024, // 64 KB cap
+  perMessageDeflate: false, // disable compression — prevents CRIME-style attacks
   verifyClient: ({ req }, cb) => cb(isOriginAllowed(req), 403, 'Forbidden'),
 });
 ```
+
+**Always use `wss://` (TLS 1.2+)** in production — never unencrypted `ws://`.
 
 See `references/security-examples.md` → `ws-origin-validator.ts` for full code.
 
@@ -198,10 +222,17 @@ See `references/security-examples.md` → `rate-limiter.ts` for full Lua + Redis
 **Fail-open**: if Redis is unavailable, log the error and allow the message
 (availability > brief loss of rate limiting).
 
-## Input Sanitization
+**TTL best practice**: Set Redis key TTL to `windowSeconds * 2`. The previous
+window's data must survive into the next window for weighted sliding window
+calculations. A TTL of twice the window guarantees this.
 
-All WS messages validated with Zod at the message router boundary — cross-ref
-`data-validation-patterns` skill for full Zod patterns.
+## Input Sanitization (Zod 4)
+
+All WS messages validated with Zod 4 at the message router boundary — cross-ref
+`data-validation-patterns` skill and `zod-4` skill for full patterns.
+
+For XSS protection on string fields, consider `zod-xss-sanitizer` which extends
+Zod with HTML sanitization (works with `sanitize-html` under the hood).
 
 Additional rules for CryptoDuels:
 
@@ -316,9 +347,13 @@ the first handshake message.
 | `unsafe-inline` in CSP `script-src` | Nullifies XSS protection entirely |
 | Using `middleware.ts` in Next.js 16 | Deprecated — use `proxy.ts` |
 | No `maxPayload` on WS server | Message flood exhausts memory |
+| `perMessageDeflate: true` on WS | CRIME-style compression side-channel attack |
 | `.passthrough()` on user input schemas | Unknown fields bypass validation |
 | Hardcoding RPC URL with API key in code | Key in git history |
 | `X-XSS-Protection: 1` | Deprecated, creates new attack vectors — set to `0` |
+| `cacheComponents` + nonce CSP | Inline `<head>` scripts lose nonce — incompatible |
+| `'unsafe-eval'` in production CSP | Opens script injection; use `'wasm-unsafe-eval'` for WebAssembly only |
+| Unencrypted `ws://` in production | Eavesdropping and MITM — always `wss://` with TLS 1.2+ |
 
 ## Mock Data Isolation
 
@@ -490,6 +525,7 @@ Per-IP rate limiting is separate from per-player: an unauthenticated attacker ca
 | `vulnerability-scanner` | Automated scanning, OWASP checklist |
 | `siwe-authentication` | SIWE nonce lifecycle, replay prevention |
 | `data-validation-patterns` | Full Zod patterns, transform chains, error formatting |
+| `zod-4` | Zod 4 breaking changes, new validation patterns |
 | `nextjs-rate-limiting-protection` | Next.js-specific rate limiting at the edge/proxy layer |
 
 Full code examples: `references/security-examples.md`

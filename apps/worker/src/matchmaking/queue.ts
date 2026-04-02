@@ -7,36 +7,28 @@
  * Players can only be in one queue at a time (enforced by playerQueues map).
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
-import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
+import type {
+  IMatchmakingQueue,
+  PlayerEntry,
+  MatchResult,
+  AddResult,
+} from '../infra/interfaces.js';
 
-export interface PlayerEntry {
-  readonly address: string;
-  readonly tierId: number;
-  readonly gameType: number;
-  readonly joinedAt: number;
-}
-
-export interface MatchResult {
-  readonly player1: string;
-  readonly player2: string;
-  readonly tierId: number;
-  readonly gameType: number;
-}
-
-export interface AddResult {
-  readonly success: boolean;
-  readonly position?: number;
-  readonly errorCode?: ErrorCode;
-  readonly errorMessage?: string;
-}
+// Re-export types for backward compatibility with existing imports
+export type { PlayerEntry, MatchResult, AddResult };
 
 /** Queue key combining tier and game type */
-function queueKey(tierId: number, gameType: number): string {
+function queueKey(tierId: number, gameType: GameType): string {
   return `${tierId}:${gameType}`;
 }
 
-export class MatchmakingQueue {
+/**
+ * In-memory matchmaking queue — implements IMatchmakingQueue.
+ * Used when REDIS_URL is not configured (local dev, single-instance).
+ */
+export class MatchmakingQueue implements IMatchmakingQueue {
   /** Queue entries by tier:gameType */
   private readonly queues = new Map<string, PlayerEntry[]>();
   /** Which queue each player is in (for fast lookup) */
@@ -48,7 +40,7 @@ export class MatchmakingQueue {
    * Add a player to the matchmaking queue.
    * Returns success with queue position, or error code on failure.
    */
-  addPlayer(address: string, tierId: number, gameType: number): AddResult {
+  async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
     // Check if player is already in a queue
     if (this.playerQueues.has(address)) {
       return {
@@ -99,7 +91,7 @@ export class MatchmakingQueue {
    * Remove a player from whatever queue they're in.
    * Returns true if the player was found and removed.
    */
-  removePlayer(address: string): boolean {
+  async removePlayer(address: `0x${string}`): Promise<boolean> {
     const key = this.playerQueues.get(address);
     if (!key) return false;
 
@@ -125,7 +117,7 @@ export class MatchmakingQueue {
    * Returns null if fewer than 2 players are waiting.
    * FIFO: first two players are matched.
    */
-  tryMatch(tierId: number, gameType: number): MatchResult | null {
+  async tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null> {
     const key = queueKey(tierId, gameType);
     const queue = this.queues.get(key);
     if (!queue || queue.length < 2) return null;
@@ -165,37 +157,37 @@ export class MatchmakingQueue {
   }
 
   /** Mark a player as no longer in a duel (after resolution or cancellation) */
-  clearDuel(address: string): void {
+  async clearDuel(address: `0x${string}`): Promise<void> {
     this.inDuel.delete(address);
   }
 
   /** Check if a player is in the queue */
-  isInQueue(address: string): boolean {
+  async isInQueue(address: `0x${string}`): Promise<boolean> {
     return this.playerQueues.has(address);
   }
 
   /** Check if a player is in a duel */
-  isInDuel(address: string): boolean {
+  async isInDuel(address: `0x${string}`): Promise<boolean> {
     return this.inDuel.has(address);
   }
 
   /** Get queue depth for a specific tier+gameType */
-  queueDepth(tierId: number, gameType: number): number {
+  async queueDepth(tierId: number, gameType: GameType): Promise<number> {
     return this.queues.get(queueKey(tierId, gameType))?.length ?? 0;
   }
 
   /** Total number of players across all queues */
-  get totalWaiting(): number {
+  async getTotalWaiting(): Promise<number> {
     return this.playerQueues.size;
   }
 
   /** Total number of players in active duels */
-  get totalInDuel(): number {
+  async getTotalInDuel(): Promise<number> {
     return this.inDuel.size;
   }
 
   /** Clear all queues (used during shutdown) */
-  clear(): void {
+  async clear(): Promise<void> {
     this.queues.clear();
     this.playerQueues.clear();
     this.inDuel.clear();

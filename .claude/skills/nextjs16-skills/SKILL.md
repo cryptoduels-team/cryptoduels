@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-20. Proyecto CryptoDuels usa `next@^16.1.6`, `react@^19.2.4`. Ultimo estable: **16.2.0** (2026-03-18). Evaluar upgrade cuando sea conveniente.
+> Verificado: 2026-04-01. Proyecto CryptoDuels usa `next@^16.2.0`, `react@^19.2.4`. Ultimo estable: **16.2.x**. No 16.3 aun.
 
 ## Context Economy
 
@@ -55,7 +55,12 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 - **`browserToTerminal` logging**: por defecto solo errores. Configurable en `next.config.ts` via `logging.browserToTerminal`.
 - **`AGENTS.md` en `create-next-app`**: nuevos proyectos incluyen `AGENTS.md` que instruye a agentes IA (Claude Code, Cursor) a leer docs bundleados en `node_modules/next/dist/docs/` antes de escribir código. 100% pass rate en evals vs 79% sin él.
 - **`@vercel/next-browser`** (experimental): CLI que expone component tree, props, hooks, PPR shells, screenshots vía shell commands para agentes IA. `npx skills add vercel-labs/next-browser`.
-- **~400% faster `next dev` startup**, ~50% faster rendering.
+- **~87% faster `next dev` startup** (vs 16.1) — Turbopack defers compilation until browser requests route.
+- **Server Fast Refresh** — fine-grained server-side hot reloading (RSC changes without full page reload).
+- **Subresource Integrity (SRI)** for JavaScript files via Turbopack.
+- **Separate `.next/dev` output directory** — dev and build use different dirs, enabling concurrent `next dev` + `next build`.
+- **`images.qualities` default**: changed from all qualities to `[75]` only. Restore with `images: { qualities: [25, 50, 75, 100] }`.
+- **Security**: CVE-2026-27979 (PPR DoS via `next-resume` header, fixed in 16.1.7+), CVE-2026-29057 (http-proxy patch).
 - **Redesigned default error page**.
 
 ### browserToTerminal Config (16.2)

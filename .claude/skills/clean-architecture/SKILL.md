@@ -22,6 +22,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-02. Principios SOLID y hexagonal evergreen. Vigente.
+
 # Clean Architecture Patterns
 
 Build maintainable, testable backends with SOLID principles and hexagonal architecture.

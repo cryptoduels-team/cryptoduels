@@ -6,6 +6,8 @@
  */
 
 import { WebSocket } from 'ws';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
@@ -13,25 +15,30 @@ import { ClientMessageSchema, AuthMessageSchema } from './schemas.js';
 import type { AuthenticatedWebSocket } from './types.js';
 import type { SessionManager } from './sessions.js';
 import type { SiweVerifier } from '../auth/siwe.js';
-import type { MatchmakingQueue } from '../matchmaking/queue.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import type { TypedEventBus } from '../infra/event-bus.js';
+import type { DeliveryManager } from './delivery-manager.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { Config } from '../config.js';
 import type { PublicClient } from 'viem';
-import { scheduleBotMatch, cancelBotMatch } from '../matchmaking/bot.js';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
-import { vaultAbi } from '../operator/abi.js';
+import type { PlayerMutex } from '../infra/player-mutex.js';
 import { DuelStateManager } from '../duels/state.js';
+import { handleJoinQueue } from './commands/join-queue.js';
+import { handleLeaveQueue } from './commands/leave-queue.js';
+import { handleChoose } from './commands/choose.js';
 import crypto from 'node:crypto';
 
 export interface HandlerDeps {
   readonly sessions: SessionManager;
   readonly siweVerifier: SiweVerifier;
-  readonly matchmaking: MatchmakingQueue;
+  readonly matchmaking: IMatchmakingQueue;
   readonly duelCreator: DuelCreator;
   readonly duelState: DuelStateManager;
   readonly config: Config;
   readonly publicClient: PublicClient;
+  readonly bus?: TypedEventBus;
+  readonly deliveryManager?: DeliveryManager;
+  readonly playerMutex?: PlayerMutex | null;
 }
 
 /**
@@ -76,7 +83,7 @@ export async function handleAuthMessage(
 
   // Auth successful
   ws.authenticated = true;
-  ws.address = authResult.address.toLowerCase();
+  ws.address = authResult.address.toLowerCase() as `0x${string}`;
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;
@@ -133,31 +140,31 @@ export async function handleMessage(
     }
   }
 
-  // Route to handler
+  // Route to command/query handlers (CQRS pattern)
   switch (msg.type) {
+    // --- Commands (mutate state) ---
     case 'queue:join':
-      await handleQueueJoin(ws, msg.payload, deps);
+      await handleJoinQueue(ws, msg.payload, deps);
       break;
     case 'queue:leave':
-      handleQueueLeave(ws, deps);
+      await handleLeaveQueue(ws, deps);
       break;
     case 'duel:choose':
-      // Cosmetic choice only — VRF determines outcome. See GitHub issue #104.
-      logger.info('duel:choose', {
-        address: ws.address,
-        duelId: msg.payload.duelId,
-        choice: msg.payload.choice,
-      });
+      handleChoose(ws, msg.payload);
       break;
+
+    // --- Protocol messages ---
     case 'ack':
-      // Client acknowledged a critical message — log for delivery tracking
+      // Acknowledge critical message — delivery manager + log
+      if (deps.deliveryManager) {
+        deps.deliveryManager.acknowledge(msg.correlationId);
+      }
       logger.debug('ws:ack', { address: ws.address, correlationId: msg.correlationId });
       break;
     case 'ping':
       sendMessage(ws, { type: 'pong' });
       break;
     case 'auth:siwe':
-      // Should never reach here — auth is handled before authentication
       sendError(ws, 'ALREADY_AUTHENTICATED');
       break;
     default:
@@ -165,156 +172,20 @@ export async function handleMessage(
   }
 }
 
-/** Join the matchmaking queue for a specific tier */
-async function handleQueueJoin(
-  ws: AuthenticatedWebSocket,
-  payload: { tier: number; gameType?: number },
-  deps: HandlerDeps,
-): Promise<void> {
-  if (!ws.address) return;
-
-  const tier = TIERS.find((t) => t.id === payload.tier);
-  if (!tier) {
-    sendError(ws, 'INVALID_TIER');
-    return;
-  }
-
-  // For instant games, server assigns game type randomly if not specified
-  const gameType = payload.gameType ?? pickRandomInstantGame();
-
-  let result = deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
-
-  // If rejected due to stale in-memory inDuel state, verify on-chain
-  if (!result.success && result.errorCode === 'ALREADY_IN_DUEL') {
-    try {
-      const onChainInDuel = await deps.publicClient.readContract({
-        address: deps.config.vaultAddress as `0x${string}`,
-        abi: vaultAbi,
-        functionName: 'inDuel',
-        args: [ws.address as `0x${string}`],
-      });
-      if (!onChainInDuel) {
-        // Stale in-memory state — clear it and retry
-        logger.info('duel:stale_state_detected', {
-          address: ws.address,
-          action: 'clearing_stale_duel',
-        });
-        deps.duelState.clearPlayerDuels(ws.address);
-        deps.matchmaking.clearDuel(ws.address);
-        result = deps.matchmaking.addPlayer(ws.address, tier.id, gameType);
-      }
-    } catch (err) {
-      logger.error('duel:on_chain_check_failed', {
-        address: ws.address,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      // If RPC fails, fall through with the original rejection (safe default)
-    }
-  }
-
-  if (!result.success) {
-    sendError(ws, result.errorCode!);
-    return;
-  }
-
-  const correlationId = crypto.randomUUID();
-  sendMessage(ws, {
-    type: 'queue:joined',
-    correlationId,
-    payload: {
-      gameType,
-      tier: tier.id,
-      position: result.position!,
-    },
-  });
-
-  // Check for match
-  const match = deps.matchmaking.tryMatch(tier.id, gameType);
-  if (match) {
-    // Cancel any pending bot timer for this queue — real match found
-    cancelBotMatch(tier.id, gameType);
-
-    logger.info('match:found', {
-      player1: match.player1,
-      player2: match.player2,
-      tier: tier.id,
-      gameType,
-    });
-
-    // ANTI-PATTERN PREVENTION: Do NOT send match:found here — only match:pending.
-    // The authoritative match:found with duelId comes from EventProcessor when
-    // the DuelCreated on-chain event is confirmed. Sending it here would cause
-    // duplicate notifications with stale/missing duelIds.
-    deps.sessions.notifyPlayers([match.player1, match.player2], {
-      type: 'match:pending',
-      payload: {
-        gameType,
-        tier: tier.id,
-      },
-    });
-
-    // Trigger duel creation on-chain
-    deps.duelCreator
-      .createDuel(match.player1, match.player2, gameType, tier.id)
-      .catch((err) => {
-        logger.error('duel:create_failed', {
-          player1: match.player1,
-          player2: match.player2,
-          error: err instanceof Error ? err.message : String(err),
-        });
-
-        // On failure, clear inDuel status so both players can re-queue
-        deps.matchmaking.clearDuel(match.player1);
-        deps.matchmaking.clearDuel(match.player2);
-
-        // Notify players that the match failed
-        deps.sessions.notifyPlayers([match.player1, match.player2], {
-          type: 'duel:cancelled',
-          correlationId: crypto.randomUUID(),
-          payload: {
-            duelId: '0',
-            reason: 'Duel creation failed',
-          },
-        });
-      });
-  } else {
-    // No immediate match — schedule bot join after delay
-    scheduleBotMatch(tier.id, gameType, {
-      matchmaking: deps.matchmaking,
-      duelCreator: deps.duelCreator,
-      sessions: deps.sessions,
-      publicClient: deps.publicClient,
-      config: deps.config,
-    });
-  }
-}
-
-/** Leave the matchmaking queue */
-function handleQueueLeave(ws: AuthenticatedWebSocket, deps: HandlerDeps): void {
-  if (!ws.address) return;
-
-  // Cancel any pending bot timer — the waiting player left
-  // We don't know which tier+gameType they were in, but removePlayer handles cleanup.
-  // Bot timers are per queue key, so we iterate all pending timers is not needed;
-  // the bot timer will fire and see an empty queue, doing nothing.
-  deps.matchmaking.removePlayer(ws.address);
-  sendMessage(ws, { type: 'queue:left' });
-}
-
-/** Pick a random instant game type using crypto-safe randomness */
-function pickRandomInstantGame(): number {
-  const idx = crypto.randomInt(INSTANT_GAME_TYPES.length);
-  return INSTANT_GAME_TYPES[idx]!;
-}
+// Handlers extracted to CQRS commands:
+// queue:join  → ws/commands/join-queue.ts (handleJoinQueue)
+// queue:leave → ws/commands/leave-queue.ts (handleLeaveQueue)
+// duel:choose → ws/commands/choose.ts (handleChoose)
+// Saga: duel creation → ws/saga/create-duel-saga.ts
 
 /** Send a typed message to a WebSocket */
-function sendMessage(ws: WebSocket, payload: object): void {
+export function sendMessage(ws: WebSocket, payload: ServerMessage): void {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(payload));
   }
 }
 
 /** Send an error message to a WebSocket — code only, never reflect client data */
-function sendError(ws: WebSocket, code: string): void {
+export function sendError(ws: WebSocket, code: ErrorCode): void {
   sendMessage(ws, { type: 'error', payload: { code } });
 }

@@ -31,6 +31,8 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
+> Verificado: 2026-04-02. Patron commit-reveal evergreen (Solidity 0.8.28, OZ v5). Post-MVP feature.
+
 # Commit-Reveal Games — End-to-End Guide
 
 > Pattern for P2P games where players make a real choice (post-MVP).

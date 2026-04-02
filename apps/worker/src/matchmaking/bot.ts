@@ -18,19 +18,21 @@
  */
 
 import type { PublicClient } from 'viem';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import type { Config } from '../config.js';
-import type { MatchmakingQueue, PlayerEntry } from './queue.js';
+import type { IMatchmakingQueue, PlayerEntry } from '../infra/interfaces.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import crypto from 'node:crypto';
 
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export interface BotDeps {
-  readonly matchmaking: MatchmakingQueue;
+  readonly matchmaking: IMatchmakingQueue;
   readonly duelCreator: DuelCreator;
   readonly sessions: SessionManager;
   readonly publicClient: PublicClient;
@@ -47,7 +49,7 @@ export interface BotDeps {
  */
 export function scheduleBotMatch(
   tierId: number,
-  gameType: number,
+  gameType: GameType,
   deps: BotDeps,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
@@ -79,7 +81,7 @@ export function scheduleBotMatch(
  * Called when a real player matches before the bot timer fires,
  * or when the waiting player leaves the queue.
  */
-export function cancelBotMatch(tierId: number, gameType: number): void {
+export function cancelBotMatch(tierId: number, gameType: GameType): void {
   const key = `${tierId}:${gameType}`;
   const timer = pendingTimers.get(key);
   if (timer) {
@@ -110,20 +112,20 @@ export function cancelAllBotTimers(): void {
  */
 async function botJoinQueue(
   tierId: number,
-  gameType: number,
+  gameType: GameType,
   deps: BotDeps,
 ): Promise<void> {
-  const botAddress = deps.config.botAddress.toLowerCase();
+  const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
 
   // Check: queue still has someone waiting
-  const depth = deps.matchmaking.queueDepth(tierId, gameType);
+  const depth = await deps.matchmaking.queueDepth(tierId, gameType);
   if (depth === 0) {
     logger.debug('bot:skip_empty_queue', { tierId, gameType });
     return;
   }
 
   // Check: bot is not already in a queue or duel
-  if (deps.matchmaking.isInQueue(botAddress) || deps.matchmaking.isInDuel(botAddress)) {
+  if (await deps.matchmaking.isInQueue(botAddress) || await deps.matchmaking.isInDuel(botAddress)) {
     logger.debug('bot:skip_busy', { tierId, gameType });
     return;
   }
@@ -179,7 +181,7 @@ async function botJoinQueue(
   }
 
   // Join the queue as the bot
-  const result = deps.matchmaking.addPlayer(botAddress, tierId, gameType);
+  const result = await deps.matchmaking.addPlayer(botAddress, tierId, gameType);
   if (!result.success) {
     logger.warn('bot:join_failed', {
       tierId,
@@ -197,7 +199,7 @@ async function botJoinQueue(
   });
 
   // Try to match immediately
-  const match = deps.matchmaking.tryMatch(tierId, gameType);
+  const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (!match) {
     logger.warn('bot:no_match_after_join', { tierId, gameType });
     return;
@@ -222,17 +224,52 @@ async function botJoinQueue(
   });
 
   // Create duel on-chain
-  deps.duelCreator
-    .createDuel(match.player1, match.player2, gameType, tierId)
-    .catch((err) => {
-      logger.error('bot:create_duel_failed', {
-        player1: match.player1,
-        player2: match.player2,
-        error: err instanceof Error ? err.message : String(err),
-      });
-
-      // On failure, clear inDuel status so both players can re-queue
-      deps.matchmaking.clearDuel(match.player1);
-      deps.matchmaking.clearDuel(match.player2);
+  try {
+    await deps.duelCreator.createDuel(match.player1, match.player2, gameType, tierId);
+  } catch (err) {
+    logger.error('bot:create_duel_failed', {
+      player1: match.player1,
+      player2: match.player2,
+      error: err instanceof Error ? err.message : String(err),
     });
+
+    // Compensate: clear inDuel status so both players can re-queue
+    try {
+      await deps.matchmaking.clearDuel(match.player1);
+    } catch (clearErr) {
+      logger.error('bot:compensate:clear_p1_failed', {
+        player: match.player1,
+        error: clearErr instanceof Error ? clearErr.message : String(clearErr),
+      });
+    }
+    try {
+      await deps.matchmaking.clearDuel(match.player2);
+    } catch (clearErr) {
+      logger.error('bot:compensate:clear_p2_failed', {
+        player: match.player2,
+        error: clearErr instanceof Error ? clearErr.message : String(clearErr),
+      });
+    }
+
+    // Re-queue the human player (bot doesn't need re-queuing)
+    const humanPlayer = match.player1 === botAddress ? match.player2 : match.player1;
+    try {
+      await deps.matchmaking.addPlayer(humanPlayer, tierId, gameType);
+    } catch (requeueErr) {
+      logger.error('bot:compensate:requeue_failed', {
+        player: humanPlayer,
+        error: requeueErr instanceof Error ? requeueErr.message : String(requeueErr),
+      });
+    }
+
+    // Notify the human player
+    deps.sessions.notifyPlayers([humanPlayer], {
+      type: 'duel:cancelled',
+      correlationId: crypto.randomUUID(),
+      payload: {
+        duelId: '0',
+        reason: 'Duel creation failed — you have been re-queued',
+      },
+    });
+  }
 }

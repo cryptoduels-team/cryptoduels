@@ -3,14 +3,15 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
 
 function makeDuel(overrides?: Partial<Parameters<DuelStateManager['addDuel']>[0]>) {
   return {
     duelId: 1n,
-    player1: '0xaaa',
-    player2: '0xbbb',
-    gameType: 0,
+    player1: '0xaaa' as `0x${string}`,
+    player2: '0xbbb' as `0x${string}`,
+    gameType: 0 as GameType,
     tierId: 1,
     entryAmount: 1_000_000n,
     status: WorkerDuelStatus.ACTIVE,
@@ -40,7 +41,7 @@ describe('DuelStateManager', () => {
   describe('resolveDuel', () => {
     it('updates status to RESOLVED with winner and seed', () => {
       manager.addDuel(makeDuel());
-      manager.resolveDuel('1', '0xaaa', 12345n);
+      manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
 
       const duel = manager.getDuel('1')!;
       expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
@@ -49,19 +50,31 @@ describe('DuelStateManager', () => {
       expect(duel.resolvedAt).not.toBeNull();
     });
 
-    it('ignores resolve for non-ACTIVE duel', () => {
+    it('ignores resolve for already-RESOLVED duel', () => {
       manager.addDuel(makeDuel());
-      manager.resolveDuel('1', '0xaaa', 12345n);
-      // Try resolving again
-      manager.resolveDuel('1', '0xbbb', 99999n);
+      manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
+      // Try resolving again — already RESOLVED, should be ignored
+      manager.resolveDuel('1', '0xbbb' as `0x${string}`, 99999n);
 
       const duel = manager.getDuel('1')!;
       expect(duel.winner).toBe('0xaaa'); // First resolution wins
     });
 
+    it('allows resolve to override CANCELLED duel (late VRF callback)', () => {
+      manager.addDuel(makeDuel());
+      manager.cancelDuel('1');
+      // Late VRF callback arrives after timeout cancellation
+      manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
+
+      const duel = manager.getDuel('1')!;
+      expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
+      expect(duel.winner).toBe('0xaaa');
+      expect(duel.seed).toBe(12345n);
+    });
+
     it('warns on unknown duel ID', () => {
       // Should not throw
-      manager.resolveDuel('999', '0xaaa', 12345n);
+      manager.resolveDuel('999', '0xaaa' as `0x${string}`, 12345n);
     });
   });
 
@@ -92,7 +105,7 @@ describe('DuelStateManager', () => {
     it('returns only active duels', () => {
       manager.addDuel(makeDuel({ duelId: 1n }));
       manager.addDuel(makeDuel({ duelId: 2n }));
-      manager.resolveDuel('1', '0xaaa', 123n);
+      manager.resolveDuel('1', '0xaaa' as `0x${string}`, 123n);
 
       const active = manager.getActiveDuels();
       expect(active).toHaveLength(1);
@@ -102,12 +115,14 @@ describe('DuelStateManager', () => {
 
   describe('cleanup', () => {
     it('removes old resolved duels', () => {
-      manager.addDuel(makeDuel({ duelId: 1n }));
-      manager.resolveDuel('1', '0xaaa', 123n);
-
-      // Override resolvedAt to be in the past
-      const duel = manager.getDuel('1')!;
-      duel.resolvedAt = Date.now() - 2 * 60 * 60 * 1000; // 2 hours ago
+      // Add a duel that is already resolved with resolvedAt in the past
+      manager.addDuel(makeDuel({
+        duelId: 1n,
+        status: WorkerDuelStatus.RESOLVED,
+        winner: '0xaaa' as `0x${string}`,
+        seed: 123n,
+        resolvedAt: Date.now() - 2 * 60 * 60 * 1000, // 2 hours ago
+      }));
 
       manager.cleanup(60 * 60 * 1000); // 1 hour max age
       expect(manager.trackedCount).toBe(0);

@@ -30,6 +30,8 @@ metadata:
   priority: 85
 ---
 
+> Verificado: 2026-04-01. Railway Q1 2026: $100M Series B (Jan 23), Architecture View, Focused PR Environments, magic domains, deploy-less horizontal scaling, DB metrics, network flows, zero-downtime volume resizing, new dashboard layout (Mar 20), smart diagnosis, DNS management. CLI: enforce 2FA, updated command structure. Railpack ya documentado.
+
 # Railway General Knowledge
 
 ## 1. Deploy Pipeline

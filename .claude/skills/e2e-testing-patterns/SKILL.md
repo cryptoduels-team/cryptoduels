@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-03-20. Ultima estable: v1.58.2 (2026-02-06). v1.59 en desarrollo.
+> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-04-02. Ultima estable: v1.58.2 (2026-02-06). v1.59 aun no released. 1.58 highlights: Timeline/Speedboard tab en HTML report, `isLocal` CDP option, Cmd+F en UI mode/Trace Viewer. 1.57: Chrome for Testing (reemplaza Chromium builds), `webServer.wait` regex. 1.56: Test Agents (planner/generator/healer). Direccion 2026: tooling maturity, test performance visibility.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 

@@ -1,6 +1,6 @@
 ---
 name: usdc-erc20-approval-flows
-description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, allowance checks (skip if sufficient), approval revocation post-deposit, EIP-2612 permit evaluation (CCIP Bridged Ronin USDC does NOT support permit — fallback to classic approve), full UI state machine (idle→approving→approved→depositing→done), error handling (rejection, revert, insufficient balance), BigInt/parseUnits/formatUnits patterns, and Wagmi v2 hook composition.
+description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow with useSimulateContract pre-validation, allowance checks (skip if sufficient), approval revocation post-deposit, front-running mitigation (approve-to-zero-then-set), EIP-2612/Permit2/ERC-7674 permit landscape (CCIP Bridged Ronin USDC does NOT support permit — fallback to classic approve), full UI state machine (idle→approving→approved→depositing→done), error handling (rejection, ContractFunctionRevertedError, insufficient balance), BigInt/parseUnits/formatUnits patterns, Wagmi v2 hook composition, and useWriteContracts batch experimental.
 trigger: "cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend"
 scope: frontend
 auto_invoke:
@@ -10,6 +10,10 @@ auto_invoke:
   - "approve + deposit en 2 pasos"
   - "verificar allowance on-chain"
   - "revocar aprobación USDC"
+  - "simular approve antes de enviar"
+  - "useSimulateContract ERC-20"
+  - "front-running approval mitigation"
+  - "batch approve + deposit"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -29,6 +33,9 @@ metadata:
     - "parseUnits"
     - "erc20"
     - "transferFrom"
+    - "simulateContract"
+    - "useWriteContracts"
+    - "temporaryApprove"
   priority: 85
 ---
 
@@ -217,24 +224,92 @@ export function useDepositFlow() {
 
 ---
 
+## 3.1. Pre-Validation with useSimulateContract (Wagmi v2 Best Practice)
+
+**Simulate before writing** to prevent failed transactions and wasted gas. Wagmi v2 replaced `usePrepareContractWrite` with `useSimulateContract`.
+
+```typescript
+// apps/web/src/wallet/useApproveSimulated.ts
+"use client";
+
+import { useSimulateContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
+import { erc20Abi, parseUnits } from "viem";
+import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS } from "@/shared/constants";
+
+/**
+ * Simulated approve — catches reverts BEFORE the wallet popup.
+ * Use when you want the button to be disabled until the tx is guaranteed valid.
+ */
+export function useApproveSimulated(amountStr: string, enabled: boolean) {
+  const amount = amountStr ? parseUnits(amountStr, USDC_DECIMALS) : 0n;
+
+  const { data: simulateData, error: simulateError, isLoading: isSimulating } = useSimulateContract({
+    address: USDC_ADDRESS,
+    abi: erc20Abi,
+    functionName: "approve",
+    args: [VAULT_ADDRESS, amount],
+    query: { enabled: enabled && amount > 0n },
+  });
+
+  const { writeContract, isPending } = useWriteContract();
+  const approve = () => {
+    if (simulateData?.request) writeContract(simulateData.request);
+  };
+
+  return {
+    approve,
+    canApprove: !!simulateData?.request && !isSimulating,
+    isPending,
+    simulateError,
+  };
+}
+
+// Usage in component:
+// <button disabled={!canApprove || isPending} onClick={approve}>
+//   {isPending ? "Confirmando..." : "Aprobar USDC"}
+// </button>
+```
+
+**When to use simulate vs direct writeContractAsync:**
+- `useSimulateContract` + `useWriteContract`: Best for standalone approve buttons — disables button until valid.
+- `writeContractAsync` (direct): Best for multi-step flows like `useDepositFlow` (section 3) where you control the sequence imperatively.
+
+---
+
 ## 4. Error Parser
 
 ```typescript
 // apps/web/src/wallet/parseWriteError.ts
+import { BaseError, ContractFunctionRevertedError } from "viem";
+
 export function parseWriteError(err: unknown): string {
-  if (err instanceof Error) {
+  // viem structured errors — preferred path (typed error names from ABI)
+  if (err instanceof BaseError) {
     // User cancelled in wallet
-    if (err.message.includes("User rejected") || err.message.includes("user rejected")) {
-      return "Transacción cancelada por el usuario";
+    if (err.shortMessage?.includes("User rejected") || err.shortMessage?.includes("user rejected")) {
+      return "Transaccion cancelada por el usuario";
     }
-    // Contract revert with reason
-    if (err.message.includes("reverted")) {
-      const match = err.message.match(/reason:\s*(.+?)(?:\n|$)/);
-      return match ? `Contrato rechazó: ${match[1]}` : "Transacción revertida";
+    // Contract revert with custom error name from ABI
+    const revertError = err.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (revertError instanceof ContractFunctionRevertedError) {
+      const errorName = revertError.data?.errorName ?? "Unknown";
+      return `Contrato rechazo: ${errorName}`;
     }
     // Insufficient funds for gas
-    if (err.message.includes("insufficient funds")) {
+    if (err.shortMessage?.includes("insufficient funds")) {
       return "RON insuficiente para gas";
+    }
+    // Fallback to viem shortMessage
+    return err.shortMessage ?? "Transaccion revertida";
+  }
+  // Legacy string-based fallback
+  if (err instanceof Error) {
+    if (err.message.includes("User rejected") || err.message.includes("user rejected")) {
+      return "Transaccion cancelada por el usuario";
+    }
+    if (err.message.includes("reverted")) {
+      const match = err.message.match(/reason:\s*(.+?)(?:\n|$)/);
+      return match ? `Contrato rechazo: ${match[1]}` : "Transaccion revertida";
     }
   }
   return "Error desconocido. Intenta nuevamente.";
@@ -374,7 +449,11 @@ async function revokeApproval() {
 
 ---
 
-## 7. EIP-2612 Permit Evaluation
+## 7. Approval Landscape: Permit, Permit2, ERC-7674
+
+**CryptoDuels uses classic `approve` + `transferFrom`. Here is why, and when alternatives apply.**
+
+### 7a. EIP-2612 Permit (gasless off-chain approval)
 
 ```typescript
 // Ronin CCIP Bridged USDC does NOT implement permit() — confirmed by ABI inspection.
@@ -399,6 +478,40 @@ async function supportsPermit(tokenAddress: `0x${string}`): Promise<boolean> {
 // Result for Ronin USDC (both mainnet and Saigon): false
 // Fallback: always use classic approve → deposit flow
 ```
+
+**Note:** Native USDC on Ethereum/Arbitrum/Base supports both EIP-2612 permit AND EIP-3009 `transferWithAuthorization`. CCIP Bridged USDC (Ronin) supports neither. If Ronin gets native USDC via CCTP in the future, re-evaluate.
+
+### 7b. Uniswap Permit2 (universal signature-based approvals)
+
+Permit2 is a standalone contract that wraps any ERC-20 with off-chain signature approvals:
+1. One-time `approve(PERMIT2_CONTRACT, MaxUint256)` to the Permit2 contract
+2. Then sign off-chain EIP-712 messages for granular, time-limited sub-approvals per dApp
+
+**CryptoDuels does NOT use Permit2 because:**
+- Permit2 is not deployed on Ronin (no canonical address)
+- Requires trusting the Permit2 contract with unlimited approval (shifts risk, does not remove it)
+- CryptoDuels deposits are infrequent (not DEX-style high-frequency swaps)
+- Extra contract dependency for marginal UX gain
+
+**If Permit2 were on Ronin:** Still prefer exact approval for CryptoDuels. Permit2 is best for DEX aggregators with many token pairs.
+
+### 7c. ERC-7674 Transient Approvals (future — draft status)
+
+ERC-7674 proposes `temporaryApprove(spender, value)` using EIP-1153 transient storage. The allowance exists only for the current transaction and auto-clears after.
+
+**Status (April 2026):** Draft. Not finalized. Not implemented by any major token. Cannot be used by EOAs (requires batched calls within a single tx, e.g., EIP-4337 smart account).
+
+**CryptoDuels impact:** None for MVP. Monitor for post-EIP-7702 account abstraction integration.
+
+### 7d. Decision Matrix
+
+| Method | Ronin USDC | UX | Security | CryptoDuels? |
+|--------|-----------|-----|----------|-------------|
+| Classic `approve` (exact) | Yes | 2 tx | Exact exposure | **YES** |
+| EIP-2612 `permit` | No | 1 tx | Expiry-based | No (not supported) |
+| Permit2 | No (not deployed) | 1 tx + sign | Granular | No |
+| ERC-7674 transient | No (draft) | 1 tx | Zero residual | No (future) |
+| `transferWithAuthorization` (EIP-3009) | No | 1 tx | One-time | No (not supported) |
 
 ---
 
@@ -481,6 +594,11 @@ function useHasPendingApproval(requiredAmount: bigint): boolean {
 | One global loading state | Use `DepositStep` enum — shows which step is pending |
 | Re-approving if allowance is enough | `freshAllowance >= amount` → skip approve step |
 | Unlimited approval "for better UX" | NEVER — exact approval is a CryptoDuels security invariant |
+| Skipping `useSimulateContract` | Simulate first to catch reverts before wallet popup |
+| Using deprecated `usePrepareContractWrite` | Replaced by `useSimulateContract` in Wagmi v2 |
+| String-matching errors only | Use viem `BaseError` + `ContractFunctionRevertedError` for typed errors |
+| Calling `permit()` on Ronin USDC | CCIP Bridged: no permit, no EIP-3009. Classic approve only |
+| Using Permit2 without checking deployment | Permit2 not deployed on Ronin — will revert |
 
 ---
 
@@ -494,3 +612,89 @@ function useHasPendingApproval(requiredAmount: bigint): boolean {
 | Verify deposit via `Deposited` event | `game-result-verification` skill |
 | Post-deposit WS flow (matchmaking) | `websocket-client-react` skill |
 | Withdraw flow (no approval needed) | `frontend-web3` skill §4 |
+
+---
+
+## 13. Approval Front-Running Mitigation
+
+The classic ERC-20 `approve` has a known front-running vector: if you change an approval from N to M, a spender can front-run the second `approve` and spend both N and M.
+
+**CryptoDuels mitigation:** Since we use exact approval per deposit and the Vault contract only calls `transferFrom` once per deposit, this attack is impractical in our flow. However, for defense-in-depth:
+
+```typescript
+// Approve-to-zero-then-set pattern (when changing an existing non-zero allowance)
+// Step 1: Set allowance to 0 first
+// Step 2: Set new allowance
+// CryptoDuels does NOT need this — our Vault consumes the full allowance in one transferFrom.
+// Document here for awareness; use ONLY if building a flow where partial consumption is possible.
+
+async function safeApprove(amount: bigint) {
+  const currentAllowance = await publicClient.readContract({
+    address: USDC_ADDRESS, abi: erc20Abi, functionName: "allowance",
+    args: [userAddress, VAULT_ADDRESS],
+  });
+
+  if (currentAllowance > 0n && currentAllowance !== amount) {
+    // Reset to zero first to prevent front-running
+    await walletClient.writeContract({
+      address: USDC_ADDRESS, abi: erc20Abi, functionName: "approve",
+      args: [VAULT_ADDRESS, 0n],
+    });
+  }
+
+  await walletClient.writeContract({
+    address: USDC_ADDRESS, abi: erc20Abi, functionName: "approve",
+    args: [VAULT_ADDRESS, amount],
+  });
+}
+```
+
+**Why CryptoDuels skips this:** Our `useDepositFlow` checks `freshAllowance >= amount` and only approves if insufficient. The Vault's `deposit()` calls `transferFrom` for the exact amount, consuming the entire allowance. No partial spending window exists.
+
+---
+
+## 14. Batch Approve + Deposit (Experimental)
+
+Wagmi v2 exposes `useWriteContracts` (from `wagmi/experimental`) for wallets supporting EIP-5792 batch transactions. This combines approve + deposit into a single user action.
+
+```typescript
+// apps/web/src/wallet/useBatchDeposit.ts (experimental — requires wallet support)
+"use client";
+
+import { useWriteContracts } from "wagmi/experimental";
+import { erc20Abi, parseUnits } from "viem";
+import { vaultAbi } from "@/contracts/vault";
+import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS } from "@/shared/constants";
+
+export function useBatchDeposit() {
+  const { writeContracts, isPending } = useWriteContracts();
+
+  const depositBatch = (amountStr: string) => {
+    const amount = parseUnits(amountStr, USDC_DECIMALS);
+    writeContracts({
+      contracts: [
+        {
+          address: USDC_ADDRESS,
+          abi: erc20Abi,
+          functionName: "approve",
+          args: [VAULT_ADDRESS, amount],
+        },
+        {
+          address: VAULT_ADDRESS,
+          abi: vaultAbi,
+          functionName: "deposit",
+          args: [amount],
+        },
+      ],
+    });
+  };
+
+  return { depositBatch, isPending };
+}
+
+// NOTE: Not all wallets support EIP-5792. Ronin Wallet / Tanto Widget
+// likely does NOT support batch calls yet. Use as progressive enhancement:
+// if (walletSupportsBatch) useBatchDeposit() else useDepositFlow()
+```
+
+**Status:** Experimental. Ronin Wallet does not support EIP-5792 as of April 2026. Implement as progressive enhancement only — always fall back to the 2-step flow.

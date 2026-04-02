@@ -22,6 +22,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
+> Verificado: 2026-04-02. k6: auto extension resolution (sin xk6 manual), MCP server para AI-assisted scripting, `frameLocator()` en browser module. CVE-2026-33186 parcheado via grpc dependency.
+
 ## Contexto CryptoDuels
 
 ```

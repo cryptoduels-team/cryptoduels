@@ -232,7 +232,8 @@ Echidna (Trail of Bits) is an alternative property-based fuzzer with coverage-gu
 **When to prefer Echidna over Foundry:**
 - Deeper coverage-guided fuzzing campaigns (multi-day)
 - Already using `crytic-compile` in the audit pipeline
-- Medusa/Diligence Fuzzing integration required
+- Medusa v1.0 (Trail of Bits, 2026) — parallelized Go fuzzer, outperforms Echidna in benchmarks. Shares Echidna-compatible test harness. Consider as primary fuzzer for CryptoDuels.
+- Foundry v1.0 stable — `forge invariant` now production-ready with `--snapshot` gas tracking
 
 **Property naming:** `echidna_` prefix, no arguments, returns `bool`.
 

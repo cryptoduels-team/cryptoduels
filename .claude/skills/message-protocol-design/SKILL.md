@@ -33,6 +33,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Zod 4 disponible para validacion de mensajes (ver skill `zod-4`). ws 8.20.0. Protocolo de mensajes vigente.
+
 # WebSocket Message Protocol Design
 
 ## Protocol Overview

@@ -8,7 +8,10 @@ description: React component testing with Vitest + React Testing Library for Cry
 ## Stack
 - Vitest 4.1+ (`pool: 'forks'`), `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`
 - Environment: `jsdom`, globals enabled
+- React 19.2 + **React Compiler active** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 - 70+ components across: `landing/`, `lobby/`, `matchmaking/`, `duels/`, `wallet/`, `history/`, `shared/`
+
+> **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically. If you need to opt out of compiler optimization for a test helper, use `"use no memo"` directive.
 
 ## 1. Setup
 

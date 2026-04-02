@@ -4,6 +4,8 @@ description: Chess cheating detection and prevention for CryptoDuels — engine 
 triggers: chess, anti-cheat, cheating, engine detection, Stockfish, ACPL, timing analysis, fair play, centipawn loss, engine correlation
 ---
 
+> Verificado: 2026-04-02. chess.js 1.4 + react-chessboard 5.10 vigentes. Patrones anti-cheat evergreen.
+
 # Chess Anti-Cheat — CryptoDuels
 
 ## Threat Model

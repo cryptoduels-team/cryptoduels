@@ -3,7 +3,9 @@ name: tanstack-query
 description: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination. Triggers on useQuery, useMutation, queryClient, invalidateQueries, QueryClientProvider, staleTime, queryKey, tanstack, react-query, data fetching, cache, optimistic, prefetch, HydrationBoundary, queryOptions.
 ---
 
-> Verificado: 2026-03-23. Proyecto usa `@tanstack/react-query@^5`, Next.js 16 App Router, Wagmi v2.
+> Verificado: 2026-04-01. Proyecto usa `@tanstack/react-query@^5` (latest: v5.96.0, 12M+ weekly downloads). Next.js 16 App Router, Wagmi v2.
+>
+> **v5.96 (Mar 2026)**: `@tanstack/eslint-plugin-query` adds `prefer-query-options` rule — enforces using `queryOptions()` helper for type-safe shared query definitions. Consider adding to Biome/ESLint config.
 
 ## Context Economy
 

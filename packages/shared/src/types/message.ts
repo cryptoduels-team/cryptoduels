@@ -15,6 +15,10 @@ export type ErrorCode =
   | 'ILLEGAL_MOVE'
   | 'NOT_YOUR_TURN'
   | 'CHESS_GAME_NOT_FOUND'
+  | 'INVALID_JSON'
+  | 'INVALID_MESSAGE'
+  | 'UNKNOWN_MESSAGE_TYPE'
+  | 'ALREADY_AUTHENTICATED'
   | 'INTERNAL_ERROR';
 
 // Client → Server
@@ -146,6 +150,17 @@ export type ServerMessage =
       };
     }
   | {
+      readonly type: 'duel:vrf_timeout';
+      readonly correlationId: string;
+      readonly payload: {
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        readonly duelId: string;
+        readonly reason: 'vrf_timeout';
+        readonly action: 'cancel_required';
+        readonly message: string;
+      };
+    }
+  | {
       readonly type: 'duel:choice_required';
       readonly correlationId: string;
       readonly payload: {
@@ -217,4 +232,15 @@ export type ServerMessage =
        *  Client uses ErrorCode to determine which flow failed. */
       readonly payload: { readonly code: ErrorCode; readonly message?: string };
     }
-  | { readonly type: 'pong' };
+  | { readonly type: 'pong' }
+  | {
+      readonly type: 'matchmaking:stats';
+      readonly payload: {
+        readonly totalWaiting: number;
+        readonly totalInDuel: number;
+        readonly online: number;
+        readonly tier?: number;
+        readonly gameType?: GameType;
+        readonly queueDepth?: number;
+      };
+    };

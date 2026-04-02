@@ -59,6 +59,14 @@ export const config = Object.freeze({
   /** Graceful shutdown drain time in seconds */
   drainingSeconds: Number(optional('DRAINING_SECONDS', '30')),
 
+  /**
+   * Redis URL — optional. When set, enables Redis-backed matchmaking, checkpoint
+   * persistence, player mutex, and pub/sub coordination for multi-instance deploys.
+   * When empty, all state stays in-process memory (single-instance mode).
+   * Railway injects this automatically when a Redis plugin is added.
+   */
+  redisUrl: optional('REDIS_URL', ''),
+
   // --- Bot configuration ---
   /** Enable transparent bot opponent for testnet */
   botEnabled: optional('BOT_ENABLED', 'false') === 'true',
@@ -71,6 +79,12 @@ export const config = Object.freeze({
 
   /** Testnet VRF coordinator address — worker calls fulfillPending() after createDuel */
   testnetVrfAddress: optional('TESTNET_VRF_ADDRESS', '') as `0x${string}` | '',
+
+  // --- VRF timeout monitor ---
+  /** VRF timeout in milliseconds — duels older than this are considered stale (default: 5 min) */
+  vrfTimeoutMs: Number(optional('VRF_TIMEOUT_MS', '300000')),
+  /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
+  vrfCheckIntervalMs: Number(optional('VRF_CHECK_INTERVAL_MS', '60000')),
 });
 
 export type Config = typeof config;

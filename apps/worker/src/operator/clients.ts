@@ -17,6 +17,7 @@ import {
 import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
+import { wrapWithResilience } from '../infra/resilient-rpc.js';
 
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
@@ -60,10 +61,13 @@ export function createClients(cfg: Config): Clients {
 
   logger.info('operator:account', { address: operatorAccount.address });
 
-  const publicClient = createPublicClient({
+  const rawPublicClient = createPublicClient({
     chain,
     transport: http(cfg.roninRpcUrl, { timeout: 10_000 }),
   });
+
+  // Wrap with circuit breaker + retry for transient RPC failures
+  const publicClient = wrapWithResilience(rawPublicClient);
 
   const walletClient = createWalletClient({
     chain,

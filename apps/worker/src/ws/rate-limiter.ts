@@ -41,14 +41,10 @@ const MAX_VIOLATIONS = 3;
 const bucketsBySocket = new WeakMap<WebSocket, Map<string, TokenBucket>>();
 
 /**
- * Check if a message is allowed by the rate limiter.
+ * Check if a message is allowed by both global and per-type rate limits.
  * Returns true if allowed, false if rate-limited.
  *
  * Caller is responsible for tracking violations and closing the socket.
- */
-/**
- * Check if a message is allowed by both global and per-type rate limits.
- * Returns true if allowed, false if rate-limited.
  */
 export function checkRateLimit(ws: WebSocket, messageType: string): boolean {
   let socketBuckets = bucketsBySocket.get(ws);

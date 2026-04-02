@@ -75,12 +75,25 @@ Client                         Server (Worker)
 CryptoDuels uses viem throughout → always use `viem/siwe`.
 
 ```typescript
-import { parseSiweMessage, validateSiweMessage, verifySiweMessage } from "viem/siwe";
+import {
+  createSiweMessage,
+  generateSiweNonce,
+  parseSiweMessage,
+  verifySiweMessage,
+} from "viem/siwe";
 import { createPublicClient, http } from "viem";
-import { ronin } from "viem/chains"; // or custom chain definition
 ```
 
 > `verifySiweMessage` calls `eth_chainId` and `eth_call` (for EIP-1271) — requires a PublicClient.
+> viem also exposes it as a client action: `publicClient.verifySiweMessage({ message, signature })`.
+
+### `generateSiweNonce`
+
+viem ships a built-in nonce generator. CryptoDuels uses `crypto.randomBytes` for server-side nonces (more entropy, 32-char hex), but `generateSiweNonce()` is acceptable for frontend-only flows or tests.
+
+### ERC-4361 Status (Aug 2025)
+
+ERC-4361 moved to **Final** status in August 2025. The spec is stable — no breaking changes expected. All field names, message format, and verification rules are frozen.
 
 ---
 
@@ -97,6 +110,7 @@ import { ronin } from "viem/chains"; // or custom chain definition
 | `nonce` | Server-generated, 32-char hex, single-use |
 | `issuedAt` | ISO 8601, set by server |
 | `expirationTime` | `issuedAt + 300s` |
+| `requestId` | Optional — unique request correlation ID (useful for audit logging) |
 
 Example message text:
 
@@ -365,6 +379,23 @@ const valid = await verifySiweMessage(roninClient, { message, signature, ... });
 
 See `gnosis-safe-multisig` skill for Safe deployment on Ronin.
 
+### EIP-7702 Delegated Accounts (Pectra, May 2025)
+
+EIP-7702 lets an EOA temporarily delegate execution to a smart contract via a new Type 4 transaction. The EOA's code field is set to a delegation marker (`0xef0100 || contractAddress`) for the transaction duration, then reverts to normal EOA.
+
+**Impact on SIWE for CryptoDuels:**
+
+| Concern | Impact | Mitigation |
+|---------|--------|-----------|
+| Signing address unchanged | EOA address stays the same under EIP-7702 — SIWE session binding preserved | No action needed |
+| Signature type may vary | If EOA has active delegation, verification may route through EIP-1271 (`eth_call`) instead of `ecrecover` | `verifySiweMessage` handles both automatically |
+| Session key delegation | EIP-7702 enables delegated session keys that could sign SIWE messages on behalf of the EOA | Verify `address` matches expected player identity; do not trust delegated signers |
+| Delegation to malicious contract | If EOA delegates to compromised code, auth signatures could be manipulated | Not actionable at SIWE layer — wallet-level concern |
+
+**For CryptoDuels (Ronin):** EIP-7702 is an Ethereum mainnet feature (Pectra upgrade). Ronin does not support EIP-7702 as of April 2026. However, keep `verifySiweMessage` (which already handles EIP-1271) so the code is forward-compatible if Ronin adopts it.
+
+**Rule:** Never assume a SIWE signature is ECDSA-only. Always use `verifySiweMessage` which auto-detects EOA vs contract wallet verification.
+
 ---
 
 ## 9. Waypoint JWT Validation (Alternative Auth Flow)
@@ -412,9 +443,28 @@ if (body.type === "waypoint") {
 
 > **Algorithm note:** Official examples use `RS256`, but JWKS may include EC P-256 keys. Use `jose`'s `createRemoteJWKSet` — auto-selects by `kid` match, no algorithm hardcoding needed.
 
-### Code Example
+### Code Example (jose — preferred)
 
-Use `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet` with JWKS URL + `jwtVerify` with issuer/audience validation. Full example: `references/implementation-examples.md` → `waypoint-validator.ts`
+Use `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet` with JWKS URL + `jwtVerify` with issuer/audience/clockTolerance validation.
+
+```typescript
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+const JWKS = createRemoteJWKSet(
+  new URL("https://waypoint.roninchain.com/.well-known/jwks.json"),
+  { cooldownDuration: 30_000 }, // prevent hammering on kid mismatch
+);
+
+const { payload } = await jwtVerify(token, JWKS, {
+  issuer: "https://id.skymavis.com",
+  audience: process.env.WAYPOINT_CLIENT_ID,
+  clockTolerance: "60s", // tolerates minor clock skew
+});
+```
+
+`createRemoteJWKSet` caches JWKS automatically and re-fetches only when a new `kid` is encountered (zero-downtime key rotation). `cooldownDuration` prevents repeated fetches within the window. Never hardcode public keys — JWKS makes rotation a config change, not an emergency.
+
+Full example with error handling: `references/implementation-examples.md` → `waypoint-validator.ts`
 
 ### Frontend → Backend Flow
 
@@ -453,6 +503,10 @@ Use `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet` with 
 10. Refresh token rotation: revoke old token immediately on refresh
 11. Force-logout: blocklist `jti` in Redis with TTL = remaining access token life
 12. Rate-limit nonce endpoint: prevent nonce exhaustion attacks
+13. Nonce invalidation on logout: `GETDEL` the nonce on explicit logout to prevent session duplication via backed-up cookies
+14. `expirationTime` always set: without it, a signed SIWE message is valid indefinitely if intercepted
+15. Supply chain awareness: largest 2025 crypto theft (Bybit, $1.5B) was supply chain attack on wallet infra, not smart contract — harden dev workstations, pin dependencies, verify `tanto-widget` integrity
+16. Cross-origin iframe protection: if SIWE signing happens in an iframe, `domain` must match the iframe origin (not parent window) to prevent phishing
 
 ---
 
@@ -473,6 +527,10 @@ Use `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet` with 
 | `jwks-rsa` + `jsonwebtoken` for Waypoint | Use `jose` — zero-dep, ESM-native, auto key rotation |
 | Skip `audience` in Waypoint JWT verify | Always validate `audience === WAYPOINT_CLIENT_ID` |
 | Assume Waypoint address = Ronin Wallet address | They are distinct; always use address from active connector |
+| Omit `expirationTime` in SIWE message | Always set `expirationTime` — without it, a signed message never expires |
+| Skip nonce invalidation on logout | `GETDEL` nonce on logout to prevent session duplication via replayed cookies |
+| Assume SIWE = ECDSA only | EIP-1271 (contract wallets) and future EIP-7702 require `verifySiweMessage` not raw `ecrecover` |
+| Combine "Connect Wallet" + "Sign In" in one click | Breaks WalletConnect deep linking on iOS — keep them as 2 steps |
 
 > Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.
 
@@ -496,4 +554,4 @@ Use `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet` with 
 | `siwe-verifier.ts` | Full `viem/siwe` verify flow with all validations |
 | `jwt-manager.ts` | Issue / verify / refresh JWT with rotating refresh tokens |
 | `ws-auth.ts` | WebSocket post-connect auth with timeout + session eviction |
-| `waypoint-validator.ts` | Waypoint JWT validation via JWKS + `jose` (preferred) or `jwks-rsa` |
+| `waypoint-validator.ts` | Waypoint JWT validation via JWKS + `jose` (`createRemoteJWKSet` + `jwtVerify`) |
