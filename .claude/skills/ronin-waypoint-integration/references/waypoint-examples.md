@@ -32,6 +32,8 @@ export const wagmiConfig = getDefaultConfig({
     // WalletConnect project ID (optional but recommended for deep links)
     projectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? '',
   },
+  // Coinbase Wallet disabled by default — enable if needed
+  // coinbaseWalletConfig: { enable: true },
   // Only include both chains when testnet toggle is active
   chains: IS_TESTNET ? [saigon, ronin] : [ronin, saigon],
   initialChainId: IS_TESTNET ? 202601 : 2020,
@@ -68,6 +70,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
     </WagmiProvider>
   );
 }
+```
+
+### Next.js Config Fix (pnpm + WalletConnect)
+
+```ts
+// next.config.ts — fix pino-pretty / lokijs / encoding resolution errors
+const nextConfig = {
+  webpack: (config: any) => {
+    config.externals.push('pino-pretty', 'lokijs', 'encoding');
+    return config;
+  },
+};
+export default nextConfig;
 ```
 
 ---
@@ -178,8 +193,8 @@ router.post('/auth/waypoint', async (req, res) => {
 
 **Install deps:**
 ```bash
-cd apps/worker && yarn add jwks-rsa jsonwebtoken
-cd apps/worker && yarn add -D @types/jsonwebtoken
+cd apps/worker && pnpm add jwks-rsa jsonwebtoken
+cd apps/worker && pnpm add -D @types/jsonwebtoken
 ```
 
 ---
@@ -246,7 +261,7 @@ export function WaypointDeposit({ minimumUsdc }: Props) {
 
 **Install:**
 ```bash
-cd apps/web && yarn add @sky-mavis/waypoint
+cd apps/web && pnpm add @sky-mavis/waypoint
 ```
 
 ### Usage in Duel Lobby
@@ -262,7 +277,7 @@ cd apps/web && yarn add @sky-mavis/waypoint
 
 ## waypoint-auth-flow.ts
 
-Full authentication flow: social login → JWT → backend verify → session.
+Full authentication flow: social login -> JWT -> backend verify -> session.
 
 ```ts
 // apps/web/src/auth/waypoint-auth.ts
@@ -362,5 +377,96 @@ export function useAuthMethod() {
     // Show Gas Sponsoring indicator only for Waypoint users
     isGasSponsored: isWaypoint,
   };
+}
+```
+
+---
+
+## waypoint-headless-delegation.ts
+
+Headless SDK delegation flow — for advanced custom auth outside tanto-widget.
+
+```ts
+// apps/web/src/auth/waypoint-headless.ts
+import { delegationAuthorize, HeadlessClient, parseRedirectUrlWithShard } from '@sky-mavis/waypoint';
+
+const CLIENT_ID = process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID!;
+const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 2020);
+
+/**
+ * Authorize via popup — returns token + clientShard for session persistence.
+ * The clientShard must be stored in localStorage for reconnect without re-auth.
+ */
+export async function authorizePopup() {
+  const result = await delegationAuthorize({
+    mode: 'popup',
+    clientId: CLIENT_ID,
+    scopes: ['openid', 'email', 'profile', 'wallet'],
+  });
+
+  // Persist for reconnect
+  sessionStorage.setItem('waypoint-token', result.token);
+  localStorage.setItem('waypoint-shard', result.clientShard);
+
+  return result;
+}
+
+/**
+ * Authorize via redirect — use on mobile or when popups are blocked.
+ * Call on button click; parse result on callback page.
+ */
+export function authorizeRedirect(redirectUrl: string) {
+  const state = crypto.randomUUID(); // CSRF protection
+  sessionStorage.setItem('waypoint-state', state);
+
+  delegationAuthorize({
+    mode: 'redirect',
+    clientId: CLIENT_ID,
+    redirectUrl,
+    state,
+    scopes: ['openid', 'email', 'profile', 'wallet'],
+  });
+}
+
+/**
+ * Parse redirect callback URL on the auth callback page.
+ * Validates state parameter to prevent CSRF.
+ */
+export function handleRedirectCallback(url: string) {
+  const result = parseRedirectUrlWithShard(url);
+  const savedState = sessionStorage.getItem('waypoint-state');
+
+  if (result.state !== savedState) {
+    throw new Error('State mismatch — possible CSRF attack');
+  }
+
+  sessionStorage.removeItem('waypoint-state');
+  sessionStorage.setItem('waypoint-token', result.token);
+  localStorage.setItem('waypoint-shard', result.clientShard);
+
+  return result;
+}
+
+/**
+ * Connect HeadlessClient using saved shard — no re-authorization needed.
+ * Returns EIP-1193 provider for use with viem or ethers.
+ */
+export function reconnectHeadless() {
+  const token = sessionStorage.getItem('waypoint-token');
+  const shard = localStorage.getItem('waypoint-shard');
+
+  if (!token || !shard) return null;
+
+  const client = new HeadlessClient({
+    clientId: CLIENT_ID,
+    chainId: CHAIN_ID,
+  });
+
+  client.connect({ waypointToken: token, clientShard: shard });
+
+  if (!client.isSignable()) return null;
+
+  // Returns EIP-1193 provider — use with viem createWalletClient
+  return client.getProvider();
 }
 ```

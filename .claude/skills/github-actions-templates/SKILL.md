@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns for Next.js + Vitest + Playwright on Vercel.
 
-> Verificado: 2026-03-18. Actions: checkout@v4, setup-node@v4, upload-artifact@v4 (proyecto actual). Latest: checkout@v6, setup-node@v6, upload-artifact@v7, cache@v5. Runner: ubuntu-latest = Ubuntu 24.04. Node 20 EOL abril 2026; runners default Node 24 desde 2026-06-02.
+> Verificado: 2026-04-02. Actions: checkout@v4, setup-node@v4, upload-artifact@v4 (proyecto actual). Latest: checkout@v6, setup-node@v6, upload-artifact@v7, cache@v5. Runner: ubuntu-latest = Ubuntu 24.04. Node 20 EOL abril 2026; runners default Node 24 desde 2026-06-02. **Q1 2026**: 1 vCPU Linux runner GA (container-based, 15min max, barato), macOS 26 GA (Apple Silicon arm64), ARC v0.14 multilabel support, runner pricing reducido hasta -39%, self-hosted min version enforcement v2.329.0 (desde Mar 16).
 
 ## Workflows del Proyecto
 

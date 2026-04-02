@@ -59,6 +59,14 @@ export const config = Object.freeze({
   /** Graceful shutdown drain time in seconds */
   drainingSeconds: Number(optional('DRAINING_SECONDS', '30')),
 
+  /**
+   * Redis URL — optional. When set, enables Redis-backed matchmaking, checkpoint
+   * persistence, player mutex, and pub/sub coordination for multi-instance deploys.
+   * When empty, all state stays in-process memory (single-instance mode).
+   * Railway injects this automatically when a Redis plugin is added.
+   */
+  redisUrl: optional('REDIS_URL', ''),
+
   // --- Bot configuration ---
   /** Enable transparent bot opponent for testnet */
   botEnabled: optional('BOT_ENABLED', 'false') === 'true',

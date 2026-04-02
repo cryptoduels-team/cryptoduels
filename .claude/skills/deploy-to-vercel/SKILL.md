@@ -14,6 +14,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
+> Verificado: 2026-04-02. Vercel CLI Q1 2026: AI agent CLI (`discover`/`guide` commands, `--format=json`), OAuth 2.0 Device Flow login (legacy methods removed Feb 26), Sandboxes con filesystem persistence. Alerta: axios supply chain attack (Mar 31) — `axios@1.14.1`/`0.30.4` afectados.
+
 ```
 cryptoduels/              ← monorepo root
 ├── apps/

@@ -13,6 +13,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
+> Verificado: 2026-04-02. Vercel CLI OAuth 2.0 login (legacy removed). axios supply chain attack (Mar 31, 2026) — ejemplifica por que nunca hardcodear secrets en dependencias. GitHub Actions self-hosted runner min v2.329.0.
+
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
 ## Purpose

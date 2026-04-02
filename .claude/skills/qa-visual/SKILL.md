@@ -22,6 +22,8 @@ cross-references:
   - agent-browser-verify
 ---
 
+> Verificado: 2026-04-02. Playwright 1.58: visual regression testing estable en Browser Mode, Timeline/Speedboard tab. agent-browser sigue como herramienta preferida para QA visual en CryptoDuels (CLAUDE.md).
+
 # QA Visual
 
 Visual QA testing skill using `agent-browser` CLI for automated browser-based verification.

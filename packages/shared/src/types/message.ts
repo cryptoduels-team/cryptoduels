@@ -15,6 +15,10 @@ export type ErrorCode =
   | 'ILLEGAL_MOVE'
   | 'NOT_YOUR_TURN'
   | 'CHESS_GAME_NOT_FOUND'
+  | 'INVALID_JSON'
+  | 'INVALID_MESSAGE'
+  | 'UNKNOWN_MESSAGE_TYPE'
+  | 'ALREADY_AUTHENTICATED'
   | 'INTERNAL_ERROR';
 
 // Client → Server

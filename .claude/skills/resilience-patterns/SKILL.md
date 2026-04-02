@@ -66,6 +66,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Node.js 24 LTS: `AbortSignal` perf mejorado, Permission Model estable. Patrones de resiliencia (circuit breaker, bulkhead, retry) vigentes.
+
 # Worker Resilience — CryptoDuels Worker
 
 ## 1. Resilience Stack

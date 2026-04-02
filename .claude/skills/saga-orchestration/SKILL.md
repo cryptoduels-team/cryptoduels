@@ -32,6 +32,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Patrones saga vigentes. Node.js 24: `AbortSignal` mas rapido (util para timeouts de saga). viem 2.x estable.
+
 # Saga Orchestration — CryptoDuels
 
 ## 1. The Duel Saga

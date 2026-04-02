@@ -42,6 +42,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types. Vitest 4.0 breaking: `poolOptions` removido (ahora top-level), `VITEST_MAX_WORKERS` reemplaza `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`. V8 coverage ahora usa AST-based analysis (mas preciso que `v8-to-istanbul`). Requiere Vite >= 6.0, Node.js >= 20.
+
 # Vitest Worker Testing — CryptoDuels
 
 ## 1. Why Vitest over Jest/Mocha

@@ -35,6 +35,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-02. ioredis v5 ESM named import. Redis 8 GA (87% faster, JSON built-in). Patrones cache-aside vigentes.
+
 # Caching Strategies — CryptoDuels Worker
 
 Redis is already in the worker for mutex/locks (`concurrency-patterns`) and SIWE nonces (`siwe-authentication`). This skill covers the **caching layer** on top of the same ioredis connection.

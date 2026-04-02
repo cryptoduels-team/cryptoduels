@@ -35,6 +35,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Node.js 24 LTS: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing). ioredis v5 ESM named import. Redis 8 GA (87% faster). Patrones vigentes.
+
 # Concurrency Patterns — CryptoDuels Worker
 
 ## 1. Why Concurrency Matters

@@ -6,8 +6,10 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-03-25. Sources: OWASP Top 10 2025, OWASP SC Top 10 2025, Helmet.js docs,
-  Next.js 16 official docs, OWASP WebSocket Cheat Sheet, CertiK Hack3D 2025.
+  Last updated: 2026-04-01. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026 (new edition),
+  Helmet.js docs, Next.js 16 official docs (Context7), OWASP WebSocket Cheat Sheet,
+  CertiK Hack3D Q1 2026, CVE-2026-27979 (Next.js PPR DoS), CVE-2026-23864 (RSC DoS),
+  CVE-2025-55182/66478 (React RCE), CVE-2026-32302 (CSWSH origin bypass).
 ---
 
 # Blockchain Game Security — CryptoDuels GGA Rules
@@ -67,6 +69,20 @@ Pages using nonces MUST be dynamically rendered. Static pages and PPR pages cann
 (no request context at build time). For fully static pages, use `sha256` script hashes instead.
 Enabling PPR on a page that relies on nonce-based CSP will silently fail — static shell scripts
 won't have access to the nonce and will be blocked by the policy.
+
+**RULE CSP-8 — Block `next-resume` header from untrusted sources** (BLOCKER)
+| CVE-2026-27979 | Next.js 16.0.1–16.1.6 |
+The `next-resume: 1` header triggers Partial Prerendering resume logic. In unpatched Next.js,
+oversized POST payloads with this header cause unbounded memory consumption (DoS).
+Fix: upgrade to Next.js >= 16.1.7. Mitigation: block `next-resume` at reverse proxy/WAF level.
+CryptoDuels runs on Vercel which auto-patches, but validate during self-hosted previews.
+
+**RULE CSP-9 — Enforce payload size limits on RSC Flight requests** (BLOCKER)
+| CVE-2026-23864 (CVSS 7.5) + CVE-2025-55182 (RCE) |
+React Server Components' Flight protocol is vulnerable to memory exhaustion (DoS) and
+insecure deserialization (RCE) via crafted HTTP requests. No authentication required.
+Fix: React >= 19.2.4, Next.js >= 16.1.5. These CVEs are the highest-priority patch targets.
+WAF rule: limit POST body size on `/_rsc` and Server Action endpoints to 1MB max.
 
 ---
 
@@ -176,12 +192,27 @@ Track active connection count per IP address. Excessive connections from a singl
 This is the first line of defense against connection-exhaustion DoS before rate limiting
 at the message level kicks in.
 
+**RULE WS-11 — Periodic session re-validation on long-lived connections** (WARNING)
+| CWE-613 | 2026 best practice |
+WebSocket connections can outlive the original session. Re-validate SIWE session every 30 minutes:
+check `expirationTime`, verify the session is still active in the backend session store, and
+close connections where the session has been revoked or expired. Maintain a mapping of sessions
+to active connections so logout immediately closes WS access.
+
+**RULE WS-12 — Reverse proxy Origin check as defense-in-depth** (WARNING)
+| CVE-2026-32302 (CSWSH via origin bypass) |
+Configure the reverse proxy (Nginx, Cloudflare, Railway) to inspect the `Origin` header on
+WebSocket upgrade requests and reject any origin not in the allow-list, BEFORE the request
+reaches the Node.js worker. This mitigates bugs like CVE-2026-32302 where the application
+layer incorrectly bypasses origin validation when behind a trusted proxy.
+This is belt-and-suspenders with WS-1 (application-level origin check).
+
 ---
 
 ## 4. Smart Contract / On-Chain Game Integrity
 
 **RULE SC-1 — NEVER use `block.timestamp` or `block.number` for randomness or game outcomes** (BLOCKER)
-| CWE-338 | OWASP SC09:2025 Insecure Randomness |
+| CWE-338 | OWASP SC09:2026 Insecure Randomness (displaced from Top 10 but still relevant) |
 Validators on Ronin (PoS) can adjust `block.timestamp` within ~15 seconds.
 This is already caught by AGENTS.md for the off-chain seed. This rule extends it:
 also forbidden on-chain in Solidity. Use Ronin VRF. (`block.number` for timing
@@ -222,8 +253,8 @@ Note: OZ removed `increaseAllowance`/`decreaseAllowance` from core ERC20 in v5.x
 Real losses: SocketDotTech (2024, $3.3M), ConcentricFi (2024, $1.72M) — both via infinite approval exploits.
 
 **RULE SC-6 — Enforce access control on all admin/fund functions** (BLOCKER)
-| CWE-284 | OWASP SC01:2025 Improper Access Control — #1 cause of smart contract hacks |
-Access control failures were responsible for $953.2M in losses in 2024-2025.
+| CWE-284 | OWASP SC01:2026 Improper Access Control — still #1 in 2026 edition |
+Access control failures remain the #1 cause: $905.4M in 122 incidents in 2025 alone (OWASP SC 2026 data).
 Every function that moves funds, pauses the contract, upgrades the implementation, or changes
 ownership MUST have explicit access control:
 - Use OpenZeppelin `AccessControl` (RBAC) or `Ownable2Step` (never single-step `Ownable`)
@@ -231,7 +262,7 @@ ownership MUST have explicit access control:
 - Never leave `initialize()` callable after deployment — use `_disableInitializers()` in the constructor
 
 **RULE SC-7 — Guard against gas griefing and unbounded loops** (WARNING)
-| CWE-400 | OWASP SC10:2025 Denial of Service |
+| CWE-400 | OWASP SC DoS (displaced from 2026 Top 10 but still relevant) |
 DoS attacks that don't steal funds can still freeze player balances indefinitely:
 - Never iterate over unbounded arrays in state-mutating functions
 - Gas stipend in `.transfer()` / `.send()` (2300 gas) is too low for complex recipients — use `.call{value:...}`
@@ -240,13 +271,23 @@ DoS attacks that don't steal funds can still freeze player balances indefinitely
 - Avoid any pattern where a single bad actor can block all other players from resolving their duels
 
 **RULE SC-8 — UUPS upgrade governance: two-step ownership + timelock** (BLOCKER)
-| CWE-284 | OWASP SC01:2025 + OWASP Smart Contract 2026 new entry: Proxy/Upgradeability Vulnerabilities |
+| CWE-284 | OWASP SC01:2026 + SC10:2026 Proxy & Upgradeability Vulnerabilities (new 2026 entry) |
 UUPS proxy upgrades are the highest-impact single transaction in the system — a malicious upgrade
 can drain the entire vault. Guards required:
 - `Ownable2Step` — upgrader must accept ownership explicitly; prevents accidental transfer to wrong address
 - `_authorizeUpgrade` MUST check `onlyOwner` — never leave it unrestricted
 - Consider a timelock (even 24h) on upgrades for mainnet; allows reaction time to a compromised key
 - NEVER upgrade without running the full test suite against the new implementation on Saigon first
+
+**RULE SC-9 — Validate business logic invariants, not just code correctness** (BLOCKER)
+| OWASP SC02:2026 Business Logic Vulnerabilities — elevated to #2 in 2026 |
+Business logic flaws (protocol-level design errors, not just code bugs) are now the #2 attack
+surface per OWASP SC 2026. For CryptoDuels, the key invariants to formally verify:
+1. `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` — accounting invariant
+2. `inDuel[player] == true` iff player has an ACTIVE duel — no orphaned locks
+3. `fee = (2 * entryAmount * feeBps) / 10000` — fee never exceeds or underflows
+4. A player cannot have two simultaneous active duels
+Test these invariants with Foundry stateful fuzz tests, not just unit tests.
 
 ---
 
@@ -465,22 +506,25 @@ the sole auth enforcement point for fund-adjacent routes.
 
 ```
 Adding/changing WS message handler?
-  → WS-1, WS-2, WS-3, WS-4, WS-7, WS-8, WS-9, WS-10
+  → WS-1, WS-2, WS-3, WS-4, WS-7, WS-8, WS-9, WS-10, WS-11, WS-12
 
 Implementing or changing SIWE auth?
-  → WS-5, WS-6, FE-3, FE-4
+  → WS-5, WS-6, WS-11, FE-3, FE-4
 
 Changing CSP or security headers?
-  → CSP-1 through CSP-7, HDR-1 through HDR-6
+  → CSP-1 through CSP-9, HDR-1 through HDR-6
+
+Upgrading Next.js or React versions?
+  → CSP-8 (next-resume DoS), CSP-9 (RSC Flight DoS/RCE), FE-7
 
 Adding USDC approve() or allowance logic?
   → ERC-1, ERC-2, ERC-3, ERC-4, SC-5
 
 Adding or modifying game resolution logic on-chain?
-  → SC-1, SC-2, SC-3, SC-4, SC-6
+  → SC-1, SC-2, SC-3, SC-4, SC-6, SC-9
 
 Adding or upgrading UUPS proxy / contract admin?
-  → SC-6, SC-7, SC-8
+  → SC-6, SC-7, SC-8, SC-9
 
 Adding or modifying game resolution logic (VRF or skill)?
   → §6 Hybrid Resolution Model, §6a VRF Fairness, §6b Collusion Detection
@@ -498,7 +542,7 @@ Adding error handling or exception boundaries?
   → FE-6
 
 Modifying proxy.ts (Next.js routing/headers)?
-  → CSP-1, CSP-7, FE-7
+  → CSP-1, CSP-7, CSP-8, CSP-9, FE-7
 ```
 
 ---
@@ -509,5 +553,5 @@ Modifying proxy.ts (Next.js routing/headers)?
 |---------|-------------|-------------|
 | `references/csp-implementation.md` | Ejemplo completo de proxy.ts con CSP + nonce (Next.js 16) | Al implementar proxy.ts desde cero |
 | `references/ws-security-checklist.md` | Checklist exhaustivo WS para code review | En PR review de worker |
-| `references/approval-attack-patterns.md` | ERC-20 multiple-withdrawal y casos reales 2024-2025 | Al auditar flujo de aprobacion USDC |
+| `references/approval-attack-patterns.md` | ERC-20 multiple-withdrawal y casos reales 2024-2026 | Al auditar flujo de aprobacion USDC (TODO: create) |
 | `references/hybrid-resolution-security.md` | Hybrid resolution model deep dive — VRF vs skill games, dispute window, resolveSkillDuel | Al implementar skill games o revisar resolution paths |

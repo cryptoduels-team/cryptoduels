@@ -21,7 +21,7 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-03-20. `ws` latest: **8.19.0**. Nuevo: opcion `closeTimeout` (duración espera cierre graceful, default 30000ms). Node.js 22 LTS tiene WebSocket nativo pero solo cliente — para servidor seguir usando `ws`. No breaking changes en API.
+> Verificado: 2026-04-01. `ws` latest: **8.20.0**. Nuevo en 8.20: exporta `PerMessageDeflate` y utilidades para headers `Sec-WebSocket-Extensions`/`Sec-WebSocket-Protocol`. Opcion `closeTimeout` (desde 8.19, default 30000ms). Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame).
 
 ## Context Economy
 
@@ -80,9 +80,11 @@ const wss = new WebSocketServer({
 - `perMessageDeflate: false` — CRIME attack prevention + compression overhead exceeds savings for ~200 byte messages
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
-**ws 8.19.0**: nuevo `closeTimeout` en cliente (ms espera cierre graceful, default 30000). Node.js 22 LTS tiene `WebSocket` global nativo pero solo como cliente — para servidor seguir usando `ws`.
+**ws 8.20.0**: `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
 
-**Required deps**: `ws@^8.19.0`, `viem`, `zod`
+**Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler).
+
+**Required deps**: `ws@^8.18.0`, `viem@^2.47.6`, `zod@^3.24`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---

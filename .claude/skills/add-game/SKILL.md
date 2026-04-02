@@ -37,6 +37,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-02. Patrones de adicion de juegos vigentes. Sin dependencias externas versionadas — guia interna CryptoDuels.
+
 # Add Game — End-to-End Guide
 
 > Add a new instant P2P game to CryptoDuels across all 4 layers.

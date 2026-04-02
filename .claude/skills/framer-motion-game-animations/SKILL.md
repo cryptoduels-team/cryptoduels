@@ -352,9 +352,9 @@ const loserVariants = { // shake + red flash
 
 ---
 
-## 12. Package Note
+## 12. Package Note & Version
 
-The library was renamed from `framer-motion` to **`motion`** in v11+.
+The library was renamed from `framer-motion` to **`motion`** in v11+. Latest: **v12.37.0** (April 2026).
 
 ```ts
 // Current (preferred)
@@ -365,6 +365,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 ```
 
 Check `package.json` — use whichever is installed. Both resolve identically at runtime.
+
+### Motion 12.36+ highlights (relevant for CryptoDuels games)
+
+- **`dragSnapToOrigin`** now accepts `"x"` or `"y"` for per-axis snapping (useful for Pong paddle constraints)
+- **Axis-locked layout animations**: `layout="x"` and `layout="y"` — animate layout changes on a single axis only
+- **`skipInitialAnimation`** for `useSpring` — prevents spring firing on mount (useful for game state that starts idle)
+- **Fix**: height/width `auto` animations with `box-sizing: border-box` now work correctly
+- **No breaking changes** in Motion 12 for React
 
 ---
 

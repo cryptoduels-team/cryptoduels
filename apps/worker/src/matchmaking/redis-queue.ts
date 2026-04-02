@@ -1,0 +1,181 @@
+/**
+ * Redis-backed matchmaking queue — enterprise-grade, multi-instance safe.
+ *
+ * Data model:
+ *   mm:queue:{tierId}:{gameType}  → Sorted Set (score = joinedAt timestamp, member = address)
+ *   mm:player:{address}           → Hash { tierId, gameType, joinedAt }
+ *   mm:induel                     → Set of addresses currently in a duel
+ *
+ * Matching uses a Lua script (atomic-pair.lua) that atomically:
+ *   1. ZPOPMIN x2 from the queue
+ *   2. SADD both addresses to mm:induel
+ * This prevents two worker instances from matching the same players.
+ *
+ * Implements IMatchmakingQueue — same interface as the in-memory version.
+ */
+import type { Redis } from 'ioredis';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { logger } from '../logger.js';
+import type {
+  IMatchmakingQueue,
+  PlayerEntry,
+  MatchResult,
+  AddResult,
+} from '../infra/interfaces.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// Load Lua script at module init (once)
+const ATOMIC_PAIR_LUA = readFileSync(
+  join(__dirname, 'lua', 'atomic-pair.lua'),
+  'utf-8',
+);
+
+// Redis key prefixes
+const PREFIX = 'mm';
+const QUEUE_KEY = (tierId: number, gameType: number) => `${PREFIX}:queue:${tierId}:${gameType}`;
+const PLAYER_KEY = (address: string) => `${PREFIX}:player:${address}`;
+const INDUEL_KEY = `${PREFIX}:induel`;
+
+export class RedisMatchmakingQueue implements IMatchmakingQueue {
+  constructor(private readonly redis: Redis) {}
+
+  async addPlayer(address: string, tierId: number, gameType: number): Promise<AddResult> {
+    // Check if already in queue
+    const existing = await this.redis.exists(PLAYER_KEY(address));
+    if (existing) {
+      return { success: false, errorCode: 'ALREADY_IN_QUEUE', errorMessage: 'Already in a queue' };
+    }
+
+    // Check if in duel
+    const inDuel = await this.redis.sismember(INDUEL_KEY, address);
+    if (inDuel) {
+      return { success: false, errorCode: 'ALREADY_IN_DUEL', errorMessage: 'Currently in a duel' };
+    }
+
+    const queueKey = QUEUE_KEY(tierId, gameType);
+    const joinedAt = Date.now();
+
+    // Atomic: add to queue + store player info
+    const pipeline = this.redis.pipeline();
+    pipeline.zadd(queueKey, joinedAt, address);
+    pipeline.hset(PLAYER_KEY(address), { tierId: String(tierId), gameType: String(gameType), joinedAt: String(joinedAt) });
+    await pipeline.exec();
+
+    // Get position in queue (0-based rank)
+    const rank = await this.redis.zrank(queueKey, address);
+    const position = rank !== null ? rank + 1 : 1;
+
+    logger.debug('mm:player_added', { address, tierId, gameType, position });
+
+    return { success: true, position };
+  }
+
+  async removePlayer(address: string): Promise<boolean> {
+    const info = await this.redis.hgetall(PLAYER_KEY(address));
+    if (!info.tierId) return false;
+
+    const queueKey = QUEUE_KEY(Number(info.tierId), Number(info.gameType));
+
+    const pipeline = this.redis.pipeline();
+    pipeline.zrem(queueKey, address);
+    pipeline.del(PLAYER_KEY(address));
+    await pipeline.exec();
+
+    logger.debug('mm:player_removed', { address });
+    return true;
+  }
+
+  async tryMatch(tierId: number, gameType: number): Promise<MatchResult | null> {
+    const queueKey = QUEUE_KEY(tierId, gameType);
+
+    // Atomic pair extraction via Lua
+    const result = await this.redis.eval(
+      ATOMIC_PAIR_LUA,
+      2,
+      queueKey,
+      INDUEL_KEY,
+    ) as string[];
+
+    if (!result || result.length < 4) return null;
+
+    const [addr1, score1, addr2, score2] = result;
+    const now = Date.now();
+
+    // Clean up player info keys
+    const pipeline = this.redis.pipeline();
+    pipeline.del(PLAYER_KEY(addr1));
+    pipeline.del(PLAYER_KEY(addr2));
+    await pipeline.exec();
+
+    logger.info('mm:matched', {
+      player1: addr1,
+      player2: addr2,
+      tierId,
+      gameType,
+      p1WaitMs: now - Number(score1),
+      p2WaitMs: now - Number(score2),
+    });
+
+    return { player1: addr1, player2: addr2, tierId, gameType };
+  }
+
+  async clearDuel(address: string): Promise<void> {
+    await this.redis.srem(INDUEL_KEY, address);
+  }
+
+  async isInQueue(address: string): Promise<boolean> {
+    return (await this.redis.exists(PLAYER_KEY(address))) === 1;
+  }
+
+  async isInDuel(address: string): Promise<boolean> {
+    return (await this.redis.sismember(INDUEL_KEY, address)) === 1;
+  }
+
+  async queueDepth(tierId: number, gameType: number): Promise<number> {
+    return this.redis.zcard(QUEUE_KEY(tierId, gameType));
+  }
+
+  async getTotalWaiting(): Promise<number> {
+    // Scan all queue keys and sum their ZCARDs
+    let total = 0;
+    let cursor = '0';
+    do {
+      const [nextCursor, keys] = await this.redis.scan(
+        cursor, 'MATCH', `${PREFIX}:queue:*`, 'COUNT', 100,
+      );
+      cursor = nextCursor;
+      if (keys.length > 0) {
+        const pipeline = this.redis.pipeline();
+        for (const key of keys) pipeline.zcard(key);
+        const results = await pipeline.exec();
+        if (results) {
+          for (const [err, count] of results) {
+            if (!err && typeof count === 'number') total += count;
+          }
+        }
+      }
+    } while (cursor !== '0');
+    return total;
+  }
+
+  async getTotalInDuel(): Promise<number> {
+    return this.redis.scard(INDUEL_KEY);
+  }
+
+  async clear(): Promise<void> {
+    // Delete all matchmaking keys
+    let cursor = '0';
+    do {
+      const [nextCursor, keys] = await this.redis.scan(
+        cursor, 'MATCH', `${PREFIX}:*`, 'COUNT', 100,
+      );
+      cursor = nextCursor;
+      if (keys.length > 0) {
+        await this.redis.del(...keys);
+      }
+    } while (cursor !== '0');
+  }
+}

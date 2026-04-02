@@ -10,7 +10,7 @@
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
-import type { MatchmakingQueue } from '../matchmaking/queue.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { Config } from '../config.js';
 
@@ -27,7 +27,7 @@ const ON_CHAIN_STATUS = {
  */
 export async function reconcileDuelState(
   duelState: DuelStateManager,
-  matchmaking: MatchmakingQueue,
+  matchmaking: IMatchmakingQueue,
   publicClient: PublicClient,
   config: Config,
 ): Promise<void> {
@@ -80,8 +80,8 @@ export async function reconcileDuelState(
         }
 
         // Clear matchmaking inDuel flags
-        matchmaking.clearDuel(duel.player1);
-        matchmaking.clearDuel(duel.player2);
+        await matchmaking.clearDuel(duel.player1);
+        await matchmaking.clearDuel(duel.player2);
 
         staleCount++;
       }

@@ -21,7 +21,7 @@ import type { PublicClient } from 'viem';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import type { Config } from '../config.js';
-import type { MatchmakingQueue, PlayerEntry } from './queue.js';
+import type { IMatchmakingQueue, PlayerEntry } from '../infra/interfaces.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
@@ -30,7 +30,7 @@ import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export interface BotDeps {
-  readonly matchmaking: MatchmakingQueue;
+  readonly matchmaking: IMatchmakingQueue;
   readonly duelCreator: DuelCreator;
   readonly sessions: SessionManager;
   readonly publicClient: PublicClient;
@@ -116,14 +116,14 @@ async function botJoinQueue(
   const botAddress = deps.config.botAddress.toLowerCase();
 
   // Check: queue still has someone waiting
-  const depth = deps.matchmaking.queueDepth(tierId, gameType);
+  const depth = await deps.matchmaking.queueDepth(tierId, gameType);
   if (depth === 0) {
     logger.debug('bot:skip_empty_queue', { tierId, gameType });
     return;
   }
 
   // Check: bot is not already in a queue or duel
-  if (deps.matchmaking.isInQueue(botAddress) || deps.matchmaking.isInDuel(botAddress)) {
+  if (await deps.matchmaking.isInQueue(botAddress) || await deps.matchmaking.isInDuel(botAddress)) {
     logger.debug('bot:skip_busy', { tierId, gameType });
     return;
   }
@@ -179,7 +179,7 @@ async function botJoinQueue(
   }
 
   // Join the queue as the bot
-  const result = deps.matchmaking.addPlayer(botAddress, tierId, gameType);
+  const result = await deps.matchmaking.addPlayer(botAddress, tierId, gameType);
   if (!result.success) {
     logger.warn('bot:join_failed', {
       tierId,
@@ -197,7 +197,7 @@ async function botJoinQueue(
   });
 
   // Try to match immediately
-  const match = deps.matchmaking.tryMatch(tierId, gameType);
+  const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (!match) {
     logger.warn('bot:no_match_after_join', { tierId, gameType });
     return;
@@ -232,7 +232,7 @@ async function botJoinQueue(
       });
 
       // On failure, clear inDuel status so both players can re-queue
-      deps.matchmaking.clearDuel(match.player1);
-      deps.matchmaking.clearDuel(match.player2);
+      void deps.matchmaking.clearDuel(match.player1);
+      void deps.matchmaking.clearDuel(match.player2);
     });
 }

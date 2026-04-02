@@ -62,6 +62,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. viem 2.x: `getDelegation` utility (EIP-7702), WS/IPC reconnect mejorado. ioredis v5 ESM named import. Nonce management patterns vigentes.
+
 # Operator Wallet Management
 
 ## 1. Operator Architecture

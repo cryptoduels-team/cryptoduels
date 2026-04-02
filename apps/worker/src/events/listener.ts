@@ -10,6 +10,7 @@ import type { PublicClient, Log } from 'viem';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import type { Config } from '../config.js';
+import type { ICheckpointStore } from '../infra/interfaces.js';
 
 const POLL_INTERVAL_MS = 3_000; // 3 seconds
 const RONIN_MAX_BLOCK_RANGE = 200n; // Ronin RPC limit for eth_getLogs
@@ -25,12 +26,20 @@ export class EventListener {
     private readonly wsClient: PublicClient | null,
     private readonly cfg: Config,
     private readonly onLogs: (logs: Log[]) => void,
+    private readonly checkpointStore?: ICheckpointStore,
   ) {}
 
   /** Initialize: replay missed events, then start subscription */
   async start(fromBlock?: bigint): Promise<void> {
     if (fromBlock !== undefined) {
       this.lastProcessedBlock = fromBlock;
+    } else if (this.checkpointStore) {
+      // Load persisted checkpoint (Redis or in-memory)
+      const saved = await this.checkpointStore.getLastProcessedBlock();
+      if (saved > 0n) {
+        this.lastProcessedBlock = saved;
+        logger.info('events:checkpoint_loaded', { block: saved.toString() });
+      }
     }
 
     // Replay missed events since last checkpoint
@@ -184,7 +193,7 @@ export class EventListener {
     });
   }
 
-  /** Process logs and update lastProcessedBlock */
+  /** Process logs, update lastProcessedBlock, and persist checkpoint */
   private processLogs(logs: Log[]): void {
     for (const log of logs) {
       if (log.blockNumber && log.blockNumber > this.lastProcessedBlock) {
@@ -194,6 +203,16 @@ export class EventListener {
 
     if (logs.length > 0) {
       this.onLogs(logs);
+
+      // Persist checkpoint asynchronously — fire-and-forget, errors are non-fatal
+      if (this.checkpointStore) {
+        this.checkpointStore.setLastProcessedBlock(this.lastProcessedBlock).catch((err) => {
+          logger.warn('events:checkpoint_persist_failed', {
+            error: err instanceof Error ? err.message : String(err),
+            block: this.lastProcessedBlock.toString(),
+          });
+        });
+      }
     }
   }
 

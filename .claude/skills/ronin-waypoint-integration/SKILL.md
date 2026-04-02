@@ -6,9 +6,11 @@ description: >-
   (200 users, 50 RON), production upgrade via Developer Console,
   fiat on-ramp deposit SDK, Gas Sponsoring program configuration,
   backend JWT validation (JWKS endpoint, 6-week key rotation),
-  and Waypoint vs Ronin Wallet differences.
+  Headless SDK delegation with client shards,
+  Ronin L2 OP Stack migration impact, and Waypoint vs Ronin Wallet differences.
   Triggers on Waypoint, keyless, social login, Gas Sponsoring,
-  fiat on-ramp, trial mode, Developer Console, JWKS, keylessWalletConfig.
+  fiat on-ramp, trial mode, Developer Console, JWKS, keylessWalletConfig,
+  HeadlessClient, delegationAuthorize.
 trigger: "cuando se integra Ronin Waypoint o se configura Gas Sponsoring"
 scope: frontend
 auto_invoke:
@@ -16,6 +18,7 @@ auto_invoke:
   - "Configuring Gas Sponsoring for Waypoint users"
   - "Setting up fiat on-ramp deposit flow"
   - "Validating Waypoint JWT tokens on backend"
+  - "Headless SDK delegation authorize"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -24,12 +27,13 @@ metadata:
     - "**/*waypoint*"
     - "**/*tanto*"
   priority: 75
+  verified: "2026-04-01"
 ---
 
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/waypoint-examples.md` — load only when implementing Waypoint SDK code (keylessWalletConfig, JWKS validation, fiat on-ramp)
+> - `references/waypoint-examples.md` — load only when implementing Waypoint SDK code (keylessWalletConfig, JWKS validation, fiat on-ramp, headless delegation)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -37,7 +41,7 @@ metadata:
 
 ## 1. What is Waypoint
 
-Ronin Waypoint is a keyless wallet (MPC-based) plus Sky Mavis account system. Users authenticate via email, Google, Apple, or Facebook — no seed phrase, no browser extension required. Two key shards: one on the user's device, one on Sky Mavis servers. The private key is never fully assembled.
+Ronin Waypoint (formerly Mavis ID, rebranded August 2024) is a keyless wallet (MPC-based) plus Sky Mavis account system. Users authenticate via email, Google, Apple, or Facebook — no seed phrase, no browser extension required. Two key shards: one on the user's device, one on Sky Mavis servers. The private key is never fully assembled.
 
 For CryptoDuels: Waypoint dramatically lowers onboarding friction for non-crypto users who want to enter a duel without installing the Ronin Wallet extension.
 
@@ -60,7 +64,7 @@ For CryptoDuels: Waypoint dramatically lowers onboarding friction for non-crypto
 
 ## 3. CryptoDuels Use Case
 
-- Waypoint = onboarding path for casual/new users (social login → get address → deposit USDC → duel)
+- Waypoint = onboarding path for casual/new users (social login -> get address -> deposit USDC -> duel)
 - Ronin Wallet = power users with existing Ronin presence
 - Both connect via `@sky-mavis/tanto-widget` — single integration surface
 - Gas Sponsoring via Waypoint: CryptoDuels operator sponsors gas so players never need RON to join duels
@@ -69,10 +73,10 @@ For CryptoDuels: Waypoint dramatically lowers onboarding friction for non-crypto
 
 Install:
 ```bash
-yarn add wagmi viem@2.x @tanstack/react-query @sky-mavis/tanto-widget
+pnpm add wagmi viem@2.x @tanstack/react-query @sky-mavis/tanto-widget
 ```
 
-Configure (see `references/waypoint-examples.md` → `waypoint-config.ts` for full annotated version):
+Configure (see `references/waypoint-examples.md` -> `waypoint-config.ts` for full annotated version):
 
 ```ts
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
@@ -105,6 +109,15 @@ const config = getDefaultConfig({
 | `popupCloseDelay` | No | ms before popup auto-closes after transaction |
 | `enable` | No | Default `true`; set `false` to disable Waypoint connector |
 
+### Additional getDefaultConfig Options
+
+| Option | Notes |
+|--------|-------|
+| `walletConnectConfig.projectId` | WalletConnect project ID for deep links (optional) |
+| `coinbaseWalletConfig.enable` | Default `false`; enable Coinbase Wallet connector |
+| `initialChainId` | Default chain ID to connect (2020 or 202601) |
+| `multiInjectedProviderDiscovery` | Default `true`; EIP-6963 multi-provider detection |
+
 ### Provider Wrap
 
 ```tsx
@@ -123,7 +136,83 @@ const config = getDefaultConfig({
 NEXT_PUBLIC_WAYPOINT_CLIENT_ID=<from-developer-console>
 ```
 
-## 5. Trial Mode
+### Next.js + pnpm Build Issue
+
+When using Next.js with pnpm, WalletConnect optional dependencies (`pino-pretty`, `lokijs`, `encoding`) cause `Can't resolve` errors. Fix in `next.config.ts`:
+
+```ts
+const nextConfig = {
+  webpack: (config) => {
+    config.externals.push('pino-pretty', 'lokijs', 'encoding');
+    return config;
+  },
+};
+```
+
+## 5. Web SDK Variants
+
+Two SDK paths exist for different integration depths:
+
+### Standard SDK (via tanto-widget)
+
+CryptoDuels primary path. `@sky-mavis/tanto-widget` wraps `@sky-mavis/waypoint` internally. Users connect through the widget UI — Wagmi hooks work normally after connection.
+
+### Headless SDK (advanced — `@sky-mavis/waypoint` direct)
+
+For custom auth flows or delegated wallet interactions outside the widget. Provides `HeadlessClient` and `delegationAuthorize` for fine-grained control.
+
+```ts
+import { delegationAuthorize } from '@sky-mavis/waypoint';
+
+const result = await delegationAuthorize({
+  mode: 'popup',  // or 'redirect'
+  clientId: '<YOUR_CLIENT_ID>',
+  scopes: ['openid', 'email', 'profile', 'wallet'],
+});
+```
+
+### Authorization Scopes
+
+| Scope | Effect |
+|-------|--------|
+| `openid` | Required — returns ID token |
+| `email` | Include email in token claims |
+| `profile` | Include profile info |
+| `wallet` | **User must create/connect keyless wallet**. If omitted, user can skip wallet creation — useful for auth-only flows |
+
+### Client Shard Persistence (Headless)
+
+After `delegationAuthorize`, save `clientShard` to `localStorage` and `token` to `sessionStorage`. This enables reconnecting to the keyless wallet without re-authorization:
+
+```ts
+sessionStorage.setItem('waypoint-token', result.token);
+localStorage.setItem('waypoint-shard', result.clientShard);
+
+// Reconnect later:
+headlessClient.connect({
+  waypointToken: sessionStorage.getItem('waypoint-token'),
+  clientShard: localStorage.getItem('waypoint-shard'),
+});
+```
+
+### Redirect Mode
+
+For redirect authorization, pass `redirectUrl` and `state` (CSRF protection):
+
+```ts
+delegationAuthorize({
+  mode: 'redirect',
+  clientId: '<YOUR_CLIENT_ID>',
+  redirectUrl: 'https://cryptoduels.gg/auth/callback',
+  state: crypto.randomUUID(),
+  scopes: ['openid', 'wallet'],
+});
+// Parse result on callback page with parseRedirectUrlWithShard()
+```
+
+> **CryptoDuels decision:** Use tanto-widget (Standard) for MVP. Headless SDK reserved for future custom flows (e.g., in-game re-auth without full popup).
+
+## 6. Trial Mode
 
 Projects start in Trial Mode automatically — no approval needed.
 
@@ -136,21 +225,21 @@ Projects start in Trial Mode automatically — no approval needed.
 
 Trial Mode limits are **silent** — the 201st user gets an error with no user-facing message unless you handle it. Monitor usage in Developer Console.
 
-## 6. Production Upgrade
+## 7. Production Upgrade
 
-1. Developer Console → your project → **Request Upgrade**
+1. Developer Console -> your project -> **Request Upgrade**
 2. Fill **Reason** field (describe CryptoDuels, expected user volume, duel mechanics)
 3. Submit — Sky Mavis reviews within **1 working day**
 4. After approval: unlimited users, unlimited gas cap
 5. Ensure redirect URIs and origin URIs are registered and share them with your Sky Mavis contact for allowlisting
 
 **Required Console setup:**
-- Wallet > Wallet & Authentication → Initialize
+- Wallet > Wallet & Authentication -> Initialize
 - Set Redirect URI: `https://cryptoduels.gg/auth/callback` (and `http://localhost:3000/auth/callback` for dev)
 - Set Origin URI: `https://cryptoduels.gg`
 - Token Expire Duration: `3600` seconds (1 hour recommended)
 
-## 7. Gas Sponsoring
+## 8. Gas Sponsoring
 
 CryptoDuels operator sponsors gas so Waypoint users never need RON to submit duel transactions.
 
@@ -159,7 +248,17 @@ CryptoDuels operator sponsors gas so Waypoint users never need RON to submit due
 | Type | Funded by | Who configures |
 |------|-----------|---------------|
 | Global | Ronin | Ronin (5 free txs per new user) |
-| Local Studio | Studio + Ronin jointly | Studio via Ronin template |
+| Local Studio | Studio + Ronin jointly (50/50 or studio 100%) | Studio via Ronin template |
+
+### How Sponsored Transactions Work
+
+Sponsored transactions involve **two signatures**: the user's and the sponsor's. From the user's perspective, the transaction appears gas-free. Ronin Waypoint automatically checks eligibility when the user submits a transaction:
+
+1. Check Local Studio sponsorship eligibility first
+2. Fall back to Global sponsorship if local not eligible
+3. Fall back to user pays if neither applies
+
+If payer wallet balance < 0.02 RON -> falls back to global sponsorship automatically.
 
 ### How to Apply (Local Studio)
 
@@ -167,34 +266,27 @@ CryptoDuels operator sponsors gas so Waypoint users never need RON to submit due
 2. Submit template specifying:
    - Number of transactions to sponsor
    - `CryptoDuels Vault` contract address
-   - Function names to cover (e.g., `createDuel`, `cancelDuel`)
+   - Function names to cover (e.g., `depositUSDC`, `withdraw`)
    - Sponsorship start/end dates
 3. Ronin allowlists those contract + function combinations
 4. Fund a payer wallet (Ronin provides one or studio uses own)
-
-### How It Works (Automatic)
-
-- No extra SDK calls needed — gas vouchers apply automatically when eligible user transacts with allowlisted contract
-- Priority: Local Studio sponsorship → Global sponsorship → User pays
-- If payer wallet balance < 0.02 RON → falls back to global sponsorship automatically
 
 ### CryptoDuels Gas Sponsoring Scope
 
 Cover these functions on the Vault contract:
 - `depositUSDC()` — first-time deposits remove friction
-- `createDuel()` — operator-submitted (not Waypoint user), so not applicable
 - Withdrawals are user-initiated on-chain — consider sponsoring `withdraw()`
 
 > Note: `createDuel` is submitted by the operator wallet, not the Waypoint user — Gas Sponsoring only covers Waypoint user transactions, not direct contract calls from the backend.
 
-## 8. Fiat On-Ramp
+## 9. Fiat On-Ramp
 
 Allow users to buy RON/USDC with credit card directly inside CryptoDuels.
 
 Package: `@sky-mavis/waypoint` (separate from `tanto-widget`)
 
 ```bash
-yarn add @sky-mavis/waypoint
+pnpm add @sky-mavis/waypoint
 ```
 
 ```ts
@@ -208,9 +300,9 @@ Supported providers: Transak, Ramp Network, MoonPay, Onmeta.
 
 **When to show:** After Waypoint connects but before the user has enough USDC to enter a duel tier. Check `vaultBalance < selectedTierAmount` and surface a "Buy USDC" button.
 
-See `references/waypoint-examples.md` → `waypoint-deposit.tsx` for full React component.
+See `references/waypoint-examples.md` -> `waypoint-deposit.tsx` for full React component.
 
-## 9. JWT Validation (Backend)
+## 10. JWT Validation (Backend)
 
 After Waypoint social login, an ID token (JWT) is issued. The backend must validate it.
 
@@ -236,7 +328,7 @@ const client = jwksClient({
 });
 ```
 
-Full implementation in `references/waypoint-examples.md` → `waypoint-jwt-validator.ts`.
+Full implementation in `references/waypoint-examples.md` -> `waypoint-jwt-validator.ts`.
 
 ### Key Rotation Handling
 
@@ -244,7 +336,7 @@ Full implementation in `references/waypoint-examples.md` → `waypoint-jwt-valid
 - Set cache TTL < 7 days to ensure rotation is picked up before old key expires
 - Monitor for `JsonWebTokenError: invalid signature` — indicates missed rotation
 
-## 10. Authentication Flow
+## 11. Authentication Flow
 
 Waypoint auth is OAuth/OIDC — **not SIWE (EIP-4361)**. These are two separate auth systems in CryptoDuels:
 
@@ -256,30 +348,50 @@ Waypoint auth is OAuth/OIDC — **not SIWE (EIP-4361)**. These are two separate 
 Both result in the same backend session with a Ronin address. Use Waypoint address from JWT `sub` field.
 
 Flow:
-1. User clicks "Connect" in tanto-widget → chooses Waypoint
-2. Popup opens at `waypoint.roninchain.com` → social login
+1. User clicks "Connect" in tanto-widget -> chooses Waypoint
+2. Popup opens at `waypoint.roninchain.com` -> social login
 3. Waypoint redirects back with `id_token` (JWT)
 4. Frontend sends `id_token` to `POST /api/auth/waypoint`
 5. Backend validates JWT (JWKS), extracts address from `sub`
 6. Backend creates session, returns access token
 7. Frontend uses access token for WS auth and API calls
 
-Full flow in `references/waypoint-examples.md` → `waypoint-auth-flow.ts`.
+Full flow in `references/waypoint-examples.md` -> `waypoint-auth-flow.ts`.
 
-## 11. Gotchas
+## 12. Ronin L2 Migration Impact
+
+Ronin is migrating from an Ethereum sidechain to an Ethereum L2 using OP Stack. Timeline:
+
+| Event | Date | Chain ID |
+|-------|------|----------|
+| Saigon Testnet L2 migration | February 5, 2026 (block 45,528,550) | Changed 2021 -> **202601** |
+| Ronin Mainnet L2 migration | Q1-Q2 2026 (planned) | Stays **2020** |
+
+### Impact on CryptoDuels Waypoint Integration
+
+- **chainId in keylessWalletConfig**: No change needed for mainnet (stays 2020). Testnet already uses 202601.
+- **Block range queries**: `eth_getLogs` cannot span L1 and L2 ranges in a single call post-migration. Must target either L1 or L2 block range explicitly.
+- **Performance**: L2 block times 100-200ms (15x faster than current). Gas costs may change.
+- **RON remains gas token**: No changes to Gas Sponsoring mechanics.
+- **SDK compatibility**: Waypoint SDK works on both L1 and L2 Ronin — no SDK update needed for the migration itself.
+
+## 13. Gotchas
 
 | Gotcha | Impact | Mitigation |
 |--------|--------|-----------|
 | Trial Mode limit is silent | 201st user sees generic error | Monitor Console; show "beta capacity" message |
-| Waypoint address ≠ Ronin Wallet address | Same Sky Mavis account has 2 different addresses | Store address from JWT/connector, never derive cross-type |
+| Waypoint address != Ronin Wallet address | Same Sky Mavis account has 2 different addresses | Store address from JWT/connector, never derive cross-type |
 | Redirect URI must match exactly | Auth fails silently with CORS-like error | Register both prod and localhost URIs in Console |
-| JWKS cache invalidation | Old key expires after 7 days post-rotation | Set cache TTL ≤ 3 days; log `kid` mismatches |
+| JWKS cache invalidation | Old key expires after 7 days post-rotation | Set cache TTL <= 3 days; log `kid` mismatches |
 | Gas Sponsoring only covers Waypoint txs | `createDuel` (operator-submitted) is NOT covered | Operator pays its own gas; only user-signed txs are sponsored |
 | `ronin:` prefix required for deposit address | Ramp provider address input fails without it | Prepend `ronin:` to `address` before passing to `Deposit.start()` |
 | `clientId` required for `createAccountOnConnect` | Referral tracking breaks | Always pass `clientId` to `TantoProvider` config |
 | Token expiry default is 1 hour | Long duel sessions may expire mid-game | Implement silent re-auth before expiry; use refresh tokens |
+| Next.js + pnpm `pino-pretty` error | Build fails on WalletConnect optional deps | Add webpack externals for `pino-pretty`, `lokijs`, `encoding` |
+| `wallet` scope omission | User authenticates but has no keyless wallet | Always include `wallet` scope for CryptoDuels (USDC deposits need it) |
+| Client shard loss | User must re-authorize from scratch | Persist `clientShard` in localStorage (Headless SDK only) |
 
-## 12. Anti-Patterns
+## 14. Anti-Patterns
 
 | Anti-Pattern | Why Wrong | Correct Approach |
 |-------------|-----------|-----------------|
@@ -291,12 +403,14 @@ Full flow in `references/waypoint-examples.md` → `waypoint-auth-flow.ts`.
 | Calling `createDuel` via Waypoint user | Wrong architecture: operator submits `createDuel` | Operator backend submits; Waypoint user only deposits/withdraws |
 | Using `@sky-mavis/tanto-connect` for new projects | Older API, less features | Use `@sky-mavis/tanto-widget` (current, Wagmi v2) |
 | Showing fiat on-ramp before wallet connects | No address to send funds to | Gate deposit widget behind connected Waypoint address |
+| Using `yarn` or `npm` for installs | Project convention is pnpm | Always use `pnpm add` |
+| Querying eth_getLogs across L1/L2 boundary | Returns incomplete data post-migration | Split queries by block range (L1 vs L2) |
 
-## 13. Reference Map
+## 15. Reference Map
 
 | File | Contents |
 |------|----------|
-| `references/waypoint-examples.md` | Full code: config, JWT validator, deposit component, auth flow |
+| `references/waypoint-examples.md` | Full code: config, JWT validator, deposit component, auth flow, headless delegation |
 | `../frontend-web3/SKILL.md` | Wagmi v2 hooks, USDC approval, vault interactions |
 | `../siwe-authentication/SKILL.md` | SIWE flow for Ronin Wallet users |
 | `../deploy-ronin/SKILL.md` | Contract addresses, Saigon testnet, Sourcify |
@@ -307,3 +421,6 @@ Full flow in `references/waypoint-examples.md` → `waypoint-auth-flow.ts`.
 - Gas sponsoring: https://docs.skymavis.com/mavis/ronin-waypoint/guides/sponsor-gas
 - Deposit SDK: https://docs.skymavis.com/mavis/ronin-waypoint/reference/web-utilities-sdk
 - tanto-widget: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget
+- Web Standard SDK: https://docs.skymavis.com/mavis/ronin-waypoint/reference/web-sdk/web-standard
+- Headless SDK: https://docs.skymavis.com/mavis/ronin-waypoint/reference/web-sdk/web-headless/connect
+- Ronin L2 migration: https://roninchain.com/blog/posts/ronins-homecoming-to-ethereum

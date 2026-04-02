@@ -7,9 +7,17 @@
 
 import { z } from 'zod';
 
+/**
+ * Message version field — forward-compatible schema evolution.
+ * Default: 1. Clients MAY send `v: 2` in the future for new message formats.
+ * Server uses version to select the correct schema/handler.
+ */
+const versionField = z.number().int().min(1).default(1).optional();
+
 // --- Inbound (Client → Server) ---
 
 export const AuthMessageSchema = z.object({
+  v: versionField,
   type: z.literal('auth:siwe'),
   payload: z.object({
     message: z.string().min(1).max(2048),

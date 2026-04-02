@@ -33,6 +33,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-02. Sentry v10.47 (OTel v2, FID→INP). Railway: DB metrics + network flows (Jan 2026). SLI/SLO framework vigente.
+
 # Observability: SLI/SLO Framework for CryptoDuels
 
 ## 1. SLI vs SLO vs SLA

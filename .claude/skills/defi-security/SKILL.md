@@ -41,9 +41,10 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/attack-patterns.md` — load only when analyzing a specific attack vector in detail
-> - `references/audit-tooling.md` — load only when setting up or running Slither/Mythril/Echidna
+> - `references/audit-tooling.md` — load only when setting up or running Slither/Mythril/Echidna/Medusa
 > - `references/upgrade-security.md` — load only when reviewing UUPS upgrade security
 > - `references/audit-prep.md` — load only when preparing the documentation package for external audit engagement
+> - `references/2025-2026-incidents.md` — load only when discussing recent hacks, EIP-7702, or Ronin OP Stack security
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -52,9 +53,20 @@ metadata:
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`).
 
-## OWASP Smart Contract Top 10 (2026)
+## 2025–2026 Threat Landscape Summary
 
-Basado en 122 incidentes de 2025, $905.4M en perdidas ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/)).
+- **$137M lost in DeFi exploits in 2026** (Ethereum ecosystem alone, as of Q1)
+- **$1.4B Bybit hack (Feb 2025)**: Largest crypto theft ever. Safe{Wallet} UI compromised via malicious JS injection on AWS S3. Multisig signers blind-signed a `delegatecall` to attacker contract. **Lesson for CryptoDuels**: Multisig is necessary but NOT sufficient — verify raw TX data, use dedicated offline signing devices, monitor for unauthorized `delegatecall`.
+- **EIP-7702 (Pectra fork, May 2025)**: Breaks `tx.origin == msg.sender` and `isContract()` assumptions. EOAs can now execute contract code via delegation. Over $12M drained via EIP-7702 phishing by Aug 2025. **CryptoDuels impact**: LOW — our contracts don't rely on `tx.origin` checks or `isContract()`, but be aware when reviewing third-party integrations.
+- **Ronin OP Stack migration (Q1–Q2 2026)**: Transitioning from sidechain to Ethereum L2 via OP Stack. Inherits Ethereum security model, permissionless verification. **CryptoDuels impact**: Post-migration, contracts may need redeployment; verify VRF coordinator addresses, gas model changes, and block time assumptions.
+- **Off-chain attacks dominate**: 80.5% of stolen funds in 2024–2025 came from off-chain vectors (compromised accounts, supply chain, UI manipulation). Smart contract bugs are still critical but no longer the #1 vector.
+- **AI-assisted auditing**: AI models now flag business logic patterns that rule-based scanners miss. Formal verification (Certora, Halmos) becoming standard pre-audit requirement for DeFi protocols.
+
+> **Deep dive**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md)
+
+## OWASP Smart Contract Top 10 (2025–2026)
+
+Basado en datos acumulados 2024–2025: $1.42B en 149 incidentes (2024), $137M+ en Q1 2026 ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/)).
 
 | # | Categoria | Perdidas 2025 | Relevancia CryptoDuels |
 |---|-----------|---------------|----------------------|
@@ -198,14 +210,17 @@ usdc.forceApprove(spender, amount);
 | Vector | Severidad | Mitigacion |
 |--------|-----------|-----------|
 | Operator wallet compromise | **CRITICA** | Multisig, rate-limit on-chain, max duel amount per block |
+| Safe{Wallet} UI/infra compromise | **CRITICA** | Verify raw TX data on signing device, monitor `delegatecall` events (Bybit lesson) |
 | VRF manipulation | Imposible | Coordinator hardcoded, prueba criptografica |
 | USDC depeg / blacklist | **ALTA** | Pause mechanism, emergency admin withdrawal |
 | Storage collision en upgrade | **ALTA** | Append-only, `__gap`, CI test de layout |
 | Reentrancy en withdraw | **ALTA** | nonReentrant + CEI |
 | Front-running createDuel | **MEDIA** | Nonce queue, operator-only, timeout en cancel |
 | Griefing via many duels | **MEDIA** | `inDuel` guard: 1 duel por jugador maximo |
+| Off-chain supply chain attack | **MEDIA** | Pin dependencies, SBOM, audit CI/CD pipeline |
 | Integer overflow en fees | **BAJA** | Solidity 0.8 checked math |
 | Proxy admin takeover | **CRITICA** | Gnosis Safe multisig, timelock en mainnet |
+| Ronin OP Stack migration | **MEDIA** | Re-verify VRF addresses, gas model, block times post-migration |
 
 ### Invariantes de Seguridad
 
@@ -217,21 +232,24 @@ usdc.forceApprove(spender, amount);
 
 ## Auditoria y Tooling
 
-### Pipeline de Seguridad
+### Pipeline de Seguridad (2026)
 
 ```
 1. Threat Model    → Identificar superficies de ataque (este documento)
-2. Static Analysis → Slither 0.11.x (CI) + Aderyn (segunda pasada)
+2. Static Analysis → Slither (CI, 94 detectors) + Aderyn (segunda pasada)
 3. Upgradeability  → slither-check-upgradeability
-4. Symbolic Exec   → Mythril + Halmos v0.3 (invariant formal)
-5. Fuzzing         → Echidna / Foundry (invariant testing)
-6. Manual Review   → Checklist de 15 items (abajo)
-7. Pre-audit Pkg   → Documentacion para auditores externos
+4. Symbolic Exec   → Mythril + Halmos (bounded model checking)
+5. Fuzzing         → Echidna + Medusa (parallel) / Foundry (invariant testing)
+6. Formal Verif    → Certora Prover (pre-mainnet, critical paths)
+7. Manual Review   → Checklist de 17 items (abajo)
+8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
+
+**Multi-tool detection**: Single tool = 40-60% vuln detection. 3+ tools = 75-90% detection rate.
 
 ### Static Analysis — Slither
 
-**Version actual: 0.11.5** (requiere Python 3.10+)
+**Version actual: 0.11.x** — 94 built-in detectors (requiere Python 3.10+)
 
 ```bash
 # Instalar via uv (recomendado)
@@ -258,8 +276,6 @@ slither . --print entry-points
 }
 ```
 
-**Novedades 0.11.x**: `--print entry-points`, `--detect unused-import`, `slither-check-upgradeability` incluye check para el **hack de Ronin** — ejecutar siempre.
-
 ### Static Analysis — Aderyn (Cyfrin)
 
 ```bash
@@ -268,18 +284,20 @@ aderyn .  # desde contracts/
 aderyn . --output report.json
 ```
 
-Complementa Slither con enfoque diferente. Usar como señal adicional.
+Complementa Slither con enfoque Rust-based, menor tasa de falsos positivos. Usar como señal adicional.
 
-### Formal Verification — Halmos (a16z)
+### Formal Verification — Halmos (a16z) + Certora
 
 ```bash
 pip install halmos
 halmos --contract VaultInvariantTest
 ```
 
-**v0.3.0**: stateful invariant testing built-in. Usar post-Echidna para verificación formal pre-mainnet.
+**Halmos**: Symbolic testing via bounded model checking. Bridges gap between unit tests and formal specs. Usar post-fuzzing para verificar invariantes criticos.
 
-### Fuzzing — Echidna
+**Certora Prover**: Industry-standard formal verification. Mathematically proves properties hold for ALL possible inputs. Consider for pre-mainnet verification of accounting invariant and fee bounds. Higher cost but strongest guarantee.
+
+### Fuzzing — Echidna + Medusa
 
 ```yaml
 # echidna.yaml
@@ -287,6 +305,8 @@ testMode: assertion
 testLimit: 50000
 corpusDir: corpus
 ```
+
+**Medusa** (Trail of Bits): Go-based parallel fuzzer, alternative to Echidna. Faster on multi-core machines. Install: `go install github.com/crytic/medusa@latest`.
 
 ```solidity
 contract VaultInvariantTest {
@@ -297,7 +317,7 @@ contract VaultInvariantTest {
 }
 ```
 
-### Manual Review Checklist (15 items)
+### Manual Review Checklist (17 items)
 
 - [ ] 1. Todos los external/public tienen access control apropiado
 - [ ] 2. CEI pattern en todas las funciones con external calls
@@ -314,6 +334,8 @@ contract VaultInvariantTest {
 - [ ] 13. Invariante contable: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)`
 - [ ] 14. VRF callback verifica `duel.status == ACTIVE`
 - [ ] 15. Upgrade test: deploy v1, upgrade to v2, verify state preserved
+- [ ] 16. No `delegatecall` a direcciones controladas por usuarios (Bybit lesson)
+- [ ] 17. No dependencia en `tx.origin == msg.sender` ni `isContract()` (EIP-7702)
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md)
 
@@ -393,6 +415,7 @@ function deposit(uint256 amount) external nonReentrant whenNotPaused {
 
 | Hack | Loss | Root Cause | CryptoDuels Lesson |
 |------|------|------------|-------------------|
+| **Bybit (Feb 2025)** | $1.4B | Safe{Wallet} UI compromised via JS injection on AWS; blind-signed `delegatecall` to attacker contract | NEVER trust UI alone for multisig. Verify raw TX data on signing device. Monitor `delegatecall` events. No arbitrary `delegatecall` in contracts. |
 | **Ronin Bridge (2022)** | $625M | Operator key = single point of failure | Rate limits on-chain for operator (`maxDuelsPerHour`, `maxUSDCPerHour`). Timelock for admin ops post-MVP. |
 | **Nomad Bridge (2022)** | $190M | Upgrade corrupted storage root — anyone could prove arbitrary messages | Invariant check script after every UUPS upgrade: verify `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` on Saigon before mainnet. |
 | **Euler (2023)** | $197M | Donation without health check allowed insolvent borrows | Verify accounting invariant in every function that moves funds — not just at upgrade time. |
@@ -450,8 +473,9 @@ Circle can pause USDC globally via `pause()` on the token contract. If paused:
 |------|-------------|
 | [references/attack-patterns.md](references/attack-patterns.md) | Analyzing specific attack vectors, writing exploit tests |
 | [references/upgrade-security.md](references/upgrade-security.md) | Writing upgrade scripts, reviewing proxy security |
-| [references/audit-tooling.md](references/audit-tooling.md) | Setting up Slither/Mythril/Echidna, preparing pre-audit package |
+| [references/audit-tooling.md](references/audit-tooling.md) | Setting up Slither/Mythril/Echidna/Medusa, preparing pre-audit package |
 | [references/audit-prep.md](references/audit-prep.md) | Full audit engagement process, NatSpec templates, firm selection details |
+| [references/2025-2026-incidents.md](references/2025-2026-incidents.md) | Bybit hack details, EIP-7702 implications, Ronin OP Stack migration security |
 | `docs/SECURITY.md` | Invariants and known risks — share with auditors |
 | `docs/ARCHITECTURE.md` | Architecture doc — provide to auditors at kickoff |
 | `solidity-testing` skill | Test suite structure, loadFixture, coverage targets |

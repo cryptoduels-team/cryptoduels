@@ -1,0 +1,108 @@
+/**
+ * Singleton Redis client for the worker process.
+ *
+ * Uses `lazyConnect: true` — constructor never throws, connect is deferred.
+ * Uses `enableAutoPipelining: true` — commands issued in the same tick are batched.
+ * Provides a separate subscriber client for pub/sub (ioredis limitation:
+ * a client in subscribe mode cannot issue regular commands).
+ */
+import { Redis } from 'ioredis';
+import { logger } from '../logger.js';
+
+let client: Redis | null = null;
+let subscriber: Redis | null = null;
+
+export interface RedisConfig {
+  readonly url: string;
+  /** Max retries on connection failure before giving up. Default: 10 */
+  readonly maxRetriesPerRequest?: number;
+}
+
+/**
+ * Create and return the singleton Redis client.
+ * Calling this multiple times returns the same instance.
+ */
+export function getRedisClient(config: RedisConfig): Redis {
+  if (client) return client;
+
+  client = new Redis(config.url, {
+    lazyConnect: true,
+    enableAutoPipelining: true,
+    maxRetriesPerRequest: config.maxRetriesPerRequest ?? 3,
+    retryStrategy(times: number) {
+      if (times > 10) {
+        logger.error('redis:connection_exhausted', { attempts: times });
+        return null; // stop retrying
+      }
+      const delay = Math.min(times * 200, 5_000);
+      logger.warn('redis:reconnecting', { attempt: times, delayMs: delay });
+      return delay;
+    },
+    reconnectOnError(err: Error) {
+      // Reconnect on READONLY errors (failover scenario)
+      return err.message.includes('READONLY');
+    },
+  });
+
+  client.on('error', (err) => {
+    logger.error('redis:error', { message: err.message });
+  });
+
+  client.on('connect', () => {
+    logger.info('redis:connected', {});
+  });
+
+  client.on('close', () => {
+    logger.warn('redis:disconnected', {});
+  });
+
+  return client;
+}
+
+/**
+ * Get a dedicated subscriber client for pub/sub.
+ * Must NOT be used for regular commands.
+ */
+export function getRedisSubscriber(config: RedisConfig): Redis {
+  if (subscriber) return subscriber;
+
+  subscriber = new Redis(config.url, {
+    lazyConnect: true,
+    enableAutoPipelining: false, // not applicable in subscribe mode
+    maxRetriesPerRequest: config.maxRetriesPerRequest ?? 3,
+    retryStrategy(times: number) {
+      if (times > 10) return null;
+      return Math.min(times * 200, 5_000);
+    },
+  });
+
+  subscriber.on('error', (err) => {
+    logger.error('redis:subscriber:error', { message: err.message });
+  });
+
+  return subscriber;
+}
+
+/** Health check — returns true if Redis responds to PING. */
+export async function redisHealthCheck(): Promise<boolean> {
+  if (!client) return false;
+  try {
+    const result = await client.ping();
+    return result === 'PONG';
+  } catch {
+    return false;
+  }
+}
+
+/** Graceful disconnect of both clients. */
+export async function disconnectRedis(): Promise<void> {
+  const tasks: Promise<void>[] = [];
+  if (subscriber) {
+    tasks.push(subscriber.quit().then(() => { subscriber = null; }));
+  }
+  if (client) {
+    tasks.push(client.quit().then(() => { client = null; }));
+  }
+  await Promise.allSettled(tasks);
+  logger.info('redis:disconnected_gracefully', {});
+}

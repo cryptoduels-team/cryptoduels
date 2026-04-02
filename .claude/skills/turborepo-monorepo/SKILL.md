@@ -36,6 +36,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Turborepo **2.8** (Jan 2026): git worktree cache sharing (automatico, sin config), campo `description` en tasks de `turbo.json` (util para onboarding y AI agents), `turbo docs` CLI para buscar docs desde terminal, Agent Skill oficial. Upgrade: `npx @turbo/codemod migrate`.
+
 # Turborepo Monorepo — CryptoDuels
 
 ## 1. CryptoDuels Monorepo Structure

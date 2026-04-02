@@ -46,7 +46,9 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Wagmi v3 released**: Breaking changes from v2. See §14 for migration notes. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support.
+> **Wagmi v3 released (2025)**: Breaking changes from v2. See §14 for full migration map. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support.
+> **Viem 2.47.6 (latest)**: EIP-7702 stabilized (moved from `viem/experimental` → `viem`). Tempo support added. See §14.
+> **Ronin L2 migration (OP Stack)**: Saigon testnet migrated Feb 2026. Mainnet Q1-Q2 2026. Chain ID 2020 unchanged. See §18.
 
 **Complementary skills (do NOT duplicate):**
 - `shadcn-ui` → UI components, theming
@@ -72,6 +74,8 @@ layout.tsx (Server Component)
 - Chains: `ronin` (2020) + `saigon` (202601) from `viem/chains`
 - `keylessWalletConfig` enables Waypoint (social login)
 - `walletConnectConfig` enables WalletConnect v2
+- `multiInjectedProviderDiscovery` — EIP-6963 support (default `true`). Discovers all injected wallets without `window.ethereum` conflicts
+- `createAccountOnConnect` — new TantoProvider option. Auto-creates Ronin Account on connect (for Ronin Referral Program). Requires `clientId`
 - SSR hydration: `cookieToInitialState(wagmiConfig, headers().get("cookie"))`
 - Next.js webpack fix required: `fs: false, net: false, tls: false` + externals
 
@@ -88,22 +92,27 @@ import { TantoConnectButton } from "@sky-mavis/tanto-widget";
 <TantoConnectButton label="Connect Wallet" />
 ```
 
-### Custom Button
+### Custom Button (Render Prop Pattern)
 ```tsx
 "use client";
-import { useAccount, useConnect, useDisconnect } from "wagmi";
-import { useRnsName } from "@sky-mavis/tanto-widget";
+import { TantoConnectButton, useRnsName } from "@sky-mavis/tanto-widget";
+import { useDisconnect } from "wagmi";
 
 export function WalletButton() {
-  const { address, isConnected } = useAccount();
-  const { data: rnsName } = useRnsName({ address });
   const { disconnect } = useDisconnect();
 
-  if (!isConnected) return <TantoConnectButton label="Connect Wallet" />;
   return (
-    <button onClick={() => disconnect()}>
-      {rnsName ?? `${address?.slice(0, 6)}...${address?.slice(-4)}`}
-    </button>
+    <TantoConnectButton
+      label="Connect Wallet"
+      render={({ isConnected, showModal, address, rns }) => {
+        if (!isConnected) return <button onClick={showModal}>Connect Wallet</button>;
+        return (
+          <button onClick={() => disconnect()}>
+            {rns ?? `${address?.slice(0, 6)}...${address?.slice(-4)}`}
+          </button>
+        );
+      }}
+    />
   );
 }
 ```
@@ -335,9 +344,11 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 5. **Gas sponsoring**: Contact Ronin for $20k grant — config only, no frontend code
 6. **CSP headers**: WalletConnect + Waypoint need CSP exceptions in Next.js config
 7. **Next.js webpack fix**: `fs: false, net: false, tls: false` + externals for WalletConnect
-8. **L2 migration**: OP Stack Q1-Q2 2026 — chain ID stays 2020, adds L1 data fee
-9. **RPC limits**: 100 req/s public, dedicated provider for production
+8. **L2 migration (OP Stack)**: Saigon testnet migrated Feb 2026. Mainnet Q1-Q2 2026 — chain ID stays 2020. Adds L1 data fee. RON remains gas token. 12x faster blocks. See §18
+9. **RPC limits**: 100 req/s public, dedicated provider for production. Use `batch.multicall` to reduce calls
 10. **BigInt to JSON**: `JSON.stringify` throws on BigInt — always convert to string first
+11. **EIP-6963**: Tanto Widget enables `multiInjectedProviderDiscovery` by default — no `window.ethereum` conflicts with other wallets
+12. **`createAccountOnConnect`**: New TantoProvider flag — auto-creates Ronin Account on connect (Referral Program). Requires `clientId`
 
 ---
 
@@ -354,6 +365,9 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 | Render balance unformatted | `formatUnits(balance, 6)` + show max 2 decimals |
 | `JSON.stringify(bigintValue)` | Convert to string first: `balance.toString()` |
 | Upgrade wagmi to v3 | Pin to wagmi v2.x — tanto-widget requires v2. v3 renames hooks and changes connectors API. |
+| Import from `viem/experimental` (EIP-7702) | EIP-7702 stabilized — import from `viem` or `viem/utils` directly |
+| Skip `batch.multicall` on publicClient | Enable it — reduces Ronin RPC calls significantly (100 req/s limit) |
+| Ignore EIP-6963 | tanto-widget `multiInjectedProviderDiscovery: true` (default) handles it — no `window.ethereum` conflicts |
 
 ---
 
@@ -403,25 +417,42 @@ Ronin Gold Standard recommends EIP-712 for signed messages. CryptoDuels uses SIW
 
 tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "^2"` in `package.json`.
 
-Key v3 renames/removals for future migration:
-- `useConnect().connectors` → `useConnectors()` hook
-- `useDisconnect().connectors` → `useConnections()` + map `.connector`
-- `useSwitchChain().chains` → `useChains()`
-- `useAccount` → `useConnection`, `useAccountEffect` → `useConnectionEffect`
-- Custom mutate names → `mutate`/`mutateAsync` (TanStack Query alignment)
-- TypeScript minimum: 5.7.3 (was 5.0.4)
+Key v3 changes for future migration:
 
-### Viem v2 (current: 2.47.x) — Key Updates
+| v2 | v3 | Notes |
+|----|-----|-------|
+| `useAccount()` | `useConnection()` | Renamed for accuracy |
+| `useAccountEffect()` | `useConnectionEffect()` | Renamed |
+| `useSwitchAccount()` | `useSwitchConnection()` | Renamed |
+| `useConnect().connectors` | `useConnectors()` | Separate hook |
+| `useDisconnect().connectors` | `useConnections()` + map `.connector` | Separate hook |
+| Custom mutate names (e.g. `sendTransaction`) | `mutate`/`mutateAsync` | TanStack Query alignment |
+| TypeScript 5.0.4 | TypeScript 5.7.3 minimum | |
 
-- **`getBalance` multicall batching**: Enable `batch: { multicall: true }` on `createPublicClient` to batch `eth_call` requests — reduces Ronin RPC usage (100 req/s / 140k/day limit).
+New v3 hooks:
+- `useBlobBaseFee` — L2 blob base fee (relevant post-OP Stack migration)
+- `useWriteContractSync` — synchronous write (returns hash without waiting)
+
+Bug fixes in v3: `useWatchBlockNumber`, `useWatchBlocks`, `useWatchContractEvent`, `useWatchPendingTransactions` — fixed re-subscribe on every render.
+
+### Viem v2 (current: 2.47.6) — Key Updates
+
+- **Multicall batching**: Enable `batch: { multicall: true }` on `createPublicClient` to batch `eth_call` requests — reduces Ronin RPC usage (100 req/s / 140k/day limit). Optional `wait` param to debounce (default 0ms).
 - **`call`/`estimateGas` default to `pending` block**: Fine for CryptoDuels.
 - **`parseEventLogs` RpcLog normalization**: Fixed — use for `DuelResolved` log parsing.
+- **EIP-7702 stabilized**: Moved from `viem/experimental` to `viem` and `viem/utils`. Import directly now.
+- **Tempo support**: `viem/tempo` entrypoint added (access keys, expiring nonces). Not relevant for Ronin currently.
+- **Removed**: `walletActionsErc7715` deprecated export — use `erc7715Actions` instead.
 
 ```typescript
 const client = createPublicClient({
   chain: ronin,
   transport: http(),
-  batch: { multicall: true }, // batches multiple eth_call into one
+  batch: {
+    multicall: {
+      wait: 16, // batch calls within 16ms window — reduces RPC calls
+    },
+  },
 });
 ```
 
@@ -472,13 +503,72 @@ async function copyToClipboard(text: string) {
 
 ---
 
-## 17. Reference Map
+## 18. Ronin L2 Migration (OP Stack) — Frontend Impact
+
+Ronin is migrating from L1 sidechain to Ethereum L2 (OP Stack). Saigon testnet migrated Feb 5, 2026 (block 45,528,550). Mainnet target: Q1-Q2 2026.
+
+### What changes for CryptoDuels frontend
+
+| Aspect | Before (L1) | After (L2) | Action needed |
+|--------|-------------|------------|---------------|
+| Chain ID (mainnet) | 2020 | **2020** (unchanged) | None |
+| Chain ID (Saigon) | 2021 | **202601** | Already configured |
+| Gas token | RON | **RON** (custom gas token) | None |
+| Block time | ~3s | ~0.25s (12x faster) | Reduce `refetchInterval` on balance reads |
+| Finality | ~6s | Faster (L2 sequencer) | Shorter confirmation UI |
+| Gas pricing | EIP-1559 | EIP-1559 + L1 data fee | Wagmi auto-estimates — no code change |
+| `eth_getLogs` | Full range | **Cannot span L1/L2 boundary** on Saigon | Use block range checks for historical queries |
+| Block explorer | app.roninchain.com | New L2 explorer (TBD mainnet) | Update explorer links when ready |
+
+### Frontend preparation checklist
+
+1. No immediate code changes required — chain ID, gas token, wallet connection all stay the same
+2. Post-migration: reduce `refetchInterval` on balance reads (10s → 3-5s) since blocks are 12x faster
+3. Post-migration: shorten confirmation UX timing estimates in §9 (currently "3-6s")
+4. Watch for: new L1 data fee component in gas estimates (Wagmi handles automatically)
+5. `useBlobBaseFee` hook (wagmi v3) becomes relevant post-migration for L2 fee visibility
+
+### Anti-pattern
+
+| Do NOT | Why |
+|--------|-----|
+| Change chain ID in config preemptively | Mainnet stays 2020. Saigon already 202601 |
+| Query historical logs across L1/L2 boundary in single call | Will fail on Saigon — split into two range queries |
+| Hardcode gas estimates based on L1 timing | L2 blocks are 12x faster — let Wagmi auto-estimate |
+
+---
+
+## 19. Programmatic Modal Control (useTantoModal)
+
+```tsx
+import { useTantoModal } from "@sky-mavis/tanto-widget";
+
+function ConnectPrompt() {
+  const { open, show, hide } = useTantoModal();
+
+  return (
+    <button onClick={show}>
+      Connect your Ronin Wallet
+    </button>
+  );
+}
+```
+
+- `show()` — opens the wallet connection modal programmatically
+- `hide()` — closes it
+- `open` — boolean, current state
+- Use when you need to trigger wallet connect from custom UI elements (e.g., deposit page CTA, game lobby prompt)
+
+---
+
+## 20. Reference Map
 
 | Reference | Content | When to read |
 |-----------|---------|-------------|
 | [references/tanto-widget-setup.md](references/tanto-widget-setup.md) | Provider tree, config, SSR, theming, webpack fix | Setting up wallet |
 | [references/wagmi-contract-patterns.md](references/wagmi-contract-patterns.md) | Full hooks with types and error handling | Writing contract calls |
 | [references/duplicate-tab-prevention.md](references/duplicate-tab-prevention.md) | `useSessionGuard()` hook, `SessionGuardGate`, BroadcastChannel | Duplicate tab detection |
+| [references/game-plugin-system.md](references/game-plugin-system.md) | GamePlugin interface, registry, interpretResult, WS client + SIWE | Game plugins, WS client |
 | `money-decimal-handling` skill | BigInt, parseUnits, formatUnits, fee math | Any USDC calculation |
 | `ws-protocol` skill | WS server-side, SIWE server verification, reconnect | Integrating WS |
 | `docs/SPEC.md` §7 | Frontend spec, pages, routing | General reference |

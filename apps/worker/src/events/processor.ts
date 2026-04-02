@@ -12,7 +12,9 @@ import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
 import type { SessionManager } from '../ws/sessions.js';
-import type { MatchmakingQueue } from '../matchmaking/queue.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import type { TypedEventBus } from '../infra/event-bus.js';
+import { wideLogger } from '../infra/wide-logger.js';
 import crypto from 'node:crypto';
 
 /** Max size of dedup set before cleanup (oldest entries removed) */
@@ -25,7 +27,8 @@ export class EventProcessor {
   constructor(
     private readonly duelState: DuelStateManager,
     private readonly sessions: SessionManager,
-    private readonly matchmaking: MatchmakingQueue,
+    private readonly matchmaking: IMatchmakingQueue,
+    private readonly bus?: TypedEventBus,
   ) {}
 
   /** Process a batch of on-chain event logs */
@@ -35,7 +38,7 @@ export class EventProcessor {
     }
   }
 
-  private processLog(log: Log): void {
+  private async processLog(log: Log): Promise<void> {
     // Deduplication: skip already-processed events
     const eventKey = `${log.transactionHash}:${log.logIndex}`;
     if (this.processedEvents.has(eventKey)) return;
@@ -153,10 +156,10 @@ export class EventProcessor {
     });
   }
 
-  private handleDuelResolved(
+  private async handleDuelResolved(
     args: DuelResolvedArgs,
     log: Log,
-  ): void {
+  ): Promise<void> {
     const duelId = args.duelId.toString();
     const winner = (args.winner as string).toLowerCase();
 
@@ -176,8 +179,19 @@ export class EventProcessor {
 
     if (duel) {
       // Clear inDuel status in matchmaking
-      this.matchmaking.clearDuel(duel.player1);
-      this.matchmaking.clearDuel(duel.player2);
+      await this.matchmaking.clearDuel(duel.player1);
+      await this.matchmaking.clearDuel(duel.player2);
+
+      // Emit domain event to bus (subscribers: delivery manager, wide logger, etc.)
+      this.bus?.emit('DuelResolved', {
+        duelId,
+        winner,
+        loser: duel.player1 === winner ? duel.player2 : duel.player1,
+        prize: args.prize,
+        seed: args.seed,
+        gameType: Number(args.gameType),
+        txHash: log.transactionHash ?? '',
+      });
 
       // Notify both players — critical message with correlationId
       const correlationId = crypto.randomUUID();
@@ -194,10 +208,10 @@ export class EventProcessor {
     }
   }
 
-  private handleDuelCancelled(
+  private async handleDuelCancelled(
     args: DuelCancelledArgs,
     log: Log,
-  ): void {
+  ): Promise<void> {
     const duelId = args.duelId.toString();
 
     logger.info('event:duel_cancelled', {
@@ -210,8 +224,14 @@ export class EventProcessor {
     this.duelState.cancelDuel(duelId);
 
     if (duel) {
-      this.matchmaking.clearDuel(duel.player1);
-      this.matchmaking.clearDuel(duel.player2);
+      await this.matchmaking.clearDuel(duel.player1);
+      await this.matchmaking.clearDuel(duel.player2);
+
+      this.bus?.emit('DuelCancelled', {
+        duelId,
+        player: duel.player1, // initiator not known from event, use player1
+        txHash: log.transactionHash ?? '',
+      });
 
       const correlationId = crypto.randomUUID();
       this.sessions.notifyPlayers([duel.player1, duel.player2], {
@@ -234,6 +254,20 @@ export class EventProcessor {
       txHash: log.transactionHash,
       timestamp: new Date().toISOString(),
     });
+
+    this.bus?.emit('BalanceChanged', {
+      address: player,
+      type: 'deposit',
+      amount: args.amount,
+      txHash: log.transactionHash ?? '',
+    });
+
+    wideLogger.balanceChanged({
+      address: player,
+      type: 'deposit',
+      amount: args.amount.toString(),
+      txHash: log.transactionHash ?? '',
+    });
   }
 
   private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
@@ -244,6 +278,20 @@ export class EventProcessor {
       amount: args.amount.toString(),
       txHash: log.transactionHash,
       timestamp: new Date().toISOString(),
+    });
+
+    this.bus?.emit('BalanceChanged', {
+      address: player,
+      type: 'withdrawal',
+      amount: args.amount,
+      txHash: log.transactionHash ?? '',
+    });
+
+    wideLogger.balanceChanged({
+      address: player,
+      type: 'withdrawal',
+      amount: args.amount.toString(),
+      txHash: log.transactionHash ?? '',
     });
   }
 }

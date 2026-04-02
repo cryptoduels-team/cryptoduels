@@ -3,10 +3,12 @@ name: self-security-audit
 description: >
   Auto-auditoría de seguridad enterprise-grade para CryptoDuels sin depender
   de auditorías externas. Toolchain completo (Certora, Slither, Aderyn, Mythril,
-  Foundry, Echidna, Semgrep, OWASP ZAP), metodología de 6 fases replicando
-  Trail of Bits/Cyfrin, 12 vectores de ataque específicos, plan de seguridad
-  continua. Triggers: audit, security audit, auto-audit, self-audit, penetration
-  test, vulnerability assessment, security review, blindar, fortalecer.
+  Foundry, Echidna, Medusa, Semgrep, OWASP ZAP), metodología de 6 fases
+  replicando Trail of Bits/Cyfrin/OpenZeppelin, 12 vectores de ataque específicos,
+  OWASP SC Top 10 2026, plan de seguridad continua.
+  Triggers: audit, security audit, auto-audit, self-audit, penetration test,
+  vulnerability assessment, security review, blindar, fortalecer.
+  Verified: 2026-04-01
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -43,16 +45,32 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 ## Toolchain completo (todo gratis)
 
+### Versiones actuales (abril 2026)
+
+| Herramienta | Version | Fecha release |
+|---|---|---|
+| Slither | 0.11.5 | Enero 2026 |
+| Aderyn | 0.6.8 | Enero 2026 |
+| Mythril | latest (pip) | Activo |
+| Foundry | v1.0+ | Febrero 2025 |
+| Echidna | 2.3.0 | 2025 |
+| Medusa | v1.0 | Febrero 2025 |
+| Certora Prover | 8.8.0 | Febrero 2026 |
+| Semgrep | latest | Activo |
+| OWASP ZAP | 2.17.0 | 2026 |
+| TruffleHog | latest | Activo (800+ detectors) |
+
 ### Capa de contratos
 
 | Herramienta | Tipo | Qué detecta | Comando |
 |---|---|---|---|
-| **Slither** | Análisis estático | 92+ detectores: reentrancy, boolean equality, gas opt, variables no usadas | `cd contracts && slither . --hardhat-ignore-compile` |
-| **Aderyn** (Cyfrin) | Análisis estático | AST traversal, centralización, vulnerabilidades comunes | `cd contracts && aderyn .` |
+| **Slither** v0.11.5 | Análisis estático | 92+ detectores: reentrancy, unchecked transfers, transient storage, entry-points, upgradeability (Ronin hack check) | `cd contracts && slither . --hardhat-ignore-compile` |
+| **Aderyn** v0.6.8 (Cyfrin) | Análisis estático | 100+ detectors: AST traversal, centralización, via_ir semantic ordering | `cd contracts && aderyn .` |
 | **Mythril** | Ejecución simbólica | Reentrancy, integer overflow, unchecked calls, EVM bytecode | `myth analyze contracts/src/CryptoDuelsVault.sol --solv 0.8.28` |
-| **Foundry invariant** | Fuzz testing | Invariantes de negocio rotas, edge cases con inputs aleatorios | `cd contracts && forge test --match-contract Invariant --gas-report` |
-| **Echidna** | Property testing | Propiedades violadas con fuzzing guiado, secuencias largas | `echidna contracts/test/VaultEchidna.sol --contract VaultEchidna` |
-| **Certora Prover** | Verificación formal | Prueba matemática de correctitud contra reglas CVL | `certoraRun contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
+| **Foundry** v1.0+ | Fuzz testing | Invariantes de negocio, 2x mas rapido, afterInvariant() hook, shrinking mejorado | `cd contracts && forge test --match-contract Invariant --gas-report` |
+| **Echidna** v2.3.0 | Property testing + symbolic | Propiedades violadas, symbolic execution mode, solvers Bitwuzla/cvc5/Z3 | `echidna contracts/test/VaultEchidna.sol --contract VaultEchidna` |
+| **Medusa** v1.0 (nuevo) | Parallel fuzz testing | Coverage-guided, parallelizado (Go), mutational, supera Echidna en benchmarks 2026 | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
+| **Certora Prover** v8.8.0 | Verificación formal | Prueba matemática, uncheckedOverflow built-in, Foundry integration (alpha), read-only reentrancy rule | `certoraRun contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | Style, mejores prácticas, security rules | `solhint 'contracts/src/**/*.sol'` |
 | **Gas reports** | DoS prevention | Funciones que excedan gas limit del bloque | `cd contracts && forge test --gas-report` |
 
@@ -60,12 +78,12 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 | Herramienta | Tipo | Qué detecta | Comando |
 |---|---|---|---|
-| **Semgrep Pro** | SAST | OWASP Top 10, injection, auth bypass, security-audit | `semgrep scan --config=p/owasp-top-ten --config=p/security-audit` |
+| **Semgrep Pro** | SAST | OWASP Top 10, injection, auth bypass, security-audit + p/smart-contracts (Decurity rules) | `semgrep scan --config=p/owasp-top-ten --config=p/security-audit` |
 | **pnpm audit** | Deps | CVEs conocidas en dependencias (npm advisory DB) | `pnpm audit --audit-level=moderate` |
 | **Snyk** (free tier) | Deps + remediation | CVEs + sugerencias de fix (400 tests/mes free) | `snyk test` |
 | **Socket.dev** | Supply chain | Typosquatting, malware en deps | GitHub integration (ya activo) |
-| **OWASP ZAP** | DAST | XSS, CSRF, injection en runtime, WebSocket fuzzing | `docker run -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://target` |
-| **TruffleHog** | Secret scanning | Credenciales activas en git history (800+ patterns) | `trufflehog git file://. --only-verified` |
+| **OWASP ZAP** v2.17.0 | DAST | XSS, CSRF, injection, WS fuzzing, OWASP PTK add-on, reduced duplicate alerts | `docker run -t zaproxy/zap-stable zap-baseline.py -t https://target` |
+| **TruffleHog** | Secret scanning | 800+ credential types con verificacion activa, TruffleHog Analyze (permisos de keys) | `trufflehog git file://. --only-verified` |
 
 ### Capa frontend (Next.js)
 
@@ -76,18 +94,28 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **Mozilla Observatory** | Headers + TLS | HTTP headers, TLS, cookies — https://observatory.mozilla.org/ |
 | **Semgrep** | SAST | XSS, dangerouslySetInnerHTML, eval(), URL no validadas |
 
-### Prioridad de adopción
+### Prioridad de adopcion
 
-| Prioridad | Herramienta | Capa | Estado actual | Acción |
+| Prioridad | Herramienta | Capa | Estado actual | Accion |
 |---|---|---|---|---|
-| **P0** | Certora Prover | Contratos | NO TENEMOS | Aprender CVL, escribir specs Vault |
-| **P0** | Foundry invariant tests | Contratos | Skill existe, faltan tests | Escribir 4 invariantes formales |
-| **P0** | TruffleHog CI | Cross | NO TENEMOS | Agregar a GitHub Actions |
-| **P1** | Mythril | Contratos | NO TENEMOS | Agregar al pipeline |
-| **P1** | Echidna | Contratos | NO TENEMOS | Complementar Foundry fuzz |
-| **P1** | OWASP ZAP | Backend/Frontend | NO TENEMOS | Docker, configurar scans |
+| **P0** | Certora Prover v8.8 | Contratos | NO TENEMOS | CVL specs + uncheckedOverflow built-in rule + Foundry integration alpha |
+| **P0** | Foundry v1.0 invariant tests | Contratos | Skill existe, faltan tests | afterInvariant() hook, 2x rendimiento, shrinking mejorado |
+| **P0** | TruffleHog CI | Cross | NO TENEMOS | 800+ detectors, TruffleHog Analyze para impacto de keys |
+| **P1** | Medusa v1.0 (nuevo) | Contratos | NO TENEMOS | Parallelized fuzzer Go, supera Echidna en benchmarks 2026 |
+| **P1** | Mythril | Contratos | NO TENEMOS | Symbolic execution, complementa Slither estatico |
+| **P1** | Echidna v2.3.0 | Contratos | NO TENEMOS | Symbolic execution mode, multi-solver (Bitwuzla/cvc5/Z3) |
+| **P1** | OWASP ZAP v2.17.0 | Backend/Frontend | NO TENEMOS | PTK add-on, bare Docker para CI, reduced duplicate alerts |
+| **P1** | Semgrep + Decurity rules | Contratos | Parcial (solo backend) | Agregar `p/smart-contracts` para Solidity |
 | **P2** | Snyk free | Backend | NO TENEMOS | Complementar pnpm audit |
 | **P2** | SecurityHeaders.com | Frontend | NO TENEMOS | Escanear post-deploy |
+
+### Tendencia 2026: AI-assisted security
+
+- **Echidna MCP preview**: fuzzing guiado por LLM via MCP (experimental)
+- **Certora AI Composer**: generacion de specs CVL asistida por AI (open-source)
+- **AI-assisted invariant discovery**: Certora auto-invariant + Medusa ML-guided mutation
+- **OpenZeppelin AI code gen**: generacion segura de codigo que sigue sus propios standards
+- Tendencia general: atacantes encadenan vulnerabilidades (flash loan + oracle + upgrade governance)
 
 ## Metodología de 6 fases
 
@@ -126,37 +154,41 @@ Checklist rápido:
 
 ### Fase 3: Invariant Testing (~4h)
 
-> Ver tambien skill `contract-invariant-testing` para patrones Foundry/Echidna avanzados.
+> Ver tambien skill `contract-invariant-testing` para patrones Foundry/Echidna/Medusa avanzados.
 
-Las 4 invariantes formales del Vault — el corazón de la seguridad.
+Las 4 invariantes formales del Vault — el corazon de la seguridad.
 
 **Ejecutar:** Ver `references/invariant-tests.md`
 
-Checklist rápido:
-- [ ] Foundry invariant tests para las 4 invariantes
-- [ ] Echidna property tests como complemento
+Checklist rapido:
+- [ ] Foundry v1.0 invariant tests para las 4 invariantes (afterInvariant() hook para metricas)
+- [ ] Medusa v1.0: parallelized coverage-guided fuzzing como complemento principal (reemplaza Echidna para la mayoria de casos)
+- [ ] Echidna v2.3.0: symbolic execution mode para analisis exhaustivo de single-tx paths
 - [ ] Fuzz con inputs extremos: 0, MAX_UINT, address(0)
-- [ ] Coverage-guided fuzzing con `corpus_dir` (Foundry v1.3+)
-- [ ] Mínimo 10,000 runs, depth 500
+- [ ] Coverage-guided fuzzing con `corpus_dir` (Foundry) y corpus de Medusa
+- [ ] Minimo 10,000 runs, depth 500
 
-### Fase 4: Verificación formal (~4h)
+### Fase 4: Verificacion formal (~4h)
 
-Prueba matemática de invariantes con Certora Prover (gratis desde 2025).
+Prueba matematica de invariantes con Certora Prover v8.8.0 (gratis desde 2025).
 
-**Ejecutar:** Ver `references/invariant-tests.md` (sección Certora)
+**Ejecutar:** Ver `references/invariant-tests.md` (seccion Certora)
 
-Checklist rápido:
-- [ ] Certora CVL spec para invariante de solvencia (mínimo)
+Checklist rapido:
+- [ ] Certora CVL spec para invariante de solvencia (minimo)
 - [ ] Certora CVL spec para inDuel consistency
 - [ ] Certora CVL spec para fee exactness
 - [ ] Certora CVL spec para VRF idempotency
+- [ ] Usar `uncheckedOverflow` built-in rule (nuevo en v8.8.0) para detectar overflows en unchecked blocks
+- [ ] Usar built-in rule para read-only reentrancy (nuevo)
+- [ ] Evaluar Certora Foundry Integration alpha: correr fuzz tests existentes como formal verification
 - [ ] Todos los contraejemplos investigados y resueltos
 
 ### Fase 5: Revisión manual (~4h)
 
 > Cargar `security-hardening-app` para CSP/CORS/headers y `vulnerability-scanner` para OWASP/supply chain.
 
-OWASP SC Top 10 (2026) + 12 vectores específicos de CryptoDuels.
+OWASP SC Top 10 2026 (oficial, publicado febrero 2026, basado en 122 incidentes y $905M en perdidas 2025) + 12 vectores especificos de CryptoDuels. Cambio clave: reentrancy baja a #8, proxy bugs nuevo en #10. Access control sigue #1 (75% de exploits 2025).
 
 **Ejecutar:** Ver `references/manual-review-checklist.md`
 
@@ -316,9 +348,9 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | Solidity conventions | UUPS, CEI, custom errors, SafeERC20, events | Documentados |
 | WS security patterns | SIWE, rate limiting, heartbeat, Zod validation | Documentados |
 
-## Limitación honesta
+## Limitacion honesta
 
-Las herramientas automáticas detectan ~8-20% de bugs explotables (IEEE). La revisión manual experta es irremplazable. Con toolchain completo + invariant testing + formal verification, podemos acercarnos al 70-90% que logran auditorías profesionales. El 10-30% restante requiere ojos humanos expertos — de ahí la importancia del bug bounty en Immunefi.
+Las herramientas automaticas detectan ~30% de vulnerabilidades segun OpenZeppelin (2025: "30% of manual findings were also flagged by at least one tool"). El 70% restante requiere razonamiento humano. Con toolchain completo (Slither + Aderyn + Mythril + Foundry + Medusa + Echidna + Certora), podemos acercarnos al 70-90% de cobertura de una auditoria profesional ($5K-$50K para nuestro scope). El 10-30% restante requiere ojos humanos expertos. Dato clave 2025: $2B perdidos en DeFi, 75% por access control. Trail of Bits usa Slither como primer paso en toda auditoria manual.
 
 ## Referencias detalladas
 

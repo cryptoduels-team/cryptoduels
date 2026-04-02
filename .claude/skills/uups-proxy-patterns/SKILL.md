@@ -95,9 +95,15 @@ Full reference implementation: [`references/upgrade-examples.md`](references/upg
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+// OZ v5.6+ (Feb 2026): Initializable and UUPSUpgradeable are no longer transpiled.
+// They now live in @openzeppelin/contracts (not -upgradeable). Aliases still work but
+// will be REMOVED in the next major. Update imports proactively.
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {OwnableUpgradeable} from "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+// Future-proof imports (v5.6+ canonical):
+// import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
+// import {UUPSUpgradeable} from "@openzeppelin/contracts/proxy/utils/UUPSUpgradeable.sol";
 
 contract Vault is Initializable, OwnableUpgradeable, UUPSUpgradeable {
     // --- Storage (append-only, NEVER reorder) ---
@@ -383,6 +389,9 @@ it("preserves state after upgrade", async () => {
 | Skipping Saigon test for mainnet upgrade | Unknown state preservation bugs | Always test upgrade flow on Saigon first |
 | Upgrading with active duels | State inconsistency during mid-duel upgrade | Drain `activeDuelCount` to 0 first |
 | Not committing `deployments/` artifacts | hardhat-deploy loses proxy address, re-deploys fresh | Always commit `deployments/<network>/` to git |
+| OZ v5.6+ imports from `-upgradeable` for stateless contracts | Aliases will be removed in next major | Use `@openzeppelin/contracts` for `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard` |
+
+> **OWASP SC Top 10:2026 — #10 Proxy & Upgradeability** (new entry). Proxy vulnerabilities are now a dedicated OWASP Smart Contract category. Key risks: uninitialized implementation, storage collision, unauthorized upgrade. CryptoDuels mitigates via `_disableInitializers()`, `_authorizeUpgrade` with role check, and append-only storage. Run `slither-check-upgradeability` before every upgrade.
 
 ---
 

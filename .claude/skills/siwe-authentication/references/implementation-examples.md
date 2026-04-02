@@ -1,6 +1,6 @@
 # SIWE Authentication — Implementation Examples
 
-All examples use TypeScript strict mode, `viem/siwe`, `ioredis`, `jsonwebtoken`, and `jwks-rsa`.
+All examples use TypeScript strict mode, `viem/siwe`, `ioredis`, `jsonwebtoken`, and `jose`.
 
 ---
 
@@ -405,61 +405,50 @@ export function attachAuth(
 
 ## waypoint-validator.ts
 
-Waypoint JWT validation via JWKS endpoint with caching.
+Waypoint JWT validation via JWKS endpoint using `jose` (preferred over `jwks-rsa` + `jsonwebtoken`).
+
+`createRemoteJWKSet` caches JWKS automatically and re-fetches only on `kid` mismatch.
+`cooldownDuration` prevents hammering the endpoint during key rotation.
 
 ```typescript
 // apps/worker/src/auth/waypoint-validator.ts
-import jwksRsa from "jwks-rsa";
-import jwt from "jsonwebtoken";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 
 const WAYPOINT_JWKS_URI = "https://waypoint.roninchain.com/.well-known/jwks.json";
 const WAYPOINT_ISSUER = "https://id.skymavis.com";
-const JWKS_CACHE_TTL_MS = 10 * 60 * 60 * 1000; // 10 hours
+const WAYPOINT_CLIENT_ID = process.env.WAYPOINT_CLIENT_ID!;
 
-const jwksClient = jwksRsa({
-  jwksUri: WAYPOINT_JWKS_URI,
-  cache: true,
-  cacheMaxAge: JWKS_CACHE_TTL_MS,
-  rateLimit: true,
-  jwksRequestsPerMinute: 5,
-});
+// Singleton — caches JWKS, re-fetches on kid mismatch with cooldown
+const JWKS = createRemoteJWKSet(
+  new URL(WAYPOINT_JWKS_URI),
+  { cooldownDuration: 30_000 }, // 30s cooldown between re-fetches
+);
 
-export interface WaypointPayload {
-  sub: string;          // Waypoint user ID
+export interface WaypointPayload extends JWTPayload {
+  sub: string;           // Waypoint user ID or Ronin address
   roninAddress?: string; // linked Ronin wallet (if connected)
-  iss: string;
-  aud: string | string[];
-  iat: number;
-  exp: number;
-}
-
-function getSigningKey(kid: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    jwksClient.getSigningKey(kid, (err, key) => {
-      if (err || !key) return reject(err ?? new Error("Signing key not found"));
-      resolve(key.getPublicKey());
-    });
-  });
 }
 
 export async function verifyWaypointJwt(token: string): Promise<WaypointPayload> {
-  const decoded = jwt.decode(token, { complete: true });
-  if (!decoded || typeof decoded === "string") {
-    throw new Error("Invalid Waypoint JWT format");
+  try {
+    const { payload } = await jwtVerify(token, JWKS, {
+      issuer: WAYPOINT_ISSUER,
+      audience: WAYPOINT_CLIENT_ID,
+      clockTolerance: "60s", // tolerate minor clock skew
+    });
+
+    if (!payload.sub) {
+      throw new Error("Waypoint JWT missing sub claim");
+    }
+
+    return payload as WaypointPayload;
+  } catch (err) {
+    // Distinguish key rotation issues from invalid tokens
+    if (err instanceof Error && err.message.includes("no applicable key found")) {
+      throw new Error("JWKS key mismatch — possible key rotation or forged token");
+    }
+    throw err;
   }
-
-  const kid = decoded.header.kid;
-  if (!kid) throw new Error("JWT missing kid header");
-
-  const publicKey = await getSigningKey(kid);
-
-  // jwt.verify throws on any validation failure
-  const payload = jwt.verify(token, publicKey, {
-    algorithms: ["ES256"],
-    issuer: WAYPOINT_ISSUER,
-  }) as WaypointPayload;
-
-  return payload;
 }
 ```
 

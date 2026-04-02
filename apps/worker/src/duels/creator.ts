@@ -10,6 +10,7 @@ import { parseEther, parseAbi } from 'viem';
 import { vaultAbi } from '../operator/abi.js';
 import { NonceQueue } from '../operator/nonce-queue.js';
 import { logger } from '../logger.js';
+import { wideLogger } from '../infra/wide-logger.js';
 import type { Config } from '../config.js';
 
 /**
@@ -89,6 +90,7 @@ export class DuelCreator {
     tierId: number,
   ): Promise<`0x${string}`> {
     const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
+    const startTime = Date.now();
 
     // Estimate VRF fee before creating duel
     const vrfFee = await this.estimateVrfFee();
@@ -132,6 +134,16 @@ export class DuelCreator {
       });
 
       return hash;
+    });
+
+    // Wide event log — one canonical line for the entire operator tx lifecycle
+    wideLogger.operatorTx({
+      txId: duelKey,
+      action: 'createDuel',
+      nonce: -1, // actual nonce assigned inside NonceQueue
+      hash: txHash,
+      durationMs: Date.now() - startTime,
+      success: true,
     });
 
     // On testnet, the VRF coordinator stores pending requests instead of

@@ -42,6 +42,8 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
+> Verificado: 2026-04-01. viem 2.x: `fromBlock` param en `watchContractEvent` facilita recovery. Redis 8 GA. ioredis v5 ESM. Recovery patterns vigentes.
+
 # Duel State Recovery — CryptoDuels Worker
 
 ## 1. Why Recovery Is Needed

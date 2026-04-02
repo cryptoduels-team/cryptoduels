@@ -13,6 +13,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
+> Verificado: 2026-04-02. Railway: magic domains, deploy-less horizontal scaling. Vercel: Sandboxes GA. Estrategias de deploy vigentes.
+
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
 ## Arbol de Decision

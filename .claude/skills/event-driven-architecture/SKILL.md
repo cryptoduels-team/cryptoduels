@@ -35,6 +35,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. Node.js 24 LTS: `EventTarget` enhancements, `AsyncLocalStorage` con `AsyncContextFrame`. Patrones EDA vigentes.
+
 # Event-Driven Architecture — CryptoDuels Worker
 
 ## 1. CryptoDuels Event Flow

@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-20. Proyecto CryptoDuels usa `next@^16.1.7`, `react@^19.2.4`. Ultimo estable: 16.2.0 (2026-03-18). Turbopack default en dev+build.
+> Verificado: 2026-04-01. Proyecto CryptoDuels usa `next@^16.2.0`, `react@^19.2.4`. Ultimo estable: 16.2.x. Turbopack default en dev+build. No 16.3 aun.
 
 ## Context Economy
 
@@ -301,6 +301,16 @@ import FAQWrapper from "./faq-wrapper"
 - Parallel: `@slot` directories. Requieren `default.tsx` (v16 breaking)
 - Intercepting: `(.)segment` para modals. Cerrar con `router.back()`
 - Pattern modal: `@modal/(.)photo/[id]/page.tsx` intercepta `/photo/[id]`
+
+## v16.2 Performance & Security Highlights
+
+- **87% faster dev server startup** vs 16.1 — Turbopack defers module compilation until browser requests route
+- **Server Fast Refresh** — server components hot-reload without full page reload
+- **Subresource Integrity (SRI)** for JS files via Turbopack
+- **Separate `.next/dev` output** — `next dev` and `next build` use different dirs, enabling concurrent execution
+- **`images.qualities` default changed** from all qualities to `[75]` only — restore via `images: { qualities: [25, 50, 75, 100] }`
+- **Security patches**: CVE-2026-27979 (PPR DoS via `next-resume` header), CVE-2026-29057 (http-proxy)
+- **AI Agent DevTools** (experimental) — terminal access to React DevTools and Next.js diagnostics for AI coding agents
 
 ## v16.2 Config Reference (nuevo)
 

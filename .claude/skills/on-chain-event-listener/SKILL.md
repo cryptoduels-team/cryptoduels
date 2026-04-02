@@ -35,6 +35,8 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> Verificado: 2026-04-01. viem 2.x: `fromBlock` param ahora disponible en `watchContractEvent` (PR #2082). WS/IPC transports tienen reconnect mejorado (PR #2073). `parseEventLogs` normaliza RpcLog inputs (PR #4346). Gotcha WS reconnect sigue vigente — implementar reconnect propio.
+
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
 ## Contexto del Proyecto (CryptoDuels)
@@ -59,7 +61,7 @@ Stack: viem (ya incluido via Wagmi/tanto-widget en frontend; instalar en worker)
 
 `watchContractEvent` elige automáticamente según el transport. Con WS usa `eth_subscribe`; con HTTP usa polling con `eth_newFilter` (o `getLogs` si `eth_newFilter` no está soportado).
 
-**Gotcha crítico**: viem's WS auto-reconnect está roto en varias versiones (issues #877, #2325, #2563). No confiar en él — implementar reconnect propio.
+**Gotcha crítico**: viem ha mejorado WS/IPC reconnect (PR #2073), pero sigue siendo insuficiente para produccion — implementar reconnect propio con replay desde ultimo bloque procesado. La mejora oficial es para reconexiones simples, no para replay de eventos perdidos.
 
 **Gotcha getLogs inclusividad**: `fromBlock`/`toBlock` son ambos inclusive (como `BETWEEN` en SQL).
 

@@ -60,7 +60,8 @@ These 10 rules override default Solidity/EVM knowledge. Violating any = broken d
 | 9 | **Sourcify URL needs trailing slash** | `https://sourcify.roninchain.com/server/` — without `/` it 404s. |
 | 10 | **EVM version = Cancun (or later)** | Transient storage (`TSTORE`/`TLOAD`) available. Set `evmVersion: "cancun"` (or "prague"/"fusaka") in hardhat config. Default as of Solidity 0.8.30 is `prague`; 0.8.31+ defaults to `fusaka`. Pin explicitly. |
 | 11 | **Solidity 0.8.34 required if `--via-ir`** | Bug in 0.8.28–0.8.33: deleting transient + persistent vars of the same type in IR pipeline emits wrong opcode (`sstore`/`tstore` mixed). Not a risk without `--via-ir`. Update if using IR pipeline. |
-| 12 | **OZ v5.5 import shift** | `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ReentrancyGuardTransient` are now in `@openzeppelin/contracts` (not `-upgradeable`). Aliases exist in v5.5 but **will be removed** in the next major. Update imports proactively. |
+| 12 | **OZ v5.6 import shift (breaking soon)** | Since v5.5: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ReentrancyGuardTransient` moved to `@openzeppelin/contracts`. In v5.6.0 (Feb 2026): these are **no longer transpiled** — aliases in `-upgradeable` still work but **will be removed in the next major**. Update imports now. |
+| 13 | **OZ v5.6 ECDSA change** | Signature malleability protection partly deprecated in v5.6. CryptoDuels no usa ECDSA directo en contratos (viem maneja firmas), pero awareness for future features. |
 
 ## Contract Architecture
 
@@ -131,14 +132,16 @@ Ronin VRF is native (not Chainlink). The contract must:
 
 All OZ contracts must be the `-Upgradeable` variant. Import from `@openzeppelin/contracts-upgradeable`.
 
-> **OZ v5.5 import change**: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, and `ReentrancyGuardTransient` are now **stateless** and live in `@openzeppelin/contracts` (non-upgradeable package). In v5.5 aliases still work but **will be removed in the next major version**. Update imports now:
+> **OZ v5.6 import change (Feb 2026)**: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, and `ReentrancyGuardTransient` are **no longer transpiled** as of v5.6.0. They live in `@openzeppelin/contracts` (non-upgradeable). Aliases in `contracts-upgradeable` still redirect but **will be removed in the next major version**. Update imports proactively:
 > ```solidity
-> // Before (v5.0–v5.4 style — still works in v5.5 but deprecated)
+> // Before (v5.0–v5.4 style — deprecated, aliases will be removed)
 > import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
-> // After (v5.5+ style — use directly from contracts, not contracts-upgradeable)
+> // After (v5.5+ style — canonical location)
 > import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
 > ```
-> `ReentrancyGuardUpgradeable` (the upgradeable variant used in `initialize`) is still in `contracts-upgradeable` — this only affects the base stateless `ReentrancyGuard`.
+> `ReentrancyGuardUpgradeable` (the stateful variant with `__ReentrancyGuard_init`) is still in `contracts-upgradeable` — this only affects the stateless base contracts.
+>
+> **v5.6.1 bugfix** (Feb 27, 2026): InteroperableAddress parsing overflow. Not relevant for CryptoDuels but worth knowing when upgrading OZ.
 
 ```solidity
 // SPDX-License-Identifier: MIT

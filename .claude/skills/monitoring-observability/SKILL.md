@@ -34,7 +34,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel cubren el 95%.
 
-> **Versiones actuales (2026-03-18):** `@sentry/nextjs` ^10.43.0 (OTel v2), `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0. Speed Insights y Analytics v2 usan **resilient intake** (endpoints dinamicos, mejor cobertura). Licencia cambiada de Apache-2.0 a MIT.
+> **Versiones actuales (2026-04-02):** `@sentry/nextjs` ^10.47.0 (OTel v2, FID removido→INP, tunnelRoute ad-blocker bypass, Turbopack component annotation), `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0. Speed Insights y Analytics v2 usan **resilient intake** (endpoints dinamicos, mejor cobertura). Licencia cambiada de Apache-2.0 a MIT.
 
 ## Los 3 Pilares de Observabilidad
 

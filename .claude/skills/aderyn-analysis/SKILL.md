@@ -3,34 +3,42 @@ name: aderyn-analysis
 description: >-
   Run Cyfrin Aderyn static analysis as a second opinion to Slither.
   Covers: detector list, comparison with Slither, centralization risks,
-  Ronin-specific false positives, report interpretation.
+  Ronin-specific false positives, report interpretation, VS Code extension,
+  MCP server for AI-assisted triage.
 triggers:
   - aderyn
   - cyfrin
   - second opinion security
   - centralization risk
-verified: 2026-03-26
+  - aderyn mcp
+verified: 2026-04-01
+version_tracked: "0.6.8"
 ---
 
 # Aderyn Analysis
 
-Cyfrin Aderyn is a Rust-based Solidity static analyzer. It complements Slither
-(Python/Trail of Bits) by using a different AST engine and detector philosophy,
-so running both catches more bugs than either alone.
+Cyfrin Aderyn is a Rust-based Solidity static analyzer (GPL-3.0, open-source
+public good). It complements Slither (Python/Trail of Bits) by using a different
+AST engine and detector philosophy — running both catches more bugs than either
+alone.
+
+**Current version:** v0.6.8 (January 2026). npm package: v0.6.5.
 
 ## When to Run
 
 1. **After Slither, as second opinion** — different engine finds different bugs.
-2. **Centralization risk review** — Aderyn's `CentralizationRiskDetector` flags
-   owner-privileged functions (M-1 in its severity model). Essential for
-   CryptoDuels where operator/owner separation matters.
+2. **Centralization risk review** — Aderyn's `centralization-risk` detector flags
+   owner-privileged functions. Essential for CryptoDuels where operator/owner
+   separation matters.
 3. **Before audit preparation** — auditors expect both tools were run.
-4. **After major contract changes** — quick sanity check (Rust speed: seconds).
+4. **After major contract changes** — quick sanity check (Rust speed: sub-second).
+5. **AI-assisted triage** — via MCP server, LLM agents can triage findings
+   intelligently instead of manually reading long reports.
 
 ## Installation
 
 ```bash
-# Option A — npm (works on Windows without WSL)
+# Option A — npm (works on Windows without WSL) — RECOMMENDED
 pnpm add -g @cyfrin/aderyn
 
 # Option B — cyfrinup (Linux/macOS/WSL)
@@ -38,7 +46,7 @@ curl -L https://raw.githubusercontent.com/Cyfrin/aderyn/dev/cyfrinup/install | b
 cyfrinup
 
 # Verify
-aderyn --version
+aderyn --version   # expect 0.6.x
 ```
 
 > **Windows note:** native binary requires WSL. The npm package wraps the
@@ -54,20 +62,26 @@ cd contracts && aderyn .
 
 Aderyn auto-detects `hardhat.config.ts` and sets `contracts/` as source root.
 
-### With options
+### With Options
 
 ```bash
-# Custom output path
-cd contracts && aderyn . -o security/aderyn-report.md
+# Custom output path (supports .md, .json, .sarif)
+cd contracts && aderyn . --output security/aderyn-report.md
 
 # Exclude test and mock files
-cd contracts && aderyn . -e test,mocks,node_modules
+cd contracts && aderyn . -x test,mocks,node_modules
 
 # Include only specific paths
 cd contracts && aderyn . -i src/Vault.sol,src/GameResolver.sol
 
 # JSON output (useful for CI parsing)
-cd contracts && aderyn . -o aderyn-report.json
+cd contracts && aderyn . --output aderyn-report.json
+
+# SARIF output (GitHub Code Scanning integration)
+cd contracts && aderyn . --output aderyn-report.sarif
+
+# High severity only (fast focused scan)
+cd contracts && aderyn --highs-only
 
 # Omit code snippets (shorter report)
 cd contracts && aderyn . -n
@@ -78,91 +92,184 @@ cd contracts && aderyn . -n
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--src <path>` | `-s` | Source contracts directory (default: auto-detect) |
-| `--exclude <paths>` | `-e` | Comma-separated path substrings to exclude |
+| `--path-excludes <paths>` | `-x` | Comma-separated path substrings to exclude |
 | `--path-includes <paths>` | `-i` | Comma-separated path substrings to include |
-| `--output <file>` | `-o` | Output file path (default: `report.md`) |
+| `--output <file>` | `-o` | Output file path (`.md`, `.json`, `.sarif`) |
 | `--no-snippets` | `-n` | Omit code snippets from report |
+| `--highs-only` | | Run only high severity detectors |
+
+> **Note:** `-x` replaced the older `-e` flag. Use `-x` for excludes.
 
 ### Configuration File (`aderyn.toml`)
 
 For persistent config, create `contracts/aderyn.toml`:
 
 ```toml
-# Point to framework config (auto-detected for standard layouts)
-# framework_config = "hardhat.config.ts"
+# aderyn.toml — must be version 1
+version = 1
 
-# Customize source path if non-standard
+# Base path for resolving remappings
+root = "."
+
+# Source directory (auto-detected for Hardhat/Foundry)
 # src = "contracts/"
+
+# Path segments to include (partial or full match)
+# include = ["contracts/Vault.sol", "contracts/GameResolver.sol"]
+
+# Path segments to exclude
+exclude = ["test/", "mocks/", "node_modules/"]
+
+[detectors]
+# Run only specific detectors (use `aderyn registry` to list all):
+# include = ["reentrancy-state-change", "centralization-risk"]
+
+# OR exclude specific detectors (use one or the other, not both):
+exclude = ["todo", "empty-block"]
+
+[env]
+# Environment variables for compilation (e.g., Foundry profiles)
+# FOUNDRY_PROFILE = "production"
 ```
 
-## Built-in Detector Categories
+List all available detector names:
 
-Aderyn ships 100+ detectors organized by severity:
+```bash
+aderyn registry
+```
+
+## Built-in Detectors
+
+Aderyn ships 100+ detectors organized by severity.
 
 ### High Severity
 
-| Detector | What It Catches |
-|----------|----------------|
-| Arbitrary `from` in `transferFrom` | Attacker drains tokens via arbitrary `from` |
-| Delegate call in loop | Unbounded gas + context manipulation |
-| Unprotected `selfdestruct` | Contract destruction by unauthorized party |
-| Incorrect shift order | Bitwise shift operand swap |
+| Detector Name | What It Catches |
+|---------------|----------------|
+| `reentrancy-state-change` | State change after external call |
+| `weak-randomness` | Predictable randomness sources (`block.timestamp`, `blockhash`) |
+| `arbitrary-transfer-from` | Attacker drains tokens via arbitrary `from` in `transferFrom` |
+| `tx-origin-used-for-auth` | `tx.origin` used for authentication |
+| `delegatecall-unchecked-address` | Delegatecall to arbitrary address |
+| `unprotected-initializer` | `initialize()` callable by anyone |
+| `unsafe-casting` | Dangerous integer type casting |
+| `unchecked-low-level-call` | Low-level call without success check |
+| `selfdestruct` | Use of deprecated `selfdestruct` |
+| `contract-locks-ether` | Contract can receive but not withdraw ETH |
+| `function-selector-collision` | Hash collision in function selectors |
+| `incorrect-erc20-interface` | Non-compliant ERC20 implementation |
+| `incorrect-erc721-interface` | Non-compliant ERC721 implementation |
+| `yul-return` | Assembly return bypassing modifiers |
+| `incorrect-shift-order` | Bitwise shift operand swap |
+| `delegate-call-in-loop` | Unbounded gas + context manipulation |
 
-### Medium Severity
+### Low Severity (Selection)
 
-| Detector | What It Catches |
-|----------|----------------|
-| `CentralizationRiskDetector` | Owner-privileged functions (admin can drain/pause) |
-| Unsafe `ERC721::_mint()` | Recipient may not implement `onERC721Received` |
-| Block timestamp manipulation | Miner-influenceable time checks |
-| Solmate `SafeTransferLib` | No token existence check |
-
-### Low Severity (partial list)
-
-| Detector | What It Catches |
-|----------|----------------|
-| `UnsafeERC20FunctionsDetector` | Direct `.transfer()` / `.approve()` without SafeERC20 |
-| `UnprotectedInitializerDetector` | `initialize()` callable by anyone |
-| `ZeroAddressCheckDetector` | Missing zero-address validation |
-| `UnindexedEventsDetector` | Events with unindexed parameters (hard to filter) |
-| `EmptyBlockDetector` | Empty function bodies (forgotten implementation) |
-| `NonReentrantBeforeOthersDetector` | `nonReentrant` not first modifier |
-| `RequireWithStringDetector` | `require()` with string (use custom errors) |
-| `ConstantsInsteadOfLiteralsDetector` | Magic numbers instead of named constants |
-| `UselessPublicFunctionDetector` | Public functions never called internally |
-| `UselessModifierDetector` | Modifiers with no meaningful checks |
-| `LargeLiteralValueDetector` | Large numeric literals (readability) |
-| `DeprecatedOZFunctionsDetector` | Deprecated OpenZeppelin function calls |
-| `EcrecoverDetector` | `ecrecover` without signature malleability protection |
-| `PushZeroOpcodeDetector` | Solidity version doesn't use PUSH0 optimization |
-| `UnspecificSolidityPragmaDetector` | Floating pragma (e.g., `^0.8.0`) |
+| Detector Name | What It Catches |
+|---------------|----------------|
+| `centralization-risk` | Owner-privileged functions (admin can drain/pause) |
+| `unsafe-erc20-operation` | Direct `.transfer()` / `.approve()` without SafeERC20 |
+| `state-change-without-event` | State changes without event emissions |
+| `unspecific-solidity-pragma` | Floating pragma (e.g., `^0.8.0`) |
+| `state-variable-could-be-constant` | Unchanging state vars waste storage |
+| `state-variable-could-be-immutable` | Constructor-set vars should be immutable |
+| `unused-state-variable` | Declared but unused state |
+| `unused-import` | Imported but unused symbols |
+| `dead-code` | Unreachable code paths |
+| `empty-block` | Empty function bodies (forgotten implementation) |
+| `costly-loop` | Expensive operations in loops |
+| `missing-inheritance` | Missing interface inheritance |
+| `boolean-equality` | Unnecessary `== true` / `== false` |
+| `division-before-multiplication` | Precision loss pattern |
+| `deprecated-oz-functions` | Deprecated OpenZeppelin function calls |
+| `ecrecover` | `ecrecover` without signature malleability protection |
+| `push-zero-opcode` | Solidity version doesn't use PUSH0 optimization |
+| `require-with-string` | `require()` with string (use custom errors) |
+| `constants-instead-of-literals` | Magic numbers instead of named constants |
+| `useless-public-function` | Public functions never called internally |
+| `non-reentrant-before-others` | `nonReentrant` not first modifier |
+| `large-literal-value` | Large numeric literals (readability) |
+| `unindexed-events` | Events with unindexed parameters |
 
 ### NC / Gas
 
 Non-critical and gas optimization findings (style, naming, inefficiencies).
 
+### v0.6.7 Addition
+
+New detector: **state variable initialization ordering with `via_ir`** — flags
+semantic ordering differences when `via_ir` is enabled in `foundry.toml`.
+
 ## What Aderyn Finds That Slither Misses
 
 | Category | Why Aderyn Catches It |
 |----------|----------------------|
-| **Centralization risk patterns** | Dedicated M-1 detector flags `onlyOwner` / access-controlled admin functions |
-| **Missing event emissions** | Flags state changes without events |
-| **Unsafe ERC20 operations** | Catches non-SafeERC20 calls including edge cases in low-level calls |
+| **Centralization risk patterns** | Dedicated detector flags `onlyOwner` / access-controlled admin functions |
+| **Missing event emissions** | `state-change-without-event` detector |
+| **Unsafe ERC20 operations** | Catches non-SafeERC20 calls including edge cases |
 | **Weak randomness sources** | Detects `block.timestamp`, `blockhash` used as randomness |
 | **Unprotected initializers** | Flags `initialize()` without `initializer` modifier |
 | **Unindexed events** | Events that are hard to filter on-chain |
 | **Deprecated OZ functions** | Catches outdated OpenZeppelin API usage |
+| **SARIF output** | Native SARIF for GitHub Code Scanning (Slither needs conversion) |
 
 ## What Slither Finds That Aderyn Misses
 
 | Category | Why Slither Catches It |
 |----------|----------------------|
-| **Complex reentrancy paths** | Slither's dataflow/taint analysis traces across multiple calls |
+| **Complex reentrancy paths** | Dataflow/taint analysis traces across multiple calls |
 | **Storage layout conflicts** | Detects proxy upgrade storage collisions |
 | **Taint analysis** | Tracks user input reaching dangerous operations |
 | **Vyper contracts** | Aderyn is Solidity-only |
-| **Deeper call-graph analysis** | Slither's SSA-based IR enables cross-function reasoning |
-| **More detector breadth** | 80+ mature detectors vs Aderyn's growing set |
+| **Deeper call-graph analysis** | SSA-based IR enables cross-function reasoning |
+| **More detector breadth** | 92+ mature detectors vs Aderyn's growing set |
+
+### Honest Assessment
+
+A 2025 Kleros benchmark gave both tools a 'D' grade on a specific 5-vulnerability
+test suite: Slither found 2/5, Aderyn found 1/5. Neither tool replaces manual
+audit — automated analysis catches ~30-40% of bugs. The value is in running both
+for complementary coverage, not relying on either alone.
+
+## VS Code Extension
+
+Aderyn has an officially supported VS Code extension (1,800+ downloads) providing
+real-time static analysis as you write Solidity:
+
+- **Inline diagnostics** with explanatory tooltips
+- **Project-wide vulnerability tree view** in sidebar
+- **Fully local** — code never leaves your machine
+- **Auto-updates** — always uses latest Aderyn version and detectors
+- **Uses `aderyn.toml`** for persistent project configuration
+
+Install from VS Code Marketplace: search "Aderyn" or "Cyfrin".
+
+> **Config tip:** CLI flags don't carry over to the extension. Put your
+> exclude/include/detector config in `aderyn.toml` so both CLI and extension
+> share the same settings.
+
+## MCP Server (AI-Assisted Triage)
+
+Aderyn includes a built-in MCP (Model Context Protocol) server for AI-assisted
+analysis. Supported clients: Claude Code, Claude Desktop, Cursor.
+
+```bash
+# HTTP transport (default port)
+aderyn mcp http-stream
+
+# Custom port
+aderyn mcp http-stream --port 8080
+
+# Stdio transport (pipe to AI client)
+aderyn mcp stdio
+```
+
+### Use Case for CryptoDuels
+
+Instead of manually reading a long Aderyn report, configure the MCP server and
+let the AI agent triage findings — filtering false positives, cross-referencing
+with Slither output, and prioritizing by CryptoDuels-specific context (UUPS proxy,
+VRF callbacks, operator permissions).
 
 ## CryptoDuels-Specific Usage
 
@@ -170,15 +277,33 @@ Non-critical and gas optimization findings (style, naming, inefficiencies).
 
 ```bash
 # Focus scan on core contracts
-cd contracts && aderyn . -i Vault.sol,GameResolver.sol -o security/aderyn-core.md
+cd contracts && aderyn . -i Vault.sol,GameResolver.sol --output security/aderyn-core.md
 
 # Full scan excluding tests and OZ
-cd contracts && aderyn . -e test,mocks,node_modules -o security/aderyn-full.md
+cd contracts && aderyn . -x test,mocks,node_modules --output security/aderyn-full.md
+
+# High severity only (quick pre-commit check)
+cd contracts && aderyn --highs-only -x test,mocks,node_modules
+```
+
+### Recommended `aderyn.toml` for CryptoDuels
+
+```toml
+version = 1
+root = "."
+exclude = ["test/", "mocks/", "node_modules/"]
+
+[detectors]
+# Suppress known false positives for our setup
+exclude = [
+  "push-zero-opcode",       # We target 0.8.28 which uses PUSH0
+  "unspecific-solidity-pragma",  # We pin 0.8.28 in hardhat.config.ts
+]
 ```
 
 ### Centralization Checks (Critical for CryptoDuels)
 
-Aderyn's centralization detector will flag owner/operator patterns. Verify:
+Aderyn's `centralization-risk` detector will flag owner/operator patterns. Verify:
 
 - **Operator power scope**: operator can `createDuel` and `resolveDuel` but
   CANNOT withdraw player funds or change fee structure unilaterally.
@@ -192,21 +317,27 @@ Aderyn's centralization detector will flag owner/operator patterns. Verify:
 
 | Finding | Why It's a False Positive |
 |---------|--------------------------|
-| Weak randomness (`block.timestamp`) | CryptoDuels uses Ronin VRF, not block values |
-| Centralization on `operator` role | By design — operator is the backend worker, not an admin |
-| Unsafe ERC20 on USDC calls | If using SafeERC20 wrapper already, flag is stale |
-| Floating pragma | Project pins `0.8.28` in `hardhat.config.ts` |
+| `weak-randomness` (`block.timestamp`) | CryptoDuels uses Ronin VRF, not block values |
+| `centralization-risk` on `operator` role | By design — operator is the backend worker, not an admin |
+| `unsafe-erc20-operation` on USDC calls | If using SafeERC20 wrapper already, flag is stale |
+| `unspecific-solidity-pragma` | Project pins `0.8.28` — suppress in `aderyn.toml` |
+| `selfdestruct` | Ronin doesn't support it anyway |
+| `push-zero-opcode` | Solidity 0.8.28 uses PUSH0 — suppress in `aderyn.toml` |
 
-### Custom Detectors (Advanced)
+### Custom Detectors (Nyth Framework)
 
-Aderyn supports writing custom detectors in Rust against the Solidity AST.
+Aderyn supports writing custom detectors in Rust against the Solidity AST using
+the **Nyth** framework. Detectors walk the AST and flag patterns.
+
 Potential CryptoDuels-specific detectors:
 
 - **Dual-duel guard**: verify `inDuel` mapping is checked before `createDuel`
 - **VRF callback safety**: verify `duel.status == ACTIVE` check in `_fulfillRandomSeed`
 - **Fee invariant**: verify `fee = (2 * entryAmount * feeBps) / 10000`
+- **Pausable exemption**: verify `withdraw()` and `cancelDuel()` are NOT behind `whenNotPaused`
 
-See: https://docs.cyfrin.io/aderyn-custom-detectors/detectors-quickstart
+Guide: https://docs.cyfrin.io/aderyn-custom-detectors/detectors-quickstart
+Step-by-step: https://www.zealynx.io/blogs/How-To-Write-A-Detector-In-Aderyn-Step-By-Step
 
 ## Interpreting the Report
 
@@ -237,23 +368,24 @@ real vulnerability. Prioritize these findings above all others.
 1. Slither    →  Deep reentrancy + taint analysis
 2. Aderyn     →  Centralization + event + ERC20 safety
 3. Cross-ref  →  Issues flagged by BOTH = highest priority
-4. Fix        →  Address confirmed issues
-5. Re-run     →  Both tools again to verify fixes
-6. Document   →  Accepted risks with rationale
+4. AI Triage  →  MCP server for intelligent filtering (optional)
+5. Fix        →  Address confirmed issues
+6. Re-run     →  Both tools again to verify fixes
+7. Document   →  Accepted risks with rationale
 ```
 
 ### CI Integration
 
-Aderyn provides a GitHub Action ("Aderyn CI Assistant") and supports JSON/SARIF
-output for automated pipelines:
-
 ```bash
 # JSON for CI parsing
-cd contracts && aderyn . -e test,node_modules -o aderyn-report.json
+cd contracts && aderyn . -x test,node_modules --output aderyn-report.json
 
 # SARIF for GitHub Code Scanning
-cd contracts && aderyn . -e test,node_modules -o aderyn-report.sarif
+cd contracts && aderyn . -x test,node_modules --output aderyn-report.sarif
 ```
+
+Aderyn also provides a **GitHub Action** ("Aderyn CI Assistant") for automated
+PR analysis.
 
 ## Anti-Patterns
 
@@ -261,15 +393,20 @@ cd contracts && aderyn . -e test,node_modules -o aderyn-report.sarif
 |--------------|----------------|
 | Running only Aderyn without Slither | Misses deep reentrancy and taint analysis |
 | Running only Slither without Aderyn | Misses centralization patterns and event gaps |
-| Ignoring NC findings blindly | Some "non-critical" patterns become critical under specific conditions (e.g., unindexed events make monitoring blind spots) |
-| Suppressing centralization warnings without review | The whole point of running Aderyn — review each one |
+| Ignoring NC findings blindly | Some become critical under specific conditions |
+| Suppressing centralization warnings without review | The whole point of running Aderyn |
 | Not re-running after fixes | Fixes can introduce new issues |
-| Treating tool output as audit replacement | Static analysis is necessary but not sufficient |
+| Treating tool output as audit replacement | Static analysis catches ~30-40% of bugs |
+| Using CLI flags instead of `aderyn.toml` | Extension won't inherit CLI flags |
+| Not using `--highs-only` for quick checks | Full scan when you only need critical issues |
 
 ## Resources
 
-- Aderyn GitHub: https://github.com/Cyfrin/aderyn
+- GitHub: https://github.com/Cyfrin/aderyn
 - Cyfrin Docs: https://docs.cyfrin.io
-- Custom Detectors Guide: https://docs.cyfrin.io/aderyn-custom-detectors/detectors-quickstart
+- CLI Options: https://cyfrin.gitbook.io/cyfrin-docs/aderyn/cli-options
+- Custom Detectors: https://docs.cyfrin.io/aderyn-custom-detectors/detectors-quickstart
+- VS Code Extension: https://github.com/Cyfrin/vscode-aderyn
+- MCP Server: `aderyn mcp http-stream` or `aderyn mcp stdio`
 - Solodit (vulnerability patterns): https://solodit.xyz
-- npm package: https://www.npmjs.com/package/@cyfrin/aderyn
+- npm: https://www.npmjs.com/package/@cyfrin/aderyn
