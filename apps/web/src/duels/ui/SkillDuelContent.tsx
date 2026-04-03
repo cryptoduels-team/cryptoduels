@@ -117,9 +117,9 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
         }}
       />
 
-      {/* Nav */}
+      {/* Nav — hide balance during active gameplay to avoid spoiling the outcome */}
       <div className="relative z-10 w-full max-w-[1392px]">
-        <DuelNav balance={balance} />
+        <DuelNav balance={balance} hideBalance={phase === 'playing'} />
       </div>
 
       {/* Context pill */}

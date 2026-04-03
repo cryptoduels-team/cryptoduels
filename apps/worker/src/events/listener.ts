@@ -104,7 +104,7 @@ export class EventListener {
             toBlock,
           });
 
-          await this.processLogs(logs as unknown as Log[]);
+          await this.processLogs(logs as unknown as Log[], toBlock);
           fromBlock = toBlock + 1n;
         }
 
@@ -154,10 +154,19 @@ export class EventListener {
   /** Replay events from last processed block to current block */
   private async replayMissedEvents(): Promise<void> {
     if (this.lastProcessedBlock === 0n) {
-      // First run — get current block and start from there
-      this.lastProcessedBlock = await this.httpClient.getBlockNumber();
-      logger.info('events:first_run', { startBlock: this.lastProcessedBlock.toString() });
-      return;
+      // First run — use configured deploy block so we replay from contract
+      // creation, not from current head. Falls back to current block if not set.
+      const deployBlock = BigInt(this.cfg.vaultDeployBlock ?? 0);
+      if (deployBlock > 0n) {
+        this.lastProcessedBlock = deployBlock;
+        logger.info('events:first_run_from_deploy', {
+          startBlock: deployBlock.toString(),
+        });
+      } else {
+        this.lastProcessedBlock = await this.httpClient.getBlockNumber();
+        logger.info('events:first_run', { startBlock: this.lastProcessedBlock.toString() });
+        return;
+      }
     }
 
     const latestBlock = await this.httpClient.getBlockNumber();
@@ -180,9 +189,7 @@ export class EventListener {
         toBlock: to,
       });
 
-      if (logs.length > 0) {
-        await this.processLogs(logs as unknown as Log[]);
-      }
+      await this.processLogs(logs as unknown as Log[], to);
 
       from = to + 1n;
     }
@@ -192,8 +199,13 @@ export class EventListener {
     });
   }
 
-  /** Process logs, update lastProcessedBlock, and persist checkpoint */
-  private async processLogs(logs: Log[]): Promise<void> {
+  /**
+   * Process logs, update lastProcessedBlock, and persist checkpoint.
+   * @param logs - Event logs from the batch
+   * @param queriedToBlock - The toBlock that was queried. Used to advance
+   *   checkpoint even when no logs are returned (prevents re-querying empty ranges).
+   */
+  private async processLogs(logs: Log[], queriedToBlock?: bigint): Promise<void> {
     // Compute the max block BEFORE processing — only advance checkpoint on success
     let maxBlock = this.lastProcessedBlock;
     for (const log of logs) {
@@ -208,16 +220,20 @@ export class EventListener {
 
       // Only advance checkpoint after successful processing
       this.lastProcessedBlock = maxBlock;
+    } else if (queriedToBlock && queriedToBlock > this.lastProcessedBlock) {
+      // No events in this range — still advance checkpoint so we don't
+      // re-query the same empty block range on the next poll cycle.
+      this.lastProcessedBlock = queriedToBlock;
+    }
 
-      // Persist checkpoint asynchronously — fire-and-forget, errors are non-fatal
-      if (this.checkpointStore) {
-        this.checkpointStore.setLastProcessedBlock(this.lastProcessedBlock).catch((err) => {
-          logger.warn('events:checkpoint_persist_failed', {
-            error: err instanceof Error ? err.message : String(err),
-            block: this.lastProcessedBlock.toString(),
-          });
+    // Persist checkpoint — fire-and-forget, errors are non-fatal
+    if (this.checkpointStore && this.lastProcessedBlock > 0n) {
+      this.checkpointStore.setLastProcessedBlock(this.lastProcessedBlock).catch((err) => {
+        logger.warn('events:checkpoint_persist_failed', {
+          error: err instanceof Error ? err.message : String(err),
+          block: this.lastProcessedBlock.toString(),
         });
-      }
+      });
     }
   }
 

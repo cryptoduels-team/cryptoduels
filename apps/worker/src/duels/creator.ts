@@ -180,11 +180,31 @@ export class DuelCreator {
         return hash;
       });
 
-      logger.info('vrf:fulfill_pending_sent', {
-        action: 'vrf_fulfill',
-        txHash: fulfillHash,
-        createDuelTxHash,
-      });
+      // @security Wait for fulfillPending to be mined — the DuelResolved event
+      // is emitted in this tx, so the event listener needs the receipt before
+      // it can detect it. Do NOT throw on revert; vrf-timeout.ts handles stuck VRFs.
+      try {
+        const receipt = await this.publicClient.waitForTransactionReceipt({
+          hash: fulfillHash,
+          timeout: 30_000,
+        });
+        logger.info('vrf:fulfill_pending_mined', {
+          action: 'vrf_fulfill',
+          txHash: fulfillHash,
+          createDuelTxHash,
+          status: receipt.status,
+          blockNumber: receipt.blockNumber.toString(),
+        });
+      } catch (receiptErr) {
+        // Non-fatal: tx may have reverted or timed out waiting for receipt.
+        // The vrf-timeout monitor will handle stuck VRFs separately.
+        logger.warn('vrf:fulfill_pending_receipt_failed', {
+          action: 'vrf_fulfill',
+          txHash: fulfillHash,
+          createDuelTxHash,
+          error: receiptErr instanceof Error ? receiptErr.message : String(receiptErr),
+        });
+      }
     } catch (err) {
       logger.error('vrf:fulfill_pending_failed', {
         action: 'vrf_fulfill',

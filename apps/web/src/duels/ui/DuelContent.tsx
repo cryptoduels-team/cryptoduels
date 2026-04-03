@@ -289,9 +289,9 @@ function MockDuelContent() {
         }}
       />
 
-      {/* Nav */}
+      {/* Nav — hide balance during resolving/animating to avoid spoiling the outcome */}
       <div className="relative z-10 w-full max-w-[1392px]">
-        <DuelNav balance={balance} />
+        <DuelNav balance={balance} hideBalance={phase === 'resolving' || phase === 'animating'} />
       </div>
 
       {/* Context pill */}

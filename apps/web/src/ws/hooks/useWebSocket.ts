@@ -175,6 +175,13 @@ export function useWebSocket({
         return;
       }
 
+      // Auto-ACK: if message has a correlationId, send ack back immediately
+      // so the server's DeliveryManager stops retrying.
+      const cid = (serverMsg as Record<string, unknown>).correlationId;
+      if (typeof cid === 'string' && cid.length > 0) {
+        ws.send(JSON.stringify({ type: 'ack', correlationId: cid }));
+      }
+
       onMessage?.(serverMsg);
     };
 

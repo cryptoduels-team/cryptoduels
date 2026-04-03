@@ -187,9 +187,9 @@ export function LiveDuelContent() {
         }}
       />
 
-      {/* Nav */}
+      {/* Nav — hide balance during resolving/animating to avoid spoiling the outcome */}
       <div className="relative z-10 w-full max-w-[1392px]">
-        <DuelNav balance={balance} />
+        <DuelNav balance={balance} hideBalance={phase === 'resolving' || phase === 'animating'} />
       </div>
 
       {/* Bot indicator */}
@@ -274,22 +274,18 @@ export function LiveDuelContent() {
               />
             </motion.div>
           )}
-          {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
-            <motion.div
-              key="animating"
-              variants={phaseVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              className="flex w-full flex-col items-center"
-            >
-              <ErrorBoundary title="Error en la animacion">
-                <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
-              </ErrorBoundary>
-            </motion.div>
-          )}
         </AnimatePresence>
+
+        {/* Game animation — NO AnimatePresence, NO motion.div opacity wrapper.
+            Mounts immediately when phase='animating' so the coin 3D context
+            is fully established before any CSS animation fires. */}
+        {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
+          <ErrorBoundary title="Error en la animación">
+            <div className="flex w-full flex-col items-center">
+              <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
+            </div>
+          </ErrorBoundary>
+        )}
       </div>
     </div>
   );
