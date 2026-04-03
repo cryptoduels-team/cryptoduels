@@ -1,20 +1,15 @@
 /**
  * Transparent bot opponent for matchmaking.
  *
- * When a real player joins the queue and no human opponent is found within
- * BOT_MATCH_DELAY_MS, the bot "joins" the same tier+gameType queue so the
- * normal matchmaking flow pairs them. The bot uses a real on-chain wallet
- * with deposited USDC — all transactions (createDuel, VRF, escrow) are real.
+ * Joins the queue after BOT_MATCH_DELAY_MS when no human match found.
+ * Uses a real on-chain wallet with deposited USDC. The bot has no WS session
+ * — messages to the bot address are silently dropped by SessionManager.
  *
- * The bot is TRANSPARENT: the frontend shows "Bot" as the opponent name.
- * The bot never connects via WebSocket — it has no session. Server-side
- * messages sent to the bot address are silently dropped by SessionManager
- * (notifyPlayer returns false for unknown addresses).
+ * Self-healing: when the bot's on-chain `inDuel` is stuck true from a previous
+ * unresolved duel, delegates to `bot-recovery.ts` which creates a WalletClient
+ * from BOT_PRIVATE_KEY and calls `cancelDuel(duelId)` as the bot participant.
  *
- * Bot wallet requirements:
- *   - Must have USDC deposited in the Vault (covers entry amount)
- *   - Must NOT be inDuel on-chain when joining (enforced by the contract)
- *   - Vault balance checked before joining to avoid revert on createDuel
+ * Requirements: USDC in Vault, NOT inDuel on-chain, valid bot address config.
  */
 
 import type { PublicClient } from 'viem';
@@ -27,6 +22,11 @@ import type { DuelCreator } from '../duels/creator.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import crypto from 'node:crypto';
+import {
+  attemptBotRecovery,
+  isBotDisabledByRecovery,
+  resetBotRecoveryState as resetRecoveryState,
+} from './bot-recovery.js';
 
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -40,12 +40,8 @@ export interface BotDeps {
 }
 
 /**
- * Schedule a bot join for a specific tier+gameType queue.
- *
- * Called after a real player joins the queue. If no match is found
- * within BOT_MATCH_DELAY_MS, the bot joins and triggers a match.
- *
- * Idempotent: if a timer is already pending for this queue, it's a no-op.
+ * Schedule a bot join for a queue. Idempotent per queue key.
+ * Called after a real player joins — fires after BOT_MATCH_DELAY_MS.
  */
 export function scheduleBotMatch(
   tierId: number,
@@ -53,6 +49,7 @@ export function scheduleBotMatch(
   deps: BotDeps,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
+  if (isBotDisabledByRecovery()) return;
 
   const key = `${tierId}:${gameType}`;
 
@@ -75,12 +72,7 @@ export function scheduleBotMatch(
   });
 }
 
-/**
- * Cancel a pending bot join for a queue.
- *
- * Called when a real player matches before the bot timer fires,
- * or when the waiting player leaves the queue.
- */
+/** Cancel a pending bot join for a queue (real match found or player left). */
 export function cancelBotMatch(tierId: number, gameType: GameType): void {
   const key = `${tierId}:${gameType}`;
   const timer = pendingTimers.get(key);
@@ -91,10 +83,7 @@ export function cancelBotMatch(tierId: number, gameType: GameType): void {
   }
 }
 
-/**
- * Cancel all pending bot timers.
- * Called during graceful shutdown.
- */
+/** Cancel all pending bot timers (graceful shutdown). */
 export function cancelAllBotTimers(): void {
   for (const [key, timer] of pendingTimers) {
     clearTimeout(timer);
@@ -102,14 +91,14 @@ export function cancelAllBotTimers(): void {
   pendingTimers.clear();
 }
 
-/**
- * Bot joins the queue and triggers matchmaking.
- *
- * Pre-checks:
- * 1. Queue still has a waiting player (someone didn't leave/match already)
- * 2. Bot is not already in a duel (on-chain check)
- * 3. Bot has enough vault balance for this tier
- */
+/** Reset recovery state — exposed for testing (delegates to bot-recovery) */
+export function resetBotRecoveryState(): void {
+  resetRecoveryState();
+}
+
+// @security Reads vault balance and triggers duel creation (escrow). Pre-checks: vault balance >= tier entry,
+// bot not inDuel on-chain. Failure triggers compensation (clear inDuel + requeue human).
+/** Bot joins the queue after pre-checks (queue depth, inDuel, vault balance). */
 async function botJoinQueue(
   tierId: number,
   gameType: GameType,
@@ -170,7 +159,9 @@ async function botJoinQueue(
     }) as boolean;
 
     if (inDuel) {
-      logger.debug('bot:skip_in_duel_onchain', { tierId, gameType });
+      logger.warn('bot:skip_in_duel_onchain', { tierId, gameType, botAddress });
+      // Attempt self-healing via bot-recovery module
+      await attemptBotRecovery(botAddress, deps);
       return;
     }
   } catch (err) {
@@ -234,42 +225,50 @@ async function botJoinQueue(
     });
 
     // Compensate: clear inDuel status so both players can re-queue
+    await compensateFailedDuel(match, botAddress, tierId, gameType, deps);
+  }
+}
+
+/**
+ * Compensate a failed duel creation: clear both players' inDuel status,
+ * re-queue the human player, and notify them.
+ */
+async function compensateFailedDuel(
+  match: { player1: `0x${string}`; player2: `0x${string}` },
+  botAddress: `0x${string}`,
+  tierId: number,
+  gameType: GameType,
+  deps: BotDeps,
+): Promise<void> {
+  for (const player of [match.player1, match.player2]) {
     try {
-      await deps.matchmaking.clearDuel(match.player1);
+      await deps.matchmaking.clearDuel(player);
     } catch (clearErr) {
-      logger.error('bot:compensate:clear_p1_failed', {
-        player: match.player1,
+      logger.error('bot:compensate:clear_failed', {
+        player,
         error: clearErr instanceof Error ? clearErr.message : String(clearErr),
       });
     }
-    try {
-      await deps.matchmaking.clearDuel(match.player2);
-    } catch (clearErr) {
-      logger.error('bot:compensate:clear_p2_failed', {
-        player: match.player2,
-        error: clearErr instanceof Error ? clearErr.message : String(clearErr),
-      });
-    }
+  }
 
-    // Re-queue the human player (bot doesn't need re-queuing)
-    const humanPlayer = match.player1 === botAddress ? match.player2 : match.player1;
-    try {
-      await deps.matchmaking.addPlayer(humanPlayer, tierId, gameType);
-    } catch (requeueErr) {
-      logger.error('bot:compensate:requeue_failed', {
-        player: humanPlayer,
-        error: requeueErr instanceof Error ? requeueErr.message : String(requeueErr),
-      });
-    }
-
-    // Notify the human player
-    deps.sessions.notifyPlayers([humanPlayer], {
-      type: 'duel:cancelled',
-      correlationId: crypto.randomUUID(),
-      payload: {
-        duelId: '0',
-        reason: 'Duel creation failed — you have been re-queued',
-      },
+  // Re-queue the human player (bot doesn't need re-queuing)
+  const humanPlayer = match.player1 === botAddress ? match.player2 : match.player1;
+  try {
+    await deps.matchmaking.addPlayer(humanPlayer, tierId, gameType);
+  } catch (requeueErr) {
+    logger.error('bot:compensate:requeue_failed', {
+      player: humanPlayer,
+      error: requeueErr instanceof Error ? requeueErr.message : String(requeueErr),
     });
   }
+
+  // Notify the human player
+  deps.sessions.notifyPlayers([humanPlayer], {
+    type: 'duel:cancelled',
+    correlationId: crypto.randomUUID(),
+    payload: {
+      duelId: '0',
+      reason: 'Duel creation failed — you have been re-queued',
+    },
+  });
 }

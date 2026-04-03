@@ -17,7 +17,7 @@ import { logger } from '../logger.js';
 import { DuelStateManager } from './state.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { TypedEventBus, DomainEvents } from '../infra/event-bus.js';
-import { vaultAbi } from '../operator/abi.js';
+import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
 import type { Config } from '../config.js';
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
 
@@ -109,17 +109,18 @@ export class VrfTimeoutMonitor {
           args: [duel.duelId],
         });
 
-        const onChainStatus = Number((onChainDuel as readonly unknown[])[4]);
+        const tuple = onChainDuel as readonly unknown[];
+        const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
 
         if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-          // Self-healing: DuelResolved event was missed
-          const onChainSeed = BigInt((onChainDuel as readonly unknown[])[6] as bigint);
+          // Self-healing: DuelResolved event was missed.
+          // The on-chain struct does NOT have a seed field — only vrfRequestHash.
+          // Winner is unknown from tuple read; use placeholder. Reconciliation at next startup will correct.
           logger.warn('vrf_timeout:self_heal_resolved', {
             duelId,
-            seed: onChainSeed.toString(),
             note: 'Winner not available from on-chain tuple read — using placeholder. Reconciliation at next startup will correct.',
           });
-          this.deps.duelState.resolveDuel(duelId, zeroAddress, onChainSeed);
+          this.deps.duelState.resolveDuel(duelId, zeroAddress, 0n);
           await this.finalizeStaleDuel(duel, duelId, ageMs, 'RESOLVED');
           staleFound++;
         } else if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {

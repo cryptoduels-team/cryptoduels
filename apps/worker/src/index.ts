@@ -165,7 +165,7 @@ async function main(): Promise<void> {
   statsBroadcaster.start();
 
   // --- Step 6: Start event listener ---
-  const eventProcessor = new EventProcessor(duelState, sessions, matchmaking, bus);
+  const eventProcessor = new EventProcessor(duelState, sessions, matchmaking, bus, clients.publicClient, config.vaultAddress);
   const eventListener = new EventListener(
     clients.publicClient,
     clients.wsPublicClient,

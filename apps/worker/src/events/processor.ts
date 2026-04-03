@@ -6,10 +6,10 @@
  * Notifies affected players via WebSocket.
  */
 
-import type { Log } from 'viem';
+import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { vaultAbi } from '../operator/abi.js';
+import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
 import type { SessionManager } from '../ws/sessions.js';
@@ -40,6 +40,8 @@ export class EventProcessor {
     private readonly sessions: SessionManager,
     private readonly matchmaking: IMatchmakingQueue,
     private readonly bus?: TypedEventBus,
+    private readonly publicClient?: PublicClient,
+    private readonly vaultAddress?: `0x${string}`,
   ) {}
 
   /** Process a batch of on-chain event logs */
@@ -96,13 +98,13 @@ export class EventProcessor {
 
     switch (decoded.eventName) {
       case 'DuelCreated':
-        this.handleDuelCreated(args as unknown as DuelCreatedArgs, log);
+        await this.handleDuelCreated(args as unknown as DuelCreatedArgs, log);
         break;
       case 'DuelResolved':
-        this.handleDuelResolved(args as unknown as DuelResolvedArgs, log);
+        await this.handleDuelResolved(args as unknown as DuelResolvedArgs, log);
         break;
       case 'DuelCancelled':
-        this.handleDuelCancelled(args as unknown as DuelCancelledArgs, log);
+        await this.handleDuelCancelled(args as unknown as DuelCancelledArgs, log);
         break;
       case 'Deposited':
         this.handleDeposited(args as unknown as DepositedArgs, log);
@@ -113,10 +115,12 @@ export class EventProcessor {
     }
   }
 
-  private handleDuelCreated(
+  // @security Processes on-chain DuelCreated event. Entry amounts escrowed
+  // in Vault contract. Registers duel in local state and tracks VRF request.
+  private async handleDuelCreated(
     args: DuelCreatedArgs,
     log: Log,
-  ): void {
+  ): Promise<void> {
     const duelId = args.duelId.toString();
     const player1 = args.player1.toLowerCase() as `0x${string}`;
     const player2 = args.player2.toLowerCase() as `0x${string}`;
@@ -146,6 +150,33 @@ export class EventProcessor {
       createdAt: Date.now(),
       resolvedAt: null,
     });
+
+    // Track VRF request for timeout monitoring.
+    // DuelCreated event doesn't include vrfRequestHash — read from on-chain struct.
+    if (this.publicClient && this.vaultAddress) {
+      try {
+        const onChainDuel = await this.publicClient.readContract({
+          address: this.vaultAddress,
+          abi: vaultAbi,
+          functionName: 'duels',
+          args: [args.duelId],
+        });
+        const tuple = onChainDuel as readonly unknown[];
+        const vrfRequestHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
+
+        if (vrfRequestHash && vrfRequestHash !== '0x0000000000000000000000000000000000000000000000000000000000000000') {
+          this.duelState.trackVrfRequest(vrfRequestHash, duelId);
+          logger.debug('event:vrf_tracked', { duelId, vrfRequestHash });
+        }
+      } catch (err) {
+        // Non-fatal: VRF timeout monitor can still work without this tracking
+        // by scanning active duels directly. Log and continue.
+        logger.warn('event:vrf_track_failed', {
+          duelId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
 
     // Notify players with duel ID (now known from chain event)
     const correlationId = crypto.randomUUID();
@@ -179,6 +210,8 @@ export class EventProcessor {
     });
   }
 
+  // @security Processes on-chain DuelResolved event. Prize distribution happened on-chain.
+  // Updates local state to match verified on-chain result.
   private async handleDuelResolved(
     args: DuelResolvedArgs,
     log: Log,
@@ -232,6 +265,8 @@ export class EventProcessor {
     }
   }
 
+  // @security Processes on-chain DuelCancelled event. Escrowed funds returned
+  // to players by Vault contract. Clears local duel/matchmaking state.
   private async handleDuelCancelled(
     args: DuelCancelledArgs,
     log: Log,
@@ -269,6 +304,8 @@ export class EventProcessor {
     }
   }
 
+  // @security Processes on-chain Deposited event. Amount from verified blockchain event
+  // (not user input). Post-fact confirmation only — no fund movement here.
   private handleDeposited(args: DepositedArgs, log: Log): void {
     const player = args.player.toLowerCase() as `0x${string}`;
     logger.info('event:deposited', {
@@ -294,6 +331,8 @@ export class EventProcessor {
     });
   }
 
+  // @security Processes on-chain Withdrawn event. Amount from verified blockchain event.
+  // Post-fact confirmation — funds already moved on-chain.
   private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
     const player = args.player.toLowerCase() as `0x${string}`;
     logger.info('event:withdrawn', {
