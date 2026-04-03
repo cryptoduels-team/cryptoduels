@@ -3,6 +3,25 @@
  * Extracted from CryptoDuelsVault artifact to avoid importing the full ABI.
  */
 
+/**
+ * Named indices for the `duels()` return tuple.
+ *
+ * The on-chain Duel struct (CryptoDuelsVault.sol) has 8 fields in this order:
+ *   player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash
+ *
+ * Using named constants prevents silent breakage when the struct changes.
+ */
+export const DUEL_FIELD = {
+  PLAYER1: 0,
+  PLAYER2: 1,
+  AMOUNT: 2,
+  GAME_TYPE: 3,
+  TIER: 4,
+  STATUS: 5,
+  CREATED_BLOCK: 6,
+  VRF_REQUEST_HASH: 7,
+} as const;
+
 export const vaultAbi = [
   // --- Functions ---
   {
@@ -37,12 +56,12 @@ export const vaultAbi = [
     outputs: [
       { name: 'player1', type: 'address' },
       { name: 'player2', type: 'address' },
-      { name: 'entryAmount', type: 'uint256' },
+      { name: 'amount', type: 'uint256' },
       { name: 'gameType', type: 'uint8' },
+      { name: 'tier', type: 'uint8' },
       { name: 'status', type: 'uint8' },
-      { name: 'requestId', type: 'bytes32' },
-      { name: 'seed', type: 'uint256' },
       { name: 'createdBlock', type: 'uint256' },
+      { name: 'vrfRequestHash', type: 'bytes32' },
     ],
     stateMutability: 'view',
     type: 'function',

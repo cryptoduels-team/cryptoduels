@@ -29,19 +29,20 @@ function makeDuel(overrides?: Record<string, unknown>) {
 }
 
 /**
- * On-chain duel tuple shape: (player1, player2, entryAmount, gameType, status, requestId, seed, createdBlock)
+ * On-chain duel tuple shape: (player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash)
+ * Matches DUEL_FIELD indices in operator/abi.ts.
  * DuelStatus enum: NONE=0, ACTIVE=1, RESOLVED=2, CANCELLED=3
  */
-function makeOnChainDuel(status: number, seed = 0n) {
+function makeOnChainDuel(status: number) {
   return [
-    '0xaaa',    // player1
-    '0xbbb',    // player2
-    1000000n,   // entryAmount
-    0,          // gameType
-    status,     // DuelStatus enum
-    '0x0000000000000000000000000000000000000000000000000000000000000000', // requestId
-    seed,       // seed
-    100n,       // createdBlock
+    '0xaaa',    // [0] player1
+    '0xbbb',    // [1] player2
+    1000000n,   // [2] amount
+    0,          // [3] gameType
+    1,          // [4] tier
+    status,     // [5] DuelStatus enum
+    100n,       // [6] createdBlock
+    '0x0000000000000000000000000000000000000000000000000000000000000000', // [7] vrfRequestHash
   ] as const;
 }
 

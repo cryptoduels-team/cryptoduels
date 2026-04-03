@@ -12,7 +12,7 @@ import { zeroAddress } from 'viem';
 import { logger } from '../logger.js';
 import { DuelStateManager } from './state.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import { vaultAbi } from '../operator/abi.js';
+import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
 import type { Config } from '../config.js';
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
 
@@ -57,12 +57,10 @@ export async function reconcileDuelState(
         args: [duel.duelId],
       });
 
-      // duels() returns a struct tuple: (player1, player2, entryAmount, gameType, status, ...)
+      // duels() returns a struct tuple matching DUEL_FIELD indices.
       // Cast needed because viem readContract returns opaque type for const ABI tuples.
-      // Index 4 = DuelStatus enum. If the Vault struct changes, this index must be updated.
-      const onChainStatus = Number(
-        (onChainDuel as readonly unknown[])[4],
-      );
+      const tuple = onChainDuel as readonly unknown[];
+      const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
 
       if (onChainStatus === ON_CHAIN_STATUS.PENDING) {
         // PENDING = duel slot not initialized on-chain — unexpected for a tracked duel
@@ -81,9 +79,9 @@ export async function reconcileDuelState(
 
         // Update in-memory state to match on-chain
         if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-          // Extract seed from on-chain tuple (index 6)
-          const onChainSeed = BigInt((onChainDuel as readonly unknown[])[6] as bigint);
-          duelState.resolveDuel(duelId, zeroAddress, onChainSeed);
+          // vrfRequestHash at DUEL_FIELD.VRF_REQUEST_HASH — no seed in struct.
+          // Winner is unknown from tuple read; use placeholder. Reconciliation logs the gap.
+          duelState.resolveDuel(duelId, zeroAddress, 0n);
         } else if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
           duelState.cancelDuel(duelId);
         } else {

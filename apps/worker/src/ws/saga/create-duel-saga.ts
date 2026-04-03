@@ -25,9 +25,12 @@ import crypto from 'node:crypto';
 
 /** Extract error message from unknown catch value */
 function errorMsg(err: unknown): string {
-  return errorMsg(err);
+  if (err instanceof Error) return err.message;
+  return String(err);
 }
 
+// @security Orchestrates duel creation with escrow. Compensation on failure: clears inDuel
+// for both players, re-queues human, notifies via WS. Operator signs on-chain tx.
 export async function createDuelSaga(
   match: MatchResult,
   gameType: GameType,
