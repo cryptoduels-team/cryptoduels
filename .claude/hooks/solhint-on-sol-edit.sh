@@ -28,9 +28,9 @@ if echo "$FILE_PATH" | grep -qiE "contracts/.*\.sol$"; then
   OUTPUT=$(npx solhint "$RELATIVE_PATH" 2>&1)
   EXIT_CODE=$?
   if [ $EXIT_CODE -ne 0 ]; then
-    echo "SOLHINT ERRORS in $RELATIVE_PATH:"
-    echo "$OUTPUT"
-    exit 1
+    SNIPPET=$(printf '%s' "$OUTPUT" | head -20 | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')
+    echo "{\"systemMessage\":\"Solhint errors in ${RELATIVE_PATH}: ${SNIPPET}\"}"
+    exit 0
   fi
 fi
 

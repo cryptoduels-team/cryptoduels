@@ -20,6 +20,10 @@ try {
   process.exit(0);
 }
 
+if (!data || typeof data !== 'object') {
+  process.exit(0);
+}
+
 const command = data.tool_input?.command || '';
 
 // Test/build command patterns
@@ -38,13 +42,15 @@ if (!isTestCommand) {
   process.exit(0);
 }
 
-// Capture evidence
+// Capture evidence — handle both tool_output and tool_response field names
+const toolOutput = data.tool_output || data.tool_response || {};
+const outputObj = typeof toolOutput === 'string' ? { stdout: toolOutput } : toolOutput;
 const evidence = {
   command: command.substring(0, 200),
-  exit_code: data.tool_output?.exit_code ?? -1,
-  passed: (data.tool_output?.exit_code ?? -1) === 0,
+  exit_code: outputObj.exit_code ?? -1,
+  passed: (outputObj.exit_code ?? -1) === 0,
   timestamp: new Date().toISOString(),
-  output_snippet: (data.tool_output?.stdout || '').substring(0, 500),
+  output_snippet: (outputObj.stdout || '').substring(0, 500),
 };
 
 // Persist to .claude/evidence.json relative to cwd

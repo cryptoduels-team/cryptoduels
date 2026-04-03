@@ -15,10 +15,7 @@ fi
 
 annotations=$(echo "$response" | sed 's/\\n/\n/g')
 
-cat <<EOF
-=== AGENTATION FEEDBACK ($count pending) ===
-$annotations
-=== END AGENTATION FEEDBACK ===
+# Escape for JSON: backslashes, double quotes, newlines
+annotations_escaped=$(printf '%s' "$annotations" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')
 
-Address these UI annotations from the user.
-EOF
+echo "{\"additionalContext\":\"=== AGENTATION FEEDBACK ($count pending) === ${annotations_escaped} === END AGENTATION FEEDBACK === Address these UI annotations from the user.\"}"
