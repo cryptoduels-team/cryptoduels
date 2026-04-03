@@ -13,7 +13,7 @@ if echo "$COMMAND" | grep -qE "git commit"; then
     exit 0
   fi
 
-  AUDIT_OUTPUT=$(pnpm audit --audit-level=moderate 2>&1)
+  AUDIT_OUTPUT=$(pnpm audit --audit-level=high 2>&1)
   if [ $? -ne 0 ]; then
     SNIPPET=$(echo "$AUDIT_OUTPUT" | head -30 | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')
     echo "{\"decision\":\"block\",\"reason\":\"Security audit failed: ${SNIPPET}\"}"

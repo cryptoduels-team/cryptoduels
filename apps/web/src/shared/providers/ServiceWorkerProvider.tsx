@@ -15,7 +15,7 @@ export function ServiceWorkerProvider() {
   useMountEffect(() => {
     // Skip SW registration on Vercel deploys — sw.js is not generated there.
     // See next.config.ts comment for details on the @serwist/next CJS issue.
-    if (process.env.NEXT_PUBLIC_VERCEL) return;
+    if (process.env.NEXT_PUBLIC_VERCEL_ENV) return;
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
       navigator.serviceWorker.register('/sw.js').catch((err) => {
