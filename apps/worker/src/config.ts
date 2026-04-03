@@ -4,24 +4,83 @@
  */
 
 import { OriginValidator } from './auth/origin-validator.js';
+import { logger } from './logger.js';
 
 function required(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    console.error(
-      JSON.stringify({
-        action: 'config:missing_env',
-        variable: name,
-        timestamp: new Date().toISOString(),
-      }),
-    );
+  const raw = process.env[name];
+  if (!raw) {
+    logger.error('config:missing_env', { variable: name });
     process.exit(1);
   }
-  return value;
+  // Strip whitespace and surrounding quotes (Railway GitHub deploys can add these)
+  return raw.trim().replace(/^['"]|['"]$/g, '');
 }
 
 function optional(name: string, fallback: string): string {
-  return process.env[name] ?? fallback;
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  return raw.trim().replace(/^['"]|['"]$/g, '');
+}
+
+const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
+
+/**
+ * Validate that a private key matches 0x + 64 hex chars.
+ * Logs detailed diagnostics and exits on mismatch.
+ */
+function validatePrivateKey(name: string, value: string): `0x${string}` {
+  if (PRIVATE_KEY_RE.test(value)) return value as `0x${string}`;
+
+  logger.error('config:invalid_private_key', {
+    variable: name,
+    length: value.length,
+    startsWithOx: value.startsWith('0x'),
+    hasWhitespace: /\s/.test(value),
+  });
+  process.exit(1);
+}
+
+const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+
+/**
+ * Validate that a value matches 0x + 40 hex chars (Ethereum address).
+ * Logs the variable name and exits on mismatch.
+ */
+function validateAddress(value: string, name: string): `0x${string}` {
+  if (ADDRESS_RE.test(value)) return value as `0x${string}`;
+
+  logger.error('config:invalid_address', { variable: name });
+  process.exit(1);
+}
+
+/**
+ * Read a required env var and parse it as a finite integer.
+ * Logs and exits if the value is missing or not a valid number.
+ */
+function requiredInt(name: string): number {
+  const raw = required(name);
+  const num = Number(raw);
+  if (!Number.isFinite(num)) {
+    logger.error('config:invalid_int', { variable: name, value: raw });
+    process.exit(1);
+  }
+  return num;
+}
+
+/**
+ * Read an optional env var and parse it as a finite integer.
+ * Falls back to the provided default. Logs and exits if the value is present but not a valid number.
+ */
+function optionalInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+  const num = Number(cleaned);
+  if (!Number.isFinite(num)) {
+    logger.error('config:invalid_int', { variable: name, value: cleaned });
+    process.exit(1);
+  }
+  return num;
 }
 
 /**
@@ -32,18 +91,18 @@ function optional(name: string, fallback: string): string {
  * messages, health endpoints, or any serialization path.
  */
 export const config = Object.freeze({
-  port: Number(optional('PORT', '8080')),
-  chainId: Number(optional('CHAIN_ID', '202601')),
+  port: optionalInt('PORT', 8080),
+  chainId: optionalInt('CHAIN_ID', 202601),
 
   roninRpcUrl: required('RONIN_RPC_URL'),
   roninWsUrl: optional('RONIN_WS_URL', ''),
   roninWsApiKey: optional('RONIN_WS_API_KEY', ''),
 
-  operatorPrivateKey: required('OPERATOR_PRIVATE_KEY') as `0x${string}`,
+  operatorPrivateKey: validatePrivateKey('OPERATOR_PRIVATE_KEY', required('OPERATOR_PRIVATE_KEY')),
 
-  vaultAddress: required('VAULT_ADDRESS') as `0x${string}`,
-  usdcAddress: required('USDC_ADDRESS') as `0x${string}`,
-  vrfAddress: required('VRF_ADDRESS') as `0x${string}`,
+  vaultAddress: validateAddress(required('VAULT_ADDRESS'), 'VAULT_ADDRESS'),
+  usdcAddress: validateAddress(required('USDC_ADDRESS'), 'USDC_ADDRESS'),
+  vrfAddress: validateAddress(required('VRF_ADDRESS'), 'VRF_ADDRESS'),
 
   /** Comma-separated list of domains allowed for SIWE authentication (supports *.suffix patterns) */
   siweDomains: OriginValidator.fromEnv(optional(
@@ -59,7 +118,7 @@ export const config = Object.freeze({
   )),
 
   /** Graceful shutdown drain time in seconds */
-  drainingSeconds: Number(optional('DRAINING_SECONDS', '30')),
+  drainingSeconds: optionalInt('DRAINING_SECONDS', 30),
 
   /**
    * Redis URL — optional. When set, enables Redis-backed matchmaking, checkpoint
@@ -73,20 +132,29 @@ export const config = Object.freeze({
   /** Enable transparent bot opponent for testnet */
   botEnabled: optional('BOT_ENABLED', 'false') === 'true',
   /** Bot wallet private key (testnet only) */
-  botPrivateKey: optional('BOT_PRIVATE_KEY', '') as `0x${string}` | '',
+  botPrivateKey: (() => {
+    const raw = optional('BOT_PRIVATE_KEY', '');
+    return raw === '' ? ('' as const) : validatePrivateKey('BOT_PRIVATE_KEY', raw);
+  })(),
   /** Bot wallet address (derived from private key at startup if not set) */
-  botAddress: optional('BOT_ADDRESS', '') as `0x${string}` | '',
+  botAddress: (() => {
+    const raw = optional('BOT_ADDRESS', '');
+    return raw === '' ? ('' as const) : validateAddress(raw, 'BOT_ADDRESS');
+  })(),
   /** Delay in ms before bot joins the queue after a real player */
-  botMatchDelayMs: Number(optional('BOT_MATCH_DELAY_MS', '5000')),
+  botMatchDelayMs: optionalInt('BOT_MATCH_DELAY_MS', 5000),
 
   /** Testnet VRF coordinator address — worker calls fulfillPending() after createDuel */
-  testnetVrfAddress: optional('TESTNET_VRF_ADDRESS', '') as `0x${string}` | '',
+  testnetVrfAddress: (() => {
+    const raw = optional('TESTNET_VRF_ADDRESS', '');
+    return raw === '' ? ('' as const) : validateAddress(raw, 'TESTNET_VRF_ADDRESS');
+  })(),
 
   // --- VRF timeout monitor ---
   /** VRF timeout in milliseconds — duels older than this are considered stale (default: 5 min) */
-  vrfTimeoutMs: Number(optional('VRF_TIMEOUT_MS', '300000')),
+  vrfTimeoutMs: optionalInt('VRF_TIMEOUT_MS', 300000),
   /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
-  vrfCheckIntervalMs: Number(optional('VRF_CHECK_INTERVAL_MS', '60000')),
+  vrfCheckIntervalMs: optionalInt('VRF_CHECK_INTERVAL_MS', 60000),
 });
 
 export type Config = typeof config;
