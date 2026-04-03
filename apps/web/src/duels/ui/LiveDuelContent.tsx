@@ -15,12 +15,13 @@
  *   6. Navigate to lobby or play again
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { usePublicClient } from 'wagmi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { cryptoRandomByte } from '@/shared/lib/random';
-import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import { validateGameId, validateTierId, validateDuelId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
@@ -40,7 +41,8 @@ import type { GameResult } from '@/games/types';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import { useWsContext } from '@/ws/WebSocketProvider';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
-import { formatUnits } from 'viem';
+import { CHAIN_ID } from '@/contracts/addresses';
+import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
@@ -55,7 +57,7 @@ export function LiveDuelContent() {
 
   const gameId = validateGameId(params.get('game'));
   const tierId = validateTierId(params.get('tier'));
-  const duelId = params.get('duelId');
+  const duelId = validateDuelId(params.get('duelId'));
 
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
@@ -73,9 +75,6 @@ export function LiveDuelContent() {
 
   useWakeLock(phase !== 'result');
 
-  // Track whether we've already resolved (prevent double processing)
-  const resolvedRef = useRef(false);
-
   useMountEffect(() => {
     if (gameId === null || tierId === null) {
       router.replace('/lobby');
@@ -83,65 +82,32 @@ export function LiveDuelContent() {
     }
   });
 
-  // Listen for duel:resolved from WebSocket
-  useEffect(() => {
-    if (resolvedRef.current) return;
-    if (ws.matchPhase !== 'resolved' || !ws.duelResult) return;
+  // @security On-chain verification: reads DuelResolved event to get seed, winner, and txHash.
+  // Both WS and polling paths converge here — WS data alone is never trusted for results.
+  const publicClient = usePublicClient({ chainId: CHAIN_ID });
 
-    // Only process if this is our duel
-    if (duelId && ws.duelResult.duelId !== duelId) return;
-
-    resolvedRef.current = true;
-
-    const seed = BigInt(ws.duelResult.seed);
-    const winner = ws.duelResult.winner;
-    const isWin = winner.toLowerCase() === playerAddress.toLowerCase();
-
-    // Compute game result from seed
-    const choices = playerChoice
-      ? {
-          [playerAddress]: playerChoice,
-          [opponentAddress]: playerChoice === 'CARA' ? 'CRUZ' as CoinSide : 'CARA' as CoinSide,
-        }
-      : undefined;
-
-    const resolved = gamePlugin && gamePlugin.resolutionMode === 'vrf'
-      ? gamePlugin.interpretResult(seed, [playerAddress, opponentAddress], choices)
-      : null;
-
-    // Calculate prize from tier
-    const pot = tierConfig ? tierConfig.entryAmount * 2n : 0n;
-    const fee = tierConfig ? (pot * BigInt(tierConfig.feeBps)) / 10000n : 0n;
-    const prize = pot - fee;
-
-    // Map GameResult fields to display strings
-    const isPlayerWinner = resolved
-      ? resolved.winnerId.toLowerCase() === playerAddress.toLowerCase()
-      : isWin;
-
-    const duelResult: DuelResult = {
-      outcome: isWin ? 'win' : 'lose',
-      playerResult: resolved
-        ? (isPlayerWinner ? resolved.winnerDisplay : resolved.loserDisplay)
-        : '?',
-      opponentResult: resolved
-        ? (isPlayerWinner ? resolved.loserDisplay : resolved.winnerDisplay)
-        : '?',
-      prizeAmount: isWin ? formatUnits(prize, 6) : formatUnits(tierConfig?.entryAmount ?? 0n, 6),
-      entryAmount: tier?.amount ?? '0.00',
-      feeAmount: formatUnits(fee, 6),
-      txHash: '',
-    };
-
-    setResult(duelResult);
-
-    if (resolved !== null) {
-      setGameResult(resolved);
-      setPhase('animating');
-    } else {
-      setPhase('result');
-    }
-  }, [ws.matchPhase, ws.duelResult, duelId, playerAddress, opponentAddress, gamePlugin, playerChoice, tier, tierConfig]);
+  useDuelOnChainResolver({
+    duelId,
+    phase,
+    wsMatchPhase: ws.matchPhase,
+    wsDuelResult: ws.duelResult,
+    publicClient,
+    playerAddress,
+    opponentAddress,
+    playerChoice,
+    gamePlugin,
+    tierConfig,
+    tierAmount: tier?.amount ?? '0.00',
+    onResolved: ({ result: duelResult, gameResult: resolved }) => {
+      setResult(duelResult);
+      if (resolved !== null) {
+        setGameResult(resolved);
+        setPhase('animating');
+      } else {
+        setPhase('result');
+      }
+    },
+  });
 
   // For non-chooser CoinFlip, skip straight to resolving
   useMountEffect(() => {
@@ -308,16 +274,22 @@ export function LiveDuelContent() {
               />
             </motion.div>
           )}
+          {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
+            <motion.div
+              key="animating"
+              variants={phaseVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.3 }}
+              className="flex w-full flex-col items-center"
+            >
+              <ErrorBoundary title="Error en la animacion">
+                <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
+              </ErrorBoundary>
+            </motion.div>
+          )}
         </AnimatePresence>
-
-        {/* Game animation */}
-        {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
-          <ErrorBoundary title="Error en la animacion">
-            <div className="flex w-full flex-col items-center">
-              <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
-            </div>
-          </ErrorBoundary>
-        )}
       </div>
     </div>
   );

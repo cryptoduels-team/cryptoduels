@@ -19,6 +19,19 @@ export function validateGameId(raw: string | null): number | null {
 }
 
 /**
+ * Validate a raw URL `duelId` param (must be a positive integer string).
+ *
+ * @returns The raw string if valid (positive integer), otherwise null.
+ */
+export function validateDuelId(raw: string | null): string | null {
+  if (raw === null) return null;
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) return null;
+  return raw;
+}
+
+/**
  * Validate a raw URL `tier` param against the known tier range.
  *
  * @returns The parsed integer tierId if within [MIN_TIER_ID, MAX_TIER_ID], otherwise null.

@@ -15,6 +15,10 @@ try {
   process.exit(0);
 }
 
+if (!data || typeof data !== 'object') {
+  process.exit(0);
+}
+
 const filePath = data.tool_input?.file_path || '';
 
 // Only care about package.json files

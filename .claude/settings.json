@@ -75,7 +75,6 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git push *)",
             "command": "bash .claude/hooks/bash-pretool-guard.sh",
             "timeout": 5
           }
@@ -130,7 +129,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/file-guard.sh"
+            "command": "bash .claude/hooks/file-guard.sh",
+            "timeout": 5
           }
         ]
       }
@@ -175,7 +175,8 @@
           {
             "type": "command",
             "if": "Bash(git *)",
-            "command": "bash .claude/hooks/output-secrets-scanner.sh"
+            "command": "bash .claude/hooks/output-secrets-scanner.sh",
+            "timeout": 5
           }
         ]
       },

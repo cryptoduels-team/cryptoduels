@@ -7,6 +7,22 @@
 export const vaultAbi = [
   // --- Read functions ---
   {
+    inputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    name: 'duels',
+    outputs: [
+      { internalType: 'address', name: 'player1', type: 'address' },
+      { internalType: 'address', name: 'player2', type: 'address' },
+      { internalType: 'uint256', name: 'amount', type: 'uint256' },
+      { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+      { internalType: 'uint8', name: 'tier', type: 'uint8' },
+      { internalType: 'uint8', name: 'status', type: 'uint8' },
+      { internalType: 'uint256', name: 'createdBlock', type: 'uint256' },
+      { internalType: 'bytes32', name: 'vrfRequestHash', type: 'bytes32' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [{ internalType: 'address', name: '', type: 'address' }],
     name: 'balances',
     outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],

@@ -2,11 +2,16 @@
 # Validate conventional commit message format.
 # Event: PreToolUse(Bash) | if: Bash(git commit *)
 
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
+
 INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)
 
 # Extract the commit message from -m "message" or -m 'message'
 MSG=$(echo "$COMMAND" | sed -n 's/.*-m "\([^"]*\)".*/\1/p')
+if [ -z "$MSG" ]; then
+  MSG=$(echo "$COMMAND" | sed -n "s/.*-m '\\([^']*\\)'.*/\\1/p")
+fi
 
 # If no -m flag (might be HEREDOC or amend), allow
 if [ -z "$MSG" ]; then exit 0; fi
@@ -17,8 +22,6 @@ if echo "$MSG" | grep -qE '^(feat|fix|chore|docs|refactor|test|style|perf|ci|bui
   exit 0
 fi
 
-echo "BLOCKED: Commit message does not follow conventional commits format."
-echo "Expected: type(scope): description"
-echo "Types: feat, fix, chore, docs, refactor, test, style, perf, ci, build"
-echo "Got: $MSG"
-exit 2
+MSG_ESCAPED=$(printf '%s' "$MSG" | sed 's/\\/\\\\/g; s/"/\\"/g')
+echo "{\"decision\":\"block\",\"reason\":\"Commit message does not follow conventional commits format. Expected: type(scope): description. Types: feat, fix, chore, docs, refactor, test, style, perf, ci, build. Got: ${MSG_ESCAPED}\"}"
+exit 0

@@ -3,6 +3,8 @@
  * Missing required vars cause immediate process.exit(1).
  */
 
+import { OriginValidator } from './auth/origin-validator.js';
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) {
@@ -43,18 +45,18 @@ export const config = Object.freeze({
   usdcAddress: required('USDC_ADDRESS') as `0x${string}`,
   vrfAddress: required('VRF_ADDRESS') as `0x${string}`,
 
-  /** Comma-separated list of domains allowed for SIWE authentication */
-  siweDomains: Object.freeze(optional(
+  /** Comma-separated list of domains allowed for SIWE authentication (supports *.suffix patterns) */
+  siweDomains: OriginValidator.fromEnv(optional(
     'SIWE_DOMAINS',
-    optional('SIWE_DOMAIN', 'cryptoduels.gg'),
-  ).split(',').map((d) => d.trim()).filter(Boolean)),
+    optional('SIWE_DOMAIN', 'cryptoduels.gg,*.vercel.app'),
+  )),
   nodeEnv: optional('NODE_ENV', 'development'),
 
-  /** Allowed origins for WebSocket upgrade */
-  allowedOrigins: Object.freeze(optional(
+  /** Allowed origins for WebSocket upgrade (supports *.suffix patterns for Vercel previews) */
+  allowedOrigins: OriginValidator.fromEnv(optional(
     'ALLOWED_ORIGINS',
-    'https://cryptoduels.gg,https://www.cryptoduels.gg,http://localhost:3000',
-  ).split(',').map((o) => o.trim()).filter(Boolean)),
+    'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
+  )),
 
   /** Graceful shutdown drain time in seconds */
   drainingSeconds: Number(optional('DRAINING_SECONDS', '30')),
