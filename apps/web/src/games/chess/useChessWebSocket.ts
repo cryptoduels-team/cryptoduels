@@ -74,7 +74,7 @@ export function useChessWebSocket({
           const reason = msg.payload.reason;
           const loserAddr = winner
             ? (winner === playerAddress ? opponentAddress : playerAddress)
-            : opponentAddress;
+            : '';
           const result = mapChessResult(winner, loserAddr, reason);
           onGameOver(result, reason);
           break;

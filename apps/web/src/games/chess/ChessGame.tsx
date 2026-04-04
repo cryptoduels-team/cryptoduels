@@ -92,7 +92,7 @@ export function ChessGame({
     const winnerAddr = winner ? addressForColor(winner) : null;
     const loserAddr = winner
       ? addressForColor(winner === 'white' ? 'black' : 'white')
-      : opponentAddress;
+      : '';
 
     const timing = analyzeTimingAnomaly(moveLogRef.current);
     if (timing.suspicious) {
