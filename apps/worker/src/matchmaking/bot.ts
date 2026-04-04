@@ -161,7 +161,19 @@ async function botJoinQueue(
     if (inDuel) {
       logger.warn('bot:skip_in_duel_onchain', { tierId, gameType, botAddress });
       // Attempt self-healing via bot-recovery module
-      await attemptBotRecovery(botAddress, deps);
+      const recovered = await attemptBotRecovery(botAddress, deps);
+      if (recovered) {
+        // Re-trigger bot matchmaking after a short delay to let on-chain state settle
+        const RECOVERY_RETRY_DELAY_MS = 1_500;
+        logger.info('bot:recovery:scheduling_retry', {
+          tierId,
+          gameType,
+          delayMs: RECOVERY_RETRY_DELAY_MS,
+        });
+        setTimeout(() => {
+          scheduleBotMatch(tierId, gameType, deps);
+        }, RECOVERY_RETRY_DELAY_MS).unref();
+      }
       return;
     }
   } catch (err) {

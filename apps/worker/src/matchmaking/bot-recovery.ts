@@ -114,31 +114,33 @@ export interface RecoveryDeps {
  * Recover the bot from a stuck on-chain duel.
  * Scan -> find ACTIVE duel -> check CANCEL_DELAY -> cancelDuel -> clear state.
  * Rate-limited (1/min), disables bot after MAX_RECOVERY_FAILURES.
+ *
+ * @returns true if recovery succeeded and the bot is ready to match again
  */
 export async function attemptBotRecovery(
   botAddress: `0x${string}`,
   deps: RecoveryDeps,
-): Promise<void> {
+): Promise<boolean> {
   const now = Date.now();
   if (now - lastRecoveryAttemptMs < RECOVERY_COOLDOWN_MS) {
     logger.debug('bot:recovery:rate_limited', {
       botAddress,
       cooldownRemainingMs: RECOVERY_COOLDOWN_MS - (now - lastRecoveryAttemptMs),
     });
-    return;
+    return false;
   }
   lastRecoveryAttemptMs = now;
 
   if (botDisabledByRecovery) {
     logger.warn('bot:recovery:disabled', { botAddress });
-    return;
+    return false;
   }
 
   logger.info('bot:recovery:start', { botAddress, attempt: recoveryFailures + 1 });
 
   try {
     const scanResult = await scanForStuckDuel(botAddress, deps);
-    if (!scanResult) return; // already logged inside
+    if (!scanResult) return false; // already logged inside
 
     const { duelId: stuckDuelId, createdBlock } = scanResult;
 
@@ -156,7 +158,7 @@ export async function attemptBotRecovery(
         blocksRemaining: blocksRemaining.toString(),
         note: `Wait ~${blocksRemaining.toString()} blocks (~${(Number(blocksRemaining) * 3).toString()}s)`,
       });
-      return; // Don't increment failure — expected, retry next cycle
+      return false; // Don't increment failure — expected, retry next cycle
     }
 
     // Get bot wallet client — required for signing cancelDuel
@@ -168,7 +170,7 @@ export async function attemptBotRecovery(
         note: 'CRITICAL: BOT_PRIVATE_KEY not set. Run cancel-bot-duel.ts manually.',
       });
       incrementFailure(botAddress);
-      return;
+      return false;
     }
 
     // Verify bot has enough RON for gas (at least 0.001 RON)
@@ -181,16 +183,17 @@ export async function attemptBotRecovery(
         note: 'Bot wallet needs RON for gas to cancel duel',
       });
       incrementFailure(botAddress);
-      return;
+      return false;
     }
 
-    await executeCancelDuel(stuckDuelId, botAddress, botWallet, deps);
+    return await executeCancelDuel(stuckDuelId, botAddress, botWallet, deps);
   } catch (err) {
     logger.error('bot:recovery:failed', {
       botAddress,
       error: err instanceof Error ? err.message : String(err),
     });
     incrementFailure(botAddress);
+    return false;
   }
 }
 
@@ -262,13 +265,13 @@ async function scanForStuckDuel(
 
 // @security Cancels stuck duel on-chain via bot wallet. Returns escrowed funds to players.
 // Simulation before write prevents revert. Only called when duel is past CANCEL_DELAY.
-/** Execute the on-chain cancelDuel transaction and handle results. */
+/** Execute the on-chain cancelDuel transaction and handle results. Returns true on success. */
 async function executeCancelDuel(
   duelId: bigint,
   botAddress: `0x${string}`,
   botWallet: { client: WalletClient; account: PrivateKeyAccount },
   deps: RecoveryDeps,
-): Promise<void> {
+): Promise<boolean> {
   logger.info('bot:recovery:cancelling', {
     action: 'bot_cancel_duel',
     botAddress,
@@ -314,16 +317,19 @@ async function executeCancelDuel(
         duelId: duelId.toString(),
         note: 'Bot cancelled stuck duel — ready to match again',
       });
-    } else {
-      logger.error('bot:recovery:tx_reverted', {
-        botAddress,
-        duelId: duelId.toString(),
-        txHash,
-      });
-      incrementFailure(botAddress);
+      return true;
     }
+
+    logger.error('bot:recovery:tx_reverted', {
+      botAddress,
+      duelId: duelId.toString(),
+      txHash,
+    });
+    incrementFailure(botAddress);
+    return false;
   } catch (txErr) {
     handleCancelError(txErr, duelId, botAddress, deps);
+    return false;
   }
 }
 
