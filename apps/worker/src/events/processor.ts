@@ -16,6 +16,8 @@ import type { SessionManager } from '../ws/sessions.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import { wideLogger } from '../infra/wide-logger.js';
+import type { DeliveryManager } from '../ws/delivery-manager.js';
+import type { DuelCreatedArgs, DuelResolvedArgs, DuelCancelledArgs, DepositedArgs, WithdrawnArgs } from './types.js';
 import crypto from 'node:crypto';
 
 /** Valid GameType numeric values, derived from the shared enum. */
@@ -42,6 +44,7 @@ export class EventProcessor {
     private readonly bus?: TypedEventBus,
     private readonly publicClient?: PublicClient,
     private readonly vaultAddress?: `0x${string}`,
+    private readonly deliveryManager?: DeliveryManager,
   ) {}
 
   /** Process a batch of on-chain event logs */
@@ -178,22 +181,20 @@ export class EventProcessor {
       }
     }
 
-    // Notify players with duel ID (now known from chain event)
-    const correlationId = crypto.randomUUID();
-
-    this.sessions.notifyPlayer(player1, {
-      type: 'match:found',
-      correlationId,
+    // Notify players with duel ID (now known from chain event).
+    // match:found is critical — route through DeliveryManager for ACK-based retry.
+    const matchFoundP1 = {
+      type: 'match:found' as const,
+      correlationId: crypto.randomUUID(),
       payload: {
         duelId,
         opponent: player2,
         gameType,
         entryAmount: args.entryAmount.toString(),
       },
-    });
-
-    this.sessions.notifyPlayer(player2, {
-      type: 'match:found',
+    };
+    const matchFoundP2 = {
+      type: 'match:found' as const,
       correlationId: crypto.randomUUID(),
       payload: {
         duelId,
@@ -201,9 +202,17 @@ export class EventProcessor {
         gameType,
         entryAmount: args.entryAmount.toString(),
       },
-    });
+    };
 
-    // Notify both that VRF is being requested
+    if (this.deliveryManager) {
+      this.deliveryManager.trackCritical(player1, matchFoundP1);
+      this.deliveryManager.trackCritical(player2, matchFoundP2);
+    } else {
+      this.sessions.notifyPlayer(player1, matchFoundP1);
+      this.sessions.notifyPlayer(player2, matchFoundP2);
+    }
+
+    // Notify both that VRF is being requested — fire-and-forget (progress ping, non-critical)
     this.sessions.notifyPlayers([player1, player2], {
       type: 'duel:resolving',
       payload: { duelId },
@@ -250,18 +259,34 @@ export class EventProcessor {
         txHash: log.transactionHash ?? '',
       });
 
-      // Notify both players — critical message with correlationId
-      const correlationId = crypto.randomUUID();
-      this.sessions.notifyPlayers([duel.player1, duel.player2], {
-        type: 'duel:resolved',
-        correlationId,
-        payload: {
-          duelId,
-          seed: args.seed.toString(),
-          winner,
-          gameType,
-        },
-      });
+      // @security Notify both players — critical message with per-player correlationId.
+      // Route through DeliveryManager for ACK-based retry to survive micro-disconnects.
+      const resolvedPayload = {
+        duelId,
+        seed: args.seed.toString(),
+        winner,
+        gameType,
+      };
+
+      if (this.deliveryManager) {
+        this.deliveryManager.trackCritical(duel.player1, {
+          type: 'duel:resolved' as const,
+          correlationId: crypto.randomUUID(),
+          payload: resolvedPayload,
+        });
+        this.deliveryManager.trackCritical(duel.player2, {
+          type: 'duel:resolved' as const,
+          correlationId: crypto.randomUUID(),
+          payload: resolvedPayload,
+        });
+      } else {
+        const correlationId = crypto.randomUUID();
+        this.sessions.notifyPlayers([duel.player1, duel.player2], {
+          type: 'duel:resolved',
+          correlationId,
+          payload: resolvedPayload,
+        });
+      }
     }
   }
 
@@ -292,15 +317,32 @@ export class EventProcessor {
         txHash: log.transactionHash ?? '',
       });
 
-      const correlationId = crypto.randomUUID();
-      this.sessions.notifyPlayers([duel.player1, duel.player2], {
-        type: 'duel:cancelled',
-        correlationId,
-        payload: {
-          duelId,
-          reason: 'Duel cancelled on-chain',
-        },
-      });
+      // @security duel:cancelled is critical — route through DeliveryManager
+      // for ACK-based retry with per-player correlationId.
+      const cancelledPayload = {
+        duelId,
+        reason: 'Duel cancelled on-chain',
+      };
+
+      if (this.deliveryManager) {
+        this.deliveryManager.trackCritical(duel.player1, {
+          type: 'duel:cancelled' as const,
+          correlationId: crypto.randomUUID(),
+          payload: cancelledPayload,
+        });
+        this.deliveryManager.trackCritical(duel.player2, {
+          type: 'duel:cancelled' as const,
+          correlationId: crypto.randomUUID(),
+          payload: cancelledPayload,
+        });
+      } else {
+        const correlationId = crypto.randomUUID();
+        this.sessions.notifyPlayers([duel.player1, duel.player2], {
+          type: 'duel:cancelled',
+          correlationId,
+          payload: cancelledPayload,
+        });
+      }
     }
   }
 
@@ -357,38 +399,4 @@ export class EventProcessor {
       txHash: log.transactionHash ?? '',
     });
   }
-}
-
-// --- Event argument types ---
-
-interface DuelCreatedArgs {
-  readonly duelId: bigint;
-  readonly player1: `0x${string}`;
-  readonly player2: `0x${string}`;
-  readonly gameType: number;
-  readonly tierId: number;
-  readonly entryAmount: bigint;
-}
-
-interface DuelResolvedArgs {
-  readonly duelId: bigint;
-  readonly winner: `0x${string}`;
-  readonly seed: bigint;
-  readonly gameType: number;
-  readonly prize: bigint;
-  readonly fee: bigint;
-}
-
-interface DuelCancelledArgs {
-  readonly duelId: bigint;
-}
-
-interface DepositedArgs {
-  readonly player: `0x${string}`;
-  readonly amount: bigint;
-}
-
-interface WithdrawnArgs {
-  readonly player: `0x${string}`;
-  readonly amount: bigint;
 }

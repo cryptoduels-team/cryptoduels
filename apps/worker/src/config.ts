@@ -151,6 +151,13 @@ export const config = Object.freeze({
   })(),
 
   // --- VRF timeout monitor ---
+  /**
+   * Block number where the Vault proxy was deployed. Used as the starting
+   * checkpoint on first run so the event listener replays from deploy, not
+   * from current head. Set to 0 to start from current block (backwards compat).
+   */
+  vaultDeployBlock: optionalInt('VAULT_DEPLOY_BLOCK', 0),
+
   /** VRF timeout in milliseconds — duels older than this are considered stale (default: 5 min) */
   vrfTimeoutMs: optionalInt('VRF_TIMEOUT_MS', 300000),
   /** Interval between VRF timeout checks in milliseconds (default: 1 min) */

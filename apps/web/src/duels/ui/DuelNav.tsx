@@ -3,9 +3,11 @@ import { cn } from '@/shared/lib/cn';
 
 interface DuelNavProps {
   balance: string;
+  /** Hide balance during duel resolution/animation to avoid spoiling the outcome. */
+  hideBalance?: boolean;
 }
 
-export function DuelNav({ balance }: DuelNavProps) {
+export function DuelNav({ balance, hideBalance = false }: DuelNavProps) {
   return (
     <nav
       className={cn(
@@ -39,17 +41,23 @@ export function DuelNav({ balance }: DuelNavProps) {
       {/* Spacer */}
       <div className="flex-1" aria-hidden="true" />
 
-      {/* Balance pill */}
+      {/* Balance pill — hidden during resolving/animating to avoid spoiling the outcome */}
       <div
         className={cn(
           'flex items-baseline gap-1.5 rounded-full px-4 py-2',
           'border border-[var(--nav-border)] bg-[var(--nav-glass)]',
         )}
-        aria-label={`Balance: ${balance} USDC`}
+        aria-label={hideBalance ? 'Balance oculto durante el duelo' : `Balance: ${balance} USDC`}
       >
-        <span className="font-body text-[12px] font-medium text-text-muted">Balance</span>
-        <span className="font-mono text-[13px] font-semibold text-usdc">{balance}</span>
-        <span className="font-mono text-[11px] font-medium text-usdc">USDC</span>
+        {hideBalance ? (
+          <span className="font-body text-[12px] font-medium text-text-muted">En juego...</span>
+        ) : (
+          <>
+            <span className="font-body text-[12px] font-medium text-text-muted">Balance</span>
+            <span className="font-mono text-[13px] font-semibold text-usdc">{balance}</span>
+            <span className="font-mono text-[11px] font-medium text-usdc">USDC</span>
+          </>
+        )}
       </div>
     </nav>
   );
