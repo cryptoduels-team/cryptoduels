@@ -80,27 +80,27 @@ export const Artifact_GameResolver = /** @type {const} **/ ({
     },
     "deployedBytecode": {
       "functionDebugData": {
-        "@_resolveCoinFlip_5037": {
+        "@_resolveCoinFlip_5382": {
           "entryPoint": 193,
-          "id": 5037,
+          "id": 5382,
           "parameterSlots": 1,
           "returnSlots": 1
         },
-        "@_resolveDice_5091": {
+        "@_resolveDice_5436": {
           "entryPoint": 225,
-          "id": 5091,
+          "id": 5436,
           "parameterSlots": 1,
           "returnSlots": 1
         },
-        "@_resolveHigherLower_5145": {
+        "@_resolveHigherLower_5490": {
           "entryPoint": 354,
-          "id": 5145,
+          "id": 5490,
           "parameterSlots": 1,
           "returnSlots": 1
         },
-        "@resolve_5019": {
+        "@resolve_5364": {
           "entryPoint": 86,
-          "id": 5019,
+          "id": 5364,
           "parameterSlots": 2,
           "returnSlots": 1
         },

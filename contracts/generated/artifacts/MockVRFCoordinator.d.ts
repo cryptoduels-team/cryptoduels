@@ -114,15 +114,15 @@ export declare const Artifact_MockVRFCoordinator: {
     },
     "deployedBytecode": {
       "functionDebugData": {
-        "@fulfillRandomSeed_5286": {
+        "@fulfillRandomSeed_5631": {
           "entryPoint": 249,
-          "id": 5286,
+          "id": 5631,
           "parameterSlots": 3,
           "returnSlots": 0
         },
-        "@requestRandomSeed_5256": {
+        "@requestRandomSeed_5601": {
           "entryPoint": 114,
-          "id": 5256,
+          "id": 5601,
           "parameterSlots": 4,
           "returnSlots": 1
         },
@@ -2121,7 +2121,7 @@ export declare const Artifact_MockVRFCoordinator: {
   "storageLayout": {
     "storage": [
       {
-        "astId": 5216,
+        "astId": 5561,
         "contract": "project/contracts/test/MockVRFCoordinator.sol:MockVRFCoordinator",
         "label": "_nonce",
         "offset": 0,

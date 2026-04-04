@@ -153,6 +153,11 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "InvalidReplayHash",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "uint8",
@@ -161,6 +166,17 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "InvalidTier",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint8",
+        "name": "winner",
+        "type": "uint8"
+      }
+    ],
+    "name": "InvalidWinner",
     "type": "error"
   },
   {
@@ -182,6 +198,17 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
   {
     "inputs": [],
     "name": "NotInitializing",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      }
+    ],
+    "name": "NotSkillGame",
     "type": "error"
   },
   {
@@ -573,6 +600,93 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "RoleRevoked",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "replayHash",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "gameType",
+        "type": "uint8"
+      }
+    ],
+    "name": "SkillDuelDraw",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "winner",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "replayHash",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8",
+        "name": "gameType",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "prize",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "fee",
+        "type": "uint256"
+      }
+    ],
+    "name": "SkillDuelResolved",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint8",
+        "name": "gameType",
+        "type": "uint8"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "isSkill",
+        "type": "bool"
+      }
+    ],
+    "name": "SkillGameTypeUpdated",
     "type": "event"
   },
   {
@@ -1064,6 +1178,25 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "name": "isSkillGameType",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "pause",
     "outputs": [],
@@ -1135,6 +1268,47 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
   {
     "inputs": [
       {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "winner",
+        "type": "uint8"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "replayHash",
+        "type": "bytes32"
+      }
+    ],
+    "name": "resolveSkillDuel",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "replayHash",
+        "type": "bytes32"
+      }
+    ],
+    "name": "resolveSkillDuelDraw",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "bytes32",
         "name": "role",
         "type": "bytes32"
@@ -1172,6 +1346,24 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "setGameResolver",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint8",
+        "name": "gameType",
+        "type": "uint8"
+      },
+      {
+        "internalType": "bool",
+        "name": "isSkill",
+        "type": "bool"
+      }
+    ],
+    "name": "setSkillGameType",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

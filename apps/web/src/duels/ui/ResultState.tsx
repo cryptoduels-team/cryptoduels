@@ -22,9 +22,10 @@ export function ResultState({
   onPlayAgain,
 }: ResultStateProps) {
   const isWin = result.outcome === 'win';
+  const isDraw = result.outcome === 'draw';
 
-  const playerCardVariant = isWin ? 'winner' : 'loser';
-  const opponentCardVariant = isWin ? 'loser' : 'winner';
+  const playerCardVariant = isDraw ? 'draw' : isWin ? 'winner' : 'loser';
+  const opponentCardVariant = isDraw ? 'draw' : isWin ? 'loser' : 'winner';
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
@@ -36,10 +37,10 @@ export function ResultState({
         aria-live="assertive"
         className={cn(
           'font-display text-[36px] font-bold',
-          isWin ? 'text-accent' : 'text-text-secondary',
+          isWin ? 'text-accent' : isDraw ? 'text-duel-result-draw' : 'text-text-secondary',
         )}
       >
-        {isWin ? '¡Ganaste!' : 'Perdiste'}
+        {isWin ? '¡Ganaste!' : isDraw ? 'Tablas' : 'Perdiste'}
       </motion.h1>
 
       {/* Cards row */}
@@ -69,7 +70,7 @@ export function ResultState({
         />
       </div>
 
-      {/* Prize / loss summary */}
+      {/* Prize / loss / draw summary */}
       <div className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
         {isWin ? (
           <>
@@ -86,6 +87,19 @@ export function ResultState({
             <p className="font-body text-[12px] text-text-dimmed">
               Comisión: {result.feeAmount} USDC
             </p>
+          </>
+        ) : isDraw ? (
+          <>
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ ...spring.smooth, delay: 0.15 }}
+              className="font-mono text-[26px] font-semibold text-duel-result-draw"
+              aria-label="Fondos devueltos"
+            >
+              +0.00 USDC
+            </motion.p>
+            <p className="font-body text-[14px] text-text-muted">Fondos devueltos a tu balance</p>
           </>
         ) : (
           <>
@@ -123,10 +137,10 @@ export function ResultState({
             'transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}
-          aria-label={isWin ? 'Jugar de nuevo' : 'Intentar de nuevo'}
+          aria-label={isWin || isDraw ? 'Jugar de nuevo' : 'Intentar de nuevo'}
         >
           <ArrowsClockwise size={16} weight="light" aria-hidden="true" />
-          {isWin ? 'Jugar de nuevo' : 'Intentar de nuevo'}
+          {isWin || isDraw ? 'Jugar de nuevo' : 'Intentar de nuevo'}
         </motion.button>
 
         {/* Secondary: view on-chain — only rendered when txHash is a valid hex */}

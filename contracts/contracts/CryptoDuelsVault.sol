@@ -103,8 +103,11 @@ contract CryptoDuelsVault is
     /// @notice Accumulated fees per receiver (pull pattern to prevent blacklist DoS).
     mapping(address => uint256) public accumulatedFees;
 
+    /// @notice Whether a game type is resolved by the operator (skill) vs VRF (chance).
+    mapping(uint8 => bool) public isSkillGameType;
+
     /// @dev Reserved storage for future upgrades.
-    uint256[39] private __gap;
+    uint256[38] private __gap;
 
     // ─── Events ─────────────────────────────────────────────────────────
 
@@ -132,6 +135,9 @@ contract CryptoDuelsVault is
     event TierUpdated(uint8 indexed tierId, uint256 amount, uint16 feeBps, bool active);
     event FeesAccumulated(address indexed receiver, uint256 amount);
     event FeesClaimed(address indexed receiver, uint256 amount);
+    event SkillDuelResolved(uint256 indexed duelId, address indexed winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee);
+    event SkillDuelDraw(uint256 indexed duelId, bytes32 replayHash, uint8 gameType);
+    event SkillGameTypeUpdated(uint8 indexed gameType, bool isSkill);
 
     // ─── Errors ─────────────────────────────────────────────────────────
 
@@ -146,6 +152,9 @@ contract CryptoDuelsVault is
     error NotDuelParticipant(uint256 duelId, address caller);
     error FeeBpsTooHigh(uint16 feeBps, uint16 maxFeeBps);
     error SelfDuel(address player);
+    error InvalidWinner(uint8 winner);
+    error NotSkillGame(uint256 duelId);
+    error InvalidReplayHash();
 
     // ─── Constructor (implementation only) ──────────────────────────────
 
@@ -311,15 +320,23 @@ contract CryptoDuelsVault is
 
         uint256 duelId = ++duelCounter;
 
-        // Request VRF
-        uint256 gasPriceToFulfill = block.basefee * 2 + 20 gwei;
-        bytes32 reqHash = _requestRandomness(
-            msg.value,
-            VRF_CALLBACK_GAS_LIMIT,
-            gasPriceToFulfill,
-            address(this), // consumer: vault receives the VRF callback
-            msg.sender     // refund unused RON to operator
-        );
+        bytes32 reqHash;
+
+        if (isSkillGameType[gameType]) {
+            // Skill game: no VRF needed, operator resolves via resolveSkillDuel
+            reqHash = bytes32(0);
+        } else {
+            // Chance game: request VRF for random resolution
+            uint256 gasPriceToFulfill = block.basefee * 2 + 20 gwei;
+            reqHash = _requestRandomness(
+                msg.value,
+                VRF_CALLBACK_GAS_LIMIT,
+                gasPriceToFulfill,
+                address(this), // consumer: vault receives the VRF callback
+                msg.sender     // refund unused RON to operator
+            );
+            vrfRequestToDuelId[reqHash] = duelId;
+        }
 
         // Store duel
         duels[duelId] = Duel({
@@ -332,7 +349,6 @@ contract CryptoDuelsVault is
             createdBlock: block.number,
             vrfRequestHash: reqHash
         });
-        vrfRequestToDuelId[reqHash] = duelId;
 
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
@@ -379,6 +395,78 @@ contract CryptoDuelsVault is
         emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
     }
 
+    // ─── Skill Game Resolution ──────────────────────────────────────────
+
+    /**
+     * @notice Resolve a skill-based duel with a winner determined off-chain.
+     * @dev Only callable by OPERATOR_ROLE. NOT paused — operator must resolve
+     *      in-flight duels during pause. Uses tier-based fee like VRF resolution.
+     * @param duelId The duel to resolve.
+     * @param winner 1 for player1, 2 for player2.
+     * @param replayHash Hash of the game replay for audit trail.
+     */
+    function resolveSkillDuel(
+        uint256 duelId,
+        uint8 winner,
+        bytes32 replayHash
+    ) external onlyRole(OPERATOR_ROLE) nonReentrant {
+        // Checks
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (winner != 1 && winner != 2) revert InvalidWinner(winner);
+        if (replayHash == bytes32(0)) revert InvalidReplayHash();
+
+        // Effects
+        duel.status = DuelStatus.RESOLVED;
+        address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
+
+        TierConfig memory tier = tiers[duel.tier];
+        uint256 pot = duel.amount * 2;
+        uint256 fee = (pot * tier.feeBps) / 10_000;
+        uint256 prize = pot - fee;
+
+        balances[winnerAddr] += prize;
+        totalEscrow -= pot;
+        inDuel[duel.player1] = false;
+        inDuel[duel.player2] = false;
+
+        // Interactions
+        if (fee > 0) {
+            _distributeFee(fee);
+        }
+
+        emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
+    }
+
+    /**
+     * @notice Resolve a skill-based duel as a draw. Returns full escrow, no fee.
+     * @dev Only callable by OPERATOR_ROLE. NOT paused — operator must resolve
+     *      in-flight duels during pause.
+     * @param duelId The duel to resolve as draw.
+     * @param replayHash Hash of the game replay for audit trail.
+     */
+    function resolveSkillDuelDraw(
+        uint256 duelId,
+        bytes32 replayHash
+    ) external onlyRole(OPERATOR_ROLE) nonReentrant {
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (replayHash == bytes32(0)) revert InvalidReplayHash();
+
+        duel.status = DuelStatus.RESOLVED;
+
+        // Return full escrow to both players — no fee on draw
+        balances[duel.player1] += duel.amount;
+        balances[duel.player2] += duel.amount;
+        totalEscrow -= duel.amount * 2;
+        inDuel[duel.player1] = false;
+        inDuel[duel.player2] = false;
+
+        emit SkillDuelDraw(duelId, replayHash, duel.gameType);
+    }
+
     // ─── Admin Functions ────────────────────────────────────────────────
 
     /**
@@ -422,6 +510,16 @@ contract CryptoDuelsVault is
         address old = feeReceiverOps;
         feeReceiverOps = _feeOps;
         emit FeeReceiverOpsUpdated(old, _feeOps);
+    }
+
+    /**
+     * @notice Mark a game type as skill-based (operator-resolved) or VRF-based.
+     * @param gameType Game type ID.
+     * @param isSkill True for skill games (Chess, Pong), false for VRF games.
+     */
+    function setSkillGameType(uint8 gameType, bool isSkill) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        isSkillGameType[gameType] = isSkill;
+        emit SkillGameTypeUpdated(gameType, isSkill);
     }
 
     /// @notice Pause deposit and createDuel. withdraw and cancelDuel remain active.

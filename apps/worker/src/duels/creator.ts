@@ -7,7 +7,7 @@
 
 import type { PublicClient, WalletClient } from 'viem';
 import { parseEther, parseAbi } from 'viem';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { NonceQueue } from '../operator/nonce-queue.js';
 import { logger } from '../logger.js';
@@ -28,6 +28,12 @@ const VRF_FEE_FALLBACK = parseEther('0.5'); // Conservative fallback if estimati
 const vrfCoordinatorAbi = parseAbi([
   'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
 ]);
+
+/** Check if a game type is a skill game (no VRF needed). */
+const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
+function isSkillGame(gameType: GameType): boolean {
+  return SKILL_TYPES_SET.has(gameType);
+}
 
 export class DuelCreator {
   // @security VRF fulfillment lock — serializes the entire createDuel + waitReceipt +
@@ -108,6 +114,12 @@ export class DuelCreator {
     gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
+    // Skill games skip VRF entirely — no lock, no fee, no fulfillPending.
+    // The contract sets vrfRequestHash = bytes32(0) for skill game types.
+    if (isSkillGame(gameType)) {
+      return this.createDuelInternal(player1, player2, gameType, tierId);
+    }
+
     // @security On testnet, serialize the entire create + receipt + fulfillPending
     // sequence to prevent VRF pending request interleaving between consecutive duels.
     if (this.cfg.testnetVrfAddress) {
@@ -133,8 +145,8 @@ export class DuelCreator {
     const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
     const startTime = Date.now();
 
-    // Estimate VRF fee before creating duel
-    const vrfFee = await this.estimateVrfFee();
+    // Skill games skip VRF — no fee needed (contract skips VRF request)
+    const vrfFee = isSkillGame(gameType) ? 0n : await this.estimateVrfFee();
 
     logger.info('duel:creating', {
       action: 'duel_creation',
@@ -192,7 +204,8 @@ export class DuelCreator {
     // We must call fulfillPending() in a separate tx to trigger the VRF callback.
     // IMPORTANT: wait for createDuel confirmation first — fulfillPending needs the
     // pending request to exist on-chain, which only happens after the block is mined.
-    if (this.cfg.testnetVrfAddress) {
+    // Skill games skip VRF entirely — no fulfillPending needed.
+    if (this.cfg.testnetVrfAddress && !isSkillGame(gameType)) {
       await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
       await this.fulfillPendingVrf(txHash);
     }
@@ -252,6 +265,65 @@ export class DuelCreator {
         createDuelTxHash,
       });
     }
+  }
+
+  /**
+   * Resolve a skill game duel on-chain with a winner.
+   *
+   * @param duelId - On-chain duel ID
+   * @param winner - 1 for player1 (white), 2 for player2 (black)
+   * @param replayHash - keccak256 hash of the replay log for verification
+   * @returns Transaction hash
+   */
+  async resolveSkillDuel(duelId: bigint, winner: 1 | 2, replayHash: `0x${string}`): Promise<`0x${string}`> {
+    const key = `resolveSkillDuel:${duelId.toString()}`;
+    const startTime = Date.now();
+
+    const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
+      const { request } = await this.publicClient.simulateContract({
+        address: this.cfg.vaultAddress,
+        abi: vaultAbi,
+        functionName: 'resolveSkillDuel',
+        args: [duelId, winner, replayHash],
+        account: this.walletClient.account!,
+        nonce,
+      });
+      const hash = await this.walletClient.writeContract(request);
+      logger.info('skill:resolve_tx_sent', { action: 'skill_resolution', txHash: hash, duelId: duelId.toString(), winner, nonce });
+      return hash;
+    });
+
+    wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuel', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
+    return txHash;
+  }
+
+  /**
+   * Resolve a skill game duel as a draw on-chain.
+   *
+   * @param duelId - On-chain duel ID
+   * @param replayHash - keccak256 hash of the replay log for verification
+   * @returns Transaction hash
+   */
+  async resolveSkillDuelDraw(duelId: bigint, replayHash: `0x${string}`): Promise<`0x${string}`> {
+    const key = `resolveSkillDuelDraw:${duelId.toString()}`;
+    const startTime = Date.now();
+
+    const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
+      const { request } = await this.publicClient.simulateContract({
+        address: this.cfg.vaultAddress,
+        abi: vaultAbi,
+        functionName: 'resolveSkillDuelDraw',
+        args: [duelId, replayHash],
+        account: this.walletClient.account!,
+        nonce,
+      });
+      const hash = await this.walletClient.writeContract(request);
+      logger.info('skill:draw_tx_sent', { action: 'skill_draw', txHash: hash, duelId: duelId.toString(), nonce });
+      return hash;
+    });
+
+    wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuelDraw', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
+    return txHash;
   }
 
   /**

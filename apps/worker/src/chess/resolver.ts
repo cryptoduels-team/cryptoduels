@@ -1,0 +1,115 @@
+/**
+ * Chess game resolver — bridges domain events to on-chain settlement.
+ *
+ * Listens for ChessGameEnded events on the domain event bus and calls
+ * the appropriate DuelCreator method to resolve the duel on-chain.
+ *
+ * Winner mapping: the resolver needs to translate the winner's Ethereum
+ * address into a player index (1 or 2) as expected by the smart contract.
+ * It reads the duel's player1/player2 from the DuelStateManager.
+ */
+
+import { keccak256, toBytes } from 'viem';
+import type { DuelCreator } from '../duels/creator.js';
+import type { DuelStateManager } from '../duels/state.js';
+import type { TypedEventBus } from '../infra/event-bus.js';
+import type { ChessGameResult } from './types.js';
+import { logger } from '../logger.js';
+
+export class ChessResolver {
+  private unsubscribe: (() => void) | null = null;
+
+  constructor(
+    private readonly duelCreator: DuelCreator,
+    private readonly duelState: DuelStateManager,
+  ) {}
+
+  /** Subscribe to ChessGameEnded events on the bus. */
+  start(bus: TypedEventBus): void {
+    this.unsubscribe = bus.on('ChessGameEnded', (payload) => {
+      void this.resolve({
+        duelId: payload.duelId,
+        winner: payload.winner,
+        reason: payload.reason,
+        replayLog: payload.replayLog,
+      });
+    });
+
+    logger.info('chess:resolver_started', { action: 'chess_resolver_start' });
+  }
+
+  /** Unsubscribe from the event bus. */
+  stop(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+  }
+
+  /** Resolve a chess game result on-chain. */
+  async resolve(result: ChessGameResult): Promise<void> {
+    const duelIdStr = result.duelId.toString();
+    const replayHash = this.computeReplayHash(result.replayLog);
+
+    try {
+      if (result.winner === null) {
+        // Draw — return escrow to both players, no fee
+        logger.info('chess:resolving_draw', {
+          action: 'chess_resolve_draw',
+          duelId: duelIdStr,
+          reason: result.reason,
+        });
+
+        await this.duelCreator.resolveSkillDuelDraw(result.duelId, replayHash);
+      } else {
+        // Decisive game — determine winner index (1 or 2) from duel state
+        const winnerIndex = this.getWinnerIndex(result.duelId, result.winner);
+
+        logger.info('chess:resolving_winner', {
+          action: 'chess_resolve_winner',
+          duelId: duelIdStr,
+          winner: result.winner,
+          winnerIndex,
+          reason: result.reason,
+        });
+
+        await this.duelCreator.resolveSkillDuel(result.duelId, winnerIndex, replayHash);
+      }
+    } catch (err) {
+      // Log error but don't crash — the VRF timeout monitor can clean up stuck duels.
+      logger.error('chess:resolve_failed', {
+        action: 'chess_resolve_error',
+        duelId: duelIdStr,
+        winner: result.winner,
+        reason: result.reason,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  /**
+   * Map winner address to player index (1 or 2).
+   *
+   * The smart contract expects the winner as an index: 1 = player1, 2 = player2.
+   * We read the duel's player addresses from the DuelStateManager.
+   *
+   * @throws If the duel is not found or the winner address doesn't match either player.
+   */
+  private getWinnerIndex(duelId: bigint, winner: `0x${string}`): 1 | 2 {
+    const duel = this.duelState.getDuel(duelId.toString());
+    if (!duel) {
+      throw new Error(`chess:resolver:duel_not_found:${duelId}`);
+    }
+
+    if (duel.player1 === winner) return 1;
+    if (duel.player2 === winner) return 2;
+
+    throw new Error(
+      `chess:resolver:winner_not_in_duel:${winner} not in [${duel.player1}, ${duel.player2}]`,
+    );
+  }
+
+  /** Compute keccak256 hash of the replay log for on-chain verification. */
+  private computeReplayHash(replayLog: ChessGameResult['replayLog']): `0x${string}` {
+    const serialized = JSON.stringify(replayLog);
+    return keccak256(toBytes(serialized));
+  }
+}

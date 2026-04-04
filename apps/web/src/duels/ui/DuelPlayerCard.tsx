@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 import { spring } from '@/shared/lib/motion';
 
-type CardVariant = 'resolving' | 'winner' | 'loser';
+type CardVariant = 'resolving' | 'winner' | 'loser' | 'draw';
 
 interface DuelPlayerCardProps {
   variant: CardVariant;
@@ -38,7 +38,7 @@ function AddressDisplay({
   );
 }
 
-function ResultBadge({ variant }: { variant: 'winner' | 'loser' }) {
+function ResultBadge({ variant }: { variant: 'winner' | 'loser' | 'draw' }) {
   if (variant === 'winner') {
     return (
       <span
@@ -50,6 +50,20 @@ function ResultBadge({ variant }: { variant: 'winner' | 'loser' }) {
         aria-label="Ganador"
       >
         Ganador
+      </span>
+    );
+  }
+  if (variant === 'draw') {
+    return (
+      <span
+        className={cn(
+          'rounded-full px-3 py-1',
+          'font-display text-[11px] font-semibold uppercase tracking-wider text-duel-result-draw',
+          'border border-[var(--duel-badge-draw-border)] bg-[var(--duel-badge-draw-bg)]',
+        )}
+        aria-label="Tablas"
+      >
+        Tablas
       </span>
     );
   }
@@ -96,9 +110,11 @@ export function DuelPlayerCard({
       ? 'var(--duel-card-border-winner)'
       : variant === 'loser'
         ? 'var(--duel-card-border-loser)'
-        : isYou
-          ? 'var(--duel-card-border-resolving-player)'
-          : 'var(--duel-card-border-resolving-opponent)';
+        : variant === 'draw'
+          ? 'var(--duel-card-border-draw)'
+          : isYou
+            ? 'var(--duel-card-border-resolving-player)'
+            : 'var(--duel-card-border-resolving-opponent)';
 
   const boxShadow =
     variant === 'winner'
@@ -106,9 +122,12 @@ export function DuelPlayerCard({
       : '0 1px 0 var(--inset-highlight) inset';
 
   const outerBg = 'var(--duel-card-bg)';
-  const innerBg = variant === 'loser' ? 'var(--duel-card-bg)' : 'var(--duel-card-inner-bg)';
+  const innerBg = variant === 'loser' || variant === 'draw'
+    ? 'var(--duel-card-bg)'
+    : 'var(--duel-card-inner-bg)';
 
   const isLoser = variant === 'loser';
+  const isDraw = variant === 'draw';
   const isResolving = variant === 'resolving';
 
   return (
@@ -159,7 +178,11 @@ export function DuelPlayerCard({
                   resultText.length <= 3
                     ? 'font-mono text-[40px]'
                     : 'font-display text-[22px]',
-                  variant === 'winner' ? 'text-duel-result-win' : 'text-duel-result-lose',
+                  variant === 'winner'
+                    ? 'text-duel-result-win'
+                    : variant === 'draw'
+                      ? 'text-duel-result-draw'
+                      : 'text-duel-result-lose',
                 )}
                 aria-label={`Resultado: ${resultText}`}
               >
@@ -173,7 +196,9 @@ export function DuelPlayerCard({
         <AddressDisplay address={address} label={label} isYou={isYou} />
 
         {/* Winner/Loser badge — shown on result variants */}
-        {(variant === 'winner' || variant === 'loser') && <ResultBadge variant={variant} />}
+        {(variant === 'winner' || variant === 'loser' || variant === 'draw') && (
+          <ResultBadge variant={variant} />
+        )}
 
         {/* Resolving status line */}
         {isResolving && (

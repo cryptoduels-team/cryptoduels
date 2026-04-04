@@ -22,10 +22,15 @@ import type { DuelCreator } from '../duels/creator.js';
 import type { Config } from '../config.js';
 import type { PublicClient } from 'viem';
 import type { PlayerMutex } from '../infra/player-mutex.js';
+import type { ChessGameManager } from '../chess/game-manager.js';
+import type { ChessBot } from '../chess/bot.js';
 import { DuelStateManager } from '../duels/state.js';
 import { handleJoinQueue } from './commands/join-queue.js';
 import { handleLeaveQueue } from './commands/leave-queue.js';
 import { handleChoose } from './commands/choose.js';
+import { handleChessMove } from './commands/chess-move.js';
+import { handleChessResign } from './commands/chess-resign.js';
+import { handleChessDrawOffer, handleChessDrawAccept } from './commands/chess-draw.js';
 import crypto from 'node:crypto';
 
 export interface HandlerDeps {
@@ -39,6 +44,8 @@ export interface HandlerDeps {
   readonly bus?: TypedEventBus;
   readonly deliveryManager?: DeliveryManager;
   readonly playerMutex?: PlayerMutex | null;
+  readonly chessManager?: ChessGameManager;
+  readonly chessBot?: ChessBot;
 }
 
 /**
@@ -151,6 +158,20 @@ export async function handleMessage(
       break;
     case 'duel:choose':
       handleChoose(ws, msg.payload);
+      break;
+
+    // --- Chess commands ---
+    case 'chess:move':
+      handleChessMove(ws, msg.payload, deps);
+      break;
+    case 'chess:resign':
+      handleChessResign(ws, msg.payload, deps);
+      break;
+    case 'chess:draw_offer':
+      handleChessDrawOffer(ws, msg.payload, deps);
+      break;
+    case 'chess:draw_accept':
+      handleChessDrawAccept(ws, msg.payload, deps);
       break;
 
     // --- Protocol messages ---

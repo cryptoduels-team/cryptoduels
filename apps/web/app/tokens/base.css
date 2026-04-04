@@ -153,6 +153,11 @@
   --duel-badge-loser-border: rgba(113, 113, 122, 0.2);
   --duel-glow-win: rgba(16, 185, 129, 0.12);
   --duel-glow-lose: rgba(244, 63, 94, 0.06);
+  --duel-glow-draw: rgba(161, 161, 170, 0.10);
+  --duel-result-draw: #a1a1aa;
+  --duel-badge-draw-bg: rgba(161, 161, 170, 0.1);
+  --duel-badge-draw-border: rgba(161, 161, 170, 0.2);
+  --duel-card-border-draw: rgba(161, 161, 170, 0.5);
 
   /* Coin Flip game visual */
   --coin-heads-bg: #10b981;
