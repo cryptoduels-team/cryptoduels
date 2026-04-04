@@ -279,22 +279,27 @@ export class DuelCreator {
     const key = `resolveSkillDuel:${duelId.toString()}`;
     const startTime = Date.now();
 
-    const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
-      const { request } = await this.publicClient.simulateContract({
-        address: this.cfg.vaultAddress,
-        abi: vaultAbi,
-        functionName: 'resolveSkillDuel',
-        args: [duelId, winner, replayHash],
-        account: this.walletClient.account!,
-        nonce,
+    try {
+      const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
+        const { request } = await this.publicClient.simulateContract({
+          address: this.cfg.vaultAddress,
+          abi: vaultAbi,
+          functionName: 'resolveSkillDuel',
+          args: [duelId, winner, replayHash],
+          account: this.walletClient.account!,
+          nonce,
+        });
+        const hash = await this.walletClient.writeContract(request);
+        logger.info('skill:resolve_tx_sent', { action: 'skill_resolution', txHash: hash, duelId: duelId.toString(), winner, nonce });
+        return hash;
       });
-      const hash = await this.walletClient.writeContract(request);
-      logger.info('skill:resolve_tx_sent', { action: 'skill_resolution', txHash: hash, duelId: duelId.toString(), winner, nonce });
-      return hash;
-    });
 
-    wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuel', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
-    return txHash;
+      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuel', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
+      return txHash;
+    } catch (err) {
+      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuel', nonce: -1, hash: '0x', durationMs: Date.now() - startTime, success: false });
+      throw err;
+    }
   }
 
   /**
@@ -308,22 +313,27 @@ export class DuelCreator {
     const key = `resolveSkillDuelDraw:${duelId.toString()}`;
     const startTime = Date.now();
 
-    const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
-      const { request } = await this.publicClient.simulateContract({
-        address: this.cfg.vaultAddress,
-        abi: vaultAbi,
-        functionName: 'resolveSkillDuelDraw',
-        args: [duelId, replayHash],
-        account: this.walletClient.account!,
-        nonce,
+    try {
+      const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
+        const { request } = await this.publicClient.simulateContract({
+          address: this.cfg.vaultAddress,
+          abi: vaultAbi,
+          functionName: 'resolveSkillDuelDraw',
+          args: [duelId, replayHash],
+          account: this.walletClient.account!,
+          nonce,
+        });
+        const hash = await this.walletClient.writeContract(request);
+        logger.info('skill:draw_tx_sent', { action: 'skill_draw', txHash: hash, duelId: duelId.toString(), nonce });
+        return hash;
       });
-      const hash = await this.walletClient.writeContract(request);
-      logger.info('skill:draw_tx_sent', { action: 'skill_draw', txHash: hash, duelId: duelId.toString(), nonce });
-      return hash;
-    });
 
-    wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuelDraw', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
-    return txHash;
+      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuelDraw', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
+      return txHash;
+    } catch (err) {
+      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuelDraw', nonce: -1, hash: '0x', durationMs: Date.now() - startTime, success: false });
+      throw err;
+    }
   }
 
   /**

@@ -31,6 +31,8 @@ export interface ChessGameState {
   startedAt: number;
   /** True if one player is the bot (affects bot scheduling). */
   isBot: boolean;
+  /** Game lifecycle status. Prevents moves on games being resolved. */
+  status?: 'active' | 'resolving' | 'resolved';
 }
 
 /** Reason a chess game ended — maps to on-chain resolution. */

@@ -270,8 +270,16 @@ export class EventProcessor {
             black: player2,
           });
         } catch (err) {
+          // FATAL: Skill game init failed — duel exists on-chain but no game was created.
+          // cancelDuel requires CANCEL_DELAY blocks, so immediate auto-cancel is not possible.
+          // Operator must intervene manually to cancel the duel and return funds.
           logger.error('event:skill_game_init_failed', {
+            action: 'skill_game_init_error',
             duelId,
+            player1,
+            player2,
+            gameType,
+            severity: 'FATAL',
             error: err instanceof Error ? err.message : String(err),
           });
         }
@@ -531,6 +539,34 @@ export class EventProcessor {
           type: 'duel:resolved',
           correlationId: crypto.randomUUID(),
           payload: resolvedPayload,
+        });
+      }
+
+      // Send chess:game_over so the frontend ends the game UI.
+      // The frontend's useChessWebSocket only listens for chess:game_over to end the game.
+      const gameOverPayload = {
+        duelId,
+        winner,
+        reason: 'checkmate' as const, // Generic — actual reason was in game manager
+        replayHash: args.replayHash as string,
+      };
+
+      if (this.deliveryManager) {
+        this.deliveryManager.trackCritical(duel.player1, {
+          type: 'chess:game_over' as const,
+          correlationId: crypto.randomUUID(),
+          payload: gameOverPayload,
+        });
+        this.deliveryManager.trackCritical(duel.player2, {
+          type: 'chess:game_over' as const,
+          correlationId: crypto.randomUUID(),
+          payload: gameOverPayload,
+        });
+      } else {
+        this.sessions.notifyPlayers([duel.player1, duel.player2], {
+          type: 'chess:game_over',
+          correlationId: crypto.randomUUID(),
+          payload: gameOverPayload,
         });
       }
     }

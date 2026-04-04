@@ -1,0 +1,308 @@
+---
+name: gsap-scrolltrigger
+description: >-
+  GSAP ScrollTrigger for scroll-linked animations — trigger, scrub, pin, batch, cleanup.
+  In CryptoDuels: landing page ONLY (hero reveal, feature stagger, stats counter, parallax).
+  Triggers: ScrollTrigger, scroll animation, parallax, pin, scrub, scroll-linked, landing page animation.
+trigger: "cuando implementes animaciones scroll con GSAP ScrollTrigger en la landing page"
+scope: frontend
+auto_invoke:
+  - "ScrollTrigger"
+  - "scroll animation landing"
+  - "parallax GSAP"
+  - "pin section on scroll"
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+metadata:
+  filePattern:
+    - "**/landing/**"
+    - "**/scroll*"
+    - "**/*parallax*"
+  bashPattern:
+    - "ScrollTrigger"
+    - "scroll"
+  priority: 65
+---
+
+# GSAP ScrollTrigger
+
+## Setup
+
+Register once at module level (never inside a component):
+
+```typescript
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
+```
+
+## Core Properties
+
+| Property | Purpose |
+|----------|---------|
+| `trigger` | Element defining scroll position |
+| `start` / `end` | Format: `"triggerPos viewportPos"` (e.g. `"top 80%"`) |
+| `scrub` | Links animation to scroll (`true` or seconds lag) |
+| `pin` | Fixes element during active range |
+| `toggleActions` | Four actions: onEnter, onLeave, onEnterBack, onLeaveBack |
+| `markers` | Dev-only visual debugging — remove before production |
+| `once` | Kills trigger after first completion |
+| `invalidateOnRefresh` | Recalculates start values on window resize |
+| `containerAnimation` | For fake horizontal scroll |
+
+## React/Next.js Pattern (REQUIRED)
+
+**Always use `useGSAP` — never create ScrollTrigger instances outside it.**
+
+```tsx
+'use client';
+import { useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
+
+export function AnimatedSection() {
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useGSAP(() => {
+    gsap.from('.animated-item', {
+      y: 60,
+      opacity: 0,
+      duration: 0.8,
+      scrollTrigger: {
+        trigger: '.animated-item',
+        start: 'top 80%',
+        once: true,
+      },
+    });
+  }, { scope: sectionRef }); // scope = auto-cleanup on unmount
+
+  return <section ref={sectionRef}>...</section>;
+}
+```
+
+`useGSAP` wraps `gsap.context()` internally — all ScrollTrigger instances inside it are **automatically reverted on unmount** (including React Strict Mode double-invoke).
+
+## CryptoDuels Landing Page Patterns
+
+### 1. Hero Reveal (on load, not scroll)
+
+```tsx
+useGSAP(() => {
+  gsap.from(['.hero-title', '.hero-subtitle', '.hero-cta'], {
+    y: 40,
+    opacity: 0,
+    duration: 0.9,
+    stagger: 0.18,
+    ease: 'power3.out',
+    delay: 0.2,
+  });
+}, { scope: heroRef });
+```
+
+No `scrollTrigger` here — triggers immediately on mount.
+
+### 2. Feature Cards Stagger (ScrollTrigger.batch)
+
+```tsx
+useGSAP(() => {
+  ScrollTrigger.batch('.feature-card', {
+    onEnter: (elements) =>
+      gsap.from(elements, {
+        y: 60,
+        opacity: 0,
+        stagger: 0.15,
+        duration: 0.8,
+        ease: 'power2.out',
+      }),
+    start: 'top 85%',
+    once: true,
+  });
+}, { scope: sectionRef });
+```
+
+`batch` fires one callback per viewport-pass for all matching elements — more efficient than individual triggers.
+
+### 3. Stats Counter Animation
+
+```tsx
+useGSAP(() => {
+  const counters = gsap.utils.toArray<HTMLElement>('.stat-number');
+  counters.forEach((el) => {
+    const target = Number(el.dataset.target);
+    gsap.from({ val: 0 }, {
+      val: target,
+      duration: 1.5,
+      ease: 'power1.out',
+      snap: { val: 1 },
+      scrollTrigger: { trigger: el, start: 'top 85%', once: true },
+      onUpdate() {
+        el.textContent = String(Math.round((this as any).targets()[0].val));
+      },
+    });
+  });
+}, { scope: statsRef });
+```
+
+### 4. Parallax Depth Layers
+
+```tsx
+useGSAP(() => {
+  // Background moves slower → depth illusion
+  gsap.to('.hero-bg-layer', {
+    y: 120,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: '.hero',
+      start: 'top top',
+      end: 'bottom top',
+      scrub: true,
+      invalidateOnRefresh: true, // recalculate on resize
+    },
+  });
+
+  gsap.to('.hero-fg-layer', {
+    y: -60,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: '.hero',
+      start: 'top top',
+      end: 'bottom top',
+      scrub: true,
+      invalidateOnRefresh: true,
+    },
+  });
+}, { scope: heroRef });
+```
+
+### 5. Pinned Section (scrollytelling)
+
+```tsx
+useGSAP(() => {
+  const tl = gsap.timeline({
+    scrollTrigger: {
+      trigger: '.pin-section',
+      start: 'top top',
+      end: '+=2000',
+      pin: true,
+      scrub: 1,
+    },
+  });
+
+  tl.to('.step-1', { opacity: 1, y: 0 })
+    .to('.step-1', { opacity: 0 })
+    .to('.step-2', { opacity: 1, y: 0 });
+}, { scope: sectionRef });
+```
+
+Put `scrollTrigger` on the **timeline**, never on child tweens.
+
+## Scrub
+
+```javascript
+scrollTrigger: { scrub: 1 } // 1 second catch-up lag
+```
+
+`scrub: true` = instant catch-up. `scrub: N` = N-second lag (smoother feel).
+
+## Horizontal Scroll
+
+```javascript
+const scrollTween = gsap.to(trackEl, {
+  xPercent: -100,
+  ease: 'none', // required — non-linear ease breaks scrub
+  scrollTrigger: { trigger: trackEl, pin: true, scrub: true },
+});
+```
+
+## ScrollSmoother (landing page only)
+
+```tsx
+// app/landing/layout.tsx — 'use client' wrapper
+import { ScrollSmoother } from 'gsap/ScrollSmoother';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
+
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
+
+export function LandingLayout({ children }: { children: React.ReactNode }) {
+  useGSAP(() => {
+    ScrollSmoother.create({
+      wrapper: '#smooth-wrapper',
+      content: '#smooth-content',
+      smooth: 1.2,
+      normalizeScroll: true, // consistent iOS/Android touch behavior
+    });
+  });
+
+  return (
+    <div id="smooth-wrapper">
+      <div id="smooth-content">{children}</div>
+    </div>
+  );
+}
+```
+
+ScrollSmoother is a Club GSAP plugin. Only use on the landing page — not inside the app (degrades UX in game/lobby views).
+
+## Mobile Considerations
+
+```typescript
+// Reduced motion — respect user preference
+ScrollTrigger.matchMedia({
+  '(prefers-reduced-motion: no-preference)': () => {
+    // full animations
+    gsap.from('.feature-card', { y: 60, opacity: 0, stagger: 0.15,
+      scrollTrigger: { trigger: '.features', start: 'top 80%' } });
+  },
+  '(prefers-reduced-motion: reduce)': () => {
+    // fade only, no movement
+    gsap.from('.feature-card', { opacity: 0, duration: 0.4,
+      scrollTrigger: { trigger: '.features', start: 'top 85%' } });
+  },
+});
+```
+
+- `normalizeScroll(true)` smooths inconsistent mobile scroll events
+- Use `start: 'top 85%'` (not `80%`) on mobile — elements enter viewport later
+- Avoid `pin` on mobile unless essential — causes layout shifts on iOS
+
+## Refresh After Dynamic Content
+
+```typescript
+// After async data loads or dynamic DOM changes:
+ScrollTrigger.refresh();
+```
+
+Call after route transitions or when content dimensions change (e.g. images loaded).
+
+## Rules
+
+- `ScrollTrigger.refresh()` after DOM/layout changes
+- Place `scrollTrigger` on the **timeline**, never on child tweens
+- Create triggers top-to-bottom in the DOM, or set `refreshPriority`
+- `invalidateOnRefresh: true` for any animation with pixel values that depend on layout
+- `once: true` on entrance animations — no need to replay on scroll-back
+- Never combine `scrub` + `toggleActions` — scrub wins, toggleActions is ignored
+
+## Anti-Patterns
+
+- NEVER create ScrollTrigger outside `useGSAP` or `gsap.context()` — leaks on unmount
+- NEVER use ScrollTrigger in Server Components — it requires the DOM
+- NEVER use ScrollTrigger for in-game/lobby animations — use Framer Motion there
+- NEVER use `getAll().forEach(t => t.kill())` globally — kills unrelated triggers; use `scope` instead
+- NEVER hardcode pixel offsets without `invalidateOnRefresh: true` — breaks on resize
+
+## Manual Cleanup (when useGSAP is not available)
+
+```javascript
+const ctx = gsap.context(() => {
+  ScrollTrigger.batch('.box', { onEnter: (els) => gsap.from(els, { opacity: 0 }) });
+}, containerRef);
+
+return () => ctx.revert(); // kills all ScrollTriggers in this context
+```
+
+More: https://gsap.com/docs/v3/Plugins/ScrollTrigger/

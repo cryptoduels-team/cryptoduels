@@ -64,6 +64,7 @@ export class ChessGameManager {
       drawOfferedBy: null,
       startedAt: now,
       isBot,
+      status: 'active',
     };
 
     this.games.set(duelId, state);
@@ -89,6 +90,11 @@ export class ChessGameManager {
     moveStr: string,
   ): ChessGameState {
     const state = this.getGameOrThrow(duelId);
+
+    if (state.status !== 'active') {
+      throw new Error(`chess:game_not_active:${duelId}:${state.status}`);
+    }
+
     const isWhiteTurn = state.chess.turn() === 'w';
     const expectedPlayer = isWhiteTurn
       ? state.whiteAddress
@@ -151,6 +157,9 @@ export class ChessGameManager {
   /** Handle resign — the resigning player loses. */
   handleResign(duelId: bigint, playerAddress: `0x${string}`): void {
     const state = this.getGameOrThrow(duelId);
+    if (state.status !== 'active') {
+      throw new Error(`chess:game_not_active:${duelId}:${state.status}`);
+    }
     this.validatePlayerInGame(state, playerAddress);
 
     const winner =
@@ -171,6 +180,9 @@ export class ChessGameManager {
   /** Offer a draw. If opponent already offered, this accepts it. */
   handleDrawOffer(duelId: bigint, playerAddress: `0x${string}`): void {
     const state = this.getGameOrThrow(duelId);
+    if (state.status !== 'active') {
+      throw new Error(`chess:game_not_active:${duelId}:${state.status}`);
+    }
     this.validatePlayerInGame(state, playerAddress);
 
     // If the OTHER player already offered → auto-accept
@@ -189,6 +201,9 @@ export class ChessGameManager {
   /** Accept a draw offer. Only valid if opponent offered. */
   handleDrawAccept(duelId: bigint, playerAddress: `0x${string}`): void {
     const state = this.getGameOrThrow(duelId);
+    if (state.status !== 'active') {
+      throw new Error(`chess:game_not_active:${duelId}:${state.status}`);
+    }
     this.validatePlayerInGame(state, playerAddress);
 
     if (!state.drawOfferedBy || state.drawOfferedBy === playerAddress) {
@@ -233,21 +248,31 @@ export class ChessGameManager {
     const now = Date.now();
 
     for (const [duelId, state] of this.games) {
-      const elapsed = now - state.lastMoveTimestamp;
-      const isWhiteTurn = state.chess.turn() === 'w';
+      try {
+        // Skip games that are already resolving/resolved
+        if (state.status !== 'active') continue;
 
-      if (isWhiteTurn) {
-        const remaining = state.whiteTimeMs - elapsed;
-        if (remaining <= 0) {
-          state.whiteTimeMs = 0;
-          this.endGame(duelId, state.blackAddress, 'timeout');
+        const elapsed = now - state.lastMoveTimestamp;
+        const isWhiteTurn = state.chess.turn() === 'w';
+
+        if (isWhiteTurn) {
+          const remaining = state.whiteTimeMs - elapsed;
+          if (remaining <= 0) {
+            state.whiteTimeMs = 0;
+            this.endGame(duelId, state.blackAddress, 'timeout');
+          }
+        } else {
+          const remaining = state.blackTimeMs - elapsed;
+          if (remaining <= 0) {
+            state.blackTimeMs = 0;
+            this.endGame(duelId, state.whiteAddress, 'timeout');
+          }
         }
-      } else {
-        const remaining = state.blackTimeMs - elapsed;
-        if (remaining <= 0) {
-          state.blackTimeMs = 0;
-          this.endGame(duelId, state.whiteAddress, 'timeout');
-        }
+      } catch (err) {
+        logger.error('chess:tick_game_error', {
+          duelId: duelId.toString(),
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
   }
@@ -333,6 +358,7 @@ export class ChessGameManager {
   ): void {
     const state = this.games.get(duelId);
     if (!state) return; // Already ended (guard against double-fire)
+    if (state.status === 'resolving' || state.status === 'resolved') return; // Already resolving
 
     const result: ChessGameResult = {
       duelId,
@@ -350,15 +376,20 @@ export class ChessGameManager {
       durationMs: Date.now() - state.startedAt,
     });
 
-    // Remove game state BEFORE calling callback to prevent re-entry
-    this.removeGame(duelId);
+    // Mark as resolving to prevent re-entry, but keep state for retry on failure
+    state.status = 'resolving';
 
-    // Fire-and-forget; errors are logged by the callback owner
-    void this.onGameEnd(result).catch((err) => {
-      logger.error('chess:on_game_end_error', {
-        duelId: duelId.toString(),
-        error: err instanceof Error ? err.message : String(err),
+    this.onGameEnd(result)
+      .then(() => {
+        state.status = 'resolved';
+        this.removeGame(duelId);
+      })
+      .catch((err) => {
+        logger.error('chess:on_game_end_error', {
+          duelId: duelId.toString(),
+          error: err instanceof Error ? err.message : String(err),
+        });
+        // Game state preserved for manual recovery / retry
       });
-    });
   }
 }

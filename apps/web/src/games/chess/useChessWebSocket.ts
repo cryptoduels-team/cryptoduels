@@ -44,26 +44,15 @@ export function useChessWebSocket({
   onDrawOffered,
   onIllegalMoveRejected,
 }: UseChessWebSocketOptions) {
-  // In mock mode, return no-op stubs. The hook conditionally calls useWsContext
-  // only in production — React Compiler handles this safely because IS_MOCK_MODE
-  // is a build-time constant (process.env check evaluated at compile time).
-  if (IS_MOCK_MODE) {
-    return {
-      sendMove: (_move: string, _fen: string) => {},
-      sendResign: () => {},
-      sendDrawOffer: () => {},
-      sendDrawAccept: () => {},
-      isWsReady: false,
-    };
-  }
-
-  /* eslint-disable react-hooks/rules-of-hooks -- IS_MOCK_MODE is a build-time constant */
+  // Call hooks unconditionally at the top level (Rules of React)
   const { send, subscribe, state } = useWsContext();
   const gameOverRef = useRef(gameOver);
   gameOverRef.current = gameOver;
 
-  // Subscribe to incoming chess messages
+  // Subscribe to incoming chess messages (no-op in mock mode)
   useEffect(() => {
+    if (IS_MOCK_MODE) return;
+
     const unsubscribe = subscribe((msg: ServerMessage) => {
       if (gameOverRef.current) return;
 
@@ -109,6 +98,17 @@ export function useChessWebSocket({
     return unsubscribe;
   }, [duelId, playerAddress, opponentAddress, subscribe, onMoveMade, onGameOver, onDrawOffered, onIllegalMoveRejected]);
 
+  // In mock mode, return no-op stubs. Hooks are still called unconditionally above.
+  if (IS_MOCK_MODE) {
+    return {
+      sendMove: (_move: string, _fen: string) => {},
+      sendResign: () => {},
+      sendDrawOffer: () => {},
+      sendDrawAccept: () => {},
+      isWsReady: false,
+    };
+  }
+
   function sendMove(moveStr: string, fen: string): void {
     send({
       type: 'chess:move',
@@ -136,7 +136,6 @@ export function useChessWebSocket({
       payload: { duelId },
     });
   }
-  /* eslint-enable react-hooks/rules-of-hooks */
 
   return {
     sendMove,

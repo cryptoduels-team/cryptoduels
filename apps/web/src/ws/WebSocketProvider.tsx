@@ -81,8 +81,8 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
       for (const listener of listenersRef.current) {
         try {
           listener(msg);
-        } catch {
-          // Subscriber errors must not crash the message pipeline
+        } catch (err) {
+          console.error('[WS] Subscriber error:', err);
         }
       }
 

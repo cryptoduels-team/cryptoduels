@@ -44,45 +44,62 @@ export class ChessResolver {
     this.unsubscribe = null;
   }
 
-  /** Resolve a chess game result on-chain. */
+  /** Resolve a chess game result on-chain with retry and exponential backoff. */
   async resolve(result: ChessGameResult): Promise<void> {
     const duelIdStr = result.duelId.toString();
     const replayHash = this.computeReplayHash(result.replayLog);
+    const maxRetries = 3;
 
-    try {
-      if (result.winner === null) {
-        // Draw — return escrow to both players, no fee
-        logger.info('chess:resolving_draw', {
-          action: 'chess_resolve_draw',
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        if (result.winner === null) {
+          logger.info('chess:resolving_draw', {
+            action: 'chess_resolve_draw',
+            duelId: duelIdStr,
+            reason: result.reason,
+            attempt,
+          });
+
+          await this.duelCreator.resolveSkillDuelDraw(result.duelId, replayHash);
+        } else {
+          const winnerIndex = this.getWinnerIndex(result.duelId, result.winner);
+
+          logger.info('chess:resolving_winner', {
+            action: 'chess_resolve_winner',
+            duelId: duelIdStr,
+            winner: result.winner,
+            winnerIndex,
+            reason: result.reason,
+            attempt,
+          });
+
+          await this.duelCreator.resolveSkillDuel(result.duelId, winnerIndex, replayHash);
+        }
+
+        logger.info('chess:resolved_on_chain', { duelId: duelIdStr, attempt });
+        return; // Success
+      } catch (err) {
+        logger.error('chess:resolution_failed', {
           duelId: duelIdStr,
-          reason: result.reason,
+          attempt,
+          maxRetries,
+          error: err instanceof Error ? err.message : String(err),
         });
 
-        await this.duelCreator.resolveSkillDuelDraw(result.duelId, replayHash);
-      } else {
-        // Decisive game — determine winner index (1 or 2) from duel state
-        const winnerIndex = this.getWinnerIndex(result.duelId, result.winner);
-
-        logger.info('chess:resolving_winner', {
-          action: 'chess_resolve_winner',
-          duelId: duelIdStr,
-          winner: result.winner,
-          winnerIndex,
-          reason: result.reason,
-        });
-
-        await this.duelCreator.resolveSkillDuel(result.duelId, winnerIndex, replayHash);
+        if (attempt < maxRetries) {
+          await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt - 1)));
+        }
       }
-    } catch (err) {
-      // Log error but don't crash — the VRF timeout monitor can clean up stuck duels.
-      logger.error('chess:resolve_failed', {
-        action: 'chess_resolve_error',
-        duelId: duelIdStr,
-        winner: result.winner,
-        reason: result.reason,
-        error: err instanceof Error ? err.message : String(err),
-      });
     }
+
+    // All retries exhausted — log at fatal level for operator monitoring
+    logger.error('chess:resolution_exhausted', {
+      action: 'skill_resolution_failed',
+      duelId: duelIdStr,
+      winner: result.winner,
+      reason: result.reason,
+      severity: 'FATAL',
+    });
   }
 
   /**

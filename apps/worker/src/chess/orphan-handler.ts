@@ -126,32 +126,42 @@ export class OrphanHandler {
 
     const opponentAlsoDisconnected = this.disconnected.has(opponent);
 
-    if (opponentAlsoDisconnected) {
-      // Both disconnected — resolve as draw
-      logger.info('chess:both_disconnected', {
-        action: 'chess_both_disconnected',
-        duelId: duelId.toString(),
-      });
+    try {
+      if (opponentAlsoDisconnected) {
+        // Both disconnected — resolve as draw
+        logger.info('chess:both_disconnected', {
+          action: 'chess_both_disconnected',
+          duelId: duelId.toString(),
+        });
 
-      // Clean up opponent's timer too
-      const opponentEntry = this.disconnected.get(opponent);
-      if (opponentEntry) {
-        clearTimeout(opponentEntry.timer);
-        this.disconnected.delete(opponent);
+        // Clean up opponent's timer too
+        const opponentEntry = this.disconnected.get(opponent);
+        if (opponentEntry) {
+          clearTimeout(opponentEntry.timer);
+          this.disconnected.delete(opponent);
+        }
+
+        // Trigger draw by having both resign — use draw_agreement
+        this.manager.handleDrawOffer(duelId, game.whiteAddress);
+        // Game may have already ended from the offer auto-accept
+        if (this.manager.getGame(duelId)) {
+          this.manager.handleDrawAccept(duelId, game.blackAddress);
+        }
+      } else {
+        // Only one player disconnected — they forfeit
+        logger.info('chess:grace_expired', {
+          action: 'chess_forfeit',
+          duelId: duelId.toString(),
+          disconnectedPlayer,
+        });
+
+        this.manager.handleResign(duelId, disconnectedPlayer);
       }
-
-      // Trigger draw by having both resign — use draw_agreement
-      this.manager.handleDrawOffer(duelId, game.whiteAddress);
-      this.manager.handleDrawAccept(duelId, game.blackAddress);
-    } else {
-      // Only one player disconnected — they forfeit
-      logger.info('chess:grace_expired', {
-        action: 'chess_forfeit',
+    } catch (err) {
+      logger.error('chess:orphan_grace_expiry_error', {
         duelId: duelId.toString(),
-        disconnectedPlayer,
+        error: err instanceof Error ? err.message : String(err),
       });
-
-      this.manager.handleResign(duelId, disconnectedPlayer);
     }
   }
 }

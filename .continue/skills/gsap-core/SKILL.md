@@ -1,0 +1,357 @@
+---
+name: gsap-core
+description: >-
+  GSAP core animation engine — tweens, timelines, easing, stagger, context cleanup, CSS variable animation, SSR safety.
+  In CryptoDuels: GSAP for landing page scrolltelling ONLY (Framer Motion for in-game UI).
+  Triggers: gsap.to, gsap.from, gsap.timeline, gsap.context, tween, stagger, easing, ScrollTrigger setup.
+trigger: "cuando uses GSAP tweens, timelines, o animaciones scroll en la landing page"
+scope: frontend
+auto_invoke:
+  - "animar con GSAP"
+  - "timeline GSAP"
+  - "gsap.to, gsap.from, gsap.fromTo"
+  - "landing page animation"
+allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+metadata:
+  filePattern:
+    - "**/gsap*"
+    - "**/animation*"
+    - "**/scroll*"
+  bashPattern:
+    - "gsap"
+    - "greensock"
+  priority: 65
+---
+
+# GSAP Core API Reference
+
+## CryptoDuels Animation Boundary
+
+| Layer | Tool | Where |
+|---|---|---|
+| Landing page / marketing scrolltelling | **GSAP** | `apps/web/app/(marketing)/` |
+| In-game UI (coin flip, dice, matchmaking, duel results) | **Framer Motion** | `apps/web/app/(game)/` |
+
+**NEVER** mix GSAP and Framer Motion in the same component tree — they both manipulate transforms and will conflict.
+
+Install: `pnpm add gsap @gsap/react` (all plugins free since v3.12, no Club GSAP required).
+
+---
+
+## Core Tween Methods
+
+Four primary methods drive GSAP animations:
+
+- `gsap.to()` — animates from current state to target values
+- `gsap.from()` — animates from specified values to current state (great for entrances)
+- `gsap.fromTo()` — explicit start and end; reads no current values
+- `gsap.set()` — instant application (zero duration)
+
+All properties in the `vars` object use **camelCase** (e.g. `backgroundColor`, `rotationX`).
+
+---
+
+## Essential vars
+
+| Property | Notes |
+|---|---|
+| `duration` | Seconds; default is 0.5 |
+| `delay` | Seconds before start |
+| `ease` | String like `"power2.out"`, `"back.out(1.7)"`, `"none"` |
+| `stagger` | Number or object: `{ amount: 0.3, from: "center" }` |
+| `repeat` | Count or `-1` for infinite |
+| `yoyo` | Alternates direction with repeat |
+| `overwrite` | `false`, `true`, or `"auto"` |
+| `onComplete` | Callback when done |
+
+---
+
+## Transform Aliases
+
+Prefer these over raw CSS `transform` strings:
+
+| GSAP | CSS Equivalent |
+|---|---|
+| `x`, `y`, `z` | translateX/Y/Z (px) |
+| `xPercent`, `yPercent` | translateX/Y (%) |
+| `scale`, `scaleX`, `scaleY` | scale |
+| `rotation` | rotate (deg default) |
+| `skewX`, `skewY` | skew |
+| `transformOrigin` | transform-origin |
+
+**`autoAlpha`** is preferred over `opacity` — at zero it also sets `visibility: hidden`, preventing invisible elements from blocking interactions.
+
+---
+
+## Timelines
+
+Tweens are appended sequentially by default:
+
+```javascript
+const tl = gsap.timeline({ defaults: { duration: 0.5, ease: "power2.out" } });
+tl.to(".a", { x: 100 })
+  .to(".b", { y: 50 });
+```
+
+### Position Parameter
+
+The third argument controls tween placement:
+
+| Syntax | Meaning |
+|---|---|
+| `0` | Absolute time (0s) |
+| `"+=0.5"` | 0.5s after previous end |
+| `"-=0.2"` | 0.2s before previous end |
+| `"<"` | Same start as previous |
+| `"labelName"` | At that label |
+
+### Labels and Nesting
+
+```javascript
+const tl = gsap.timeline();
+tl.addLabel("intro", 0);
+tl.to(".scene1", { opacity: 1, duration: 2 }, "intro");
+tl.addLabel("outro", "+=1");
+tl.play("outro"); // seek to label and play
+
+// Nesting: add child timeline into master
+master.add(childTl, 0);
+```
+
+### Event-triggered sequences — `paused: true` + `.play()`
+
+```javascript
+const tl = gsap.timeline({
+  paused: true,
+  onComplete: () => console.log("done"),
+  onUpdate: () => console.log(tl.progress()),
+});
+tl.from(".hero", { y: -60, autoAlpha: 0 })
+  .from(".cta", { scale: 0.8, autoAlpha: 0 }, "-=0.2");
+
+button.addEventListener("click", () => tl.play());
+```
+
+### Time scale and repeat
+
+```javascript
+tl.timeScale(0.5);          // half speed — slow-motion reveal
+tl.timeScale(2);            // double speed
+
+const loop = gsap.timeline({ repeat: -1, yoyo: true });
+```
+
+### Playback Controls
+
+`play()`, `pause()`, `reverse()`, `restart()`, `seek(2)`, `time(2)`, `progress(0.5)`, `kill()`
+
+---
+
+## gsap.context() — Scoped Cleanup
+
+`gsap.context()` scopes all animations and ScrollTriggers created inside it to a container, then reverts them all with a single `.revert()` call.
+
+### Vanilla cleanup pattern
+
+```javascript
+let ctx = gsap.context(() => {
+  gsap.to(".hero", { y: -20, duration: 1 });
+  gsap.to(".card", { autoAlpha: 1, stagger: 0.1 });
+}, containerRef); // second arg scopes selector text
+
+// On unmount / teardown:
+ctx.revert();
+```
+
+### React — `useGSAP` hook (`@gsap/react`)
+
+`useGSAP` wraps `gsap.context()` and auto-reverts on unmount:
+
+```javascript
+import { useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+
+gsap.registerPlugin(useGSAP); // once, at module scope
+
+function HeroSection() {
+  const container = useRef(null);
+
+  useGSAP(() => {
+    // selector text is scoped to container — safe
+    gsap.from(".hero-title", { y: 60, autoAlpha: 0, duration: 1 });
+  }, { scope: container });
+
+  return <section ref={container}><h1 className="hero-title">…</h1></section>;
+}
+```
+
+### `contextSafe()` — animations in event handlers
+
+Animations created outside the `useGSAP` callback (event handlers, timeouts) must be wrapped:
+
+```javascript
+const { contextSafe } = useGSAP({ scope: container });
+
+const handleClick = contextSafe(() => {
+  gsap.to(".panel", { x: 200 }); // will be cleaned up on unmount
+});
+```
+
+---
+
+## CSS Custom Properties
+
+GSAP can animate CSS variables directly (all modern browsers):
+
+```javascript
+// Animate on :root
+gsap.to(":root", { "--accent-glow": 1, duration: 1.2, ease: "power2.out" });
+
+// Or on a specific element
+gsap.to(".hero", { "--progress": 100, duration: 2 });
+```
+
+### Tailwind v4 integration
+
+Tailwind v4 exposes design tokens as CSS custom properties (`--color-*`, `--spacing-*`). You can animate these directly for glow/pulse effects on the landing page:
+
+```css
+/* globals.css */
+:root { --glow-opacity: 0; }
+.hero-glow { box-shadow: 0 0 80px rgba(99,102,241, var(--glow-opacity)); }
+```
+
+```javascript
+// Animate the CSS variable — Tailwind utility re-reads it automatically
+gsap.to(":root", { "--glow-opacity": 0.6, duration: 1.5, yoyo: true, repeat: -1 });
+```
+
+---
+
+## SSR Safety (Next.js App Router)
+
+GSAP touches the DOM — it must never run on the server.
+
+```javascript
+// ✅ Mark the file as client-only
+"use client";
+
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+
+// ✅ Register plugins at module scope (not inside hooks)
+gsap.registerPlugin(ScrollTrigger);
+
+// ✅ All GSAP calls inside useGSAP / useEffect — never at module top-level
+```
+
+If you share a module between server and client components, guard with:
+
+```javascript
+if (typeof window !== "undefined") {
+  gsap.registerPlugin(ScrollTrigger);
+}
+```
+
+---
+
+## Easing
+
+```javascript
+ease: "power1.out"        // gentle default
+ease: "power3.inOut"      // stronger curve
+ease: "back.out(1.7)"     // overshoot
+ease: "elastic.out(1, 0.3)"
+ease: "none"              // linear
+```
+
+Built-in families: `power1–4`, `back`, `bounce`, `circ`, `elastic`, `expo`, `sine` — each with `.in`, `.out`, `.inOut` variants.
+
+---
+
+## Stagger
+
+```javascript
+gsap.to(".card", { y: -20, stagger: 0.1 });
+
+// Advanced:
+gsap.to(".card", { y: -20, stagger: { amount: 0.4, from: "center" } });
+```
+
+`from` options: `"random"`, `"start"`, `"center"`, `"end"`, `"edges"`, or an index.
+
+---
+
+## Responsive & Accessibility — `gsap.matchMedia()`
+
+Animations inside a `matchMedia` handler are **automatically reverted** when the query stops matching:
+
+```javascript
+const mm = gsap.matchMedia();
+
+mm.add(
+  {
+    isDesktop: "(min-width: 800px)",
+    reduceMotion: "(prefers-reduced-motion: reduce)",
+  },
+  (context) => {
+    const { isDesktop, reduceMotion } = context.conditions;
+    gsap.to(".hero", {
+      rotation: isDesktop ? 360 : 0,
+      duration: reduceMotion ? 0 : 1.5,
+    });
+  }
+);
+
+// On component unmount:
+mm.revert();
+```
+
+Setting `duration: 0` when `reduceMotion` is true is the required accessibility pattern.
+
+---
+
+## Project Defaults
+
+```javascript
+gsap.defaults({ duration: 0.6, ease: "power2.out" });
+```
+
+---
+
+## Function-Based Values
+
+```javascript
+gsap.to(".item", {
+  x: (i, target, targetsArray) => i * 50,
+  stagger: 0.1,
+});
+```
+
+---
+
+## Relative Values
+
+```javascript
+gsap.to(".box", { x: "+=20" });  // add 20px
+gsap.to(".box", { x: "-=20" });  // subtract 20px
+gsap.to(".box", { x: "*=2"  });  // multiply by 2
+```
+
+---
+
+## Key Rules
+
+✅ Use transform aliases (`x`, `y`, `scale`, `rotation`) — never layout properties (`top`, `width`, `margin`)
+✅ Use `autoAlpha` for fade in/out instead of raw `opacity`
+✅ Register plugins at module scope (`"use client"` file), not inside hooks
+✅ Always clean up with `ctx.revert()` / `mm.revert()` / `useGSAP` (auto)
+✅ Use `contextSafe()` for animations in event handlers inside `useGSAP`
+✅ Use timelines for sequencing; position parameter instead of chaining `delay`
+✅ `duration: 0` when `prefers-reduced-motion` is active
+
+❌ Don't stack multiple `from()` tweens on the same property without `immediateRender: false` on later ones
+❌ Don't combine `svgOrigin` and `transformOrigin` on the same SVG element
+❌ Don't mix GSAP and Framer Motion in the same component tree
+❌ Don't nest timelines that contain a ScrollTrigger

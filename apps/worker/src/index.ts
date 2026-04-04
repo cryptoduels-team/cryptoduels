@@ -143,28 +143,13 @@ async function main(): Promise<void> {
       chessMaxConcurrentGames: config.chessMaxConcurrentGames,
     },
     async (result) => {
-      // onGameEnd callback — notify both players and clean up orphan tracking
-      const winner = result.winner;
-      const reason = result.reason;
+      // onGameEnd callback — emit domain event for on-chain resolution
       const duelIdStr = result.duelId.toString();
 
-      // Map chess end reasons to the wire format
-      const wireReason = reason === 'draw_agreement' || reason === 'insufficient_material'
-        || reason === 'threefold_repetition' || reason === 'fifty_moves'
-        ? 'draw' as const
-        : reason === 'stalemate'
-          ? 'stalemate' as const
-          : reason as 'checkmate' | 'timeout' | 'resign';
-
-      // Determine player addresses from the duel state or result
-      // The game has already been removed from the manager at this point,
-      // so we derive addresses from the replay log context
-      const replayHash = '0x' + '0'.repeat(64) as `0x${string}`; // TODO: compute from replay
-
-      // Notify via event bus so the resolution saga can handle on-chain settlement
+      // Notify via event bus so ChessResolver handles on-chain settlement
       bus.emit('ChessGameEnded', {
         duelId: result.duelId,
-        winner,
+        winner: result.winner,
         reason: result.reason,
         replayLog: result.replayLog,
       });
@@ -172,8 +157,8 @@ async function main(): Promise<void> {
       logger.info('chess:game_end_callback', {
         action: 'chess_game_end_callback',
         duelId: duelIdStr,
-        winner,
-        reason,
+        winner: result.winner,
+        reason: result.reason,
       });
     },
   );
