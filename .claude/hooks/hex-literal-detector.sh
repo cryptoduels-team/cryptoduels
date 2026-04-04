@@ -2,6 +2,12 @@
 # Detect hex color literals in TSX files (should use design tokens).
 # Event: PostToolUse(Write|Edit) | if: Edit(apps/web/**/*.tsx)
 
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; exit 0' ERR
+set -eE
+
 INPUT=$(cat)
 FILE_PATH=$(echo "$INPUT" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
 
@@ -17,5 +23,3 @@ if [ -n "$HEX_MATCHES" ]; then
   ESCAPED=$(echo "$HEX_MATCHES" | sed ':a;N;$!ba;s/\n/\\n/g' | sed 's/"/\\"/g')
   echo "{\"systemMessage\": \"WARNING: Hex color literals found in className (use design tokens instead):\\n$ESCAPED\"}"
 fi
-
-exit 0

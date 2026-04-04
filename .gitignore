@@ -47,6 +47,7 @@ lerna-debug.log*
 .claude/settings.local.json
 .claude/evidence.json
 .claude/*.local.md
+.claude/hooks/hook-errors.log
 CLAUDE.local.md
 .superpowers/
 .playwright-mcp/

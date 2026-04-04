@@ -1,18 +1,34 @@
 #!/usr/bin/env bash
 # typecheck-on-save.sh — PostToolUse hook for Write/Edit
-# Guard: ensure jq is in PATH (Chocolatey on Windows)
-export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Lightweight syntax check using Biome's parser (not full tsc).
-# Full typecheck runs at build time (turbo run build) — not per-edit.
+
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; exit 0' ERR
+set -eE
+
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 
 INPUT=$(cat)
-TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')
+
+# Parse tool name — with jq if available, fallback to sed
+if command -v jq &>/dev/null; then
+  TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
+else
+  TOOL=$(echo "$INPUT" | sed -n 's/.*"tool_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+fi
 
 if [ "$TOOL" != "Write" ] && [ "$TOOL" != "Edit" ]; then
   exit 0
 fi
 
-FILE=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
+# Parse file_path
+if command -v jq &>/dev/null; then
+  FILE=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
+else
+  FILE=$(echo "$INPUT" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+fi
 
 if [ -z "$FILE" ]; then
   exit 0
@@ -28,9 +44,13 @@ if echo "$FILE" | grep -qEi '(\.d\.ts|\.test\.|\.spec\.|node_modules|\.next)'; t
   exit 0
 fi
 
+if ! command -v pnpm &>/dev/null; then
+  echo "{\"systemMessage\": \"[HOOK WARNING] $HOOK_NAME: pnpm not installed. Type check skipped.\"}"
+  exit 0
+fi
+
 # Use Biome check (fast — parser only, no full type resolution)
-# This catches syntax errors, import issues, and lint violations in < 500ms
-if command -v npx &>/dev/null && [ -f "biome.json" ]; then
+if [ -f "biome.json" ]; then
   ERRORS=$(pnpm exec biome check --no-errors-on-unmatched "$FILE" 2>&1 | grep -i "error\|invalid" | head -5)
   if [ -n "$ERRORS" ]; then
     ERRORS_ESCAPED=$(echo "$ERRORS" | sed 's/"/\\"/g' | tr '\n' ' ')
@@ -44,5 +64,3 @@ if [ -n "$UNUSED" ] && echo "$UNUSED" | grep -q "noUnusedImports"; then
   UNUSED_ESCAPED=$(echo "$UNUSED" | sed 's/"/\\"/g' | tr '\n' ' ')
   echo "{\"systemMessage\":\"Unused imports in $(basename "$FILE"): ${UNUSED_ESCAPED}\"}"
 fi
-
-exit 0

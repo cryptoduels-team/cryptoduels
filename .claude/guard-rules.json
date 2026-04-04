@@ -57,8 +57,8 @@
         "id": "direct-push-main",
         "pattern": "git\\s+push\\s+.*(main|master)",
         "category": "history-destruction",
-        "reason": "Push directo a main — usar PR con review",
-        "alternative": "git push origin feature/branch-name && gh pr create"
+        "reason": "Push directo a main — crear rama y PR con review",
+        "alternative": "1. git checkout -b fix/nombre && git push -u origin fix/nombre  2. gh pr create  3. /enterprise-review (recomendado para cambios significativos)  4. gh pr merge --squash --delete-branch"
       },
       {
         "id": "git-reset-hard",

@@ -1,18 +1,35 @@
 #!/usr/bin/env bash
 # file-guard.sh — PreToolUse hook for Read/Write/Edit
-# Guard: ensure jq is in PATH (Chocolatey on Windows)
-export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Enforces .agentignore rules
 
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed\"}" >&1; exit 0' ERR
+set -eE
+
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
+
 INPUT=$(cat)
-TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')
+
+# Parse tool name — with jq if available, fallback to sed
+if command -v jq &>/dev/null; then
+  TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
+else
+  TOOL=$(echo "$INPUT" | sed -n 's/.*"tool_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+fi
 
 case "$TOOL" in
   Read|Write|Edit) ;;
   *) echo '{"decision":"allow"}'; exit 0 ;;
 esac
 
-FILE=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
+# Parse file_path — with jq if available, fallback to sed
+if command -v jq &>/dev/null; then
+  FILE=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty' 2>/dev/null)
+else
+  FILE=$(echo "$INPUT" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+fi
 
 if [ -z "$FILE" ]; then
   echo '{"decision":"allow"}'
