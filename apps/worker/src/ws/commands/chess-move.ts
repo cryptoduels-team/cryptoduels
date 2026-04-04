@@ -32,6 +32,12 @@ export function handleChessMove(
     } else if (msg.includes('game_not_found')) {
       sendError(ws, 'CHESS_GAME_NOT_FOUND');
     } else {
+      logger.warn('chess:move_unhandled_error', {
+        address: ws.address,
+        duelId: payload.duelId,
+        move: payload.move,
+        error: msg,
+      });
       sendError(ws, 'ILLEGAL_MOVE');
     }
     logger.debug('chess:move_rejected', {
@@ -43,25 +49,28 @@ export function handleChessMove(
     return;
   }
 
+  // Get read-only snapshot for broadcasting (no further mutation needed)
+  const snapshot = deps.chessManager.getGameSnapshot(duelId);
+  if (!snapshot) return; // Game ended during applyMove (timeout/checkmate)
+
   // Broadcast chess:move_made to both players
   deps.sessions.notifyPlayers(
-    [state.whiteAddress, state.blackAddress],
+    [snapshot.whiteAddress, snapshot.blackAddress],
     {
       type: 'chess:move_made',
       payload: {
         duelId: payload.duelId,
         move: payload.move,
-        fen: state.chess.fen(),
-        whiteTimeMs: state.whiteTimeMs,
-        blackTimeMs: state.blackTimeMs,
+        fen: snapshot.fen,
+        whiteTimeMs: snapshot.whiteTimeMs,
+        blackTimeMs: snapshot.blackTimeMs,
       },
     },
   );
 
   // If bot game and it's now the bot's turn, schedule bot move
-  if (state.isBot && deps.chessBot) {
-    const isWhiteTurn = state.chess.turn() === 'w';
-    const currentPlayer = isWhiteTurn ? state.whiteAddress : state.blackAddress;
+  if (snapshot.isBot && deps.chessBot) {
+    const currentPlayer = snapshot.turn === 'w' ? snapshot.whiteAddress : snapshot.blackAddress;
     // The bot is whichever player is NOT a real session
     if (!deps.sessions.get(currentPlayer)) {
       deps.chessBot.scheduleMove(duelId, currentPlayer);

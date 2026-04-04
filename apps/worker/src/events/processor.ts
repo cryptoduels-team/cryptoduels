@@ -569,6 +569,13 @@ export class EventProcessor {
           payload: gameOverPayload,
         });
       }
+    } else {
+      logger.warn('event:skill_duel_resolved_missing_local_state', {
+        duelId,
+        winner,
+        gameType,
+        txHash: log.transactionHash,
+      });
     }
   }
 
@@ -629,6 +636,12 @@ export class EventProcessor {
           payload: drawPayload,
         });
       }
+    } else {
+      logger.warn('event:skill_duel_draw_missing_local_state', {
+        duelId,
+        gameType,
+        txHash: log.transactionHash,
+      });
     }
   }
 }

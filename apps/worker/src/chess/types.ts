@@ -35,22 +35,30 @@ export interface ChessGameState {
   status?: 'active' | 'resolving' | 'resolved';
 }
 
-/** Reason a chess game ended — maps to on-chain resolution. */
-export type ChessEndReason =
-  | 'checkmate'
-  | 'stalemate'
-  | 'timeout'
-  | 'resign'
-  | 'draw_agreement'
-  | 'insufficient_material'
-  | 'threefold_repetition'
-  | 'fifty_moves';
+/** Draw reasons — no winner, escrow returned. */
+export const DRAW_REASONS = ['stalemate', 'draw_agreement', 'insufficient_material', 'threefold_repetition', 'fifty_moves'] as const;
+/** Win reasons — one player takes the prize pool. */
+export const WIN_REASONS = ['checkmate', 'timeout', 'resign'] as const;
 
-/** Result of a completed chess game — passed to the resolution callback. */
-export interface ChessGameResult {
-  duelId: bigint;
-  /** Winning address, or null for draws. */
-  winner: `0x${string}` | null;
-  reason: ChessEndReason;
-  replayLog: ReplayEntry[];
+export type DrawReason = (typeof DRAW_REASONS)[number];
+export type WinReason = (typeof WIN_REASONS)[number];
+export type ChessEndReason = DrawReason | WinReason;
+
+/** Result of a completed chess game — discriminated union on winner field. */
+export type ChessGameResult =
+  | { duelId: bigint; winner: `0x${string}`; reason: WinReason; replayLog: ReplayEntry[] }
+  | { duelId: bigint; winner: null; reason: DrawReason; replayLog: ReplayEntry[] };
+
+/** Read-only snapshot of a chess game for WS command handlers. */
+export interface ChessGameSnapshot {
+  readonly duelId: bigint;
+  readonly whiteAddress: `0x${string}`;
+  readonly blackAddress: `0x${string}`;
+  readonly fen: string;
+  readonly whiteTimeMs: number;
+  readonly blackTimeMs: number;
+  readonly turn: 'w' | 'b';
+  readonly drawOfferedBy: `0x${string}` | null;
+  readonly isBot: boolean;
+  readonly status: 'active' | 'resolving' | 'resolved' | undefined;
 }

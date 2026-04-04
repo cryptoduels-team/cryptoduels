@@ -29,18 +29,23 @@ export function handleChessDrawOffer(
     if (msg.includes('game_not_found')) {
       sendError(ws, 'CHESS_GAME_NOT_FOUND');
     } else {
+      logger.warn('chess:draw_offer_unhandled_error', {
+        address: ws.address,
+        duelId: payload.duelId,
+        error: msg,
+      });
       sendError(ws, 'INTERNAL_ERROR');
     }
     return;
   }
 
   // Game may have ended if opponent already offered (auto-accept by manager)
-  const game = deps.chessManager.getGame(duelId);
-  if (!game) return; // Game ended (draw accepted via double-offer)
+  const snapshot = deps.chessManager.getGameSnapshot(duelId);
+  if (!snapshot) return; // Game ended (draw accepted via double-offer)
 
   // Notify opponent about the draw offer
   const opponent =
-    ws.address === game.whiteAddress ? game.blackAddress : game.whiteAddress;
+    ws.address === snapshot.whiteAddress ? snapshot.blackAddress : snapshot.whiteAddress;
 
   deps.sessions.notifyPlayer(opponent, {
     type: 'chess:draw_offered',
@@ -51,7 +56,7 @@ export function handleChessDrawOffer(
   });
 
   // If bot game, schedule auto-accept
-  if (game.isBot && deps.chessBot) {
+  if (snapshot.isBot && deps.chessBot) {
     if (!deps.sessions.get(opponent)) {
       deps.chessBot.scheduleDrawAccept(duelId, opponent);
     }
@@ -84,6 +89,11 @@ export function handleChessDrawAccept(
       });
       sendError(ws, 'ILLEGAL_MOVE');
     } else {
+      logger.warn('chess:draw_accept_unhandled_error', {
+        address: ws.address,
+        duelId: payload.duelId,
+        error: msg,
+      });
       sendError(ws, 'INTERNAL_ERROR');
     }
   }

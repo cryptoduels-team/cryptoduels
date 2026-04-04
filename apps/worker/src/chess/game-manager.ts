@@ -17,10 +17,12 @@ import { Chess } from 'chess.js';
 import { keccak256, toBytes } from 'viem';
 import { logger } from '../logger.js';
 import type {
-  ChessEndReason,
   ChessGameResult,
+  ChessGameSnapshot,
   ChessGameState,
+  DrawReason,
   ReplayEntry,
+  WinReason,
 } from './types.js';
 
 export class ChessGameManager {
@@ -112,14 +114,14 @@ export class ChessGameManager {
       state.whiteTimeMs -= elapsed;
       if (state.whiteTimeMs <= 0) {
         state.whiteTimeMs = 0;
-        this.endGame(duelId, state.blackAddress, 'timeout');
+        this.endGameWin(duelId, state.blackAddress, 'timeout');
         return state;
       }
     } else {
       state.blackTimeMs -= elapsed;
       if (state.blackTimeMs <= 0) {
         state.blackTimeMs = 0;
-        this.endGame(duelId, state.whiteAddress, 'timeout');
+        this.endGameWin(duelId, state.whiteAddress, 'timeout');
         return state;
       }
     }
@@ -174,7 +176,7 @@ export class ChessGameManager {
       winner,
     });
 
-    this.endGame(duelId, winner, 'resign');
+    this.endGameWin(duelId, winner, 'resign');
   }
 
   /** Offer a draw. If opponent already offered, this accepts it. */
@@ -187,7 +189,7 @@ export class ChessGameManager {
 
     // If the OTHER player already offered → auto-accept
     if (state.drawOfferedBy && state.drawOfferedBy !== playerAddress) {
-      this.endGame(duelId, null, 'draw_agreement');
+      this.endGameDraw(duelId, 'draw_agreement');
       return;
     }
 
@@ -210,12 +212,30 @@ export class ChessGameManager {
       throw new Error('chess:no_draw_offer_to_accept');
     }
 
-    this.endGame(duelId, null, 'draw_agreement');
+    this.endGameDraw(duelId, 'draw_agreement');
   }
 
-  /** Get game state (read-only access). */
+  /** Get game state (mutable — internal use or when mutation is needed). */
   getGame(duelId: bigint): ChessGameState | undefined {
     return this.games.get(duelId);
+  }
+
+  /** Get a read-only snapshot of game state for WS command handlers. */
+  getGameSnapshot(duelId: bigint): ChessGameSnapshot | undefined {
+    const state = this.games.get(duelId);
+    if (!state) return undefined;
+    return {
+      duelId: state.duelId,
+      whiteAddress: state.whiteAddress,
+      blackAddress: state.blackAddress,
+      fen: state.chess.fen(),
+      whiteTimeMs: state.whiteTimeMs,
+      blackTimeMs: state.blackTimeMs,
+      turn: state.chess.turn(),
+      drawOfferedBy: state.drawOfferedBy,
+      isBot: state.isBot,
+      status: state.status,
+    };
   }
 
   /** Check if a player is currently in an active chess game. */
@@ -259,13 +279,13 @@ export class ChessGameManager {
           const remaining = state.whiteTimeMs - elapsed;
           if (remaining <= 0) {
             state.whiteTimeMs = 0;
-            this.endGame(duelId, state.blackAddress, 'timeout');
+            this.endGameWin(duelId, state.blackAddress, 'timeout');
           }
         } else {
           const remaining = state.blackTimeMs - elapsed;
           if (remaining <= 0) {
             state.blackTimeMs = 0;
-            this.endGame(duelId, state.whiteAddress, 'timeout');
+            this.endGameWin(duelId, state.whiteAddress, 'timeout');
           }
         }
       } catch (err) {
@@ -337,41 +357,48 @@ export class ChessGameManager {
       // The player who just moved wins (opponent is checkmated)
       const winner =
         chess.turn() === 'w' ? state.blackAddress : state.whiteAddress;
-      this.endGame(duelId, winner, 'checkmate');
+      this.endGameWin(duelId, winner, 'checkmate');
     } else if (chess.isStalemate()) {
-      this.endGame(duelId, null, 'stalemate');
+      this.endGameDraw(duelId, 'stalemate');
     } else if (chess.isInsufficientMaterial()) {
-      this.endGame(duelId, null, 'insufficient_material');
+      this.endGameDraw(duelId, 'insufficient_material');
     } else if (chess.isThreefoldRepetition()) {
-      this.endGame(duelId, null, 'threefold_repetition');
+      this.endGameDraw(duelId, 'threefold_repetition');
     } else if (chess.isDraw()) {
       // isDraw() catches 50-move rule and other auto-draw conditions
-      this.endGame(duelId, null, 'fifty_moves');
+      this.endGameDraw(duelId, 'fifty_moves');
     }
+  }
+
+  /** End a game with a winner and fire the resolution callback. */
+  private endGameWin(duelId: bigint, winner: `0x${string}`, reason: WinReason): void {
+    this.endGame(duelId, { duelId, winner, reason, replayLog: [] });
+  }
+
+  /** End a game as a draw and fire the resolution callback. */
+  private endGameDraw(duelId: bigint, reason: DrawReason): void {
+    this.endGame(duelId, { duelId, winner: null, reason, replayLog: [] });
   }
 
   /** End a game and fire the resolution callback. */
   private endGame(
     duelId: bigint,
-    winner: `0x${string}` | null,
-    reason: ChessEndReason,
+    partialResult: ChessGameResult,
   ): void {
     const state = this.games.get(duelId);
     if (!state) return; // Already ended (guard against double-fire)
     if (state.status === 'resolving' || state.status === 'resolved') return; // Already resolving
 
     const result: ChessGameResult = {
-      duelId,
-      winner,
-      reason,
+      ...partialResult,
       replayLog: [...state.replayLog],
-    };
+    } as ChessGameResult;
 
     logger.info('chess:game_ended', {
       action: 'chess_game_ended',
       duelId: duelId.toString(),
-      winner,
-      reason,
+      winner: partialResult.winner,
+      reason: partialResult.reason,
       moveCount: state.replayLog.length,
       durationMs: Date.now() - state.startedAt,
     });

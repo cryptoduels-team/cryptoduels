@@ -13,7 +13,7 @@ import { keccak256, toBytes } from 'viem';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
-import type { ChessGameResult } from './types.js';
+import type { ChessGameResult, DrawReason, WinReason } from './types.js';
 import { logger } from '../logger.js';
 
 export class ChessResolver {
@@ -27,12 +27,11 @@ export class ChessResolver {
   /** Subscribe to ChessGameEnded events on the bus. */
   start(bus: TypedEventBus): void {
     this.unsubscribe = bus.on('ChessGameEnded', (payload) => {
-      void this.resolve({
-        duelId: payload.duelId,
-        winner: payload.winner,
-        reason: payload.reason,
-        replayLog: payload.replayLog,
-      });
+      // Narrow the discriminated union: winner present → WinReason, null → DrawReason
+      const result: ChessGameResult = payload.winner !== null
+        ? { duelId: payload.duelId, winner: payload.winner, reason: payload.reason as WinReason, replayLog: payload.replayLog }
+        : { duelId: payload.duelId, winner: null, reason: payload.reason as DrawReason, replayLog: payload.replayLog };
+      void this.resolve(result);
     });
 
     logger.info('chess:resolver_started', { action: 'chess_resolver_start' });
