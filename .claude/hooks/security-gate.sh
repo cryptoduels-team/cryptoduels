@@ -1,19 +1,38 @@
 #!/usr/bin/env bash
 # security-gate.sh — PreToolUse hook for Write/Edit
-# Guard: ensure jq is in PATH (Chocolatey on Windows)
-export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Warns about security anti-patterns in source code
 
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed\"}" >&1; exit 0' ERR
+set -eE
+
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
+
 INPUT=$(cat)
-TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')
+
+# Parse tool name — with jq if available, fallback to sed
+if command -v jq &>/dev/null; then
+  TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
+else
+  TOOL=$(echo "$INPUT" | sed -n 's/.*"tool_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+fi
 
 if [ "$TOOL" != "Write" ] && [ "$TOOL" != "Edit" ]; then
   echo '{"decision":"allow"}'
   exit 0
 fi
 
-# Get content to scan
-CONTENT=$(echo "$INPUT" | jq -r '.tool_input.content // .tool_input.new_string // empty')
+# Get content to scan — with jq if available, fallback to sed
+if command -v jq &>/dev/null; then
+  CONTENT=$(echo "$INPUT" | jq -r '.tool_input.content // .tool_input.new_string // empty' 2>/dev/null)
+else
+  CONTENT=$(echo "$INPUT" | sed -n 's/.*"content"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+  if [ -z "$CONTENT" ]; then
+    CONTENT=$(echo "$INPUT" | sed -n 's/.*"new_string"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+  fi
+fi
 
 if [ -z "$CONTENT" ]; then
   echo '{"decision":"allow"}'

@@ -2,6 +2,12 @@
 # Emit directory-specific convention reminders on file edit.
 # Event: PostToolUse(Write|Edit)
 
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; exit 0' ERR
+set -eE
+
 # Read tool input from stdin
 INPUT=$(cat)
 FILE_PATH=$(echo "$INPUT" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
@@ -29,5 +35,3 @@ if [ -n "$REMINDER" ]; then
   ESCAPED=$(echo "$REMINDER" | sed ':a;N;$!ba;s/\n/\\n/g' | sed 's/"/\\"/g')
   echo "{\"systemMessage\": \"[Convention Reminder]\\n${ESCAPED}\"}"
 fi
-
-exit 0

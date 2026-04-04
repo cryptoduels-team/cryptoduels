@@ -1,24 +1,45 @@
 #!/usr/bin/env bash
 # output-secrets-scanner.sh — PostToolUse hook for Bash
-# Guard: ensure jq is in PATH (Chocolatey on Windows)
-export PATH="/c/ProgramData/chocolatey/bin:$PATH"
 # Scans outputs for accidentally leaked secrets
 
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; exit 0' ERR
+set -eE
+
+export PATH="/c/ProgramData/chocolatey/bin:$PATH"
+
 INPUT=$(cat)
-TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')
+
+# Parse tool name — with jq if available, fallback to sed
+if command -v jq &>/dev/null; then
+  TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)
+else
+  TOOL=$(echo "$INPUT" | sed -n 's/.*"tool_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+fi
 
 if [ "$TOOL" != "Bash" ]; then
   exit 0
 fi
 
-# Handle both tool_output and tool_response field names, and both string and object formats
-OUTPUT=$(echo "$INPUT" | jq -r '
-  (.tool_output // .tool_response // null) as $out |
-  if ($out | type) == "string" then $out
-  elif ($out | type) == "object" then ($out.stdout // empty)
-  else empty
-  end
-' 2>/dev/null)
+# Extract output — with jq if available, fallback to grep
+OUTPUT=""
+if command -v jq &>/dev/null; then
+  OUTPUT=$(echo "$INPUT" | jq -r '
+    (.tool_output // .tool_response // null) as $out |
+    if ($out | type) == "string" then $out
+    elif ($out | type) == "object" then ($out.stdout // empty)
+    else empty
+    end
+  ' 2>/dev/null)
+else
+  # Fallback: try to extract stdout or tool_output as string
+  OUTPUT=$(echo "$INPUT" | sed -n 's/.*"stdout"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+  if [ -z "$OUTPUT" ]; then
+    OUTPUT=$(echo "$INPUT" | sed -n 's/.*"tool_output"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+  fi
+fi
 
 if [ -z "$OUTPUT" ]; then
   exit 0
@@ -50,5 +71,3 @@ if [ -n "$WARNINGS" ]; then
   WARNINGS_ESCAPED=$(echo "$WARNINGS" | sed 's/"/\\"/g')
   echo "{\"systemMessage\":\"SECRETS DETECTED in command output: ${WARNINGS_ESCAPED}Do NOT share this output.\"}"
 fi
-
-exit 0

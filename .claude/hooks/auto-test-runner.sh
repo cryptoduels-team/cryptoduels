@@ -2,6 +2,12 @@
 # Auto-run corresponding test file when source is edited.
 # Event: PostToolUse(Write|Edit) | if: Edit(**/*.ts) | async: true
 
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; exit 0' ERR
+set -eE
+
 INPUT=$(cat)
 FILE_PATH=$(echo "$INPUT" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
 
@@ -20,6 +26,11 @@ ACTUAL_TEST=""
 
 if [ -z "$ACTUAL_TEST" ]; then exit 0; fi
 
+if ! command -v npx &>/dev/null; then
+  echo "{\"systemMessage\": \"[HOOK WARNING] $HOOK_NAME: npx not installed. Auto-test skipped.\"}"
+  exit 0
+fi
+
 # Run the test (async, don't block)
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 RESULT=$(npx vitest run "$ACTUAL_TEST" --reporter=verbose 2>&1 | tail -5)
@@ -28,5 +39,3 @@ if echo "$RESULT" | grep -q "failed"; then
   ESCAPED=$(echo "$RESULT" | sed ':a;N;$!ba;s/\n/\\n/g' | sed 's/"/\\"/g')
   echo "{\"systemMessage\": \"TEST FAILED for $ACTUAL_TEST:\\n$ESCAPED\"}"
 fi
-
-exit 0

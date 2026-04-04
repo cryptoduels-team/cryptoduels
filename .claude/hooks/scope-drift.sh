@@ -2,9 +2,12 @@
 # Scope drift detection: compare planned files vs actually changed files.
 # Reads planned files from engram or a local plan file, compares against git diff.
 # Usage: bash .claude/hooks/scope-drift.sh [plan-file]
-#
-# If no plan file provided, checks for .claude/plans/*.md and extracts file paths.
-# Output: JSON with { planned, actual, added, missing } arrays.
+
+HOOK_NAME="$(basename "$0")"
+# Errors logged to: .claude/hooks/hook-errors.log
+HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; exit 0' ERR
+set -eE
 
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 
