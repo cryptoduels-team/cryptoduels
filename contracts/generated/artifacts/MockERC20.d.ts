@@ -355,7 +355,7 @@ export declare const Artifact_MockERC20: {
   "linkReferences": {},
   "deployedLinkReferences": {},
   "immutableReferences": {
-    "5169": [
+    "5514": [
       {
         "length": 32,
         "start": 268
@@ -468,9 +468,9 @@ export declare const Artifact_MockERC20: {
           "parameterSlots": 2,
           "returnSlots": 0
         },
-        "@_5187": {
+        "@_5532": {
           "entryPoint": null,
-          "id": 5187,
+          "id": 5532,
           "parameterSlots": 3,
           "returnSlots": 0
         },
@@ -4713,15 +4713,15 @@ export declare const Artifact_MockERC20: {
           "parameterSlots": 1,
           "returnSlots": 1
         },
-        "@decimals_5196": {
+        "@decimals_5541": {
           "entryPoint": null,
-          "id": 5196,
+          "id": 5541,
           "parameterSlots": 0,
           "returnSlots": 1
         },
-        "@mint_5210": {
+        "@mint_5555": {
           "entryPoint": 658,
-          "id": 5210,
+          "id": 5555,
           "parameterSlots": 2,
           "returnSlots": 0
         },
@@ -7883,7 +7883,7 @@ export declare const Artifact_MockERC20: {
         }
       ],
       "immutableReferences": {
-        "5169": [
+        "5514": [
           {
             "length": 32,
             "start": 268

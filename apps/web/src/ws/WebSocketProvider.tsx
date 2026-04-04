@@ -1,11 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useReducer } from 'react';
+import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
 import type { ClientMessage, ServerMessage, ErrorCode } from '@cryptoduels/shared/src/types/message';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
+
+/** Subscriber callback for raw server messages. */
+export type WsMessageListener = (msg: ServerMessage) => void;
 
 interface WsContextValue {
   /** Current connection state */
@@ -14,6 +17,12 @@ interface WsContextValue {
   send: (msg: ClientMessage) => void;
   /** Disconnect manually */
   disconnect: () => void;
+  /**
+   * Subscribe to raw server messages. Returns an unsubscribe function.
+   * Used by game components that need to handle domain-specific messages
+   * (e.g., chess:move_made, chess:game_over) without polluting the global reducer.
+   */
+  subscribe: (listener: WsMessageListener) => () => void;
   /** Queue position when waiting for a match, null if not in queue */
   queuePosition: number | null;
   /** Active duel ID, null if not in a duel */
@@ -56,9 +65,26 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const queryClient = useQueryClient();
   const [gameState, dispatch] = useReducer(gameReducer, INITIAL_GAME_STATE);
 
+  // Ref-based subscriber set — avoids re-renders when listeners change
+  const listenersRef = useRef(new Set<WsMessageListener>());
+
+  const subscribe = useCallback((listener: WsMessageListener): (() => void) => {
+    listenersRef.current.add(listener);
+    return () => { listenersRef.current.delete(listener); };
+  }, []);
+
   const handleMessage = useCallback(
     (msg: ServerMessage) => {
       dispatch({ type: 'WS_MESSAGE', payload: msg });
+
+      // Notify all subscribers (game components, etc.)
+      for (const listener of listenersRef.current) {
+        try {
+          listener(msg);
+        } catch (err) {
+          console.error('[WS] Subscriber error:', err);
+        }
+      }
 
       // Show toast for server errors so the user knows what went wrong
       if (msg.type === 'error') {
@@ -90,6 +116,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         state,
         send,
         disconnect,
+        subscribe,
         ...gameState,
       }}
     >

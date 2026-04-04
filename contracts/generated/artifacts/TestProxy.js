@@ -120,9 +120,9 @@ export const Artifact_TestProxy = /** @type {const} **/ ({
   "evm": {
     "bytecode": {
       "functionDebugData": {
-        "@_5306": {
+        "@_5651": {
           "entryPoint": null,
-          "id": 5306,
+          "id": 5651,
           "parameterSlots": 2,
           "returnSlots": 0
         },

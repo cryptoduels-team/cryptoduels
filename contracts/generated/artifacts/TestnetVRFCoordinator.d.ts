@@ -231,7 +231,7 @@ export declare const Artifact_TestnetVRFCoordinator: {
   "linkReferences": {},
   "deployedLinkReferences": {},
   "immutableReferences": {
-    "5332": [
+    "5677": [
       {
         "length": 32,
         "start": 345
@@ -278,9 +278,9 @@ export declare const Artifact_TestnetVRFCoordinator: {
   "evm": {
     "bytecode": {
       "functionDebugData": {
-        "@_5351": {
+        "@_5696": {
           "entryPoint": null,
-          "id": 5351,
+          "id": 5696,
           "parameterSlots": 0,
           "returnSlots": 0
         }
@@ -293,51 +293,51 @@ export declare const Artifact_TestnetVRFCoordinator: {
     },
     "deployedBytecode": {
       "functionDebugData": {
-        "@_5573": {
+        "@_5918": {
           "entryPoint": null,
-          "id": 5573,
+          "id": 5918,
           "parameterSlots": 0,
           "returnSlots": 0
         },
-        "@estimateRequestRandomFee_5557": {
+        "@estimateRequestRandomFee_5902": {
           "entryPoint": null,
-          "id": 5557,
+          "id": 5902,
           "parameterSlots": 2,
           "returnSlots": 1
         },
-        "@fulfillPending_5534": {
+        "@fulfillPending_5879": {
           "entryPoint": 441,
-          "id": 5534,
+          "id": 5879,
           "parameterSlots": 0,
           "returnSlots": 0
         },
-        "@isWhitelisted_5568": {
+        "@isWhitelisted_5913": {
           "entryPoint": null,
-          "id": 5568,
+          "id": 5913,
           "parameterSlots": 1,
           "returnSlots": 1
         },
-        "@owner_5332": {
+        "@owner_5677": {
           "entryPoint": null,
-          "id": 5332,
+          "id": 5677,
           "parameterSlots": 0,
           "returnSlots": 0
         },
-        "@pendingCount_5544": {
+        "@pendingCount_5889": {
           "entryPoint": null,
-          "id": 5544,
+          "id": 5889,
           "parameterSlots": 0,
           "returnSlots": 1
         },
-        "@pendingRequests_5327": {
+        "@pendingRequests_5672": {
           "entryPoint": 1167,
-          "id": 5327,
+          "id": 5672,
           "parameterSlots": 0,
           "returnSlots": 0
         },
-        "@requestRandomSeed_5428": {
+        "@requestRandomSeed_5773": {
           "entryPoint": 1241,
-          "id": 5428,
+          "id": 5773,
           "parameterSlots": 4,
           "returnSlots": 1
         },
@@ -3903,7 +3903,7 @@ export declare const Artifact_TestnetVRFCoordinator: {
         }
       ],
       "immutableReferences": {
-        "5332": [
+        "5677": [
           {
             "length": 32,
             "start": 345
@@ -3949,15 +3949,15 @@ export declare const Artifact_TestnetVRFCoordinator: {
   "storageLayout": {
     "storage": [
       {
-        "astId": 5327,
+        "astId": 5672,
         "contract": "project/contracts/test/TestnetVRFCoordinator.sol:TestnetVRFCoordinator",
         "label": "pendingRequests",
         "offset": 0,
         "slot": "0",
-        "type": "t_array(t_struct(PendingRequest)5322_storage)dyn_storage"
+        "type": "t_array(t_struct(PendingRequest)5667_storage)dyn_storage"
       },
       {
-        "astId": 5329,
+        "astId": 5674,
         "contract": "project/contracts/test/TestnetVRFCoordinator.sol:TestnetVRFCoordinator",
         "label": "_nonce",
         "offset": 0,
@@ -3971,8 +3971,8 @@ export declare const Artifact_TestnetVRFCoordinator: {
         "label": "address",
         "numberOfBytes": "20"
       },
-      "t_array(t_struct(PendingRequest)5322_storage)dyn_storage": {
-        "base": "t_struct(PendingRequest)5322_storage",
+      "t_array(t_struct(PendingRequest)5667_storage)dyn_storage": {
+        "base": "t_struct(PendingRequest)5667_storage",
         "encoding": "dynamic_array",
         "label": "struct TestnetVRFCoordinator.PendingRequest[]",
         "numberOfBytes": "32"
@@ -3982,12 +3982,12 @@ export declare const Artifact_TestnetVRFCoordinator: {
         "label": "bytes32",
         "numberOfBytes": "32"
       },
-      "t_struct(PendingRequest)5322_storage": {
+      "t_struct(PendingRequest)5667_storage": {
         "encoding": "inplace",
         "label": "struct TestnetVRFCoordinator.PendingRequest",
         "members": [
           {
-            "astId": 5313,
+            "astId": 5658,
             "contract": "project/contracts/test/TestnetVRFCoordinator.sol:TestnetVRFCoordinator",
             "label": "consumer",
             "offset": 0,
@@ -3995,7 +3995,7 @@ export declare const Artifact_TestnetVRFCoordinator: {
             "type": "t_address"
           },
           {
-            "astId": 5315,
+            "astId": 5660,
             "contract": "project/contracts/test/TestnetVRFCoordinator.sol:TestnetVRFCoordinator",
             "label": "refundAddr",
             "offset": 0,
@@ -4003,7 +4003,7 @@ export declare const Artifact_TestnetVRFCoordinator: {
             "type": "t_address"
           },
           {
-            "astId": 5317,
+            "astId": 5662,
             "contract": "project/contracts/test/TestnetVRFCoordinator.sol:TestnetVRFCoordinator",
             "label": "fee",
             "offset": 0,
@@ -4011,7 +4011,7 @@ export declare const Artifact_TestnetVRFCoordinator: {
             "type": "t_uint256"
           },
           {
-            "astId": 5319,
+            "astId": 5664,
             "contract": "project/contracts/test/TestnetVRFCoordinator.sol:TestnetVRFCoordinator",
             "label": "reqHash",
             "offset": 0,
@@ -4019,7 +4019,7 @@ export declare const Artifact_TestnetVRFCoordinator: {
             "type": "t_bytes32"
           },
           {
-            "astId": 5321,
+            "astId": 5666,
             "contract": "project/contracts/test/TestnetVRFCoordinator.sol:TestnetVRFCoordinator",
             "label": "seed",
             "offset": 0,

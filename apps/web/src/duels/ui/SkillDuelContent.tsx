@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { cryptoRandomByte } from '@/shared/lib/random';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
@@ -14,48 +15,68 @@ import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { ResultState } from '@/duels/ui/ResultState';
-import type { DuelResult } from '@/duels/types';
+import type { DuelOutcome, DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
 import type { GamePlugin } from '@/games/types';
 import { phaseVariants } from '@/duels/lib/phase-variants';
+import { useWsContext } from '@/ws/WebSocketProvider';
 
-type SkillPhase = 'playing' | 'result';
+type SkillPhase = 'waiting' | 'playing' | 'result';
 
-function getGlowColor(phase: SkillPhase, isWin: boolean): string {
-  if (phase === 'playing') return 'var(--matchmaking-glow-searching)';
-  return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
+function getGlowColor(phase: SkillPhase, outcome?: DuelOutcome): string {
+  if (phase === 'waiting' || phase === 'playing') return 'var(--matchmaking-glow-searching)';
+  if (outcome === 'win') return 'var(--duel-glow-win)';
+  if (outcome === 'draw') return 'var(--duel-glow-draw)';
+  return 'var(--duel-glow-lose)';
 }
 
 interface SkillDuelContentProps {
   gamePlugin: GamePlugin & { resolutionMode: 'skill' };
   gameId: number;
   tierId: number;
+  /** Production-mode props from WS context */
+  wsDuelId?: string;
+  wsOpponent?: `0x${string}`;
 }
 
 /**
  * Skill game equivalent of DuelContent.
  *
- * For MOCK mode: immediately starts the game (no WS "game_start" wait).
- * The GameComponent (e.g. ChessGame) calls `onGameOver(result)` when finished,
- * and this component transitions to the ResultState.
+ * Two modes:
+ * - MOCK: immediately starts with local bot, random side assignment.
+ * - PRODUCTION: waits for chess:game_start from WS to get color + opponent,
+ *   then starts the GameComponent with server-assigned values.
  */
-export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelContentProps) {
+export function SkillDuelContent({
+  gamePlugin,
+  gameId,
+  tierId,
+  wsDuelId,
+  wsOpponent,
+}: SkillDuelContentProps) {
   const router = useRouter();
   const { address, balance } = useWallet();
 
   const tier = getTierById(tierId);
   const GameIcon = getGameIcon(gameId);
-  // Safe cast: useWallet().address is always 0x-prefixed hex or null (Wagmi v2 contract)
   const playerAddress: `0x${string}` = (address as `0x${string}` | null) ?? MOCK_PLAYER_ADDRESS;
 
-  const [phase, setPhase] = useState<SkillPhase>('playing');
+  // In mock mode, start playing immediately. In production, wait for chess:game_start.
+  const [phase, setPhase] = useState<SkillPhase>(IS_MOCK_MODE ? 'playing' : 'waiting');
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [duelResult, setDuelResult] = useState<DuelResult | null>(null);
 
-  // Mock side assignment — crypto-secure random
-  const [playerSide] = useState<'first' | 'second'>(() => {
-    return cryptoRandomByte() % 2 === 0 ? 'first' : 'second';
+  // Side and opponent — set from WS in production, random in mock
+  const [playerSide, setPlayerSide] = useState<'first' | 'second'>(() => {
+    if (IS_MOCK_MODE) return cryptoRandomByte() % 2 === 0 ? 'first' : 'second';
+    return 'first'; // will be overwritten by chess:game_start
   });
+  const [opponentAddr, setOpponentAddr] = useState<`0x${string}`>(
+    IS_MOCK_MODE ? MOCK_OPPONENT_ADDRESS : (wsOpponent ?? MOCK_OPPONENT_ADDRESS),
+  );
+  const [activeDuelId, setActiveDuelId] = useState(
+    IS_MOCK_MODE ? `mock-${gameId}-${tierId}` : (wsDuelId ?? ''),
+  );
 
   useWakeLock(phase !== 'result');
 
@@ -65,17 +86,18 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
     setGameResult(result);
 
     // Build DuelResult from GameResult
-    const outcome = result.isTie
-      ? 'lose'
+    const outcome: DuelOutcome = result.isTie
+      ? 'draw'
       : result.winnerId === playerAddress
         ? 'win'
         : 'lose';
 
-    // Map winner/loser display to player/opponent based on who won.
-    // winnerDisplay = winner's value, loserDisplay = loser's value.
-    // If the player won, playerResult = winnerDisplay; if lost, playerResult = loserDisplay.
-    const playerDisplay = outcome === 'win' ? result.winnerDisplay : result.loserDisplay;
-    const opponentDisplay = outcome === 'win' ? result.loserDisplay : result.winnerDisplay;
+    const playerDisplay = outcome === 'draw'
+      ? result.winnerDisplay
+      : outcome === 'win' ? result.winnerDisplay : result.loserDisplay;
+    const opponentDisplay = outcome === 'draw'
+      ? result.loserDisplay
+      : outcome === 'win' ? result.loserDisplay : result.winnerDisplay;
 
     const builtResult: DuelResult = {
       outcome,
@@ -84,7 +106,7 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
       prizeAmount: tier?.prizePool ?? '0.00',
       entryAmount: tier?.amount ?? '0.00',
       feeAmount: tier?.fee ?? '0.00',
-      txHash: '', // no real tx in mock
+      txHash: '', // no real tx yet — on-chain confirmation comes later
     };
 
     setDuelResult(builtResult);
@@ -95,8 +117,7 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
     router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
-  const isWin = duelResult?.outcome === 'win';
-  const glowColor = getGlowColor(phase, isWin);
+  const glowColor = getGlowColor(phase, duelResult?.outcome);
 
   return (
     <div
@@ -127,7 +148,7 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
         <DuelContextPill
           gameName={gamePlugin.name}
           GameIcon={GameIcon}
-          phase={phase === 'playing' ? 'resolving' : 'result'}
+          phase={phase === 'playing' ? 'resolving' : phase === 'waiting' ? 'resolving' : 'result'}
           outcome={duelResult?.outcome}
           entryAmount={tier?.amount ?? '0.00'}
           prizeAmount={duelResult?.prizeAmount}
@@ -141,6 +162,22 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
         aria-live="polite"
       >
         <AnimatePresence mode="wait">
+          {phase === 'waiting' && (
+            <motion.div
+              key="waiting"
+              variants={phaseVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.3 }}
+              className="flex w-full flex-col items-center gap-4"
+            >
+              <p className="text-sm text-text-muted animate-pulse">
+                Esperando al oponente...
+              </p>
+            </motion.div>
+          )}
+
           {phase === 'playing' && (
             <motion.div
               key="playing"
@@ -153,9 +190,9 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
             >
               <ErrorBoundary title="Error en el juego">
                 <gamePlugin.GameComponent
-                  duelId={`mock-${gameId}-${tierId}`}
+                  duelId={activeDuelId}
                   playerAddress={playerAddress}
-                  opponentAddress={MOCK_OPPONENT_ADDRESS}
+                  opponentAddress={opponentAddr}
                   playerSide={playerSide}
                   onGameOver={handleGameOver}
                 />
@@ -176,13 +213,56 @@ export function SkillDuelContent({ gamePlugin, gameId, tierId }: SkillDuelConten
               <ResultState
                 result={duelResult}
                 playerAddress={playerAddress}
-                opponentAddress={MOCK_OPPONENT_ADDRESS}
+                opponentAddress={opponentAddr}
                 onPlayAgain={handlePlayAgain}
               />
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+
+      {/* Production: listen for chess:game_start to transition from waiting → playing */}
+      {!IS_MOCK_MODE && phase === 'waiting' && (
+        <ChessGameStartListener
+          onGameStart={(dId, color, opponent) => {
+            setActiveDuelId(dId);
+            setPlayerSide(color === 'white' ? 'first' : 'second');
+            setOpponentAddr(opponent);
+            setPhase('playing');
+          }}
+        />
+      )}
     </div>
   );
 }
+
+/**
+ * Invisible component that subscribes to WS messages and listens for chess:game_start.
+ * Separated to avoid hook rules issues — it only mounts when phase === 'waiting'.
+ */
+function ChessGameStartListener({
+  onGameStart,
+}: {
+  onGameStart: (duelId: string, color: 'white' | 'black', opponent: `0x${string}`) => void;
+}) {
+  const { subscribe } = useWsContext();
+  const calledRef = useRef(false);
+
+  useEffect(() => {
+    const unsubscribe = subscribe((msg) => {
+      if (calledRef.current) return;
+      if (msg.type === 'chess:game_start') {
+        calledRef.current = true;
+        onGameStart(
+          msg.payload.duelId,
+          msg.payload.color,
+          msg.payload.opponentAddress,
+        );
+      }
+    });
+    return unsubscribe;
+  }, [subscribe, onGameStart]);
+
+  return null;
+}
+

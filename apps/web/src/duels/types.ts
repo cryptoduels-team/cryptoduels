@@ -5,7 +5,7 @@
 // that don't belong in the shared package.
 
 export type DuelPhase = 'choosing' | 'resolving' | 'animating' | 'result';
-export type DuelOutcome = 'win' | 'lose';
+export type DuelOutcome = 'win' | 'lose' | 'draw';
 
 export interface DuelResult {
   outcome: DuelOutcome;

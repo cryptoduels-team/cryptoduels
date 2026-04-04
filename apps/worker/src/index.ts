@@ -53,6 +53,11 @@ import { PlayerMutex } from './infra/player-mutex.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { StatsBroadcaster } from './ws/stats-broadcaster.js';
 import { VrfTimeoutMonitor } from './duels/vrf-timeout.js';
+import { ChessGameManager } from './chess/game-manager.js';
+import { ChessBot } from './chess/bot.js';
+import { ClockTicker } from './chess/clock-ticker.js';
+import { OrphanHandler } from './chess/orphan-handler.js';
+import { ChessResolver } from './chess/resolver.js';
 
 async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
@@ -131,6 +136,50 @@ async function main(): Promise<void> {
     config,
   );
 
+  // --- Step 3d: Create chess game infrastructure ---
+  const chessManager = new ChessGameManager(
+    {
+      chessTimeLimitMs: config.chessTimeLimitMs,
+      chessMaxConcurrentGames: config.chessMaxConcurrentGames,
+    },
+    async (result) => {
+      // onGameEnd callback — emit domain event for on-chain resolution
+      const duelIdStr = result.duelId.toString();
+
+      // Notify via event bus so ChessResolver handles on-chain settlement
+      bus.emit('ChessGameEnded', {
+        duelId: result.duelId,
+        winner: result.winner,
+        reason: result.reason,
+        replayLog: result.replayLog,
+      });
+
+      logger.info('chess:game_end_callback', {
+        action: 'chess_game_end_callback',
+        duelId: duelIdStr,
+        winner: result.winner,
+        reason: result.reason,
+      });
+    },
+  );
+
+  const chessBot = new ChessBot(chessManager, {
+    chessBotDelayMinMs: config.chessBotDelayMinMs,
+    chessBotDelayMaxMs: config.chessBotDelayMaxMs,
+  });
+
+  const clockTicker = new ClockTicker(chessManager);
+  clockTicker.start();
+
+  const orphanHandler = new OrphanHandler(
+    chessManager,
+    config.chessDisconnectGraceMs,
+  );
+
+  // --- Step 3e: Create chess resolver (on-chain bridge) ---
+  const chessResolver = new ChessResolver(duelCreator, duelState);
+  chessResolver.start(bus);
+
   // --- Step 4: Start HTTP server (health checks) ---
   const healthServer = new HealthServer({
     publicClient: clients.publicClient,
@@ -157,6 +206,8 @@ async function main(): Promise<void> {
     bus,
     deliveryManager,
     playerMutex,
+    chessManager,
+    chessBot,
   });
 
   const heartbeat = new Heartbeat(sessions);
@@ -237,6 +288,13 @@ async function main(): Promise<void> {
 
     // 2b. Stop VRF timeout monitor
     vrfTimeoutMonitor.stop();
+
+    // 2c. Shutdown chess infrastructure
+    chessResolver.stop();
+    clockTicker.stop();
+    chessBot.shutdown();
+    orphanHandler.shutdown();
+    chessManager.shutdown();
 
     // 3. Stop accepting new WS connections + notify clients
     sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');

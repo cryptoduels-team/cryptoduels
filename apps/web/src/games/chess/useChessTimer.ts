@@ -35,6 +35,8 @@ function hasMatingMaterial(game: InstanceType<typeof Chess>, color: 'w' | 'b'): 
 interface UseChessTimerResult {
   whiteTimeMs: number;
   blackTimeMs: number;
+  /** Sync clocks from server-authoritative timestamps (production mode). */
+  syncTime: (whiteMs: number, blackMs: number) => void;
 }
 
 interface UseChessTimerOptions {
@@ -93,5 +95,10 @@ export function useChessTimer({
     return () => clearInterval(interval);
   }, [activeColor, gameOver]);
 
-  return { whiteTimeMs, blackTimeMs };
+  function syncTime(whiteMs: number, blackMs: number) {
+    setWhiteTimeMs(whiteMs);
+    setBlackTimeMs(blackMs);
+  }
+
+  return { whiteTimeMs, blackTimeMs, syncTime };
 }

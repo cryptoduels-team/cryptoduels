@@ -127,6 +127,7 @@
   --color-duel-card-inner-bg: var(--duel-card-inner-bg);
   --color-duel-result-win: var(--duel-result-win);
   --color-duel-result-lose: var(--duel-result-lose);
+  --color-duel-result-draw: var(--duel-result-draw);
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);

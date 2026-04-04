@@ -8,9 +8,11 @@ import type { Square } from 'chess.js';
 import { Flag, Handshake } from '@phosphor-icons/react';
 import { spring } from '@/shared/lib/motion';
 import { truncateAddress } from '@/shared/lib/format';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { ChessBoard } from '@/games/chess/ChessBoard';
 import { ClockRow } from '@/games/chess/ClockRow';
 import { useChessBot } from '@/games/chess/useChessBot';
+import { useChessWebSocket } from '@/games/chess/useChessWebSocket';
 import { useChessTimer } from '@/games/chess/useChessTimer';
 import { mapChessResult } from '@/games/chess/resolver';
 import { analyzeTimingAnomaly } from '@/games/chess/anticheat';
@@ -29,11 +31,13 @@ interface ChessGameProps {
 /**
  * Main chess game component with interactive board, clocks, and controls.
  *
- * @security MOCK ONLY: Moves are played against a local random bot.
- * Production uses WebSocket chess:move_made events from the worker.
+ * Supports two modes:
+ * - MOCK: Moves played against a local random bot (useChessBot).
+ * - PRODUCTION: Moves sent to server via WS, opponent moves received via
+ *   chess:move_made. Game end determined by chess:game_over (authoritative).
  */
 export function ChessGame({
-  duelId: _duelId,
+  duelId,
   playerAddress,
   opponentAddress,
   playerSide,
@@ -53,6 +57,10 @@ export function ChessGame({
   const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
   const [confirmResign, setConfirmResign] = useState(false);
   const [drawOffered, setDrawOffered] = useState(false);
+  const [opponentOfferedDraw, setOpponentOfferedDraw] = useState(false);
+
+  // For production mode: store last FEN before optimistic move for rollback
+  const preMoveFenRef = useRef<string | null>(null);
 
   // Timer refs
   const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -84,7 +92,7 @@ export function ChessGame({
     const winnerAddr = winner ? addressForColor(winner) : null;
     const loserAddr = winner
       ? addressForColor(winner === 'white' ? 'black' : 'white')
-      : opponentAddress;
+      : '';
 
     const timing = analyzeTimingAnomaly(moveLogRef.current);
     if (timing.suspicious) {
@@ -101,6 +109,18 @@ export function ChessGame({
     setPendingResult(result);
   }
 
+  /**
+   * End game from a server-authoritative GameResult (production mode).
+   * Bypasses address mapping since the server already provides the winner address.
+   */
+  function endGameFromServer(result: GameResult, reason: string) {
+    if (gameOverRef.current) return;
+    gameOverRef.current = true;
+    setGameOver(true);
+    setGameOverReason(reason);
+    setPendingResult(result);
+  }
+
   // Notify parent when a result is ready
   useEffect(() => {
     if (pendingResult) {
@@ -110,11 +130,16 @@ export function ChessGame({
 
   /* -------------------------------- Timer ---------------------------------- */
 
-  const { whiteTimeMs, blackTimeMs } = useChessTimer({
+  const { whiteTimeMs, blackTimeMs, syncTime } = useChessTimer({
     game,
     activeColor,
     gameOver,
-    onTimeout: (winner) => endGame(winner, winner ? 'timeout' : 'draw'),
+    onTimeout: IS_MOCK_MODE
+      ? (winner) => endGame(winner, winner ? 'timeout' : 'draw')
+      : () => {
+          // In production mode, timeouts are server-authoritative.
+          // Do not end the game client-side; wait for chess:game_over.
+        },
   });
 
   /* ----------------------------- Check game state ------------------------- */
@@ -136,7 +161,61 @@ export function ChessGame({
     return false;
   }
 
-  /* ----------------------------- Bot move --------------------------------- */
+  /* ----------------------------- WebSocket (production) -------------------- */
+
+  const {
+    sendMove,
+    sendResign,
+    sendDrawOffer,
+    sendDrawAccept,
+  } = useChessWebSocket({
+    duelId,
+    playerAddress,
+    opponentAddress,
+    gameOver,
+    onMoveMade: (move, serverFen, wTime, bTime) => {
+      // Apply move from server. In production both player's own moves (echo)
+      // and opponent moves arrive here. We trust the server FEN as authoritative.
+      const from = move.slice(0, 2);
+      const to = move.slice(2, 4);
+      const promotion = move.length > 4 ? move[4] : undefined;
+
+      // If the local game is behind (opponent move), apply it
+      const currentFen = game.fen();
+      if (currentFen !== serverFen) {
+        try {
+          game.move({ from, to, promotion });
+        } catch {
+          // If the move can't be applied locally, force-sync from server FEN
+          game.load(serverFen);
+        }
+        setFen(game.fen());
+        setLastMove({ from, to });
+      }
+
+      // Sync clocks from server timestamps
+      syncTime(wTime, bTime);
+      preMoveFenRef.current = null; // Clear rollback state
+    },
+    onGameOver: (result, reason) => {
+      endGameFromServer(result, reason);
+    },
+    onDrawOffered: (by) => {
+      if (by !== playerAddress) {
+        setOpponentOfferedDraw(true);
+      }
+    },
+    onIllegalMoveRejected: () => {
+      // Revert optimistic move — restore the FEN before the rejected move
+      if (preMoveFenRef.current) {
+        game.load(preMoveFenRef.current);
+        setFen(game.fen());
+        preMoveFenRef.current = null;
+      }
+    },
+  });
+
+  /* ----------------------------- Bot move (mock only) --------------------- */
 
   useChessBot({
     game,
@@ -179,11 +258,22 @@ export function ChessGame({
       isPlayer: true,
     });
 
+    // Apply optimistically
     setFen(game.fen());
     setLastMove({ from: move.from, to: move.to });
     setConfirmResign(false);
     setDrawOffered(false);
-    checkGameState();
+    setOpponentOfferedDraw(false);
+
+    if (!IS_MOCK_MODE) {
+      // Production: send to server and save FEN for rollback
+      const uci = `${sourceSquare}${targetSquare}${move.promotion ? move.promotion : ''}`;
+      preMoveFenRef.current = previousFen;
+      sendMove(uci, game.fen());
+    } else {
+      // Mock: check locally
+      checkGameState();
+    }
 
     return true;
   }
@@ -196,16 +286,36 @@ export function ChessGame({
       setConfirmResign(true);
       return;
     }
-    endGame(opponentColor, 'resign');
+
+    if (!IS_MOCK_MODE) {
+      // Production: send resign to server, wait for chess:game_over
+      sendResign();
+    } else {
+      endGame(opponentColor, 'resign');
+    }
   }
 
   function handleDrawOffer() {
     if (gameOver || drawOffered) return;
-    setDrawOffered(true);
-    // MOCK: bot auto-accepts after 1 second
-    drawTimerRef.current = setTimeout(() => {
-      if (!gameOver) endGame(null, 'draw');
-    }, 1000);
+
+    if (!IS_MOCK_MODE) {
+      sendDrawOffer();
+      setDrawOffered(true);
+    } else {
+      setDrawOffered(true);
+      // MOCK: bot auto-accepts after 1 second
+      drawTimerRef.current = setTimeout(() => {
+        if (!gameOver) endGame(null, 'draw');
+      }, 1000);
+    }
+  }
+
+  function handleDrawAccept() {
+    if (gameOver || !opponentOfferedDraw) return;
+    if (!IS_MOCK_MODE) {
+      sendDrawAccept();
+      // Server will send chess:game_over
+    }
   }
 
   useMountEffect(() => {
@@ -272,7 +382,7 @@ export function ChessGame({
               <p className="text-sm font-bold text-accent">
                 {gameOverReason === 'checkmate' && 'Jaque mate'}
                 {gameOverReason === 'timeout' && 'Tiempo agotado'}
-                {gameOverReason === 'resign' && 'Rendición'}
+                {gameOverReason === 'resign' && 'Rendicion'}
                 {gameOverReason === 'draw' && 'Tablas'}
                 {gameOverReason === 'stalemate' && 'Ahogado — tablas'}
               </p>
@@ -296,28 +406,42 @@ export function ChessGame({
                   ? 'border-danger bg-danger/10 text-danger'
                   : 'border-border-default text-text-muted hover:text-text-primary hover:border-border-hover'
               }`}
-              aria-label={confirmResign ? 'Confirmar rendición' : 'Rendirse'}
+              aria-label={confirmResign ? 'Confirmar rendicion' : 'Rendirse'}
             >
               <Flag size={16} weight="light" />
               {confirmResign ? 'Confirmar' : 'Rendirse'}
             </motion.button>
 
-            <motion.button
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
-              transition={spring.press}
-              onClick={handleDrawOffer}
-              disabled={drawOffered}
-              className={`flex-1 flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
-                drawOffered
-                  ? 'border-border-default text-text-dimmed cursor-not-allowed opacity-50'
-                  : 'border-border-default text-text-muted hover:text-text-primary hover:border-border-hover'
-              }`}
-              aria-label={drawOffered ? 'Tablas ofrecidas' : 'Ofrecer tablas'}
-            >
-              <Handshake size={16} weight="light" />
-              {drawOffered ? 'Tablas ofrecidas...' : 'Ofrecer tablas'}
-            </motion.button>
+            {opponentOfferedDraw && !IS_MOCK_MODE ? (
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                transition={spring.press}
+                onClick={handleDrawAccept}
+                className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-accent bg-accent/10 text-accent px-4 py-2 text-sm font-medium transition-colors"
+                aria-label="Aceptar tablas"
+              >
+                <Handshake size={16} weight="light" />
+                Aceptar tablas
+              </motion.button>
+            ) : (
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                transition={spring.press}
+                onClick={handleDrawOffer}
+                disabled={drawOffered}
+                className={`flex-1 flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+                  drawOffered
+                    ? 'border-border-default text-text-dimmed cursor-not-allowed opacity-50'
+                    : 'border-border-default text-text-muted hover:text-text-primary hover:border-border-hover'
+                }`}
+                aria-label={drawOffered ? 'Tablas ofrecidas' : 'Ofrecer tablas'}
+              >
+                <Handshake size={16} weight="light" />
+                {drawOffered ? 'Tablas ofrecidas...' : 'Ofrecer tablas'}
+              </motion.button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

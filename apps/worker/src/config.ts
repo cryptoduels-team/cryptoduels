@@ -162,6 +162,18 @@ export const config = Object.freeze({
   vrfTimeoutMs: optionalInt('VRF_TIMEOUT_MS', 300000),
   /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
   vrfCheckIntervalMs: optionalInt('VRF_CHECK_INTERVAL_MS', 60000),
+
+  // --- Chess game configuration ---
+  /** Time limit per player in milliseconds (default: 5 min blitz) */
+  chessTimeLimitMs: optionalInt('CHESS_TIME_LIMIT_MS', 300_000),
+  /** Maximum concurrent chess games (default: 100) */
+  chessMaxConcurrentGames: optionalInt('CHESS_MAX_CONCURRENT_GAMES', 100),
+  /** Minimum bot move delay in milliseconds */
+  chessBotDelayMinMs: optionalInt('CHESS_BOT_DELAY_MIN_MS', 300),
+  /** Maximum bot move delay in milliseconds */
+  chessBotDelayMaxMs: optionalInt('CHESS_BOT_DELAY_MAX_MS', 800),
+  /** Grace period for disconnected players before forfeit (default: 60s) */
+  chessDisconnectGraceMs: optionalInt('CHESS_DISCONNECT_GRACE_MS', 60_000),
 });
 
 export type Config = typeof config;

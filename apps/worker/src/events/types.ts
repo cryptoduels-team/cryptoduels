@@ -31,3 +31,18 @@ export interface WithdrawnArgs {
   readonly player: `0x${string}`;
   readonly amount: bigint;
 }
+
+export interface SkillDuelResolvedArgs {
+  readonly duelId: bigint;
+  readonly winner: `0x${string}`;
+  readonly replayHash: `0x${string}`;
+  readonly gameType: number;
+  readonly prize: bigint;
+  readonly fee: bigint;
+}
+
+export interface SkillDuelDrawArgs {
+  readonly duelId: bigint;
+  readonly replayHash: `0x${string}`;
+  readonly gameType: number;
+}

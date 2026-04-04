@@ -10,6 +10,7 @@
  */
 import { EventEmitter } from 'node:events';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { ChessEndReason, ReplayEntry } from '../chess/types.js';
 import { logger } from '../logger.js';
 
 // ── Domain Event Definitions ──────────────────────────────────────────
@@ -72,6 +73,14 @@ export interface DomainEvents {
   PlayerConnectionChanged: {
     address: `0x${string}`;
     connected: boolean;
+  };
+
+  /** Chess game ended — trigger on-chain resolution saga */
+  ChessGameEnded: {
+    duelId: bigint;
+    winner: `0x${string}` | null;
+    reason: ChessEndReason;
+    replayLog: ReplayEntry[];
   };
 
   /** VRF callback timed out for a duel — detected by VrfTimeoutMonitor */
