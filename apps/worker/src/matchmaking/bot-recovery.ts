@@ -328,7 +328,7 @@ async function executeCancelDuel(
     incrementFailure(botAddress);
     return false;
   } catch (txErr) {
-    handleCancelError(txErr, duelId, botAddress, deps);
+    await handleCancelError(txErr, duelId, botAddress, deps);
     return false;
   }
 }
