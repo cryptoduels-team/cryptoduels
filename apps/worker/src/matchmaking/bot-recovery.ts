@@ -74,7 +74,7 @@ function getBotWalletClient(
     return { client: cachedBotWalletClient, account: cachedBotAccount };
   }
 
-  if (!config.botPrivateKey || (config.botPrivateKey as string) === '') {
+  if (!config.botPrivateKey || config.botPrivateKey === '') {
     return null;
   }
 
