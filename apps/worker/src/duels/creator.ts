@@ -30,6 +30,12 @@ const vrfCoordinatorAbi = parseAbi([
 ]);
 
 export class DuelCreator {
+  // @security VRF fulfillment lock — serializes the entire createDuel + waitReceipt +
+  // fulfillPendingVrf sequence on testnet. Without this, consecutive duels (~30s apart)
+  // can interleave their VRF pending requests, causing fulfillPending() reverts.
+  // Production VRF (Ronin Coordinator) fulfills asynchronously — no lock needed.
+  private vrfLock: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly walletClient: WalletClient,
     private readonly publicClient: PublicClient,
@@ -84,7 +90,41 @@ export class DuelCreator {
     }
   }
 
+  /**
+   * Acquire the VRF lock. Returns a release function.
+   * Callers queue behind the current holder via promise chaining.
+   */
+  private acquireVrfLock(): Promise<() => void> {
+    let release!: () => void;
+    const next = new Promise<void>((resolve) => { release = resolve; });
+    const prev = this.vrfLock;
+    this.vrfLock = next;
+    return prev.then(() => release);
+  }
+
   async createDuel(
+    player1: `0x${string}`,
+    player2: `0x${string}`,
+    gameType: GameType,
+    tierId: number,
+  ): Promise<`0x${string}`> {
+    // @security On testnet, serialize the entire create + receipt + fulfillPending
+    // sequence to prevent VRF pending request interleaving between consecutive duels.
+    if (this.cfg.testnetVrfAddress) {
+      const release = await this.acquireVrfLock();
+      try {
+        logger.debug('vrf:lock_acquired', { action: 'vrf_lock', player1, player2 });
+        return await this.createDuelInternal(player1, player2, gameType, tierId);
+      } finally {
+        release();
+        logger.debug('vrf:lock_released', { action: 'vrf_lock', player1, player2 });
+      }
+    }
+
+    return this.createDuelInternal(player1, player2, gameType, tierId);
+  }
+
+  private async createDuelInternal(
     player1: `0x${string}`,
     player2: `0x${string}`,
     gameType: GameType,
