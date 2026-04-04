@@ -144,10 +144,11 @@ export function useWebSocket({
             }),
           );
         } catch (err) {
-          console.error('[WS] SIWE auth failed', {
+          console.error(JSON.stringify({
+            action: 'ws:siwe_auth_failed',
             error: err instanceof Error ? err.message : String(err),
             attempt: authFailuresRef.current + 1,
-          });
+          }));
           authFailuresRef.current += 1;
           ws.close(4001, 'auth_failed');
         }
@@ -198,7 +199,7 @@ export function useWebSocket({
       // Auth failures (4001): retry up to MAX_AUTH_FAILURES, then stop
       if (event.code === 4001) {
         if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
-          console.error('[WS] Auth failed — giving up', { failures: authFailuresRef.current });
+          console.error(JSON.stringify({ action: 'ws:auth_exhausted', failures: authFailuresRef.current }));
           setState('disconnected');
           return;
         }

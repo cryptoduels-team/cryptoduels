@@ -28,6 +28,9 @@ import {
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
 
+/** Delay before retrying bot matchmaking after a successful recovery (ms) */
+const RECOVERY_RETRY_DELAY_MS = 1_500;
+
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -46,7 +49,7 @@ export interface BotDeps {
 export function scheduleBotMatch(
   tierId: number,
   gameType: GameType,
-  deps: BotDeps,
+  deps: Readonly<BotDeps>,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
   if (isBotDisabledByRecovery()) return;
@@ -131,7 +134,7 @@ async function botJoinQueue(
       address: deps.config.vaultAddress,
       abi: vaultAbi,
       functionName: 'balances',
-      args: [botAddress as `0x${string}`],
+      args: [botAddress],
     }) as bigint;
 
     if (botBalance < tier.entryAmount) {
@@ -155,7 +158,7 @@ async function botJoinQueue(
       address: deps.config.vaultAddress,
       abi: vaultAbi,
       functionName: 'inDuel',
-      args: [botAddress as `0x${string}`],
+      args: [botAddress],
     }) as boolean;
 
     if (inDuel) {
@@ -164,7 +167,6 @@ async function botJoinQueue(
       const recovered = await attemptBotRecovery(botAddress, deps);
       if (recovered) {
         // Re-trigger bot matchmaking after a short delay to let on-chain state settle
-        const RECOVERY_RETRY_DELAY_MS = 1_500;
         logger.info('bot:recovery:scheduling_retry', {
           tierId,
           gameType,

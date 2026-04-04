@@ -74,7 +74,7 @@ function getBotWalletClient(
     return { client: cachedBotWalletClient, account: cachedBotAccount };
   }
 
-  if (!config.botPrivateKey || (config.botPrivateKey as string) === '') {
+  if (!config.botPrivateKey || config.botPrivateKey === '') {
     return null;
   }
 
@@ -328,7 +328,7 @@ async function executeCancelDuel(
     incrementFailure(botAddress);
     return false;
   } catch (txErr) {
-    handleCancelError(txErr, duelId, botAddress, deps);
+    await handleCancelError(txErr, duelId, botAddress, deps);
     return false;
   }
 }
