@@ -37,6 +37,8 @@ export type AddResult =
 export interface IMatchmakingQueue {
   addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult>;
   removePlayer(address: `0x${string}`): Promise<boolean>;
+  /** Get the queue info (tierId + gameType) for a player, or null if not in queue. */
+  getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType: GameType } | null>;
   tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null>;
   clearDuel(address: `0x${string}`): Promise<void>;
   isInQueue(address: `0x${string}`): Promise<boolean>;

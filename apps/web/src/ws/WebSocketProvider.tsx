@@ -248,6 +248,7 @@ const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.
 type Action =
   | { type: 'WS_MESSAGE'; payload: ServerMessage }
   | { type: 'RESET' }
+  | { type: 'RESET_MATCH' }
   | { type: 'CLEAR_PENDING_GAME_START' }
   | { type: 'CLEAR_FORCE_CANCELLED' };
 
@@ -256,6 +257,20 @@ const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
 
 function gameReducer(state: GameState, action: Action): GameState {
   if (action.type === 'RESET') return INITIAL_GAME_STATE;
+  if (action.type === 'RESET_MATCH') {
+    return {
+      ...state,
+      matchPhase: 'idle',
+      activeDuelId: null,
+      opponent: null,
+      isOpponentBot: false,
+      queuePosition: null,
+      matchedGameType: null,
+      matchedTierId: null,
+      forceCancelledDuel: null,
+      pendingGameStart: null,
+    };
+  }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
   if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
   if (action.type !== 'WS_MESSAGE') return state;
@@ -282,8 +297,15 @@ function gameReducer(state: GameState, action: Action): GameState {
     case 'queue:left':
       return {
         ...state,
-        queuePosition: null,
         matchPhase: 'idle',
+        activeDuelId: null,
+        opponent: null,
+        isOpponentBot: false,
+        queuePosition: null,
+        matchedGameType: null,
+        matchedTierId: null,
+        forceCancelledDuel: null,
+        pendingGameStart: null,
       };
     case 'match:pending':
       return {
@@ -294,6 +316,8 @@ function gameReducer(state: GameState, action: Action): GameState {
         queuePosition: null,
       };
     case 'match:found': {
+      // Ignore stale match if user already cancelled (phase reset to idle)
+      if (state.matchPhase === 'idle') return state;
       const opponentAddr = msg.payload.opponent;
       const isBot = BOT_ADDRESS !== '' && opponentAddr.toLowerCase() === BOT_ADDRESS;
       return {

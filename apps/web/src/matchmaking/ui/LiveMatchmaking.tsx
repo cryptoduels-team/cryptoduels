@@ -167,6 +167,11 @@ export function LiveMatchmaking() {
   }
 
   function handleCancel() {
+    // Reset matchmaking state BEFORE navigating to prevent race condition:
+    // server could match the player after queue:leave is sent but before
+    // the server processes it. With matchPhase reset to 'idle', any stale
+    // match:found arriving after cancel will be ignored by the reducer guard.
+    ws.dispatch({ type: 'RESET_MATCH' });
     ws.send({ type: 'queue:leave' });
     router.push('/lobby');
   }

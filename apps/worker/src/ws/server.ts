@@ -12,6 +12,7 @@ import type { Duplex } from 'node:stream';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleAuthMessage, handleMessage, type HandlerDeps } from './handlers.js';
+import { cancelBotMatch } from '../matchmaking/bot.js';
 import type { AuthenticatedWebSocket } from './types.js';
 import type { NonceManager } from '../auth/nonce.js';
 
@@ -146,7 +147,14 @@ export class WsServer {
         }
         if (ws.address) {
           this.deps.sessions.remove(ws.address);
-          this.deps.matchmaking.removePlayer(ws.address);
+          // Look up queue info before removal to cancel bot timer
+          void this.deps.matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
+            void this.deps.matchmaking.removePlayer(ws.address!).then((removed) => {
+              if (removed && queueInfo) {
+                cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+              }
+            });
+          });
         }
       });
     });
