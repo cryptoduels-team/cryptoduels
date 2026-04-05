@@ -8,6 +8,7 @@ import { cryptoRandomByte } from '@/shared/lib/random';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import { MOCK_PLAYER_ADDRESS, MOCK_OPPONENT_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
@@ -84,7 +85,7 @@ export function SkillDuelContent({
   // consume the buffered payload immediately and skip the 'waiting' phase.
   const ws = useWsContext();
   const consumedPendingRef = useRef(false);
-  useEffect(() => {
+  useMountEffect(() => {
     if (IS_MOCK_MODE || consumedPendingRef.current) return;
     if (ws.pendingGameStart) {
       consumedPendingRef.current = true;
@@ -95,8 +96,7 @@ export function SkillDuelContent({
       setPhase('playing');
       ws.dispatch({ type: 'CLEAR_PENDING_GAME_START' });
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally run once on mount
-  }, []);
+  });
 
   // @security MOCK ONLY: In production, DuelResult comes from the on-chain
   // resolveSkillDuel event, not from client-side construction.
@@ -132,6 +132,8 @@ export function SkillDuelContent({
   }
 
   function handlePlayAgain() {
+    ws.dispatch({ type: 'RESET_MATCH' });
+    ws.send({ type: 'queue:leave' });
     router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
@@ -190,9 +192,13 @@ export function SkillDuelContent({
               transition={{ duration: 0.3 }}
               className="flex w-full flex-col items-center gap-4"
             >
-              <p className="text-sm text-text-muted animate-pulse">
+              <motion.p
+                animate={{ opacity: [0.5, 1, 0.5] }}
+                transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                className="text-sm text-text-muted"
+              >
                 Esperando al oponente...
-              </p>
+              </motion.p>
             </motion.div>
           )}
 
