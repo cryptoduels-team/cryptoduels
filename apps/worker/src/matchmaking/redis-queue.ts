@@ -112,6 +112,12 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return { success: true, position };
   }
 
+  async getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType: GameType } | null> {
+    const info = await this.redis.hgetall(PLAYER_KEY(address));
+    if (!info.tierId) return null;
+    return { tierId: Number(info.tierId), gameType: Number(info.gameType) as GameType };
+  }
+
   async removePlayer(address: `0x${string}`): Promise<boolean> {
     const info = await this.redis.hgetall(PLAYER_KEY(address));
     if (!info.tierId) return false;

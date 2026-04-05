@@ -87,6 +87,16 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     return { success: true, position: queue.length };
   }
 
+  /** Get the queue info (tierId + gameType) for a player, or null if not in queue. */
+  async getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType: GameType } | null> {
+    const key = this.playerQueues.get(address);
+    if (!key) return null;
+    const queue = this.queues.get(key);
+    const entry = queue?.find((e) => e.address === address);
+    if (!entry) return null;
+    return { tierId: entry.tierId, gameType: entry.gameType };
+  }
+
   /**
    * Remove a player from whatever queue they're in.
    * Returns true if the player was found and removed.
