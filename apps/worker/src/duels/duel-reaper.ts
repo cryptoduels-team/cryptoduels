@@ -28,6 +28,7 @@ import { logger } from '../logger.js';
 import type { Config } from '../config.js';
 
 /** Set of skill game type IDs for fast lookup. */
+// shared const is readonly GameType[]; Set needs number[]
 const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
 
 function isSkillGameType(gameType: GameType): boolean {
@@ -139,15 +140,15 @@ export class DuelReaper {
 
     // Read on-chain status to determine correct action
     const onChainDuel = await this.publicClient.readContract({
-      address: this.config.vaultAddress as `0x${string}`,
+      address: this.config.vaultAddress as `0x${string}`, // viem requires hex-prefixed type
       abi: vaultAbi,
       functionName: 'duels',
       args: [duel.duelId],
     });
 
-    const tuple = onChainDuel as readonly unknown[];
+    const tuple = onChainDuel as readonly unknown[]; // viem readContract returns untyped tuple
     const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
-    const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint;
+    const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint; // viem tuple field is bigint
 
     if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
       // Self-healing: DuelResolved event was missed
@@ -192,15 +193,31 @@ export class DuelReaper {
 
         const txHash = await this.creator.emergencyCancel(duel.duelId);
 
-        if (txHash !== '0x') {
-          logger.info('reaper:emergency_cancel_sent', {
-            action: 'duel:reaper_cancel',
+        if (txHash === '0x') {
+          // Graceful return from DuelNotActive/EmergencyCancelTooEarly — self-heal
+          logger.info('reaper:emergency_cancel_already_resolved', {
+            action: 'duel:reaper_self_heal',
             duelId: duelIdStr,
-            txHash,
           });
+          this.duelState.cancelDuel(duelIdStr);
+          this.clearVrfTracking(duelIdStr);
+          this.notifyPlayers(duel, duelIdStr, 'emergency');
+          await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+          return true;
         }
 
-        // Update in-memory state regardless (emergencyCancel handles DuelNotActive gracefully)
+        // Wait for on-chain confirmation before updating in-memory state
+        logger.info('reaper:emergency_cancel_sent', {
+          action: 'duel:reaper_cancel',
+          duelId: duelIdStr,
+          txHash,
+        });
+        await this.publicClient.waitForTransactionReceipt({
+          hash: txHash as `0x${string}`, // emergencyCancel returns string, not hex
+          timeout: 30_000,
+        });
+
+        // NOW safe to update in-memory state
         this.duelState.cancelDuel(duelIdStr);
         this.clearVrfTracking(duelIdStr);
         this.notifyPlayers(duel, duelIdStr, 'emergency');
@@ -208,23 +225,19 @@ export class DuelReaper {
         return true;
       }
 
-      // Not enough blocks yet — mark in-memory cancelled, notify players
-      // (soft timeout — on-chain cancel not possible yet)
-      logger.warn('reaper:soft_timeout', {
-        action: 'duel:reaper_cancel',
+      // Soft timeout: not enough blocks yet, keep in active list for retry
+      logger.warn('reaper:soft_timeout_pending', {
+        action: 'duel:reaper_pending',
         duelId: duelIdStr,
         player1: duel.player1,
         player2: duel.player2,
         ageMs,
         blocksElapsed: blocksElapsed.toString(),
-        requiredBlocks: this.config.reaperEmergencyTimeoutBlocks,
+        blocksNeeded: this.config.reaperEmergencyTimeoutBlocks,
+        msg: 'Duel stale but emergency cancel not yet eligible, will retry',
       });
-
-      this.duelState.cancelDuel(duelIdStr);
-      this.clearVrfTracking(duelIdStr);
-      this.notifyPlayers(duel, duelIdStr, 'timeout');
-      await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
-      return true;
+      // Do NOT cancel in-memory, do NOT notify players — duel stays active for next tick
+      return false;
     }
 
     // PENDING or unknown status — skip

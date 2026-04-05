@@ -441,6 +441,25 @@ export type Abi_CryptoDuelsVault = [
     "inputs": [
       {
         "indexed": true,
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "blocksElapsed",
+        "type": "uint256"
+      }
+    ],
+    "name": "EmergencyCancelled",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
         "internalType": "address",
         "name": "oldReceiver",
         "type": "address"

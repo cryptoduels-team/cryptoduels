@@ -68,7 +68,7 @@ describe("emergencyCancel", () => {
     // Verify totalEscrow is zero
     assert.equal(await vault.read.totalEscrow(), 0n);
 
-    // Verify DuelCancelled event emitted
+    // Verify EmergencyCancelled event emitted (distinct from player DuelCancelled)
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
     const event = receipt.logs.find((log: any) => {
       try {
@@ -77,12 +77,12 @@ describe("emergencyCancel", () => {
           data: log.data,
           topics: log.topics,
         });
-        return decoded.eventName === "DuelCancelled";
+        return decoded.eventName === "EmergencyCancelled";
       } catch {
         return false;
       }
     });
-    assert.ok(event, "DuelCancelled event not found");
+    assert.ok(event, "EmergencyCancelled event not found");
   });
 
   // ─── T2: Too early ───────────────────────────────────────────────────

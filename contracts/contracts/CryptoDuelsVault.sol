@@ -133,6 +133,7 @@ contract CryptoDuelsVault is
         uint256 fee
     );
     event DuelCancelled(uint256 indexed duelId);
+    event EmergencyCancelled(uint256 indexed duelId, uint256 blocksElapsed);
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
     event FeeReceiverOpsUpdated(address indexed oldReceiver, address indexed newReceiver);
     event TierUpdated(uint8 indexed tierId, uint256 amount, uint16 feeBps, bool active);
@@ -288,7 +289,7 @@ contract CryptoDuelsVault is
      * @dev Returns escrow to both players. No fee collected. Not affected by pause.
      * @param duelId The duel to cancel.
      */
-    function emergencyCancel(uint256 duelId) external onlyRole(OPERATOR_ROLE) {
+    function emergencyCancel(uint256 duelId) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
         if (block.number < duel.createdBlock + EMERGENCY_TIMEOUT) revert EmergencyCancelTooEarly(duelId);
@@ -302,7 +303,7 @@ contract CryptoDuelsVault is
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
 
-        emit DuelCancelled(duelId);
+        emit EmergencyCancelled(duelId, block.number - duel.createdBlock);
     }
 
     // ─── Operator Functions ─────────────────────────────────────────────
