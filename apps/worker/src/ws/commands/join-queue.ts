@@ -102,6 +102,28 @@ async function doJoinQueue(
     }
   }
 
+  // Auto-leave old queue and retry: handles cancel race, unmount without
+  // queue:leave, WS reconnect losing the leave message, rapid navigation.
+  if (!result.success && result.errorCode === 'ALREADY_IN_QUEUE') {
+    const queueInfo = await deps.matchmaking.getPlayerQueueInfo(ws.address);
+    if (queueInfo) {
+      cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+    }
+    await deps.matchmaking.removePlayer(ws.address);
+
+    logger.info('queue:auto_leave_and_retry', {
+      address: ws.address,
+      oldQueue: queueInfo ? `tier${queueInfo.tierId}_game${queueInfo.gameType}` : 'unknown',
+      newQueue: `tier${tierId}_game${gameType}`,
+    });
+
+    result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
+    if (!result.success) {
+      sendError(ws, result.errorCode ?? 'MATCHMAKING_ERROR');
+      return;
+    }
+  }
+
   if (!result.success) {
     sendError(ws, result.errorCode);
     return;

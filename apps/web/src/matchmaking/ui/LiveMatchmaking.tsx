@@ -76,6 +76,14 @@ export function LiveMatchmaking() {
     return () => {
       if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
       if (countdownRef.current) clearInterval(countdownRef.current);
+
+      // Send queue:leave on unmount if the player joined but did NOT
+      // explicitly cancel (handleCancel sets joinedRef to false first).
+      // Covers: browser back, programmatic navigation, tab close.
+      if (joinedRef.current) {
+        ws.send({ type: 'queue:leave' });
+        ws.dispatch({ type: 'RESET_MATCH' });
+      }
     };
   });
 
@@ -167,6 +175,10 @@ export function LiveMatchmaking() {
   }
 
   function handleCancel() {
+    // Mark as not joined BEFORE sending queue:leave so the unmount cleanup
+    // does not double-send (Bug 3 fix).
+    joinedRef.current = false;
+
     // Reset matchmaking state BEFORE navigating to prevent race condition:
     // server could match the player after queue:leave is sent but before
     // the server processes it. With matchPhase reset to 'idle', any stale
