@@ -116,9 +116,27 @@ async function botJoinQueue(
     return;
   }
 
-  // Check: bot is not already in a queue or duel
-  if (await deps.matchmaking.isInQueue(botAddress) || await deps.matchmaking.isInDuel(botAddress)) {
+  // Check: bot is not already in a queue
+  if (await deps.matchmaking.isInQueue(botAddress)) {
     logger.debug('bot:skip_busy', { tierId, gameType });
+    return;
+  }
+
+  // Check: bot is not in a duel (in-memory state may lag behind on-chain)
+  if (await deps.matchmaking.isInDuel(botAddress)) {
+    // In-memory inDuel may be stale (DuelResolved event not yet processed).
+    // Re-schedule a single retry after event processing lag.
+    const retryKey = `${tierId}:${gameType}`;
+    if (!pendingTimers.has(retryKey)) {
+      const BOT_RETRY_DELAY_MS = 3_000;
+      logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
+      const retryTimer = setTimeout(() => {
+        pendingTimers.delete(retryKey);
+        void botJoinQueue(tierId, gameType, deps);
+      }, BOT_RETRY_DELAY_MS);
+      retryTimer.unref();
+      pendingTimers.set(retryKey, retryTimer);
+    }
     return;
   }
 
