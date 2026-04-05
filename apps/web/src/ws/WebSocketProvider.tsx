@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
 import type { ClientMessage, ServerMessage, ErrorCode } from '@cryptoduels/shared/src/types/message';
 import { queryKeys } from '@/lib/query-keys';
+import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { toast } from '@/shared/lib/toast';
 
 /** Subscriber callback for raw server messages. */
@@ -94,7 +95,19 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 
       // Sync TanStack Query cache on critical events
       if (msg.type === 'duel:resolved') {
-        queryClient.invalidateQueries({ queryKey: queryKeys.wallet.all });
+        // Invalidate Wagmi's readContract query for vault balances.
+        // queryKeys.wallet.all does NOT match Wagmi's internal key shape
+        // (['readContract', { functionName, address, args, ... }]), so we
+        // use a predicate that targets the vault `balances` function directly.
+        queryClient.invalidateQueries({
+          predicate: (query) => {
+            const key = query.queryKey;
+            if (!Array.isArray(key) || key.length < 2) return false;
+            const params = key[1] as Record<string, unknown> | undefined;
+            if (!params || typeof params !== 'object') return false;
+            return params.functionName === 'balances' && params.address === VAULT_ADDRESS;
+          },
+        });
         queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
       }
 

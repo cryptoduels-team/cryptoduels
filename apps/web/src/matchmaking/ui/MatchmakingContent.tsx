@@ -176,7 +176,7 @@ function MockMatchmakingContent() {
       )}
 
       <div className="relative z-10 w-full max-w-[1392px]">
-        <MatchmakingNav balance={balance} />
+        <MatchmakingNav balance={balance} hideBalance={phase === 'searching' || phase === 'found'} />
       </div>
 
       <div className="relative z-10 mt-8">
