@@ -141,9 +141,9 @@ export function ChessGame({
       ? (winner) => endGame(winner, winner ? 'timeout' : 'draw')
       : () => {
           // In production mode, timeouts are server-authoritative.
-          // Lock the board immediately so the player can't move after 0:00,
-          // but wait for chess:game_over to actually end the game.
-          setBoardLocked(true);
+          // Do NOT lock the board here — the client timer can drift 1-2s from
+          // the server. The board locks when chess:game_over arrives (gameOver=true).
+          // The server's clock is the single source of truth for who timed out.
         },
   });
 
@@ -357,9 +357,9 @@ export function ChessGame({
           const moves = game.moves({ square: square as Square, verbose: true });
           return moves.map((m) => ({
             to: m.to,
-            // Use the actual board state to decide dot vs ring: en passant has
-            // m.captured truthy but the target square is empty visually.
-            isCapture: game.get(m.to as Square) !== null,
+            // Dot for normal moves, ring for captures.
+            // En passant: m.captured is truthy but target square is visually empty → dot.
+            isCapture: !!m.captured && !m.flags.includes('e'),
           }));
         }}
       />
