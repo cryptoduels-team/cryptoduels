@@ -80,6 +80,24 @@ export function SkillDuelContent({
 
   useWakeLock(phase !== 'result');
 
+  // Fix 2: If chess:game_start arrived before this component mounted (race condition),
+  // consume the buffered payload immediately and skip the 'waiting' phase.
+  const ws = useWsContext();
+  const consumedPendingRef = useRef(false);
+  useEffect(() => {
+    if (IS_MOCK_MODE || consumedPendingRef.current) return;
+    if (ws.pendingGameStart) {
+      consumedPendingRef.current = true;
+      const pg = ws.pendingGameStart;
+      setActiveDuelId(pg.duelId);
+      setPlayerSide(pg.color === 'white' ? 'first' : 'second');
+      setOpponentAddr(pg.opponentAddress);
+      setPhase('playing');
+      ws.dispatch({ type: 'CLEAR_PENDING_GAME_START' });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally run once on mount
+  }, []);
+
   // @security MOCK ONLY: In production, DuelResult comes from the on-chain
   // resolveSkillDuel event, not from client-side construction.
   function handleGameOver(result: GameResult) {

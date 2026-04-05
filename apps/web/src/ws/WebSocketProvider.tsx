@@ -42,6 +42,10 @@ interface WsContextValue {
   duelResult: DuelResolvedPayload | null;
   /** Last error code from server, null when cleared */
   lastError: ErrorCode | null;
+  /** Buffered chess:game_start payload — survives navigation from matchmaking to /duel */
+  pendingGameStart: PendingGameStart | null;
+  /** Dispatch actions to the game reducer (e.g., clear_pending_game_start) */
+  dispatch: (action: Action) => void;
 }
 
 const WsContext = createContext<WsContextValue | null>(null);
@@ -68,6 +72,9 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 
   // Ref-based subscriber set — avoids re-renders when listeners change
   const listenersRef = useRef(new Set<WsMessageListener>());
+
+  // Queue for ack messages that need to be sent after `send` is available
+  const ackQueueRef = useRef<string[]>([]);
 
   const subscribe = useCallback((listener: WsMessageListener): (() => void) => {
     listenersRef.current.add(listener);
@@ -114,6 +121,12 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
       if (msg.type === 'match:found') {
         queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
       }
+
+      // Fix 4: Send ack for chess:game_start so server stops retrying
+      if (msg.type === 'chess:game_start' && msg.correlationId) {
+        // send() is not available here yet — defer to next tick via ref
+        ackQueueRef.current.push(msg.correlationId);
+      }
     },
     [queryClient],
   );
@@ -123,6 +136,15 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     onMessage: handleMessage,
   });
 
+  // Drain ack queue — sends ack messages queued during handleMessage
+  useEffect(() => {
+    if (ackQueueRef.current.length === 0) return;
+    const pending = ackQueueRef.current.splice(0);
+    for (const correlationId of pending) {
+      send({ type: 'ack', correlationId });
+    }
+  });
+
   return (
     <WsContext.Provider
       value={{
@@ -130,6 +152,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         send,
         disconnect,
         subscribe,
+        dispatch,
         ...gameState,
       }}
     >
@@ -160,6 +183,13 @@ export interface DuelResolvedPayload {
   readonly gameType: number;
 }
 
+export interface PendingGameStart {
+  readonly duelId: string;
+  readonly color: 'white' | 'black';
+  readonly opponentAddress: `0x${string}`;
+  readonly timeMs: number;
+}
+
 interface GameState {
   queuePosition: number | null;
   activeDuelId: string | null;
@@ -170,6 +200,8 @@ interface GameState {
   matchPhase: MatchPhase;
   duelResult: DuelResolvedPayload | null;
   lastError: ErrorCode | null;
+  /** Buffered chess:game_start for race condition — message may arrive before SkillDuelContent mounts */
+  pendingGameStart: PendingGameStart | null;
 }
 
 const INITIAL_GAME_STATE: GameState = {
@@ -182,6 +214,7 @@ const INITIAL_GAME_STATE: GameState = {
   matchPhase: 'idle',
   duelResult: null,
   lastError: null,
+  pendingGameStart: null,
 };
 
 /** Human-readable descriptions for server error codes */
@@ -195,13 +228,17 @@ const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.
   INTERNAL_ERROR: 'Error del servidor. Intenta de nuevo.',
 });
 
-type Action = { type: 'WS_MESSAGE'; payload: ServerMessage } | { type: 'RESET' };
+type Action =
+  | { type: 'WS_MESSAGE'; payload: ServerMessage }
+  | { type: 'RESET' }
+  | { type: 'CLEAR_PENDING_GAME_START' };
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
 
 function gameReducer(state: GameState, action: Action): GameState {
   if (action.type === 'RESET') return INITIAL_GAME_STATE;
+  if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
   if (action.type !== 'WS_MESSAGE') return state;
 
   const msg = action.payload;
@@ -274,6 +311,17 @@ function gameReducer(state: GameState, action: Action): GameState {
         isOpponentBot: false,
         matchPhase: 'idle',
         duelResult: null,
+        pendingGameStart: null,
+      };
+    case 'chess:game_start':
+      return {
+        ...state,
+        pendingGameStart: {
+          duelId: msg.payload.duelId,
+          color: msg.payload.color,
+          opponentAddress: msg.payload.opponentAddress,
+          timeMs: msg.payload.timeMs,
+        },
       };
     default:
       return state;

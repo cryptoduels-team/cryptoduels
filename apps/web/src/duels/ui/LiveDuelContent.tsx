@@ -161,6 +161,8 @@ export function LiveDuelContent() {
         gamePlugin={gamePlugin as import('@/games/types').GamePlugin & { resolutionMode: 'skill' }}
         gameId={gameId}
         tierId={tierId}
+        wsDuelId={duelId ?? ws.activeDuelId ?? undefined}
+        wsOpponent={ws.opponent ?? undefined}
       />
     );
   }
