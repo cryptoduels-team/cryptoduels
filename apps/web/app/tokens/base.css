@@ -205,10 +205,6 @@
   --radius-2xl: 2rem;
   --radius-full: 9999px;
 
-  /* Chess board — enough contrast for black pieces on dark squares */
-  --chess-square-light: #2d2d3d;
-  --chess-square-dark: #1b1b28;
-
   /* shadcn/ui compatibility */
   --radius: 0.75rem;
   --foreground: var(--text-primary);

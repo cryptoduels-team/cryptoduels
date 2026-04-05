@@ -220,8 +220,8 @@ export function ChessBoard({
           onPieceDrag: handlePieceDrag,
           onSquareClick: handleSquareClick,
           onPieceDrop: handlePieceDrop,
-          lightSquareStyle: { backgroundColor: tokens?.chessSquareLight ?? '#2d2d3d' },
-          darkSquareStyle: { backgroundColor: tokens?.chessSquareDark ?? '#1b1b28' },
+          lightSquareStyle: { backgroundColor: tokens?.backgroundElevated ?? '#27272a' },
+          darkSquareStyle: { backgroundColor: tokens?.backgroundSubtle ?? '#131316' },
           squareStyles: getSquareStyles(),
           boardStyle: {
             borderRadius: '8px',

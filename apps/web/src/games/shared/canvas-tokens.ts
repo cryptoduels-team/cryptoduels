@@ -18,8 +18,7 @@ export interface CanvasTokens {
   textDimmed: string;
   textSecondary: string;
   borderSubtle: string;
-  chessSquareLight: string;
-  chessSquareDark: string;
+  backgroundElevated: string;
 }
 
 export function getCanvasTokens(): CanvasTokens {
@@ -35,7 +34,6 @@ export function getCanvasTokens(): CanvasTokens {
     textDimmed: v('--text-dimmed'),
     textSecondary: v('--text-secondary'),
     borderSubtle: v('--border-subtle'),
-    chessSquareLight: v('--chess-square-light'),
-    chessSquareDark: v('--chess-square-dark'),
+    backgroundElevated: v('--background-elevated'),
   };
 }
