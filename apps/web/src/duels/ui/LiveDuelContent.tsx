@@ -189,7 +189,7 @@ export function LiveDuelContent() {
 
       {/* Nav — hide balance during resolving/animating to avoid spoiling the outcome */}
       <div className="relative z-10 w-full max-w-[1392px]">
-        <DuelNav balance={balance} hideBalance={phase === 'resolving' || phase === 'animating'} />
+        <DuelNav balance={balance} hideBalance={phase !== 'result'} />
       </div>
 
       {/* Bot indicator */}
