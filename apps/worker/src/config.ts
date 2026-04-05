@@ -164,8 +164,8 @@ export const config = Object.freeze({
   vrfCheckIntervalMs: optionalInt('VRF_CHECK_INTERVAL_MS', 60000),
 
   // --- Chess game configuration ---
-  /** Time limit per player in milliseconds (default: 5 min blitz) */
-  chessTimeLimitMs: optionalInt('CHESS_TIME_LIMIT_MS', 300_000),
+  /** Time limit per player in milliseconds (default: 1 min bullet) */
+  chessTimeLimitMs: optionalInt('CHESS_TIME_LIMIT_MS', 60_000),
   /** Maximum concurrent chess games (default: 100) */
   chessMaxConcurrentGames: optionalInt('CHESS_MAX_CONCURRENT_GAMES', 100),
   /** Minimum bot move delay in milliseconds */
