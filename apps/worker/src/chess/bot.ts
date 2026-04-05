@@ -13,6 +13,8 @@ import crypto from 'node:crypto';
 import { logger } from '../logger.js';
 import type { ChessGameManager } from './game-manager.js';
 
+export type BotMoveCallback = (duelId: bigint, move: string) => void;
+
 export class ChessBot {
   private pending = new Map<bigint, ReturnType<typeof setTimeout>>();
 
@@ -22,6 +24,7 @@ export class ChessBot {
       chessBotDelayMinMs: number;
       chessBotDelayMaxMs: number;
     },
+    private readonly onBotMoved?: BotMoveCallback,
   ) {}
 
   /** Schedule a bot move for the given game after a random delay. */
@@ -106,6 +109,10 @@ export class ChessBot {
         duelId: duelId.toString(),
         move: uci,
       });
+
+      // Notify frontend — bot moves bypass WS command handler,
+      // so chess:move_made must be sent explicitly
+      this.onBotMoved?.(duelId, uci);
     } catch (err) {
       logger.error('chess:bot_move_error', {
         duelId: duelId.toString(),

@@ -166,6 +166,20 @@ async function main(): Promise<void> {
   const chessBot = new ChessBot(chessManager, {
     chessBotDelayMinMs: config.chessBotDelayMinMs,
     chessBotDelayMaxMs: config.chessBotDelayMaxMs,
+  }, (duelId, move) => {
+    // Bot moves bypass the WS command handler — broadcast chess:move_made
+    const snapshot = chessManager.getGameSnapshot(duelId);
+    if (!snapshot) return;
+    sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
+      type: 'chess:move_made',
+      payload: {
+        duelId: duelId.toString(),
+        move,
+        fen: snapshot.fen,
+        whiteTimeMs: snapshot.whiteTimeMs,
+        blackTimeMs: snapshot.blackTimeMs,
+      },
+    });
   });
 
   const clockTicker = new ClockTicker(chessManager);
