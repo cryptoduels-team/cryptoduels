@@ -19,6 +19,7 @@ export interface CanvasTokens {
   textSecondary: string;
   borderSubtle: string;
   backgroundElevated: string;
+  backgroundSurface: string;
 }
 
 export function getCanvasTokens(): CanvasTokens {
@@ -35,5 +36,6 @@ export function getCanvasTokens(): CanvasTokens {
     textSecondary: v('--text-secondary'),
     borderSubtle: v('--border-subtle'),
     backgroundElevated: v('--background-elevated'),
+    backgroundSurface: v('--background-surface'),
   };
 }
