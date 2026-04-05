@@ -2,10 +2,19 @@ import type { GameResult } from '../types';
 
 type ChessEndReason = 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate';
 
-/** Spanish labels for chess end reasons (UI strings). */
-const REASON_LABELS: Record<string, string> = {
+/** Spanish labels for chess end reasons — winner perspective (UI strings). */
+const WINNER_LABELS: Record<string, string> = {
   checkmate: 'Jaque mate',
   timeout: 'Tiempo agotado',
+  resign: 'Rival se rindió',
+  draw: 'Tablas',
+  stalemate: 'Tablas (ahogado)',
+};
+
+/** Spanish labels for chess end reasons — loser perspective (UI strings). */
+const LOSER_LABELS: Record<string, string> = {
+  checkmate: 'Derrotado',
+  timeout: 'Sin tiempo',
   resign: 'Rendición',
   draw: 'Tablas',
   stalemate: 'Tablas (ahogado)',
@@ -26,14 +35,16 @@ export function mapChessResult(
   loser: string,
   reason: ChessEndReason,
 ): GameResult {
-  const label = REASON_LABELS[reason] ?? reason;
+  const winLabel = WINNER_LABELS[reason] ?? reason;
+  const loseLabel = LOSER_LABELS[reason] ?? reason;
 
   if (winner === null) {
+    // Draws use the same label on both sides
     return {
       winnerId: '',
       loserId: '',
-      winnerDisplay: label,
-      loserDisplay: label,
+      winnerDisplay: winLabel,
+      loserDisplay: winLabel,
       isTie: true,
     };
   }
@@ -41,8 +52,8 @@ export function mapChessResult(
   return {
     winnerId: winner,
     loserId: loser,
-    winnerDisplay: label,
-    loserDisplay: label,
+    winnerDisplay: winLabel,
+    loserDisplay: loseLabel,
     isTie: false,
   };
 }

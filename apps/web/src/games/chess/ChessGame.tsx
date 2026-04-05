@@ -62,6 +62,9 @@ export function ChessGame({
   // For production mode: store last FEN before optimistic move for rollback
   const preMoveFenRef = useRef<string | null>(null);
 
+  // Board locked by client-side timer reaching 0 (before server confirmation)
+  const [boardLocked, setBoardLocked] = useState(false);
+
   // Timer refs
   const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -138,7 +141,9 @@ export function ChessGame({
       ? (winner) => endGame(winner, winner ? 'timeout' : 'draw')
       : () => {
           // In production mode, timeouts are server-authoritative.
-          // Do not end the game client-side; wait for chess:game_over.
+          // Lock the board immediately so the player can't move after 0:00,
+          // but wait for chess:game_over to actually end the game.
+          setBoardLocked(true);
         },
   });
 
@@ -232,7 +237,7 @@ export function ChessGame({
   /* ----------------------------- Player move ------------------------------ */
 
   function handlePieceDrop(sourceSquare: string, targetSquare: string): boolean {
-    if (gameOver || !isPlayerTurn) return false;
+    if (gameOver || boardLocked || !isPlayerTurn) return false;
 
     const previousFen = game.fen();
     const legalMovesBeforeMove = game.moves().length;
@@ -346,7 +351,7 @@ export function ChessGame({
         position={fen}
         onPieceDrop={handlePieceDrop}
         boardOrientation={playerColor}
-        disabled={gameOver || !isPlayerTurn}
+        disabled={gameOver || boardLocked || !isPlayerTurn}
         lastMove={lastMove}
         getLegalMoves={(square) => {
           const moves = game.moves({ square: square as Square, verbose: true });

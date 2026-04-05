@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motion } from 'framer-motion';
 import { Chessboard } from 'react-chessboard';
@@ -73,6 +73,13 @@ export function ChessBoard({
   const [containerWidth, setContainerWidth] = useState(400);
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [legalTargets, setLegalTargets] = useState<LegalMove[]>([]);
+
+  // Clear move indicators when the board position changes (e.g. opponent moved).
+  // Without this, stale indicators from the previous position linger on the board.
+  useEffect(() => {
+    setSelectedSquare(null);
+    setLegalTargets([]);
+  }, [position]);
 
   // Read design tokens once on mount — react-chessboard needs inline hex/rgb values.
   const tokensRef = useRef<CanvasTokens | null>(null);
