@@ -163,6 +163,16 @@ export const config = Object.freeze({
   /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
   vrfCheckIntervalMs: optionalInt('VRF_CHECK_INTERVAL_MS', 60000),
 
+  // --- Duel Reaper — zombie duel cleanup ---
+  /** Interval between reaper scans in milliseconds (default: 30s) */
+  reaperIntervalMs: optionalInt('REAPER_INTERVAL_MS', 30_000),
+  /** Timeout for instant games (CoinFlip, Dice, HigherLower) in milliseconds (default: 90s) */
+  reaperInstantTimeoutMs: optionalInt('REAPER_INSTANT_TIMEOUT_MS', 90_000),
+  /** Timeout for skill games (Chess, Pong) in milliseconds (default: 150s) */
+  reaperSkillTimeoutMs: optionalInt('REAPER_SKILL_TIMEOUT_MS', 150_000),
+  /** Emergency timeout in blocks — must match contract EMERGENCY_TIMEOUT (default: 300) */
+  reaperEmergencyTimeoutBlocks: optionalInt('REAPER_EMERGENCY_TIMEOUT_BLOCKS', 300),
+
   // --- Chess game configuration ---
   /** Time limit per player in milliseconds (default: 1 min bullet) */
   chessTimeLimitMs: optionalInt('CHESS_TIME_LIMIT_MS', 60_000),

@@ -45,6 +45,9 @@ contract CryptoDuelsVault is
     /// @notice Blocks to wait before a duel can be cancelled (~5 min on Ronin).
     uint256 public constant CANCEL_DELAY = 100;
 
+    /// @notice Blocks before operator can emergency-cancel a stuck duel (~15 min on Ronin).
+    uint256 public constant EMERGENCY_TIMEOUT = 300;
+
     /// @notice Maximum fee in basis points (10% hard cap).
     uint16 public constant MAX_FEE_BPS = 1000;
 
@@ -150,6 +153,7 @@ contract CryptoDuelsVault is
     error DuelNotActive(uint256 duelId, DuelStatus currentStatus);
     error CancelTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
     error NotDuelParticipant(uint256 duelId, address caller);
+    error EmergencyCancelTooEarly(uint256 duelId);
     error FeeBpsTooHigh(uint16 feeBps, uint16 maxFeeBps);
     error SelfDuel(address player);
     error InvalidWinner(uint8 winner);
@@ -275,6 +279,28 @@ contract CryptoDuelsVault is
         balances[duel.player1] += duel.amount;
         balances[duel.player2] += duel.amount;
         totalEscrow -= duel.amount * 2;
+
+        emit DuelCancelled(duelId);
+    }
+
+    /**
+     * @notice Emergency cancel by operator for stuck duels past timeout.
+     * @dev Returns escrow to both players. No fee collected. Not affected by pause.
+     * @param duelId The duel to cancel.
+     */
+    function emergencyCancel(uint256 duelId) external onlyRole(OPERATOR_ROLE) {
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        if (block.number < duel.createdBlock + EMERGENCY_TIMEOUT) revert EmergencyCancelTooEarly(duelId);
+
+        duel.status = DuelStatus.CANCELLED;
+
+        balances[duel.player1] += duel.amount;
+        balances[duel.player2] += duel.amount;
+        totalEscrow -= duel.amount * 2;
+
+        inDuel[duel.player1] = false;
+        inDuel[duel.player2] = false;
 
         emit DuelCancelled(duelId);
     }

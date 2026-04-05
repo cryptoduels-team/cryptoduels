@@ -11,6 +11,11 @@ import { toast } from '@/shared/lib/toast';
 /** Subscriber callback for raw server messages. */
 export type WsMessageListener = (msg: ServerMessage) => void;
 
+export interface ForceCancelledDuel {
+  readonly duelId: string;
+  readonly reason: 'timeout' | 'emergency';
+}
+
 interface WsContextValue {
   /** Current connection state */
   state: WsConnectionState;
@@ -44,6 +49,10 @@ interface WsContextValue {
   lastError: ErrorCode | null;
   /** Buffered chess:game_start payload — survives navigation from matchmaking to /duel */
   pendingGameStart: PendingGameStart | null;
+  /** Duel Reaper force-cancelled a stuck duel — show banner to player */
+  forceCancelledDuel: ForceCancelledDuel | null;
+  /** Clear the force-cancelled banner (user dismissed or auto-timeout) */
+  clearForceCancelled: () => void;
   /** Dispatch actions to the game reducer (e.g., clear_pending_game_start) */
   dispatch: (action: Action) => void;
 }
@@ -79,6 +88,10 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const subscribe = useCallback((listener: WsMessageListener): (() => void) => {
     listenersRef.current.add(listener);
     return () => { listenersRef.current.delete(listener); };
+  }, []);
+
+  const clearForceCancelled = useCallback(() => {
+    dispatch({ type: 'CLEAR_FORCE_CANCELLED' });
   }, []);
 
   const handleMessage = useCallback(
@@ -154,6 +167,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         send,
         disconnect,
         subscribe,
+        clearForceCancelled,
         dispatch,
         ...gameState,
       }}
@@ -204,6 +218,8 @@ interface GameState {
   lastError: ErrorCode | null;
   /** Buffered chess:game_start for race condition — message may arrive before SkillDuelContent mounts */
   pendingGameStart: PendingGameStart | null;
+  /** Duel Reaper force-cancelled a stuck duel — triggers StuckDuelBanner */
+  forceCancelledDuel: ForceCancelledDuel | null;
 }
 
 const INITIAL_GAME_STATE: GameState = {
@@ -217,6 +233,7 @@ const INITIAL_GAME_STATE: GameState = {
   duelResult: null,
   lastError: null,
   pendingGameStart: null,
+  forceCancelledDuel: null,
 };
 
 /** Human-readable descriptions for server error codes */
@@ -233,7 +250,8 @@ const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.
 type Action =
   | { type: 'WS_MESSAGE'; payload: ServerMessage }
   | { type: 'RESET' }
-  | { type: 'CLEAR_PENDING_GAME_START' };
+  | { type: 'CLEAR_PENDING_GAME_START' }
+  | { type: 'CLEAR_FORCE_CANCELLED' };
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
@@ -241,6 +259,7 @@ const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
 function gameReducer(state: GameState, action: Action): GameState {
   if (action.type === 'RESET') return INITIAL_GAME_STATE;
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
+  if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
   if (action.type !== 'WS_MESSAGE') return state;
 
   const msg = action.payload;
@@ -314,6 +333,20 @@ function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'idle',
         duelResult: null,
         pendingGameStart: null,
+      };
+    case 'duel:force_cancelled':
+      return {
+        ...state,
+        activeDuelId: null,
+        opponent: null,
+        isOpponentBot: false,
+        matchPhase: 'idle',
+        duelResult: null,
+        pendingGameStart: null,
+        forceCancelledDuel: {
+          duelId: msg.payload.duelId,
+          reason: msg.payload.reason,
+        },
       };
     case 'chess:game_start':
       return {

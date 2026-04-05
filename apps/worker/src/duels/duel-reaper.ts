@@ -1,0 +1,290 @@
+/**
+ * Duel Reaper — detects and cleans up zombie duels stuck in ACTIVE state.
+ *
+ * Replaces VrfTimeoutMonitor with a unified approach that handles both
+ * instant games (VRF-based) and skill games. For duels that exceed the
+ * on-chain emergency timeout threshold, it calls emergencyCancel() to
+ * refund players on-chain. For duels that are already resolved/cancelled
+ * on-chain but stale in-memory, it self-heals the in-memory state.
+ *
+ * Key behaviors:
+ * - Per-duel error isolation (one bad duel doesn't block others)
+ * - Distinct timeouts for instant vs skill game types
+ * - On-chain status verification before any action
+ * - WS notification to affected players
+ * - Matchmaking state cleanup
+ */
+
+import type { PublicClient } from 'viem';
+import { zeroAddress } from 'viem';
+import { SKILL_GAME_TYPES, type GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { DuelStateManager, type WorkerDuel } from './state.js';
+import type { DuelCreator } from './creator.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
+import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
+import { logger } from '../logger.js';
+import type { Config } from '../config.js';
+
+/** Set of skill game type IDs for fast lookup. */
+const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
+
+function isSkillGameType(gameType: GameType): boolean {
+  return SKILL_TYPES_SET.has(gameType);
+}
+
+export class DuelReaper {
+  private interval: ReturnType<typeof setInterval> | null = null;
+  private checking = false;
+
+  constructor(
+    private readonly duelState: DuelStateManager,
+    private readonly creator: DuelCreator,
+    private readonly matchmaking: IMatchmakingQueue,
+    private readonly sessions: ISessionManager,
+    private readonly publicClient: PublicClient,
+    private readonly config: Pick<
+      Config,
+      | 'reaperIntervalMs'
+      | 'reaperInstantTimeoutMs'
+      | 'reaperSkillTimeoutMs'
+      | 'reaperEmergencyTimeoutBlocks'
+      | 'vaultAddress'
+    >,
+  ) {}
+
+  /** Start the periodic reaper scan. Idempotent. */
+  start(): void {
+    if (this.interval) return;
+    this.interval = setInterval(() => void this.tick(), this.config.reaperIntervalMs);
+    this.interval.unref();
+    logger.info('reaper:started', {
+      intervalMs: this.config.reaperIntervalMs,
+      instantTimeoutMs: this.config.reaperInstantTimeoutMs,
+      skillTimeoutMs: this.config.reaperSkillTimeoutMs,
+      emergencyBlocks: this.config.reaperEmergencyTimeoutBlocks,
+    });
+  }
+
+  /** Stop the periodic reaper scan. Idempotent. */
+  stop(): void {
+    if (this.interval) {
+      clearInterval(this.interval);
+      this.interval = null;
+      logger.info('reaper:stopped');
+    }
+  }
+
+  /** Single tick — public for testing. */
+  async tick(): Promise<void> {
+    if (this.checking) return;
+    this.checking = true;
+    try {
+      await this.tickInternal();
+    } finally {
+      this.checking = false;
+    }
+  }
+
+  private async tickInternal(): Promise<void> {
+    const activeDuels = this.duelState.getActiveDuels();
+    if (activeDuels.length === 0) return;
+
+    const now = Date.now();
+    const staleDuels = activeDuels.filter((d) => {
+      const timeout = isSkillGameType(d.gameType)
+        ? this.config.reaperSkillTimeoutMs
+        : this.config.reaperInstantTimeoutMs;
+      return now - d.createdAt >= timeout;
+    });
+
+    if (staleDuels.length === 0) return;
+
+    logger.debug('reaper:scan_start', {
+      activeDuelCount: activeDuels.length,
+      staleCandidates: staleDuels.length,
+    });
+
+    let reaped = 0;
+    let errors = 0;
+
+    for (const duel of staleDuels) {
+      try {
+        const handled = await this.handleStaleDuel(duel, now);
+        if (handled) reaped++;
+      } catch (err) {
+        errors++;
+        logger.error('reaper:duel_error', {
+          action: 'duel:reaper_error',
+          duelId: duel.duelId.toString(),
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    logger.debug('reaper:scan_complete', {
+      checked: staleDuels.length,
+      reaped,
+      errors,
+    });
+  }
+
+  /**
+   * Handle a single stale duel. Returns true if the duel was reaped/healed.
+   */
+  private async handleStaleDuel(duel: WorkerDuel, now: number): Promise<boolean> {
+    const duelIdStr = duel.duelId.toString();
+    const ageMs = now - duel.createdAt;
+
+    // Read on-chain status to determine correct action
+    const onChainDuel = await this.publicClient.readContract({
+      address: this.config.vaultAddress as `0x${string}`,
+      abi: vaultAbi,
+      functionName: 'duels',
+      args: [duel.duelId],
+    });
+
+    const tuple = onChainDuel as readonly unknown[];
+    const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
+    const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint;
+
+    if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
+      // Self-healing: DuelResolved event was missed
+      logger.warn('reaper:self_heal_resolved', {
+        action: 'duel:reaper_self_heal',
+        duelId: duelIdStr,
+        ageMs,
+      });
+      this.duelState.resolveDuel(duelIdStr, zeroAddress, 0n);
+      await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+      return true;
+    }
+
+    if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
+      // Self-healing: DuelCancelled event was missed
+      logger.info('reaper:self_heal_cancelled', {
+        action: 'duel:reaper_self_heal',
+        duelId: duelIdStr,
+        ageMs,
+      });
+      this.duelState.cancelDuel(duelIdStr);
+      await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+      return true;
+    }
+
+    if (onChainStatus === ON_CHAIN_STATUS.ACTIVE) {
+      // Check if enough blocks have elapsed for on-chain emergency cancel
+      const currentBlock = await this.publicClient.getBlockNumber();
+      const blocksElapsed = currentBlock - createdBlock;
+
+      if (blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)) {
+        // Enough blocks — call emergencyCancel on-chain
+        logger.warn('reaper:emergency_cancel', {
+          action: 'duel:reaper_cancel',
+          duelId: duelIdStr,
+          player1: duel.player1,
+          player2: duel.player2,
+          ageMs,
+          blocksElapsed: blocksElapsed.toString(),
+          createdBlock: createdBlock.toString(),
+        });
+
+        const txHash = await this.creator.emergencyCancel(duel.duelId);
+
+        if (txHash !== '0x') {
+          logger.info('reaper:emergency_cancel_sent', {
+            action: 'duel:reaper_cancel',
+            duelId: duelIdStr,
+            txHash,
+          });
+        }
+
+        // Update in-memory state regardless (emergencyCancel handles DuelNotActive gracefully)
+        this.duelState.cancelDuel(duelIdStr);
+        this.clearVrfTracking(duelIdStr);
+        this.notifyPlayers(duel, duelIdStr, 'emergency');
+        await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+        return true;
+      }
+
+      // Not enough blocks yet — mark in-memory cancelled, notify players
+      // (soft timeout — on-chain cancel not possible yet)
+      logger.warn('reaper:soft_timeout', {
+        action: 'duel:reaper_cancel',
+        duelId: duelIdStr,
+        player1: duel.player1,
+        player2: duel.player2,
+        ageMs,
+        blocksElapsed: blocksElapsed.toString(),
+        requiredBlocks: this.config.reaperEmergencyTimeoutBlocks,
+      });
+
+      this.duelState.cancelDuel(duelIdStr);
+      this.clearVrfTracking(duelIdStr);
+      this.notifyPlayers(duel, duelIdStr, 'timeout');
+      await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+      return true;
+    }
+
+    // PENDING or unknown status — skip
+    logger.error('reaper:unexpected_status', {
+      action: 'duel:reaper_error',
+      duelId: duelIdStr,
+      rawStatus: onChainStatus,
+    });
+    return false;
+  }
+
+  /** Remove all VRF request tracking entries for a duel. */
+  private clearVrfTracking(duelId: string): void {
+    const vrfRequests = this.duelState.getVrfRequestsForDuel(duelId);
+    for (const reqId of vrfRequests) {
+      this.duelState.clearVrfRequest(reqId);
+    }
+  }
+
+  /** Send force_cancelled notification to both players. */
+  private notifyPlayers(
+    duel: WorkerDuel,
+    duelId: string,
+    reason: 'timeout' | 'emergency',
+  ): void {
+    const message: ServerMessage = {
+      type: 'duel:force_cancelled',
+      payload: {
+        duelId,
+        reason,
+      },
+    };
+    const p1 = this.sessions.notifyPlayer(duel.player1, message);
+    const p2 = this.sessions.notifyPlayer(duel.player2, message);
+    if (!p1 || !p2) {
+      logger.warn('reaper:notification_undelivered', {
+        duelId,
+        player1Delivered: p1,
+        player2Delivered: p2,
+      });
+    }
+  }
+
+  /** Clear matchmaking inDuel state for both players. */
+  private async clearMatchmaking(
+    player1: `0x${string}`,
+    player2: `0x${string}`,
+    duelId: string,
+  ): Promise<void> {
+    const results = await Promise.allSettled([
+      this.matchmaking.clearDuel(player1),
+      this.matchmaking.clearDuel(player2),
+    ]);
+    for (const r of results) {
+      if (r.status === 'rejected') {
+        logger.error('reaper:clear_matchmaking_failed', {
+          duelId,
+          error: r.reason instanceof Error ? r.reason.message : String(r.reason),
+        });
+      }
+    }
+  }
+}

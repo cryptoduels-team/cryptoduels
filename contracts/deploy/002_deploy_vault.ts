@@ -9,7 +9,7 @@ const USDC: Record<number, string> = {
 /** Known VRF Coordinator addresses per chain ID. */
 const VRF_COORDINATOR: Record<number, string> = {
   2020: "0x16a62a921e7fec5bf867ff5c805b662db757b778",
-  202601: "0xa60c1e07fa030e4b49eb54950adb298ab94dd312",
+  202601: "0xa155c6e5d0a5e6b6885a80279177dd5aea099743",
 };
 
 /**

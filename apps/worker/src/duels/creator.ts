@@ -343,6 +343,110 @@ export class DuelCreator {
   }
 
   /**
+   * Emergency cancel a duel on-chain. Used by the DuelReaper when a duel
+   * exceeds the on-chain EMERGENCY_TIMEOUT block threshold.
+   *
+   * Handles known revert reasons gracefully:
+   * - DuelNotActive → duel already resolved/cancelled, log and return empty hash
+   * - EmergencyCancelTooEarly → not enough blocks elapsed, log and return empty hash
+   *
+   * @returns Transaction hash, or '0x' if the duel was already handled
+   */
+  async emergencyCancel(duelId: bigint): Promise<string> {
+    const key = `emergencyCancel:${duelId.toString()}`;
+    const startTime = Date.now();
+    const maxAttempts = 3;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
+          const { request } = await this.publicClient.simulateContract({
+            address: this.cfg.vaultAddress,
+            abi: vaultAbi,
+            functionName: 'emergencyCancel',
+            args: [duelId],
+            account: this.walletClient.account!,
+            nonce,
+          });
+          const hash = await this.walletClient.writeContract(request);
+          logger.info('duel:emergency_cancel_tx_sent', {
+            action: 'emergency_cancel',
+            txHash: hash,
+            duelId: duelId.toString(),
+            nonce,
+            attempt,
+          });
+          return hash;
+        });
+
+        wideLogger.operatorTx({
+          txId: key,
+          action: 'emergencyCancel',
+          nonce: -1,
+          hash: txHash,
+          durationMs: Date.now() - startTime,
+          success: true,
+        });
+        return txHash;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+
+        // Parse known revert reasons — no retry needed
+        if (message.includes('DuelNotActive')) {
+          logger.info('duel:emergency_cancel_not_active', {
+            action: 'emergency_cancel',
+            duelId: duelId.toString(),
+            note: 'Duel already resolved or cancelled on-chain',
+          });
+          return '0x';
+        }
+        if (message.includes('EmergencyCancelTooEarly')) {
+          logger.info('duel:emergency_cancel_too_early', {
+            action: 'emergency_cancel',
+            duelId: duelId.toString(),
+            note: 'On-chain emergency timeout not yet reached',
+          });
+          return '0x';
+        }
+
+        // Retry with exponential backoff for transient errors
+        if (attempt < maxAttempts) {
+          const delayMs = 1000 * 2 ** (attempt - 1); // 1s, 2s
+          logger.warn('duel:emergency_cancel_retry', {
+            action: 'emergency_cancel',
+            duelId: duelId.toString(),
+            attempt,
+            error: message,
+            nextRetryMs: delayMs,
+          });
+          await new Promise((r) => setTimeout(r, delayMs));
+          continue;
+        }
+
+        // All attempts exhausted
+        logger.error('duel:emergency_cancel_failed', {
+          action: 'emergency_cancel',
+          duelId: duelId.toString(),
+          attempts: maxAttempts,
+          error: message,
+        });
+        wideLogger.operatorTx({
+          txId: key,
+          action: 'emergencyCancel',
+          nonce: -1,
+          hash: '0x',
+          durationMs: Date.now() - startTime,
+          success: false,
+        });
+        throw err;
+      }
+    }
+
+    // Unreachable — loop always returns or throws
+    return '0x';
+  }
+
+  /**
    * Cancel a duel on-chain. Used when VRF times out or error occurs.
    */
   async cancelDuel(duelId: bigint): Promise<`0x${string}`> {
