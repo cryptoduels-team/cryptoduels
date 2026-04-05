@@ -90,6 +90,9 @@ export function useChessWebSocket({
           if (msg.payload.code === 'ILLEGAL_MOVE') {
             onIllegalMoveRejected();
           }
+          // CHESS_GAME_NOT_FOUND is expected during timeout — the server already
+          // ended the game, so any in-flight move will get this error. Silently
+          // ignore it; chess:game_over handles the actual end-of-game flow.
           break;
         }
       }

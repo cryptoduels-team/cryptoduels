@@ -355,7 +355,12 @@ export function ChessGame({
         lastMove={lastMove}
         getLegalMoves={(square) => {
           const moves = game.moves({ square: square as Square, verbose: true });
-          return moves.map((m) => ({ to: m.to, isCapture: !!m.captured }));
+          return moves.map((m) => ({
+            to: m.to,
+            // Use the actual board state to decide dot vs ring: en passant has
+            // m.captured truthy but the target square is empty visually.
+            isCapture: game.get(m.to as Square) !== null,
+          }));
         }}
       />
 

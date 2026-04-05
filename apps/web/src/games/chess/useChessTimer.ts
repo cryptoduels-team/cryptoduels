@@ -59,8 +59,13 @@ export function useChessTimer({
   const [blackTimeMs, setBlackTimeMs] = useState(INITIAL_TIME_MS);
   const lastTickRef = useRef<number>(Date.now());
 
+  // Local flag to freeze BOTH clocks the instant either hits 0.
+  // In production mode, gameOver stays false until the server confirms
+  // (chess:game_over), but we must stop both timers immediately.
+  const [timedOut, setTimedOut] = useState(false);
+
   useEffect(() => {
-    if (gameOver || activeColor === null) return;
+    if (gameOver || timedOut || activeColor === null) return;
 
     lastTickRef.current = Date.now();
 
@@ -74,6 +79,7 @@ export function useChessTimer({
           const next = prev - delta;
           if (next <= 0) {
             const winner = hasMatingMaterial(game, 'b') ? 'black' : null;
+            setTimedOut(true);
             onTimeout(winner);
             return 0;
           }
@@ -84,6 +90,7 @@ export function useChessTimer({
           const next = prev - delta;
           if (next <= 0) {
             const winner = hasMatingMaterial(game, 'w') ? 'white' : null;
+            setTimedOut(true);
             onTimeout(winner);
             return 0;
           }
@@ -93,7 +100,7 @@ export function useChessTimer({
     }, CLOCK_TICK_MS);
 
     return () => clearInterval(interval);
-  }, [activeColor, gameOver]);
+  }, [activeColor, gameOver, timedOut]);
 
   function syncTime(whiteMs: number, blackMs: number) {
     setWhiteTimeMs(whiteMs);
