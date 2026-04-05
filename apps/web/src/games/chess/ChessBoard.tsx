@@ -21,15 +21,13 @@ const SELECTED_SQUARE_STYLE = { backgroundColor: 'rgba(167, 139, 250, 0.25)' };
 /** Legal move target highlight — maps to var(--accent) at 12% opacity */
 const LEGAL_MOVE_STYLE = { backgroundColor: 'rgba(167, 139, 250, 0.12)' };
 
-/** Dot/ring style for legal move indicators */
+/** Dot style for legal move targets on empty squares */
 const LEGAL_DOT_STYLE = {
-  background: 'radial-gradient(circle, rgba(167, 139, 250, 0.35) 25%, transparent 25%)',
-  borderRadius: '50%',
+  background: 'radial-gradient(circle, rgba(167, 139, 250, 0.4) 24%, transparent 24%)',
 };
 /** Ring style for capture targets (square occupied by enemy piece) */
 const LEGAL_CAPTURE_STYLE = {
-  background: 'radial-gradient(circle, transparent 55%, rgba(167, 139, 250, 0.35) 55%)',
-  borderRadius: '50%',
+  background: 'radial-gradient(circle, transparent 54%, rgba(167, 139, 250, 0.4) 54%, rgba(167, 139, 250, 0.4) 68%, transparent 68%)',
 };
 
 interface LegalMove {
