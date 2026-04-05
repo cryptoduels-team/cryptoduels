@@ -46,6 +46,17 @@ export class ChessResolver {
   /** Resolve a chess game result on-chain with retry and exponential backoff. */
   async resolve(result: ChessGameResult): Promise<void> {
     const duelIdStr = result.duelId.toString();
+
+    // Guard: don't resolve already-settled duels (e.g., during event replay)
+    const duel = this.duelState.getDuel(duelIdStr);
+    if (duel && duel.status !== 'ACTIVE') {
+      logger.info('chess:resolver:skip_non_active', {
+        duelId: duelIdStr,
+        status: duel.status,
+      });
+      return;
+    }
+
     const replayHash = this.computeReplayHash(result.replayLog);
     const maxRetries = 3;
 

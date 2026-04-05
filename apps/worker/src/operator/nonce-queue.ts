@@ -65,12 +65,14 @@ export class NonceQueue {
 
     const item = this.queue.shift()!;
     const nonce = this.currentNonce;
-    this.currentNonce++;
     this.inflight++;
 
     try {
       logger.info('nonce:sending', { id: item.id, nonce });
       const txHash = await item.execute(nonce);
+      // Only increment nonce AFTER successful broadcast — prevents desync
+      // when execute() fails (e.g., duel already resolved during event replay)
+      this.currentNonce++;
       logger.info('nonce:sent', { id: item.id, nonce, txHash });
       item.resolve(txHash);
     } catch (err) {

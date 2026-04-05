@@ -177,8 +177,10 @@ async function main(): Promise<void> {
   );
 
   // --- Step 3e: Create chess resolver (on-chain bridge) ---
+  // NOTE: chessResolver.start(bus) is deferred to AFTER eventListener.start()
+  // to prevent event replay from triggering resolve() on already-settled duels,
+  // which would desync the NonceQueue nonce counter.
   const chessResolver = new ChessResolver(duelCreator, duelState);
-  chessResolver.start(bus);
 
   // --- Step 4: Start HTTP server (health checks) ---
   const healthServer = new HealthServer({
@@ -225,6 +227,13 @@ async function main(): Promise<void> {
     checkpointStore,
   );
   await eventListener.start();
+
+  // --- Step 6a: Start chess resolver AFTER replay completes ---
+  // Event replay during startup processes historical DuelCreated events which
+  // create chess games that immediately end (bot games). If the resolver is
+  // listening, it enqueues resolve txs for already-settled duels, incrementing
+  // the NonceQueue nonce without successful broadcasts → nonce desync.
+  chessResolver.start(bus);
 
   // --- Step 6b: Reconcile in-memory duel state with on-chain ---
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
