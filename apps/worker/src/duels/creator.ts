@@ -366,6 +366,11 @@ export class DuelCreator {
     /** Revert reasons that will never succeed on retry — stop immediately. */
     const PERMANENT_REVERTS = ['DuelNotActive', 'EmergencyCancelTooEarly', 'AccessControl', 'InsufficientFunds', 'Ownable'];
 
+    const logFailure = () => wideLogger.operatorTx({
+      txId: key, action: 'emergencyCancel', nonce: -1,
+      hash: '0x', durationMs: Date.now() - startTime, success: false,
+    });
+
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         const txHash = await this.nonceQueue.enqueue(key, async (nonce) => {
@@ -427,14 +432,7 @@ export class DuelCreator {
             error: message,
             attempt,
           });
-          wideLogger.operatorTx({
-            txId: key,
-            action: 'emergencyCancel',
-            nonce: -1,
-            hash: '0x',
-            durationMs: Date.now() - startTime,
-            success: false,
-          });
+          logFailure();
           throw err;
         }
 
@@ -459,14 +457,7 @@ export class DuelCreator {
           attempts: maxAttempts,
           error: message,
         });
-        wideLogger.operatorTx({
-          txId: key,
-          action: 'emergencyCancel',
-          nonce: -1,
-          hash: '0x',
-          durationMs: Date.now() - startTime,
-          success: false,
-        });
+        logFailure();
         throw err;
       }
     }

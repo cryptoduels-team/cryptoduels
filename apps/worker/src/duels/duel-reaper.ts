@@ -157,6 +157,11 @@ export class DuelReaper {
 
   /**
    * Handle a single stale duel. Returns true if the duel was reaped/healed.
+   *
+   * @security Orchestrates emergencyCancel (OPERATOR_ROLE) which refunds escrowed
+   * USDC to both players. On-chain status is verified via readContract before any
+   * state mutation. In-memory cleanup only happens AFTER tx receipt confirmation.
+   * The 'too_early' path does nothing — duel stays active for retry next tick.
    */
   private async handleStaleDuel(duel: WorkerDuel, now: number): Promise<boolean> {
     const duelIdStr = duel.duelId.toString();
@@ -234,10 +239,7 @@ export class DuelReaper {
             action: 'duel:reaper_self_heal',
             duelId: duelIdStr,
           });
-          this.duelState.cancelDuel(duelIdStr);
-          this.clearVrfTracking(duelIdStr);
-          this.notifyPlayers(duel, duelIdStr, 'emergency');
-          await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+          await this.reapDuel(duel, duelIdStr, 'emergency');
           return true;
         }
 
@@ -253,10 +255,7 @@ export class DuelReaper {
         });
 
         // NOW safe to update in-memory state
-        this.duelState.cancelDuel(duelIdStr);
-        this.clearVrfTracking(duelIdStr);
-        this.notifyPlayers(duel, duelIdStr, 'emergency');
-        await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+        await this.reapDuel(duel, duelIdStr, 'emergency');
         return true;
       }
 
@@ -284,6 +283,14 @@ export class DuelReaper {
     return false;
   }
 
+  /** Cancel in-memory state, clear VRF tracking, notify players, and clean matchmaking. */
+  private async reapDuel(duel: WorkerDuel, duelIdStr: string, reason: 'timeout' | 'emergency'): Promise<void> {
+    this.duelState.cancelDuel(duelIdStr);
+    this.clearVrfTracking(duelIdStr);
+    this.notifyPlayers(duel, duelIdStr, reason);
+    await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+  }
+
   /** Remove all VRF request tracking entries for a duel. */
   private clearVrfTracking(duelId: string): void {
     const vrfRequests = this.duelState.getVrfRequestsForDuel(duelId);
@@ -293,6 +300,9 @@ export class DuelReaper {
   }
 
   /** Send force_cancelled notification to both players. */
+  // Fire-and-forget notification — no correlationId by design (same pattern as
+  // duel:choice_made, match:found). Undelivered messages logged as warning;
+  // reconnecting players self-heal via matchmaking state check, not replay.
   private notifyPlayers(
     duel: WorkerDuel,
     duelId: string,
