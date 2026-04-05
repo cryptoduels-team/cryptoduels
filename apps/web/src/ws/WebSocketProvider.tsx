@@ -11,10 +11,8 @@ import { toast } from '@/shared/lib/toast';
 /** Subscriber callback for raw server messages. */
 export type WsMessageListener = (msg: ServerMessage) => void;
 
-export interface ForceCancelledDuel {
-  readonly duelId: string;
-  readonly reason: 'timeout' | 'emergency';
-}
+/** Derived from the shared ServerMessage union — eliminates manual type duplication. */
+export type ForceCancelledDuel = Extract<ServerMessage, { type: 'duel:force_cancelled' }>['payload'];
 
 interface WsContextValue {
   /** Current connection state */
@@ -306,6 +304,7 @@ function gameReducer(state: GameState, action: Action): GameState {
         matchedGameType: msg.payload.gameType,
         matchPhase: 'matched',
         queuePosition: null,
+        forceCancelledDuel: null,
       };
     }
     case 'duel:resolving':
@@ -334,7 +333,12 @@ function gameReducer(state: GameState, action: Action): GameState {
         duelResult: null,
         pendingGameStart: null,
       };
-    case 'duel:force_cancelled':
+    case 'duel:force_cancelled': {
+      const { duelId, reason } = msg.payload ?? {};
+      if (!duelId || (reason !== 'timeout' && reason !== 'emergency')) {
+        console.error('[WS] Invalid duel:force_cancelled payload', msg.payload);
+        return state;
+      }
       return {
         ...state,
         activeDuelId: null,
@@ -343,11 +347,9 @@ function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'idle',
         duelResult: null,
         pendingGameStart: null,
-        forceCancelledDuel: {
-          duelId: msg.payload.duelId,
-          reason: msg.payload.reason,
-        },
+        forceCancelledDuel: { duelId, reason },
       };
+    }
     case 'chess:game_start':
       return {
         ...state,

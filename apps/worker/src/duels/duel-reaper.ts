@@ -21,7 +21,7 @@ import { SKILL_GAME_TYPES, type GameType } from '@cryptoduels/shared/src/types/d
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { DuelStateManager, type WorkerDuel } from './state.js';
-import type { DuelCreator } from './creator.js';
+import type { DuelCreator, EmergencyCancelResult } from './creator.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
 import { logger } from '../logger.js';
@@ -53,7 +53,24 @@ export class DuelReaper {
       | 'reaperEmergencyTimeoutBlocks'
       | 'vaultAddress'
     >,
-  ) {}
+  ) {
+    this.validateConfig();
+  }
+
+  /** Validate reaper config at startup — fail fast on bad values. */
+  private validateConfig(): void {
+    const { reaperIntervalMs, reaperInstantTimeoutMs, reaperSkillTimeoutMs, reaperEmergencyTimeoutBlocks } = this.config;
+    if (reaperIntervalMs <= 0) throw new Error('reaperIntervalMs must be positive');
+    if (reaperInstantTimeoutMs <= 0) throw new Error('reaperInstantTimeoutMs must be positive');
+    if (reaperSkillTimeoutMs <= 0) throw new Error('reaperSkillTimeoutMs must be positive');
+    if (reaperEmergencyTimeoutBlocks <= 0) throw new Error('reaperEmergencyTimeoutBlocks must be positive');
+    if (reaperIntervalMs >= reaperInstantTimeoutMs) {
+      logger.warn('reaper:config_warn', {
+        action: 'duel:reaper_config_warn',
+        msg: 'reaperIntervalMs >= reaperInstantTimeoutMs — reaper may not detect instant game timeouts promptly',
+      });
+    }
+  }
 
   /** Start the periodic reaper scan. Idempotent. */
   start(): void {
@@ -83,6 +100,12 @@ export class DuelReaper {
     this.checking = true;
     try {
       await this.tickInternal();
+    } catch (err) {
+      logger.error('reaper:tick_error', {
+        action: 'duel:reaper_tick_error',
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
     } finally {
       this.checking = false;
     }
@@ -120,6 +143,7 @@ export class DuelReaper {
           action: 'duel:reaper_error',
           duelId: duel.duelId.toString(),
           error: err instanceof Error ? err.message : String(err),
+          stack: err instanceof Error ? err.stack : undefined,
         });
       }
     }
@@ -147,6 +171,9 @@ export class DuelReaper {
     });
 
     const tuple = onChainDuel as readonly unknown[]; // viem readContract returns untyped tuple
+    if (!Array.isArray(tuple) || tuple.length < DUEL_FIELD.CREATED_BLOCK + 1) {
+      throw new Error(`Unexpected duel tuple shape for duelId=${duelIdStr}, length=${(tuple as unknown[])?.length}`);
+    }
     const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
     const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint; // viem tuple field is bigint
 
@@ -191,10 +218,18 @@ export class DuelReaper {
           createdBlock: createdBlock.toString(),
         });
 
-        const txHash = await this.creator.emergencyCancel(duel.duelId);
+        const result: EmergencyCancelResult = await this.creator.emergencyCancel(duel.duelId);
 
-        if (txHash === '0x') {
-          // Graceful return from DuelNotActive/EmergencyCancelTooEarly — self-heal
+        if (result.status === 'too_early') {
+          // On-chain emergency timeout not yet reached — retry next tick
+          logger.debug('reaper:emergency_cancel_too_early', {
+            duelId: duelIdStr,
+          });
+          return false;
+        }
+
+        if (result.status === 'already_handled') {
+          // Duel already resolved/cancelled on-chain — self-heal in-memory
           logger.info('reaper:emergency_cancel_already_resolved', {
             action: 'duel:reaper_self_heal',
             duelId: duelIdStr,
@@ -206,14 +241,14 @@ export class DuelReaper {
           return true;
         }
 
-        // Wait for on-chain confirmation before updating in-memory state
+        // status === 'sent' — wait for on-chain confirmation before updating in-memory state
         logger.info('reaper:emergency_cancel_sent', {
           action: 'duel:reaper_cancel',
           duelId: duelIdStr,
-          txHash,
+          txHash: result.txHash,
         });
         await this.publicClient.waitForTransactionReceipt({
-          hash: txHash as `0x${string}`, // emergencyCancel returns string, not hex
+          hash: result.txHash as `0x${string}`,
           timeout: 30_000,
         });
 

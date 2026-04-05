@@ -35,6 +35,12 @@ function isSkillGame(gameType: GameType): boolean {
   return SKILL_TYPES_SET.has(gameType);
 }
 
+/** Discriminated result from emergencyCancel — avoids '0x' sentinel ambiguity. */
+export type EmergencyCancelResult =
+  | { status: 'sent'; txHash: string }
+  | { status: 'already_handled' }
+  | { status: 'too_early' };
+
 export class DuelCreator {
   // @security VRF fulfillment lock — serializes the entire createDuel + waitReceipt +
   // fulfillPendingVrf sequence on testnet. Without this, consecutive duels (~30s apart)
@@ -352,10 +358,13 @@ export class DuelCreator {
    *
    * @returns Transaction hash, or '0x' if the duel was already handled
    */
-  async emergencyCancel(duelId: bigint): Promise<string> {
+  async emergencyCancel(duelId: bigint): Promise<EmergencyCancelResult> {
     const key = `emergencyCancel:${duelId.toString()}`;
     const startTime = Date.now();
     const maxAttempts = 3;
+
+    /** Revert reasons that will never succeed on retry — stop immediately. */
+    const PERMANENT_REVERTS = ['DuelNotActive', 'EmergencyCancelTooEarly', 'AccessControl', 'InsufficientFunds', 'Ownable'];
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
@@ -387,18 +396,18 @@ export class DuelCreator {
           durationMs: Date.now() - startTime,
           success: true,
         });
-        return txHash;
+        return { status: 'sent', txHash };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
 
-        // Parse known revert reasons — no retry needed
+        // Discriminated returns for known permanent revert reasons
         if (message.includes('DuelNotActive')) {
           logger.info('duel:emergency_cancel_not_active', {
             action: 'emergency_cancel',
             duelId: duelId.toString(),
             note: 'Duel already resolved or cancelled on-chain',
           });
-          return '0x';
+          return { status: 'already_handled' };
         }
         if (message.includes('EmergencyCancelTooEarly')) {
           logger.info('duel:emergency_cancel_too_early', {
@@ -406,7 +415,27 @@ export class DuelCreator {
             duelId: duelId.toString(),
             note: 'On-chain emergency timeout not yet reached',
           });
-          return '0x';
+          return { status: 'too_early' };
+        }
+
+        // Check remaining permanent reverts — no point retrying these
+        const isPermanent = PERMANENT_REVERTS.some((r) => message.includes(r));
+        if (isPermanent) {
+          logger.error('duel:emergency_cancel_permanent_revert', {
+            action: 'emergency_cancel',
+            duelId: duelId.toString(),
+            error: message,
+            attempt,
+          });
+          wideLogger.operatorTx({
+            txId: key,
+            action: 'emergencyCancel',
+            nonce: -1,
+            hash: '0x',
+            durationMs: Date.now() - startTime,
+            success: false,
+          });
+          throw err;
         }
 
         // Retry with exponential backoff for transient errors
@@ -442,8 +471,8 @@ export class DuelCreator {
       }
     }
 
-    // Unreachable — loop always returns or throws
-    return '0x';
+    // Unreachable — loop always returns or throws. TypeScript enforces coverage.
+    throw new Error('emergencyCancel: unreachable — retry loop exited without return or throw');
   }
 
   /**
