@@ -81,6 +81,15 @@ export const vaultAbi = [
     type: 'function',
   },
 
+  // --- Emergency cancel ---
+  {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'emergencyCancel',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+
   // --- Skill game resolution ---
   {
     inputs: [

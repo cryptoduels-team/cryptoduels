@@ -227,6 +227,15 @@ export type ServerMessage =
       };
     }
   | {
+      readonly type: 'duel:force_cancelled';
+      /** No correlationId — fire-and-forget. Sent when the Duel Reaper force-cancels a stuck duel. */
+      readonly payload: {
+        /** Decimal string representation of bigint for JSON-safe wire format */
+        readonly duelId: string;
+        readonly reason: 'timeout' | 'emergency';
+      };
+    }
+  | {
       readonly type: 'error';
       /** No correlationId — generic error may not correlate to a specific request.
        *  Client uses ErrorCode to determine which flow failed. */

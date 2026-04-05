@@ -96,6 +96,17 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      }
+    ],
+    "name": "EmergencyCancelTooEarly",
+    "type": "error"
+  },
+  {
     "inputs": [],
     "name": "EnforcedPause",
     "type": "error"
@@ -423,6 +434,25 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "DuelResolved",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "blocksElapsed",
+        "type": "uint256"
+      }
+    ],
+    "name": "EmergencyCancelled",
     "type": "event"
   },
   {
@@ -793,6 +823,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
   },
   {
     "inputs": [],
+    "name": "EMERGENCY_TIMEOUT",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "MAX_FEE_BPS",
     "outputs": [
       {
@@ -1000,6 +1043,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      }
+    ],
+    "name": "emergencyCancel",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {

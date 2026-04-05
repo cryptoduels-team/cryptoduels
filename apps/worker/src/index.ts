@@ -52,7 +52,7 @@ import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { PlayerMutex } from './infra/player-mutex.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { StatsBroadcaster } from './ws/stats-broadcaster.js';
-import { VrfTimeoutMonitor } from './duels/vrf-timeout.js';
+import { DuelReaper } from './duels/duel-reaper.js';
 import { ChessGameManager } from './chess/game-manager.js';
 import { ChessBot } from './chess/bot.js';
 import { ClockTicker } from './chess/clock-ticker.js';
@@ -252,16 +252,16 @@ async function main(): Promise<void> {
   // --- Step 6b: Reconcile in-memory duel state with on-chain ---
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
-  // --- Step 6c: Start VRF timeout monitor ---
-  const vrfTimeoutMonitor = new VrfTimeoutMonitor({
+  // --- Step 6c: Start Duel Reaper (replaces VRF timeout monitor) ---
+  const duelReaper = new DuelReaper(
     duelState,
+    duelCreator,
     matchmaking,
-    publicClient: clients.publicClient,
     sessions,
-    bus,
+    clients.publicClient,
     config,
-  });
-  vrfTimeoutMonitor.start();
+  );
+  duelReaper.start();
 
   // --- Step 7: Set health state → ready ---
   healthServer.setState('ready');
@@ -309,8 +309,8 @@ async function main(): Promise<void> {
     // 2. Cancel pending bot timers
     cancelAllBotTimers();
 
-    // 2b. Stop VRF timeout monitor
-    vrfTimeoutMonitor.stop();
+    // 2b. Stop Duel Reaper
+    duelReaper.stop();
 
     // 2c. Shutdown chess infrastructure
     chessResolver.stop();
