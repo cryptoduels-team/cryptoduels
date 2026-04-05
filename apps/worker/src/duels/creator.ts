@@ -207,6 +207,11 @@ export class DuelCreator {
     // Skill games skip VRF entirely — no fulfillPending needed.
     if (this.cfg.testnetVrfAddress && !isSkillGame(gameType)) {
       await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
+      // Wait for block propagation — fulfillPending needs the pending request
+      // to be visible on the RPC node. Without this delay, consecutive duels
+      // fail because fulfillPending sees stale state (the new pending request
+      // from createDuel hasn't propagated yet).
+      await new Promise((r) => setTimeout(r, 3_000));
       await this.fulfillPendingVrf(txHash);
     }
 
@@ -222,14 +227,15 @@ export class DuelCreator {
 
     try {
       const fulfillHash = await this.nonceQueue.enqueue(fulfillKey, async (nonce) => {
-        const hash = await this.walletClient.writeContract({
+        // Simulate first to catch reverts before wasting gas/nonce
+        const { request } = await this.publicClient.simulateContract({
           address: this.cfg.testnetVrfAddress as `0x${string}`,
           abi: parseAbi(['function fulfillPending() external']),
           functionName: 'fulfillPending',
           account: this.walletClient.account!,
-          chain: this.walletClient.chain,
           nonce,
         });
+        const hash = await this.walletClient.writeContract(request);
         return hash;
       });
 
