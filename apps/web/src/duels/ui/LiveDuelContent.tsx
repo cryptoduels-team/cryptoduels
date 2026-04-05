@@ -149,6 +149,8 @@ export function LiveDuelContent() {
 
   function handlePlayAgain() {
     if (gameId === null || tierId === null) return;
+    ws.dispatch({ type: 'RESET_MATCH' });
+    ws.send({ type: 'queue:leave' });
     router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
