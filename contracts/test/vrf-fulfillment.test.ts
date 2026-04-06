@@ -1,0 +1,699 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  parseUnits,
+  decodeEventLog,
+  encodeFunctionData,
+  getAddress,
+} from "viem";
+import { network } from "hardhat";
+import {
+  deployFixture,
+  withDepositsFixture,
+  withActiveDuelFixture,
+} from "./helpers/fixtures.js";
+import {
+  DuelStatus,
+  GameType,
+  CANCEL_DELAY,
+  OPERATOR_ROLE,
+  DEFAULT_ADMIN_ROLE,
+  TIER_1,
+  TIER_2,
+} from "./helpers/constants.js";
+
+// ─── Helpers ──────────────────────────────────────────────────────────────
+
+/** Duel struct field indices when read via vault.read.duels */
+const D = {
+  player1: 0,
+  player2: 1,
+  amount: 2,
+  gameType: 3,
+  tier: 4,
+  status: 5,
+  createdBlock: 6,
+  vrfRequestHash: 7,
+} as const;
+
+// ABI fragment for initialize (needed for TestnetVRFCoordinator fixture)
+const INITIALIZE_ABI = [
+  {
+    type: "function",
+    name: "initialize",
+    inputs: [
+      { name: "_owner", type: "address" },
+      { name: "_operator", type: "address" },
+      { name: "_feeRON", type: "address" },
+      { name: "_feeTreasury", type: "address" },
+      { name: "_feeOps", type: "address" },
+      { name: "_gameResolver", type: "address" },
+      { name: "_usdc", type: "address" },
+    ],
+    outputs: [],
+    stateMutability: "nonpayable",
+  },
+] as const;
+
+/**
+ * Fixture that deploys TestnetVRFCoordinator instead of MockVRFCoordinator.
+ * This tests the deferred fulfillment flow used on Saigon testnet.
+ */
+async function deployWithTestnetVRFFixture() {
+  const { viem } = await network.connect();
+  const publicClient = await viem.getPublicClient();
+  const testClient = await viem.getTestClient();
+
+  const [owner, operator, player1, player2, feeRON, feeTreasury, feeOps, outsider] =
+    await viem.getWalletClients();
+
+  const usdc = await viem.deployContract("MockERC20", ["USDC", "USDC", 6]);
+
+  // Deploy TestnetVRFCoordinator (owner = deployer = owner wallet by default)
+  const testnetVRF = await viem.deployContract("TestnetVRFCoordinator");
+
+  const resolver = await viem.deployContract("GameResolver");
+
+  const vaultImpl = await viem.deployContract("CryptoDuelsVault", [
+    testnetVRF.address,
+  ]);
+
+  const initData = encodeFunctionData({
+    abi: INITIALIZE_ABI,
+    functionName: "initialize",
+    args: [
+      owner.account.address,
+      operator.account.address,
+      feeRON.account.address,
+      feeTreasury.account.address,
+      feeOps.account.address,
+      resolver.address,
+      usdc.address,
+    ],
+  });
+
+  const proxy = await viem.deployContract("TestProxy", [vaultImpl.address, initData]);
+  const vault = await viem.getContractAt("CryptoDuelsVault", proxy.address);
+
+  // Mint & approve
+  const MINT_AMOUNT = parseUnits("1000", 6);
+  await usdc.write.mint([player1.account.address, MINT_AMOUNT]);
+  await usdc.write.mint([player2.account.address, MINT_AMOUNT]);
+  const MAX_APPROVE = parseUnits("1000000", 6);
+  await usdc.write.approve([vault.address, MAX_APPROVE], { account: player1.account });
+  await usdc.write.approve([vault.address, MAX_APPROVE], { account: player2.account });
+
+  // Configure tier 1
+  await vault.write.setTier([1, parseUnits("5", 6), 400, true], {
+    account: owner.account,
+  });
+
+  // Deposit for both players
+  const depositAmount = parseUnits("100", 6);
+  await vault.write.deposit([depositAmount], { account: player1.account });
+  await vault.write.deposit([depositAmount], { account: player2.account });
+
+  return {
+    vault,
+    usdc,
+    testnetVRF,
+    resolver,
+    publicClient,
+    testClient,
+    viem,
+    owner,
+    operator,
+    player1,
+    player2,
+    feeRON,
+    feeTreasury,
+    feeOps,
+    outsider,
+    depositAmount,
+  };
+}
+
+/** Helper: create a duel and return the duel struct + duelId */
+async function createAndGetDuel(
+  vault: any,
+  operator: any,
+  p1Addr: `0x${string}`,
+  p2Addr: `0x${string}`,
+  gameType = 0,
+  tierId = 1
+) {
+  await vault.write.createDuel([p1Addr, p2Addr, gameType, tierId], {
+    account: operator.account,
+    value: parseUnits("0.02", 18),
+  });
+  const counter = await vault.read.duelCounter();
+  const duel = await vault.read.duels([counter]);
+  return { duelId: counter, duel };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// VRF Fulfillment Tests
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe("VRF Fulfillment", () => {
+  // ─── V.1–V.7: VRF Basic Flow ────────────────────────────────────────
+
+  describe("VRF basic flow", () => {
+    it("V.1 — createDuel emits DuelCreated with correct args", async () => {
+      const { vault, operator, player1, player2, publicClient } =
+        await withDepositsFixture();
+
+      const hash = await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+      const event = receipt.logs
+        .map((log: any) => {
+          try {
+            return decodeEventLog({ abi: vault.abi, data: log.data, topics: log.topics });
+          } catch {
+            return null;
+          }
+        })
+        .find((e: any) => e?.eventName === "DuelCreated");
+
+      assert.ok(event, "DuelCreated event not found");
+      const args = (event as any).args;
+      assert.equal(getAddress(args.player1), getAddress(player1.account.address));
+      assert.equal(getAddress(args.player2), getAddress(player2.account.address));
+      assert.equal(args.gameType, 0);
+      assert.equal(args.tier, 1);
+      assert.equal(args.amount, TIER_1.amount);
+    });
+
+    it("V.2 — createDuel stores vrfRequestHash in duel struct", async () => {
+      const { vault, operator, player1, player2 } = await withDepositsFixture();
+
+      await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+
+      const duel = await vault.read.duels([1n]);
+      const reqHash = duel[D.vrfRequestHash];
+      // reqHash should be non-zero for a chance game
+      assert.notEqual(
+        reqHash,
+        "0x0000000000000000000000000000000000000000000000000000000000000000"
+      );
+    });
+
+    it("V.3 — createDuel maps vrfRequestHash → duelId in vrfRequestToDuelId", async () => {
+      const { vault, operator, player1, player2 } = await withDepositsFixture();
+
+      await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+
+      const duel = await vault.read.duels([1n]);
+      const reqHash = duel[D.vrfRequestHash];
+      const mappedDuelId = await vault.read.vrfRequestToDuelId([reqHash]);
+      assert.equal(mappedDuelId, 1n);
+    });
+
+    it("V.4 — VRF callback resolves duel: status ACTIVE → RESOLVED", async () => {
+      const { vault, vrfCoordinator } = await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      assert.equal(duel[D.status], DuelStatus.ACTIVE);
+
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      const duelAfter = await vault.read.duels([1n]);
+      assert.equal(duelAfter[D.status], DuelStatus.RESOLVED);
+    });
+
+    it("V.5 — VRF callback sets inDuel[player1]=false and inDuel[player2]=false", async () => {
+      const { vault, vrfCoordinator, player1, player2 } = await withActiveDuelFixture();
+
+      // Before resolution, both are inDuel
+      assert.equal(await vault.read.inDuel([player1.account.address]), true);
+      assert.equal(await vault.read.inDuel([player2.account.address]), true);
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      assert.equal(await vault.read.inDuel([player1.account.address]), false);
+      assert.equal(await vault.read.inDuel([player2.account.address]), false);
+    });
+
+    it("V.6 — VRF callback distributes prize to winner, deducts from escrow", async () => {
+      const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
+
+      const p1Before = await vault.read.balances([player1.account.address]);
+      const escrowBefore = await vault.read.totalEscrow();
+      assert.equal(escrowBefore, TIER_1.amount * 2n);
+
+      const duel = await vault.read.duels([1n]);
+      // seed=0 → even → player1 wins (CoinFlip)
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      const p1After = await vault.read.balances([player1.account.address]);
+      const escrowAfter = await vault.read.totalEscrow();
+
+      // Prize = pot - fee = 10 USDC - 0.40 USDC = 9.60 USDC
+      const expectedPrize = parseUnits("9.6", 6);
+      assert.equal(p1After - p1Before, expectedPrize);
+      assert.equal(escrowAfter, 0n);
+    });
+
+    it("V.7 — VRF callback emits DuelResolved with winner, seed, prize, fee", async () => {
+      const { vault, vrfCoordinator, player1, publicClient } = await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      const hash = await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        duel[D.vrfRequestHash],
+        0n,
+      ]);
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+      const event = receipt.logs
+        .map((log: any) => {
+          try {
+            return decodeEventLog({ abi: vault.abi, data: log.data, topics: log.topics });
+          } catch {
+            return null;
+          }
+        })
+        .find((e: any) => e?.eventName === "DuelResolved");
+
+      assert.ok(event, "DuelResolved event not found");
+      const args = (event as any).args;
+      assert.equal(getAddress(args.winner), getAddress(player1.account.address));
+      assert.equal(args.seed, 0n);
+      assert.equal(args.gameType, 0);
+      // pot=10 USDC, fee=0.40, prize=9.60
+      assert.equal(args.prize, parseUnits("9.6", 6));
+      assert.equal(args.fee, parseUnits("0.4", 6));
+    });
+  });
+
+  // ─── V.8–V.10: Consecutive Duels ───────────────────────────────────
+
+  describe("consecutive duels (production bug regression)", () => {
+    it("V.8 — two duels created and resolved sequentially — both resolve correctly", async () => {
+      const { vault, vrfCoordinator, operator, player1, player2 } =
+        await withDepositsFixture();
+
+      // Duel 1
+      const { duel: d1 } = await createAndGetDuel(
+        vault, operator, player1.account.address, player2.account.address
+      );
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, d1[D.vrfRequestHash], 0n]);
+      const d1After = await vault.read.duels([1n]);
+      assert.equal(d1After[D.status], DuelStatus.RESOLVED);
+
+      // Duel 2 — same players
+      const { duel: d2 } = await createAndGetDuel(
+        vault, operator, player1.account.address, player2.account.address
+      );
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, d2[D.vrfRequestHash], 1n]);
+      const d2After = await vault.read.duels([2n]);
+      assert.equal(d2After[D.status], DuelStatus.RESOLVED);
+    });
+
+    it("V.9 — three duels in rapid succession — all three resolve", async () => {
+      const { vault, vrfCoordinator, operator, player1, player2 } =
+        await withDepositsFixture();
+
+      for (let i = 0; i < 3; i++) {
+        const { duel } = await createAndGetDuel(
+          vault, operator, player1.account.address, player2.account.address
+        );
+        await vrfCoordinator.write.fulfillRandomSeed([
+          vault.address,
+          duel[D.vrfRequestHash],
+          BigInt(i),
+        ]);
+      }
+
+      for (let i = 1; i <= 3; i++) {
+        const duel = await vault.read.duels([BigInt(i)]);
+        assert.equal(duel[D.status], DuelStatus.RESOLVED, `Duel ${i} should be RESOLVED`);
+      }
+    });
+
+    it("V.10 — after duel resolves, same players can create a new duel immediately", async () => {
+      const { vault, vrfCoordinator, operator, player1, player2 } =
+        await withDepositsFixture();
+
+      // Create and resolve first duel
+      const { duel: d1 } = await createAndGetDuel(
+        vault, operator, player1.account.address, player2.account.address
+      );
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, d1[D.vrfRequestHash], 0n]);
+
+      // Verify players are no longer inDuel
+      assert.equal(await vault.read.inDuel([player1.account.address]), false);
+      assert.equal(await vault.read.inDuel([player2.account.address]), false);
+
+      // Create a second duel — should NOT revert
+      const { duel: d2, duelId } = await createAndGetDuel(
+        vault, operator, player1.account.address, player2.account.address
+      );
+      assert.equal(duelId, 2n);
+      assert.equal(d2[D.status], DuelStatus.ACTIVE);
+    });
+  });
+
+  // ─── V.11–V.16: TestnetVRFCoordinator Deferred Flow ────────────────
+
+  describe("TestnetVRFCoordinator deferred flow", () => {
+    it("V.11 — requestRandomSeed queues a pending request (pendingCount increases)", async () => {
+      const { vault, testnetVRF, operator, player1, player2 } =
+        await deployWithTestnetVRFFixture();
+
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+
+      await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+
+      assert.equal(await testnetVRF.read.pendingCount(), 1n);
+    });
+
+    it("V.12 — fulfillPending drains all pending requests (pendingCount goes to 0)", async () => {
+      const { vault, testnetVRF, operator, player1, player2, owner } =
+        await deployWithTestnetVRFFixture();
+
+      await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+      assert.equal(await testnetVRF.read.pendingCount(), 1n);
+
+      await testnetVRF.write.fulfillPending({ account: owner.account });
+
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+    });
+
+    it("V.13 — fulfillPending calls rawFulfillRandomSeed on the vault → duel resolved", async () => {
+      const { vault, testnetVRF, operator, player1, player2, owner } =
+        await deployWithTestnetVRFFixture();
+
+      await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+
+      const duelBefore = await vault.read.duels([1n]);
+      assert.equal(duelBefore[D.status], DuelStatus.ACTIVE);
+
+      await testnetVRF.write.fulfillPending({ account: owner.account });
+
+      const duelAfter = await vault.read.duels([1n]);
+      assert.equal(duelAfter[D.status], DuelStatus.RESOLVED);
+
+      // Players should be freed
+      assert.equal(await vault.read.inDuel([player1.account.address]), false);
+      assert.equal(await vault.read.inDuel([player2.account.address]), false);
+    });
+
+    it("V.14 — fulfillPending with no pending requests → succeeds (no-op)", async () => {
+      const { testnetVRF, owner } = await deployWithTestnetVRFFixture();
+
+      // Should not revert
+      await testnetVRF.write.fulfillPending({ account: owner.account });
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+    });
+
+    it("V.15 — two createDuels → two pending → one fulfillPending drains both", async () => {
+      const { vault, testnetVRF, usdc, operator, player1, player2, owner } =
+        await deployWithTestnetVRFFixture();
+
+      // Need a third and fourth player for the second duel (p1/p2 will be inDuel)
+      const wallets = await (await network.connect()).viem.getWalletClients();
+      const player3 = wallets[7]; // outsider slot
+
+      // Fund player3
+      await usdc.write.mint([player3.account.address, parseUnits("1000", 6)]);
+      await usdc.write.approve([vault.address, parseUnits("1000000", 6)], {
+        account: player3.account,
+      });
+      await vault.write.deposit([parseUnits("100", 6)], { account: player3.account });
+
+      // Duel 1: p1 vs p2
+      await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+
+      // Duel 2: p1 can't play (inDuel), use p2 can't either. Use p3 vs ... we need another.
+      // Actually p1 and p2 are inDuel. We need 2 new players.
+      // Let's use the fee wallets as extra players for this test.
+      const extra1 = wallets[4]; // feeRON
+      const extra2 = wallets[5]; // feeTreasury
+      await usdc.write.mint([extra1.account.address, parseUnits("1000", 6)]);
+      await usdc.write.mint([extra2.account.address, parseUnits("1000", 6)]);
+      await usdc.write.approve([vault.address, parseUnits("1000000", 6)], {
+        account: extra1.account,
+      });
+      await usdc.write.approve([vault.address, parseUnits("1000000", 6)], {
+        account: extra2.account,
+      });
+      await vault.write.deposit([parseUnits("100", 6)], { account: extra1.account });
+      await vault.write.deposit([parseUnits("100", 6)], { account: extra2.account });
+
+      // Duel 2: extra1 vs extra2
+      await vault.write.createDuel(
+        [extra1.account.address, extra2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+
+      assert.equal(await testnetVRF.read.pendingCount(), 2n);
+
+      // Single fulfillPending drains both
+      await testnetVRF.write.fulfillPending({ account: owner.account });
+
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+
+      const d1 = await vault.read.duels([1n]);
+      const d2 = await vault.read.duels([2n]);
+      assert.equal(d1[D.status], DuelStatus.RESOLVED);
+      assert.equal(d2[D.status], DuelStatus.RESOLVED);
+    });
+
+    it("V.16 — fulfillPending from non-owner reverts with OnlyOwner", async () => {
+      const { vault, testnetVRF, operator, player1, player2, outsider } =
+        await deployWithTestnetVRFFixture();
+
+      await vault.write.createDuel(
+        [player1.account.address, player2.account.address, 0, 1],
+        { account: operator.account, value: parseUnits("0.02", 18) }
+      );
+
+      await assert.rejects(
+        testnetVRF.write.fulfillPending({ account: outsider.account }),
+        (err: any) => {
+          assert.ok(
+            err.message.includes("OnlyOwner"),
+            `Expected OnlyOwner, got: ${err.message}`
+          );
+          return true;
+        }
+      );
+    });
+  });
+
+  // ─── V.17–V.19: VRF Edge Cases ─────────────────────────────────────
+
+  describe("VRF edge cases", () => {
+    it("V.17 — late VRF callback on already-cancelled duel → no-op", async () => {
+      const { vault, vrfCoordinator, player1, player2, testClient } =
+        await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      const reqHash = duel[D.vrfRequestHash];
+
+      // Cancel after delay
+      await testClient.mine({ blocks: 101 });
+      await vault.write.cancelDuel([1n], { account: player1.account });
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.CANCELLED);
+
+      // Late VRF callback — should NOT revert, should be silent no-op
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
+
+      // Status remains CANCELLED
+      const duelAfter = await vault.read.duels([1n]);
+      assert.equal(duelAfter[D.status], DuelStatus.CANCELLED);
+
+      // Balances unchanged (both got their 5 USDC back from cancel)
+      assert.equal(await vault.read.balances([player1.account.address]), parseUnits("100", 6));
+      assert.equal(await vault.read.balances([player2.account.address]), parseUnits("100", 6));
+    });
+
+    it("V.18 — late VRF callback on already-resolved duel → no-op", async () => {
+      const { vault, vrfCoordinator, player1, player2 } = await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      const reqHash = duel[D.vrfRequestHash];
+
+      // Resolve normally
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+
+      const p1BalAfterResolve = await vault.read.balances([player1.account.address]);
+      const p2BalAfterResolve = await vault.read.balances([player2.account.address]);
+
+      // Second VRF callback (late/duplicate) — should be no-op
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 99n]);
+
+      // Balances unchanged
+      assert.equal(await vault.read.balances([player1.account.address]), p1BalAfterResolve);
+      assert.equal(await vault.read.balances([player2.account.address]), p2BalAfterResolve);
+
+      // Status still RESOLVED
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+    });
+
+    it("V.19 — cancelDuel after VRF request but before fulfillment → duel cancelled, VRF callback is no-op", async () => {
+      const { vault, vrfCoordinator, player1, player2, testClient } =
+        await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      const reqHash = duel[D.vrfRequestHash];
+
+      // Duel is ACTIVE with a pending VRF request
+      assert.equal(duel[D.status], DuelStatus.ACTIVE);
+
+      // Cancel
+      await testClient.mine({ blocks: 101 });
+      await vault.write.cancelDuel([1n], { account: player1.account });
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.CANCELLED);
+
+      // VRF arrives late — should not change anything
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.CANCELLED);
+      assert.equal(await vault.read.inDuel([player1.account.address]), false);
+      assert.equal(await vault.read.inDuel([player2.account.address]), false);
+    });
+  });
+
+  // ─── V.20–V.23: Fee Distribution ───────────────────────────────────
+
+  describe("fee distribution", () => {
+    it("V.20 — fee = (2 * amount * feeBps) / 10000 — verify exact math", async () => {
+      const { vault, vrfCoordinator, feeRON, feeTreasury, feeOps } =
+        await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      // Tier 1: amount=5 USDC, feeBps=400
+      // pot = 2 * 5_000_000 = 10_000_000
+      // fee = (10_000_000 * 400) / 10_000 = 400_000
+      const totalFees =
+        (await vault.read.accumulatedFees([feeRON.account.address])) +
+        (await vault.read.accumulatedFees([feeTreasury.account.address])) +
+        (await vault.read.accumulatedFees([feeOps.account.address]));
+
+      const expectedFee = (TIER_1.amount * 2n * BigInt(TIER_1.feeBps)) / 10_000n;
+      assert.equal(totalFees, expectedFee);
+      assert.equal(totalFees, 400_000n); // 0.40 USDC
+    });
+
+    it("V.21 — winner receives (2 * amount - fee)", async () => {
+      const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
+
+      const balBefore = await vault.read.balances([player1.account.address]);
+      const duel = await vault.read.duels([1n]);
+
+      // seed=0 → player1 wins
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      const balAfter = await vault.read.balances([player1.account.address]);
+      const prize = balAfter - balBefore;
+
+      const pot = TIER_1.amount * 2n;
+      const fee = (pot * BigInt(TIER_1.feeBps)) / 10_000n;
+      const expectedPrize = pot - fee;
+
+      assert.equal(prize, expectedPrize);
+      assert.equal(prize, parseUnits("9.6", 6));
+    });
+
+    it("V.22 — accumulatedFees increases by fee amount", async () => {
+      const { vault, vrfCoordinator, feeRON, feeTreasury, feeOps } =
+        await withActiveDuelFixture();
+
+      // Before: all zero
+      assert.equal(await vault.read.accumulatedFees([feeRON.account.address]), 0n);
+      assert.equal(await vault.read.accumulatedFees([feeTreasury.account.address]), 0n);
+      assert.equal(await vault.read.accumulatedFees([feeOps.account.address]), 0n);
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      // 20/20/60 split: fee=400000, RON=80000, Treasury=80000, Ops=240000
+      assert.equal(await vault.read.accumulatedFees([feeRON.account.address]), 80_000n);
+      assert.equal(await vault.read.accumulatedFees([feeTreasury.account.address]), 80_000n);
+      assert.equal(await vault.read.accumulatedFees([feeOps.account.address]), 240_000n);
+    });
+
+    it("V.23 — totalEscrow decreases by (2 * amount) after resolution", async () => {
+      const { vault, vrfCoordinator } = await withActiveDuelFixture();
+
+      const escrowBefore = await vault.read.totalEscrow();
+      assert.equal(escrowBefore, TIER_1.amount * 2n);
+
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      const escrowAfter = await vault.read.totalEscrow();
+      assert.equal(escrowAfter, 0n);
+      assert.equal(escrowBefore - escrowAfter, TIER_1.amount * 2n);
+    });
+  });
+
+  // ─── V.24: Balance Invariant ────────────────────────────────────────
+
+  describe("balance invariant", () => {
+    it("V.24 — sum(balances) + totalEscrow + accumulatedFees == USDC.balanceOf(vault)", async () => {
+      const { vault, usdc, vrfCoordinator, player1, player2, feeRON, feeTreasury, feeOps } =
+        await withActiveDuelFixture();
+
+      // Check invariant BEFORE resolution (funds in escrow)
+      {
+        const p1Bal = await vault.read.balances([player1.account.address]);
+        const p2Bal = await vault.read.balances([player2.account.address]);
+        const escrow = await vault.read.totalEscrow();
+        const fRON = await vault.read.accumulatedFees([feeRON.account.address]);
+        const fTreasury = await vault.read.accumulatedFees([feeTreasury.account.address]);
+        const fOps = await vault.read.accumulatedFees([feeOps.account.address]);
+        const vaultUSDC = await usdc.read.balanceOf([vault.address]);
+
+        const sumInternal = p1Bal + p2Bal + escrow + fRON + fTreasury + fOps;
+        assert.equal(sumInternal, vaultUSDC, "Invariant violated BEFORE resolution");
+      }
+
+      // Resolve
+      const duel = await vault.read.duels([1n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[D.vrfRequestHash], 0n]);
+
+      // Check invariant AFTER resolution (funds redistributed)
+      {
+        const p1Bal = await vault.read.balances([player1.account.address]);
+        const p2Bal = await vault.read.balances([player2.account.address]);
+        const escrow = await vault.read.totalEscrow();
+        const fRON = await vault.read.accumulatedFees([feeRON.account.address]);
+        const fTreasury = await vault.read.accumulatedFees([feeTreasury.account.address]);
+        const fOps = await vault.read.accumulatedFees([feeOps.account.address]);
+        const vaultUSDC = await usdc.read.balanceOf([vault.address]);
+
+        const sumInternal = p1Bal + p2Bal + escrow + fRON + fTreasury + fOps;
+        assert.equal(sumInternal, vaultUSDC, "Invariant violated AFTER resolution");
+      }
+    });
+  });
+});

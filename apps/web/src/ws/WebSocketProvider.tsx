@@ -204,7 +204,7 @@ export interface PendingGameStart {
   readonly timeMs: number;
 }
 
-interface GameState {
+export interface GameState {
   queuePosition: number | null;
   activeDuelId: string | null;
   opponent: `0x${string}` | null;
@@ -220,7 +220,7 @@ interface GameState {
   forceCancelledDuel: ForceCancelledDuel | null;
 }
 
-const INITIAL_GAME_STATE: GameState = {
+export const INITIAL_GAME_STATE: GameState = {
   queuePosition: null,
   activeDuelId: null,
   opponent: null,
@@ -245,7 +245,7 @@ const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.
   INTERNAL_ERROR: 'Error del servidor. Intenta de nuevo.',
 });
 
-type Action =
+export type Action =
   | { type: 'WS_MESSAGE'; payload: ServerMessage }
   | { type: 'RESET' }
   | { type: 'RESET_MATCH' }
@@ -255,7 +255,7 @@ type Action =
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
 
-function gameReducer(state: GameState, action: Action): GameState {
+export function gameReducer(state: GameState, action: Action): GameState {
   if (action.type === 'RESET') return INITIAL_GAME_STATE;
   if (action.type === 'RESET_MATCH') {
     return {
