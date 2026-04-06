@@ -1,0 +1,298 @@
+/**
+ * EventListener tests — TDD for polling loop, checkpoint logic, replay.
+ *
+ * Mocks httpClient (PublicClient) and onLogs callback.
+ * Tests checkpoint advancement, polling behavior, and replay.
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { EventListener } from './listener.js';
+import type { Log, PublicClient } from 'viem';
+import type { Config } from '../config.js';
+import { InMemoryCheckpointStore } from '../infra/interfaces.js';
+
+// ── Constants ──────────────────────────────────────────────────────────
+
+const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
+const DEPLOY_BLOCK = 50;
+const TX_HASH = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
+
+// ── Helpers ───────────────────────────────────────────────────────────
+
+function makeConfig(overrides?: Partial<Config>): Config {
+  return {
+    vaultAddress: VAULT,
+    vaultDeployBlock: DEPLOY_BLOCK,
+    ...overrides,
+  } as Config;
+}
+
+function makeMockLog(blockNumber: bigint, logIndex = 0): Log {
+  return {
+    address: VAULT,
+    blockHash: '0x0000000000000000000000000000000000000000000000000000000000000001',
+    blockNumber,
+    data: '0x',
+    logIndex,
+    topics: ['0x0000000000000000000000000000000000000000000000000000000000000001'] as any,
+    transactionHash: TX_HASH,
+    transactionIndex: 0,
+    removed: false,
+  } as Log;
+}
+
+function makeHttpClient(opts: {
+  blockNumber?: bigint;
+  events?: Log[];
+}): PublicClient {
+  return {
+    getBlockNumber: vi.fn().mockResolvedValue(opts.blockNumber ?? 100n),
+    getContractEvents: vi.fn().mockResolvedValue(opts.events ?? []),
+  } as any;
+}
+
+// ── Tests ─────────────────────────────────────────────────────────────
+
+describe('EventListener', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('Checkpoint', () => {
+    it('L.1 — first run with lastProcessedBlock=0 and VAULT_DEPLOY_BLOCK set → starts from deploy block', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 100n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 50 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start();
+
+      // After start, checkpoint should be at latestBlock (replay found no events,
+      // advanced to 100n via empty range advancement)
+      expect(listener.checkpoint).toBe(100n);
+
+      // getContractEvents was called starting from deploy block + 1
+      const calls = (httpClient.getContractEvents as any).mock.calls;
+      expect(calls.length).toBeGreaterThan(0);
+      expect(calls[0][0].fromBlock).toBe(51n); // deployBlock + 1
+
+      listener.stop();
+    });
+
+    it('L.2 — first run with lastProcessedBlock=0 and no deploy block → starts from current head', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 200n });
+      const cfg = makeConfig({ vaultDeployBlock: 0 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start();
+
+      // Should start from current block (200) — no replay needed
+      expect(listener.checkpoint).toBe(200n);
+      // getContractEvents should NOT have been called (no replay)
+      expect(httpClient.getContractEvents).not.toHaveBeenCalled();
+
+      listener.stop();
+    });
+
+    it('L.3 — processLogs with events → advances checkpoint to max block in batch', async () => {
+      const log1 = makeMockLog(60n, 0);
+      const log2 = makeMockLog(65n, 0);
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({
+        blockNumber: 65n,
+        events: [log1, log2],
+      });
+      const cfg = makeConfig({ vaultDeployBlock: 50 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start();
+
+      // Checkpoint should be at max block from events
+      expect(listener.checkpoint).toBe(65n);
+
+      listener.stop();
+    });
+
+    it('L.4 — processLogs with NO events → advances checkpoint to queriedToBlock', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 300n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 50 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start();
+
+      // Even with no events, checkpoint advances to latestBlock
+      expect(listener.checkpoint).toBe(300n);
+
+      listener.stop();
+    });
+  });
+
+  describe('Polling', () => {
+    it('L.5 — poll tick queries fromBlock=lastProcessedBlock+1 to latestBlock', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      // First call returns 100n (for start/replay), subsequent calls return 105n
+      const httpClient = makeHttpClient({ blockNumber: 100n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 0 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start(); // starts from current head = 100n
+
+      // Now simulate block advancement
+      (httpClient.getBlockNumber as any).mockResolvedValue(105n);
+
+      // Advance timer to trigger polling (3 seconds = POLL_INTERVAL_MS)
+      await vi.advanceTimersByTimeAsync(3100);
+
+      const calls = (httpClient.getContractEvents as any).mock.calls;
+      // Should have a poll call with fromBlock=101n
+      const pollCall = calls.find(
+        (c: any[]) => c[0]?.fromBlock === 101n,
+      );
+      expect(pollCall).toBeDefined();
+      expect(pollCall[0].toBlock).toBeLessThanOrEqual(105n);
+
+      listener.stop();
+    });
+
+    it('L.6 — poll tick with no new blocks → skip', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 100n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 0 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start(); // checkpoint = 100n
+
+      // Block number stays at 100n
+      const callsBefore = (httpClient.getContractEvents as any).mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync(3100);
+
+      const callsAfter = (httpClient.getContractEvents as any).mock.calls.length;
+
+      // No new getContractEvents calls (latestBlock <= lastProcessedBlock)
+      expect(callsAfter).toBe(callsBefore);
+
+      listener.stop();
+    });
+
+    it('L.7 — poll tick with events → calls onLogs with the events', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 100n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 0 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start();
+
+      // Simulate new blocks with events
+      const newLog = makeMockLog(102n);
+      (httpClient.getBlockNumber as any).mockResolvedValue(105n);
+      (httpClient.getContractEvents as any).mockResolvedValue([newLog]);
+
+      await vi.advanceTimersByTimeAsync(3100);
+
+      // onLogs should have been called with the new events
+      expect(onLogs).toHaveBeenCalledWith(expect.arrayContaining([newLog]));
+
+      listener.stop();
+    });
+
+    it('L.8 — poll tick with error → logs error, checkpoint not advanced, retries next tick', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 100n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 0 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start(); // checkpoint = 100n
+
+      // Make next poll fail
+      (httpClient.getBlockNumber as any).mockRejectedValueOnce(new Error('RPC timeout'));
+
+      await vi.advanceTimersByTimeAsync(3100);
+
+      // Checkpoint should NOT advance on error
+      expect(listener.checkpoint).toBe(100n);
+
+      // Next tick should work normally
+      (httpClient.getBlockNumber as any).mockResolvedValue(105n);
+      (httpClient.getContractEvents as any).mockResolvedValue([]);
+
+      await vi.advanceTimersByTimeAsync(3100);
+
+      // Now checkpoint should advance
+      expect(listener.checkpoint).toBe(105n);
+
+      listener.stop();
+    });
+  });
+
+  describe('Replay', () => {
+    it('L.9 — replayMissedEvents scans from lastCheckpoint to currentHead in chunks', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      // Set current head far ahead to force multiple chunks (max 200 blocks per chunk)
+      const httpClient = makeHttpClient({ blockNumber: 500n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 50 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start();
+
+      // Should have made multiple getContractEvents calls to cover 51..500
+      // 450 blocks / 200 per chunk = 3 chunks minimum
+      const calls = (httpClient.getContractEvents as any).mock.calls;
+      expect(calls.length).toBeGreaterThanOrEqual(3);
+
+      // Verify the first chunk starts from deploy block + 1
+      expect(calls[0][0].fromBlock).toBe(51n);
+
+      // Verify last chunk ends at or before 500n
+      const lastCall = calls[calls.length - 1];
+      expect(lastCall[0].toBlock).toBeLessThanOrEqual(500n);
+
+      // Checkpoint should be at 500n after full replay
+      expect(listener.checkpoint).toBe(500n);
+
+      listener.stop();
+    });
+  });
+
+  describe('Checkpoint persistence', () => {
+    it('persists checkpoint to store after processing', async () => {
+      const store = new InMemoryCheckpointStore();
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const log1 = makeMockLog(75n);
+      const httpClient = makeHttpClient({ blockNumber: 75n, events: [log1] });
+      const cfg = makeConfig({ vaultDeployBlock: 50 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs, store);
+      await listener.start();
+
+      // Store should have the latest checkpoint
+      const saved = await store.getLastProcessedBlock();
+      expect(saved).toBe(75n);
+
+      listener.stop();
+    });
+
+    it('loads checkpoint from store on startup', async () => {
+      const store = new InMemoryCheckpointStore();
+      await store.setLastProcessedBlock(80n);
+
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 80n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 50 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs, store);
+      await listener.start();
+
+      // Should start from stored checkpoint, not deploy block
+      expect(listener.checkpoint).toBe(80n);
+
+      listener.stop();
+    });
+  });
+});
