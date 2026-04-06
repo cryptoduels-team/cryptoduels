@@ -396,6 +396,40 @@ describe('Bot Matchmaking', () => {
     });
   });
 
+  // ── Group 5: S13 — Compensation reschedules bot for human ─────────
+
+  describe('Group 5: S13 — Compensation reschedules bot for human', () => {
+    it('5.1 — compensateFailedDuel re-queues human and schedules bot match', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = createMockDeps({ matchmaking: queue });
+
+      // Player joins queue
+      await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+
+      // Schedule bot
+      scheduleBotMatch(TIER_1, COIN_FLIP, deps);
+
+      // Fire bot timer — bot joins, matches, and calls createDuel
+      // Make createDuel FAIL so compensation runs
+      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('tx reverted'),
+      );
+      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+
+      // After compensation: human should be back in queue
+      expect(await queue.isInQueue(PLAYER1)).toBe(true);
+
+      // A new bot timer should have been scheduled for the same queue
+      // Advance past bot delay to fire it
+      // Reset createDuel to succeed this time
+      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined);
+      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+
+      // Bot should have re-matched with the human
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+    });
+  });
+
   // ── Group 4: Edge cases ───────────────────────────────────────────
 
   describe('Group 4: Edge cases', () => {

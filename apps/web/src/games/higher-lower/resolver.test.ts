@@ -8,23 +8,26 @@ const players: [string, string] = [PLAYER_A, PLAYER_B];
 /**
  * Helper: construct a seed that produces specific Higher/Lower values.
  *
- * p1Value = (seed % 100) + 1                → uses full seed mod 100
- * p2Value = ((seed >> 128) % 100) + 1       → high 128 bits mod 100
- * tiebreaker = (seed >> 16) % 2             → bit 16
+ * Bit layout (matches GameResolver.sol and resolver.ts):
+ *   p1Value    = (seed % 100) + 1           → low bits
+ *   p2Value    = ((seed >> 8) % 100) + 1    → bits 8+
+ *   tiebreaker = (seed >> 16) % 2           → bit 16
  *
- * Higher bits bleed into lower modulos, so we solve top-down:
- * 1. Place p2 byte at bits 128+
- * 2. Add tie bit at bit 16
- * 3. Compensate low byte so full seed % 100 hits p1 target
+ * Strategy: build from tiebreaker down. Tiebreaker bit bleeds into both
+ * p2 and p1 extraction, so we solve in 3 steps compensating each bleed.
  */
 function makeSeed(p1Value: number, p2Value: number, tieP1Wins = true): bigint {
-  // Step 1: p2 in high half — (seed >> 128) % 100 = p2Value - 1
-  const p2Part = BigInt(p2Value - 1) << 128n;
-
-  // Step 2: tie bit at position 16
+  // Step 1: tiebreaker at bit 16 — 0 means p1 wins tiebreaker
   const tiePart = tieP1Wins ? 0n : (1n << 16n);
 
-  const highPart = p2Part + tiePart;
+  // Step 2: p2 at bits 8+ — ((seed >> 8) % 100) must equal p2Value - 1
+  // tiePart >> 8 bleeds into p2 extraction, so compensate
+  const p2Target = BigInt(p2Value - 1);
+  const tieBleedIntoP2 = (tiePart >> 8n) % 100n;
+  const p2Raw = ((p2Target - tieBleedIntoP2) % 100n + 100n) % 100n;
+  const p2Part = p2Raw << 8n;
+
+  const highPart = tiePart + p2Part;
 
   // Step 3: highPart bleeds into seed % 100, so compensate with low byte
   const p1Target = BigInt(p1Value - 1);

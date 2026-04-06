@@ -12,6 +12,7 @@ import type { AuthenticatedWebSocket } from '../types.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendMessage, sendError } from '../handlers.js';
 import { scheduleBotMatch, cancelBotMatch } from '../../matchmaking/bot.js';
+import { startQueueTimeout, cancelQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { INSTANT_GAME_TYPES, GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -74,6 +75,29 @@ async function doJoinQueue(
 ): Promise<void> {
   if (!ws.address) return;
 
+  // S7: Validate player has sufficient vault balance for this tier
+  const tier = TIERS.find((t) => t.id === tierId);
+  if (tier) {
+    try {
+      const balance = await deps.publicClient.readContract({
+        address: deps.config.vaultAddress as `0x${string}`,
+        abi: vaultAbi,
+        functionName: 'balances',
+        args: [ws.address as `0x${string}`],
+      });
+      if ((balance as bigint) < tier.entryAmount) {
+        sendError(ws, 'INSUFFICIENT_BALANCE');
+        return;
+      }
+    } catch (err) {
+      // Fail-open: if RPC is down, allow queueing (createDuel will catch later)
+      logger.warn('balance_check_failed', {
+        address: ws.address,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   let result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
 
   // Stale-state recovery: if rejected with ALREADY_IN_DUEL, verify on-chain
@@ -111,6 +135,21 @@ async function doJoinQueue(
     }
     await deps.matchmaking.removePlayer(ws.address);
 
+    // Emit MatchmakingUpdated for the OLD queue so lobby clients update depth
+    if (queueInfo) {
+      deps.bus?.emit('MatchmakingUpdated', {
+        tierId: queueInfo.tierId,
+        gameType: queueInfo.gameType,
+        queueDepth: await deps.matchmaking.queueDepth(queueInfo.tierId, queueInfo.gameType),
+      });
+
+      // Notify client they left the old queue before joining the new one
+      sendMessage(ws, {
+        type: 'queue:left',
+        payload: { tier: queueInfo.tierId, gameType: queueInfo.gameType },
+      });
+    }
+
     logger.info('queue:auto_leave_and_retry', {
       address: ws.address,
       oldQueue: queueInfo ? `tier${queueInfo.tierId}_game${queueInfo.gameType}` : 'unknown',
@@ -146,7 +185,21 @@ async function doJoinQueue(
   const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (match) {
     cancelBotMatch(tierId, gameType);
-    await createDuelSaga(match, gameType, tierId, deps);
+    cancelQueueTimeout(match.player1);
+    cancelQueueTimeout(match.player2);
+    const botDeps = {
+      matchmaking: deps.matchmaking,
+      duelCreator: deps.duelCreator,
+      sessions: deps.sessions,
+      publicClient: deps.publicClient,
+      config: deps.config,
+    };
+    const depsWithRequeue = {
+      ...deps,
+      onCompensationRequeue: (tid: number, gt: GameType) =>
+        scheduleBotMatch(tid, gt, botDeps),
+    };
+    await createDuelSaga(match, gameType, tierId, depsWithRequeue);
   } else {
     scheduleBotMatch(tierId, gameType, {
       matchmaking: deps.matchmaking,
@@ -155,5 +208,14 @@ async function doJoinQueue(
       publicClient: deps.publicClient,
       config: deps.config,
     });
+
+    // Start max-wait timeout — fires if no match found within maxQueueWaitMs
+    startQueueTimeout(ws.address, async () => {
+      const info = await deps.matchmaking.getPlayerQueueInfo(ws.address);
+      if (!info) return; // already matched or left — no-op
+      await deps.matchmaking.removePlayer(ws.address);
+      cancelBotMatch(info.tierId, info.gameType);
+      sendMessage(ws, { type: 'queue:timeout' });
+    }, deps.config.maxQueueWaitMs);
   }
 }

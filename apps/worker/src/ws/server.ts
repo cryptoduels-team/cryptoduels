@@ -13,6 +13,7 @@ import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleAuthMessage, handleMessage, type HandlerDeps } from './handlers.js';
 import { cancelBotMatch } from '../matchmaking/bot.js';
+import { cancelQueueTimeout } from '../matchmaking/queue-timeout.js';
 import type { AuthenticatedWebSocket } from './types.js';
 import type { NonceManager } from '../auth/nonce.js';
 
@@ -146,15 +147,22 @@ export class WsServer {
           ws.authTimeout = undefined;
         }
         if (ws.address) {
-          this.deps.sessions.remove(ws.address);
-          // Look up queue info before removal to cancel bot timer
-          void this.deps.matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
-            void this.deps.matchmaking.removePlayer(ws.address!).then((removed) => {
-              if (removed && queueInfo) {
-                cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
-              }
+          // Only clean up if this socket is still the active session.
+          // If a newer connection replaced us (SESSION_REPLACED), skip cleanup
+          // to avoid nuking the new session's queue entry.
+          const currentSession = this.deps.sessions.get(ws.address);
+          if (currentSession === ws) {
+            this.deps.sessions.remove(ws.address);
+            // Look up queue info before removal to cancel bot timer
+            cancelQueueTimeout(ws.address);
+            void this.deps.matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
+              void this.deps.matchmaking.removePlayer(ws.address!, true).then((removed) => {
+                if (removed && queueInfo) {
+                  cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+                }
+              });
             });
-          });
+          }
         }
       });
     });

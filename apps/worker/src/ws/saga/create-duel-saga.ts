@@ -18,7 +18,8 @@
  */
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { HandlerDeps } from '../handlers.js';
-import type { MatchResult } from '../../infra/interfaces.js';
+import type { MatchResult, IMatchmakingQueue } from '../../infra/interfaces.js';
+import type { TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
 import { wideLogger } from '../../infra/wide-logger.js';
 import crypto from 'node:crypto';
@@ -27,6 +28,47 @@ import crypto from 'node:crypto';
 function errorMsg(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
+}
+
+/**
+ * Clear a player's inDuel flag with retry.
+ * Uses a simple for-loop (in-memory ops, no backoff needed).
+ * On exhausting retries, emits CompensationEscalation for monitoring.
+ */
+export async function clearDuelWithRetry(
+  address: `0x${string}`,
+  matchmaking: IMatchmakingQueue,
+  bus: TypedEventBus | undefined,
+  maxRetries = 3,
+): Promise<boolean> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      await matchmaking.clearDuel(address);
+      return true;
+    } catch (err) {
+      lastError = err;
+      logger.warn('saga:clearDuel:retry', {
+        address,
+        attempt,
+        maxRetries,
+        error: errorMsg(err),
+      });
+    }
+  }
+
+  // All retries exhausted — escalate
+  logger.error('saga:clearDuel:exhausted', {
+    address,
+    maxRetries,
+    error: errorMsg(lastError),
+  });
+  bus?.emit('CompensationEscalation', {
+    player: address,
+    error: errorMsg(lastError),
+    step: 'clearDuel',
+  });
+  return false;
 }
 
 // @security Orchestrates duel creation with escrow. Compensation on failure: clears inDuel
@@ -47,12 +89,32 @@ export async function createDuelSaga(
     payload: { gameType, tier: tierId },
   });
 
-  // Step 2: Submit createDuel on-chain
+  // Step 2: Submit createDuel on-chain (with timeout protection)
+  const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 45_000;
+  let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+
   try {
-    await deps.duelCreator.createDuel(player1, player2, gameType, tierId);
-    // Success — DuelCreated event will be handled by EventProcessor
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutTimer = setTimeout(
+        () => reject(new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`)),
+        SAGA_TIMEOUT_MS,
+      );
+      // Don't block process shutdown
+      if (timeoutTimer.unref) timeoutTimer.unref();
+    });
+
+    await Promise.race([
+      deps.duelCreator.createDuel(player1, player2, gameType, tierId),
+      timeoutPromise,
+    ]);
+
+    // Success — clean up timer and let EventProcessor handle the DuelCreated event
+    clearTimeout(timeoutTimer);
     logger.info('saga:duel:tx_submitted', { player1, player2, gameType, tierId });
   } catch (err) {
+    // Clean up timer on error path too
+    clearTimeout(timeoutTimer);
+
     // Step 4: COMPENSATE — restore players to pre-match state
     logger.error('saga:duel:failed', {
       player1,
@@ -86,16 +148,14 @@ async function compensate(
   const { player1, player2 } = match;
   const errors: Array<{ step: string; error: string }> = [];
 
-  // 1. Clear inDuel flags
-  try {
-    await deps.matchmaking.clearDuel(player1);
-  } catch (err) {
-    errors.push({ step: 'clearDuel:p1', error: errorMsg(err) });
+  // 1. Clear inDuel flags (with retry + escalation)
+  const p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
+  if (!p1Cleared) {
+    errors.push({ step: 'clearDuel:p1', error: 'exhausted retries' });
   }
-  try {
-    await deps.matchmaking.clearDuel(player2);
-  } catch (err) {
-    errors.push({ step: 'clearDuel:p2', error: errorMsg(err) });
+  const p2Cleared = await clearDuelWithRetry(player2, deps.matchmaking, deps.bus);
+  if (!p2Cleared) {
+    errors.push({ step: 'clearDuel:p2', error: 'exhausted retries' });
   }
 
   // 2. Re-add to queue (they get new timestamps — fair, since the match failed)
@@ -110,6 +170,15 @@ async function compensate(
     r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
   } catch (err) {
     errors.push({ step: 'requeue:p2', error: errorMsg(err) });
+  }
+
+  // 2b. Trigger bot reschedule if players were re-queued
+  if (r1.success || r2.success) {
+    try {
+      deps.onCompensationRequeue?.(tierId, gameType);
+    } catch (err) {
+      errors.push({ step: 'onCompensationRequeue', error: errorMsg(err) });
+    }
   }
 
   // 3. Notify both players
