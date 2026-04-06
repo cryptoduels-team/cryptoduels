@@ -295,6 +295,11 @@ export function gameReducer(state: GameState, action: Action): GameState {
         lastError: null,
       };
     case 'queue:left':
+      // Guard: only process queue:left when matchPhase is 'idle'. In the normal
+      // cancel flow, RESET_MATCH already set matchPhase='idle' before queue:left
+      // arrives. If the player re-joined (matchPhase='searching' or beyond),
+      // this is a stale queue:left from the previous search — ignore it.
+      if (state.matchPhase !== 'idle') return state;
       return {
         ...state,
         matchPhase: 'idle',
@@ -337,6 +342,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'resolving',
       };
     case 'duel:resolved':
+      // Guard: ignore stale duel:resolved when not in an active duel
+      if (state.matchPhase === 'idle') return state;
       return {
         ...state,
         matchPhase: 'resolved',

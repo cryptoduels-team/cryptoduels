@@ -175,16 +175,23 @@ describe('WS Game Reducer', () => {
       expect(next.matchedTierId).toBe(2);
     });
 
-    it('R.3 — queue:left resets to idle and clears all match state', () => {
-      const prev: GameState = {
+    it('R.3 — queue:left after RESET_MATCH clears all match state', () => {
+      // In the real cancel flow, RESET_MATCH runs first (sets idle),
+      // then queue:left arrives from the server. queue:left only processes
+      // when matchPhase is 'idle' to prevent stale queue:left from stomping.
+      const afterSearch: GameState = {
         ...INITIAL_GAME_STATE,
         matchPhase: 'searching',
         queuePosition: 2,
         matchedGameType: GameType.DICE,
         matchedTierId: 1,
       };
-      const next = gameReducer(prev, wsMsg(queueLeft()));
+      // Step 1: RESET_MATCH (dispatched by handleCancel before queue:leave)
+      const afterReset = gameReducer(afterSearch, { type: 'RESET_MATCH' });
+      expect(afterReset.matchPhase).toBe('idle');
 
+      // Step 2: queue:left arrives from server
+      const next = gameReducer(afterReset, wsMsg(queueLeft()));
       expect(next.matchPhase).toBe('idle');
       expect(next.activeDuelId).toBeNull();
       expect(next.opponent).toBeNull();
@@ -330,15 +337,15 @@ describe('WS Game Reducer', () => {
       expect(next.activeDuelId).toBeNull();
     });
 
-    it('R.13 — duel:resolved when matchPhase=idle is NOT guarded (no guard exists)', () => {
-      // NOTE: The current reducer does NOT guard against stale duel:resolved.
-      // It processes it regardless of matchPhase. This test documents actual behavior.
+    it('R.13 — duel:resolved when matchPhase=idle is IGNORED (stale message guard)', () => {
+      // A stale duel:resolved arriving when the player is idle (not in a duel)
+      // must be discarded. Otherwise it puts the UI into "resolved" with no active duel.
       const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'idle' };
       const next = gameReducer(prev, wsMsg(duelResolved()));
 
-      // Current behavior: it DOES process the message (no guard)
-      expect(next.matchPhase).toBe('resolved');
-      expect(next.duelResult).not.toBeNull();
+      // DESIRED: stale message ignored, state unchanged
+      expect(next.matchPhase).toBe('idle');
+      expect(next.duelResult).toBeNull();
     });
   });
 
@@ -470,18 +477,18 @@ describe('WS Game Reducer', () => {
   // Race condition: late queue:left
   // -----------------------------------------------------------------------
   describe('race conditions', () => {
-    it('R.20 — late queue:left stomps new search state (known production bug)', () => {
+    it('R.20 — late queue:left does NOT stomp active search state', () => {
       // User starts searching
       let state = gameReducer(INITIAL_GAME_STATE, wsMsg(queueJoined({ tier: 1 })));
       expect(state.matchPhase).toBe('searching');
 
-      // Late queue:left from PREVIOUS leave arrives after the new join
+      // Late queue:left from PREVIOUS leave arrives after the new join.
+      // DESIRED: the reducer ignores queue:left when matchPhase is 'searching'
+      // or later, because the player is actively in a new queue.
       state = gameReducer(state, wsMsg(queueLeft()));
 
-      // BUG: This resets to idle even though the player just joined a new queue.
-      // The reducer has no way to distinguish "my queue:left" from "stale queue:left".
-      // This test documents the known production race condition.
-      expect(state.matchPhase).toBe('idle');
+      // State should NOT be reset — player is still searching
+      expect(state.matchPhase).toBe('searching');
     });
   });
 
