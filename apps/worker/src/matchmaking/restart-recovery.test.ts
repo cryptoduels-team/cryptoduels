@@ -27,13 +27,13 @@ import {
   PLAYER_2 as PLAYER2,
   BOT,
   TIER_1,
+  COIN_FLIP,
 } from '../__tests__/factories/constants.js';
 
 // ── Constants (file-specific) ────────────────────────────────────────
 
 const BOT_ADDRESS = BOT;
 const VAULT_ADDRESS = '0x000000000000000000000000000000000000dead' as `0x${string}`;
-const COIN_FLIP = 0;
 
 // ── Mock factories ────────────────────────────────────────────────────
 

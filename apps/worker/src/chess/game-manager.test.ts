@@ -69,7 +69,6 @@ describe('ChessGameManager', () => {
     });
 
     it('rejects when max concurrent games reached', () => {
-      const { manager: smallManager } = createManager();
       const limitedManager = new ChessGameManager(
         { chessTimeLimitMs: TIME_LIMIT, chessMaxConcurrentGames: 1 },
         vi.fn().mockResolvedValue(undefined),

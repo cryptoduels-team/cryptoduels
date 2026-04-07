@@ -7,7 +7,6 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ClockTicker } from './clock-ticker.js';
-// No shared constants needed for this test file
 
 vi.mock('../logger.js', () => ({
   logger: {
