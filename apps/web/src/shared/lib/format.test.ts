@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { formatUSDC, formatUSDCFull, truncateAddress, timeAgo } from './format';
+import {
+  formatUSDC,
+  formatUSDCFull,
+  truncateAddress,
+  timeAgo,
+  formatUSDCIntl,
+  formatUSDCWithPrefix,
+  formatDate,
+} from './format';
 
 describe('formatUSDC', () => {
   it('1_000_000n → "1.00"', () => {
@@ -35,32 +43,25 @@ describe('formatUSDC', () => {
   });
 
   it('with 6 decimals: 1_005_678n → full precision', () => {
-    // BUG: formatUSDC(amount, 6) uses slice(-6, -6+6) = slice(-6, 0) = ''
-    // This returns "1." instead of "1.005678". The 6-decimal path is broken.
-    // formatUSDCFull calls formatUSDC(amount, 6) so it has the same bug.
-    // Documenting actual behavior — fix requires changing the slice logic.
-    expect(formatUSDC(1_005_678n, 6)).toBe('1.');
+    expect(formatUSDC(1_005_678n, 6)).toBe('1.005678');
   });
 });
 
 describe('formatUSDCFull', () => {
-  // NOTE: formatUSDCFull delegates to formatUSDC(amount, 6) which has a
-  // slice bug — slice(-6, -6+6) = slice(-6, 0) = ''. All 6-decimal tests
-  // document the broken behavior. See format.ts line 15.
-  it('1_005_678n — broken: returns "1." instead of "1.005678"', () => {
-    expect(formatUSDCFull(1_005_678n)).toBe('1.');
+  it('1_005_678n → "1.005678"', () => {
+    expect(formatUSDCFull(1_005_678n)).toBe('1.005678');
   });
 
-  it('0n — broken: returns "0." instead of "0.000000"', () => {
-    expect(formatUSDCFull(0n)).toBe('0.');
+  it('0n → "0.000000"', () => {
+    expect(formatUSDCFull(0n)).toBe('0.000000');
   });
 
-  it('1n — broken: returns "0." instead of "0.000001"', () => {
-    expect(formatUSDCFull(1n)).toBe('0.');
+  it('1n → "0.000001"', () => {
+    expect(formatUSDCFull(1n)).toBe('0.000001');
   });
 
-  it('100_000_000n — broken: returns "100." instead of "100.000000"', () => {
-    expect(formatUSDCFull(100_000_000n)).toBe('100.');
+  it('100_000_000n → "100.000000"', () => {
+    expect(formatUSDCFull(100_000_000n)).toBe('100.000000');
   });
 });
 
@@ -123,5 +124,31 @@ describe('timeAgo', () => {
     const date = new Date('2026-03-27T12:00:30Z');
     const result = timeAgo(date);
     expect(result).toMatch(/segundo/);
+  });
+});
+
+describe('formatUSDCIntl', () => {
+  it('FT.1: formats with es-ES separators', () => {
+    // 1_500_000n = 1.500000 USDC → trimmed frac "5" → padded "50" → "1,50"
+    const result = formatUSDCIntl(1_500_000n);
+    expect(result).toBe('1,50');
+  });
+});
+
+describe('formatUSDCWithPrefix', () => {
+  it('FT.2: includes "USDC" prefix', () => {
+    const result = formatUSDCWithPrefix(1_500_000n);
+    expect(result).toMatch(/^USDC /);
+    expect(result).toBe('USDC 1,50');
+  });
+});
+
+describe('formatDate', () => {
+  it('FT.3: returns Spanish formatted date', () => {
+    const date = new Date('2026-03-26T16:30:00Z');
+    const result = formatDate(date);
+    // Intl es-ES medium date should contain "mar" (marzo) and "2026"
+    expect(result).toMatch(/2026/);
+    expect(result.length).toBeGreaterThan(0);
   });
 });

@@ -10,7 +10,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { EventProcessor } from './processor.js';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
 import { MatchmakingQueue } from '../matchmaking/queue.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Log } from 'viem';
 import { encodeEventTopics, encodeAbiParameters } from 'viem';
@@ -21,10 +20,13 @@ import type { TypedEventBus } from '../infra/event-bus.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
-const PLAYER1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
-const PLAYER2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
+import {
+  PLAYER_1 as PLAYER1,
+  PLAYER_2 as PLAYER2,
+  COIN_FLIP,
+} from '../__tests__/factories/constants.js';
+
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
-const COIN_FLIP: GameType = GT.COIN_FLIP;
 const TX_HASH = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
 // ── Helpers ───────────────────────────────────────────────────────────

@@ -120,6 +120,12 @@ export const config = Object.freeze({
   /** Graceful shutdown drain time in seconds */
   drainingSeconds: optionalInt('DRAINING_SECONDS', 30),
 
+  /** Max wait time in queue before timeout (default: 60s) */
+  maxQueueWaitMs: optionalInt('MAX_QUEUE_WAIT_MS', 60_000),
+
+  /** Saga timeout for createDuel in milliseconds — compensates if tx hangs longer (default: 45s) */
+  sagaTimeoutMs: optionalInt('SAGA_TIMEOUT_MS', 45_000),
+
   /**
    * Redis URL — optional. When set, enables Redis-backed matchmaking, checkpoint
    * persistence, player mutex, and pub/sub coordination for multi-instance deploys.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateGameId, validateTierId } from './validate-params';
+import { validateGameId, validateTierId, validateDuelId } from './validate-params';
 
 describe('validateGameId', () => {
   it('"0" → 0 (coin flip is registered)', () => {
@@ -26,10 +26,8 @@ describe('validateGameId', () => {
     expect(validateGameId('1.5')).toBeNull();
   });
 
-  it('"" → 0 (Number("") is 0, and game 0 is registered)', () => {
-    // Number('') === 0, which is a valid registered game ID (coin flip).
-    // This is arguably a subtle bug — an empty param should probably return null.
-    expect(validateGameId('')).toBe(0);
+  it('"" → null (empty string rejected)', () => {
+    expect(validateGameId('')).toBeNull();
   });
 });
 
@@ -72,5 +70,23 @@ describe('validateTierId', () => {
 
   it('"7" → null (above max tier 6)', () => {
     expect(validateTierId('7')).toBeNull();
+  });
+});
+
+describe('validateDuelId', () => {
+  it('VD.1: null → null', () => {
+    expect(validateDuelId(null)).toBeNull();
+  });
+
+  it('VD.2: "abc" → null (non-numeric)', () => {
+    expect(validateDuelId('abc')).toBeNull();
+  });
+
+  it('VD.3: "0" → null (must be positive)', () => {
+    expect(validateDuelId('0')).toBeNull();
+  });
+
+  it('VD.4: "123" → "123" (valid positive integer)', () => {
+    expect(validateDuelId('123')).toBe('123');
   });
 });

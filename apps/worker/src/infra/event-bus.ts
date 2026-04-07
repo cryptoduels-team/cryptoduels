@@ -83,6 +83,13 @@ export interface DomainEvents {
     replayLog: ReplayEntry[];
   };
 
+  /** Compensation retry exhausted for a player — requires manual intervention */
+  CompensationEscalation: {
+    player: `0x${string}`;
+    error: string;
+    step: string;
+  };
+
   /** VRF callback timed out for a duel — detected by VrfTimeoutMonitor */
   VrfTimeout: {
     duelId: string;

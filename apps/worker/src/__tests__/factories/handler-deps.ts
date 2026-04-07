@@ -1,0 +1,65 @@
+/**
+ * Shared HandlerDeps factory for worker tests.
+ *
+ * Creates a fully-mocked HandlerDeps with sensible defaults.
+ * All fields can be overridden via the `overrides` parameter.
+ */
+
+import { vi } from 'vitest';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { DuelStateManager } from '../../duels/state.js';
+import type { HandlerDeps } from '../../ws/handlers.js';
+import {
+  BOT,
+  BOT_DELAY,
+  VAULT,
+  CHAIN_ID,
+  RPC_URL,
+  DEFAULT_BALANCE,
+} from './constants.js';
+
+/**
+ * Create a HandlerDeps object with sensible defaults for testing.
+ *
+ * Uses real MatchmakingQueue and DuelStateManager (in-memory).
+ * All I/O deps are mocked. Supports deep overrides for config.
+ */
+export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
+  const queue = overrides?.matchmaking ?? new MatchmakingQueue();
+  return {
+    matchmaking: queue,
+    duelCreator: {
+      createDuel: vi.fn().mockResolvedValue(undefined),
+    } as any,
+    sessions: {
+      notifyPlayers: vi.fn(),
+      notifyPlayer: vi.fn().mockReturnValue(true),
+      get: vi.fn(),
+      getWs: vi.fn(),
+    } as any,
+    siweVerifier: {} as any,
+    duelState: overrides?.duelState ?? new DuelStateManager(),
+    config: {
+      botEnabled: true,
+      botAddress: BOT,
+      botMatchDelayMs: BOT_DELAY,
+      maxQueueWaitMs: 60_000,
+      sagaTimeoutMs: 45_000,
+      vaultAddress: VAULT,
+      botPrivateKey: '',
+      chainId: CHAIN_ID,
+      roninRpcUrl: RPC_URL,
+      ...overrides?.config,
+    } as any,
+    publicClient: {
+      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+        if (functionName === 'balances') return Promise.resolve(DEFAULT_BALANCE);
+        if (functionName === 'inDuel') return Promise.resolve(false);
+        return Promise.resolve(0n);
+      }),
+    } as any,
+    bus: { emit: vi.fn() } as any,
+    playerMutex: undefined,
+    ...overrides,
+  };
+}

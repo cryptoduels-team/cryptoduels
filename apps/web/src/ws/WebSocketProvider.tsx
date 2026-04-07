@@ -284,7 +284,11 @@ export function gameReducer(state: GameState, action: Action): GameState {
         // Reset to idle if still searching — the queue:join failed
         matchPhase: state.matchPhase === 'searching' ? 'idle' : state.matchPhase,
       };
-    case 'queue:joined':
+    case 'queue:joined': {
+      // Guard: only accept from idle, searching, or resolved (play-again flow).
+      // A stale queue:joined arriving during pending/matched/resolving must NOT
+      // overwrite matchedGameType/matchedTierId or reset matchPhase.
+      if (state.matchPhase !== 'idle' && state.matchPhase !== 'resolved' && state.matchPhase !== 'searching') return state;
       return {
         ...state,
         queuePosition: msg.payload.position,
@@ -294,6 +298,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         duelResult: null,
         lastError: null,
       };
+    }
     case 'queue:left':
       // Guard: only process queue:left when matchPhase is 'idle'. In the normal
       // cancel flow, RESET_MATCH already set matchPhase='idle' before queue:left
@@ -313,6 +318,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pendingGameStart: null,
       };
     case 'match:pending':
+      // guard: only valid from 'searching'
+      if (state.matchPhase !== 'searching') return state;
       return {
         ...state,
         matchPhase: 'pending',
@@ -323,6 +330,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'match:found': {
       // Ignore stale match if user already cancelled (phase reset to idle)
       if (state.matchPhase === 'idle') return state;
+      // Idempotency: ignore duplicate match:found for same duel
+      if (state.matchPhase === 'matched' && state.activeDuelId === msg.payload.duelId) return state;
       const opponentAddr = msg.payload.opponent;
       const isBot = BOT_ADDRESS !== '' && opponentAddr.toLowerCase() === BOT_ADDRESS;
       return {
@@ -337,6 +346,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     }
     case 'duel:resolving':
+      // guard: only valid from 'matched'
+      if (state.matchPhase !== 'matched') return state;
       return {
         ...state,
         matchPhase: 'resolving',
@@ -344,6 +355,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'duel:resolved':
       // Guard: ignore stale duel:resolved when not in an active duel
       if (state.matchPhase === 'idle') return state;
+      // Idempotency: ignore duplicate resolved for same duel
+      if (state.matchPhase === 'resolved' && state.activeDuelId === msg.payload.duelId) return state;
       return {
         ...state,
         matchPhase: 'resolved',

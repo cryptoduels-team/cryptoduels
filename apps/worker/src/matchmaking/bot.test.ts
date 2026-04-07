@@ -20,54 +20,26 @@ import {
 import { MatchmakingQueue } from './queue.js';
 import type { BotDeps } from './bot.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
+import {
+  BOT,
+  PLAYER_1,
+  PLAYER_2,
+  VAULT,
+  BOT_DELAY,
+  TIER_1,
+  COIN_FLIP,
+  CHESS,
+} from '../__tests__/factories/constants.js';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 
-// ── Constants ──────────────────────────────────────────────────────────
+// ── Local aliases (preserve call-sites) ──────────────────────────────
 
-const BOT_ADDRESS = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
-const PLAYER1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
-const PLAYER2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
-const VAULT_ADDRESS = '0xvau17000000000000000000000000000000000dead' as `0x${string}`;
-const BOT_DELAY_MS = 5_000;
-
-// Tier 1 = Nano = 1 USDC (1_000000n)
-const TIER_1 = 1;
-const COIN_FLIP: GameType = GT.COIN_FLIP;
-const CHESS: GameType = GT.CHESS;
-
-// ── Mock factory ───────────────────────────────────────────────────────
-
-function createMockDeps(overrides?: Partial<BotDeps>): BotDeps {
-  const queue = overrides?.matchmaking ?? new MatchmakingQueue();
-  return {
-    matchmaking: queue,
-    duelCreator: {
-      createDuel: vi.fn().mockResolvedValue(undefined),
-    } as any,
-    sessions: {
-      notifyPlayers: vi.fn(),
-      notifyPlayer: vi.fn().mockReturnValue(true),
-    } as any,
-    publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
-        if (functionName === 'balances') return Promise.resolve(100_000000n); // 100 USDC
-        if (functionName === 'inDuel') return Promise.resolve(false); // not inDuel on-chain
-        return Promise.resolve(0n);
-      }),
-    } as any,
-    config: {
-      botEnabled: true,
-      botAddress: BOT_ADDRESS,
-      botMatchDelayMs: BOT_DELAY_MS,
-      vaultAddress: VAULT_ADDRESS,
-      botPrivateKey: '',
-      chainId: 202601,
-      roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
-      ...overrides?.config,
-    } as any,
-    ...overrides,
-  };
-}
+const BOT_ADDRESS = BOT;
+const PLAYER1 = PLAYER_1;
+const PLAYER2 = PLAYER_2;
+const VAULT_ADDRESS = VAULT;
+const BOT_DELAY_MS = BOT_DELAY;
+const createMockDeps = makeBotDeps;
 
 /**
  * Helper: simulate a full game cycle (player joins → bot matches → duel created).
@@ -393,6 +365,40 @@ describe('Bot Matchmaking', () => {
       // Now fire the timer — bot checks queue depth = 0, skips
       await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
       expect(deps2.duelCreator.createDuel).not.toHaveBeenCalled();
+    });
+  });
+
+  // ── Group 5: S13 — Compensation reschedules bot for human ─────────
+
+  describe('Group 5: S13 — Compensation reschedules bot for human', () => {
+    it('5.1 — compensateFailedDuel re-queues human and schedules bot match', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = createMockDeps({ matchmaking: queue });
+
+      // Player joins queue
+      await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+
+      // Schedule bot
+      scheduleBotMatch(TIER_1, COIN_FLIP, deps);
+
+      // Fire bot timer — bot joins, matches, and calls createDuel
+      // Make createDuel FAIL so compensation runs
+      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('tx reverted'),
+      );
+      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+
+      // After compensation: human should be back in queue
+      expect(await queue.isInQueue(PLAYER1)).toBe(true);
+
+      // A new bot timer should have been scheduled for the same queue
+      // Advance past bot delay to fire it
+      // Reset createDuel to succeed this time
+      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockResolvedValueOnce(undefined);
+      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+
+      // Bot should have re-matched with the human
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
     });
   });
 

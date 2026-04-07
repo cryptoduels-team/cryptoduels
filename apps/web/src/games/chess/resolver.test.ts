@@ -11,7 +11,7 @@ describe('mapChessResult', () => {
     expect(result.winnerId).toBe(PLAYER_A);
     expect(result.loserId).toBe(PLAYER_B);
     expect(result.winnerDisplay).toBe('Jaque mate');
-    expect(result.loserDisplay).toBe('Jaque mate');
+    expect(result.loserDisplay).toBe('Derrotado');
     expect(result.isTie).toBe(false);
   });
 
@@ -29,7 +29,7 @@ describe('mapChessResult', () => {
 
     expect(result.winnerId).toBe(PLAYER_A);
     expect(result.loserId).toBe(PLAYER_B);
-    expect(result.winnerDisplay).toBe('Rendición');
+    expect(result.winnerDisplay).toBe('Rival se rindió');
     expect(result.isTie).toBe(false);
   });
 

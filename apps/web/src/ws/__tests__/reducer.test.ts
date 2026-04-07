@@ -588,4 +588,352 @@ describe('WS Game Reducer', () => {
       expect(next).toBe(INITIAL_GAME_STATE);
     });
   });
+
+  // -----------------------------------------------------------------------
+  // S11: Stale queue:joined guard
+  // -----------------------------------------------------------------------
+  describe('S11: stale queue:joined guard', () => {
+    it('R.35 — queue:joined while matchPhase=matched: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+      const next = gameReducer(prev, wsMsg(queueJoined({ gameType: GameType.DICE, tier: 2 })));
+
+      // DESIRED: stale queue:joined ignored — same reference returned
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('matched');
+      expect(next.matchedGameType).toBe(GameType.COIN_FLIP);
+      expect(next.matchedTierId).toBe(1);
+    });
+
+    it('R.36 — queue:joined while matchPhase=pending: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'pending',
+        matchedGameType: GameType.HIGHER_LOWER,
+        matchedTierId: 3,
+      };
+      const next = gameReducer(prev, wsMsg(queueJoined({ gameType: GameType.DICE, tier: 1 })));
+
+      // DESIRED: stale queue:joined ignored — same reference returned
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('pending');
+      expect(next.matchedGameType).toBe(GameType.HIGHER_LOWER);
+      expect(next.matchedTierId).toBe(3);
+    });
+
+    it('R.37 — queue:joined while matchPhase=resolving: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolving',
+        activeDuelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        matchedGameType: GameType.DICE,
+        matchedTierId: 2,
+      };
+      const next = gameReducer(prev, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1 })));
+
+      // DESIRED: stale queue:joined ignored — same reference returned
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('resolving');
+      expect(next.matchedGameType).toBe(GameType.DICE);
+      expect(next.matchedTierId).toBe(2);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // G12: Disconnect → reconnect → stale messages
+  // -----------------------------------------------------------------------
+  describe('disconnect and reconnect scenarios', () => {
+    it('R.21 — duel:resolved after RESET (simulates reconnect) is IGNORED', () => {
+      // Player was in a duel, then disconnected (RESET), then a stale
+      // duel:resolved arrives from the previous session.
+      const inDuel: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolving',
+        activeDuelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      };
+
+      // Simulate disconnect → reconnect via RESET
+      const afterReset = gameReducer(inDuel, { type: 'RESET' });
+      expect(afterReset.matchPhase).toBe('idle');
+
+      // Stale duel:resolved arrives
+      const afterStale = gameReducer(afterReset, wsMsg(duelResolved({ duelId: '42' })));
+
+      // DESIRED: ignored — matchPhase stays idle, no duelResult set
+      expect(afterStale.matchPhase).toBe('idle');
+      expect(afterStale.duelResult).toBeNull();
+    });
+
+    it('R.22 — match:found after RESET is IGNORED (stale from previous session)', () => {
+      const searching: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'searching',
+        matchedGameType: GameType.COIN_FLIP,
+      };
+
+      // Disconnect → reconnect
+      const afterReset = gameReducer(searching, { type: 'RESET' });
+      expect(afterReset.matchPhase).toBe('idle');
+
+      // Stale match:found from previous session
+      const afterStale = gameReducer(afterReset, wsMsg(matchFound({ duelId: '50' })));
+
+      // DESIRED: ignored — same reference returned
+      expect(afterStale).toBe(afterReset);
+      expect(afterStale.matchPhase).toBe('idle');
+      expect(afterStale.activeDuelId).toBeNull();
+    });
+
+    it('R.23 — duel:resolving when matchPhase=idle is handled gracefully', () => {
+      // A stale duel:resolving arrives when the player is idle
+      const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'idle' };
+      const next = gameReducer(prev, wsMsg(duelResolving('99')));
+
+      // DESIRED: ignored — must not transition to resolving from idle
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('idle');
+    });
+
+    it('R.24 — duel:resolving when matchPhase=searching is handled gracefully', () => {
+      // A stale duel:resolving from a previous duel arrives while player is searching
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'searching',
+        matchedGameType: GameType.DICE,
+        matchedTierId: 1,
+      };
+      const next = gameReducer(prev, wsMsg(duelResolving('old-duel')));
+
+      // DESIRED: ignored — must not transition to resolving from searching
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('searching');
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // G13: Rapid play-again race conditions
+  // -----------------------------------------------------------------------
+  describe('rapid play-again sequences', () => {
+    it('R.25 — RESET_MATCH → queue:joined → immediate queue:left → queue:joined works', () => {
+      // Player finishes a duel, hits play again, cancels instantly, then joins again
+      let state: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolved',
+        activeDuelId: '42',
+        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+      };
+
+      // Step 1: RESET_MATCH (play again)
+      state = gameReducer(state, { type: 'RESET_MATCH' });
+      expect(state.matchPhase).toBe('idle');
+
+      // Step 2: queue:joined
+      state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1 })));
+      expect(state.matchPhase).toBe('searching');
+
+      // Step 3: Cancel — RESET_MATCH sets idle, then queue:left arrives
+      state = gameReducer(state, { type: 'RESET_MATCH' });
+      expect(state.matchPhase).toBe('idle');
+      state = gameReducer(state, wsMsg(queueLeft()));
+      expect(state.matchPhase).toBe('idle');
+
+      // Step 4: Join again
+      state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 2 })));
+      expect(state.matchPhase).toBe('searching');
+      expect(state.matchedTierId).toBe(2);
+      expect(state.duelResult).toBeNull();
+    });
+
+    it('R.26 — resolved → RESET_MATCH → queue:joined → match:found — full cycle no bleed', () => {
+      // Complete cycle: old duel resolved, play again, new duel starts
+      let state: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolved',
+        activeDuelId: '42',
+        opponent: '0x1111111111111111111111111111111111111111',
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+        duelResult: { duelId: '42', seed: '999', winner: '0x1111111111111111111111111111111111111111', gameType: GameType.COIN_FLIP },
+      };
+
+      state = gameReducer(state, { type: 'RESET_MATCH' });
+      state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.DICE, tier: 3 })));
+      state = gameReducer(state, wsMsg(matchFound({
+        duelId: '43',
+        opponent: '0x2222222222222222222222222222222222222222',
+        gameType: GameType.DICE,
+      })));
+
+      // No bleed from previous duel
+      expect(state.matchPhase).toBe('matched');
+      expect(state.activeDuelId).toBe('43');
+      expect(state.opponent).toBe('0x2222222222222222222222222222222222222222');
+      expect(state.matchedGameType).toBe(GameType.DICE);
+      expect(state.duelResult).toBeNull(); // cleared by queue:joined
+    });
+
+    it('R.27 — 3 consecutive RESET_MATCH → queue:joined cycles — no state accumulation', () => {
+      let state: GameState = INITIAL_GAME_STATE;
+
+      for (let i = 0; i < 3; i++) {
+        // Simulate a full duel cycle each time
+        state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1 })));
+        state = gameReducer(state, wsMsg(matchFound({ duelId: `${100 + i}` })));
+        state = gameReducer(state, wsMsg(duelResolving(`${100 + i}`)));
+        state = gameReducer(state, wsMsg(duelResolved({
+          duelId: `${100 + i}`,
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        })));
+        state = gameReducer(state, { type: 'RESET_MATCH' });
+      }
+
+      // After 3 cycles + final RESET_MATCH, should be clean idle
+      expect(state.matchPhase).toBe('idle');
+      expect(state.activeDuelId).toBeNull();
+      expect(state.opponent).toBeNull();
+      expect(state.isOpponentBot).toBe(false);
+      expect(state.queuePosition).toBeNull();
+      expect(state.matchedGameType).toBeNull();
+      expect(state.matchedTierId).toBeNull();
+      expect(state.pendingGameStart).toBeNull();
+      expect(state.forceCancelledDuel).toBeNull();
+    });
+
+    it('R.28 — RESET_MATCH during pending → idle, then queue:joined works', () => {
+      const pending: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'pending',
+        matchedGameType: GameType.HIGHER_LOWER,
+        matchedTierId: 2,
+      };
+
+      let state = gameReducer(pending, { type: 'RESET_MATCH' });
+      expect(state.matchPhase).toBe('idle');
+      expect(state.matchedGameType).toBeNull();
+
+      state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.DICE, tier: 1 })));
+      expect(state.matchPhase).toBe('searching');
+      expect(state.matchedGameType).toBe(GameType.DICE);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // G14: match:pending guards
+  // -----------------------------------------------------------------------
+  describe('match:pending guards', () => {
+    it('R.29 — match:pending when matchPhase=idle is IGNORED (stale)', () => {
+      const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'idle' };
+      const next = gameReducer(prev, wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })));
+
+      // DESIRED: stale match:pending ignored — same reference returned
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('idle');
+    });
+
+    it('R.30 — match:pending when matchPhase=matched is IGNORED', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        matchedGameType: GameType.DICE,
+        matchedTierId: 2,
+      };
+      const next = gameReducer(prev, wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })));
+
+      // DESIRED: already matched, stale pending ignored — same reference
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('matched');
+      expect(next.activeDuelId).toBe('42');
+    });
+
+    it('R.31 — match:pending when matchPhase=resolved is IGNORED', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolved',
+        activeDuelId: '42',
+        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+      };
+      const next = gameReducer(prev, wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })));
+
+      // DESIRED: resolved state, stale pending ignored — same reference
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('resolved');
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // G15: Idempotency — duplicate messages
+  // -----------------------------------------------------------------------
+  describe('idempotency — duplicate messages', () => {
+    it('R.32 — duplicate duel:resolved with same duelId — state unchanged on 2nd', () => {
+      const matched: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      };
+
+      // First duel:resolved — transitions to resolved
+      const resolvedPayload = duelResolved({
+        duelId: '42',
+        seed: '123',
+        winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        gameType: GameType.COIN_FLIP,
+      });
+      const first = gameReducer(matched, wsMsg(resolvedPayload));
+      expect(first.matchPhase).toBe('resolved');
+
+      // Second identical duel:resolved — should return same reference (no mutation)
+      const second = gameReducer(first, wsMsg(resolvedPayload));
+      expect(second).toBe(first); // exact same reference — idempotent
+    });
+
+    it('R.33 — duplicate match:found with same duelId — state unchanged on 2nd', () => {
+      const searching: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'searching',
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+
+      const mf = matchFound({
+        duelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        gameType: GameType.COIN_FLIP,
+      });
+
+      // First match:found — transitions to matched
+      const first = gameReducer(searching, wsMsg(mf));
+      expect(first.matchPhase).toBe('matched');
+
+      // Second identical match:found — should return same reference (no mutation)
+      const second = gameReducer(first, wsMsg(mf));
+      expect(second).toBe(first); // exact same reference — idempotent
+    });
+
+    it('R.34 — duplicate queue:joined — stays in searching, no side effects', () => {
+      const first = gameReducer(INITIAL_GAME_STATE, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1, position: 3 })));
+      expect(first.matchPhase).toBe('searching');
+
+      // Second identical queue:joined
+      const second = gameReducer(first, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1, position: 3 })));
+
+      // Phase stays searching, values unchanged
+      expect(second.matchPhase).toBe('searching');
+      expect(second.matchedGameType).toBe(GameType.COIN_FLIP);
+      expect(second.matchedTierId).toBe(1);
+      expect(second.queuePosition).toBe(3);
+      expect(second.duelResult).toBeNull();
+      expect(second.lastError).toBeNull();
+    });
+  });
 });

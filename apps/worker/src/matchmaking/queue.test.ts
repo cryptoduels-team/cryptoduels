@@ -137,4 +137,86 @@ describe('MatchmakingQueue', () => {
       expect(await queue.getTotalInDuel()).toBe(0);
     });
   });
+
+  // ── Property tests (P1, P2) ─────────────────────────────────────────
+
+  describe('Property: tryMatch NEVER produces self-match (P1)', () => {
+    it('P1 — random addresses always produce distinct player1 and player2', async () => {
+      const fc = await import('fast-check');
+
+      // Generate an arbitrary Ethereum-like address
+      const arbAddr = fc.stringMatching(/^[0-9a-f]{40}$/).map(
+        (hex) => `0x${hex}` as `0x${string}`,
+      );
+
+      await fc.assert(
+        fc.asyncProperty(
+          arbAddr,
+          arbAddr,
+          fc.constantFrom(0, 1, 2) as fc.Arbitrary<0 | 1 | 2>,
+          fc.constantFrom(1, 2, 3, 4, 5, 6),
+          async (addr1, addr2, gameType, tierId) => {
+            // Skip if same address generated
+            if (addr1.toLowerCase() === addr2.toLowerCase()) return;
+
+            const q = new MatchmakingQueue();
+            await q.addPlayer(addr1, tierId, gameType);
+            await q.addPlayer(addr2, tierId, gameType);
+            const match = await q.tryMatch(tierId, gameType);
+
+            expect(match).not.toBeNull();
+            // CRITICAL: player1 and player2 must always be different
+            expect(match!.player1).not.toBe(match!.player2);
+          },
+        ),
+        { numRuns: 50 },
+      );
+    });
+  });
+
+  describe('Property: queue depth decreases by exactly 2 after match (P2)', () => {
+    it('P2 — successful match always removes exactly 2 from queue', async () => {
+      const fc = await import('fast-check');
+
+      await fc.assert(
+        fc.asyncProperty(
+          // Generate 2-10 unique addresses
+          fc.array(
+            fc.stringMatching(/^[0-9a-f]{40}$/).map(
+              (hex) => `0x${hex}` as `0x${string}`,
+            ),
+            { minLength: 2, maxLength: 10 },
+          ),
+          fc.constantFrom(0, 1, 2) as fc.Arbitrary<0 | 1 | 2>,
+          fc.constantFrom(1, 2, 3),
+          async (addresses, gameType, tierId) => {
+            // Deduplicate addresses (case-insensitive)
+            const seen = new Set<string>();
+            const unique = addresses.filter((a) => {
+              const lower = a.toLowerCase();
+              if (seen.has(lower)) return false;
+              seen.add(lower);
+              return true;
+            });
+            if (unique.length < 2) return; // Need at least 2
+
+            const q = new MatchmakingQueue();
+            for (const addr of unique) {
+              await q.addPlayer(addr, tierId, gameType);
+            }
+
+            const depthBefore = await q.queueDepth(tierId, gameType);
+            const match = await q.tryMatch(tierId, gameType);
+
+            if (match) {
+              const depthAfter = await q.queueDepth(tierId, gameType);
+              // Queue depth must decrease by EXACTLY 2
+              expect(depthBefore - depthAfter).toBe(2);
+            }
+          },
+        ),
+        { numRuns: 50 },
+      );
+    });
+  });
 });

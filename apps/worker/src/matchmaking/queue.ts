@@ -16,6 +16,17 @@ import type {
   AddResult,
 } from '../infra/interfaces.js';
 
+/** How long a disconnected player holds their queue position (ms) */
+const GRACE_PERIOD_MS = 15_000;
+
+/** Entry stored during grace period after disconnect */
+interface GracePeriodEntry {
+  readonly entry: PlayerEntry;
+  readonly originalIndex: number;
+  readonly queueKey: string;
+  readonly timer: ReturnType<typeof setTimeout>;
+}
+
 // Re-export types for backward compatibility with existing imports
 export type { PlayerEntry, MatchResult, AddResult };
 
@@ -35,12 +46,50 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   private readonly playerQueues = new Map<string, string>();
   /** Players currently in a duel (cannot join queue) */
   private readonly inDuel = new Set<string>();
+  /** Disconnected players holding their position during grace period */
+  private readonly gracePeriod = new Map<string, GracePeriodEntry>();
 
   /**
    * Add a player to the matchmaking queue.
    * Returns success with queue position, or error code on failure.
    */
   async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
+    // Check if player is reconnecting during grace period
+    const grace = this.gracePeriod.get(address);
+    if (grace) {
+      clearTimeout(grace.timer);
+      this.gracePeriod.delete(address);
+
+      const key = queueKey(tierId, gameType);
+
+      // Same tier+gameType → restore to original FIFO position
+      if (grace.queueKey === key) {
+        let queue = this.queues.get(key);
+        if (!queue) {
+          queue = [];
+          this.queues.set(key, queue);
+        }
+
+        // Insert at original index (clamped to current queue length)
+        const insertAt = Math.min(grace.originalIndex, queue.length);
+        queue.splice(insertAt, 0, grace.entry);
+        this.playerQueues.set(address, key);
+
+        const position = insertAt + 1;
+        logger.info('queue:reconnected', {
+          address,
+          tierId,
+          gameType,
+          position,
+          queueSize: queue.length,
+        });
+
+        return { success: true, position };
+      }
+
+      // Different tier+gameType → fresh entry (fall through to normal add)
+    }
+
     // Check if player is already in a queue
     if (this.playerQueues.has(address)) {
       return {
@@ -101,24 +150,59 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Remove a player from whatever queue they're in.
    * Returns true if the player was found and removed.
    */
-  async removePlayer(address: `0x${string}`): Promise<boolean> {
-    const key = this.playerQueues.get(address);
-    if (!key) return false;
+  /**
+   * Remove a player from whatever queue they're in.
+   * Returns true if the player was found and removed.
+   *
+   * When `disconnect` is true (default), the player enters a grace period
+   * where they can reconnect and restore their original FIFO position.
+   * When false (voluntary leave), the player is fully removed immediately.
+   */
+  async removePlayer(address: `0x${string}`, disconnect = false): Promise<boolean> {
+    // If player is in grace period already, cancel it
+    const existingGrace = this.gracePeriod.get(address);
+    if (existingGrace) {
+      clearTimeout(existingGrace.timer);
+      this.gracePeriod.delete(address);
+    }
 
-    const queue = this.queues.get(key);
+    const key = this.playerQueues.get(address);
+    if (!key && !existingGrace) return false;
+
+    const queue = key ? this.queues.get(key) : undefined;
+    let entry: PlayerEntry | undefined;
+    let originalIndex = -1;
+
     if (queue) {
-      const idx = queue.findIndex((e) => e.address === address);
-      if (idx !== -1) {
-        queue.splice(idx, 1);
+      originalIndex = queue.findIndex((e) => e.address === address);
+      if (originalIndex !== -1) {
+        entry = queue[originalIndex];
+        queue.splice(originalIndex, 1);
       }
       // Clean up empty queues
       if (queue.length === 0) {
-        this.queues.delete(key);
+        this.queues.delete(key!);
       }
     }
 
     this.playerQueues.delete(address);
-    logger.info('queue:left', { address });
+
+    // Start grace period for disconnects — player can reconnect and restore position
+    if (disconnect && entry && key) {
+      const timer = setTimeout(() => {
+        this.gracePeriod.delete(address);
+        logger.info('queue:grace-expired', { address });
+      }, GRACE_PERIOD_MS);
+
+      this.gracePeriod.set(address, {
+        entry,
+        originalIndex,
+        queueKey: key,
+        timer,
+      });
+    }
+
+    logger.info('queue:left', { address, gracePeriod: disconnect && !!entry });
     return true;
   }
 
@@ -126,6 +210,9 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Try to match two players in the same tier+gameType queue.
    * Returns null if fewer than 2 players are waiting.
    * FIFO: first two players are matched.
+   *
+   * @concurrent-safe In-memory implementation is safe due to JS single-threaded execution.
+   * Redis implementation MUST use Lua ZPOPMIN script for atomicity.
    */
   async tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null> {
     const key = queueKey(tierId, gameType);
@@ -171,9 +258,9 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     this.inDuel.delete(address);
   }
 
-  /** Check if a player is in the queue */
+  /** Check if a player is in the queue (includes grace period) */
   async isInQueue(address: `0x${string}`): Promise<boolean> {
-    return this.playerQueues.has(address);
+    return this.playerQueues.has(address) || this.gracePeriod.has(address);
   }
 
   /** Check if a player is in a duel */
@@ -198,6 +285,11 @@ export class MatchmakingQueue implements IMatchmakingQueue {
 
   /** Clear all queues (used during shutdown) */
   async clear(): Promise<void> {
+    // Cancel all grace period timers to prevent leaks
+    for (const { timer } of this.gracePeriod.values()) {
+      clearTimeout(timer);
+    }
+    this.gracePeriod.clear();
     this.queues.clear();
     this.playerQueues.clear();
     this.inDuel.clear();

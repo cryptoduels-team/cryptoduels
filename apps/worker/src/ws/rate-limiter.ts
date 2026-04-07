@@ -55,15 +55,15 @@ export function checkRateLimit(ws: WebSocket, messageType: string): boolean {
 
   const now = Date.now();
 
-  // 1. Check global limit first (60 msgs/min)
-  if (!consumeToken(socketBuckets, GLOBAL_BUCKET_KEY, GLOBAL_LIMIT, now)) {
-    return false;
-  }
-
-  // 2. Check per-type limit
+  // 1. Check per-type limit FIRST (no global token wasted on per-type rejection)
   const type = messageType in RATE_LIMITS ? messageType : '_default';
   const cfg = RATE_LIMITS[type]!;
   if (!consumeToken(socketBuckets, type, cfg, now)) {
+    return false;
+  }
+
+  // 2. Check global limit (60 msgs/min) — only consumed if per-type passed
+  if (!consumeToken(socketBuckets, GLOBAL_BUCKET_KEY, GLOBAL_LIMIT, now)) {
     return false;
   }
 

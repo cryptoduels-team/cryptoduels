@@ -303,4 +303,7 @@ async function compensateFailedDuel(
       reason: 'Duel creation failed — you have been re-queued',
     },
   });
+
+  // Reschedule bot match so the human doesn't wait forever
+  scheduleBotMatch(tierId, gameType, deps);
 }

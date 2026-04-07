@@ -138,6 +138,15 @@ export function LiveMatchmaking() {
       }, 1000);
       countdownRef.current = interval;
     }
+    // Cleanup: clear countdown interval if component unmounts during 'found' phase.
+    // Without this, an interval created between setInterval() and the ref assignment
+    // could leak if unmount fires in that one-tick gap.
+    return () => {
+      if (countdownRef.current) {
+        clearInterval(countdownRef.current);
+        countdownRef.current = null;
+      }
+    };
   }, [ws.matchPhase, ws.activeDuelId, ws.matchedGameType, tierId, router, phase]);
 
   // Handle ALREADY_IN_DUEL error — stop searching and show error state

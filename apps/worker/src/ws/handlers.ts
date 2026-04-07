@@ -12,6 +12,7 @@ import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
 import { ClientMessageSchema, AuthMessageSchema } from './schemas.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { AuthenticatedWebSocket } from './types.js';
 import type { SessionManager } from './sessions.js';
 import type { SiweVerifier } from '../auth/siwe.js';
@@ -46,6 +47,8 @@ export interface HandlerDeps {
   readonly playerMutex?: PlayerMutex | null;
   readonly chessManager?: ChessGameManager;
   readonly chessBot?: ChessBot;
+  /** Called after saga compensation re-queues players — used to reschedule bot matches */
+  readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
 }
 
 /**
