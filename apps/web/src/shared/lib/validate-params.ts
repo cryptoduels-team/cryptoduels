@@ -11,7 +11,7 @@ const MAX_TIER_ID = 6;
  * @returns The parsed integer gameId if valid and registered, otherwise null.
  */
 export function validateGameId(raw: string | null): number | null {
-  if (raw === null) return null;
+  if (raw === null || raw === '') return null;
   const id = Number(raw);
   if (!Number.isInteger(id) || id < 0) return null;
   if (!getGame(id)) return null;

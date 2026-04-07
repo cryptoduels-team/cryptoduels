@@ -12,7 +12,7 @@ export function formatUSDC(amount: bigint, decimals: 2 | 6 = 2): string {
   const abs = negative ? -amount : amount;
   const str = abs.toString().padStart(7, '0');
   const whole = str.slice(0, -6) || '0';
-  const decimal = str.slice(-6, -6 + decimals);
+  const decimal = str.slice(-6).slice(0, decimals);
   return `${negative ? '-' : ''}${whole}.${decimal}`;
 }
 

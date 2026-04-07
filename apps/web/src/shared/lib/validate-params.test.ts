@@ -26,10 +26,8 @@ describe('validateGameId', () => {
     expect(validateGameId('1.5')).toBeNull();
   });
 
-  it('"" → 0 (Number("") is 0, and game 0 is registered)', () => {
-    // Number('') === 0, which is a valid registered game ID (coin flip).
-    // This is arguably a subtle bug — an empty param should probably return null.
-    expect(validateGameId('')).toBe(0);
+  it('"" → null (empty string rejected)', () => {
+    expect(validateGameId('')).toBeNull();
   });
 });
 
