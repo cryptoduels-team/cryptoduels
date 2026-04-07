@@ -189,14 +189,19 @@ describe('RedisMatchmakingQueue', () => {
      * These tests document the asymmetry so it can be addressed later.
      */
 
-    it('RQ.4: removePlayer immediately removes player — no grace period unlike MatchmakingQueue', async () => {
+    it('RQ.4: removePlayer with disconnect=true logs warn and removes immediately — no grace period', async () => {
       await queue.addPlayer('0xaaa', 1, 0);
       await queue.addPlayer('0xbbb', 1, 0);
 
-      // In the in-memory queue, removePlayer('0xaaa', true) would start
-      // a grace period. Redis version has no such parameter — removal is permanent.
-      await queue.removePlayer('0xaaa');
+      const { logger: mockLogger } = await import('../logger.js');
 
+      // Redis version accepts disconnect flag but logs a warning — grace period not yet implemented.
+      await queue.removePlayer('0xaaa', true);
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        'mm:redis_grace_period_not_implemented',
+        { address: '0xaaa' },
+      );
       expect(await queue.isInQueue('0xaaa')).toBe(false);
       expect(await queue.queueDepth(1, 0)).toBe(1);
     });
@@ -209,8 +214,11 @@ describe('RedisMatchmakingQueue', () => {
       // Remove middle-ish player (0xaaa was position 1)
       await queue.removePlayer('0xaaa');
 
+      // Force a later timestamp so the re-added player is definitively last
+      vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 1000);
+
       // Re-add — in-memory queue with grace period would restore to position 1.
-      // Redis version: player goes to the back of the queue (position 3→2 after removal).
+      // Redis version: player goes to the back of the queue.
       const result = await queue.addPlayer('0xaaa', 1, 0);
       expect(result.success).toBe(true);
       if (result.success) {
@@ -221,14 +229,13 @@ describe('RedisMatchmakingQueue', () => {
   });
 
   describe('error handling', () => {
-    it('RQ.6: pipeline exec returns error tuple — handled gracefully', async () => {
+    it('RQ.6: pipeline exec returns error tuple — returns false and logs error', async () => {
       await queue.addPlayer('0xaaa', 1, 0);
 
       // Spy on pipeline to simulate an error in one of the pipeline results
       const origPipeline = redis.pipeline.bind(redis);
       vi.spyOn(redis, 'pipeline').mockImplementationOnce(() => {
         const pipe = origPipeline();
-        const origExec = pipe.exec.bind(pipe);
         pipe.exec = async () => {
           // Return error tuples — [Error, null] for each command
           return [
@@ -239,11 +246,15 @@ describe('RedisMatchmakingQueue', () => {
         return pipe;
       });
 
-      // removePlayer uses a pipeline internally — it should not throw
+      const { logger: mockLogger } = await import('../logger.js');
+
+      // removePlayer uses a pipeline internally — pipeline errors cause false return
       const removed = await queue.removePlayer('0xaaa');
-      // The hgetall succeeds (finds the player), pipeline "executes" (with errors),
-      // but removePlayer still returns true because it found the player hash
-      expect(removed).toBe(true);
+      expect(removed).toBe(false);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        'mm:remove_player_pipeline_error',
+        expect.objectContaining({ address: '0xaaa' }),
+      );
     });
 
     it('RQ.7: Lua eval throws — error propagated', async () => {

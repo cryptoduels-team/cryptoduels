@@ -241,16 +241,60 @@ describe('D: WebSocket disconnect cleanup', () => {
     expect(removePlayerSpy).not.toHaveBeenCalled();
   });
 
+  // ── D.9: Multiple disconnects — idempotent ──────────────────────────
+
+  it('D.9 — multiple disconnects from same address are idempotent (no double-remove)', async () => {
+    const ws = createMockWs({ address: PLAYER });
+    sessions.register(PLAYER, ws);
+    wireCloseHandler(ws, sessions, matchmaking);
+
+    await matchmaking.addPlayer(PLAYER, TIER, GAME);
+    const removePlayerSpy = vi.spyOn(matchmaking, 'removePlayer');
+
+    // First close
+    ws.close();
+    await flushCloseHandlers();
+
+    // Manually emit close again (simulating duplicate close event)
+    (ws as any).emit('close');
+    await flushCloseHandlers();
+
+    // removePlayer should only be called once — after first close, sessions.get
+    // returns undefined (session was removed), so the guard prevents double-cleanup
+    expect(removePlayerSpy).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(cancelQueueTimeout)).toHaveBeenCalledTimes(1);
+  });
+
+  // ── D.10: Auth timeout fires after 45s ───────────────────────────────
+
+  it('D.10 — auth timeout fires if no auth within 45s, socket closed with 4001', async () => {
+    // The server sets a 45s auth timeout (AUTH_TIMEOUT_MS = 45_000).
+    // We simulate this by setting up the auth timeout manually.
+    const ws = createMockWs();
+    ws.authenticated = false;
+
+    // Simulate what setupConnectionHandler does: set authTimeout
+    ws.authTimeout = setTimeout(() => {
+      if (!ws.authenticated) {
+        ws.close(4001, 'Auth timeout');
+      }
+    }, 45_000);
+
+    // Advance time by 45s
+    await vi.advanceTimersByTimeAsync(45_000);
+
+    expect(ws.close).toHaveBeenCalledWith(4001, 'Auth timeout');
+  });
+});
+
+// ── IP connection limit tests (real timers) ─────────────────────────
+// D.7 and D.8 use real HTTP/WS servers whose setTimeout safety nets
+// must fire with real timers — fake timers would hang them forever.
+
+describe('D: IP connection limit (real timers)', () => {
   // ── D.7: IP connection limit — 4th connection rejected ──────────────
 
   it('D.7 — IP connection limit: 4th connection from same IP is rejected', async () => {
-    // This test exercises the upgrade handler IP limit.
-    // We test it by verifying the connectionsByIp logic directly,
-    // since testing the full upgrade flow requires an HTTP server.
-    //
-    // The WsServer enforces MAX_CONNECTIONS_PER_IP = 3 in setupUpgradeHandler().
-    // When connectionsByIp.get(ip) >= 3, the socket is destroyed with 429.
-
     const { createServer } = await import('node:http');
     const { WsServer } = await import('./server.js');
 
@@ -284,6 +328,7 @@ describe('D: WebSocket disconnect cleanup', () => {
     });
 
     const clients: WebSocket[] = [];
+    let client4: WebSocket | undefined;
     try {
       // Open 3 connections (should all succeed)
       for (let i = 0; i < 3; i++) {
@@ -298,14 +343,14 @@ describe('D: WebSocket disconnect cleanup', () => {
       }
 
       // 4th connection should be rejected
-      const client4 = new WebSocket(`ws://127.0.0.1:${port}`, {
+      client4 = new WebSocket(`ws://127.0.0.1:${port}`, {
         headers: { origin: 'https://cryptoduels.gg' },
       });
 
       const errorOrClose = await new Promise<string>((resolve) => {
-        client4.on('open', () => resolve('open'));
-        client4.on('error', () => resolve('error'));
-        client4.on('close', () => resolve('close'));
+        client4!.on('open', () => resolve('open'));
+        client4!.on('error', () => resolve('error'));
+        client4!.on('close', () => resolve('close'));
         // Timeout safety
         setTimeout(() => resolve('timeout'), 2000);
       });
@@ -313,6 +358,7 @@ describe('D: WebSocket disconnect cleanup', () => {
       // The 4th connection should fail (error or close, NOT open)
       expect(errorOrClose).not.toBe('open');
     } finally {
+      if (client4) client4.close();
       for (const c of clients) c.close();
       wsServer.close();
       await new Promise<void>((resolve) => httpServer.close(() => resolve()));
@@ -393,50 +439,5 @@ describe('D: WebSocket disconnect cleanup', () => {
       wsServer.close();
       await new Promise<void>((resolve) => httpServer.close(() => resolve()));
     }
-  });
-
-  // ── D.9: Multiple disconnects — idempotent ──────────────────────────
-
-  it('D.9 — multiple disconnects from same address are idempotent (no double-remove)', async () => {
-    const ws = createMockWs({ address: PLAYER });
-    sessions.register(PLAYER, ws);
-    wireCloseHandler(ws, sessions, matchmaking);
-
-    await matchmaking.addPlayer(PLAYER, TIER, GAME);
-    const removePlayerSpy = vi.spyOn(matchmaking, 'removePlayer');
-
-    // First close
-    ws.close();
-    await flushCloseHandlers();
-
-    // Manually emit close again (simulating duplicate close event)
-    (ws as any).emit('close');
-    await flushCloseHandlers();
-
-    // removePlayer should only be called once — after first close, sessions.get
-    // returns undefined (session was removed), so the guard prevents double-cleanup
-    expect(removePlayerSpy).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(cancelQueueTimeout)).toHaveBeenCalledTimes(1);
-  });
-
-  // ── D.10: Auth timeout fires after 45s ───────────────────────────────
-
-  it('D.10 — auth timeout fires if no auth within 45s, socket closed with 4001', async () => {
-    // The server sets a 45s auth timeout (AUTH_TIMEOUT_MS = 45_000).
-    // We simulate this by setting up the auth timeout manually.
-    const ws = createMockWs();
-    ws.authenticated = false;
-
-    // Simulate what setupConnectionHandler does: set authTimeout
-    ws.authTimeout = setTimeout(() => {
-      if (!ws.authenticated) {
-        ws.close(4001, 'Auth timeout');
-      }
-    }, 45_000);
-
-    // Advance time by 45s
-    await vi.advanceTimersByTimeAsync(45_000);
-
-    expect(ws.close).toHaveBeenCalledWith(4001, 'Auth timeout');
   });
 });
