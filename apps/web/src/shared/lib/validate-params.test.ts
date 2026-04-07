@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateGameId, validateTierId } from './validate-params';
+import { validateGameId, validateTierId, validateDuelId } from './validate-params';
 
 describe('validateGameId', () => {
   it('"0" → 0 (coin flip is registered)', () => {
@@ -72,5 +72,23 @@ describe('validateTierId', () => {
 
   it('"7" → null (above max tier 6)', () => {
     expect(validateTierId('7')).toBeNull();
+  });
+});
+
+describe('validateDuelId', () => {
+  it('VD.1: null → null', () => {
+    expect(validateDuelId(null)).toBeNull();
+  });
+
+  it('VD.2: "abc" → null (non-numeric)', () => {
+    expect(validateDuelId('abc')).toBeNull();
+  });
+
+  it('VD.3: "0" → null (must be positive)', () => {
+    expect(validateDuelId('0')).toBeNull();
+  });
+
+  it('VD.4: "123" → "123" (valid positive integer)', () => {
+    expect(validateDuelId('123')).toBe('123');
   });
 });

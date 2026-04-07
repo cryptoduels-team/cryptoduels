@@ -11,6 +11,7 @@ import {
   isUsdcBalanceQuery,
   isAllowanceQuery,
 } from '@/wallet/hooks/usePlayerBalance';
+import { parseWriteError } from '@/wallet/lib/parse-errors';
 
 /** Delay before invalidating queries to allow Ronin RPC read cache to expire. */
 const RPC_CACHE_DELAY_MS = 4_000;
@@ -370,27 +371,3 @@ export function useDepositFlow() {
   };
 }
 
-/**
- * Parse viem/wagmi write errors into user-friendly Spanish messages.
- */
-function parseWriteError(err: unknown): string {
-  if (err instanceof Error) {
-    if (err.message.includes('User rejected') || err.message.includes('user rejected')) {
-      return 'Transacción cancelada por el usuario';
-    }
-    if (err.message.includes('reverted')) {
-      const match = err.message.match(/reason:\s*(.+?)(?:\n|$)/);
-      return match ? `Contrato rechazó: ${match[1]}` : 'Transacción revertida';
-    }
-    if (err.message.includes('insufficient funds')) {
-      return 'RON insuficiente para gas';
-    }
-    if (err.message.includes('InsufficientBalance')) {
-      return 'Saldo USDC insuficiente en el vault';
-    }
-    if (err.message.includes('PlayerInDuel')) {
-      return 'Ya tienes un duelo activo';
-    }
-  }
-  return 'Error desconocido. Intenta nuevamente.';
-}

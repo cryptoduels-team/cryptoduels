@@ -10,6 +10,7 @@ import {
   isPlayerBalanceQuery,
   isUsdcBalanceQuery,
 } from '@/wallet/hooks/usePlayerBalance';
+import { parseWithdrawError } from '@/wallet/lib/parse-errors';
 
 /** Delay before invalidating queries to allow Ronin RPC read cache to expire. */
 const RPC_CACHE_DELAY_MS = 4_000;
@@ -215,20 +216,3 @@ export function useWithdrawFlow() {
   return { ...state, withdraw, reset, isBusy };
 }
 
-function parseWithdrawError(err: unknown): string {
-  if (err instanceof Error) {
-    if (err.message.includes('User rejected') || err.message.includes('user rejected')) {
-      return 'Transacción cancelada por el usuario';
-    }
-    if (err.message.includes('InsufficientBalance')) {
-      return 'Saldo insuficiente en el vault';
-    }
-    if (err.message.includes('insufficient funds')) {
-      return 'RON insuficiente para gas';
-    }
-    if (err.message.includes('reverted')) {
-      return 'Transacción revertida por el contrato';
-    }
-  }
-  return 'Error desconocido. Intenta nuevamente.';
-}

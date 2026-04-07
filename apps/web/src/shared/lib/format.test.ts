@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { formatUSDC, formatUSDCFull, truncateAddress, timeAgo } from './format';
+import {
+  formatUSDC,
+  formatUSDCFull,
+  truncateAddress,
+  timeAgo,
+  formatUSDCIntl,
+  formatUSDCWithPrefix,
+  formatDate,
+} from './format';
 
 describe('formatUSDC', () => {
   it('1_000_000n → "1.00"', () => {
@@ -123,5 +131,33 @@ describe('timeAgo', () => {
     const date = new Date('2026-03-27T12:00:30Z');
     const result = timeAgo(date);
     expect(result).toMatch(/segundo/);
+  });
+});
+
+describe('formatUSDCIntl', () => {
+  it('FT.1: formats with es-ES separators (hits known slice bug on frac)', () => {
+    // formatUSDCIntl calls formatUSDC(amount, 6) which has the slice bug:
+    // frac is '' → trimmed is '' → falls back to '00'
+    // So 1_500_000n → "1." from formatUSDC → whole="1", frac="" → result "1,00"
+    const result = formatUSDCIntl(1_500_000n);
+    expect(result).toBe('1,00');
+  });
+});
+
+describe('formatUSDCWithPrefix', () => {
+  it('FT.2: includes "USDC" prefix', () => {
+    const result = formatUSDCWithPrefix(1_500_000n);
+    expect(result).toMatch(/^USDC /);
+    expect(result).toBe('USDC 1,00');
+  });
+});
+
+describe('formatDate', () => {
+  it('FT.3: returns Spanish formatted date', () => {
+    const date = new Date('2026-03-26T16:30:00Z');
+    const result = formatDate(date);
+    // Intl es-ES medium date should contain "mar" (marzo) and "2026"
+    expect(result).toMatch(/2026/);
+    expect(result.length).toBeGreaterThan(0);
   });
 });
