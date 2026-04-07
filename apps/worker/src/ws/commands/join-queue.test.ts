@@ -20,6 +20,7 @@ import {
   TIER_1,
   COIN_FLIP,
   DICE,
+  CHESS,
 } from '../../__tests__/factories/constants.js';
 import { makeWs, sentMessages, findSent } from '../../__tests__/factories/mock-ws.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
@@ -473,5 +474,135 @@ describe('handleJoinQueue', () => {
 
     // Nothing sent
     expect(sentMessages(ws)).toHaveLength(0);
+  });
+
+  // ── Skill games, auto-leave retry failure, match edge cases ─────────
+
+  describe('Skill game join + edge cases', () => {
+    // ── JQ.1: Chess (skill game) join path ────────────────────────────
+    it('JQ.1 — join with gameType: CHESS (3) → player added to chess queue, queue:joined sent', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({ matchmaking: queue });
+      const ws = makeWs(PLAYER_A);
+
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
+
+      // Player is in queue
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // queue:joined sent with gameType = CHESS
+      const joined = findSent(ws, 'queue:joined');
+      expect(joined).toBeDefined();
+      expect(joined.payload.gameType).toBe(CHESS);
+      expect(joined.payload.tier).toBe(TIER_1);
+
+      // MatchmakingUpdated emitted for chess queue
+      expect(deps.bus!.emit).toHaveBeenCalledWith(
+        'MatchmakingUpdated',
+        expect.objectContaining({ tierId: TIER_1, gameType: CHESS }),
+      );
+    });
+
+    // ── JQ.2: Pong (skill game) join path ─────────────────────────────
+    it('JQ.2 — join with gameType: PONG (4) → player added to pong queue, queue:joined sent', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({ matchmaking: queue });
+      const ws = makeWs(PLAYER_A);
+
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: GT.PONG }, deps);
+
+      // Player is in queue
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // queue:joined sent with gameType = PONG (4)
+      const joined = findSent(ws, 'queue:joined');
+      expect(joined).toBeDefined();
+      expect(joined.payload.gameType).toBe(GT.PONG);
+      expect(joined.payload.tier).toBe(TIER_1);
+    });
+
+    // ── JQ.3: Auto-leave retry still fails → MATCHMAKING_ERROR ────────
+    it('JQ.3 — auto-leave retry still fails (second addPlayer returns {success: false}) → MATCHMAKING_ERROR sent', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({ matchmaking: queue });
+      const ws = makeWs(PLAYER_A);
+
+      // First join succeeds (puts player in queue)
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // Now mock addPlayer to return ALREADY_IN_QUEUE first, then fail on retry
+      const originalRemovePlayer = queue.removePlayer.bind(queue);
+      const originalGetPlayerQueueInfo = queue.getPlayerQueueInfo.bind(queue);
+      const originalQueueDepth = queue.queueDepth.bind(queue);
+      let addCallCount = 0;
+      const stubbedQueue = {
+        ...queue,
+        addPlayer: vi.fn().mockImplementation(async () => {
+          addCallCount++;
+          if (addCallCount === 1) {
+            return { success: false, errorCode: 'ALREADY_IN_QUEUE' };
+          }
+          // Second call (retry) also fails
+          return { success: false, errorCode: 'QUEUE_FULL' };
+        }),
+        removePlayer: vi.fn().mockImplementation(originalRemovePlayer),
+        getPlayerQueueInfo: vi.fn().mockImplementation(originalGetPlayerQueueInfo),
+        queueDepth: vi.fn().mockImplementation(originalQueueDepth),
+        isInQueue: queue.isInQueue.bind(queue),
+      } as any;
+      const deps2 = makeDeps({ matchmaking: stubbedQueue });
+      const ws2 = makeWs(PLAYER_A);
+
+      await handleJoinQueue(ws2, { tier: TIER_1, gameType: DICE }, deps2);
+
+      // Should send MATCHMAKING_ERROR (or the errorCode from the retry)
+      const error = findSent(ws2, 'error');
+      expect(error).toBeDefined();
+      // The handler uses: result.errorCode ?? 'MATCHMAKING_ERROR'
+      expect(error.payload.code).toBe('QUEUE_FULL');
+    });
+
+    // ── JQ.4: cancelQueueTimeout called for BOTH players on match ─────
+    it('JQ.4 — 2nd player joins, match found → cancelQueueTimeout called for both', async () => {
+      // We spy on the module-level cancelQueueTimeout
+      const cancelQueueTimeoutModule = await import('../../matchmaking/queue-timeout.js');
+      const cancelSpy = vi.spyOn(cancelQueueTimeoutModule, 'cancelQueueTimeout');
+
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({ matchmaking: queue });
+
+      const wsA = makeWs(PLAYER_A);
+      await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      const wsB = makeWs(PLAYER_B);
+      await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // cancelQueueTimeout should have been called for both matched players
+      expect(cancelSpy).toHaveBeenCalledWith(PLAYER_A);
+      expect(cancelSpy).toHaveBeenCalledWith(PLAYER_B);
+
+      cancelSpy.mockRestore();
+    });
+
+    // ── JQ.5: No mutex configured → join proceeds without lock ────────
+    it('JQ.5 — deps.playerMutex is undefined → join proceeds normally without lock', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({ matchmaking: queue, playerMutex: undefined });
+      const ws = makeWs(PLAYER_A);
+
+      // playerMutex should be undefined (default from factory)
+      expect(deps.playerMutex).toBeUndefined();
+
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+
+      // Player should be in queue — no mutex needed
+      expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+
+      // queue:joined sent
+      const joined = findSent(ws, 'queue:joined');
+      expect(joined).toBeDefined();
+      expect(joined.payload.tier).toBe(TIER_1);
+    });
   });
 });

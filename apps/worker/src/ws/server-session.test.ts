@@ -16,7 +16,6 @@ import { WebSocket } from 'ws';
 import { SessionManager } from './sessions.js';
 import { MatchmakingQueue } from '../matchmaking/queue.js';
 import type { AuthenticatedWebSocket } from './types.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { cancelBotMatch } from '../matchmaking/bot.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -41,7 +40,7 @@ import { PLAYER_A, TIER_1, COIN_FLIP as COIN_FLIP_GT } from '../__tests__/factor
 
 const PLAYER = PLAYER_A;
 const TIER = TIER_1;
-const GAME: GameType = 'CoinFlip';
+const GAME = COIN_FLIP_GT;
 
 /** Minimal mock WebSocket that supports `on('close')` and `.close()` */
 function createMockWs(overrides: Partial<AuthenticatedWebSocket> = {}): AuthenticatedWebSocket {
@@ -163,7 +162,7 @@ describe('S5: Session replacement does not remove player from queue', () => {
     // Wait for microtask (close is async)
     await vi.advanceTimersToNextTimerAsync();
     // Force microtask flush
-    await new Promise((r) => queueMicrotask(r));
+    await new Promise<void>((r) => queueMicrotask(r));
 
     // 5. Assert: player is STILL in queue
     expect(await matchmaking.isInQueue(PLAYER)).toBe(true);
@@ -185,7 +184,7 @@ describe('S5: Session replacement does not remove player from queue', () => {
     // Genuine disconnect — close without replacement
     ws1.close();
     await vi.advanceTimersToNextTimerAsync();
-    await new Promise((r) => queueMicrotask(r));
+    await new Promise<void>((r) => queueMicrotask(r));
 
     // Player should be removed (grace period initiated means removePlayer was called)
     // After removePlayer(addr, true), isInQueue returns false (player moved to grace period)
@@ -219,7 +218,7 @@ describe('S5: Session replacement does not remove player from queue', () => {
 
     // Old socket close fires
     await vi.advanceTimersToNextTimerAsync();
-    await new Promise((r) => queueMicrotask(r));
+    await new Promise<void>((r) => queueMicrotask(r));
 
     // Duel state should be preserved
     expect(await matchmaking.isInDuel(PLAYER)).toBe(true);
@@ -243,7 +242,7 @@ describe('S5: Session replacement does not remove player from queue', () => {
     sessions.register(PLAYER, ws2);
 
     await vi.advanceTimersToNextTimerAsync();
-    await new Promise((r) => queueMicrotask(r));
+    await new Promise<void>((r) => queueMicrotask(r));
 
     // Bug: the buggy handler removes the player!
     // After the old socket's close fires, it calls sessions.remove() and removePlayer()

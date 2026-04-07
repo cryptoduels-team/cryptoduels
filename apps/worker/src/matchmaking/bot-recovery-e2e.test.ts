@@ -193,3 +193,157 @@ describe('G6: Bot recovery flow end-to-end', () => {
     expect(deps.publicClient.getBlockNumber).toHaveBeenCalled();
   });
 });
+
+// ── Gap 3: Bot-recovery guards ──────────────────────────────────────
+
+describe('Gap 3: Bot-recovery guards', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetBotRecoveryState();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('BR.1 — attemptBotRecovery when already disabled by recovery — early return, no scan', async () => {
+    // Force 3 failures to disable bot
+    const simulateError = new Error('permanent error');
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(61_000);
+      const deps = createRecoveryDeps({ cancelSimulateError: simulateError });
+      await attemptBotRecovery(BOT_ADDRESS, deps);
+    }
+    expect(isBotDisabledByRecovery()).toBe(true);
+
+    // Next attempt — should early-return without scanning
+    await vi.advanceTimersByTimeAsync(61_000);
+    const freshDeps = createRecoveryDeps();
+    const result = await attemptBotRecovery(BOT_ADDRESS, freshDeps);
+
+    expect(result).toBe(false);
+    // No on-chain reads should have happened (disabled check is before scan)
+    expect(freshDeps.publicClient.readContract).not.toHaveBeenCalled();
+    expect(freshDeps.publicClient.getBlockNumber).not.toHaveBeenCalled();
+  });
+
+  it('BR.2 — cancel-too-early (currentBlock <= requiredBlock) — no cancel, no failure increment', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    // createdBlock=900, requiredBlock=900+100=1000, currentBlock=950 <= 1000 → too early
+    const deps = createRecoveryDeps({
+      createdBlock: 900n,
+      currentBlock: 950n,
+    });
+
+    const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+    expect(result).toBe(false);
+
+    // simulateContract should NOT have been called (cancel skipped)
+    expect(deps.publicClient.simulateContract).not.toHaveBeenCalled();
+
+    // Bot should NOT be disabled (no failure increment)
+    expect(isBotDisabledByRecovery()).toBe(false);
+  });
+
+  it('BR.3 — no BOT_PRIVATE_KEY configured — logs error, returns without cancel', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    const deps = createRecoveryDeps();
+    // Override config to remove botPrivateKey
+    (deps.config as any).botPrivateKey = '';
+
+    const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+    expect(result).toBe(false);
+
+    // simulateContract not called (no wallet client → can't cancel)
+    expect(deps.publicClient.simulateContract).not.toHaveBeenCalled();
+  });
+
+  it('BR.4 — insufficient RON gas — logs error, returns without cancel', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    // Bot has only 100 wei — far below the 0.001 RON threshold (1e15)
+    const deps = createRecoveryDeps({
+      botRonBalance: 100n,
+    });
+
+    const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+    expect(result).toBe(false);
+
+    // Balance was checked but simulateContract was NOT called
+    expect(deps.publicClient.getBalance).toHaveBeenCalled();
+    expect(deps.publicClient.simulateContract).not.toHaveBeenCalled();
+  });
+
+  it('BR.5 — tx reverted with DuelNotActive — treated as success (duel already handled)', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    const deps = createRecoveryDeps({
+      cancelSimulateError: new Error('execution reverted: DuelNotActive()'),
+    });
+
+    // Spy on clearDuel to verify local state is cleared (DuelNotActive path calls clearBotLocalState)
+    const clearSpy = vi.spyOn(deps.matchmaking, 'clearDuel');
+
+    const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+    expect(result).toBe(false); // function returns false via catch branch
+
+    // But clearDuel should have been called (DuelNotActive clears local state)
+    expect(clearSpy).toHaveBeenCalledWith(BOT_ADDRESS);
+
+    // Bot should NOT be disabled (DuelNotActive resets failure counter)
+    expect(isBotDisabledByRecovery()).toBe(false);
+  });
+
+  it('BR.6 — tx reverted with CancelTooEarly — no failure increment', async () => {
+    // We need 3 CancelTooEarly reverts and bot should still not be disabled
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(61_000);
+      const deps = createRecoveryDeps({
+        cancelSimulateError: new Error('execution reverted: CancelTooEarly()'),
+      });
+      const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+      expect(result).toBe(false);
+    }
+
+    // After 3 CancelTooEarly reverts, bot should NOT be disabled
+    // because CancelTooEarly does not increment the failure counter
+    expect(isBotDisabledByRecovery()).toBe(false);
+  });
+
+  it('BR.7 — tx reverted with NotDuelParticipant — increments failure', async () => {
+    for (let i = 0; i < 3; i++) {
+      await vi.advanceTimersByTimeAsync(61_000);
+      const deps = createRecoveryDeps({
+        cancelSimulateError: new Error('execution reverted: NotDuelParticipant()'),
+      });
+      await attemptBotRecovery(BOT_ADDRESS, deps);
+    }
+
+    // NotDuelParticipant increments failure → after 3, bot disabled
+    expect(isBotDisabledByRecovery()).toBe(true);
+  });
+
+  it('BR.8 — clearBotLocalState — clearDuel throws — error caught, does not propagate', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    // DuelNotActive path triggers clearBotLocalState — if clearDuel throws,
+    // the error should be caught internally and not propagate.
+    const deps = createRecoveryDeps({
+      cancelSimulateError: new Error('execution reverted: DuelNotActive()'),
+    });
+
+    // Make clearDuel throw
+    vi.spyOn(deps.matchmaking, 'clearDuel').mockRejectedValue(
+      new Error('Redis connection lost'),
+    );
+
+    // Should NOT throw — error is caught inside clearBotLocalState
+    const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+    expect(result).toBe(false);
+
+    // Bot not disabled (DuelNotActive resets counter, clearDuel error is swallowed)
+    expect(isBotDisabledByRecovery()).toBe(false);
+  });
+});
