@@ -46,6 +46,7 @@ describe('TypedEventBus', () => {
   });
 
   afterEach(() => {
+    bus.removeAllListeners();
     vi.useRealTimers();
   });
 
