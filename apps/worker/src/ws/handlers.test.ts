@@ -4,7 +4,7 @@
  * Covers auth flow, message routing, rate limiting, and protocol messages.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeWs, sentMessages, findSent } from '../__tests__/factories/mock-ws.js';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { CLOSE_CODES } from './close-codes.js';
@@ -102,6 +102,10 @@ describe('handleAuthMessage', () => {
     vi.clearAllMocks();
     ws = makeUnauthWs();
     deps = makeDeps();
+  });
+
+  afterEach(() => {
+    if (ws?.authTimeout) clearTimeout(ws.authTimeout);
   });
 
   it('H.1: closes with AUTH_FAILED on invalid JSON', async () => {
@@ -239,20 +243,10 @@ describe('handleMessage', () => {
     expect(err.payload.code).toBe('ALREADY_AUTHENTICATED');
   });
 
-  it('H.15: unknown type sends UNKNOWN_MESSAGE_TYPE', async () => {
-    // Force a valid parse but unknown type by sending a valid schema type
-    // that hits the default case — we need to trick the discriminated union.
-    // Since discriminated union rejects truly unknown types at schema level,
-    // we test this by mocking the schema. Instead, we verify that if somehow
-    // an unknown type gets through, the default branch handles it.
-    // In practice the schema blocks this, so H.7 covers the real path.
-    // We can still test the sendError utility directly:
-    sendError(ws, 'UNKNOWN_MESSAGE_TYPE' as any);
-
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
-    expect(err.payload.code).toBe('UNKNOWN_MESSAGE_TYPE');
-  });
+  // H.15 removed: The default branch in handleMessage's switch is unreachable
+  // because Zod's discriminated union rejects unknown types at schema level
+  // (covered by H.7). The previous test called sendError() directly, which
+  // doesn't exercise handleMessage routing and was therefore misleading.
 });
 
 describe('sendMessage / sendError', () => {

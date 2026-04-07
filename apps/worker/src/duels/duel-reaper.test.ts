@@ -66,7 +66,7 @@ function makeOnChainTuple(status: number, createdBlock = 800n) {
   tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
   tuple[DUEL_FIELD.GAME_TYPE] = 0;
   tuple[DUEL_FIELD.TIER] = 1;
-  tuple[DUEL_FIELD.STATUS] = status;
+  tuple[DUEL_FIELD.STATUS] = BigInt(status);
   tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
   tuple[DUEL_FIELD.VRF_REQUEST_HASH] = '0x0000000000000000000000000000000000000000000000000000000000000000';
   return tuple;
@@ -306,7 +306,7 @@ describe('DuelReaper', () => {
   });
 
   // R.11: start() idempotent — calling twice doesn't create double interval
-  it('R.11 — start() is idempotent, no double interval', () => {
+  it('R.11 — start() is idempotent, no double interval', async () => {
     const reaper = createReaper();
 
     reaper.start();
@@ -314,7 +314,7 @@ describe('DuelReaper', () => {
 
     // Advance time to trigger one interval
     mocks.duelState.getActiveDuels.mockReturnValue([]);
-    vi.advanceTimersByTime(5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
 
     // Only one call from one interval
     expect(mocks.duelState.getActiveDuels).toHaveBeenCalledTimes(1);
@@ -323,13 +323,13 @@ describe('DuelReaper', () => {
   });
 
   // R.12: stop() clears interval
-  it('R.12 — stop() clears interval, no more ticks after stop', () => {
+  it('R.12 — stop() clears interval, no more ticks after stop', async () => {
     const reaper = createReaper();
 
     reaper.start();
     reaper.stop();
 
-    vi.advanceTimersByTime(15_000); // 3 intervals worth
+    await vi.advanceTimersByTimeAsync(15_000); // 3 intervals worth
 
     // getActiveDuels should never be called since we stopped before any tick
     expect(mocks.duelState.getActiveDuels).not.toHaveBeenCalled();
