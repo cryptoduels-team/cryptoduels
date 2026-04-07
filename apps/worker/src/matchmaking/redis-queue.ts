@@ -118,7 +118,12 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return { tierId: Number(info.tierId), gameType: Number(info.gameType) as GameType };
   }
 
-  async removePlayer(address: `0x${string}`): Promise<boolean> {
+  async removePlayer(address: `0x${string}`, disconnect?: boolean): Promise<boolean> {
+    if (disconnect) {
+      logger.warn('mm:redis_grace_period_not_implemented', { address });
+      // Grace period requires TTL-based key expiry — tracked as a separate feature
+    }
+
     const info = await this.redis.hgetall(PLAYER_KEY(address));
     if (!info.tierId) return false;
 
@@ -127,7 +132,11 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const pipeline = this.redis.pipeline();
     pipeline.zrem(queueKey, address);
     pipeline.del(PLAYER_KEY(address));
-    await pipeline.exec();
+    const results = await pipeline.exec();
+    if (results?.some(([err]) => err !== null)) {
+      logger.error('mm:remove_player_pipeline_error', { address, errors: results?.filter(([err]) => err).map(([err]) => String(err)) });
+      return false;
+    }
 
     logger.debug('mm:player_removed', { address });
     return true;

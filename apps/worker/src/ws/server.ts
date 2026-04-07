@@ -155,13 +155,21 @@ export class WsServer {
             this.deps.sessions.remove(ws.address);
             // Look up queue info before removal to cancel bot timer
             cancelQueueTimeout(ws.address);
-            void this.deps.matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
-              void this.deps.matchmaking.removePlayer(ws.address!, true).then((removed) => {
-                if (removed && queueInfo) {
-                  cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
-                }
+            void this.deps.matchmaking.getPlayerQueueInfo(ws.address)
+              .then((queueInfo) => {
+                void this.deps.matchmaking.removePlayer(ws.address!, true)
+                  .then((removed) => {
+                    if (removed && queueInfo) {
+                      cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+                    }
+                  })
+                  .catch((err) => {
+                    logger.error('ws:close_remove_player_error', { address: ws.address, error: String(err) });
+                  });
+              })
+              .catch((err) => {
+                logger.error('ws:close_queue_info_error', { address: ws.address, error: String(err) });
               });
-            });
           }
         }
       });

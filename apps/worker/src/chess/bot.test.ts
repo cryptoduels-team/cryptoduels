@@ -62,7 +62,7 @@ describe('ChessBot', () => {
     bot = new ChessBot(
       manager as any,
       { chessBotDelayMinMs: 500, chessBotDelayMaxMs: 2000 },
-      onBotMoved,
+      onBotMoved as unknown as import('./bot.js').BotMoveCallback,
     );
   });
 

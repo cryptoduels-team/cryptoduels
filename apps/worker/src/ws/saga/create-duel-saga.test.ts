@@ -314,7 +314,7 @@ describe('createDuelSaga', () => {
 
       // clearDuel was called 2 times for p2 (1 fail + 1 success)
       const p2Calls = clearDuelSpy.mock.calls.filter(
-        (c: [`0x${string}`]) => c[0] === PLAYER2,
+        (c: unknown[]) => c[0] === PLAYER2,
       );
       expect(p2Calls.length).toBe(2);
 
@@ -354,7 +354,7 @@ describe('createDuelSaga', () => {
 
       // clearDuel called 3 times for p2 (all failures)
       const p2Calls = clearDuelSpy.mock.calls.filter(
-        (c: [`0x${string}`]) => c[0] === PLAYER2,
+        (c: unknown[]) => c[0] === PLAYER2,
       );
       expect(p2Calls.length).toBe(3);
 
@@ -387,6 +387,111 @@ describe('createDuelSaga', () => {
 
       // onCompensationRequeue callback invoked with tierId and gameType
       expect(onCompensationRequeue).toHaveBeenCalledWith(TIER_1, COIN_FLIP);
+    });
+  });
+
+  describe('Config-driven saga timeout', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // ── ST.1: Custom sagaTimeoutMs overrides default ──────────────────
+    it('ST.1 — custom sagaTimeoutMs: 2000 → saga times out at 2s instead of 45s', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({
+        matchmaking: queue,
+        config: { sagaTimeoutMs: 2_000 } as any,
+      });
+
+      // createDuel returns a promise that NEVER resolves
+      (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+
+      // Put both players in duel state
+      await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+      await queue.addPlayer(PLAYER2, TIER_1, COIN_FLIP);
+      await queue.tryMatch(TIER_1, COIN_FLIP);
+
+      const match = makeMatch();
+      const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      // Advance 2.5s — past the custom 2s timeout
+      await vi.advanceTimersByTimeAsync(2_500);
+      await sagaPromise;
+
+      // Compensation should have been triggered — both players cleared
+      expect(await queue.isInDuel(PLAYER1)).toBe(false);
+      expect(await queue.isInDuel(PLAYER2)).toBe(false);
+
+      // duel:cancelled sent
+      const calls = (deps.sessions.notifyPlayers as any).mock.calls;
+      const cancelledCall = calls.find(
+        (c: any[]) => c[1]?.type === 'duel:cancelled',
+      );
+      expect(cancelledCall).toBeDefined();
+    });
+
+    // ── ST.2: sagaTimeoutMs undefined → falls back to 45s default ─────
+    it('ST.2 — sagaTimeoutMs undefined (no config) → saga does NOT time out before 45s', async () => {
+      const queue = new MatchmakingQueue();
+      // Config without sagaTimeoutMs — the saga reads `deps.config?.sagaTimeoutMs ?? 45_000`
+      const deps = makeDeps({
+        matchmaking: queue,
+        config: {} as any,
+      });
+
+      (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+
+      await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+      await queue.addPlayer(PLAYER2, TIER_1, COIN_FLIP);
+      await queue.tryMatch(TIER_1, COIN_FLIP);
+
+      const match = makeMatch();
+      const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      // Advance 10s — should NOT have timed out yet (default is 45s)
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      // Players should STILL be inDuel (saga has not timed out)
+      expect(await queue.isInDuel(PLAYER1)).toBe(true);
+      expect(await queue.isInDuel(PLAYER2)).toBe(true);
+
+      // Now advance past the 45s default
+      await vi.advanceTimersByTimeAsync(36_000);
+      await sagaPromise;
+
+      // NOW compensation should have triggered
+      expect(await queue.isInDuel(PLAYER1)).toBe(false);
+      expect(await queue.isInDuel(PLAYER2)).toBe(false);
+    });
+
+    // ── ST.3: bus undefined → no CompensationEscalation, compensation still works ──
+    it('ST.3 — bus undefined in clearDuelWithRetry → no CompensationEscalation emitted, compensation still works', async () => {
+      const { clearDuelWithRetry } = await import('./create-duel-saga.js');
+      const queue = new MatchmakingQueue();
+
+      // Put player in duel state
+      await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+      await queue.addPlayer(PLAYER2, TIER_1, COIN_FLIP);
+      await queue.tryMatch(TIER_1, COIN_FLIP);
+      expect(await queue.isInDuel(PLAYER1)).toBe(true);
+
+      // clearDuel that always throws — will exhaust retries
+      const alwaysFailQueue = {
+        clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
+      } as any;
+
+      // Call with bus = undefined — should not throw
+      const result = await clearDuelWithRetry(PLAYER1, alwaysFailQueue, undefined);
+
+      // Returns false (retries exhausted) but does NOT crash
+      expect(result).toBe(false);
+
+      // clearDuel was called 3 times (default maxRetries)
+      expect(alwaysFailQueue.clearDuel).toHaveBeenCalledTimes(3);
     });
   });
 
