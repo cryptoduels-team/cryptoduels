@@ -24,7 +24,11 @@ export function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocke
     rateLimitViolations: 0,
     readyState: 1, // WebSocket.OPEN
     send: vi.fn((data: string) => {
-      sent.push(JSON.parse(data));
+      try {
+        sent.push(JSON.parse(data));
+      } catch {
+        sent.push({ __raw: data, __parseError: true });
+      }
     }),
     _sent: sent,
   } as unknown as AuthenticatedWebSocket;

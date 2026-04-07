@@ -10,6 +10,8 @@ export function calculateDuelPrize(
   entryAmount: bigint,
   feeBps: bigint,
 ): { pot: bigint; fee: bigint; prize: bigint } {
+  if (entryAmount < 0n) throw new RangeError('entryAmount must be non-negative');
+  if (feeBps < 0n || feeBps > 10_000n) throw new RangeError('feeBps must be 0-10000');
   const pot = entryAmount * 2n;
   const fee = (pot * feeBps) / 10000n;
   const prize = pot - fee;

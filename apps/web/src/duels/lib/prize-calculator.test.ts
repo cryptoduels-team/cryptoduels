@@ -22,4 +22,12 @@ describe('calculateDuelPrize', () => {
     expect(result.fee).toBe(0n);
     expect(result.prize).toBe(20_000000n);
   });
+
+  it('negative entryAmount throws RangeError', () => {
+    expect(() => calculateDuelPrize(-1n, 400n)).toThrow(RangeError);
+  });
+
+  it('feeBps > 10000 throws RangeError', () => {
+    expect(() => calculateDuelPrize(5_000000n, 10_001n)).toThrow(RangeError);
+  });
 });
