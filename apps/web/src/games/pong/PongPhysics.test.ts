@@ -25,9 +25,8 @@ import {
 } from './PongPhysics.js';
 
 describe('PongPhysics', () => {
-  // PP.1
   describe('createInitialState', () => {
-    it('returns correct initial state: ball centered, velocity 0, score 0-0, serving=true', () => {
+    it('PP.1 — returns correct initial state: ball centered, velocity 0, score 0-0, serving=true', () => {
       const state = createInitialState();
 
       expect(state.ball).toEqual({
@@ -45,28 +44,26 @@ describe('PongPhysics', () => {
     });
   });
 
-  // PP.2 - PP.4
   describe('clampPaddleY', () => {
-    it('returns value unchanged when within valid range', () => {
+    it('PP.2 — returns value unchanged when within valid range', () => {
       const mid = FIELD_HEIGHT / 2;
       expect(clampPaddleY(mid)).toBe(mid);
     });
 
-    it('clamps to PADDLE_HEIGHT/2 when value is below minimum', () => {
+    it('PP.3 — clamps to PADDLE_HEIGHT/2 when value is below minimum', () => {
       expect(clampPaddleY(-10)).toBe(PADDLE_HEIGHT / 2);
       expect(clampPaddleY(0)).toBe(PADDLE_HEIGHT / 2);
     });
 
-    it('clamps to FIELD_HEIGHT - PADDLE_HEIGHT/2 when value is above maximum', () => {
+    it('PP.4 — clamps to FIELD_HEIGHT - PADDLE_HEIGHT/2 when value is above maximum', () => {
       const max = FIELD_HEIGHT - PADDLE_HEIGHT / 2;
       expect(clampPaddleY(FIELD_HEIGHT + 50)).toBe(max);
       expect(clampPaddleY(FIELD_HEIGHT)).toBe(max);
     });
   });
 
-  // PP.5 - PP.7
   describe('updateBall', () => {
-    it('moves ball by vx*dt and vy*dt with no wall collision', () => {
+    it('PP.5 — moves ball by vx*dt and vy*dt with no wall collision', () => {
       const ball: BallState = {
         x: FIELD_WIDTH / 2,
         y: FIELD_HEIGHT / 2,
@@ -83,7 +80,7 @@ describe('PongPhysics', () => {
       expect(result.vy).toBe(100);
     });
 
-    it('bounces off top wall: vy flips positive when ball.y < BALL_SIZE/2', () => {
+    it('PP.6 — bounces off top wall: vy flips positive when ball.y < BALL_SIZE/2', () => {
       const ball: BallState = {
         x: FIELD_WIDTH / 2,
         y: 2, // very close to top
@@ -97,7 +94,7 @@ describe('PongPhysics', () => {
       expect(result.vy).toBeGreaterThan(0);
     });
 
-    it('bounces off bottom wall: vy flips negative when ball.y > FIELD_HEIGHT - BALL_SIZE/2', () => {
+    it('PP.7 — bounces off bottom wall: vy flips negative when ball.y > FIELD_HEIGHT - BALL_SIZE/2', () => {
       const ball: BallState = {
         x: FIELD_WIDTH / 2,
         y: FIELD_HEIGHT - 2, // very close to bottom
@@ -112,9 +109,8 @@ describe('PongPhysics', () => {
     });
   });
 
-  // PP.8 - PP.9
   describe('checkPaddleCollision', () => {
-    it('returns new BallState with reversed vx and increased speed on left paddle hit', () => {
+    it('PP.8 — returns new BallState with reversed vx and increased speed on left paddle hit', () => {
       const paddleY = FIELD_HEIGHT / 2;
       const paddleFace = PADDLE_MARGIN + PADDLE_WIDTH / 2;
 
@@ -134,7 +130,7 @@ describe('PongPhysics', () => {
       expect(result!.x).toBe(paddleFace + BALL_SIZE / 2); // repositioned outside paddle
     });
 
-    it('returns null when ball is above paddle (miss)', () => {
+    it('PP.9 — returns null when ball is above paddle (miss)', () => {
       const paddleY = FIELD_HEIGHT / 2;
       const paddleFace = PADDLE_MARGIN + PADDLE_WIDTH / 2;
 
@@ -151,9 +147,8 @@ describe('PongPhysics', () => {
     });
   });
 
-  // PP.10
   describe('checkScore', () => {
-    it('returns p2 when ball exits left boundary', () => {
+    it('PP.10 — returns p2 when ball exits left boundary', () => {
       const ball: BallState = {
         x: BALL_SIZE / 2 - 1, // past left edge
         y: FIELD_HEIGHT / 2,

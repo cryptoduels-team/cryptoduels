@@ -10,8 +10,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DuelReaper } from './duel-reaper.js';
 import { PLAYER_A, PLAYER_B, VAULT, COIN_FLIP, CHESS } from '../__tests__/factories/constants.js';
+import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
-import { DUEL_FIELD } from '../operator/abi.js';
 import type { WorkerDuel } from './state.js';
 
 vi.mock('../logger.js', () => ({
@@ -55,22 +55,6 @@ function makeDuel(overrides: Partial<WorkerDuel> = {}): WorkerDuel {
   };
 }
 
-/**
- * Build an on-chain tuple matching the DUEL_FIELD layout:
- * [player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash]
- */
-function makeOnChainTuple(status: number, createdBlock = 800n) {
-  const tuple = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
-  tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
-  tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
-  tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
-  tuple[DUEL_FIELD.GAME_TYPE] = 0;
-  tuple[DUEL_FIELD.TIER] = 1;
-  tuple[DUEL_FIELD.STATUS] = BigInt(status);
-  tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
-  tuple[DUEL_FIELD.VRF_REQUEST_HASH] = '0x0000000000000000000000000000000000000000000000000000000000000000';
-  return tuple;
-}
 
 function makeMocks() {
   const duelState = {
@@ -228,62 +212,57 @@ describe('DuelReaper', () => {
     expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
   });
 
-  // R.7: Duel on-chain ACTIVE + blocksElapsed >= threshold → emergencyCancel, wait receipt, reap
-  it('R.7 — on-chain ACTIVE with enough blocks triggers emergencyCancel + reap', async () => {
-    const reaper = createReaper({ reaperEmergencyTimeoutBlocks: 100 });
-    const staleDuel = makeDuel();
-    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
-    // Created at block 800, current block 1000 → 200 blocks >= 100 threshold
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 800n));
-    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
-    mocks.creator.emergencyCancel.mockResolvedValue({ status: 'sent', txHash: TX_HASH });
+  // R.7–R.9: Emergency cancel flow (on-chain ACTIVE + blocksElapsed >= threshold)
+  describe('emergency cancel flow', () => {
+    let reaper: DuelReaper;
 
-    await reaper.tick();
-
-    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
-    expect(mocks.publicClient.waitForTransactionReceipt).toHaveBeenCalledWith({
-      hash: TX_HASH,
-      timeout: 30_000,
+    beforeEach(() => {
+      reaper = createReaper({ reaperEmergencyTimeoutBlocks: 100 });
+      const staleDuel = makeDuel();
+      mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
+      // Created at block 800, current block 1000 → 200 blocks >= 100 threshold
+      mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 800n));
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
     });
-    expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
-    expect(mocks.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
-  });
 
-  // R.8: emergencyCancel returns {status: 'too_early'} → no reap
-  it('R.8 — emergencyCancel too_early result causes no reap', async () => {
-    const reaper = createReaper({ reaperEmergencyTimeoutBlocks: 100 });
-    const staleDuel = makeDuel();
-    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 800n));
-    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
-    mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
+    it('R.7 — emergencyCancel sent triggers reap with receipt wait', async () => {
+      mocks.creator.emergencyCancel.mockResolvedValue({ status: 'sent', txHash: TX_HASH });
 
-    await reaper.tick();
+      await reaper.tick();
 
-    expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
-    expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
-    expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
-  });
+      expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
+      expect(mocks.publicClient.waitForTransactionReceipt).toHaveBeenCalledWith({
+        hash: TX_HASH,
+        timeout: 30_000,
+      });
+      expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
+      expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
+      expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
+      expect(mocks.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
+    });
 
-  // R.9: emergencyCancel returns {status: 'already_handled'} → reap without waiting receipt
-  it('R.9 — emergencyCancel already_handled reaps without waiting receipt', async () => {
-    const reaper = createReaper({ reaperEmergencyTimeoutBlocks: 100 });
-    const staleDuel = makeDuel();
-    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 800n));
-    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
-    mocks.creator.emergencyCancel.mockResolvedValue({ status: 'already_handled' });
+    it('R.8 — emergencyCancel too_early result causes no reap', async () => {
+      mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
 
-    await reaper.tick();
+      await reaper.tick();
 
-    // Should reap
-    expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
-    // Should NOT wait for receipt
-    expect(mocks.publicClient.waitForTransactionReceipt).not.toHaveBeenCalled();
+      expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+      expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
+      expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
+    });
+
+    it('R.9 — emergencyCancel already_handled reaps without waiting receipt', async () => {
+      mocks.creator.emergencyCancel.mockResolvedValue({ status: 'already_handled' });
+
+      await reaper.tick();
+
+      // Should reap
+      expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
+      expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
+      expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
+      // Should NOT wait for receipt
+      expect(mocks.publicClient.waitForTransactionReceipt).not.toHaveBeenCalled();
+    });
   });
 
   // R.10: Per-duel error isolation — one duel throws, others still processed

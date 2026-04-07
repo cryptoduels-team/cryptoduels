@@ -61,9 +61,9 @@ const DUEL_ID = '42';
 const MOVE = 'e2e4';
 const FEN_START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
-// ── handleChessMove ──────────────────────────────────────────────────
+// ── Chess command handlers ──────────────────────────────────────────
 
-describe('handleChessMove', () => {
+describe('Chess command handlers', () => {
   let chess: ReturnType<typeof makeChessMocks>;
   let deps: HandlerDeps;
 
@@ -74,6 +74,10 @@ describe('handleChessMove', () => {
       chessBot: chess.chessBot as any,
     });
   });
+
+// ── handleChessMove ──────────────────────────────────────────────────
+
+describe('handleChessMove', () => {
 
   // CM.1: Legal move — broadcast chess:move_made to both players
   it('CM.1 — legal move broadcasts chess:move_made to both players', () => {
@@ -192,17 +196,6 @@ describe('handleChessMove', () => {
 // ── handleChessResign ────────────────────────────────────────────────
 
 describe('handleChessResign', () => {
-  let chess: ReturnType<typeof makeChessMocks>;
-  let deps: HandlerDeps;
-
-  beforeEach(() => {
-    chess = makeChessMocks();
-    deps = makeHandlerDeps({
-      chessManager: chess.chessManager as any,
-      chessBot: chess.chessBot as any,
-    });
-  });
-
   // CM.8: Resign succeeds — no error sent
   it('CM.8 — resign succeeds without error', () => {
     const ws = makeWs(PLAYER_A);
@@ -233,17 +226,6 @@ describe('handleChessResign', () => {
 // ── handleChessDrawOffer ─────────────────────────────────────────────
 
 describe('handleChessDrawOffer', () => {
-  let chess: ReturnType<typeof makeChessMocks>;
-  let deps: HandlerDeps;
-
-  beforeEach(() => {
-    chess = makeChessMocks();
-    deps = makeHandlerDeps({
-      chessManager: chess.chessManager as any,
-      chessBot: chess.chessBot as any,
-    });
-  });
-
   // CM.10: Draw offer succeeds — opponent notified
   it('CM.10 — draw offer notifies opponent via sessions.notifyPlayer', () => {
     const ws = makeWs(PLAYER_A);
@@ -284,17 +266,6 @@ describe('handleChessDrawOffer', () => {
 // ── handleChessDrawAccept ────────────────────────────────────────────
 
 describe('handleChessDrawAccept', () => {
-  let chess: ReturnType<typeof makeChessMocks>;
-  let deps: HandlerDeps;
-
-  beforeEach(() => {
-    chess = makeChessMocks();
-    deps = makeHandlerDeps({
-      chessManager: chess.chessManager as any,
-      chessBot: chess.chessBot as any,
-    });
-  });
-
   // CM.12: No pending draw offer — sendError ILLEGAL_MOVE
   it('CM.12 — accept with no pending offer sends ILLEGAL_MOVE', () => {
     const ws = makeWs(PLAYER_A);
@@ -309,3 +280,4 @@ describe('handleChessDrawAccept', () => {
     expect(err.payload.code).toBe('ILLEGAL_MOVE');
   });
 });
+}); // Chess command handlers

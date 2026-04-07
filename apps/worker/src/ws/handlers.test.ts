@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeWs, sentMessages, findSent } from '../__tests__/factories/mock-ws.js';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
+import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 import { CLOSE_CODES } from './close-codes.js';
 
 // ── Mocks ────────────────────────────────────────────────────────────
@@ -64,7 +65,8 @@ function rawBuf(str: string): Buffer {
   return Buffer.from(str);
 }
 
-function makeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
+/** Auth-specific deps with custom siweVerifier mock. Only for handleAuthMessage tests. */
+function makeAuthDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   return {
     sessions: { register: vi.fn(), unregister: vi.fn() } as any,
     siweVerifier: { verify: vi.fn().mockResolvedValue({ success: true, address: PLAYER_A }) } as any,
@@ -101,7 +103,7 @@ describe('handleAuthMessage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ws = makeUnauthWs();
-    deps = makeDeps();
+    deps = makeAuthDeps();
   });
 
   afterEach(() => {
@@ -162,7 +164,7 @@ describe('handleMessage', () => {
     vi.clearAllMocks();
     vi.mocked(checkRateLimit).mockReturnValue(true);
     ws = makeWs(PLAYER_A);
-    deps = makeDeps();
+    deps = makeHandlerDeps();
   });
 
   it('H.6: sends INVALID_JSON error on invalid JSON', async () => {
@@ -221,7 +223,7 @@ describe('handleMessage', () => {
 
   it('H.12: ack with deliveryManager calls acknowledge', async () => {
     const acknowledge = vi.fn();
-    deps = makeDeps({ deliveryManager: { acknowledge } as any });
+    deps = makeHandlerDeps({ deliveryManager: { acknowledge } as any });
 
     await handleMessage(ws, buf({ type: 'ack', correlationId: 'corr-123' }), deps);
 

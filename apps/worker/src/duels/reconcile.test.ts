@@ -13,10 +13,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { zeroAddress } from 'viem';
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
-import { DUEL_FIELD } from '../operator/abi.js';
 import { WorkerDuelStatus } from './state.js';
 import type { WorkerDuel } from './state.js';
 import { PLAYER_A, PLAYER_B, PLAYER_C, VAULT, COIN_FLIP, TIER_1 } from '../__tests__/factories/constants.js';
+import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 
 // ── Logger mock ──────────────────────────────────────────────────────
 
@@ -83,22 +83,6 @@ function makeWorkerDuel(overrides?: Partial<WorkerDuel>): WorkerDuel {
   };
 }
 
-/**
- * Build a mock on-chain tuple matching the DUEL_FIELD indices.
- * Tuple order: player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash
- */
-function makeOnChainTuple(status: number): readonly unknown[] {
-  const tuple: unknown[] = new Array(8).fill(0n);
-  tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
-  tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
-  tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
-  tuple[DUEL_FIELD.GAME_TYPE] = 0;
-  tuple[DUEL_FIELD.TIER] = 1;
-  tuple[DUEL_FIELD.STATUS] = BigInt(status);
-  tuple[DUEL_FIELD.CREATED_BLOCK] = 100n;
-  tuple[DUEL_FIELD.VRF_REQUEST_HASH] = '0x0000000000000000000000000000000000000000000000000000000000000000';
-  return tuple;
-}
 
 // ── Tests ────────────────────────────────────────────────────────────
 
