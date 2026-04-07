@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ChessGameManager } from './game-manager.js';
-import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/index.js';
+import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/constants.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ChessResolver } from './resolver.js';
 import { TypedEventBus } from '../infra/event-bus.js';
-import { PLAYER_A, PLAYER_B } from '../__tests__/factories/index.js';
+import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

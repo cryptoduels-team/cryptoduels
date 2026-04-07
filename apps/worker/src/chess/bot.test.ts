@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ChessBot } from './bot.js';
-import { PLAYER_A, PLAYER_B } from '../__tests__/factories/index.js';
+import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { Chess } from 'chess.js';
 
 vi.mock('../logger.js', () => ({

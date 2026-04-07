@@ -7,7 +7,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { OrphanHandler } from './orphan-handler.js';
-import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/index.js';
+import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/constants.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
