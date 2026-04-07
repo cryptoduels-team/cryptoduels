@@ -37,8 +37,10 @@ vi.mock('../matchmaking/bot.js', () => ({
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-const PLAYER: `0x${string}` = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-const TIER = 1;
+import { PLAYER_A, TIER_1, COIN_FLIP as COIN_FLIP_GT } from '../__tests__/factories/constants.js';
+
+const PLAYER = PLAYER_A;
+const TIER = TIER_1;
 const GAME: GameType = 'CoinFlip';
 
 /** Minimal mock WebSocket that supports `on('close')` and `.close()` */

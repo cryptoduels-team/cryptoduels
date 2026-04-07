@@ -17,52 +17,24 @@ import {
 import { MatchmakingQueue } from './queue.js';
 import type { BotDeps } from './bot.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
+import {
+  PLAYER_A,
+  PLAYER_B,
+  BOT,
+  BOT_DELAY,
+  TIER_1,
+  COIN_FLIP,
+  DICE,
+  CHESS,
+} from '../__tests__/factories/constants.js';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 
-// ── Constants ──────────────────────────────────────────────────────────
+// ── Local aliases (preserve test readability) ────────────────────────
 
-const BOT = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
-const PLAYER = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
-const PLAYER_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
-const VAULT = '0xvau17000000000000000000000000000000000dead' as `0x${string}`;
-const BOT_DELAY = 5_000;
-
-const T1 = 1;
-const COIN: GameType = GT.COIN_FLIP;
-const DICE: GameType = GT.DICE;
-const CHESS: GameType = GT.CHESS;
-
-// ── Helpers ────────────────────────────────────────────────────────────
-
-function makeDeps(overrides?: Partial<BotDeps>): BotDeps {
-  const queue = overrides?.matchmaking ?? new MatchmakingQueue();
-  return {
-    matchmaking: queue,
-    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as any,
-    sessions: {
-      notifyPlayers: vi.fn(),
-      notifyPlayer: vi.fn().mockReturnValue(true),
-    } as any,
-    publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
-        if (functionName === 'balances') return Promise.resolve(100_000000n);
-        if (functionName === 'inDuel') return Promise.resolve(false);
-        return Promise.resolve(0n);
-      }),
-    } as any,
-    config: {
-      botEnabled: true,
-      botAddress: BOT,
-      botMatchDelayMs: BOT_DELAY,
-      vaultAddress: VAULT,
-      botPrivateKey: '',
-      chainId: 202601,
-      roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
-      ...overrides?.config,
-    } as any,
-    ...overrides,
-  };
-}
+const PLAYER = PLAYER_A;
+const T1 = TIER_1;
+const COIN = COIN_FLIP;
+const makeDeps = makeBotDeps;
 
 async function fullGame(
   deps: BotDeps, player: `0x${string}`, tierId: number, gameType: GameType,

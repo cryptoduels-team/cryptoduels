@@ -15,57 +15,25 @@ import {
   cancelAllBotTimers,
   resetBotRecoveryState,
 } from './bot.js';
-import type { BotDeps } from './bot.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
-
-// ── Constants ──────────────────────────────────────────────────────────
-
-const PLAYER1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
-const PLAYER2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
-const BOT_ADDRESS = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
-const VAULT_ADDRESS = '0xvau17000000000000000000000000000000000dead' as `0x${string}`;
-const BOT_DELAY_MS = 5_000;
-const COIN_FLIP: GameType = GT.COIN_FLIP;
-const TIER_1 = 1;
+import {
+  PLAYER_1 as PLAYER1,
+  PLAYER_2 as PLAYER2,
+  COIN_FLIP,
+  TIER_1,
+} from '../__tests__/factories/constants.js';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 
 /** Grace period for reconnection (desired: 15s) */
 const GRACE_PERIOD_MS = 15_000;
 
-// ── Mock factory ──────────────────────────────────────────────────────
+// ── Local helpers ────────────────────────────────────────────────────
 
 function createQueue(): MatchmakingQueue {
   return new MatchmakingQueue();
 }
 
-function createMockDeps(queue?: MatchmakingQueue): BotDeps {
-  const q = queue ?? createQueue();
-  return {
-    matchmaking: q,
-    duelCreator: {
-      createDuel: vi.fn().mockResolvedValue(undefined),
-    } as any,
-    sessions: {
-      notifyPlayers: vi.fn(),
-      notifyPlayer: vi.fn().mockReturnValue(true),
-    } as any,
-    publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
-        if (functionName === 'balances') return Promise.resolve(100_000000n);
-        if (functionName === 'inDuel') return Promise.resolve(false);
-        return Promise.resolve(0n);
-      }),
-    } as any,
-    config: {
-      botEnabled: true,
-      botAddress: BOT_ADDRESS,
-      botMatchDelayMs: BOT_DELAY_MS,
-      vaultAddress: VAULT_ADDRESS,
-      botPrivateKey: '',
-      chainId: 202601,
-      roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
-    } as any,
-  };
+function createMockDeps(queue?: MatchmakingQueue) {
+  return makeBotDeps(queue ? { matchmaking: queue } : undefined);
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────

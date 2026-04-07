@@ -15,87 +15,24 @@ import { handleJoinQueue } from '../ws/commands/join-queue.js';
 import { MatchmakingQueue } from './queue.js';
 import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
 import { cancelAllQueueTimeouts } from './queue-timeout.js';
-import { DuelStateManager } from '../duels/state.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { HandlerDeps } from '../ws/handlers.js';
-import type { AuthenticatedWebSocket } from '../ws/types.js';
 
-// ── Constants ──────────────────────────────────────────────────────────
+import {
+  PLAYER_A,
+  PLAYER_B,
+  BOT,
+  COIN_FLIP,
+  DICE,
+  TIER_1,
+} from '../__tests__/factories/constants.js';
+import { makeWs, sentMessages, findSent } from '../__tests__/factories/mock-ws.js';
+import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 
-const PLAYER_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
-const BOT = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
-const VAULT = '0xvau17000000000000000000000000000000000dead' as `0x${string}`;
-
-const COIN_FLIP: GameType = GT.COIN_FLIP;
-
-// Tier IDs from shared/constants/tiers.ts
-const TIER_1 = 1; // Nano: 1 USDC = 1_000_000n
+// Tier IDs not in shared constants
 const TIER_6 = 6; // Champion: 100 USDC = 100_000_000n
 
-// ── Mock factories (same pattern as join-queue.test.ts) ──────────────
+// ── Local alias ──────────────────────────────────────────────────────
 
-function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocket {
-  const sent: any[] = [];
-  return {
-    address,
-    authenticated: true,
-    connectedAt: Date.now(),
-    isAlive: true,
-    rateLimitViolations: 0,
-    readyState: 1,
-    send: vi.fn((data: string) => {
-      sent.push(JSON.parse(data));
-    }),
-    _sent: sent,
-  } as unknown as AuthenticatedWebSocket;
-}
-
-function sentMessages(ws: AuthenticatedWebSocket): any[] {
-  return (ws as any)._sent;
-}
-
-function findSent(ws: AuthenticatedWebSocket, type: string): any | undefined {
-  return sentMessages(ws).find((m: any) => m.type === type);
-}
-
-function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
-  const queue = overrides?.matchmaking ?? new MatchmakingQueue();
-  return {
-    matchmaking: queue,
-    duelCreator: {
-      createDuel: vi.fn().mockResolvedValue(undefined),
-    } as any,
-    sessions: {
-      notifyPlayers: vi.fn(),
-      notifyPlayer: vi.fn().mockReturnValue(true),
-      get: vi.fn(),
-      getWs: vi.fn(),
-    } as any,
-    siweVerifier: {} as any,
-    duelState: overrides?.duelState ?? new DuelStateManager(),
-    config: {
-      botEnabled: true,
-      botAddress: BOT,
-      botMatchDelayMs: 5_000,
-      maxQueueWaitMs: 60_000,
-      vaultAddress: VAULT,
-      botPrivateKey: '',
-      chainId: 202601,
-      roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
-    } as any,
-    publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
-        if (functionName === 'balances') return Promise.resolve(100_000_000n);
-        if (functionName === 'inDuel') return Promise.resolve(false);
-        return Promise.resolve(0n);
-      }),
-    } as any,
-    bus: { emit: vi.fn() } as any,
-    playerMutex: undefined,
-    ...overrides,
-  };
-}
+const makeDeps = makeHandlerDeps;
 
 // ── Tests ─────────────────────────────────────────────────────────────
 
@@ -215,8 +152,6 @@ describe('S2+S7: Balance validation before queueing', () => {
 });
 
 // ── S4: Double-match race guardrail ──────────────────────────────────
-
-const PLAYER_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
 
 describe('S4: Double-match race guardrail', () => {
   beforeEach(() => {
@@ -496,8 +431,6 @@ describe('S10: Max queue wait timeout', () => {
 });
 
 // ── S14: Grace period + re-add race ─────────────────────────────────
-
-const DICE: GameType = GT.DICE;
 
 describe('S14: Grace period re-add race window', () => {
   beforeEach(() => {

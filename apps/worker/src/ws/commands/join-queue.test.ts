@@ -14,87 +14,19 @@ import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { cancelAllBotTimers, resetBotRecoveryState } from '../../matchmaking/bot.js';
 import { DuelStateManager } from '../../duels/state.js';
 import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { HandlerDeps } from '../handlers.js';
-import type { AuthenticatedWebSocket } from '../types.js';
+import {
+  PLAYER_A,
+  PLAYER_B,
+  TIER_1,
+  COIN_FLIP,
+  DICE,
+} from '../../__tests__/factories/constants.js';
+import { makeWs, sentMessages, findSent } from '../../__tests__/factories/mock-ws.js';
+import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 
-// ── Constants ──────────────────────────────────────────────────────────
+// ── Local alias for makeDeps (preserves call-sites) ──────────────────
 
-const PLAYER_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
-const PLAYER_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
-const BOT = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
-const VAULT = '0xvau17000000000000000000000000000000000dead' as `0x${string}`;
-const BOT_DELAY = 5_000;
-
-const TIER_1 = 1;
-const COIN_FLIP: GameType = GT.COIN_FLIP;
-const DICE: GameType = GT.DICE;
-
-// ── Mock factories ────────────────────────────────────────────────────
-
-function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocket {
-  const sent: any[] = [];
-  return {
-    address,
-    authenticated: true,
-    connectedAt: Date.now(),
-    isAlive: true,
-    rateLimitViolations: 0,
-    readyState: 1, // WebSocket.OPEN
-    send: vi.fn((data: string) => {
-      sent.push(JSON.parse(data));
-    }),
-    // Track sent messages for assertions
-    _sent: sent,
-  } as unknown as AuthenticatedWebSocket;
-}
-
-/** Parse all messages sent to a mock WS */
-function sentMessages(ws: AuthenticatedWebSocket): any[] {
-  return (ws as any)._sent;
-}
-
-/** Find first sent message by type */
-function findSent(ws: AuthenticatedWebSocket, type: string): any | undefined {
-  return sentMessages(ws).find((m: any) => m.type === type);
-}
-
-function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
-  const queue = overrides?.matchmaking ?? new MatchmakingQueue();
-  return {
-    matchmaking: queue,
-    duelCreator: {
-      createDuel: vi.fn().mockResolvedValue(undefined),
-    } as any,
-    sessions: {
-      notifyPlayers: vi.fn(),
-      notifyPlayer: vi.fn().mockReturnValue(true),
-      get: vi.fn(),
-      getWs: vi.fn(),
-    } as any,
-    siweVerifier: {} as any,
-    duelState: overrides?.duelState ?? new DuelStateManager(),
-    config: {
-      botEnabled: true,
-      botAddress: BOT,
-      botMatchDelayMs: BOT_DELAY,
-      vaultAddress: VAULT,
-      botPrivateKey: '',
-      chainId: 202601,
-      roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
-    } as any,
-    publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
-        if (functionName === 'balances') return Promise.resolve(100_000000n);
-        if (functionName === 'inDuel') return Promise.resolve(false);
-        return Promise.resolve(0n);
-      }),
-    } as any,
-    bus: { emit: vi.fn() } as any,
-    playerMutex: undefined,
-    ...overrides,
-  };
-}
+const makeDeps = makeHandlerDeps;
 
 // ── Tests ─────────────────────────────────────────────────────────────
 

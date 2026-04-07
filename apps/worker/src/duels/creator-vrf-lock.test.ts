@@ -17,8 +17,12 @@ import { NonceQueue } from '../operator/nonce-queue.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
-const PLAYER1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
-const PLAYER2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
+import {
+  PLAYER_1 as PLAYER1,
+  PLAYER_2 as PLAYER2,
+  TIER_1,
+} from '../__tests__/factories/constants.js';
+
 const PLAYER3 = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const PLAYER4 = '0x4444444444444444444444444444444444444444' as `0x${string}`;
 const VAULT_ADDRESS = '0x000000000000000000000000000000000000dead' as `0x${string}`;
@@ -26,8 +30,7 @@ const VRF_ADDRESS = '0x000000000000000000000000000000000000000f' as `0x${string}
 const TESTNET_VRF_ADDRESS = '0x000000000000000000000000000000000000beef' as `0x${string}`;
 const FAKE_TX_HASH = '0x' + 'ab'.repeat(32) as `0x${string}`;
 
-const COIN_FLIP = 0; // GameType.COIN_FLIP
-const TIER_1 = 1;
+const COIN_FLIP = 0; // GameType.COIN_FLIP (numeric value)
 
 // ── Mock factories ────────────────────────────────────────────────────
 

@@ -20,55 +20,26 @@ import type { BotDeps } from './bot.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
 import { TIERS, calculatePrize } from '@cryptoduels/shared/src/constants/tiers.js';
+import {
+  PLAYER_A,
+  PLAYER_B,
+  PLAYER_C,
+  BOT,
+  BOT_DELAY,
+  TIER_1,
+  TIER_2,
+  COIN_FLIP,
+  DICE,
+  HIGHER_LOWER,
+  CHESS,
+} from '../__tests__/factories/constants.js';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 
-// ── Constants ──────────────────────────────────────────────────────────
-
-const PLAYER_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
-const PLAYER_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
-const PLAYER_C = '0xcccccccccccccccccccccccccccccccccccccccc' as `0x${string}`;
-const BOT = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
-const VAULT = '0xvau17000000000000000000000000000000000dead' as `0x${string}`;
-const BOT_DELAY = 5_000;
-
-const TIER_1 = 1;
-const TIER_2 = 2;
-const COIN_FLIP: GameType = GT.COIN_FLIP;
-const DICE: GameType = GT.DICE;
-const HIGHER_LOWER: GameType = GT.HIGHER_LOWER;
-const CHESS: GameType = GT.CHESS;
 const PONG: GameType = GT.PONG;
 
-// ── Helpers ────────────────────────────────────────────────────────────
+// ── Local alias ──────────────────────────────────────────────────────
 
-function createDeps(overrides?: Partial<BotDeps>): BotDeps {
-  const queue = overrides?.matchmaking ?? new MatchmakingQueue();
-  return {
-    matchmaking: queue,
-    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as any,
-    sessions: {
-      notifyPlayers: vi.fn(),
-      notifyPlayer: vi.fn().mockReturnValue(true),
-    } as any,
-    publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
-        if (functionName === 'balances') return Promise.resolve(100_000000n);
-        if (functionName === 'inDuel') return Promise.resolve(false);
-        return Promise.resolve(0n);
-      }),
-    } as any,
-    config: {
-      botEnabled: true,
-      botAddress: BOT,
-      botMatchDelayMs: BOT_DELAY,
-      vaultAddress: VAULT,
-      botPrivateKey: '',
-      chainId: 202601,
-      roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
-      ...overrides?.config,
-    } as any,
-    ...overrides,
-  };
-}
+const createDeps = makeBotDeps;
 
 // ── Tests ──────────────────────────────────────────────────────────────
 

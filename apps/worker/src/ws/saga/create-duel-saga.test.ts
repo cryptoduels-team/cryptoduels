@@ -8,20 +8,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createDuelSaga } from './create-duel-saga.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { HandlerDeps } from '../handlers.js';
 import type { MatchResult } from '../../infra/interfaces.js';
+import {
+  PLAYER_1 as PLAYER1,
+  PLAYER_2 as PLAYER2,
+  BOT,
+  COIN_FLIP,
+  TIER_1,
+} from '../../__tests__/factories/constants.js';
+import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 
-// ── Constants ──────────────────────────────────────────────────────────
-
-const PLAYER1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
-const PLAYER2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
-const BOT = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
-const COIN_FLIP: GameType = GT.COIN_FLIP;
-const TIER_1 = 1;
-
-// ── Mock factory ──────────────────────────────────────────────────────
+// ── Local helpers ─────────────────────────────────────────────────────
 
 function makeMatch(
   p1 = PLAYER1,
@@ -32,6 +31,7 @@ function makeMatch(
   return { player1: p1, player2: p2, tierId, gameType };
 }
 
+/** Saga tests use a simpler deps with empty config/publicClient/duelState. */
 function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
   const queue = new MatchmakingQueue();
   return {

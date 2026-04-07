@@ -21,6 +21,7 @@ import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GamePlugin, GameResult } from '@/games/types';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 
 interface ResolveCallbackData {
   playerAddr: `0x${string}`;
@@ -176,9 +177,9 @@ export function useDuelOnChainResolver({
         : null;
 
     // @security Prize calculation uses tier config from shared constants, not WS data
-    const pot = tierCfg ? tierCfg.entryAmount * 2n : 0n;
-    const fee = tierCfg ? (pot * BigInt(tierCfg.feeBps)) / 10000n : 0n;
-    const prize = pot - fee;
+    const { pot, fee, prize } = tierCfg
+      ? calculateDuelPrize(tierCfg.entryAmount, BigInt(tierCfg.feeBps))
+      : { pot: 0n, fee: 0n, prize: 0n };
 
     const isPlayerWinner = resolved
       ? resolved.winnerId.toLowerCase() === playerAddr.toLowerCase()

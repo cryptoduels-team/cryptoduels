@@ -22,15 +22,18 @@ import {
 } from './bot.js';
 import type { PublicClient, Log } from 'viem';
 import type { Config } from '../config.js';
+import {
+  PLAYER_1 as PLAYER1,
+  PLAYER_2 as PLAYER2,
+  BOT,
+  TIER_1,
+} from '../__tests__/factories/constants.js';
 
-// ── Constants ──────────────────────────────────────────────────────────
+// ── Constants (file-specific) ────────────────────────────────────────
 
-const PLAYER1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
-const PLAYER2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
-const BOT_ADDRESS = '0xb070000000000000000000000000000000000dead' as `0x${string}`;
+const BOT_ADDRESS = BOT;
 const VAULT_ADDRESS = '0x000000000000000000000000000000000000dead' as `0x${string}`;
 const COIN_FLIP = 0;
-const TIER_1 = 1;
 
 // ── Mock factories ────────────────────────────────────────────────────
 
