@@ -221,6 +221,11 @@ async function botJoinQueue(
       // Attempt self-healing via bot-recovery module
       const recovered = await attemptBotRecovery(botAddress, deps);
       if (recovered) {
+        // Reset retry counter after successful recovery so the bot doesn't
+        // permanently stop after 5 recovery cycles across process lifetime.
+        const recoveryKey = `${tierId}:${gameType}`;
+        retryCounters.delete(recoveryKey);
+
         // Re-trigger bot matchmaking after a short delay to let on-chain state settle
         logger.info('bot:recovery:scheduling_retry', {
           tierId,

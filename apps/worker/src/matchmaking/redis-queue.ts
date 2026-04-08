@@ -175,21 +175,16 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const joinedAt = Number(info.joinedAt);
     const queueKey = QUEUE_KEY(tierId, gameType);
 
-    // Save grace period data before removing (disconnect only)
-    if (disconnect) {
-      const graceData: GraceData = { tierId, gameType, joinedAt };
-      await this.redis.set(
-        GRACE_KEY(address),
-        JSON.stringify(graceData),
-        'EX',
-        GRACE_PERIOD_SECONDS,
-      );
-      logger.info('mm:grace_saved', { address, tierId, gameType, ttl: GRACE_PERIOD_SECONDS });
-    }
-
     const pipeline = this.redis.pipeline();
     pipeline.zrem(queueKey, address);
     pipeline.del(PLAYER_KEY(address));
+    // Atomic: grace key SET inside the same pipeline as ZREM+DEL to avoid
+    // crash-window where player stays in queue AND has a grace key.
+    if (disconnect) {
+      const graceData: GraceData = { tierId, gameType, joinedAt };
+      pipeline.set(GRACE_KEY(address), JSON.stringify(graceData), 'EX', GRACE_PERIOD_SECONDS);
+      logger.info('mm:grace_saved', { address, tierId, gameType, ttl: GRACE_PERIOD_SECONDS });
+    }
     const results = await pipeline.exec();
     if (results?.some(([err]) => err !== null)) {
       logger.error('mm:remove_player_pipeline_error', { address, errors: results?.filter(([err]) => err).map(([err]) => String(err)) });

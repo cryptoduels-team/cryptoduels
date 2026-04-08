@@ -26,6 +26,12 @@ import crypto from 'node:crypto';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
+/**
+ * Module-level circuit breaker shared by ALL createDuel callers (human WS + bot).
+ * Intentional: if the on-chain createDuel call fails repeatedly, we want ALL
+ * matchmaking to pause — both bots and humans use the same contract. A bot-only
+ * failure (e.g., wallet out of RON) should be handled before it reaches createDuel.
+ */
 const duelCircuitBreaker = new CircuitBreaker({
   name: 'createDuel',
   failureThreshold: 3,
@@ -121,11 +127,13 @@ export async function createDuelSaga(
   // Step 2: Submit createDuel on-chain (with timeout protection)
   const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 45_000;
   let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
+  let resolveTimeout: (() => void) | undefined;
 
   try {
     // Fail-fast if circuit breaker is open (too many recent failures)
     await duelCircuitBreaker.execute(async () => {
-      const timeoutPromise = new Promise<never>((_, reject) => {
+      const timeoutPromise = new Promise<never>((resolve, reject) => {
+        resolveTimeout = resolve as () => void;
         timeoutTimer = setTimeout(
           () => reject(new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`)),
           SAGA_TIMEOUT_MS,
@@ -140,8 +148,9 @@ export async function createDuelSaga(
       ]);
     });
 
-    // Success — clean up timer and let EventProcessor handle the DuelCreated event
+    // Success — clean up timer and resolve the timeout promise to avoid leak
     clearTimeout(timeoutTimer);
+    resolveTimeout?.();
     logger.info('saga:duel:tx_submitted', { player1, player2, gameType, tierId });
   } catch (err) {
     // Clean up timer on error path too
