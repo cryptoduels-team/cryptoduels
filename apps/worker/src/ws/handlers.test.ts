@@ -249,6 +249,59 @@ describe('handleMessage', () => {
   // because Zod's discriminated union rejects unknown types at schema level
   // (covered by H.7). The previous test called sendError() directly, which
   // doesn't exercise handleMessage routing and was therefore misleading.
+
+  // ── H4: Chess handler error propagation ─────────────────────────────
+
+  it('H4.1 — chess handler sync throw is caught by handleMessage caller', async () => {
+    vi.mocked(handleChessMove).mockImplementation(() => {
+      throw new Error('sync chess boom');
+    });
+
+    // handleMessage should propagate the error (caller catches via .catch)
+    await expect(
+      handleMessage(ws, buf({ type: 'chess:move', payload: { duelId: '1', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' } }), deps),
+    ).rejects.toThrow('sync chess boom');
+  });
+
+  it('H4.2 — chess handler async rejection is caught by handleMessage caller', async () => {
+    vi.mocked(handleChessMove).mockRejectedValue(new Error('async chess boom'));
+
+    await expect(
+      handleMessage(ws, buf({ type: 'chess:move', payload: { duelId: '1', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' } }), deps),
+    ).rejects.toThrow('async chess boom');
+  });
+
+  // ── M7: Handler crash error boundary ──────────────────────────────────
+
+  describe('M7: Handler crash error boundary', () => {
+    it('M7.1 — handleMessage that throws is caught at the caller level (does not propagate uncaught)', async () => {
+      // handleMessage propagates the error — the caller (server.ts) catches via .catch()
+      // This test documents that errors DO propagate (are not swallowed silently)
+      vi.mocked(handleJoinQueue).mockRejectedValue(new Error('handler-crash'));
+
+      // The caller (server.ts) wraps handleMessage in .catch(), so errors are caught there
+      // handleMessage itself does NOT catch handler errors — they propagate up
+      await expect(
+        handleMessage(ws, buf({ type: 'queue:join', payload: { tier: TIER_1 } }), deps),
+      ).rejects.toThrow('handler-crash');
+    });
+
+    it('M7.2 — after handler error, WebSocket connection remains open (not closed)', async () => {
+      vi.mocked(handleJoinQueue).mockRejectedValue(new Error('handler-crash'));
+      (ws as any).close = vi.fn();
+
+      try {
+        await handleMessage(ws, buf({ type: 'queue:join', payload: { tier: TIER_1 } }), deps);
+      } catch {
+        // Expected to throw
+      }
+
+      // ws.close should NOT have been called by handleMessage itself
+      expect(ws.close).not.toHaveBeenCalled();
+      // Connection stays open — the caller decides what to do with the error
+      expect(ws.readyState).toBe(1); // OPEN
+    });
+  });
 });
 
 describe('sendMessage / sendError', () => {

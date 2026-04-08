@@ -13,7 +13,14 @@ import { logger } from '../logger.js';
 
 // ── Timer Map ──────────────────────────────────────────────────────────
 
-const pendingTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+export const MAX_REARM_RETRIES = 3;
+
+interface TimeoutEntry {
+  timer: ReturnType<typeof setTimeout>;
+  retries: number;
+}
+
+const pendingTimeouts = new Map<string, TimeoutEntry>();
 
 /**
  * Start a max-wait timeout for a player in the matchmaking queue.
@@ -30,25 +37,47 @@ export function startQueueTimeout(
 ): void {
   if (pendingTimeouts.has(address)) return;
 
+  scheduleTimeout(address, onTimeout, timeoutMs, 0);
+}
+
+function scheduleTimeout(
+  address: string,
+  onTimeout: () => Promise<void>,
+  timeoutMs: number,
+  retries: number,
+): void {
   const timer = setTimeout(() => {
-    pendingTimeouts.delete(address);
-    onTimeout().catch((err) => {
-      logger.error('queue_timeout:callback_error', { address, error: String(err) });
-    });
+    onTimeout()
+      .then(() => {
+        pendingTimeouts.delete(address);
+      })
+      .catch((err) => {
+        logger.error('queue_timeout:callback_error', { address, error: String(err) });
+        const entry = pendingTimeouts.get(address);
+        const currentRetries = entry ? entry.retries + 1 : retries + 1;
+        if (currentRetries >= MAX_REARM_RETRIES) {
+          pendingTimeouts.delete(address);
+          logger.error('queue_timeout:rearm_exhausted', { address, retries: currentRetries });
+          return;
+        }
+        // Re-arm: delete current entry and reschedule
+        pendingTimeouts.delete(address);
+        scheduleTimeout(address, onTimeout, timeoutMs, currentRetries);
+      });
   }, timeoutMs);
 
   // Do not keep the process alive just for the timeout
   if (timer.unref) timer.unref();
 
-  pendingTimeouts.set(address, timer);
+  pendingTimeouts.set(address, { timer, retries });
   logger.debug('queue_timeout:started', { address, timeoutMs });
 }
 
 /** Cancel a pending timeout for a player (match found, left queue, disconnected). */
 export function cancelQueueTimeout(address: string): void {
-  const timer = pendingTimeouts.get(address);
-  if (timer) {
-    clearTimeout(timer);
+  const entry = pendingTimeouts.get(address);
+  if (entry) {
+    clearTimeout(entry.timer);
     pendingTimeouts.delete(address);
     logger.debug('queue_timeout:cancelled', { address });
   }
@@ -56,6 +85,6 @@ export function cancelQueueTimeout(address: string): void {
 
 /** Cancel all pending timeouts (graceful shutdown, test cleanup). */
 export function cancelAllQueueTimeouts(): void {
-  for (const timer of pendingTimeouts.values()) clearTimeout(timer);
+  for (const entry of pendingTimeouts.values()) clearTimeout(entry.timer);
   pendingTimeouts.clear();
 }

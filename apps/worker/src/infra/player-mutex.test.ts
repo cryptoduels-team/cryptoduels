@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PlayerMutex } from './player-mutex.js';
+import { logger } from '../logger.js';
 import { PLAYER_A } from '../__tests__/factories/constants.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -84,4 +85,89 @@ describe('PlayerMutex', () => {
       mutex.withLock(PLAYER_A, async () => 'never'),
     ).rejects.toThrow(`Failed to acquire lock for player ${PLAYER_A}`);
   });
+
+  // ── M6: Mutex custom TTL ──────────────────────────────────────────────
+
+  describe('M6: Mutex custom TTL', () => {
+    it('M6.1 — constructor with custom TTL passes correct PX value to Redis SET', async () => {
+      const customRedis = makeMockRedis();
+      const customMutex = new PlayerMutex(customRedis as any, 5_000);
+
+      await customMutex.acquire(PLAYER_A);
+
+      expect(customRedis.set).toHaveBeenCalledWith(
+        `lock:player:${PLAYER_A}`,
+        expect.any(String),
+        'PX',
+        5_000,
+        'NX',
+      );
+    });
+
+    it('M6.2 — default TTL is 10000ms', async () => {
+      // Default mutex (no custom TTL)
+      await mutex.acquire(PLAYER_A);
+
+      expect(redis.set).toHaveBeenCalledWith(
+        `lock:player:${PLAYER_A}`,
+        expect.any(String),
+        'PX',
+        10_000,
+        'NX',
+      );
+    });
+  });
+
+  describe('withLock edge cases', () => {
+    it('C4.1 — withLock releases lock when fn() throws Error', async () => {
+      const fn = vi.fn().mockRejectedValue(new Error('boom'));
+
+      await expect(mutex.withLock(PLAYER_A, fn)).rejects.toThrow('boom');
+
+      // Release was still called (Lua eval) despite fn throwing
+      expect(redis.eval).toHaveBeenCalledTimes(1);
+    });
+
+    it('C4.2 — withLock propagates the original error from fn()', async () => {
+      const originalError = new Error('original-fn-error');
+      const fn = vi.fn().mockRejectedValue(originalError);
+
+      const caught = await mutex.withLock(PLAYER_A, fn).catch((e: unknown) => e);
+
+      expect(caught).toBe(originalError);
+    });
+
+    it('C4.3 — withLock handles release() failure gracefully', async () => {
+      const fn = vi.fn().mockResolvedValue('success-value');
+      // acquire succeeds (set returns 'OK' — default mock)
+      // release fails (eval rejects)
+      redis.eval.mockRejectedValueOnce(new Error('Redis connection lost'));
+
+      const result = await mutex.withLock(PLAYER_A, fn);
+
+      expect(result).toBe('success-value');
+      expect(logger.error).toHaveBeenCalledWith('mutex:release_failed', {
+        address: PLAYER_A,
+        error: 'Redis connection lost',
+      });
+    });
+
+    it('C4.4 — withLock releases lock even when fn() throws AND release() fails', async () => {
+      const originalError = new Error('fn-exploded');
+      const fn = vi.fn().mockRejectedValue(originalError);
+      // release also fails
+      redis.eval.mockRejectedValueOnce(new Error('Redis down'));
+
+      const caught = await mutex.withLock(PLAYER_A, fn).catch((e: unknown) => e);
+
+      // Original fn error propagates, NOT the release error
+      expect(caught).toBe(originalError);
+      // Release failure was logged
+      expect(logger.error).toHaveBeenCalledWith('mutex:release_failed', {
+        address: PLAYER_A,
+        error: 'Redis down',
+      });
+    });
+  });
+
 });

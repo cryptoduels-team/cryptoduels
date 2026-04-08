@@ -17,11 +17,11 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import type { Config } from '../config.js';
-import type { IMatchmakingQueue, PlayerEntry } from '../infra/interfaces.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { DuelCreator } from '../duels/creator.js';
-import type { SessionManager } from '../ws/sessions.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import crypto from 'node:crypto';
+import { createDuelSaga } from '../ws/saga/create-duel-saga.js';
+import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
@@ -31,15 +31,50 @@ import {
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
 const RECOVERY_RETRY_DELAY_MS = 1_500;
 
+/** Delay before retrying bot matchmaking when in-memory inDuel is stale (ms) */
+const BOT_RETRY_DELAY_MS = 3_000;
+
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Retry counters per queue key — prevents infinite retry/reschedule loops */
+const retryCounters = new Map<string, number>();
+export const MAX_BOT_RETRIES = 5;
+
+/** Build queue key from tier and game type */
+function queueKey(tierId: number, gameType: GameType): string {
+  return `${tierId}:${gameType}`;
+}
+
+/** Check if retry counter is exhausted, emitting event if so. Returns true if exhausted. */
+function isRetryExhausted(
+  key: string,
+  tierId: number,
+  gameType: GameType,
+  logTag: string,
+  bus?: { emit(event: string, payload: Record<string, unknown>): void },
+): boolean {
+  const currentRetries = retryCounters.get(key) ?? 0;
+  if (currentRetries >= MAX_BOT_RETRIES) {
+    logger.error(logTag, {
+      tierId,
+      gameType,
+      retries: currentRetries,
+      maxRetries: MAX_BOT_RETRIES,
+    });
+    bus?.emit('BotMatchExhausted', { tierId, gameType });
+    return true;
+  }
+  return false;
+}
 
 export interface BotDeps {
   readonly matchmaking: IMatchmakingQueue;
   readonly duelCreator: DuelCreator;
-  readonly sessions: SessionManager;
+  readonly sessions: ISessionManager;
   readonly publicClient: PublicClient;
   readonly config: Config;
+  readonly bus?: { emit(event: string, payload: Record<string, unknown>): void };
 }
 
 /**
@@ -54,7 +89,10 @@ export function scheduleBotMatch(
   if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
   if (isBotDisabledByRecovery()) return;
 
-  const key = `${tierId}:${gameType}`;
+  const key = queueKey(tierId, gameType);
+
+  // Check retry counter — prevents infinite compensation reschedule loops
+  if (isRetryExhausted(key, tierId, gameType, 'bot:compensation_retries_exhausted', deps.bus)) return;
 
   // Already scheduled for this queue — skip
   if (pendingTimers.has(key)) return;
@@ -77,7 +115,7 @@ export function scheduleBotMatch(
 
 /** Cancel a pending bot join for a queue (real match found or player left). */
 export function cancelBotMatch(tierId: number, gameType: GameType): void {
-  const key = `${tierId}:${gameType}`;
+  const key = queueKey(tierId, gameType);
   const timer = pendingTimers.get(key);
   if (timer) {
     clearTimeout(timer);
@@ -88,10 +126,16 @@ export function cancelBotMatch(tierId: number, gameType: GameType): void {
 
 /** Cancel all pending bot timers (graceful shutdown). */
 export function cancelAllBotTimers(): void {
-  for (const [key, timer] of pendingTimers) {
+  for (const timer of pendingTimers.values()) {
     clearTimeout(timer);
   }
   pendingTimers.clear();
+  retryCounters.clear();
+}
+
+/** Reset retry counters — exposed for testing. */
+export function resetBotRetryCounters(): void {
+  retryCounters.clear();
 }
 
 /** Reset recovery state — exposed for testing (delegates to bot-recovery) */
@@ -125,10 +169,11 @@ async function botJoinQueue(
   // Check: bot is not in a duel (in-memory state may lag behind on-chain)
   if (await deps.matchmaking.isInDuel(botAddress)) {
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
-    // Re-schedule a single retry after event processing lag.
-    const retryKey = `${tierId}:${gameType}`;
+    // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
+    const retryKey = queueKey(tierId, gameType);
+    if (isRetryExhausted(retryKey, tierId, gameType, 'bot:stale_induel_retries_exhausted', deps.bus)) return;
+    retryCounters.set(retryKey, (retryCounters.get(retryKey) ?? 0) + 1);
     if (!pendingTimers.has(retryKey)) {
-      const BOT_RETRY_DELAY_MS = 3_000;
       logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
       const retryTimer = setTimeout(() => {
         pendingTimers.delete(retryKey);
@@ -184,6 +229,10 @@ async function botJoinQueue(
       // Attempt self-healing via bot-recovery module
       const recovered = await attemptBotRecovery(botAddress, deps);
       if (recovered) {
+        // Reset retry counter after successful recovery so the bot doesn't
+        // permanently stop after 5 recovery cycles across process lifetime.
+        retryCounters.delete(queueKey(tierId, gameType));
+
         // Re-trigger bot matchmaking after a short delay to let on-chain state settle
         logger.info('bot:recovery:scheduling_retry', {
           tierId,
@@ -228,6 +277,9 @@ async function botJoinQueue(
     return;
   }
 
+  // Successful match — reset retry counter for this queue key
+  retryCounters.delete(queueKey(tierId, gameType));
+
   logger.info('bot:match_found', {
     action: 'bot_match',
     player1: match.player1,
@@ -236,74 +288,19 @@ async function botJoinQueue(
     gameType,
   });
 
-  // Notify both players about pending match — bot has no WS session,
-  // so notifyPlayer for the bot address will silently return false.
-  deps.sessions.notifyPlayers([match.player1, match.player2], {
-    type: 'match:pending',
-    payload: {
-      gameType,
-      tier: tierId,
+  // Build SagaDeps from BotDeps and delegate to createDuelSaga
+  const sagaDeps: SagaDeps = {
+    duelCreator: deps.duelCreator,
+    matchmaking: deps.matchmaking,
+    sessions: deps.sessions,
+    bus: deps.bus,
+    config: deps.config,
+    onCompensationRequeue: (tid: number, gt: GameType) => {
+      const rk = queueKey(tid, gt);
+      retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
+      scheduleBotMatch(tid, gt, deps);
     },
-  });
+  };
 
-  // Create duel on-chain
-  try {
-    await deps.duelCreator.createDuel(match.player1, match.player2, gameType, tierId);
-  } catch (err) {
-    logger.error('bot:create_duel_failed', {
-      player1: match.player1,
-      player2: match.player2,
-      error: err instanceof Error ? err.message : String(err),
-    });
-
-    // Compensate: clear inDuel status so both players can re-queue
-    await compensateFailedDuel(match, botAddress, tierId, gameType, deps);
-  }
-}
-
-/**
- * Compensate a failed duel creation: clear both players' inDuel status,
- * re-queue the human player, and notify them.
- */
-async function compensateFailedDuel(
-  match: { player1: `0x${string}`; player2: `0x${string}` },
-  botAddress: `0x${string}`,
-  tierId: number,
-  gameType: GameType,
-  deps: BotDeps,
-): Promise<void> {
-  for (const player of [match.player1, match.player2]) {
-    try {
-      await deps.matchmaking.clearDuel(player);
-    } catch (clearErr) {
-      logger.error('bot:compensate:clear_failed', {
-        player,
-        error: clearErr instanceof Error ? clearErr.message : String(clearErr),
-      });
-    }
-  }
-
-  // Re-queue the human player (bot doesn't need re-queuing)
-  const humanPlayer = match.player1 === botAddress ? match.player2 : match.player1;
-  try {
-    await deps.matchmaking.addPlayer(humanPlayer, tierId, gameType);
-  } catch (requeueErr) {
-    logger.error('bot:compensate:requeue_failed', {
-      player: humanPlayer,
-      error: requeueErr instanceof Error ? requeueErr.message : String(requeueErr),
-    });
-  }
-
-  // Notify the human player
-  deps.sessions.notifyPlayers([humanPlayer], {
-    type: 'duel:cancelled',
-    correlationId: crypto.randomUUID(),
-    payload: {
-      duelId: '0',
-      reason: 'Duel creation failed — you have been re-queued',
-    },
-  });
-
-  // Reschedule bot match so the human doesn't wait forever
-  scheduleBotMatch(tierId, gameType, deps);
+  await createDuelSaga(match, gameType, tierId, sagaDeps);
 }

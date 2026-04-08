@@ -19,6 +19,8 @@ groups:
       - vercel-react-best-practices
       - vercel-composition-patterns
       - react-component-testing
+      - next-upgrade
+      - sileo-toast-notifications
 
   web3:
     description: "Wallet, on-chain frontend, USDC flows"
@@ -44,6 +46,7 @@ groups:
       - contract-invariant-testing
       - foundry-fuzz-testing
       - gnosis-safe-multisig
+      - subgraph-indexing
 
   backend:
     description: "Worker Node.js, WebSocket, matchmaking, Redis"
@@ -73,6 +76,9 @@ groups:
       - foundry-fuzz-testing
       - contract-invariant-testing
       - qa-visual
+      - expect-cli
+      - test-driven-development
+      - testing-patterns
 
   security:
     description: "Seguridad full-stack: contratos, app, audit"
@@ -99,6 +105,8 @@ groups:
       - observability-sli-slo
       - performance-load-testing
       - secrets-management
+      - github-pr
+      - ship
 
   design:
     description: "UI/UX, accesibilidad, SEO, landing"
@@ -111,6 +119,7 @@ groups:
       - accessibility
       - seo
       - redesign-skill
+      - brutalist-skill
 
   games:
     description: "Juegos CryptoDuels, animaciones, anti-cheat"
@@ -133,3 +142,7 @@ groups:
       - data-validation-patterns
       - api-patterns
       - caching-strategies
+      - systematic-debugging
+      - typescript-expert
+      - zod-4
+      - verification-before-completion

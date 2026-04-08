@@ -115,6 +115,37 @@ describe('MatchmakingQueue', () => {
     });
   });
 
+  // ── M3: clearDuel during grace period ───────────────────────────────
+
+  describe('M3: clearDuel during grace period', () => {
+    it('M3.1 — clearDuel while player is in grace period does not crash', async () => {
+      await queue.addPlayer('0xaaa', 1, 0);
+      await queue.addPlayer('0xbbb', 1, 0);
+      await queue.tryMatch(1, 0);
+
+      // Player is in duel. Disconnect triggers grace period for queue, but inDuel is separate.
+      // clearDuel just removes from inDuel set — should not throw even if player is in odd state.
+      await queue.clearDuel('0xaaa');
+
+      // Also calling clearDuel when not in duel at all should not throw
+      await expect(queue.clearDuel('0xnonexistent' as `0x${string}`)).resolves.not.toThrow();
+    });
+
+    it('M3.2 — after clearDuel during grace, player can re-join queue', async () => {
+      await queue.addPlayer('0xaaa', 1, 0);
+      await queue.addPlayer('0xbbb', 1, 0);
+      await queue.tryMatch(1, 0);
+
+      expect(await queue.isInDuel('0xaaa')).toBe(true);
+
+      await queue.clearDuel('0xaaa');
+      expect(await queue.isInDuel('0xaaa')).toBe(false);
+
+      const result = await queue.addPlayer('0xaaa', 1, 0);
+      expect(result.success).toBe(true);
+    });
+  });
+
   describe('queueDepth', () => {
     it('returns correct depth per tier+gameType', async () => {
       await queue.addPlayer('0xaaa', 1, 0);

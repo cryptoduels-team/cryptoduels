@@ -160,7 +160,11 @@ export class WsServer {
                 void this.deps.matchmaking.removePlayer(ws.address!, true)
                   .then((removed) => {
                     if (removed && queueInfo) {
-                      cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+                      try {
+                        cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+                      } catch (err) {
+                        logger.error('ws:close_cancel_bot_error', { address: ws.address, error: String(err) });
+                      }
                     }
                   })
                   .catch((err) => {

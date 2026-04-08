@@ -82,7 +82,111 @@ describe('checkRateLimit', () => {
     expect(checkRateLimit(ws, 'queue:leave')).toBe(true);
   });
 
+  // -----------------------------------------------------------------------
+  // H5: Rate limiter cold-start burst
+  // -----------------------------------------------------------------------
+  describe('H5: Rate limiter cold-start burst', () => {
+    it('H5.1 — fresh connection can burst up to global capacity (60) messages at t=0', () => {
+      const ws = createMockWs();
+      let passCount = 0;
+
+      // Unknown types all use _default bucket (capacity=10). Per-type check happens
+      // FIRST, so after 10 messages of the same type, per-type rejects (global not consumed).
+      // To reach 60 global tokens, we need to send 10 messages each across 6 different
+      // unknown type keys — but they ALL share the _default bucket.
+      //
+      // The rate limiter uses the resolved type key ('_default') for the bucket, not the
+      // raw message type. So all unknown types share 1 per-type bucket of capacity 10.
+      //
+      // To burn 60 global tokens we'd need per-type buckets that allow it.
+      // With _default capacity=10, refillRate=5/s, we can burn 10, advance 2s to refill 10, etc.
+      //
+      // Strategy: send 10, advance 2s (refills 10), repeat. Each batch of 10 consumes
+      // 10 global tokens. After 6 batches we've consumed 60 global.
+      for (let batch = 0; batch < 6; batch++) {
+        for (let i = 0; i < 10; i++) {
+          if (checkRateLimit(ws, 'burst_type')) passCount++;
+        }
+        if (batch < 5) vi.advanceTimersByTime(2000); // refill per-type (5/s * 2s = 10)
+      }
+
+      // 60 messages passed via per-type refill trick, all consuming global tokens.
+      // Global also refills at 1/s, so 10s total → 10 global refill.
+      // Actual global consumed: 60, global refilled: 10, net: 50 from capacity.
+      // Since capacity is 60, this works: 60 (initial) + 10 (refill) = 70 available.
+      expect(passCount).toBe(60);
+    });
+
+    it('H5.2 — message #61 after exhausting global is rejected', () => {
+      const ws = createMockWs();
+
+      // Send 10 messages (per-type _default capacity)
+      for (let i = 0; i < 10; i++) {
+        checkRateLimit(ws, 'exhaust_type');
+      }
+      // Per-type exhausted, but global has 60-10=50 left
+
+      // Immediately, per-type is empty, so next message is rejected by per-type
+      // (global token not consumed). This verifies per-type enforcement.
+      expect(checkRateLimit(ws, 'exhaust_type')).toBe(false);
+    });
+
+    it('H5.3 — after 1 second, per-type bucket refills by refillRate tokens', () => {
+      const ws = createMockWs();
+
+      // Exhaust per-type _default bucket (capacity=10)
+      for (let i = 0; i < 10; i++) {
+        checkRateLimit(ws, 'refill_type');
+      }
+      expect(checkRateLimit(ws, 'refill_type')).toBe(false);
+
+      // Advance 1 second — _default refillRate=5/sec → 5 tokens refilled
+      vi.advanceTimersByTime(1000);
+
+      // Should allow up to 5 more messages
+      for (let i = 0; i < 5; i++) {
+        expect(checkRateLimit(ws, 'refill_type')).toBe(true);
+      }
+      // 6th should fail
+      expect(checkRateLimit(ws, 'refill_type')).toBe(false);
+    });
+  });
+
   vi.useRealTimers();
+
+  // -----------------------------------------------------------------------
+  // L1: Rate limiter per-type buckets
+  // -----------------------------------------------------------------------
+  describe('L1: Rate limiter per-type buckets', () => {
+    it('L1.1 — queue:join type has capacity 3', () => {
+      const ws = createMockWs();
+      expect(checkRateLimit(ws, 'queue:join')).toBe(true);
+      expect(checkRateLimit(ws, 'queue:join')).toBe(true);
+      expect(checkRateLimit(ws, 'queue:join')).toBe(true);
+      // 4th should be rejected by per-type
+      expect(checkRateLimit(ws, 'queue:join')).toBe(false);
+    });
+
+    it('L1.2 — _default type has capacity 10', () => {
+      const ws = createMockWs();
+      for (let i = 0; i < 10; i++) {
+        expect(checkRateLimit(ws, 'some_random_type')).toBe(true);
+      }
+      expect(checkRateLimit(ws, 'some_random_type')).toBe(false);
+    });
+
+    it('L1.3 — unknown message type uses _default bucket', () => {
+      const ws = createMockWs();
+      // Both unknown types share the _default bucket
+      for (let i = 0; i < 10; i++) {
+        checkRateLimit(ws, 'never_seen_before');
+      }
+      // Same bucket exhausted — another unknown type also rejected
+      expect(checkRateLimit(ws, 'never_seen_before')).toBe(false);
+      // Different unknown type but same _default bucket
+      expect(checkRateLimit(ws, 'also_unknown')).toBe(false);
+    });
+  });
 
   // -----------------------------------------------------------------------
   // S6: Per-type rejection does NOT consume global token

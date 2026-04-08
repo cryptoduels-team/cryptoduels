@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createDuelSaga } from './create-duel-saga.js';
+import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { HandlerDeps } from '../handlers.js';
@@ -55,6 +55,11 @@ function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
 // ── Tests ─────────────────────────────────────────────────────────────
 
 describe('createDuelSaga', () => {
+  // Reset circuit breaker before each test so accumulated failures don't leak
+  beforeEach(() => {
+    resetDuelCircuitBreaker();
+  });
+
   describe('Happy path', () => {
     it('S.1 — sends match:pending to both players, then calls duelCreator.createDuel', async () => {
       const deps = makeDeps();
@@ -485,7 +490,10 @@ describe('createDuelSaga', () => {
       } as any;
 
       // Call with bus = undefined — should not throw
-      const result = await clearDuelWithRetry(PLAYER1, alwaysFailQueue, undefined);
+      // clearDuelWithRetry now has backoff delays, so advance fake timers
+      const resultPromise = clearDuelWithRetry(PLAYER1, alwaysFailQueue, undefined);
+      await vi.advanceTimersByTimeAsync(500); // enough for all backoff delays
+      const result = await resultPromise;
 
       // Returns false (retries exhausted) but does NOT crash
       expect(result).toBe(false);

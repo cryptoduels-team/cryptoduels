@@ -263,6 +263,11 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     return this.playerQueues.has(address) || this.gracePeriod.has(address);
   }
 
+  /** Check if a player is in a grace period after disconnect */
+  async isInGracePeriod(address: `0x${string}`): Promise<boolean> {
+    return this.gracePeriod.has(address);
+  }
+
   /** Check if a player is in a duel */
   async isInDuel(address: `0x${string}`): Promise<boolean> {
     return this.inDuel.has(address);

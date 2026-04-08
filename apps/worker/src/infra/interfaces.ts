@@ -42,6 +42,7 @@ export interface IMatchmakingQueue {
   tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null>;
   clearDuel(address: `0x${string}`): Promise<void>;
   isInQueue(address: `0x${string}`): Promise<boolean>;
+  isInGracePeriod(address: `0x${string}`): Promise<boolean>;
   isInDuel(address: `0x${string}`): Promise<boolean>;
   queueDepth(tierId: number, gameType: GameType): Promise<number>;
   getTotalWaiting(): Promise<number>;

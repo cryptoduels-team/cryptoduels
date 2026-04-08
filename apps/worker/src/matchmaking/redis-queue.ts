@@ -5,6 +5,7 @@
  *   mm:queue:{tierId}:{gameType}  → Sorted Set (score = joinedAt timestamp, member = address)
  *   mm:player:{address}           → Hash { tierId, gameType, joinedAt }
  *   mm:induel                     → Set of addresses currently in a duel
+ *   mm:grace:{address}            → String (JSON) with TTL — grace period after disconnect
  *
  * Matching uses a Lua script (atomic-pair.lua) that atomically:
  *   1. ZPOPMIN x2 from the queue
@@ -74,14 +75,61 @@ return {1, position}
 const PREFIX = 'mm';
 const QUEUE_KEY = (tierId: number, gameType: number) => `${PREFIX}:queue:${tierId}:${gameType}`;
 const PLAYER_KEY = (address: string) => `${PREFIX}:player:${address}`;
+const GRACE_KEY = (address: string) => `${PREFIX}:grace:${address}`;
 const INDUEL_KEY = `${PREFIX}:induel`;
+
+/** How long a disconnected player holds their queue position (seconds) */
+const GRACE_PERIOD_SECONDS = 15;
+
+/** Grace period data stored as JSON string with TTL */
+interface GraceData {
+  readonly tierId: number;
+  readonly gameType: number;
+  readonly joinedAt: number;
+}
+
+/** Parse grace period JSON safely. Returns null on invalid data. */
+function parseGraceData(raw: string, address: string): GraceData | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed !== null && typeof parsed === 'object' &&
+      typeof (parsed as Record<string, unknown>).tierId === 'number' &&
+      typeof (parsed as Record<string, unknown>).gameType === 'number' &&
+      typeof (parsed as Record<string, unknown>).joinedAt === 'number'
+    ) {
+      return parsed as GraceData;
+    }
+    logger.error('mm:grace_invalid_shape', { address, raw: raw.slice(0, 200) });
+  } catch {
+    logger.error('mm:grace_parse_error', { address, raw: raw.slice(0, 200) });
+  }
+  return null;
+}
 
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   constructor(private readonly redis: Redis) {}
 
   async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
     const queueKey = QUEUE_KEY(tierId, gameType);
-    const joinedAt = Date.now();
+    let joinedAt = Date.now();
+
+    // Check for grace period — restore original FIFO position if tier+gameType match
+    const graceRaw = await this.redis.get(GRACE_KEY(address));
+    if (graceRaw) {
+      await this.redis.del(GRACE_KEY(address));
+      const grace = parseGraceData(graceRaw, address);
+
+      if (grace && grace.tierId === tierId && grace.gameType === gameType) {
+        joinedAt = grace.joinedAt;
+        logger.info('mm:grace_restored', { address, tierId, gameType, joinedAt });
+      } else if (grace) {
+        logger.info('mm:grace_ignored_different_queue', {
+          address, graceTier: grace.tierId, graceGame: grace.gameType,
+          newTier: tierId, newGame: gameType,
+        });
+      }
+    }
 
     // Atomic check-and-write via Lua — prevents TOCTOU race condition
     const result = await this.redis.eval(
@@ -119,19 +167,24 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   }
 
   async removePlayer(address: `0x${string}`, disconnect?: boolean): Promise<boolean> {
-    if (disconnect) {
-      logger.warn('mm:redis_grace_period_not_implemented', { address });
-      // Grace period requires TTL-based key expiry — tracked as a separate feature
-    }
-
     const info = await this.redis.hgetall(PLAYER_KEY(address));
     if (!info.tierId) return false;
 
-    const queueKey = QUEUE_KEY(Number(info.tierId), Number(info.gameType));
+    const tierId = Number(info.tierId);
+    const gameType = Number(info.gameType);
+    const joinedAt = Number(info.joinedAt);
+    const queueKey = QUEUE_KEY(tierId, gameType);
 
     const pipeline = this.redis.pipeline();
     pipeline.zrem(queueKey, address);
     pipeline.del(PLAYER_KEY(address));
+    // Atomic: grace key SET inside the same pipeline as ZREM+DEL to avoid
+    // crash-window where player stays in queue AND has a grace key.
+    if (disconnect) {
+      const graceData: GraceData = { tierId, gameType, joinedAt };
+      pipeline.set(GRACE_KEY(address), JSON.stringify(graceData), 'EX', GRACE_PERIOD_SECONDS);
+      logger.info('mm:grace_saved', { address, tierId, gameType, ttl: GRACE_PERIOD_SECONDS });
+    }
     const results = await pipeline.exec();
     if (results?.some(([err]) => err !== null)) {
       logger.error('mm:remove_player_pipeline_error', { address, errors: results?.filter(([err]) => err).map(([err]) => String(err)) });
@@ -184,6 +237,10 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return (await this.redis.exists(PLAYER_KEY(address))) === 1;
   }
 
+  async isInGracePeriod(address: `0x${string}`): Promise<boolean> {
+    return (await this.redis.exists(GRACE_KEY(address))) === 1;
+  }
+
   async isInDuel(address: `0x${string}`): Promise<boolean> {
     return (await this.redis.sismember(INDUEL_KEY, address)) === 1;
   }
@@ -220,7 +277,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   }
 
   async clear(): Promise<void> {
-    // Delete all matchmaking keys
+    // Delete all matchmaking keys (including grace keys)
     let cursor = '0';
     do {
       const [nextCursor, keys] = await this.redis.scan(

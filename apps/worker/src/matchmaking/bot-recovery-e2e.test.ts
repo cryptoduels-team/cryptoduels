@@ -9,6 +9,11 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+vi.mock('../logger.js', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
+}));
+
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
@@ -323,6 +328,97 @@ describe('Gap 3: Bot-recovery guards', () => {
 
     // NotDuelParticipant increments failure → after 3, bot disabled
     expect(isBotDisabledByRecovery()).toBe(true);
+  });
+
+  // ── M1: Bot scan limit 20 ──────────────────────────────────────────
+
+  it('M1.1 — scanForStuckDuel with duel at position 1 (duelCounter=1) finds it', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    const deps = createRecoveryDeps({
+      duelCounter: 1n,
+      createdBlock: 900n,
+      currentBlock: 1100n,
+    });
+
+    await attemptBotRecovery(BOT_ADDRESS, deps);
+
+    // Scan should have read duelCounter and then duels(1n)
+    expect(deps.publicClient.readContract).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: 'duelCounter' }),
+    );
+    expect(deps.publicClient.readContract).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: 'duels', args: [1n] }),
+    );
+  });
+
+  it('M1.2 — scanForStuckDuel with duel at position 21+ (beyond scan range) returns null', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    // duelCounter=25, scan range is last 20 (duels 25..6). Duel at position 5 is not scanned.
+    // Mock: all duels in scan range (25..6) have a different player, so no stuck duel found.
+    const deps = createRecoveryDeps({ duelCounter: 25n });
+    // Override readContract to return non-bot player for all duels in scan range
+    const originalReadContract = deps.publicClient.readContract;
+    deps.publicClient.readContract = vi.fn().mockImplementation((args: any) => {
+      if (args.functionName === 'duelCounter') return Promise.resolve(25n);
+      if (args.functionName === 'duels') {
+        // Return a duel where neither player is the bot
+        return Promise.resolve([
+          '0x' + 'ff'.repeat(20), // player1 = not bot
+          '0x' + 'ee'.repeat(20), // player2 = not bot
+          1_000000n, 0, 1, 1, 900n, '0x' + '00'.repeat(32),
+        ]);
+      }
+      return originalReadContract(args);
+    });
+
+    const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+    expect(result).toBe(false);
+
+    // Verify exactly 20 duels were scanned (duelCounter=25, scanCount=20)
+    const duelCalls = deps.publicClient.readContract.mock.calls.filter(
+      (call: any) => call[0].functionName === 'duels',
+    );
+    expect(duelCalls.length).toBe(20);
+  });
+
+  // ── M2: waitForReceipt timeout ────────────────────────────────────────
+  // Note: The executeCancelDuel path requires a WalletClient.writeContract mock.
+  // Since bot-recovery.ts creates the WalletClient internally from BOT_PRIVATE_KEY
+  // using viem (not injectable), the writeContract call may fail before reaching
+  // waitForTransactionReceipt. These tests verify that any error in the cancel
+  // execution path (which includes receipt timeout) is caught and returns false.
+
+  it('M2.1 — cancel execution error (simulate rejects with timeout) causes return false', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    // Simulate a timeout-like error at the simulateContract level
+    const deps = createRecoveryDeps({
+      cancelSimulateError: new Error('Timed out while waiting for transaction'),
+    });
+
+    const result = await attemptBotRecovery(BOT_ADDRESS, deps);
+    expect(result).toBe(false);
+  });
+
+  it('M2.2 — timeout failure is logged with error details', async () => {
+    await vi.advanceTimersByTimeAsync(61_000);
+
+    const deps = createRecoveryDeps({
+      cancelSimulateError: new Error('Timed out while waiting for transaction'),
+    });
+
+    await attemptBotRecovery(BOT_ADDRESS, deps);
+
+    const { logger: mockLogger } = await import('../logger.js');
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      'bot:recovery:tx_failed',
+      expect.objectContaining({
+        botAddress: BOT_ADDRESS,
+        error: expect.stringContaining('Timed out'),
+      }),
+    );
   });
 
   it('BR.8 — clearBotLocalState — clearDuel throws — error caught, does not propagate', async () => {

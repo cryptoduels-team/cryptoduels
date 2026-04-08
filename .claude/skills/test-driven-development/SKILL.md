@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, advanced patterns, property-based testing, mutation testing.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18
+> Verificado: 2026-04-06
 
 # Test-Driven Development (TDD)
 
@@ -213,56 +213,6 @@ Next failing test for next feature.
 | **Clear** | Name describes behavior | `test('test1')` |
 | **Shows intent** | Demonstrates desired API | Obscures what code should do |
 
-## Why Order Matters
-
-**"I'll write tests after to verify it works"**
-
-Tests written after code pass immediately. Passing immediately proves nothing:
-- Might test wrong thing
-- Might test implementation, not behavior
-- Might miss edge cases you forgot
-- You never saw it catch the bug
-
-Test-first forces you to see the test fail, proving it actually tests something.
-
-**"I already manually tested all the edge cases"**
-
-Manual testing is ad-hoc. You think you tested everything but:
-- No record of what you tested
-- Can't re-run when code changes
-- Easy to forget cases under pressure
-- "It worked when I tried it" ≠ comprehensive
-
-Automated tests are systematic. They run the same way every time.
-
-**"Deleting X hours of work is wasteful"**
-
-Sunk cost fallacy. The time is already gone. Your choice now:
-- Delete and rewrite with TDD (X more hours, high confidence)
-- Keep it and add tests after (30 min, low confidence, likely bugs)
-
-The "waste" is keeping code you can't trust. Working code without real tests is technical debt.
-
-**"TDD is dogmatic, being pragmatic means adapting"**
-
-TDD IS pragmatic:
-- Finds bugs before commit (faster than debugging after)
-- Prevents regressions (tests catch breaks immediately)
-- Documents behavior (tests show how to use code)
-- Enables refactoring (change freely, tests catch breaks)
-
-"Pragmatic" shortcuts = debugging in production = slower.
-
-**"Tests after achieve the same goals - it's spirit not ritual"**
-
-No. Tests-after answer "What does this do?" Tests-first answer "What should this do?"
-
-Tests-after are biased by your implementation. You test what you built, not what's required. You verify remembered edge cases, not discovered ones.
-
-Tests-first force edge case discovery before implementing. Tests-after verify you remembered everything (you didn't).
-
-30 minutes of tests after ≠ TDD. You get coverage, lose proof tests work.
-
 ## Common Rationalizations
 
 | Excuse | Reality |
@@ -334,6 +284,141 @@ PASS
 **REFACTOR**
 Extract validation for multiple fields if needed.
 
+## TDD Schools: Chicago vs London
+
+| | Chicago (Inside-Out) | London (Outside-In) |
+|---|---|---|
+| Start from | Smallest unit, no mocks | User-facing boundary |
+| Design | Emerges bottom-up | Driven top-down |
+| Collaborators | Real objects | Mocked interfaces |
+| Tests survive | Refactoring | Protocol changes |
+| Best for | Pure domain logic | I/O-heavy integration |
+
+### When to Use Each in CryptoDuels
+
+| Layer | School | Why |
+|---|---|---|
+| `MatchmakingQueue`, `NonceQueue`, resolvers | Chicago | In-memory, deterministic, design emerges from tests |
+| WS handlers, saga, event processor | London | Mock I/O (duelCreator, sessions, publicClient), test wiring |
+| Smart contracts | Chicago | Real EVM via Hardhat EDR, no JS mocks |
+| React reducer | Chicago | Pure function, no mocks needed |
+
+### Double-Loop TDD
+
+```
+OUTER LOOP (acceptance/integration)
+  RED  -- failing acceptance test (user-observable behavior)
+  ...inner loops run for each unit...
+  GREEN -- acceptance test passes
+  REFACTOR
+
+INNER LOOP (unit)
+  RED -> GREEN -> REFACTOR (per collaborator)
+```
+
+Example outer test: "Player joins queue, matches bot, receives duel:created"
+Inner units driven by outer: queue.tryMatch, createDuelSaga, nonceQueue.enqueue
+
+## Advanced Patterns
+
+### Transformation Priority Premise
+
+When making a failing test pass, prefer simpler transformations:
+
+1. `{} -> nil` -- return nothing
+2. `nil -> constant` -- return a literal
+3. `constant -> scalar` -- return a variable
+4. `unconditional -> if` -- split execution
+5. `scalar -> collection` -- return array/map
+6. `statement -> recursion/loop` -- iterate
+
+If your GREEN jumps to step 5 when step 2 would pass, you have **under-tested**.
+
+### Three GREEN Strategies
+
+| Strategy | When | Risk |
+|---|---|---|
+| **Obvious Implementation** | Algorithm is trivially correct | Over-implements beyond tests |
+| **Fake It** | Return hardcoded value, generalize via more tests | Slow if abused |
+| **Triangulate** | Add 3+ examples to force the correct generalization | Verbose but safe |
+
+Use Triangulate for boundary conditions. Use Obvious for well-understood algorithms. Use Fake It when unsure.
+
+### Walking Skeleton
+
+Thinnest E2E implementation exercising every layer. Build this first to validate wiring:
+
+1. Contract: deploy + single createDuel + fulfillVRF
+2. Worker: process one DuelResolved event
+3. Frontend: receive WS message, render state change
+
+Not feature-complete -- just proves the architecture works end-to-end.
+
+## TDD by Stack Layer
+
+Each layer has different test runners, mock patterns, and fixture conventions.
+
+| Layer | Runner | Mocks | Key Pattern |
+|---|---|---|---|
+| Worker (`apps/worker/`) | Vitest `pool:forks` | `vi.fn()` on I/O, real queues | `createMockDeps()` factory |
+| Contracts (`contracts/`) | `node:test` + Hardhat EDR | Solidity mock contracts | `loadFixture()` 3-tier chain |
+| Frontend (`apps/web/`) | Vitest + jsdom | Almost none (pure functions) | Message builder helpers |
+
+**Worker rule**: Real `MatchmakingQueue`/`DuelStateManager`, mock `duelCreator`/`sessions`/`publicClient`.
+**Contract rule**: Real EVM always. Mock contracts in Solidity, never in JS.
+**Frontend rule**: Test reducers and resolvers as pure functions. No component render tests yet.
+
+For detailed config, fixtures, and gap analysis per layer, see `references/tdd-per-layer.md`.
+
+## Property-Based Testing
+
+Property tests generate hundreds of random inputs and verify invariants hold for ALL of them. Complements example-based TDD -- does NOT replace it.
+
+### Where It Fits in the Cycle
+
+```
+RED:    Write failing example test (specific input -> specific output)
+GREEN:  Minimal implementation passes
+GREEN+: Add property test -- confirm the general rule holds
+        If property fails -> you found a bug examples missed
+REFACTOR: Property tests survive refactoring if invariants hold
+```
+
+### When Property > Example
+
+| Property tests | Example tests |
+|---|---|
+| Pure functions with large input space (BigInt seeds) | Named business scenarios |
+| Structural guarantees (winner is always a player) | Happy path / error path docs |
+| Encoding/decoding roundtrips | Integration sequencing |
+| Edge case discovery | Stakeholder sign-off |
+
+### High-Value Targets in CryptoDuels
+
+- Game resolvers: `interpretResult(seed, players)` -- winner always one of the two players
+- Fee math: `fee = (2 * entry * bps) / 10000` -- fee never exceeds pot
+- MatchmakingQueue: `tryMatch` never produces (A, A) self-match
+- VRF seed determinism: same seed always produces same result
+
+Setup and examples: see `references/property-based-testing.md`.
+
+## Mutation Testing
+
+Measures **test quality**, not code quality. Creates mutants (small source changes like `>` to `>=`) and checks if tests catch them. If a mutant survives, your tests have a coverage hole -- even at 100% line coverage.
+
+**Mutation score** = killed mutants / total mutants. Target: 80%+ critical paths, 70%+ overall.
+
+### Critical Mutation Targets
+
+| File | Why |
+|---|---|
+| `origin-validator.ts` | Security: surviving `.endsWith()` mutant = auth bypass |
+| `nonce-queue.ts` | Off-by-one on nonce increment = stuck transactions |
+| Game resolvers | Flip winner/loser = fund-critical |
+| `CryptoDuelsVault.sol` | Fee arithmetic, inDuel guards |
+
+Setup (Stryker for TS, Gambit for Solidity): see `references/mutation-testing.md`.
+
 ## Verification Checklist
 
 Before marking work complete:
@@ -374,8 +459,8 @@ When adding mocks or test utilities, read @testing-anti-patterns.md to avoid com
 ## Final Rule
 
 ```
-Production code → test exists and failed first
-Otherwise → not TDD
+Production code -> test exists and failed first
+Otherwise -> not TDD
 ```
 
 No exceptions without your human partner's permission.
@@ -387,6 +472,18 @@ No exceptions without your human partner's permission.
 | `testing-patterns` | AAA pattern, mocking strategies, test pyramid | Estructurar tests TDD |
 | `solidity-testing` | TDD con Hardhat+Chai para contratos Solidity | Bugs en contratos |
 | `contract-invariant-testing` | Property-based TDD para invariantes del vault | Tests de contratos criticos |
-| `e2e-testing-patterns` | TDD de flujos completos connect→deposit→duel | Features de plataforma completa |
+| `e2e-testing-patterns` | TDD de flujos completos connect->deposit->duel | Features de plataforma completa |
 | `systematic-debugging` | Root cause antes de escribir el test de regresion | Al corregir un bug |
 | `verification-before-completion` | Verificar que todos los tests pasan antes de cerrar | Pre-commit/PR |
+| `references/tdd-per-layer.md` | Test config, mocks, fixtures per layer | Setting up tests in a new layer |
+| `references/property-based-testing.md` | fast-check setup and invariant examples | Adding property tests to pure functions |
+| `references/mutation-testing.md` | Stryker/Gambit config and CI integration | Measuring test quality |
+
+## Mapa de Contenido
+
+| Archivo | Descripcion | Cuando leer |
+|---------|-------------|-------------|
+| `testing-anti-patterns.md` | Mock pitfalls, test-only methods, incomplete mocks | Writing or reviewing mocks |
+| `references/tdd-per-layer.md` | Per-layer test config, patterns, and gaps | Setting up tests in worker/contracts/frontend |
+| `references/property-based-testing.md` | fast-check setup, CryptoDuels invariants | Adding property tests to pure functions |
+| `references/mutation-testing.md` | Stryker + Gambit config, CI, targets | Measuring and improving test quality |

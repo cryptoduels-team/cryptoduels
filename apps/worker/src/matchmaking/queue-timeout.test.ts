@@ -87,4 +87,69 @@ describe('queue-timeout', () => {
     expect(cbA).not.toHaveBeenCalled();
     expect(cbB).not.toHaveBeenCalled();
   });
+
+  // ── H3: onTimeout failure re-arm tests ────────────────────────────
+
+  it('H3.1 — onTimeout failure re-arms the timeout (player not lost)', async () => {
+    let callCount = 0;
+    const onTimeout = vi.fn().mockImplementation(() => {
+      callCount++;
+      if (callCount === 1) return Promise.reject(new Error('first fail'));
+      return Promise.resolve();
+    });
+
+    startQueueTimeout(PLAYER_A, onTimeout, 5_000);
+
+    // First fire — fails, should re-arm
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    // Second fire — succeeds
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onTimeout).toHaveBeenCalledTimes(2);
+  });
+
+  it('H3.2 — onTimeout success deletes the timeout correctly', async () => {
+    const onTimeout = vi.fn().mockResolvedValue(undefined);
+
+    startQueueTimeout(PLAYER_A, onTimeout, 5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(onTimeout).toHaveBeenCalledOnce();
+
+    // A new startQueueTimeout should work (not blocked by idempotency)
+    const onTimeout2 = vi.fn().mockResolvedValue(undefined);
+    startQueueTimeout(PLAYER_A, onTimeout2, 5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(onTimeout2).toHaveBeenCalledOnce();
+  });
+
+  it('H3.3 — after 3 re-arm retries, gives up and cleans up', async () => {
+    const onTimeout = vi.fn().mockRejectedValue(new Error('always fails'));
+
+    startQueueTimeout(PLAYER_A, onTimeout, 5_000);
+
+    // Fire 1 (initial, retry 0) -> fail -> re-arm (retry 1)
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    // Fire 2 (retry 1) -> fail -> re-arm (retry 2)
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onTimeout).toHaveBeenCalledTimes(2);
+
+    // Fire 3 (retry 2) -> fail -> re-arm exhausted (retry 3 >= MAX_REARM_RETRIES)
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onTimeout).toHaveBeenCalledTimes(3);
+
+    // No more fires — exhausted
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(onTimeout).toHaveBeenCalledTimes(3);
+
+    // Slot is free — can start a new timeout
+    const onTimeout2 = vi.fn().mockResolvedValue(undefined);
+    startQueueTimeout(PLAYER_A, onTimeout2, 5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(onTimeout2).toHaveBeenCalledOnce();
+  });
 });
