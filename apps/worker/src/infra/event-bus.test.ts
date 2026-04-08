@@ -187,6 +187,47 @@ describe('TypedEventBus', () => {
     expect(bus.listenerCount('DuelCreated')).toBe(0);
   });
 
+  // ── L2: EventBus once+throw ──────────────────────────────────────────
+
+  it('L2.1 — once handler that throws does not crash emit (error isolated)', () => {
+    const throwingHandler = vi.fn().mockImplementation(() => {
+      throw new Error('once boom');
+    });
+    const normalHandler = vi.fn();
+
+    bus.once('PlayerMatched', throwingHandler);
+    bus.on('PlayerMatched', normalHandler);
+
+    // Should not throw despite once handler throwing
+    expect(() => bus.emit('PlayerMatched', MATCH_PAYLOAD)).not.toThrow();
+
+    expect(throwingHandler).toHaveBeenCalledOnce();
+    expect(normalHandler).toHaveBeenCalledOnce();
+    expect(logger.error).toHaveBeenCalledWith('bus:subscriber_error', {
+      event: 'PlayerMatched',
+      error: 'once boom',
+    });
+  });
+
+  it('L2.2 — once handler auto-unsubscribes after first invocation even if it throws', () => {
+    const throwingHandler = vi.fn().mockImplementation(() => {
+      throw new Error('once throw');
+    });
+
+    bus.once('PlayerMatched', throwingHandler);
+
+    // First emit — handler fires and throws
+    bus.emit('PlayerMatched', MATCH_PAYLOAD);
+    expect(throwingHandler).toHaveBeenCalledOnce();
+
+    // Second emit — handler should NOT fire (auto-unsubscribed)
+    bus.emit('PlayerMatched', MATCH_PAYLOAD);
+    expect(throwingHandler).toHaveBeenCalledOnce(); // still 1
+
+    // Listener count should be 0
+    expect(bus.listenerCount('PlayerMatched')).toBe(0);
+  });
+
   // EB.8: emit with no subscribers — no error (no-op), logs debug
   it('EB.8: emit with no subscribers is a no-op that logs debug', () => {
     // Should not throw

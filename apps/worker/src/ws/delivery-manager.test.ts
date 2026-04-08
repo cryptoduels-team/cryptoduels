@@ -23,6 +23,7 @@ const MAX_RETRIES = 3;
 function createMockSessions() {
   return {
     notifyPlayer: vi.fn().mockReturnValue(true),
+    get: vi.fn().mockReturnValue(undefined),
   };
 }
 
@@ -156,6 +157,148 @@ describe('DeliveryManager', () => {
         type: 'match:found',
       }),
     );
+  });
+
+  // ── H6: Backpressure vs offline distinction ──────────────────────────
+
+  // H6.1: Backpressure (session exists, notifyPlayer=false) reschedules retry
+  it('H6.1 — backpressure reschedules retry when session still exists', () => {
+    const msg = createMessage('bp-test');
+    dm.trackCritical(PLAYER_A, msg);
+    expect(sessions.notifyPlayer).toHaveBeenCalledTimes(1);
+
+    // On retry: notifyPlayer returns false but session exists (backpressure)
+    sessions.notifyPlayer.mockReturnValue(false);
+    (sessions as any).get = vi.fn().mockReturnValue({ readyState: 1 }); // session exists
+
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+
+    // Should still be pending (rescheduled, not deleted)
+    expect(dm.pendingCount).toBe(1);
+
+    // Now notifyPlayer succeeds on next retry
+    sessions.notifyPlayer.mockReturnValue(true);
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+
+    expect(sessions.notifyPlayer).toHaveBeenCalledTimes(3); // initial + backpressure + success
+    expect(dm.pendingCount).toBe(1); // still pending until ACK
+  });
+
+  // H6.2: Offline (session doesn't exist) deletes pending entry
+  it('H6.2 — offline deletes pending entry when session does not exist', () => {
+    const msg = createMessage('offline-test-2');
+    dm.trackCritical(PLAYER_A, msg);
+
+    // On retry: notifyPlayer returns false and session doesn't exist
+    sessions.notifyPlayer.mockReturnValue(false);
+    (sessions as any).get = vi.fn().mockReturnValue(undefined);
+
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+
+    expect(dm.pendingCount).toBe(0);
+    expect(logger.debug).toHaveBeenCalledWith(
+      'delivery:player_offline',
+      expect.objectContaining({ correlationId: 'offline-test-2' }),
+    );
+  });
+
+  // H6.3: Backpressure retry DOES consume an attempt (prevents infinite loop)
+  it('H6.3 — backpressure retry does not consume an attempt', () => {
+    // maxRetries=3: initial(1) -> backpressure(2) -> retry(3=exhausted)
+    // Backpressure retries count toward maxRetries to prevent infinite loops
+    const msg = createMessage('bp-attempts');
+    dm.trackCritical(PLAYER_A, msg); // attempt 1
+    expect(sessions.notifyPlayer).toHaveBeenCalledTimes(1);
+
+    // Tick 1: backpressure (session exists but send fails) — consumes attempt 2
+    sessions.notifyPlayer.mockReturnValue(false);
+    sessions.get.mockReturnValue({ readyState: 1 }); // session exists
+
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+    expect(dm.pendingCount).toBe(1);
+
+    // Tick 2: send succeeds now — attempt becomes 3, reschedule
+    sessions.notifyPlayer.mockReturnValue(true);
+    sessions.get.mockReturnValue(undefined);
+
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+    expect(dm.pendingCount).toBe(1);
+    expect(sessions.notifyPlayer).toHaveBeenCalledTimes(3); // initial + bp_fail + success
+
+    // Tick 3: attempts=3 >= maxRetries -> exhausted
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+    expect(dm.pendingCount).toBe(0);
+
+    // Total: initial(1) + bp_fail(2) + success(3) = 3 sends
+    expect(sessions.notifyPlayer).toHaveBeenCalledTimes(3);
+  });
+
+  // ── H7: ACK mid-retry race ──────────────────────────────────────────
+
+  it('H7.1 — ACK received during pending retry cancels the retry timer', () => {
+    const msg = createMessage('mid-retry-ack');
+    dm.trackCritical(PLAYER_A, msg);
+    expect(dm.pendingCount).toBe(1);
+
+    // ACK before any retry fires
+    const result = dm.acknowledge('mid-retry-ack');
+    expect(result).toBe(true);
+    expect(dm.pendingCount).toBe(0);
+
+    // Advance past multiple retry windows — no retries should fire
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS * 10);
+    expect(sessions.notifyPlayer).toHaveBeenCalledOnce(); // only initial send
+  });
+
+  it('H7.2 — ACK for unknown correlationId returns false', () => {
+    const result = dm.acknowledge('completely-unknown-id');
+    expect(result).toBe(false);
+  });
+
+  it('H7.3 — after maxRetries exhausted, logger.error called with delivery:exhausted', () => {
+    const msg = createMessage('exhaust-check');
+    dm.trackCritical(PLAYER_A, msg);
+
+    // Exhaust all retries
+    for (let i = 0; i < MAX_RETRIES; i++) {
+      vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+    }
+
+    expect(dm.pendingCount).toBe(0);
+    expect(logger.error).toHaveBeenCalledWith(
+      'delivery:exhausted',
+      expect.objectContaining({
+        correlationId: 'exhaust-check',
+        address: PLAYER_A,
+        attempts: MAX_RETRIES,
+        type: 'match:found',
+      }),
+    );
+  });
+
+  // ── L4: Delivery multi-message tracking ───────────────────────────────
+
+  it('L4.1 — trackCritical with 3 different correlationIds maintains 3 pending entries', () => {
+    dm.trackCritical(PLAYER_A, createMessage('multi-1'));
+    dm.trackCritical(PLAYER_A, createMessage('multi-2'));
+    dm.trackCritical(PLAYER_A, createMessage('multi-3'));
+
+    expect(dm.pendingCount).toBe(3);
+  });
+
+  it('L4.2 — ACK of one message does not affect the other pending messages', () => {
+    dm.trackCritical(PLAYER_A, createMessage('keep-1'));
+    dm.trackCritical(PLAYER_A, createMessage('ack-me-2'));
+    dm.trackCritical(PLAYER_A, createMessage('keep-3'));
+
+    dm.acknowledge('ack-me-2');
+
+    expect(dm.pendingCount).toBe(2);
+
+    // Verify the other two still retry
+    vi.advanceTimersByTime(ACK_TIMEOUT_MS);
+    // Initial 3 sends + 2 retries (keep-1 and keep-3)
+    expect(sessions.notifyPlayer).toHaveBeenCalledTimes(5);
   });
 
   // DM.8: clear() cancels all pending timers

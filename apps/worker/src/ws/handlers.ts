@@ -165,16 +165,16 @@ export async function handleMessage(
 
     // --- Chess commands ---
     case 'chess:move':
-      handleChessMove(ws, msg.payload, deps);
+      await handleChessMove(ws, msg.payload, deps);
       break;
     case 'chess:resign':
-      handleChessResign(ws, msg.payload, deps);
+      await handleChessResign(ws, msg.payload, deps);
       break;
     case 'chess:draw_offer':
-      handleChessDrawOffer(ws, msg.payload, deps);
+      await handleChessDrawOffer(ws, msg.payload, deps);
       break;
     case 'chess:draw_accept':
-      handleChessDrawAccept(ws, msg.payload, deps);
+      await handleChessDrawAccept(ws, msg.payload, deps);
       break;
 
     // --- Protocol messages ---

@@ -155,4 +155,4 @@ Docs en `docs/`: SPEC.md (master), RONIN.md (chain/addresses), SECURITY.md, ECON
 
 ## Idioma
 
-Toda comunicacion en **espanol**. Codigo e identificadores en ingles.
+Toda comunicacion en **español**. Codigo e identificadores en inglés.

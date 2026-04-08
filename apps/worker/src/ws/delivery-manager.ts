@@ -117,6 +117,20 @@ export class DeliveryManager {
     const sent = this.sessions.notifyPlayer(delivery.address, delivery.message);
 
     if (!sent) {
+      // Check if session still exists (backpressure) vs truly offline
+      const session = this.sessions.get(delivery.address);
+      if (session) {
+        // Backpressure — let this attempt count toward maxRetries so we don't loop forever
+        logger.warn('delivery:backpressure_retry', {
+          correlationId,
+          address: delivery.address,
+          attempt: delivery.attempts,
+          maxRetries: this.maxRetries,
+        });
+        delivery.timer = setTimeout(() => this.retry(correlationId), this.ackTimeoutMs);
+        delivery.timer.unref();
+        return;
+      }
       // Player disconnected — remove pending
       this.pending.delete(correlationId);
       logger.debug('delivery:player_offline', {

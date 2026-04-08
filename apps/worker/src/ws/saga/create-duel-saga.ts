@@ -17,12 +17,37 @@
  * a formal saga that guarantees players are restored to their pre-match state.
  */
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { HandlerDeps } from '../handlers.js';
 import type { MatchResult, IMatchmakingQueue } from '../../infra/interfaces.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
+import { CircuitBreaker, CircuitOpenError } from '../../infra/circuit-breaker.js';
 import { logger } from '../../logger.js';
 import { wideLogger } from '../../infra/wide-logger.js';
 import crypto from 'node:crypto';
+
+// ── Circuit breaker for createDuel on-chain calls ────────────────────
+
+const duelCircuitBreaker = new CircuitBreaker({
+  name: 'createDuel',
+  failureThreshold: 3,
+  resetTimeoutMs: 30_000,
+  halfOpenMax: 1,
+});
+
+/** Reset the circuit breaker to CLOSED state. For testing/admin use. */
+export function resetDuelCircuitBreaker(): void {
+  duelCircuitBreaker.reset();
+}
+
+
+/** Minimal deps subset needed by createDuelSaga — allows bot.ts to call the saga without HandlerDeps. */
+export interface SagaDeps {
+  readonly duelCreator: { createDuel(p1: `0x${string}`, p2: `0x${string}`, gameType: GameType, tierId: number): Promise<`0x${string}`> };
+  readonly matchmaking: IMatchmakingQueue;
+  readonly sessions: { notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void };
+  readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
+  readonly config?: { sagaTimeoutMs?: number };
+  readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+}
 
 /** Extract error message from unknown catch value */
 function errorMsg(err: unknown): string {
@@ -31,14 +56,14 @@ function errorMsg(err: unknown): string {
 }
 
 /**
- * Clear a player's inDuel flag with retry.
- * Uses a simple for-loop (in-memory ops, no backoff needed).
+ * Clear a player's inDuel flag with retry and linear backoff.
+ * Delay between retries: 100ms * attempt (100ms, 200ms, ...).
  * On exhausting retries, emits CompensationEscalation for monitoring.
  */
 export async function clearDuelWithRetry(
   address: `0x${string}`,
   matchmaking: IMatchmakingQueue,
-  bus: TypedEventBus | undefined,
+  bus: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void } | undefined,
   maxRetries = 3,
 ): Promise<boolean> {
   let lastError: unknown;
@@ -54,6 +79,10 @@ export async function clearDuelWithRetry(
         maxRetries,
         error: errorMsg(err),
       });
+      // Linear backoff before next retry (100ms, 200ms, ...)
+      if (attempt < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+      }
     }
   }
 
@@ -77,7 +106,7 @@ export async function createDuelSaga(
   match: MatchResult,
   gameType: GameType,
   tierId: number,
-  deps: HandlerDeps,
+  deps: SagaDeps,
 ): Promise<void> {
   const { player1, player2 } = match;
 
@@ -94,19 +123,22 @@ export async function createDuelSaga(
   let timeoutTimer: ReturnType<typeof setTimeout> | undefined;
 
   try {
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutTimer = setTimeout(
-        () => reject(new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`)),
-        SAGA_TIMEOUT_MS,
-      );
-      // Don't block process shutdown
-      if (timeoutTimer.unref) timeoutTimer.unref();
-    });
+    // Fail-fast if circuit breaker is open (too many recent failures)
+    await duelCircuitBreaker.execute(async () => {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutTimer = setTimeout(
+          () => reject(new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`)),
+          SAGA_TIMEOUT_MS,
+        );
+        // Don't block process shutdown
+        if (timeoutTimer.unref) timeoutTimer.unref();
+      });
 
-    await Promise.race([
-      deps.duelCreator.createDuel(player1, player2, gameType, tierId),
-      timeoutPromise,
-    ]);
+      await Promise.race([
+        deps.duelCreator.createDuel(player1, player2, gameType, tierId),
+        timeoutPromise,
+      ]);
+    });
 
     // Success — clean up timer and let EventProcessor handle the DuelCreated event
     clearTimeout(timeoutTimer);
@@ -142,7 +174,7 @@ async function compensate(
   match: MatchResult,
   gameType: GameType,
   tierId: number,
-  deps: HandlerDeps,
+  deps: SagaDeps,
   error: unknown,
 ): Promise<void> {
   const { player1, player2 } = match;

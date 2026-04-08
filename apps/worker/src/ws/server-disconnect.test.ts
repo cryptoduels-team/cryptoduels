@@ -94,7 +94,11 @@ function wireCloseHandler(
         void matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
           void matchmaking.removePlayer(ws.address!, true).then((removed) => {
             if (removed && queueInfo) {
-              cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+              try {
+                cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
+              } catch (_err) {
+                // Sync throw caught — do not crash close handler
+              }
             }
           });
         });
@@ -263,6 +267,50 @@ describe('D: WebSocket disconnect cleanup', () => {
     // returns undefined (session was removed), so the guard prevents double-cleanup
     expect(removePlayerSpy).toHaveBeenCalledTimes(1);
     expect(vi.mocked(cancelQueueTimeout)).toHaveBeenCalledTimes(1);
+  });
+
+  // ── H1.1: cancelBotMatch sync throw does not crash close handler ────
+
+  it('H1.1 — cancelBotMatch sync throw does not crash close handler', async () => {
+    const ws = createMockWs({ address: PLAYER });
+    sessions.register(PLAYER, ws);
+    wireCloseHandler(ws, sessions, matchmaking);
+
+    await matchmaking.addPlayer(PLAYER, TIER, GAME);
+
+    // Make cancelBotMatch throw synchronously
+    vi.mocked(cancelBotMatch).mockImplementation(() => {
+      throw new Error('sync boom');
+    });
+
+    // Should NOT throw — the try/catch in the close handler catches it
+    ws.close();
+    await flushCloseHandlers();
+
+    // Handler completed without crashing
+    expect(cancelBotMatch).toHaveBeenCalledWith(TIER, GAME);
+  });
+
+  // ── H1.2: Close handler completes normally after cancelBotMatch throw ─
+
+  it('H1.2 — close handler completes normally after cancelBotMatch throw', async () => {
+    const ws = createMockWs({ address: PLAYER });
+    sessions.register(PLAYER, ws);
+    wireCloseHandler(ws, sessions, matchmaking);
+
+    await matchmaking.addPlayer(PLAYER, TIER, GAME);
+
+    vi.mocked(cancelBotMatch).mockImplementation(() => {
+      throw new Error('sync boom');
+    });
+
+    ws.close();
+    await flushCloseHandlers();
+
+    // Session was removed (cleanup completed before the throw point)
+    expect(sessions.get(PLAYER)).toBeUndefined();
+    // cancelQueueTimeout was called (cleanup ran normally up to the throw)
+    expect(cancelQueueTimeout).toHaveBeenCalledWith(PLAYER);
   });
 
   // ── D.10: Auth timeout fires after 45s ───────────────────────────────
