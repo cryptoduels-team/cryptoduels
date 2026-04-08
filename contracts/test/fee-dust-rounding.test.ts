@@ -65,27 +65,29 @@ async function createAndResolveWithFee(
 }
 
 describe("Fee Dust Rounding: 20/20/60 _distributeFee Split", () => {
-  it("odd fee amount: sum of splits equals total fee exactly", async () => {
-    // Entry = 500_001 (0.500001 USDC), feeBps = 100 (1%)
-    // pot = 1_000_002, fee = (1_000_002 * 100) / 10000 = 10_000 (integer, but let's try weirder)
-    // Use feeBps = 333 to force odd fee: pot = 1_000_002, fee = (1_000_002 * 333) / 10000 = 33_300
-    // Still even. Use entry = 500_003: pot = 1_000_006, fee = (1_000_006 * 333) / 10000 = 33_301
-    // feeRON = 33_301 * 2000 / 10000 = 6660, feeTreasury = 6660, feeOps = 33_301 - 6660 - 6660 = 19981
-    // 6660 + 6660 + 19981 = 33_301 ✓
+  it("fee with truncation dust: 20% split truncates, ops absorbs remainder", async () => {
+    // entry = 10_001 (0.010001 USDC), feeBps = 333
+    // pot = 20_002, fee = (20_002 * 333) / 10000 = 6_660_666 / 10000 = 666
+    // feeRON = 666 * 2000 / 10000 = 1_332_000 / 10000 = 133 (truncated from 133.2)
+    // feeTreasury = 133
+    // feeOps = 666 - 133 - 133 = 400
+    // 133 + 133 + 400 = 666 ✓  — 20% truncation produces 0.2 dust per split
     const { totalFee, feeRON, feeTreasury, feeOps } =
-      await createAndResolveWithFee(333, 500_003n);
+      await createAndResolveWithFee(333, 10_001n);
 
-    const expectedPot = 500_003n * 2n;
+    const expectedPot = 10_001n * 2n;
     const expectedFee = (expectedPot * 333n) / 10_000n;
 
     assert.equal(totalFee, expectedFee, "Total fee matches formula");
+    assert.equal(totalFee, 666n, "Fee should be 666 (not divisible by 5 → truncation dust)");
     assert.equal(
       feeRON + feeTreasury + feeOps,
       totalFee,
       "RON + Treasury + Ops == totalFee (no dust lost)"
     );
-    // Ops absorbs remainder
-    assert.equal(feeOps, totalFee - feeRON - feeTreasury, "Ops absorbs remainder");
+    // Independent computation: ops = fee - 2 * floor(fee * 2000 / 10000)
+    const expectedOps = expectedFee - 2n * ((expectedFee * 2000n) / 10000n);
+    assert.equal(feeOps, expectedOps, "Ops absorbs remainder correctly");
   });
 
   it("minimum fee (1 wei): 20% of 1 = 0, ops absorbs all", async () => {
@@ -114,7 +116,7 @@ describe("Fee Dust Rounding: 20/20/60 _distributeFee Split", () => {
     assert.equal(feeOps, 3n, "Ops absorbs all 3 wei");
   });
 
-  it("large fee (999_999_999): verify no loss in split", async () => {
+  it("large fee (99_900_000): verify no loss in split", async () => {
     // entry = 500_000_000 (500 USDC), feeBps = 999 → pot = 1_000_000_000
     // fee = (1_000_000_000 * 999) / 10000 = 99_900_000
     // feeRON = 99_900_000 * 2000 / 10000 = 19_980_000
@@ -134,5 +136,8 @@ describe("Fee Dust Rounding: 20/20/60 _distributeFee Split", () => {
     );
     // RON and Treasury should be equal (both 20%)
     assert.equal(feeRON, feeTreasury, "RON and Treasury splits should be equal");
+    // Independent ops computation
+    const expectedOps = expectedFee - 2n * ((expectedFee * 2000n) / 10000n);
+    assert.equal(feeOps, expectedOps, "Ops absorbs remainder correctly");
   });
 });

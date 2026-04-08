@@ -4,14 +4,20 @@ import { parseUnits } from "viem";
 import { withDepositsFixture, withActiveDuelFixture } from "../helpers/fixtures.js";
 import { DuelStatus } from "../helpers/constants.js";
 
+/** Duel struct field indices from CryptoDuelsVault */
+const DUEL_FIELD = { vrfRequestHash: 7 } as const;
+
+const BYTES32_ZERO =
+  "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
+
 /**
  * Security: VRF _requestRandomness revert path and request state.
  *
  * Tests:
- * - createDuel with zero msg.value for VRF → should still succeed because
- *   MockVRFCoordinator accepts any payment (real coordinator would revert).
- *   We test the vrfRequestHash is properly stored instead.
- * - vrfRequestId is set after createDuel (guard against missing request).
+ * - createDuel stores vrfRequestHash for chance games.
+ * - Mock coordinator accepts any VRF fee (real coordinator enforces payment).
+ * - Skill games have zero vrfRequestHash.
+ * - rawFulfillRandomSeed reverts with OnlyCoordinatorCanFulfill from outsider.
  * - Late VRF callback on cancelled duel is already covered in
  *   vrf-callback-safety.test.ts — we skip that here and focus on request-side.
  */
@@ -21,12 +27,12 @@ describe("Security: VRF Request Safety", () => {
     const { vault } = await withActiveDuelFixture();
 
     const duel = await vault.read.duels([1n]);
-    const vrfRequestHash = duel[7]; // index 7 = vrfRequestHash
+    const vrfRequestHash = duel[DUEL_FIELD.vrfRequestHash];
 
     // vrfRequestHash must be non-zero for chance games
     assert.notEqual(
       vrfRequestHash,
-      "0x0000000000000000000000000000000000000000000000000000000000000000",
+      BYTES32_ZERO,
       "vrfRequestHash should be set for chance game duels"
     );
 
@@ -35,7 +41,10 @@ describe("Security: VRF Request Safety", () => {
     assert.equal(mappedDuelId, 1n, "vrfRequestToDuelId should map to duel 1");
   });
 
-  it("createDuel with zero msg.value still works on mock (coordinator accepts any fee)", async () => {
+  it("mock coordinator accepts any VRF fee — production coordinator would revert on zero msg.value", async () => {
+    // NOTE: MockVRFCoordinator does not enforce VRF fee payment.
+    // In production, the Ronin VRF coordinator requires msg.value to cover the fee.
+    // This test verifies the duel is created correctly despite zero payment on the mock.
     const { vault, operator, player1, player2 } = await withDepositsFixture();
 
     // createDuel with 0 msg.value — mock coordinator doesn't enforce fee
@@ -48,8 +57,8 @@ describe("Security: VRF Request Safety", () => {
     const duel = await vault.read.duels([duelId]);
     assert.equal(duel[5], DuelStatus.ACTIVE, "Duel should be ACTIVE");
     assert.notEqual(
-      duel[7],
-      "0x0000000000000000000000000000000000000000000000000000000000000000",
+      duel[DUEL_FIELD.vrfRequestHash],
+      BYTES32_ZERO,
       "vrfRequestHash should still be set"
     );
   });
@@ -70,9 +79,31 @@ describe("Security: VRF Request Safety", () => {
     const duelId = await vault.read.duelCounter();
     const duel = await vault.read.duels([duelId]);
     assert.equal(
-      duel[7],
-      "0x0000000000000000000000000000000000000000000000000000000000000000",
+      duel[DUEL_FIELD.vrfRequestHash],
+      BYTES32_ZERO,
       "Skill game should have zero vrfRequestHash"
+    );
+  });
+
+  it("rawFulfillRandomSeed reverts with OnlyCoordinatorCanFulfill from outsider", async () => {
+    const { vault, outsider } = await withActiveDuelFixture();
+
+    const duel = await vault.read.duels([1n]);
+    const vrfRequestHash = duel[DUEL_FIELD.vrfRequestHash];
+
+    // An outsider (not the VRF coordinator) calls rawFulfillRandomSeed directly
+    await assert.rejects(
+      vault.write.rawFulfillRandomSeed([vrfRequestHash, 42n], {
+        account: outsider.account,
+      }),
+      (err: any) => {
+        assert.ok(
+          err.message.includes("OnlyCoordinatorCanFulfill"),
+          `Expected OnlyCoordinatorCanFulfill, got: ${err.message}`
+        );
+        return true;
+      },
+      "Only the VRF coordinator can call rawFulfillRandomSeed"
     );
   });
 });

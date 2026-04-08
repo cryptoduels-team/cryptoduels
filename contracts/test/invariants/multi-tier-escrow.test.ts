@@ -13,16 +13,21 @@ import { TIER_1, TIER_2, TIER_3 } from "../helpers/constants.js";
  * Core invariant: sum(balances) + totalEscrow + sum(accFees) == USDC.balanceOf(vault)
  */
 
-/** Helper: verify accounting invariant */
+/**
+ * Helper: verify accounting invariant.
+ * Automatically sums ALL wallet client balances via viem.getWalletClients()
+ * so callers don't need to manually enumerate players.
+ */
 async function assertAccountingInvariant(
   vault: any,
   usdc: any,
-  players: string[],
+  viemClient: any,
   feeReceivers: string[]
 ) {
+  const wallets = await viemClient.getWalletClients();
   let sumBalances = 0n;
-  for (const p of players) {
-    sumBalances += await vault.read.balances([p]);
+  for (const w of wallets) {
+    sumBalances += await vault.read.balances([w.account.address]);
   }
   const escrow = await vault.read.totalEscrow();
   let sumFees = 0n;
@@ -78,21 +83,12 @@ describe("Invariant: Multi-Tier Concurrent Escrow", () => {
     const actualEscrow = await vault.read.totalEscrow();
     assert.equal(actualEscrow, expectedEscrow, "totalEscrow == sum of all tier escrows");
 
-    // Verify invariant with all players
-    const allPlayers = [
-      player1.account.address,
-      player2.account.address,
-      extra1.account.address,
-      extra2.account.address,
-      extra3.account.address,
-      extra4.account.address,
-    ];
-    const allFeeReceivers = [
+    // Verify invariant with all accounts (auto-discovered via viem)
+    await assertAccountingInvariant(vault, usdc, viem, [
       feeRON.account.address,
       feeTreasury.account.address,
       feeOps.account.address,
-    ];
-    await assertAccountingInvariant(vault, usdc, allPlayers, allFeeReceivers);
+    ]);
   });
 
   it("resolve one duel while others active — totalEscrow decreases correctly", async () => {
@@ -134,13 +130,7 @@ describe("Invariant: Multi-Tier Concurrent Escrow", () => {
     );
 
     // Invariant must still hold
-    const allPlayers = [
-      player1.account.address,
-      player2.account.address,
-      extra1.account.address,
-      extra2.account.address,
-    ];
-    await assertAccountingInvariant(vault, usdc, allPlayers, [
+    await assertAccountingInvariant(vault, usdc, viem, [
       feeRON.account.address,
       feeTreasury.account.address,
       feeOps.account.address,
@@ -185,15 +175,7 @@ describe("Invariant: Multi-Tier Concurrent Escrow", () => {
     assert.equal(await vault.read.totalEscrow(), 0n, "All escrow cleared");
 
     // Invariant must hold after all resolutions
-    const allPlayers = [
-      player1.account.address,
-      player2.account.address,
-      extra1.account.address,
-      extra2.account.address,
-      extra3.account.address,
-      extra4.account.address,
-    ];
-    await assertAccountingInvariant(vault, usdc, allPlayers, [
+    await assertAccountingInvariant(vault, usdc, viem, [
       feeRON.account.address,
       feeTreasury.account.address,
       feeOps.account.address,
