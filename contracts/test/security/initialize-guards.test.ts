@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { network } from "hardhat";
 import { encodeFunctionData, zeroAddress } from "viem";
+import { INITIALIZE_ABI } from "../helpers/fixtures.js";
 
 /**
  * Security: initialize() zero-address guards — every parameter is validated.
@@ -10,24 +11,6 @@ import { encodeFunctionData, zeroAddress } from "viem";
  * zero-address parameter. The contract MUST revert with ZeroAddress() for each.
  * Also tests double-initialization protection.
  */
-
-const INITIALIZE_ABI = [
-  {
-    type: "function",
-    name: "initialize",
-    inputs: [
-      { name: "_owner", type: "address" },
-      { name: "_operator", type: "address" },
-      { name: "_feeRON", type: "address" },
-      { name: "_feeTreasury", type: "address" },
-      { name: "_feeOps", type: "address" },
-      { name: "_gameResolver", type: "address" },
-      { name: "_usdc", type: "address" },
-    ],
-    outputs: [],
-    stateMutability: "nonpayable",
-  },
-] as const;
 
 /** Deploy impl + resolver + usdc but do NOT initialize (bare proxy). */
 async function deployUninitializedProxy() {

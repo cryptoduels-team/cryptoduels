@@ -19,7 +19,6 @@ describe("Security: UUPS Upgrade Authorization", () => {
       vrfCoordinator.address,
     ]);
 
-    // Admin calls upgradeToAndCall — should succeed
     await vault.write.upgradeToAndCall([v2Impl.address, "0x"], {
       account: owner.account,
     });

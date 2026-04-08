@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { parseUnits } from "viem";
 import { withDepositsFixture } from "../helpers/fixtures.js";
-import { TIER_1, TIER_2, TIER_3 } from "../helpers/constants.js";
+import { TIER_1, TIER_2, TIER_3, DUEL_FIELD } from "../helpers/constants.js";
 
 /**
  * Invariant: Multi-tier concurrent duels — totalEscrow accumulation.
@@ -168,7 +168,7 @@ describe("Invariant: Multi-Tier Concurrent Escrow", () => {
     // Resolve all 3
     for (const duelId of [1n, 2n, 3n]) {
       const duel = await vault.read.duels([duelId]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
     }
 
     // All escrow should be cleared

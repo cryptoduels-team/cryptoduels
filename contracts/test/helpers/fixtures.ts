@@ -2,7 +2,7 @@ import { network } from "hardhat";
 import { parseUnits, encodeFunctionData, type PublicClient } from "viem";
 
 // ABI fragment for initialize
-const INITIALIZE_ABI = [
+export const INITIALIZE_ABI = [
   {
     type: "function",
     name: "initialize",

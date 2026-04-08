@@ -1,14 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseUnits } from "viem";
+import { zeroHash } from "viem";
 import { withDepositsFixture, withActiveDuelFixture } from "../helpers/fixtures.js";
-import { DuelStatus } from "../helpers/constants.js";
-
-/** Duel struct field indices from CryptoDuelsVault */
-const DUEL_FIELD = { vrfRequestHash: 7 } as const;
-
-const BYTES32_ZERO =
-  "0x0000000000000000000000000000000000000000000000000000000000000000" as const;
+import { DuelStatus, DUEL_FIELD } from "../helpers/constants.js";
 
 /**
  * Security: VRF _requestRandomness revert path and request state.
@@ -29,14 +23,12 @@ describe("Security: VRF Request Safety", () => {
     const duel = await vault.read.duels([1n]);
     const vrfRequestHash = duel[DUEL_FIELD.vrfRequestHash];
 
-    // vrfRequestHash must be non-zero for chance games
     assert.notEqual(
       vrfRequestHash,
-      BYTES32_ZERO,
+      zeroHash,
       "vrfRequestHash should be set for chance game duels"
     );
 
-    // vrfRequestToDuelId mapping should point back to duel 1
     const mappedDuelId = await vault.read.vrfRequestToDuelId([vrfRequestHash]);
     assert.equal(mappedDuelId, 1n, "vrfRequestToDuelId should map to duel 1");
   });
@@ -47,7 +39,6 @@ describe("Security: VRF Request Safety", () => {
     // This test verifies the duel is created correctly despite zero payment on the mock.
     const { vault, operator, player1, player2 } = await withDepositsFixture();
 
-    // createDuel with 0 msg.value — mock coordinator doesn't enforce fee
     await vault.write.createDuel(
       [player1.account.address, player2.account.address, 0, 1],
       { account: operator.account, value: 0n }
@@ -58,7 +49,7 @@ describe("Security: VRF Request Safety", () => {
     assert.equal(duel[5], DuelStatus.ACTIVE, "Duel should be ACTIVE");
     assert.notEqual(
       duel[DUEL_FIELD.vrfRequestHash],
-      BYTES32_ZERO,
+      zeroHash,
       "vrfRequestHash should still be set"
     );
   });
@@ -80,7 +71,7 @@ describe("Security: VRF Request Safety", () => {
     const duel = await vault.read.duels([duelId]);
     assert.equal(
       duel[DUEL_FIELD.vrfRequestHash],
-      BYTES32_ZERO,
+      zeroHash,
       "Skill game should have zero vrfRequestHash"
     );
   });
@@ -91,7 +82,6 @@ describe("Security: VRF Request Safety", () => {
     const duel = await vault.read.duels([1n]);
     const vrfRequestHash = duel[DUEL_FIELD.vrfRequestHash];
 
-    // An outsider (not the VRF coordinator) calls rawFulfillRandomSeed directly
     await assert.rejects(
       vault.write.rawFulfillRandomSeed([vrfRequestHash, 42n], {
         account: outsider.account,

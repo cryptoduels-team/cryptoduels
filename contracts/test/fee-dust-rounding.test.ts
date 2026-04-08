@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { parseUnits } from "viem";
 import { deployFixture } from "./helpers/fixtures.js";
+import { DUEL_FIELD } from "./helpers/constants.js";
 
 /**
  * Fee dust rounding in the 20/20/60 _distributeFee split.
@@ -47,7 +48,7 @@ async function createAndResolveWithFee(
 
   const duelId = await vault.read.duelCounter();
   const duel = await vault.read.duels([duelId]);
-  const reqHash = duel[7];
+  const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
   // Resolve — seed 0 → player1 wins
   await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
