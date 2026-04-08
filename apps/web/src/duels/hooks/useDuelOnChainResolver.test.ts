@@ -1,0 +1,466 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { useDuelOnChainResolver } from './useDuelOnChainResolver';
+import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
+import type { MatchPhase, DuelResolvedPayload } from '@/ws/WebSocketProvider';
+import type { DuelPhase } from '@/duels/types';
+import type { GamePlugin, GameResult } from '@/games/types';
+import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+
+// --- Mocks ---
+
+vi.mock('@/contracts/addresses', () => ({
+  VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
+}));
+
+vi.mock('@/contracts/vault-abi', async () => {
+  const actual = await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
+  return actual;
+});
+
+vi.mock('@/duels/lib/prize-calculator', () => ({
+  calculateDuelPrize: vi.fn(),
+}));
+
+const calculateDuelPrizeMock = calculateDuelPrize as ReturnType<typeof vi.fn>;
+
+// --- Constants ---
+
+const PLAYER = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' as `0x${string}`;
+const OPPONENT = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' as `0x${string}`;
+const DUEL_ID = '42';
+const DUEL_ID_BN = 42n;
+const CREATED_BLOCK = 100n;
+const SEED = 999n;
+const TX_HASH = '0xdeadbeef' as `0x${string}`;
+
+const TIER_CFG: TierConfig = {
+  id: 2,
+  name: 'Micro',
+  entryAmount: 5_000000n,
+  feeBps: 400,
+};
+
+// Duel tuple: [player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash]
+function makeDuelTuple(status: number = 2) {
+  return [PLAYER, OPPONENT, 5_000000n, 1, 2, status, CREATED_BLOCK, '0x00'] as const;
+}
+
+function makeDuelResolvedLog(winner: `0x${string}` = PLAYER) {
+  return {
+    args: { duelId: DUEL_ID_BN, winner, seed: SEED, gameType: 1, prize: 9_600000n, fee: 400000n },
+    transactionHash: TX_HASH,
+  };
+}
+
+function makeGameResult(winnerId: string = PLAYER): GameResult {
+  return {
+    winnerId,
+    loserId: winnerId === PLAYER ? OPPONENT : PLAYER,
+    winnerDisplay: 'CARA',
+    loserDisplay: 'CRUZ',
+    isTie: false,
+  };
+}
+
+function makePlugin(gameResult?: GameResult): GamePlugin {
+  return {
+    id: 1,
+    name: 'Coin Flip',
+    description: 'Cara o cruz',
+    icon: 'CoinVertical',
+    resolutionMode: 'vrf' as const,
+    Animation: (() => null) as any,
+    interpretResult: vi.fn().mockReturnValue(gameResult ?? makeGameResult()),
+  };
+}
+
+function makeMockClient(options?: {
+  duelTuple?: readonly any[];
+  events?: any[];
+  readContractSequence?: (readonly any[])[];
+}) {
+  const readContractCalls: any[] = [];
+  let readContractCallIndex = 0;
+
+  return {
+    readContract: vi.fn(async (params: any) => {
+      readContractCalls.push(params);
+      if (options?.readContractSequence) {
+        const result = options.readContractSequence[readContractCallIndex];
+        readContractCallIndex++;
+        return result ?? options?.duelTuple ?? makeDuelTuple();
+      }
+      return options?.duelTuple ?? makeDuelTuple();
+    }),
+    getContractEvents: vi.fn(async () => options?.events ?? [makeDuelResolvedLog()]),
+    _readContractCalls: readContractCalls,
+  };
+}
+
+function makeWsDuelResult(duelId: string = DUEL_ID): DuelResolvedPayload {
+  return { duelId, seed: SEED.toString() } as DuelResolvedPayload;
+}
+
+interface DefaultParamsOverrides {
+  duelId?: string | null;
+  phase?: DuelPhase;
+  wsMatchPhase?: MatchPhase;
+  wsDuelResult?: DuelResolvedPayload | null;
+  publicClient?: any;
+  playerChoice?: CoinSide | null;
+  gamePlugin?: GamePlugin | undefined;
+  tierConfig?: TierConfig | undefined;
+  tierAmount?: string;
+  onResolved?: ReturnType<typeof vi.fn>;
+}
+
+function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
+  return {
+    duelId: overrides.duelId ?? DUEL_ID,
+    phase: overrides.phase ?? ('choosing' as DuelPhase),
+    wsMatchPhase: overrides.wsMatchPhase ?? ('idle' as MatchPhase),
+    wsDuelResult: overrides.wsDuelResult ?? null,
+    publicClient: overrides.publicClient ?? undefined,
+    playerAddress: PLAYER,
+    opponentAddress: OPPONENT,
+    playerChoice: overrides.playerChoice ?? ('CARA' as CoinSide),
+    gamePlugin: overrides.gamePlugin ?? makePlugin(),
+    tierConfig: overrides.tierConfig ?? TIER_CFG,
+    tierAmount: overrides.tierAmount ?? '5.00',
+    onResolved: overrides.onResolved ?? vi.fn(),
+  };
+}
+
+// --- Tests ---
+
+describe('useDuelOnChainResolver', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calculateDuelPrizeMock.mockReturnValue({
+      pot: 10_000000n,
+      fee: 400000n,
+      prize: 9_600000n,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  // 1. No-op when phase !== resolving and no WS result
+  it('does not call onResolved when phase is choosing and no WS result', async () => {
+    const onResolved = vi.fn();
+    const params = makeDefaultParams({ phase: 'choosing', onResolved });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Allow any microtasks to flush
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+
+  // 2. WS verification: happy path
+  it('resolves via WS verification when wsMatchPhase is resolved and wsDuelResult matches', async () => {
+    const onResolved = vi.fn();
+    const plugin = makePlugin();
+    const client = makeMockClient();
+
+    const params = makeDefaultParams({
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult(),
+      publicClient: client,
+      gamePlugin: plugin,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      // Flush async IIFE
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(client.readContract).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: 'duels', args: [DUEL_ID_BN] }),
+    );
+    expect(client.getContractEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventName: 'DuelResolved',
+        args: { duelId: DUEL_ID_BN },
+        fromBlock: CREATED_BLOCK,
+      }),
+    );
+    expect(onResolved).toHaveBeenCalledTimes(1);
+    expect(plugin.interpretResult).toHaveBeenCalledWith(
+      SEED,
+      [PLAYER, OPPONENT],
+      expect.objectContaining({ [PLAYER]: 'CARA', [OPPONENT]: 'CRUZ' }),
+    );
+
+    const payload = onResolved.mock.calls[0][0];
+    expect(payload.result.outcome).toBe('win');
+    expect(payload.result.txHash).toBe(TX_HASH);
+    expect(payload.gameResult).toBeDefined();
+    expect(payload.gameResult.winnerId).toBe(PLAYER);
+  });
+
+  // 3. WS verification: wrong duelId — skipped
+  it('does not resolve when wsDuelResult.duelId does not match', async () => {
+    const onResolved = vi.fn();
+    const client = makeMockClient();
+
+    const params = makeDefaultParams({
+      duelId: '42',
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult('999'), // wrong duelId
+      publicClient: client,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(client.readContract).not.toHaveBeenCalled();
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+
+  // 4. WS verification: missing winner in event
+  it('logs error and does not call onResolved when event has no winner', async () => {
+    const onResolved = vi.fn();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const badLog = {
+      args: { duelId: DUEL_ID_BN, winner: undefined, seed: undefined },
+      transactionHash: TX_HASH,
+    };
+    const client = makeMockClient({ events: [badLog] });
+
+    const params = makeDefaultParams({
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult(),
+      publicClient: client,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(onResolved).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    const loggedMsg = consoleErrorSpy.mock.calls[0][0];
+    expect(loggedMsg).toContain('missing_winner_or_seed');
+  });
+
+  // 5. WS verification: publicClient undefined — no crash
+  it('does not crash when publicClient is undefined', async () => {
+    const onResolved = vi.fn();
+
+    const params = makeDefaultParams({
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult(),
+      publicClient: undefined,
+      onResolved,
+    });
+
+    // Should not throw
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+
+  // 6. Polling fallback: triggers after 10s delay
+  it('starts polling after 10s when phase is resolving and no WS result', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn();
+    const client = makeMockClient();
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Before 10s: no polling
+    expect(client.readContract).not.toHaveBeenCalled();
+
+    // Advance 10s (initial delay)
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+    });
+
+    // Still no call yet — interval hasn't fired
+    expect(client.readContract).not.toHaveBeenCalled();
+
+    // Advance 3s (first poll tick)
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      // Flush the async poll
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(client.readContract).toHaveBeenCalled();
+  });
+
+  // 7. Polling fallback: polls until status=2
+  it('polls until duel status is 2 (resolved), then calls onResolved', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn();
+
+    const client = makeMockClient({
+      readContractSequence: [
+        makeDuelTuple(1), // first poll: status=1 (active)
+        makeDuelTuple(2), // second poll: status=2 (resolved)
+        makeDuelTuple(2), // extra for fetchAndResolveDuel readContract if called
+      ],
+    });
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past initial delay + first poll
+    await act(async () => {
+      vi.advanceTimersByTime(13_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // First poll: status=1 → no resolution
+    expect(onResolved).not.toHaveBeenCalled();
+
+    // Advance to second poll
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Second poll: status=2 → fetch events → resolve
+    expect(client.getContractEvents).toHaveBeenCalled();
+    expect(onResolved).toHaveBeenCalledTimes(1);
+    expect(onResolved.mock.calls[0][0].result.outcome).toBe('win');
+  });
+
+  // 8. Polling fallback: cleanup on unmount
+  it('clears timers on unmount during polling phase', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn();
+    const client = makeMockClient();
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+    });
+
+    const { unmount } = renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance 5s then unmount (before initial delay fires)
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    unmount();
+
+    // Advance well past initial delay + multiple polls
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // No calls should have happened after unmount
+    expect(client.readContract).not.toHaveBeenCalled();
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+
+  // 9. Double processing prevention
+  it('prevents calling onResolved twice via resolvedRef', async () => {
+    const onResolved = vi.fn();
+    const client = makeMockClient();
+
+    const params = makeDefaultParams({
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult(),
+      publicClient: client,
+      onResolved,
+    });
+
+    const { rerender } = renderHook(
+      (props) => useDuelOnChainResolver(props),
+      { initialProps: params },
+    );
+
+    // Wait for first resolution
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(onResolved).toHaveBeenCalledTimes(1);
+
+    // Re-render with same props (simulating a re-render that triggers WS effect again)
+    const newWsResult = makeWsDuelResult();
+    rerender({
+      ...params,
+      wsDuelResult: newWsResult,
+    });
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    // Still only called once thanks to resolvedRef
+    expect(onResolved).toHaveBeenCalledTimes(1);
+  });
+
+  // 10. Prize calculation uses tier config
+  it('calls calculateDuelPrize with correct tier config args', async () => {
+    const onResolved = vi.fn();
+    const client = makeMockClient();
+
+    const params = makeDefaultParams({
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult(),
+      publicClient: client,
+      tierConfig: TIER_CFG,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    expect(calculateDuelPrizeMock).toHaveBeenCalledWith(
+      TIER_CFG.entryAmount,
+      BigInt(TIER_CFG.feeBps),
+    );
+
+    const payload = onResolved.mock.calls[0][0];
+    // Prize for winner: formatUnits(9_600000n, 6) = "9.6"
+    expect(payload.result.prizeAmount).toBe('9.6');
+    expect(payload.result.entryAmount).toBe('5.00');
+    // Fee: formatUnits(400000n, 6) = "0.4"
+    expect(payload.result.feeAmount).toBe('0.4');
+  });
+});

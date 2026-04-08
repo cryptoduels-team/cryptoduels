@@ -1,0 +1,380 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+
+// ---------------------------------------------------------------------------
+// Mocks — must be declared before importing the hook
+// ---------------------------------------------------------------------------
+
+const mockSignMessageAsync = vi.fn();
+
+vi.mock('wagmi', () => ({
+  useAccount: vi.fn(() => ({ address: undefined, isConnected: false })),
+  useConnectorClient: vi.fn(() => ({ data: undefined })),
+  useSignMessage: vi.fn(() => ({ signMessageAsync: mockSignMessageAsync })),
+}));
+
+vi.mock('siwe', () => ({
+  SiweMessage: class MockSiweMessage {
+    constructor(_opts: Record<string, unknown>) {}
+    prepareMessage() {
+      return 'prepared-siwe-message';
+    }
+  },
+}));
+
+vi.mock('@/contracts/addresses', () => ({
+  CHAIN_ID: 2020,
+}));
+
+// MockWebSocket with event dispatching
+class MockWebSocket {
+  static OPEN = 1;
+  static CONNECTING = 0;
+  static CLOSING = 2;
+  static CLOSED = 3;
+
+  readyState = MockWebSocket.OPEN;
+  bufferedAmount = 0;
+  url: string;
+
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: ((event: { code: number; reason: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+
+  send = vi.fn();
+  close: ReturnType<typeof vi.fn>;
+
+  constructor(url: string) {
+    this.close = vi.fn(() => {
+      this.readyState = MockWebSocket.CLOSED;
+    });
+    MockWebSocket.instances.push(this);
+    this.url = url;
+  }
+
+  // Test helpers
+  static instances: MockWebSocket[] = [];
+  static lastInstance(): MockWebSocket {
+    return MockWebSocket.instances[MockWebSocket.instances.length - 1];
+  }
+  static reset(): void {
+    MockWebSocket.instances = [];
+  }
+
+  simulateMessage(data: unknown): void {
+    this.onmessage?.({ data: JSON.stringify(data) });
+  }
+
+  simulateClose(code: number, reason = ''): void {
+    this.onclose?.({ code, reason });
+  }
+}
+
+import { useAccount, useConnectorClient } from 'wagmi';
+import { useWebSocket } from './useWebSocket';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const WS_URL = 'wss://test.cryptoduels.com/ws';
+const PLAYER_ADDRESS = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01';
+
+function setWalletConnected(connected: boolean): void {
+  (useAccount as ReturnType<typeof vi.fn>).mockReturnValue({
+    address: connected ? PLAYER_ADDRESS : undefined,
+    isConnected: connected,
+  });
+  (useConnectorClient as ReturnType<typeof vi.fn>).mockReturnValue({
+    data: connected ? { account: PLAYER_ADDRESS } : undefined,
+  });
+}
+
+function renderWsHook(overrides: Record<string, unknown> = {}) {
+  return renderHook(() =>
+    useWebSocket({ url: WS_URL, maxAttempts: 3, maxQueueSize: 3, messageTtlMs: 5000, ...overrides }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe('useWebSocket', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    MockWebSocket.reset();
+    mockSignMessageAsync.mockResolvedValue('0xsignature');
+    vi.stubGlobal('WebSocket', MockWebSocket);
+    setWalletConnected(false);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('starts disconnected when wallet not connected', () => {
+    setWalletConnected(false);
+    const { result } = renderWsHook();
+    expect(result.current.state).toBe('disconnected');
+    expect(MockWebSocket.instances).toHaveLength(0);
+  });
+
+  it('connects when wallet is connected (state -> connecting)', () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook();
+    expect(result.current.state).toBe('connecting');
+    expect(MockWebSocket.instances).toHaveLength(1);
+    expect(MockWebSocket.lastInstance().url).toBe(WS_URL);
+  });
+
+  it('authenticates on nonce message (state -> authenticating, sends auth:siwe)', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook();
+
+    const ws = MockWebSocket.lastInstance();
+
+    await act(async () => {
+      ws.simulateMessage({ type: 'nonce', nonce: 'server-nonce-123' });
+    });
+
+    expect(result.current.state).toBe('authenticating');
+    expect(mockSignMessageAsync).toHaveBeenCalledWith({ message: 'prepared-siwe-message' });
+    expect(ws.send).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: 'auth:siwe',
+        payload: { message: 'prepared-siwe-message', signature: '0xsignature' },
+      }),
+    );
+  });
+
+  it('transitions to connected on auth:success, flushes queue', async () => {
+    setWalletConnected(true);
+    const onMessage = vi.fn();
+    const { result } = renderWsHook({ onMessage });
+
+    const ws = MockWebSocket.lastInstance();
+
+    // Queue a message while authenticating
+    act(() => {
+      result.current.send({ type: 'ping' } as any);
+    });
+
+    // Complete auth
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:success', correlationId: 'c1' });
+    });
+
+    expect(result.current.state).toBe('connected');
+    // Queued message was flushed
+    expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: 'ping' }));
+    // onMessage called with auth:success
+    expect(onMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'auth:success' }));
+  });
+
+  it('transitions to disconnected on auth:error', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook();
+
+    const ws = MockWebSocket.lastInstance();
+
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:error', correlationId: 'c1', payload: { code: 'UNAUTHORIZED', message: 'bad' } });
+    });
+
+    expect(result.current.state).toBe('disconnected');
+    expect(ws.close).toHaveBeenCalledWith(4001, 'auth_rejected');
+  });
+
+  it('reconnects with backoff on close (non-fatal code)', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook();
+
+    const ws1 = MockWebSocket.lastInstance();
+    const countBefore = MockWebSocket.instances.length;
+
+    // Mark ws1 as CLOSED so connect() doesn't bail on readyState check
+    ws1.readyState = MockWebSocket.CLOSED;
+
+    // Simulate abnormal close (code 1006)
+    await act(async () => {
+      ws1.simulateClose(1006);
+    });
+
+    expect(result.current.state).toBe('reconnecting');
+
+    // Advance past backoff delay — base(1000) * 2^1 + jitter(≤1000) = max ~3000ms
+    await act(async () => {
+      vi.advanceTimersByTime(35_000);
+    });
+
+    expect(MockWebSocket.instances.length).toBeGreaterThan(countBefore);
+  });
+
+  it('stops reconnecting on code 4002/4003/4008', async () => {
+    for (const code of [4002, 4003, 4008]) {
+      MockWebSocket.reset();
+      setWalletConnected(true);
+      const { result, unmount } = renderWsHook();
+
+      const ws = MockWebSocket.lastInstance();
+      const countBefore = MockWebSocket.instances.length;
+
+      await act(async () => {
+        ws.simulateClose(code);
+      });
+
+      expect(result.current.state).toBe('disconnected');
+
+      // Advance timers — no new connections should appear
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(MockWebSocket.instances.length).toBe(countBefore);
+      unmount();
+    }
+  });
+
+  it('stops reconnecting after maxAttempts reached', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook({ maxAttempts: 2 });
+
+    // Close twice to exhaust attempts
+    for (let i = 0; i < 2; i++) {
+      const ws = MockWebSocket.lastInstance();
+      await act(async () => {
+        ws.simulateClose(1006);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(35_000);
+      });
+    }
+
+    // Third close — should not reconnect
+    const ws = MockWebSocket.lastInstance();
+    const countBefore = MockWebSocket.instances.length;
+
+    await act(async () => {
+      ws.simulateClose(1006);
+    });
+
+    expect(result.current.state).toBe('disconnected');
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(MockWebSocket.instances.length).toBe(countBefore);
+  });
+
+  it('stops reconnecting after MAX_AUTH_FAILURES (3) auth failures', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook({ maxAttempts: 10 });
+
+    // Simulate 3 auth failures via auth:error (sets authFailures to MAX immediately)
+    const ws = MockWebSocket.lastInstance();
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:error', correlationId: 'c1', payload: { code: 'UNAUTHORIZED', message: 'bad' } });
+    });
+
+    expect(result.current.state).toBe('disconnected');
+    // auth:error sets authFailures = MAX_AUTH_FAILURES, then close(4001)
+    // onclose with 4001 checks authFailures >= MAX_AUTH_FAILURES → disconnected, no retry
+  });
+
+  it('send() queues messages when not connected (no WS.send called)', () => {
+    setWalletConnected(false);
+    const { result } = renderWsHook();
+
+    act(() => {
+      result.current.send({ type: 'ping' } as any);
+    });
+
+    // No WS created — message is queued internally
+    expect(MockWebSocket.instances).toHaveLength(0);
+    // send() must not throw when disconnected
+    expect(result.current.state).toBe('disconnected');
+  });
+
+  it('send() drops messages when queue full (maxQueueSize)', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook({ maxQueueSize: 2 });
+
+    const ws = MockWebSocket.lastInstance();
+    // ws is OPEN but not yet authenticated — send() goes to queue
+    // (readyState is OPEN but the hook state is 'connecting', so ws.send would
+    // be called. Instead, set readyState to CONNECTING so messages are queued.)
+    ws.readyState = MockWebSocket.CONNECTING;
+
+    // Queue 3 messages — third should be dropped (maxQueueSize=2)
+    act(() => {
+      result.current.send({ type: 'msg1' } as any);
+      result.current.send({ type: 'msg2' } as any);
+      result.current.send({ type: 'msg3' } as any);
+    });
+
+    // WebSocket.send should NOT have been called (readyState !== OPEN)
+    expect(ws.send).not.toHaveBeenCalled();
+
+    // Now authenticate — which sets state to connected and flushes queue
+    ws.readyState = MockWebSocket.OPEN;
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:success', correlationId: 'c1' });
+    });
+
+    // Only 2 messages should have been flushed (third was dropped)
+    const sendCalls = ws.send.mock.calls.map((c: any[]) => c[0]);
+    const flushedMessages = sendCalls.filter(
+      (s: string) => s.includes('"msg1"') || s.includes('"msg2"') || s.includes('"msg3"'),
+    );
+    expect(flushedMessages).toHaveLength(2);
+  });
+
+  it('auto-ACK: sends ack for messages with correlationId', async () => {
+    setWalletConnected(true);
+    const onMessage = vi.fn();
+    const { result } = renderWsHook({ onMessage });
+
+    const ws = MockWebSocket.lastInstance();
+
+    // First authenticate
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:success', correlationId: 'auth-cid' });
+    });
+
+    // Send a message with correlationId
+    await act(async () => {
+      ws.simulateMessage({
+        type: 'duel:created',
+        correlationId: 'test-correlation-123',
+        payload: { duelId: 'd1', player1: '0x1', player2: '0x2', entryAmount: '100', gameType: 1, tier: 1 },
+      });
+    });
+
+    // Should have sent an ack
+    expect(ws.send).toHaveBeenCalledWith(
+      JSON.stringify({ type: 'ack', correlationId: 'test-correlation-123' }),
+    );
+    expect(onMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'duel:created' }));
+  });
+
+  it('disconnect() closes WS and sets state to disconnected', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook();
+
+    const ws = MockWebSocket.lastInstance();
+
+    // Authenticate first
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:success', correlationId: 'c1' });
+    });
+    expect(result.current.state).toBe('connected');
+
+    act(() => {
+      result.current.disconnect();
+    });
+
+    expect(ws.close).toHaveBeenCalledWith(1000, 'wallet_disconnected');
+    expect(result.current.state).toBe('disconnected');
+  });
+});

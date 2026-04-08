@@ -1,0 +1,59 @@
+/**
+ * Tests for duel:choose command handler.
+ *
+ * Verifies that the cosmetic choice is logged with structured data.
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('../../logger.js', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
+import { handleChoose } from './choose.js';
+import { logger } from '../../logger.js';
+import type { AuthenticatedWebSocket } from '../types.js';
+
+function makeWs(overrides: Partial<AuthenticatedWebSocket> = {}): AuthenticatedWebSocket {
+  return {
+    address: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    authenticated: true,
+    ...overrides,
+  } as AuthenticatedWebSocket;
+}
+
+describe('handleChoose', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('calls logger.info with correct structured args', () => {
+    const ws = makeWs({ address: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' });
+    const payload = { duelId: 'duel-123', choice: 'CARA' };
+
+    handleChoose(ws, payload);
+
+    expect(logger.info).toHaveBeenCalledOnce();
+    expect(logger.info).toHaveBeenCalledWith('duel:choose', {
+      address: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      duelId: 'duel-123',
+      choice: 'CARA',
+    });
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('logs choice with minimal payload', () => {
+    const ws = makeWs({ address: '0xaaa' } as Partial<AuthenticatedWebSocket>);
+    const payload = { duelId: '', choice: '' };
+
+    handleChoose(ws, payload);
+
+    expect(logger.info).toHaveBeenCalledOnce();
+    expect(logger.info).toHaveBeenCalledWith('duel:choose', {
+      address: '0xaaa',
+      duelId: '',
+      choice: '',
+    });
+  });
+});
