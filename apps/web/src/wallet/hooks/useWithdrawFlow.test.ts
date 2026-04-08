@@ -122,10 +122,6 @@ describe('useWithdrawFlow', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
-    mockWriteContractAsync.mockReset();
-    mockWaitForTransactionReceipt.mockReset();
-    mockSetQueriesData.mockReset();
-    mockInvalidateQueries.mockReset();
   });
 
   // -----------------------------------------------------------------------

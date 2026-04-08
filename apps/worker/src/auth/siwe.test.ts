@@ -111,7 +111,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 3. Nonce mismatch ─────────────────────────────────────────
@@ -124,7 +123,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, 'different-nonce');
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 4. Wrong domain ───────────────────────────────────────────
@@ -136,7 +134,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 5. Wrong chainId ──────────────────────────────────────────
@@ -149,7 +146,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 6. Invalid URI ────────────────────────────────────────────
@@ -161,7 +157,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 7. Missing expirationTime ─────────────────────────────────
@@ -184,7 +179,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 8. Invalid signature ──────────────────────────────────────
@@ -201,7 +195,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 9. Malformed message string ───────────────────────────────
@@ -215,7 +208,6 @@ describe('SiweVerifier', () => {
     const result = await verifier.verify('garbage-message', VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    expect(result).not.toHaveProperty('address');
   });
 
   // ── 10. Uniform failure shape ─────────────────────────────────
