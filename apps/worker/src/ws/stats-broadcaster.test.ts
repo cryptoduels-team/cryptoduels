@@ -59,7 +59,7 @@ describe('StatsBroadcaster', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   it('start() creates interval and subscribes to MatchmakingUpdated', () => {

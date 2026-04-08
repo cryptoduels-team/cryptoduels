@@ -48,7 +48,7 @@ describe('Heartbeat', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
   });
 
   it('start() begins interval, tick pings alive clients and sets isAlive to false', () => {
