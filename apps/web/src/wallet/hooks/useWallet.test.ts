@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react';
 
 vi.mock('wagmi', () => ({
   useAccount: vi.fn(),
@@ -71,5 +71,10 @@ describe('useWalletWeb3', () => {
     const { result } = renderHook(() => useWalletWeb3());
 
     expect(result.current.disconnect).toBe(disconnectFn);
+
+    act(() => {
+      result.current.disconnect();
+    });
+    expect(disconnectFn).toHaveBeenCalledOnce();
   });
 });

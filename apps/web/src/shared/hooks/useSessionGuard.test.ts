@@ -22,7 +22,7 @@ class MockBroadcastChannel {
     this.posted.push(data);
   }
 
-  close() {}
+  close = vi.fn();
 }
 
 describe('useSessionGuard', () => {
@@ -75,6 +75,14 @@ describe('useSessionGuard', () => {
     });
 
     expect(instance.posted).toContainEqual({ type: 'TAB_ACK' });
+  });
+
+  it('closes BroadcastChannel on unmount', async () => {
+    const { useSessionGuard } = await import('./useSessionGuard');
+    const { unmount } = renderHook(() => useSessionGuard());
+    const instance = MockBroadcastChannel.instances[MockBroadcastChannel.instances.length - 1];
+    unmount();
+    expect(instance.close).toHaveBeenCalled();
   });
 
   it('handles missing BroadcastChannel gracefully (returns false)', async () => {

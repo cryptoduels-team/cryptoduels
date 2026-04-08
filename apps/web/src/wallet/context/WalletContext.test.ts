@@ -2,7 +2,7 @@
  * Tests for WalletContext — createContext + useWallet guard.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { createElement } from 'react';
 import { WalletContext, useWallet, type WalletContextValue } from './WalletContext';
@@ -14,8 +14,8 @@ const mockContextValue: WalletContextValue = {
   escrowBalance: '0.00',
   transactions: [],
   isConnecting: false,
-  connect: async () => {},
-  disconnect: () => {},
+  connect: vi.fn().mockResolvedValue(undefined),
+  disconnect: vi.fn(),
   openConnectModal: () => {},
   closeConnectModal: () => {},
   isConnectModalOpen: false,
