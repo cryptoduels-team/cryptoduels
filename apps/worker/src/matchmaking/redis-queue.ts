@@ -88,6 +88,25 @@ interface GraceData {
   readonly joinedAt: number;
 }
 
+/** Parse grace period JSON safely. Returns null on invalid data. */
+function parseGraceData(raw: string, address: string): GraceData | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      parsed !== null && typeof parsed === 'object' &&
+      typeof (parsed as Record<string, unknown>).tierId === 'number' &&
+      typeof (parsed as Record<string, unknown>).gameType === 'number' &&
+      typeof (parsed as Record<string, unknown>).joinedAt === 'number'
+    ) {
+      return parsed as GraceData;
+    }
+    logger.error('mm:grace_invalid_shape', { address, raw: raw.slice(0, 200) });
+  } catch {
+    logger.error('mm:grace_parse_error', { address, raw: raw.slice(0, 200) });
+  }
+  return null;
+}
+
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   constructor(private readonly redis: Redis) {}
 
@@ -98,36 +117,17 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     // Check for grace period — restore original FIFO position if tier+gameType match
     const graceRaw = await this.redis.get(GRACE_KEY(address));
     if (graceRaw) {
-      let grace: GraceData | null = null;
-      try {
-        const parsed: unknown = JSON.parse(graceRaw);
-        // Runtime type validation — corrupt data must not crash the flow
-        if (
-          parsed !== null && typeof parsed === 'object' &&
-          typeof (parsed as Record<string, unknown>).tierId === 'number' &&
-          typeof (parsed as Record<string, unknown>).gameType === 'number' &&
-          typeof (parsed as Record<string, unknown>).joinedAt === 'number'
-        ) {
-          grace = parsed as GraceData;
-        } else {
-          logger.error('mm:grace_invalid_shape', { address, raw: graceRaw.slice(0, 200) });
-        }
-      } catch {
-        logger.error('mm:grace_parse_error', { address, raw: graceRaw.slice(0, 200) });
-      }
-
       await this.redis.del(GRACE_KEY(address));
+      const grace = parseGraceData(graceRaw, address);
 
-      if (grace) {
-        if (grace.tierId === tierId && grace.gameType === gameType) {
-          joinedAt = grace.joinedAt;
-          logger.info('mm:grace_restored', { address, tierId, gameType, joinedAt });
-        } else {
-          logger.info('mm:grace_ignored_different_queue', {
-            address, graceTier: grace.tierId, graceGame: grace.gameType,
-            newTier: tierId, newGame: gameType,
-          });
-        }
+      if (grace && grace.tierId === tierId && grace.gameType === gameType) {
+        joinedAt = grace.joinedAt;
+        logger.info('mm:grace_restored', { address, tierId, gameType, joinedAt });
+      } else if (grace) {
+        logger.info('mm:grace_ignored_different_queue', {
+          address, graceTier: grace.tierId, graceGame: grace.gameType,
+          newTier: tierId, newGame: gameType,
+        });
       }
     }
 

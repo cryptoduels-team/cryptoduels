@@ -17,9 +17,8 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { vaultAbi } from '../operator/abi.js';
 import { logger } from '../logger.js';
 import type { Config } from '../config.js';
-import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { DuelCreator } from '../duels/creator.js';
-import type { ISessionManager } from '../infra/interfaces.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import { createDuelSaga } from '../ws/saga/create-duel-saga.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
@@ -32,12 +31,42 @@ import {
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
 const RECOVERY_RETRY_DELAY_MS = 1_500;
 
+/** Delay before retrying bot matchmaking when in-memory inDuel is stale (ms) */
+const BOT_RETRY_DELAY_MS = 3_000;
+
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** Retry counters per queue key — prevents infinite retry/reschedule loops */
 const retryCounters = new Map<string, number>();
 export const MAX_BOT_RETRIES = 5;
+
+/** Build queue key from tier and game type */
+function queueKey(tierId: number, gameType: GameType): string {
+  return `${tierId}:${gameType}`;
+}
+
+/** Check if retry counter is exhausted, emitting event if so. Returns true if exhausted. */
+function isRetryExhausted(
+  key: string,
+  tierId: number,
+  gameType: GameType,
+  logTag: string,
+  bus?: { emit(event: string, payload: Record<string, unknown>): void },
+): boolean {
+  const currentRetries = retryCounters.get(key) ?? 0;
+  if (currentRetries >= MAX_BOT_RETRIES) {
+    logger.error(logTag, {
+      tierId,
+      gameType,
+      retries: currentRetries,
+      maxRetries: MAX_BOT_RETRIES,
+    });
+    bus?.emit('BotMatchExhausted', { tierId, gameType });
+    return true;
+  }
+  return false;
+}
 
 export interface BotDeps {
   readonly matchmaking: IMatchmakingQueue;
@@ -60,20 +89,10 @@ export function scheduleBotMatch(
   if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
   if (isBotDisabledByRecovery()) return;
 
-  const key = `${tierId}:${gameType}`;
+  const key = queueKey(tierId, gameType);
 
   // Check retry counter — prevents infinite compensation reschedule loops
-  const currentRetries = retryCounters.get(key) ?? 0;
-  if (currentRetries >= MAX_BOT_RETRIES) {
-    logger.error('bot:compensation_retries_exhausted', {
-      tierId,
-      gameType,
-      retries: currentRetries,
-      maxRetries: MAX_BOT_RETRIES,
-    });
-    deps.bus?.emit('BotMatchExhausted', { tierId, gameType });
-    return;
-  }
+  if (isRetryExhausted(key, tierId, gameType, 'bot:compensation_retries_exhausted', deps.bus)) return;
 
   // Already scheduled for this queue — skip
   if (pendingTimers.has(key)) return;
@@ -96,7 +115,7 @@ export function scheduleBotMatch(
 
 /** Cancel a pending bot join for a queue (real match found or player left). */
 export function cancelBotMatch(tierId: number, gameType: GameType): void {
-  const key = `${tierId}:${gameType}`;
+  const key = queueKey(tierId, gameType);
   const timer = pendingTimers.get(key);
   if (timer) {
     clearTimeout(timer);
@@ -107,7 +126,7 @@ export function cancelBotMatch(tierId: number, gameType: GameType): void {
 
 /** Cancel all pending bot timers (graceful shutdown). */
 export function cancelAllBotTimers(): void {
-  for (const [key, timer] of pendingTimers) {
+  for (const timer of pendingTimers.values()) {
     clearTimeout(timer);
   }
   pendingTimers.clear();
@@ -150,22 +169,11 @@ async function botJoinQueue(
   // Check: bot is not in a duel (in-memory state may lag behind on-chain)
   if (await deps.matchmaking.isInDuel(botAddress)) {
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
-    // Re-schedule a single retry after event processing lag.
-    const retryKey = `${tierId}:${gameType}`;
-    const currentRetries = retryCounters.get(retryKey) ?? 0;
-    if (currentRetries >= MAX_BOT_RETRIES) {
-      logger.error('bot:stale_induel_retries_exhausted', {
-        tierId,
-        gameType,
-        retries: currentRetries,
-        maxRetries: MAX_BOT_RETRIES,
-      });
-      deps.bus?.emit('BotMatchExhausted', { tierId, gameType });
-      return;
-    }
-    retryCounters.set(retryKey, currentRetries + 1);
+    // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
+    const retryKey = queueKey(tierId, gameType);
+    if (isRetryExhausted(retryKey, tierId, gameType, 'bot:stale_induel_retries_exhausted', deps.bus)) return;
+    retryCounters.set(retryKey, (retryCounters.get(retryKey) ?? 0) + 1);
     if (!pendingTimers.has(retryKey)) {
-      const BOT_RETRY_DELAY_MS = 3_000;
       logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
       const retryTimer = setTimeout(() => {
         pendingTimers.delete(retryKey);
@@ -223,8 +231,7 @@ async function botJoinQueue(
       if (recovered) {
         // Reset retry counter after successful recovery so the bot doesn't
         // permanently stop after 5 recovery cycles across process lifetime.
-        const recoveryKey = `${tierId}:${gameType}`;
-        retryCounters.delete(recoveryKey);
+        retryCounters.delete(queueKey(tierId, gameType));
 
         // Re-trigger bot matchmaking after a short delay to let on-chain state settle
         logger.info('bot:recovery:scheduling_retry', {
@@ -271,8 +278,7 @@ async function botJoinQueue(
   }
 
   // Successful match — reset retry counter for this queue key
-  const matchKey = `${tierId}:${gameType}`;
-  retryCounters.delete(matchKey);
+  retryCounters.delete(queueKey(tierId, gameType));
 
   logger.info('bot:match_found', {
     action: 'bot_match',
@@ -290,9 +296,8 @@ async function botJoinQueue(
     bus: deps.bus,
     config: deps.config,
     onCompensationRequeue: (tid: number, gt: GameType) => {
-      const requeueKey = `${tid}:${gt}`;
-      const count = retryCounters.get(requeueKey) ?? 0;
-      retryCounters.set(requeueKey, count + 1);
+      const rk = queueKey(tid, gt);
+      retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
       scheduleBotMatch(tid, gt, deps);
     },
   };

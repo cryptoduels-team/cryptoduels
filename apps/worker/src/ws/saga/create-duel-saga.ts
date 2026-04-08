@@ -44,7 +44,6 @@ export function resetDuelCircuitBreaker(): void {
   duelCircuitBreaker.reset();
 }
 
-
 /** Minimal deps subset needed by createDuelSaga — allows bot.ts to call the saga without HandlerDeps. */
 export interface SagaDeps {
   readonly duelCreator: { createDuel(p1: `0x${string}`, p2: `0x${string}`, gameType: GameType, tierId: number): Promise<`0x${string}`> };
@@ -132,8 +131,8 @@ export async function createDuelSaga(
   try {
     // Fail-fast if circuit breaker is open (too many recent failures)
     await duelCircuitBreaker.execute(async () => {
-      const timeoutPromise = new Promise<never>((resolve, reject) => {
-        resolveTimeout = resolve as () => void;
+      const timeoutPromise = new Promise<void>((resolve, reject) => {
+        resolveTimeout = resolve;
         timeoutTimer = setTimeout(
           () => reject(new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`)),
           SAGA_TIMEOUT_MS,

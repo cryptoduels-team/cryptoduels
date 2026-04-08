@@ -13,7 +13,7 @@ import { logger } from '../logger.js';
 
 // ── Timer Map ──────────────────────────────────────────────────────────
 
-const MAX_REARM_RETRIES = 3;
+export const MAX_REARM_RETRIES = 3;
 
 interface TimeoutEntry {
   timer: ReturnType<typeof setTimeout>;
