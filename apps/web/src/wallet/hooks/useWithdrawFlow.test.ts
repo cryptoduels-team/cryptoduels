@@ -1,0 +1,363 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { type Hash, pad, numberToHex } from 'viem';
+import { vaultAbi } from '@/contracts/vault-abi';
+
+// ---------------------------------------------------------------------------
+// Mocks
+// ---------------------------------------------------------------------------
+
+const MOCK_VAULT = '0x1234567890123456789012345678901234567890' as const;
+const MOCK_ADDRESS = '0xABCDabcdABCDabcdABCDabcdABCDabcdABCDabcd' as `0x${string}`;
+const MOCK_TX_HASH = '0x00000000000000000000000000000000000000000000000000000000deadbeef' as Hash;
+
+const mockWriteContractAsync = vi.fn();
+const mockWaitForTransactionReceipt = vi.fn();
+const mockSetQueriesData = vi.fn();
+const mockInvalidateQueries = vi.fn();
+
+vi.mock('wagmi', () => ({
+  useAccount: vi.fn(),
+  usePublicClient: vi.fn(),
+  useWriteContract: vi.fn(),
+}));
+
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: vi.fn(),
+}));
+
+vi.mock('@/contracts/vault-abi', async () => {
+  const actual = await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
+  return actual;
+});
+
+vi.mock('@/contracts/addresses', () => ({
+  VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
+  USDC_DECIMALS: 6,
+  CHAIN_ID: 2020,
+}));
+
+vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
+  isPlayerBalanceQuery: vi.fn(
+    (queryKey: readonly unknown[], playerAddress: string) => {
+      const params = queryKey[1] as Record<string, unknown> | undefined;
+      return params?.functionName === 'balances' && Array.isArray(params.args) && (params.args as unknown[])[0] === playerAddress;
+    },
+  ),
+  isUsdcBalanceQuery: vi.fn(
+    (queryKey: readonly unknown[], walletAddress: string) => {
+      const params = queryKey[1] as Record<string, unknown> | undefined;
+      return params?.functionName === 'balanceOf' && Array.isArray(params.args) && (params.args as unknown[])[0] === walletAddress;
+    },
+  ),
+}));
+
+vi.mock('@/wallet/lib/parse-errors', async () => {
+  const actual = await vi.importActual<typeof import('@/wallet/lib/parse-errors')>('@/wallet/lib/parse-errors');
+  return actual;
+});
+
+// Must import after mocks are declared
+import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { useQueryClient } from '@tanstack/react-query';
+import { useWithdrawFlow } from './useWithdrawFlow';
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Withdrawn event signature: keccak256("Withdrawn(address,uint256)")
+ * = 0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5
+ */
+const WITHDRAWN_TOPIC = '0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5' as `0x${string}`;
+
+/** Build a realistic receipt with a Withdrawn event log. */
+function makeWithdrawnReceipt(player: `0x${string}`, amount: bigint) {
+  // Withdrawn(address indexed player, uint256 amount)
+  // topics[0] = event signature, topics[1] = indexed player (padded to 32 bytes)
+  // data = abi-encoded amount (uint256, 32 bytes)
+  const playerTopic = pad(player, { size: 32 });
+  const amountHex = pad(numberToHex(amount), { size: 32 });
+
+  return {
+    status: 'success' as const,
+    logs: [
+      {
+        address: MOCK_VAULT,
+        data: amountHex,
+        topics: [WITHDRAWN_TOPIC, playerTopic] as [`0x${string}`, `0x${string}`],
+        blockNumber: 100n,
+        blockHash: '0x0' as `0x${string}`,
+        logIndex: 0,
+        transactionHash: MOCK_TX_HASH,
+        transactionIndex: 0,
+        removed: false,
+      },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Setup
+// ---------------------------------------------------------------------------
+
+describe('useWithdrawFlow', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+
+    vi.mocked(useAccount).mockReturnValue({ address: MOCK_ADDRESS } as ReturnType<typeof useAccount>);
+    vi.mocked(usePublicClient).mockReturnValue({
+      waitForTransactionReceipt: mockWaitForTransactionReceipt,
+    } as unknown as ReturnType<typeof usePublicClient>);
+    vi.mocked(useWriteContract).mockReturnValue({
+      writeContractAsync: mockWriteContractAsync,
+    } as unknown as ReturnType<typeof useWriteContract>);
+    vi.mocked(useQueryClient).mockReturnValue({
+      setQueriesData: mockSetQueriesData,
+      invalidateQueries: mockInvalidateQueries,
+    } as unknown as ReturnType<typeof useQueryClient>);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    mockWriteContractAsync.mockReset();
+    mockWaitForTransactionReceipt.mockReset();
+    mockSetQueriesData.mockReset();
+    mockInvalidateQueries.mockReset();
+  });
+
+  // -----------------------------------------------------------------------
+  // 1. Initial state
+  // -----------------------------------------------------------------------
+  it('starts in idle state with isBusy=false and no error', () => {
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    expect(result.current.step).toBe('idle');
+    expect(result.current.isBusy).toBe(false);
+    expect(result.current.error).toBeNull();
+    expect(result.current.txHash).toBeUndefined();
+    expect(result.current.confirmedAmount).toBeUndefined();
+  });
+
+  // -----------------------------------------------------------------------
+  // 2. Happy path: withdraw → confirming → done
+  // -----------------------------------------------------------------------
+  it('completes the full withdraw flow: withdrawing → confirming → done', async () => {
+    const withdrawAmount = 5_000_000n; // 5 USDC
+    const receipt = makeWithdrawnReceipt(MOCK_ADDRESS, withdrawAmount);
+
+    mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
+    mockWaitForTransactionReceipt.mockResolvedValue(receipt);
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    await act(async () => {
+      await result.current.withdraw('5');
+    });
+
+    expect(result.current.step).toBe('done');
+    expect(result.current.txHash).toBe(MOCK_TX_HASH);
+    expect(result.current.confirmedAmount).toBe(withdrawAmount);
+    expect(result.current.error).toBeNull();
+    expect(result.current.isBusy).toBe(false);
+
+    // Verify writeContractAsync was called with correct params
+    expect(mockWriteContractAsync).toHaveBeenCalledWith({
+      address: MOCK_VAULT,
+      abi: vaultAbi,
+      functionName: 'withdraw',
+      args: [withdrawAmount],
+      chainId: 2020,
+    });
+
+    // Verify waitForTransactionReceipt was called
+    expect(mockWaitForTransactionReceipt).toHaveBeenCalledWith({ hash: MOCK_TX_HASH });
+  });
+
+  // -----------------------------------------------------------------------
+  // 3. Error: wallet not connected
+  // -----------------------------------------------------------------------
+  it('sets error when wallet is not connected', async () => {
+    vi.mocked(useAccount).mockReturnValue({ address: undefined } as ReturnType<typeof useAccount>);
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    await act(async () => {
+      await result.current.withdraw('5');
+    });
+
+    expect(result.current.step).toBe('error');
+    expect(result.current.error).toBe('Wallet no conectada');
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
+  });
+
+  // -----------------------------------------------------------------------
+  // 4. Error: publicClient undefined
+  // -----------------------------------------------------------------------
+  it('sets error when publicClient is undefined', async () => {
+    vi.mocked(usePublicClient).mockReturnValue(undefined as unknown as ReturnType<typeof usePublicClient>);
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    await act(async () => {
+      await result.current.withdraw('5');
+    });
+
+    expect(result.current.step).toBe('error');
+    expect(result.current.error).toContain('Error de conexion con la red');
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
+  });
+
+  // -----------------------------------------------------------------------
+  // 5. Error: VAULT_ADDRESS empty
+  // -----------------------------------------------------------------------
+  it('sets error when VAULT_ADDRESS is empty', async () => {
+    // Re-mock addresses module with empty VAULT_ADDRESS for this test
+    const addressesMod = await import('@/contracts/addresses');
+    const originalVault = addressesMod.VAULT_ADDRESS;
+
+    // Use Object.defineProperty to temporarily override
+    Object.defineProperty(addressesMod, 'VAULT_ADDRESS', {
+      value: '',
+      writable: true,
+      configurable: true,
+    });
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    await act(async () => {
+      await result.current.withdraw('5');
+    });
+
+    expect(result.current.step).toBe('error');
+    expect(result.current.error).toContain('Configuracion incompleta');
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
+
+    // Restore
+    Object.defineProperty(addressesMod, 'VAULT_ADDRESS', {
+      value: originalVault,
+      writable: true,
+      configurable: true,
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // 6. Error: user rejects transaction
+  // -----------------------------------------------------------------------
+  it('sets error when user rejects the transaction', async () => {
+    mockWriteContractAsync.mockRejectedValue(new Error('User rejected the request'));
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    await act(async () => {
+      await result.current.withdraw('5');
+    });
+
+    expect(result.current.step).toBe('error');
+    expect(result.current.error).toBe('Transacción cancelada por el usuario');
+  });
+
+  // -----------------------------------------------------------------------
+  // 7. Error: InsufficientBalance revert
+  // -----------------------------------------------------------------------
+  it('sets error for InsufficientBalance revert', async () => {
+    mockWriteContractAsync.mockRejectedValue(
+      new Error('execution reverted: InsufficientBalance'),
+    );
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    await act(async () => {
+      await result.current.withdraw('100');
+    });
+
+    expect(result.current.step).toBe('error');
+    expect(result.current.error).toBe('Saldo insuficiente en el vault');
+  });
+
+  // -----------------------------------------------------------------------
+  // 8. Optimistic update + delayed invalidation
+  // -----------------------------------------------------------------------
+  it('applies optimistic cache update and schedules delayed invalidation after done', async () => {
+    const withdrawAmount = 10_000_000n; // 10 USDC
+    const receipt = makeWithdrawnReceipt(MOCK_ADDRESS, withdrawAmount);
+
+    mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
+    mockWaitForTransactionReceipt.mockResolvedValue(receipt);
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    await act(async () => {
+      await result.current.withdraw('10');
+    });
+
+    expect(result.current.step).toBe('done');
+
+    // Verify optimistic updates: setQueriesData called twice
+    // (once for vault balance -, once for USDC balance +)
+    expect(mockSetQueriesData).toHaveBeenCalledTimes(2);
+
+    // Verify the updater functions work correctly
+    // First call: vault balance (should subtract)
+    const vaultUpdater = mockSetQueriesData.mock.calls[0][1] as (old: bigint | undefined) => bigint | undefined;
+    expect(vaultUpdater(50_000_000n)).toBe(40_000_000n); // 50 - 10 = 40
+    expect(vaultUpdater(5_000_000n)).toBe(0n); // clamp to 0 when old < withdrawn
+    expect(vaultUpdater(undefined)).toBeUndefined(); // preserve undefined
+
+    // Second call: USDC balance (should add)
+    const usdcUpdater = mockSetQueriesData.mock.calls[1][1] as (old: bigint | undefined) => bigint;
+    expect(usdcUpdater(20_000_000n)).toBe(30_000_000n); // 20 + 10 = 30
+    expect(usdcUpdater(undefined)).toBe(withdrawAmount); // 0 + 10 = 10
+
+    // Delayed invalidation should NOT have fired yet
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+
+    // Advance timers by 4 seconds (RPC_CACHE_DELAY_MS)
+    await act(async () => {
+      vi.advanceTimersByTime(4_000);
+    });
+
+    // Now invalidation should have been called (twice: vault + USDC)
+    expect(mockInvalidateQueries).toHaveBeenCalledTimes(2);
+  });
+
+  // -----------------------------------------------------------------------
+  // 9. Reset clears state and timers
+  // -----------------------------------------------------------------------
+  it('reset clears state back to idle and cancels pending timers', async () => {
+    const withdrawAmount = 5_000_000n;
+    const receipt = makeWithdrawnReceipt(MOCK_ADDRESS, withdrawAmount);
+
+    mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
+    mockWaitForTransactionReceipt.mockResolvedValue(receipt);
+
+    const { result } = renderHook(() => useWithdrawFlow());
+
+    // Complete the flow
+    await act(async () => {
+      await result.current.withdraw('5');
+    });
+
+    expect(result.current.step).toBe('done');
+
+    // Reset before the delayed invalidation fires
+    act(() => {
+      result.current.reset();
+    });
+
+    expect(result.current.step).toBe('idle');
+    expect(result.current.error).toBeNull();
+    expect(result.current.txHash).toBeUndefined();
+    expect(result.current.confirmedAmount).toBeUndefined();
+    expect(result.current.isBusy).toBe(false);
+
+    // Advance timers — invalidation should NOT fire because reset cleared them
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+  });
+});
