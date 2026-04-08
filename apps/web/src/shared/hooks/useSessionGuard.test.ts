@@ -27,6 +27,7 @@ class MockBroadcastChannel {
 
 describe('useSessionGuard', () => {
   beforeEach(() => {
+    vi.resetModules();
     MockBroadcastChannel.instances = [];
     vi.stubGlobal('BroadcastChannel', MockBroadcastChannel);
   });

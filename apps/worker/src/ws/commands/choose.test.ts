@@ -39,19 +39,21 @@ describe('handleChoose', () => {
       duelId: 'duel-123',
       choice: 'CARA',
     });
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it('handles undefined fields gracefully', () => {
-    const ws = makeWs({ address: undefined });
-    const payload = { duelId: undefined as unknown as string, choice: undefined as unknown as string };
+  it('logs choice with minimal payload', () => {
+    const ws = makeWs({ address: '0xaaa' } as Partial<AuthenticatedWebSocket>);
+    const payload = { duelId: '', choice: '' };
 
     handleChoose(ws, payload);
 
     expect(logger.info).toHaveBeenCalledOnce();
     expect(logger.info).toHaveBeenCalledWith('duel:choose', {
-      address: undefined,
-      duelId: undefined,
-      choice: undefined,
+      address: '0xaaa',
+      duelId: '',
+      choice: '',
     });
   });
 });

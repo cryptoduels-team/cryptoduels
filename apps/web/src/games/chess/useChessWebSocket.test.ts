@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 // ---------------------------------------------------------------------------
@@ -75,6 +75,10 @@ describe('useChessWebSocket', () => {
     mockIsMockMode = false;
   });
 
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('mock mode: returns no-op stubs, isWsReady=false', () => {
     mockIsMockMode = true;
     const opts = defaultOptions();
@@ -89,6 +93,8 @@ describe('useChessWebSocket', () => {
 
     // send should NOT have been called (stubs are no-ops)
     expect(mockSend).not.toHaveBeenCalled();
+    // subscribe should NOT have been called in mock mode (useEffect returns early)
+    expect(mockSubscribe).not.toHaveBeenCalled();
   });
 
   it('production: subscribes to messages on mount', () => {

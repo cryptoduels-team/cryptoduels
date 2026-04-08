@@ -197,6 +197,11 @@ describe('useDuelOnChainResolver', () => {
       }),
     );
     expect(onResolved).toHaveBeenCalledTimes(1);
+    expect(plugin.interpretResult).toHaveBeenCalledWith(
+      SEED,
+      [PLAYER, OPPONENT],
+      expect.objectContaining({ [PLAYER]: 'CARA', [OPPONENT]: 'CRUZ' }),
+    );
 
     const payload = onResolved.mock.calls[0][0];
     expect(payload.result.outcome).toBe('win');

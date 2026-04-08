@@ -70,9 +70,6 @@ class MockWebSocket {
   }
 }
 
-// Replace global WebSocket
-const OriginalWebSocket = globalThis.WebSocket;
-
 import { useAccount, useConnectorClient } from 'wagmi';
 import { useWebSocket } from './useWebSocket';
 
@@ -108,14 +105,14 @@ describe('useWebSocket', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     MockWebSocket.reset();
     mockSignMessageAsync.mockResolvedValue('0xsignature');
-    (globalThis as any).WebSocket = MockWebSocket as any;
+    vi.stubGlobal('WebSocket', MockWebSocket);
     setWalletConnected(false);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-    (globalThis as any).WebSocket = OriginalWebSocket;
+    vi.unstubAllGlobals();
   });
 
   it('starts disconnected when wallet not connected', () => {
@@ -216,7 +213,7 @@ describe('useWebSocket', () => {
     expect(MockWebSocket.instances.length).toBeGreaterThan(countBefore);
   });
 
-  it('stops reconnecting on code 4002/4003/4008', () => {
+  it('stops reconnecting on code 4002/4003/4008', async () => {
     for (const code of [4002, 4003, 4008]) {
       MockWebSocket.reset();
       setWalletConnected(true);
@@ -225,14 +222,14 @@ describe('useWebSocket', () => {
       const ws = MockWebSocket.lastInstance();
       const countBefore = MockWebSocket.instances.length;
 
-      act(() => {
+      await act(async () => {
         ws.simulateClose(code);
       });
 
       expect(result.current.state).toBe('disconnected');
 
       // Advance timers — no new connections should appear
-      act(() => {
+      await act(async () => {
         vi.advanceTimersByTime(60_000);
       });
       expect(MockWebSocket.instances.length).toBe(countBefore);
@@ -240,17 +237,17 @@ describe('useWebSocket', () => {
     }
   });
 
-  it('stops reconnecting after maxAttempts reached', () => {
+  it('stops reconnecting after maxAttempts reached', async () => {
     setWalletConnected(true);
     const { result } = renderWsHook({ maxAttempts: 2 });
 
     // Close twice to exhaust attempts
     for (let i = 0; i < 2; i++) {
       const ws = MockWebSocket.lastInstance();
-      act(() => {
+      await act(async () => {
         ws.simulateClose(1006);
       });
-      act(() => {
+      await act(async () => {
         vi.advanceTimersByTime(35_000);
       });
     }
@@ -259,12 +256,12 @@ describe('useWebSocket', () => {
     const ws = MockWebSocket.lastInstance();
     const countBefore = MockWebSocket.instances.length;
 
-    act(() => {
+    await act(async () => {
       ws.simulateClose(1006);
     });
 
     expect(result.current.state).toBe('disconnected');
-    act(() => {
+    await act(async () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(MockWebSocket.instances.length).toBe(countBefore);
@@ -285,7 +282,7 @@ describe('useWebSocket', () => {
     // onclose with 4001 checks authFailures >= MAX_AUTH_FAILURES → disconnected, no retry
   });
 
-  it('send() queues messages when not connected', () => {
+  it('send() queues messages when not connected (no WS.send called)', () => {
     setWalletConnected(false);
     const { result } = renderWsHook();
 
@@ -293,37 +290,44 @@ describe('useWebSocket', () => {
       result.current.send({ type: 'ping' } as any);
     });
 
-    // No WS created, message is queued internally
+    // No WS created — message is queued internally
     expect(MockWebSocket.instances).toHaveLength(0);
-
-    // Now connect — the queued message should flush
-    setWalletConnected(true);
-    const { result: result2 } = renderWsHook();
-
-    // Queue is per-hook instance, so just verify send doesn't throw when disconnected
+    // send() must not throw when disconnected
     expect(result.current.state).toBe('disconnected');
   });
 
-  it('send() drops messages when queue full (maxQueueSize)', () => {
-    setWalletConnected(false);
+  it('send() drops messages when queue full (maxQueueSize)', async () => {
+    setWalletConnected(true);
     const { result } = renderWsHook({ maxQueueSize: 2 });
 
-    // Queue 3 messages — third should be dropped
+    const ws = MockWebSocket.lastInstance();
+    // ws is OPEN but not yet authenticated — send() goes to queue
+    // (readyState is OPEN but the hook state is 'connecting', so ws.send would
+    // be called. Instead, set readyState to CONNECTING so messages are queued.)
+    ws.readyState = MockWebSocket.CONNECTING;
+
+    // Queue 3 messages — third should be dropped (maxQueueSize=2)
     act(() => {
-      result.current.send({ type: 'ping' } as any);
-      result.current.send({ type: 'ping' } as any);
-      result.current.send({ type: 'ping' } as any);
+      result.current.send({ type: 'msg1' } as any);
+      result.current.send({ type: 'msg2' } as any);
+      result.current.send({ type: 'msg3' } as any);
     });
 
-    // Connect to flush and verify only 2 were queued
-    setWalletConnected(true);
-    const { result: result2 } = renderHook(() =>
-      useWebSocket({ url: WS_URL, maxAttempts: 3, maxQueueSize: 2, messageTtlMs: 5000 }),
-    );
+    // WebSocket.send should NOT have been called (readyState !== OPEN)
+    expect(ws.send).not.toHaveBeenCalled();
 
-    // The original hook's queue is internal — we verify the behavior by checking
-    // that send doesn't error even when queue is full
-    expect(result.current.state).toBe('disconnected');
+    // Now authenticate — which sets state to connected and flushes queue
+    ws.readyState = MockWebSocket.OPEN;
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:success', correlationId: 'c1' });
+    });
+
+    // Only 2 messages should have been flushed (third was dropped)
+    const sendCalls = ws.send.mock.calls.map((c: any[]) => c[0]);
+    const flushedMessages = sendCalls.filter(
+      (s: string) => s.includes('"msg1"') || s.includes('"msg2"') || s.includes('"msg3"'),
+    );
+    expect(flushedMessages).toHaveLength(2);
   });
 
   it('auto-ACK: sends ack for messages with correlationId', async () => {
