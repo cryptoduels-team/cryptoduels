@@ -1,7 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { encodeEventTopics, encodeAbiParameters, parseUnits } from 'viem';
-import { vaultAbi } from '@/contracts/vault-abi';
 
 // ---------------------------------------------------------------------------
 // Mocks — vi.mock calls are hoisted before imports
