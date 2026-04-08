@@ -25,6 +25,7 @@ vi.mock('../infra/wide-logger.js', () => ({
 }));
 
 import { DuelCreator } from './creator.js';
+import { logger } from '../logger.js';
 import { wideLogger } from '../infra/wide-logger.js';
 
 // ── Constants ───────────────────────────────────────────────────────────
@@ -212,6 +213,7 @@ describe('DuelCreator', () => {
 
     const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(simCall.value).toBe(parseEther('0.5'));
+    expect(logger.warn).toHaveBeenCalled();
   });
 
   // ── 6. emergencyCancel happy path ───────────────────────────────────

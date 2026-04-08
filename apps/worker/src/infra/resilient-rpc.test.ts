@@ -72,7 +72,12 @@ async function tripCircuit(
   failures = 5,
 ): Promise<void> {
   for (let i = 0; i < failures; i++) {
-    const promise = wrapped.request({ method: 'eth_blockNumber' } as any).catch(() => {});
+    const promise = wrapped.request({ method: 'eth_blockNumber' } as any).catch((err: unknown) => {
+      // Only swallow expected transient errors — re-throw unexpected ones
+      if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
+      if (err && typeof err === 'object' && 'name' in err && (err as any).name === 'CircuitOpenError') return;
+      throw err;
+    });
     // Flush all retry sleep timers for this attempt
     await vi.runAllTimersAsync();
     await promise;
@@ -218,7 +223,12 @@ describe('wrapWithResilience', () => {
     expect(getCircuitState(client)).toBe('HALF_OPEN');
 
     // Probe call still fails (transient error still set)
-    const probePromise = wrapped.request({ method: 'eth_blockNumber' } as any).catch(() => {});
+    const probePromise = wrapped.request({ method: 'eth_blockNumber' } as any).catch((err: unknown) => {
+      // Only swallow expected transient errors — re-throw unexpected ones
+      if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
+      if (err && typeof err === 'object' && 'name' in err && (err as any).name === 'CircuitOpenError') return;
+      throw err;
+    });
     await vi.runAllTimersAsync();
     await probePromise;
 

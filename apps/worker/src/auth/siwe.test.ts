@@ -5,7 +5,7 @@
  * Mocks: SiweMessage (siwe package), NonceManager, Config subset.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SiweVerifier } from './siwe.js';
 import type { NonceManager } from './nonce.js';
 
@@ -84,6 +84,10 @@ describe('SiweVerifier', () => {
       success: true,
       data: { address: VALID_ADDRESS },
     });
+  });
+
+  afterEach(() => {
+    (globalThis as any).__siweConstructorThrows = false;
   });
 
   // ── 1. Happy path ───────────────────────────────────────────────

@@ -177,6 +177,7 @@ describe('useDepositFlow', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    writeContractCallCount = 0;
     mockWriteApprove.mockReset();
     mockWriteDeposit.mockReset();
     mockRefetchAllowance.mockReset();
@@ -289,21 +290,20 @@ describe('useDepositFlow', () => {
       configurable: true,
     });
 
-    const { result } = renderHook(() => useDepositFlow());
+    try {
+      const { result } = renderHook(() => useDepositFlow());
 
-    await act(async () => {
-      await result.current.deposit('10');
-    });
+      await act(async () => {
+        await result.current.deposit('10');
+      });
 
-    expect(result.current.step).toBe('error');
-    expect(result.current.error).toBe('Configuracion incompleta: direccion Vault no configurada');
-
-    // Restore
-    Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {
-      value: origVault,
-      writable: true,
-      configurable: true,
-    });
+      expect(result.current.step).toBe('error');
+      expect(result.current.error).toBe('Configuracion incompleta: direccion Vault no configurada');
+    } finally {
+      Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {
+        value: origVault, writable: true, configurable: true,
+      });
+    }
   });
 
   it('error: insufficient USDC balance (pre-flight)', async () => {
@@ -467,5 +467,6 @@ describe('useDepositFlow', () => {
     await act(async () => { await Promise.resolve(); });
     expect(result.current.step).toBe('done');
     expect(result.current.isBusy).toBe(false);
+    expect(depositPromiseDone).toBe(true);
   });
 });

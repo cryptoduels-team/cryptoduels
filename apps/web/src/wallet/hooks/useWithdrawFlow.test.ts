@@ -121,7 +121,7 @@ describe('useWithdrawFlow', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
     mockWriteContractAsync.mockReset();
     mockWaitForTransactionReceipt.mockReset();
     mockSetQueriesData.mockReset();
@@ -225,22 +225,21 @@ describe('useWithdrawFlow', () => {
       configurable: true,
     });
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    try {
+      const { result } = renderHook(() => useWithdrawFlow());
 
-    await act(async () => {
-      await result.current.withdraw('5');
-    });
+      await act(async () => {
+        await result.current.withdraw('5');
+      });
 
-    expect(result.current.step).toBe('error');
-    expect(result.current.error).toContain('Configuracion incompleta');
-    expect(mockWriteContractAsync).not.toHaveBeenCalled();
-
-    // Restore
-    Object.defineProperty(addressesMod, 'VAULT_ADDRESS', {
-      value: originalVault,
-      writable: true,
-      configurable: true,
-    });
+      expect(result.current.step).toBe('error');
+      expect(result.current.error).toContain('Configuracion incompleta');
+      expect(mockWriteContractAsync).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(addressesMod, 'VAULT_ADDRESS', {
+        value: originalVault, writable: true, configurable: true,
+      });
+    }
   });
 
   // -----------------------------------------------------------------------

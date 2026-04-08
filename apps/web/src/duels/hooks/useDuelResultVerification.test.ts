@@ -12,9 +12,10 @@ vi.mock('@sentry/nextjs', () => ({
   captureMessage: vi.fn(),
 }));
 
-vi.mock('@/contracts/vault-abi', () => ({
-  vaultAbi: [],
-}));
+vi.mock('@/contracts/vault-abi', async () => {
+  const actual = await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
+  return actual;
+});
 
 vi.mock('@/contracts/addresses', () => ({
   VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
@@ -79,6 +80,10 @@ describe('useDuelResultVerification', () => {
       useDuelResultVerification(DUEL_ID, PLAYER_A),
     );
 
+    expect(useWatchContractEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ eventName: 'DuelResolved' })
+    );
+
     act(() => {
       result.current.markOptimistic();
     });
@@ -131,6 +136,8 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() =>
       useDuelResultVerification(DUEL_ID, PLAYER_A),
     );
+
+    expect(capturedOnLogs).toBeDefined();
 
     act(() => {
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
