@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { parseWriteError, parseWithdrawError } from './parse-errors';
+import { describe, expect, it } from 'vitest';
+import { parseWithdrawError, parseWriteError } from './parse-errors';
 
 describe('parseWriteError', () => {
   it('PE.1: returns cancellation message on User rejected', () => {

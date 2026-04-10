@@ -18,14 +18,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  type Address,
   createPublicClient,
   createWalletClient,
-  http,
   formatEther,
   formatUnits,
-  parseUnits,
-  type Address,
   type Hex,
+  http,
+  parseUnits,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
@@ -184,7 +184,9 @@ async function main(): Promise<void> {
   log('CHECK', `Deployer RON:  ${formatEther(deployerRon)}`);
 
   if (deployerUsdc < BOT_USDC_AMOUNT) {
-    console.error(`[FATAL] Deployer only has ${formatUnits(deployerUsdc, 6)} USDC, need ${formatUnits(BOT_USDC_AMOUNT, 6)}`);
+    console.error(
+      `[FATAL] Deployer only has ${formatUnits(deployerUsdc, 6)} USDC, need ${formatUnits(BOT_USDC_AMOUNT, 6)}`,
+    );
     process.exit(1);
   }
 
@@ -210,7 +212,10 @@ async function main(): Promise<void> {
       to: botAccount.address,
       value: BOT_RON_AMOUNT,
     });
-    const ronReceipt = await publicClient.waitForTransactionReceipt({ hash: ronTxHash, confirmations: 1 });
+    const ronReceipt = await publicClient.waitForTransactionReceipt({
+      hash: ronTxHash,
+      confirmations: 1,
+    });
     log('OK', `RON sent: ${ronTxHash} (block ${ronReceipt.blockNumber})`);
     await waitMs(2000);
   } else {
@@ -238,7 +243,10 @@ async function main(): Promise<void> {
       args: [botAccount.address, transferAmount],
     });
     const transferHash = await deployerWallet.writeContract(transferReq);
-    const transferReceipt = await publicClient.waitForTransactionReceipt({ hash: transferHash, confirmations: 1 });
+    const transferReceipt = await publicClient.waitForTransactionReceipt({
+      hash: transferHash,
+      confirmations: 1,
+    });
     log('OK', `USDC transferred: ${transferHash} (block ${transferReceipt.blockNumber})`);
     await waitMs(2000);
   } else {
@@ -261,7 +269,10 @@ async function main(): Promise<void> {
     args: [VAULT_ADDRESS, neededUsdc],
   });
   const approveHash = await botWallet.writeContract(approveReq);
-  const approveReceipt = await publicClient.waitForTransactionReceipt({ hash: approveHash, confirmations: 1 });
+  const approveReceipt = await publicClient.waitForTransactionReceipt({
+    hash: approveHash,
+    confirmations: 1,
+  });
   log('OK', `Approved: ${approveHash} (block ${approveReceipt.blockNumber})`);
   await waitMs(2000);
 
@@ -275,7 +286,10 @@ async function main(): Promise<void> {
     args: [neededUsdc],
   });
   const depositHash = await botWallet.writeContract(depositReq);
-  const depositReceipt = await publicClient.waitForTransactionReceipt({ hash: depositHash, confirmations: 1 });
+  const depositReceipt = await publicClient.waitForTransactionReceipt({
+    hash: depositHash,
+    confirmations: 1,
+  });
   log('OK', `Deposited: ${depositHash} (block ${depositReceipt.blockNumber})`);
   await waitMs(2000);
 
@@ -289,7 +303,9 @@ async function main(): Promise<void> {
   log('VERIFY', `Bot vault balance: ${formatUnits(finalBalance, 6)} USDC`);
 
   if (finalBalance < BOT_USDC_AMOUNT) {
-    console.error(`[WARN] Expected ${formatUnits(BOT_USDC_AMOUNT, 6)} USDC but got ${formatUnits(finalBalance, 6)}`);
+    console.error(
+      `[WARN] Expected ${formatUnits(BOT_USDC_AMOUNT, 6)} USDC but got ${formatUnits(finalBalance, 6)}`,
+    );
   }
 
   printResult(botAccount.address, botPrivateKey);

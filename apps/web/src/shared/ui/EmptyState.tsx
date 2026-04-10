@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import type { Icon } from '@phosphor-icons/react';
+import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 
 interface ActionConfig {

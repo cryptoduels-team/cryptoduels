@@ -5,8 +5,9 @@
  * by the VRF seed, not the player's choice. The choice is logged for UX
  * purposes (showing the player's selection during the animation).
  */
-import type { AuthenticatedWebSocket } from '../types.js';
+
 import { logger } from '../../logger.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 export function handleChoose(
   ws: AuthenticatedWebSocket,

@@ -4,15 +4,10 @@
  * Verifies: multi-subscriber dispatch, sync/async error isolation,
  * on/off lifecycle, once semantics, listenerCount, removeAllListeners.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { TypedEventBus } from './event-bus.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../__tests__/factories/constants.js';
 import { logger } from '../logger.js';
-import {
-  PLAYER_A,
-  PLAYER_B,
-  COIN_FLIP,
-  TIER_1,
-} from '../__tests__/factories/constants.js';
+import { TypedEventBus } from './event-bus.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 

@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
+import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 
 interface MatchmakingNavProps {
@@ -56,6 +56,7 @@ export function MatchmakingNav({ balance, hideBalance = false }: MatchmakingNavP
 
       {/* Balance pill */}
       <div
+        role="status"
         className={cn(
           'flex items-baseline gap-1.5 rounded-full px-4 py-2',
           'border border-[var(--nav-border)] bg-[var(--nav-glass)]',

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { startDuel, waitForDuel } from './helpers';
 
 test.describe('Matchmaking page', () => {

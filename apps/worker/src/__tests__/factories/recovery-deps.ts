@@ -4,11 +4,11 @@
  * Creates mock deps for attemptBotRecovery with scenario-specific options.
  */
 
-import { vi } from 'vitest';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import type { RecoveryDeps } from '../../matchmaking/bot-recovery.js';
-import type { Config } from '../../config.js';
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { vi } from 'vitest';
+import type { Config } from '../../config.js';
+import type { RecoveryDeps } from '../../matchmaking/bot-recovery.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { BOT, CHAIN_ID, RPC_URL } from './constants.js';
 
 const RECOVERY_VAULT = '0x000000000000000000000000000000000000dead' as `0x${string}`;
@@ -16,7 +16,7 @@ const RECOVERY_VAULT = '0x000000000000000000000000000000000000dead' as `0x${stri
 function createMockConfig(): Config {
   return {
     vaultAddress: RECOVERY_VAULT,
-    botPrivateKey: '0x' + 'ab'.repeat(32),
+    botPrivateKey: `0x${'ab'.repeat(32)}`,
     chainId: CHAIN_ID,
     roninRpcUrl: RPC_URL,
     botEnabled: true,
@@ -56,14 +56,14 @@ export function makeRecoveryDeps(opts?: {
 
   // Build mock duel tuple matching on-chain struct order (see operator/abi.ts)
   const mockDuelTuple = [
-    BOT,                              // [0] player1
-    '0x' + '11'.repeat(20),          // [1] player2
-    1_000000n,                       // [2] amount (1 USDC)
-    0,                               // [3] gameType (CoinFlip)
-    1,                               // [4] tier
-    DuelStatus.ACTIVE,               // [5] status
-    createdBlock,                    // [6] createdBlock
-    '0x' + '00'.repeat(32),         // [7] vrfRequestHash
+    BOT, // [0] player1
+    `0x${'11'.repeat(20)}`, // [1] player2
+    1_000000n, // [2] amount (1 USDC)
+    0, // [3] gameType (CoinFlip)
+    1, // [4] tier
+    DuelStatus.ACTIVE, // [5] status
+    createdBlock, // [6] createdBlock
+    `0x${'00'.repeat(32)}`, // [7] vrfRequestHash
   ];
 
   const publicClient = {
@@ -86,7 +86,7 @@ export function makeRecoveryDeps(opts?: {
       blockNumber: currentBlock + 1n,
       gasUsed: 50_000n,
     }),
-  } as any;
+  } as unknown as RecoveryDeps['publicClient'];
 
   return {
     matchmaking: queue,

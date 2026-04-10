@@ -20,7 +20,11 @@ export default function LobbyLoading() {
         <Skeleton className="h-8 w-40" />
         <div className="grid grid-cols-2 gap-2.5">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-[24px]" />
+            <Skeleton
+              // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholder
+              key={i}
+              className="h-24 rounded-[24px]"
+            />
           ))}
         </div>
       </div>

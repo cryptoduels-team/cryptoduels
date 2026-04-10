@@ -2,13 +2,8 @@
  * Zod schema validation tests — ensuring all client message types are validated correctly.
  */
 
-import { describe, it, expect } from 'vitest';
-import {
-  ClientMessageSchema,
-  AuthMessageSchema,
-  QueueJoinSchema,
-  DuelChooseSchema,
-} from './schemas.js';
+import { describe, expect, it } from 'vitest';
+import { ClientMessageSchema } from './schemas.js';
 
 describe('ClientMessageSchema', () => {
   describe('auth:siwe', () => {

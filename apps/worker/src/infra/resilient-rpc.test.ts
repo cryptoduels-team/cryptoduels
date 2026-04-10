@@ -7,10 +7,11 @@
  * Verifies: pass-through success, transient retry, revert pass-through,
  * circuit open/half-open transitions, getCircuitState accuracy.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
 import type { PublicClient } from 'viem';
-import { wrapWithResilience, getCircuitState } from './resilient-rpc.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CircuitOpenError } from './circuit-breaker.js';
+import { getCircuitState, wrapWithResilience } from './resilient-rpc.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -22,6 +23,9 @@ vi.mock('../logger.js', () => ({
     debug: vi.fn(),
   },
 }));
+
+/** Shorthand for a minimal RPC request arg (avoids complex overload signatures) */
+type RpcRequest = Parameters<PublicClient['request']>[0];
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
@@ -67,15 +71,18 @@ const FAST_OPTIONS = {
  * Each wrapWithResilience call exhausts retries then counts as 1 CB failure.
  * Awaits each call to completion to avoid unhandled rejections.
  */
-async function tripCircuit(
-  wrapped: PublicClient,
-  failures = 5,
-): Promise<void> {
+async function tripCircuit(wrapped: PublicClient, failures = 5): Promise<void> {
   for (let i = 0; i < failures; i++) {
-    const promise = wrapped.request({ method: 'eth_blockNumber' } as any).catch((err: unknown) => {
+    const promise = wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest).catch((err: unknown) => {
       // Only swallow expected transient errors — re-throw unexpected ones
       if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
-      if (err && typeof err === 'object' && 'name' in err && (err as any).name === 'CircuitOpenError') return;
+      if (
+        err &&
+        typeof err === 'object' &&
+        'name' in err &&
+        (err as Error).name === 'CircuitOpenError'
+      )
+        return;
       throw err;
     });
     // Flush all retry sleep timers for this attempt
@@ -102,7 +109,7 @@ describe('wrapWithResilience', () => {
     originalRequest.mockResolvedValue(42n);
 
     const wrapped = wrapWithResilience(client, FAST_OPTIONS);
-    const result = await wrapped.request({ method: 'eth_blockNumber' } as any);
+    const result = await wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest);
 
     expect(result).toBe(42n);
     expect(originalRequest).toHaveBeenCalledTimes(1);
@@ -117,7 +124,7 @@ describe('wrapWithResilience', () => {
       .mockResolvedValueOnce(100n);
 
     const wrapped = wrapWithResilience(client, FAST_OPTIONS);
-    const resultPromise = wrapped.request({ method: 'eth_blockNumber' } as any);
+    const resultPromise = wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest);
 
     // Flush all retry delays
     await vi.runAllTimersAsync();
@@ -135,9 +142,9 @@ describe('wrapWithResilience', () => {
 
     const wrapped = wrapWithResilience(client, FAST_OPTIONS);
 
-    await expect(
-      wrapped.request({ method: 'eth_call' } as any),
-    ).rejects.toThrow('ContractFunctionRevertedError');
+    await expect(wrapped.request({ method: 'eth_call' } as unknown as RpcRequest)).rejects.toThrow(
+      'ContractFunctionRevertedError',
+    );
 
     // Only called once — no retry
     expect(originalRequest).toHaveBeenCalledTimes(1);
@@ -153,9 +160,9 @@ describe('wrapWithResilience', () => {
     await tripCircuit(wrapped, 5);
 
     // 6th call should fail-fast with CircuitOpenError
-    await expect(
-      wrapped.request({ method: 'eth_blockNumber' } as any),
-    ).rejects.toThrow(CircuitOpenError);
+    await expect(wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest)).rejects.toThrow(
+      CircuitOpenError,
+    );
 
     expect(getCircuitState(client)).toBe('OPEN');
   });
@@ -173,9 +180,9 @@ describe('wrapWithResilience', () => {
     const callsAfterTripping = originalRequest.mock.calls.length;
 
     // Now the circuit is OPEN — request should NOT be called
-    await expect(
-      wrapped.request({ method: 'eth_blockNumber' } as any),
-    ).rejects.toThrow(CircuitOpenError);
+    await expect(wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest)).rejects.toThrow(
+      CircuitOpenError,
+    );
 
     // No additional calls to the underlying request
     expect(originalRequest).toHaveBeenCalledTimes(callsAfterTripping);
@@ -199,7 +206,7 @@ describe('wrapWithResilience', () => {
     // Now make request succeed for the probe
     originalRequest.mockResolvedValue(200n);
 
-    const probePromise = wrapped.request({ method: 'eth_blockNumber' } as any);
+    const probePromise = wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest);
     await vi.runAllTimersAsync();
     const result = await probePromise;
 
@@ -223,12 +230,20 @@ describe('wrapWithResilience', () => {
     expect(getCircuitState(client)).toBe('HALF_OPEN');
 
     // Probe call still fails (transient error still set)
-    const probePromise = wrapped.request({ method: 'eth_blockNumber' } as any).catch((err: unknown) => {
-      // Only swallow expected transient errors — re-throw unexpected ones
-      if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
-      if (err && typeof err === 'object' && 'name' in err && (err as any).name === 'CircuitOpenError') return;
-      throw err;
-    });
+    const probePromise = wrapped
+      .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
+      .catch((err: unknown) => {
+        // Only swallow expected transient errors — re-throw unexpected ones
+        if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
+        if (
+          err &&
+          typeof err === 'object' &&
+          'name' in err &&
+          (err as Error).name === 'CircuitOpenError'
+        )
+          return;
+        throw err;
+      });
     await vi.runAllTimersAsync();
     await probePromise;
 

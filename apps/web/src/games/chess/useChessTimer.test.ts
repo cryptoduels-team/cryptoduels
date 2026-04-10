@@ -1,5 +1,5 @@
-import { renderHook, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -23,6 +23,7 @@ function createMockGame() {
     board: vi.fn(() => []),
     moves: vi.fn(() => []),
     move: vi.fn(),
+  // biome-ignore lint/suspicious/noExplicitAny: mock chess.js game instance
   } as any;
 }
 
@@ -84,9 +85,7 @@ describe('useChessTimer', () => {
     let now = 1000;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
 
-    renderHook(() =>
-      useChessTimer({ game, activeColor: 'white', gameOver: false, onTimeout }),
-    );
+    renderHook(() => useChessTimer({ game, activeColor: 'white', gameOver: false, onTimeout }));
 
     // Jump past the full 60 seconds
     now = 1000 + 61_000;
@@ -105,9 +104,7 @@ describe('useChessTimer', () => {
     let now = 1000;
     vi.spyOn(Date, 'now').mockImplementation(() => now);
 
-    renderHook(() =>
-      useChessTimer({ game, activeColor: 'white', gameOver: false, onTimeout }),
-    );
+    renderHook(() => useChessTimer({ game, activeColor: 'white', gameOver: false, onTimeout }));
 
     now = 1000 + 61_000;
     act(() => {

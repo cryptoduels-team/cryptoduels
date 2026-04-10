@@ -1,18 +1,18 @@
 'use client';
 
-import { useState } from 'react';
-import { ShieldCheck, Key, Link as LinkIcon, Question, X } from '@phosphor-icons/react/dist/ssr';
+import { Key, Link as LinkIcon, Question, ShieldCheck, X } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
+import { useState } from 'react';
+import { cn } from '@/shared/lib/cn';
 import {
   Dialog,
-  DialogTitle,
   DialogDescription,
   DialogOverlay,
   DialogPortal,
+  DialogTitle,
 } from '@/shared/ui/dialog';
 import { WalletOption } from '@/wallet/connect/WalletOption';
-import { cn } from '@/shared/lib/cn';
 
 interface ConnectWalletModalProps {
   open: boolean;
@@ -35,7 +35,7 @@ export function ConnectWalletModal({
       await onConnect();
       onOpenChange(false);
     } catch (err) {
-      console.error('[ConnectWalletModal] Connection failed:', err);
+      console.error(JSON.stringify({ action: 'wallet_connect_failed', error: err instanceof Error ? err.message : String(err), timestamp: Date.now() }));
       setConnectError('No se pudo conectar la wallet. Por favor intenta de nuevo.');
     }
   }
@@ -131,7 +131,10 @@ export function ConnectWalletModal({
               </div>
 
               {/* Wallet options */}
-              <div className="flex flex-col gap-3" role="group" aria-label="Opciones de wallet">
+              <fieldset
+                className="flex flex-col gap-3 border-0 p-0 m-0"
+                aria-label="Opciones de wallet"
+              >
                 <WalletOption
                   name="Ronin Wallet"
                   description="Extensión de navegador"
@@ -160,7 +163,7 @@ export function ConnectWalletModal({
                   onClick={handleWalletClick}
                   disabled={isConnecting}
                 />
-              </div>
+              </fieldset>
 
               {/* Connection error */}
               {connectError && (

@@ -12,15 +12,15 @@
  */
 
 import {
-  existsSync,
   cpSync,
-  rmSync,
+  existsSync,
   lstatSync,
   mkdirSync,
-  writeFileSync,
   readdirSync,
+  rmSync,
+  writeFileSync,
 } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const PNPM_STORE = join(ROOT, 'node_modules', '.pnpm');
@@ -74,6 +74,6 @@ if (!existsSync(join(binDir, 'biome')) || !existsSync(join(binDir, 'biome.CMD'))
 function findVersionedDir(pkgPrefix) {
   if (!existsSync(PNPM_STORE)) return null;
   const entries = readdirSync(PNPM_STORE);
-  const match = entries.find((e) => e.startsWith(pkgPrefix + '@'));
+  const match = entries.find((e) => e.startsWith(`${pkgPrefix}@`));
   return match ? join(PNPM_STORE, match) : null;
 }

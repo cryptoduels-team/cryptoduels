@@ -23,8 +23,10 @@ export function LanguageSwitcher() {
       aria-label="Idioma"
     >
       {LANGUAGES.map((language) => (
+        // biome-ignore lint/a11y/useSemanticElements: custom styled radio button, input[type=radio] would break visual design
         <button
           key={language.code}
+          type="button"
           onClick={() => setLang(language.code)}
           className={cn(
             "relative rounded-full px-2 py-0.5 font-display text-[10px] font-semibold transition-colors before:absolute before:inset-[-8px] before:content-['']",

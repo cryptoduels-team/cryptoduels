@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 
 interface ChessClocksProps {
@@ -69,17 +69,13 @@ export function ChessClocks({
   const opponentTime = opponentColor === 'white' ? whiteTimeMs : blackTimeMs;
 
   return (
-    <div className="flex items-center gap-4 w-full max-w-[440px]" aria-label="Relojes de ajedrez">
-      <ClockFace
-        label="Tu reloj"
-        timeMs={playerTime}
-        isActive={activeColor === playerColor}
-      />
-      <ClockFace
-        label="Oponente"
-        timeMs={opponentTime}
-        isActive={activeColor === opponentColor}
-      />
+    <div
+      role="timer"
+      className="flex items-center gap-4 w-full max-w-[440px]"
+      aria-label="Relojes de ajedrez"
+    >
+      <ClockFace label="Tu reloj" timeMs={playerTime} isActive={activeColor === playerColor} />
+      <ClockFace label="Oponente" timeMs={opponentTime} isActive={activeColor === opponentColor} />
     </div>
   );
 }
@@ -98,15 +94,9 @@ function ClockFace({
   const isWarning = timeMs < 10_000 && timeMs > 5_000;
   const isDanger = timeMs <= 5_000;
 
-  const colorClass = isDanger
-    ? 'text-danger'
-    : isWarning
-      ? 'text-warning'
-      : 'text-text-primary';
+  const colorClass = isDanger ? 'text-danger' : isWarning ? 'text-warning' : 'text-text-primary';
 
-  const borderClass = isActive
-    ? 'border-accent'
-    : 'border-border-default opacity-50';
+  const borderClass = isActive ? 'border-accent' : 'border-border-default opacity-50';
 
   return (
     <motion.div
@@ -116,9 +106,7 @@ function ClockFace({
       aria-label={`${label}: ${formatTime(timeMs)}`}
       aria-live={isActive ? 'polite' : 'off'}
     >
-      <span className="text-[10px] uppercase tracking-widest text-text-dimmed">
-        {label}
-      </span>
+      <span className="text-[10px] uppercase tracking-widest text-text-dimmed">{label}</span>
       <motion.p
         animate={isDanger && isActive ? { opacity: [1, 0.5, 1] } : { opacity: 1 }}
         transition={isDanger && isActive ? { duration: 1, repeat: Infinity } : { duration: 0.2 }}
@@ -139,4 +127,3 @@ function useForceUpdate(): [number, () => void] {
   const update = useCallback(() => setTick((t) => t + 1), []);
   return [tick, update];
 }
-

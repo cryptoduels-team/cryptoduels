@@ -1,11 +1,11 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { spring } from '@/shared/lib/motion';
 import { DiceVisual } from '@/games/dice/DiceVisual';
 import type { GameAnimationProps } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { spring } from '@/shared/lib/motion';
 
 /**
  * Dice duel animation — CSS-first 3D, Framer Motion only for non-3D elements.
@@ -133,14 +133,23 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
 
   // Display values for text
   const displayMy = showFinalResult
-    ? (isTie ? (isPlayerWinner ? REROLL_WINNER_FACE : REROLL_LOSER_FACE) : myRoll)
+    ? isTie
+      ? isPlayerWinner
+        ? REROLL_WINNER_FACE
+        : REROLL_LOSER_FACE
+      : myRoll
     : myFace;
   const displayOpponent = showFinalResult
-    ? (isTie ? (isPlayerWinner ? REROLL_LOSER_FACE : REROLL_WINNER_FACE) : opponentRoll)
+    ? isTie
+      ? isPlayerWinner
+        ? REROLL_LOSER_FACE
+        : REROLL_WINNER_FACE
+      : opponentRoll
     : opponentFace;
 
   return (
     <div
+      role="img"
       data-game-animation
       className="flex flex-col items-center gap-6"
       aria-live="assertive"
@@ -195,11 +204,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
             opacity: showFeedback && !isPlayerWinner ? 0.5 : 1,
           }}
         >
-          <DiceVisual
-            face={myFace}
-            size={80}
-            isRolling={isSuspense || isRerollTumble}
-          />
+          <DiceVisual face={myFace} size={80} isRolling={isSuspense || isRerollTumble} />
         </div>
 
         {/* VS divider */}

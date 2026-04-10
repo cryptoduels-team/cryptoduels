@@ -3,10 +3,11 @@
  *
  * Game end is handled by the manager's onGameEnd callback.
  */
-import type { AuthenticatedWebSocket } from '../types.js';
+
+import { logger } from '../../logger.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendError } from '../handlers.js';
-import { logger } from '../../logger.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 export function handleChessResign(
   ws: AuthenticatedWebSocket,

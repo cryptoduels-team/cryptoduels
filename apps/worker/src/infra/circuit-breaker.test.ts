@@ -4,7 +4,7 @@
  * Chicago school: real CircuitBreaker, no mocks except logger.
  * Uses vi.useFakeTimers() for time-dependent transitions.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CircuitBreaker, CircuitOpenError } from './circuit-breaker.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────

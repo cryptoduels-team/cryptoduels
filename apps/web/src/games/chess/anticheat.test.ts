@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { analyzeTimingAnomaly, complexityTimeCorrelation } from '@/games/chess/anticheat';
 import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+import { describe, expect, it } from 'vitest';
+import { analyzeTimingAnomaly, complexityTimeCorrelation } from '@/games/chess/anticheat';
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -54,7 +54,7 @@ describe('analyzeTimingAnomaly', () => {
     // Human-like timing: varying intervals between 500ms and 5000ms
     const timestamps = [0, 500, 2500, 3000, 7000, 8500, 9000, 13000, 14000, 18000, 20000];
     const log = makeMoveLog(
-      timestamps.map(t => ({ timestamp: t, legalMoves: 20, isPlayer: true })),
+      timestamps.map((t) => ({ timestamp: t, legalMoves: 20, isPlayer: true })),
     );
     const result = analyzeTimingAnomaly(log);
     expect(result.suspicious).toBe(false);

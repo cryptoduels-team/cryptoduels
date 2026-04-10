@@ -1,15 +1,12 @@
 'use client';
 
-import { useState, useCallback, useRef, useEffect } from 'react';
-import { useWriteContract, useAccount, usePublicClient } from 'wagmi';
-import { parseUnits, decodeEventLog, type Hash } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { decodeEventLog, type Hash, parseUnits } from 'viem';
+import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { VAULT_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
-import {
-  isPlayerBalanceQuery,
-  isUsdcBalanceQuery,
-} from '@/wallet/hooks/usePlayerBalance';
+import { isPlayerBalanceQuery, isUsdcBalanceQuery } from '@/wallet/hooks/usePlayerBalance';
 import { parseWithdrawError } from '@/wallet/lib/parse-errors';
 
 /** Delay before invalidating queries to allow Ronin RPC read cache to expire. */
@@ -124,7 +121,12 @@ export function useWithdrawFlow() {
     async (amountStr: string) => {
       if (!address) {
         console.error('[useWithdrawFlow] No wallet address — is the wallet connected?');
-        setState({ step: 'error', error: 'Wallet no conectada', txHash: undefined, confirmedAmount: undefined });
+        setState({
+          step: 'error',
+          error: 'Wallet no conectada',
+          txHash: undefined,
+          confirmedAmount: undefined,
+        });
         return;
       }
       if (!publicClient) {
@@ -141,7 +143,9 @@ export function useWithdrawFlow() {
         return;
       }
       if (!VAULT_ADDRESS) {
-        console.error('[useWithdrawFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set');
+        console.error(
+          '[useWithdrawFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set',
+        );
         setState({
           step: 'error',
           error: 'Configuracion incompleta: direccion Vault no configurada',
@@ -215,4 +219,3 @@ export function useWithdrawFlow() {
 
   return { ...state, withdraw, reset, isBusy };
 }
-

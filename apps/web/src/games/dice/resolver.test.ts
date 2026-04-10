@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { interpretResult, extractRolls } from './resolver';
+import { describe, expect, it } from 'vitest';
+import { extractRolls, interpretResult } from './resolver';
 
 const PLAYER_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const PLAYER_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -30,14 +30,14 @@ function makeSeed(p1Roll: number, p2Roll: number, tieP1Wins = true): bigint {
   // We need (tieBit * 256 + p2Byte) % 6 = p2Roll - 1
   const p2Target = BigInt(p2Roll - 1);
   const tieBleedIntoP2 = (tieBit * 256n) % 6n; // 0 or 4
-  const p2Byte = ((p2Target - tieBleedIntoP2) % 6n + 6n) % 6n;
+  const p2Byte = (((p2Target - tieBleedIntoP2) % 6n) + 6n) % 6n;
 
   const highPart = tieVal + (p2Byte << 8n);
 
   // seed = highPart + lowByte. seed % 6 must equal p1Roll - 1.
   const p1Target = BigInt(p1Roll - 1);
   const bleedIntoP1 = highPart % 6n;
-  const lowByte = ((p1Target - bleedIntoP1) % 6n + 6n) % 6n;
+  const lowByte = (((p1Target - bleedIntoP1) % 6n) + 6n) % 6n;
 
   return highPart + lowByte;
 }
@@ -156,7 +156,7 @@ describe('interpretResult', () => {
 
   describe('edge cases', () => {
     it('large 256-bit VRF seed → deterministic', () => {
-      const largeSeed = 0xABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890n;
+      const largeSeed = 0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890n;
       const result1 = interpretResult(largeSeed, players);
       const result2 = interpretResult(largeSeed, players);
 
@@ -168,7 +168,7 @@ describe('interpretResult', () => {
     });
 
     it('large seed produces valid dice rolls (1-6)', () => {
-      const largeSeed = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFn;
+      const largeSeed = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffn;
       const { p1Roll, p2Roll } = extractRolls(largeSeed);
       expect(p1Roll).toBeGreaterThanOrEqual(1);
       expect(p1Roll).toBeLessThanOrEqual(6);
@@ -195,4 +195,3 @@ describe('interpretResult', () => {
     });
   });
 });
-

@@ -29,7 +29,7 @@ interface PatternEntry {
  */
 function extractUrlWildcardSuffix(entry: string): string | null {
   // Match scheme://*, then check if the hostname part starts with *.
-  const match = entry.match(/^https?:\/\/\*\.([\w.\-]+)$/i);
+  const match = entry.match(/^https?:\/\/\*\.([\w.-]+)$/i);
   if (!match) return null;
   return `.${match[1].toLowerCase()}`;
 }
@@ -143,7 +143,10 @@ export class OriginValidator {
    * Example: "https://cryptoduels.gg,*.vercel.app,http://localhost:3000"
    */
   static fromEnv(envValue: string): OriginValidator {
-    const entries = envValue.split(',').map((e) => e.trim()).filter(Boolean);
+    const entries = envValue
+      .split(',')
+      .map((e) => e.trim())
+      .filter(Boolean);
     return new OriginValidator(entries);
   }
 }

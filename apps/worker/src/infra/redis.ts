@@ -101,10 +101,18 @@ export async function redisHealthCheck(): Promise<boolean> {
 export async function disconnectRedis(): Promise<void> {
   const tasks: Promise<void>[] = [];
   if (subscriber) {
-    tasks.push(subscriber.quit().then(() => { subscriber = null; }));
+    tasks.push(
+      subscriber.quit().then(() => {
+        subscriber = null;
+      }),
+    );
   }
   if (client) {
-    tasks.push(client.quit().then(() => { client = null; }));
+    tasks.push(
+      client.quit().then(() => {
+        client = null;
+      }),
+    );
   }
   await Promise.allSettled(tasks);
   logger.info('redis:disconnected_gracefully', {});

@@ -13,8 +13,8 @@ import { keccak256, toBytes } from 'viem';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
-import type { ChessGameResult, DrawReason, WinReason } from './types.js';
 import { logger } from '../logger.js';
+import type { ChessGameResult, DrawReason, WinReason } from './types.js';
 
 export class ChessResolver {
   private unsubscribe: (() => void) | null = null;
@@ -28,9 +28,20 @@ export class ChessResolver {
   start(bus: TypedEventBus): void {
     this.unsubscribe = bus.on('ChessGameEnded', (payload) => {
       // Narrow the discriminated union: winner present → WinReason, null → DrawReason
-      const result: ChessGameResult = payload.winner !== null
-        ? { duelId: payload.duelId, winner: payload.winner, reason: payload.reason as WinReason, replayLog: payload.replayLog }
-        : { duelId: payload.duelId, winner: null, reason: payload.reason as DrawReason, replayLog: payload.replayLog };
+      const result: ChessGameResult =
+        payload.winner !== null
+          ? {
+              duelId: payload.duelId,
+              winner: payload.winner,
+              reason: payload.reason as WinReason,
+              replayLog: payload.replayLog,
+            }
+          : {
+              duelId: payload.duelId,
+              winner: null,
+              reason: payload.reason as DrawReason,
+              replayLog: payload.replayLog,
+            };
       void this.resolve(result);
     });
 
@@ -97,7 +108,7 @@ export class ChessResolver {
         });
 
         if (attempt < maxRetries) {
-          await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt - 1)));
+          await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
         }
       }
     }

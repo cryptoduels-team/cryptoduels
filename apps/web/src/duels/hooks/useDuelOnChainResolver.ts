@@ -11,17 +11,17 @@
  * DuelResolved event — never from WS alone. The WS message is only a hint.
  */
 
-import { useRef, useEffect } from 'react';
+import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import { useEffect, useRef } from 'react';
 import type { PublicClient } from 'viem';
 import { formatUnits } from 'viem';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import type { MatchPhase, DuelResolvedPayload } from '@/ws/WebSocketProvider';
+import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GamePlugin, GameResult } from '@/games/types';
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
-import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
+import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';
 
 interface ResolveCallbackData {
   playerAddr: `0x${string}`;
@@ -114,8 +114,8 @@ export function useDuelOnChainResolver({
   // to reference from useEffect without being in deps. With React Compiler
   // active, this would be a Rules of React violation.
   const fetchAndResolveDuelRef = useRef<
-    (client: PublicClient, duelIdBn: bigint, fromBlock: bigint) => Promise<boolean>
-  >(null!);
+    ((client: PublicClient, duelIdBn: bigint, fromBlock: bigint) => Promise<boolean>) | null
+  >(null);
 
   fetchAndResolveDuelRef.current = async (
     client: PublicClient,
@@ -135,8 +135,14 @@ export function useDuelOnChainResolver({
 
     if (logs.length === 0) return false;
 
-    const { playerAddr, opponentAddr, choice, plugin, tierCfg, tierAmount: amount } =
-      callbackDataRef.current;
+    const {
+      playerAddr,
+      opponentAddr,
+      choice,
+      plugin,
+      tierCfg,
+      tierAmount: amount,
+    } = callbackDataRef.current;
 
     const event = logs[0];
 
@@ -167,9 +173,7 @@ export function useDuelOnChainResolver({
 
     // @security Compute game result from verified on-chain seed
     const opposite: CoinSide = choice === 'CARA' ? 'CRUZ' : 'CARA';
-    const choices = choice
-      ? { [playerAddr]: choice, [opponentAddr]: opposite }
-      : undefined;
+    const choices = choice ? { [playerAddr]: choice, [opponentAddr]: opposite } : undefined;
 
     const resolved =
       plugin && plugin.resolutionMode === 'vrf'
@@ -177,7 +181,7 @@ export function useDuelOnChainResolver({
         : null;
 
     // @security Prize calculation uses tier config from shared constants, not WS data
-    const { pot, fee, prize } = tierCfg
+    const { pot: _pot, fee, prize } = tierCfg
       ? calculateDuelPrize(tierCfg.entryAmount, BigInt(tierCfg.feeBps))
       : { pot: 0n, fee: 0n, prize: 0n };
 
@@ -187,8 +191,16 @@ export function useDuelOnChainResolver({
 
     const duelResult: DuelResult = {
       outcome: isWin ? 'win' : 'lose',
-      playerResult: resolved ? (isPlayerWinner ? resolved.winnerDisplay : resolved.loserDisplay) : '?',
-      opponentResult: resolved ? (isPlayerWinner ? resolved.loserDisplay : resolved.winnerDisplay) : '?',
+      playerResult: resolved
+        ? isPlayerWinner
+          ? resolved.winnerDisplay
+          : resolved.loserDisplay
+        : '?',
+      opponentResult: resolved
+        ? isPlayerWinner
+          ? resolved.loserDisplay
+          : resolved.winnerDisplay
+        : '?',
       prizeAmount: isWin ? formatUnits(prize, 6) : formatUnits(tierCfg?.entryAmount ?? 0n, 6),
       entryAmount: amount,
       feeAmount: formatUnits(fee, 6),
@@ -226,16 +238,18 @@ export function useDuelOnChainResolver({
 
         // viem readContract returns untyped tuple for struct getters
         const createdBlock = duel[6] as bigint;
-        await fetchAndResolveDuelRef.current(client, duelIdBn, createdBlock);
+        await fetchAndResolveDuelRef.current?.(client, duelIdBn, createdBlock);
         if (cancelled) return; // FIX 2: check again after async work
       } catch (err) {
         if (cancelled) return;
-        console.error(JSON.stringify({
-          action: 'verify_ws_result_onchain',
-          duelId,
-          error: String(err),
-          timestamp: Date.now(),
-        }));
+        console.error(
+          JSON.stringify({
+            action: 'verify_ws_result_onchain',
+            duelId,
+            error: String(err),
+            timestamp: Date.now(),
+          }),
+        );
       }
     })();
 
@@ -287,14 +301,16 @@ export function useDuelOnChainResolver({
 
           // viem readContract returns untyped tuple for struct getters
           const createdBlock = duel[6] as bigint;
-          await fetchAndResolveDuelRef.current(client, duelIdBn, createdBlock);
+          await fetchAndResolveDuelRef.current?.(client, duelIdBn, createdBlock);
         } catch (err) {
-          console.error(JSON.stringify({
-            action: 'poll_duel_fallback',
-            duelId,
-            error: String(err),
-            timestamp: Date.now(),
-          }));
+          console.error(
+            JSON.stringify({
+              action: 'poll_duel_fallback',
+              duelId,
+              error: String(err),
+              timestamp: Date.now(),
+            }),
+          );
         }
       }, POLL_INTERVAL_MS);
     }, INITIAL_DELAY_MS);

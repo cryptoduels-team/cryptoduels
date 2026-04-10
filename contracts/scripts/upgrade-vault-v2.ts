@@ -12,14 +12,14 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  createPublicClient,
-  createWalletClient,
-  http,
   type Address,
   type Chain,
-  type Hex,
+  createPublicClient,
+  createWalletClient,
   encodeDeployData,
   getContractAddress,
+  type Hex,
+  http,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
@@ -178,9 +178,7 @@ async function main() {
   console.log(`Implementation slot: ${verifiedImpl}`);
 
   if (verifiedImpl.toLowerCase() !== newImplAddress.toLowerCase()) {
-    throw new Error(
-      `Implementation mismatch! Expected ${newImplAddress}, got ${verifiedImpl}`,
-    );
+    throw new Error(`Implementation mismatch! Expected ${newImplAddress}, got ${verifiedImpl}`);
   }
   console.log(`  ✓ Implementation slot matches`);
 
@@ -193,9 +191,7 @@ async function main() {
   console.log(`vrfCoordinator(): ${vrfAddr}`);
 
   if ((vrfAddr as string).toLowerCase() !== VRF_COORDINATOR.toLowerCase()) {
-    throw new Error(
-      `VRF coordinator mismatch! Expected ${VRF_COORDINATOR}, got ${vrfAddr}`,
-    );
+    throw new Error(`VRF coordinator mismatch! Expected ${VRF_COORDINATOR}, got ${vrfAddr}`);
   }
   console.log(`  ✓ VRF coordinator matches`);
 
@@ -205,8 +201,8 @@ async function main() {
   });
   // requestRandomSeed(uint256,uint256,address,address) selector
   // keccak256("requestRandomSeed(uint256,uint256,address,address)") first 4 bytes
-  const selectorHex = 'requestRandomSeed';
-  if (deployedCode && deployedCode.includes('requestRandomSeed'.length.toString(16))) {
+  const _selectorHex = 'requestRandomSeed';
+  if (deployedCode?.includes('requestRandomSeed'.length.toString(16))) {
     // Can't easily search for string in bytecode; instead check the ABI
     console.log(`  ✓ New bytecode deployed (${deployedCode.length} hex chars)`);
   } else {
@@ -216,9 +212,9 @@ async function main() {
   // Verify the VRFConsumer._requestRandomness encodes requestRandomSeed signature
   // The string "requestRandomSeed(uint256,uint256,address,address)" is in the bytecode
   // as abi.encodeWithSignature uses the string literal
-  const sigString = Buffer.from(
-    'requestRandomSeed(uint256,uint256,address,address)',
-  ).toString('hex');
+  const sigString = Buffer.from('requestRandomSeed(uint256,uint256,address,address)').toString(
+    'hex',
+  );
   if (deployedCode?.includes(sigString)) {
     console.log(`  ✓ Bytecode contains "requestRandomSeed" signature string`);
   } else {

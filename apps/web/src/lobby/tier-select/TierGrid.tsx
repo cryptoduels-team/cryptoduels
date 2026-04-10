@@ -1,5 +1,5 @@
-import { TierCard } from '@/lobby/tier-select/TierCard';
 import type { MockTier } from '@/lobby/data/lobby-types';
+import { TierCard } from '@/lobby/tier-select/TierCard';
 
 interface TierGridProps {
   tiers: readonly MockTier[];

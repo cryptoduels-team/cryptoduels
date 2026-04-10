@@ -11,14 +11,16 @@
  * - Enforces IP connection limit (MAX_CONNECTIONS_PER_IP=3)
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { SessionManager } from './sessions.js';
-import { MatchmakingQueue } from '../matchmaking/queue.js';
 import { cancelBotMatch } from '../matchmaking/bot.js';
+import { MatchmakingQueue } from '../matchmaking/queue.js';
 import { cancelQueueTimeout } from '../matchmaking/queue-timeout.js';
+import type { WsServerDeps } from './server.js';
+import { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
+
 // ── Mocks ──────────────────────────────────────────────────────────────
 
 vi.mock('../logger.js', () => ({
@@ -43,7 +45,7 @@ vi.mock('../matchmaking/queue-timeout.js', () => ({
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-import { PLAYER_A, PLAYER_B, TIER_1, COIN_FLIP } from '../__tests__/factories/constants.js';
+import { COIN_FLIP, PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 
 const PLAYER = PLAYER_A;
 const TIER = TIER_1;
@@ -62,7 +64,7 @@ function createMockWs(overrides: Partial<AuthenticatedWebSocket> = {}): Authenti
     authTimeout: undefined as ReturnType<typeof setTimeout> | undefined,
     expectedNonce: undefined,
     send: vi.fn(),
-    close: vi.fn().mockImplementation(function (this: any) {
+    close: vi.fn().mockImplementation(function (this: EventEmitter & { readyState: number }) {
       this.readyState = WebSocket.CLOSED;
       queueMicrotask(() => this.emit('close'));
     }),
@@ -92,6 +94,7 @@ function wireCloseHandler(
         sessions.remove(ws.address);
         cancelQueueTimeout(ws.address);
         void matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
+          // biome-ignore lint/style/noNonNullAssertion: test helper — address verified by outer guard
           void matchmaking.removePlayer(ws.address!, true).then((removed) => {
             if (removed && queueInfo) {
               try {
@@ -260,7 +263,7 @@ describe('D: WebSocket disconnect cleanup', () => {
     await flushCloseHandlers();
 
     // Manually emit close again (simulating duplicate close event)
-    (ws as any).emit('close');
+    (ws as unknown as EventEmitter).emit('close');
     await flushCloseHandlers();
 
     // removePlayer should only be called once — after first close, sessions.get
@@ -354,25 +357,32 @@ describe('D: IP connection limit (real timers)', () => {
     const wsServer = new WsServer(httpServer, {
       sessions: new SessionManager(),
       matchmaking: new MatchmakingQueue(),
-      duelCreator: { createDuel: vi.fn() } as any,
-      siweVerifier: {} as any,
-      duelState: { get: vi.fn(), set: vi.fn(), delete: vi.fn() } as any,
+      duelCreator: { createDuel: vi.fn() } as unknown as WsServerDeps['duelCreator'],
+      siweVerifier: {} as unknown as WsServerDeps['siweVerifier'],
+      duelState: {
+        get: vi.fn(),
+        set: vi.fn(),
+        delete: vi.fn(),
+      } as unknown as WsServerDeps['duelState'],
       config: {
         allowedOrigins: { isAllowedOrigin: () => true },
         botEnabled: false,
-        botAddress: '' as any,
+        botAddress: '' as `0x${string}`,
         botMatchDelayMs: 0,
         maxQueueWaitMs: 60_000,
         sagaTimeoutMs: 45_000,
-        vaultAddress: '' as any,
+        vaultAddress: '' as `0x${string}`,
         botPrivateKey: '',
         chainId: 202601,
         roninRpcUrl: '',
-      } as any,
-      publicClient: {} as any,
-      bus: { emit: vi.fn() } as any,
+      } as unknown as WsServerDeps['config'],
+      publicClient: {} as unknown as WsServerDeps['publicClient'],
+      bus: { emit: vi.fn() } as unknown as WsServerDeps['bus'],
       playerMutex: undefined,
-      nonceManager: { generate: () => 'test-nonce', verify: () => true } as any,
+      nonceManager: {
+        generate: () => 'test-nonce',
+        verify: () => true,
+      } as unknown as WsServerDeps['nonceManager'],
     });
 
     const clients: WebSocket[] = [];
@@ -396,8 +406,11 @@ describe('D: IP connection limit (real timers)', () => {
       });
 
       const errorOrClose = await new Promise<string>((resolve) => {
+        // biome-ignore lint/style/noNonNullAssertion: test — client4 assigned on line above
         client4!.on('open', () => resolve('open'));
+        // biome-ignore lint/style/noNonNullAssertion: test — client4 assigned on line above
         client4!.on('error', () => resolve('error'));
+        // biome-ignore lint/style/noNonNullAssertion: test — client4 assigned on line above
         client4!.on('close', () => resolve('close'));
         // Timeout safety
         setTimeout(() => resolve('timeout'), 2000);
@@ -427,25 +440,32 @@ describe('D: IP connection limit (real timers)', () => {
     const wsServer = new WsServer(httpServer, {
       sessions: new SessionManager(),
       matchmaking: new MatchmakingQueue(),
-      duelCreator: { createDuel: vi.fn() } as any,
-      siweVerifier: {} as any,
-      duelState: { get: vi.fn(), set: vi.fn(), delete: vi.fn() } as any,
+      duelCreator: { createDuel: vi.fn() } as unknown as WsServerDeps['duelCreator'],
+      siweVerifier: {} as unknown as WsServerDeps['siweVerifier'],
+      duelState: {
+        get: vi.fn(),
+        set: vi.fn(),
+        delete: vi.fn(),
+      } as unknown as WsServerDeps['duelState'],
       config: {
         allowedOrigins: { isAllowedOrigin: () => true },
         botEnabled: false,
-        botAddress: '' as any,
+        botAddress: '' as `0x${string}`,
         botMatchDelayMs: 0,
         maxQueueWaitMs: 60_000,
         sagaTimeoutMs: 45_000,
-        vaultAddress: '' as any,
+        vaultAddress: '' as `0x${string}`,
         botPrivateKey: '',
         chainId: 202601,
         roninRpcUrl: '',
-      } as any,
-      publicClient: {} as any,
-      bus: { emit: vi.fn() } as any,
+      } as unknown as WsServerDeps['config'],
+      publicClient: {} as unknown as WsServerDeps['publicClient'],
+      bus: { emit: vi.fn() } as unknown as WsServerDeps['bus'],
       playerMutex: undefined,
-      nonceManager: { generate: () => 'test-nonce', verify: () => true } as any,
+      nonceManager: {
+        generate: () => 'test-nonce',
+        verify: () => true,
+      } as unknown as WsServerDeps['nonceManager'],
     });
 
     try {
@@ -463,6 +483,7 @@ describe('D: IP connection limit (real timers)', () => {
       }
 
       // Close one connection
+      // biome-ignore lint/style/noNonNullAssertion: test — clients array has 3 elements
       const closedClient = clients.pop()!;
       closedClient.close();
       await new Promise<void>((resolve) => {

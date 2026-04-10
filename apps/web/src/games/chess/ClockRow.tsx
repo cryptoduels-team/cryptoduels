@@ -19,15 +19,9 @@ export function ClockRow({
   const isWarning = timeMs < 10_000 && timeMs > 5_000;
   const isDanger = timeMs <= 5_000;
 
-  const colorClass = isDanger
-    ? 'text-danger'
-    : isWarning
-      ? 'text-warning'
-      : 'text-text-primary';
+  const colorClass = isDanger ? 'text-danger' : isWarning ? 'text-warning' : 'text-text-primary';
 
-  const borderClass = isActive
-    ? 'border-accent'
-    : 'border-border-default opacity-50';
+  const borderClass = isActive ? 'border-accent' : 'border-border-default opacity-50';
 
   const totalSeconds = Math.max(0, timeMs) / 1000;
   const minutes = Math.floor(totalSeconds / 60);
@@ -46,9 +40,7 @@ export function ClockRow({
       className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-all duration-200 ${borderClass}`}
       aria-label={`${label}: ${display}`}
     >
-      <span className="text-[10px] uppercase tracking-widest text-text-dimmed">
-        {label}
-      </span>
+      <span className="text-[10px] uppercase tracking-widest text-text-dimmed">{label}</span>
       {/* Intentional tween (not spring): spring with repeatType:"mirror" produces
          irregular timing on infinite loops, which is undesirable for a steady
          clock warning blink. Tween guarantees uniform 1s cadence. */}

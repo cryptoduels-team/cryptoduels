@@ -1,18 +1,25 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
+import type {
+  ClientMessage,
+  ErrorCode,
+  ServerMessage,
+} from '@cryptoduels/shared/src/types/message';
 import { useQueryClient } from '@tanstack/react-query';
-import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
-import type { ClientMessage, ServerMessage, ErrorCode } from '@cryptoduels/shared/src/types/message';
-import { queryKeys } from '@/lib/query-keys';
+import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
+import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
+import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
 
 /** Subscriber callback for raw server messages. */
 export type WsMessageListener = (msg: ServerMessage) => void;
 
 /** Derived from the shared ServerMessage union — eliminates manual type duplication. */
-export type ForceCancelledDuel = Extract<ServerMessage, { type: 'duel:force_cancelled' }>['payload'];
+export type ForceCancelledDuel = Extract<
+  ServerMessage,
+  { type: 'duel:force_cancelled' }
+>['payload'];
 
 interface WsContextValue {
   /** Current connection state */
@@ -85,7 +92,9 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 
   const subscribe = useCallback((listener: WsMessageListener): (() => void) => {
     listenersRef.current.add(listener);
-    return () => { listenersRef.current.delete(listener); };
+    return () => {
+      listenersRef.current.delete(listener);
+    };
   }, []);
 
   const clearForceCancelled = useCallback(() => {
@@ -288,7 +297,12 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // Guard: only accept from idle, searching, or resolved (play-again flow).
       // A stale queue:joined arriving during pending/matched/resolving must NOT
       // overwrite matchedGameType/matchedTierId or reset matchPhase.
-      if (state.matchPhase !== 'idle' && state.matchPhase !== 'resolved' && state.matchPhase !== 'searching') return state;
+      if (
+        state.matchPhase !== 'idle' &&
+        state.matchPhase !== 'resolved' &&
+        state.matchPhase !== 'searching'
+      )
+        return state;
       return {
         ...state,
         queuePosition: msg.payload.position,
@@ -356,7 +370,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // Guard: ignore stale duel:resolved when not in an active duel
       if (state.matchPhase === 'idle') return state;
       // Idempotency: ignore duplicate resolved for same duel
-      if (state.matchPhase === 'resolved' && state.activeDuelId === msg.payload.duelId) return state;
+      if (state.matchPhase === 'resolved' && state.activeDuelId === msg.payload.duelId)
+        return state;
       return {
         ...state,
         matchPhase: 'resolved',

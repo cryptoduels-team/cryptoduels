@@ -22,10 +22,7 @@ export function extractValues(seed: bigint): { p1Value: number; p2Value: number 
  * @security PARITY: This resolver MUST produce identical results to GameResolver.sol.
  * Parity test required before mainnet — tracked in docs/PHASES.md.
  */
-export function interpretResult(
-  seed: bigint,
-  players: [string, string],
-): GameResult {
+export function interpretResult(seed: bigint, players: [string, string]): GameResult {
   const { p1Value, p2Value } = extractValues(seed);
 
   let winnerId: string;

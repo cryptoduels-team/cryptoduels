@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { type Hash, pad, numberToHex } from 'viem';
+import { act, renderHook } from '@testing-library/react';
+import { type Hash, numberToHex, pad } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { vaultAbi } from '@/contracts/vault-abi';
 
 // ---------------------------------------------------------------------------
@@ -27,7 +27,8 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@/contracts/vault-abi', async () => {
-  const actual = await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
+  const actual =
+    await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
   return actual;
 });
 
@@ -38,28 +39,34 @@ vi.mock('@/contracts/addresses', () => ({
 }));
 
 vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
-  isPlayerBalanceQuery: vi.fn(
-    (queryKey: readonly unknown[], playerAddress: string) => {
-      const params = queryKey[1] as Record<string, unknown> | undefined;
-      return params?.functionName === 'balances' && Array.isArray(params.args) && (params.args as unknown[])[0] === playerAddress;
-    },
-  ),
-  isUsdcBalanceQuery: vi.fn(
-    (queryKey: readonly unknown[], walletAddress: string) => {
-      const params = queryKey[1] as Record<string, unknown> | undefined;
-      return params?.functionName === 'balanceOf' && Array.isArray(params.args) && (params.args as unknown[])[0] === walletAddress;
-    },
-  ),
+  isPlayerBalanceQuery: vi.fn((queryKey: readonly unknown[], playerAddress: string) => {
+    const params = queryKey[1] as Record<string, unknown> | undefined;
+    return (
+      params?.functionName === 'balances' &&
+      Array.isArray(params.args) &&
+      (params.args as unknown[])[0] === playerAddress
+    );
+  }),
+  isUsdcBalanceQuery: vi.fn((queryKey: readonly unknown[], walletAddress: string) => {
+    const params = queryKey[1] as Record<string, unknown> | undefined;
+    return (
+      params?.functionName === 'balanceOf' &&
+      Array.isArray(params.args) &&
+      (params.args as unknown[])[0] === walletAddress
+    );
+  }),
 }));
 
 vi.mock('@/wallet/lib/parse-errors', async () => {
-  const actual = await vi.importActual<typeof import('@/wallet/lib/parse-errors')>('@/wallet/lib/parse-errors');
+  const actual = await vi.importActual<typeof import('@/wallet/lib/parse-errors')>(
+    '@/wallet/lib/parse-errors',
+  );
   return actual;
 });
 
+import { useQueryClient } from '@tanstack/react-query';
 // Must import after mocks are declared
 import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
-import { useQueryClient } from '@tanstack/react-query';
 import { useWithdrawFlow } from './useWithdrawFlow';
 
 // ---------------------------------------------------------------------------
@@ -70,7 +77,8 @@ import { useWithdrawFlow } from './useWithdrawFlow';
  * Withdrawn event signature: keccak256("Withdrawn(address,uint256)")
  * = 0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5
  */
-const WITHDRAWN_TOPIC = '0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5' as `0x${string}`;
+const WITHDRAWN_TOPIC =
+  '0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5' as `0x${string}`;
 
 /** Build a realistic receipt with a Withdrawn event log. */
 function makeWithdrawnReceipt(player: `0x${string}`, amount: bigint) {
@@ -106,7 +114,9 @@ describe('useWithdrawFlow', () => {
   beforeEach(() => {
     vi.useFakeTimers();
 
-    vi.mocked(useAccount).mockReturnValue({ address: MOCK_ADDRESS } as ReturnType<typeof useAccount>);
+    vi.mocked(useAccount).mockReturnValue({ address: MOCK_ADDRESS } as ReturnType<
+      typeof useAccount
+    >);
     vi.mocked(usePublicClient).mockReturnValue({
       waitForTransactionReceipt: mockWaitForTransactionReceipt,
     } as unknown as ReturnType<typeof usePublicClient>);
@@ -193,7 +203,9 @@ describe('useWithdrawFlow', () => {
   // 4. Error: publicClient undefined
   // -----------------------------------------------------------------------
   it('sets error when publicClient is undefined', async () => {
-    vi.mocked(usePublicClient).mockReturnValue(undefined as unknown as ReturnType<typeof usePublicClient>);
+    vi.mocked(usePublicClient).mockReturnValue(
+      undefined as unknown as ReturnType<typeof usePublicClient>,
+    );
 
     const { result } = renderHook(() => useWithdrawFlow());
 
@@ -233,7 +245,9 @@ describe('useWithdrawFlow', () => {
       expect(mockWriteContractAsync).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(addressesMod, 'VAULT_ADDRESS', {
-        value: originalVault, writable: true, configurable: true,
+        value: originalVault,
+        writable: true,
+        configurable: true,
       });
     }
   });
@@ -258,9 +272,7 @@ describe('useWithdrawFlow', () => {
   // 7. Error: InsufficientBalance revert
   // -----------------------------------------------------------------------
   it('sets error for InsufficientBalance revert', async () => {
-    mockWriteContractAsync.mockRejectedValue(
-      new Error('execution reverted: InsufficientBalance'),
-    );
+    mockWriteContractAsync.mockRejectedValue(new Error('execution reverted: InsufficientBalance'));
 
     const { result } = renderHook(() => useWithdrawFlow());
 
@@ -296,7 +308,9 @@ describe('useWithdrawFlow', () => {
 
     // Verify the updater functions work correctly
     // First call: vault balance (should subtract)
-    const vaultUpdater = mockSetQueriesData.mock.calls[0][1] as (old: bigint | undefined) => bigint | undefined;
+    const vaultUpdater = mockSetQueriesData.mock.calls[0][1] as (
+      old: bigint | undefined,
+    ) => bigint | undefined;
     expect(vaultUpdater(50_000_000n)).toBe(40_000_000n); // 50 - 10 = 40
     expect(vaultUpdater(5_000_000n)).toBe(0n); // clamp to 0 when old < withdrawn
     expect(vaultUpdater(undefined)).toBeUndefined(); // preserve undefined

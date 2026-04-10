@@ -2,7 +2,7 @@
  * Nonce manager tests — generation, consumption, expiry.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NonceManager } from './nonce.js';
 
 describe('NonceManager', () => {

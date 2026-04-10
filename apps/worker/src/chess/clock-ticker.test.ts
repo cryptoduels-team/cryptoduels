@@ -5,7 +5,7 @@
  * stop behavior, and safe multiple stops.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClockTicker } from './clock-ticker.js';
 
 vi.mock('../logger.js', () => ({
@@ -31,7 +31,7 @@ describe('ClockTicker', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     manager = mockManager();
-    ticker = new ClockTicker(manager as any);
+    ticker = new ClockTicker(manager as unknown as import('./manager.js').ChessGameManager);
   });
 
   it('start() calls manager.tickClocks every 1000ms', () => {

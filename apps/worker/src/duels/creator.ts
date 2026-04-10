@@ -5,14 +5,14 @@
  * VRF payment is sent via msg.value (Ronin VRF has no subscription model).
  */
 
-import type { PublicClient, WalletClient } from 'viem';
-import { parseEther, parseAbi } from 'viem';
 import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
-import { vaultAbi } from '../operator/abi.js';
-import { NonceQueue } from '../operator/nonce-queue.js';
-import { logger } from '../logger.js';
-import { wideLogger } from '../infra/wide-logger.js';
+import type { PublicClient, WalletClient } from 'viem';
+import { parseAbi, parseEther } from 'viem';
 import type { Config } from '../config.js';
+import { wideLogger } from '../infra/wide-logger.js';
+import { logger } from '../logger.js';
+import { vaultAbi } from '../operator/abi.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 
 /**
  * VRF fee estimation — queries the VRF Coordinator on-chain.
@@ -54,6 +54,13 @@ export class DuelCreator {
     private readonly nonceQueue: NonceQueue,
     private readonly cfg: Config,
   ) {}
+
+  /** Operator account — throws if walletClient has no account configured. */
+  private get account() {
+    const acct = this.walletClient.account;
+    if (!acct) throw new Error('DuelCreator: walletClient has no account');
+    return acct;
+  }
 
   /**
    * Create a duel on-chain via operator wallet.
@@ -108,7 +115,9 @@ export class DuelCreator {
    */
   private acquireVrfLock(): Promise<() => void> {
     let release!: () => void;
-    const next = new Promise<void>((resolve) => { release = resolve; });
+    const next = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const prev = this.vrfLock;
     this.vrfLock = next;
     return prev.then(() => release);
@@ -169,14 +178,9 @@ export class DuelCreator {
         address: this.cfg.vaultAddress,
         abi: vaultAbi,
         functionName: 'createDuel',
-        args: [
-          player1,
-          player2,
-          gameType,
-          tierId,
-        ],
+        args: [player1, player2, gameType, tierId],
         value: vrfFee,
-        account: this.walletClient.account!,
+        account: this.account,
         nonce,
       });
 
@@ -238,7 +242,7 @@ export class DuelCreator {
           address: this.cfg.testnetVrfAddress as `0x${string}`,
           abi: parseAbi(['function fulfillPending() external']),
           functionName: 'fulfillPending',
-          account: this.walletClient.account!,
+          account: this.account,
           nonce,
         });
         const hash = await this.walletClient.writeContract(request);
@@ -287,7 +291,11 @@ export class DuelCreator {
    * @param replayHash - keccak256 hash of the replay log for verification
    * @returns Transaction hash
    */
-  async resolveSkillDuel(duelId: bigint, winner: 1 | 2, replayHash: `0x${string}`): Promise<`0x${string}`> {
+  async resolveSkillDuel(
+    duelId: bigint,
+    winner: 1 | 2,
+    replayHash: `0x${string}`,
+  ): Promise<`0x${string}`> {
     const key = `resolveSkillDuel:${duelId.toString()}`;
     const startTime = Date.now();
 
@@ -298,18 +306,38 @@ export class DuelCreator {
           abi: vaultAbi,
           functionName: 'resolveSkillDuel',
           args: [duelId, winner, replayHash],
-          account: this.walletClient.account!,
+          account: this.account,
           nonce,
         });
         const hash = await this.walletClient.writeContract(request);
-        logger.info('skill:resolve_tx_sent', { action: 'skill_resolution', txHash: hash, duelId: duelId.toString(), winner, nonce });
+        logger.info('skill:resolve_tx_sent', {
+          action: 'skill_resolution',
+          txHash: hash,
+          duelId: duelId.toString(),
+          winner,
+          nonce,
+        });
         return hash;
       });
 
-      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuel', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
+      wideLogger.operatorTx({
+        txId: key,
+        action: 'resolveSkillDuel',
+        nonce: -1,
+        hash: txHash,
+        durationMs: Date.now() - startTime,
+        success: true,
+      });
       return txHash;
     } catch (err) {
-      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuel', nonce: -1, hash: '0x', durationMs: Date.now() - startTime, success: false });
+      wideLogger.operatorTx({
+        txId: key,
+        action: 'resolveSkillDuel',
+        nonce: -1,
+        hash: '0x',
+        durationMs: Date.now() - startTime,
+        success: false,
+      });
       throw err;
     }
   }
@@ -332,18 +360,37 @@ export class DuelCreator {
           abi: vaultAbi,
           functionName: 'resolveSkillDuelDraw',
           args: [duelId, replayHash],
-          account: this.walletClient.account!,
+          account: this.account,
           nonce,
         });
         const hash = await this.walletClient.writeContract(request);
-        logger.info('skill:draw_tx_sent', { action: 'skill_draw', txHash: hash, duelId: duelId.toString(), nonce });
+        logger.info('skill:draw_tx_sent', {
+          action: 'skill_draw',
+          txHash: hash,
+          duelId: duelId.toString(),
+          nonce,
+        });
         return hash;
       });
 
-      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuelDraw', nonce: -1, hash: txHash, durationMs: Date.now() - startTime, success: true });
+      wideLogger.operatorTx({
+        txId: key,
+        action: 'resolveSkillDuelDraw',
+        nonce: -1,
+        hash: txHash,
+        durationMs: Date.now() - startTime,
+        success: true,
+      });
       return txHash;
     } catch (err) {
-      wideLogger.operatorTx({ txId: key, action: 'resolveSkillDuelDraw', nonce: -1, hash: '0x', durationMs: Date.now() - startTime, success: false });
+      wideLogger.operatorTx({
+        txId: key,
+        action: 'resolveSkillDuelDraw',
+        nonce: -1,
+        hash: '0x',
+        durationMs: Date.now() - startTime,
+        success: false,
+      });
       throw err;
     }
   }
@@ -364,12 +411,23 @@ export class DuelCreator {
     const maxAttempts = 3;
 
     /** Revert reasons that will never succeed on retry — stop immediately. */
-    const PERMANENT_REVERTS = ['DuelNotActive', 'EmergencyCancelTooEarly', 'AccessControl', 'InsufficientFunds', 'Ownable'];
+    const PERMANENT_REVERTS = [
+      'DuelNotActive',
+      'EmergencyCancelTooEarly',
+      'AccessControl',
+      'InsufficientFunds',
+      'Ownable',
+    ];
 
-    const logFailure = () => wideLogger.operatorTx({
-      txId: key, action: 'emergencyCancel', nonce: -1,
-      hash: '0x', durationMs: Date.now() - startTime, success: false,
-    });
+    const logFailure = () =>
+      wideLogger.operatorTx({
+        txId: key,
+        action: 'emergencyCancel',
+        nonce: -1,
+        hash: '0x',
+        durationMs: Date.now() - startTime,
+        success: false,
+      });
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
@@ -379,7 +437,7 @@ export class DuelCreator {
             abi: vaultAbi,
             functionName: 'emergencyCancel',
             args: [duelId],
-            account: this.walletClient.account!,
+            account: this.account,
             nonce,
           });
           const hash = await this.walletClient.writeContract(request);
@@ -478,7 +536,7 @@ export class DuelCreator {
         abi: vaultAbi,
         functionName: 'cancelDuel',
         args: [duelId],
-        account: this.walletClient.account!,
+        account: this.account,
         nonce,
       });
 

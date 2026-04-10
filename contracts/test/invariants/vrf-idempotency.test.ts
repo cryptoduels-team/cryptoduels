@@ -1,8 +1,8 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { parseUnits } from "viem";
-import { withActiveDuelFixture } from "../helpers/fixtures.js";
-import { DuelStatus } from "../helpers/constants.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseUnits } from 'viem';
+import { DuelStatus } from '../helpers/constants.js';
+import { withActiveDuelFixture } from '../helpers/fixtures.js';
 
 /**
  * Invariant: VRF callback resolves each duel exactly once.
@@ -15,8 +15,8 @@ import { DuelStatus } from "../helpers/constants.js";
  * A double-resolution would double-credit the winner and break accounting.
  */
 
-describe("Invariant: VRF Idempotency", () => {
-  it("first VRF callback resolves duel and changes status to RESOLVED", async () => {
+describe('Invariant: VRF Idempotency', () => {
+  it('first VRF callback resolves duel and changes status to RESOLVED', async () => {
     const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
 
     const duel = await vault.read.duels([1n]);
@@ -34,10 +34,10 @@ describe("Invariant: VRF Idempotency", () => {
 
     // Winner (player1 for seed=0) should have prize
     const p1Bal = await vault.read.balances([player1.account.address]);
-    assert.equal(p1Bal, parseUnits("95", 6) + parseUnits("9.6", 6));
+    assert.equal(p1Bal, parseUnits('95', 6) + parseUnits('9.6', 6));
   });
 
-  it("second VRF callback for same duelId has no effect (balances unchanged)", async () => {
+  it('second VRF callback for same duelId has no effect (balances unchanged)', async () => {
     const { vault, vrfCoordinator, player1, player2, feeRON, feeTreasury, feeOps } =
       await withActiveDuelFixture();
 
@@ -62,36 +62,36 @@ describe("Invariant: VRF Idempotency", () => {
     assert.equal(
       await vault.read.balances([player1.account.address]),
       p1BalAfterFirst,
-      "Player1 balance should not change on duplicate callback"
+      'Player1 balance should not change on duplicate callback',
     );
     assert.equal(
       await vault.read.balances([player2.account.address]),
       p2BalAfterFirst,
-      "Player2 balance should not change on duplicate callback"
+      'Player2 balance should not change on duplicate callback',
     );
     assert.equal(
       await vault.read.totalEscrow(),
       escrowAfterFirst,
-      "Escrow should not change on duplicate callback"
+      'Escrow should not change on duplicate callback',
     );
     assert.equal(
       await vault.read.accumulatedFees([feeRON.account.address]),
       ronFeesAfterFirst,
-      "RON fees should not change on duplicate callback"
+      'RON fees should not change on duplicate callback',
     );
     assert.equal(
       await vault.read.accumulatedFees([feeTreasury.account.address]),
       treasuryFeesAfterFirst,
-      "Treasury fees should not change on duplicate callback"
+      'Treasury fees should not change on duplicate callback',
     );
     assert.equal(
       await vault.read.accumulatedFees([feeOps.account.address]),
       opsFeesAfterFirst,
-      "Ops fees should not change on duplicate callback"
+      'Ops fees should not change on duplicate callback',
     );
   });
 
-  it("status remains RESOLVED after duplicate callback", async () => {
+  it('status remains RESOLVED after duplicate callback', async () => {
     const { vault, vrfCoordinator } = await withActiveDuelFixture();
 
     const duel = await vault.read.duels([1n]);

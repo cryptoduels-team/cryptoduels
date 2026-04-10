@@ -9,8 +9,8 @@
  * preventing corruption from out-of-order writes.
  */
 import type { Redis } from 'ioredis';
-import type { ICheckpointStore } from './interfaces.js';
 import { logger } from '../logger.js';
+import type { ICheckpointStore } from './interfaces.js';
 
 const CHECKPOINT_KEY = 'worker:lastProcessedBlock';
 

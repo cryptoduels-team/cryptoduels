@@ -13,9 +13,13 @@
  * Retrying a revert would be incorrect — the on-chain state won't change.
  */
 import type { PublicClient } from 'viem';
-import { CircuitBreaker, type CircuitBreakerOptions, type CircuitState } from './circuit-breaker.js';
-import { withRetry, isTransientError, type RetryOptions } from './retry.js';
 import { logger } from '../logger.js';
+import {
+  CircuitBreaker,
+  type CircuitBreakerOptions,
+  type CircuitState,
+} from './circuit-breaker.js';
+import { isTransientError, type RetryOptions, withRetry } from './retry.js';
 
 const circuitBreakers = new WeakMap<PublicClient, CircuitBreaker>();
 
@@ -74,18 +78,15 @@ export function wrapWithResilience(
   const originalRequest = client.request.bind(client);
 
   // Override request with resilient version.
-  // We use `any` because viem's EIP1193RequestFn has complex overloaded generics
+  // We use type assertions because viem's EIP1193RequestFn has complex overloaded generics
   // that don't survive the proxy wrapper. The runtime behavior is correct —
   // the same args go to the same function, just with circuit breaker + retry in between.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (client as any).request = async (args: any, options?: any) => {
-    return cb.execute(() =>
-      withRetry(
-        () => originalRequest(args, options),
-        retryOpts,
-      ),
-    );
-  };
+  (client as unknown as { request: typeof client.request }).request = (async (
+    args: Parameters<typeof client.request>[0],
+    options?: Parameters<typeof client.request>[1],
+  ) => {
+    return cb.execute(() => withRetry(() => originalRequest(args, options), retryOpts));
+  }) as typeof client.request;
 
   logger.info('rpc:resilience_enabled', {
     circuitBreaker: cb.name,

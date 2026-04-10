@@ -13,8 +13,8 @@
  * useCountdown hook with proper cleanup.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCountdown } from '../useCountdown';
 
 describe('S12: useCountdown timer leak prevention', () => {
@@ -31,13 +31,17 @@ describe('S12: useCountdown timer leak prevention', () => {
     const { unmount } = renderHook(() => useCountdown(true, 3, onComplete));
 
     // Advance 1 tick — countdown is active
-    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
 
     // Unmount mid-countdown
     unmount();
 
     // Advance past the remaining time — onComplete should NOT fire (unmounted)
-    act(() => { vi.advanceTimersByTime(5000); });
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
 
     expect(onComplete).not.toHaveBeenCalled();
   });
@@ -48,13 +52,19 @@ describe('S12: useCountdown timer leak prevention', () => {
 
     expect(result.current).toBe(3);
 
-    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(result.current).toBe(2);
 
-    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(result.current).toBe(1);
 
-    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
@@ -62,7 +72,9 @@ describe('S12: useCountdown timer leak prevention', () => {
     const onComplete = vi.fn();
     renderHook(() => useCountdown(false, 3, onComplete));
 
-    act(() => { vi.advanceTimersByTime(10_000); });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
 
     expect(onComplete).not.toHaveBeenCalled();
   });
@@ -77,29 +89,36 @@ describe('S12: useCountdown timer leak prevention', () => {
     }
 
     // If intervals leaked, onComplete would fire multiple times
-    act(() => { vi.advanceTimersByTime(10_000); });
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
 
     expect(onComplete).not.toHaveBeenCalled();
   });
 
   it('S12.5 — shouldStart transitions from false to true: countdown starts', () => {
     const onComplete = vi.fn();
-    const { rerender, result } = renderHook(
-      ({ start }) => useCountdown(start, 2, onComplete),
-      { initialProps: { start: false } },
-    );
+    const { rerender, result } = renderHook(({ start }) => useCountdown(start, 2, onComplete), {
+      initialProps: { start: false },
+    });
 
     // Not started yet
-    act(() => { vi.advanceTimersByTime(5000); });
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
     expect(onComplete).not.toHaveBeenCalled();
 
     // Now start
     rerender({ start: true });
 
-    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(result.current).toBe(1);
 
-    act(() => { vi.advanceTimersByTime(1000); });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 });

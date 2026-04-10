@@ -7,11 +7,11 @@
  * Security: All auth failures return the same generic error (timing attack mitigation).
  */
 
-import { SiweMessage } from 'siwe';
 import { timingSafeEqual } from 'node:crypto';
-import type { NonceManager } from './nonce.js';
+import { SiweMessage } from 'siwe';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
+import type { NonceManager } from './nonce.js';
 
 export interface AuthResult {
   readonly success: boolean;
@@ -83,7 +83,15 @@ export class SiweVerifier {
       // Parse or verification error — all flags remain false
     }
 
-    if (nonceValid && sigValid && domainValid && chainValid && uriValid && hasExpiration && address) {
+    if (
+      nonceValid &&
+      sigValid &&
+      domainValid &&
+      chainValid &&
+      uriValid &&
+      hasExpiration &&
+      address
+    ) {
       logger.info('auth:success', { address });
       return { success: true, address };
     }

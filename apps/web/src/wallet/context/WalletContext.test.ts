@@ -2,10 +2,10 @@
  * Tests for WalletContext — createContext + useWallet guard.
  */
 
-import { describe, it, expect, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { createElement } from 'react';
-import { WalletContext, useWallet, type WalletContextValue } from './WalletContext';
+import { describe, expect, it, vi } from 'vitest';
+import { useWallet, WalletContext, type WalletContextValue } from './WalletContext';
 
 const mockContextValue: WalletContextValue = {
   address: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',

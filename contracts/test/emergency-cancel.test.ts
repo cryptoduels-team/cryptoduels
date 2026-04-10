@@ -1,11 +1,8 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { parseUnits, decodeEventLog } from "viem";
-import {
-  withDepositsFixture,
-  withActiveDuelFixture,
-} from "./helpers/fixtures.js";
-import { DuelStatus, TIER_1 } from "./helpers/constants.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { decodeEventLog, parseUnits } from 'viem';
+import { DuelStatus } from './helpers/constants.js';
+import { withActiveDuelFixture } from './helpers/fixtures.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
@@ -18,12 +15,8 @@ async function withDuelForEmergencyCancel() {
 }
 
 /** Accounting invariant checker. */
-async function checkInvariant(
-  vault: any,
-  usdc: any,
-  players: string[],
-  feeReceivers: string[]
-) {
+// biome-ignore lint/suspicious/noExplicitAny: viem contract instances have dynamic read/write APIs
+async function checkInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
   let sumBalances = 0n;
   for (const player of players) {
     sumBalances += await vault.read.balances([player]);
@@ -37,14 +30,14 @@ async function checkInvariant(
   assert.equal(
     sumBalances + escrow + sumFees,
     contractUsdc,
-    `INVARIANT VIOLATED: ${sumBalances} + ${escrow} + ${sumFees} != ${contractUsdc}`
+    `INVARIANT VIOLATED: ${sumBalances} + ${escrow} + ${sumFees} != ${contractUsdc}`,
   );
 }
 
-describe("emergencyCancel", () => {
+describe('emergencyCancel', () => {
   // ─── T1: Happy path ──────────────────────────────────────────────────
 
-  it("operator can emergency-cancel after EMERGENCY_TIMEOUT blocks", async () => {
+  it('operator can emergency-cancel after EMERGENCY_TIMEOUT blocks', async () => {
     const { vault, operator, player1, player2, publicClient, testClient } =
       await withDuelForEmergencyCancel();
 
@@ -62,32 +55,32 @@ describe("emergencyCancel", () => {
     // Verify funds returned to both players (95 + 5 = 100 USDC each)
     const p1Balance = await vault.read.balances([player1.account.address]);
     const p2Balance = await vault.read.balances([player2.account.address]);
-    assert.equal(p1Balance, parseUnits("100", 6));
-    assert.equal(p2Balance, parseUnits("100", 6));
+    assert.equal(p1Balance, parseUnits('100', 6));
+    assert.equal(p2Balance, parseUnits('100', 6));
 
     // Verify totalEscrow is zero
     assert.equal(await vault.read.totalEscrow(), 0n);
 
     // Verify EmergencyCancelled event emitted (distinct from player DuelCancelled)
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    const event = receipt.logs.find((log: any) => {
+    const event = receipt.logs.find((log) => {
       try {
         const decoded = decodeEventLog({
           abi: vault.abi,
           data: log.data,
           topics: log.topics,
         });
-        return decoded.eventName === "EmergencyCancelled";
+        return decoded.eventName === 'EmergencyCancelled';
       } catch {
         return false;
       }
     });
-    assert.ok(event, "EmergencyCancelled event not found");
+    assert.ok(event, 'EmergencyCancelled event not found');
   });
 
   // ─── T2: Too early ───────────────────────────────────────────────────
 
-  it("reverts with EmergencyCancelTooEarly before timeout", async () => {
+  it('reverts with EmergencyCancelTooEarly before timeout', async () => {
     const { vault, operator, testClient } = await withDuelForEmergencyCancel();
 
     // Mine only 100 blocks — well before the 300-block timeout
@@ -97,16 +90,16 @@ describe("emergencyCancel", () => {
       vault.write.emergencyCancel([1n], {
         account: operator.account,
       }),
-      (err: any) => {
-        assert.ok(err.message.includes("EmergencyCancelTooEarly"));
+      (err: unknown) => {
+        assert.ok((err as Error).message.includes('EmergencyCancelTooEarly'));
         return true;
-      }
+      },
     );
   });
 
   // ─── T3: Not operator ────────────────────────────────────────────────
 
-  it("reverts for non-operator caller", async () => {
+  it('reverts for non-operator caller', async () => {
     const { vault, outsider, testClient } = await withDuelForEmergencyCancel();
 
     await testClient.mine({ blocks: EMERGENCY_TIMEOUT + 1 });
@@ -115,18 +108,17 @@ describe("emergencyCancel", () => {
       vault.write.emergencyCancel([1n], {
         account: outsider.account,
       }),
-      (err: any) => {
-        assert.ok(err.message.includes("AccessControlUnauthorizedAccount"));
+      (err: unknown) => {
+        assert.ok((err as Error).message.includes('AccessControlUnauthorizedAccount'));
         return true;
-      }
+      },
     );
   });
 
   // ─── T4: Not active (resolved) ───────────────────────────────────────
 
-  it("reverts with DuelNotActive on resolved duel", async () => {
-    const { vault, operator, vrfCoordinator, testClient } =
-      await withDuelForEmergencyCancel();
+  it('reverts with DuelNotActive on resolved duel', async () => {
+    const { vault, operator, vrfCoordinator, testClient } = await withDuelForEmergencyCancel();
 
     // Resolve the duel via VRF callback
     const duel = await vault.read.duels([1n]);
@@ -139,18 +131,17 @@ describe("emergencyCancel", () => {
       vault.write.emergencyCancel([1n], {
         account: operator.account,
       }),
-      (err: any) => {
-        assert.ok(err.message.includes("DuelNotActive"));
+      (err: unknown) => {
+        assert.ok((err as Error).message.includes('DuelNotActive'));
         return true;
-      }
+      },
     );
   });
 
   // ─── T5: Not active (cancelled) ──────────────────────────────────────
 
-  it("reverts with DuelNotActive on already-cancelled duel", async () => {
-    const { vault, operator, player1, testClient } =
-      await withDuelForEmergencyCancel();
+  it('reverts with DuelNotActive on already-cancelled duel', async () => {
+    const { vault, operator, player1, testClient } = await withDuelForEmergencyCancel();
 
     // Cancel via player's cancelDuel first (after CANCEL_DELAY)
     await testClient.mine({ blocks: 101 });
@@ -163,16 +154,16 @@ describe("emergencyCancel", () => {
       vault.write.emergencyCancel([1n], {
         account: operator.account,
       }),
-      (err: any) => {
-        assert.ok(err.message.includes("DuelNotActive"));
+      (err: unknown) => {
+        assert.ok((err as Error).message.includes('DuelNotActive'));
         return true;
-      }
+      },
     );
   });
 
   // ─── T6: Accounting invariant ─────────────────────────────────────────
 
-  it("maintains accounting invariant after emergencyCancel", async () => {
+  it('maintains accounting invariant after emergencyCancel', async () => {
     const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
       await withDuelForEmergencyCancel();
 
@@ -186,15 +177,14 @@ describe("emergencyCancel", () => {
       vault,
       usdc,
       [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     );
   });
 
   // ─── T7: inDuel cleared — players can create new duels ────────────────
 
-  it("clears inDuel so both players can create new duels", async () => {
-    const { vault, operator, player1, player2, testClient } =
-      await withDuelForEmergencyCancel();
+  it('clears inDuel so both players can create new duels', async () => {
+    const { vault, operator, player1, player2, testClient } = await withDuelForEmergencyCancel();
 
     await testClient.mine({ blocks: EMERGENCY_TIMEOUT + 1 });
 
@@ -216,8 +206,8 @@ describe("emergencyCancel", () => {
       ],
       {
         account: operator.account,
-        value: parseUnits("0.02", 18),
-      }
+        value: parseUnits('0.02', 18),
+      },
     );
 
     // New duel created successfully — duelId 2

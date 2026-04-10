@@ -4,10 +4,11 @@
  * Draw offer notifies the opponent. If bot game, auto-accepts after 1s.
  * Draw accept validates that an offer exists and resolves the game.
  */
-import type { AuthenticatedWebSocket } from '../types.js';
+
+import { logger } from '../../logger.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendError } from '../handlers.js';
-import { logger } from '../../logger.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 export function handleChessDrawOffer(
   ws: AuthenticatedWebSocket,

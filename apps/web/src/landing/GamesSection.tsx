@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
 import {
-  Lightning,
-  Crown,
-  GameController,
-  CoinVertical,
-  DiceFive,
   ArrowsDownUp,
+  CoinVertical,
+  Crown,
+  DiceFive,
+  GameController,
+  Lightning,
   Timer,
 } from '@phosphor-icons/react/dist/ssr';
+import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
@@ -58,22 +58,13 @@ function GameCard({
               <h3 className="font-display text-[22px] font-semibold leading-none tracking-[-0.3px] text-foreground">
                 {title}
               </h3>
-              <p className="text-sm leading-relaxed text-text-muted">
-                {description}
-              </p>
+              <p className="text-sm leading-relaxed text-text-muted">{description}</p>
 
               {children}
 
               <div className="flex items-center gap-2">
-                <Timer
-                  size={13}
-                  weight="light"
-                  className="text-text-dimmed"
-                  aria-hidden="true"
-                />
-                <span className="font-mono text-xs text-text-dimmed">
-                  {duration}
-                </span>
+                <Timer size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <span className="font-mono text-xs text-text-dimmed">{duration}</span>
               </div>
             </div>
           </div>
@@ -143,9 +134,7 @@ export function GamesSection() {
 
           <GameCard
             align="left"
-            icon={
-              <GameController size={22} weight="light" aria-hidden="true" />
-            }
+            icon={<GameController size={22} weight="light" aria-hidden="true" />}
             title="Pong"
             description="Reflejos contra reflejos en tiempo real. El primero en llegar a 5, gana."
             duration="Próximamente"

@@ -4,8 +4,8 @@
  * Uses vi.useFakeTimers() for delay-dependent tests.
  * Chicago school: real retry logic, mocked logger only.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { withRetry, isTransientError } from './retry.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isTransientError, withRetry } from './retry.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -131,9 +131,7 @@ describe('isTransientError', () => {
   });
 
   it('returns false for contract revert', () => {
-    expect(
-      isTransientError(new Error('execution reverted: INSUFFICIENT_BALANCE')),
-    ).toBe(false);
+    expect(isTransientError(new Error('execution reverted: INSUFFICIENT_BALANCE'))).toBe(false);
   });
 
   it('returns false for normal Error without transient keywords', () => {

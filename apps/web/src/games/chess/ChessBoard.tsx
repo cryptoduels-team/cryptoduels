@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import type { PieceDropHandlerArgs, PieceHandlerArgs } from 'react-chessboard';
 import { Chessboard } from 'react-chessboard';
-import type { PieceHandlerArgs, PieceDropHandlerArgs } from 'react-chessboard';
-import { getCanvasTokens, type CanvasTokens } from '@/games/shared/canvas-tokens';
+import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 /* ---------------------------------------------------------------------------
  * CryptoDuels dark theme for react-chessboard v5.
@@ -27,7 +27,8 @@ const LEGAL_DOT_STYLE = {
 };
 /** Ring style for capture targets (square occupied by enemy piece) */
 const LEGAL_CAPTURE_STYLE = {
-  background: 'radial-gradient(circle, transparent 54%, rgba(167, 139, 250, 0.4) 54%, rgba(167, 139, 250, 0.4) 68%, transparent 68%)',
+  background:
+    'radial-gradient(circle, transparent 54%, rgba(167, 139, 250, 0.4) 54%, rgba(167, 139, 250, 0.4) 68%, transparent 68%)',
 };
 
 interface LegalMove {
@@ -74,6 +75,7 @@ export function ChessBoard({
 
   // Clear move indicators when the board position changes (e.g. opponent moved).
   // Without this, stale indicators from the previous position linger on the board.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: position is the intentional trigger — the effect body only calls state setters (stable) to reset indicators when the board changes
   useEffect(() => {
     setSelectedSquare(null);
     setLegalTargets([]);

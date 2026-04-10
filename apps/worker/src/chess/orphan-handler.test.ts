@@ -5,9 +5,9 @@
  * (single and both players), cancelForGame, and shutdown cleanup.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { OrphanHandler } from './orphan-handler.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/constants.js';
+import { OrphanHandler } from './orphan-handler.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -47,7 +47,7 @@ describe('OrphanHandler', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     manager = mockManager();
-    handler = new OrphanHandler(manager as any, GRACE_MS);
+    handler = new OrphanHandler(manager as unknown as import('./manager.js').ChessGameManager, GRACE_MS);
   });
 
   it('handleDisconnect starts grace timer for player in active game', async () => {

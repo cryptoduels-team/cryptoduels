@@ -16,13 +16,14 @@
  * This replaces the fire-and-forget .catch() in the old handlers.ts with
  * a formal saga that guarantees players are restored to their pre-match state.
  */
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { MatchResult, IMatchmakingQueue } from '../../infra/interfaces.js';
-import type { TypedEventBus } from '../../infra/event-bus.js';
-import { CircuitBreaker, CircuitOpenError } from '../../infra/circuit-breaker.js';
-import { logger } from '../../logger.js';
-import { wideLogger } from '../../infra/wide-logger.js';
+
 import crypto from 'node:crypto';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { CircuitBreaker } from '../../infra/circuit-breaker.js';
+import type { TypedEventBus } from '../../infra/event-bus.js';
+import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
+import { wideLogger } from '../../infra/wide-logger.js';
+import { logger } from '../../logger.js';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
@@ -46,9 +47,18 @@ export function resetDuelCircuitBreaker(): void {
 
 /** Minimal deps subset needed by createDuelSaga — allows bot.ts to call the saga without HandlerDeps. */
 export interface SagaDeps {
-  readonly duelCreator: { createDuel(p1: `0x${string}`, p2: `0x${string}`, gameType: GameType, tierId: number): Promise<`0x${string}`> };
+  readonly duelCreator: {
+    createDuel(
+      p1: `0x${string}`,
+      p2: `0x${string}`,
+      gameType: GameType,
+      tierId: number,
+    ): Promise<`0x${string}`>;
+  };
   readonly matchmaking: IMatchmakingQueue;
-  readonly sessions: { notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void };
+  readonly sessions: {
+    notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void;
+  };
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
   readonly config?: { sagaTimeoutMs?: number };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
@@ -86,7 +96,7 @@ export async function clearDuelWithRetry(
       });
       // Linear backoff before next retry (100ms, 200ms, ...)
       if (attempt < maxRetries) {
-        await new Promise(resolve => setTimeout(resolve, 100 * attempt));
+        await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
       }
     }
   }
@@ -134,7 +144,10 @@ export async function createDuelSaga(
       const timeoutPromise = new Promise<void>((resolve, reject) => {
         resolveTimeout = resolve;
         timeoutTimer = setTimeout(
-          () => reject(new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`)),
+          () =>
+            reject(
+              new Error(`Saga timeout: createDuel did not complete within ${SAGA_TIMEOUT_MS}ms`),
+            ),
           SAGA_TIMEOUT_MS,
         );
         // Don't block process shutdown

@@ -53,7 +53,7 @@ export function PlayerCircle({
   const isSearching = variant === 'searching';
 
   return (
-    <div className="flex flex-col items-center gap-2" aria-label={label}>
+    <div role="img" className="flex flex-col items-center gap-2" aria-label={label}>
       {/* Circle */}
       <div
         className={cn(

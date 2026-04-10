@@ -1,9 +1,9 @@
 'use client';
 
+import { SignOut } from '@phosphor-icons/react';
+import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { SignOut } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 import { spring } from '@/shared/lib/motion';
@@ -69,7 +69,7 @@ export function FloatingNav({
       {/* Nav links */}
       <ul className="flex items-center gap-1 list-none m-0 p-0">
         {NAV_LINKS.map(({ label, href }) => {
-          const isActive = pathname === href || pathname.startsWith(href + '/');
+          const isActive = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <li key={href} className="relative">
               {isActive && (
@@ -106,6 +106,7 @@ export function FloatingNav({
 
           {/* Address pill */}
           <div
+            role="status"
             className="flex items-center gap-1.5 rounded-full bg-background-elevated px-3 py-1.5"
             aria-label={`Wallet conectada: ${address}`}
           >

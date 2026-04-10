@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('Toast demo page', () => {
   test.beforeEach(async ({ page }) => {
@@ -93,9 +93,7 @@ test.describe('Toast demo page', () => {
     await expect(toast.locator('[data-sileo-title]')).toContainText('Info');
   });
 
-  test('exceeding MAX_TOASTS (3) clears older toasts before adding new one', async ({
-    page,
-  }) => {
+  test('exceeding MAX_TOASTS (3) clears older toasts before adding new one', async ({ page }) => {
     // Fire 3 toasts with delays to fill the MAX_TOASTS (3) limit
     await page.getByRole('button', { name: 'Success' }).click();
     await page.waitForTimeout(800);

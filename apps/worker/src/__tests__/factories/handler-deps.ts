@@ -6,17 +6,10 @@
  */
 
 import { vi } from 'vitest';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { DuelStateManager } from '../../duels/state.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { HandlerDeps } from '../../ws/handlers.js';
-import {
-  BOT,
-  BOT_DELAY,
-  VAULT,
-  CHAIN_ID,
-  RPC_URL,
-  DEFAULT_BALANCE,
-} from './constants.js';
+import { BOT, BOT_DELAY, CHAIN_ID, DEFAULT_BALANCE, RPC_URL, VAULT } from './constants.js';
 
 /**
  * Create a HandlerDeps object with sensible defaults for testing.
@@ -30,14 +23,14 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
     matchmaking: queue,
     duelCreator: {
       createDuel: vi.fn().mockResolvedValue(undefined),
-    } as any,
+    } as unknown as HandlerDeps['duelCreator'],
     sessions: {
       notifyPlayers: vi.fn(),
       notifyPlayer: vi.fn().mockReturnValue(true),
       get: vi.fn(),
       getWs: vi.fn(),
-    } as any,
-    siweVerifier: {} as any,
+    } as unknown as HandlerDeps['sessions'],
+    siweVerifier: {} as unknown as HandlerDeps['siweVerifier'],
     duelState: overrides?.duelState ?? new DuelStateManager(),
     config: {
       botEnabled: true,
@@ -50,15 +43,15 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
       chainId: CHAIN_ID,
       roninRpcUrl: RPC_URL,
       ...overrides?.config,
-    } as any,
+    } as unknown as HandlerDeps['config'],
     publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+      readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
         if (functionName === 'balances') return Promise.resolve(DEFAULT_BALANCE);
         if (functionName === 'inDuel') return Promise.resolve(false);
         return Promise.resolve(0n);
       }),
-    } as any,
-    bus: { emit: vi.fn() } as any,
+    } as unknown as HandlerDeps['publicClient'],
+    bus: { emit: vi.fn() } as unknown as HandlerDeps['bus'],
     playerMutex: undefined,
     ...overrides,
   };

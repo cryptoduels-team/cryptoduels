@@ -1,11 +1,8 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { parseUnits } from "viem";
-import {
-  withDepositsFixture,
-  withActiveDuelFixture,
-} from "../helpers/fixtures.js";
-import { TIER_1 } from "../helpers/constants.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseUnits } from 'viem';
+import { TIER_1 } from '../helpers/constants.js';
+import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
 
 /**
  * Invariant: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault)
@@ -15,12 +12,8 @@ import { TIER_1 } from "../helpers/constants.js";
  */
 
 /** Helper: verify the accounting invariant holds */
-async function assertAccountingInvariant(
-  vault: any,
-  usdc: any,
-  players: string[],
-  feeReceivers: string[]
-) {
+// biome-ignore lint/suspicious/noExplicitAny: Hardhat viem contract instances lack stable exported types
+async function assertAccountingInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
   let sumBalances = 0n;
   for (const player of players) {
     sumBalances += await vault.read.balances([player]);
@@ -35,12 +28,12 @@ async function assertAccountingInvariant(
   assert.equal(
     sumBalances + escrow + sumFees,
     contractUsdc,
-    `ACCOUNTING INVARIANT VIOLATED: sum(balances)=${sumBalances} + totalEscrow=${escrow} + sum(fees)=${sumFees} = ${sumBalances + escrow + sumFees} != USDC.balanceOf(vault)=${contractUsdc}`
+    `ACCOUNTING INVARIANT VIOLATED: sum(balances)=${sumBalances} + totalEscrow=${escrow} + sum(fees)=${sumFees} = ${sumBalances + escrow + sumFees} != USDC.balanceOf(vault)=${contractUsdc}`,
   );
 }
 
-describe("Invariant: Accounting", () => {
-  it("after deposits: sum(balances) == USDC.balanceOf(vault)", async () => {
+describe('Invariant: Accounting', () => {
+  it('after deposits: sum(balances) == USDC.balanceOf(vault)', async () => {
     const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps } =
       await withDepositsFixture();
 
@@ -57,11 +50,11 @@ describe("Invariant: Accounting", () => {
       vault,
       usdc,
       [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     );
   });
 
-  it("after createDuel: balances reduced, escrow increased, total unchanged", async () => {
+  it('after createDuel: balances reduced, escrow increased, total unchanged', async () => {
     const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps } =
       await withActiveDuelFixture();
 
@@ -70,19 +63,19 @@ describe("Invariant: Accounting", () => {
     const p2Bal = await vault.read.balances([player2.account.address]);
     const escrow = await vault.read.totalEscrow();
 
-    assert.equal(p1Bal, parseUnits("95", 6)); // 100 - 5
-    assert.equal(p2Bal, parseUnits("95", 6)); // 100 - 5
+    assert.equal(p1Bal, parseUnits('95', 6)); // 100 - 5
+    assert.equal(p2Bal, parseUnits('95', 6)); // 100 - 5
     assert.equal(escrow, TIER_1.amount * 2n); // 10 USDC in escrow
 
     await assertAccountingInvariant(
       vault,
       usdc,
       [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     );
   });
 
-  it("after resolveDuel: escrow cleared, winner credited, fees distributed, total unchanged", async () => {
+  it('after resolveDuel: escrow cleared, winner credited, fees distributed, total unchanged', async () => {
     const { vault, usdc, vrfCoordinator, player1, player2, feeRON, feeTreasury, feeOps } =
       await withActiveDuelFixture();
 
@@ -99,24 +92,24 @@ describe("Invariant: Accounting", () => {
     // Winner should have prize credited
     const p1Bal = await vault.read.balances([player1.account.address]);
     // 95 (remaining after entry) + 9.60 (prize) = 104.60
-    assert.equal(p1Bal, parseUnits("95", 6) + parseUnits("9.6", 6));
+    assert.equal(p1Bal, parseUnits('95', 6) + parseUnits('9.6', 6));
 
     // Fees should be distributed
     const ronFees = await vault.read.accumulatedFees([feeRON.account.address]);
     const treasuryFees = await vault.read.accumulatedFees([feeTreasury.account.address]);
     const opsFees = await vault.read.accumulatedFees([feeOps.account.address]);
-    assert.ok(ronFees + treasuryFees + opsFees > 0n, "Fees should be > 0");
+    assert.ok(ronFees + treasuryFees + opsFees > 0n, 'Fees should be > 0');
 
     // Core invariant holds
     await assertAccountingInvariant(
       vault,
       usdc,
       [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     );
   });
 
-  it("after cancelDuel: escrow returned to balances, total unchanged", async () => {
+  it('after cancelDuel: escrow returned to balances, total unchanged', async () => {
     const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
       await withActiveDuelFixture();
 
@@ -131,8 +124,8 @@ describe("Invariant: Accounting", () => {
     // Both players should get their entry back
     const p1Bal = await vault.read.balances([player1.account.address]);
     const p2Bal = await vault.read.balances([player2.account.address]);
-    assert.equal(p1Bal, parseUnits("100", 6)); // Full deposit restored
-    assert.equal(p2Bal, parseUnits("100", 6));
+    assert.equal(p1Bal, parseUnits('100', 6)); // Full deposit restored
+    assert.equal(p2Bal, parseUnits('100', 6));
 
     // No fees on cancellation
     const ronFees = await vault.read.accumulatedFees([feeRON.account.address]);
@@ -143,7 +136,7 @@ describe("Invariant: Accounting", () => {
       vault,
       usdc,
       [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
     );
   });
 });

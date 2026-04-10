@@ -36,7 +36,13 @@ export interface ChessGameState {
 }
 
 /** Draw reasons — no winner, escrow returned. */
-export const DRAW_REASONS = ['stalemate', 'draw_agreement', 'insufficient_material', 'threefold_repetition', 'fifty_moves'] as const;
+export const DRAW_REASONS = [
+  'stalemate',
+  'draw_agreement',
+  'insufficient_material',
+  'threefold_repetition',
+  'fifty_moves',
+] as const;
 /** Win reasons — one player takes the prize pool. */
 export const WIN_REASONS = ['checkmate', 'timeout', 'resign'] as const;
 

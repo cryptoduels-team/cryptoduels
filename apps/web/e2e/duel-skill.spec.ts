@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { waitForResult, connectWallet } from './helpers';
+import { expect, test } from '@playwright/test';
+import { connectWallet, waitForResult } from './helpers';
 
 test.describe('Skill duel — Chess', () => {
   test.beforeEach(async ({ page }) => {
@@ -103,7 +103,9 @@ test.describe('Skill duel — Pong', () => {
     await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
   });
 
-  test('pong forfeit flow: click "Rendirse" → "¿Seguro?" → game ends → result shown', async ({ page }) => {
+  test('pong forfeit flow: click "Rendirse" → "¿Seguro?" → game ends → result shown', async ({
+    page,
+  }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-forfeit-flow');
 
     // Step 1: Click "Rendirse" — first click shows "¿Seguro?"

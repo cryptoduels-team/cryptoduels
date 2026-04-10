@@ -106,9 +106,7 @@ function OpponentCircleFound({ address, isBot }: { address: string; isBot?: bool
           )}
           <div className="mt-1 flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
-            <span className="font-display text-[11px] font-medium text-opponent-blue">
-              {label}
-            </span>
+            <span className="font-display text-[11px] font-medium text-opponent-blue">{label}</span>
           </div>
         </div>
       </div>
@@ -117,9 +115,14 @@ function OpponentCircleFound({ address, isBot }: { address: string; isBot?: bool
   );
 }
 
-export function PlayerVsPlayer({ playerAddress, opponentAddress, phase, isBot }: PlayerVsPlayerProps) {
+export function PlayerVsPlayer({
+  playerAddress,
+  opponentAddress,
+  phase,
+  isBot,
+}: PlayerVsPlayerProps) {
   return (
-    <div className="flex items-center justify-center gap-16" aria-label="Jugadores enfrentados">
+    <section className="flex items-center justify-center gap-16" aria-label="Jugadores enfrentados">
       <PlayerCircleXl address={playerAddress} />
 
       {/* VS */}
@@ -138,6 +141,6 @@ export function PlayerVsPlayer({ playerAddress, opponentAddress, phase, isBot }:
       ) : (
         <OpponentCircleSearching />
       )}
-    </div>
+    </section>
   );
 }

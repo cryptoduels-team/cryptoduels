@@ -16,12 +16,7 @@
  */
 
 import 'dotenv/config';
-import {
-  createPublicClient,
-  http,
-  formatUnits,
-  type Address,
-} from 'viem';
+import { type Address, createPublicClient, formatUnits, http } from 'viem';
 
 // --- Saigon chain definition ---
 const saigon = {

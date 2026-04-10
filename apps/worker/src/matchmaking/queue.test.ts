@@ -2,7 +2,7 @@
  * Matchmaking queue tests — FIFO pairing, mutual exclusion, queue management.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { MatchmakingQueue } from './queue.js';
 
 describe('MatchmakingQueue', () => {
@@ -70,7 +70,9 @@ describe('MatchmakingQueue', () => {
 
       const match = await queue.tryMatch(1, 0);
       expect(match).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe('0xaaa');
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe('0xbbb');
     });
 
@@ -176,9 +178,7 @@ describe('MatchmakingQueue', () => {
       const fc = await import('fast-check');
 
       // Generate an arbitrary Ethereum-like address
-      const arbAddr = fc.stringMatching(/^[0-9a-f]{40}$/).map(
-        (hex) => `0x${hex}` as `0x${string}`,
-      );
+      const arbAddr = fc.stringMatching(/^[0-9a-f]{40}$/).map((hex) => `0x${hex}` as `0x${string}`);
 
       await fc.assert(
         fc.asyncProperty(
@@ -197,6 +197,7 @@ describe('MatchmakingQueue', () => {
 
             expect(match).not.toBeNull();
             // CRITICAL: player1 and player2 must always be different
+            // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
             expect(match!.player1).not.toBe(match!.player2);
           },
         ),
@@ -213,9 +214,7 @@ describe('MatchmakingQueue', () => {
         fc.asyncProperty(
           // Generate 2-10 unique addresses
           fc.array(
-            fc.stringMatching(/^[0-9a-f]{40}$/).map(
-              (hex) => `0x${hex}` as `0x${string}`,
-            ),
+            fc.stringMatching(/^[0-9a-f]{40}$/).map((hex) => `0x${hex}` as `0x${string}`),
             { minLength: 2, maxLength: 10 },
           ),
           fc.constantFrom(0, 1, 2) as fc.Arbitrary<0 | 1 | 2>,

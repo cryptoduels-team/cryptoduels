@@ -41,13 +41,15 @@ const GAME_ICONS: Record<number, string> = {
   2: 'ArrowsDownUp',
 };
 
-export const MOCK_GAMES: readonly MockGame[] = Object.freeze(Object.values(GAME_META).map((meta) => ({
-  id: meta.id,
-  name: meta.name,
-  description: meta.description,
-  iconName: GAME_ICONS[meta.id] ?? 'CoinVertical',
-  duration: `~${meta.durationSeconds}s por duelo`,
-})));
+export const MOCK_GAMES: readonly MockGame[] = Object.freeze(
+  Object.values(GAME_META).map((meta) => ({
+    id: meta.id,
+    name: meta.name,
+    description: meta.description,
+    iconName: GAME_ICONS[meta.id] ?? 'CoinVertical',
+    duration: `~${meta.durationSeconds}s por duelo`,
+  })),
+);
 
 // Amounts and prizes match docs/ECONOMY.md exactly. IDs are 1-indexed to match packages/shared/src/constants/tiers.ts
 export const MOCK_TIERS: readonly MockTier[] = Object.freeze([

@@ -6,26 +6,26 @@
  * Uses REAL MatchmakingQueue (in-memory). Only external deps are mocked.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  scheduleBotMatch,
-  cancelBotMatch,
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-} from './bot.js';
-import { MatchmakingQueue } from './queue.js';
-import type { BotDeps } from './bot.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
-  PLAYER_A,
-  PLAYER_B,
   BOT,
   BOT_DELAY,
-  TIER_1,
   COIN_FLIP,
   DICE,
+  PLAYER_A,
+  PLAYER_B,
+  TIER_1,
 } from '../__tests__/factories/constants.js';
-import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
+import type { BotDeps } from './bot.js';
+import {
+  cancelAllBotTimers,
+  cancelBotMatch,
+  resetBotRecoveryState,
+  scheduleBotMatch,
+} from './bot.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases (preserve test readability) ────────────────────────
 
@@ -35,24 +35,28 @@ const COIN = COIN_FLIP;
 const makeDeps = makeBotDeps;
 
 async function fullGame(
-  deps: BotDeps, player: `0x${string}`, tierId: number, gameType: GameType,
+  deps: BotDeps,
+  player: `0x${string}`,
+  tierId: number,
+  gameType: GameType,
 ): Promise<void> {
   await deps.matchmaking.addPlayer(player, tierId, gameType);
   scheduleBotMatch(tierId, gameType, deps);
   await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 }
 
-async function resolve(
-  deps: BotDeps, p1: `0x${string}`, p2: `0x${string}`,
-): Promise<void> {
+async function resolve(deps: BotDeps, p1: `0x${string}`, p2: `0x${string}`): Promise<void> {
   await deps.matchmaking.clearDuel(p1);
   await deps.matchmaking.clearDuel(p2);
 }
 
 /** Simulate doJoinQueue auto-leave + stale-state recovery logic. */
 async function simulateJoinQueue(
-  queue: MatchmakingQueue, address: `0x${string}`,
-  tierId: number, gameType: GameType, deps: BotDeps,
+  queue: MatchmakingQueue,
+  address: `0x${string}`,
+  tierId: number,
+  gameType: GameType,
+  deps: BotDeps,
 ): Promise<'success' | 'error'> {
   let result = await queue.addPlayer(address, tierId, gameType);
   if (!result.success && result.errorCode === 'ALREADY_IN_QUEUE') {
@@ -76,8 +80,14 @@ async function simulateJoinQueue(
 // ── Tests ──────────────────────────────────────────────────────────────
 
 describe('Adversarial Matchmaking (Part 2)', () => {
-  beforeEach(() => { vi.useFakeTimers(); resetBotRecoveryState(); });
-  afterEach(() => { cancelAllBotTimers(); vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetBotRecoveryState();
+  });
+  afterEach(() => {
+    cancelAllBotTimers();
+    vi.useRealTimers();
+  });
 
   // ═══ D: Auto-leave on ALREADY_IN_QUEUE ═════════════════════════════
 
@@ -130,8 +140,9 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       // for both players and re-queues the human.
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
-      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>)
-        .mockRejectedValueOnce(new Error('tx reverted'));
+      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('tx reverted'),
+      );
 
       await fullGame(deps, PLAYER, T1, COIN);
 

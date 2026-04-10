@@ -1,17 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
-import { type PaginationState, type SortingState } from '@tanstack/react-table';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
-import { DataTable } from '@/shared/ui/DataTable';
-import { StatsRow } from '@/history/ui/StatsRow';
-import { FilterBar } from '@/history/ui/FilterBar';
-import { Pagination } from '@/history/ui/Pagination';
+import type { PaginationState, SortingState } from '@tanstack/react-table';
+import { useEffect, useState } from 'react';
+import type { DuelRecord, FilterId, HistoryStats } from '@/history/data/types';
 import { duelColumns } from '@/history/ui/duel-columns';
+import { FilterBar } from '@/history/ui/FilterBar';
 import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
+import { Pagination } from '@/history/ui/Pagination';
+import { StatsRow } from '@/history/ui/StatsRow';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import type { DuelRecord, HistoryStats, FilterId } from '@/history/data/types';
+import { DataTable } from '@/shared/ui/DataTable';
+import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 const PAGE_SIZE = 8;
 

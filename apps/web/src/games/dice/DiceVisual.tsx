@@ -42,11 +42,36 @@ const FACE_ROTATIONS: Record<number, string> = {
  */
 const DOT_LAYOUTS: Record<number, [number, number][]> = {
   1: [[1, 1]],
-  2: [[0, 2], [2, 0]],
-  3: [[0, 2], [1, 1], [2, 0]],
-  4: [[0, 0], [0, 2], [2, 0], [2, 2]],
-  5: [[0, 0], [0, 2], [1, 1], [2, 0], [2, 2]],
-  6: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]],
+  2: [
+    [0, 2],
+    [2, 0],
+  ],
+  3: [
+    [0, 2],
+    [1, 1],
+    [2, 0],
+  ],
+  4: [
+    [0, 0],
+    [0, 2],
+    [2, 0],
+    [2, 2],
+  ],
+  5: [
+    [0, 0],
+    [0, 2],
+    [1, 1],
+    [2, 0],
+    [2, 2],
+  ],
+  6: [
+    [0, 0],
+    [0, 2],
+    [1, 0],
+    [1, 2],
+    [2, 0],
+    [2, 2],
+  ],
 };
 
 /**
@@ -54,12 +79,12 @@ const DOT_LAYOUTS: Record<number, [number, number][]> = {
  * CSS order: rotation first, then translate along the rotated Z axis.
  */
 const FACE_TRANSFORMS: Record<number, string> = {
-  1: 'translateZ(HALF)',                          // front
-  2: 'rotateY(90deg) translateZ(HALF)',           // right
-  3: 'rotateX(-90deg) translateZ(HALF)',          // top
-  4: 'rotateX(90deg) translateZ(HALF)',           // bottom
-  5: 'rotateY(-90deg) translateZ(HALF)',          // left
-  6: 'rotateY(180deg) translateZ(HALF)',          // back
+  1: 'translateZ(HALF)', // front
+  2: 'rotateY(90deg) translateZ(HALF)', // right
+  3: 'rotateX(-90deg) translateZ(HALF)', // top
+  4: 'rotateX(90deg) translateZ(HALF)', // bottom
+  5: 'rotateY(-90deg) translateZ(HALF)', // left
+  6: 'rotateY(180deg) translateZ(HALF)', // back
 };
 
 function DiceFace({ value, size }: { value: number; size: number }) {
@@ -85,9 +110,9 @@ function DiceFace({ value, size }: { value: number; size: number }) {
         WebkitBackfaceVisibility: 'hidden',
       }}
     >
-      {DOT_LAYOUTS[value]?.map(([row, col], i) => (
+      {DOT_LAYOUTS[value]?.map(([row, col]) => (
         <div
-          key={i}
+          key={`${row}-${col}`}
           style={{
             position: 'absolute',
             width: dotSize,
@@ -120,10 +145,7 @@ export function DiceVisual({
 
   // Build face transform strings with actual half value
   const faceTransforms = Object.fromEntries(
-    Object.entries(FACE_TRANSFORMS).map(([key, val]) => [
-      key,
-      val.replace('HALF', `${half}px`),
-    ]),
+    Object.entries(FACE_TRANSFORMS).map(([key, val]) => [key, val.replace('HALF', `${half}px`)]),
   );
 
   return (

@@ -11,26 +11,22 @@
  * - onCompensationRequeue callback for bot rescheduling
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  scheduleBotMatch,
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-} from './bot.js';
-import { resetDuelCircuitBreaker } from '../ws/saga/create-duel-saga.js';
-import { MatchmakingQueue } from './queue.js';
-import type { BotDeps } from './bot.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BOT,
-  PLAYER_1,
-  VAULT,
   BOT_DELAY,
-  TIER_1,
+  CHAIN_ID,
   COIN_FLIP,
   DEFAULT_BALANCE,
-  CHAIN_ID,
+  PLAYER_1,
   RPC_URL,
+  TIER_1,
+  VAULT,
 } from '../__tests__/factories/constants.js';
+import { resetDuelCircuitBreaker } from '../ws/saga/create-duel-saga.js';
+import type { BotDeps } from './bot.js';
+import { cancelAllBotTimers, resetBotRecoveryState, scheduleBotMatch } from './bot.js';
+import { MatchmakingQueue } from './queue.js';
 
 // Mock logger + wideLogger to capture log calls
 vi.mock('../logger.js', () => ({
@@ -63,23 +59,26 @@ const PLAYER1 = PLAYER_1;
  * Create BotDeps with a bus for CompensationEscalation tracking.
  * Uses real MatchmakingQueue.
  */
-function makeSagaBotDeps(overrides?: Partial<BotDeps> & { bus?: any }): BotDeps & { bus: any } {
+/** Minimal bus shape for test tracking */
+interface TestBus { emit: ReturnType<typeof vi.fn> }
+
+function makeSagaBotDeps(overrides?: Partial<BotDeps> & { bus?: TestBus }): BotDeps & { bus: TestBus } {
   const queue = overrides?.matchmaking ?? new MatchmakingQueue();
   const bus = overrides?.bus ?? { emit: vi.fn() };
   return {
     matchmaking: queue,
-    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as any,
+    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as unknown as BotDeps['duelCreator'],
     sessions: {
       notifyPlayers: vi.fn(),
       notifyPlayer: vi.fn().mockReturnValue(true),
-    } as any,
+    } as unknown as BotDeps['sessions'],
     publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+      readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
         if (functionName === 'balances') return Promise.resolve(DEFAULT_BALANCE);
         if (functionName === 'inDuel') return Promise.resolve(false);
         return Promise.resolve(0n);
       }),
-    } as any,
+    } as unknown as BotDeps['publicClient'],
     config: {
       botEnabled: true,
       botAddress: BOT_ADDRESS,
@@ -90,10 +89,10 @@ function makeSagaBotDeps(overrides?: Partial<BotDeps> & { bus?: any }): BotDeps 
       roninRpcUrl: RPC_URL,
       sagaTimeoutMs: 45_000,
       ...overrides?.config,
-    } as any,
+    } as unknown as BotDeps['config'],
     bus,
     ...overrides,
-  } as any;
+  } as unknown as BotDeps & { bus: TestBus };
 }
 
 /**
@@ -127,7 +126,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('tx reverted'));
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -140,7 +139,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
   it('C1.2 -- Bot createDuel failure emits CompensationEscalation if retry exhausted', async () => {
     const queue = new MatchmakingQueue();
     const busEmit = vi.fn();
-    const deps = makeSagaBotDeps({ matchmaking: queue, bus: { emit: busEmit } as any });
+    const deps = makeSagaBotDeps({ matchmaking: queue, bus: { emit: busEmit } });
 
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -149,7 +148,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     queue.clearDuel = vi.fn().mockRejectedValue(new Error('Redis permanently down'));
 
     // Make createDuel fail to trigger compensation
-    (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('tx reverted'));
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -175,7 +174,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('gas estimation failed'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('gas estimation failed'));
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -195,13 +194,13 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // sagaTimeoutMs flows through deps.config -> sagaDeps.config in bot.ts
     const deps = makeSagaBotDeps({ matchmaking: queue });
     // Override sagaTimeoutMs on the already-built config
-    (deps.config as any).sagaTimeoutMs = 2_000;
+    (deps.config as unknown as Record<string, unknown>).sagaTimeoutMs = 2_000;
 
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // createDuel never resolves (simulates hang)
-    (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => {}));
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
@@ -216,10 +215,8 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     expect(await queue.isInDuel(BOT_ADDRESS)).toBe(false);
 
     // duel:cancelled notification should have been sent
-    const calls = (deps.sessions.notifyPlayers as any).mock.calls;
-    const cancelledCall = calls.find(
-      (c: any[]) => c[1]?.type === 'duel:cancelled',
-    );
+    const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
+    const cancelledCall = calls.find((c) => (c[1] as Record<string, unknown>)?.type === 'duel:cancelled');
     expect(cancelledCall).toBeDefined();
   });
 
@@ -231,7 +228,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('nonce too low'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('nonce too low'));
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -250,7 +247,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('tx reverted'));
 
     // Schedule and trigger bot join
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
@@ -259,8 +256,8 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // After compensation, the saga calls onCompensationRequeue -> scheduleBotMatch.
     // This should schedule a NEW bot timer. Verify by checking logger.debug was called
     // with bot:scheduled AFTER the initial one.
-    const scheduledCalls = (logger.debug as any).mock.calls.filter(
-      (c: any[]) => c[0] === 'bot:scheduled',
+    const scheduledCalls = vi.mocked(logger.debug).mock.calls.filter(
+      (c) => c[0] === 'bot:scheduled',
     );
     // Should have been called at least twice: initial schedule + compensation reschedule
     expect(scheduledCalls.length).toBeGreaterThanOrEqual(2);

@@ -8,6 +8,14 @@ import { vi } from 'vitest';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { PLAYER_A } from './constants.js';
 
+/** Shape of a parsed WS message for test assertions */
+interface ParsedMessage {
+  type?: string;
+  payload?: Record<string, unknown>;
+  correlationId?: string;
+  [key: string]: unknown;
+}
+
 /**
  * Create a mock AuthenticatedWebSocket with message tracking.
  *
@@ -15,7 +23,7 @@ import { PLAYER_A } from './constants.js';
  * via `sentMessages(ws)` and `findSent(ws, type)`.
  */
 export function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocket {
-  const sent: any[] = [];
+  const sent: ParsedMessage[] = [];
   return {
     address,
     authenticated: true,
@@ -25,7 +33,7 @@ export function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocke
     readyState: 1, // WebSocket.OPEN
     send: vi.fn((data: string) => {
       try {
-        sent.push(JSON.parse(data));
+        sent.push(JSON.parse(data) as ParsedMessage);
       } catch {
         sent.push({ __raw: data, __parseError: true });
       }
@@ -35,11 +43,11 @@ export function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocke
 }
 
 /** Parse all messages sent to a mock WS */
-export function sentMessages(ws: AuthenticatedWebSocket): any[] {
-  return (ws as any)._sent;
+export function sentMessages(ws: AuthenticatedWebSocket): ParsedMessage[] {
+  return (ws as unknown as { _sent: ParsedMessage[] })._sent;
 }
 
 /** Find first sent message by type */
-export function findSent(ws: AuthenticatedWebSocket, type: string): any | undefined {
-  return sentMessages(ws).find((m: any) => m.type === type);
+export function findSent(ws: AuthenticatedWebSocket, type: string): ParsedMessage | undefined {
+  return sentMessages(ws).find((m) => m.type === type);
 }

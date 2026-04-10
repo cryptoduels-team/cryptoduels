@@ -1,6 +1,6 @@
 'use client';
 
-import { unstable_catchError, type ErrorInfo } from 'next/error';
+import { type ErrorInfo, unstable_catchError } from 'next/error';
 
 interface ErrorBoundaryOwnProps {
   title?: string;

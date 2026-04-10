@@ -13,7 +13,7 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
       <h1 className="font-display text-[36px] font-bold text-foreground">Resolviendo...</h1>
 
       {/* Cards row */}
-      <div className="flex items-center gap-8" aria-label="Jugadores enfrentados">
+      <section className="flex items-center gap-8" aria-label="Jugadores enfrentados">
         <DuelPlayerCard variant="resolving" address={playerAddress} label="Tú" isYou={true} />
 
         {/* VS */}
@@ -31,7 +31,7 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
           label="Oponente"
           isYou={false}
         />
-      </div>
+      </section>
 
       {/* VRF status */}
       <div className="flex flex-col items-center gap-2" aria-live="polite" aria-atomic="true">

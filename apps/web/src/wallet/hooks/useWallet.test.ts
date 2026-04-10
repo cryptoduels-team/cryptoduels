@@ -2,8 +2,8 @@
  * Tests for useWalletWeb3 — thin wrapper over wagmi + usePlayerBalance.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('wagmi', () => ({
   useAccount: vi.fn(),
@@ -14,9 +14,9 @@ vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
   usePlayerBalance: vi.fn(),
 }));
 
-import { useWalletWeb3 } from './useWallet';
 import { useAccount, useDisconnect } from 'wagmi';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
+import { useWalletWeb3 } from './useWallet';
 
 const mockUseAccount = vi.mocked(useAccount);
 const mockUseDisconnect = vi.mocked(useDisconnect);
@@ -25,7 +25,9 @@ const mockUsePlayerBalance = vi.mocked(usePlayerBalance);
 describe('useWalletWeb3', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseDisconnect.mockReturnValue({ disconnect: vi.fn() } as unknown as ReturnType<typeof useDisconnect>);
+    mockUseDisconnect.mockReturnValue({ disconnect: vi.fn() } as unknown as ReturnType<
+      typeof useDisconnect
+    >);
     mockUsePlayerBalance.mockReturnValue({ balance: 0n, formatted: '0.00', isLoading: false });
   });
 
@@ -36,7 +38,11 @@ describe('useWalletWeb3', () => {
       isConnected: true,
       isConnecting: false,
     } as ReturnType<typeof useAccount>);
-    mockUsePlayerBalance.mockReturnValue({ balance: 250_000000n, formatted: '250.00', isLoading: false });
+    mockUsePlayerBalance.mockReturnValue({
+      balance: 250_000000n,
+      formatted: '250.00',
+      isLoading: false,
+    });
 
     const { result } = renderHook(() => useWalletWeb3());
 
@@ -66,7 +72,9 @@ describe('useWalletWeb3', () => {
       isConnected: false,
       isConnecting: false,
     } as ReturnType<typeof useAccount>);
-    mockUseDisconnect.mockReturnValue({ disconnect: disconnectFn } as unknown as ReturnType<typeof useDisconnect>);
+    mockUseDisconnect.mockReturnValue({ disconnect: disconnectFn } as unknown as ReturnType<
+      typeof useDisconnect
+    >);
 
     const { result } = renderHook(() => useWalletWeb3());
 

@@ -38,10 +38,7 @@ export class OrphanHandler {
     for (const duelId of this.manager.activeGameIds()) {
       const game = this.manager.getGame(duelId);
       if (!game) continue;
-      if (
-        game.whiteAddress === playerAddress ||
-        game.blackAddress === playerAddress
-      ) {
+      if (game.whiteAddress === playerAddress || game.blackAddress === playerAddress) {
         foundDuelId = duelId;
         break;
       }
@@ -111,18 +108,13 @@ export class OrphanHandler {
 
   // ── Private ─────────────────────────────────────────────────────────
 
-  private handleGraceExpiry(
-    duelId: bigint,
-    disconnectedPlayer: `0x${string}`,
-  ): void {
+  private handleGraceExpiry(duelId: bigint, disconnectedPlayer: `0x${string}`): void {
     const game = this.manager.getGame(duelId);
     if (!game) return; // Game already ended
 
     // Check if the opponent is also disconnected
     const opponent =
-      disconnectedPlayer === game.whiteAddress
-        ? game.blackAddress
-        : game.whiteAddress;
+      disconnectedPlayer === game.whiteAddress ? game.blackAddress : game.whiteAddress;
 
     const opponentAlsoDisconnected = this.disconnected.has(opponent);
 

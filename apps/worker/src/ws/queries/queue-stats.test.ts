@@ -4,7 +4,7 @@
  * Covers: correct stats aggregation and sendMessage call with proper type.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleQueueStats } from './queue-stats.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -26,12 +26,14 @@ import { sendMessage } from '../handlers.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-function createMockDeps(overrides: Partial<{
-  queueDepth: number;
-  totalWaiting: number;
-  totalInDuel: number;
-  onlineCount: number;
-}> = {}) {
+function createMockDeps(
+  overrides: Partial<{
+    queueDepth: number;
+    totalWaiting: number;
+    totalInDuel: number;
+    onlineCount: number;
+  }> = {},
+) {
   return {
     matchmaking: {
       queueDepth: vi.fn().mockResolvedValue(overrides.queueDepth ?? 4),
@@ -41,7 +43,7 @@ function createMockDeps(overrides: Partial<{
     sessions: {
       onlineCount: overrides.onlineCount ?? 20,
     },
-  } as any;
+  } as unknown as import('../handlers.js').HandlerDeps;
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────
@@ -52,7 +54,7 @@ describe('handleQueueStats', () => {
   });
 
   it('returns stats with correct tier, gameType, queueDepth, totalWaiting, totalInDuel, online', async () => {
-    const ws = {} as any;
+    const ws = {} as unknown as import('../types.js').AuthenticatedWebSocket;
     const deps = createMockDeps({
       queueDepth: 3,
       totalWaiting: 8,
@@ -81,7 +83,7 @@ describe('handleQueueStats', () => {
   });
 
   it('calls sendMessage with correct type matchmaking:stats', async () => {
-    const ws = {} as any;
+    const ws = {} as unknown as import('../types.js').AuthenticatedWebSocket;
     const deps = createMockDeps();
     const payload = { tier: 2, gameType: 'dice' as const };
 

@@ -1,15 +1,15 @@
-import type { Metadata, Viewport } from 'next';
-import { headers } from 'next/headers';
-import { Outfit, Geist, Geist_Mono } from 'next/font/google';
-import { Agentation } from 'agentation';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Agentation } from 'agentation';
+import type { Metadata, Viewport } from 'next';
+import { Geist, Geist_Mono, Outfit } from 'next/font/google';
+import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
-import { WalletShell } from '@/wallet/WalletShell';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
-import { WsShell } from '@/ws/WsShell';
-import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
+import { CommandPalette } from '@/shared/ui/CommandPalette';
+import { WalletShell } from '@/wallet/WalletShell';
+import { WsShell } from '@/ws/WsShell';
 import 'sileo/styles.css';
 import './globals.css';
 

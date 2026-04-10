@@ -10,6 +10,7 @@
 export function cryptoRandomByte(): number {
   const buf = new Uint8Array(1);
   crypto.getRandomValues(buf);
+  // biome-ignore lint/style/noNonNullAssertion: Uint8Array(1) always has index 0 populated
   return buf[0]!;
 }
 
@@ -18,7 +19,9 @@ export function cryptoRandomInt(max: number): number {
   if (max <= 0 || max > 256) throw new RangeError('cryptoRandomInt: max must be 1-256');
   const limit = 256 - (256 % max);
   let val: number;
-  do { val = cryptoRandomByte(); } while (val >= limit);
+  do {
+    val = cryptoRandomByte();
+  } while (val >= limit);
   return val % max;
 }
 
@@ -26,6 +29,7 @@ export function cryptoRandomInt(max: number): number {
 export function cryptoRandomFloat(): number {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
+  // biome-ignore lint/style/noNonNullAssertion: Uint32Array(1) always has index 0 populated
   return buf[0]! / 0x100000000;
 }
 

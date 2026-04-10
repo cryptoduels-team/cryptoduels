@@ -1,15 +1,18 @@
-import { describe, it, expect } from 'vitest';
-import { getGame, getGameIcon, GAME_ICONS } from './registry';
+import { ArrowsDownUp, CoinVertical, DiceFive } from '@phosphor-icons/react/dist/ssr';
+import { describe, expect, it } from 'vitest';
 import { coinFlipPlugin } from '@/games/coin-flip/config';
-import { CoinVertical, DiceFive, ArrowsDownUp } from '@phosphor-icons/react/dist/ssr';
+import { GAME_ICONS, getGame, getGameIcon } from './registry';
 
 describe('getGame', () => {
   it('getGame(0) returns coinFlipPlugin', () => {
     const game = getGame(0);
     expect(game).toBeDefined();
     expect(game).toBe(coinFlipPlugin);
+    // biome-ignore lint/style/noNonNullAssertion: test — game verified defined by expect above
     expect(game!.id).toBe(0);
+    // biome-ignore lint/style/noNonNullAssertion: test — game verified defined by expect above
     expect(game!.name).toBeDefined();
+    // biome-ignore lint/style/noNonNullAssertion: test — game verified defined by expect above
     expect(game!.resolutionMode).toBe('vrf');
   });
 

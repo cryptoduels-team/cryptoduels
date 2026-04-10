@@ -12,16 +12,16 @@
  * Requirements: USDC in Vault, NOT inDuel on-chain, valid bot address config.
  */
 
-import type { PublicClient } from 'viem';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { vaultAbi } from '../operator/abi.js';
-import { logger } from '../logger.js';
-import type { Config } from '../config.js';
-import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
-import type { DuelCreator } from '../duels/creator.js';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { createDuelSaga } from '../ws/saga/create-duel-saga.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { PublicClient } from 'viem';
+import type { Config } from '../config.js';
+import type { DuelCreator } from '../duels/creator.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
+import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
+import { createDuelSaga } from '../ws/saga/create-duel-saga.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
@@ -86,13 +86,14 @@ export function scheduleBotMatch(
   gameType: GameType,
   deps: Readonly<BotDeps>,
 ): void {
-  if (!deps.config.botEnabled || !deps.config.botAddress || !deps.config.botAddress.startsWith('0x')) return;
+  if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
   if (isBotDisabledByRecovery()) return;
 
   const key = queueKey(tierId, gameType);
 
   // Check retry counter — prevents infinite compensation reschedule loops
-  if (isRetryExhausted(key, tierId, gameType, 'bot:compensation_retries_exhausted', deps.bus)) return;
+  if (isRetryExhausted(key, tierId, gameType, 'bot:compensation_retries_exhausted', deps.bus))
+    return;
 
   // Already scheduled for this queue — skip
   if (pendingTimers.has(key)) return;
@@ -146,11 +147,7 @@ export function resetBotRecoveryState(): void {
 // @security Reads vault balance and triggers duel creation (escrow). Pre-checks: vault balance >= tier entry,
 // bot not inDuel on-chain. Failure triggers compensation (clear inDuel + requeue human).
 /** Bot joins the queue after pre-checks (queue depth, inDuel, vault balance). */
-async function botJoinQueue(
-  tierId: number,
-  gameType: GameType,
-  deps: BotDeps,
-): Promise<void> {
+async function botJoinQueue(tierId: number, gameType: GameType, deps: BotDeps): Promise<void> {
   const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
 
   // Check: queue still has someone waiting
@@ -171,7 +168,10 @@ async function botJoinQueue(
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
     // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
     const retryKey = queueKey(tierId, gameType);
-    if (isRetryExhausted(retryKey, tierId, gameType, 'bot:stale_induel_retries_exhausted', deps.bus)) return;
+    if (
+      isRetryExhausted(retryKey, tierId, gameType, 'bot:stale_induel_retries_exhausted', deps.bus)
+    )
+      return;
     retryCounters.set(retryKey, (retryCounters.get(retryKey) ?? 0) + 1);
     if (!pendingTimers.has(retryKey)) {
       logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
@@ -193,12 +193,12 @@ async function botJoinQueue(
   }
 
   try {
-    const botBalance = await deps.publicClient.readContract({
+    const botBalance = (await deps.publicClient.readContract({
       address: deps.config.vaultAddress,
       abi: vaultAbi,
       functionName: 'balances',
       args: [botAddress],
-    }) as bigint;
+    })) as bigint;
 
     if (botBalance < tier.entryAmount) {
       logger.warn('bot:insufficient_balance', {
@@ -217,12 +217,12 @@ async function botJoinQueue(
 
   // Check: bot is not inDuel on-chain
   try {
-    const inDuel = await deps.publicClient.readContract({
+    const inDuel = (await deps.publicClient.readContract({
       address: deps.config.vaultAddress,
       abi: vaultAbi,
       functionName: 'inDuel',
       args: [botAddress],
-    }) as boolean;
+    })) as boolean;
 
     if (inDuel) {
       logger.warn('bot:skip_in_duel_onchain', { tierId, gameType, botAddress });

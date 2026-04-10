@@ -1,11 +1,17 @@
-import type { GamePlugin } from '@/games/types';
 import type { Icon } from '@phosphor-icons/react';
-import { CoinVertical, DiceFive, ArrowsDownUp, Crown, GameController } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowsDownUp,
+  CoinVertical,
+  Crown,
+  DiceFive,
+  GameController,
+} from '@phosphor-icons/react/dist/ssr';
+import { chessPlugin } from '@/games/chess/config';
 import { coinFlipPlugin } from '@/games/coin-flip/config';
 import { dicePlugin } from '@/games/dice/config';
 import { higherLowerPlugin } from '@/games/higher-lower/config';
-import { chessPlugin } from '@/games/chess/config';
 import { pongPlugin } from '@/games/pong/config';
+import type { GamePlugin } from '@/games/types';
 
 /**
  * Static game plugin registry keyed by gameType integer.

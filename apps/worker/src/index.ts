@@ -26,38 +26,42 @@
  */
 
 import 'dotenv/config';
-import { config } from './config.js';
-import { logger } from './logger.js';
-import { createClients } from './operator/clients.js';
-import { NonceQueue } from './operator/nonce-queue.js';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
-import { SessionManager } from './ws/sessions.js';
-import { WsServer } from './ws/server.js';
-import { Heartbeat } from './ws/heartbeat.js';
-import { CLOSE_CODES } from './ws/close-codes.js';
-import { MatchmakingQueue } from './matchmaking/queue.js';
+import { ChessBot } from './chess/bot.js';
+import { ClockTicker } from './chess/clock-ticker.js';
+import { ChessGameManager } from './chess/game-manager.js';
+import { OrphanHandler } from './chess/orphan-handler.js';
+import { ChessResolver } from './chess/resolver.js';
+import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
+import { DuelReaper } from './duels/duel-reaper.js';
+import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { HealthServer } from './health/server.js';
-import { cancelAllBotTimers } from './matchmaking/bot.js';
-import { reconcileDuelState } from './duels/reconcile.js';
-import { getRedisClient, redisHealthCheck, disconnectRedis } from './infra/redis.js';
-import { TypedEventBus } from './infra/event-bus.js';
-import { InMemoryCheckpointStore, type ICheckpointStore, type IMatchmakingQueue } from './infra/interfaces.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
-import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
+import { TypedEventBus } from './infra/event-bus.js';
+import {
+  type ICheckpointStore,
+  type IMatchmakingQueue,
+  InMemoryCheckpointStore,
+} from './infra/interfaces.js';
 import { PlayerMutex } from './infra/player-mutex.js';
+import { disconnectRedis, getRedisClient, redisHealthCheck } from './infra/redis.js';
+import { logger } from './logger.js';
+import { cancelAllBotTimers } from './matchmaking/bot.js';
+import { MatchmakingQueue } from './matchmaking/queue.js';
+import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
+import { createClients } from './operator/clients.js';
+import { NonceQueue } from './operator/nonce-queue.js';
+import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
+import { Heartbeat } from './ws/heartbeat.js';
+import { WsServer } from './ws/server.js';
+import { SessionManager } from './ws/sessions.js';
 import { StatsBroadcaster } from './ws/stats-broadcaster.js';
-import { DuelReaper } from './duels/duel-reaper.js';
-import { ChessGameManager } from './chess/game-manager.js';
-import { ChessBot } from './chess/bot.js';
-import { ClockTicker } from './chess/clock-ticker.js';
-import { OrphanHandler } from './chess/orphan-handler.js';
-import { ChessResolver } from './chess/resolver.js';
 
 async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
@@ -78,10 +82,7 @@ async function main(): Promise<void> {
   }
 
   // --- Step 3: Sync operator nonce ---
-  const nonceQueue = new NonceQueue(
-    clients.publicClient,
-    clients.operatorAccount.address,
-  );
+  const nonceQueue = new NonceQueue(clients.publicClient, clients.operatorAccount.address);
   try {
     await nonceQueue.sync();
   } catch (err) {
@@ -163,32 +164,33 @@ async function main(): Promise<void> {
     },
   );
 
-  const chessBot = new ChessBot(chessManager, {
-    chessBotDelayMinMs: config.chessBotDelayMinMs,
-    chessBotDelayMaxMs: config.chessBotDelayMaxMs,
-  }, (duelId, move) => {
-    // Bot moves bypass the WS command handler — broadcast chess:move_made
-    const snapshot = chessManager.getGameSnapshot(duelId);
-    if (!snapshot) return;
-    sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
-      type: 'chess:move_made',
-      payload: {
-        duelId: duelId.toString(),
-        move,
-        fen: snapshot.fen,
-        whiteTimeMs: snapshot.whiteTimeMs,
-        blackTimeMs: snapshot.blackTimeMs,
-      },
-    });
-  });
+  const chessBot = new ChessBot(
+    chessManager,
+    {
+      chessBotDelayMinMs: config.chessBotDelayMinMs,
+      chessBotDelayMaxMs: config.chessBotDelayMaxMs,
+    },
+    (duelId, move) => {
+      // Bot moves bypass the WS command handler — broadcast chess:move_made
+      const snapshot = chessManager.getGameSnapshot(duelId);
+      if (!snapshot) return;
+      sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
+        type: 'chess:move_made',
+        payload: {
+          duelId: duelId.toString(),
+          move,
+          fen: snapshot.fen,
+          whiteTimeMs: snapshot.whiteTimeMs,
+          blackTimeMs: snapshot.blackTimeMs,
+        },
+      });
+    },
+  );
 
   const clockTicker = new ClockTicker(chessManager);
   clockTicker.start();
 
-  const orphanHandler = new OrphanHandler(
-    chessManager,
-    config.chessDisconnectGraceMs,
-  );
+  const orphanHandler = new OrphanHandler(chessManager, config.chessDisconnectGraceMs);
 
   // --- Step 3e: Create chess resolver (on-chain bridge) ---
   // NOTE: chessResolver.start(bus) is deferred to AFTER eventListener.start()
@@ -232,7 +234,16 @@ async function main(): Promise<void> {
   statsBroadcaster.start();
 
   // --- Step 6: Start event listener ---
-  const eventProcessor = new EventProcessor(duelState, sessions, matchmaking, bus, clients.publicClient, config.vaultAddress, deliveryManager, chessManager);
+  const eventProcessor = new EventProcessor(
+    duelState,
+    sessions,
+    matchmaking,
+    bus,
+    clients.publicClient,
+    config.vaultAddress,
+    deliveryManager,
+    chessManager,
+  );
   const eventListener = new EventListener(
     clients.publicClient,
     clients.wsPublicClient,
@@ -282,9 +293,12 @@ async function main(): Promise<void> {
   });
 
   // --- Periodic cleanup ---
-  const cleanupTimer = setInterval(() => {
-    duelState.cleanup();
-  }, 10 * 60 * 1000); // Every 10 minutes
+  const cleanupTimer = setInterval(
+    () => {
+      duelState.cleanup();
+    },
+    10 * 60 * 1000,
+  ); // Every 10 minutes
   cleanupTimer.unref();
 
   // --- Graceful shutdown ---
@@ -297,10 +311,13 @@ async function main(): Promise<void> {
     logger.info('worker:shutdown_start', { signal });
 
     // Hard watchdog — force exit if shutdown takes too long
-    const watchdog = setTimeout(() => {
-      logger.error('worker:shutdown_watchdog', { signal });
-      process.exit(1);
-    }, (config.drainingSeconds - 2) * 1000);
+    const watchdog = setTimeout(
+      () => {
+        logger.error('worker:shutdown_watchdog', { signal });
+        process.exit(1);
+      },
+      (config.drainingSeconds - 2) * 1000,
+    );
     watchdog.unref();
 
     // 1. Set draining state

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { interpretResult } from './resolver';
 
 const PLAYER_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -79,9 +79,7 @@ describe('interpretResult', () => {
         [PLAYER_A as `0x${string}`]: 'CARA',
         [PLAYER_B as `0x${string}`]: 'CARA',
       } as const;
-      expect(() => interpretResult(0n, [PLAYER_A, PLAYER_B], choices)).toThrow(
-        /Invalid choices/,
-      );
+      expect(() => interpretResult(0n, [PLAYER_A, PLAYER_B], choices)).toThrow(/Invalid choices/);
     });
 
     it('invalid choices (both CRUZ) → throws Error', () => {
@@ -89,9 +87,7 @@ describe('interpretResult', () => {
         [PLAYER_A as `0x${string}`]: 'CRUZ',
         [PLAYER_B as `0x${string}`]: 'CRUZ',
       } as const;
-      expect(() => interpretResult(0n, [PLAYER_A, PLAYER_B], choices)).toThrow(
-        /Invalid choices/,
-      );
+      expect(() => interpretResult(0n, [PLAYER_A, PLAYER_B], choices)).toThrow(/Invalid choices/);
     });
   });
 
@@ -110,7 +106,7 @@ describe('interpretResult', () => {
 
     it('large VRF-like 256-bit seed → deterministic', () => {
       // Real VRF seeds are 256-bit numbers
-      const largeSeed = 0xABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890n;
+      const largeSeed = 0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890n;
       const result1 = interpretResult(largeSeed, [PLAYER_A, PLAYER_B]);
       const result2 = interpretResult(largeSeed, [PLAYER_A, PLAYER_B]);
 
@@ -125,7 +121,7 @@ describe('interpretResult', () => {
     });
 
     it('large odd VRF seed → CRUZ wins', () => {
-      const oddSeed = 0xABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567891n;
+      const oddSeed = 0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567891n;
       expect(oddSeed % 2n).toBe(1n);
 
       const result = interpretResult(oddSeed, [PLAYER_A, PLAYER_B]);

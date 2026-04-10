@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { X } from '@phosphor-icons/react/dist/ssr';
-import { cn } from '@/shared/lib/cn';
-import { spring } from '@/shared/lib/motion';
+import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
 import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
+import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { spring } from '@/shared/lib/motion';
 
 interface SearchingStateProps {
   elapsedMs: number;
@@ -18,7 +18,9 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
 
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
-    import('@/matchmaking/data/mock-matchmaking').then((mod) => setQueueCount(mod.MOCK_QUEUE_COUNT));
+    import('@/matchmaking/data/mock-matchmaking').then((mod) =>
+      setQueueCount(mod.MOCK_QUEUE_COUNT),
+    );
   }, []);
 
   return (
@@ -31,6 +33,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       {/* Timer + queue */}
       <div className="flex flex-col items-center gap-1.5">
         <span
+          role="timer"
           className="font-mono text-[24px] font-normal text-text-dimmed tabular-nums"
           aria-label={`Tiempo de busqueda: ${formatElapsedTime(elapsedMs)}`}
         >

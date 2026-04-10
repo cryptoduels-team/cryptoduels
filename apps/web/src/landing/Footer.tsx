@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { ThemeToggle } from '@/shared/ui/ThemeToggle';
 import { LanguageSwitcher } from '@/shared/ui/LanguageSwitcher';
+import { ThemeToggle } from '@/shared/ui/ThemeToggle';
 
 export function Footer() {
   return (
@@ -22,7 +22,7 @@ export function Footer() {
 
         {/* Right — links */}
         <nav aria-label="Pie de página">
-          <ul className="flex items-center gap-8" role="list">
+          <ul className="flex items-center gap-8">
             <li>
               <Link
                 href="/lobby"

@@ -10,13 +10,13 @@
 
 import 'dotenv/config';
 import {
+  type Address,
   createPublicClient,
   createWalletClient,
+  formatUnits,
+  type Hex,
   http,
   parseUnits,
-  formatUnits,
-  type Address,
-  type Hex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
@@ -76,9 +76,9 @@ interface TierSetup {
 }
 
 const TIERS: TierSetup[] = [
-  { tierId: 1, amountUsdc: '1', feeBps: 500 },   // 1 USDC, 5% fee
-  { tierId: 2, amountUsdc: '5', feeBps: 400 },   // 5 USDC, 4% fee
-  { tierId: 3, amountUsdc: '10', feeBps: 350 },  // 10 USDC, 3.5% fee
+  { tierId: 1, amountUsdc: '1', feeBps: 500 }, // 1 USDC, 5% fee
+  { tierId: 2, amountUsdc: '5', feeBps: 400 }, // 5 USDC, 4% fee
+  { tierId: 3, amountUsdc: '10', feeBps: 350 }, // 10 USDC, 3.5% fee
 ];
 
 async function main(): Promise<void> {
@@ -147,8 +147,7 @@ async function main(): Promise<void> {
     });
 
     const expected = parseUnits(tier.amountUsdc, 6);
-    const ok =
-      amount === expected && feeBps === tier.feeBps && active === true;
+    const ok = amount === expected && feeBps === tier.feeBps && active === true;
 
     console.log(
       `Tier ${tier.tierId}: ${formatUnits(amount, 6)} USDC, ${feeBps} bps, active=${active} ${ok ? '✓' : '✗ MISMATCH'}`,

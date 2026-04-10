@@ -6,9 +6,9 @@
  * the original FIFO position (joinedAt score) is restored.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import RedisMock from 'ioredis-mock';
 import type { Redis } from 'ioredis';
+import RedisMock from 'ioredis-mock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 
 vi.mock('../logger.js', () => ({
@@ -55,6 +55,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     const graceRaw = await redis.get(`mm:grace:${PLAYER_A}`);
     expect(graceRaw).not.toBeNull();
 
+    // biome-ignore lint/style/noNonNullAssertion: test — graceRaw verified non-null above
     const grace = JSON.parse(graceRaw!);
     expect(grace.tierId).toBe(TIER_1);
     expect(grace.gameType).toBe(COIN_FLIP);
@@ -97,7 +98,9 @@ describe('RedisMatchmakingQueue — grace period', () => {
     // Match — PLAYER_A should come first (lower joinedAt = earlier FIFO position)
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBe(PLAYER_A);
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBe(PLAYER_B);
   });
 
@@ -124,7 +127,9 @@ describe('RedisMatchmakingQueue — grace period', () => {
     // Match — PLAYER_B first (joinedAt=baseTime+1000 < baseTime+20000)
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBe(PLAYER_B);
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBe(PLAYER_A);
   });
 

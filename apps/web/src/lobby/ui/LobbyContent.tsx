@@ -1,15 +1,15 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Circle, Clock, Crown, GameController, Lightning } from '@phosphor-icons/react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Lightning, Crown, GameController, Circle, Clock } from '@phosphor-icons/react';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
-import { TierGrid } from '@/lobby/tier-select/TierGrid';
-import { SearchButton } from '@/lobby/ui/SearchButton';
-import { GameCard } from '@/lobby/ui/GameCard';
+import { Suspense, useEffect, useState } from 'react';
+import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
-import type { MockTier, MockStats } from '@/lobby/data/lobby-types';
+import { TierGrid } from '@/lobby/tier-select/TierGrid';
+import { GameCard } from '@/lobby/ui/GameCard';
+import { SearchButton } from '@/lobby/ui/SearchButton';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
@@ -28,8 +28,8 @@ function LobbyContentSkeleton() {
           <div className="h-8 w-48 animate-pulse rounded bg-surface-elevated" />
           <div className="h-12 w-64 animate-pulse rounded-xl bg-surface-elevated" />
           <div className="flex flex-col gap-3.5">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="h-[118px] animate-pulse rounded-2xl bg-surface-elevated" />
+            {['game-1', 'game-2', 'game-3'].map((id) => (
+              <div key={id} className="h-[118px] animate-pulse rounded-2xl bg-surface-elevated" />
             ))}
           </div>
         </div>
@@ -37,8 +37,8 @@ function LobbyContentSkeleton() {
         <div className="flex flex-1 flex-col gap-6">
           <div className="h-8 w-40 animate-pulse rounded bg-surface-elevated" />
           <div className="grid grid-cols-2 gap-2.5">
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i} className="h-[100px] animate-pulse rounded-xl bg-surface-elevated" />
+            {['tier-1', 'tier-2', 'tier-3', 'tier-4', 'tier-5', 'tier-6'].map((id) => (
+              <div key={id} className="h-[100px] animate-pulse rounded-xl bg-surface-elevated" />
             ))}
           </div>
           <div className="h-[52px] animate-pulse rounded-full bg-surface-elevated" />
@@ -111,12 +111,15 @@ function LobbyContentInner() {
             <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
               {MODE_COPY[selectedMode].title}
             </h1>
-            <p className="text-[16px] text-text-secondary">
-              {MODE_COPY[selectedMode].description}
-            </p>
+            <p className="text-[16px] text-text-secondary">{MODE_COPY[selectedMode].description}</p>
           </div>
 
-          <div className="flex flex-col gap-3.5" role="radiogroup" aria-orientation="vertical" aria-label="Modo de juego">
+          <div
+            className="flex flex-col gap-3.5"
+            role="radiogroup"
+            aria-orientation="vertical"
+            aria-label="Modo de juego"
+          >
             <GameCard
               icon={Lightning}
               title="Juegos rápidos"

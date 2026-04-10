@@ -1,7 +1,7 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { withActiveDuelFixture } from "../helpers/fixtures.js";
-import { DuelStatus } from "../helpers/constants.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { DuelStatus } from '../helpers/constants.js';
+import { withActiveDuelFixture } from '../helpers/fixtures.js';
 
 /**
  * Invariant: inDuel[player] == true iff the player has an ACTIVE duel.
@@ -11,8 +11,8 @@ import { DuelStatus } from "../helpers/constants.js";
  * simultaneously, breaking escrow accounting.
  */
 
-describe("Invariant: inDuel Consistency", () => {
-  it("after createDuel: both players inDuel == true", async () => {
+describe('Invariant: inDuel Consistency', () => {
+  it('after createDuel: both players inDuel == true', async () => {
     const { vault, player1, player2 } = await withActiveDuelFixture();
 
     assert.equal(await vault.read.inDuel([player1.account.address]), true);
@@ -23,9 +23,8 @@ describe("Invariant: inDuel Consistency", () => {
     assert.equal(duel[5], DuelStatus.ACTIVE);
   });
 
-  it("after resolveDuel (VRF callback): both players inDuel == false", async () => {
-    const { vault, vrfCoordinator, player1, player2 } =
-      await withActiveDuelFixture();
+  it('after resolveDuel (VRF callback): both players inDuel == false', async () => {
+    const { vault, vrfCoordinator, player1, player2 } = await withActiveDuelFixture();
 
     // Confirm inDuel is true before resolution
     assert.equal(await vault.read.inDuel([player1.account.address]), true);
@@ -45,9 +44,8 @@ describe("Invariant: inDuel Consistency", () => {
     assert.equal(duelAfter[5], DuelStatus.RESOLVED);
   });
 
-  it("after cancelDuel: both players inDuel == false", async () => {
-    const { vault, player1, player2, testClient } =
-      await withActiveDuelFixture();
+  it('after cancelDuel: both players inDuel == false', async () => {
+    const { vault, player1, player2, testClient } = await withActiveDuelFixture();
 
     // Confirm inDuel is true before cancel
     assert.equal(await vault.read.inDuel([player1.account.address]), true);

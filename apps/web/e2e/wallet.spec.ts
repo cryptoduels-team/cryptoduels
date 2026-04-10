@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { connectWallet } from './helpers';
 
 test.describe('Wallet overview page', () => {
@@ -53,9 +53,7 @@ test.describe('Wallet deposit page', () => {
   test('loads with heading and step indicator', async ({ page }) => {
     await page.goto('/wallet/deposit');
 
-    await expect(
-      page.getByRole('heading', { name: 'Depositar USDC', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Depositar USDC', level: 1 })).toBeVisible();
     await expect(page.getByText('Dos pasos: aprueba y luego deposita')).toBeVisible();
   });
 
@@ -151,9 +149,7 @@ test.describe('Wallet withdraw page', () => {
   });
 
   test('loads with heading', async ({ page }) => {
-    await expect(
-      page.getByRole('heading', { name: 'Retirar USDC', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Retirar USDC', level: 1 })).toBeVisible();
     await expect(page.getByText('Fondos enviados directamente a tu billetera')).toBeVisible();
   });
 
@@ -168,9 +164,7 @@ test.describe('Wallet withdraw page', () => {
   test('"Max" button fills with full balance (250.00)', async ({ page }) => {
     const amountInput = page.getByRole('textbox', { name: 'Monto en USDC' });
 
-    await page
-      .getByRole('button', { name: 'Seleccionar monto máximo disponible' })
-      .click();
+    await page.getByRole('button', { name: 'Seleccionar monto máximo disponible' }).click();
 
     await expect(amountInput).toHaveValue('250.00');
   });

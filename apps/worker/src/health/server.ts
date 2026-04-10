@@ -11,10 +11,10 @@
  * If a dependency is down, restarting the worker won't fix it — it causes a restart loop.
  */
 
-import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { PublicClient } from 'viem';
-import { logger } from '../logger.js';
 import { metrics } from '../infra/metrics.js';
+import { logger } from '../logger.js';
 
 export type HealthState = 'starting' | 'ready' | 'draining';
 

@@ -4,15 +4,15 @@
  * Verifies that the cosmetic choice is logged with structured data.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { handleChoose } from './choose.js';
 import { logger } from '../../logger.js';
 import type { AuthenticatedWebSocket } from '../types.js';
+import { handleChoose } from './choose.js';
 
 function makeWs(overrides: Partial<AuthenticatedWebSocket> = {}): AuthenticatedWebSocket {
   return {

@@ -1,11 +1,11 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { spring } from '@/shared/lib/motion';
 import { NumberVisual } from '@/games/higher-lower/NumberVisual';
 import type { GameAnimationProps } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { spring } from '@/shared/lib/motion';
 
 /**
  * Higher/Lower duel animation — Framer Motion throughout (no CSS 3D needed).
@@ -27,65 +27,145 @@ type HLPhase =
   | 'comparison'
   | 'feedback';
 
-const slideIn = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 } } as const;
-const scaleIn = { initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, y: -8 } } as const;
+const slideIn = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+} as const;
+const scaleIn = {
+  initial: { opacity: 0, scale: 0.6 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, y: -8 },
+} as const;
 const displayStyle = (color: string) => ({ fontFamily: 'var(--font-display)', color }) as const;
 
-function StatusText({ phase, myDisplay, opponentDisplay, isPlayerWinner, tiedValue }: {
-  phase: HLPhase; myDisplay: number; opponentDisplay: number; isPlayerWinner: boolean; tiedValue: number;
+function StatusText({
+  phase,
+  myDisplay,
+  opponentDisplay,
+  isPlayerWinner,
+  tiedValue,
+}: {
+  phase: HLPhase;
+  myDisplay: number;
+  opponentDisplay: number;
+  isPlayerWinner: boolean;
+  tiedValue: number;
 }) {
   return (
     <div className="h-16 flex items-center justify-center">
       <AnimatePresence mode="wait">
         {phase === 'suspense' && (
-          <motion.p key="suspense" {...slideIn} transition={{ duration: 0.25 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          <motion.p
+            key="suspense"
+            {...slideIn}
+            transition={{ duration: 0.25 }}
+            className="text-sm"
+            style={{ color: 'var(--text-muted)' }}
+          >
             Resolviendo en cadena...
           </motion.p>
         )}
         {phase === 'reveal-player' && (
-          <motion.p key="reveal-player" {...slideIn} transition={{ duration: 0.2 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          <motion.p
+            key="reveal-player"
+            {...slideIn}
+            transition={{ duration: 0.2 }}
+            className="text-sm"
+            style={{ color: 'var(--text-muted)' }}
+          >
             Tu número...
           </motion.p>
         )}
         {phase === 'reveal-opponent' && (
-          <motion.p key="reveal-opponent" {...slideIn} transition={{ duration: 0.2 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          <motion.p
+            key="reveal-opponent"
+            {...slideIn}
+            transition={{ duration: 0.2 }}
+            className="text-sm"
+            style={{ color: 'var(--text-muted)' }}
+          >
             Número del oponente...
           </motion.p>
         )}
         {phase === 'tied-reveal' && (
-          <motion.div key="tied-reveal" {...scaleIn} transition={spring.playful} className="flex flex-col items-center gap-1">
-            <span className="text-3xl font-bold tracking-wider" style={displayStyle('var(--text-primary)')}>
+          <motion.div
+            key="tied-reveal"
+            {...scaleIn}
+            transition={spring.playful}
+            className="flex flex-col items-center gap-1"
+          >
+            <span
+              className="text-3xl font-bold tracking-wider"
+              style={displayStyle('var(--text-primary)')}
+            >
               {tiedValue} vs {tiedValue}
             </span>
           </motion.div>
         )}
         {phase === 'tie-text' && (
-          <motion.p key="tie-text" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, y: -8 }}
-            transition={spring.bouncy} className="text-sm font-bold" style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}>
+          <motion.p
+            key="tie-text"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={spring.bouncy}
+            className="text-sm font-bold"
+            style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
+          >
             ¡Empate! Sacando de nuevo...
           </motion.p>
         )}
         {phase === 'reroll-scramble' && (
-          <motion.p key="reroll-scramble" {...slideIn} transition={{ duration: 0.2 }} className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          <motion.p
+            key="reroll-scramble"
+            {...slideIn}
+            transition={{ duration: 0.2 }}
+            className="text-sm"
+            style={{ color: 'var(--text-muted)' }}
+          >
             Desempate...
           </motion.p>
         )}
         {(phase === 'reroll-reveal' || phase === 'comparison') && (
-          <motion.div key="reveal-final" {...scaleIn} transition={spring.playful} className="flex flex-col items-center gap-1">
-            <span className="text-3xl font-bold tracking-wider" style={displayStyle('var(--accent)')}>
+          <motion.div
+            key="reveal-final"
+            {...scaleIn}
+            transition={spring.playful}
+            className="flex flex-col items-center gap-1"
+          >
+            <span
+              className="text-3xl font-bold tracking-wider"
+              style={displayStyle('var(--accent)')}
+            >
               {myDisplay} vs {opponentDisplay}
             </span>
           </motion.div>
         )}
         {phase === 'feedback' && (
-          <motion.div key="feedback" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }} className="flex flex-col items-center gap-1">
-            <span className="text-3xl font-bold tracking-wider"
-              style={{ ...displayStyle('var(--accent)'), textShadow: '0 0 24px var(--accent-border-translucent)' }}>
+          <motion.div
+            key="feedback"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
+            className="flex flex-col items-center gap-1"
+          >
+            <span
+              className="text-3xl font-bold tracking-wider"
+              style={{
+                ...displayStyle('var(--accent)'),
+                textShadow: '0 0 24px var(--accent-border-translucent)',
+              }}
+            >
               {myDisplay} vs {opponentDisplay}
             </span>
-            <motion.span initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: 0.25 }} className="text-xs tracking-widest uppercase" style={{ color: 'var(--text-muted)' }}>
+            <motion.span
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1, duration: 0.25 }}
+              className="text-xs tracking-widest uppercase"
+              style={{ color: 'var(--text-muted)' }}
+            >
               {isPlayerWinner ? '¡Has ganado el duelo!' : 'Has perdido el duelo'}
             </motion.span>
           </motion.div>
@@ -102,10 +182,22 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
   const rawWinner = Number(result.winnerDisplay);
   const rawLoser = Number(result.loserDisplay);
   if (rawWinner < 1 || rawWinner > 100 || !Number.isFinite(rawWinner)) {
-    console.error(JSON.stringify({ action: 'HigherLowerAnimation', error: 'invalid_winner_display', raw: result.winnerDisplay }));
+    console.error(
+      JSON.stringify({
+        action: 'HigherLowerAnimation',
+        error: 'invalid_winner_display',
+        raw: result.winnerDisplay,
+      }),
+    );
   }
   if (rawLoser < 1 || rawLoser > 100 || !Number.isFinite(rawLoser)) {
-    console.error(JSON.stringify({ action: 'HigherLowerAnimation', error: 'invalid_loser_display', raw: result.loserDisplay }));
+    console.error(
+      JSON.stringify({
+        action: 'HigherLowerAnimation',
+        error: 'invalid_loser_display',
+        raw: result.loserDisplay,
+      }),
+    );
   }
   const winnerValue = rawWinner >= 1 && rawWinner <= 100 ? rawWinner : 50;
   const loserValue = rawLoser >= 1 && rawLoser <= 100 ? rawLoser : 25;
@@ -216,14 +308,22 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
 
   // For aria label
   const displayMyFinal = showComparison
-    ? (isTie ? (isPlayerWinner ? REROLL_WINNER : REROLL_LOSER) : myValue)
+    ? isTie
+      ? isPlayerWinner
+        ? REROLL_WINNER
+        : REROLL_LOSER
+      : myValue
     : myDisplay;
   const displayOpponentFinal = showComparison
-    ? (isTie ? (isPlayerWinner ? REROLL_LOSER : REROLL_WINNER) : opponentValue)
+    ? isTie
+      ? isPlayerWinner
+        ? REROLL_LOSER
+        : REROLL_WINNER
+      : opponentValue
     : opponentDisplay;
 
   return (
-    <div
+    <section
       data-game-animation
       className="flex flex-col items-center gap-6"
       aria-live="assertive"
@@ -261,7 +361,8 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
             style={{
               width: 340,
               height: 150,
-              background: 'radial-gradient(ellipse, var(--accent-border-translucent) 0%, transparent 70%)',
+              background:
+                'radial-gradient(ellipse, var(--accent-border-translucent) 0%, transparent 70%)',
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1.2 }}
@@ -331,6 +432,6 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
         isPlayerWinner={isPlayerWinner}
         tiedValue={tiedValue}
       />
-    </div>
+    </section>
   );
 }

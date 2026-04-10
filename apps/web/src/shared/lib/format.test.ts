@@ -1,12 +1,12 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  formatDate,
   formatUSDC,
   formatUSDCFull,
-  truncateAddress,
-  timeAgo,
   formatUSDCIntl,
   formatUSDCWithPrefix,
-  formatDate,
+  timeAgo,
+  truncateAddress,
 } from './format';
 
 describe('formatUSDC', () => {
@@ -67,9 +67,7 @@ describe('formatUSDCFull', () => {
 
 describe('truncateAddress', () => {
   it('standard address → "0x1234...5678"', () => {
-    expect(truncateAddress('0x1234567890abcdef1234567890abcdef12345678')).toBe(
-      '0x1234...5678',
-    );
+    expect(truncateAddress('0x1234567890abcdef1234567890abcdef12345678')).toBe('0x1234...5678');
   });
 
   it('short string (< 10 chars) returned as-is', () => {

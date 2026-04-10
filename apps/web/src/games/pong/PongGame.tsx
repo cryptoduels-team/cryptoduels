@@ -1,22 +1,33 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Flag } from '@phosphor-icons/react';
-import { spring } from '@/shared/lib/motion';
-import type { GameResult } from '@/games/types';
-import {
-  FIELD_WIDTH, FIELD_HEIGHT, PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_MARGIN,
-  BALL_SIZE, POINTS_TO_WIN, SERVE_PAUSE_MS, SUDDEN_DEATH_MAX_MS,
-  createInitialState, clampPaddleY, updateBall,
-  checkPaddleCollision, checkScore, resetBall,
-} from '@/games/pong/PongPhysics';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import type { PongState } from '@/games/pong/PongPhysics';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { cryptoRandomByte } from '@/shared/lib/random';
+import {
+  BALL_SIZE,
+  checkPaddleCollision,
+  checkScore,
+  clampPaddleY,
+  createInitialState,
+  FIELD_HEIGHT,
+  FIELD_WIDTH,
+  PADDLE_HEIGHT,
+  PADDLE_MARGIN,
+  PADDLE_WIDTH,
+  POINTS_TO_WIN,
+  resetBall,
+  SERVE_PAUSE_MS,
+  SUDDEN_DEATH_MAX_MS,
+  updateBall,
+} from '@/games/pong/PongPhysics';
 import { mapPongResult } from '@/games/pong/resolver';
-import { getCanvasTokens, type CanvasTokens } from '@/games/shared/canvas-tokens';
+import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
+import type { GameResult } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { spring } from '@/shared/lib/motion';
+import { cryptoRandomByte } from '@/shared/lib/random';
 
 /** Lazily-loaded mock bot function — only imported when IS_MOCK_MODE is true. */
 type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
@@ -49,8 +60,8 @@ const KEYBOARD_PADDLE_SPEED = 500;
 
 function drawFrame(
   ctx: CanvasRenderingContext2D,
-  width: number,   // logical width (e.g. 800)
-  height: number,  // logical height (e.g. 500)
+  width: number, // logical width (e.g. 800)
+  height: number, // logical height (e.g. 500)
   s: PongState,
   tokens: CanvasTokens,
 ): void {
@@ -121,7 +132,11 @@ function drawFrame(
 /* ------------------------------ Component --------------------------------- */
 
 export function PongGame({
-  duelId: _duelId, playerAddress, opponentAddress, playerSide, onGameOver,
+  duelId: _duelId,
+  playerAddress,
+  opponentAddress,
+  playerSide,
+  onGameOver,
 }: PongGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(createInitialState());
@@ -198,7 +213,7 @@ export function PongGame({
 
     // Mouse
     function onMove(e: MouseEvent) {
-      const rect = canvas!.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       mouseYRef.current = ((e.clientY - rect.top) / rect.height) * FIELD_HEIGHT;
     }
 
@@ -207,7 +222,7 @@ export function PongGame({
       e.preventDefault(); // Prevent scroll while playing
       const touch = e.touches[0];
       if (!touch) return;
-      const rect = canvas!.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       mouseYRef.current = ((touch.clientY - rect.top) / rect.height) * FIELD_HEIGHT;
     }
 
@@ -248,6 +263,7 @@ export function PongGame({
 
   /* ------------------------------ Game loop ------------------------------- */
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: endGame is a local function that closes over refs (playerSideRef, stateRef, gameOverRef) for stability — adding it would restart the entire game loop and Canvas rAF on every render
   useEffect(() => {
     if (gameOverRef.current) return;
     const maybeCanvas = canvasRef.current;
@@ -350,7 +366,12 @@ export function PongGame({
         drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
         animId = requestAnimationFrame(loop);
       } catch (err) {
-        console.error(JSON.stringify({ action: 'pong:loop_crash', error: err instanceof Error ? err.message : String(err) }));
+        console.error(
+          JSON.stringify({
+            action: 'pong:loop_crash',
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
         // @security End game as forfeit to prevent stuck duel
         const botWinner = botPaddle === 'p2Y' ? 'p2' : 'p1';
         endGame(botWinner);
@@ -380,7 +401,7 @@ export function PongGame({
   /* ------------------------------ Render --------------------------------- */
 
   return (
-    <div className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
+    <section className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
       <motion.canvas
         ref={canvasRef}
         initial={{ opacity: 0 }}
@@ -421,6 +442,6 @@ export function PongGame({
           </motion.button>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }

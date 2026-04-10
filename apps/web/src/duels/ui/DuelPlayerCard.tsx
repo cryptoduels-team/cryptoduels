@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 import { spring } from '@/shared/lib/motion';
@@ -42,6 +42,7 @@ function ResultBadge({ variant }: { variant: 'winner' | 'loser' | 'draw' }) {
   if (variant === 'winner') {
     return (
       <span
+        role="status"
         className={cn(
           'rounded-full px-3 py-1',
           'font-display text-[11px] font-bold uppercase tracking-wider text-accent',
@@ -56,6 +57,7 @@ function ResultBadge({ variant }: { variant: 'winner' | 'loser' | 'draw' }) {
   if (variant === 'draw') {
     return (
       <span
+        role="status"
         className={cn(
           'rounded-full px-3 py-1',
           'font-display text-[11px] font-semibold uppercase tracking-wider text-duel-result-draw',
@@ -69,6 +71,7 @@ function ResultBadge({ variant }: { variant: 'winner' | 'loser' | 'draw' }) {
   }
   return (
     <span
+      role="status"
       className={cn(
         'rounded-full px-3 py-1',
         'font-display text-[11px] font-semibold uppercase tracking-wider text-text-dimmed',
@@ -84,6 +87,7 @@ function ResultBadge({ variant }: { variant: 'winner' | 'loser' | 'draw' }) {
 function ResolvingPlaceholder() {
   return (
     <div
+      role="status"
       className="flex h-[72px] w-[72px] items-center justify-center rounded-full border border-[var(--duel-card-border-neutral)]"
       aria-label="Esperando resultado"
     >
@@ -122,17 +126,15 @@ export function DuelPlayerCard({
       : '0 1px 0 var(--inset-highlight) inset';
 
   const outerBg = 'var(--duel-card-bg)';
-  const innerBg = variant === 'loser' || variant === 'draw'
-    ? 'var(--duel-card-bg)'
-    : 'var(--duel-card-inner-bg)';
+  const innerBg =
+    variant === 'loser' || variant === 'draw' ? 'var(--duel-card-bg)' : 'var(--duel-card-inner-bg)';
 
   const isLoser = variant === 'loser';
-  const isDraw = variant === 'draw';
+  const _isDraw = variant === 'draw';
   const isResolving = variant === 'resolving';
 
   return (
-    <div
-      role="article"
+    <article
       aria-label={`Tarjeta de ${label}${resultText ? `: ${resultText}` : ''}`}
       className="rounded-[20px] p-1"
       style={{
@@ -172,12 +174,11 @@ export function DuelPlayerCard({
               className="flex flex-col items-center gap-1"
             >
               <span
+                role="status"
                 className={cn(
                   'text-center font-bold leading-none',
                   // Short values (numbers 1-100): large mono. Long text (Jaque mate): smaller display.
-                  resultText.length <= 3
-                    ? 'font-mono text-[40px]'
-                    : 'font-display text-[22px]',
+                  resultText.length <= 3 ? 'font-mono text-[40px]' : 'font-display text-[22px]',
                   variant === 'winner'
                     ? 'text-duel-result-win'
                     : variant === 'draw'
@@ -207,6 +208,6 @@ export function DuelPlayerCard({
           </span>
         )}
       </div>
-    </div>
+    </article>
   );
 }

@@ -14,7 +14,7 @@
  */
 
 import 'dotenv/config';
-import { createPublicClient, http, type Hex } from 'viem';
+import type { Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 // ─── Config ────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 const WORKER_HTTP_URL = process.env.WORKER_URL ?? 'https://worker-production-93ca.up.railway.app';
 const WORKER_WS_URL = WORKER_HTTP_URL.replace('https://', 'wss://').replace('http://', 'ws://');
 
-const saigon = {
+const _saigon = {
   id: 202601,
   name: 'Saigon Testnet',
   nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
@@ -77,7 +77,7 @@ async function main(): Promise<void> {
 
   console.log('--- HTTP Healthcheck ---\n');
 
-  let healthOk = false;
+  let _healthOk = false;
   try {
     const response = await fetch(`${WORKER_HTTP_URL}/healthz`, {
       method: 'GET',
@@ -86,7 +86,7 @@ async function main(): Promise<void> {
     const body = await response.text();
     if (response.ok) {
       pass('HTTP healthcheck', `status=${response.status}, body=${body.slice(0, 200)}`);
-      healthOk = true;
+      _healthOk = true;
     } else {
       fail('HTTP healthcheck', `status=${response.status}, body=${body.slice(0, 200)}`);
     }
@@ -132,7 +132,10 @@ async function testWebSocket(
       // @ts-expect-error Native WebSocket is compatible enough
       WebSocket = globalThis.WebSocket;
     } else {
-      skip('WebSocket connection', 'ws module not installed and no native WebSocket. Run: pnpm add -D ws @types/ws');
+      skip(
+        'WebSocket connection',
+        'ws module not installed and no native WebSocket. Run: pnpm add -D ws @types/ws',
+      );
       return;
     }
   }
@@ -181,7 +184,10 @@ async function testWebSocket(
 
         // Handle error
         if (msg.type === 'error') {
-          fail('Auth response', `Error: ${msg.payload?.code ?? msg.message ?? JSON.stringify(msg)}`);
+          fail(
+            'Auth response',
+            `Error: ${msg.payload?.code ?? msg.message ?? JSON.stringify(msg)}`,
+          );
           clearTimeout(timeout);
           ws.close();
           resolve();
@@ -275,7 +281,9 @@ function printSummary(): void {
     console.log(`  ${icon} ${r.step}. ${r.name}`);
   }
 
-  console.log(`\n  Total: ${results.length} steps | ${passes.length} passed | ${failures.length} failed | ${skips.length} skipped`);
+  console.log(
+    `\n  Total: ${results.length} steps | ${passes.length} passed | ${failures.length} failed | ${skips.length} skipped`,
+  );
 
   if (failures.length > 0) {
     console.log('\n  === FAILURES ===');

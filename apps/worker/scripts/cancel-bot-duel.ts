@@ -22,13 +22,7 @@
  */
 
 import 'dotenv/config';
-import {
-  createPublicClient,
-  createWalletClient,
-  http,
-  formatEther,
-  type Chain,
-} from 'viem';
+import { type Chain, createPublicClient, createWalletClient, formatEther, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 // ── Minimal Vault ABI (only what this script needs) ──────────────────
@@ -98,20 +92,24 @@ const ronin: Chain = {
 // ── Helpers ──────────────────────────────────────────────────────────
 
 function log(action: string, details: Record<string, unknown> = {}): void {
-  console.error(JSON.stringify({
-    action,
-    timestamp: new Date().toISOString(),
-    ...details,
-  }));
+  console.error(
+    JSON.stringify({
+      action,
+      timestamp: new Date().toISOString(),
+      ...details,
+    }),
+  );
 }
 
 function fatal(action: string, details: Record<string, unknown> = {}): never {
-  console.error(JSON.stringify({
-    action,
-    level: 'error',
-    timestamp: new Date().toISOString(),
-    ...details,
-  }));
+  console.error(
+    JSON.stringify({
+      action,
+      level: 'error',
+      timestamp: new Date().toISOString(),
+      ...details,
+    }),
+  );
   process.exit(1);
 }
 

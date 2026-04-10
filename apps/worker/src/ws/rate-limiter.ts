@@ -57,7 +57,7 @@ export function checkRateLimit(ws: WebSocket, messageType: string): boolean {
 
   // 1. Check per-type limit FIRST (no global token wasted on per-type rejection)
   const type = messageType in RATE_LIMITS ? messageType : '_default';
-  const cfg = RATE_LIMITS[type]!;
+  const cfg = RATE_LIMITS[type] ?? RATE_LIMITS._default;
   if (!consumeToken(socketBuckets, type, cfg, now)) {
     return false;
   }

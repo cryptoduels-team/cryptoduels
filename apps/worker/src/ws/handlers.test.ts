@@ -4,10 +4,10 @@
  * Covers auth flow, message routing, rate limiting, and protocol messages.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { makeWs, sentMessages, findSent } from '../__tests__/factories/mock-ws.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
+import { findSent, makeWs } from '../__tests__/factories/mock-ws.js';
 import { CLOSE_CODES } from './close-codes.js';
 
 // ── Mocks ────────────────────────────────────────────────────────────
@@ -48,11 +48,11 @@ vi.mock('./commands/chess-draw.js', () => ({
 
 // ── Imports (after mocks) ────────────────────────────────────────────
 
-import { handleAuthMessage, handleMessage, sendMessage, sendError } from './handlers.js';
-import { checkRateLimit } from './rate-limiter.js';
-import { handleJoinQueue } from './commands/join-queue.js';
 import { handleChessMove } from './commands/chess-move.js';
+import { handleJoinQueue } from './commands/join-queue.js';
 import type { HandlerDeps } from './handlers.js';
+import { handleAuthMessage, handleMessage, sendError, sendMessage } from './handlers.js';
+import { checkRateLimit } from './rate-limiter.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -68,13 +68,15 @@ function rawBuf(str: string): Buffer {
 /** Auth-specific deps with custom siweVerifier mock. Only for handleAuthMessage tests. */
 function makeAuthDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
   return {
-    sessions: { register: vi.fn(), unregister: vi.fn() } as any,
-    siweVerifier: { verify: vi.fn().mockResolvedValue({ success: true, address: PLAYER_A }) } as any,
-    matchmaking: {} as any,
-    duelCreator: {} as any,
-    duelState: {} as any,
-    config: {} as any,
-    publicClient: {} as any,
+    sessions: { register: vi.fn(), unregister: vi.fn() } as unknown as HandlerDeps['sessions'],
+    siweVerifier: {
+      verify: vi.fn().mockResolvedValue({ success: true, address: PLAYER_A }),
+    } as unknown as HandlerDeps['siweVerifier'],
+    matchmaking: {} as unknown as HandlerDeps['matchmaking'],
+    duelCreator: {} as unknown as HandlerDeps['duelCreator'],
+    duelState: {} as unknown as HandlerDeps['duelState'],
+    config: {} as unknown as HandlerDeps['config'],
+    publicClient: {} as unknown as HandlerDeps['publicClient'],
     ...overrides,
   };
 }
@@ -82,10 +84,10 @@ function makeAuthDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
 function makeUnauthWs(): AuthenticatedWebSocket {
   const ws = makeWs(PLAYER_A);
   ws.authenticated = false;
-  ws.address = undefined as any;
+  ws.address = undefined as unknown as `0x${string}`;
   ws.expectedNonce = 'test-nonce-123';
-  ws.authTimeout = setTimeout(() => {}, 60_000) as any;
-  (ws as any).close = vi.fn();
+  ws.authTimeout = setTimeout(() => {}, 60_000) as unknown as ReturnType<typeof setTimeout>;
+  (ws as unknown as { close: ReturnType<typeof vi.fn> }).close = vi.fn();
   return ws;
 }
 
@@ -197,7 +199,7 @@ describe('handleMessage', () => {
   it('H.9: closes with RATE_LIMITED when MAX_VIOLATIONS reached', async () => {
     vi.mocked(checkRateLimit).mockReturnValue(false);
     ws.rateLimitViolations = 2; // will become 3 = MAX_VIOLATIONS
-    (ws as any).close = vi.fn();
+    (ws as unknown as { close: ReturnType<typeof vi.fn> }).close = vi.fn();
 
     await handleMessage(ws, buf({ type: 'ping' }), deps);
 
@@ -214,7 +216,11 @@ describe('handleMessage', () => {
   });
 
   it('H.11: chess:move routes to handleChessMove', async () => {
-    const payload = { duelId: '42', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' };
+    const payload = {
+      duelId: '42',
+      move: 'e2e4',
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    };
 
     await handleMessage(ws, buf({ type: 'chess:move', payload }), deps);
 
@@ -223,7 +229,7 @@ describe('handleMessage', () => {
 
   it('H.12: ack with deliveryManager calls acknowledge', async () => {
     const acknowledge = vi.fn();
-    deps = makeHandlerDeps({ deliveryManager: { acknowledge } as any });
+    deps = makeHandlerDeps({ deliveryManager: { acknowledge } as unknown as HandlerDeps['deliveryManager'] });
 
     await handleMessage(ws, buf({ type: 'ack', correlationId: 'corr-123' }), deps);
 
@@ -259,7 +265,18 @@ describe('handleMessage', () => {
 
     // handleMessage should propagate the error (caller catches via .catch)
     await expect(
-      handleMessage(ws, buf({ type: 'chess:move', payload: { duelId: '1', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' } }), deps),
+      handleMessage(
+        ws,
+        buf({
+          type: 'chess:move',
+          payload: {
+            duelId: '1',
+            move: 'e2e4',
+            fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+          },
+        }),
+        deps,
+      ),
     ).rejects.toThrow('sync chess boom');
   });
 
@@ -267,7 +284,18 @@ describe('handleMessage', () => {
     vi.mocked(handleChessMove).mockRejectedValue(new Error('async chess boom'));
 
     await expect(
-      handleMessage(ws, buf({ type: 'chess:move', payload: { duelId: '1', move: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' } }), deps),
+      handleMessage(
+        ws,
+        buf({
+          type: 'chess:move',
+          payload: {
+            duelId: '1',
+            move: 'e2e4',
+            fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+          },
+        }),
+        deps,
+      ),
     ).rejects.toThrow('async chess boom');
   });
 
@@ -288,7 +316,7 @@ describe('handleMessage', () => {
 
     it('M7.2 — after handler error, WebSocket connection remains open (not closed)', async () => {
       vi.mocked(handleJoinQueue).mockRejectedValue(new Error('handler-crash'));
-      (ws as any).close = vi.fn();
+      (ws as unknown as { close: ReturnType<typeof vi.fn> }).close = vi.fn();
 
       try {
         await handleMessage(ws, buf({ type: 'queue:join', payload: { tier: TIER_1 } }), deps);
@@ -307,7 +335,7 @@ describe('handleMessage', () => {
 describe('sendMessage / sendError', () => {
   it('sendMessage does not send when readyState is not OPEN', () => {
     const ws = makeWs(PLAYER_A);
-    (ws as any).readyState = 3; // CLOSED
+    (ws as unknown as { readyState: number }).readyState = 3; // CLOSED
 
     sendMessage(ws, { type: 'pong' });
 

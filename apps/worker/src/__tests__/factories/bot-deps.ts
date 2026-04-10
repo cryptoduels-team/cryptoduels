@@ -5,16 +5,9 @@
  */
 
 import { vi } from 'vitest';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { BotDeps } from '../../matchmaking/bot.js';
-import {
-  BOT,
-  BOT_DELAY,
-  VAULT,
-  CHAIN_ID,
-  RPC_URL,
-  DEFAULT_BALANCE,
-} from './constants.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { BOT, BOT_DELAY, CHAIN_ID, DEFAULT_BALANCE, RPC_URL, VAULT } from './constants.js';
 
 /**
  * Create a BotDeps object with sensible defaults for testing.
@@ -26,18 +19,18 @@ export function makeBotDeps(overrides?: Partial<BotDeps>): BotDeps {
   const queue = overrides?.matchmaking ?? new MatchmakingQueue();
   return {
     matchmaking: queue,
-    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as any,
+    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as unknown as BotDeps['duelCreator'],
     sessions: {
       notifyPlayers: vi.fn(),
       notifyPlayer: vi.fn().mockReturnValue(true),
-    } as any,
+    } as unknown as BotDeps['sessions'],
     publicClient: {
-      readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+      readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
         if (functionName === 'balances') return Promise.resolve(DEFAULT_BALANCE);
         if (functionName === 'inDuel') return Promise.resolve(false);
         return Promise.resolve(0n);
       }),
-    } as any,
+    } as unknown as BotDeps['publicClient'],
     config: {
       botEnabled: true,
       botAddress: BOT,
@@ -47,7 +40,7 @@ export function makeBotDeps(overrides?: Partial<BotDeps>): BotDeps {
       chainId: CHAIN_ID,
       roninRpcUrl: RPC_URL,
       ...overrides?.config,
-    } as any,
+    } as unknown as BotDeps['config'],
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 import type { Icon } from '@phosphor-icons/react';
-import { cn } from '@/shared/lib/cn';
 import type { DuelOutcome, DuelPhase } from '@/duels/types';
+import { cn } from '@/shared/lib/cn';
 
 function buildContextLabel(
   gameName: string,
@@ -37,7 +37,7 @@ export function DuelContextPill({
   className,
 }: DuelContextPillProps) {
   return (
-    <div
+    <section
       className={cn(
         'flex h-max w-max items-center gap-3 rounded-full px-5 py-2',
         'border border-[var(--border)] bg-background-surface',
@@ -96,6 +96,6 @@ export function DuelContextPill({
       >
         {tierLabel}
       </span>
-    </div>
+    </section>
   );
 }

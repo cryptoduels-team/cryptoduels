@@ -1,13 +1,13 @@
 'use client';
 
 import {
+  type ColumnDef,
   flexRender,
   getCoreRowModel,
-  useReactTable,
-  type ColumnDef,
+  type OnChangeFn,
   type PaginationState,
   type SortingState,
-  type OnChangeFn,
+  useReactTable,
 } from '@tanstack/react-table';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -51,9 +51,8 @@ export function DataTable<TData>({
   });
 
   return (
-    <div
+    <section
       className="overflow-hidden rounded-2xl border border-history-table-border bg-history-table-bg"
-      role="region"
       aria-label={ariaLabel ?? 'Tabla de datos'}
     >
       <Table>
@@ -94,6 +93,6 @@ export function DataTable<TData>({
           )}
         </TableBody>
       </Table>
-    </div>
+    </section>
   );
 }

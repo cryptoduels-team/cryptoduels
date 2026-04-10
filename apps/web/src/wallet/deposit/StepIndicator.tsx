@@ -10,17 +10,12 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
   const step2Active = currentStep === 2;
 
   return (
-    <div
-      className="flex items-center justify-center gap-0"
-      role="list"
+    <ol
+      className="flex items-center justify-center gap-0 list-none m-0 p-0"
       aria-label="Pasos del depósito"
     >
       {/* Step 1 */}
-      <div
-        className="flex items-center gap-2"
-        role="listitem"
-        aria-current={currentStep === 1 ? 'step' : undefined}
-      >
+      <li className="flex items-center gap-2" aria-current={currentStep === 1 ? 'step' : undefined}>
         <span
           className={cn(
             'flex h-8 w-8 items-center justify-center rounded-full',
@@ -44,23 +39,20 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
         >
           Aprobar
         </span>
-      </div>
+      </li>
 
       {/* Connector line */}
-      <div
-        className={cn(
-          'mx-3 h-0.5 w-12 rounded-full',
-          step2Active ? 'bg-wallet-step-line-active' : 'bg-wallet-step-line-inactive',
-        )}
-        aria-hidden="true"
-      />
+      <li aria-hidden="true">
+        <div
+          className={cn(
+            'mx-3 h-0.5 w-12 rounded-full',
+            step2Active ? 'bg-wallet-step-line-active' : 'bg-wallet-step-line-inactive',
+          )}
+        />
+      </li>
 
       {/* Step 2 */}
-      <div
-        className="flex items-center gap-2"
-        role="listitem"
-        aria-current={currentStep === 2 ? 'step' : undefined}
-      >
+      <li className="flex items-center gap-2" aria-current={currentStep === 2 ? 'step' : undefined}>
         <span
           className={cn(
             'flex h-8 w-8 items-center justify-center rounded-full',
@@ -84,7 +76,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
         >
           Depositar
         </span>
-      </div>
-    </div>
+      </li>
+    </ol>
   );
 }

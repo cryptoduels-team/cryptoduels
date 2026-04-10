@@ -7,11 +7,11 @@
  * already_handled), per-duel error isolation, start/stop idempotency.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { DuelReaper } from './duel-reaper.js';
-import { PLAYER_A, PLAYER_B, VAULT, COIN_FLIP, CHESS } from '../__tests__/factories/constants.js';
-import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
+import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
+import { DuelReaper } from './duel-reaper.js';
 import type { WorkerDuel } from './state.js';
 
 vi.mock('../logger.js', () => ({
@@ -55,7 +55,6 @@ function makeDuel(overrides: Partial<WorkerDuel> = {}): WorkerDuel {
   };
 }
 
-
 function makeMocks() {
   const duelState = {
     getActiveDuels: vi.fn().mockReturnValue([]),
@@ -98,11 +97,11 @@ describe('DuelReaper', () => {
 
   function createReaper(configOverrides = {}) {
     return new DuelReaper(
-      mocks.duelState as any,
-      mocks.creator as any,
-      mocks.matchmaking as any,
-      mocks.sessions as any,
-      mocks.publicClient as any,
+      mocks.duelState as unknown as ConstructorParameters<typeof DuelReaper>[0],
+      mocks.creator as unknown as ConstructorParameters<typeof DuelReaper>[1],
+      mocks.matchmaking as unknown as ConstructorParameters<typeof DuelReaper>[2],
+      mocks.sessions as unknown as ConstructorParameters<typeof DuelReaper>[3],
+      mocks.publicClient as unknown as ConstructorParameters<typeof DuelReaper>[4],
       { ...defaultConfig(), ...configOverrides },
     );
   }
@@ -110,15 +109,21 @@ describe('DuelReaper', () => {
   // R.1: validateConfig rejects values <= 0
   describe('R.1 — validateConfig rejects invalid config', () => {
     it('throws when reaperIntervalMs <= 0', () => {
-      expect(() => createReaper({ reaperIntervalMs: 0 })).toThrow('reaperIntervalMs must be positive');
+      expect(() => createReaper({ reaperIntervalMs: 0 })).toThrow(
+        'reaperIntervalMs must be positive',
+      );
     });
 
     it('throws when reaperInstantTimeoutMs <= 0', () => {
-      expect(() => createReaper({ reaperInstantTimeoutMs: -1 })).toThrow('reaperInstantTimeoutMs must be positive');
+      expect(() => createReaper({ reaperInstantTimeoutMs: -1 })).toThrow(
+        'reaperInstantTimeoutMs must be positive',
+      );
     });
 
     it('throws when reaperSkillTimeoutMs <= 0', () => {
-      expect(() => createReaper({ reaperSkillTimeoutMs: 0 })).toThrow('reaperSkillTimeoutMs must be positive');
+      expect(() => createReaper({ reaperSkillTimeoutMs: 0 })).toThrow(
+        'reaperSkillTimeoutMs must be positive',
+      );
     });
 
     it('throws when reaperEmergencyTimeoutBlocks <= 0', () => {

@@ -1,27 +1,25 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/shared/lib/random', () => ({
   cryptoRandomSignedFloat: vi.fn().mockReturnValue(0.1),
 }));
 
 import {
-  createInitialState,
-  clampPaddleY,
-  updateBall,
+  BALL_SIZE,
+  type BallState,
   checkPaddleCollision,
   checkScore,
-  FIELD_WIDTH,
+  clampPaddleY,
+  createInitialState,
   FIELD_HEIGHT,
-  PADDLE_WIDTH,
+  FIELD_WIDTH,
+  GAME_DURATION_MS,
+  INITIAL_BALL_SPEED,
   PADDLE_HEIGHT,
   PADDLE_MARGIN,
-  BALL_SIZE,
-  INITIAL_BALL_SPEED,
+  PADDLE_WIDTH,
   SPEED_INCREMENT,
-  MAX_BALL_SPEED,
-  MAX_BOUNCE_ANGLE,
-  GAME_DURATION_MS,
-  type BallState,
+  updateBall,
 } from './PongPhysics.js';
 
 describe('PongPhysics', () => {
@@ -125,8 +123,11 @@ describe('PongPhysics', () => {
       const result = checkPaddleCollision(ball, paddleY, 'left');
 
       expect(result).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — result verified non-null by expect above
       expect(result!.vx).toBeGreaterThan(0); // reversed direction
+      // biome-ignore lint/style/noNonNullAssertion: test — result verified non-null by expect above
       expect(result!.speed).toBeCloseTo(300 * SPEED_INCREMENT);
+      // biome-ignore lint/style/noNonNullAssertion: test — result verified non-null by expect above
       expect(result!.x).toBe(paddleFace + BALL_SIZE / 2); // repositioned outside paddle
     });
 

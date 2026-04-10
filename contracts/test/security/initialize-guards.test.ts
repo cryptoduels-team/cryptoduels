@@ -1,8 +1,8 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { network } from "hardhat";
-import { encodeFunctionData, zeroAddress } from "viem";
-import { INITIALIZE_ABI } from "../helpers/fixtures.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { network } from 'hardhat';
+import { encodeFunctionData, zeroAddress } from 'viem';
+import { INITIALIZE_ABI } from '../helpers/fixtures.js';
 
 /**
  * Security: initialize() zero-address guards — every parameter is validated.
@@ -15,15 +15,12 @@ import { INITIALIZE_ABI } from "../helpers/fixtures.js";
 /** Deploy impl + resolver + usdc but do NOT initialize (bare proxy). */
 async function deployUninitializedProxy() {
   const { viem } = await network.connect();
-  const [owner, operator, feeRON, feeTreasury, feeOps] =
-    await viem.getWalletClients();
+  const [owner, operator, feeRON, feeTreasury, feeOps] = await viem.getWalletClients();
 
-  const usdc = await viem.deployContract("MockERC20", ["USDC", "USDC", 6]);
-  const vrfCoordinator = await viem.deployContract("MockVRFCoordinator");
-  const resolver = await viem.deployContract("GameResolver");
-  const vaultImpl = await viem.deployContract("CryptoDuelsVault", [
-    vrfCoordinator.address,
-  ]);
+  const usdc = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
+  const vrfCoordinator = await viem.deployContract('MockVRFCoordinator');
+  const resolver = await viem.deployContract('GameResolver');
+  const vaultImpl = await viem.deployContract('CryptoDuelsVault', [vrfCoordinator.address]);
 
   // Valid addresses for all parameters
   const validArgs = [
@@ -49,77 +46,75 @@ async function expectZeroAddressRevert(paramIndex: number, paramName: string) {
 
   const initData = encodeFunctionData({
     abi: INITIALIZE_ABI,
-    functionName: "initialize",
+    functionName: 'initialize',
+    // biome-ignore lint/suspicious/noExplicitAny: dynamic args array for initialize() overrides
     args: args as any,
   });
 
   await assert.rejects(
-    viem.deployContract("TestProxy", [vaultImpl.address, initData]),
-    (err: any) => {
+    viem.deployContract('TestProxy', [vaultImpl.address, initData]),
+    (err: unknown) => {
       assert.ok(
-        err.message.includes("ZeroAddress"),
-        `${paramName}: Expected ZeroAddress, got: ${err.message}`
+        (err as Error).message.includes('ZeroAddress'),
+        `${paramName}: Expected ZeroAddress, got: ${(err as Error).message}`,
       );
       return true;
-    }
+    },
   );
 }
 
-describe("Security: Initialize Zero-Address Guards", () => {
-  it("reverts when _owner is address(0)", async () => {
-    await expectZeroAddressRevert(0, "_owner");
+describe('Security: Initialize Zero-Address Guards', () => {
+  it('reverts when _owner is address(0)', async () => {
+    await expectZeroAddressRevert(0, '_owner');
   });
 
-  it("reverts when _operator is address(0)", async () => {
-    await expectZeroAddressRevert(1, "_operator");
+  it('reverts when _operator is address(0)', async () => {
+    await expectZeroAddressRevert(1, '_operator');
   });
 
-  it("reverts when _feeRON is address(0)", async () => {
-    await expectZeroAddressRevert(2, "_feeRON");
+  it('reverts when _feeRON is address(0)', async () => {
+    await expectZeroAddressRevert(2, '_feeRON');
   });
 
-  it("reverts when _feeTreasury is address(0)", async () => {
-    await expectZeroAddressRevert(3, "_feeTreasury");
+  it('reverts when _feeTreasury is address(0)', async () => {
+    await expectZeroAddressRevert(3, '_feeTreasury');
   });
 
-  it("reverts when _feeOps is address(0)", async () => {
-    await expectZeroAddressRevert(4, "_feeOps");
+  it('reverts when _feeOps is address(0)', async () => {
+    await expectZeroAddressRevert(4, '_feeOps');
   });
 
-  it("reverts when _gameResolver is address(0)", async () => {
-    await expectZeroAddressRevert(5, "_gameResolver");
+  it('reverts when _gameResolver is address(0)', async () => {
+    await expectZeroAddressRevert(5, '_gameResolver');
   });
 
-  it("reverts when _usdc is address(0)", async () => {
-    await expectZeroAddressRevert(6, "_usdc");
+  it('reverts when _usdc is address(0)', async () => {
+    await expectZeroAddressRevert(6, '_usdc');
   });
 
-  it("reverts on double-initialization with InvalidInitialization", async () => {
-    const { viem, vaultImpl, validArgs, owner } =
-      await deployUninitializedProxy();
+  it('reverts on double-initialization with InvalidInitialization', async () => {
+    const { viem, vaultImpl, validArgs, owner } = await deployUninitializedProxy();
 
     // First init — success
     const initData = encodeFunctionData({
       abi: INITIALIZE_ABI,
-      functionName: "initialize",
+      functionName: 'initialize',
+      // biome-ignore lint/suspicious/noExplicitAny: readonly tuple requires cast for encodeFunctionData args
       args: validArgs as any,
     });
-    const proxy = await viem.deployContract("TestProxy", [
-      vaultImpl.address,
-      initData,
-    ]);
-    const vault = await viem.getContractAt("CryptoDuelsVault", proxy.address);
+    const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
+    const vault = await viem.getContractAt('CryptoDuelsVault', proxy.address);
 
     // Second init — must revert
     await assert.rejects(
       vault.write.initialize([...validArgs], { account: owner.account }),
-      (err: any) => {
+      (err: unknown) => {
         assert.ok(
-          err.message.includes("InvalidInitialization"),
-          `Expected InvalidInitialization, got: ${err.message}`
+          (err as Error).message.includes('InvalidInitialization'),
+          `Expected InvalidInitialization, got: ${(err as Error).message}`,
         );
         return true;
-      }
+      },
     );
   });
 });

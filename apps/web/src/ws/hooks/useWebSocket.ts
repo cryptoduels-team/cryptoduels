@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
-import { SiweMessage } from 'siwe';
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SiweMessage } from 'siwe';
+import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
 
 const isBrowser = typeof window !== 'undefined';
@@ -144,11 +144,13 @@ export function useWebSocket({
             }),
           );
         } catch (err) {
-          console.error(JSON.stringify({
-            action: 'ws:siwe_auth_failed',
-            error: err instanceof Error ? err.message : String(err),
-            attempt: authFailuresRef.current + 1,
-          }));
+          console.error(
+            JSON.stringify({
+              action: 'ws:siwe_auth_failed',
+              error: err instanceof Error ? err.message : String(err),
+              attempt: authFailuresRef.current + 1,
+            }),
+          );
           authFailuresRef.current += 1;
           ws.close(4001, 'auth_failed');
         }
@@ -199,7 +201,9 @@ export function useWebSocket({
       // Auth failures (4001): retry up to MAX_AUTH_FAILURES, then stop
       if (event.code === 4001) {
         if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
-          console.error(JSON.stringify({ action: 'ws:auth_exhausted', failures: authFailuresRef.current }));
+          console.error(
+            JSON.stringify({ action: 'ws:auth_exhausted', failures: authFailuresRef.current }),
+          );
           setState('disconnected');
           return;
         }
@@ -218,7 +222,16 @@ export function useWebSocket({
     };
 
     ws.onerror = () => ws.close();
-  }, [url, isConnected, address, connectorClient, signMessageAsync, onMessage, flushQueue, maxAttempts]);
+  }, [
+    url,
+    isConnected,
+    address,
+    connectorClient,
+    signMessageAsync,
+    onMessage,
+    flushQueue,
+    maxAttempts,
+  ]);
 
   // Keep ref in sync with latest connect callback
   connectRef.current = connect;
@@ -262,6 +275,9 @@ function backoffDelay(attempt: number): number {
   const base = 1_000;
   const max = 30_000;
   const exp = Math.min(base * 2 ** attempt, max);
-  const jitter = Math.random() * base;
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  // biome-ignore lint/style/noNonNullAssertion: Uint32Array(1) always has index 0 populated
+  const jitter = (arr[0]! / 0x100000000) * base;
   return exp + jitter;
 }

@@ -9,11 +9,11 @@
  * Production VRF (Ronin Coordinator) fulfills asynchronously — no lock needed.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { DuelCreator } from './creator.js';
 import type { PublicClient, WalletClient } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
-import { NonceQueue } from '../operator/nonce-queue.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
+import { DuelCreator } from './creator.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
@@ -28,7 +28,7 @@ const PLAYER4 = '0x4444444444444444444444444444444444444444' as `0x${string}`;
 const VAULT_ADDRESS = '0x000000000000000000000000000000000000dead' as `0x${string}`;
 const VRF_ADDRESS = '0x000000000000000000000000000000000000000f' as `0x${string}`;
 const TESTNET_VRF_ADDRESS = '0x000000000000000000000000000000000000beef' as `0x${string}`;
-const FAKE_TX_HASH = '0x' + 'ab'.repeat(32) as `0x${string}`;
+const FAKE_TX_HASH = `0x${'ab'.repeat(32)}` as `0x${string}`;
 
 const COIN_FLIP = 0; // GameType.COIN_FLIP (numeric value)
 
@@ -44,7 +44,7 @@ function createMockConfig(testnetVrf = true): Config {
   } as Config;
 }
 
-function createMockPublicClient(overrides?: Record<string, any>): PublicClient {
+function createMockPublicClient(overrides?: Record<string, unknown>): PublicClient {
   return {
     getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
     readContract: vi.fn().mockResolvedValue(100_000_000_000_000n), // VRF fee estimation
@@ -61,7 +61,7 @@ function createMockPublicClient(overrides?: Record<string, any>): PublicClient {
 
 function createMockWalletClient(): WalletClient {
   return {
-    account: { address: '0x' + 'op'.repeat(20) },
+    account: { address: `0x${'op'.repeat(20)}` },
     writeContract: vi.fn().mockResolvedValue(FAKE_TX_HASH),
   } as unknown as WalletClient;
 }
@@ -69,9 +69,13 @@ function createMockWalletClient(): WalletClient {
 function createMockNonceQueue(): NonceQueue {
   // NonceQueue.enqueue calls execute(nonce). We provide a mock that passes nonce=0.
   const nq = {
-    enqueue: vi.fn().mockImplementation(async (_key: string, execute: (nonce: number) => Promise<`0x${string}`>) => {
-      return execute(0);
-    }),
+    enqueue: vi
+      .fn()
+      .mockImplementation(
+        async (_key: string, execute: (nonce: number) => Promise<`0x${string}`>) => {
+          return execute(0);
+        },
+      ),
     sync: vi.fn().mockResolvedValue(undefined),
     drain: vi.fn().mockResolvedValue(undefined),
     pendingCount: 0,
@@ -92,12 +96,7 @@ function createCreator(opts?: {
     nonceQueue = createMockNonceQueue(),
   } = opts ?? {};
 
-  return new DuelCreator(
-    walletClient,
-    publicClient,
-    nonceQueue,
-    createMockConfig(testnetVrf),
-  );
+  return new DuelCreator(walletClient, publicClient, nonceQueue, createMockConfig(testnetVrf));
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────
@@ -117,13 +116,15 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     // Track when createDuel starts and finishes for each duel
     const publicClient = createMockPublicClient({
       // Simulate contract calls — add tracking
-      simulateContract: vi.fn().mockImplementation(async ({ functionName }: { functionName: string }) => {
-        if (functionName === 'createDuel') {
-          return { request: { to: VAULT_ADDRESS, data: '0x' } };
-        }
-        // fulfillPending
-        return { request: { to: TESTNET_VRF_ADDRESS, data: '0x' } };
-      }),
+      simulateContract: vi
+        .fn()
+        .mockImplementation(async ({ functionName }: { functionName: string }) => {
+          if (functionName === 'createDuel') {
+            return { request: { to: VAULT_ADDRESS, data: '0x' } };
+          }
+          // fulfillPending
+          return { request: { to: TESTNET_VRF_ADDRESS, data: '0x' } };
+        }),
       waitForTransactionReceipt: vi.fn().mockImplementation(async () => {
         // Simulate 3s block propagation delay for each receipt
         await new Promise((r) => setTimeout(r, 100));
@@ -140,7 +141,7 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
       callCount++;
       const id = callCount;
       executionOrder.push(`write:${id}`);
-      return ('0x' + id.toString().padStart(64, '0')) as `0x${string}`;
+      return `0x${id.toString().padStart(64, '0')}` as `0x${string}`;
     });
 
     const creator = createCreator({ publicClient, walletClient, nonceQueue });
@@ -175,8 +176,8 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     // write:4 = fulfillPending for duel2
     expect(executionOrder.length).toBeGreaterThanOrEqual(4);
     // Verify order: duel1 writes come before duel2 writes
-    const firstDuel2Write = executionOrder.findIndex((e) => e === 'write:3');
-    const lastDuel1Write = executionOrder.findIndex((e) => e === 'write:2');
+    const firstDuel2Write = executionOrder.indexOf('write:3');
+    const lastDuel1Write = executionOrder.indexOf('write:2');
     expect(lastDuel1Write).toBeLessThan(firstDuel2Write);
   });
 
@@ -195,7 +196,7 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     let txCount = 0;
     (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(async () => {
       txCount++;
-      return ('0x' + txCount.toString(16).padStart(64, '0')) as `0x${string}`;
+      return `0x${txCount.toString(16).padStart(64, '0')}` as `0x${string}`;
     });
 
     const creator = createCreator({ publicClient, walletClient });
@@ -233,14 +234,18 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
 
     // First duel's waitForTransactionReceipt hangs forever
     let receiptCallCount = 0;
-    (publicClient.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockImplementation(async () => {
-      receiptCallCount++;
-      if (receiptCallCount === 1) {
-        // First receipt call hangs — simulates VRF stuck
-        return new Promise(() => {/* never resolves */});
-      }
-      return { status: 'success', blockNumber: 1000n };
-    });
+    (publicClient.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockImplementation(
+      async () => {
+        receiptCallCount++;
+        if (receiptCallCount === 1) {
+          // First receipt call hangs — simulates VRF stuck
+          return new Promise(() => {
+            /* never resolves */
+          });
+        }
+        return { status: 'success', blockNumber: 1000n };
+      },
+    );
 
     const creator = createCreator({ publicClient, walletClient });
 
@@ -276,7 +281,8 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
 
   it('G7.4 — VRF lock error in first duel → second duel not blocked', async () => {
     const publicClient = createMockPublicClient({
-      simulateContract: vi.fn()
+      simulateContract: vi
+        .fn()
         .mockRejectedValueOnce(new Error('simulateContract reverted: InsufficientBalance'))
         .mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
       waitForTransactionReceipt: vi.fn().mockResolvedValue({
@@ -299,9 +305,9 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
 
     // First duel should fail (simulateContract rejects in estimateVrfFee or createDuelInternal)
     // Error propagates through the VRF lock's try/finally — releasing the lock
-    await expect(
-      creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, TIER_1),
-    ).rejects.toThrow('InsufficientBalance');
+    await expect(creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, TIER_1)).rejects.toThrow(
+      'InsufficientBalance',
+    );
 
     // Second duel should succeed — VRF lock released via finally block
     // Launch the promise and advance timers for the internal 3s delay
@@ -323,7 +329,7 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
       callCount++;
       const id = callCount;
       executionOrder.push(id);
-      return ('0x' + id.toString(16).padStart(64, '0')) as `0x${string}`;
+      return `0x${id.toString(16).padStart(64, '0')}` as `0x${string}`;
     });
 
     // testnetVrf=false → no VRF lock

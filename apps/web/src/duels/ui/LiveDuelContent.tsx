@@ -15,34 +15,34 @@
  *   6. Navigate to lobby or play again
  */
 
-import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { usePublicClient } from 'wagmi';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/shared/lib/cn';
-import { cryptoRandomByte } from '@/shared/lib/random';
-import { validateGameId, validateTierId, validateDuelId } from '@/shared/lib/validate-params';
-import { useWallet } from '@/wallet/context/WalletContext';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { useWakeLock } from '@/shared/hooks/useWakeLock';
-import { getTierById } from '@/matchmaking/data/matchmaking-data';
-import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
-import { getGame, getGameIcon } from '@/games/registry';
-import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
-import ErrorBoundary from '@/shared/ui/ErrorBoundary';
-import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
-import { DuelNav } from '@/duels/ui/DuelNav';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { usePublicClient } from 'wagmi';
+import { CHAIN_ID } from '@/contracts/addresses';
+import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
+import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
+import { phaseVariants } from '@/duels/lib/phase-variants';
+import type { DuelPhase, DuelResult } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
+import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
-import type { DuelPhase, DuelResult } from '@/duels/types';
+import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
+import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
+import { getGame, getGameIcon } from '@/games/registry';
 import type { GameResult } from '@/games/types';
-import { phaseVariants } from '@/duels/lib/phase-variants';
+import { getTierById } from '@/matchmaking/data/matchmaking-data';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { useWakeLock } from '@/shared/hooks/useWakeLock';
+import { cn } from '@/shared/lib/cn';
+import { cryptoRandomByte } from '@/shared/lib/random';
+import { validateDuelId, validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
-import { CHAIN_ID } from '@/contracts/addresses';
-import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
@@ -64,7 +64,8 @@ export function LiveDuelContent() {
   const tierConfig = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
   const GameIcon = getGameIcon(gameId ?? 0);
   const playerAddress: `0x${string}` = (address as `0x${string}` | null) ?? MOCK_PLAYER_ADDRESS;
-  const opponentAddress: `0x${string}` = ws.opponent ?? '0x0000000000000000000000000000000000000000';
+  const opponentAddress: `0x${string}` =
+    ws.opponent ?? '0x0000000000000000000000000000000000000000';
 
   const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
   const [result, setResult] = useState<DuelResult | null>(null);
@@ -253,10 +254,7 @@ export function LiveDuelContent() {
               transition={{ duration: 0.3 }}
               className="flex w-full flex-col items-center"
             >
-              <ResolvingState
-                playerAddress={playerAddress}
-                opponentAddress={opponentAddress}
-              />
+              <ResolvingState playerAddress={playerAddress} opponentAddress={opponentAddress} />
             </motion.div>
           )}
 
@@ -283,13 +281,20 @@ export function LiveDuelContent() {
         {/* Game animation — NO AnimatePresence, NO motion.div opacity wrapper.
             Mounts immediately when phase='animating' so the coin 3D context
             is fully established before any CSS animation fires. */}
-        {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
-          <ErrorBoundary title="Error en la animación">
-            <div className="flex w-full flex-col items-center">
-              <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
-            </div>
-          </ErrorBoundary>
-        )}
+        {phase === 'animating' &&
+          gamePlugin &&
+          gamePlugin.resolutionMode === 'vrf' &&
+          gameResult && (
+            <ErrorBoundary title="Error en la animación">
+              <div className="flex w-full flex-col items-center">
+                <gamePlugin.Animation
+                  result={gameResult}
+                  playerAddress={playerAddress}
+                  onComplete={handleAnimationComplete}
+                />
+              </div>
+            </ErrorBoundary>
+          )}
       </div>
     </div>
   );

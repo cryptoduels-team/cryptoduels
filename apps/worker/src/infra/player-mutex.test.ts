@@ -4,10 +4,10 @@
  * Verifies: acquire/release lifecycle, lock contention (NX fail),
  * withLock happy path, and withLock contention throw.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PlayerMutex } from './player-mutex.js';
-import { logger } from '../logger.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A } from '../__tests__/factories/constants.js';
+import { logger } from '../logger.js';
+import { PlayerMutex } from './player-mutex.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -33,7 +33,7 @@ describe('PlayerMutex', () => {
 
   beforeEach(() => {
     redis = makeMockRedis();
-    mutex = new PlayerMutex(redis as any);
+    mutex = new PlayerMutex(redis as unknown as import('ioredis').default);
   });
 
   it('MX.1 — acquire succeeds and release calls Lua eval', async () => {
@@ -49,6 +49,7 @@ describe('PlayerMutex', () => {
     );
 
     // Release should invoke compare-and-delete via Lua
+    // biome-ignore lint/style/noNonNullAssertion: test — release verified non-null by prior expect
     await release!();
     expect(redis.eval).toHaveBeenCalledTimes(1);
     expect(redis.eval).toHaveBeenCalledWith(
@@ -81,9 +82,9 @@ describe('PlayerMutex', () => {
   it('MX.4 — withLock throws when acquire fails (lock contention)', async () => {
     redis.set.mockResolvedValueOnce(null);
 
-    await expect(
-      mutex.withLock(PLAYER_A, async () => 'never'),
-    ).rejects.toThrow(`Failed to acquire lock for player ${PLAYER_A}`);
+    await expect(mutex.withLock(PLAYER_A, async () => 'never')).rejects.toThrow(
+      `Failed to acquire lock for player ${PLAYER_A}`,
+    );
   });
 
   // ── M6: Mutex custom TTL ──────────────────────────────────────────────
@@ -91,7 +92,7 @@ describe('PlayerMutex', () => {
   describe('M6: Mutex custom TTL', () => {
     it('M6.1 — constructor with custom TTL passes correct PX value to Redis SET', async () => {
       const customRedis = makeMockRedis();
-      const customMutex = new PlayerMutex(customRedis as any, 5_000);
+      const customMutex = new PlayerMutex(customRedis as unknown as import('ioredis').default, 5_000);
 
       await customMutex.acquire(PLAYER_A);
 
@@ -169,5 +170,4 @@ describe('PlayerMutex', () => {
       });
     });
   });
-
 });

@@ -1,7 +1,7 @@
+import { Lightning, Lock, ShieldCheck } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
-import { ShieldCheck, Lock, Lightning } from '@phosphor-icons/react/dist/ssr';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { ScrollToButton } from '@/landing/ScrollToButton';
+import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HeroSection() {
   return (

@@ -5,9 +5,9 @@
  * Used by the frontend to show queue depth and estimated wait time.
  */
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { AuthenticatedWebSocket } from '../types.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendMessage } from '../handlers.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 export async function handleQueueStats(
   ws: AuthenticatedWebSocket,

@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { startDuel, waitForDuel, waitForResult, connectWallet } from './helpers';
+import { expect, test } from '@playwright/test';
+import { connectWallet, startDuel, waitForDuel, waitForResult } from './helpers';
 
 test.describe('VRF duel flow', () => {
   test.beforeEach(async ({ page }) => {
@@ -51,7 +51,9 @@ test.describe('VRF duel flow', () => {
     await expect(resultSummary.getByText(/USDC/).first()).toBeVisible();
   });
 
-  test('"Jugar de nuevo" or "Intentar de nuevo" button is visible and navigates to matchmaking', async ({ page }) => {
+  test('"Jugar de nuevo" or "Intentar de nuevo" button is visible and navigates to matchmaking', async ({
+    page,
+  }) => {
     await page.goto('/duel?game=1&tier=1&k=test-key');
     await waitForResult(page);
 
@@ -76,9 +78,7 @@ test.describe('VRF duel flow', () => {
     const caraButton = page.getByRole('button', { name: 'Cara' });
     const opponentChoosingText = page.getByText('Tu oponente está eligiendo lado...');
 
-    await expect(
-      caraButton.or(opponentChoosingText),
-    ).toBeVisible({ timeout: 5_000 });
+    await expect(caraButton.or(opponentChoosingText)).toBeVisible({ timeout: 5_000 });
 
     // If chooser, both buttons should be present
     if (await caraButton.isVisible()) {
@@ -91,7 +91,7 @@ test.describe('VRF duel flow', () => {
     let foundChooser = false;
 
     for (let i = 0; i < 5; i++) {
-      await page.goto('/duel?game=0&tier=1&k=test-choice-' + i);
+      await page.goto(`/duel?game=0&tier=1&k=test-choice-${i}`);
       const caraButton = page.getByRole('button', { name: 'Cara' });
 
       try {
@@ -102,15 +102,12 @@ test.describe('VRF duel flow', () => {
         await caraButton.click();
 
         // Should show post-choice confirmation or transition to resolving
-        await expect(
-          page.getByText(/Has elegido|Resolviendo/i).first(),
-        ).toBeVisible({ timeout: 5_000 });
+        await expect(page.getByText(/Has elegido|Resolviendo/i).first()).toBeVisible({
+          timeout: 5_000,
+        });
 
         break;
-      } catch {
-        // Non-chooser path, retry
-        continue;
-      }
+      } catch {}
     }
 
     // If after 5 tries we never got chooser, skip gracefully

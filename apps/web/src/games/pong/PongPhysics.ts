@@ -73,8 +73,14 @@ export function updateBall(ball: BallState, dtMs: number): BallState {
   y += vy * dt;
 
   // Top/bottom wall bounce
-  if (y - BALL_SIZE / 2 <= 0) { y = BALL_SIZE / 2; vy = Math.abs(vy); }
-  if (y + BALL_SIZE / 2 >= FIELD_HEIGHT) { y = FIELD_HEIGHT - BALL_SIZE / 2; vy = -Math.abs(vy); }
+  if (y - BALL_SIZE / 2 <= 0) {
+    y = BALL_SIZE / 2;
+    vy = Math.abs(vy);
+  }
+  if (y + BALL_SIZE / 2 >= FIELD_HEIGHT) {
+    y = FIELD_HEIGHT - BALL_SIZE / 2;
+    vy = -Math.abs(vy);
+  }
 
   return { x, y, vx, vy, speed };
 }

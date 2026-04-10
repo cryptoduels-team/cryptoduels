@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
+import { cryptoRandomInt } from '@/shared/lib/random';
 
 interface NumberVisualProps {
   /** Number to display (1-100). */
@@ -40,9 +41,9 @@ export function NumberVisual({
     }
 
     if (!isRevealed) {
-      // Scramble: cosmetic only — Math.random is fine (not game logic, purely visual)
+      // Scramble: cosmetic display — crypto-safe random per project convention
       intervalRef.current = setInterval(() => {
-        setDisplayValue(Math.floor(Math.random() * 100) + 1);
+        setDisplayValue(cryptoRandomInt(100) + 1);
       }, 50);
     } else {
       setDisplayValue(value);

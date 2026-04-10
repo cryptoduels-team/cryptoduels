@@ -6,11 +6,11 @@
  * Replays missed events on startup from last processed block.
  */
 
-import type { PublicClient, Log } from 'viem';
-import { vaultAbi } from '../operator/abi.js';
-import { logger } from '../logger.js';
+import type { Log, PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { ICheckpointStore } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
+import { vaultAbi } from '../operator/abi.js';
 
 const POLL_INTERVAL_MS = 3_000; // 3 seconds
 const RONIN_MAX_BLOCK_RANGE = 200n; // Ronin RPC limit for eth_getLogs
@@ -19,7 +19,6 @@ export class EventListener {
   private unwatch: (() => void) | null = null;
   private pollingTimer: ReturnType<typeof setInterval> | null = null;
   private lastProcessedBlock = 0n;
-  private isPolling = false;
 
   constructor(
     private readonly httpClient: PublicClient,
@@ -93,9 +92,10 @@ export class EventListener {
         // Chunk into RONIN_MAX_BLOCK_RANGE segments (Ronin RPC limit)
         let fromBlock = this.lastProcessedBlock + 1n;
         while (fromBlock <= latestBlock) {
-          const toBlock = fromBlock + RONIN_MAX_BLOCK_RANGE - 1n < latestBlock
-            ? fromBlock + RONIN_MAX_BLOCK_RANGE - 1n
-            : latestBlock;
+          const toBlock =
+            fromBlock + RONIN_MAX_BLOCK_RANGE - 1n < latestBlock
+              ? fromBlock + RONIN_MAX_BLOCK_RANGE - 1n
+              : latestBlock;
 
           const logs = await this.httpClient.getContractEvents({
             address: this.cfg.vaultAddress,
@@ -180,7 +180,10 @@ export class EventListener {
     let from = this.lastProcessedBlock + 1n;
 
     while (from <= latestBlock) {
-      const to = from + RONIN_MAX_BLOCK_RANGE - 1n > latestBlock ? latestBlock : from + RONIN_MAX_BLOCK_RANGE - 1n;
+      const to =
+        from + RONIN_MAX_BLOCK_RANGE - 1n > latestBlock
+          ? latestBlock
+          : from + RONIN_MAX_BLOCK_RANGE - 1n;
 
       const logs = await this.httpClient.getContractEvents({
         address: this.cfg.vaultAddress,

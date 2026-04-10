@@ -91,12 +91,7 @@ export const toast = {
   },
 
   /** Toast with action button. */
-  action(
-    title: string,
-    buttonTitle: string,
-    onClick: () => void,
-    description?: string,
-  ): string {
+  action(title: string, buttonTitle: string, onClick: () => void, description?: string): string {
     return guardedEmit(() =>
       sileo.action({ title, description, button: { title: buttonTitle, onClick } }),
     );

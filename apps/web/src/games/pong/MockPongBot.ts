@@ -1,6 +1,6 @@
+import { clampPaddleY, MAX_PADDLE_SPEED } from '@/games/pong/PongPhysics';
 import { assertMockMode } from '@/shared/lib/env';
 import { cryptoRandomSignedFloat } from '@/shared/lib/random';
-import { clampPaddleY, MAX_PADDLE_SPEED } from '@/games/pong/PongPhysics';
 
 assertMockMode('MockPongBot');
 

@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { MOCK_GAMES, MOCK_TIERS } from './lobby-types';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import { describe, expect, it } from 'vitest';
+import { MOCK_GAMES, MOCK_TIERS } from './lobby-types';
 
 describe('MOCK_GAMES', () => {
   const gameMetaValues = Object.values(GAME_META);

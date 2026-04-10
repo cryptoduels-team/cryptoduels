@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('Landing page', () => {
   test.beforeEach(async ({ page }) => {
@@ -13,7 +13,9 @@ test.describe('Landing page', () => {
   });
 
   test('hero section is visible with CTA', async ({ page }) => {
-    const hero = page.locator('section').filter({ has: page.getByRole('heading', { name: /Duelos por USDC/i }) });
+    const hero = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: /Duelos por USDC/i }) });
     await expect(hero).toBeVisible();
 
     // Main headline parts
@@ -42,15 +44,25 @@ test.describe('Landing page', () => {
     await expect(page.getByRole('heading', { name: /qué puedo jugar/i })).toBeVisible();
 
     // Three game cards (h3 headings inside GamesSection) — wait for GSAP to reveal
-    await expect(gamesSection.getByRole('heading', { name: 'Juegos rápidos' })).toBeVisible({ timeout: 8000 });
-    await expect(gamesSection.getByRole('heading', { name: 'Ajedrez' })).toBeVisible({ timeout: 8000 });
-    await expect(gamesSection.getByRole('heading', { name: 'Pong' })).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByRole('heading', { name: 'Juegos rápidos' })).toBeVisible({
+      timeout: 8000,
+    });
+    await expect(gamesSection.getByRole('heading', { name: 'Ajedrez' })).toBeVisible({
+      timeout: 8000,
+    });
+    await expect(gamesSection.getByRole('heading', { name: 'Pong' })).toBeVisible({
+      timeout: 8000,
+    });
 
     // Mini-game badges inside the instant games card — use exact match to avoid
     // matching the description paragraph that also contains these game names
-    await expect(gamesSection.getByText('Cara o cruz', { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByText('Cara o cruz', { exact: true })).toBeVisible({
+      timeout: 8000,
+    });
     await expect(gamesSection.getByText('Dados', { exact: true })).toBeVisible({ timeout: 8000 });
-    await expect(gamesSection.getByText('Mayor/menor', { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByText('Mayor/menor', { exact: true })).toBeVisible({
+      timeout: 8000,
+    });
 
     // Coming soon badges — each "coming soon" card has both a badge span and a
     // duration text with "Próximamente" (2 cards × 2 occurrences = 4 total)
@@ -114,9 +126,9 @@ test.describe('Landing page', () => {
 
     // After scrolling, the game cards should become visible (animation completes)
     // Use a generous timeout since GSAP ScrollTrigger may need time to fire in headless
-    await expect(
-      gamesSection.getByRole('heading', { name: 'Juegos rápidos' }),
-    ).toBeVisible({ timeout: 8000 });
+    await expect(gamesSection.getByRole('heading', { name: 'Juegos rápidos' })).toBeVisible({
+      timeout: 8000,
+    });
 
     // Scroll to "How it works" section
     const howSection = page.locator('#how-it-works');

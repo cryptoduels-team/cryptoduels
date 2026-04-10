@@ -14,13 +14,13 @@
 
 import 'dotenv/config';
 import {
+  type Address,
   createPublicClient,
   createWalletClient,
-  http,
   formatUnits,
-  parseUnits,
-  type Address,
   type Hex,
+  http,
+  parseUnits,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
@@ -134,9 +134,7 @@ async function main(): Promise<void> {
 
   // ─── Bot wallet ────────────────────────────────────────────────────
   const existingBotKey = process.env.BOT_PRIVATE_KEY;
-  const botPrivateKey = existingBotKey
-    ? (existingBotKey as Hex)
-    : generatePrivateKey();
+  const botPrivateKey = existingBotKey ? (existingBotKey as Hex) : generatePrivateKey();
   const botAccount = privateKeyToAccount(botPrivateKey);
 
   console.log(`  Deployer:    ${deployerAccount.address}`);
@@ -157,7 +155,9 @@ async function main(): Promise<void> {
   log('CHECK', `Deployer USDC: ${formatUnits(deployerUsdc, 6)}`);
 
   if (deployerUsdc < BOT_USDC_AMOUNT) {
-    console.error(`[FATAL] Deployer only has ${formatUnits(deployerUsdc, 6)} USDC, need ${formatUnits(BOT_USDC_AMOUNT, 6)}`);
+    console.error(
+      `[FATAL] Deployer only has ${formatUnits(deployerUsdc, 6)} USDC, need ${formatUnits(BOT_USDC_AMOUNT, 6)}`,
+    );
     process.exit(1);
   }
 

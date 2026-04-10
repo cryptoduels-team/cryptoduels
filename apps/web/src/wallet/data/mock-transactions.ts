@@ -2,7 +2,11 @@ import { assertMockMode } from '@/shared/lib/env';
 import type { Transaction } from '@/wallet/data/transaction-types';
 
 // Re-export types so existing `import type` consumers don't break.
-export type { Transaction, TransactionType, TransactionStatus } from '@/wallet/data/transaction-types';
+export type {
+  Transaction,
+  TransactionStatus,
+  TransactionType,
+} from '@/wallet/data/transaction-types';
 
 // @security Mock data must never execute in production.
 assertMockMode('mock-transactions');

@@ -11,8 +11,8 @@
  * so it MUST NOT execute during SSR.
  */
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
-import { ronin, saigon } from 'viem/chains';
 import { defineChain } from 'viem';
+import { ronin, saigon } from 'viem/chains';
 import { CHAIN_ID } from '@/contracts/addresses';
 
 /**
@@ -79,4 +79,3 @@ export function getWagmiConfig() {
   }
   return _config;
 }
-

@@ -1,21 +1,13 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { parseUnits, decodeEventLog, keccak256, toBytes } from "viem";
-import {
-  deployFixture,
-  withDepositsFixture,
-} from "./helpers/fixtures.js";
-import {
-  DuelStatus,
-  OPERATOR_ROLE,
-  DEFAULT_ADMIN_ROLE,
-  TIER_1,
-} from "./helpers/constants.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { decodeEventLog, keccak256, parseUnits, toBytes } from 'viem';
+import { DuelStatus, TIER_1 } from './helpers/constants.js';
+import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
 const CHESS_GAME_TYPE = 10; // arbitrary skill game type
-const REPLAY_HASH = keccak256(toBytes("replay-data-chess-game-1"));
+const REPLAY_HASH = keccak256(toBytes('replay-data-chess-game-1'));
 
 /** Deploy + configure Chess as skill game type. */
 async function withSkillGameFixture() {
@@ -44,19 +36,15 @@ async function withActiveSkillDuelFixture() {
       account: base.operator.account,
       // No VRF fee needed for skill games, but msg.value is still accepted
       value: 0n,
-    }
+    },
   );
 
   return { ...base, duelId: 1n };
 }
 
 /** Accounting invariant checker. */
-async function checkInvariant(
-  vault: any,
-  usdc: any,
-  players: string[],
-  feeReceivers: string[]
-) {
+// biome-ignore lint/suspicious/noExplicitAny: viem contract instances have dynamic read/write APIs without portable generic types
+async function checkInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
   let sumBalances = 0n;
   for (const player of players) {
     sumBalances += await vault.read.balances([player]);
@@ -70,15 +58,15 @@ async function checkInvariant(
   assert.equal(
     sumBalances + escrow + sumFees,
     contractUsdc,
-    `INVARIANT VIOLATED: ${sumBalances} + ${escrow} + ${sumFees} != ${contractUsdc}`
+    `INVARIANT VIOLATED: ${sumBalances} + ${escrow} + ${sumFees} != ${contractUsdc}`,
   );
 }
 
-describe("Skill Games", () => {
+describe('Skill Games', () => {
   // ─── T1: setSkillGameType ──────────────────────────────────────────
 
-  describe("setSkillGameType", () => {
-    it("admin can set a game type as skill", async () => {
+  describe('setSkillGameType', () => {
+    it('admin can set a game type as skill', async () => {
       const { vault, owner } = await deployFixture();
       await vault.write.setSkillGameType([CHESS_GAME_TYPE, true], {
         account: owner.account,
@@ -87,7 +75,7 @@ describe("Skill Games", () => {
       assert.equal(isSkill, true);
     });
 
-    it("admin can unset a skill game type", async () => {
+    it('admin can unset a skill game type', async () => {
       const { vault, owner } = await deployFixture();
       await vault.write.setSkillGameType([CHESS_GAME_TYPE, true], {
         account: owner.account,
@@ -99,108 +87,102 @@ describe("Skill Games", () => {
       assert.equal(isSkill, false);
     });
 
-    it("emits SkillGameTypeUpdated event", async () => {
+    it('emits SkillGameTypeUpdated event', async () => {
       const { vault, owner, publicClient } = await deployFixture();
-      const hash = await vault.write.setSkillGameType(
-        [CHESS_GAME_TYPE, true],
-        { account: owner.account }
-      );
+      const hash = await vault.write.setSkillGameType([CHESS_GAME_TYPE, true], {
+        account: owner.account,
+      });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      const event = receipt.logs.find((log: any) => {
+      const event = receipt.logs.find((log) => {
         try {
           const decoded = decodeEventLog({
             abi: vault.abi,
             data: log.data,
             topics: log.topics,
           });
-          return decoded.eventName === "SkillGameTypeUpdated";
+          return decoded.eventName === 'SkillGameTypeUpdated';
         } catch {
           return false;
         }
       });
-      assert.ok(event, "SkillGameTypeUpdated event not found");
+      assert.ok(event, 'SkillGameTypeUpdated event not found');
     });
 
-    it("reverts for non-admin", async () => {
+    it('reverts for non-admin', async () => {
       const { vault, outsider } = await deployFixture();
       await assert.rejects(
         vault.write.setSkillGameType([CHESS_GAME_TYPE, true], {
           account: outsider.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("AccessControlUnauthorizedAccount"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('AccessControlUnauthorizedAccount'));
           return true;
-        }
+        },
       );
     });
   });
 
   // ─── T2: createDuel skips VRF for skill games ─────────────────────
 
-  describe("createDuel for skill games", () => {
-    it("creates skill duel with vrfRequestHash == 0", async () => {
+  describe('createDuel for skill games', () => {
+    it('creates skill duel with vrfRequestHash == 0', async () => {
       const { vault } = await withActiveSkillDuelFixture();
       const duel = await vault.read.duels([1n]);
       // vrfRequestHash is index 7 in the struct tuple
       const vrfRequestHash = duel[7];
       assert.equal(
         vrfRequestHash,
-        "0x0000000000000000000000000000000000000000000000000000000000000000"
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
       );
     });
 
-    it("skill duel is ACTIVE after creation", async () => {
+    it('skill duel is ACTIVE after creation', async () => {
       const { vault } = await withActiveSkillDuelFixture();
       const duel = await vault.read.duels([1n]);
       assert.equal(duel[5], DuelStatus.ACTIVE);
     });
 
-    it("deducts balances and sets inDuel", async () => {
+    it('deducts balances and sets inDuel', async () => {
       const { vault, player1, player2 } = await withActiveSkillDuelFixture();
       const p1Balance = await vault.read.balances([player1.account.address]);
       const p2Balance = await vault.read.balances([player2.account.address]);
-      assert.equal(p1Balance, parseUnits("95", 6)); // 100 - 5 entry
-      assert.equal(p2Balance, parseUnits("95", 6));
+      assert.equal(p1Balance, parseUnits('95', 6)); // 100 - 5 entry
+      assert.equal(p2Balance, parseUnits('95', 6));
       assert.equal(await vault.read.inDuel([player1.account.address]), true);
       assert.equal(await vault.read.inDuel([player2.account.address]), true);
     });
 
-    it("updates totalEscrow", async () => {
+    it('updates totalEscrow', async () => {
       const { vault } = await withActiveSkillDuelFixture();
       const escrow = await vault.read.totalEscrow();
       assert.equal(escrow, TIER_1.amount * 2n);
     });
 
-    it("emits DuelCreated event for skill game", async () => {
+    it('emits DuelCreated event for skill game', async () => {
       const base = await withSkillGameFixture();
       const hash = await base.vault.write.createDuel(
-        [
-          base.player1.account.address,
-          base.player2.account.address,
-          CHESS_GAME_TYPE,
-          1,
-        ],
-        { account: base.operator.account, value: 0n }
+        [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+        { account: base.operator.account, value: 0n },
       );
       const receipt = await base.publicClient.waitForTransactionReceipt({
         hash,
       });
-      const event = receipt.logs.find((log: any) => {
+      const event = receipt.logs.find((log) => {
         try {
           const decoded = decodeEventLog({
             abi: base.vault.abi,
             data: log.data,
             topics: log.topics,
           });
-          return decoded.eventName === "DuelCreated";
+          return decoded.eventName === 'DuelCreated';
         } catch {
           return false;
         }
       });
-      assert.ok(event, "DuelCreated event not found for skill game");
+      assert.ok(event, 'DuelCreated event not found for skill game');
     });
 
-    it("VRF duel still works normally (non-skill game)", async () => {
+    it('VRF duel still works normally (non-skill game)', async () => {
       const base = await withSkillGameFixture();
       // gameType 0 (CoinFlip) is NOT a skill game
       await base.vault.write.createDuel(
@@ -210,23 +192,22 @@ describe("Skill Games", () => {
           0, // CoinFlip — VRF game
           1,
         ],
-        { account: base.operator.account, value: parseUnits("0.02", 18) }
+        { account: base.operator.account, value: parseUnits('0.02', 18) },
       );
       const duel = await base.vault.read.duels([1n]);
       // VRF request hash should NOT be zero
       assert.notEqual(
         duel[7],
-        "0x0000000000000000000000000000000000000000000000000000000000000000"
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
       );
     });
   });
 
   // ─── T3: resolveSkillDuel ─────────────────────────────────────────
 
-  describe("resolveSkillDuel", () => {
-    it("player1 wins: gets prize, fee distributed", async () => {
-      const { vault, operator, player1, player2 } =
-        await withActiveSkillDuelFixture();
+  describe('resolveSkillDuel', () => {
+    it('player1 wins: gets prize, fee distributed', async () => {
+      const { vault, operator, player1, player2 } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
         account: operator.account,
@@ -234,28 +215,26 @@ describe("Skill Games", () => {
 
       // Tier 1: 5 USDC entry, pot = 10, fee = 10 * 400 / 10000 = 0.40, prize = 9.60
       const p1Balance = await vault.read.balances([player1.account.address]);
-      assert.equal(p1Balance, parseUnits("95", 6) + parseUnits("9.6", 6));
+      assert.equal(p1Balance, parseUnits('95', 6) + parseUnits('9.6', 6));
 
       // Player2 balance unchanged (still 95 from deposit - entry)
       const p2Balance = await vault.read.balances([player2.account.address]);
-      assert.equal(p2Balance, parseUnits("95", 6));
+      assert.equal(p2Balance, parseUnits('95', 6));
     });
 
-    it("player2 wins: gets prize", async () => {
-      const { vault, operator, player2 } =
-        await withActiveSkillDuelFixture();
+    it('player2 wins: gets prize', async () => {
+      const { vault, operator, player2 } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuel([1n, 2, REPLAY_HASH], {
         account: operator.account,
       });
 
       const p2Balance = await vault.read.balances([player2.account.address]);
-      assert.equal(p2Balance, parseUnits("95", 6) + parseUnits("9.6", 6));
+      assert.equal(p2Balance, parseUnits('95', 6) + parseUnits('9.6', 6));
     });
 
-    it("distributes fees 20/20/60", async () => {
-      const { vault, operator, feeRON, feeTreasury, feeOps } =
-        await withActiveSkillDuelFixture();
+    it('distributes fees 20/20/60', async () => {
+      const { vault, operator, feeRON, feeTreasury, feeOps } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
         account: operator.account,
@@ -271,9 +250,8 @@ describe("Skill Games", () => {
       assert.equal(opsFees, 240000n);
     });
 
-    it("clears inDuel for both players", async () => {
-      const { vault, operator, player1, player2 } =
-        await withActiveSkillDuelFixture();
+    it('clears inDuel for both players', async () => {
+      const { vault, operator, player1, player2 } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
         account: operator.account,
@@ -283,7 +261,7 @@ describe("Skill Games", () => {
       assert.equal(await vault.read.inDuel([player2.account.address]), false);
     });
 
-    it("sets status to RESOLVED", async () => {
+    it('sets status to RESOLVED', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
@@ -294,7 +272,7 @@ describe("Skill Games", () => {
       assert.equal(duel[5], DuelStatus.RESOLVED);
     });
 
-    it("reduces totalEscrow to zero", async () => {
+    it('reduces totalEscrow to zero', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
@@ -304,33 +282,32 @@ describe("Skill Games", () => {
       assert.equal(await vault.read.totalEscrow(), 0n);
     });
 
-    it("emits SkillDuelResolved event", async () => {
-      const { vault, operator, player1, publicClient } =
-        await withActiveSkillDuelFixture();
+    it('emits SkillDuelResolved event', async () => {
+      const { vault, operator, publicClient } = await withActiveSkillDuelFixture();
 
       const hash = await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
         account: operator.account,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-      const event = receipt.logs.find((log: any) => {
+      const event = receipt.logs.find((log) => {
         try {
           const decoded = decodeEventLog({
             abi: vault.abi,
             data: log.data,
             topics: log.topics,
           });
-          return decoded.eventName === "SkillDuelResolved";
+          return decoded.eventName === 'SkillDuelResolved';
         } catch {
           return false;
         }
       });
-      assert.ok(event, "SkillDuelResolved event not found");
+      assert.ok(event, 'SkillDuelResolved event not found');
     });
 
     // ─── Reverts ────────────────────────────────────────────────────
 
-    it("reverts on DuelNotActive (double resolve)", async () => {
+    it('reverts on DuelNotActive (double resolve)', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
@@ -341,14 +318,14 @@ describe("Skill Games", () => {
         vault.write.resolveSkillDuel([1n, 2, REPLAY_HASH], {
           account: operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("DuelNotActive"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('DuelNotActive'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts on NotSkillGame (VRF duel)", async () => {
+    it('reverts on NotSkillGame (VRF duel)', async () => {
       const base = await withSkillGameFixture();
 
       // Create a VRF duel (CoinFlip, gameType 0)
@@ -359,86 +336,85 @@ describe("Skill Games", () => {
           0, // CoinFlip — NOT skill
           1,
         ],
-        { account: base.operator.account, value: parseUnits("0.02", 18) }
+        { account: base.operator.account, value: parseUnits('0.02', 18) },
       );
 
       await assert.rejects(
         base.vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
           account: base.operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("NotSkillGame"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('NotSkillGame'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts on InvalidWinner(0)", async () => {
+    it('reverts on InvalidWinner(0)', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await assert.rejects(
         vault.write.resolveSkillDuel([1n, 0, REPLAY_HASH], {
           account: operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("InvalidWinner"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('InvalidWinner'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts on InvalidWinner(3)", async () => {
+    it('reverts on InvalidWinner(3)', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await assert.rejects(
         vault.write.resolveSkillDuel([1n, 3, REPLAY_HASH], {
           account: operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("InvalidWinner"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('InvalidWinner'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts on InvalidReplayHash (bytes32(0))", async () => {
+    it('reverts on InvalidReplayHash (bytes32(0))', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       const zeroHash =
-        "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`;
+        '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`;
 
       await assert.rejects(
         vault.write.resolveSkillDuel([1n, 1, zeroHash], {
           account: operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("InvalidReplayHash"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('InvalidReplayHash'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts for non-operator", async () => {
+    it('reverts for non-operator', async () => {
       const { vault, outsider } = await withActiveSkillDuelFixture();
 
       await assert.rejects(
         vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
           account: outsider.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("AccessControlUnauthorizedAccount"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('AccessControlUnauthorizedAccount'));
           return true;
-        }
+        },
       );
     });
   });
 
   // ─── T4: resolveSkillDuelDraw ─────────────────────────────────────
 
-  describe("resolveSkillDuelDraw", () => {
-    it("returns full escrow to both players, no fee", async () => {
-      const { vault, operator, player1, player2 } =
-        await withActiveSkillDuelFixture();
+  describe('resolveSkillDuelDraw', () => {
+    it('returns full escrow to both players, no fee', async () => {
+      const { vault, operator, player1, player2 } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
         account: operator.account,
@@ -447,13 +423,12 @@ describe("Skill Games", () => {
       // Both players get their 5 USDC back (100 original deposit)
       const p1Balance = await vault.read.balances([player1.account.address]);
       const p2Balance = await vault.read.balances([player2.account.address]);
-      assert.equal(p1Balance, parseUnits("100", 6));
-      assert.equal(p2Balance, parseUnits("100", 6));
+      assert.equal(p1Balance, parseUnits('100', 6));
+      assert.equal(p2Balance, parseUnits('100', 6));
     });
 
-    it("accumulates zero fees", async () => {
-      const { vault, operator, feeRON, feeTreasury, feeOps } =
-        await withActiveSkillDuelFixture();
+    it('accumulates zero fees', async () => {
+      const { vault, operator, feeRON, feeTreasury, feeOps } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
         account: operator.account,
@@ -464,9 +439,8 @@ describe("Skill Games", () => {
       assert.equal(await vault.read.accumulatedFees([feeOps.account.address]), 0n);
     });
 
-    it("clears inDuel for both players", async () => {
-      const { vault, operator, player1, player2 } =
-        await withActiveSkillDuelFixture();
+    it('clears inDuel for both players', async () => {
+      const { vault, operator, player1, player2 } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
         account: operator.account,
@@ -476,7 +450,7 @@ describe("Skill Games", () => {
       assert.equal(await vault.read.inDuel([player2.account.address]), false);
     });
 
-    it("sets status to RESOLVED", async () => {
+    it('sets status to RESOLVED', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
@@ -487,7 +461,7 @@ describe("Skill Games", () => {
       assert.equal(duel[5], DuelStatus.RESOLVED);
     });
 
-    it("reduces totalEscrow to zero", async () => {
+    it('reduces totalEscrow to zero', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
@@ -497,33 +471,32 @@ describe("Skill Games", () => {
       assert.equal(await vault.read.totalEscrow(), 0n);
     });
 
-    it("emits SkillDuelDraw event", async () => {
-      const { vault, operator, publicClient } =
-        await withActiveSkillDuelFixture();
+    it('emits SkillDuelDraw event', async () => {
+      const { vault, operator, publicClient } = await withActiveSkillDuelFixture();
 
       const hash = await vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
         account: operator.account,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-      const event = receipt.logs.find((log: any) => {
+      const event = receipt.logs.find((log) => {
         try {
           const decoded = decodeEventLog({
             abi: vault.abi,
             data: log.data,
             topics: log.topics,
           });
-          return decoded.eventName === "SkillDuelDraw";
+          return decoded.eventName === 'SkillDuelDraw';
         } catch {
           return false;
         }
       });
-      assert.ok(event, "SkillDuelDraw event not found");
+      assert.ok(event, 'SkillDuelDraw event not found');
     });
 
     // ─── Reverts ────────────────────────────────────────────────────
 
-    it("reverts on DuelNotActive (double resolve)", async () => {
+    it('reverts on DuelNotActive (double resolve)', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       await vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
@@ -534,14 +507,14 @@ describe("Skill Games", () => {
         vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
           account: operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("DuelNotActive"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('DuelNotActive'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts on NotSkillGame (VRF duel)", async () => {
+    it('reverts on NotSkillGame (VRF duel)', async () => {
       const base = await withSkillGameFixture();
 
       await base.vault.write.createDuel(
@@ -551,67 +524,67 @@ describe("Skill Games", () => {
           0, // CoinFlip — NOT skill
           1,
         ],
-        { account: base.operator.account, value: parseUnits("0.02", 18) }
+        { account: base.operator.account, value: parseUnits('0.02', 18) },
       );
 
       await assert.rejects(
         base.vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
           account: base.operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("NotSkillGame"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('NotSkillGame'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts on InvalidReplayHash (bytes32(0))", async () => {
+    it('reverts on InvalidReplayHash (bytes32(0))', async () => {
       const { vault, operator } = await withActiveSkillDuelFixture();
 
       const zeroHash =
-        "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`;
+        '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`;
 
       await assert.rejects(
         vault.write.resolveSkillDuelDraw([1n, zeroHash], {
           account: operator.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("InvalidReplayHash"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('InvalidReplayHash'));
           return true;
-        }
+        },
       );
     });
 
-    it("reverts for non-operator", async () => {
+    it('reverts for non-operator', async () => {
       const { vault, outsider } = await withActiveSkillDuelFixture();
 
       await assert.rejects(
         vault.write.resolveSkillDuelDraw([1n, REPLAY_HASH], {
           account: outsider.account,
         }),
-        (err: any) => {
-          assert.ok(err.message.includes("AccessControlUnauthorizedAccount"));
+        (err: unknown) => {
+          assert.ok((err as Error).message.includes('AccessControlUnauthorizedAccount'));
           return true;
-        }
+        },
       );
     });
   });
 
   // ─── Accounting Invariant ─────────────────────────────────────────
 
-  describe("accounting invariant (skill games)", () => {
-    it("holds after skill duel creation", async () => {
+  describe('accounting invariant (skill games)', () => {
+    it('holds after skill duel creation', async () => {
       const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps } =
         await withActiveSkillDuelFixture();
       await checkInvariant(
         vault,
         usdc,
         [player1.account.address, player2.account.address],
-        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
       );
     });
 
-    it("holds after skill duel resolution (winner)", async () => {
+    it('holds after skill duel resolution (winner)', async () => {
       const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps } =
         await withActiveSkillDuelFixture();
 
@@ -623,11 +596,11 @@ describe("Skill Games", () => {
         vault,
         usdc,
         [player1.account.address, player2.account.address],
-        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
       );
     });
 
-    it("holds after skill duel draw", async () => {
+    it('holds after skill duel draw', async () => {
       const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps } =
         await withActiveSkillDuelFixture();
 
@@ -639,11 +612,11 @@ describe("Skill Games", () => {
         vault,
         usdc,
         [player1.account.address, player2.account.address],
-        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
       );
     });
 
-    it("holds after skill duel resolution + fee claim", async () => {
+    it('holds after skill duel resolution + fee claim', async () => {
       const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps } =
         await withActiveSkillDuelFixture();
 
@@ -659,11 +632,11 @@ describe("Skill Games", () => {
         vault,
         usdc,
         [player1.account.address, player2.account.address],
-        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
       );
     });
 
-    it("holds after skill duel cancellation", async () => {
+    it('holds after skill duel cancellation', async () => {
       const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
         await withActiveSkillDuelFixture();
 
@@ -674,7 +647,7 @@ describe("Skill Games", () => {
         vault,
         usdc,
         [player1.account.address, player2.account.address],
-        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address]
+        [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
       );
     });
   });

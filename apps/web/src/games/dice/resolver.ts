@@ -18,10 +18,7 @@ export function extractRolls(seed: bigint): { p1Roll: number; p2Roll: number } {
  * @security PARITY: This resolver MUST produce identical results to GameResolver.sol.
  * When the contract is written, add a parity test. See docs/GAMES.md.
  */
-export function interpretResult(
-  seed: bigint,
-  players: [string, string],
-): GameResult {
+export function interpretResult(seed: bigint, players: [string, string]): GameResult {
   const { p1Roll, p2Roll } = extractRolls(seed);
 
   let winnerId: string;

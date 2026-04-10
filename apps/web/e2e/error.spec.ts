@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('404 page', () => {
   test('navigating to nonexistent page shows 404', async ({ page }) => {

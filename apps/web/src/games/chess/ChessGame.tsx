@@ -1,23 +1,23 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Chess } from 'chess.js';
-import type { Square } from 'chess.js';
+import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
 import { Flag, Handshake } from '@phosphor-icons/react';
-import { spring } from '@/shared/lib/motion';
-import { truncateAddress } from '@/shared/lib/format';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
+import type { Square } from 'chess.js';
+import { Chess } from 'chess.js';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { analyzeTimingAnomaly } from '@/games/chess/anticheat';
 import { ChessBoard } from '@/games/chess/ChessBoard';
 import { ClockRow } from '@/games/chess/ClockRow';
-import { useChessBot } from '@/games/chess/useChessBot';
-import { useChessWebSocket } from '@/games/chess/useChessWebSocket';
-import { useChessTimer } from '@/games/chess/useChessTimer';
 import { mapChessResult } from '@/games/chess/resolver';
-import { analyzeTimingAnomaly } from '@/games/chess/anticheat';
-import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+import { useChessBot } from '@/games/chess/useChessBot';
+import { useChessTimer } from '@/games/chess/useChessTimer';
+import { useChessWebSocket } from '@/games/chess/useChessWebSocket';
 import type { GameResult } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { truncateAddress } from '@/shared/lib/format';
+import { spring } from '@/shared/lib/motion';
 
 interface ChessGameProps {
   duelId: string;
@@ -63,7 +63,7 @@ export function ChessGame({
   const preMoveFenRef = useRef<string | null>(null);
 
   // Board locked by client-side timer reaching 0 (before server confirmation)
-  const [boardLocked, setBoardLocked] = useState(false);
+  const [boardLocked, _setBoardLocked] = useState(false);
 
   // Timer refs
   const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,7 +73,7 @@ export function ChessGame({
 
   // Derived state
   const game = gameRef.current;
-  const activeColor = gameOver ? null : (game.turn() === 'w' ? 'white' : 'black');
+  const activeColor = gameOver ? null : game.turn() === 'w' ? 'white' : 'black';
   const isPlayerTurn = activeColor === playerColor;
   const opponentColor = playerColor === 'white' ? 'black' : 'white';
 
@@ -93,19 +93,19 @@ export function ChessGame({
     setGameOverReason(reason);
 
     const winnerAddr = winner ? addressForColor(winner) : null;
-    const loserAddr = winner
-      ? addressForColor(winner === 'white' ? 'black' : 'white')
-      : '';
+    const loserAddr = winner ? addressForColor(winner === 'white' ? 'black' : 'white') : '';
 
     const timing = analyzeTimingAnomaly(moveLogRef.current);
     if (timing.suspicious) {
-      console.error(JSON.stringify({
-        action: 'chess:anticheat',
-        alert: 'timing_anomaly',
-        cv: timing.cv,
-        playerMoves: timing.playerMoveCount,
-        playerAddress,
-      }));
+      console.error(
+        JSON.stringify({
+          action: 'chess:anticheat',
+          alert: 'timing_anomaly',
+          cv: timing.cv,
+          playerMoves: timing.playerMoveCount,
+          playerAddress,
+        }),
+      );
     }
 
     const result = mapChessResult(winnerAddr, loserAddr, reason);
@@ -168,12 +168,7 @@ export function ChessGame({
 
   /* ----------------------------- WebSocket (production) -------------------- */
 
-  const {
-    sendMove,
-    sendResign,
-    sendDrawOffer,
-    sendDrawAccept,
-  } = useChessWebSocket({
+  const { sendMove, sendResign, sendDrawOffer, sendDrawAccept } = useChessWebSocket({
     duelId,
     playerAddress,
     opponentAddress,
@@ -242,7 +237,7 @@ export function ChessGame({
     const previousFen = game.fen();
     const legalMovesBeforeMove = game.moves().length;
 
-    let move;
+    let move: ReturnType<typeof game.move> | undefined;
     try {
       move = game.move({
         from: sourceSquare,
@@ -332,7 +327,7 @@ export function ChessGame({
   /* -------------------------------- Render --------------------------------- */
 
   return (
-    <div className="flex flex-col items-center gap-3 w-full" aria-label="Partida de ajedrez">
+    <section className="flex flex-col items-center gap-3 w-full" aria-label="Partida de ajedrez">
       <div className="flex items-center justify-between w-full max-w-[440px]">
         <span className="text-xs text-text-dimmed font-mono truncate">
           {truncateAddress(opponentAddress)}
@@ -455,6 +450,6 @@ export function ChessGame({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 }

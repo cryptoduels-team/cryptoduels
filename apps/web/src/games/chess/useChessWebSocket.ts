@@ -1,11 +1,11 @@
 'use client';
 
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { useEffect, useRef } from 'react';
+import { mapChessResult } from '@/games/chess/resolver';
+import type { GameResult } from '@/games/types';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { useWsContext } from '@/ws/WebSocketProvider';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
-import type { GameResult } from '@/games/types';
-import { mapChessResult } from '@/games/chess/resolver';
 
 type ChessEndReason = 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate';
 
@@ -73,7 +73,9 @@ export function useChessWebSocket({
           const winner = msg.payload.winner;
           const reason = msg.payload.reason;
           const loserAddr = winner
-            ? (winner === playerAddress ? opponentAddress : playerAddress)
+            ? winner === playerAddress
+              ? opponentAddress
+              : playerAddress
             : '';
           const result = mapChessResult(winner, loserAddr, reason);
           onGameOver(result, reason);
@@ -99,7 +101,16 @@ export function useChessWebSocket({
     });
 
     return unsubscribe;
-  }, [duelId, playerAddress, opponentAddress, subscribe, onMoveMade, onGameOver, onDrawOffered, onIllegalMoveRejected]);
+  }, [
+    duelId,
+    playerAddress,
+    opponentAddress,
+    subscribe,
+    onMoveMade,
+    onGameOver,
+    onDrawOffered,
+    onIllegalMoveRejected,
+  ]);
 
   // In mock mode, return no-op stubs. Hooks are still called unconditionally above.
   if (IS_MOCK_MODE) {

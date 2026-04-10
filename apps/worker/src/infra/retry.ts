@@ -7,6 +7,7 @@
  *
  * @see https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
  */
+import { randomInt } from 'node:crypto';
 import { logger } from '../logger.js';
 
 export interface RetryOptions {
@@ -37,10 +38,7 @@ const DEFAULT_MAX_DELAY_MS = 10_000;
  *   { maxRetries: 3, action: 'getBlockNumber', shouldRetry: isTransientError }
  * );
  */
-export async function withRetry<T>(
-  fn: () => Promise<T>,
-  options: RetryOptions = {},
-): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
   const {
     maxRetries = DEFAULT_MAX_RETRIES,
     baseDelayMs = DEFAULT_BASE_DELAY_MS,
@@ -66,10 +64,7 @@ export async function withRetry<T>(
       if (!shouldRetry(error, attempt + 1)) throw error;
 
       // Decorrelated jitter: random between base and 3x previous delay
-      const jitteredDelay = Math.min(
-        maxDelayMs,
-        randomBetween(baseDelayMs, lastDelay * 3),
-      );
+      const jitteredDelay = Math.min(maxDelayMs, randomBetween(baseDelayMs, lastDelay * 3));
       lastDelay = jitteredDelay;
 
       logger.warn(`${action}:retrying`, {
@@ -113,7 +108,10 @@ export function isTransientError(error: unknown): boolean {
 }
 
 function randomBetween(min: number, max: number): number {
-  return min + Math.random() * (max - min);
+  // crypto-safe: randomInt returns integer in [min, max) — scale to float range
+  const range = Math.ceil(max - min);
+  if (range <= 0) return min;
+  return min + randomInt(range);
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -123,9 +121,13 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
       return;
     }
     const timer = setTimeout(resolve, ms);
-    signal?.addEventListener('abort', () => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    }, { once: true });
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
   });
 }

@@ -13,10 +13,11 @@
  * Uses a dedicated Redis subscriber connection (ioredis limitation:
  * a client in subscribe mode cannot issue regular commands).
  */
-import type { Redis } from 'ioredis';
+
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import type { ISessionManager } from './interfaces.js';
+import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
+import type { ISessionManager } from './interfaces.js';
 
 const NOTIFY_PREFIX = 'worker:notify:';
 const BROADCAST_CHANNEL = 'worker:broadcast';
@@ -107,10 +108,7 @@ export class PubSubCoordinator {
     if (delivered) return;
 
     // Player not on this instance — publish to Redis
-    await this.publisher.publish(
-      `${NOTIFY_PREFIX}${address}`,
-      JSON.stringify(payload),
-    );
+    await this.publisher.publish(`${NOTIFY_PREFIX}${address}`, JSON.stringify(payload));
   }
 
   /**

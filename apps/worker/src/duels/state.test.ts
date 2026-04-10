@@ -2,8 +2,8 @@
  * Duel state manager tests — tracking, resolution, cancellation.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
 
 function makeDuel(overrides?: Partial<Parameters<DuelStateManager['addDuel']>[0]>) {
@@ -43,6 +43,7 @@ describe('DuelStateManager', () => {
       manager.addDuel(makeDuel());
       manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
 
+      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
       expect(duel.winner).toBe('0xaaa');
@@ -56,6 +57,7 @@ describe('DuelStateManager', () => {
       // Try resolving again — already RESOLVED, should be ignored
       manager.resolveDuel('1', '0xbbb' as `0x${string}`, 99999n);
 
+      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.winner).toBe('0xaaa'); // First resolution wins
     });
@@ -66,6 +68,7 @@ describe('DuelStateManager', () => {
       // Late VRF callback arrives after timeout cancellation
       manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
 
+      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
       expect(duel.winner).toBe('0xaaa');
@@ -83,6 +86,7 @@ describe('DuelStateManager', () => {
       manager.addDuel(makeDuel());
       manager.cancelDuel('1');
 
+      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.status).toBe(WorkerDuelStatus.CANCELLED);
     });
@@ -109,6 +113,7 @@ describe('DuelStateManager', () => {
 
       const active = manager.getActiveDuels();
       expect(active).toHaveLength(1);
+      // biome-ignore lint/style/noNonNullAssertion: test — active verified to have length 1 above
       expect(active[0]!.duelId).toBe(2n);
     });
   });
@@ -116,13 +121,15 @@ describe('DuelStateManager', () => {
   describe('cleanup', () => {
     it('removes old resolved duels', () => {
       // Add a duel that is already resolved with resolvedAt in the past
-      manager.addDuel(makeDuel({
-        duelId: 1n,
-        status: WorkerDuelStatus.RESOLVED,
-        winner: '0xaaa' as `0x${string}`,
-        seed: 123n,
-        resolvedAt: Date.now() - 2 * 60 * 60 * 1000, // 2 hours ago
-      }));
+      manager.addDuel(
+        makeDuel({
+          duelId: 1n,
+          status: WorkerDuelStatus.RESOLVED,
+          winner: '0xaaa' as `0x${string}`,
+          seed: 123n,
+          resolvedAt: Date.now() - 2 * 60 * 60 * 1000, // 2 hours ago
+        }),
+      );
 
       manager.cleanup(60 * 60 * 1000); // 1 hour max age
       expect(manager.trackedCount).toBe(0);

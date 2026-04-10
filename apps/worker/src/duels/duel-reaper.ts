@@ -15,17 +15,20 @@
  * - Matchmaking state cleanup
  */
 
+import {
+  type GameType,
+  DuelStatus as ON_CHAIN_STATUS,
+  SKILL_GAME_TYPES,
+} from '@cryptoduels/shared/src/types/duel.js';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { PublicClient } from 'viem';
 import { zeroAddress } from 'viem';
-import { SKILL_GAME_TYPES, type GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import { DuelStateManager, type WorkerDuel } from './state.js';
-import type { DuelCreator, EmergencyCancelResult } from './creator.js';
-import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
-import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
-import { logger } from '../logger.js';
 import type { Config } from '../config.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
+import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import type { DuelCreator, EmergencyCancelResult } from './creator.js';
+import type { DuelStateManager, WorkerDuel } from './state.js';
 
 /** Set of skill game type IDs for fast lookup. */
 // shared const is readonly GameType[]; Set needs number[]
@@ -59,11 +62,17 @@ export class DuelReaper {
 
   /** Validate reaper config at startup — fail fast on bad values. */
   private validateConfig(): void {
-    const { reaperIntervalMs, reaperInstantTimeoutMs, reaperSkillTimeoutMs, reaperEmergencyTimeoutBlocks } = this.config;
+    const {
+      reaperIntervalMs,
+      reaperInstantTimeoutMs,
+      reaperSkillTimeoutMs,
+      reaperEmergencyTimeoutBlocks,
+    } = this.config;
     if (reaperIntervalMs <= 0) throw new Error('reaperIntervalMs must be positive');
     if (reaperInstantTimeoutMs <= 0) throw new Error('reaperInstantTimeoutMs must be positive');
     if (reaperSkillTimeoutMs <= 0) throw new Error('reaperSkillTimeoutMs must be positive');
-    if (reaperEmergencyTimeoutBlocks <= 0) throw new Error('reaperEmergencyTimeoutBlocks must be positive');
+    if (reaperEmergencyTimeoutBlocks <= 0)
+      throw new Error('reaperEmergencyTimeoutBlocks must be positive');
     if (reaperIntervalMs >= reaperInstantTimeoutMs) {
       logger.warn('reaper:config_warn', {
         action: 'duel:reaper_config_warn',
@@ -177,7 +186,9 @@ export class DuelReaper {
 
     const tuple = onChainDuel as readonly unknown[]; // viem readContract returns untyped tuple
     if (!Array.isArray(tuple) || tuple.length < DUEL_FIELD.CREATED_BLOCK + 1) {
-      throw new Error(`Unexpected duel tuple shape for duelId=${duelIdStr}, length=${(tuple as unknown[])?.length}`);
+      throw new Error(
+        `Unexpected duel tuple shape for duelId=${duelIdStr}, length=${(tuple as unknown[])?.length}`,
+      );
     }
     const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
     const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint; // viem tuple field is bigint
@@ -284,7 +295,11 @@ export class DuelReaper {
   }
 
   /** Cancel in-memory state, clear VRF tracking, notify players, and clean matchmaking. */
-  private async reapDuel(duel: WorkerDuel, duelIdStr: string, reason: 'timeout' | 'emergency'): Promise<void> {
+  private async reapDuel(
+    duel: WorkerDuel,
+    duelIdStr: string,
+    reason: 'timeout' | 'emergency',
+  ): Promise<void> {
     this.duelState.cancelDuel(duelIdStr);
     this.clearVrfTracking(duelIdStr);
     this.notifyPlayers(duel, duelIdStr, reason);
@@ -303,11 +318,7 @@ export class DuelReaper {
   // Fire-and-forget notification — no correlationId by design (same pattern as
   // duel:choice_made, match:found). Undelivered messages logged as warning;
   // reconnecting players self-heal via matchmaking state check, not replay.
-  private notifyPlayers(
-    duel: WorkerDuel,
-    duelId: string,
-    reason: 'timeout' | 'emergency',
-  ): void {
+  private notifyPlayers(duel: WorkerDuel, duelId: string, reason: 'timeout' | 'emergency'): void {
     const message: ServerMessage = {
       type: 'duel:force_cancelled',
       payload: {
