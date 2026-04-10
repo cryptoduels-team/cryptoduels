@@ -180,25 +180,23 @@ async function main() {
     const gameLabel = GAME_TYPE_LABELS[gameType] ?? `Unknown(${gameType})`;
 
     // Print all duels
-    if (true) {
-      console.log(`Duel #${i}:`);
-      console.log(`  Player1:    ${player1}`);
-      console.log(`  Player2:    ${player2}`);
-      console.log(`  Game:       ${gameLabel} (${gameType})`);
-      console.log(`  Tier:       ${tier}`);
-      console.log(`  Amount:     ${formatUnits(amount, 6)} USDC`);
-      console.log(`  Status:     ${statusLabel} (${status})`);
-      console.log(`  CreatedBlk: ${createdBlock}`);
-      console.log(`  VRF Hash:   ${vrfRequestHash}`);
+    console.log(`Duel #${i}:`);
+    console.log(`  Player1:    ${player1}`);
+    console.log(`  Player2:    ${player2}`);
+    console.log(`  Game:       ${gameLabel} (${gameType})`);
+    console.log(`  Tier:       ${tier}`);
+    console.log(`  Amount:     ${formatUnits(amount, 6)} USDC`);
+    console.log(`  Status:     ${statusLabel} (${status})`);
+    console.log(`  CreatedBlk: ${createdBlock}`);
+    console.log(`  VRF Hash:   ${vrfRequestHash}`);
 
-      if (status === 1) {
-        const blocksSinceCreation = block - createdBlock;
-        const cancelDelay = 100n;
-        const canCancel = blocksSinceCreation > cancelDelay;
-        console.log(`  Blocks ago: ${blocksSinceCreation} (cancel delay: ${cancelDelay}, can cancel: ${canCancel})`);
-      }
-      console.log('');
+    if (status === 1) {
+      const blocksSinceCreation = block - createdBlock;
+      const cancelDelay = 100n;
+      const canCancel = blocksSinceCreation > cancelDelay;
+      console.log(`  Blocks ago: ${blocksSinceCreation} (cancel delay: ${cancelDelay}, can cancel: ${canCancel})`);
     }
+    console.log('');
 
     if (status === 1) {
       playersToCheck.add(player1);

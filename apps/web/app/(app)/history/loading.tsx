@@ -12,7 +12,11 @@ export default function HistoryLoading() {
       <Skeleton className="h-10 w-full max-w-md" />
       <div className="flex flex-col gap-2">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-14 w-full rounded-xl" />
+          <Skeleton
+            // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholder
+            key={i}
+            className="h-14 w-full rounded-xl"
+          />
         ))}
       </div>
     </div>

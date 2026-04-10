@@ -25,6 +25,7 @@ export function LanguageSwitcher() {
       {LANGUAGES.map((language) => (
         <button
           key={language.code}
+          type="button"
           onClick={() => setLang(language.code)}
           className={cn(
             "relative rounded-full px-2 py-0.5 font-display text-[10px] font-semibold transition-colors before:absolute before:inset-[-8px] before:content-['']",

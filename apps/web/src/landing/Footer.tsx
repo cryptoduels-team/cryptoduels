@@ -22,7 +22,7 @@ export function Footer() {
 
         {/* Right — links */}
         <nav aria-label="Pie de página">
-          <ul className="flex items-center gap-8" role="list">
+          <ul className="flex items-center gap-8">
             <li>
               <Link
                 href="/lobby"

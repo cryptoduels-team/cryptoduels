@@ -242,7 +242,7 @@ export function ChessGame({
     const previousFen = game.fen();
     const legalMovesBeforeMove = game.moves().length;
 
-    let move;
+    let move: ReturnType<typeof game.move> | undefined;
     try {
       move = game.move({
         from: sourceSquare,
