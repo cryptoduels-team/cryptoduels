@@ -21,7 +21,7 @@ export function ContextPill({
   const DisplayIcon = GameIcon ?? Shuffle;
 
   return (
-    <div
+    <section
       className={cn(
         'flex h-12 w-max items-center gap-5 rounded-[24px] px-6',
         'border border-[var(--border)] bg-background-surface',
@@ -60,6 +60,6 @@ export function ContextPill({
       >
         {tierLabel}
       </span>
-    </div>
+    </section>
   );
 }

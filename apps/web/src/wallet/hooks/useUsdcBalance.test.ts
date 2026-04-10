@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -93,9 +93,7 @@ describe('useUsdcBalance', () => {
       refetch: vi.fn(),
     });
 
-    renderHook(() =>
-      useUsdcBalance('0x1234567890123456789012345678901234567890'),
-    );
+    renderHook(() => useUsdcBalance('0x1234567890123456789012345678901234567890'));
 
     // Verify that useReadContract was called with enabled: false
     expect(mockUseReadContract).toHaveBeenCalledWith(

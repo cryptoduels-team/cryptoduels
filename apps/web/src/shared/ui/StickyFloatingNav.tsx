@@ -1,8 +1,8 @@
 'use client';
 
-import { useWallet } from '@/wallet/context/WalletContext';
-import { FloatingNav } from '@/shared/ui/FloatingNav';
 import { useRoutePrefetch } from '@/shared/hooks/useRoutePrefetch';
+import { FloatingNav } from '@/shared/ui/FloatingNav';
+import { useWallet } from '@/wallet/context/WalletContext';
 
 export function StickyFloatingNav() {
   const { isConnected, address, balance, openConnectModal, disconnect } = useWallet();

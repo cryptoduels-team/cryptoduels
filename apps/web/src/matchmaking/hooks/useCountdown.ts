@@ -12,11 +12,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export function useCountdown(
-  shouldStart: boolean,
-  from: number,
-  onComplete: () => void,
-): number {
+export function useCountdown(shouldStart: boolean, from: number, onComplete: () => void): number {
   const [count, setCount] = useState(from);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const onCompleteRef = useRef(onComplete);

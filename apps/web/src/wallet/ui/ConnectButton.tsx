@@ -1,11 +1,11 @@
 'use client';
 
+import { CopySimple, SignOut, Wallet } from '@phosphor-icons/react';
 import { TantoConnectButton } from '@sky-mavis/tanto-widget';
 import { useAccount, useDisconnect } from 'wagmi';
-import { Wallet, SignOut, CopySimple } from '@phosphor-icons/react';
-import { truncateAddress } from '@/shared/lib/format';
 import { copyToClipboard } from '@/shared/lib/clipboard';
 import { cn } from '@/shared/lib/cn';
+import { truncateAddress } from '@/shared/lib/format';
 
 /**
  * Real wallet connect button using Tanto Widget.
@@ -20,11 +20,7 @@ export function ConnectButton() {
   const { disconnect } = useDisconnect();
 
   if (!isConnected || !address) {
-    return (
-      <TantoConnectButton
-        label="Conectar billetera"
-      />
-    );
+    return <TantoConnectButton label="Conectar billetera" />;
   }
 
   return (

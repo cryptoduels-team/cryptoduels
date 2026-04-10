@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock framer-motion to render plain HTML elements
 vi.mock('framer-motion', () => ({
@@ -9,6 +9,7 @@ vi.mock('framer-motion', () => ({
     {
       get: (_target, prop) => {
         if (typeof prop === 'string') {
+          // biome-ignore lint/suspicious/noExplicitAny: mock framer-motion components — props/ref are untyped stubs
           return React.forwardRef(({ children, ...props }: any, ref: any) => {
             // Strip motion-specific props to avoid React DOM warnings
             const {
@@ -46,7 +47,7 @@ vi.mock('@/shared/lib/motion', () => ({
 
 // Mock Phosphor icon
 vi.mock('@phosphor-icons/react', () => ({
-  CoinVertical: ({ size, weight, className }: any) =>
+  CoinVertical: ({ size, weight, className }: { size?: number; weight?: string; className?: string }) =>
     React.createElement('svg', {
       'data-testid': 'coin-icon',
       'data-size': size,
@@ -55,9 +56,9 @@ vi.mock('@phosphor-icons/react', () => ({
     }),
 }));
 
-import { CoinFlipChoice } from './CoinFlipChoice';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import type { Mock } from 'vitest';
+import { CoinFlipChoice } from './CoinFlipChoice';
 
 describe('CoinFlipChoice', () => {
   let onChoice: Mock<(choice: CoinSide) => void>;
@@ -75,24 +76,18 @@ describe('CoinFlipChoice', () => {
 
   describe('chooser view (isChooser=true)', () => {
     it('renders "¡Te toca elegir!" heading', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
       expect(screen.getByText('¡Te toca elegir!')).toBeInTheDocument();
     });
 
     it('renders Cara and Cruz buttons', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
       expect(screen.getByText('Cara')).toBeInTheDocument();
       expect(screen.getByText('Cruz')).toBeInTheDocument();
     });
 
     it('clicking CARA calls onChoice("CARA")', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       fireEvent.click(screen.getByText('Cara'));
       expect(onChoice).toHaveBeenCalledOnce();
@@ -100,9 +95,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('clicking CRUZ calls onChoice("CRUZ")', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       fireEvent.click(screen.getByText('Cruz'));
       expect(onChoice).toHaveBeenCalledOnce();
@@ -110,9 +103,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('cannot click twice (second click ignored)', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       fireEvent.click(screen.getByText('Cara'));
       expect(onChoice).toHaveBeenCalledOnce();
@@ -124,18 +115,14 @@ describe('CoinFlipChoice', () => {
     });
 
     it('displays countdown text with remaining seconds', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       // Initially 10 seconds
       expect(screen.getByText('10s para elegir')).toBeInTheDocument();
     });
 
     it('countdown decrements over time', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       expect(screen.getByText('10s para elegir')).toBeInTheDocument();
 
@@ -153,9 +140,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('buttons have focus-visible styles', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       const buttons = screen.getAllByRole('button');
       expect(buttons.length).toBe(2);
@@ -168,9 +153,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('countdown has aria-live="polite"', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       const countdown = screen.getByText('10s para elegir');
       expect(countdown).toHaveAttribute('aria-live', 'polite');
@@ -179,9 +162,7 @@ describe('CoinFlipChoice', () => {
 
   describe('timeout behavior', () => {
     it('after 10 seconds, onTimeout fires ONCE', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       expect(onTimeout).not.toHaveBeenCalled();
 
@@ -199,9 +180,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('onTimeout does NOT fire if choice was made before timeout', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       // Choose after 3 seconds
       act(() => {
@@ -220,9 +199,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('timedOut guard prevents multiple onTimeout calls', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       // Advance well past timeout
       act(() => {
@@ -236,35 +213,25 @@ describe('CoinFlipChoice', () => {
 
   describe('non-chooser view (isChooser=false)', () => {
     it('renders "Tu oponente está eligiendo lado..." text', () => {
-      render(
-        <CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
-      expect(
-        screen.getByText('Tu oponente está eligiendo lado...'),
-      ).toBeInTheDocument();
+      render(<CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />);
+      expect(screen.getByText('Tu oponente está eligiendo lado...')).toBeInTheDocument();
     });
 
     it('does NOT render choice buttons', () => {
-      render(
-        <CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />);
       expect(screen.queryByText('Cara')).not.toBeInTheDocument();
       expect(screen.queryByText('Cruz')).not.toBeInTheDocument();
     });
 
     it('shows countdown with remaining seconds', () => {
-      render(
-        <CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />);
 
       // Non-chooser view has "{secondsLeft}s" text
       expect(screen.getByText('10s')).toBeInTheDocument();
     });
 
     it('countdown decrements for non-chooser too', () => {
-      render(
-        <CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />);
 
       act(() => {
         vi.advanceTimersByTime(2_000);
@@ -275,9 +242,7 @@ describe('CoinFlipChoice', () => {
 
   describe('post-choice view', () => {
     it('shows confirmation with aria-live="assertive" after choosing', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       fireEvent.click(screen.getByText('Cara'));
 
@@ -287,9 +252,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('shows "Has elegido Cara" after choosing CARA', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       fireEvent.click(screen.getByText('Cara'));
       expect(screen.getByText(/Has elegido/)).toBeInTheDocument();
@@ -297,9 +260,7 @@ describe('CoinFlipChoice', () => {
     });
 
     it('shows "Has elegido Cruz" after choosing CRUZ', () => {
-      render(
-        <CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />,
-      );
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
 
       fireEvent.click(screen.getByText('Cruz'));
       expect(screen.getByText(/Has elegido/)).toBeInTheDocument();

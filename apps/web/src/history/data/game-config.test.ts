@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { GAME_CONFIG } from './game-config';
 import type { GameId } from './types';
 

@@ -1,10 +1,10 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
 import type { GameAnimationProps } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 
@@ -88,6 +88,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
   return (
     <div
+      role="img"
       data-game-animation
       className="flex flex-col items-center gap-8"
       aria-live="assertive"

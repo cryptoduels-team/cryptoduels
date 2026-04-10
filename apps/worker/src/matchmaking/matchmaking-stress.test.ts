@@ -10,22 +10,22 @@
  * Strategy: fail-open on RPC errors (better to queue than block everyone).
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { handleJoinQueue } from '../ws/commands/join-queue.js';
-import { MatchmakingQueue } from './queue.js';
-import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
-import { cancelAllQueueTimeouts } from './queue-timeout.js';
-
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  PLAYER_A,
-  PLAYER_B,
   BOT,
   COIN_FLIP,
   DICE,
+  PLAYER_A,
+  PLAYER_B,
   TIER_1,
 } from '../__tests__/factories/constants.js';
-import { makeWs, sentMessages, findSent } from '../__tests__/factories/mock-ws.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
+import { findSent, makeWs } from '../__tests__/factories/mock-ws.js';
+import type { HandlerDeps } from '../ws/handlers.js';
+import { handleJoinQueue } from '../ws/commands/join-queue.js';
+import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
+import { MatchmakingQueue } from './queue.js';
+import { cancelAllQueueTimeouts } from './queue-timeout.js';
 
 // Tier IDs not in shared constants
 const TIER_6 = 6; // Champion: 100 USDC = 100_000_000n
@@ -50,12 +50,12 @@ describe('S2+S7: Balance validation before queueing', () => {
   it('S7.1 — player with 0 balance joining 100-USDC tier: rejected with INSUFFICIENT_BALANCE', async () => {
     const deps = makeDeps({
       publicClient: {
-        readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+        readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
           if (functionName === 'balances') return Promise.resolve(0n);
           if (functionName === 'inDuel') return Promise.resolve(false);
           return Promise.resolve(0n);
         }),
-      } as any,
+      } as unknown as HandlerDeps['publicClient'],
     });
     const ws = makeWs(PLAYER_A);
 
@@ -73,13 +73,13 @@ describe('S2+S7: Balance validation before queueing', () => {
   it('S7.2 — player with exact tier amount: accepted', async () => {
     const deps = makeDeps({
       publicClient: {
-        readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+        readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
           // 100 USDC with 6 decimals = exactly Champion tier entry
           if (functionName === 'balances') return Promise.resolve(100_000_000n);
           if (functionName === 'inDuel') return Promise.resolve(false);
           return Promise.resolve(0n);
         }),
-      } as any,
+      } as unknown as HandlerDeps['publicClient'],
     });
     const ws = makeWs(PLAYER_A);
 
@@ -98,12 +98,12 @@ describe('S2+S7: Balance validation before queueing', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const deps = makeDeps({
       publicClient: {
-        readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+        readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
           if (functionName === 'balances') return Promise.reject(new Error('RPC timeout'));
           if (functionName === 'inDuel') return Promise.resolve(false);
           return Promise.resolve(0n);
         }),
-      } as any,
+      } as unknown as HandlerDeps['publicClient'],
     });
     const ws = makeWs(PLAYER_A);
 
@@ -118,8 +118,8 @@ describe('S2+S7: Balance validation before queueing', () => {
 
     // Warning logged (structured logger outputs via console.warn)
     expect(warnSpy).toHaveBeenCalled();
-    const warnCall = warnSpy.mock.calls.find((c) =>
-      typeof c[0] === 'string' && c[0].includes('balance_check_failed'),
+    const warnCall = warnSpy.mock.calls.find(
+      (c) => typeof c[0] === 'string' && c[0].includes('balance_check_failed'),
     );
     expect(warnCall).toBeDefined();
 
@@ -129,13 +129,13 @@ describe('S2+S7: Balance validation before queueing', () => {
   it('S7.4 — balance check for tier 1 (1 USDC): player with 500000n (0.5 USDC) rejected', async () => {
     const deps = makeDeps({
       publicClient: {
-        readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+        readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
           // 0.5 USDC = 500_000n (less than 1 USDC = 1_000_000n for tier 1)
           if (functionName === 'balances') return Promise.resolve(500_000n);
           if (functionName === 'inDuel') return Promise.resolve(false);
           return Promise.resolve(0n);
         }),
-      } as any,
+      } as unknown as HandlerDeps['publicClient'],
     });
     const ws = makeWs(PLAYER_A);
 
@@ -243,8 +243,11 @@ describe('S8: Grace period + bot timer collision', () => {
     // Now both are in queue: tryMatch pairs them
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBeDefined();
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBeDefined();
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     const players = [match!.player1, match!.player2].sort();
     expect(players).toContain(PLAYER_A);
     expect(players).toContain(BOT);
@@ -313,6 +316,7 @@ describe('S9: Mass disconnect stress', () => {
 
     // Reconnect first 25 within grace period
     for (let i = 0; i < 25; i++) {
+      // biome-ignore lint/style/noNonNullAssertion: test — index within bounds of players array
       await queue.addPlayer(players[i]!, TIER_1, COIN_FLIP);
     }
 
@@ -321,9 +325,11 @@ describe('S9: Mass disconnect stress', () => {
 
     // First 25 still in queue, other 25 removed
     for (let i = 0; i < 25; i++) {
+      // biome-ignore lint/style/noNonNullAssertion: test — index within bounds of players array
       expect(await queue.isInQueue(players[i]!)).toBe(true);
     }
     for (let i = 25; i < 50; i++) {
+      // biome-ignore lint/style/noNonNullAssertion: test — index within bounds of players array
       expect(await queue.isInQueue(players[i]!)).toBe(false);
     }
 
@@ -351,7 +357,7 @@ describe('S10: Max queue wait timeout', () => {
   it('S10.1 — bot has 0 balance: player receives queue:timeout after maxQueueWaitMs', async () => {
     const deps = makeDeps({
       publicClient: {
-        readContract: vi.fn().mockImplementation(({ functionName, args }: any) => {
+        readContract: vi.fn().mockImplementation(({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
           if (functionName === 'balances') {
             const addr = (args?.[0] as string)?.toLowerCase();
             if (addr === BOT.toLowerCase()) return Promise.resolve(0n);
@@ -360,7 +366,7 @@ describe('S10: Max queue wait timeout', () => {
           if (functionName === 'inDuel') return Promise.resolve(false);
           return Promise.resolve(0n);
         }),
-      } as any,
+      } as unknown as HandlerDeps['publicClient'],
     });
     const ws = makeWs(PLAYER_A);
 

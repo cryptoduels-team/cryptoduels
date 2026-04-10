@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { Sword } from '@phosphor-icons/react/dist/ssr';
+import Link from 'next/link';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HistoryEmptyState() {

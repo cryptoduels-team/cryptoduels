@@ -1,19 +1,19 @@
 'use client';
 
+import { ArrowLeft, Lock, ShieldCheck, SpinnerGap } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { ArrowLeft, ShieldCheck, Lock, SpinnerGap } from '@phosphor-icons/react';
-import { useAccount } from 'wagmi';
 import { formatUnits } from 'viem';
+import { useAccount } from 'wagmi';
+import { USDC_DECIMALS } from '@/contracts/addresses';
+import { cn } from '@/shared/lib/cn';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
+import { DEPOSIT_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { StepIndicator } from '@/wallet/deposit/StepIndicator';
+import { type DepositStep, useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
-import { DEPOSIT_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
-import { useDepositFlow, type DepositStep } from '@/wallet/hooks/useDepositFlow';
-import { cn } from '@/shared/lib/cn';
-import { isPositiveUSDC, formatUSDCDisplay } from '@/shared/lib/usdc';
-import { USDC_DECIMALS } from '@/contracts/addresses';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
 
 const STEP_LABELS: Record<DepositStep, string> = {
   idle: 'Aprobar USDC',
@@ -28,7 +28,7 @@ const STEP_LABELS: Record<DepositStep, string> = {
 
 export function DepositPage() {
   const [amount, setAmount] = useState('50.00');
-  const { address } = useAccount();
+  const { address: _address } = useAccount();
   const depositFlow = useDepositFlow();
   const { step, error: depositError, isBusy, deposit, reset, usdcBalance } = depositFlow;
 
@@ -172,12 +172,7 @@ export function DepositPage() {
               aria-disabled={!hasAmount || isBusy}
             >
               {isBusy && (
-                <SpinnerGap
-                  size={16}
-                  weight="bold"
-                  className="animate-spin"
-                  aria-hidden="true"
-                />
+                <SpinnerGap size={16} weight="bold" className="animate-spin" aria-hidden="true" />
               )}
               {getButtonLabel()}
             </button>
@@ -215,15 +210,7 @@ export function DepositPage() {
   );
 }
 
-function StepBadge({
-  active,
-  done,
-  label,
-}: {
-  active: boolean;
-  done: boolean;
-  label: string;
-}) {
+function StepBadge({ active, done, label }: { active: boolean; done: boolean; label: string }) {
   const cls = done
     ? 'text-green-400 font-medium'
     : active

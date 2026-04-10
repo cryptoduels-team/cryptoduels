@@ -1,8 +1,8 @@
-import { createColumnHelper, type ColumnDef } from '@tanstack/react-table';
-import { Coin, DiceFive, TrendUp, ArrowSquareOut, Question } from '@phosphor-icons/react/dist/ssr';
 import type { Icon } from '@phosphor-icons/react';
-import { cn } from '@/shared/lib/cn';
+import { ArrowSquareOut, Coin, DiceFive, Question, TrendUp } from '@phosphor-icons/react/dist/ssr';
+import { type ColumnDef, createColumnHelper } from '@tanstack/react-table';
 import type { DuelRecord, GameId } from '@/history/data/types';
+import { cn } from '@/shared/lib/cn';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
@@ -29,7 +29,7 @@ export const duelColumns: ColumnDef<DuelRecord, unknown>[] = [
       const GameIcon = GAME_ICON_MAP[gameId];
       const iconColor = GAME_ICON_COLOR[gameId];
       if (!GameIcon) {
-        console.warn('[duel-columns] Unknown gameId, rendering fallback icon:', gameId);
+        console.warn(JSON.stringify({ action: 'unknown_game_id', gameId, timestamp: Date.now() }));
         return (
           <div className="flex items-center gap-2">
             <Question size={16} weight="light" className="text-text-dimmed" aria-hidden="true" />

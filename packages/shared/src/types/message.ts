@@ -1,4 +1,4 @@
-import type { GameType, CoinSide } from './duel';
+import type { CoinSide, GameType } from './duel';
 
 /** Error codes for the `error` server message. Defined here for type-safe client switching. */
 export type ErrorCode =

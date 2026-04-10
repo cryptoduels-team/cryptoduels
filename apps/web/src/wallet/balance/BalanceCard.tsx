@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { ArrowCircleDown, ArrowCircleUp } from '@phosphor-icons/react/dist/ssr';
-import { DoubleBezelCard } from '@/shared/ui/DoubleBezelCard';
+import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
+import { DoubleBezelCard } from '@/shared/ui/DoubleBezelCard';
 
 interface BalanceCardProps {
   balance: string;

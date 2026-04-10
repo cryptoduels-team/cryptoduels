@@ -1,39 +1,35 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/shared/lib/cn';
-import { cryptoRandomByte } from '@/shared/lib/random';
-import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
-import { useWallet } from '@/wallet/context/WalletContext';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { useWakeLock } from '@/shared/hooks/useWakeLock';
-import { getTierById } from '@/matchmaking/data/matchmaking-data';
+import { useEffect, useRef, useState } from 'react';
 import {
-  RESOLVE_DURATION_MS,
-  MOCK_PLAYER_ADDRESS,
   MOCK_OPPONENT_ADDRESS,
+  MOCK_PLAYER_ADDRESS,
+  RESOLVE_DURATION_MS,
 } from '@/duels/data/duel-constants';
-// @security MOCK TRANSITION: In production, replace mock-duel imports with:
-// 1. On-chain event listener (useWatchContractEvent for DuelResolved)
-// 2. WebSocket handler (duel:resolving, duel:resolved messages)
-// 3. Remove generateMockSeed/generateMockResultFromSeed entirely
+import { phaseVariants } from '@/duels/lib/phase-variants';
+import type { DuelPhase, DuelResult } from '@/duels/types';
+import { DuelContextPill } from '@/duels/ui/DuelContextPill';
+import { DuelNav } from '@/duels/ui/DuelNav';
+import { ResolvingState } from '@/duels/ui/ResolvingState';
+import { ResultState } from '@/duels/ui/ResultState';
+import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
+import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 // Dynamic import: mock-duel.ts has assertMockMode() at module scope — static import
 // would crash when NEXT_PUBLIC_MOCK_MODE=false.
 import { getGame, getGameIcon } from '@/games/registry';
-import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
-import ErrorBoundary from '@/shared/ui/ErrorBoundary';
-import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
-import { DuelNav } from '@/duels/ui/DuelNav';
-import { DuelContextPill } from '@/duels/ui/DuelContextPill';
-import { ResolvingState } from '@/duels/ui/ResolvingState';
-import { ResultState } from '@/duels/ui/ResultState';
-import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
-import { phaseVariants } from '@/duels/lib/phase-variants';
+import { getTierById } from '@/matchmaking/data/matchmaking-data';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { useWakeLock } from '@/shared/hooks/useWakeLock';
+import { cn } from '@/shared/lib/cn';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { cryptoRandomByte } from '@/shared/lib/random';
+import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { useWallet } from '@/wallet/context/WalletContext';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
@@ -99,7 +95,7 @@ function MockDuelContent() {
   const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
   const [result, setResult] = useState<DuelResult | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
-  const [playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
+  const [_playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
   // @security RECONNECT: If WS disconnects during 'choosing' phase, the server-side
   // 10s timeout (docs/GAMES.md §v2 step 4) is the safety net. On reconnect, the client
   // should query current duel state. If choice window expired, server already assigned
@@ -139,12 +135,15 @@ function MockDuelContent() {
 
     try {
       // Dynamic import: mock-duel.ts has assertMockMode() — only loaded in mock mode.
-      const { generateMockSeed, generateMockResultFromSeed } = await import('@/duels/data/mock-duel');
+      const { generateMockSeed, generateMockResultFromSeed } = await import(
+        '@/duels/data/mock-duel'
+      );
       const mockSeed = generateMockSeed();
 
-      const resolved = gamePlugin && gamePlugin.resolutionMode === 'vrf'
-        ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
-        : null;
+      const resolved =
+        gamePlugin && gamePlugin.resolutionMode === 'vrf'
+          ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
+          : null;
 
       const mockResult = generateMockResultFromSeed(
         mockSeed,
@@ -377,13 +376,20 @@ function MockDuelContent() {
         {/* Game animation — NO AnimatePresence, NO motion.div opacity wrapper.
             Mounts immediately when phase='animating' so the coin 3D context
             is fully established before any CSS animation fires. */}
-        {phase === 'animating' && gamePlugin && gamePlugin.resolutionMode === 'vrf' && gameResult && (
-          <ErrorBoundary title="Error en la animación">
-            <div className="flex w-full flex-col items-center">
-              <gamePlugin.Animation result={gameResult} playerAddress={playerAddress} onComplete={handleAnimationComplete} />
-            </div>
-          </ErrorBoundary>
-        )}
+        {phase === 'animating' &&
+          gamePlugin &&
+          gamePlugin.resolutionMode === 'vrf' &&
+          gameResult && (
+            <ErrorBoundary title="Error en la animación">
+              <div className="flex w-full flex-col items-center">
+                <gamePlugin.Animation
+                  result={gameResult}
+                  playerAddress={playerAddress}
+                  onComplete={handleAnimationComplete}
+                />
+              </div>
+            </ErrorBoundary>
+          )}
       </div>
     </div>
   );

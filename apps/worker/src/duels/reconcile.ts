@@ -7,23 +7,28 @@
  * and clears any that have already been resolved or cancelled.
  */
 
+import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
 import type { PublicClient } from 'viem';
 import { zeroAddress } from 'viem';
-import { logger } from '../logger.js';
-import { DuelStateManager } from './state.js';
-import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
 import type { Config } from '../config.js';
-import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
+import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import type { DuelStateManager } from './state.js';
 
 /** Human-readable label for an on-chain DuelStatus numeric value. */
 function onChainStatusLabel(status: number): string {
   switch (status) {
-    case ON_CHAIN_STATUS.PENDING:   return 'PENDING';
-    case ON_CHAIN_STATUS.ACTIVE:    return 'ACTIVE';
-    case ON_CHAIN_STATUS.RESOLVED:  return 'RESOLVED';
-    case ON_CHAIN_STATUS.CANCELLED: return 'CANCELLED';
-    default:                        return `UNKNOWN(${status})`;
+    case ON_CHAIN_STATUS.PENDING:
+      return 'PENDING';
+    case ON_CHAIN_STATUS.ACTIVE:
+      return 'ACTIVE';
+    case ON_CHAIN_STATUS.RESOLVED:
+      return 'RESOLVED';
+    case ON_CHAIN_STATUS.CANCELLED:
+      return 'CANCELLED';
+    default:
+      return `UNKNOWN(${status})`;
   }
 }
 

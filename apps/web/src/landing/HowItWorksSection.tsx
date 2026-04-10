@@ -1,5 +1,5 @@
+import { ArrowDown, Sword, Trophy, Wallet } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
-import { Wallet, ArrowDown, Sword, Trophy } from '@phosphor-icons/react/dist/ssr';
 
 interface StepProps {
   number: string;
@@ -13,6 +13,7 @@ function Step({ number, icon, title, description }: StepProps) {
     <li className="step-item flex flex-1 min-w-0 flex-col items-center gap-2.5">
       {/* Emerald number circle */}
       <div
+        role="img"
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent"
         aria-label={`Paso ${number}`}
       >

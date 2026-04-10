@@ -6,16 +6,16 @@
  * WS + HTTP share the same Node.js server on process.env.PORT.
  */
 
-import { WebSocketServer, WebSocket } from 'ws';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
+import { type WebSocket, WebSocketServer } from 'ws';
+import type { NonceManager } from '../auth/nonce.js';
 import { logger } from '../logger.js';
-import { CLOSE_CODES } from './close-codes.js';
-import { handleAuthMessage, handleMessage, type HandlerDeps } from './handlers.js';
 import { cancelBotMatch } from '../matchmaking/bot.js';
 import { cancelQueueTimeout } from '../matchmaking/queue-timeout.js';
+import { CLOSE_CODES } from './close-codes.js';
+import { type HandlerDeps, handleAuthMessage, handleMessage } from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
-import type { NonceManager } from '../auth/nonce.js';
 
 const MAX_CONNECTIONS_PER_IP = 3;
 const AUTH_TIMEOUT_MS = 45_000; // 45 seconds — wallet signing popup can be slow
@@ -147,32 +147,43 @@ export class WsServer {
           ws.authTimeout = undefined;
         }
         if (ws.address) {
+          // Capture address for use inside async callbacks (TypeScript narrowing
+          // does not persist across closures).
+          const addr = ws.address;
           // Only clean up if this socket is still the active session.
           // If a newer connection replaced us (SESSION_REPLACED), skip cleanup
           // to avoid nuking the new session's queue entry.
-          const currentSession = this.deps.sessions.get(ws.address);
+          const currentSession = this.deps.sessions.get(addr);
           if (currentSession === ws) {
-            this.deps.sessions.remove(ws.address);
+            this.deps.sessions.remove(addr);
             // Look up queue info before removal to cancel bot timer
-            cancelQueueTimeout(ws.address);
-            void this.deps.matchmaking.getPlayerQueueInfo(ws.address)
+            cancelQueueTimeout(addr);
+            void this.deps.matchmaking
+              .getPlayerQueueInfo(addr)
               .then((queueInfo) => {
-                void this.deps.matchmaking.removePlayer(ws.address!, true)
+                void this.deps.matchmaking
+                  .removePlayer(addr, true)
                   .then((removed) => {
                     if (removed && queueInfo) {
                       try {
                         cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
                       } catch (err) {
-                        logger.error('ws:close_cancel_bot_error', { address: ws.address, error: String(err) });
+                        logger.error('ws:close_cancel_bot_error', {
+                          address: addr,
+                          error: String(err),
+                        });
                       }
                     }
                   })
                   .catch((err) => {
-                    logger.error('ws:close_remove_player_error', { address: ws.address, error: String(err) });
+                    logger.error('ws:close_remove_player_error', {
+                      address: addr,
+                      error: String(err),
+                    });
                   });
               })
               .catch((err) => {
-                logger.error('ws:close_queue_info_error', { address: ws.address, error: String(err) });
+                logger.error('ws:close_queue_info_error', { address: addr, error: String(err) });
               });
           }
         }

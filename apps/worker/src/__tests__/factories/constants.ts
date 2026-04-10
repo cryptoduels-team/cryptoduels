@@ -4,8 +4,8 @@
  * Single source of truth for addresses, tiers, game types, and config values.
  */
 
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
 
 // ── Player addresses ─────────────────────────────────────────────────
 

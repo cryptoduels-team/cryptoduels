@@ -1,22 +1,22 @@
 'use client';
 
-import { useRef, useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/shared/lib/cn';
-import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
-import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
-import { ContextPill } from '@/matchmaking/ui/ContextPill';
-import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
-import { SearchingState } from '@/matchmaking/ui/SearchingState';
-import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import type { GameType } from '@cryptoduels/shared/src/types/duel';
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
-import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { getGameIcon } from '@/games/registry';
-import { useWallet } from '@/wallet/context/WalletContext';
+import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
+import { ContextPill } from '@/matchmaking/ui/ContextPill';
+import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
+import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
+import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { cn } from '@/shared/lib/cn';
+import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
 type Phase = 'searching' | 'found' | 'error';
@@ -42,8 +42,9 @@ export function LiveMatchmaking() {
 
   const tierId = validateTierId(params.get('tier'));
   const preselectedGameId = validateGameId(params.get('game'));
-  const isSkillGame = preselectedGameId !== null
-    && (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
+  const isSkillGame =
+    preselectedGameId !== null &&
+    (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   // address is guaranteed non-null after the early return below (!address check)
@@ -57,8 +58,7 @@ export function LiveMatchmaking() {
   const assignedGameId = ws.matchedGameType ?? preselectedGameId;
   const assignedGameName =
     assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
-  const AssignedGameIcon =
-    assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
+  const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -97,7 +97,9 @@ export function LiveMatchmaking() {
       type: 'queue:join',
       payload: {
         tier: tierId,
-        ...(isSkillGame && preselectedGameId !== null ? { gameType: preselectedGameId as GameType } : {}),
+        ...(isSkillGame && preselectedGameId !== null
+          ? { gameType: preselectedGameId as GameType }
+          : {}),
       },
     });
 
@@ -167,9 +169,7 @@ export function LiveMatchmaking() {
   if (!address) {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
-        <p className="font-body text-[15px] text-text-secondary">
-          Conecta tu billetera para jugar
-        </p>
+        <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
         <motion.button
           type="button"
           onClick={() => router.push('/lobby')}
@@ -241,15 +241,16 @@ export function LiveMatchmaking() {
 
       {/* Nav */}
       <div className="relative z-10 w-full max-w-[1392px]">
-        <MatchmakingNav balance={balance} hideBalance={phase === 'searching' || phase === 'found'} />
+        <MatchmakingNav
+          balance={balance}
+          hideBalance={phase === 'searching' || phase === 'found'}
+        />
       </div>
 
       {/* WS connection status */}
       {!isWsReady && (
         <div className="relative z-10 mt-4">
-          <span className="font-body text-[13px] text-warning">
-            Conectando al servidor...
-          </span>
+          <span className="font-body text-[13px] text-warning">Conectando al servidor...</span>
         </div>
       )}
 
@@ -298,11 +299,25 @@ export function LiveMatchmaking() {
               </motion.button>
             </motion.div>
           ) : isFound ? (
-            <motion.div key="found" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <FoundState countdown={countdown} gameName={assignedGameName} isBot={ws.isOpponentBot} />
+            <motion.div
+              key="found"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <FoundState
+                countdown={countdown}
+                gameName={assignedGameName}
+                isBot={ws.isOpponentBot}
+              />
             </motion.div>
           ) : (
-            <motion.div key="searching" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div
+              key="searching"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
               <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
             </motion.div>
           )}

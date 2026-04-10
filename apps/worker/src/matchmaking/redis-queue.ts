@@ -14,27 +14,20 @@
  *
  * Implements IMatchmakingQueue — same interface as the in-memory version.
  */
-import type { Redis } from 'ioredis';
+
 import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { logger } from '../logger.js';
 import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
-import type {
-  IMatchmakingQueue,
-  PlayerEntry,
-  MatchResult,
-  AddResult,
-} from '../infra/interfaces.js';
+import type { Redis } from 'ioredis';
+import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Load Lua script at module init (once)
-const ATOMIC_PAIR_LUA = readFileSync(
-  join(__dirname, 'lua', 'atomic-pair.lua'),
-  'utf-8',
-);
+const ATOMIC_PAIR_LUA = readFileSync(join(__dirname, 'lua', 'atomic-pair.lua'), 'utf-8');
 
 /**
  * Lua script for atomic addPlayer — prevents TOCTOU race condition.
@@ -93,7 +86,8 @@ function parseGraceData(raw: string, address: string): GraceData | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (
-      parsed !== null && typeof parsed === 'object' &&
+      parsed !== null &&
+      typeof parsed === 'object' &&
       typeof (parsed as Record<string, unknown>).tierId === 'number' &&
       typeof (parsed as Record<string, unknown>).gameType === 'number' &&
       typeof (parsed as Record<string, unknown>).joinedAt === 'number'
@@ -125,14 +119,17 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
         logger.info('mm:grace_restored', { address, tierId, gameType, joinedAt });
       } else if (grace) {
         logger.info('mm:grace_ignored_different_queue', {
-          address, graceTier: grace.tierId, graceGame: grace.gameType,
-          newTier: tierId, newGame: gameType,
+          address,
+          graceTier: grace.tierId,
+          graceGame: grace.gameType,
+          newTier: tierId,
+          newGame: gameType,
         });
       }
     }
 
     // Atomic check-and-write via Lua — prevents TOCTOU race condition
-    const result = await this.redis.eval(
+    const result = (await this.redis.eval(
       ATOMIC_ADD_PLAYER_LUA,
       3,
       PLAYER_KEY(address),
@@ -142,15 +139,14 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       String(tierId),
       String(gameType),
       address,
-    ) as [number, number | string];
+    )) as [number, number | string];
 
     const [ok, value] = result;
 
     if (ok === 0) {
       const errorCode = value as ErrorCode;
-      const errorMessage = errorCode === 'ALREADY_IN_QUEUE'
-        ? 'Already in a queue'
-        : 'Currently in a duel';
+      const errorMessage =
+        errorCode === 'ALREADY_IN_QUEUE' ? 'Already in a queue' : 'Currently in a duel';
       return { success: false, errorCode, errorMessage };
     }
 
@@ -160,7 +156,9 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return { success: true, position };
   }
 
-  async getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType: GameType } | null> {
+  async getPlayerQueueInfo(
+    address: `0x${string}`,
+  ): Promise<{ tierId: number; gameType: GameType } | null> {
     const info = await this.redis.hgetall(PLAYER_KEY(address));
     if (!info.tierId) return null;
     return { tierId: Number(info.tierId), gameType: Number(info.gameType) as GameType };
@@ -187,7 +185,10 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     }
     const results = await pipeline.exec();
     if (results?.some(([err]) => err !== null)) {
-      logger.error('mm:remove_player_pipeline_error', { address, errors: results?.filter(([err]) => err).map(([err]) => String(err)) });
+      logger.error('mm:remove_player_pipeline_error', {
+        address,
+        errors: results?.filter(([err]) => err).map(([err]) => String(err)),
+      });
       return false;
     }
 
@@ -199,12 +200,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
     // Atomic pair extraction via Lua
-    const result = await this.redis.eval(
-      ATOMIC_PAIR_LUA,
-      2,
-      queueKey,
-      INDUEL_KEY,
-    ) as string[];
+    const result = (await this.redis.eval(ATOMIC_PAIR_LUA, 2, queueKey, INDUEL_KEY)) as string[];
 
     if (!result || result.length < 4) return null;
 
@@ -255,7 +251,11 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     let cursor = '0';
     do {
       const [nextCursor, keys] = await this.redis.scan(
-        cursor, 'MATCH', `${PREFIX}:queue:*`, 'COUNT', 100,
+        cursor,
+        'MATCH',
+        `${PREFIX}:queue:*`,
+        'COUNT',
+        100,
       );
       cursor = nextCursor;
       if (keys.length > 0) {
@@ -281,7 +281,11 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     let cursor = '0';
     do {
       const [nextCursor, keys] = await this.redis.scan(
-        cursor, 'MATCH', `${PREFIX}:*`, 'COUNT', 100,
+        cursor,
+        'MATCH',
+        `${PREFIX}:*`,
+        'COUNT',
+        100,
       );
       cursor = nextCursor;
       if (keys.length > 0) {

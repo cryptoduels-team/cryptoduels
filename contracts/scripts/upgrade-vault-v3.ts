@@ -14,14 +14,14 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  createPublicClient,
-  createWalletClient,
-  http,
   type Address,
   type Chain,
-  type Hex,
+  createPublicClient,
+  createWalletClient,
   encodeDeployData,
   getContractAddress,
+  type Hex,
+  http,
   parseGwei,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -220,9 +220,7 @@ async function main() {
   console.log(`Implementation slot: ${verifiedImpl}`);
 
   if (verifiedImpl.toLowerCase() !== newImplAddress.toLowerCase()) {
-    throw new Error(
-      `Implementation mismatch! Expected ${newImplAddress}, got ${verifiedImpl}`,
-    );
+    throw new Error(`Implementation mismatch! Expected ${newImplAddress}, got ${verifiedImpl}`);
   }
   console.log(`  ✓ Implementation slot matches`);
 
@@ -235,9 +233,7 @@ async function main() {
   console.log(`vrfCoordinator(): ${vrfAddr}`);
 
   if ((vrfAddr as string).toLowerCase() !== VRF_COORDINATOR.toLowerCase()) {
-    throw new Error(
-      `VRF coordinator mismatch! Expected ${VRF_COORDINATOR}, got ${vrfAddr}`,
-    );
+    throw new Error(`VRF coordinator mismatch! Expected ${VRF_COORDINATOR}, got ${vrfAddr}`);
   }
   console.log(`  ✓ VRF coordinator matches`);
 
@@ -304,9 +300,9 @@ async function main() {
     console.log(`\nduels(0) read OK — proxy state intact`);
     console.log(`  player1: ${duel0[0]}`);
     console.log(`  status:  ${duel0[4]}`);
-  } catch (e: any) {
+  } catch (e: unknown) {
     // If no duels exist yet, that's fine
-    console.log(`\nduels(0) read: ${e.shortMessage || e.message}`);
+    console.log(`\nduels(0) read: ${(e as { shortMessage?: string }).shortMessage || (e as Error).message}`);
     console.log(`  (No duels created yet — this is expected on fresh deployments)`);
   }
 

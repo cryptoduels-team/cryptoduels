@@ -15,13 +15,13 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  createPublicClient,
-  createWalletClient,
-  http,
   type Address,
   type Chain,
-  type Hex,
+  createPublicClient,
+  createWalletClient,
   encodeDeployData,
+  type Hex,
+  http,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 

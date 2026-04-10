@@ -10,13 +10,21 @@
  * RC.7: Unknown on-chain status value -> logs error, skips
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { zeroAddress } from 'viem';
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
-import { WorkerDuelStatus } from './state.js';
-import type { WorkerDuel } from './state.js';
-import { PLAYER_A, PLAYER_B, PLAYER_C, VAULT, COIN_FLIP, TIER_1 } from '../__tests__/factories/constants.js';
+import { zeroAddress } from 'viem';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  COIN_FLIP,
+  PLAYER_A,
+  PLAYER_B,
+  PLAYER_C,
+  TIER_1,
+  VAULT,
+} from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
+import type { IDuelStateManager, IMatchmakingQueue } from '../infra/interfaces.js';
+import type { WorkerDuel } from './state.js';
+import { WorkerDuelStatus } from './state.js';
 
 // ── Logger mock ──────────────────────────────────────────────────────
 
@@ -62,7 +70,7 @@ function makePublicClient() {
   };
 }
 
-const config = { vaultAddress: VAULT } as any;
+const config = { vaultAddress: VAULT } as unknown as { vaultAddress: `0x${string}` };
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -82,7 +90,6 @@ function makeWorkerDuel(overrides?: Partial<WorkerDuel>): WorkerDuel {
     ...overrides,
   };
 }
-
 
 // ── Tests ────────────────────────────────────────────────────────────
 
@@ -105,10 +112,18 @@ describe('reconcileDuelState', () => {
   it('RC.1: early returns when 0 active duels', async () => {
     duelState.getActiveDuels.mockReturnValue([]);
 
-    await reconcileDuelState(duelState as any, matchmaking as any, publicClient as any, config);
+    await reconcileDuelState(
+      duelState as unknown as IDuelStateManager,
+      matchmaking as unknown as IMatchmakingQueue,
+      publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
 
     expect(publicClient.readContract).not.toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith('reconcile:skip', expect.objectContaining({ reason: 'no_active_duels' }));
+    expect(logger.info).toHaveBeenCalledWith(
+      'reconcile:skip',
+      expect.objectContaining({ reason: 'no_active_duels' }),
+    );
   });
 
   it('RC.2: on-chain ACTIVE duel is left untouched', async () => {
@@ -116,12 +131,20 @@ describe('reconcileDuelState', () => {
     duelState.getActiveDuels.mockReturnValue([duel]);
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE));
 
-    await reconcileDuelState(duelState as any, matchmaking as any, publicClient as any, config);
+    await reconcileDuelState(
+      duelState as unknown as IDuelStateManager,
+      matchmaking as unknown as IMatchmakingQueue,
+      publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
 
     expect(duelState.resolveDuel).not.toHaveBeenCalled();
     expect(duelState.cancelDuel).not.toHaveBeenCalled();
     expect(matchmaking.clearDuel).not.toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith('reconcile:complete', expect.objectContaining({ staleCleared: 0 }));
+    expect(logger.info).toHaveBeenCalledWith(
+      'reconcile:complete',
+      expect.objectContaining({ staleCleared: 0 }),
+    );
   });
 
   it('RC.3: on-chain RESOLVED -> resolveDuel + clearDuel for both players', async () => {
@@ -129,12 +152,20 @@ describe('reconcileDuelState', () => {
     duelState.getActiveDuels.mockReturnValue([duel]);
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
 
-    await reconcileDuelState(duelState as any, matchmaking as any, publicClient as any, config);
+    await reconcileDuelState(
+      duelState as unknown as IDuelStateManager,
+      matchmaking as unknown as IMatchmakingQueue,
+      publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
 
     expect(duelState.resolveDuel).toHaveBeenCalledWith('42', zeroAddress, 0n);
     expect(matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
     expect(matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
-    expect(logger.info).toHaveBeenCalledWith('reconcile:complete', expect.objectContaining({ staleCleared: 1 }));
+    expect(logger.info).toHaveBeenCalledWith(
+      'reconcile:complete',
+      expect.objectContaining({ staleCleared: 1 }),
+    );
   });
 
   it('RC.4: on-chain CANCELLED -> cancelDuel + clearDuel for both players', async () => {
@@ -142,13 +173,21 @@ describe('reconcileDuelState', () => {
     duelState.getActiveDuels.mockReturnValue([duel]);
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.CANCELLED));
 
-    await reconcileDuelState(duelState as any, matchmaking as any, publicClient as any, config);
+    await reconcileDuelState(
+      duelState as unknown as IDuelStateManager,
+      matchmaking as unknown as IMatchmakingQueue,
+      publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
 
     expect(duelState.cancelDuel).toHaveBeenCalledWith('99');
     expect(duelState.resolveDuel).not.toHaveBeenCalled();
     expect(matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
     expect(matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
-    expect(logger.info).toHaveBeenCalledWith('reconcile:complete', expect.objectContaining({ staleCleared: 1 }));
+    expect(logger.info).toHaveBeenCalledWith(
+      'reconcile:complete',
+      expect.objectContaining({ staleCleared: 1 }),
+    );
   });
 
   it('RC.5: on-chain PENDING -> logs error and skips', async () => {
@@ -156,13 +195,24 @@ describe('reconcileDuelState', () => {
     duelState.getActiveDuels.mockReturnValue([duel]);
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.PENDING));
 
-    await reconcileDuelState(duelState as any, matchmaking as any, publicClient as any, config);
+    await reconcileDuelState(
+      duelState as unknown as IDuelStateManager,
+      matchmaking as unknown as IMatchmakingQueue,
+      publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
 
-    expect(logger.error).toHaveBeenCalledWith('reconcile:unexpected_status_pending', expect.objectContaining({ duelId: '7' }));
+    expect(logger.error).toHaveBeenCalledWith(
+      'reconcile:unexpected_status_pending',
+      expect.objectContaining({ duelId: '7' }),
+    );
     expect(duelState.resolveDuel).not.toHaveBeenCalled();
     expect(duelState.cancelDuel).not.toHaveBeenCalled();
     expect(matchmaking.clearDuel).not.toHaveBeenCalled();
-    expect(logger.info).toHaveBeenCalledWith('reconcile:complete', expect.objectContaining({ staleCleared: 0 }));
+    expect(logger.info).toHaveBeenCalledWith(
+      'reconcile:complete',
+      expect.objectContaining({ staleCleared: 0 }),
+    );
   });
 
   it('RC.6: RPC error on one duel does not block processing of others', async () => {
@@ -174,7 +224,12 @@ describe('reconcileDuelState', () => {
       .mockRejectedValueOnce(new Error('RPC timeout'))
       .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.RESOLVED));
 
-    await reconcileDuelState(duelState as any, matchmaking as any, publicClient as any, config);
+    await reconcileDuelState(
+      duelState as unknown as IDuelStateManager,
+      matchmaking as unknown as IMatchmakingQueue,
+      publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
 
     // First duel errored
     expect(logger.error).toHaveBeenCalledWith(
@@ -195,7 +250,12 @@ describe('reconcileDuelState', () => {
     // Status 99 is not in the DuelStatus enum
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(99));
 
-    await reconcileDuelState(duelState as any, matchmaking as any, publicClient as any, config);
+    await reconcileDuelState(
+      duelState as unknown as IDuelStateManager,
+      matchmaking as unknown as IMatchmakingQueue,
+      publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
 
     expect(logger.error).toHaveBeenCalledWith(
       'reconcile:unexpected_status',

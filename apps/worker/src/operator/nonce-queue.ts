@@ -63,7 +63,11 @@ export class NonceQueue {
     if (this.processing || this.queue.length === 0) return;
     this.processing = true;
 
-    const item = this.queue.shift()!;
+    const item = this.queue.shift();
+    if (!item) {
+      this.processing = false;
+      return;
+    }
     const nonce = this.currentNonce;
     this.inflight++;
 
@@ -79,8 +83,9 @@ export class NonceQueue {
       const error = err instanceof Error ? err : new Error(String(err));
 
       // Auto-retry on nonce mismatch (e.g., manual scripts consumed nonces)
-      const isNonceError = error.message.includes('nonce too low')
-        || error.message.includes('nonce has already been used');
+      const isNonceError =
+        error.message.includes('nonce too low') ||
+        error.message.includes('nonce has already been used');
       if (isNonceError && item.retries < MAX_NONCE_RETRIES) {
         item.retries++;
         logger.warn('nonce:stale_retry', { id: item.id, staleNonce: nonce, attempt: item.retries });

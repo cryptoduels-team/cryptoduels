@@ -1,12 +1,12 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { useDuelOnChainResolver } from './useDuelOnChainResolver';
-import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
-import type { MatchPhase, DuelResolvedPayload } from '@/ws/WebSocketProvider';
-import type { DuelPhase } from '@/duels/types';
-import type { GamePlugin, GameResult } from '@/games/types';
 import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
+import type { DuelPhase } from '@/duels/types';
+import type { GamePlugin, GameResult } from '@/games/types';
+import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';
+import { useDuelOnChainResolver } from './useDuelOnChainResolver';
 
 // --- Mocks ---
 
@@ -15,7 +15,8 @@ vi.mock('@/contracts/addresses', () => ({
 }));
 
 vi.mock('@/contracts/vault-abi', async () => {
-  const actual = await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
+  const actual =
+    await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
   return actual;
 });
 
@@ -71,21 +72,22 @@ function makePlugin(gameResult?: GameResult): GamePlugin {
     description: 'Cara o cruz',
     icon: 'CoinVertical',
     resolutionMode: 'vrf' as const,
+    // biome-ignore lint/suspicious/noExplicitAny: mock component for test — no real implementation needed
     Animation: (() => null) as any,
     interpretResult: vi.fn().mockReturnValue(gameResult ?? makeGameResult()),
   };
 }
 
 function makeMockClient(options?: {
-  duelTuple?: readonly any[];
-  events?: any[];
-  readContractSequence?: (readonly any[])[];
+  duelTuple?: readonly unknown[];
+  events?: unknown[];
+  readContractSequence?: (readonly unknown[])[];
 }) {
-  const readContractCalls: any[] = [];
+  const readContractCalls: unknown[] = [];
   let readContractCallIndex = 0;
 
   return {
-    readContract: vi.fn(async (params: any) => {
+    readContract: vi.fn(async (params: unknown) => {
       readContractCalls.push(params);
       if (options?.readContractSequence) {
         const result = options.readContractSequence[readContractCallIndex];
@@ -108,7 +110,7 @@ interface DefaultParamsOverrides {
   phase?: DuelPhase;
   wsMatchPhase?: MatchPhase;
   wsDuelResult?: DuelResolvedPayload | null;
-  publicClient?: any;
+  publicClient?: ReturnType<typeof makeMockClient> | undefined;
   playerChoice?: CoinSide | null;
   gamePlugin?: GamePlugin | undefined;
   tierConfig?: TierConfig | undefined;
@@ -405,10 +407,9 @@ describe('useDuelOnChainResolver', () => {
       onResolved,
     });
 
-    const { rerender } = renderHook(
-      (props) => useDuelOnChainResolver(props),
-      { initialProps: params },
-    );
+    const { rerender } = renderHook((props) => useDuelOnChainResolver(props), {
+      initialProps: params,
+    });
 
     // Wait for first resolution
     await act(async () => {

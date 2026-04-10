@@ -2,9 +2,9 @@
  * Rate limiter tests — token bucket per connection.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WebSocket } from 'ws';
 import { checkRateLimit } from './rate-limiter.js';
-import { WebSocket } from 'ws';
 
 // Minimal mock of WebSocket for WeakMap key
 function createMockWs(): WebSocket {

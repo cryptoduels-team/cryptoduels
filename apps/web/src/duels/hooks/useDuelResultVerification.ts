@@ -1,16 +1,12 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 import { useState } from 'react';
 import { useWatchContractEvent } from 'wagmi';
-import * as Sentry from '@sentry/nextjs';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { VAULT_ADDRESS, CHAIN_ID } from '@/contracts/addresses';
 
-export type VerificationState =
-  | 'pending'
-  | 'optimistic'
-  | 'verified'
-  | 'mismatch';
+export type VerificationState = 'pending' | 'optimistic' | 'verified' | 'mismatch';
 
 interface VerifiedResult {
   winner: `0x${string}`;
@@ -49,12 +45,11 @@ export function useDuelResultVerification(
     onLogs: (logs) => {
       for (const log of logs) {
         if (log.args.duelId === duelId) {
-          const result: VerifiedResult = {
-            winner: log.args.winner!,
-            prize: log.args.prize!,
-            seed: log.args.seed!,
-            gameType: log.args.gameType!,
-          };
+          const { winner, prize, seed, gameType } = log.args;
+          if (!winner || prize === undefined || seed === undefined || gameType === undefined) {
+            continue;
+          }
+          const result: VerifiedResult = { winner, prize, seed, gameType };
           setVerifiedResult(result);
 
           // Cross-validate against WS result

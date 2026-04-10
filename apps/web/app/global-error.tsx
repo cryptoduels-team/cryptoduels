@@ -1,5 +1,6 @@
 'use client';
 
+import * as Sentry from '@sentry/nextjs';
 /**
  * global-error.tsx — Catches errors in the root layout itself.
  *
@@ -8,7 +9,6 @@
  * Kept minimal — no design tokens, no external deps.
  */
 import { useEffect } from 'react';
-import * as Sentry from '@sentry/nextjs';
 
 export default function GlobalError({
   error,
@@ -23,13 +23,27 @@ export default function GlobalError({
 
   return (
     <html lang="es">
-      <body style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', background: '#0a0a0a', color: '#e5e5e5' }}>
+      <body
+        style={{
+          fontFamily: 'system-ui, sans-serif',
+          padding: '2rem',
+          background: '#0a0a0a',
+          color: '#e5e5e5',
+        }}
+      >
         <h1 style={{ fontSize: '1.5rem', fontWeight: 600 }}>Algo salió mal</h1>
         <p style={{ color: '#a1a1aa', marginTop: '0.5rem' }}>
           Se produjo un error inesperado. Si persiste, contacta al equipo.
         </p>
         {error.digest && (
-          <p style={{ color: '#71717a', fontSize: '12px', marginTop: '1rem', fontFamily: 'monospace' }}>
+          <p
+            style={{
+              color: '#71717a',
+              fontSize: '12px',
+              marginTop: '1rem',
+              fontFamily: 'monospace',
+            }}
+          >
             Ref: {error.digest}
           </p>
         )}

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mapPongResult } from './resolver';
 
 const PLAYER_A = '0xAaaa000000000000000000000000000000000001';

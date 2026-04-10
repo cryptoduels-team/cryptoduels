@@ -1,6 +1,6 @@
-import type { NextConfig } from 'next';
 import withBundleAnalyzer from '@next/bundle-analyzer';
 import { withSentryConfig } from '@sentry/nextjs';
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@cryptoduels/shared'],
@@ -47,7 +47,8 @@ if (!process.env.VERCEL) {
 
 const withAnalyzer = withBundleAnalyzer({ enabled: process.env.ANALYZE === 'true' });
 
-const configWithAnalyzer = process.env.ANALYZE === 'true' ? withAnalyzer(configWithSerwist) : configWithSerwist;
+const configWithAnalyzer =
+  process.env.ANALYZE === 'true' ? withAnalyzer(configWithSerwist) : configWithSerwist;
 
 export default withSentryConfig(configWithAnalyzer, {
   silent: !process.env.CI,

@@ -18,7 +18,7 @@
  * CVE-2025-29927: middleware.ts was deprecated; proxy.ts runs on Node.js (not
  * Edge Runtime) and is the safe replacement.
  */
-import { NextResponse, type NextRequest } from 'next/server';
+import { type NextRequest, NextResponse } from 'next/server';
 
 export default function proxy(request: NextRequest) {
   // HDR-1: Generate a fresh cryptographic nonce for each request.
@@ -34,7 +34,18 @@ export default function proxy(request: NextRequest) {
   // Dev: allow local WS/HTTP servers (Turbopack HMR, local worker).
   // Prod: only production WS endpoint + Ronin RPC + Sentry tunnel.
   const connectSrcExtra = isProd
-    ? [wsUrl, 'https://api.roninchain.com', 'https://saigon-testnet.roninchain.com', 'https://*.ingest.sentry.io', 'https://x.skymavis.com', 'wss://relay.walletconnect.org', 'wss://relay.walletconnect.com', 'https://verify.walletconnect.org', 'https://verify.walletconnect.com', 'https://rpc.walletconnect.org'].join(' ')
+    ? [
+        wsUrl,
+        'https://api.roninchain.com',
+        'https://saigon-testnet.roninchain.com',
+        'https://*.ingest.sentry.io',
+        'https://x.skymavis.com',
+        'wss://relay.walletconnect.org',
+        'wss://relay.walletconnect.com',
+        'https://verify.walletconnect.org',
+        'https://verify.walletconnect.com',
+        'https://rpc.walletconnect.org',
+      ].join(' ')
     : 'ws://localhost:* http://localhost:* wss://localhost:*';
 
   // HDR-1: Strict nonce-based CSP.

@@ -5,10 +5,10 @@
  * retry with exponential backoff, and event bus subscription lifecycle.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ChessResolver } from './resolver.js';
-import { TypedEventBus } from '../infra/event-bus.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { TypedEventBus } from '../infra/event-bus.js';
+import { ChessResolver } from './resolver.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -53,7 +53,7 @@ describe('ChessResolver', () => {
     vi.useFakeTimers();
     creator = mockDuelCreator();
     state = mockDuelState();
-    resolver = new ChessResolver(creator as any, state as any);
+    resolver = new ChessResolver(creator as unknown as import('../duels/creator.js').DuelCreator, state as unknown as import('../duels/state.js').DuelStateManager);
   });
 
   it('resolve() with winner calls resolveSkillDuel with winnerIndex 1', async () => {
@@ -103,7 +103,7 @@ describe('ChessResolver', () => {
 
   it('resolve() skips if duel not ACTIVE', async () => {
     state = mockDuelState({ status: 'RESOLVED' });
-    resolver = new ChessResolver(creator as any, state as any);
+    resolver = new ChessResolver(creator as unknown as import('../duels/creator.js').DuelCreator, state as unknown as import('../duels/state.js').DuelStateManager);
 
     await resolver.resolve({
       duelId: DUEL_ID,

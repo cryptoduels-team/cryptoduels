@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('assertMockMode', () => {
   beforeEach(() => {
@@ -23,9 +23,7 @@ describe('assertMockMode', () => {
     vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', '');
 
     const { assertMockMode } = await import('./env');
-    expect(() => assertMockMode('test-context')).toThrow(
-      /Mock code executed outside mock mode/,
-    );
+    expect(() => assertMockMode('test-context')).toThrow(/Mock code executed outside mock mode/);
   });
 
   it('throws when NEXT_PUBLIC_MOCK_MODE is "false"', async () => {
@@ -33,9 +31,7 @@ describe('assertMockMode', () => {
     vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
 
     const { assertMockMode } = await import('./env');
-    expect(() => assertMockMode('test-context')).toThrow(
-      /Mock code executed outside mock mode/,
-    );
+    expect(() => assertMockMode('test-context')).toThrow(/Mock code executed outside mock mode/);
   });
 
   it('does NOT throw when IS_MOCK_MODE is true and NODE_ENV is not production', async () => {

@@ -8,22 +8,24 @@
  * be implemented yet. Failing tests = gaps to fix.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { handleJoinQueue } from './join-queue.js';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { cancelAllBotTimers, resetBotRecoveryState } from '../../matchmaking/bot.js';
-import { DuelStateManager } from '../../duels/state.js';
 import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CHESS,
+  COIN_FLIP,
+  DICE,
   PLAYER_A,
   PLAYER_B,
   TIER_1,
-  COIN_FLIP,
-  DICE,
-  CHESS,
 } from '../../__tests__/factories/constants.js';
-import { makeWs, sentMessages, findSent } from '../../__tests__/factories/mock-ws.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
+import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
+import { DuelStateManager } from '../../duels/state.js';
+import type { IMatchmakingQueue } from '../../infra/interfaces.js';
+import { cancelAllBotTimers, resetBotRecoveryState } from '../../matchmaking/bot.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import type { HandlerDeps } from '../handlers.js';
+import { handleJoinQueue } from './join-queue.js';
 
 // ── Local alias for makeDeps (preserves call-sites) ──────────────────
 
@@ -61,6 +63,7 @@ describe('handleJoinQueue', () => {
     expect(joined.payload.position).toBe(1);
 
     // MatchmakingUpdated event emitted on bus
+    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     expect(deps.bus!.emit).toHaveBeenCalledWith(
       'MatchmakingUpdated',
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
@@ -83,12 +86,7 @@ describe('handleJoinQueue', () => {
 
     // Both players should be matched and duelCreator called
     expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
-      PLAYER_A,
-      PLAYER_B,
-      COIN_FLIP,
-      TIER_1,
-    );
+    expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_A, PLAYER_B, COIN_FLIP, TIER_1);
 
     // match:pending should have been sent via sessions.notifyPlayers
     expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
@@ -165,9 +163,11 @@ describe('handleJoinQueue', () => {
     expect(await queue.queueDepth(TIER_1, DICE)).toBe(1);
 
     // queue:joined sent for the new game
-    const joinedMessages = sentMessages(ws).filter((m: any) => m.type === 'queue:joined');
+    const joinedMessages = sentMessages(ws).filter(
+      (m: unknown) => (m as { type?: string }).type === 'queue:joined',
+    );
     expect(joinedMessages.length).toBe(2);
-    expect(joinedMessages[1].payload.gameType).toBe(DICE);
+    expect((joinedMessages[1] as { payload: { gameType: number } }).payload.gameType).toBe(DICE);
   });
 
   // ── G4.7: ALREADY_IN_DUEL stale recovery ───────────────────────────
@@ -185,11 +185,13 @@ describe('handleJoinQueue', () => {
     // Now PLAYER_A is inDuel in the queue
 
     // On-chain says NOT inDuel (stale), balance is sufficient
-    (deps.publicClient.readContract as any).mockImplementation(({ functionName }: any) => {
-      if (functionName === 'inDuel') return Promise.resolve(false);
-      if (functionName === 'balances') return Promise.resolve(100_000000n);
-      return Promise.resolve(0n);
-    });
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'inDuel') return Promise.resolve(false);
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        return Promise.resolve(0n);
+      },
+    );
 
     // Try to join — should detect stale, clear, and re-join
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
@@ -215,11 +217,13 @@ describe('handleJoinQueue', () => {
     await queue.tryMatch(TIER_1, COIN_FLIP);
 
     // On-chain confirms inDuel, balance is sufficient
-    (deps.publicClient.readContract as any).mockImplementation(({ functionName }: any) => {
-      if (functionName === 'inDuel') return Promise.resolve(true);
-      if (functionName === 'balances') return Promise.resolve(100_000000n);
-      return Promise.resolve(0n);
-    });
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'inDuel') return Promise.resolve(true);
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        return Promise.resolve(0n);
+      },
+    );
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
 
@@ -238,7 +242,7 @@ describe('handleJoinQueue', () => {
     const deps = makeDeps({
       playerMutex: {
         acquire: vi.fn().mockResolvedValue(null), // Cannot acquire
-      } as any,
+      } as unknown as HandlerDeps['playerMutex'],
     });
     const ws = makeWs(PLAYER_A);
 
@@ -259,13 +263,14 @@ describe('handleJoinQueue', () => {
     const deps = makeDeps({
       playerMutex: {
         acquire: vi.fn().mockResolvedValue(releaseFn),
-      } as any,
+      } as unknown as HandlerDeps['playerMutex'],
     });
     const ws = makeWs(PLAYER_A);
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // Mutex was acquired and released
+    // biome-ignore lint/style/noNonNullAssertion: test — playerMutex is defined in these deps
     expect(deps.playerMutex!.acquire).toHaveBeenCalledWith(PLAYER_A);
     expect(releaseFn).toHaveBeenCalledOnce();
 
@@ -278,7 +283,7 @@ describe('handleJoinQueue', () => {
   it('G4.10 — match found but createDuel fails → compensation re-queues both', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
-    (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
     // Player A joins
     const wsA = makeWs(PLAYER_A);
@@ -302,7 +307,7 @@ describe('handleJoinQueue', () => {
   it('G4.10b — match found + createDuel fails → duel:cancelled sent to both players', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
-    (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('gas estimation failed'));
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('gas estimation failed'));
 
     const wsA = makeWs(PLAYER_A);
     await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
@@ -311,11 +316,12 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // Both players should receive duel:cancelled via notifyPlayers
-    const cancelledCall = (deps.sessions.notifyPlayers as any).mock.calls.find(
-      (c: any[]) => c[1]?.type === 'duel:cancelled',
+    const cancelledCall = vi.mocked(deps.sessions.notifyPlayers).mock.calls.find(
+      (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
     );
     expect(cancelledCall).toBeDefined();
-    expect(cancelledCall[0]).toEqual([PLAYER_A, PLAYER_B]);
+    // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
+    expect(cancelledCall![0]).toEqual([PLAYER_A, PLAYER_B]);
   });
 
   // ── G4.12: MatchmakingUpdated event includes correct queueDepth ─────
@@ -327,6 +333,7 @@ describe('handleJoinQueue', () => {
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
+    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     expect(deps.bus!.emit).toHaveBeenCalledWith('MatchmakingUpdated', {
       tierId: TIER_1,
       gameType: COIN_FLIP,
@@ -347,12 +354,14 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
 
     // Should have emitted MatchmakingUpdated for the DICE queue
-    const emitCalls = (deps.bus!.emit as any).mock.calls;
+    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
+    const emitCalls = vi.mocked(deps.bus!.emit).mock.calls;
     const diceUpdate = emitCalls.find(
-      (c: any[]) => c[0] === 'MatchmakingUpdated' && c[1]?.gameType === DICE,
+      (c: unknown[]) => c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === DICE,
     );
     expect(diceUpdate).toBeDefined();
-    expect(diceUpdate[1].queueDepth).toBe(1);
+    // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
+    expect((diceUpdate![1] as { queueDepth: number }).queueDepth).toBe(1);
   });
 
   // ── G4.14: Stale recovery calls duelState.clearPlayerDuels ──────────
@@ -370,11 +379,13 @@ describe('handleJoinQueue', () => {
     await queue.tryMatch(TIER_1, COIN_FLIP);
 
     // On-chain says NOT inDuel, balance is sufficient
-    (deps.publicClient.readContract as any).mockImplementation(({ functionName }: any) => {
-      if (functionName === 'inDuel') return Promise.resolve(false);
-      if (functionName === 'balances') return Promise.resolve(100_000000n);
-      return Promise.resolve(0n);
-    });
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'inDuel') return Promise.resolve(false);
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        return Promise.resolve(0n);
+      },
+    );
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
@@ -395,11 +406,13 @@ describe('handleJoinQueue', () => {
     await queue.tryMatch(TIER_1, COIN_FLIP);
 
     // Balance check succeeds, but inDuel check throws
-    (deps.publicClient.readContract as any).mockImplementation(({ functionName }: any) => {
-      if (functionName === 'balances') return Promise.resolve(100_000000n);
-      if (functionName === 'inDuel') return Promise.reject(new Error('RPC timeout'));
-      return Promise.resolve(0n);
-    });
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        if (functionName === 'inDuel') return Promise.reject(new Error('RPC timeout'));
+        return Promise.resolve(0n);
+      },
+    );
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
@@ -418,20 +431,23 @@ describe('handleJoinQueue', () => {
 
     // Join COIN_FLIP
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
-    (deps.bus!.emit as any).mockClear();
+    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
+    vi.mocked(deps.bus!.emit).mockClear();
 
     // Switch to DICE (auto-leave COIN_FLIP)
     await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
 
     // DESIRED: MatchmakingUpdated should be emitted for the OLD queue (COIN_FLIP)
     // showing depth = 0, so other clients can update their UI
-    const emitCalls = (deps.bus!.emit as any).mock.calls;
+    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
+    const emitCalls = vi.mocked(deps.bus!.emit).mock.calls;
     const oldQueueUpdate = emitCalls.find(
-      (c: any[]) =>
-        c[0] === 'MatchmakingUpdated' && c[1]?.gameType === COIN_FLIP,
+      (c: unknown[]) =>
+        c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === COIN_FLIP,
     );
     expect(oldQueueUpdate).toBeDefined();
-    expect(oldQueueUpdate[1].queueDepth).toBe(0);
+    // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
+    expect((oldQueueUpdate![1] as { queueDepth: number }).queueDepth).toBe(0);
   });
 
   // ── G4.17: Auto-leave sends queue:left before queue:joined (RED) ────
@@ -450,9 +466,14 @@ describe('handleJoinQueue', () => {
     // DESIRED: The client should receive queue:left for the old queue
     // so the UI can transition cleanly (leave old → join new)
     const messages = sentMessages(ws);
-    const leftIdx = messages.findIndex((m: any) => m.type === 'queue:left');
+    const leftIdx = messages.findIndex(
+      (m: unknown) => (m as { type?: string }).type === 'queue:left',
+    );
     const secondJoinedIdx = messages.findIndex(
-      (m: any, i: number) => i > 0 && m.type === 'queue:joined' && m.payload?.gameType === DICE,
+      (m: unknown, i: number) =>
+        i > 0 &&
+        (m as { type?: string }).type === 'queue:joined' &&
+        (m as { payload?: { gameType?: number } }).payload?.gameType === DICE,
     );
 
     expect(leftIdx).toBeGreaterThan(-1); // queue:left must exist
@@ -464,7 +485,7 @@ describe('handleJoinQueue', () => {
 
   it('G4.11 — ws.address undefined → handler returns immediately, no crash', async () => {
     const ws = makeWs(PLAYER_A);
-    (ws as any).address = undefined;
+    (ws as unknown as { address: undefined }).address = undefined;
     const deps = makeDeps();
 
     // Should not throw
@@ -497,6 +518,7 @@ describe('handleJoinQueue', () => {
       expect(joined.payload.tier).toBe(TIER_1);
 
       // MatchmakingUpdated emitted for chess queue
+      // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
       expect(deps.bus!.emit).toHaveBeenCalledWith(
         'MatchmakingUpdated',
         expect.objectContaining({ tierId: TIER_1, gameType: CHESS }),
@@ -550,7 +572,7 @@ describe('handleJoinQueue', () => {
         getPlayerQueueInfo: vi.fn().mockImplementation(originalGetPlayerQueueInfo),
         queueDepth: vi.fn().mockImplementation(originalQueueDepth),
         isInQueue: queue.isInQueue.bind(queue),
-      } as any;
+      } as unknown as IMatchmakingQueue;
       const deps2 = makeDeps({ matchmaking: stubbedQueue });
       const ws2 = makeWs(PLAYER_A);
 

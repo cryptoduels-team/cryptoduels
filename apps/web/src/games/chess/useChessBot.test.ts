@@ -1,5 +1,5 @@
-import { renderHook, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -43,9 +43,11 @@ function createMockGame(fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQk
 function createDefaultOptions(overrides: Record<string, unknown> = {}) {
   const game = createMockGame();
   return {
+    // biome-ignore lint/suspicious/noExplicitAny: mock chess.js game instance
     game: game as any,
     gameOver: false,
     isPlayerTurn: false,
+    // biome-ignore lint/suspicious/noExplicitAny: mock React ref for move log
     moveLogRef: { current: [] } as any,
     onMoveApplied: vi.fn(),
     checkGameState: vi.fn(() => false),
@@ -92,10 +94,7 @@ describe('useChessBot', () => {
 
     const opts = createDefaultOptions({ isPlayerTurn: false, game });
 
-    const { rerender } = renderHook(
-      (props) => useChessBot(props),
-      { initialProps: opts },
-    );
+    const { rerender } = renderHook((props) => useChessBot(props), { initialProps: opts });
 
     // Flush the dynamic import promise so botFnsRef gets populated
     await act(async () => {

@@ -1,8 +1,8 @@
 'use client';
 
-import * as React from 'react';
 import { X as XIcon } from '@phosphor-icons/react/dist/ssr';
 import { Dialog as DialogPrimitive } from 'radix-ui';
+import type * as React from 'react';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui/button';

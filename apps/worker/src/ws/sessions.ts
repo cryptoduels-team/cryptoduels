@@ -5,8 +5,8 @@
  * notifyPlayers stringifies once, sends to all (avoids repeated serialization).
  */
 
-import { WebSocket } from 'ws';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { WebSocket } from 'ws';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import type { AuthenticatedWebSocket } from './types.js';
@@ -79,7 +79,7 @@ export class SessionManager {
 
   /** Close all sessions with a given code */
   closeAll(code: number, reason: string): void {
-    for (const [addr, ws] of this.sessions) {
+    for (const [_addr, ws] of this.sessions) {
       if (ws.readyState === WebSocket.OPEN) {
         ws.close(code, reason);
       }

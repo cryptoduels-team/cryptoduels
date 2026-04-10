@@ -1,27 +1,28 @@
 'use client';
 
-import { useRef, useState, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/shared/lib/cn';
-import { cryptoRandomInt } from '@/shared/lib/random';
-import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
-import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
-import { ContextPill } from '@/matchmaking/ui/ContextPill';
-import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
-import { SearchingState } from '@/matchmaking/ui/SearchingState';
-import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import { type GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import {
-  COUNTDOWN_SECONDS,
-  getTierById,
-} from '@/matchmaking/data/matchmaking-data';
+  type GameType,
+  INSTANT_GAME_TYPES,
+  SKILL_GAME_TYPES,
+} from '@cryptoduels/shared/src/types/duel';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
-import { useWallet } from '@/wallet/context/WalletContext';
+import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
+import { ContextPill } from '@/matchmaking/ui/ContextPill';
+import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
+import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
+import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { cryptoRandomInt } from '@/shared/lib/random';
+import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
+import { useWallet } from '@/wallet/context/WalletContext';
 
 /** Mock search duration — only used in mock mode */
 const MOCK_SEARCH_DURATION_MS = 5000;
@@ -68,8 +69,9 @@ function MockMatchmakingContent() {
 
   const tierId = validateTierId(params.get('tier'));
   const preselectedGameId = validateGameId(params.get('game'));
-  const isSkillGame = preselectedGameId !== null
-    && (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
+  const isSkillGame =
+    preselectedGameId !== null &&
+    (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
@@ -86,8 +88,7 @@ function MockMatchmakingContent() {
 
   const assignedGameName =
     assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
-  const AssignedGameIcon =
-    assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
+  const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   useMountEffect(() => {
     if (tierId === null) {
@@ -106,7 +107,10 @@ function MockMatchmakingContent() {
       if (isSkillGame && preselectedGameId !== null) {
         chosenGame = preselectedGameId;
       } else {
-        chosenGame = INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)]!;
+        chosenGame =
+          INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)] ??
+          INSTANT_GAME_TYPES[0] ??
+          0;
       }
       setAssignedGameId(chosenGame);
       setPhase('found');
@@ -176,7 +180,10 @@ function MockMatchmakingContent() {
       )}
 
       <div className="relative z-10 w-full max-w-[1392px]">
-        <MatchmakingNav balance={balance} hideBalance={phase === 'searching' || phase === 'found'} />
+        <MatchmakingNav
+          balance={balance}
+          hideBalance={phase === 'searching' || phase === 'found'}
+        />
       </div>
 
       <div className="relative z-10 mt-8">
@@ -199,11 +206,21 @@ function MockMatchmakingContent() {
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {isFound ? (
-            <motion.div key="found" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div
+              key="found"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
               <FoundState countdown={countdown} gameName={assignedGameName} />
             </motion.div>
           ) : (
-            <motion.div key="searching" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div
+              key="searching"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
               <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
             </motion.div>
           )}

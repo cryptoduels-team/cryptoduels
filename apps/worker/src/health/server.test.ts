@@ -2,8 +2,8 @@
  * Health server tests — liveness and readiness probes.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { HealthServer, type HealthDeps } from './server.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type HealthDeps, HealthServer } from './server.js';
 
 function createMockDeps(rpcOk: boolean = true): HealthDeps {
   return {
@@ -11,7 +11,7 @@ function createMockDeps(rpcOk: boolean = true): HealthDeps {
       getBlockNumber: rpcOk
         ? vi.fn().mockResolvedValue(100n)
         : vi.fn().mockRejectedValue(new Error('RPC down')),
-    } as any,
+    } as unknown as import('viem').PublicClient,
     getOnlineCount: vi.fn().mockReturnValue(5),
     getQueueDepth: vi.fn().mockReturnValue(3),
     getActiveDuels: vi.fn().mockReturnValue(2),

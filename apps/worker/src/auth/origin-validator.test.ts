@@ -2,7 +2,7 @@
  * Unit tests for OriginValidator — exact matches, suffix patterns, and edge cases.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { OriginValidator } from './origin-validator.js';
 
 // ── Construction ─────────────────────────────────────────────────────
@@ -104,7 +104,9 @@ describe('isAllowedOrigin — suffix patterns', () => {
     // must end with that exact string. "malicious-cryptoduels-teams-projects.vercel.app"
     // does NOT end with ".cryptoduels-teams-projects.vercel.app" — it has a hyphen,
     // not a dot. So this is safe.
-    expect(v.isAllowedOrigin('https://malicious-cryptoduels-teams-projects.vercel.app')).toBe(false);
+    expect(v.isAllowedOrigin('https://malicious-cryptoduels-teams-projects.vercel.app')).toBe(
+      false,
+    );
   });
 
   it('is case-insensitive for suffix matching', () => {
@@ -142,10 +144,7 @@ describe('isAllowedOrigin — mixed exact + suffix', () => {
 // ── isAllowedDomain (exact) ──────────────────────────────────────────
 
 describe('isAllowedDomain — exact matches', () => {
-  const v = new OriginValidator([
-    'cryptoduels.gg',
-    'www.cryptoduels.gg',
-  ]);
+  const v = new OriginValidator(['cryptoduels.gg', 'www.cryptoduels.gg']);
 
   it('matches exact domain', () => {
     expect(v.isAllowedDomain('cryptoduels.gg')).toBe(true);
@@ -168,9 +167,7 @@ describe('isAllowedDomain — exact matches', () => {
 // ── isAllowedDomain (suffix) ─────────────────────────────────────────
 
 describe('isAllowedDomain — suffix patterns', () => {
-  const v = new OriginValidator([
-    '*.cryptoduels-teams-projects.vercel.app',
-  ]);
+  const v = new OriginValidator(['*.cryptoduels-teams-projects.vercel.app']);
 
   it('matches subdomain', () => {
     expect(v.isAllowedDomain('my-pr.cryptoduels-teams-projects.vercel.app')).toBe(true);
@@ -205,9 +202,7 @@ describe('Real-world: Vercel preview deployment', () => {
   const v = OriginValidator.fromEnv(
     'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
   );
-  const domainValidator = OriginValidator.fromEnv(
-    'cryptoduels.gg,*.vercel.app',
-  );
+  const domainValidator = OriginValidator.fromEnv('cryptoduels.gg,*.vercel.app');
 
   it('production origin works', () => {
     expect(v.isAllowedOrigin('https://cryptoduels.gg')).toBe(true);
@@ -227,15 +222,17 @@ describe('Real-world: Vercel preview deployment', () => {
   });
 
   it('SIWE domain for Vercel preview works', () => {
-    expect(domainValidator.isAllowedDomain(
-      'cryptoduels-bpojs5ojr-cryptoduels-teams-projects.vercel.app',
-    )).toBe(true);
+    expect(
+      domainValidator.isAllowedDomain(
+        'cryptoduels-bpojs5ojr-cryptoduels-teams-projects.vercel.app',
+      ),
+    ).toBe(true);
   });
 
   it('SIWE URI for Vercel preview works', () => {
-    expect(v.isAllowedOrigin(
-      'https://cryptoduels-bpojs5ojr-cryptoduels-teams-projects.vercel.app',
-    )).toBe(true);
+    expect(
+      v.isAllowedOrigin('https://cryptoduels-bpojs5ojr-cryptoduels-teams-projects.vercel.app'),
+    ).toBe(true);
   });
 
   it('random attacker origin is rejected', () => {

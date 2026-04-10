@@ -34,16 +34,16 @@
 
 /* Sileo dark theme adjustments */
 [data-sileo-description] {
-  color: var(--text-secondary) !important;
+  color: var(--text-secondary);
 }
 
 [data-sileo-title] {
-  font-family: var(--font-body) !important;
+  font-family: var(--font-body);
 }
 
 [data-sileo-button] {
-  font-family: var(--font-body) !important;
-  font-weight: 500 !important;
+  font-family: var(--font-body);
+  font-weight: 500;
 }
 
 /* Animations */
@@ -72,11 +72,21 @@
 }
 
 @keyframes dice-tumble {
-  0% { transform: rotateX(0deg) rotateY(0deg); }
-  25% { transform: rotateX(90deg) rotateY(180deg); }
-  50% { transform: rotateX(270deg) rotateY(90deg); }
-  75% { transform: rotateX(180deg) rotateY(270deg); }
-  100% { transform: rotateX(360deg) rotateY(360deg); }
+  0% {
+    transform: rotateX(0deg) rotateY(0deg);
+  }
+  25% {
+    transform: rotateX(90deg) rotateY(180deg);
+  }
+  50% {
+    transform: rotateX(270deg) rotateY(90deg);
+  }
+  75% {
+    transform: rotateX(180deg) rotateY(270deg);
+  }
+  100% {
+    transform: rotateX(360deg) rotateY(360deg);
+  }
 }
 
 .animate-dice-tumble {
@@ -146,10 +156,10 @@
      Supported: Chrome 88+, Firefox 84+, Safari 14+ (all 2021+). */
 @media (prefers-reduced-motion: reduce) {
   *:not([data-game-animation]):not([data-game-animation] *) {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
   }
 }
 
@@ -157,10 +167,10 @@
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,
 [data-reduce-motion="true"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  transition-duration: 0.01ms;
+  scroll-behavior: auto;
 }
 
 /* Scroll lock during game animations — prevents swipe/scroll during coin flip etc. */
@@ -209,6 +219,7 @@ body {
   font-optical-sizing: auto;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: universal reset for Tailwind border defaults */
 * {
   border-color: var(--border);
 }

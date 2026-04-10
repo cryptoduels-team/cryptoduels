@@ -5,20 +5,19 @@
  * Uses REAL MatchmakingQueue, mocks external deps (duelCreator, sessions).
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { HandlerDeps } from '../handlers.js';
-import type { MatchResult } from '../../infra/interfaces.js';
+import type { Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  COIN_FLIP,
   PLAYER_1 as PLAYER1,
   PLAYER_2 as PLAYER2,
-  BOT,
-  COIN_FLIP,
   TIER_1,
 } from '../../__tests__/factories/constants.js';
-import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
+import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import type { HandlerDeps } from '../handlers.js';
+import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
 
 // ── Local helpers ─────────────────────────────────────────────────────
 
@@ -38,16 +37,16 @@ function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
     matchmaking: overrides?.matchmaking ?? queue,
     duelCreator: {
       createDuel: vi.fn().mockResolvedValue(undefined),
-    } as any,
+    } as unknown as HandlerDeps['duelCreator'],
     sessions: {
       notifyPlayers: vi.fn(),
       notifyPlayer: vi.fn().mockReturnValue(true),
       get: vi.fn(),
-    } as any,
-    siweVerifier: {} as any,
-    duelState: {} as any,
-    config: {} as any,
-    publicClient: {} as any,
+    } as unknown as HandlerDeps['sessions'],
+    siweVerifier: {} as unknown as HandlerDeps['siweVerifier'],
+    duelState: {} as unknown as HandlerDeps['duelState'],
+    config: {} as unknown as HandlerDeps['config'],
+    publicClient: {} as unknown as HandlerDeps['publicClient'],
     ...overrides,
   };
 }
@@ -77,13 +76,13 @@ describe('createDuelSaga', () => {
       );
 
       // createDuel called with correct args
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
-        PLAYER1, PLAYER2, COIN_FLIP, TIER_1,
-      );
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER1, PLAYER2, COIN_FLIP, TIER_1);
 
       // match:pending was sent BEFORE createDuel
-      const notifyOrder = (deps.sessions.notifyPlayers as any).mock.invocationCallOrder[0];
-      const createOrder = (deps.duelCreator.createDuel as any).mock.invocationCallOrder[0];
+      const notifyOrder = (deps.sessions.notifyPlayers as unknown as Mock).mock
+        .invocationCallOrder[0];
+      const createOrder = (deps.duelCreator.createDuel as unknown as Mock).mock
+        .invocationCallOrder[0];
       expect(notifyOrder).toBeLessThan(createOrder);
     });
 
@@ -92,9 +91,7 @@ describe('createDuelSaga', () => {
       const match = makeMatch();
 
       // Should resolve without throwing
-      await expect(
-        createDuelSaga(match, COIN_FLIP, TIER_1, deps),
-      ).resolves.toBeUndefined();
+      await expect(createDuelSaga(match, COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
     });
   });
 
@@ -102,7 +99,7 @@ describe('createDuelSaga', () => {
     it('S.3 — createDuel throws → compensation clears inDuel for BOTH players', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
-      (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
       // Put both players in duel state (simulating post-match, pre-createDuel)
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -121,7 +118,7 @@ describe('createDuelSaga', () => {
     it('S.4 — createDuel throws → compensation re-queues BOTH players', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
-      (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('nonce too low'));
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('nonce too low'));
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
@@ -133,19 +130,21 @@ describe('createDuelSaga', () => {
 
     it('S.5 — createDuel throws → compensation sends duel:cancelled to both players', async () => {
       const deps = makeDeps();
-      (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('gas estimation failed'));
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(
+        new Error('gas estimation failed'),
+      );
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // Find the duel:cancelled call (second notifyPlayers call after match:pending)
-      const calls = (deps.sessions.notifyPlayers as any).mock.calls;
-      const cancelledCall = calls.find(
-        (c: any[]) => c[1]?.type === 'duel:cancelled',
-      );
+      const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
+      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
       expect(cancelledCall).toBeDefined();
-      expect(cancelledCall[0]).toEqual([PLAYER1, PLAYER2]);
-      expect(cancelledCall[1].payload).toEqual(
+      // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
+      expect(cancelledCall![0]).toEqual([PLAYER1, PLAYER2]);
+      // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
+      expect((cancelledCall![1] as { payload: unknown }).payload).toEqual(
         expect.objectContaining({
           reason: expect.stringContaining('re-queued'),
         }),
@@ -159,16 +158,14 @@ describe('createDuelSaga', () => {
         ...queue,
         clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
         addPlayer: vi.fn().mockRejectedValue(new Error('Redis down')),
-      } as any;
+      } as unknown as IMatchmakingQueue;
       const deps = makeDeps({ matchmaking: badQueue });
-      (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx failed'));
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx failed'));
 
       const match = makeMatch();
 
       // Should NOT throw even if compensation fails
-      await expect(
-        createDuelSaga(match, COIN_FLIP, TIER_1, deps),
-      ).resolves.toBeUndefined();
+      await expect(createDuelSaga(match, COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
     });
   });
 
@@ -186,7 +183,7 @@ describe('createDuelSaga', () => {
       const deps = makeDeps({ matchmaking: queue });
 
       // createDuel returns a promise that NEVER resolves
-      (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -207,10 +204,8 @@ describe('createDuelSaga', () => {
       expect(await queue.isInDuel(PLAYER2)).toBe(false);
 
       // duel:cancelled notification sent
-      const calls = (deps.sessions.notifyPlayers as any).mock.calls;
-      const cancelledCall = calls.find(
-        (c: any[]) => c[1]?.type === 'duel:cancelled',
-      );
+      const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
+      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
       expect(cancelledCall).toBeDefined();
     });
 
@@ -219,7 +214,7 @@ describe('createDuelSaga', () => {
       const deps = makeDeps({ matchmaking: queue });
 
       // First saga: createDuel never resolves
-      (deps.duelCreator.createDuel as any).mockReturnValueOnce(new Promise(() => {}));
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValueOnce(new Promise(() => {}));
 
       const match1 = makeMatch();
       const saga1 = createDuelSaga(match1, COIN_FLIP, TIER_1, deps);
@@ -228,7 +223,7 @@ describe('createDuelSaga', () => {
       await saga1;
 
       // Second saga: createDuel succeeds normally
-      (deps.duelCreator.createDuel as any).mockResolvedValueOnce(undefined);
+      vi.mocked(deps.duelCreator.createDuel).mockResolvedValueOnce(undefined);
 
       // Re-add players and match again
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -248,7 +243,7 @@ describe('createDuelSaga', () => {
     it('S1.3 — timeout compensation clears inDuel for both players', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
-      (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -273,7 +268,7 @@ describe('createDuelSaga', () => {
     it('S1.4 — timeout compensation re-queues both players', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
-      (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
 
       const match = makeMatch();
       const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
@@ -300,14 +295,16 @@ describe('createDuelSaga', () => {
         }
         return originalClearDuel(address);
       });
-      const wrappedQueue = { ...queue, clearDuel: clearDuelSpy } as any;
-      // Delegate methods that need the real queue
-      wrappedQueue.addPlayer = queue.addPlayer.bind(queue);
-      wrappedQueue.isInDuel = queue.isInDuel.bind(queue);
-      wrappedQueue.isInQueue = queue.isInQueue.bind(queue);
+      const wrappedQueue = {
+        ...queue,
+        clearDuel: clearDuelSpy,
+        addPlayer: queue.addPlayer.bind(queue),
+        isInDuel: queue.isInDuel.bind(queue),
+        isInQueue: queue.isInQueue.bind(queue),
+      } as unknown as IMatchmakingQueue;
 
       const deps = makeDeps({ matchmaking: wrappedQueue });
-      (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -318,9 +315,7 @@ describe('createDuelSaga', () => {
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // clearDuel was called 2 times for p2 (1 fail + 1 success)
-      const p2Calls = clearDuelSpy.mock.calls.filter(
-        (c: unknown[]) => c[0] === PLAYER2,
-      );
+      const p2Calls = clearDuelSpy.mock.calls.filter((c: unknown[]) => c[0] === PLAYER2);
       expect(p2Calls.length).toBe(2);
 
       // Both players should be cleared (not inDuel)
@@ -338,16 +333,19 @@ describe('createDuelSaga', () => {
         }
         return originalClearDuel(address);
       });
-      const wrappedQueue = { ...queue, clearDuel: clearDuelSpy } as any;
-      wrappedQueue.addPlayer = queue.addPlayer.bind(queue);
-      wrappedQueue.isInDuel = queue.isInDuel.bind(queue);
+      const wrappedQueue = {
+        ...queue,
+        clearDuel: clearDuelSpy,
+        addPlayer: queue.addPlayer.bind(queue),
+        isInDuel: queue.isInDuel.bind(queue),
+      } as unknown as IMatchmakingQueue;
 
       const busEmit = vi.fn();
       const deps = makeDeps({
         matchmaking: wrappedQueue,
-        bus: { emit: busEmit } as any,
+        bus: { emit: busEmit } as unknown as HandlerDeps['bus'],
       });
-      (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -358,9 +356,7 @@ describe('createDuelSaga', () => {
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // clearDuel called 3 times for p2 (all failures)
-      const p2Calls = clearDuelSpy.mock.calls.filter(
-        (c: unknown[]) => c[0] === PLAYER2,
-      );
+      const p2Calls = clearDuelSpy.mock.calls.filter((c: unknown[]) => c[0] === PLAYER2);
       expect(p2Calls.length).toBe(3);
 
       // CompensationEscalation event emitted for p2
@@ -377,11 +373,9 @@ describe('createDuelSaga', () => {
   describe('S13: Compensation reschedules bot for human', () => {
     it('S13.1 — saga compensation re-queues human and calls onCompensationRequeue', async () => {
       const queue = new MatchmakingQueue();
-      const deps = makeDeps({ matchmaking: queue });
-      (deps.duelCreator.createDuel as any).mockRejectedValue(new Error('tx reverted'));
-
       const onCompensationRequeue = vi.fn();
-      (deps as any).onCompensationRequeue = onCompensationRequeue;
+      const deps = makeDeps({ matchmaking: queue, onCompensationRequeue });
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
@@ -409,11 +403,11 @@ describe('createDuelSaga', () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({
         matchmaking: queue,
-        config: { sagaTimeoutMs: 2_000 } as any,
+        config: { sagaTimeoutMs: 2_000 } as unknown as HandlerDeps['config'],
       });
 
       // createDuel returns a promise that NEVER resolves
-      (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -432,10 +426,8 @@ describe('createDuelSaga', () => {
       expect(await queue.isInDuel(PLAYER2)).toBe(false);
 
       // duel:cancelled sent
-      const calls = (deps.sessions.notifyPlayers as any).mock.calls;
-      const cancelledCall = calls.find(
-        (c: any[]) => c[1]?.type === 'duel:cancelled',
-      );
+      const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
+      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
       expect(cancelledCall).toBeDefined();
     });
 
@@ -445,10 +437,10 @@ describe('createDuelSaga', () => {
       // Config without sagaTimeoutMs — the saga reads `deps.config?.sagaTimeoutMs ?? 45_000`
       const deps = makeDeps({
         matchmaking: queue,
-        config: {} as any,
+        config: {} as unknown as HandlerDeps['config'],
       });
 
-      (deps.duelCreator.createDuel as any).mockReturnValue(new Promise(() => {}));
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
 
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       await queue.addPlayer(PLAYER2, TIER_1, COIN_FLIP);
@@ -487,7 +479,7 @@ describe('createDuelSaga', () => {
       // clearDuel that always throws — will exhaust retries
       const alwaysFailQueue = {
         clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
-      } as any;
+      } as unknown as IMatchmakingQueue;
 
       // Call with bus = undefined — should not throw
       // clearDuelWithRetry now has backoff delays, so advance fake timers
@@ -507,30 +499,26 @@ describe('createDuelSaga', () => {
     it('S.7 — errorMsg extracts message from Error instances', async () => {
       const deps = makeDeps();
       const specificError = new Error('Specific tx failure reason');
-      (deps.duelCreator.createDuel as any).mockRejectedValue(specificError);
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(specificError);
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // The duel:cancelled notification should contain the error context
-      const calls = (deps.sessions.notifyPlayers as any).mock.calls;
-      const cancelledCall = calls.find(
-        (c: any[]) => c[1]?.type === 'duel:cancelled',
-      );
+      const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
+      const cancelledCall = calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
       expect(cancelledCall).toBeDefined();
     });
 
     it('S.8 — errorMsg converts non-Error to String', async () => {
       const deps = makeDeps();
       // Throw a non-Error value
-      (deps.duelCreator.createDuel as any).mockRejectedValue('raw string error');
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue('raw string error');
 
       const match = makeMatch();
 
       // Should handle non-Error throws gracefully (no crash)
-      await expect(
-        createDuelSaga(match, COIN_FLIP, TIER_1, deps),
-      ).resolves.toBeUndefined();
+      await expect(createDuelSaga(match, COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
     });
   });
 });

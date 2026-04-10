@@ -1,12 +1,12 @@
 'use client';
 
 import { useAccount } from 'wagmi';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
 import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { TransactionList } from '@/wallet/balance/TransactionList';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
 
 /**
  * WalletOverview — main wallet page content.

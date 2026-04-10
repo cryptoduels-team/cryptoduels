@@ -10,14 +10,14 @@
 
 import 'dotenv/config';
 import {
+  type Address,
   createPublicClient,
   createWalletClient,
-  http,
-  formatUnits,
-  parseUnits,
-  type Address,
-  type Hex,
   decodeErrorResult,
+  formatUnits,
+  type Hex,
+  http,
+  parseUnits,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
@@ -339,7 +339,10 @@ async function main(): Promise<void> {
     if (vaultUsdc.toLowerCase() === USDC_ADDRESS.toLowerCase()) {
       pass('Vault USDC address matches', vaultUsdc);
     } else {
-      fail('Vault USDC address matches', `MISMATCH! Vault says ${vaultUsdc}, we use ${USDC_ADDRESS}`);
+      fail(
+        'Vault USDC address matches',
+        `MISMATCH! Vault says ${vaultUsdc}, we use ${USDC_ADDRESS}`,
+      );
       printSummary();
       return;
     }
@@ -376,9 +379,15 @@ async function main(): Promise<void> {
       args: [account.address],
     });
     if (usdcBalanceBefore >= DEPOSIT_AMOUNT) {
-      pass('USDC wallet balance', `${formatUnits(usdcBalanceBefore, 6)} USDC (need ${formatUnits(DEPOSIT_AMOUNT, 6)})`);
+      pass(
+        'USDC wallet balance',
+        `${formatUnits(usdcBalanceBefore, 6)} USDC (need ${formatUnits(DEPOSIT_AMOUNT, 6)})`,
+      );
     } else {
-      fail('USDC wallet balance', `Only ${formatUnits(usdcBalanceBefore, 6)} USDC — need at least ${formatUnits(DEPOSIT_AMOUNT, 6)}. Get testnet USDC.`);
+      fail(
+        'USDC wallet balance',
+        `Only ${formatUnits(usdcBalanceBefore, 6)} USDC — need at least ${formatUnits(DEPOSIT_AMOUNT, 6)}. Get testnet USDC.`,
+      );
       printSummary();
       return;
     }
@@ -444,7 +453,10 @@ async function main(): Promise<void> {
         timeout: 60_000,
       });
       if (approveReceipt.status === 'success') {
-        pass('Approve tx confirmed', `block #${approveReceipt.blockNumber}, gas used: ${approveReceipt.gasUsed}`);
+        pass(
+          'Approve tx confirmed',
+          `block #${approveReceipt.blockNumber}, gas used: ${approveReceipt.gasUsed}`,
+        );
       } else {
         fail('Approve tx confirmed', `TX REVERTED! block #${approveReceipt.blockNumber}`);
         printSummary();
@@ -467,7 +479,10 @@ async function main(): Promise<void> {
       if (allowanceAfterApprove >= DEPOSIT_AMOUNT) {
         pass('Allowance after approve', `${formatUnits(allowanceAfterApprove, 6)} USDC`);
       } else {
-        fail('Allowance after approve', `Still only ${formatUnits(allowanceAfterApprove, 6)} — approve did not work`);
+        fail(
+          'Allowance after approve',
+          `Still only ${formatUnits(allowanceAfterApprove, 6)} — approve did not work`,
+        );
         printSummary();
         return;
       }
@@ -475,7 +490,10 @@ async function main(): Promise<void> {
       fail('Allowance after approve', extractRevertReason(err));
     }
   } else {
-    pass('Approve not needed', `Allowance ${formatUnits(allowanceBefore, 6)} >= ${formatUnits(DEPOSIT_AMOUNT, 6)}`);
+    pass(
+      'Approve not needed',
+      `Allowance ${formatUnits(allowanceBefore, 6)} >= ${formatUnits(DEPOSIT_AMOUNT, 6)}`,
+    );
   }
 
   // Step 7: Call vault.deposit(amount) — simulate first
@@ -512,11 +530,14 @@ async function main(): Promise<void> {
       timeout: 60_000,
     });
     if (depositReceipt.status === 'success') {
-      pass('Deposit tx confirmed', `block #${depositReceipt.blockNumber}, gas used: ${depositReceipt.gasUsed}`);
+      pass(
+        'Deposit tx confirmed',
+        `block #${depositReceipt.blockNumber}, gas used: ${depositReceipt.gasUsed}`,
+      );
 
       // Check for Deposited event
       const depositedLogs = depositReceipt.logs.filter(
-        (log) => log.address.toLowerCase() === VAULT_ADDRESS.toLowerCase()
+        (log) => log.address.toLowerCase() === VAULT_ADDRESS.toLowerCase(),
       );
       pass('Deposit events', `${depositedLogs.length} log(s) from vault in receipt`);
 
@@ -544,11 +565,20 @@ async function main(): Promise<void> {
     });
     const increase = vaultBalanceAfter - vaultBalanceBefore;
     if (increase === DEPOSIT_AMOUNT) {
-      pass('Vault balance increased', `${formatUnits(vaultBalanceBefore, 6)} -> ${formatUnits(vaultBalanceAfter, 6)} (+${formatUnits(increase, 6)})`);
+      pass(
+        'Vault balance increased',
+        `${formatUnits(vaultBalanceBefore, 6)} -> ${formatUnits(vaultBalanceAfter, 6)} (+${formatUnits(increase, 6)})`,
+      );
     } else if (increase > 0n) {
-      pass('Vault balance increased (amount differs)', `${formatUnits(vaultBalanceBefore, 6)} -> ${formatUnits(vaultBalanceAfter, 6)} (+${formatUnits(increase, 6)}) — expected +${formatUnits(DEPOSIT_AMOUNT, 6)}`);
+      pass(
+        'Vault balance increased (amount differs)',
+        `${formatUnits(vaultBalanceBefore, 6)} -> ${formatUnits(vaultBalanceAfter, 6)} (+${formatUnits(increase, 6)}) — expected +${formatUnits(DEPOSIT_AMOUNT, 6)}`,
+      );
     } else {
-      fail('Vault balance increased', `NO CHANGE! Before: ${formatUnits(vaultBalanceBefore, 6)}, After: ${formatUnits(vaultBalanceAfter, 6)}`);
+      fail(
+        'Vault balance increased',
+        `NO CHANGE! Before: ${formatUnits(vaultBalanceBefore, 6)}, After: ${formatUnits(vaultBalanceAfter, 6)}`,
+      );
     }
   } catch (err) {
     fail('Vault balance increased', extractRevertReason(err));
@@ -564,9 +594,15 @@ async function main(): Promise<void> {
     });
     const decrease = usdcBalanceBefore - usdcBalanceAfter;
     if (decrease === DEPOSIT_AMOUNT) {
-      pass('USDC wallet balance decreased', `${formatUnits(usdcBalanceBefore, 6)} -> ${formatUnits(usdcBalanceAfter, 6)} (-${formatUnits(decrease, 6)})`);
+      pass(
+        'USDC wallet balance decreased',
+        `${formatUnits(usdcBalanceBefore, 6)} -> ${formatUnits(usdcBalanceAfter, 6)} (-${formatUnits(decrease, 6)})`,
+      );
     } else {
-      fail('USDC wallet balance decreased', `Expected -${formatUnits(DEPOSIT_AMOUNT, 6)}, got -${formatUnits(decrease, 6)}`);
+      fail(
+        'USDC wallet balance decreased',
+        `Expected -${formatUnits(DEPOSIT_AMOUNT, 6)}, got -${formatUnits(decrease, 6)}`,
+      );
     }
   } catch (err) {
     fail('USDC wallet balance decreased', extractRevertReason(err));
@@ -575,8 +611,17 @@ async function main(): Promise<void> {
   // Step 11: Accounting invariant
   try {
     const [vaultUsdcBal, totalEscrow] = await Promise.all([
-      publicClient.readContract({ address: USDC_ADDRESS, abi: erc20Abi, functionName: 'balanceOf', args: [VAULT_ADDRESS] }),
-      publicClient.readContract({ address: VAULT_ADDRESS, abi: vaultAbi, functionName: 'totalEscrow' }),
+      publicClient.readContract({
+        address: USDC_ADDRESS,
+        abi: erc20Abi,
+        functionName: 'balanceOf',
+        args: [VAULT_ADDRESS],
+      }),
+      publicClient.readContract({
+        address: VAULT_ADDRESS,
+        abi: vaultAbi,
+        functionName: 'totalEscrow',
+      }),
     ]);
     const playerBal = await publicClient.readContract({
       address: VAULT_ADDRESS,
@@ -586,9 +631,15 @@ async function main(): Promise<void> {
     });
     // partial check: our balance + escrow <= vault USDC
     if (playerBal + totalEscrow <= vaultUsdcBal) {
-      pass('Accounting invariant (partial)', `playerBal(${formatUnits(playerBal, 6)}) + escrow(${formatUnits(totalEscrow, 6)}) <= vault(${formatUnits(vaultUsdcBal, 6)})`);
+      pass(
+        'Accounting invariant (partial)',
+        `playerBal(${formatUnits(playerBal, 6)}) + escrow(${formatUnits(totalEscrow, 6)}) <= vault(${formatUnits(vaultUsdcBal, 6)})`,
+      );
     } else {
-      fail('Accounting invariant (partial)', `playerBal(${formatUnits(playerBal, 6)}) + escrow(${formatUnits(totalEscrow, 6)}) > vault(${formatUnits(vaultUsdcBal, 6)}) — BROKEN!`);
+      fail(
+        'Accounting invariant (partial)',
+        `playerBal(${formatUnits(playerBal, 6)}) + escrow(${formatUnits(totalEscrow, 6)}) > vault(${formatUnits(vaultUsdcBal, 6)}) — BROKEN!`,
+      );
     }
   } catch (err) {
     fail('Accounting invariant (partial)', extractRevertReason(err));
@@ -621,7 +672,8 @@ async function main(): Promise<void> {
   }
 
   // Use the same DEPOSIT_AMOUNT for withdraw
-  const WITHDRAW_AMOUNT = DEPOSIT_AMOUNT > withdrawVaultBefore ? withdrawVaultBefore : DEPOSIT_AMOUNT;
+  const WITHDRAW_AMOUNT =
+    DEPOSIT_AMOUNT > withdrawVaultBefore ? withdrawVaultBefore : DEPOSIT_AMOUNT;
 
   let usdcBeforeWithdraw: bigint;
   try {
@@ -671,7 +723,10 @@ async function main(): Promise<void> {
       timeout: 60_000,
     });
     if (withdrawReceipt.status === 'success') {
-      pass('Withdraw tx confirmed', `block #${withdrawReceipt.blockNumber}, gas used: ${withdrawReceipt.gasUsed}`);
+      pass(
+        'Withdraw tx confirmed',
+        `block #${withdrawReceipt.blockNumber}, gas used: ${withdrawReceipt.gasUsed}`,
+      );
       console.log('  ... Waiting 3s for RPC state propagation...');
       await sleep(3000);
     } else {
@@ -695,9 +750,15 @@ async function main(): Promise<void> {
     });
     const decrease = withdrawVaultBefore - vaultAfterWithdraw;
     if (decrease === WITHDRAW_AMOUNT) {
-      pass('Vault balance decreased', `${formatUnits(withdrawVaultBefore, 6)} -> ${formatUnits(vaultAfterWithdraw, 6)} (-${formatUnits(decrease, 6)})`);
+      pass(
+        'Vault balance decreased',
+        `${formatUnits(withdrawVaultBefore, 6)} -> ${formatUnits(vaultAfterWithdraw, 6)} (-${formatUnits(decrease, 6)})`,
+      );
     } else {
-      fail('Vault balance decreased', `Expected -${formatUnits(WITHDRAW_AMOUNT, 6)}, got -${formatUnits(decrease, 6)}`);
+      fail(
+        'Vault balance decreased',
+        `Expected -${formatUnits(WITHDRAW_AMOUNT, 6)}, got -${formatUnits(decrease, 6)}`,
+      );
     }
   } catch (err) {
     fail('Vault balance decreased', extractRevertReason(err));
@@ -713,9 +774,15 @@ async function main(): Promise<void> {
     });
     const increase = usdcAfterWithdraw - usdcBeforeWithdraw;
     if (increase === WITHDRAW_AMOUNT) {
-      pass('USDC wallet increased', `${formatUnits(usdcBeforeWithdraw, 6)} -> ${formatUnits(usdcAfterWithdraw, 6)} (+${formatUnits(increase, 6)})`);
+      pass(
+        'USDC wallet increased',
+        `${formatUnits(usdcBeforeWithdraw, 6)} -> ${formatUnits(usdcAfterWithdraw, 6)} (+${formatUnits(increase, 6)})`,
+      );
     } else {
-      fail('USDC wallet increased', `Expected +${formatUnits(WITHDRAW_AMOUNT, 6)}, got +${formatUnits(increase, 6)}`);
+      fail(
+        'USDC wallet increased',
+        `Expected +${formatUnits(WITHDRAW_AMOUNT, 6)}, got +${formatUnits(increase, 6)}`,
+      );
     }
   } catch (err) {
     fail('USDC wallet increased', extractRevertReason(err));
@@ -739,7 +806,9 @@ function printSummary(): void {
     console.log(`  ${icon} ${r.step}. ${r.name}`);
   }
 
-  console.log(`\n  Total: ${results.length} steps | ${passes.length} passed | ${failures.length} failed`);
+  console.log(
+    `\n  Total: ${results.length} steps | ${passes.length} passed | ${failures.length} failed`,
+  );
 
   if (failures.length > 0) {
     console.log('\n  === FAILURES ===');

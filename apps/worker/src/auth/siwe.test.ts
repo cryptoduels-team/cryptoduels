@@ -5,18 +5,34 @@
  * Mocks: SiweMessage (siwe package), NonceManager, Config subset.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { SiweVerifier } from './siwe.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Config } from '../config.js';
 import type { NonceManager } from './nonce.js';
+import { SiweVerifier } from './siwe.js';
 
 // ── Mock SiweMessage ────────────────────────────────────────────────
+
+/** Test-only global flag to make SiweMessage constructor throw */
+declare global {
+  var __siweConstructorThrows: boolean;
+}
+
+/** Shape of mock SiweMessage instance */
+interface MockSiweInstance {
+  nonce: string;
+  domain: string;
+  uri: string;
+  chainId: number;
+  expirationTime: string | undefined;
+  verify: ReturnType<typeof vi.fn>;
+}
 
 const mockVerify = vi.fn();
 
 vi.mock('siwe', () => {
   // Use a regular function (not arrow) so `new` works correctly
-  const MockSiweMessage = vi.fn().mockImplementation(function (this: any) {
-    if ((globalThis as any).__siweConstructorThrows) {
+  const MockSiweMessage = vi.fn().mockImplementation(function (this: MockSiweInstance) {
+    if (globalThis.__siweConstructorThrows) {
       throw new Error('Invalid SIWE message');
     }
     this.nonce = 'valid-nonce-abc';
@@ -46,11 +62,9 @@ function createMockNonceManager(consumeResult = true): NonceManager {
   } as unknown as NonceManager;
 }
 
-function createMockConfig(overrides: {
-  domainAllowed?: boolean;
-  originAllowed?: boolean;
-  chainId?: number;
-} = {}) {
+function createMockConfig(
+  overrides: { domainAllowed?: boolean; originAllowed?: boolean; chainId?: number } = {},
+) {
   const { domainAllowed = true, originAllowed = true, chainId = 2020 } = overrides;
   return {
     siweDomains: {
@@ -60,7 +74,7 @@ function createMockConfig(overrides: {
       isAllowedOrigin: vi.fn().mockReturnValue(originAllowed),
     },
     chainId,
-  } as any;
+  } as unknown as Config;
 }
 
 const VALID_MESSAGE = 'cryptoduels.gg wants you to sign in...';
@@ -76,7 +90,7 @@ describe('SiweVerifier', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (globalThis as any).__siweConstructorThrows = false;
+    globalThis.__siweConstructorThrows = false;
 
     nonceManager = createMockNonceManager(true);
 
@@ -87,7 +101,7 @@ describe('SiweVerifier', () => {
   });
 
   afterEach(() => {
-    (globalThis as any).__siweConstructorThrows = false;
+    globalThis.__siweConstructorThrows = false;
   });
 
   // ── 1. Happy path ───────────────────────────────────────────────
@@ -164,7 +178,7 @@ describe('SiweVerifier', () => {
   it('fails when expirationTime is missing', async () => {
     // Override the mock to return undefined expirationTime
     const { SiweMessage } = await import('siwe');
-    (SiweMessage as any).mockImplementationOnce(function (this: any) {
+    vi.mocked(SiweMessage).mockImplementationOnce(function (this: MockSiweInstance) {
       this.nonce = VALID_NONCE;
       this.domain = 'cryptoduels.gg';
       this.uri = 'https://cryptoduels.gg';
@@ -200,7 +214,7 @@ describe('SiweVerifier', () => {
   // ── 9. Malformed message string ───────────────────────────────
 
   it('fails when SiweMessage constructor throws', async () => {
-    (globalThis as any).__siweConstructorThrows = true;
+    globalThis.__siweConstructorThrows = true;
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);
@@ -234,10 +248,10 @@ describe('SiweVerifier', () => {
     failures.push(await v3.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE));
 
     // Parse failure
-    (globalThis as any).__siweConstructorThrows = true;
+    globalThis.__siweConstructorThrows = true;
     const v4 = new SiweVerifier(createMockNonceManager(true), createMockConfig());
     failures.push(await v4.verify('garbage', VALID_SIGNATURE, VALID_NONCE));
-    (globalThis as any).__siweConstructorThrows = false;
+    globalThis.__siweConstructorThrows = false;
 
     // ALL failures must be identical shape
     for (const f of failures) {

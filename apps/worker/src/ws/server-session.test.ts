@@ -10,13 +10,13 @@
  * event triggers queue cleanup.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
-import { SessionManager } from './sessions.js';
-import { MatchmakingQueue } from '../matchmaking/queue.js';
-import type { AuthenticatedWebSocket } from './types.js';
 import { cancelBotMatch } from '../matchmaking/bot.js';
+import { MatchmakingQueue } from '../matchmaking/queue.js';
+import { SessionManager } from './sessions.js';
+import type { AuthenticatedWebSocket } from './types.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -36,7 +36,7 @@ vi.mock('../matchmaking/bot.js', () => ({
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-import { PLAYER_A, TIER_1, COIN_FLIP as COIN_FLIP_GT } from '../__tests__/factories/constants.js';
+import { COIN_FLIP as COIN_FLIP_GT, PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 
 const PLAYER = PLAYER_A;
 const TIER = TIER_1;
@@ -55,7 +55,7 @@ function createMockWs(overrides: Partial<AuthenticatedWebSocket> = {}): Authenti
     authTimeout: undefined,
     expectedNonce: undefined,
     send: vi.fn(),
-    close: vi.fn().mockImplementation(function (this: any) {
+    close: vi.fn().mockImplementation(function (this: { readyState: number; emit: (event: string) => void }) {
       this.readyState = WebSocket.CLOSED;
       // Emit close asynchronously like real WS
       queueMicrotask(() => this.emit('close'));
@@ -87,6 +87,7 @@ function simulateCloseHandler(
       if (currentSession === ws) {
         sessions.remove(ws.address);
         void matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
+          // biome-ignore lint/style/noNonNullAssertion: test helper — address verified by outer guard
           void matchmaking.removePlayer(ws.address!, true).then((removed) => {
             if (removed && queueInfo) {
               cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
@@ -116,6 +117,7 @@ function simulateBuggyCloseHandler(
     if (ws.address) {
       sessions.remove(ws.address);
       void matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
+        // biome-ignore lint/style/noNonNullAssertion: test helper — address verified by outer guard
         void matchmaking.removePlayer(ws.address!, true).then((removed) => {
           if (removed && queueInfo) {
             cancelBotMatch(queueInfo.tierId, queueInfo.gameType);

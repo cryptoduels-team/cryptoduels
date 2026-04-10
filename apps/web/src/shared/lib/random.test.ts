@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { cryptoRandomInt, cryptoRandomFloat, cryptoRandomSignedFloat } from './random';
+import { describe, expect, it, vi } from 'vitest';
+import { cryptoRandomFloat, cryptoRandomInt, cryptoRandomSignedFloat } from './random';
 
 describe('cryptoRandomInt', () => {
   it('RN.1: max=0 throws RangeError', () => {

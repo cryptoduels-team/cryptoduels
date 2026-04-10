@@ -9,12 +9,7 @@
  */
 
 import 'dotenv/config';
-import {
-  createPublicClient,
-  createWalletClient,
-  http,
-  type Address,
-} from 'viem';
+import { type Address, createPublicClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 // --- Saigon chain definition ---
@@ -104,7 +99,9 @@ async function main() {
   console.log(`Verified implementation: ${verifiedImpl}`);
 
   if (verifiedImpl.toLowerCase() !== NEW_IMPL_ADDRESS.toLowerCase()) {
-    throw new Error(`Upgrade verification failed! Expected ${NEW_IMPL_ADDRESS}, got ${verifiedImpl}`);
+    throw new Error(
+      `Upgrade verification failed! Expected ${NEW_IMPL_ADDRESS}, got ${verifiedImpl}`,
+    );
   }
 
   console.log('Upgrade successful!');

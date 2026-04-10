@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
 import type { Chess } from 'chess.js';
+import { useEffect, useRef, useState } from 'react';
 import { hasMatingMaterial } from './mating-material';
 
 /** Starting time per player in milliseconds (1 minute bullet) */
@@ -40,6 +40,7 @@ export function useChessTimer({
   // (chess:game_over), but we must stop both timers immediately.
   const [timedOut, setTimedOut] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: game is a mutable chess.js instance used only for hasMatingMaterial check at timeout — adding it would restart the timer on every move. onTimeout is a render-scoped callback; adding it would reset the clock interval unnecessarily.
   useEffect(() => {
     if (gameOver || timedOut || activeColor === null) return;
 

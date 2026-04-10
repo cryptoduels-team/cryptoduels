@@ -5,17 +5,18 @@
  * Tests checkpoint advancement, polling behavior, and replay.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { EventListener } from './listener.js';
 import type { Log, PublicClient } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { InMemoryCheckpointStore } from '../infra/interfaces.js';
+import { EventListener } from './listener.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const DEPLOY_BLOCK = 50;
-const TX_HASH = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
+const TX_HASH =
+  '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -34,21 +35,18 @@ function makeMockLog(blockNumber: bigint, logIndex = 0): Log {
     blockNumber,
     data: '0x',
     logIndex,
-    topics: ['0x0000000000000000000000000000000000000000000000000000000000000001'] as any,
+    topics: ['0x0000000000000000000000000000000000000000000000000000000000000001'] as [`0x${string}`],
     transactionHash: TX_HASH,
     transactionIndex: 0,
     removed: false,
   } as Log;
 }
 
-function makeHttpClient(opts: {
-  blockNumber?: bigint;
-  events?: Log[];
-}): PublicClient {
+function makeHttpClient(opts: { blockNumber?: bigint; events?: Log[] }): PublicClient {
   return {
     getBlockNumber: vi.fn().mockResolvedValue(opts.blockNumber ?? 100n),
     getContractEvents: vi.fn().mockResolvedValue(opts.events ?? []),
-  } as any;
+  } as unknown as PublicClient;
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────
@@ -76,7 +74,7 @@ describe('EventListener', () => {
       expect(listener.checkpoint).toBe(100n);
 
       // getContractEvents was called starting from deploy block + 1
-      const calls = (httpClient.getContractEvents as any).mock.calls;
+      const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
       expect(calls.length).toBeGreaterThan(0);
       expect(calls[0][0].fromBlock).toBe(51n); // deployBlock + 1
 
@@ -144,16 +142,14 @@ describe('EventListener', () => {
       await listener.start(); // starts from current head = 100n
 
       // Now simulate block advancement
-      (httpClient.getBlockNumber as any).mockResolvedValue(105n);
+      vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
 
       // Advance timer to trigger polling (3 seconds = POLL_INTERVAL_MS)
       await vi.advanceTimersByTimeAsync(3100);
 
-      const calls = (httpClient.getContractEvents as any).mock.calls;
+      const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
       // Should have a poll call with fromBlock=101n
-      const pollCall = calls.find(
-        (c: any[]) => c[0]?.fromBlock === 101n,
-      );
+      const pollCall = calls.find((c) => (c[0] as Record<string, unknown>)?.fromBlock === 101n);
       expect(pollCall).toBeDefined();
       expect(pollCall[0].toBlock).toBeLessThanOrEqual(105n);
 
@@ -169,11 +165,11 @@ describe('EventListener', () => {
       await listener.start(); // checkpoint = 100n
 
       // Block number stays at 100n
-      const callsBefore = (httpClient.getContractEvents as any).mock.calls.length;
+      const callsBefore = vi.mocked(httpClient.getContractEvents).mock.calls.length;
 
       await vi.advanceTimersByTimeAsync(3100);
 
-      const callsAfter = (httpClient.getContractEvents as any).mock.calls.length;
+      const callsAfter = vi.mocked(httpClient.getContractEvents).mock.calls.length;
 
       // No new getContractEvents calls (latestBlock <= lastProcessedBlock)
       expect(callsAfter).toBe(callsBefore);
@@ -191,8 +187,8 @@ describe('EventListener', () => {
 
       // Simulate new blocks with events
       const newLog = makeMockLog(102n);
-      (httpClient.getBlockNumber as any).mockResolvedValue(105n);
-      (httpClient.getContractEvents as any).mockResolvedValue([newLog]);
+      vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
+      vi.mocked(httpClient.getContractEvents).mockResolvedValue([newLog]);
 
       await vi.advanceTimersByTimeAsync(3100);
 
@@ -211,7 +207,7 @@ describe('EventListener', () => {
       await listener.start(); // checkpoint = 100n
 
       // Make next poll fail
-      (httpClient.getBlockNumber as any).mockRejectedValueOnce(new Error('RPC timeout'));
+      vi.mocked(httpClient.getBlockNumber).mockRejectedValueOnce(new Error('RPC timeout'));
 
       await vi.advanceTimersByTimeAsync(3100);
 
@@ -219,8 +215,8 @@ describe('EventListener', () => {
       expect(listener.checkpoint).toBe(100n);
 
       // Next tick should work normally
-      (httpClient.getBlockNumber as any).mockResolvedValue(105n);
-      (httpClient.getContractEvents as any).mockResolvedValue([]);
+      vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
+      vi.mocked(httpClient.getContractEvents).mockResolvedValue([]);
 
       await vi.advanceTimersByTimeAsync(3100);
 
@@ -243,7 +239,7 @@ describe('EventListener', () => {
 
       // Should have made multiple getContractEvents calls to cover 51..500
       // 450 blocks / 200 per chunk = 3 chunks minimum
-      const calls = (httpClient.getContractEvents as any).mock.calls;
+      const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
       expect(calls.length).toBeGreaterThanOrEqual(3);
 
       // Verify the first chunk starts from deploy block + 1

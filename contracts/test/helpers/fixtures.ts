@@ -1,22 +1,22 @@
-import { network } from "hardhat";
-import { parseUnits, encodeFunctionData, type PublicClient } from "viem";
+import { network } from 'hardhat';
+import { encodeFunctionData, type PublicClient, parseUnits } from 'viem';
 
 // ABI fragment for initialize
 export const INITIALIZE_ABI = [
   {
-    type: "function",
-    name: "initialize",
+    type: 'function',
+    name: 'initialize',
     inputs: [
-      { name: "_owner", type: "address" },
-      { name: "_operator", type: "address" },
-      { name: "_feeRON", type: "address" },
-      { name: "_feeTreasury", type: "address" },
-      { name: "_feeOps", type: "address" },
-      { name: "_gameResolver", type: "address" },
-      { name: "_usdc", type: "address" },
+      { name: '_owner', type: 'address' },
+      { name: '_operator', type: 'address' },
+      { name: '_feeRON', type: 'address' },
+      { name: '_feeTreasury', type: 'address' },
+      { name: '_feeOps', type: 'address' },
+      { name: '_gameResolver', type: 'address' },
+      { name: '_usdc', type: 'address' },
     ],
     outputs: [],
-    stateMutability: "nonpayable",
+    stateMutability: 'nonpayable',
   },
 ] as const;
 
@@ -29,35 +29,25 @@ export async function deployFixture() {
   const publicClient: PublicClient = await viem.getPublicClient();
   const testClient = await viem.getTestClient();
 
-  const [
-    owner,
-    operator,
-    player1,
-    player2,
-    feeRON,
-    feeTreasury,
-    feeOps,
-    outsider,
-  ] = await viem.getWalletClients();
+  const [owner, operator, player1, player2, feeRON, feeTreasury, feeOps, outsider] =
+    await viem.getWalletClients();
 
   // Deploy mock USDC (6 decimals)
-  const usdc = await viem.deployContract("MockERC20", ["USDC", "USDC", 6]);
+  const usdc = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
 
   // Deploy mock VRF coordinator
-  const vrfCoordinator = await viem.deployContract("MockVRFCoordinator");
+  const vrfCoordinator = await viem.deployContract('MockVRFCoordinator');
 
   // Deploy GameResolver
-  const resolver = await viem.deployContract("GameResolver");
+  const resolver = await viem.deployContract('GameResolver');
 
   // Deploy CryptoDuelsVault implementation
-  const vaultImpl = await viem.deployContract("CryptoDuelsVault", [
-    vrfCoordinator.address,
-  ]);
+  const vaultImpl = await viem.deployContract('CryptoDuelsVault', [vrfCoordinator.address]);
 
   // Encode initialize call
   const initData = encodeFunctionData({
     abi: INITIALIZE_ABI,
-    functionName: "initialize",
+    functionName: 'initialize',
     args: [
       owner.account.address,
       operator.account.address,
@@ -70,21 +60,18 @@ export async function deployFixture() {
   });
 
   // Deploy TestProxy pointing to vault implementation
-  const proxy = await viem.deployContract("TestProxy", [
-    vaultImpl.address,
-    initData,
-  ]);
+  const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
 
   // Get vault contract at proxy address
-  const vault = await viem.getContractAt("CryptoDuelsVault", proxy.address);
+  const vault = await viem.getContractAt('CryptoDuelsVault', proxy.address);
 
   // Mint USDC to players
-  const MINT_AMOUNT = parseUnits("1000", 6);
+  const MINT_AMOUNT = parseUnits('1000', 6);
   await usdc.write.mint([player1.account.address, MINT_AMOUNT]);
   await usdc.write.mint([player2.account.address, MINT_AMOUNT]);
 
   // Approve vault for both players
-  const MAX_APPROVE = parseUnits("1000000", 6);
+  const MAX_APPROVE = parseUnits('1000000', 6);
   await usdc.write.approve([vault.address, MAX_APPROVE], {
     account: player1.account,
   });
@@ -93,13 +80,13 @@ export async function deployFixture() {
   });
 
   // Configure tiers
-  await vault.write.setTier([1, parseUnits("5", 6), 400, true], {
+  await vault.write.setTier([1, parseUnits('5', 6), 400, true], {
     account: owner.account,
   });
-  await vault.write.setTier([2, parseUnits("25", 6), 300, true], {
+  await vault.write.setTier([2, parseUnits('25', 6), 300, true], {
     account: owner.account,
   });
-  await vault.write.setTier([3, parseUnits("100", 6), 200, true], {
+  await vault.write.setTier([3, parseUnits('100', 6), 200, true], {
     account: owner.account,
   });
 
@@ -126,7 +113,7 @@ export async function deployFixture() {
 /** Deploy + deposit for both players. */
 export async function withDepositsFixture() {
   const base = await deployFixture();
-  const amount = parseUnits("100", 6);
+  const amount = parseUnits('100', 6);
   await base.vault.write.deposit([amount], {
     account: base.player1.account,
   });
@@ -149,8 +136,8 @@ export async function withActiveDuelFixture() {
     ],
     {
       account: base.operator.account,
-      value: parseUnits("0.02", 18), // VRF fee in RON
-    }
+      value: parseUnits('0.02', 18), // VRF fee in RON
+    },
   );
 
   const receipt = await base.publicClient.waitForTransactionReceipt({

@@ -1,13 +1,13 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
 
 const mockSend = vi.fn();
-let mockSubscribeCallback: ((msg: any) => void) | null = null;
-const mockSubscribe = vi.fn((cb: (msg: any) => void) => {
+let mockSubscribeCallback: ((msg: unknown) => void) | null = null;
+const mockSubscribe = vi.fn((cb: (msg: unknown) => void) => {
   mockSubscribeCallback = cb;
   return () => {
     mockSubscribeCallback = null;
@@ -39,8 +39,8 @@ vi.mock('@/games/chess/resolver', () => ({
   })),
 }));
 
-import { useChessWebSocket } from './useChessWebSocket';
 import { mapChessResult } from '@/games/chess/resolver';
+import { useChessWebSocket } from './useChessWebSocket';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -110,6 +110,7 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:move_made',
         payload: {
@@ -135,6 +136,7 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:move_made',
         payload: {
@@ -155,6 +157,7 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:game_over',
         correlationId: 'cid-go',
@@ -179,6 +182,7 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:draw_offered',
         payload: { duelId: DUEL_ID, by: OPPONENT },
@@ -193,6 +197,7 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'error',
         payload: { code: 'ILLEGAL_MOVE', message: 'Invalid move' },
@@ -236,6 +241,7 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:move_made',
         payload: {

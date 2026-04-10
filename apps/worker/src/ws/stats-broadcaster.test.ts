@@ -5,7 +5,7 @@
  * stop cleanup, and skip-when-empty behavior.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { StatsBroadcaster } from './stats-broadcaster.js';
 
@@ -22,15 +22,17 @@ vi.mock('../logger.js', () => ({
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-function createMockQueue(overrides: Partial<{
-  totalWaiting: number;
-  totalInDuel: number;
-}> = {}) {
+function createMockQueue(
+  overrides: Partial<{
+    totalWaiting: number;
+    totalInDuel: number;
+  }> = {},
+) {
   return {
     getTotalWaiting: vi.fn().mockResolvedValue(overrides.totalWaiting ?? 3),
     getTotalInDuel: vi.fn().mockResolvedValue(overrides.totalInDuel ?? 2),
     queueDepth: vi.fn().mockResolvedValue(1),
-  } as any;
+  } as unknown as import('../infra/interfaces.js').IMatchmakingQueue;
 }
 
 function createMockSessions(entries: [string, { readyState: number }][]) {
@@ -39,7 +41,7 @@ function createMockSessions(entries: [string, { readyState: number }][]) {
     onlineCount: entries.length,
     entries: vi.fn(() => entries[Symbol.iterator]()),
     notifyPlayer,
-  } as any;
+  } as unknown as import('../infra/interfaces.js').ISessionManager;
 }
 
 function createMockBus() {
@@ -47,7 +49,7 @@ function createMockBus() {
   return {
     on: vi.fn().mockReturnValue(unsub),
     _unsub: unsub,
-  } as any;
+  } as unknown as import('../infra/event-bus.js').TypedEventBus;
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────
@@ -100,18 +102,13 @@ describe('StatsBroadcaster', () => {
       },
     });
     // closedWs should NOT receive notification
-    expect(sessions.notifyPlayer).not.toHaveBeenCalledWith(
-      '0xClosed',
-      expect.anything(),
-    );
+    expect(sessions.notifyPlayer).not.toHaveBeenCalledWith('0xClosed', expect.anything());
 
     broadcaster.stop();
   });
 
   it('debounce coalesces rapid MatchmakingUpdated events into 1 broadcast', async () => {
-    const sessions = createMockSessions([
-      ['0xA', { readyState: WebSocket.OPEN }],
-    ]);
+    const sessions = createMockSessions([['0xA', { readyState: WebSocket.OPEN }]]);
     const queue = createMockQueue({ totalWaiting: 1 });
     const bus = createMockBus();
     const broadcaster = new StatsBroadcaster(queue, sessions, bus);
@@ -139,9 +136,7 @@ describe('StatsBroadcaster', () => {
   });
 
   it('stop() clears interval, timeout, and unsubscribes', async () => {
-    const sessions = createMockSessions([
-      ['0xA', { readyState: WebSocket.OPEN }],
-    ]);
+    const sessions = createMockSessions([['0xA', { readyState: WebSocket.OPEN }]]);
     const queue = createMockQueue({ totalWaiting: 2 });
     const bus = createMockBus();
     const broadcaster = new StatsBroadcaster(queue, sessions, bus);
@@ -163,9 +158,7 @@ describe('StatsBroadcaster', () => {
   });
 
   it('broadcastAll skips when totalWaiting is 0', async () => {
-    const sessions = createMockSessions([
-      ['0xA', { readyState: WebSocket.OPEN }],
-    ]);
+    const sessions = createMockSessions([['0xA', { readyState: WebSocket.OPEN }]]);
     const queue = createMockQueue({ totalWaiting: 0 });
     const bus = createMockBus();
     const broadcaster = new StatsBroadcaster(queue, sessions, bus);

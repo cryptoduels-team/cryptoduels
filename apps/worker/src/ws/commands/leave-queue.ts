@@ -1,12 +1,13 @@
 /**
  * Command: queue:leave — player leaves the matchmaking queue.
  */
-import type { AuthenticatedWebSocket } from '../types.js';
-import type { HandlerDeps } from '../handlers.js';
-import { sendMessage } from '../handlers.js';
+
+import { logger } from '../../logger.js';
 import { cancelBotMatch } from '../../matchmaking/bot.js';
 import { cancelQueueTimeout } from '../../matchmaking/queue-timeout.js';
-import { logger } from '../../logger.js';
+import type { HandlerDeps } from '../handlers.js';
+import { sendMessage } from '../handlers.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 export async function handleLeaveQueue(
   ws: AuthenticatedWebSocket,
@@ -34,9 +35,8 @@ export async function handleLeaveQueue(
     });
   }
 
-  const leftPayload = queueInfo && removed
-    ? { tier: queueInfo.tierId, gameType: queueInfo.gameType }
-    : undefined;
+  const leftPayload =
+    queueInfo && removed ? { tier: queueInfo.tierId, gameType: queueInfo.gameType } : undefined;
 
   sendMessage(ws, {
     type: 'queue:left',

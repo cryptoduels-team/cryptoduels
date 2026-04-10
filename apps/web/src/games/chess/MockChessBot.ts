@@ -17,7 +17,8 @@ export function getRandomMove(game: Chess): string | null {
   if (moves.length === 0) return null;
 
   const index = cryptoRandomInt(moves.length);
-  const move = moves[index]!;
+  const move = moves[index];
+  if (!move) return null;
 
   // LAN format: "e2e4", "e7e8q" (with promotion)
   return move.lan;

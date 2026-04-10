@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { spring } from '@/shared/lib/motion';
 
 interface FoundStateProps {
@@ -37,7 +37,8 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
       )}
 
       {/* Countdown */}
-      <p
+      <div
+        role="status"
         className="font-mono text-[20px] font-normal text-foreground text-center tabular-nums"
         aria-label={`El duelo comienza en ${countdown} segundos`}
       >
@@ -55,7 +56,7 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
           </motion.span>
         </AnimatePresence>
         ...
-      </p>
+      </div>
 
       {/* VRF row */}
       <div className="flex items-center gap-2 mt-2">

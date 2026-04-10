@@ -1,15 +1,15 @@
-import { assertMockMode } from '@/shared/lib/env';
-import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { GameType } from '@cryptoduels/shared/src/types/duel';
-import type { GameResult } from '@/games/types';
-import type { DuelResult } from '@/duels/types';
 import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
+import type { DuelResult } from '@/duels/types';
+import type { GameResult } from '@/games/types';
+import { MOCK_TIERS } from '@/lobby/data/lobby-types';
+import { assertMockMode } from '@/shared/lib/env';
 
 // Re-export constants so existing mock-internal consumers still work.
 export {
-  RESOLVE_DURATION_MS,
   MOCK_OPPONENT_ADDRESS,
   MOCK_PLAYER_ADDRESS,
+  RESOLVE_DURATION_MS,
 } from '@/duels/data/duel-constants';
 
 // @security Mock data must never execute in production.
@@ -36,7 +36,7 @@ function randomFrom<T>(arr: T[]): T {
 }
 
 function mockTxHash(): string {
-  return '0x' + Array.from({ length: 64 }, () => randomFrom(HEX_CHARS)).join('');
+  return `0x${Array.from({ length: 64 }, () => randomFrom(HEX_CHARS)).join('')}`;
 }
 
 /**

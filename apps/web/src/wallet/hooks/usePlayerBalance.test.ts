@@ -1,10 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import {
-  isPlayerBalanceQuery,
-  isUsdcBalanceQuery,
-  isAllowanceQuery,
-} from './usePlayerBalance';
+import { describe, expect, it } from 'vitest';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
+import { isAllowanceQuery, isPlayerBalanceQuery, isUsdcBalanceQuery } from './usePlayerBalance';
 
 const PLAYER = '0xABCDabcdABCDabcdABCDabcdABCDabcdABCDabcd' as `0x${string}`;
 const OTHER = '0x1111111111111111111111111111111111111111' as `0x${string}`;

@@ -8,28 +8,27 @@
  * be implemented yet. Failing tests = bugs to fix.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  scheduleBotMatch,
-  cancelBotMatch,
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-} from './bot.js';
-import { MatchmakingQueue } from './queue.js';
-import type { BotDeps } from './bot.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
-  PLAYER_A,
-  PLAYER_B,
   BOT,
   BOT_DELAY,
-  TIER_1,
-  TIER_2,
   COIN_FLIP,
   DICE,
-  CHESS,
+  PLAYER_A,
+  PLAYER_B,
+  TIER_1,
+  TIER_2,
 } from '../__tests__/factories/constants.js';
-import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
+import type { BotDeps } from './bot.js';
+import {
+  cancelAllBotTimers,
+  cancelBotMatch,
+  resetBotRecoveryState,
+  scheduleBotMatch,
+} from './bot.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ── Local alias ──────────────────────────────────────────────────────
 
@@ -48,11 +47,7 @@ async function runFullGame(
 }
 
 /** Simulate duel resolution clearing both players. */
-async function resolveDuel(
-  deps: BotDeps,
-  p1: `0x${string}`,
-  p2: `0x${string}`,
-): Promise<void> {
+async function resolveDuel(deps: BotDeps, p1: `0x${string}`, p2: `0x${string}`): Promise<void> {
   await deps.matchmaking.clearDuel(p1);
   await deps.matchmaking.clearDuel(p2);
 }
@@ -116,9 +111,7 @@ describe('Matchmaking Integration', () => {
 
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
       expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
-        PLAYER_A, BOT, DICE, TIER_1,
-      );
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_A, BOT, DICE, TIER_1);
       expect(await deps.matchmaking.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
     });
 
@@ -147,7 +140,9 @@ describe('Matchmaking Integration', () => {
       await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
       const match = await queue.tryMatch(TIER_1, COIN_FLIP);
       expect(match).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe(PLAYER_A);
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe(PLAYER_B);
     });
 
@@ -155,9 +150,7 @@ describe('Matchmaking Integration', () => {
       const deps = createDeps();
       await runFullGame(deps, PLAYER_A, TIER_1, COIN_FLIP);
       expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
-        PLAYER_A, BOT, COIN_FLIP, TIER_1,
-      );
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_A, BOT, COIN_FLIP, TIER_1);
     });
   });
 
@@ -214,9 +207,7 @@ describe('Matchmaking Integration', () => {
 
       await runFullGame(deps, PLAYER_A, TIER_1, DICE);
       expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
-      expect(deps.duelCreator.createDuel).toHaveBeenLastCalledWith(
-        PLAYER_A, BOT, DICE, TIER_1,
-      );
+      expect(deps.duelCreator.createDuel).toHaveBeenLastCalledWith(PLAYER_A, BOT, DICE, TIER_1);
     });
 
     it('2.5 — play-again after cancel — clean rejoin', async () => {
@@ -285,14 +276,15 @@ describe('Matchmaking Integration', () => {
 
     it('3.4 — cancel while duel is being created — compensation runs', async () => {
       const deps = createDeps();
-      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>)
-        .mockRejectedValueOnce(new Error('tx reverted'));
+      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('tx reverted'),
+      );
 
       await runFullGame(deps, PLAYER_A, TIER_1, COIN_FLIP);
 
       // After compensation, player should be re-queued or at least not stuck in duel
       const inDuel = await deps.matchmaking.isInDuel(PLAYER_A);
-      const inQueue = await deps.matchmaking.isInQueue(PLAYER_A);
+      const _inQueue = await deps.matchmaking.isInQueue(PLAYER_A);
       // Player should be either re-queued or cleared — not stuck
       expect(inDuel).toBe(false);
     });

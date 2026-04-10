@@ -8,17 +8,18 @@
  *   4. If match: trigger duel creation saga
  *   5. If no match: schedule bot opponent
  */
-import type { AuthenticatedWebSocket } from '../types.js';
-import type { HandlerDeps } from '../handlers.js';
-import { sendMessage, sendError } from '../handlers.js';
-import { scheduleBotMatch, cancelBotMatch } from '../../matchmaking/bot.js';
-import { startQueueTimeout, cancelQueueTimeout } from '../../matchmaking/queue-timeout.js';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { INSTANT_GAME_TYPES, GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { vaultAbi } from '../../operator/abi.js';
-import { logger } from '../../logger.js';
-import { createDuelSaga } from '../saga/create-duel-saga.js';
+
 import crypto from 'node:crypto';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { GameType, INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { logger } from '../../logger.js';
+import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
+import { cancelQueueTimeout, startQueueTimeout } from '../../matchmaking/queue-timeout.js';
+import { vaultAbi } from '../../operator/abi.js';
+import type { HandlerDeps } from '../handlers.js';
+import { sendError, sendMessage } from '../handlers.js';
+import { createDuelSaga } from '../saga/create-duel-saga.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
@@ -26,7 +27,9 @@ const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
 /** Pick a random instant game type using crypto-safe randomness */
 function pickRandomInstantGame(): GameType {
   const idx = crypto.randomInt(INSTANT_GAME_TYPES.length);
-  return INSTANT_GAME_TYPES[idx]!;
+  const picked = INSTANT_GAME_TYPES[idx];
+  if (picked === undefined) throw new Error('pickRandomInstantGame: index out of bounds');
+  return picked;
 }
 
 export async function handleJoinQueue(
@@ -196,8 +199,7 @@ async function doJoinQueue(
     };
     const depsWithRequeue = {
       ...deps,
-      onCompensationRequeue: (tid: number, gt: GameType) =>
-        scheduleBotMatch(tid, gt, botDeps),
+      onCompensationRequeue: (tid: number, gt: GameType) => scheduleBotMatch(tid, gt, botDeps),
     };
     await createDuelSaga(match, gameType, tierId, depsWithRequeue);
   } else {
@@ -210,12 +212,16 @@ async function doJoinQueue(
     });
 
     // Start max-wait timeout — fires if no match found within maxQueueWaitMs
-    startQueueTimeout(ws.address, async () => {
-      const info = await deps.matchmaking.getPlayerQueueInfo(ws.address);
-      if (!info) return; // already matched or left — no-op
-      await deps.matchmaking.removePlayer(ws.address);
-      cancelBotMatch(info.tierId, info.gameType);
-      sendMessage(ws, { type: 'queue:timeout' });
-    }, deps.config.maxQueueWaitMs);
+    startQueueTimeout(
+      ws.address,
+      async () => {
+        const info = await deps.matchmaking.getPlayerQueueInfo(ws.address);
+        if (!info) return; // already matched or left — no-op
+        await deps.matchmaking.removePlayer(ws.address);
+        cancelBotMatch(info.tierId, info.gameType);
+        sendMessage(ws, { type: 'queue:timeout' });
+      },
+      deps.config.maxQueueWaitMs,
+    );
   }
 }

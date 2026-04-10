@@ -126,9 +126,7 @@ export class DuelStateManager {
 
   /** Get all active duels */
   getActiveDuels(): WorkerDuel[] {
-    return Array.from(this.duels.values()).filter(
-      (d) => d.status === WorkerDuelStatus.ACTIVE,
-    );
+    return Array.from(this.duels.values()).filter((d) => d.status === WorkerDuelStatus.ACTIVE);
   }
 
   /** Number of tracked duels */
@@ -152,8 +150,7 @@ export class DuelStateManager {
     for (const [key, duel] of this.duels) {
       if (
         duel.status === WorkerDuelStatus.ACTIVE &&
-        (duel.player1.toLowerCase() === normalized ||
-          duel.player2.toLowerCase() === normalized)
+        (duel.player1.toLowerCase() === normalized || duel.player2.toLowerCase() === normalized)
       ) {
         toDelete.push(key);
       }
@@ -185,7 +182,12 @@ export class DuelStateManager {
     }
 
     if (cleaned > 0 || vrfCleaned > 0) {
-      logger.debug('duel:cleanup', { cleaned, vrfCleaned, remaining: this.duels.size, pendingVrf: this.pendingVrf.size });
+      logger.debug('duel:cleanup', {
+        cleaned,
+        vrfCleaned,
+        remaining: this.duels.size,
+        pendingVrf: this.pendingVrf.size,
+      });
     }
   }
 }

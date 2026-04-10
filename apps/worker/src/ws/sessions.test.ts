@@ -5,17 +5,18 @@
  * SS.8: Heartbeat tick (terminate dead, ping alive)
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 
 vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
-import { SessionManager } from './sessions.js';
-import { Heartbeat } from './heartbeat.js';
 import { CLOSE_CODES } from './close-codes.js';
+import { Heartbeat } from './heartbeat.js';
+import { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 // ── Mock factory ─────────────────────────────────────────────────────
@@ -68,7 +69,7 @@ describe('SessionManager', () => {
     sm.register(PLAYER_A, ws);
 
     const payload = { type: 'queue:joined' as const, data: { position: 1 } };
-    const result = sm.notifyPlayer(PLAYER_A, payload as any);
+    const result = sm.notifyPlayer(PLAYER_A, payload as unknown as import('@cryptoduels/shared/src/types/message.js').ServerMessage);
 
     expect(result).toBe(true);
     expect(ws.send).toHaveBeenCalledWith(JSON.stringify(payload));
@@ -78,7 +79,7 @@ describe('SessionManager', () => {
     const ws = createMockSocket({ readyState: WebSocket.CLOSED });
     sm.register(PLAYER_A, ws);
 
-    const result = sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as any);
+    const result = sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage);
 
     expect(result).toBe(false);
     expect(ws.send).not.toHaveBeenCalled();
@@ -88,7 +89,7 @@ describe('SessionManager', () => {
     const ws = createMockSocket({ bufferedAmount: 65 * 1024 });
     sm.register(PLAYER_A, ws);
 
-    const result = sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as any);
+    const result = sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage);
 
     expect(result).toBe(false);
     expect(ws.send).not.toHaveBeenCalled();
@@ -100,7 +101,7 @@ describe('SessionManager', () => {
     sm.register(PLAYER_A, wsA);
     sm.register(PLAYER_B, wsB);
 
-    const payload = { type: 'duel:resolved' } as any;
+    const payload = { type: 'duel:resolved' } as unknown as ServerMessage;
     sm.notifyPlayers([PLAYER_A, PLAYER_B], payload);
 
     expect(wsA.send).toHaveBeenCalledWith(JSON.stringify(payload));

@@ -3,7 +3,7 @@
  *
  * Mocks Redis entirely (no real connection).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisCheckpointStore } from './checkpoint-store.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -27,7 +27,7 @@ describe('RedisCheckpointStore', () => {
 
   beforeEach(() => {
     redis = createMockRedis();
-    store = new RedisCheckpointStore(redis as any);
+    store = new RedisCheckpointStore(redis as unknown as import('ioredis').default);
   });
 
   it('getLastProcessedBlock returns 0n when Redis returns null', async () => {

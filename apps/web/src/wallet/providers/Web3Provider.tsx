@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
-import { WagmiProvider, useAccount, useDisconnect, useConnect } from 'wagmi';
-import { TantoProvider, darkTheme, useTantoModal } from '@sky-mavis/tanto-widget';
-import { getWagmiConfig } from '@/lib/wagmi';
+import { darkTheme, TantoProvider, useTantoModal } from '@sky-mavis/tanto-widget';
+import { type ReactNode, useEffect } from 'react';
+import { useAccount, useConnect, useDisconnect, WagmiProvider } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
+import { getWagmiConfig } from '@/lib/wagmi';
 import { WalletContext } from '@/wallet/context/WalletContext';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 
@@ -40,7 +40,6 @@ function Web3WalletBridge({ children }: { children: ReactNode }) {
   const { formatted: balance, error: balanceError } = usePlayerBalance(address);
 
   // Log diagnostics when wallet is connected but balance read fails
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
   useEffect(() => {
     if (isConnected && balanceError) {
       console.error(

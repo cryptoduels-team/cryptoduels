@@ -1,7 +1,7 @@
 'use client';
 
+import { Moon, Sun } from '@phosphor-icons/react/dist/ssr';
 import { useState } from 'react';
-import { Sun, Moon } from '@phosphor-icons/react/dist/ssr';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 function applyTheme(next: 'dark' | 'light') {

@@ -98,7 +98,8 @@ export class ChessBot {
 
       // Pick a random move using crypto-safe randomness
       const index = this.cryptoRandomIndex(moves.length);
-      const chosen = moves[index]!;
+      const chosen = moves[index];
+      if (!chosen) return; // Should not happen — index is within bounds
 
       // Convert to UCI format
       const uci = chosen.from + chosen.to + (chosen.promotion ?? '');

@@ -5,7 +5,7 @@
  * and logging of terminated count.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Heartbeat } from './heartbeat.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -36,7 +36,7 @@ function createMockSessionManager(clients: ReturnType<typeof createMockWs>[]) {
   return {
     values: vi.fn(() => clients[Symbol.iterator]()),
     remove: vi.fn(),
-  } as any;
+  } as unknown as import('./sessions.js').SessionManager;
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────

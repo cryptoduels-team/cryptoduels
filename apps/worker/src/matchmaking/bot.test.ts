@@ -10,37 +10,37 @@
  * deps are mocked: duelCreator, sessions, publicClient, config.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  scheduleBotMatch,
-  cancelBotMatch,
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-  resetBotRetryCounters,
-  MAX_BOT_RETRIES,
-} from './bot.js';
-import { MatchmakingQueue } from './queue.js';
-import { resetDuelCircuitBreaker } from '../ws/saga/create-duel-saga.js';
-import type { BotDeps } from './bot.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
   BOT,
+  BOT_DELAY,
+  CHESS,
+  COIN_FLIP,
   PLAYER_1,
   PLAYER_2,
-  VAULT,
-  BOT_DELAY,
   TIER_1,
-  COIN_FLIP,
-  CHESS,
+  VAULT,
 } from '../__tests__/factories/constants.js';
-import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
+import { resetDuelCircuitBreaker } from '../ws/saga/create-duel-saga.js';
+import type { BotDeps } from './bot.js';
+import {
+  cancelAllBotTimers,
+  cancelBotMatch,
+  MAX_BOT_RETRIES,
+  resetBotRecoveryState,
+  resetBotRetryCounters,
+  scheduleBotMatch,
+} from './bot.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases (preserve call-sites) ──────────────────────────────
 
 const BOT_ADDRESS = BOT;
 const PLAYER1 = PLAYER_1;
 const PLAYER2 = PLAYER_2;
-const VAULT_ADDRESS = VAULT;
+const _VAULT_ADDRESS = VAULT;
 const BOT_DELAY_MS = BOT_DELAY;
 const createMockDeps = makeBotDeps;
 
@@ -139,7 +139,7 @@ describe('Bot Matchmaking', () => {
 
     it('1.3 — bot does not match if bot is disabled', async () => {
       const deps = createMockDeps({
-        config: { botEnabled: false } as any,
+        config: { botEnabled: false } as unknown as BotDeps['config'],
       });
 
       await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -340,12 +340,7 @@ describe('Bot Matchmaking', () => {
       await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
 
       expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
-        PLAYER1,
-        BOT_ADDRESS,
-        CHESS,
-        TIER_1,
-      );
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER1, BOT_ADDRESS, CHESS, TIER_1);
     });
 
     it('3.4 — player cancels but bot timer already fired (race)', async () => {
@@ -410,7 +405,7 @@ describe('Bot Matchmaking', () => {
   describe('Group 4: Edge cases', () => {
     it('4.1 — bot address not configured → scheduleBotMatch does nothing', async () => {
       const deps = createMockDeps({
-        config: { botEnabled: true, botAddress: '' } as any,
+        config: { botEnabled: true, botAddress: '' } as unknown as BotDeps['config'],
       });
 
       await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -444,7 +439,9 @@ describe('Bot Matchmaking', () => {
 
       const match = await deps.matchmaking.tryMatch(TIER_1, COIN_FLIP);
       expect(match).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe(PLAYER1);
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe(PLAYER2);
 
       // No bot involvement
@@ -507,7 +504,7 @@ describe('Bot Matchmaking', () => {
       resetBotRecoveryState();
 
       const queue2 = new MatchmakingQueue();
-      const deps2 = createMockDeps({ matchmaking: queue2 });
+      const _deps2 = createMockDeps({ matchmaking: queue2 });
 
       // Pre-add bot to queue, then player joins
       await queue2.addPlayer(BOT_ADDRESS, TIER_1, COIN_FLIP);
@@ -516,14 +513,16 @@ describe('Bot Matchmaking', () => {
       // Match them — bot is player1, human is player2
       const match = await queue2.tryMatch(TIER_1, COIN_FLIP);
       expect(match).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe(BOT_ADDRESS);
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe(PLAYER1);
 
       // Now simulate what compensateFailedDuel does when triggered from botJoinQueue:
       // Both are in duel, createDuel fails → compensate clears both, re-queues human
       // We verify by going through the full scheduleBotMatch flow:
       const queue3 = new MatchmakingQueue();
-      const deps3 = createMockDeps({ matchmaking: queue3 });
+      const _deps3 = createMockDeps({ matchmaking: queue3 });
 
       // Bot is already in queue first (simulating a scenario where addPlayer order differs)
       // Use addPlayer directly to control order: bot first
@@ -531,7 +530,9 @@ describe('Bot Matchmaking', () => {
       // Player joins — triggers tryMatch inside botJoinQueue via manual path
       await queue3.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       const match3 = await queue3.tryMatch(TIER_1, COIN_FLIP);
+      // biome-ignore lint/style/noNonNullAssertion: test — match3 verified non-null by tryMatch on 2 entries
       expect(match3!.player1).toBe(BOT_ADDRESS);
+      // biome-ignore lint/style/noNonNullAssertion: test — match3 verified non-null
       expect(match3!.player2).toBe(PLAYER1);
 
       // Both are now inDuel — clear them (simulating compensateFailedDuel)
@@ -539,6 +540,7 @@ describe('Bot Matchmaking', () => {
       await queue3.clearDuel(PLAYER1);
 
       // Re-queue the human (player2 in this match)
+      // biome-ignore lint/style/noNonNullAssertion: test — match3 verified non-null above
       const humanPlayer = match3!.player1 === BOT_ADDRESS ? match3!.player2 : match3!.player1;
       expect(humanPlayer).toBe(PLAYER1);
       const requeue = await queue3.addPlayer(humanPlayer, TIER_1, COIN_FLIP);
@@ -559,7 +561,7 @@ describe('Bot Matchmaking', () => {
       );
 
       // Make clearDuel throw — compensation should catch and continue
-      const originalClearDuel = queue.clearDuel.bind(queue);
+      const _originalClearDuel = queue.clearDuel.bind(queue);
       vi.spyOn(queue, 'clearDuel').mockRejectedValue(new Error('Redis connection lost'));
 
       // Fire the bot timer — should NOT throw despite clearDuel failing
@@ -716,7 +718,9 @@ describe('Bot Matchmaking', () => {
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
       const prevCount = (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mock.calls.length;
       await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 500);
-      expect((deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mock.calls.length).toBe(prevCount);
+      expect((deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
+        prevCount,
+      );
     });
 
     it('M5.3 — retry counter resets to 0 after a successful match', async () => {
@@ -772,13 +776,15 @@ describe('Bot Matchmaking', () => {
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      const callsBefore = (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mock.calls.length;
+      const callsBefore = (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mock.calls
+        .length;
 
       for (let i = 0; i < MAX_BOT_RETRIES + 3; i++) {
         await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 500);
       }
 
-      const callsAfter = (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mock.calls.length;
+      const callsAfter = (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mock.calls
+        .length;
       const newCalls = callsAfter - callsBefore;
 
       // Should have gotten multiple attempts (counter was reset by Phase 2 success)

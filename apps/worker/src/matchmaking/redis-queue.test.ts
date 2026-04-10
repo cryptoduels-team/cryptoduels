@@ -4,9 +4,9 @@
  * Uses real Lua scripts (ATOMIC_ADD_PLAYER_LUA + atomic-pair.lua) via ioredis-mock eval.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import RedisMock from 'ioredis-mock';
 import type { Redis } from 'ioredis';
+import RedisMock from 'ioredis-mock';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 
 // Stub the logger to silence output during tests
@@ -86,7 +86,9 @@ describe('RedisMatchmakingQueue', () => {
 
       const match = await queue.tryMatch(1, 0);
       expect(match).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe('0xaaa');
+      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe('0xbbb');
     });
 
@@ -160,7 +162,9 @@ describe('RedisMatchmakingQueue', () => {
 
       const info = await queue.getPlayerQueueInfo('0xaaa');
       expect(info).not.toBeNull();
+      // biome-ignore lint/style/noNonNullAssertion: test — info verified non-null above
       expect(info!.tierId).toBe(3);
+      // biome-ignore lint/style/noNonNullAssertion: test — info verified non-null above
       expect(info!.gameType).toBe(1);
     });
 
@@ -222,9 +226,9 @@ describe('RedisMatchmakingQueue', () => {
 
       // Override scan to simulate pagination: first call returns non-zero cursor,
       // second call returns '0' (end of scan)
-      const originalScan = redis.scan.bind(redis);
+      const _originalScan = redis.scan.bind(redis);
       let callCount = 0;
-      vi.spyOn(redis, 'scan').mockImplementation(async (...args: any[]) => {
+      vi.spyOn(redis, 'scan').mockImplementation(async (..._args: unknown[]) => {
         callCount++;
         if (callCount === 1) {
           // Return one key and a non-zero cursor

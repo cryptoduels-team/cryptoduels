@@ -1,17 +1,29 @@
 'use client';
 
-import { useWsContext } from '@/ws/WebSocketProvider';
-import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
 import { cn } from '@/shared/lib/cn';
+import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
+import { useWsContext } from '@/ws/WebSocketProvider';
 
 const STATUS_CONFIG: Record<
   WsConnectionState,
   { label: string; textClass: string; dotClass: string }
 > = {
-  connecting: { label: 'Conectando...', textClass: 'text-yellow-400', dotClass: 'bg-yellow-400 animate-pulse' },
-  authenticating: { label: 'Autenticando...', textClass: 'text-yellow-400', dotClass: 'bg-yellow-400 animate-pulse' },
+  connecting: {
+    label: 'Conectando...',
+    textClass: 'text-yellow-400',
+    dotClass: 'bg-yellow-400 animate-pulse',
+  },
+  authenticating: {
+    label: 'Autenticando...',
+    textClass: 'text-yellow-400',
+    dotClass: 'bg-yellow-400 animate-pulse',
+  },
   connected: { label: 'Conectado', textClass: 'text-green-400', dotClass: 'bg-green-400' },
-  reconnecting: { label: 'Reconectando...', textClass: 'text-orange-400', dotClass: 'bg-yellow-400 animate-pulse' },
+  reconnecting: {
+    label: 'Reconectando...',
+    textClass: 'text-orange-400',
+    dotClass: 'bg-yellow-400 animate-pulse',
+  },
   disconnected: { label: 'Desconectado', textClass: 'text-red-400', dotClass: 'bg-red-400' },
 };
 

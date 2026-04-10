@@ -6,18 +6,18 @@
  */
 
 import {
+  type Chain,
   createPublicClient,
   createWalletClient,
   http,
-  webSocket,
   type PublicClient,
   type WalletClient,
-  type Chain,
+  webSocket,
 } from 'viem';
-import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
+import { type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
-import { logger } from '../logger.js';
 import { wrapWithResilience } from '../infra/resilient-rpc.js';
+import { logger } from '../logger.js';
 
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
@@ -77,7 +77,7 @@ export function createClients(cfg: Config): Clients {
 
   // WebSocket client for real-time event subscription
   let wsPublicClient: PublicClient | null = null;
-  if (cfg.roninWsUrl && cfg.roninWsUrl.startsWith('wss://')) {
+  if (cfg.roninWsUrl?.startsWith('wss://')) {
     // viem webSocket transport doesn't support custom headers directly.
     // For Ronin mainnet, the API key is passed via the URL or a custom WebSocket implementation.
     // On Saigon testnet, no auth is required.

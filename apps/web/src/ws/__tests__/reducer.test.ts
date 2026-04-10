@@ -1,12 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { GameType } from '@cryptoduels/shared/src/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { describe, expect, it } from 'vitest';
 import {
-  gameReducer,
-  INITIAL_GAME_STATE,
   type Action,
   type GameState,
+  gameReducer,
+  INITIAL_GAME_STATE,
 } from '@/ws/WebSocketProvider';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
-import { GameType } from '@cryptoduels/shared/src/types/duel';
 
 // ---------------------------------------------------------------------------
 // Helpers — build typed ServerMessage objects without boilerplate
@@ -16,11 +16,9 @@ function wsMsg(msg: ServerMessage): Action {
   return { type: 'WS_MESSAGE', payload: msg };
 }
 
-function queueJoined(opts: {
-  gameType?: number;
-  tier?: number;
-  position?: number;
-} = {}): ServerMessage {
+function queueJoined(
+  opts: { gameType?: number; tier?: number; position?: number } = {},
+): ServerMessage {
   return {
     type: 'queue:joined',
     correlationId: 'cid-qj',
@@ -36,10 +34,7 @@ function queueLeft(): ServerMessage {
   return { type: 'queue:left' };
 }
 
-function matchPending(opts: {
-  gameType?: number;
-  tier?: number;
-} = {}): ServerMessage {
+function matchPending(opts: { gameType?: number; tier?: number } = {}): ServerMessage {
   return {
     type: 'match:pending',
     payload: {
@@ -49,12 +44,9 @@ function matchPending(opts: {
   };
 }
 
-function matchFound(opts: {
-  duelId?: string;
-  opponent?: `0x${string}`;
-  gameType?: number;
-  entryAmount?: string;
-} = {}): ServerMessage {
+function matchFound(
+  opts: { duelId?: string; opponent?: `0x${string}`; gameType?: number; entryAmount?: string } = {},
+): ServerMessage {
   return {
     type: 'match:found',
     correlationId: 'cid-mf',
@@ -74,12 +66,9 @@ function duelResolving(duelId = '100'): ServerMessage {
   };
 }
 
-function duelResolved(opts: {
-  duelId?: string;
-  seed?: string;
-  winner?: `0x${string}`;
-  gameType?: number;
-} = {}): ServerMessage {
+function duelResolved(
+  opts: { duelId?: string; seed?: string; winner?: `0x${string}`; gameType?: number } = {},
+): ServerMessage {
   return {
     type: 'duel:resolved',
     correlationId: 'cid-dr',
@@ -103,23 +92,34 @@ function duelCancelled(duelId = '100'): ServerMessage {
 function errorMsg(code: string): ServerMessage {
   return {
     type: 'error',
-    payload: { code } as { code: ServerMessage extends { type: 'error'; payload: infer P } ? P extends { code: infer C } ? C : never : never },
+    payload: { code } as {
+      code: ServerMessage extends { type: 'error'; payload: infer P }
+        ? P extends { code: infer C }
+          ? C
+          : never
+        : never;
+    },
   } as ServerMessage;
 }
 
-function forceCancelled(duelId = '100', reason: 'timeout' | 'emergency' = 'timeout'): ServerMessage {
+function forceCancelled(
+  duelId = '100',
+  reason: 'timeout' | 'emergency' = 'timeout',
+): ServerMessage {
   return {
     type: 'duel:force_cancelled',
     payload: { duelId, reason },
   };
 }
 
-function chessGameStart(opts: {
-  duelId?: string;
-  color?: 'white' | 'black';
-  opponentAddress?: `0x${string}`;
-  timeMs?: number;
-} = {}): ServerMessage {
+function chessGameStart(
+  opts: {
+    duelId?: string;
+    color?: 'white' | 'black';
+    opponentAddress?: `0x${string}`;
+    timeMs?: number;
+  } = {},
+): ServerMessage {
   return {
     type: 'chess:game_start',
     correlationId: 'cid-cgs',
@@ -162,10 +162,18 @@ describe('WS Game Reducer', () => {
     it('R.2 — queue:joined sets searching, clears duelResult and lastError', () => {
       const prev: GameState = {
         ...INITIAL_GAME_STATE,
-        duelResult: { duelId: '99', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+        duelResult: {
+          duelId: '99',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: 0,
+        },
         lastError: 'INTERNAL_ERROR',
       };
-      const next = gameReducer(prev, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 2, position: 3 })));
+      const next = gameReducer(
+        prev,
+        wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 2, position: 3 })),
+      );
 
       expect(next.matchPhase).toBe('searching');
       expect(next.duelResult).toBeNull();
@@ -203,7 +211,10 @@ describe('WS Game Reducer', () => {
 
     it('R.4 — match:pending sets pending phase', () => {
       const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
-      const next = gameReducer(prev, wsMsg(matchPending({ gameType: GameType.HIGHER_LOWER, tier: 3 })));
+      const next = gameReducer(
+        prev,
+        wsMsg(matchPending({ gameType: GameType.HIGHER_LOWER, tier: 3 })),
+      );
 
       expect(next.matchPhase).toBe('pending');
       expect(next.matchedGameType).toBe(GameType.HIGHER_LOWER);
@@ -213,11 +224,16 @@ describe('WS Game Reducer', () => {
 
     it('R.5 — match:found sets matched, activeDuelId, opponent, gameType', () => {
       const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
-      const next = gameReducer(prev, wsMsg(matchFound({
-        duelId: '42',
-        opponent: '0x1111111111111111111111111111111111111111',
-        gameType: GameType.DICE,
-      })));
+      const next = gameReducer(
+        prev,
+        wsMsg(
+          matchFound({
+            duelId: '42',
+            opponent: '0x1111111111111111111111111111111111111111',
+            gameType: GameType.DICE,
+          }),
+        ),
+      );
 
       expect(next.matchPhase).toBe('matched');
       expect(next.activeDuelId).toBe('42');
@@ -234,13 +250,22 @@ describe('WS Game Reducer', () => {
     });
 
     it('R.7 — duel:resolved sets resolved phase and duelResult', () => {
-      const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'resolving', activeDuelId: '42' };
-      const next = gameReducer(prev, wsMsg(duelResolved({
-        duelId: '42',
-        seed: '987654321',
-        winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-        gameType: GameType.COIN_FLIP,
-      })));
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolving',
+        activeDuelId: '42',
+      };
+      const next = gameReducer(
+        prev,
+        wsMsg(
+          duelResolved({
+            duelId: '42',
+            seed: '987654321',
+            winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+            gameType: GameType.COIN_FLIP,
+          }),
+        ),
+      );
 
       expect(next.matchPhase).toBe('resolved');
       expect(next.duelResult).toEqual({
@@ -299,7 +324,12 @@ describe('WS Game Reducer', () => {
       const prev: GameState = {
         ...INITIAL_GAME_STATE,
         matchPhase: 'resolved',
-        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: 0,
+        },
       };
       const next = gameReducer(prev, { type: 'RESET_MATCH' });
 
@@ -314,7 +344,12 @@ describe('WS Game Reducer', () => {
         matchPhase: 'resolved',
         activeDuelId: '42',
         opponent: '0x1111111111111111111111111111111111111111',
-        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: 0,
+        },
       };
       const next = gameReducer(prev, { type: 'RESET_MATCH' });
 
@@ -360,7 +395,12 @@ describe('WS Game Reducer', () => {
         matchPhase: 'resolved',
         activeDuelId: '42',
         opponent: '0x1111111111111111111111111111111111111111',
-        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: 0,
+        },
       };
 
       // Step 1: RESET_MATCH
@@ -394,10 +434,15 @@ describe('WS Game Reducer', () => {
 
       // Now a new search cycle
       const afterJoin = gameReducer(afterReset, wsMsg(queueJoined()));
-      const afterMatch = gameReducer(afterJoin, wsMsg(matchFound({
-        duelId: '99',
-        opponent: '0x2222222222222222222222222222222222222222',
-      })));
+      const afterMatch = gameReducer(
+        afterJoin,
+        wsMsg(
+          matchFound({
+            duelId: '99',
+            opponent: '0x2222222222222222222222222222222222222222',
+          }),
+        ),
+      );
 
       expect(afterMatch.activeDuelId).toBe('99');
       expect(afterMatch.opponent).toBe('0x2222222222222222222222222222222222222222');
@@ -409,7 +454,10 @@ describe('WS Game Reducer', () => {
   // -----------------------------------------------------------------------
   describe('cross-game type isolation', () => {
     it('R.16 — queue:joined for gameType=0 -> match:found with gameType=0 is correct', () => {
-      let state = gameReducer(INITIAL_GAME_STATE, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP })));
+      let state = gameReducer(
+        INITIAL_GAME_STATE,
+        wsMsg(queueJoined({ gameType: GameType.COIN_FLIP })),
+      );
       expect(state.matchedGameType).toBe(GameType.COIN_FLIP);
 
       state = gameReducer(state, wsMsg(matchFound({ gameType: GameType.COIN_FLIP })));
@@ -422,7 +470,12 @@ describe('WS Game Reducer', () => {
         ...INITIAL_GAME_STATE,
         matchPhase: 'resolved',
         matchedGameType: GameType.COIN_FLIP,
-        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: GameType.COIN_FLIP },
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: GameType.COIN_FLIP,
+        },
       };
 
       // Reset and start a chess game
@@ -502,7 +555,12 @@ describe('WS Game Reducer', () => {
         matchPhase: 'resolved',
         activeDuelId: '42',
         opponent: '0x1111111111111111111111111111111111111111',
-        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: 0,
+        },
         lastError: 'INTERNAL_ERROR',
       };
       const next = gameReducer(prev, { type: 'RESET' });
@@ -544,12 +602,17 @@ describe('WS Game Reducer', () => {
   // -----------------------------------------------------------------------
   describe('chess:game_start buffering', () => {
     it('sets pendingGameStart from chess:game_start', () => {
-      const next = gameReducer(INITIAL_GAME_STATE, wsMsg(chessGameStart({
-        duelId: '55',
-        color: 'black',
-        opponentAddress: '0x3333333333333333333333333333333333333333',
-        timeMs: 300000,
-      })));
+      const next = gameReducer(
+        INITIAL_GAME_STATE,
+        wsMsg(
+          chessGameStart({
+            duelId: '55',
+            color: 'black',
+            opponentAddress: '0x3333333333333333333333333333333333333333',
+            timeMs: 300000,
+          }),
+        ),
+      );
 
       expect(next.pendingGameStart).toEqual({
         duelId: '55',
@@ -562,7 +625,12 @@ describe('WS Game Reducer', () => {
     it('CLEAR_PENDING_GAME_START clears the buffer', () => {
       const prev: GameState = {
         ...INITIAL_GAME_STATE,
-        pendingGameStart: { duelId: '55', color: 'white', opponentAddress: '0x3333333333333333333333333333333333333333', timeMs: 600000 },
+        pendingGameStart: {
+          duelId: '55',
+          color: 'white',
+          opponentAddress: '0x3333333333333333333333333333333333333333',
+          timeMs: 600000,
+        },
       };
       const next = gameReducer(prev, { type: 'CLEAR_PENDING_GAME_START' });
       expect(next.pendingGameStart).toBeNull();
@@ -728,7 +796,12 @@ describe('WS Game Reducer', () => {
         ...INITIAL_GAME_STATE,
         matchPhase: 'resolved',
         activeDuelId: '42',
-        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: 0,
+        },
       };
 
       // Step 1: RESET_MATCH (play again)
@@ -761,16 +834,26 @@ describe('WS Game Reducer', () => {
         opponent: '0x1111111111111111111111111111111111111111',
         matchedGameType: GameType.COIN_FLIP,
         matchedTierId: 1,
-        duelResult: { duelId: '42', seed: '999', winner: '0x1111111111111111111111111111111111111111', gameType: GameType.COIN_FLIP },
+        duelResult: {
+          duelId: '42',
+          seed: '999',
+          winner: '0x1111111111111111111111111111111111111111',
+          gameType: GameType.COIN_FLIP,
+        },
       };
 
       state = gameReducer(state, { type: 'RESET_MATCH' });
       state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.DICE, tier: 3 })));
-      state = gameReducer(state, wsMsg(matchFound({
-        duelId: '43',
-        opponent: '0x2222222222222222222222222222222222222222',
-        gameType: GameType.DICE,
-      })));
+      state = gameReducer(
+        state,
+        wsMsg(
+          matchFound({
+            duelId: '43',
+            opponent: '0x2222222222222222222222222222222222222222',
+            gameType: GameType.DICE,
+          }),
+        ),
+      );
 
       // No bleed from previous duel
       expect(state.matchPhase).toBe('matched');
@@ -788,10 +871,15 @@ describe('WS Game Reducer', () => {
         state = gameReducer(state, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1 })));
         state = gameReducer(state, wsMsg(matchFound({ duelId: `${100 + i}` })));
         state = gameReducer(state, wsMsg(duelResolving(`${100 + i}`)));
-        state = gameReducer(state, wsMsg(duelResolved({
-          duelId: `${100 + i}`,
-          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-        })));
+        state = gameReducer(
+          state,
+          wsMsg(
+            duelResolved({
+              duelId: `${100 + i}`,
+              winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+            }),
+          ),
+        );
         state = gameReducer(state, { type: 'RESET_MATCH' });
       }
 
@@ -831,7 +919,10 @@ describe('WS Game Reducer', () => {
   describe('match:pending guards', () => {
     it('R.29 — match:pending when matchPhase=idle is IGNORED (stale)', () => {
       const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'idle' };
-      const next = gameReducer(prev, wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })));
+      const next = gameReducer(
+        prev,
+        wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })),
+      );
 
       // DESIRED: stale match:pending ignored — same reference returned
       expect(next).toBe(prev);
@@ -847,7 +938,10 @@ describe('WS Game Reducer', () => {
         matchedGameType: GameType.DICE,
         matchedTierId: 2,
       };
-      const next = gameReducer(prev, wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })));
+      const next = gameReducer(
+        prev,
+        wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })),
+      );
 
       // DESIRED: already matched, stale pending ignored — same reference
       expect(next).toBe(prev);
@@ -860,9 +954,17 @@ describe('WS Game Reducer', () => {
         ...INITIAL_GAME_STATE,
         matchPhase: 'resolved',
         activeDuelId: '42',
-        duelResult: { duelId: '42', seed: '1', winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', gameType: 0 },
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: 0,
+        },
       };
-      const next = gameReducer(prev, wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })));
+      const next = gameReducer(
+        prev,
+        wsMsg(matchPending({ gameType: GameType.COIN_FLIP, tier: 1 })),
+      );
 
       // DESIRED: resolved state, stale pending ignored — same reference
       expect(next).toBe(prev);
@@ -921,11 +1023,17 @@ describe('WS Game Reducer', () => {
     });
 
     it('R.34 — duplicate queue:joined — stays in searching, no side effects', () => {
-      const first = gameReducer(INITIAL_GAME_STATE, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1, position: 3 })));
+      const first = gameReducer(
+        INITIAL_GAME_STATE,
+        wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1, position: 3 })),
+      );
       expect(first.matchPhase).toBe('searching');
 
       // Second identical queue:joined
-      const second = gameReducer(first, wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1, position: 3 })));
+      const second = gameReducer(
+        first,
+        wsMsg(queueJoined({ gameType: GameType.COIN_FLIP, tier: 1, position: 3 })),
+      );
 
       // Phase stays searching, values unchanged
       expect(second.matchPhase).toBe('searching');

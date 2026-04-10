@@ -12,23 +12,20 @@
  * implemented — they may be RED or GREEN depending on the scenario.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MatchmakingQueue } from './queue.js';
-import { EventListener } from '../events/listener.js';
-import { InMemoryCheckpointStore } from '../infra/interfaces.js';
+import type { Log, PublicClient } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-} from './bot.js';
-import type { PublicClient, Log } from 'viem';
-import type { Config } from '../config.js';
-import {
+  BOT,
+  COIN_FLIP,
   PLAYER_1 as PLAYER1,
   PLAYER_2 as PLAYER2,
-  BOT,
   TIER_1,
-  COIN_FLIP,
 } from '../__tests__/factories/constants.js';
+import type { Config } from '../config.js';
+import { EventListener } from '../events/listener.js';
+import { InMemoryCheckpointStore } from '../infra/interfaces.js';
+import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
+import { MatchmakingQueue } from './queue.js';
 
 // ── Constants (file-specific) ────────────────────────────────────────
 
@@ -44,7 +41,7 @@ function createMockConfig(overrides?: Partial<Config>): Config {
     roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
     roninWsUrl: '',
     roninWsApiKey: '',
-    operatorPrivateKey: '0x' + 'ab'.repeat(32),
+    operatorPrivateKey: `0x${'ab'.repeat(32)}`,
     vaultAddress: VAULT_ADDRESS,
     usdcAddress: '0x0000000000000000000000000000000000000001' as `0x${string}`,
     vrfAddress: '0x0000000000000000000000000000000000000002' as `0x${string}`,
@@ -59,7 +56,7 @@ function createMockConfig(overrides?: Partial<Config>): Config {
   } as Config;
 }
 
-function createMockHttpClient(overrides?: Record<string, any>): PublicClient {
+function createMockHttpClient(overrides?: Record<string, unknown>): PublicClient {
   return {
     getBlockNumber: vi.fn().mockResolvedValue(1100n),
     getContractEvents: vi.fn().mockResolvedValue([]),
@@ -75,16 +72,16 @@ function makeDuelResolvedLog(duelId: bigint, blockNumber: bigint): Log {
   return {
     address: VAULT_ADDRESS,
     blockNumber,
-    blockHash: '0x' + 'aa'.repeat(32) as `0x${string}`,
-    transactionHash: '0x' + 'bb'.repeat(32) as `0x${string}`,
+    blockHash: `0x${'aa'.repeat(32)}` as `0x${string}`,
+    transactionHash: `0x${'bb'.repeat(32)}` as `0x${string}`,
     transactionIndex: 0,
     logIndex: 0,
     removed: false,
     data: '0x',
     topics: [
       // DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed)
-      '0x' + 'cc'.repeat(32) as `0x${string}`,
-      ('0x' + duelId.toString(16).padStart(64, '0')) as `0x${string}`,
+      `0x${'cc'.repeat(32)}` as `0x${string}`,
+      `0x${duelId.toString(16).padStart(64, '0')}` as `0x${string}`,
     ],
   } as unknown as Log;
 }

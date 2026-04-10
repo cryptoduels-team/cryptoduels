@@ -8,20 +8,20 @@
  * Uses REAL MatchmakingQueue, mocks on-chain calls (publicClient, walletClient).
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
+import { BOT } from '../__tests__/factories/constants.js';
+import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
   resetBotRecoveryState,
 } from './bot-recovery.js';
-import { MatchmakingQueue } from './queue.js';
-import { BOT } from '../__tests__/factories/constants.js';
-import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
+import type { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases ────────────────────────────────────────────────────
 
@@ -49,7 +49,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
     // Mark bot as inDuel in matchmaking state
     const queue = deps.matchmaking as MatchmakingQueue;
     await queue.addPlayer(BOT_ADDRESS, 1, 0);
-    await queue.addPlayer('0x' + '11'.repeat(20) as `0x${string}`, 1, 0);
+    await queue.addPlayer(`0x${'11'.repeat(20)}` as `0x${string}`, 1, 0);
     await queue.tryMatch(1, 0);
     expect(await queue.isInDuel(BOT_ADDRESS)).toBe(true);
 
@@ -57,7 +57,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
     // and attempt to cancel it. The cancel will fail because the internal WalletClient
     // created from BOT_PRIVATE_KEY tries a real HTTP request (not injectable).
     // This test verifies the SCAN + DETECTION path works.
-    const recovered = await attemptBotRecovery(BOT_ADDRESS, deps);
+    const _recovered = await attemptBotRecovery(BOT_ADDRESS, deps);
 
     // Recovery calls simulateContract on our mocked publicClient
     expect(deps.publicClient.simulateContract).toHaveBeenCalled();
@@ -125,7 +125,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
     // Should be able to attempt recovery again — verify it runs (not rate-limited/disabled)
     await vi.advanceTimersByTimeAsync(61_000);
     const freshDeps = createRecoveryDeps(); // no simulate error
-    const result = await attemptBotRecovery(BOT_ADDRESS, freshDeps);
+    const _result = await attemptBotRecovery(BOT_ADDRESS, freshDeps);
 
     // Recovery attempts the scan + cancel flow again.
     // Whether it returns true depends on the internal WalletClient succeeding.
@@ -138,7 +138,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
   it('G6.4 — recovery rate-limited (1/min) → second attempt within 1 min is skipped', async () => {
     // First attempt — should run (the scan+cancel flow executes)
     const deps1 = createRecoveryDeps();
-    const result1 = await attemptBotRecovery(BOT_ADDRESS, deps1);
+    const _result1 = await attemptBotRecovery(BOT_ADDRESS, deps1);
     // result1 may be true or false depending on internal wallet client behavior
     // but the scan MUST have executed
     expect(deps1.publicClient.readContract).toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
 
     // Third attempt should be allowed through
     const deps3 = createRecoveryDeps();
-    const result3 = await attemptBotRecovery(BOT_ADDRESS, deps3);
+    const _result3 = await attemptBotRecovery(BOT_ADDRESS, deps3);
     // The scan executes again
     expect(deps3.publicClient.readContract).toHaveBeenCalled();
   });
@@ -177,7 +177,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
     // Mark bot as inDuel before recovery
     const queue = deps.matchmaking as MatchmakingQueue;
     await queue.addPlayer(BOT_ADDRESS, 1, 0);
-    await queue.addPlayer('0x' + '11'.repeat(20) as `0x${string}`, 1, 0);
+    await queue.addPlayer(`0x${'11'.repeat(20)}` as `0x${string}`, 1, 0);
     await queue.tryMatch(1, 0);
     expect(await queue.isInDuel(BOT_ADDRESS)).toBe(true);
 
@@ -256,7 +256,7 @@ describe('Gap 3: Bot-recovery guards', () => {
 
     const deps = createRecoveryDeps();
     // Override config to remove botPrivateKey
-    (deps.config as any).botPrivateKey = '';
+    (deps.config as unknown as Record<string, unknown>).botPrivateKey = '';
 
     const result = await attemptBotRecovery(BOT_ADDRESS, deps);
     expect(result).toBe(false);
@@ -360,14 +360,19 @@ describe('Gap 3: Bot-recovery guards', () => {
     const deps = createRecoveryDeps({ duelCounter: 25n });
     // Override readContract to return non-bot player for all duels in scan range
     const originalReadContract = deps.publicClient.readContract;
-    deps.publicClient.readContract = vi.fn().mockImplementation((args: any) => {
+    deps.publicClient.readContract = vi.fn().mockImplementation((args: { functionName: string }) => {
       if (args.functionName === 'duelCounter') return Promise.resolve(25n);
       if (args.functionName === 'duels') {
         // Return a duel where neither player is the bot
         return Promise.resolve([
-          '0x' + 'ff'.repeat(20), // player1 = not bot
-          '0x' + 'ee'.repeat(20), // player2 = not bot
-          1_000000n, 0, 1, 1, 900n, '0x' + '00'.repeat(32),
+          `0x${'ff'.repeat(20)}`, // player1 = not bot
+          `0x${'ee'.repeat(20)}`, // player2 = not bot
+          1_000000n,
+          0,
+          1,
+          1,
+          900n,
+          `0x${'00'.repeat(32)}`,
         ]);
       }
       return originalReadContract(args);
@@ -378,7 +383,7 @@ describe('Gap 3: Bot-recovery guards', () => {
 
     // Verify exactly 20 duels were scanned (duelCounter=25, scanCount=20)
     const duelCalls = deps.publicClient.readContract.mock.calls.filter(
-      (call: any) => call[0].functionName === 'duels',
+      (call: unknown[]) => (call[0] as Record<string, unknown>).functionName === 'duels',
     );
     expect(duelCalls.length).toBe(20);
   });
@@ -431,9 +436,7 @@ describe('Gap 3: Bot-recovery guards', () => {
     });
 
     // Make clearDuel throw
-    vi.spyOn(deps.matchmaking, 'clearDuel').mockRejectedValue(
-      new Error('Redis connection lost'),
-    );
+    vi.spyOn(deps.matchmaking, 'clearDuel').mockRejectedValue(new Error('Redis connection lost'));
 
     // Should NOT throw — error is caught inside clearBotLocalState
     const result = await attemptBotRecovery(BOT_ADDRESS, deps);

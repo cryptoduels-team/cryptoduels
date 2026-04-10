@@ -37,12 +37,7 @@ interface ScrollToButtonProps {
   children: React.ReactNode;
 }
 
-export function ScrollToButton({
-  targetId,
-  className,
-  style,
-  children,
-}: ScrollToButtonProps) {
+export function ScrollToButton({ targetId, className, style, children }: ScrollToButtonProps) {
   return (
     <button
       type="button"

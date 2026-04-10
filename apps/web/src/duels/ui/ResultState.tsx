@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import { ArrowLeft, ArrowSquareOut, ArrowsClockwise } from '@phosphor-icons/react/dist/ssr';
 import { motion } from 'framer-motion';
-import { ArrowsClockwise, ArrowSquareOut, ArrowLeft } from '@phosphor-icons/react/dist/ssr';
+import Link from 'next/link';
+import type { DuelResult } from '@/duels/types';
+import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
-import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
-import type { DuelResult } from '@/duels/types';
 
 interface ResultStateProps {
   result: DuelResult;
@@ -44,7 +44,7 @@ export function ResultState({
       </motion.h1>
 
       {/* Cards row */}
-      <div className="flex items-center gap-8" aria-label="Resultado del duelo">
+      <section className="flex items-center gap-8" aria-label="Resultado del duelo">
         <DuelPlayerCard
           variant={playerCardVariant}
           address={playerAddress}
@@ -68,10 +68,10 @@ export function ResultState({
           resultText={result.opponentResult}
           isYou={false}
         />
-      </div>
+      </section>
 
       {/* Prize / loss / draw summary */}
-      <div className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
+      <section className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
         {isWin ? (
           <>
             <motion.p
@@ -115,9 +115,10 @@ export function ResultState({
             <p className="font-body text-[14px] text-text-muted">Deducido de tu balance</p>
           </>
         )}
-      </div>
+      </section>
 
       {/* Action buttons */}
+      {/* biome-ignore lint/a11y/useSemanticElements: action button group, not a form fieldset */}
       <div
         className="flex flex-wrap items-center justify-center gap-3"
         role="group"

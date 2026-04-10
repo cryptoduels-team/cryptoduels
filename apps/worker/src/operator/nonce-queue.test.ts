@@ -2,13 +2,13 @@
  * Nonce queue tests — serialization, drain, rejection.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NonceQueue } from './nonce-queue.js';
 
 function createMockPublicClient(txCount: number = 5) {
   return {
     getTransactionCount: vi.fn().mockResolvedValue(txCount),
-  } as any;
+  } as unknown as import('viem').PublicClient;
 }
 
 describe('NonceQueue', () => {
@@ -56,9 +56,7 @@ describe('NonceQueue', () => {
     it('rejects new transactions when draining', async () => {
       void queue.drain(100);
 
-      await expect(
-        queue.enqueue('late-tx', vi.fn()),
-      ).rejects.toThrow('not accepting');
+      await expect(queue.enqueue('late-tx', vi.fn())).rejects.toThrow('not accepting');
     });
   });
 
@@ -66,9 +64,9 @@ describe('NonceQueue', () => {
     it('rejects remaining queued items', async () => {
       // Enqueue items but dont await them
       const promises: Promise<unknown>[] = [];
-      const slowExecute = vi.fn().mockImplementation(
-        () => new Promise((resolve) => setTimeout(resolve, 5000)),
-      );
+      const slowExecute = vi
+        .fn()
+        .mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 5000)));
 
       // Start first (blocking) + queue more
       const p1 = queue.enqueue('tx-1', slowExecute).catch(() => 'rejected');

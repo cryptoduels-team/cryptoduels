@@ -6,28 +6,28 @@
  * deliveryManager, publicClient, and bus.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { EventProcessor } from './processor.js';
+import type { AbiEvent, AbiParameter, Log } from 'viem';
+import { encodeAbiParameters, encodeEventTopics } from 'viem';
+import { describe, expect, it, vi } from 'vitest';
 import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
-import { MatchmakingQueue } from '../matchmaking/queue.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { Log } from 'viem';
-import { encodeEventTopics, encodeAbiParameters } from 'viem';
-import { vaultAbi } from '../operator/abi.js';
-import type { SessionManager } from '../ws/sessions.js';
-import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
+import { MatchmakingQueue } from '../matchmaking/queue.js';
+import { vaultAbi } from '../operator/abi.js';
+import type { DeliveryManager } from '../ws/delivery-manager.js';
+import type { SessionManager } from '../ws/sessions.js';
+import { EventProcessor } from './processor.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
 import {
+  COIN_FLIP,
   PLAYER_1 as PLAYER1,
   PLAYER_2 as PLAYER2,
-  COIN_FLIP,
 } from '../__tests__/factories/constants.js';
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
-const TX_HASH = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
+const TX_HASH =
+  '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -35,29 +35,27 @@ const TX_HASH = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
  * Build a mock Log with properly encoded topics + data from vault ABI.
  * Uses encodeEventTopics for indexed params and encodeAbiParameters for non-indexed.
  */
-function makeLog(
-  eventName: string,
-  args: Record<string, unknown>,
-  overrides?: Partial<Log>,
-): Log {
+function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
   const eventAbi = vaultAbi.find(
-    (e: any) => e.type === 'event' && e.name === eventName,
-  ) as any;
+    (e): e is AbiEvent => e.type === 'event' && 'name' in e && e.name === eventName,
+  );
   if (!eventAbi) throw new Error(`Unknown event: ${eventName}`);
 
   // Encode topics (event selector + indexed params)
   const topics = encodeEventTopics({
     abi: vaultAbi,
     eventName,
-    args: args as any,
+    args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 
   // Encode non-indexed params as data
-  const nonIndexedInputs = eventAbi.inputs.filter((i: any) => !i.indexed);
-  const nonIndexedValues = nonIndexedInputs.map((i: any) => args[i.name]);
-  const data = nonIndexedInputs.length > 0
-    ? encodeAbiParameters(nonIndexedInputs, nonIndexedValues)
-    : '0x';
+  type IndexedAbiParam = AbiParameter & { indexed?: boolean };
+  const nonIndexedInputs = eventAbi.inputs.filter((i: IndexedAbiParam) => !i.indexed);
+  const nonIndexedValues = nonIndexedInputs.map((i: AbiParameter) => args[i.name ?? '']);
+  const data =
+    nonIndexedInputs.length > 0
+      ? encodeAbiParameters(nonIndexedInputs as readonly AbiParameter[], nonIndexedValues)
+      : '0x';
 
   return {
     address: VAULT,
@@ -81,10 +79,12 @@ function makeSessions(): SessionManager {
     register: vi.fn(),
     remove: vi.fn(),
     closeAll: vi.fn(),
-    get onlineCount() { return 0; },
+    get onlineCount() {
+      return 0;
+    },
     values: vi.fn(),
     entries: vi.fn(),
-  } as any;
+  } as unknown as SessionManager;
 }
 
 function makeDeliveryManager(): DeliveryManager {
@@ -92,8 +92,10 @@ function makeDeliveryManager(): DeliveryManager {
     trackCritical: vi.fn(),
     acknowledge: vi.fn(),
     clear: vi.fn(),
-    get pendingCount() { return 0; },
-  } as any;
+    get pendingCount() {
+      return 0;
+    },
+  } as unknown as DeliveryManager;
 }
 
 function makeBus(): TypedEventBus {
@@ -101,22 +103,24 @@ function makeBus(): TypedEventBus {
     emit: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
-  } as any;
+  } as unknown as TypedEventBus;
 }
 
-function makePublicClient(vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000') {
+function makePublicClient(
+  vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000',
+) {
   return {
     readContract: vi.fn().mockResolvedValue([
-      PLAYER1,      // player1
-      PLAYER2,      // player2
-      1_000000n,    // amount
-      0,            // gameType
-      1,            // tier
-      1,            // status (ACTIVE)
-      100n,         // createdBlock
-      vrfHash,      // vrfRequestHash
+      PLAYER1, // player1
+      PLAYER2, // player2
+      1_000000n, // amount
+      0, // gameType
+      1, // tier
+      1, // status (ACTIVE)
+      100n, // createdBlock
+      vrfHash, // vrfRequestHash
     ]),
-  } as any;
+  };
 }
 
 // ── Setup ─────────────────────────────────────────────────────────────
@@ -144,9 +148,9 @@ function createTestContext(opts?: { noDeliveryManager?: boolean; vrfHash?: strin
     sessions,
     matchmaking,
     bus,
-    publicClient,
+    publicClient as unknown as EventProcessor extends { processLogs: unknown } ? unknown : never,
     VAULT,
-    deliveryManager as any,
+    deliveryManager as unknown as DeliveryManager,
   );
 
   return {
@@ -179,8 +183,11 @@ describe('EventProcessor', () => {
 
       const duel = ctx.duelState.getDuel('1');
       expect(duel).toBeDefined();
+      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined above
       expect(duel!.player1).toBe(PLAYER1.toLowerCase());
+      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined above
       expect(duel!.player2).toBe(PLAYER2.toLowerCase());
+      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined above
       expect(duel!.status).toBe(WorkerDuelStatus.ACTIVE);
     });
 
@@ -198,14 +205,14 @@ describe('EventProcessor', () => {
       await ctx.processor.processLogs([log]);
 
       // trackCritical called for both players with match:found
-      const calls = (ctx.deliveryManager.trackCritical as any).mock.calls;
+      const calls = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls;
       const matchFoundCalls = calls.filter(
-        (c: any[]) => c[1]?.type === 'match:found',
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'match:found',
       );
       expect(matchFoundCalls).toHaveLength(2);
 
-      const p1Call = matchFoundCalls.find((c: any[]) => c[0] === PLAYER1.toLowerCase());
-      const p2Call = matchFoundCalls.find((c: any[]) => c[0] === PLAYER2.toLowerCase());
+      const p1Call = matchFoundCalls.find((c: unknown[]) => c[0] === PLAYER1.toLowerCase());
+      const p2Call = matchFoundCalls.find((c: unknown[]) => c[0] === PLAYER2.toLowerCase());
       expect(p1Call).toBeDefined();
       expect(p2Call).toBeDefined();
     });
@@ -224,12 +231,12 @@ describe('EventProcessor', () => {
       await ctx.processor.processLogs([log]);
 
       // duel:resolving sent via sessions.notifyPlayers (fire-and-forget, non-critical)
-      const calls = (ctx.sessions.notifyPlayers as any).mock.calls;
+      const calls = vi.mocked(ctx.sessions.notifyPlayers).mock.calls;
       const resolvingCall = calls.find(
-        (c: any[]) => c[1]?.type === 'duel:resolving',
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:resolving',
       );
       expect(resolvingCall).toBeDefined();
-      expect(resolvingCall[1].payload.duelId).toBe('1');
+      expect((resolvingCall?.[1] as { payload: { duelId: string } }).payload.duelId).toBe('1');
     });
 
     it('P.4 — tracks VRF request hash when available on-chain', async () => {
@@ -264,12 +271,13 @@ describe('EventProcessor', () => {
 
       await ctx.processor.processLogs([log]);
 
-      const calls = (ctx.deliveryManager.trackCritical as any).mock.calls;
+      const calls = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls;
       // Player1's match:found should show player2 as opponent
       const p1Call = calls.find(
-        (c: any[]) => c[0] === PLAYER1.toLowerCase() && c[1]?.type === 'match:found',
+        (c: unknown[]) =>
+          c[0] === PLAYER1.toLowerCase() && (c[1] as { type?: string })?.type === 'match:found',
       );
-      expect(p1Call[1].payload).toEqual(
+      expect((p1Call?.[1] as { payload: Record<string, unknown> }).payload).toEqual(
         expect.objectContaining({
           duelId: '42',
           opponent: PLAYER2.toLowerCase(),
@@ -280,9 +288,12 @@ describe('EventProcessor', () => {
 
       // Player2's match:found should show player1 as opponent
       const p2Call = calls.find(
-        (c: any[]) => c[0] === PLAYER2.toLowerCase() && c[1]?.type === 'match:found',
+        (c: unknown[]) =>
+          c[0] === PLAYER2.toLowerCase() && (c[1] as { type?: string })?.type === 'match:found',
       );
-      expect(p2Call[1].payload.opponent).toBe(PLAYER1.toLowerCase());
+      expect((p2Call?.[1] as { payload: { opponent: string } }).payload.opponent).toBe(
+        PLAYER1.toLowerCase(),
+      );
     });
   });
 
@@ -318,9 +329,9 @@ describe('EventProcessor', () => {
 
       await ctx.processor.processLogs([log]);
 
-      const calls = (ctx.deliveryManager.trackCritical as any).mock.calls;
+      const calls = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls;
       const resolvedCalls = calls.filter(
-        (c: any[]) => c[1]?.type === 'duel:resolved',
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:resolved',
       );
       expect(resolvedCalls).toHaveLength(2);
     });
@@ -363,11 +374,11 @@ describe('EventProcessor', () => {
 
       await ctx.processor.processLogs([log]);
 
-      const calls = (ctx.deliveryManager.trackCritical as any).mock.calls;
+      const calls = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls;
       const resolvedCall = calls.find(
-        (c: any[]) => c[1]?.type === 'duel:resolved',
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:resolved',
       );
-      expect(resolvedCall[1].payload).toEqual(
+      expect((resolvedCall?.[1] as { payload: Record<string, unknown> }).payload).toEqual(
         expect.objectContaining({
           duelId: '1',
           winner: PLAYER1.toLowerCase(),
@@ -392,7 +403,9 @@ describe('EventProcessor', () => {
       await ctx.processor.processLogs([log]);
 
       const duel = ctx.duelState.getDuel('1');
+      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined by getDuel
       expect(duel!.status).toBe(WorkerDuelStatus.RESOLVED);
+      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined by getDuel
       expect(duel!.winner).toBe(PLAYER1.toLowerCase());
     });
   });
@@ -421,9 +434,9 @@ describe('EventProcessor', () => {
 
       await ctx.processor.processLogs([log]);
 
-      const calls = (ctx.deliveryManager.trackCritical as any).mock.calls;
+      const calls = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls;
       const cancelledCalls = calls.filter(
-        (c: any[]) => c[1]?.type === 'duel:cancelled',
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
       );
       expect(cancelledCalls).toHaveLength(2);
     });
@@ -450,6 +463,7 @@ describe('EventProcessor', () => {
       await ctx.processor.processLogs([log]);
 
       const duel = ctx.duelState.getDuel('1');
+      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined by getDuel
       expect(duel!.status).toBe(WorkerDuelStatus.CANCELLED);
     });
   });
@@ -467,11 +481,11 @@ describe('EventProcessor', () => {
       });
 
       await ctx.processor.processLogs([log]);
-      const firstCallCount = (ctx.deliveryManager.trackCritical as any).mock.calls.length;
+      const firstCallCount = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls.length;
 
       // Process the same log again
       await ctx.processor.processLogs([log]);
-      const secondCallCount = (ctx.deliveryManager.trackCritical as any).mock.calls.length;
+      const secondCallCount = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls.length;
 
       // No additional calls — second processing was deduped
       expect(secondCallCount).toBe(firstCallCount);
@@ -494,9 +508,9 @@ describe('EventProcessor', () => {
 
       // Should use sessions.notifyPlayer instead of deliveryManager
       expect(ctx.sessions.notifyPlayer).toHaveBeenCalled();
-      const calls = (ctx.sessions.notifyPlayer as any).mock.calls;
+      const calls = vi.mocked(ctx.sessions.notifyPlayer).mock.calls;
       const matchFoundCalls = calls.filter(
-        (c: any[]) => c[1]?.type === 'match:found',
+        (c: unknown[]) => (c[1] as { type?: string })?.type === 'match:found',
       );
       expect(matchFoundCalls).toHaveLength(2);
     });
@@ -523,7 +537,7 @@ describe('EventProcessor', () => {
       expect(duel).toBeDefined();
 
       // match:found was still sent
-      const calls = (ctx.deliveryManager.trackCritical as any).mock.calls;
+      const calls = vi.mocked(ctx.deliveryManager.trackCritical).mock.calls;
       expect(calls.length).toBeGreaterThan(0);
     });
   });

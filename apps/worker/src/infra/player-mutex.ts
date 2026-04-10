@@ -9,8 +9,9 @@
  * For distributed Redis (cluster/sentinel), upgrade to Redlock algorithm.
  * See: https://redis.io/docs/manual/patterns/distributed-locks/
  */
-import type { Redis } from 'ioredis';
+
 import { randomUUID } from 'node:crypto';
+import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
 
 const LOCK_PREFIX = 'lock:player:';

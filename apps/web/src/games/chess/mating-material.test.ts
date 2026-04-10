@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
+import { describe, expect, it } from 'vitest';
 import { hasMatingMaterial } from './mating-material';
 
 describe('hasMatingMaterial', () => {

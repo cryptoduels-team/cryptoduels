@@ -10,14 +10,17 @@ import type { MoveLogEntry, TimingAnalysis } from '@cryptoduels/shared/src/types
  * @returns Timing analysis with CV and suspicious flag
  */
 export function analyzeTimingAnomaly(log: readonly MoveLogEntry[]): TimingAnalysis {
-  const playerMoves = log.filter(m => m.isPlayer);
+  const playerMoves = log.filter((m) => m.isPlayer);
   if (playerMoves.length < 5) {
     return { cv: 1, suspicious: false, playerMoveCount: playerMoves.length };
   }
 
   const times: number[] = [];
   for (let i = 1; i < playerMoves.length; i++) {
-    times.push(playerMoves[i]!.timestamp - playerMoves[i - 1]!.timestamp);
+    const curr = playerMoves[i];
+    const prev = playerMoves[i - 1];
+    if (!curr || !prev) continue;
+    times.push(curr.timestamp - prev.timestamp);
   }
 
   const mean = times.reduce((a, b) => a + b, 0) / times.length;
@@ -40,13 +43,16 @@ export function analyzeTimingAnomaly(log: readonly MoveLogEntry[]): TimingAnalys
  * High positive correlation = human-like. Near zero = suspicious.
  */
 export function complexityTimeCorrelation(log: readonly MoveLogEntry[]): number {
-  const playerMoves = log.filter(m => m.isPlayer);
+  const playerMoves = log.filter((m) => m.isPlayer);
   if (playerMoves.length < 5) return 0.5; // not enough data
 
-  const complexities: number[] = playerMoves.map(m => m.legalMoves);
+  const complexities: number[] = playerMoves.map((m) => m.legalMoves);
   const times: number[] = [];
   for (let i = 1; i < playerMoves.length; i++) {
-    times.push(playerMoves[i]!.timestamp - playerMoves[i - 1]!.timestamp);
+    const curr = playerMoves[i];
+    const prev = playerMoves[i - 1];
+    if (!curr || !prev) continue;
+    times.push(curr.timestamp - prev.timestamp);
   }
 
   // Align arrays (times has N-1 entries)
@@ -58,10 +64,15 @@ export function complexityTimeCorrelation(log: readonly MoveLogEntry[]): number 
   const meanCx = cx.reduce((a, b) => a + b, 0) / n;
   const meanT = times.reduce((a, b) => a + b, 0) / n;
 
-  let num = 0, denCx = 0, denT = 0;
+  let num = 0,
+    denCx = 0,
+    denT = 0;
   for (let i = 0; i < n; i++) {
-    const dx = cx[i]! - meanCx;
-    const dt = times[i]! - meanT;
+    const cxVal = cx[i];
+    const tVal = times[i];
+    if (cxVal === undefined || tVal === undefined) continue;
+    const dx = cxVal - meanCx;
+    const dt = tVal - meanT;
     num += dx * dt;
     denCx += dx * dx;
     denT += dt * dt;

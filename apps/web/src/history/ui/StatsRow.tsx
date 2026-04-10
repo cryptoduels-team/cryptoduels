@@ -6,9 +6,8 @@ interface StatsRowProps {
 
 export function StatsRow({ stats }: StatsRowProps) {
   return (
-    <div
+    <section
       className="flex items-center gap-0 font-mono text-[15px]"
-      role="region"
       aria-label="Estadísticas de duelos"
     >
       {/* Total duels */}
@@ -29,6 +28,6 @@ export function StatsRow({ stats }: StatsRowProps) {
 
       {/* Win rate */}
       <span className="font-semibold text-accent pl-4">% victorias: {stats.winRate}</span>
-    </div>
+    </section>
   );
 }

@@ -6,20 +6,28 @@
  * Notifies affected players via WebSocket.
  */
 
+import crypto from 'node:crypto';
+import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
-import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
-import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
-import { logger } from '../logger.js';
-import { DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
-import type { SessionManager } from '../ws/sessions.js';
-import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import type { TypedEventBus } from '../infra/event-bus.js';
-import { wideLogger } from '../infra/wide-logger.js';
-import type { DeliveryManager } from '../ws/delivery-manager.js';
-import type { DuelCreatedArgs, DuelResolvedArgs, DuelCancelledArgs, DepositedArgs, WithdrawnArgs, SkillDuelResolvedArgs, SkillDuelDrawArgs } from './types.js';
-import crypto from 'node:crypto';
 import type { ChessGameManager } from '../chess/game-manager.js';
+import { type DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
+import type { TypedEventBus } from '../infra/event-bus.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import { wideLogger } from '../infra/wide-logger.js';
+import { logger } from '../logger.js';
+import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import type { DeliveryManager } from '../ws/delivery-manager.js';
+import type { SessionManager } from '../ws/sessions.js';
+import type {
+  DepositedArgs,
+  DuelCancelledArgs,
+  DuelCreatedArgs,
+  DuelResolvedArgs,
+  SkillDuelDrawArgs,
+  SkillDuelResolvedArgs,
+  WithdrawnArgs,
+} from './types.js';
 
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
@@ -131,10 +139,7 @@ export class EventProcessor {
 
   // @security Processes on-chain DuelCreated event. Entry amounts escrowed
   // in Vault contract. Registers duel in local state and tracks VRF request.
-  private async handleDuelCreated(
-    args: DuelCreatedArgs,
-    log: Log,
-  ): Promise<void> {
+  private async handleDuelCreated(args: DuelCreatedArgs, log: Log): Promise<void> {
     const duelId = args.duelId.toString();
     const player1 = args.player1.toLowerCase() as `0x${string}`;
     const player2 = args.player2.toLowerCase() as `0x${string}`;
@@ -178,7 +183,10 @@ export class EventProcessor {
         const tuple = onChainDuel as readonly unknown[];
         const vrfRequestHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
 
-        if (vrfRequestHash && vrfRequestHash !== '0x0000000000000000000000000000000000000000000000000000000000000000') {
+        if (
+          vrfRequestHash &&
+          vrfRequestHash !== '0x0000000000000000000000000000000000000000000000000000000000000000'
+        ) {
           this.duelState.trackVrfRequest(vrfRequestHash, duelId);
           logger.debug('event:vrf_tracked', { duelId, vrfRequestHash });
         }
@@ -297,10 +305,7 @@ export class EventProcessor {
 
   // @security Processes on-chain DuelResolved event. Prize distribution happened on-chain.
   // Updates local state to match verified on-chain result.
-  private async handleDuelResolved(
-    args: DuelResolvedArgs,
-    log: Log,
-  ): Promise<void> {
+  private async handleDuelResolved(args: DuelResolvedArgs, log: Log): Promise<void> {
     const duelId = args.duelId.toString();
     const winner = args.winner.toLowerCase() as `0x${string}`;
     const gameType = toGameType(args.gameType);
@@ -368,10 +373,7 @@ export class EventProcessor {
 
   // @security Processes on-chain DuelCancelled event. Escrowed funds returned
   // to players by Vault contract. Clears local duel/matchmaking state.
-  private async handleDuelCancelled(
-    args: DuelCancelledArgs,
-    log: Log,
-  ): Promise<void> {
+  private async handleDuelCancelled(args: DuelCancelledArgs, log: Log): Promise<void> {
     const duelId = args.duelId.toString();
 
     logger.info('event:duel_cancelled', {
@@ -478,10 +480,7 @@ export class EventProcessor {
 
   // @security Processes on-chain SkillDuelResolved event. Prize distributed on-chain.
   // Updates local state, clears matchmaking, notifies players.
-  private async handleSkillDuelResolved(
-    args: SkillDuelResolvedArgs,
-    log: Log,
-  ): Promise<void> {
+  private async handleSkillDuelResolved(args: SkillDuelResolvedArgs, log: Log): Promise<void> {
     const duelId = args.duelId.toString();
     const winner = args.winner.toLowerCase() as `0x${string}`;
     const gameType = toGameType(args.gameType);
@@ -581,10 +580,7 @@ export class EventProcessor {
 
   // @security Processes on-chain SkillDuelDraw event. Escrow returned to both players.
   // Clears matchmaking state, notifies players via chess:game_over.
-  private async handleSkillDuelDraw(
-    args: SkillDuelDrawArgs,
-    log: Log,
-  ): Promise<void> {
+  private async handleSkillDuelDraw(args: SkillDuelDrawArgs, log: Log): Promise<void> {
     const duelId = args.duelId.toString();
     const gameType = toGameType(args.gameType);
 

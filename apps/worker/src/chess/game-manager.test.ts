@@ -5,9 +5,9 @@
  * clock ticking, replay hash, and cleanup.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ChessGameManager } from './game-manager.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/constants.js';
+import { ChessGameManager } from './game-manager.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -106,38 +106,35 @@ describe('ChessGameManager', () => {
       // FEN after 1.e4 has the pawn on e4 (4P3 in rank 4)
       expect(state.chess.fen()).toContain('4P3');
       expect(state.replayLog).toHaveLength(1);
+      // biome-ignore lint/style/noNonNullAssertion: test — replayLog verified to have length 1 above
       expect(state.replayLog[0]!.move).toBe('e2e4');
     });
 
     it('throws on wrong player turn', () => {
       // It's white's turn (PLAYER_A), PLAYER_B can't move
-      expect(() => manager.applyMove(1n, PLAYER_B, 'e7e5')).toThrow(
-        'chess:not_your_turn',
-      );
+      expect(() => manager.applyMove(1n, PLAYER_B, 'e7e5')).toThrow('chess:not_your_turn');
     });
 
     it('throws on illegal move', () => {
       // e2e5 is not a legal pawn move from starting position
       // chess.js v1.x throws "Invalid move" directly before code reaches chess:illegal_move
-      expect(() => manager.applyMove(1n, PLAYER_A, 'e2e5')).toThrow(
-        'Invalid move',
-      );
+      expect(() => manager.applyMove(1n, PLAYER_A, 'e2e5')).toThrow('Invalid move');
     });
 
     it('throws on invalid UCI format', () => {
-      expect(() => manager.applyMove(1n, PLAYER_A, 'xx')).toThrow(
-        'chess:invalid_move_format:xx',
-      );
+      expect(() => manager.applyMove(1n, PLAYER_A, 'xx')).toThrow('chess:invalid_move_format:xx');
     });
 
     it('clears pending draw offer when player moves', () => {
       // Offer draw as PLAYER_A (white)
       manager.handleDrawOffer(1n, PLAYER_A);
+      // biome-ignore lint/style/noNonNullAssertion: test — game created in beforeEach
       const stateBefore = manager.getGame(1n)!;
       expect(stateBefore.drawOfferedBy).toBe(PLAYER_A);
 
       // PLAYER_A moves instead of waiting for draw response
       manager.applyMove(1n, PLAYER_A, 'e2e4');
+      // biome-ignore lint/style/noNonNullAssertion: test — game created in beforeEach
       const stateAfter = manager.getGame(1n)!;
       expect(stateAfter.drawOfferedBy).toBeNull();
     });
@@ -195,9 +192,7 @@ describe('ChessGameManager', () => {
     });
 
     it('throws for player not in game', () => {
-      expect(() => manager.handleResign(1n, PLAYER_C)).toThrow(
-        'chess:player_not_in_game',
-      );
+      expect(() => manager.handleResign(1n, PLAYER_C)).toThrow('chess:player_not_in_game');
     });
   });
 
@@ -210,6 +205,7 @@ describe('ChessGameManager', () => {
 
     it('first offer sets drawOfferedBy', () => {
       manager.handleDrawOffer(1n, PLAYER_A);
+      // biome-ignore lint/style/noNonNullAssertion: test — game created in beforeEach
       const state = manager.getGame(1n)!;
       expect(state.drawOfferedBy).toBe(PLAYER_A);
     });
@@ -245,16 +241,12 @@ describe('ChessGameManager', () => {
     });
 
     it('accept throws when no offer pending', () => {
-      expect(() => manager.handleDrawAccept(1n, PLAYER_B)).toThrow(
-        'chess:no_draw_offer_to_accept',
-      );
+      expect(() => manager.handleDrawAccept(1n, PLAYER_B)).toThrow('chess:no_draw_offer_to_accept');
     });
 
     it('accept throws when the offerer tries to accept their own offer', () => {
       manager.handleDrawOffer(1n, PLAYER_A);
-      expect(() => manager.handleDrawAccept(1n, PLAYER_A)).toThrow(
-        'chess:no_draw_offer_to_accept',
-      );
+      expect(() => manager.handleDrawAccept(1n, PLAYER_A)).toThrow('chess:no_draw_offer_to_accept');
     });
   });
 

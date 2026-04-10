@@ -1,24 +1,18 @@
 'use client';
 
+import { ArrowLeft, ArrowsLeftRight, Clock, GasPump, SpinnerGap } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowsLeftRight,
-  GasPump,
-  Clock,
-  SpinnerGap,
-} from '@phosphor-icons/react';
 import { useAccount } from 'wagmi';
-import { AmountInput } from '@/wallet/ui/AmountInput';
-import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
+import { cn } from '@/shared/lib/cn';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { truncateAddress } from '@/shared/lib/format';
+import { compareUSDC, formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
 import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
-import { cn } from '@/shared/lib/cn';
-import { isPositiveUSDC, compareUSDC, formatUSDCDisplay } from '@/shared/lib/usdc';
-import { truncateAddress } from '@/shared/lib/format';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { AmountInput } from '@/wallet/ui/AmountInput';
+import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 
 export function WithdrawPage() {
   const { address } = useAccount();
@@ -169,12 +163,7 @@ export function WithdrawPage() {
               aria-disabled={!hasAmount || exceedsBalance || isBusy}
             >
               {isBusy && (
-                <SpinnerGap
-                  size={16}
-                  weight="bold"
-                  className="animate-spin"
-                  aria-hidden="true"
-                />
+                <SpinnerGap size={16} weight="bold" className="animate-spin" aria-hidden="true" />
               )}
               {getButtonLabel()}
             </button>

@@ -4,11 +4,19 @@
  *
  * Reads DEPLOYER_PRIVATE_KEY from contracts/.env
  */
-import { createPublicClient, createWalletClient, http, parseUnits, formatUnits, erc20Abi } from 'viem';
+
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createPublicClient,
+  createWalletClient,
+  erc20Abi,
+  formatUnits,
+  http,
+  parseUnits,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { readFileSync } from 'fs';
-import { resolve, dirname } from 'path';
-import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -78,7 +86,9 @@ const saigon = {
   rpcUrls: { default: { http: [RPC_URL] } },
 };
 
-const account = privateKeyToAccount(DEPLOYER_KEY.startsWith('0x') ? DEPLOYER_KEY : `0x${DEPLOYER_KEY}`);
+const account = privateKeyToAccount(
+  DEPLOYER_KEY.startsWith('0x') ? DEPLOYER_KEY : `0x${DEPLOYER_KEY}`,
+);
 
 const publicClient = createPublicClient({
   chain: saigon,
@@ -119,7 +129,9 @@ try {
     functionName: 'balances',
     args: [targetWallet],
   });
-  console.log(`Vault balance (${targetWallet}): ${formatUnits(targetVaultBalance, USDC_DECIMALS)} USDC`);
+  console.log(
+    `Vault balance (${targetWallet}): ${formatUnits(targetVaultBalance, USDC_DECIMALS)} USDC`,
+  );
 
   // USDC wallet balance
   const usdcBalance = await publicClient.readContract({
@@ -183,7 +195,9 @@ try {
   } else {
     const depositAmount = parseUnits('10', USDC_DECIMALS);
     if (usdcBalance < depositAmount) {
-      console.log(`--- STEP 2: SKIPPED (only ${formatUnits(usdcBalance, USDC_DECIMALS)} USDC, need 10) ---`);
+      console.log(
+        `--- STEP 2: SKIPPED (only ${formatUnits(usdcBalance, USDC_DECIMALS)} USDC, need 10) ---`,
+      );
     } else {
       console.log('--- STEP 2: Executing approve + deposit (10 USDC) ---');
 
@@ -230,7 +244,9 @@ try {
         args: [account.address],
       });
       console.log(`New vault balance: ${formatUnits(newVaultBalance, USDC_DECIMALS)} USDC`);
-      console.log(`  (was ${formatUnits(vaultBalance, USDC_DECIMALS)}, now ${formatUnits(newVaultBalance, USDC_DECIMALS)})`);
+      console.log(
+        `  (was ${formatUnits(vaultBalance, USDC_DECIMALS)}, now ${formatUnits(newVaultBalance, USDC_DECIMALS)})`,
+      );
     }
   }
 } catch (err) {

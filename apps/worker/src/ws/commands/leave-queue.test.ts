@@ -7,23 +7,24 @@
  * be implemented yet. Failing tests = gaps to fix.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { handleLeaveQueue } from './leave-queue.js';
-import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BotDeps } from '../../matchmaking/bot.js';
 import {
-  scheduleBotMatch,
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-} from '../../matchmaking/bot.js';
-import {
+  BOT_DELAY,
+  COIN_FLIP,
   PLAYER_A,
   PLAYER_B,
-  BOT_DELAY,
   TIER_1,
-  COIN_FLIP,
 } from '../../__tests__/factories/constants.js';
-import { makeWs, sentMessages, findSent } from '../../__tests__/factories/mock-ws.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
+import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
+import {
+  cancelAllBotTimers,
+  resetBotRecoveryState,
+  scheduleBotMatch,
+} from '../../matchmaking/bot.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { handleLeaveQueue } from './leave-queue.js';
 
 // ── Local alias for makeDeps (preserves call-sites) ──────────────────
 
@@ -110,10 +111,10 @@ describe('handleLeaveQueue', () => {
     await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
     scheduleBotMatch(TIER_1, COIN_FLIP, {
       matchmaking: queue,
-      duelCreator: deps.duelCreator as any,
-      sessions: deps.sessions as any,
-      publicClient: deps.publicClient as any,
-      config: deps.config as any,
+      duelCreator: deps.duelCreator,
+      sessions: deps.sessions as unknown as BotDeps['sessions'],
+      publicClient: deps.publicClient,
+      config: deps.config,
     });
 
     // Player leaves
@@ -157,7 +158,7 @@ describe('handleLeaveQueue', () => {
 
   it('G5.6 — ws.address undefined → handler returns immediately', async () => {
     const ws = makeWs(PLAYER_A);
-    (ws as any).address = undefined;
+    ws.address = undefined as unknown as `0x${string}`;
     const deps = makeDeps();
 
     // Should not throw
@@ -181,6 +182,7 @@ describe('handleLeaveQueue', () => {
     await handleLeaveQueue(ws, deps);
 
     // DESIRED: MatchmakingUpdated should be emitted so lobby shows updated depth
+    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     expect(deps.bus!.emit).toHaveBeenCalledWith('MatchmakingUpdated', {
       tierId: TIER_1,
       gameType: COIN_FLIP,
@@ -222,11 +224,11 @@ describe('handleLeaveQueue', () => {
     await handleLeaveQueue(ws, deps);
 
     // Two queue:left messages sent
-    const leftMessages = sentMessages(ws).filter((m: any) => m.type === 'queue:left');
+    const leftMessages = sentMessages(ws).filter((m) => m.type === 'queue:left');
     expect(leftMessages.length).toBe(2);
 
     // No error messages
-    const errors = sentMessages(ws).filter((m: any) => m.type === 'error');
+    const errors = sentMessages(ws).filter((m) => m.type === 'error');
     expect(errors.length).toBe(0);
   });
 });

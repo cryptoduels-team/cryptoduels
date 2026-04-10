@@ -8,13 +8,13 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { logger } from '../logger.js';
 import type {
-  IMatchmakingQueue,
-  PlayerEntry,
-  MatchResult,
   AddResult,
+  IMatchmakingQueue,
+  MatchResult,
+  PlayerEntry,
 } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
 
 /** How long a disconnected player holds their queue position (ms) */
 const GRACE_PERIOD_MS = 15_000;
@@ -28,7 +28,7 @@ interface GracePeriodEntry {
 }
 
 // Re-export types for backward compatibility with existing imports
-export type { PlayerEntry, MatchResult, AddResult };
+export type { AddResult, MatchResult, PlayerEntry };
 
 /** Queue key combining tier and game type */
 function queueKey(tierId: number, gameType: GameType): string {
@@ -137,7 +137,9 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   }
 
   /** Get the queue info (tierId + gameType) for a player, or null if not in queue. */
-  async getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType: GameType } | null> {
+  async getPlayerQueueInfo(
+    address: `0x${string}`,
+  ): Promise<{ tierId: number; gameType: GameType } | null> {
     const key = this.playerQueues.get(address);
     if (!key) return null;
     const queue = this.queues.get(key);
@@ -180,8 +182,8 @@ export class MatchmakingQueue implements IMatchmakingQueue {
         queue.splice(originalIndex, 1);
       }
       // Clean up empty queues
-      if (queue.length === 0) {
-        this.queues.delete(key!);
+      if (queue.length === 0 && key) {
+        this.queues.delete(key);
       }
     }
 
@@ -219,9 +221,13 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     const queue = this.queues.get(key);
     if (!queue || queue.length < 2) return null;
 
-    // Pop first two (FIFO)
-    const p1 = queue.shift()!;
-    const p2 = queue.shift()!;
+    // Pop first two (FIFO) — length >= 2 guaranteed by guard above
+    const p1 = queue.shift();
+    const p2 = queue.shift();
+    if (!p1 || !p2) {
+      if (p1) queue.unshift(p1);
+      return null;
+    }
 
     // Clean up player tracking
     this.playerQueues.delete(p1.address);

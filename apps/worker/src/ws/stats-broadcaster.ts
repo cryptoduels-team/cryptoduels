@@ -9,8 +9,8 @@
  * emits MatchmakingUpdated events, with debounce to avoid flooding.
  */
 import { WebSocket } from 'ws';
-import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
+import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 
 const BROADCAST_INTERVAL_MS = 5_000; // 5 seconds

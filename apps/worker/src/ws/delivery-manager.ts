@@ -13,7 +13,7 @@
  * This provides at-least-once delivery. Client-side dedup by correlationId
  * achieves effectively-once semantics.
  */
-import type { AuthenticatedWebSocket } from './types.js';
+
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';

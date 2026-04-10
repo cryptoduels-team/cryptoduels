@@ -1,15 +1,15 @@
 'use client';
 
-import { useState, useCallback, useRef, useEffect } from 'react';
-import { useWriteContract, useReadContract, useAccount, usePublicClient } from 'wagmi';
-import { parseUnits, erc20Abi, decodeEventLog, type Hash, type TransactionReceipt } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { decodeEventLog, erc20Abi, type Hash, parseUnits, type TransactionReceipt } from 'viem';
+import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
 import {
+  isAllowanceQuery,
   isPlayerBalanceQuery,
   isUsdcBalanceQuery,
-  isAllowanceQuery,
 } from '@/wallet/hooks/usePlayerBalance';
 import { parseWriteError } from '@/wallet/lib/parse-errors';
 
@@ -97,7 +97,11 @@ export function useDepositFlow() {
   });
 
   // Current allowance — live read, auto-refreshes
-  const { data: currentAllowance, error: allowanceError, refetch: refetchAllowance } = useReadContract({
+  const {
+    data: currentAllowance,
+    error: allowanceError,
+    refetch: refetchAllowance,
+  } = useReadContract({
     address: USDC_ADDRESS,
     abi: erc20Abi,
     functionName: 'allowance',
@@ -120,13 +124,11 @@ export function useDepositFlow() {
   });
 
   // Surface contract read errors — guarded by useEffect to avoid firing every render
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
   useEffect(() => {
     if (allowanceError) {
       console.error('[useDepositFlow] allowance read failed:', allowanceError.message);
     }
   }, [allowanceError]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
   useEffect(() => {
     if (usdcBalanceError) {
       console.error('[useDepositFlow] USDC balanceOf read failed:', usdcBalanceError.message);
@@ -214,7 +216,9 @@ export function useDepositFlow() {
         return;
       }
       if (!USDC_ADDRESS) {
-        console.error('[useDepositFlow] USDC_ADDRESS is empty — env var NEXT_PUBLIC_USDC_ADDRESS not set');
+        console.error(
+          '[useDepositFlow] USDC_ADDRESS is empty — env var NEXT_PUBLIC_USDC_ADDRESS not set',
+        );
         setState((s) => ({
           ...s,
           step: 'error',
@@ -223,7 +227,9 @@ export function useDepositFlow() {
         return;
       }
       if (!VAULT_ADDRESS) {
-        console.error('[useDepositFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set');
+        console.error(
+          '[useDepositFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set',
+        );
         setState((s) => ({
           ...s,
           step: 'error',
@@ -370,4 +376,3 @@ export function useDepositFlow() {
     usdcBalance: usdcBalance as bigint | undefined,
   };
 }
-

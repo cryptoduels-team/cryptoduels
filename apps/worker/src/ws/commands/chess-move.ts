@@ -4,10 +4,11 @@
  * Server-authoritative: validates turn order and legality via ChessGameManager.
  * Broadcasts updated state to both players. Schedules bot move if applicable.
  */
-import type { AuthenticatedWebSocket } from '../types.js';
+
+import { logger } from '../../logger.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendError } from '../handlers.js';
-import { logger } from '../../logger.js';
+import type { AuthenticatedWebSocket } from '../types.js';
 
 export function handleChessMove(
   ws: AuthenticatedWebSocket,
@@ -22,9 +23,9 @@ export function handleChessMove(
 
   const duelId = BigInt(payload.duelId);
 
-  let state: ReturnType<typeof deps.chessManager.applyMove> | undefined;
+  let _state: ReturnType<typeof deps.chessManager.applyMove> | undefined;
   try {
-    state = deps.chessManager.applyMove(duelId, ws.address, payload.move);
+    _state = deps.chessManager.applyMove(duelId, ws.address, payload.move);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('not_your_turn')) {
@@ -54,19 +55,16 @@ export function handleChessMove(
   if (!snapshot) return; // Game ended during applyMove (timeout/checkmate)
 
   // Broadcast chess:move_made to both players
-  deps.sessions.notifyPlayers(
-    [snapshot.whiteAddress, snapshot.blackAddress],
-    {
-      type: 'chess:move_made',
-      payload: {
-        duelId: payload.duelId,
-        move: payload.move,
-        fen: snapshot.fen,
-        whiteTimeMs: snapshot.whiteTimeMs,
-        blackTimeMs: snapshot.blackTimeMs,
-      },
+  deps.sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
+    type: 'chess:move_made',
+    payload: {
+      duelId: payload.duelId,
+      move: payload.move,
+      fen: snapshot.fen,
+      whiteTimeMs: snapshot.whiteTimeMs,
+      blackTimeMs: snapshot.blackTimeMs,
     },
-  );
+  });
 
   // If bot game and it's now the bot's turn, schedule bot move
   if (snapshot.isBot && deps.chessBot) {

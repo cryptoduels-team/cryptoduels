@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test.describe('Floating nav on /lobby', () => {
   test.beforeEach(async ({ page }) => {

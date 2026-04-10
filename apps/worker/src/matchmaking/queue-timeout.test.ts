@@ -4,13 +4,9 @@
  * Verifies: timeout fires callback, idempotency, cancel single,
  * and cancel all.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  startQueueTimeout,
-  cancelQueueTimeout,
-  cancelAllQueueTimeouts,
-} from './queue-timeout.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { cancelAllQueueTimeouts, cancelQueueTimeout, startQueueTimeout } from './queue-timeout.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 

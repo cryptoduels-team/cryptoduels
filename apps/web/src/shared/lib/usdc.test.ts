@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { compareUSDC, isPositiveUSDC, formatUSDCDisplay } from './usdc';
+import { describe, expect, it } from 'vitest';
+import { compareUSDC, formatUSDCDisplay, isPositiveUSDC } from './usdc';
 
 describe('compareUSDC', () => {
   it('U.1: a > b → 1', () => {

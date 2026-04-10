@@ -42,8 +42,10 @@ class Counter {
   }
 
   private labelKey(labels: Record<string, string>): string {
-    return Object.entries(labels).sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => `${k}=${v}`).join(',');
+    return Object.entries(labels)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+      .join(',');
   }
 }
 
@@ -52,10 +54,18 @@ class Counter {
 class Gauge {
   private value = 0;
 
-  set(v: number): void { this.value = v; }
-  inc(delta = 1): void { this.value += delta; }
-  dec(delta = 1): void { this.value -= delta; }
-  toJSON(): number { return this.value; }
+  set(v: number): void {
+    this.value = v;
+  }
+  inc(delta = 1): void {
+    this.value += delta;
+  }
+  dec(delta = 1): void {
+    this.value -= delta;
+  }
+  toJSON(): number {
+    return this.value;
+  }
 }
 
 // ── Histogram ─────────────────────────────────────────────────────────

@@ -5,19 +5,13 @@
  * as the bot (a duel participant), bypassing the NotDuelParticipant check.
  */
 
-import {
-  type PublicClient,
-  type WalletClient,
-  createWalletClient,
-  http,
-  formatEther,
-} from 'viem';
-import { privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
-import { vaultAbi, DUEL_FIELD } from '../operator/abi.js';
-import { logger } from '../logger.js';
+import { createWalletClient, formatEther, http, type PublicClient, type WalletClient } from 'viem';
+import { type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import { logger } from '../logger.js';
+import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 
 // ── Recovery state ──────────────────────────────────────────────────
 
@@ -207,11 +201,11 @@ async function scanForStuckDuel(
   botAddress: `0x${string}`,
   deps: RecoveryDeps,
 ): Promise<ScanResult | null> {
-  const duelCounter = await deps.publicClient.readContract({
+  const duelCounter = (await deps.publicClient.readContract({
     address: deps.config.vaultAddress,
     abi: vaultAbi,
     functionName: 'duelCounter',
-  }) as bigint;
+  })) as bigint;
 
   if (duelCounter === 0n) {
     logger.warn('bot:recovery:no_duels', { botAddress });
@@ -375,10 +369,7 @@ async function handleCancelError(
 }
 
 /** Clear matchmaking local state after on-chain cancel. */
-async function clearBotLocalState(
-  botAddress: `0x${string}`,
-  deps: RecoveryDeps,
-): Promise<void> {
+async function clearBotLocalState(botAddress: `0x${string}`, deps: RecoveryDeps): Promise<void> {
   try {
     await deps.matchmaking.clearDuel(botAddress);
     logger.debug('bot:recovery:matchmaking_cleared', { botAddress });

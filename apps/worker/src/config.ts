@@ -57,7 +57,7 @@ function validateAddress(value: string, name: string): `0x${string}` {
  * Read a required env var and parse it as a finite integer.
  * Logs and exits if the value is missing or not a valid number.
  */
-function requiredInt(name: string): number {
+function _requiredInt(name: string): number {
   const raw = required(name);
   const num = Number(raw);
   if (!Number.isFinite(num)) {
@@ -105,17 +105,18 @@ export const config = Object.freeze({
   vrfAddress: validateAddress(required('VRF_ADDRESS'), 'VRF_ADDRESS'),
 
   /** Comma-separated list of domains allowed for SIWE authentication (supports *.suffix patterns) */
-  siweDomains: OriginValidator.fromEnv(optional(
-    'SIWE_DOMAINS',
-    optional('SIWE_DOMAIN', 'cryptoduels.gg,*.vercel.app'),
-  )),
+  siweDomains: OriginValidator.fromEnv(
+    optional('SIWE_DOMAINS', optional('SIWE_DOMAIN', 'cryptoduels.gg,*.vercel.app')),
+  ),
   nodeEnv: optional('NODE_ENV', 'development'),
 
   /** Allowed origins for WebSocket upgrade (supports *.suffix patterns for Vercel previews) */
-  allowedOrigins: OriginValidator.fromEnv(optional(
-    'ALLOWED_ORIGINS',
-    'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
-  )),
+  allowedOrigins: OriginValidator.fromEnv(
+    optional(
+      'ALLOWED_ORIGINS',
+      'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
+    ),
+  ),
 
   /** Graceful shutdown drain time in seconds */
   drainingSeconds: optionalInt('DRAINING_SECONDS', 30),

@@ -5,10 +5,11 @@
  * callback invocation, and shutdown cleanup.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ChessBot } from './bot.js';
-import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { Chess } from 'chess.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PLAYER_A } from '../__tests__/factories/constants.js';
+import { ChessBot } from './bot.js';
+import type { ChessGameManager } from './manager.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -60,7 +61,7 @@ describe('ChessBot', () => {
     manager = mockManager();
     onBotMoved = vi.fn();
     bot = new ChessBot(
-      manager as any,
+      manager as unknown as ChessGameManager,
       { chessBotDelayMinMs: 500, chessBotDelayMaxMs: 2000 },
       onBotMoved as unknown as import('./bot.js').BotMoveCallback,
     );

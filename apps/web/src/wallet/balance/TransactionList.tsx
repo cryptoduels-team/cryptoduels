@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 import { transactionColumns } from '@/wallet/balance/transaction-columns';
 import type { Transaction } from '@/wallet/data/transaction-types';
@@ -48,9 +48,8 @@ export function TransactionList({ transactions, className }: TransactionListProp
       </div>
 
       {/* List card */}
-      <div
-        className="overflow-hidden rounded-[16px] border border-border-subtle bg-background-sunken"
-        role="list"
+      <ul
+        className="overflow-hidden rounded-[16px] border border-border-subtle bg-background-sunken list-none m-0 p-0"
         aria-label="Transacciones recientes"
       >
         {transactions.length === 0 ? (
@@ -77,7 +76,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
             );
 
             return (
-              <div key={row.id} role="listitem">
+              <li key={row.id} className="list-none">
                 {index > 0 && <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />}
                 {explorerUrl ? (
                   <a
@@ -94,18 +93,18 @@ export function TransactionList({ transactions, className }: TransactionListProp
                     {rowContent}
                   </a>
                 ) : (
-                  <div
+                  <section
                     className="flex w-full items-center gap-3 px-5 py-4"
                     aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
                   >
                     {rowContent}
-                  </div>
+                  </section>
                 )}
-              </div>
+              </li>
             );
           })
         )}
-      </div>
+      </ul>
 
       {/* View all link */}
       {transactions.length > 0 && (

@@ -4,11 +4,11 @@
  * These test the infra layer in isolation (no Redis, no viem, no WS).
  * Redis integration tests are in a separate file (requires REDIS_URL).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CircuitBreaker, CircuitOpenError } from '../infra/circuit-breaker.js';
-import { withRetry, isTransientError } from '../infra/retry.js';
 import { TypedEventBus } from '../infra/event-bus.js';
 import { InMemoryCheckpointStore } from '../infra/interfaces.js';
+import { isTransientError, withRetry } from '../infra/retry.js';
 
 // ── Circuit Breaker ───────────────────────────────────────────────────
 
@@ -75,9 +75,7 @@ describe('withRetry', () => {
   });
 
   it('retries on failure and succeeds', async () => {
-    const fn = vi.fn()
-      .mockRejectedValueOnce(new Error('fail1'))
-      .mockResolvedValueOnce('ok');
+    const fn = vi.fn().mockRejectedValueOnce(new Error('fail1')).mockResolvedValueOnce('ok');
 
     const result = await withRetry(fn, {
       maxRetries: 3,
@@ -92,12 +90,14 @@ describe('withRetry', () => {
   it('throws after exhausting retries', async () => {
     const fn = vi.fn().mockRejectedValue(new Error('persistent'));
 
-    await expect(withRetry(fn, {
-      maxRetries: 2,
-      baseDelayMs: 1,
-      maxDelayMs: 5,
-      action: 'test',
-    })).rejects.toThrow('persistent');
+    await expect(
+      withRetry(fn, {
+        maxRetries: 2,
+        baseDelayMs: 1,
+        maxDelayMs: 5,
+        action: 'test',
+      }),
+    ).rejects.toThrow('persistent');
 
     expect(fn).toHaveBeenCalledTimes(3); // 1 initial + 2 retries
   });
@@ -105,11 +105,13 @@ describe('withRetry', () => {
   it('respects shouldRetry predicate', async () => {
     const fn = vi.fn().mockRejectedValue(new Error('non-retryable'));
 
-    await expect(withRetry(fn, {
-      maxRetries: 3,
-      shouldRetry: () => false,
-      action: 'test',
-    })).rejects.toThrow('non-retryable');
+    await expect(
+      withRetry(fn, {
+        maxRetries: 3,
+        shouldRetry: () => false,
+        action: 'test',
+      }),
+    ).rejects.toThrow('non-retryable');
 
     expect(fn).toHaveBeenCalledTimes(1); // No retry
   });
@@ -184,16 +186,22 @@ describe('TypedEventBus', () => {
   });
 
   it('isolates subscriber errors', () => {
-    const badHandler = vi.fn().mockImplementation(() => { throw new Error('boom'); });
+    const badHandler = vi.fn().mockImplementation(() => {
+      throw new Error('boom');
+    });
     const goodHandler = vi.fn();
 
     bus.on('MatchmakingUpdated', badHandler);
     bus.on('MatchmakingUpdated', goodHandler);
 
     // Should not throw despite bad handler
-    expect(() => bus.emit('MatchmakingUpdated', {
-      tierId: 1, gameType: 0 as import('@cryptoduels/shared/src/types/duel.js').GameType, queueDepth: 5,
-    })).not.toThrow();
+    expect(() =>
+      bus.emit('MatchmakingUpdated', {
+        tierId: 1,
+        gameType: 0 as import('@cryptoduels/shared/src/types/duel.js').GameType,
+        queueDepth: 5,
+      }),
+    ).not.toThrow();
   });
 });
 

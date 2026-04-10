@@ -16,9 +16,8 @@ export function QuickAmountPills({
   className,
 }: QuickAmountPillsProps) {
   return (
-    <div
-      className={cn('flex flex-wrap items-center gap-2', className)}
-      role="group"
+    <fieldset
+      className={cn('flex flex-wrap items-center gap-2 border-0 p-0 m-0', className)}
       aria-label="Montos rápidos"
     >
       {amounts.map((amount) => {
@@ -46,6 +45,6 @@ export function QuickAmountPills({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }

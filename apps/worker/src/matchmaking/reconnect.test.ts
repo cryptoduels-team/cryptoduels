@@ -8,20 +8,16 @@
  * Uses REAL MatchmakingQueue, mocks only I/O (sessions, duelCreator, publicClient).
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MatchmakingQueue } from './queue.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
-  scheduleBotMatch,
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-} from './bot.js';
-import {
+  COIN_FLIP,
   PLAYER_1 as PLAYER1,
   PLAYER_2 as PLAYER2,
-  COIN_FLIP,
   TIER_1,
 } from '../__tests__/factories/constants.js';
-import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
+import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
+import { MatchmakingQueue } from './queue.js';
 
 /** Grace period for reconnection (desired: 15s) */
 const GRACE_PERIOD_MS = 15_000;
@@ -106,7 +102,9 @@ describe('G2: Reconnect during matchmaking', () => {
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
     // RED: with current impl after remove+add, PLAYER2 is position 1
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBe(PLAYER1);
+    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBe(PLAYER2);
   });
 

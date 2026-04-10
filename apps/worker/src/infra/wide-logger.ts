@@ -45,7 +45,13 @@ export interface MatchCreatedEvent {
 
 export interface OperatorTxEvent {
   readonly txId: string;
-  readonly action: 'createDuel' | 'cancelDuel' | 'emergencyCancel' | 'fulfillVrf' | 'resolveSkillDuel' | 'resolveSkillDuelDraw';
+  readonly action:
+    | 'createDuel'
+    | 'cancelDuel'
+    | 'emergencyCancel'
+    | 'fulfillVrf'
+    | 'resolveSkillDuel'
+    | 'resolveSkillDuelDraw';
   readonly nonce: number;
   readonly hash?: string;
   readonly durationMs: number;

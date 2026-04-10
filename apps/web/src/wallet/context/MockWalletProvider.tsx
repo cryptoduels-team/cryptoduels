@@ -1,12 +1,13 @@
 'use client';
 
+import { type ReactNode, useState } from 'react';
 import { assertMockMode } from '@/shared/lib/env';
-import { useState, type ReactNode } from 'react';
 
 // @security Mock wallet provider must never execute in production.
 assertMockMode('MockWalletProvider');
-import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
+
 import { WalletContext } from '@/wallet/context/WalletContext';
+import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
 
 // Re-export useWallet so MockWalletShellInner (which is already behind assertMockMode)
 // can keep its existing import path.

@@ -19,11 +19,13 @@ export function ServiceWorkerProvider() {
 
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
       navigator.serviceWorker.register('/sw.js').catch((err) => {
-        console.error(JSON.stringify({
-          action: 'sw_registration',
-          error: err instanceof Error ? err.message : String(err),
-          timestamp: Date.now(),
-        }));
+        console.error(
+          JSON.stringify({
+            action: 'sw_registration',
+            error: err instanceof Error ? err.message : String(err),
+            timestamp: Date.now(),
+          }),
+        );
         Sentry.captureException(err, { level: 'warning' });
       });
     }

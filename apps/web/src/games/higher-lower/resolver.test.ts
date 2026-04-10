@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { interpretResult, extractValues } from './resolver';
+import { describe, expect, it } from 'vitest';
+import { extractValues, interpretResult } from './resolver';
 
 const PLAYER_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const PLAYER_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -18,13 +18,13 @@ const players: [string, string] = [PLAYER_A, PLAYER_B];
  */
 function makeSeed(p1Value: number, p2Value: number, tieP1Wins = true): bigint {
   // Step 1: tiebreaker at bit 16 — 0 means p1 wins tiebreaker
-  const tiePart = tieP1Wins ? 0n : (1n << 16n);
+  const tiePart = tieP1Wins ? 0n : 1n << 16n;
 
   // Step 2: p2 at bits 8+ — ((seed >> 8) % 100) must equal p2Value - 1
   // tiePart >> 8 bleeds into p2 extraction, so compensate
   const p2Target = BigInt(p2Value - 1);
   const tieBleedIntoP2 = (tiePart >> 8n) % 100n;
-  const p2Raw = ((p2Target - tieBleedIntoP2) % 100n + 100n) % 100n;
+  const p2Raw = (((p2Target - tieBleedIntoP2) % 100n) + 100n) % 100n;
   const p2Part = p2Raw << 8n;
 
   const highPart = tiePart + p2Part;
@@ -32,7 +32,7 @@ function makeSeed(p1Value: number, p2Value: number, tieP1Wins = true): bigint {
   // Step 3: highPart bleeds into seed % 100, so compensate with low byte
   const p1Target = BigInt(p1Value - 1);
   const bleed = highPart % 100n;
-  const lowByte = ((p1Target - bleed) % 100n + 100n) % 100n;
+  const lowByte = (((p1Target - bleed) % 100n) + 100n) % 100n;
 
   return highPart + lowByte;
 }
@@ -179,7 +179,7 @@ describe('interpretResult', () => {
 
   describe('edge cases', () => {
     it('large 256-bit VRF seed → deterministic', () => {
-      const largeSeed = 0xABCDEF1234567890ABCDEF1234567890ABCDEF1234567890ABCDEF1234567890n;
+      const largeSeed = 0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890n;
       const result1 = interpretResult(largeSeed, players);
       const result2 = interpretResult(largeSeed, players);
 
@@ -191,7 +191,7 @@ describe('interpretResult', () => {
     });
 
     it('large seed produces valid values (1-100)', () => {
-      const largeSeed = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFn;
+      const largeSeed = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffn;
       const { p1Value, p2Value } = extractValues(largeSeed);
       expect(p1Value).toBeGreaterThanOrEqual(1);
       expect(p1Value).toBeLessThanOrEqual(100);

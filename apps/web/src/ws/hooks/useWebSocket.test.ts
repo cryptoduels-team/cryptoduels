@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks — must be declared before importing the hook
@@ -15,7 +15,6 @@ vi.mock('wagmi', () => ({
 
 vi.mock('siwe', () => ({
   SiweMessage: class MockSiweMessage {
-    constructor(_opts: Record<string, unknown>) {}
     prepareMessage() {
       return 'prepared-siwe-message';
     }
@@ -92,7 +91,13 @@ function setWalletConnected(connected: boolean): void {
 
 function renderWsHook(overrides: Record<string, unknown> = {}) {
   return renderHook(() =>
-    useWebSocket({ url: WS_URL, maxAttempts: 3, maxQueueSize: 3, messageTtlMs: 5000, ...overrides }),
+    useWebSocket({
+      url: WS_URL,
+      maxAttempts: 3,
+      maxQueueSize: 3,
+      messageTtlMs: 5000,
+      ...overrides,
+    }),
   );
 }
 
@@ -159,7 +164,8 @@ describe('useWebSocket', () => {
 
     // Queue a message while authenticating
     act(() => {
-      result.current.send({ type: 'ping' } as any);
+      result.current.send({ type: 'ping' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+} as any);
     });
 
     // Complete auth
@@ -181,7 +187,11 @@ describe('useWebSocket', () => {
     const ws = MockWebSocket.lastInstance();
 
     await act(async () => {
-      ws.simulateMessage({ type: 'auth:error', correlationId: 'c1', payload: { code: 'UNAUTHORIZED', message: 'bad' } });
+      ws.simulateMessage({
+        type: 'auth:error',
+        correlationId: 'c1',
+        payload: { code: 'UNAUTHORIZED', message: 'bad' },
+      });
     });
 
     expect(result.current.state).toBe('disconnected');
@@ -274,7 +284,11 @@ describe('useWebSocket', () => {
     // Simulate 3 auth failures via auth:error (sets authFailures to MAX immediately)
     const ws = MockWebSocket.lastInstance();
     await act(async () => {
-      ws.simulateMessage({ type: 'auth:error', correlationId: 'c1', payload: { code: 'UNAUTHORIZED', message: 'bad' } });
+      ws.simulateMessage({
+        type: 'auth:error',
+        correlationId: 'c1',
+        payload: { code: 'UNAUTHORIZED', message: 'bad' },
+      });
     });
 
     expect(result.current.state).toBe('disconnected');
@@ -287,7 +301,8 @@ describe('useWebSocket', () => {
     const { result } = renderWsHook();
 
     act(() => {
-      result.current.send({ type: 'ping' } as any);
+      result.current.send({ type: 'ping' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+} as any);
     });
 
     // No WS created — message is queued internally
@@ -308,9 +323,12 @@ describe('useWebSocket', () => {
 
     // Queue 3 messages — third should be dropped (maxQueueSize=2)
     act(() => {
-      result.current.send({ type: 'msg1' } as any);
-      result.current.send({ type: 'msg2' } as any);
-      result.current.send({ type: 'msg3' } as any);
+      result.current.send({ type: 'msg1' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+} as any);
+      result.current.send({ type: 'msg2' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+} as any);
+      result.current.send({ type: 'msg3' // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+} as any);
     });
 
     // WebSocket.send should NOT have been called (readyState !== OPEN)
@@ -323,7 +341,7 @@ describe('useWebSocket', () => {
     });
 
     // Only 2 messages should have been flushed (third was dropped)
-    const sendCalls = ws.send.mock.calls.map((c: any[]) => c[0]);
+    const sendCalls = ws.send.mock.calls.map((c: unknown[]) => c[0]);
     const flushedMessages = sendCalls.filter(
       (s: string) => s.includes('"msg1"') || s.includes('"msg2"') || s.includes('"msg3"'),
     );
@@ -333,7 +351,7 @@ describe('useWebSocket', () => {
   it('auto-ACK: sends ack for messages with correlationId', async () => {
     setWalletConnected(true);
     const onMessage = vi.fn();
-    const { result } = renderWsHook({ onMessage });
+    renderWsHook({ onMessage });
 
     const ws = MockWebSocket.lastInstance();
 
@@ -347,7 +365,14 @@ describe('useWebSocket', () => {
       ws.simulateMessage({
         type: 'duel:created',
         correlationId: 'test-correlation-123',
-        payload: { duelId: 'd1', player1: '0x1', player2: '0x2', entryAmount: '100', gameType: 1, tier: 1 },
+        payload: {
+          duelId: 'd1',
+          player1: '0x1',
+          player2: '0x2',
+          entryAmount: '100',
+          gameType: 1,
+          tier: 1,
+        },
       });
     });
 

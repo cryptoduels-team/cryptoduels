@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
-import { useWatchContractEvent } from 'wagmi';
 import * as Sentry from '@sentry/nextjs';
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { useWatchContractEvent } from 'wagmi';
 import { useDuelResultVerification } from './useDuelResultVerification';
 
 vi.mock('wagmi', () => ({
@@ -13,7 +13,8 @@ vi.mock('@sentry/nextjs', () => ({
 }));
 
 vi.mock('@/contracts/vault-abi', async () => {
-  const actual = await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
+  const actual =
+    await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
   return actual;
 });
 
@@ -40,30 +41,26 @@ function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`) {
 }
 
 describe('useDuelResultVerification', () => {
-  let capturedOnLogs: ((logs: any[]) => void) | undefined;
+  let capturedOnLogs: ((logs: unknown[]) => void) | undefined;
 
   beforeEach(() => {
     vi.clearAllMocks();
     capturedOnLogs = undefined;
 
-    (useWatchContractEvent as Mock).mockImplementation((config: any) => {
+    (useWatchContractEvent as Mock).mockImplementation((config: { onLogs?: (logs: unknown[]) => void }) => {
       capturedOnLogs = config.onLogs;
     });
   });
 
   it('returns pending state when no WS result is provided', () => {
-    const { result } = renderHook(() =>
-      useDuelResultVerification(DUEL_ID, undefined),
-    );
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, undefined));
 
     expect(result.current.state).toBe('pending');
     expect(result.current.verifiedResult).toBeNull();
   });
 
   it('transitions to optimistic when markOptimistic is called', () => {
-    const { result } = renderHook(() =>
-      useDuelResultVerification(DUEL_ID, PLAYER_A),
-    );
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     expect(result.current.state).toBe('pending');
 
@@ -76,12 +73,10 @@ describe('useDuelResultVerification', () => {
   });
 
   it('transitions to verified when chain winner matches WS winner', () => {
-    const { result } = renderHook(() =>
-      useDuelResultVerification(DUEL_ID, PLAYER_A),
-    );
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     expect(useWatchContractEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: 'DuelResolved' })
+      expect.objectContaining({ eventName: 'DuelResolved' }),
     );
 
     act(() => {
@@ -91,6 +86,7 @@ describe('useDuelResultVerification', () => {
     expect(capturedOnLogs).toBeDefined();
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -104,15 +100,14 @@ describe('useDuelResultVerification', () => {
   });
 
   it('transitions to mismatch and calls Sentry when chain winner differs from WS winner', () => {
-    const { result } = renderHook(() =>
-      useDuelResultVerification(DUEL_ID, PLAYER_A),
-    );
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
       result.current.markOptimistic();
     });
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
@@ -133,19 +128,20 @@ describe('useDuelResultVerification', () => {
   });
 
   it('returns chain winner as source of truth on mismatch', () => {
-    const { result } = renderHook(() =>
-      useDuelResultVerification(DUEL_ID, PLAYER_A),
-    );
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     expect(capturedOnLogs).toBeDefined();
 
     act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
     expect(result.current.state).toBe('mismatch');
     // The verifiedResult must contain the chain winner, NOT the WS winner
+    // biome-ignore lint/style/noNonNullAssertion: test — verifiedResult verified non-null by mismatch state above
     expect(result.current.verifiedResult!.winner).toBe(PLAYER_B);
+    // biome-ignore lint/style/noNonNullAssertion: test — verifiedResult verified non-null by mismatch state above
     expect(result.current.verifiedResult!.winner).not.toBe(PLAYER_A);
   });
 });

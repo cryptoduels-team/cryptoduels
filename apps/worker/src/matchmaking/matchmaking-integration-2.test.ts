@@ -8,34 +8,27 @@
  * be implemented yet. Failing tests = bugs to fix.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  scheduleBotMatch,
-  cancelBotMatch,
-  cancelAllBotTimers,
-  resetBotRecoveryState,
-} from './bot.js';
-import { MatchmakingQueue } from './queue.js';
-import type { BotDeps } from './bot.js';
+import { calculatePrize, TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
-import { TIERS, calculatePrize } from '@cryptoduels/shared/src/constants/tiers.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
+  BOT,
+  BOT_DELAY,
+  CHESS,
+  COIN_FLIP,
+  DICE,
   PLAYER_A,
   PLAYER_B,
   PLAYER_C,
-  BOT,
-  BOT_DELAY,
   TIER_1,
   TIER_2,
-  COIN_FLIP,
-  DICE,
-  HIGHER_LOWER,
-  CHESS,
 } from '../__tests__/factories/constants.js';
-import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
+import { cancelAllBotTimers, resetBotRecoveryState, scheduleBotMatch } from './bot.js';
+import { MatchmakingQueue } from './queue.js';
 
-const PONG: GameType = GT.PONG;
+const _PONG: GameType = GT.PONG;
 
 // ── Local alias ──────────────────────────────────────────────────────
 
@@ -58,7 +51,7 @@ describe('Matchmaking Integration (Part 2)', () => {
 
   describe('Group 4: Bot behavior', () => {
     it('4.1 — bot disabled in config — scheduleBotMatch is no-op', async () => {
-      const deps = createDeps({ config: { botEnabled: false } as any });
+      const deps = createDeps({ config: { botEnabled: false } as unknown as BotDeps['config'] });
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
@@ -68,12 +61,12 @@ describe('Matchmaking Integration (Part 2)', () => {
     it('4.2 — bot has insufficient vault balance — skips', async () => {
       const deps = createDeps({
         publicClient: {
-          readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+          readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
             if (functionName === 'balances') return Promise.resolve(0n); // no USDC
             if (functionName === 'inDuel') return Promise.resolve(false);
             return Promise.resolve(0n);
           }),
-        } as any,
+        } as unknown as BotDeps['publicClient'],
       });
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
@@ -109,12 +102,12 @@ describe('Matchmaking Integration (Part 2)', () => {
     it('4.4 — bot on-chain inDuel stuck — attempts recovery', async () => {
       const deps = createDeps({
         publicClient: {
-          readContract: vi.fn().mockImplementation(({ functionName }: any) => {
+          readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
             if (functionName === 'balances') return Promise.resolve(100_000000n);
             if (functionName === 'inDuel') return Promise.resolve(true); // stuck on-chain
             return Promise.resolve(0n);
           }),
-        } as any,
+        } as unknown as BotDeps['publicClient'],
       });
 
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
@@ -128,8 +121,9 @@ describe('Matchmaking Integration (Part 2)', () => {
 
     it('4.5 — bot matches but createDuel fails — compensation clears both', async () => {
       const deps = createDeps();
-      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>)
-        .mockRejectedValueOnce(new Error('tx reverted'));
+      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('tx reverted'),
+      );
 
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
@@ -167,9 +161,7 @@ describe('Matchmaking Integration (Part 2)', () => {
 
       // Only coinflip should have matched
       expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
-        PLAYER_A, BOT, COIN_FLIP, TIER_1,
-      );
+      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_A, BOT, COIN_FLIP, TIER_1);
       // Dice queue untouched
       expect(await queue.isInQueue(PLAYER_B)).toBe(true);
     });
@@ -203,6 +195,7 @@ describe('Matchmaking Integration (Part 2)', () => {
 
   describe('Group 6: Fund distribution simulation', () => {
     it('6.1 — match → duel → resolved → winner gets prize, loser loses entry', () => {
+      // biome-ignore lint/style/noNonNullAssertion: test — TIER_1 always exists in TIERS
       const tier = TIERS.find((t) => t.id === TIER_1)!;
       const pot = tier.entryAmount * 2n;
       const fee = (pot * BigInt(tier.feeBps)) / 10000n;
@@ -215,6 +208,7 @@ describe('Matchmaking Integration (Part 2)', () => {
     });
 
     it('6.2 — match → duel → cancelled → both get refund', () => {
+      // biome-ignore lint/style/noNonNullAssertion: test — TIER_1 always exists in TIERS
       const tier = TIERS.find((t) => t.id === TIER_1)!;
       // On cancel, each player gets back their entry (no fee charged)
       const refund = tier.entryAmount;
@@ -235,6 +229,7 @@ describe('Matchmaking Integration (Part 2)', () => {
 
     it('6.4 — balance invariant: sum(balances) + sum(escrows) == total USDC', () => {
       // Simulate: 2 players deposit, 1 duel created
+      // biome-ignore lint/style/noNonNullAssertion: test — TIER_1 always exists in TIERS
       const tier = TIERS.find((t) => t.id === TIER_1)!;
       const deposit1 = 10_000000n; // 10 USDC
       const deposit2 = 10_000000n;

@@ -1,18 +1,18 @@
 'use client';
 
+import {
+  ArrowDown,
+  ArrowUp,
+  ClockCounterClockwise,
+  GameController,
+  Wallet,
+} from '@phosphor-icons/react/dist/ssr';
 import { Command } from 'cmdk';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { motion, AnimatePresence } from 'framer-motion';
 import { spring } from '@/shared/lib/motion';
-import {
-  GameController,
-  Wallet,
-  ClockCounterClockwise,
-  ArrowDown,
-  ArrowUp,
-} from '@phosphor-icons/react/dist/ssr';
 
 interface PaletteItem {
   label: string;

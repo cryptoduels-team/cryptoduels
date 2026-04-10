@@ -1,11 +1,11 @@
-import { createColumnHelper } from '@tanstack/react-table';
 import {
   ArrowCircleDown,
   ArrowCircleUp,
+  ArrowSquareOut,
   Trophy,
   XCircle,
-  ArrowSquareOut,
 } from '@phosphor-icons/react/dist/ssr';
+import { createColumnHelper } from '@tanstack/react-table';
 import { cn } from '@/shared/lib/cn';
 import type { Transaction, TransactionType } from '@/wallet/data/transaction-types';
 

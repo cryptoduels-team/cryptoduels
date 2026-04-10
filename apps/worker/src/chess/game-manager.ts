@@ -86,11 +86,7 @@ export class ChessGameManager {
   }
 
   /** Apply a move. Validates turn, legality, and clock. Returns updated state. */
-  applyMove(
-    duelId: bigint,
-    playerAddress: `0x${string}`,
-    moveStr: string,
-  ): ChessGameState {
+  applyMove(duelId: bigint, playerAddress: `0x${string}`, moveStr: string): ChessGameState {
     const state = this.getGameOrThrow(duelId);
 
     if (state.status !== 'active') {
@@ -98,9 +94,7 @@ export class ChessGameManager {
     }
 
     const isWhiteTurn = state.chess.turn() === 'w';
-    const expectedPlayer = isWhiteTurn
-      ? state.whiteAddress
-      : state.blackAddress;
+    const expectedPlayer = isWhiteTurn ? state.whiteAddress : state.blackAddress;
 
     if (playerAddress !== expectedPlayer) {
       throw new Error('chess:not_your_turn');
@@ -164,10 +158,7 @@ export class ChessGameManager {
     }
     this.validatePlayerInGame(state, playerAddress);
 
-    const winner =
-      playerAddress === state.whiteAddress
-        ? state.blackAddress
-        : state.whiteAddress;
+    const winner = playerAddress === state.whiteAddress ? state.blackAddress : state.whiteAddress;
 
     logger.info('chess:resign', {
       action: 'chess_resign',
@@ -319,22 +310,14 @@ export class ChessGameManager {
     return state;
   }
 
-  private validatePlayerInGame(
-    state: ChessGameState,
-    playerAddress: `0x${string}`,
-  ): void {
-    if (
-      playerAddress !== state.whiteAddress &&
-      playerAddress !== state.blackAddress
-    ) {
+  private validatePlayerInGame(state: ChessGameState, playerAddress: `0x${string}`): void {
+    if (playerAddress !== state.whiteAddress && playerAddress !== state.blackAddress) {
       throw new Error('chess:player_not_in_game');
     }
   }
 
   /** Parse UCI move string (e.g., "e2e4") into chess.js move object. */
-  private parseUciMove(
-    uci: string,
-  ): { from: string; to: string; promotion?: string } | null {
+  private parseUciMove(uci: string): { from: string; to: string; promotion?: string } | null {
     if (uci.length < 4 || uci.length > 5) return null;
 
     const from = uci.slice(0, 2);
@@ -355,8 +338,7 @@ export class ChessGameManager {
 
     if (chess.isCheckmate()) {
       // The player who just moved wins (opponent is checkmated)
-      const winner =
-        chess.turn() === 'w' ? state.blackAddress : state.whiteAddress;
+      const winner = chess.turn() === 'w' ? state.blackAddress : state.whiteAddress;
       this.endGameWin(duelId, winner, 'checkmate');
     } else if (chess.isStalemate()) {
       this.endGameDraw(duelId, 'stalemate');
@@ -381,10 +363,7 @@ export class ChessGameManager {
   }
 
   /** End a game and fire the resolution callback. */
-  private endGame(
-    duelId: bigint,
-    partialResult: ChessGameResult,
-  ): void {
+  private endGame(duelId: bigint, partialResult: ChessGameResult): void {
     const state = this.games.get(duelId);
     if (!state) return; // Already ended (guard against double-fire)
     if (state.status === 'resolving' || state.status === 'resolved') return; // Already resolving

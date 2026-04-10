@@ -10,9 +10,10 @@
  * - Redis for production / multi-instance
  * - Mock implementations for unit tests
  */
-import type { AuthenticatedWebSocket } from '../ws/types.js';
+
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage, ErrorCode } from '@cryptoduels/shared/src/types/message.js';
+import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { AuthenticatedWebSocket } from '../ws/types.js';
 
 // ── Matchmaking ───────────────────────────────────────────────────────
 
@@ -38,7 +39,9 @@ export interface IMatchmakingQueue {
   addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult>;
   removePlayer(address: `0x${string}`, disconnect?: boolean): Promise<boolean>;
   /** Get the queue info (tierId + gameType) for a player, or null if not in queue. */
-  getPlayerQueueInfo(address: `0x${string}`): Promise<{ tierId: number; gameType: GameType } | null>;
+  getPlayerQueueInfo(
+    address: `0x${string}`,
+  ): Promise<{ tierId: number; gameType: GameType } | null>;
   tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null>;
   clearDuel(address: `0x${string}`): Promise<void>;
   isInQueue(address: `0x${string}`): Promise<boolean>;
@@ -96,10 +99,7 @@ export interface ISessionManager {
 
 export interface INonceQueue {
   sync(): Promise<void>;
-  enqueue(
-    id: string,
-    execute: (nonce: number) => Promise<`0x${string}`>,
-  ): Promise<`0x${string}`>;
+  enqueue(id: string, execute: (nonce: number) => Promise<`0x${string}`>): Promise<`0x${string}`>;
   drain(timeoutMs?: number): Promise<void>;
   readonly pendingCount: number;
 }

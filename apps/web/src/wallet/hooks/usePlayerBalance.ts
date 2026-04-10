@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useReadContract } from 'wagmi';
 import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { formatUnits } from 'viem';
+import { useReadContract } from 'wagmi';
+import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { VAULT_ADDRESS, USDC_DECIMALS, CHAIN_ID } from '@/contracts/addresses';
 
 /**
  * Stable query key prefix for the player vault balance.
@@ -102,7 +102,6 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
   });
 
   // Log why the query is disabled — helps diagnose "0 USDC" navbar issues
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentional one-time diagnostic
   useEffect(() => {
     if (!VAULT_ADDRESS && address) {
       console.warn(
@@ -113,7 +112,6 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
   }, [address]);
 
   // Surface RPC errors to console — guarded by useEffect to avoid per-render spam
-  // biome-ignore lint/correctness/useExhaustiveDependencies: intentionally log only on error change
   useEffect(() => {
     if (error) {
       console.error('[usePlayerBalance] vault balances() read failed:', error.message);

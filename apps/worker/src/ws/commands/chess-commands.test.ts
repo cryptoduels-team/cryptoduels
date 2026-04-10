@@ -5,14 +5,14 @@
  * and draw offer/accept flows. All handlers are synchronous.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BOT, PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
+import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
+import { findSent, makeWs } from '../../__tests__/factories/mock-ws.js';
+import type { HandlerDeps } from '../handlers.js';
+import { handleChessDrawAccept, handleChessDrawOffer } from './chess-draw.js';
 import { handleChessMove } from './chess-move.js';
 import { handleChessResign } from './chess-resign.js';
-import { handleChessDrawOffer, handleChessDrawAccept } from './chess-draw.js';
-import { PLAYER_A, PLAYER_B, BOT } from '../../__tests__/factories/constants.js';
-import { makeWs, findSent } from '../../__tests__/factories/mock-ws.js';
-import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
-import type { HandlerDeps } from '../handlers.js';
 
 // ── Logger mock ──────────────────────────────────────────────────────
 
@@ -70,214 +70,213 @@ describe('Chess command handlers', () => {
   beforeEach(() => {
     chess = makeChessMocks();
     deps = makeHandlerDeps({
-      chessManager: chess.chessManager as any,
-      chessBot: chess.chessBot as any,
+      chessManager: chess.chessManager as unknown as HandlerDeps['chessManager'],
+      chessBot: chess.chessBot as unknown as HandlerDeps['chessBot'],
     });
   });
 
-// ── handleChessMove ──────────────────────────────────────────────────
+  // ── handleChessMove ──────────────────────────────────────────────────
 
-describe('handleChessMove', () => {
+  describe('handleChessMove', () => {
+    // CM.1: Legal move — broadcast chess:move_made to both players
+    it('CM.1 — legal move broadcasts chess:move_made to both players', () => {
+      const ws = makeWs(PLAYER_A);
+      const snap = makeSnapshot();
+      chess.chessManager.applyMove.mockReturnValue(undefined);
+      chess.chessManager.getGameSnapshot.mockReturnValue(snap);
 
-  // CM.1: Legal move — broadcast chess:move_made to both players
-  it('CM.1 — legal move broadcasts chess:move_made to both players', () => {
-    const ws = makeWs(PLAYER_A);
-    const snap = makeSnapshot();
-    chess.chessManager.applyMove.mockReturnValue(undefined);
-    chess.chessManager.getGameSnapshot.mockReturnValue(snap);
+      handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
-    handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
-
-    expect(chess.chessManager.applyMove).toHaveBeenCalledWith(42n, PLAYER_A, MOVE);
-    expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
-      [PLAYER_A, PLAYER_B],
-      expect.objectContaining({
-        type: 'chess:move_made',
-        payload: expect.objectContaining({
-          duelId: DUEL_ID,
-          move: MOVE,
-          fen: snap.fen,
-          whiteTimeMs: snap.whiteTimeMs,
-          blackTimeMs: snap.blackTimeMs,
+      expect(chess.chessManager.applyMove).toHaveBeenCalledWith(42n, PLAYER_A, MOVE);
+      expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
+        [PLAYER_A, PLAYER_B],
+        expect.objectContaining({
+          type: 'chess:move_made',
+          payload: expect.objectContaining({
+            duelId: DUEL_ID,
+            move: MOVE,
+            fen: snap.fen,
+            whiteTimeMs: snap.whiteTimeMs,
+            blackTimeMs: snap.blackTimeMs,
+          }),
         }),
-      }),
-    );
-  });
-
-  // CM.2: Illegal move — sendError ILLEGAL_MOVE
-  it('CM.2 — illegal move sends ILLEGAL_MOVE error', () => {
-    const ws = makeWs(PLAYER_A);
-    chess.chessManager.applyMove.mockImplementation(() => {
-      throw new Error('invalid move Qx99');
+      );
     });
 
-    handleChessMove(ws, { duelId: DUEL_ID, move: 'Qx99', fen: FEN_START }, deps);
+    // CM.2: Illegal move — sendError ILLEGAL_MOVE
+    it('CM.2 — illegal move sends ILLEGAL_MOVE error', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.applyMove.mockImplementation(() => {
+        throw new Error('invalid move Qx99');
+      });
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
-    expect(err.payload.code).toBe('ILLEGAL_MOVE');
-    expect(deps.sessions.notifyPlayers).not.toHaveBeenCalled();
-  });
+      handleChessMove(ws, { duelId: DUEL_ID, move: 'Qx99', fen: FEN_START }, deps);
 
-  // CM.3: Not your turn — sendError NOT_YOUR_TURN
-  it('CM.3 — not your turn sends NOT_YOUR_TURN error', () => {
-    const ws = makeWs(PLAYER_A);
-    chess.chessManager.applyMove.mockImplementation(() => {
-      throw new Error('not_your_turn');
+      const err = findSent(ws, 'error');
+      expect(err).toBeDefined();
+      expect(err.payload.code).toBe('ILLEGAL_MOVE');
+      expect(deps.sessions.notifyPlayers).not.toHaveBeenCalled();
     });
 
-    handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
+    // CM.3: Not your turn — sendError NOT_YOUR_TURN
+    it('CM.3 — not your turn sends NOT_YOUR_TURN error', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.applyMove.mockImplementation(() => {
+        throw new Error('not_your_turn');
+      });
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
-    expect(err.payload.code).toBe('NOT_YOUR_TURN');
-  });
+      handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
-  // CM.4: Game not found — sendError CHESS_GAME_NOT_FOUND
-  it('CM.4 — game not found sends CHESS_GAME_NOT_FOUND error', () => {
-    const ws = makeWs(PLAYER_A);
-    chess.chessManager.applyMove.mockImplementation(() => {
-      throw new Error('game_not_found for duel 42');
+      const err = findSent(ws, 'error');
+      expect(err).toBeDefined();
+      expect(err.payload.code).toBe('NOT_YOUR_TURN');
     });
 
-    handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
+    // CM.4: Game not found — sendError CHESS_GAME_NOT_FOUND
+    it('CM.4 — game not found sends CHESS_GAME_NOT_FOUND error', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.applyMove.mockImplementation(() => {
+        throw new Error('game_not_found for duel 42');
+      });
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
-    expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
-  });
+      handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
-  // CM.5: Bot game — chessBot.scheduleMove called when bot has no session
-  it('CM.5 — bot game schedules bot move when bot has no session', () => {
-    const ws = makeWs(PLAYER_A);
-    // Bot is black, it's now black's turn
-    const snap = makeSnapshot({
-      blackAddress: BOT,
-      turn: 'b',
-      isBot: true,
-    });
-    chess.chessManager.applyMove.mockReturnValue(undefined);
-    chess.chessManager.getGameSnapshot.mockReturnValue(snap);
-    // Bot has no WS session
-    (deps.sessions.get as ReturnType<typeof vi.fn>).mockReturnValue(undefined);
-
-    handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
-
-    expect(chess.chessBot.scheduleMove).toHaveBeenCalledWith(42n, BOT);
-  });
-
-  // CM.6: Game ends during applyMove — getGameSnapshot returns null, no crash
-  it('CM.6 — game ended during move: no broadcast, no crash', () => {
-    const ws = makeWs(PLAYER_A);
-    chess.chessManager.applyMove.mockReturnValue(undefined);
-    chess.chessManager.getGameSnapshot.mockReturnValue(null);
-
-    handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
-
-    expect(deps.sessions.notifyPlayers).not.toHaveBeenCalled();
-    // No error sent either — just silently returns
-    const err = findSent(ws, 'error');
-    expect(err).toBeUndefined();
-  });
-
-  // CM.7: No chessManager in deps — sendError INTERNAL_ERROR
-  it('CM.7 — no chessManager sends INTERNAL_ERROR', () => {
-    const ws = makeWs(PLAYER_A);
-    const depsNoChess = makeHandlerDeps({ chessManager: undefined });
-
-    handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, depsNoChess);
-
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
-    expect(err.payload.code).toBe('INTERNAL_ERROR');
-  });
-});
-
-// ── handleChessResign ────────────────────────────────────────────────
-
-describe('handleChessResign', () => {
-  // CM.8: Resign succeeds — no error sent
-  it('CM.8 — resign succeeds without error', () => {
-    const ws = makeWs(PLAYER_A);
-    chess.chessManager.handleResign.mockReturnValue(undefined);
-
-    handleChessResign(ws, { duelId: DUEL_ID }, deps);
-
-    expect(chess.chessManager.handleResign).toHaveBeenCalledWith(42n, PLAYER_A);
-    const err = findSent(ws, 'error');
-    expect(err).toBeUndefined();
-  });
-
-  // CM.9: Game not found on resign — CHESS_GAME_NOT_FOUND
-  it('CM.9 — resign game not found sends CHESS_GAME_NOT_FOUND', () => {
-    const ws = makeWs(PLAYER_A);
-    chess.chessManager.handleResign.mockImplementation(() => {
-      throw new Error('game_not_found');
+      const err = findSent(ws, 'error');
+      expect(err).toBeDefined();
+      expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
     });
 
-    handleChessResign(ws, { duelId: DUEL_ID }, deps);
+    // CM.5: Bot game — chessBot.scheduleMove called when bot has no session
+    it('CM.5 — bot game schedules bot move when bot has no session', () => {
+      const ws = makeWs(PLAYER_A);
+      // Bot is black, it's now black's turn
+      const snap = makeSnapshot({
+        blackAddress: BOT,
+        turn: 'b',
+        isBot: true,
+      });
+      chess.chessManager.applyMove.mockReturnValue(undefined);
+      chess.chessManager.getGameSnapshot.mockReturnValue(snap);
+      // Bot has no WS session
+      (deps.sessions.get as ReturnType<typeof vi.fn>).mockReturnValue(undefined);
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
-    expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
-  });
-});
+      handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
-// ── handleChessDrawOffer ─────────────────────────────────────────────
-
-describe('handleChessDrawOffer', () => {
-  // CM.10: Draw offer succeeds — opponent notified
-  it('CM.10 — draw offer notifies opponent via sessions.notifyPlayer', () => {
-    const ws = makeWs(PLAYER_A);
-    const snap = makeSnapshot();
-    chess.chessManager.handleDrawOffer.mockReturnValue(undefined);
-    chess.chessManager.getGameSnapshot.mockReturnValue(snap);
-
-    handleChessDrawOffer(ws, { duelId: DUEL_ID }, deps);
-
-    expect(chess.chessManager.handleDrawOffer).toHaveBeenCalledWith(42n, PLAYER_A);
-    expect(deps.sessions.notifyPlayer).toHaveBeenCalledWith(
-      PLAYER_B,
-      expect.objectContaining({
-        type: 'chess:draw_offered',
-        payload: { duelId: DUEL_ID, by: PLAYER_A },
-      }),
-    );
-  });
-
-  // CM.11: Draw offer in bot game — chessBot.scheduleDrawAccept called
-  it('CM.11 — bot game draw offer schedules bot draw accept', () => {
-    const ws = makeWs(PLAYER_A);
-    const snap = makeSnapshot({
-      blackAddress: BOT,
-      isBot: true,
-    });
-    chess.chessManager.handleDrawOffer.mockReturnValue(undefined);
-    chess.chessManager.getGameSnapshot.mockReturnValue(snap);
-    // Bot has no session
-    (deps.sessions.get as ReturnType<typeof vi.fn>).mockReturnValue(undefined);
-
-    handleChessDrawOffer(ws, { duelId: DUEL_ID }, deps);
-
-    expect(chess.chessBot.scheduleDrawAccept).toHaveBeenCalledWith(42n, BOT);
-  });
-});
-
-// ── handleChessDrawAccept ────────────────────────────────────────────
-
-describe('handleChessDrawAccept', () => {
-  // CM.12: No pending draw offer — sendError ILLEGAL_MOVE
-  it('CM.12 — accept with no pending offer sends ILLEGAL_MOVE', () => {
-    const ws = makeWs(PLAYER_A);
-    chess.chessManager.handleDrawAccept.mockImplementation(() => {
-      throw new Error('no_draw_offer');
+      expect(chess.chessBot.scheduleMove).toHaveBeenCalledWith(42n, BOT);
     });
 
-    handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
+    // CM.6: Game ends during applyMove — getGameSnapshot returns null, no crash
+    it('CM.6 — game ended during move: no broadcast, no crash', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.applyMove.mockReturnValue(undefined);
+      chess.chessManager.getGameSnapshot.mockReturnValue(null);
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
-    expect(err.payload.code).toBe('ILLEGAL_MOVE');
+      handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
+
+      expect(deps.sessions.notifyPlayers).not.toHaveBeenCalled();
+      // No error sent either — just silently returns
+      const err = findSent(ws, 'error');
+      expect(err).toBeUndefined();
+    });
+
+    // CM.7: No chessManager in deps — sendError INTERNAL_ERROR
+    it('CM.7 — no chessManager sends INTERNAL_ERROR', () => {
+      const ws = makeWs(PLAYER_A);
+      const depsNoChess = makeHandlerDeps({ chessManager: undefined });
+
+      handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, depsNoChess);
+
+      const err = findSent(ws, 'error');
+      expect(err).toBeDefined();
+      expect(err.payload.code).toBe('INTERNAL_ERROR');
+    });
   });
-});
+
+  // ── handleChessResign ────────────────────────────────────────────────
+
+  describe('handleChessResign', () => {
+    // CM.8: Resign succeeds — no error sent
+    it('CM.8 — resign succeeds without error', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.handleResign.mockReturnValue(undefined);
+
+      handleChessResign(ws, { duelId: DUEL_ID }, deps);
+
+      expect(chess.chessManager.handleResign).toHaveBeenCalledWith(42n, PLAYER_A);
+      const err = findSent(ws, 'error');
+      expect(err).toBeUndefined();
+    });
+
+    // CM.9: Game not found on resign — CHESS_GAME_NOT_FOUND
+    it('CM.9 — resign game not found sends CHESS_GAME_NOT_FOUND', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.handleResign.mockImplementation(() => {
+        throw new Error('game_not_found');
+      });
+
+      handleChessResign(ws, { duelId: DUEL_ID }, deps);
+
+      const err = findSent(ws, 'error');
+      expect(err).toBeDefined();
+      expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+    });
+  });
+
+  // ── handleChessDrawOffer ─────────────────────────────────────────────
+
+  describe('handleChessDrawOffer', () => {
+    // CM.10: Draw offer succeeds — opponent notified
+    it('CM.10 — draw offer notifies opponent via sessions.notifyPlayer', () => {
+      const ws = makeWs(PLAYER_A);
+      const snap = makeSnapshot();
+      chess.chessManager.handleDrawOffer.mockReturnValue(undefined);
+      chess.chessManager.getGameSnapshot.mockReturnValue(snap);
+
+      handleChessDrawOffer(ws, { duelId: DUEL_ID }, deps);
+
+      expect(chess.chessManager.handleDrawOffer).toHaveBeenCalledWith(42n, PLAYER_A);
+      expect(deps.sessions.notifyPlayer).toHaveBeenCalledWith(
+        PLAYER_B,
+        expect.objectContaining({
+          type: 'chess:draw_offered',
+          payload: { duelId: DUEL_ID, by: PLAYER_A },
+        }),
+      );
+    });
+
+    // CM.11: Draw offer in bot game — chessBot.scheduleDrawAccept called
+    it('CM.11 — bot game draw offer schedules bot draw accept', () => {
+      const ws = makeWs(PLAYER_A);
+      const snap = makeSnapshot({
+        blackAddress: BOT,
+        isBot: true,
+      });
+      chess.chessManager.handleDrawOffer.mockReturnValue(undefined);
+      chess.chessManager.getGameSnapshot.mockReturnValue(snap);
+      // Bot has no session
+      (deps.sessions.get as ReturnType<typeof vi.fn>).mockReturnValue(undefined);
+
+      handleChessDrawOffer(ws, { duelId: DUEL_ID }, deps);
+
+      expect(chess.chessBot.scheduleDrawAccept).toHaveBeenCalledWith(42n, BOT);
+    });
+  });
+
+  // ── handleChessDrawAccept ────────────────────────────────────────────
+
+  describe('handleChessDrawAccept', () => {
+    // CM.12: No pending draw offer — sendError ILLEGAL_MOVE
+    it('CM.12 — accept with no pending offer sends ILLEGAL_MOVE', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.handleDrawAccept.mockImplementation(() => {
+        throw new Error('no_draw_offer');
+      });
+
+      handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
+
+      const err = findSent(ws, 'error');
+      expect(err).toBeDefined();
+      expect(err.payload.code).toBe('ILLEGAL_MOVE');
+    });
+  });
 }); // Chess command handlers

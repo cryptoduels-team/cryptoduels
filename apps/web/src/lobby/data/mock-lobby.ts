@@ -1,19 +1,18 @@
-import { assertMockMode } from '@/shared/lib/env';
 import type { MockStats } from '@/lobby/data/lobby-types';
+import { assertMockMode } from '@/shared/lib/env';
 
 // @security Mock data must never execute in production.
 assertMockMode('mock-lobby');
 
+export type {
+  MockGame,
+  MockStats,
+  MockTier,
+} from '@/lobby/data/lobby-types';
 // Re-export structural data (types, tiers, games) so existing mock-internal imports work.
 export {
   MOCK_GAMES,
   MOCK_TIERS,
-} from '@/lobby/data/lobby-types';
-
-export type {
-  MockGame,
-  MockTier,
-  MockStats,
 } from '@/lobby/data/lobby-types';
 
 // Mock stats — genuinely fake data, guarded by assertMockMode above.

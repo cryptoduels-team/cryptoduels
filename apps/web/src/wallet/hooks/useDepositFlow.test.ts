@@ -1,6 +1,6 @@
-import { renderHook, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { encodeEventTopics, encodeAbiParameters, parseUnits } from 'viem';
+import { act, renderHook } from '@testing-library/react';
+import { encodeAbiParameters, encodeEventTopics, parseUnits } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks — vi.mock calls are hoisted before imports
@@ -44,9 +44,9 @@ vi.mock('@/wallet/lib/parse-errors', () => ({
   }),
 }));
 
-// Import mocked modules to configure per-test
-import { useAccount, usePublicClient, useWriteContract, useReadContract } from 'wagmi';
 import { useQueryClient } from '@tanstack/react-query';
+// Import mocked modules to configure per-test
+import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 
 const mockedUseAccount = vi.mocked(useAccount);
@@ -60,8 +60,10 @@ const mockedUseQueryClient = vi.mocked(useQueryClient);
 // ---------------------------------------------------------------------------
 
 const ADDRESS = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`;
-const APPROVE_TX = '0xaaaa000000000000000000000000000000000000000000000000000000000001' as `0x${string}`;
-const DEPOSIT_TX = '0xbbbb000000000000000000000000000000000000000000000000000000000002' as `0x${string}`;
+const APPROVE_TX =
+  '0xaaaa000000000000000000000000000000000000000000000000000000000001' as `0x${string}`;
+const DEPOSIT_TX =
+  '0xbbbb000000000000000000000000000000000000000000000000000000000002' as `0x${string}`;
 
 function createMockPublicClient() {
   return {
@@ -105,7 +107,8 @@ function createDepositReceipt(player: `0x${string}`, amount: bigint) {
         address: '0x1234567890123456789012345678901234567890' as `0x${string}`,
         topics,
         data,
-        blockHash: '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
+        blockHash:
+          '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
         blockNumber: 100n,
         transactionHash: DEPOSIT_TX,
         transactionIndex: 0,
@@ -127,25 +130,29 @@ function setupDefaultMocks(overrides?: {
   usdcBalance?: bigint;
 }) {
   const hasPublicClientOverride = overrides !== undefined && 'publicClient' in overrides;
-  const publicClient = hasPublicClientOverride
-    ? overrides!.publicClient
-    : createMockPublicClient();
+  const publicClient = hasPublicClientOverride ? overrides?.publicClient : createMockPublicClient();
   const queryClient = overrides?.queryClient ?? createMockQueryClient();
 
   const hasAddressOverride = overrides !== undefined && 'address' in overrides;
   mockedUseAccount.mockReturnValue({
-    address: hasAddressOverride ? overrides!.address : ADDRESS,
+    address: hasAddressOverride ? overrides?.address : ADDRESS,
   } as ReturnType<typeof useAccount>);
 
-  mockedUsePublicClient.mockReturnValue(publicClient as unknown as ReturnType<typeof usePublicClient>);
+  mockedUsePublicClient.mockReturnValue(
+    publicClient as unknown as ReturnType<typeof usePublicClient>,
+  );
 
   writeContractCallCount = 0;
   mockedUseWriteContract.mockImplementation(() => {
     writeContractCallCount++;
     if (writeContractCallCount % 2 === 1) {
-      return { writeContractAsync: mockWriteApprove } as unknown as ReturnType<typeof useWriteContract>;
+      return { writeContractAsync: mockWriteApprove } as unknown as ReturnType<
+        typeof useWriteContract
+      >;
     }
-    return { writeContractAsync: mockWriteDeposit } as unknown as ReturnType<typeof useWriteContract>;
+    return { writeContractAsync: mockWriteDeposit } as unknown as ReturnType<
+      typeof useWriteContract
+    >;
   });
 
   mockedUseReadContract.mockImplementation(((config: { functionName?: string }) => {
@@ -201,13 +208,14 @@ describe('useDepositFlow', () => {
   });
 
   it('happy path: approve + deposit → done', async () => {
-    const { publicClient, queryClient } = setupDefaultMocks();
+    const { publicClient } = setupDefaultMocks();
     const amount = parseUnits('5', 6); // 5_000_000n
     const receipt = createDepositReceipt(ADDRESS, amount);
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
 
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve receipt
       .mockResolvedValueOnce(receipt); // deposit receipt
@@ -235,8 +243,10 @@ describe('useDepositFlow', () => {
     mockRefetchAllowance.mockResolvedValue({ data: 10_000_000n });
 
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
-    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(receipt);
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      receipt,
+    );
 
     const { result } = renderHook(() => useDepositFlow());
 
@@ -274,7 +284,9 @@ describe('useDepositFlow', () => {
     });
 
     expect(result.current.step).toBe('error');
-    expect(result.current.error).toBe('Error de conexion con la red. Recarga la pagina e intenta de nuevo.');
+    expect(result.current.error).toBe(
+      'Error de conexion con la red. Recarga la pagina e intenta de nuevo.',
+    );
   });
 
   it('error: VAULT_ADDRESS empty', async () => {
@@ -300,7 +312,9 @@ describe('useDepositFlow', () => {
       expect(result.current.error).toBe('Configuracion incompleta: direccion Vault no configurada');
     } finally {
       Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {
-        value: origVault, writable: true, configurable: true,
+        value: origVault,
+        writable: true,
+        configurable: true,
       });
     }
   });
@@ -337,8 +351,11 @@ describe('useDepositFlow', () => {
     const { publicClient } = setupDefaultMocks();
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
-    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ status: 'success', logs: [] });
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      status: 'success',
+      logs: [],
+    });
 
     mockWriteDeposit.mockRejectedValue(new Error('User rejected the request'));
 
@@ -356,8 +373,11 @@ describe('useDepositFlow', () => {
     const { publicClient } = setupDefaultMocks();
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
-    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ status: 'success', logs: [] });
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      status: 'success',
+      logs: [],
+    });
 
     mockWriteDeposit.mockRejectedValue(
       new Error('Transaction reverted: reason: InsufficientBalance'),
@@ -380,6 +400,7 @@ describe('useDepositFlow', () => {
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);
@@ -413,19 +434,28 @@ describe('useDepositFlow', () => {
 
     // Deferred promises to control timing
     let resolveApprove!: (value: `0x${string}`) => void;
-    const approvePromise = new Promise<`0x${string}`>((r) => { resolveApprove = r; });
+    const approvePromise = new Promise<`0x${string}`>((r) => {
+      resolveApprove = r;
+    });
     mockWriteApprove.mockReturnValue(approvePromise);
 
     let resolveApproveReceipt!: (value: unknown) => void;
-    const approveReceiptPromise = new Promise((r) => { resolveApproveReceipt = r; });
+    const approveReceiptPromise = new Promise((r) => {
+      resolveApproveReceipt = r;
+    });
 
     let resolveDeposit!: (value: `0x${string}`) => void;
-    const depositPromise = new Promise<`0x${string}`>((r) => { resolveDeposit = r; });
+    const depositPromise = new Promise<`0x${string}`>((r) => {
+      resolveDeposit = r;
+    });
     mockWriteDeposit.mockReturnValue(depositPromise);
 
     let resolveDepositReceipt!: (value: unknown) => void;
-    const depositReceiptPromise = new Promise((r) => { resolveDepositReceipt = r; });
+    const depositReceiptPromise = new Promise((r) => {
+      resolveDepositReceipt = r;
+    });
 
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockReturnValueOnce(approveReceiptPromise)
       .mockReturnValueOnce(depositReceiptPromise);
@@ -435,35 +465,55 @@ describe('useDepositFlow', () => {
     // Start deposit without awaiting
     let depositPromiseDone = false;
     act(() => {
-      result.current.deposit('5').then(() => { depositPromiseDone = true; });
+      result.current.deposit('5').then(() => {
+        depositPromiseDone = true;
+      });
     });
 
     // Allow microtasks to flush
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(result.current.isBusy).toBe(true);
     expect(['checking', 'approving']).toContain(result.current.step);
 
     // Resolve approve write
-    await act(async () => { resolveApprove(APPROVE_TX); });
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      resolveApprove(APPROVE_TX);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(result.current.isBusy).toBe(true);
     expect(result.current.step).toBe('approve-confirming');
 
     // Resolve approve receipt
-    await act(async () => { resolveApproveReceipt({ status: 'success', logs: [] }); });
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      resolveApproveReceipt({ status: 'success', logs: [] });
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(result.current.isBusy).toBe(true);
     expect(result.current.step).toBe('depositing');
 
     // Resolve deposit write
-    await act(async () => { resolveDeposit(DEPOSIT_TX); });
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      resolveDeposit(DEPOSIT_TX);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(result.current.isBusy).toBe(true);
     expect(result.current.step).toBe('deposit-confirming');
 
     // Resolve deposit receipt → done
-    await act(async () => { resolveDepositReceipt(receipt); });
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      resolveDepositReceipt(receipt);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(result.current.step).toBe('done');
     expect(result.current.isBusy).toBe(false);
     expect(depositPromiseDone).toBe(true);

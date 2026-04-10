@@ -43,6 +43,7 @@ export function DuelNav({ balance, hideBalance = false }: DuelNavProps) {
 
       {/* Balance pill — hidden during resolving/animating to avoid spoiling the outcome */}
       <div
+        role="status"
         className={cn(
           'flex items-baseline gap-1.5 rounded-full px-4 py-2',
           'border border-[var(--nav-border)] bg-[var(--nav-glass)]',

@@ -1,50 +1,50 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { network } from "hardhat";
-import { GameType, deriveTestSeed } from "./helpers/constants.js";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { network } from 'hardhat';
+import { deriveTestSeed, GameType } from './helpers/constants.js';
 
-describe("GameResolver", () => {
+describe('GameResolver', () => {
   async function deploy() {
     const { viem } = await network.connect();
-    const resolver = await viem.deployContract("GameResolver");
+    const resolver = await viem.deployContract('GameResolver');
     return { resolver };
   }
 
   // ─── CoinFlip ───────────────────────────────────────────────────────
 
-  describe("CoinFlip (gameType 0)", () => {
-    it("even seed (0) -> player 1 wins", async () => {
+  describe('CoinFlip (gameType 0)', () => {
+    it('even seed (0) -> player 1 wins', async () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 0n]);
       assert.equal(winner, 1);
     });
 
-    it("even seed (42) -> player 1 wins", async () => {
+    it('even seed (42) -> player 1 wins', async () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 42n]);
       assert.equal(winner, 1);
     });
 
-    it("odd seed (1) -> player 2 wins", async () => {
+    it('odd seed (1) -> player 2 wins', async () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 1n]);
       assert.equal(winner, 2);
     });
 
-    it("odd seed (7) -> player 2 wins", async () => {
+    it('odd seed (7) -> player 2 wins', async () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 7n]);
       assert.equal(winner, 2);
     });
 
-    it("large even seed -> player 1 wins", async () => {
+    it('large even seed -> player 1 wins', async () => {
       const { resolver } = await deploy();
       const seed = 2n ** 255n; // even
       const winner = await resolver.read.resolve([GameType.CoinFlip, seed]);
       assert.equal(winner, 1);
     });
 
-    it("max uint256 (odd) -> player 2 wins", async () => {
+    it('max uint256 (odd) -> player 2 wins', async () => {
       const { resolver } = await deploy();
       const maxUint = 2n ** 256n - 1n; // odd
       const winner = await resolver.read.resolve([GameType.CoinFlip, maxUint]);
@@ -54,8 +54,8 @@ describe("GameResolver", () => {
 
   // ─── Dice ───────────────────────────────────────────────────────────
 
-  describe("Dice (gameType 1)", () => {
-    it("p1 roll > p2 roll -> player 1 wins", async () => {
+  describe('Dice (gameType 1)', () => {
+    it('p1 roll > p2 roll -> player 1 wins', async () => {
       const { resolver } = await deploy();
       // p1Raw=5 -> (5%6)+1=6, p2Raw=1 -> (1%6)+1=2
       const seed = deriveTestSeed(5, 1);
@@ -63,7 +63,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 1);
     });
 
-    it("p2 roll > p1 roll -> player 2 wins", async () => {
+    it('p2 roll > p1 roll -> player 2 wins', async () => {
       const { resolver } = await deploy();
       // p1Raw=0 -> (0%6)+1=1, p2Raw=5 -> (5%6)+1=6
       const seed = deriveTestSeed(0, 5);
@@ -71,7 +71,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 2);
     });
 
-    it("tie with tiebreaker=0 -> player 1 wins", async () => {
+    it('tie with tiebreaker=0 -> player 1 wins', async () => {
       const { resolver } = await deploy();
       // p1Raw=3 -> (3%6)+1=4, p2Raw=3 -> (3%6)+1=4, tiebreaker (0>>16)%2=0
       const seed = deriveTestSeed(3, 3, 0);
@@ -79,7 +79,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 1);
     });
 
-    it("tie with tiebreaker=1 -> player 2 wins", async () => {
+    it('tie with tiebreaker=1 -> player 2 wins', async () => {
       const { resolver } = await deploy();
       // p1Raw=3, p2Raw=3, tiebreaker bit = 1
       const seed = deriveTestSeed(3, 3, 1);
@@ -87,7 +87,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 2);
     });
 
-    it("all equal rolls at max modulus -> tiebreaker decides", async () => {
+    it('all equal rolls at max modulus -> tiebreaker decides', async () => {
       const { resolver } = await deploy();
       // Need p1 == p2 for dice: (seed%6) == ((seed>>8)%6)
       // seed = 0 gives both == 0 → rolls (1,1), tiebreaker (0>>16)%2=0 → P1
@@ -100,7 +100,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 1);
     });
 
-    it("seed=0 resolves correctly", async () => {
+    it('seed=0 resolves correctly', async () => {
       const { resolver } = await deploy();
       // p1=(0%6)+1=1, p2=((0>>8)%6)+1=1, tie, (0>>16)%2=0 -> P1
       const winner = await resolver.read.resolve([GameType.Dice, 0n]);
@@ -110,8 +110,8 @@ describe("GameResolver", () => {
 
   // ─── HigherLower ────────────────────────────────────────────────────
 
-  describe("HigherLower (gameType 2)", () => {
-    it("p1 value > p2 value -> player 1 wins", async () => {
+  describe('HigherLower (gameType 2)', () => {
+    it('p1 value > p2 value -> player 1 wins', async () => {
       const { resolver } = await deploy();
       // p1Raw=99 -> (99%100)+1=100, p2Raw=0 -> (0%100)+1=1
       const seed = deriveTestSeed(99, 0);
@@ -119,7 +119,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 1);
     });
 
-    it("p2 value > p1 value -> player 2 wins", async () => {
+    it('p2 value > p1 value -> player 2 wins', async () => {
       const { resolver } = await deploy();
       // p1Raw=0 -> 1, p2Raw=99 -> 100
       const seed = deriveTestSeed(0, 99);
@@ -127,7 +127,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 2);
     });
 
-    it("tie with tiebreaker=0 -> player 1 wins", async () => {
+    it('tie with tiebreaker=0 -> player 1 wins', async () => {
       const { resolver } = await deploy();
       // Need (seed%100) == ((seed>>8)%100). Use seed=0 as simplest tie case:
       // p1=(0%100)+1=1, p2=((0>>8)%100)+1=1, (0>>16)%2=0 → P1
@@ -137,7 +137,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 1);
     });
 
-    it("tie with tiebreaker -> player 2 wins", async () => {
+    it('tie with tiebreaker -> player 2 wins', async () => {
       const { resolver } = await deploy();
       // Need tie + tiebreaker bit 16 = 1.
       // seed = 100 | (0 << 8) | (1 << 16) = 100 + 65536 = 65636
@@ -173,7 +173,7 @@ describe("GameResolver", () => {
       assert.equal(winner, 2);
     });
 
-    it("seed=0 resolves correctly", async () => {
+    it('seed=0 resolves correctly', async () => {
       const { resolver } = await deploy();
       // p1=(0%100)+1=1, p2=((0>>8)%100)+1=1, tie, (0>>16)%2=0 -> P1
       const winner = await resolver.read.resolve([GameType.HigherLower, 0n]);
@@ -183,56 +183,45 @@ describe("GameResolver", () => {
 
   // ─── Invalid Game Type ──────────────────────────────────────────────
 
-  describe("Invalid game type", () => {
-    it("reverts with InvalidGameType for type 3", async () => {
+  describe('Invalid game type', () => {
+    it('reverts with InvalidGameType for type 3', async () => {
       const { resolver } = await deploy();
-      await assert.rejects(
-        resolver.read.resolve([3, 0n]),
-        (err: any) => {
-          assert.ok(
-            err.message.includes("InvalidGameType"),
-            `Expected InvalidGameType error, got: ${err.message}`
-          );
-          return true;
-        }
-      );
+      await assert.rejects(resolver.read.resolve([3, 0n]), (err: unknown) => {
+        assert.ok(
+          (err as Error).message.includes('InvalidGameType'),
+          `Expected InvalidGameType error, got: ${(err as Error).message}`,
+        );
+        return true;
+      });
     });
 
-    it("reverts with InvalidGameType for type 255", async () => {
+    it('reverts with InvalidGameType for type 255', async () => {
       const { resolver } = await deploy();
-      await assert.rejects(
-        resolver.read.resolve([255, 0n]),
-        (err: any) => {
-          assert.ok(
-            err.message.includes("InvalidGameType"),
-            `Expected InvalidGameType error, got: ${err.message}`
-          );
-          return true;
-        }
-      );
+      await assert.rejects(resolver.read.resolve([255, 0n]), (err: unknown) => {
+        assert.ok(
+          (err as Error).message.includes('InvalidGameType'),
+          `Expected InvalidGameType error, got: ${(err as Error).message}`,
+        );
+        return true;
+      });
     });
   });
 
   // ─── Fuzz: always returns 1 or 2 ───────────────────────────────────
 
-  describe("Fuzz: resolve always returns 1 or 2", () => {
+  describe('Fuzz: resolve always returns 1 or 2', () => {
     const FUZZ_COUNT = 20;
     for (let i = 0; i < FUZZ_COUNT; i++) {
       const seed = BigInt(
-        "0x" +
-          Array.from({ length: 64 }, () =>
-            Math.floor(Math.random() * 16).toString(16)
-          ).join("")
+        '0x' +
+          Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
       );
 
       for (const gameType of [0, 1, 2] as const) {
         it(`gameType=${gameType} seed=${seed.toString(16).slice(0, 16)}...`, async () => {
           const { resolver } = await deploy();
           const winner = await resolver.read.resolve([gameType, seed]);
-          assert.ok(
-            winner === 1 || winner === 2,
-            `Expected 1 or 2, got ${winner}`
-          );
+          assert.ok(winner === 1 || winner === 2, `Expected 1 or 2, got ${winner}`);
         });
       }
     }

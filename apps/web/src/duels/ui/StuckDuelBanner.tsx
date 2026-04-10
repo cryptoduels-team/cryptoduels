@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { WarningCircle, X } from '@phosphor-icons/react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect } from 'react';
 
 const AUTO_DISMISS_MS = 10_000;
 
@@ -52,9 +52,7 @@ export function StuckDuelBanner({ duelId, reason, onDismiss }: StuckDuelBannerPr
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="text-sm font-medium text-danger">{message}</p>
-        <p className="truncate font-mono text-xs text-text-muted">
-          Duelo #{duelId}
-        </p>
+        <p className="truncate font-mono text-xs text-text-muted">Duelo #{duelId}</p>
       </div>
 
       <button

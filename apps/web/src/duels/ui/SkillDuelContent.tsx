@@ -1,25 +1,24 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/shared/lib/cn';
-import { cryptoRandomByte } from '@/shared/lib/random';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { useWallet } from '@/wallet/context/WalletContext';
-import { useWakeLock } from '@/shared/hooks/useWakeLock';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { getTierById } from '@/matchmaking/data/matchmaking-data';
-import { MOCK_PLAYER_ADDRESS, MOCK_OPPONENT_ADDRESS } from '@/duels/data/duel-constants';
-import { getGameIcon } from '@/games/registry';
-import ErrorBoundary from '@/shared/ui/ErrorBoundary';
-import { DuelNav } from '@/duels/ui/DuelNav';
-import { DuelContextPill } from '@/duels/ui/DuelContextPill';
-import { ResultState } from '@/duels/ui/ResultState';
-import type { DuelOutcome, DuelResult } from '@/duels/types';
-import type { GameResult } from '@/games/types';
-import type { GamePlugin } from '@/games/types';
+import { useEffect, useRef, useState } from 'react';
+import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { phaseVariants } from '@/duels/lib/phase-variants';
+import type { DuelOutcome, DuelResult } from '@/duels/types';
+import { DuelContextPill } from '@/duels/ui/DuelContextPill';
+import { DuelNav } from '@/duels/ui/DuelNav';
+import { ResultState } from '@/duels/ui/ResultState';
+import { getGameIcon } from '@/games/registry';
+import type { GamePlugin, GameResult } from '@/games/types';
+import { getTierById } from '@/matchmaking/data/matchmaking-data';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { useWakeLock } from '@/shared/hooks/useWakeLock';
+import { cn } from '@/shared/lib/cn';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { cryptoRandomByte } from '@/shared/lib/random';
+import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
 type SkillPhase = 'waiting' | 'playing' | 'result';
@@ -64,7 +63,7 @@ export function SkillDuelContent({
 
   // In mock mode, start playing immediately. In production, wait for chess:game_start.
   const [phase, setPhase] = useState<SkillPhase>(IS_MOCK_MODE ? 'playing' : 'waiting');
-  const [gameResult, setGameResult] = useState<GameResult | null>(null);
+  const [_gameResult, setGameResult] = useState<GameResult | null>(null);
   const [duelResult, setDuelResult] = useState<DuelResult | null>(null);
 
   // Side and opponent — set from WS in production, random in mock
@@ -110,12 +109,18 @@ export function SkillDuelContent({
         ? 'win'
         : 'lose';
 
-    const playerDisplay = outcome === 'draw'
-      ? result.winnerDisplay
-      : outcome === 'win' ? result.winnerDisplay : result.loserDisplay;
-    const opponentDisplay = outcome === 'draw'
-      ? result.loserDisplay
-      : outcome === 'win' ? result.loserDisplay : result.winnerDisplay;
+    const playerDisplay =
+      outcome === 'draw'
+        ? result.winnerDisplay
+        : outcome === 'win'
+          ? result.winnerDisplay
+          : result.loserDisplay;
+    const opponentDisplay =
+      outcome === 'draw'
+        ? result.loserDisplay
+        : outcome === 'win'
+          ? result.loserDisplay
+          : result.winnerDisplay;
 
     const builtResult: DuelResult = {
       outcome,
@@ -277,11 +282,7 @@ function ChessGameStartListener({
       if (calledRef.current) return;
       if (msg.type === 'chess:game_start') {
         calledRef.current = true;
-        onGameStart(
-          msg.payload.duelId,
-          msg.payload.color,
-          msg.payload.opponentAddress,
-        );
+        onGameStart(msg.payload.duelId, msg.payload.color, msg.payload.opponentAddress);
       }
     });
     return unsubscribe;
@@ -289,4 +290,3 @@ function ChessGameStartListener({
 
   return null;
 }
-

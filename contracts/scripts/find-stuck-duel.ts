@@ -9,7 +9,7 @@
  */
 
 import 'dotenv/config';
-import { createPublicClient, http, type Address, type Chain, formatUnits } from 'viem';
+import { type Address, type Chain, createPublicClient, formatUnits, http } from 'viem';
 
 const saigon: Chain = {
   id: 202601,
@@ -194,7 +194,9 @@ async function main() {
       const blocksSinceCreation = block - createdBlock;
       const cancelDelay = 100n;
       const canCancel = blocksSinceCreation > cancelDelay;
-      console.log(`  Blocks ago: ${blocksSinceCreation} (cancel delay: ${cancelDelay}, can cancel: ${canCancel})`);
+      console.log(
+        `  Blocks ago: ${blocksSinceCreation} (cancel delay: ${cancelDelay}, can cancel: ${canCancel})`,
+      );
     }
     console.log('');
 

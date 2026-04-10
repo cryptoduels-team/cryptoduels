@@ -1,4 +1,4 @@
-import { type Page, expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** Navigate to lobby and select a game mode + tier, then click search. */
 export async function startDuel(
@@ -37,9 +37,9 @@ export async function waitForDuel(page: Page): Promise<void> {
 export async function waitForResult(page: Page): Promise<void> {
   // VRF games show "¡Ganaste!" or "Perdiste" in ResultState.
   // Skill games may also show "¡Victoria!" or "Derrota" in PongGame before transitioning.
-  await expect(
-    page.getByText(/¡Ganaste!|Perdiste|¡Victoria!|Derrota/i).first(),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/¡Ganaste!|Perdiste|¡Victoria!|Derrota/i).first()).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /** Connect the mock wallet via the floating nav. */

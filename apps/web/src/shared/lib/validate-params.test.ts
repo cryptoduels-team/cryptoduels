@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { validateGameId, validateTierId, validateDuelId } from './validate-params';
+import { describe, expect, it } from 'vitest';
+import { validateDuelId, validateGameId, validateTierId } from './validate-params';
 
 describe('validateGameId', () => {
   it('"0" → 0 (coin flip is registered)', () => {

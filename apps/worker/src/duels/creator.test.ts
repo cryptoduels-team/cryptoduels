@@ -6,9 +6,9 @@
  * estimateVrfFee fallback path.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { parseEther } from 'viem';
 import type { PublicClient, WalletClient } from 'viem';
+import { parseEther } from 'viem';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 
 // ── Module mocks (hoisted) ──────────────────────────────────────────────
@@ -24,9 +24,9 @@ vi.mock('../infra/wide-logger.js', () => ({
   wideLogger: { operatorTx: vi.fn() },
 }));
 
-import { DuelCreator } from './creator.js';
-import { logger } from '../logger.js';
 import { wideLogger } from '../infra/wide-logger.js';
+import { logger } from '../logger.js';
+import { DuelCreator } from './creator.js';
 
 // ── Constants ───────────────────────────────────────────────────────────
 const PLAYER1 = '0x1111111111111111111111111111111111111111' as const;
@@ -37,11 +37,11 @@ const VRF_ADDRESS = '0x4444444444444444444444444444444444444444' as const;
 const TESTNET_VRF_ADDRESS = '0x5555555555555555555555555555555555555555' as const;
 
 const COIN_FLIP = 0 as const; // VRF game
-const CHESS = 3 as const;     // Skill game
+const CHESS = 3 as const; // Skill game
 
 const DUEL_ID = 42n;
-const REPLAY_HASH = '0x' + 'cc'.repeat(32) as `0x${string}`;
-const OPERATOR_ACCOUNT = { address: '0x' + 'aa'.repeat(20) } as const;
+const REPLAY_HASH = `0x${'cc'.repeat(32)}` as `0x${string}`;
+const OPERATOR_ACCOUNT = { address: `0x${'aa'.repeat(20)}` } as const;
 
 // ── Mock factories ──────────────────────────────────────────────────────
 function makeCfg(overrides?: Partial<Config>): Config {
@@ -98,7 +98,7 @@ function buildCreator(overrides?: Partial<Deps>) {
   const creator = new DuelCreator(
     deps.walletClient,
     deps.publicClient,
-    deps.nonceQueue as any,
+    deps.nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue,
     deps.cfg,
   );
   return { creator, ...deps };
@@ -161,13 +161,15 @@ describe('DuelCreator', () => {
     try {
       const publicClient = makePublicClient({
         simulateContract: vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
-        waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success', blockNumber: 100n }),
+        waitForTransactionReceipt: vi
+          .fn()
+          .mockResolvedValue({ status: 'success', blockNumber: 100n }),
       });
       const walletClient = makeWalletClient();
       const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS });
       const nonceQueue = makeNonceQueue();
 
-      const creator = new DuelCreator(walletClient, publicClient, nonceQueue as any, cfg);
+      const creator = new DuelCreator(walletClient, publicClient, nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue, cfg);
 
       const promise = creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
       // Advance past the 3s delay inside createDuelInternal
@@ -271,7 +273,8 @@ describe('DuelCreator', () => {
     vi.useFakeTimers();
     try {
       const publicClient = makePublicClient({
-        simulateContract: vi.fn()
+        simulateContract: vi
+          .fn()
           .mockRejectedValueOnce(new Error('network timeout'))
           .mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
       });
@@ -398,12 +401,12 @@ describe('DuelCreator', () => {
         writeCount++;
         const id = writeCount;
         executionOrder.push(`write:${id}`);
-        return ('0x' + id.toString(16).padStart(64, '0')) as `0x${string}`;
+        return `0x${id.toString(16).padStart(64, '0')}` as `0x${string}`;
       });
 
       const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS });
       const nonceQueue = makeNonceQueue();
-      const creator = new DuelCreator(walletClient, publicClient, nonceQueue as any, cfg);
+      const creator = new DuelCreator(walletClient, publicClient, nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue, cfg);
 
       // Launch two duels concurrently — VRF lock should serialize them
       const p1 = creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);

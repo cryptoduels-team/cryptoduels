@@ -1,8 +1,8 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import type { Icon } from '@phosphor-icons/react';
+import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { motion } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 
@@ -36,7 +36,11 @@ export function GameCard({
       whileHover={isComingSoon ? undefined : { scale: 1.01 }}
       whileTap={isComingSoon ? undefined : { scale: 0.98 }}
       transition={spring.interactive}
-      style={isActive ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' } : undefined}
+      style={
+        isActive
+          ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-bg-faint)' }
+          : undefined
+      }
       className={cn(
         'w-full rounded-2xl border p-1.5 text-left transition-all duration-200',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
@@ -76,9 +80,7 @@ export function GameCard({
             <span className="font-display text-[13px] font-normal leading-snug text-text-muted">
               {description}
             </span>
-            <span className="font-mono text-[11px] font-normal text-text-dimmed">
-              {duration}
-            </span>
+            <span className="font-mono text-[11px] font-normal text-text-dimmed">{duration}</span>
           </div>
 
           {/* Arrow badge */}

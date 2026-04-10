@@ -1,10 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { getTierById, formatElapsedTime } from './matchmaking-data';
+import { describe, expect, it } from 'vitest';
+import { formatElapsedTime, getTierById } from './matchmaking-data';
 
 describe('getTierById', () => {
   it('MD.1: getTierById(1) returns tier with id 1', () => {
     const tier = getTierById(1);
     expect(tier).toBeDefined();
+    // biome-ignore lint/style/noNonNullAssertion: test — tier verified defined by expect above
     expect(tier!.id).toBe(1);
   });
 

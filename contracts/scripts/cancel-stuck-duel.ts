@@ -10,12 +10,12 @@
 
 import 'dotenv/config';
 import {
-  createPublicClient,
-  createWalletClient,
-  http,
   type Address,
   type Chain,
+  createPublicClient,
+  createWalletClient,
   formatUnits,
+  http,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
@@ -103,7 +103,7 @@ async function main() {
     args: [DUEL_ID],
   });
 
-  const [player1, player2, amount, gameType, tier, status, createdBlock] = duel;
+  const [player1, player2, amount, _gameType, _tier, status, createdBlock] = duel;
 
   console.log(`\nDuel #${DUEL_ID} status: ${status} (1=ACTIVE)`);
   console.log(`  Player1: ${player1}`);
@@ -116,11 +116,13 @@ async function main() {
   }
 
   // 2. Verify caller is a participant
-  if (account.address.toLowerCase() !== player1.toLowerCase() &&
-      account.address.toLowerCase() !== player2.toLowerCase()) {
+  if (
+    account.address.toLowerCase() !== player1.toLowerCase() &&
+    account.address.toLowerCase() !== player2.toLowerCase()
+  ) {
     throw new Error(
       `Caller ${account.address} is not a participant of duel #${DUEL_ID}. ` +
-      `Players: ${player1}, ${player2}`
+        `Players: ${player1}, ${player2}`,
     );
   }
 
@@ -132,16 +134,22 @@ async function main() {
   if (blocksSince <= 100n) {
     throw new Error(
       `CANCEL_DELAY not met. Current block: ${currentBlock}, ` +
-      `created: ${createdBlock}, need: ${createdBlock + 100n}`
+        `created: ${createdBlock}, need: ${createdBlock + 100n}`,
     );
   }
 
   // 4. Check inDuel before
   const p1InDuelBefore = await publicClient.readContract({
-    address: VAULT, abi, functionName: 'inDuel', args: [player1],
+    address: VAULT,
+    abi,
+    functionName: 'inDuel',
+    args: [player1],
   });
   const p2InDuelBefore = await publicClient.readContract({
-    address: VAULT, abi, functionName: 'inDuel', args: [player2],
+    address: VAULT,
+    abi,
+    functionName: 'inDuel',
+    args: [player2],
   });
   console.log(`\nBefore cancel:`);
   console.log(`  ${player1} inDuel: ${p1InDuelBefore}`);
@@ -170,19 +178,34 @@ async function main() {
 
   // 6. Verify post-cancel state
   const duelAfter = await publicClient.readContract({
-    address: VAULT, abi, functionName: 'duels', args: [DUEL_ID],
+    address: VAULT,
+    abi,
+    functionName: 'duels',
+    args: [DUEL_ID],
   });
   const p1InDuelAfter = await publicClient.readContract({
-    address: VAULT, abi, functionName: 'inDuel', args: [player1],
+    address: VAULT,
+    abi,
+    functionName: 'inDuel',
+    args: [player1],
   });
   const p2InDuelAfter = await publicClient.readContract({
-    address: VAULT, abi, functionName: 'inDuel', args: [player2],
+    address: VAULT,
+    abi,
+    functionName: 'inDuel',
+    args: [player2],
   });
   const p1Balance = await publicClient.readContract({
-    address: VAULT, abi, functionName: 'balances', args: [player1],
+    address: VAULT,
+    abi,
+    functionName: 'balances',
+    args: [player1],
   });
   const p2Balance = await publicClient.readContract({
-    address: VAULT, abi, functionName: 'balances', args: [player2],
+    address: VAULT,
+    abi,
+    functionName: 'balances',
+    args: [player2],
   });
 
   console.log(`\nAfter cancel:`);

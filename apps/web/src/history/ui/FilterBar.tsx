@@ -1,7 +1,7 @@
 'use client';
 
-import { cn } from '@/shared/lib/cn';
 import type { FilterId } from '@/history/data/types';
+import { cn } from '@/shared/lib/cn';
 
 interface FilterOption {
   id: FilterId;
@@ -24,7 +24,12 @@ interface FilterBarProps {
 
 export function FilterBar({ activeFilter, onFilterChange }: FilterBarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-orientation="horizontal" aria-label="Filtrar duelos">
+    <div
+      className="flex flex-wrap items-center gap-2"
+      role="toolbar"
+      aria-orientation="horizontal"
+      aria-label="Filtrar duelos"
+    >
       {FILTER_OPTIONS.map((option) => {
         const isActive = activeFilter === option.id;
         return (

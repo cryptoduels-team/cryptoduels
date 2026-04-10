@@ -4,8 +4,8 @@
  * Pure functions and config values — no mock data, no assertMockMode guard.
  */
 
-import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import type { MockTier } from '@/lobby/data/lobby-types';
+import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 
 export const SEARCH_DURATION_MS = 5000;
 export const COUNTDOWN_SECONDS = 3;

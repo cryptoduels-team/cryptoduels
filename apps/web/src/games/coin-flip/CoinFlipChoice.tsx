@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { CoinVertical } from '@phosphor-icons/react';
-import { spring } from '@/shared/lib/motion';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import { CoinVertical } from '@phosphor-icons/react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { spring } from '@/shared/lib/motion';
 
 const CHOICE_TIMEOUT_MS = 10_000;
 const TICK_INTERVAL_MS = 100;
@@ -181,7 +181,11 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
           {/* Spinning coin icon */}
           <motion.div
             animate={{ rotateY: 360 }}
-            transition={{ duration: isUrgent ? 1 : 2.5, repeat: Infinity, ease: [0.45, 0.05, 0.55, 0.95] }}
+            transition={{
+              duration: isUrgent ? 1 : 2.5,
+              repeat: Infinity,
+              ease: [0.45, 0.05, 0.55, 0.95],
+            }}
             style={{ transformStyle: 'preserve-3d' }}
           >
             <CoinVertical size={40} weight="duotone" className="text-accent" />
