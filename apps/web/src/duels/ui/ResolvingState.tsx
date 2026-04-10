@@ -13,7 +13,8 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
       <h1 className="font-display text-[36px] font-bold text-foreground">Resolviendo...</h1>
 
       {/* Cards row */}
-      <section className="flex items-center gap-8" aria-label="Jugadores enfrentados">
+      {/* biome-ignore lint/a11y/useSemanticElements: flex container grouping related cards, not a fieldset */}
+      <div role="group" className="flex items-center gap-8" aria-label="Jugadores enfrentados">
         <DuelPlayerCard variant="resolving" address={playerAddress} label="Tú" isYou={true} />
 
         {/* VS */}
@@ -31,7 +32,7 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
           label="Oponente"
           isYou={false}
         />
-      </section>
+      </div>
 
       {/* VRF status */}
       <div className="flex flex-col items-center gap-2" aria-live="polite" aria-atomic="true">

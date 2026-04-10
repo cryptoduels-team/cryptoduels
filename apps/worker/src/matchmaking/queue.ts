@@ -224,7 +224,10 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     // Pop first two (FIFO) — length >= 2 guaranteed by guard above
     const p1 = queue.shift();
     const p2 = queue.shift();
-    if (!p1 || !p2) return null;
+    if (!p1 || !p2) {
+      if (p1) queue.unshift(p1);
+      return null;
+    }
 
     // Clean up player tracking
     this.playerQueues.delete(p1.address);

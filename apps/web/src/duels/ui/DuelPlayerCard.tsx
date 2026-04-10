@@ -130,7 +130,7 @@ export function DuelPlayerCard({
     variant === 'loser' || variant === 'draw' ? 'var(--duel-card-bg)' : 'var(--duel-card-inner-bg)';
 
   const isLoser = variant === 'loser';
-  const _isDraw = variant === 'draw';
+
   const isResolving = variant === 'resolving';
 
   return (

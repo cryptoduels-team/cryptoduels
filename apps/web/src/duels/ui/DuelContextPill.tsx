@@ -37,7 +37,9 @@ export function DuelContextPill({
   className,
 }: DuelContextPillProps) {
   return (
-    <section
+    // biome-ignore lint/a11y/useSemanticElements: inline pill is not a thematic section — region role without landmark weight
+    <div
+      role="region"
       className={cn(
         'flex h-max w-max items-center gap-3 rounded-full px-5 py-2',
         'border border-[var(--border)] bg-background-surface',
@@ -96,6 +98,6 @@ export function DuelContextPill({
       >
         {tierLabel}
       </span>
-    </section>
+    </div>
   );
 }
