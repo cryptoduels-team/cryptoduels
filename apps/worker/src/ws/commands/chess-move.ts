@@ -22,7 +22,7 @@ export function handleChessMove(
 
   const duelId = BigInt(payload.duelId);
 
-  let state;
+  let state: ReturnType<typeof deps.chessManager.applyMove> | undefined;
   try {
     state = deps.chessManager.applyMove(duelId, ws.address, payload.move);
   } catch (err) {

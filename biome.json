@@ -35,9 +35,14 @@
       "!**/contracts/artifacts",
       "!**/contracts/cache",
       "!**/contracts/typechain-types",
+      "!**/contracts/generated",
       "!**/.turbo",
       "!**/coverage",
-      "!**/*.pen"
+      "!**/*.pen",
+      "!**/playwright-report",
+      "!**/.claude/skills",
+      "!**/.claude/hooks",
+      "!**/tokens/theme.css"
     ]
   }
 }
