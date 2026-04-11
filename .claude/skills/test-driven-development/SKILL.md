@@ -370,6 +370,62 @@ Each layer has different test runners, mock patterns, and fixture conventions.
 
 For detailed config, fixtures, and gap analysis per layer, see `references/tdd-per-layer.md`.
 
+## Typed Mocks — No `any` from Day 1
+
+> **Regla**: NUNCA `as any` en mocks de test. Usar `as unknown as T` o `Partial<T>`.
+> Los `any` en tests son deuda técnica invisible — biome los marca pero si no hay
+> gate, se acumulan (417 en CryptoDuels antes de B4 cleanup).
+
+### Patrones correctos
+
+```typescript
+// MAL — propaga any, pierde type safety en el uso
+const mockDeps = { service: { call: vi.fn() } } as any;
+
+// BIEN — mantiene type safety al usar mockDeps
+const mockDeps = { service: { call: vi.fn() } } as unknown as HandlerDeps;
+
+// MEJOR — Partial es explícito sobre qué se mockea
+const mockDeps: Partial<HandlerDeps> = { service: { call: vi.fn() } };
+
+// MEJOR para factories compartidas — indexed access types
+const mockService = { call: vi.fn() } as unknown as HandlerDeps['service'];
+```
+
+### Catch blocks
+
+```typescript
+// MAL
+} catch (err: any) { expect(err.message).toBe('...') }
+
+// BIEN
+} catch (err: unknown) {
+  expect(err).toBeInstanceOf(Error);
+  expect((err as Error).message).toBe('...');
+}
+```
+
+### Callbacks y event handlers
+
+```typescript
+// MAL
+let captured: any;
+vi.mocked(emitter.on).mockImplementation((_, cb: any) => { captured = cb; });
+
+// BIEN
+let captured: ((data: unknown) => void) | undefined;
+vi.mocked(emitter.on).mockImplementation((_, cb) => { captured = cb as typeof captured; });
+```
+
+### Cuándo biome-ignore es aceptable en tests
+
+Solo cuando el tipo real NO es exportado o es excesivamente complejo (3+ niveles de generics):
+```typescript
+// biome-ignore lint/suspicious/noExplicitAny: chess.js Game instance lacks exported type for full mock
+const mockGame = { fen: vi.fn(), move: vi.fn() } as any;
+```
+Siempre con justificación explícita. Nunca como "shortcut".
+
 ## Property-Based Testing
 
 Property tests generate hundreds of random inputs and verify invariants hold for ALL of them. Complements example-based TDD -- does NOT replace it.

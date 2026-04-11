@@ -48,14 +48,22 @@ fi
 BASENAME=$(basename "$FILE")
 FILE_NORM=$(echo "$FILE" | sed 's|\\|/|g')
 PROJECT_NORM=$(echo "$PROJECT_DIR" | sed 's|\\|/|g')
-# Strip prefix case-insensitively
-RELPATH=$(echo "$FILE_NORM" | sed "s|^$PROJECT_NORM/||I")
+# Strip project prefix (with case-insensitive fallback for Windows paths)
+RELPATH="${FILE_NORM#"$PROJECT_NORM/"}"
+if [ "$RELPATH" = "$FILE_NORM" ]; then
+  # Strip didn't work (case mismatch) — try lowercase comparison
+  file_lower=$(echo "$FILE_NORM" | tr '[:upper:]' '[:lower:]')
+  project_lower=$(echo "$PROJECT_NORM" | tr '[:upper:]' '[:lower:]')
+  if [[ "$file_lower" == "${project_lower}/"* ]]; then
+    RELPATH="${FILE_NORM:${#PROJECT_NORM}+1}"
+  fi
+fi
 
 while IFS= read -r pattern || [ -n "$pattern" ]; do
   # Skip comments and empty lines
   [[ "$pattern" =~ ^#.*$ ]] && continue
   [[ -z "$pattern" ]] && continue
-  pattern=$(echo "$pattern" | xargs) # trim whitespace
+  pattern=$(echo "$pattern" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//') # trim whitespace
 
   # Check if file matches pattern
   if [[ "$BASENAME" == $pattern ]] || [[ "$RELPATH" == $pattern ]] || [[ "$FILE" == *"$pattern"* ]]; then
