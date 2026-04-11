@@ -95,6 +95,12 @@
             "if": "Bash(git commit *)",
             "command": "bash .claude/hooks/conventional-commit-check.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "bash .claude/hooks/biome-lint-precommit.sh",
+            "timeout": 15
           }
         ]
       },
@@ -112,6 +118,17 @@
             "if": "Bash(yarn *)",
             "command": "bash .claude/hooks/pnpm-enforcement.sh",
             "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx,sol})",
+            "command": "bash .claude/hooks/enforce-skills-reminder.sh",
+            "timeout": 5
           }
         ]
       },

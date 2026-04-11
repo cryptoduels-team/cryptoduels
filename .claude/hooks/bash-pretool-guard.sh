@@ -67,28 +67,12 @@ RULES_FILE="$SCRIPT_DIR/../guard-rules.json"
 STRIPPED=$(echo "$CMD" | sed 's/\$(cat <<.*EOF.*//g; s/git commit -m "[^"]*"//g; s/git commit -m '\''[^'\'']*'\''//g')
 
 check_rules_with_jq() {
-  # Check block rules
-  local block_count
-  block_count=$(jq '.rules.block | length' "$RULES_FILE" 2>/dev/null)
-  if [ -z "$block_count" ] || [ "$block_count" = "null" ]; then
-    return 1  # signal jq failed
-  fi
+  # Process ALL block rules in a single jq call
+  local block_rules
+  block_rules=$(jq -r '.rules.block[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null) || return 1
 
-  local i=0
-  while [ "$i" -lt "$block_count" ]; do
-    local pattern reason alternative
-    pattern=$(jq -r ".rules.block[$i].pattern" "$RULES_FILE" 2>/dev/null)
-    reason=$(jq -r ".rules.block[$i].reason" "$RULES_FILE" 2>/dev/null)
-    alternative=$(jq -r ".rules.block[$i].alternative" "$RULES_FILE" 2>/dev/null)
-
-    # Skip if jq returned empty/null
-    [ -z "$pattern" ] || [ "$pattern" = "null" ] && { i=$((i + 1)); continue; }
-
-    # Special handling for direct-push-main: improved message
-    local rule_id
-    rule_id=$(jq -r ".rules.block[$i].id" "$RULES_FILE" 2>/dev/null)
-
-    # Check against both raw CMD and STRIPPED (for git commands)
+  while IFS=$'\t' read -r rule_id pattern reason alternative; do
+    [ -z "$pattern" ] && continue
     if echo "$CMD" | grep -qEi "$pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$pattern" 2>/dev/null; then
       if [ "$rule_id" = "direct-push-main" ]; then
         echo '{"decision":"block","reason":"BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch"}'
@@ -97,31 +81,19 @@ check_rules_with_jq() {
       fi
       return 0
     fi
-    i=$((i + 1))
-  done
+  done <<< "$block_rules"
 
-  # Check warn rules
-  local warn_count
-  warn_count=$(jq '.rules.warn | length' "$RULES_FILE" 2>/dev/null)
-  if [ -z "$warn_count" ] || [ "$warn_count" = "null" ]; then
-    return 0  # no warn rules, but jq worked
-  fi
+  # Process ALL warn rules in a single jq call
+  local warn_rules
+  warn_rules=$(jq -r '.rules.warn[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null) || return 0
 
-  i=0
-  while [ "$i" -lt "$warn_count" ]; do
-    local pattern reason alternative
-    pattern=$(jq -r ".rules.warn[$i].pattern" "$RULES_FILE" 2>/dev/null)
-    reason=$(jq -r ".rules.warn[$i].reason" "$RULES_FILE" 2>/dev/null)
-    alternative=$(jq -r ".rules.warn[$i].alternative" "$RULES_FILE" 2>/dev/null)
-
-    [ -z "$pattern" ] || [ "$pattern" = "null" ] && { i=$((i + 1)); continue; }
-
+  while IFS=$'\t' read -r rule_id pattern reason alternative; do
+    [ -z "$pattern" ] && continue
     if echo "$CMD" | grep -qEi "$pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$pattern" 2>/dev/null; then
       echo "{\"decision\":\"allow\",\"reason\":\"WARNING: $reason. Suggested: $alternative\"}"
       return 0
     fi
-    i=$((i + 1))
-  done
+  done <<< "$warn_rules"
 
   return 0  # jq path succeeded, no matches
 }
@@ -223,21 +195,28 @@ check_rules_hardcoded() {
 }
 
 # Try loading rules from JSON
+RULES_RESULT=""
 if [ -f "$RULES_FILE" ]; then
   if command -v jq &>/dev/null; then
-    check_rules_with_jq
+    RULES_RESULT=$(check_rules_with_jq)
     jq_status=$?
     if [ $jq_status -ne 0 ]; then
       # jq available but failed to parse — try grep fallback
-      check_rules_with_grep
+      RULES_RESULT=$(check_rules_with_grep)
     fi
   else
     # No jq — use grep-based parser
-    check_rules_with_grep
+    RULES_RESULT=$(check_rules_with_grep)
   fi
 else
   # guard-rules.json missing — use hardcoded critical rules
-  check_rules_hardcoded
+  RULES_RESULT=$(check_rules_hardcoded)
+fi
+
+# If rules produced output (block or warn), emit and exit
+if [ -n "$RULES_RESULT" ]; then
+  echo "$RULES_RESULT"
+  exit 0
 fi
 
 # === BRANCH NAME VALIDATION ===

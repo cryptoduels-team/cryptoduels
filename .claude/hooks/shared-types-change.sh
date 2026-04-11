@@ -13,6 +13,9 @@ FILE_PATH=$(echo "$INPUT" | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([
 
 if [ -z "$FILE_PATH" ]; then exit 0; fi
 
+# Only trigger for files in packages/shared
+if ! echo "$FILE_PATH" | grep -q "packages/shared"; then exit 0; fi
+
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 
 # Find consumers of this shared file
