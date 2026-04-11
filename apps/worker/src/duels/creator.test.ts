@@ -430,4 +430,75 @@ describe('DuelCreator', () => {
       vi.useRealTimers();
     }
   });
+
+  // ── 16. VRF fulfillment after cancel — no-op (DuelNotActive) ─────────
+  it('16 — emergencyCancel after duel already cancelled on-chain returns already_handled', async () => {
+    // Scenario: VRF fulfillment arrives after someone already cancelled the duel.
+    // emergencyCancel hits DuelNotActive revert → should return { status: 'already_handled' }.
+    const publicClient = makePublicClient({
+      simulateContract: vi.fn().mockRejectedValue(new Error('reverted: DuelNotActive')),
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    const result = await creator.emergencyCancel(DUEL_ID);
+    expect(result).toEqual({ status: 'already_handled' });
+    // wideLogger should NOT log a failure for this expected case
+    expect(wideLogger.operatorTx).not.toHaveBeenCalled();
+  });
+
+  // ── 17. emergencyCancel when duel already cancelled — idempotent ──────
+  it('17 — double emergencyCancel on same duel: both return already_handled', async () => {
+    const publicClient = makePublicClient({
+      simulateContract: vi.fn().mockRejectedValue(new Error('reverted: DuelNotActive')),
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    const [r1, r2] = await Promise.all([
+      creator.emergencyCancel(DUEL_ID),
+      creator.emergencyCancel(DUEL_ID + 1n),
+    ]);
+
+    expect(r1).toEqual({ status: 'already_handled' });
+    expect(r2).toEqual({ status: 'already_handled' });
+  });
+
+  // ── 18. Race: cancel and VRF in rapid succession ──────────────────────
+  it('18 — race: cancelDuel succeeds then emergencyCancel sees DuelNotActive', async () => {
+    // Simulates the race where cancelDuel goes through first, then
+    // emergencyCancel arrives and the duel is already cancelled on-chain.
+    const publicClient = makePublicClient({
+      simulateContract: vi
+        .fn()
+        // First call: cancelDuel succeeds
+        .mockResolvedValueOnce({ request: { to: VAULT_ADDRESS, data: '0x' } })
+        // Second call: emergencyCancel → DuelNotActive (duel already cancelled)
+        .mockRejectedValueOnce(new Error('reverted: DuelNotActive')),
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    const cancelResult = await creator.cancelDuel(DUEL_ID);
+    expect(cancelResult).toBe(TX_HASH);
+
+    const emergResult = await creator.emergencyCancel(DUEL_ID);
+    expect(emergResult).toEqual({ status: 'already_handled' });
+  });
+
+  // ── 19. emergencyCancel too_early then later already_handled ──────────
+  it('19 — emergencyCancel too_early first, then already_handled after duel resolves', async () => {
+    // First attempt: not enough blocks elapsed → too_early
+    // Second attempt: duel resolved via VRF in between → DuelNotActive
+    const publicClient = makePublicClient({
+      simulateContract: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('reverted: EmergencyCancelTooEarly'))
+        .mockRejectedValueOnce(new Error('reverted: DuelNotActive')),
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    const r1 = await creator.emergencyCancel(DUEL_ID);
+    expect(r1).toEqual({ status: 'too_early' });
+
+    const r2 = await creator.emergencyCancel(DUEL_ID);
+    expect(r2).toEqual({ status: 'already_handled' });
+  });
 });

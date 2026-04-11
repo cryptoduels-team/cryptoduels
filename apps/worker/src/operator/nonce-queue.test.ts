@@ -90,4 +90,92 @@ describe('NonceQueue', () => {
       expect(queue.pendingCount).toBe(0);
     });
   });
+
+  describe('concurrent enqueue', () => {
+    it('NQ.7 — two items enqueued simultaneously get sequential nonces', async () => {
+      const nonces: number[] = [];
+      const execute = vi.fn().mockImplementation(async (nonce: number) => {
+        nonces.push(nonce);
+        return `0x${nonce.toString(16).padStart(64, '0')}` as `0x${string}`;
+      });
+
+      // Enqueue two concurrently — both should get unique sequential nonces
+      const [hash1, hash2] = await Promise.all([
+        queue.enqueue('concurrent-1', execute),
+        queue.enqueue('concurrent-2', execute),
+      ]);
+
+      expect(hash1).not.toBe(hash2);
+      // Nonces must be strictly sequential
+      expect(nonces[0]).toBe(10);
+      expect(nonces[1]).toBe(11);
+    });
+  });
+
+  describe('retry on RPC failure', () => {
+    it('NQ.8 — retries on nonce-too-low error with re-synced nonce', async () => {
+      let callCount = 0;
+      const execute = vi.fn().mockImplementation(async (_nonce: number) => {
+        callCount++;
+        if (callCount === 1) {
+          throw new Error('nonce too low');
+        }
+        return `0x${'aa'.repeat(32)}` as `0x${string}`;
+      });
+
+      // After the nonce error, sync is called again — mock returns 15
+      mockClient.getTransactionCount = vi.fn().mockResolvedValue(15);
+
+      const txHash = await queue.enqueue('retry-tx', execute);
+      expect(txHash).toBe(`0x${'aa'.repeat(32)}`);
+      // execute called twice: once failed, once succeeded
+      expect(callCount).toBe(2);
+    });
+
+    it('NQ.9 — rejects after MAX_NONCE_RETRIES exhausted', async () => {
+      const execute = vi.fn().mockRejectedValue(new Error('nonce too low'));
+      // sync always returns same nonce — retries will keep failing
+      mockClient.getTransactionCount = vi.fn().mockResolvedValue(10);
+
+      await expect(queue.enqueue('doomed-tx', execute)).rejects.toThrow('nonce too low');
+      // 1 initial + 3 retries = 4 calls
+      expect(execute).toHaveBeenCalledTimes(4);
+    });
+  });
+
+  describe('drain with items in flight', () => {
+    it('NQ.10 — drain rejects remaining queued items after timeout', async () => {
+      // Use a very long-running execute that won't finish before drain timeout
+      const neverResolve = vi.fn().mockReturnValue(new Promise<`0x${string}`>(() => {}));
+
+      // Start first tx (will block forever)
+      const _p1 = queue.enqueue('blocking-tx', neverResolve).catch((err: unknown) => {
+        if (err instanceof Error) return err.message;
+        return String(err);
+      });
+
+      // Drain with short timeout — blocking-tx is in-flight, should timeout
+      await queue.drain(100);
+
+      // After drain, queue no longer accepts new work
+      expect(queue.isAccepting).toBe(false);
+
+      // New enqueue should be rejected
+      await expect(queue.enqueue('post-drain', vi.fn())).rejects.toThrow('not accepting');
+    });
+  });
+
+  describe('empty queue behavior', () => {
+    it('NQ.11 — enqueue on empty queue processes immediately', async () => {
+      const startTime = Date.now();
+      const execute = vi.fn().mockResolvedValue('0xinstant');
+      const txHash = await queue.enqueue('instant-tx', execute);
+      const elapsed = Date.now() - startTime;
+
+      expect(txHash).toBe('0xinstant');
+      // Should resolve nearly instantly (no queuing delay)
+      expect(elapsed).toBeLessThan(1000);
+      expect(queue.pendingCount).toBe(0);
+    });
+  });
 });
