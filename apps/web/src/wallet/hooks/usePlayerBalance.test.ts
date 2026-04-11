@@ -1,9 +1,66 @@
-import { describe, expect, it } from 'vitest';
-import { VAULT_ADDRESS } from '@/contracts/addresses';
+import { renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAllowanceQuery, isPlayerBalanceQuery, isUsdcBalanceQuery } from './usePlayerBalance';
+
+// --- Mocks for hook tests ---
+
+const mockUseReadContract = vi.fn();
+const _mockUseQueryClient = vi.fn();
+const mockQueryClient = {
+  invalidateQueries: vi.fn(),
+  setQueryData: vi.fn(),
+};
+
+vi.mock('wagmi', () => ({
+  useReadContract: (...args: unknown[]) => mockUseReadContract(...args),
+}));
+
+vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => mockQueryClient,
+}));
+
+vi.mock('viem', () => ({
+  formatUnits: (value: bigint, decimals: number) => {
+    const divisor = 10n ** BigInt(decimals);
+    const integerPart = value / divisor;
+    const remainder = value % divisor;
+    if (remainder === 0n) return integerPart.toString();
+    const fracStr = remainder.toString().padStart(decimals, '0').replace(/0+$/, '');
+    return `${integerPart}.${fracStr}`;
+  },
+}));
+
+let mockVaultAddress: string | undefined = '0x1234567890123456789012345678901234567890';
+
+vi.mock('@/contracts/addresses', () => ({
+  get VAULT_ADDRESS() {
+    return mockVaultAddress as `0x${string}` | undefined;
+  },
+  USDC_DECIMALS: 6,
+  CHAIN_ID: 2020,
+}));
+
+vi.mock('@/contracts/vault-abi', () => ({
+  vaultAbi: [],
+}));
+
+// Must import AFTER mocks are declared
+const { VAULT_ADDRESS } = await import('@/contracts/addresses');
+const { usePlayerBalance } = await import('./usePlayerBalance');
 
 const PLAYER = '0xABCDabcdABCDabcdABCDabcdABCDabcdABCDabcd' as `0x${string}`;
 const OTHER = '0x1111111111111111111111111111111111111111' as `0x${string}`;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockVaultAddress = '0x1234567890123456789012345678901234567890';
+  mockUseReadContract.mockReturnValue({
+    data: undefined,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  });
+});
 
 /**
  * Wagmi v2 readContract queryKey shape:
@@ -65,5 +122,83 @@ describe('isAllowanceQuery', () => {
       { functionName: 'allowance', args: [OTHER, VAULT_ADDRESS], chainId: 2020 },
     ] as const;
     expect(isAllowanceQuery(queryKey, PLAYER)).toBe(false);
+  });
+});
+
+// ─── usePlayerBalance hook behavior tests ────────────────────────────
+
+describe('usePlayerBalance', () => {
+  it('returns correct balance and formatted string when data is present', () => {
+    mockUseReadContract.mockReturnValue({
+      data: 5_000000n,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { result } = renderHook(() => usePlayerBalance(PLAYER));
+
+    expect(result.current.balance).toBe(5_000000n);
+    expect(result.current.formatted).toBe('5');
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.error).toBeNull();
+    expect(result.current.queryClient).toBe(mockQueryClient);
+  });
+
+  it('returns "0" formatted when no data (disconnected or loading)', () => {
+    mockUseReadContract.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { result } = renderHook(() => usePlayerBalance(undefined));
+
+    expect(result.current.balance).toBeUndefined();
+    expect(result.current.formatted).toBe('0');
+    expect(result.current.isLoading).toBe(true);
+  });
+
+  it('passes correct config to useReadContract including refetchInterval', () => {
+    mockUseReadContract.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderHook(() => usePlayerBalance(PLAYER));
+
+    expect(mockUseReadContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'balances',
+        args: [PLAYER],
+        chainId: 2020,
+        query: expect.objectContaining({
+          enabled: true,
+          refetchInterval: 10_000,
+        }),
+      }),
+    );
+  });
+
+  it('disables query when address is undefined', () => {
+    mockUseReadContract.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderHook(() => usePlayerBalance(undefined));
+
+    expect(mockUseReadContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.objectContaining({
+          enabled: false,
+        }),
+      }),
+    );
   });
 });

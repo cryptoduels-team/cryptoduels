@@ -433,7 +433,127 @@ describe('useDuelOnChainResolver', () => {
     expect(onResolved).toHaveBeenCalledTimes(1);
   });
 
-  // 10. Prize calculation uses tier config
+  // 10. Edge case: polling with RPC timeout — does not crash, retries next tick
+  it('handles RPC timeout during polling without crashing', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const client = makeMockClient();
+    // Make readContract throw a timeout error
+    (client.readContract as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('request timed out after 10000ms'),
+    );
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past initial delay + first poll tick
+    await act(async () => {
+      vi.advanceTimersByTime(13_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Should not have resolved
+    expect(onResolved).not.toHaveBeenCalled();
+
+    // Error should be logged
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    const loggedMsg = consoleErrorSpy.mock.calls[0][0];
+    expect(loggedMsg).toContain('poll_duel_fallback');
+    expect(loggedMsg).toContain('timed out');
+
+    // Second poll tick — also fails, but no crash
+    await act(async () => {
+      vi.advanceTimersByTime(3_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Still no resolution — RPC errors don't crash the hook
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+
+  // 11. Edge case: WS + polling race — only resolves once
+  it('resolves only once when both WS and polling find the result simultaneously', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn();
+    const client = makeMockClient();
+
+    // Start in resolving phase with no WS result
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      wsMatchPhase: 'idle',
+      wsDuelResult: null,
+      publicClient: client,
+      onResolved,
+    });
+
+    const { rerender } = renderHook((props) => useDuelOnChainResolver(props), {
+      initialProps: params,
+    });
+
+    // Advance past initial delay + first poll
+    await act(async () => {
+      vi.advanceTimersByTime(13_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Polling resolved the duel
+    expect(onResolved).toHaveBeenCalledTimes(1);
+
+    // Now WS arrives with the same result (simulating race)
+    rerender({
+      ...params,
+      wsMatchPhase: 'resolved' as MatchPhase,
+      wsDuelResult: makeWsDuelResult(),
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+
+    // Should still be called only once — resolvedRef prevents double
+    expect(onResolved).toHaveBeenCalledTimes(1);
+  });
+
+  // 12. Edge case: calculateDuelPrize throws — fallback to zero values
+  it('does not crash when calculateDuelPrize throws', async () => {
+    const onResolved = vi.fn();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const client = makeMockClient();
+
+    calculateDuelPrizeMock.mockImplementation(() => {
+      throw new RangeError('entryAmount must be non-negative');
+    });
+
+    const params = makeDefaultParams({
+      wsMatchPhase: 'resolved',
+      wsDuelResult: makeWsDuelResult(),
+      publicClient: client,
+      onResolved,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+    // The error should be caught by the try-catch in the WS verification effect
+    // and logged to console.error, not crash the hook.
+    // Since calculateDuelPrize is called inside fetchAndResolveDuel which is inside
+    // a try-catch in the WS effect, the hook should handle it gracefully.
+    // Depending on where it throws, it may or may not call onResolved.
+    // The key assertion: no unhandled exception.
+    expect(consoleErrorSpy).toHaveBeenCalled();
+  });
+
+  // 13. Prize calculation uses tier config
   it('calls calculateDuelPrize with correct tier config args', async () => {
     const onResolved = vi.fn();
     const client = makeMockClient();
