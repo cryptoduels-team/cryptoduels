@@ -24,8 +24,8 @@
     "@sentry/nextjs": "^10.48.0",
     "@serwist/next": "^9.5.7",
     "@sky-mavis/tanto-widget": "^0.0.5",
-    "@tanstack/react-query": "^5.97.0",
-    "@tanstack/react-query-devtools": "^5.97.0",
+    "@tanstack/react-query": "^5.99.0",
+    "@tanstack/react-query-devtools": "^5.99.0",
     "@tanstack/react-table": "^8.21.3",
     "@tanstack/react-virtual": "^3.13.23",
     "@vercel/analytics": "^2.0.1",
@@ -48,7 +48,7 @@
     "siwe": "3.0.0",
     "tailwind-merge": "^3.0.0",
     "tw-animate-css": "^1.2.0",
-    "viem": "^2.47.11",
+    "viem": "^2.47.12",
     "wagmi": "^2"
   },
   "devDependencies": {

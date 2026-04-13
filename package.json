@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.11",
-    "turbo": "^2.9.5",
+    "turbo": "^2.9.6",
     "typescript": "~6.0.0",
     "vite": "^8.0.8"
   }
