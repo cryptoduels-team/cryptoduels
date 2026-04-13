@@ -39,3 +39,8 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # undici 8.x removed lib/handler/wrap-handler.js which jsdom@29 requires.
+      # Pin stays at ^7.24.5 until jsdom ships a version compatible with undici 8.
+      # See commit 44d9b80 / PR #154. Remove this entry when jsdom catches up.
+      - dependency-name: "undici"
+        update-types: ["version-update:semver-major"]
