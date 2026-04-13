@@ -211,20 +211,20 @@ export function PongGame({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Mouse
-    function onMove(e: MouseEvent) {
+    // Mouse — arrow consts preserve `canvas` narrowing from the outer guard
+    const onMove = (e: MouseEvent) => {
       const rect = canvas.getBoundingClientRect();
       mouseYRef.current = ((e.clientY - rect.top) / rect.height) * FIELD_HEIGHT;
-    }
+    };
 
     // Touch (mobile)
-    function onTouchMove(e: TouchEvent) {
+    const onTouchMove = (e: TouchEvent) => {
       e.preventDefault(); // Prevent scroll while playing
       const touch = e.touches[0];
       if (!touch) return;
       const rect = canvas.getBoundingClientRect();
       mouseYRef.current = ((touch.clientY - rect.top) / rect.height) * FIELD_HEIGHT;
-    }
+    };
 
     // Keyboard (accessibility: W/S or ArrowUp/ArrowDown)
     // Uses continuous key-state tracking for smooth, frame-rate-independent movement.

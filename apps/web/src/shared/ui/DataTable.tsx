@@ -12,7 +12,8 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 interface DataTableProps<TData> {
-  columns: ColumnDef<TData, unknown>[];
+  // biome-ignore lint/suspicious/noExplicitAny: TanStack Table v8 ColumnDef is invariant in TValue; `any` is required for heterogeneous accessor arrays (mixed column value types). `unknown` breaks assignability because TValue appears in both AccessorFn return and ColumnDefTemplate parameter positions.
+  columns: ColumnDef<TData, any>[];
   data: TData[];
   rowCount?: number;
   sorting?: SortingState;

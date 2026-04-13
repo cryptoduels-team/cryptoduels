@@ -20,7 +20,8 @@ const GAME_ICON_COLOR: Record<GameId, string> = {
 
 const col = createColumnHelper<DuelRecord>();
 
-export const duelColumns: ColumnDef<DuelRecord, unknown>[] = [
+// biome-ignore lint/suspicious/noExplicitAny: see DataTable.tsx — TanStack Table v8 requires `any` in TValue for heterogeneous column arrays (mixed accessor value types).
+export const duelColumns: ColumnDef<DuelRecord, any>[] = [
   col.display({
     id: 'game',
     header: 'Juego',
