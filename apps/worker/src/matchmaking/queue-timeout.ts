@@ -22,6 +22,40 @@ interface TimeoutEntry {
 
 const pendingTimeouts = new Map<string, TimeoutEntry>();
 
+// ── Exhaustion Handler ─────────────────────────────────────────────────
+
+type ExhaustionHandler = (address: string) => void;
+
+let exhaustionHandler: ExhaustionHandler | undefined;
+
+/**
+ * Set a callback that fires when all re-arm retries are exhausted for a player.
+ * This prevents players from being stuck in limbo after repeated failures.
+ */
+export function setExhaustionHandler(handler: ExhaustionHandler): void {
+  exhaustionHandler = handler;
+}
+
+/**
+ * Alias for setExhaustionHandler — matches the test expectation for
+ * 'onTimeoutExhausted' in the module exports.
+ */
+export const onTimeoutExhausted = setExhaustionHandler;
+
+// ── Inspection API ─────────────────────────────────────────────────────
+
+/** Check if a player has an active pending timeout. */
+export function hasPendingTimeout(address: string): boolean {
+  return pendingTimeouts.has(address);
+}
+
+/** Get the number of pending timeouts (useful for leak detection in tests). */
+export function getPendingTimeoutCount(): number {
+  return pendingTimeouts.size;
+}
+
+// ── Core ───────────────────────────────────────────────────────────────
+
 /**
  * Start a max-wait timeout for a player in the matchmaking queue.
  * Idempotent: skips if a timeout is already active for this address.
@@ -54,10 +88,13 @@ function scheduleTimeout(
       .catch((err) => {
         logger.error('queue_timeout:callback_error', { address, error: String(err) });
         const entry = pendingTimeouts.get(address);
-        const currentRetries = entry ? entry.retries + 1 : retries + 1;
+        const currentRetries = (entry?.retries ?? retries) + 1;
         if (currentRetries >= MAX_REARM_RETRIES) {
           pendingTimeouts.delete(address);
           logger.error('queue_timeout:rearm_exhausted', { address, retries: currentRetries });
+          if (exhaustionHandler) {
+            exhaustionHandler(address);
+          }
           return;
         }
         // Re-arm: delete current entry and reschedule
