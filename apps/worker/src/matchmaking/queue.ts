@@ -15,13 +15,9 @@ import type {
   PlayerEntry,
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** How long a disconnected player holds their queue position (ms) */
 const GRACE_PERIOD_MS = 15_000;
-
-/** Flag indicating this module uses monotonic time for FIFO ordering */
-export const MONOTONIC = true;
 
 /** Entry stored during grace period after disconnect */
 interface GracePeriodEntry {
@@ -196,10 +192,9 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   ): Promise<boolean> {
     const addr = address.toLowerCase() as `0x${string}`;
 
-    // GAP-B: Cancel queue timeout on disconnect to prevent ghost timers
-    if (disconnect) {
-      cancelQueueTimeout(addr);
-    }
+    // Timeout cancellation on disconnect is handled by the WS layer
+    // (server close handler) before calling removePlayer, to keep this
+    // data module free of queue-timeout coupling.
 
     // If player is in grace period already, cancel it
     const existingGrace = this.gracePeriod.get(addr);
@@ -335,17 +330,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   /** Check if a player is in a duel */
   async isInDuel(address: `0x${string}`): Promise<boolean> {
     return this.inDuel.has(address.toLowerCase() as `0x${string}`);
-  }
-
-  /** Get tier/game info for a player currently in a duel (for late leave-queue events) */
-  async getDuelQueueInfo(
-    address: `0x${string}`,
-  ): Promise<{ tierId: number; gameType: GameType } | null> {
-    const info = this.inDuel.get(
-      address.toLowerCase() as `0x${string}`,
-    );
-    if (!info) return null;
-    return { tierId: info.tierId, gameType: info.gameType };
   }
 
   /** Get queue depth for a specific tier+gameType */
