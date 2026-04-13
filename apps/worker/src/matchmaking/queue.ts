@@ -43,6 +43,15 @@ function queueKey(tierId: number, gameType: GameType): string {
 }
 
 /**
+ * Normalize an address to lowercase for case-insensitive lookups.
+ * Matches the SIWE auth convention in ws/handlers.ts which stores
+ * ws.address as lowercase.
+ */
+function normalizeAddress(address: `0x${string}`): `0x${string}` {
+  return address.toLowerCase() as `0x${string}`;
+}
+
+/**
  * In-memory matchmaking queue — implements IMatchmakingQueue.
  * Used when REDIS_URL is not configured (local dev, single-instance).
  */
@@ -67,7 +76,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     tierId: number,
     gameType: GameType,
   ): Promise<AddResult> {
-    const addr = address.toLowerCase() as `0x${string}`;
+    const addr = normalizeAddress(address);
     // Check if player is reconnecting during grace period
     const grace = this.gracePeriod.get(addr);
     if (grace) {
@@ -169,7 +178,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   async getPlayerQueueInfo(
     address: `0x${string}`,
   ): Promise<{ tierId: number; gameType: GameType } | null> {
-    const addr = address.toLowerCase() as `0x${string}`;
+    const addr = normalizeAddress(address);
     const key = this.playerQueues.get(addr);
     if (!key) return null;
     const queue = this.queues.get(key);
@@ -190,7 +199,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     address: `0x${string}`,
     disconnect = false,
   ): Promise<boolean> {
-    const addr = address.toLowerCase() as `0x${string}`;
+    const addr = normalizeAddress(address);
 
     // Timeout cancellation on disconnect is handled by the WS layer
     // (server close handler) before calling removePlayer, to keep this
@@ -303,7 +312,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Also clears partner to preserve pair invariant (GAP-D / CONC.2).
    */
   async clearDuel(address: `0x${string}`): Promise<void> {
-    const addr = address.toLowerCase() as `0x${string}`;
+    const addr = normalizeAddress(address);
     const info = this.inDuel.get(addr);
     this.inDuel.delete(addr);
     this.matchedPlayers.delete(addr);
@@ -316,20 +325,18 @@ export class MatchmakingQueue implements IMatchmakingQueue {
 
   /** Check if a player is in the queue (includes grace period) */
   async isInQueue(address: `0x${string}`): Promise<boolean> {
-    const addr = address.toLowerCase() as `0x${string}`;
+    const addr = normalizeAddress(address);
     return this.playerQueues.has(addr) || this.gracePeriod.has(addr);
   }
 
   /** Check if a player is in a grace period after disconnect */
   async isInGracePeriod(address: `0x${string}`): Promise<boolean> {
-    return this.gracePeriod.has(
-      address.toLowerCase() as `0x${string}`,
-    );
+    return this.gracePeriod.has(normalizeAddress(address));
   }
 
   /** Check if a player is in a duel */
   async isInDuel(address: `0x${string}`): Promise<boolean> {
-    return this.inDuel.has(address.toLowerCase() as `0x${string}`);
+    return this.inDuel.has(normalizeAddress(address));
   }
 
   /** Get queue depth for a specific tier+gameType */
