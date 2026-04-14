@@ -323,4 +323,114 @@ describe('RedisMatchmakingQueue', () => {
       expect(total).toBe(0);
     });
   });
+
+  // ══════════════════════════════════════════════════════════════════════
+  // Pair invariant + address normalization — replicated from PR #172
+  //
+  // These tests mirror the MatchmakingQueue (in-memory) invariants added
+  // in PR #172 to close CONC.1, CONC.2 / GAP-D, and address normalization.
+  // Without these, production (which runs on Redis) still has the pair
+  // invariant bug that the earlier PR was supposed to fix.
+  //
+  // LIMITATION: ioredis-mock executes Lua scripts via fengari, which
+  // covers most semantics but is not identical to real Redis. The
+  // atomic `clearDuel` Lua script is still best validated end-to-end
+  // against a real Redis (see follow-up for testcontainers).
+  // ══════════════════════════════════════════════════════════════════════
+
+  describe('pair invariant + address normalization', () => {
+    it('PI.1: clear() releases matchedPlayers so previously-matched players can rejoin', async () => {
+      // Match two players — both get flagged as in-flight/in-duel
+      await queue.addPlayer('0xaaa', 1, 0);
+      await queue.addPlayer('0xbbb', 1, 0);
+      await queue.tryMatch(1, 0);
+
+      // Full reset (shutdown path) — must release every trace of the pair
+      await queue.clear();
+
+      // Re-add must succeed — no stale in-duel flag
+      const a = await queue.addPlayer('0xaaa', 1, 0);
+      const b = await queue.addPlayer('0xbbb', 1, 0);
+      expect(a.success).toBe(true);
+      expect(b.success).toBe(true);
+      expect(await queue.getTotalInDuel()).toBe(0);
+    });
+
+    it('PI.2: clearDuel(addr) also releases partner (pair invariant)', async () => {
+      // Match two players
+      await queue.addPlayer('0xaaa', 1, 0);
+      await queue.addPlayer('0xbbb', 1, 0);
+      const match = await queue.tryMatch(1, 0);
+      expect(match).not.toBeNull();
+
+      // Both should be in-duel
+      expect(await queue.isInDuel('0xaaa')).toBe(true);
+      expect(await queue.isInDuel('0xbbb')).toBe(true);
+
+      // Clear only ONE side — the callsite in bot-recovery.ts only
+      // calls clearDuel(botAddress). Without pair cleanup, the human
+      // partner stays stuck in the in-duel set forever.
+      await queue.clearDuel('0xaaa');
+
+      // Both sides must now be cleared (pair invariant)
+      expect(await queue.isInDuel('0xaaa')).toBe(false);
+      expect(await queue.isInDuel('0xbbb')).toBe(false);
+
+      // And the partner can rejoin the queue immediately
+      const rejoin = await queue.addPlayer('0xbbb', 1, 0);
+      expect(rejoin.success).toBe(true);
+    });
+
+    it('PI.3: addPlayer normalizes mixed-case addresses to lowercase', async () => {
+      // SIWE auth stores ws.address as lowercase. Public API must
+      // accept any case and normalize consistently so downstream
+      // lookups (isInQueue, isInDuel, clearDuel) all agree.
+      const mixed = '0xAbCdEf0123456789AbCdEf0123456789AbCdEf01' as `0x${string}`;
+      const lower = '0xabcdef0123456789abcdef0123456789abcdef01' as `0x${string}`;
+
+      const result = await queue.addPlayer(mixed, 1, 0);
+      expect(result.success).toBe(true);
+
+      // Lookups with either case must both see the player
+      expect(await queue.isInQueue(mixed)).toBe(true);
+      expect(await queue.isInQueue(lower)).toBe(true);
+
+      // Duplicate via the other case must be rejected
+      const dup = await queue.addPlayer(lower, 2, 0);
+      expect(dup.success).toBe(false);
+    });
+
+    it('PI.4: getTotalInDuel() is always even after clearDuel (no orphaned half-pairs)', async () => {
+      // Seed 4 players → 2 pairs
+      await queue.addPlayer('0xaaa', 1, 0);
+      await queue.addPlayer('0xbbb', 1, 0);
+      await queue.addPlayer('0xccc', 1, 0);
+      await queue.addPlayer('0xddd', 1, 0);
+      await queue.tryMatch(1, 0);
+      await queue.tryMatch(1, 0);
+      expect(await queue.getTotalInDuel()).toBe(4);
+
+      // Clear one side of each pair — the invariant "in-duel count is
+      // always even" must hold because clearDuel releases both sides.
+      await queue.clearDuel('0xaaa');
+      expect(await queue.getTotalInDuel()).toBe(2);
+      await queue.clearDuel('0xccc');
+      expect(await queue.getTotalInDuel()).toBe(0);
+    });
+
+    it('PI.5: clearDuel(addr) on an address with no duel record is a no-op', async () => {
+      // clearDuel is called from many callsites (bot-recovery, processor,
+      // duel-reaper) and may race with other cleanup paths. Double-clear
+      // or clearing an already-released address must not throw.
+      await expect(queue.clearDuel('0xnonexistent')).resolves.toBeUndefined();
+
+      // And after matching + clearing + clearing again, still no-op
+      await queue.addPlayer('0xaaa', 1, 0);
+      await queue.addPlayer('0xbbb', 1, 0);
+      await queue.tryMatch(1, 0);
+      await queue.clearDuel('0xaaa');
+      await expect(queue.clearDuel('0xaaa')).resolves.toBeUndefined();
+      await expect(queue.clearDuel('0xbbb')).resolves.toBeUndefined();
+    });
+  });
 });

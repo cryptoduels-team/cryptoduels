@@ -3,14 +3,26 @@
  *
  * Data model:
  *   mm:queue:{tierId}:{gameType}  → Sorted Set (score = joinedAt timestamp, member = address)
- *   mm:player:{address}           → Hash { tierId, gameType, joinedAt }
+ *   mm:player:{address}           → Hash { tierId, gameType, joinedAt }   (only while queued)
  *   mm:induel                     → Set of addresses currently in a duel
+ *                                     (parity with MatchmakingQueue.matchedPlayers Set —
+ *                                      gates ALREADY_IN_DUEL on addPlayer, released only
+ *                                      by clearDuel pair cleanup or full clear())
+ *   mm:duel:{address}             → Hash { partner, tierId, gameType }   (only while in duel)
+ *                                     Partner reference is what makes `clearDuel` preserve
+ *                                     the pair invariant: releasing one side releases both.
  *   mm:grace:{address}            → String (JSON) with TTL — grace period after disconnect
  *
  * Matching uses a Lua script (atomic-pair.lua) that atomically:
  *   1. ZPOPMIN x2 from the queue
  *   2. SADD both addresses to mm:induel
  * This prevents two worker instances from matching the same players.
+ *
+ * Pair cleanup (clearDuel) uses a dedicated Lua script so releasing one
+ * side of a matched pair atomically releases the partner too — we must
+ * never leave an orphaned half-pair stuck in `mm:induel`, otherwise that
+ * partner can never rejoin the queue. This mirrors the in-memory
+ * `MatchmakingQueue.clearDuel` fix from PR #172.
  *
  * Implements IMatchmakingQueue — same interface as the in-memory version.
  */
@@ -23,6 +35,7 @@ import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 import type { Redis } from 'ioredis';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { normalizeAddress } from './queue.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -68,8 +81,48 @@ return {1, position}
 const PREFIX = 'mm';
 const QUEUE_KEY = (tierId: number, gameType: number) => `${PREFIX}:queue:${tierId}:${gameType}`;
 const PLAYER_KEY = (address: string) => `${PREFIX}:player:${address}`;
+const DUEL_KEY = (address: string) => `${PREFIX}:duel:${address}`;
+const DUEL_KEY_PREFIX = `${PREFIX}:duel:`;
 const GRACE_KEY = (address: string) => `${PREFIX}:grace:${address}`;
 const INDUEL_KEY = `${PREFIX}:induel`;
+
+/**
+ * Lua script for atomic pair-aware clearDuel.
+ *
+ * KEYS[1] = induel set key
+ * ARGV[1] = address to clear
+ * ARGV[2] = duel hash key prefix (e.g., "mm:duel:")
+ *
+ * Releases both sides of the matched pair in a single round-trip:
+ *   1. HGET partner from mm:duel:{addr}
+ *   2. DEL mm:duel:{addr}, SREM induel addr
+ *   3. If partner found, DEL mm:duel:{partner}, SREM induel partner
+ *
+ * No-op (returns 0) when the address has no duel record — safe to call
+ * from racing callsites (processor + duel-reaper + bot-recovery can all
+ * fire clearDuel for the same address without races).
+ *
+ * Returns: number of addresses released (0, 1, or 2).
+ */
+const ATOMIC_CLEAR_DUEL_LUA = `
+local induelKey = KEYS[1]
+local addr      = ARGV[1]
+local prefix    = ARGV[2]
+local duelKey   = prefix .. addr
+
+local partner = redis.call('HGET', duelKey, 'partner')
+
+redis.call('DEL', duelKey)
+local removed = redis.call('SREM', induelKey, addr)
+
+if partner and partner ~= '' then
+  local partnerKey = prefix .. partner
+  redis.call('DEL', partnerKey)
+  removed = removed + redis.call('SREM', induelKey, partner)
+end
+
+return removed
+`;
 
 /** How long a disconnected player holds their queue position (seconds) */
 const GRACE_PERIOD_SECONDS = 15;
@@ -105,21 +158,22 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   constructor(private readonly redis: Redis) {}
 
   async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
+    const addr = normalizeAddress(address);
     const queueKey = QUEUE_KEY(tierId, gameType);
     let joinedAt = Date.now();
 
     // Check for grace period — restore original FIFO position if tier+gameType match
-    const graceRaw = await this.redis.get(GRACE_KEY(address));
+    const graceRaw = await this.redis.get(GRACE_KEY(addr));
     if (graceRaw) {
-      await this.redis.del(GRACE_KEY(address));
-      const grace = parseGraceData(graceRaw, address);
+      await this.redis.del(GRACE_KEY(addr));
+      const grace = parseGraceData(graceRaw, addr);
 
       if (grace && grace.tierId === tierId && grace.gameType === gameType) {
         joinedAt = grace.joinedAt;
-        logger.info('mm:grace_restored', { address, tierId, gameType, joinedAt });
+        logger.info('mm:grace_restored', { address: addr, tierId, gameType, joinedAt });
       } else if (grace) {
         logger.info('mm:grace_ignored_different_queue', {
-          address,
+          address: addr,
           graceTier: grace.tierId,
           graceGame: grace.gameType,
           newTier: tierId,
@@ -132,13 +186,13 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const result = (await this.redis.eval(
       ATOMIC_ADD_PLAYER_LUA,
       3,
-      PLAYER_KEY(address),
+      PLAYER_KEY(addr),
       INDUEL_KEY,
       queueKey,
       String(joinedAt),
       String(tierId),
       String(gameType),
-      address,
+      addr,
     )) as [number, number | string];
 
     const [ok, value] = result;
@@ -151,7 +205,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     }
 
     const position = value as number;
-    logger.debug('mm:player_added', { address, tierId, gameType, position });
+    logger.debug('mm:player_added', { address: addr, tierId, gameType, position });
 
     return { success: true, position };
   }
@@ -159,13 +213,14 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   async getPlayerQueueInfo(
     address: `0x${string}`,
   ): Promise<{ tierId: number; gameType: GameType } | null> {
-    const info = await this.redis.hgetall(PLAYER_KEY(address));
+    const info = await this.redis.hgetall(PLAYER_KEY(normalizeAddress(address)));
     if (!info.tierId) return null;
     return { tierId: Number(info.tierId), gameType: Number(info.gameType) as GameType };
   }
 
   async removePlayer(address: `0x${string}`, disconnect?: boolean): Promise<boolean> {
-    const info = await this.redis.hgetall(PLAYER_KEY(address));
+    const addr = normalizeAddress(address);
+    const info = await this.redis.hgetall(PLAYER_KEY(addr));
     if (!info.tierId) return false;
 
     const tierId = Number(info.tierId);
@@ -174,32 +229,32 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
     const pipeline = this.redis.pipeline();
-    pipeline.zrem(queueKey, address);
-    pipeline.del(PLAYER_KEY(address));
+    pipeline.zrem(queueKey, addr);
+    pipeline.del(PLAYER_KEY(addr));
     // Atomic: grace key SET inside the same pipeline as ZREM+DEL to avoid
     // crash-window where player stays in queue AND has a grace key.
     if (disconnect) {
       const graceData: GraceData = { tierId, gameType, joinedAt };
-      pipeline.set(GRACE_KEY(address), JSON.stringify(graceData), 'EX', GRACE_PERIOD_SECONDS);
-      logger.info('mm:grace_saved', { address, tierId, gameType, ttl: GRACE_PERIOD_SECONDS });
+      pipeline.set(GRACE_KEY(addr), JSON.stringify(graceData), 'EX', GRACE_PERIOD_SECONDS);
+      logger.info('mm:grace_saved', { address: addr, tierId, gameType, ttl: GRACE_PERIOD_SECONDS });
     }
     const results = await pipeline.exec();
     if (results?.some(([err]) => err !== null)) {
       logger.error('mm:remove_player_pipeline_error', {
-        address,
+        address: addr,
         errors: results?.filter(([err]) => err).map(([err]) => String(err)),
       });
       return false;
     }
 
-    logger.debug('mm:player_removed', { address });
+    logger.debug('mm:player_removed', { address: addr });
     return true;
   }
 
   async tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
-    // Atomic pair extraction via Lua
+    // Atomic pair extraction via Lua (ZPOPMIN x2 + SADD induel)
     const result = (await this.redis.eval(ATOMIC_PAIR_LUA, 2, queueKey, INDUEL_KEY)) as string[];
 
     if (!result || result.length < 4) return null;
@@ -207,10 +262,26 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const [addr1, score1, addr2, score2] = result;
     const now = Date.now();
 
-    // Clean up player info keys
+    // Persist per-player duel metadata (partner + tier/gameType) in a
+    // pipeline. This is the data `clearDuel` uses to release both sides
+    // of the pair. We do NOT move this into `atomic-pair.lua` to keep
+    // that script's signature unchanged — the SADD in the Lua is the
+    // critical gate for multi-instance race safety; the HSET writes are
+    // additive metadata and tolerate a tiny crash window (see note
+    // above about testcontainers follow-up).
     const pipeline = this.redis.pipeline();
     pipeline.del(PLAYER_KEY(addr1));
     pipeline.del(PLAYER_KEY(addr2));
+    pipeline.hset(DUEL_KEY(addr1), {
+      partner: addr2,
+      tierId: String(tierId),
+      gameType: String(gameType),
+    });
+    pipeline.hset(DUEL_KEY(addr2), {
+      partner: addr1,
+      tierId: String(tierId),
+      gameType: String(gameType),
+    });
     await pipeline.exec();
 
     logger.info('mm:matched', {
@@ -225,20 +296,28 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return { player1: addr1 as `0x${string}`, player2: addr2 as `0x${string}`, tierId, gameType };
   }
 
+  /**
+   * Release the player AND their matched partner from the in-duel set
+   * (pair invariant). Uses an atomic Lua script so a crash mid-call
+   * cannot leave one side stuck forever. No-op on unknown addresses.
+   *
+   * This mirrors MatchmakingQueue.clearDuel (PR #172 / GAP-D / CONC.2).
+   */
   async clearDuel(address: `0x${string}`): Promise<void> {
-    await this.redis.srem(INDUEL_KEY, address);
+    const addr = normalizeAddress(address);
+    await this.redis.eval(ATOMIC_CLEAR_DUEL_LUA, 1, INDUEL_KEY, addr, DUEL_KEY_PREFIX);
   }
 
   async isInQueue(address: `0x${string}`): Promise<boolean> {
-    return (await this.redis.exists(PLAYER_KEY(address))) === 1;
+    return (await this.redis.exists(PLAYER_KEY(normalizeAddress(address)))) === 1;
   }
 
   async isInGracePeriod(address: `0x${string}`): Promise<boolean> {
-    return (await this.redis.exists(GRACE_KEY(address))) === 1;
+    return (await this.redis.exists(GRACE_KEY(normalizeAddress(address)))) === 1;
   }
 
   async isInDuel(address: `0x${string}`): Promise<boolean> {
-    return (await this.redis.sismember(INDUEL_KEY, address)) === 1;
+    return (await this.redis.sismember(INDUEL_KEY, normalizeAddress(address))) === 1;
   }
 
   async queueDepth(tierId: number, gameType: GameType): Promise<number> {
