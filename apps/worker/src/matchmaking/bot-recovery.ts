@@ -13,6 +13,28 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 
+// ── RPC timeout constants ───────────────────────────────────────────
+
+const RPC_CALL_TIMEOUT_MS = 5_000;
+const SCAN_GLOBAL_TIMEOUT_MS = 30_000;
+
+/** Race a promise against a timer. Timer uses .unref() to avoid blocking shutdown. */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      const t = setTimeout(() => reject(new Error(`Timeout: ${label} after ${ms}ms`)), ms);
+      if (typeof t === 'object' && 'unref' in t) (t as NodeJS.Timeout).unref();
+    }),
+  ]);
+}
+
+/** Check if an error message indicates a timeout / network issue. */
+function isTimeoutError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes('Timeout') || msg.includes('timed out');
+}
+
 // ── Recovery state ──────────────────────────────────────────────────
 
 /** Timestamp of last recovery attempt (rate-limited to 1 per minute) */
@@ -102,6 +124,7 @@ export interface RecoveryDeps {
   readonly matchmaking: IMatchmakingQueue;
   readonly publicClient: PublicClient;
   readonly config: Config;
+  readonly walletClient?: { client: WalletClient; account: PrivateKeyAccount };
 }
 
 /**
@@ -156,7 +179,8 @@ export async function attemptBotRecovery(
     }
 
     // Get bot wallet client — required for signing cancelDuel
-    const botWallet = getBotWalletClient(deps.config);
+    // Use injected wallet if provided (testing/production flexibility)
+    const botWallet = deps.walletClient ?? getBotWalletClient(deps.config);
     if (!botWallet) {
       logger.error('bot:recovery:no_private_key', {
         botAddress,
@@ -186,7 +210,10 @@ export async function attemptBotRecovery(
       botAddress,
       error: err instanceof Error ? err.message : String(err),
     });
-    incrementFailure(botAddress);
+    // Don't increment failure for timeout/network errors
+    if (!isTimeoutError(err)) {
+      incrementFailure(botAddress);
+    }
     return false;
   }
 }
@@ -198,6 +225,26 @@ interface ScanResult {
 
 /** Scan recent duels to find the bot's stuck ACTIVE duel. */
 async function scanForStuckDuel(
+  botAddress: `0x${string}`,
+  deps: RecoveryDeps,
+): Promise<ScanResult | null> {
+  try {
+    return await withTimeout(
+      scanForStuckDuelInner(botAddress, deps),
+      SCAN_GLOBAL_TIMEOUT_MS,
+      'scanForStuckDuel global',
+    );
+  } catch (err) {
+    if (isTimeoutError(err)) {
+      logger.warn('bot:recovery:scan_global_timeout', { botAddress });
+      return null; // Timeout is not a recovery failure
+    }
+    throw err; // Re-throw non-timeout errors
+  }
+}
+
+/** Inner scan logic — wrapped by global timeout in scanForStuckDuel. */
+async function scanForStuckDuelInner(
   botAddress: `0x${string}`,
   deps: RecoveryDeps,
 ): Promise<ScanResult | null> {
@@ -216,18 +263,25 @@ async function scanForStuckDuel(
   const scanCount = duelCounter < 20n ? Number(duelCounter) : 20;
   const startId = duelCounter;
 
+  let scannedSuccessfully = 0;
+
   for (let i = 0; i < scanCount; i++) {
     const duelId = startId - BigInt(i);
     if (duelId <= 0n) break;
 
     try {
-      const onChainDuel = await deps.publicClient.readContract({
-        address: deps.config.vaultAddress,
-        abi: vaultAbi,
-        functionName: 'duels',
-        args: [duelId],
-      });
+      const onChainDuel = await withTimeout(
+        deps.publicClient.readContract({
+          address: deps.config.vaultAddress,
+          abi: vaultAbi,
+          functionName: 'duels',
+          args: [duelId],
+        }),
+        RPC_CALL_TIMEOUT_MS,
+        `readContract duel ${duelId}`,
+      );
 
+      scannedSuccessfully++;
       const tuple = onChainDuel as readonly unknown[];
       const player1 = (tuple[DUEL_FIELD.PLAYER1] as string).toLowerCase();
       const player2 = (tuple[DUEL_FIELD.PLAYER2] as string).toLowerCase();
@@ -245,6 +299,13 @@ async function scanForStuckDuel(
         }
       }
     } catch (err) {
+      if (isTimeoutError(err)) {
+        logger.warn('bot:recovery:rpc_timeout', {
+          duelId: duelId.toString(),
+          error: err instanceof Error ? err.message : String(err),
+        });
+        continue; // Skip this duel, don't count as failure
+      }
       logger.error('bot:recovery:scan_error', {
         duelId: duelId.toString(),
         error: err instanceof Error ? err.message : String(err),
@@ -253,7 +314,10 @@ async function scanForStuckDuel(
   }
 
   logger.warn('bot:recovery:no_active_duel_found', { botAddress, scanned: scanCount });
-  incrementFailure(botAddress);
+  // Only increment failure if we successfully scanned some duels (not all timeouts)
+  if (scannedSuccessfully > 0) {
+    incrementFailure(botAddress);
+  }
   return null;
 }
 
@@ -364,6 +428,9 @@ async function handleCancelError(
       duelId: duelId.toString(),
       error: msg,
     });
+    // Clear local state so bot doesn't stay stuck in matchmaking
+    // On-chain recovery will be retried next cycle
+    await clearBotLocalState(botAddress, deps);
     incrementFailure(botAddress);
   }
 }
@@ -372,6 +439,8 @@ async function handleCancelError(
 async function clearBotLocalState(botAddress: `0x${string}`, deps: RecoveryDeps): Promise<void> {
   try {
     await deps.matchmaking.clearDuel(botAddress);
+    // Also remove from queue sorted set if stuck there
+    await deps.matchmaking.removePlayer(botAddress);
     logger.debug('bot:recovery:matchmaking_cleared', { botAddress });
   } catch (err) {
     logger.error('bot:recovery:matchmaking_clear_failed', {
