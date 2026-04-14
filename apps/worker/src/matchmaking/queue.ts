@@ -46,8 +46,11 @@ function queueKey(tierId: number, gameType: GameType): string {
  * Normalize an address to lowercase for case-insensitive lookups.
  * Matches the SIWE auth convention in ws/handlers.ts which stores
  * ws.address as lowercase.
+ *
+ * Exported so RedisMatchmakingQueue can share the exact same
+ * normalization rule (DRY — no parallel helper).
  */
-function normalizeAddress(address: `0x${string}`): `0x${string}` {
+export function normalizeAddress(address: `0x${string}`): `0x${string}` {
   return address.toLowerCase() as `0x${string}`;
 }
 
