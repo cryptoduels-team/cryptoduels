@@ -10,7 +10,13 @@
  * on-chain cancelDuel transaction path, and the failure-disable bookkeeping.
  */
 
-import { formatEther, type PublicClient, type WalletClient } from 'viem';
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  formatEther,
+  type PublicClient,
+  type WalletClient,
+} from 'viem';
 import type { PrivateKeyAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
@@ -239,16 +245,42 @@ async function executeCancelDuel(
   }
 }
 
-/** Parse revert reasons for actionable logging. */
+/**
+ * Extract the custom error name from a viem revert, preferring the structured
+ * `ContractFunctionRevertedError.data.errorName` decoded from the contract ABI.
+ * Falls back to the raw message string for wrapped / non-standard errors.
+ */
+function extractRevertName(err: unknown): string {
+  if (err instanceof BaseError) {
+    const reverted = err.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (reverted instanceof ContractFunctionRevertedError) {
+      const name = reverted.data?.errorName;
+      if (typeof name === 'string' && name.length > 0) return name;
+    }
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Route a failed cancelDuel revert into the right audit log + state update.
+ *
+ * Prefers ABI-decoded error names (robust across viem error message changes)
+ * but still matches against the raw string as a fallback for wrapped errors.
+ *
+ * `NotDuelParticipant` disables the bot IMMEDIATELY — it signals a config
+ * mismatch (wrong BOT_ADDRESS) that will never self-heal by retrying.
+ */
 async function handleCancelError(
   err: unknown,
   duelId: bigint,
   botAddress: `0x${string}`,
   deps: RecoveryDeps,
 ): Promise<void> {
-  const msg = err instanceof Error ? err.message : String(err);
+  const revertName = extractRevertName(err);
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  const matches = (name: string): boolean => revertName === name || rawMsg.includes(name);
 
-  if (msg.includes('DuelNotActive')) {
+  if (matches('DuelNotActive')) {
     logger.warn('bot:recovery:already_resolved', {
       botAddress,
       duelId: duelId.toString(),
@@ -256,31 +288,41 @@ async function handleCancelError(
     });
     await clearBotLocalState(botAddress, deps);
     recoveryFailures = 0;
-  } else if (msg.includes('CancelTooEarly')) {
+    return;
+  }
+
+  if (matches('CancelTooEarly')) {
     logger.warn('bot:recovery:cancel_too_early_revert', {
       botAddress,
       duelId: duelId.toString(),
       note: 'Contract says too early — will retry next cycle',
     });
-    // Don't increment failure count
-  } else if (msg.includes('NotDuelParticipant')) {
-    logger.error('bot:recovery:not_participant', {
-      botAddress,
-      duelId: duelId.toString(),
-      note: 'CRITICAL: Bot address mismatch. Check BOT_ADDRESS config.',
-    });
-    incrementFailure(botAddress);
-  } else {
-    logger.error('bot:recovery:tx_failed', {
-      botAddress,
-      duelId: duelId.toString(),
-      error: msg,
-    });
-    // Clear local state so bot doesn't stay stuck in matchmaking
-    // On-chain recovery will be retried next cycle
-    await clearBotLocalState(botAddress, deps);
-    incrementFailure(botAddress);
+    // Don't increment failure count — transient by definition
+    return;
   }
+
+  if (matches('NotDuelParticipant')) {
+    // Unrecoverable config error — disable immediately instead of burning
+    // through retries. Ops needs to fix BOT_ADDRESS before the bot can run.
+    botDisabledByRecovery = true;
+    logger.error('bot:recovery:not_participant_disabled', {
+      botAddress,
+      duelId: duelId.toString(),
+      note: 'CRITICAL: Bot address mismatch — bot disabled permanently. Fix BOT_ADDRESS config and restart.',
+    });
+    return;
+  }
+
+  logger.error('bot:recovery:tx_failed', {
+    botAddress,
+    duelId: duelId.toString(),
+    error: rawMsg,
+    revertName: revertName === rawMsg ? undefined : revertName,
+  });
+  // Clear local state so bot doesn't stay stuck in matchmaking;
+  // on-chain recovery will be retried next cycle.
+  await clearBotLocalState(botAddress, deps);
+  incrementFailure(botAddress);
 }
 
 /** Clear matchmaking local state after on-chain cancel. */
