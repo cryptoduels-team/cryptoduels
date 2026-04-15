@@ -1,27 +1,62 @@
 /**
- * Bot self-healing — cancel stuck on-chain duels using BOT_PRIVATE_KEY.
+ * Bot self-healing — orchestrates cancel of stuck on-chain duels.
  *
- * Creates a WalletClient from BOT_PRIVATE_KEY and calls cancelDuel(duelId)
- * as the bot (a duel participant), bypassing the NotDuelParticipant check.
+ * Sub-modules:
+ *   bot-recovery-scan.ts    — finds the stuck duel (duel-counter walk + guards)
+ *   bot-recovery-wallet.ts  — bot WalletClient creation/cache
+ *   bot-recovery-timeout.ts — TimeoutError + withTimeout helper
+ *
+ * This file owns: rate-limiter state, the recovery orchestration flow, the
+ * on-chain cancelDuel transaction path, and the failure-disable bookkeeping.
  */
 
-import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
-import { createWalletClient, formatEther, http, type PublicClient, type WalletClient } from 'viem';
-import { type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  formatEther,
+  type PublicClient,
+  type WalletClient,
+} from 'viem';
+import type { PrivateKeyAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import { vaultAbi } from '../operator/abi.js';
+import { scanForStuckDuel } from './bot-recovery-scan.js';
+import { isTimeoutError } from './bot-recovery-timeout.js';
+import { getBotWalletClient, resetBotWalletClient } from './bot-recovery-wallet.js';
+
+// ── Recovery constants ──────────────────────────────────────────────
+
+/** Rate limit: at most one recovery attempt per minute. */
+const RECOVERY_COOLDOWN_MS = 60_000;
+
+/** Permanently disable the bot after N consecutive recovery failures. */
+const MAX_RECOVERY_FAILURES = 3;
+
+/**
+ * Minimum blocks to wait between duel creation and cancel — mirrors the
+ * contract's `CANCEL_DELAY` constant. Cancelling earlier reverts with
+ * `CancelTooEarly`, so we short-circuit before wasting a tx.
+ */
+const CANCEL_DELAY_BLOCKS = 100n;
+
+/** Minimum RON gas floor for the bot wallet (0.001 RON). Below this cancelDuel cannot be paid. */
+const MIN_BOT_GAS_WEI = 1_000_000_000_000_000n;
 
 // ── Recovery state ──────────────────────────────────────────────────
 
+/**
+ * NOTE: the three `let` vars below are process-local. In a multi-instance
+ * worker deployment, each worker has its own counters. Move to a shared
+ * Redis counter if matchmaking ever spans instances for recovery correctness.
+ */
+
 /** Timestamp of last recovery attempt (rate-limited to 1 per minute) */
 let lastRecoveryAttemptMs = 0;
-const RECOVERY_COOLDOWN_MS = 60_000;
 
 /** Consecutive recovery failures — disables bot after threshold */
 let recoveryFailures = 0;
-const MAX_RECOVERY_FAILURES = 3;
 
 /** Whether the bot has been disabled due to unrecoverable stuck duel */
 let botDisabledByRecovery = false;
@@ -35,73 +70,14 @@ export function resetBotRecoveryState(): void {
   lastRecoveryAttemptMs = 0;
   recoveryFailures = 0;
   botDisabledByRecovery = false;
-  cachedBotWalletClient = null;
-  cachedBotAccount = null;
-}
-
-// ── Cached bot wallet client (lazy-init from BOT_PRIVATE_KEY) ────────
-
-let cachedBotWalletClient: WalletClient | null = null;
-let cachedBotAccount: PrivateKeyAccount | null = null;
-
-/** Chain definitions (duplicated to avoid circular imports). */
-const SAIGON_CHAIN = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-  testnet: true,
-} as const;
-
-const RONIN_CHAIN = {
-  id: 2020,
-  name: 'Ronin',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://api.roninchain.com/rpc'] } },
-} as const;
-
-/** Get or create the bot's WalletClient. Returns null if BOT_PRIVATE_KEY missing. */
-function getBotWalletClient(
-  config: Pick<Config, 'botPrivateKey' | 'chainId' | 'roninRpcUrl'>,
-): { client: WalletClient; account: PrivateKeyAccount } | null {
-  if (cachedBotWalletClient && cachedBotAccount) {
-    return { client: cachedBotWalletClient, account: cachedBotAccount };
-  }
-
-  if (!config.botPrivateKey) {
-    return null;
-  }
-
-  try {
-    const account = privateKeyToAccount(config.botPrivateKey as `0x${string}`);
-    const chain = config.chainId === 2020 ? RONIN_CHAIN : SAIGON_CHAIN;
-    const client = createWalletClient({
-      chain,
-      account,
-      transport: http(config.roninRpcUrl, { timeout: 15_000 }),
-    });
-
-    cachedBotWalletClient = client;
-    cachedBotAccount = account;
-
-    logger.info('bot:wallet_client_created', {
-      botAddress: account.address,
-      chainId: config.chainId,
-    });
-
-    return { client, account };
-  } catch (err) {
-    logger.error('bot:wallet_client_failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return null;
-  }
+  resetBotWalletClient();
 }
 
 export interface RecoveryDeps {
   readonly matchmaking: IMatchmakingQueue;
   readonly publicClient: PublicClient;
   readonly config: Config;
+  readonly walletClient?: { client: WalletClient; account: PrivateKeyAccount };
 }
 
 /**
@@ -115,6 +91,14 @@ export async function attemptBotRecovery(
   botAddress: `0x${string}`,
   deps: RecoveryDeps,
 ): Promise<boolean> {
+  // Check disabled state BEFORE touching the rate-limit clock so a disabled bot
+  // doesn't consume its cooldown window on every poll (would skew observability
+  // and delay the first legitimate attempt after re-enable).
+  if (botDisabledByRecovery) {
+    logger.warn('bot:recovery:disabled', { botAddress });
+    return false;
+  }
+
   const now = Date.now();
   if (now - lastRecoveryAttemptMs < RECOVERY_COOLDOWN_MS) {
     logger.debug('bot:recovery:rate_limited', {
@@ -125,23 +109,27 @@ export async function attemptBotRecovery(
   }
   lastRecoveryAttemptMs = now;
 
-  if (botDisabledByRecovery) {
-    logger.warn('bot:recovery:disabled', { botAddress });
-    return false;
-  }
-
   logger.info('bot:recovery:start', { botAddress, attempt: recoveryFailures + 1 });
 
   try {
-    const scanResult = await scanForStuckDuel(botAddress, deps);
-    if (!scanResult) return false; // already logged inside
+    const outcome = await scanForStuckDuel(botAddress, deps);
+    // null = global scan timeout → transient, no penalty, retry next cycle.
+    if (!outcome) return false;
+    // outcome.result = null → scan completed but no stuck duel found.
+    // Penalize only when the scan actually made observations (successful reads
+    // OR non-transient errors); pure-timeout passes don't count as progress.
+    if (!outcome.result) {
+      if (outcome.scannedSuccessfully > 0 || outcome.nonTimeoutErrors > 0) {
+        incrementFailure(botAddress);
+      }
+      return false;
+    }
 
-    const { duelId: stuckDuelId, createdBlock } = scanResult;
+    const { duelId: stuckDuelId, createdBlock } = outcome.result;
 
-    // Check CANCEL_DELAY (100 blocks) — the contract reverts if too early
+    // Check CANCEL_DELAY — contract reverts with CancelTooEarly before this block
     const currentBlock = await deps.publicClient.getBlockNumber();
-    const requiredBlock = createdBlock + 100n; // CANCEL_DELAY = 100
-
+    const requiredBlock = createdBlock + CANCEL_DELAY_BLOCKS;
     if (currentBlock <= requiredBlock) {
       const blocksRemaining = requiredBlock - currentBlock + 1n;
       logger.warn('bot:recovery:cancel_too_early', {
@@ -150,31 +138,29 @@ export async function attemptBotRecovery(
         currentBlock: currentBlock.toString(),
         requiredBlock: requiredBlock.toString(),
         blocksRemaining: blocksRemaining.toString(),
-        note: `Wait ~${blocksRemaining.toString()} blocks (~${(Number(blocksRemaining) * 3).toString()}s)`,
       });
-      return false; // Don't increment failure — expected, retry next cycle
+      return false; // Expected — retry next cycle, do not increment failure
     }
 
-    // Get bot wallet client — required for signing cancelDuel
-    const botWallet = getBotWalletClient(deps.config);
+    // Resolve bot wallet (DI for tests, lazy-init from BOT_PRIVATE_KEY otherwise)
+    const botWallet = deps.walletClient ?? getBotWalletClient(deps.config);
     if (!botWallet) {
       logger.error('bot:recovery:no_private_key', {
         botAddress,
         duelId: stuckDuelId.toString(),
-        note: 'CRITICAL: BOT_PRIVATE_KEY not set. Run cancel-bot-duel.ts manually.',
+        note: 'BOT_PRIVATE_KEY not set. Run scripts/cancel-bot-duel.ts manually.',
       });
       incrementFailure(botAddress);
       return false;
     }
 
-    // Verify bot has enough RON for gas (at least 0.001 RON)
     const botRonBalance = await deps.publicClient.getBalance({ address: botAddress });
-    if (botRonBalance < 1_000_000_000_000_000n) {
+    if (botRonBalance < MIN_BOT_GAS_WEI) {
       logger.error('bot:recovery:insufficient_gas', {
         botAddress,
         ronBalance: formatEther(botRonBalance),
         duelId: stuckDuelId.toString(),
-        note: 'Bot wallet needs RON for gas to cancel duel',
+        required: formatEther(MIN_BOT_GAS_WEI),
       });
       incrementFailure(botAddress);
       return false;
@@ -186,75 +172,12 @@ export async function attemptBotRecovery(
       botAddress,
       error: err instanceof Error ? err.message : String(err),
     });
-    incrementFailure(botAddress);
+    // Transient timeouts (network flakiness) are not the bot's fault.
+    if (!isTimeoutError(err)) {
+      incrementFailure(botAddress);
+    }
     return false;
   }
-}
-
-interface ScanResult {
-  readonly duelId: bigint;
-  readonly createdBlock: bigint;
-}
-
-/** Scan recent duels to find the bot's stuck ACTIVE duel. */
-async function scanForStuckDuel(
-  botAddress: `0x${string}`,
-  deps: RecoveryDeps,
-): Promise<ScanResult | null> {
-  const duelCounter = (await deps.publicClient.readContract({
-    address: deps.config.vaultAddress,
-    abi: vaultAbi,
-    functionName: 'duelCounter',
-  })) as bigint;
-
-  if (duelCounter === 0n) {
-    logger.warn('bot:recovery:no_duels', { botAddress });
-    incrementFailure(botAddress);
-    return null;
-  }
-
-  const scanCount = duelCounter < 20n ? Number(duelCounter) : 20;
-  const startId = duelCounter;
-
-  for (let i = 0; i < scanCount; i++) {
-    const duelId = startId - BigInt(i);
-    if (duelId <= 0n) break;
-
-    try {
-      const onChainDuel = await deps.publicClient.readContract({
-        address: deps.config.vaultAddress,
-        abi: vaultAbi,
-        functionName: 'duels',
-        args: [duelId],
-      });
-
-      const tuple = onChainDuel as readonly unknown[];
-      const player1 = (tuple[DUEL_FIELD.PLAYER1] as string).toLowerCase();
-      const player2 = (tuple[DUEL_FIELD.PLAYER2] as string).toLowerCase();
-
-      if (player1 === botAddress || player2 === botAddress) {
-        const status = Number(tuple[DUEL_FIELD.STATUS]);
-        if (status === ON_CHAIN_STATUS.ACTIVE) {
-          const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint;
-          logger.warn('bot:recovery:stuck_duel_found', {
-            botAddress,
-            duelId: duelId.toString(),
-            createdBlock: createdBlock.toString(),
-          });
-          return { duelId, createdBlock };
-        }
-      }
-    } catch (err) {
-      logger.error('bot:recovery:scan_error', {
-        duelId: duelId.toString(),
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-
-  logger.warn('bot:recovery:no_active_duel_found', { botAddress, scanned: scanCount });
-  incrementFailure(botAddress);
-  return null;
 }
 
 // @security Cancels stuck duel on-chain via bot wallet. Returns escrowed funds to players.
@@ -327,16 +250,42 @@ async function executeCancelDuel(
   }
 }
 
-/** Parse revert reasons for actionable logging. */
+/**
+ * Extract the custom error name from a viem revert, preferring the structured
+ * `ContractFunctionRevertedError.data.errorName` decoded from the contract ABI.
+ * Falls back to the raw message string for wrapped / non-standard errors.
+ */
+function extractRevertName(err: unknown): string {
+  if (err instanceof BaseError) {
+    const reverted = err.walk((e) => e instanceof ContractFunctionRevertedError);
+    if (reverted instanceof ContractFunctionRevertedError) {
+      const name = reverted.data?.errorName;
+      if (typeof name === 'string' && name.length > 0) return name;
+    }
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Route a failed cancelDuel revert into the right audit log + state update.
+ *
+ * Prefers ABI-decoded error names (robust across viem error message changes)
+ * but still matches against the raw string as a fallback for wrapped errors.
+ *
+ * `NotDuelParticipant` disables the bot IMMEDIATELY — it signals a config
+ * mismatch (wrong BOT_ADDRESS) that will never self-heal by retrying.
+ */
 async function handleCancelError(
   err: unknown,
   duelId: bigint,
   botAddress: `0x${string}`,
   deps: RecoveryDeps,
 ): Promise<void> {
-  const msg = err instanceof Error ? err.message : String(err);
+  const revertName = extractRevertName(err);
+  const rawMsg = err instanceof Error ? err.message : String(err);
+  const matches = (name: string): boolean => revertName === name || rawMsg.includes(name);
 
-  if (msg.includes('DuelNotActive')) {
+  if (matches('DuelNotActive')) {
     logger.warn('bot:recovery:already_resolved', {
       botAddress,
       duelId: duelId.toString(),
@@ -344,34 +293,49 @@ async function handleCancelError(
     });
     await clearBotLocalState(botAddress, deps);
     recoveryFailures = 0;
-  } else if (msg.includes('CancelTooEarly')) {
+    return;
+  }
+
+  if (matches('CancelTooEarly')) {
     logger.warn('bot:recovery:cancel_too_early_revert', {
       botAddress,
       duelId: duelId.toString(),
       note: 'Contract says too early — will retry next cycle',
     });
-    // Don't increment failure count
-  } else if (msg.includes('NotDuelParticipant')) {
-    logger.error('bot:recovery:not_participant', {
-      botAddress,
-      duelId: duelId.toString(),
-      note: 'CRITICAL: Bot address mismatch. Check BOT_ADDRESS config.',
-    });
-    incrementFailure(botAddress);
-  } else {
-    logger.error('bot:recovery:tx_failed', {
-      botAddress,
-      duelId: duelId.toString(),
-      error: msg,
-    });
-    incrementFailure(botAddress);
+    // Don't increment failure count — transient by definition
+    return;
   }
+
+  if (matches('NotDuelParticipant')) {
+    // Unrecoverable config error — disable immediately instead of burning
+    // through retries. Ops needs to fix BOT_ADDRESS before the bot can run.
+    botDisabledByRecovery = true;
+    logger.error('bot:recovery:not_participant_disabled', {
+      botAddress,
+      duelId: duelId.toString(),
+      note: 'CRITICAL: Bot address mismatch — bot disabled permanently. Fix BOT_ADDRESS config and restart.',
+    });
+    return;
+  }
+
+  logger.error('bot:recovery:tx_failed', {
+    botAddress,
+    duelId: duelId.toString(),
+    error: rawMsg,
+    revertName: revertName === rawMsg ? undefined : revertName,
+  });
+  // Clear local state so bot doesn't stay stuck in matchmaking;
+  // on-chain recovery will be retried next cycle.
+  await clearBotLocalState(botAddress, deps);
+  incrementFailure(botAddress);
 }
 
 /** Clear matchmaking local state after on-chain cancel. */
 async function clearBotLocalState(botAddress: `0x${string}`, deps: RecoveryDeps): Promise<void> {
   try {
     await deps.matchmaking.clearDuel(botAddress);
+    // Also remove from queue sorted set if stuck there
+    await deps.matchmaking.removePlayer(botAddress);
     logger.debug('bot:recovery:matchmaking_cleared', { botAddress });
   } catch (err) {
     logger.error('bot:recovery:matchmaking_clear_failed', {

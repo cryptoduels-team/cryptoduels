@@ -27,6 +27,7 @@ import {
   isBotDisabledByRecovery,
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
+import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
 const RECOVERY_RETRY_DELAY_MS = 1_500;
@@ -157,9 +158,45 @@ async function botJoinQueue(tierId: number, gameType: GameType, deps: BotDeps): 
     return;
   }
 
-  // Check: bot is not already in a queue
+  // Check: bot is already in a queue.
+  // In multi-instance setups, another worker may have added the bot to the
+  // shared queue. When retry counter is 0 (no prior compensation on this
+  // instance), attempt tryMatch directly — a human may be stuck waiting.
+  // When counter > 0, this is a compensation retry that will be handled by
+  // the scheduled timer from onCompensationRequeue.
   if (await deps.matchmaking.isInQueue(botAddress)) {
-    logger.debug('bot:skip_busy', { tierId, gameType });
+    const key = queueKey(tierId, gameType);
+    const currentRetries = retryCounters.get(key) ?? 0;
+    if (currentRetries === 0) {
+      logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
+      const match = await deps.matchmaking.tryMatch(tierId, gameType);
+      if (match) {
+        cancelQueueTimeout(match.player1);
+        cancelQueueTimeout(match.player2);
+        logger.info('bot:match_found', {
+          action: 'bot_match',
+          player1: match.player1,
+          player2: match.player2,
+          tierId,
+          gameType,
+        });
+        const sagaDeps: SagaDeps = {
+          duelCreator: deps.duelCreator,
+          matchmaking: deps.matchmaking,
+          sessions: deps.sessions,
+          bus: deps.bus,
+          config: deps.config,
+          onCompensationRequeue: (tid: number, gt: GameType) => {
+            const rk = queueKey(tid, gt);
+            retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
+            scheduleBotMatch(tid, gt, deps);
+          },
+        };
+        await createDuelSaga(match, gameType, tierId, sagaDeps);
+      }
+    } else {
+      logger.debug('bot:skip_busy', { tierId, gameType });
+    }
     return;
   }
 
@@ -277,7 +314,9 @@ async function botJoinQueue(tierId: number, gameType: GameType, deps: BotDeps): 
     return;
   }
 
-  // Successful match — reset retry counter for this queue key
+  // Successful match — cancel queue timeouts for both players and reset retry counter
+  cancelQueueTimeout(match.player1);
+  cancelQueueTimeout(match.player2);
   retryCounters.delete(queueKey(tierId, gameType));
 
   logger.info('bot:match_found', {

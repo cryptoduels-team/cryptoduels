@@ -60,14 +60,20 @@ const PLAYER1 = PLAYER_1;
  * Uses real MatchmakingQueue.
  */
 /** Minimal bus shape for test tracking */
-interface TestBus { emit: ReturnType<typeof vi.fn> }
+interface TestBus {
+  emit: ReturnType<typeof vi.fn>;
+}
 
-function makeSagaBotDeps(overrides?: Partial<BotDeps> & { bus?: TestBus }): BotDeps & { bus: TestBus } {
+function makeSagaBotDeps(
+  overrides?: Partial<BotDeps> & { bus?: TestBus },
+): BotDeps & { bus: TestBus } {
   const queue = overrides?.matchmaking ?? new MatchmakingQueue();
   const bus = overrides?.bus ?? { emit: vi.fn() };
   return {
     matchmaking: queue,
-    duelCreator: { createDuel: vi.fn().mockResolvedValue(undefined) } as unknown as BotDeps['duelCreator'],
+    duelCreator: {
+      createDuel: vi.fn().mockResolvedValue(undefined),
+    } as unknown as BotDeps['duelCreator'],
     sessions: {
       notifyPlayers: vi.fn(),
       notifyPlayer: vi.fn().mockReturnValue(true),
@@ -126,7 +132,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('tx reverted'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('tx reverted'),
+    );
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -148,7 +156,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     queue.clearDuel = vi.fn().mockRejectedValue(new Error('Redis permanently down'));
 
     // Make createDuel fail to trigger compensation
-    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('tx reverted'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('tx reverted'),
+    );
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -174,7 +184,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('gas estimation failed'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('gas estimation failed'),
+    );
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -200,7 +212,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // createDuel never resolves (simulates hang)
-    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => {}));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockReturnValue(
+      new Promise(() => {}),
+    );
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
@@ -216,7 +230,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
 
     // duel:cancelled notification should have been sent
     const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
-    const cancelledCall = calls.find((c) => (c[1] as Record<string, unknown>)?.type === 'duel:cancelled');
+    const cancelledCall = calls.find(
+      (c) => (c[1] as Record<string, unknown>)?.type === 'duel:cancelled',
+    );
     expect(cancelledCall).toBeDefined();
   });
 
@@ -228,7 +244,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('nonce too low'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('nonce too low'),
+    );
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
@@ -247,7 +265,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Make createDuel fail
-    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('tx reverted'));
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error('tx reverted'),
+    );
 
     // Schedule and trigger bot join
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
@@ -256,10 +276,48 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // After compensation, the saga calls onCompensationRequeue -> scheduleBotMatch.
     // This should schedule a NEW bot timer. Verify by checking logger.debug was called
     // with bot:scheduled AFTER the initial one.
-    const scheduledCalls = vi.mocked(logger.debug).mock.calls.filter(
-      (c) => c[0] === 'bot:scheduled',
-    );
+    const scheduledCalls = vi
+      .mocked(logger.debug)
+      .mock.calls.filter((c) => c[0] === 'bot:scheduled');
     // Should have been called at least twice: initial schedule + compensation reschedule
     expect(scheduledCalls.length).toBeGreaterThanOrEqual(2);
   });
+});
+
+// ══════════════════════════════════════════════════════════════════════
+// GAP-21: Coverage boundary documentation — bot-saga.test.ts vs bot-recovery-e2e.test.ts
+//
+// OVERLAP.1: These files test DIFFERENT subsystems with NO scenario overlap.
+//
+// bot-saga.test.ts (this file) covers:
+//   - C1.1: createDuel failure → clearDuelWithRetry for BOTH players
+//   - C1.2: Retry-exhausted clearDuel → CompensationEscalation bus event
+//   - C1.3: createDuel failure → wideLogger.operatorTx audit log
+//   - C1.4: createDuel 45s timeout → compensation fires
+//   - C1.5: Compensation re-queues BOTH players (human AND bot)
+//   - C1.6: onCompensationRequeue callback → new bot timer scheduled
+//   ALL test the SAGA path: bot.ts → createDuelSaga → compensation flow
+//
+// bot-recovery-e2e.test.ts covers:
+//   - G6.1-G6.5: Bot stuck in on-chain duel → recovery scan → cancel tx
+//   - BR.1-BR.8: Recovery guards (disabled, too-early, no key, insufficient gas, reverts)
+//   - GAP-8 (BR.H1-H3): Scan timeout / per-call timeout / failure categorization
+//   - GAP-16 (BR.H4-H5): clearBotLocalState sorted set cleanup
+//   ALL test the RECOVERY path: bot-recovery.ts → attemptBotRecovery → cancelDuel
+//
+// BOUNDARY: bot-saga tests the "what happens when createDuel fails" path.
+//           bot-recovery tests the "what happens when bot is stuck on-chain" path.
+//           These are sequential in time: saga compensation happens FIRST (immediate),
+//           recovery kicks in LATER (periodic scan detects stuck duel).
+//           No test scenario appears in both files.
+// ══════════════════════════════════════════════════════════════════════
+
+describe.skip('OVERLAP.1: Coverage boundary documentation', () => {
+  // This block exists solely to document the coverage boundaries.
+  // No executable tests — the comments above define the contract.
+  //
+  // bot-saga.test.ts: createDuel failure → saga compensation → re-queue → reschedule
+  // bot-recovery-e2e.test.ts: stuck on-chain duel → periodic scan → cancel tx → clear state
+  //
+  // If you add a test to either file, verify it doesn't duplicate the other's scenarios.
 });
