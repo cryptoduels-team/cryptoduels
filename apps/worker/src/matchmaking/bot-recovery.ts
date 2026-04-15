@@ -91,6 +91,14 @@ export async function attemptBotRecovery(
   botAddress: `0x${string}`,
   deps: RecoveryDeps,
 ): Promise<boolean> {
+  // Check disabled state BEFORE touching the rate-limit clock so a disabled bot
+  // doesn't consume its cooldown window on every poll (would skew observability
+  // and delay the first legitimate attempt after re-enable).
+  if (botDisabledByRecovery) {
+    logger.warn('bot:recovery:disabled', { botAddress });
+    return false;
+  }
+
   const now = Date.now();
   if (now - lastRecoveryAttemptMs < RECOVERY_COOLDOWN_MS) {
     logger.debug('bot:recovery:rate_limited', {
@@ -101,19 +109,16 @@ export async function attemptBotRecovery(
   }
   lastRecoveryAttemptMs = now;
 
-  if (botDisabledByRecovery) {
-    logger.warn('bot:recovery:disabled', { botAddress });
-    return false;
-  }
-
   logger.info('bot:recovery:start', { botAddress, attempt: recoveryFailures + 1 });
 
   try {
     const outcome = await scanForStuckDuel(botAddress, deps);
-    if (!outcome) return false; // global scan timeout — no penalty, retry next cycle
+    // null = global scan timeout → transient, no penalty, retry next cycle.
+    if (!outcome) return false;
+    // outcome.result = null → scan completed but no stuck duel found.
+    // Penalize only when the scan actually made observations (successful reads
+    // OR non-transient errors); pure-timeout passes don't count as progress.
     if (!outcome.result) {
-      // Scan finished without finding a stuck duel — penalize only if we made
-      // real observations (either scanned duels or saw non-transient errors).
       if (outcome.scannedSuccessfully > 0 || outcome.nonTimeoutErrors > 0) {
         incrementFailure(botAddress);
       }
