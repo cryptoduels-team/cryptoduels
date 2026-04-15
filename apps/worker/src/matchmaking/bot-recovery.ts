@@ -1,17 +1,13 @@
-/**
- * Bot self-healing — cancel stuck on-chain duels using BOT_PRIVATE_KEY.
- *
- * Creates a WalletClient from BOT_PRIVATE_KEY and calls cancelDuel(duelId)
- * as the bot (a duel participant), bypassing the NotDuelParticipant check.
- */
+/** Bot self-healing — cancel stuck on-chain duels. Wallet lives in bot-recovery-wallet.ts. */
 
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
-import { createWalletClient, formatEther, http, type PublicClient, type WalletClient } from 'viem';
-import { type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
+import { formatEther, type PublicClient, type WalletClient } from 'viem';
+import type { PrivateKeyAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import { getBotWalletClient, resetBotWalletClient } from './bot-recovery-wallet.js';
 
 // ── RPC timeout constants ───────────────────────────────────────────
 
@@ -57,67 +53,7 @@ export function resetBotRecoveryState(): void {
   lastRecoveryAttemptMs = 0;
   recoveryFailures = 0;
   botDisabledByRecovery = false;
-  cachedBotWalletClient = null;
-  cachedBotAccount = null;
-}
-
-// ── Cached bot wallet client (lazy-init from BOT_PRIVATE_KEY) ────────
-
-let cachedBotWalletClient: WalletClient | null = null;
-let cachedBotAccount: PrivateKeyAccount | null = null;
-
-/** Chain definitions (duplicated to avoid circular imports). */
-const SAIGON_CHAIN = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-  testnet: true,
-} as const;
-
-const RONIN_CHAIN = {
-  id: 2020,
-  name: 'Ronin',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://api.roninchain.com/rpc'] } },
-} as const;
-
-/** Get or create the bot's WalletClient. Returns null if BOT_PRIVATE_KEY missing. */
-function getBotWalletClient(
-  config: Pick<Config, 'botPrivateKey' | 'chainId' | 'roninRpcUrl'>,
-): { client: WalletClient; account: PrivateKeyAccount } | null {
-  if (cachedBotWalletClient && cachedBotAccount) {
-    return { client: cachedBotWalletClient, account: cachedBotAccount };
-  }
-
-  if (!config.botPrivateKey) {
-    return null;
-  }
-
-  try {
-    const account = privateKeyToAccount(config.botPrivateKey as `0x${string}`);
-    const chain = config.chainId === 2020 ? RONIN_CHAIN : SAIGON_CHAIN;
-    const client = createWalletClient({
-      chain,
-      account,
-      transport: http(config.roninRpcUrl, { timeout: 15_000 }),
-    });
-
-    cachedBotWalletClient = client;
-    cachedBotAccount = account;
-
-    logger.info('bot:wallet_client_created', {
-      botAddress: account.address,
-      chainId: config.chainId,
-    });
-
-    return { client, account };
-  } catch (err) {
-    logger.error('bot:wallet_client_failed', {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return null;
-  }
+  resetBotWalletClient();
 }
 
 export interface RecoveryDeps {
