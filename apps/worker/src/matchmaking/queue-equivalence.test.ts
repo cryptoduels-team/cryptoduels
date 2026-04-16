@@ -228,45 +228,59 @@ describe('Queue equivalence: in-memory vs Redis', () => {
     });
 
     it('EQ.G5: High player count (50 players) → 25 pairs matched — both backends produce same result', async () => {
-      // Generate 50 unique addresses
-      const players: `0x${string}`[] = [];
-      for (let i = 0; i < 50; i++) {
-        players.push(`0x${(i + 1).toString(16).padStart(40, '0')}` as `0x${string}`);
+      // Force deterministic joinedAt timestamps per-player.
+      // In-memory queue orders by insertion (array push); Redis sorted set
+      // orders by joinedAt score (Date.now() ms) with lex member tie-break.
+      // Two addPlayer calls sharing the same ms diverge between backends,
+      // causing a latent FIFO flake. Fake timers guarantee distinct ms.
+      vi.useFakeTimers();
+      const baseTime = new Date('2026-04-15T00:00:00Z').getTime();
+
+      try {
+        // Generate 50 unique addresses
+        const players: `0x${string}`[] = [];
+        for (let i = 0; i < 50; i++) {
+          players.push(`0x${(i + 1).toString(16).padStart(40, '0')}` as `0x${string}`);
+        }
+
+        // Add all to both queues, advancing fake time by 1ms per player
+        // so joinedAt is strictly monotonic and equal across backends.
+        for (let i = 0; i < players.length; i++) {
+          vi.setSystemTime(baseTime + i);
+          await memQueue.addPlayer(players[i], TIER, GAME_TYPE);
+          await redisQueue.addPlayer(players[i], TIER, GAME_TYPE);
+        }
+
+        // Match all — should produce 25 pairs
+        const memMatches: NonNullable<Awaited<ReturnType<typeof memQueue.tryMatch>>>[] = [];
+        const redisMatches: NonNullable<Awaited<ReturnType<typeof redisQueue.tryMatch>>>[] = [];
+
+        for (let i = 0; i < 25; i++) {
+          const memMatch = await memQueue.tryMatch(TIER, GAME_TYPE);
+          const redisMatch = await redisQueue.tryMatch(TIER, GAME_TYPE);
+
+          if (memMatch) memMatches.push(memMatch);
+          if (redisMatch) redisMatches.push(redisMatch);
+        }
+
+        // DESIRED: Both produce exactly 25 matches
+        expect(memMatches.length).toBe(25);
+        expect(redisMatches.length).toBe(25);
+
+        // DESIRED: Same player pairs in same order (FIFO)
+        for (let i = 0; i < 25; i++) {
+          expect(memMatches[i].player1).toBe(redisMatches[i].player1);
+          expect(memMatches[i].player2).toBe(redisMatches[i].player2);
+        }
+
+        // Both queues empty after
+        const memDepth = await memQueue.queueDepth(TIER, GAME_TYPE);
+        const redisDepth = await redisQueue.queueDepth(TIER, GAME_TYPE);
+        expect(memDepth).toBe(0);
+        expect(redisDepth).toBe(0);
+      } finally {
+        vi.useRealTimers();
       }
-
-      // Add all to both queues
-      for (const p of players) {
-        await memQueue.addPlayer(p, TIER, GAME_TYPE);
-        await redisQueue.addPlayer(p, TIER, GAME_TYPE);
-      }
-
-      // Match all — should produce 25 pairs
-      const memMatches: NonNullable<Awaited<ReturnType<typeof memQueue.tryMatch>>>[] = [];
-      const redisMatches: NonNullable<Awaited<ReturnType<typeof redisQueue.tryMatch>>>[] = [];
-
-      for (let i = 0; i < 25; i++) {
-        const memMatch = await memQueue.tryMatch(TIER, GAME_TYPE);
-        const redisMatch = await redisQueue.tryMatch(TIER, GAME_TYPE);
-
-        if (memMatch) memMatches.push(memMatch);
-        if (redisMatch) redisMatches.push(redisMatch);
-      }
-
-      // DESIRED: Both produce exactly 25 matches
-      expect(memMatches.length).toBe(25);
-      expect(redisMatches.length).toBe(25);
-
-      // DESIRED: Same player pairs in same order (FIFO)
-      for (let i = 0; i < 25; i++) {
-        expect(memMatches[i].player1).toBe(redisMatches[i].player1);
-        expect(memMatches[i].player2).toBe(redisMatches[i].player2);
-      }
-
-      // Both queues empty after
-      const memDepth = await memQueue.queueDepth(TIER, GAME_TYPE);
-      const redisDepth = await redisQueue.queueDepth(TIER, GAME_TYPE);
-      expect(memDepth).toBe(0);
-      expect(redisDepth).toBe(0);
     });
   });
 
@@ -299,10 +313,9 @@ describe('Queue equivalence: in-memory vs Redis', () => {
     it('EQ.G7: After clearDuel for both players, getTotalInDuel returns 0 on both backends', async () => {
       // Add 2 players, match, then clear both.
       //
-      // NOTE: In-memory clearDuel uses partner-clearing (GAP-D / CONC.2):
-      // clearing one player also clears their partner to prevent orphaned
-      // inDuel entries. Redis clearDuel clears only the specified player.
-      // To achieve parity, we clear both players on both backends.
+      // Both backends perform pair-aware clearing (PR #172 for in-memory
+      // queue, Lua `ATOMIC_CLEAR_DUEL_LUA` for Redis). Calling clearDuel
+      // for both players is idempotent.
       await memQueue.addPlayer(ADDR_A, TIER, GAME_TYPE);
       await memQueue.addPlayer(ADDR_B, TIER, GAME_TYPE);
       await redisQueue.addPlayer(ADDR_A, TIER, GAME_TYPE);
@@ -311,9 +324,8 @@ describe('Queue equivalence: in-memory vs Redis', () => {
       await memQueue.tryMatch(TIER, GAME_TYPE);
       await redisQueue.tryMatch(TIER, GAME_TYPE);
 
-      // Clear duel for both players (in-memory partner-clearing
-      // already cleared B when we clear A, but calling for both
-      // is idempotent and ensures Redis parity)
+      // Clear duel for both players. Partner-clearing already clears
+      // the partner on both backends; calling for both is idempotent.
       await memQueue.clearDuel(ADDR_A);
       await memQueue.clearDuel(ADDR_B);
       await redisQueue.clearDuel(ADDR_A);
