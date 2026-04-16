@@ -32,7 +32,7 @@ if echo "$COMMAND" | grep -qE "git commit"; then
     # Detect npm audit legacy endpoint retirement (HTTP 410, ERR_PNPM_AUDIT_BAD_RESPONSE).
     # npm retired /-/npm/v1/security/audits; until pnpm migrates to bulk advisory endpoint,
     # treat the retirement signal as a non-blocking warning rather than a blocker.
-    if echo "$AUDIT_OUTPUT" | grep -qE "ERR_PNPM_AUDIT_BAD_RESPONSE|410|being retired"; then
+    if echo "$AUDIT_OUTPUT" | grep -qE "ERR_PNPM_AUDIT_BAD_RESPONSE|being retired"; then
       echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK WARNING] $HOOK_NAME: pnpm audit endpoint retired by npm (HTTP 410). Skipping — track pnpm upstream for bulk advisory endpoint support.\"}"
       exit 0
     fi
