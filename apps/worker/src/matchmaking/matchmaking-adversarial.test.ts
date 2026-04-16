@@ -141,7 +141,10 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       for (let i = 0; i < 5; i++) {
         await fullGame(deps, PLAYER, T1, COIN);
         await queue.clearDuel(PLAYER);
-        setTimeout(async () => await queue.clearDuel(BOT), 200);
+        // Deterministic cleanup: clear the bot inline, then advance the
+        // fake timer queue. The previous version used a real setTimeout
+        // mixed with fake timers, which was a source of flakiness.
+        await queue.clearDuel(BOT);
         await vi.advanceTimersByTimeAsync(300);
       }
       expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(5);

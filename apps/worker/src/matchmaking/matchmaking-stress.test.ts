@@ -21,8 +21,8 @@ import {
 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 import { findSent, makeWs } from '../__tests__/factories/mock-ws.js';
-import type { HandlerDeps } from '../ws/handlers.js';
 import { handleJoinQueue } from '../ws/commands/join-queue.js';
+import type { HandlerDeps } from '../ws/handlers.js';
 import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
 import { MatchmakingQueue } from './queue.js';
 import { cancelAllQueueTimeouts } from './queue-timeout.js';
@@ -357,15 +357,19 @@ describe('S10: Max queue wait timeout', () => {
   it('S10.1 — bot has 0 balance: player receives queue:timeout after maxQueueWaitMs', async () => {
     const deps = makeDeps({
       publicClient: {
-        readContract: vi.fn().mockImplementation(({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
-          if (functionName === 'balances') {
-            const addr = (args?.[0] as string)?.toLowerCase();
-            if (addr === BOT.toLowerCase()) return Promise.resolve(0n);
-            return Promise.resolve(100_000_000n);
-          }
-          if (functionName === 'inDuel') return Promise.resolve(false);
-          return Promise.resolve(0n);
-        }),
+        readContract: vi
+          .fn()
+          .mockImplementation(
+            ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
+              if (functionName === 'balances') {
+                const addr = (args?.[0] as string)?.toLowerCase();
+                if (addr === BOT.toLowerCase()) return Promise.resolve(0n);
+                return Promise.resolve(100_000_000n);
+              }
+              if (functionName === 'inDuel') return Promise.resolve(false);
+              return Promise.resolve(0n);
+            },
+          ),
       } as unknown as HandlerDeps['publicClient'],
     });
     const ws = makeWs(PLAYER_A);
@@ -474,5 +478,107 @@ describe('S14: Grace period re-add race window', () => {
     vi.advanceTimersByTime(16_000);
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
     expect(await queue.queueDepth(TIER_1, DICE)).toBe(1);
+  });
+});
+
+// ── GAP-D: clear() and clearDuel semantics ──────────────────────────
+//
+// Spec contract:
+// 1. `clear()` is a full reset (shutdown/test helper). After `clear()`,
+//    the queue is tabula rasa — players are free to re-add themselves.
+// 2. `clearDuel(player)` releases a single player from inDuel. A match
+//    is symmetric: if both players of a pair exist and one is cleared,
+//    the queue's `getTotalInDuel()` accounting must remain consistent
+//    (never an odd number left in limbo by a single call path).
+
+describe('GAP-D: clear() and clearDuel semantics', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('CONC.1: after clear(), re-addPlayer succeeds — clear() is a full reset, players are free again', async () => {
+    // Spec: `clear()` is an unconditional reset. There is no residual
+    // "in-flight" guard after clear() because clear() is the opposite of
+    // that — it wipes every piece of state including inDuel. A caller
+    // that both matches players AND then calls clear() has declared the
+    // queue empty, so subsequent addPlayer calls must succeed.
+    //
+    // The invariant that protects against double-matching a live duel
+    // is expressed by clearDuel (per-player) + not calling clear() while
+    // duels are in-flight. That is enforced at the orchestration layer,
+    // not inside the queue itself.
+
+    const queue = new MatchmakingQueue();
+    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+
+    // Match them — both are now "in duel"
+    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    expect(match).not.toBeNull();
+    expect(await queue.isInDuel(PLAYER_A)).toBe(true);
+    expect(await queue.isInDuel(PLAYER_B)).toBe(true);
+
+    // Full reset (shutdown/cleanup)
+    await queue.clear();
+
+    // Both the queue and inDuel are wiped
+    expect(await queue.isInDuel(PLAYER_A)).toBe(false);
+    expect(await queue.isInDuel(PLAYER_B)).toBe(false);
+    expect(await queue.getTotalInDuel()).toBe(0);
+
+    // Player can re-enter the queue without being flagged as ALREADY_IN_DUEL
+    const reAdd = await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    expect(reAdd.success).toBe(true);
+    expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+  });
+
+  it('CONC.2: addPlayer rejects a player that is still in an active duel (no clear() called)', async () => {
+    // The DOUBLE-MATCH protection lives in clearDuel, not clear().
+    // Scenario: tryMatch pairs two players. Without calling clearDuel or
+    // clear(), a second addPlayer for the same player must return
+    // `{success: false, errorCode: 'ALREADY_IN_DUEL'}`.
+
+    const queue = new MatchmakingQueue();
+    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+
+    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    expect(match).not.toBeNull();
+    expect(await queue.isInDuel(PLAYER_A)).toBe(true);
+
+    const reAdd = await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    expect(reAdd.success).toBe(false);
+    if (!reAdd.success) {
+      expect(reAdd.errorCode).toBe('ALREADY_IN_DUEL');
+    }
+  });
+
+  it('CONC.3: clearDuel is symmetric — clearing one player of a pair leaves getTotalInDuel consistent (never odd)', async () => {
+    // Spec: a match is symmetric. The queue must not expose an odd
+    // getTotalInDuel() after calling clearDuel on a single player of a
+    // matched pair. Either clearDuel releases both sides of the pair,
+    // or getTotalInDuel filters orphaned entries. The implementation is
+    // free to choose — the observable guarantee is "never 1".
+
+    const queue = new MatchmakingQueue();
+    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+
+    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    expect(match).not.toBeNull();
+    expect(await queue.getTotalInDuel()).toBe(2);
+
+    // Clear one player of the pair
+    await queue.clearDuel(PLAYER_A);
+
+    const totalInDuel = await queue.getTotalInDuel();
+
+    // Invariant: getTotalInDuel is always even (0 or 2), never 1.
+    expect(totalInDuel % 2).toBe(0);
+    expect(totalInDuel).not.toBe(1);
   });
 });
