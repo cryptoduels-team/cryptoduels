@@ -60,10 +60,11 @@ if [ "$RELPATH" = "$FILE_NORM" ]; then
 fi
 
 while IFS= read -r pattern || [ -n "$pattern" ]; do
-  # Skip comments and empty lines
+  # Trim whitespace FIRST so whitespace-only lines are caught by the empty check below
+  pattern=$(echo "$pattern" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  # Skip comments and empty lines (including originally whitespace-only lines)
   [[ "$pattern" =~ ^#.*$ ]] && continue
   [[ -z "$pattern" ]] && continue
-  pattern=$(echo "$pattern" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//') # trim whitespace
 
   # Check if file matches pattern
   if [[ "$BASENAME" == $pattern ]] || [[ "$RELPATH" == $pattern ]] || [[ "$FILE" == *"$pattern"* ]]; then
