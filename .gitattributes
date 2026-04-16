@@ -1,0 +1,22 @@
+# Normalize line endings across platforms to prevent CRLF contamination on Windows.
+# Pipelines that read from these files (bash, node, jq) break when CRLF bytes leak
+# into generated output (e.g. JSON validation failures in Claude Code hooks).
+#
+# Rule of thumb: files parsed by Unix-y tools MUST stay LF, even on Windows checkouts.
+
+# Shell scripts — executed by bash directly
+*.sh            text eol=lf
+
+# Node-executed hooks and tooling scripts
+*.mjs           text eol=lf
+*.cjs           text eol=lf
+
+# JSON — consumed by jq, node, and custom parsers in hooks
+*.json          text eol=lf
+
+# YAML — workflow files, config
+*.yaml          text eol=lf
+*.yml           text eol=lf
+
+# Default for everything else: let Git detect text vs binary
+* text=auto

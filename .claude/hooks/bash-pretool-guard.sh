@@ -68,8 +68,12 @@ STRIPPED=$(echo "$CMD" | sed 's/\$(cat <<.*EOF.*//g; s/git commit -m "[^"]*"//g;
 
 check_rules_with_jq() {
   # Process ALL block rules in a single jq call
+  # NOTE: jq.exe on Windows (Git Bash) emits \r\n in text mode. The trailing \r
+  # contaminates the last read field ($alternative) and breaks the emitted JSON
+  # ("Hook JSON output validation failed"). | tr -d '\r' is no-op on Linux/macOS
+  # and a real strip on Windows.
   local block_rules
-  block_rules=$(jq -r '.rules.block[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null) || return 1
+  block_rules=$(jq -r '.rules.block[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null | tr -d '\r') || return 1
 
   while IFS=$'\t' read -r rule_id pattern reason alternative; do
     [ -z "$pattern" ] && continue
@@ -83,9 +87,9 @@ check_rules_with_jq() {
     fi
   done <<< "$block_rules"
 
-  # Process ALL warn rules in a single jq call
+  # Process ALL warn rules in a single jq call — same CRLF strip as block rules
   local warn_rules
-  warn_rules=$(jq -r '.rules.warn[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null) || return 0
+  warn_rules=$(jq -r '.rules.warn[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null | tr -d '\r') || return 0
 
   while IFS=$'\t' read -r rule_id pattern reason alternative; do
     [ -z "$pattern" ] && continue
@@ -117,24 +121,24 @@ check_rules_with_grep() {
       continue
     fi
 
-    # Extract id
+    # Extract id — strip trailing \r (CRLF safety on Windows Git Bash)
     if echo "$line" | grep -q '"id"'; then
-      current_id=$(echo "$line" | sed 's/.*"id"\s*:\s*"//; s/"\s*,\?\s*$//')
+      current_id=$(echo "$line" | sed 's/.*"id"\s*:\s*"//; s/"\s*,\?\s*$//; s/\r$//')
       continue
     fi
-    # Extract pattern
+    # Extract pattern — strip trailing \r
     if echo "$line" | grep -q '"pattern"'; then
-      current_pattern=$(echo "$line" | sed 's/.*"pattern"\s*:\s*"//; s/"\s*,\?\s*$//')
+      current_pattern=$(echo "$line" | sed 's/.*"pattern"\s*:\s*"//; s/"\s*,\?\s*$//; s/\r$//')
       continue
     fi
-    # Extract reason
+    # Extract reason — strip trailing \r
     if echo "$line" | grep -q '"reason"'; then
-      current_reason=$(echo "$line" | sed 's/.*"reason"\s*:\s*"//; s/"\s*,\?\s*$//')
+      current_reason=$(echo "$line" | sed 's/.*"reason"\s*:\s*"//; s/"\s*,\?\s*$//; s/\r$//')
       continue
     fi
-    # Extract alternative — this is always last in each rule object
+    # Extract alternative — this is always last in each rule object; strip trailing \r
     if echo "$line" | grep -q '"alternative"'; then
-      current_alternative=$(echo "$line" | sed 's/.*"alternative"\s*:\s*"//; s/"\s*,\?\s*$//')
+      current_alternative=$(echo "$line" | sed 's/.*"alternative"\s*:\s*"//; s/"\s*,\?\s*$//; s/\r$//')
 
       # Now check the pattern
       if [ -n "$current_pattern" ] && [ -n "$rule_type" ]; then

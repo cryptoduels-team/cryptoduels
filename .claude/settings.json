@@ -63,7 +63,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/agentation-check.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/agentation-check.sh\"",
             "timeout": 5
           }
         ]
@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/bash-pretool-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-pretool-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -86,20 +86,20 @@
           {
             "type": "command",
             "if": "Bash(git commit *)",
-            "command": "bash .claude/hooks/security-audit-precommit.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-audit-precommit.sh\"",
             "timeout": 15,
             "statusMessage": "Security audit..."
           },
           {
             "type": "command",
             "if": "Bash(git commit *)",
-            "command": "bash .claude/hooks/conventional-commit-check.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/conventional-commit-check.sh\"",
             "timeout": 5
           },
           {
             "type": "command",
             "if": "Bash(git commit *)",
-            "command": "bash .claude/hooks/biome-lint-precommit.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/biome-lint-precommit.sh\"",
             "timeout": 15
           }
         ]
@@ -110,13 +110,13 @@
           {
             "type": "command",
             "if": "Bash(npm *)",
-            "command": "bash .claude/hooks/pnpm-enforcement.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/pnpm-enforcement.sh\"",
             "timeout": 3
           },
           {
             "type": "command",
             "if": "Bash(yarn *)",
-            "command": "bash .claude/hooks/pnpm-enforcement.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/pnpm-enforcement.sh\"",
             "timeout": 3
           }
         ]
@@ -127,7 +127,7 @@
           {
             "type": "command",
             "if": "Edit(**/*.{ts,tsx,sol})",
-            "command": "bash .claude/hooks/enforce-skills-reminder.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/enforce-skills-reminder.sh\"",
             "timeout": 5
           }
         ]
@@ -137,7 +137,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/security-gate.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-gate.sh\""
           }
         ]
       },
@@ -146,7 +146,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/file-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/file-guard.sh\"",
             "timeout": 5
           }
         ]
@@ -159,7 +159,7 @@
           {
             "type": "command",
             "if": "Edit(**/*.{ts,tsx,js,jsx,json})",
-            "command": "bash .claude/hooks/biome-format.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/biome-format.sh\"",
             "timeout": 15,
             "statusMessage": "Formatting..."
           }
@@ -171,7 +171,7 @@
           {
             "type": "command",
             "if": "Edit(apps/web/**/*.{ts,tsx})",
-            "command": "bash .claude/hooks/typecheck-on-save.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/typecheck-on-save.sh\"",
             "timeout": 10
           }
         ]
@@ -182,7 +182,7 @@
           {
             "type": "command",
             "if": "Bash(git commit *)",
-            "command": "node \".claude/hooks/evidence-guard.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/evidence-guard.mjs\""
           }
         ]
       },
@@ -192,7 +192,7 @@
           {
             "type": "command",
             "if": "Bash(git *)",
-            "command": "bash .claude/hooks/output-secrets-scanner.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/output-secrets-scanner.sh\"",
             "timeout": 5
           }
         ]
@@ -203,7 +203,7 @@
           {
             "type": "command",
             "if": "Edit(**/package.json)",
-            "command": "node \".claude/hooks/dependency-watch.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/dependency-watch.mjs\""
           }
         ]
       },
@@ -213,7 +213,7 @@
           {
             "type": "command",
             "if": "Edit(**/*.sol)",
-            "command": "bash .claude/hooks/solhint-on-sol-edit.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/solhint-on-sol-edit.sh\"",
             "timeout": 10,
             "statusMessage": "Solhint check..."
           }
@@ -225,7 +225,7 @@
           {
             "type": "command",
             "if": "Edit(.claude/skills/**)",
-            "command": "bash .claude/hooks/skill-sync-reminder.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-sync-reminder.sh\"",
             "timeout": 3
           }
         ]
@@ -236,7 +236,7 @@
           {
             "type": "command",
             "if": "Edit(**/*.{ts,tsx,sol})",
-            "command": "bash .claude/hooks/file-size-guard.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/file-size-guard.sh\"",
             "timeout": 3
           }
         ]
@@ -247,7 +247,7 @@
           {
             "type": "command",
             "if": "Edit(apps/web/**/*.tsx)",
-            "command": "bash .claude/hooks/hex-literal-detector.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/hex-literal-detector.sh\"",
             "timeout": 3
           }
         ]
@@ -257,7 +257,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/convention-reminder.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/convention-reminder.sh\"",
             "timeout": 3
           }
         ]
@@ -268,7 +268,7 @@
           {
             "type": "command",
             "if": "Edit(packages/shared/**)",
-            "command": "bash .claude/hooks/shared-types-change.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/shared-types-change.sh\"",
             "timeout": 5
           }
         ]
@@ -279,7 +279,7 @@
           {
             "type": "command",
             "if": "Edit(**/*.sol)",
-            "command": "bash .claude/hooks/solidity-compile-check.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/solidity-compile-check.sh\"",
             "timeout": 15,
             "statusMessage": "Compiling Solidity..."
           }
@@ -304,7 +304,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/session-start-context.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-start-context.sh\"",
             "timeout": 5
           }
         ]
@@ -316,7 +316,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/identity-reinjection.sh"
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/identity-reinjection.sh\""
           }
         ]
       }
