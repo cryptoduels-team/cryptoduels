@@ -29,6 +29,13 @@ if echo "$COMMAND" | grep -qE "git commit"; then
   AUDIT_EXIT=0
   AUDIT_OUTPUT=$(pnpm audit --audit-level=high 2>&1) || AUDIT_EXIT=$?
   if [ $AUDIT_EXIT -ne 0 ]; then
+    # Detect npm audit legacy endpoint retirement (HTTP 410, ERR_PNPM_AUDIT_BAD_RESPONSE).
+    # npm retired /-/npm/v1/security/audits; until pnpm migrates to bulk advisory endpoint,
+    # treat the retirement signal as a non-blocking warning rather than a blocker.
+    if echo "$AUDIT_OUTPUT" | grep -qE "ERR_PNPM_AUDIT_BAD_RESPONSE|being retired"; then
+      echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK WARNING] $HOOK_NAME: pnpm audit endpoint retired by npm (HTTP 410). Skipping — track pnpm upstream for bulk advisory endpoint support.\"}"
+      exit 0
+    fi
     SNIPPET=$(echo "$AUDIT_OUTPUT" | head -30 | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')
     echo "{\"decision\":\"block\",\"reason\":\"Security audit failed: ${SNIPPET}\"}"
     exit 0
