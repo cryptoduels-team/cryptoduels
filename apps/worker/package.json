@@ -20,18 +20,18 @@
     "dotenv": "^17.4.2",
     "ioredis": "^5.4.0",
     "siwe": "3.0.0",
-    "viem": "^2.47.12",
+    "viem": "^2.48.1",
     "ws": "^8.18.0",
     "zod": "^3.24"
   },
   "devDependencies": {
     "@types/node": "^22.19.17",
     "@types/ws": "^8.5.0",
-    "fast-check": "^4.6.0",
+    "fast-check": "^4.7.0",
     "ioredis-mock": "^8.13.1",
     "tsup": "^8.5.1",
     "tsx": "^4.19.0",
-    "typescript": "~6.0.0",
+    "typescript": "~6.0.3",
     "vitest": "^4.1.4"
   }
 }
