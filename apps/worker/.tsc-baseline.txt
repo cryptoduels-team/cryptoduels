@@ -1,6 +1,6 @@
 # tsc --noEmit baseline for worker
-# Generated: 2026-05-01T10:43:43Z
-# Total errors: 130
+# Generated: 2026-05-01T11:01:58Z
+# Total errors: 66
 # Purpose: prevent regression while incremental cleanup is in progress.
 # Regenerate: pnpm --filter worker run tsc:baseline:update
 # Tracking issue/PR: TBD
@@ -36,12 +36,6 @@ src/matchmaking/bot-recovery-e2e.test.ts(388,54): error TS2339: Property 'mock' 
 src/matchmaking/matchmaking-integration-2.test.ts(110,25): error TS2304: Cannot find name 'BotDeps'.
 src/matchmaking/matchmaking-integration-2.test.ts(54,77): error TS2304: Cannot find name 'BotDeps'.
 src/matchmaking/matchmaking-integration-2.test.ts(69,25): error TS2304: Cannot find name 'BotDeps'.
-src/matchmaking/matchmaking-stress.test.ts(147,12): error TS18048: 'error' is possibly 'undefined'.
-src/matchmaking/matchmaking-stress.test.ts(147,12): error TS18048: 'error.payload' is possibly 'undefined'.
-src/matchmaking/matchmaking-stress.test.ts(67,12): error TS18048: 'error' is possibly 'undefined'.
-src/matchmaking/matchmaking-stress.test.ts(67,12): error TS18048: 'error.payload' is possibly 'undefined'.
-src/matchmaking/matchmaking-stress.test.ts(94,12): error TS18048: 'joined' is possibly 'undefined'.
-src/matchmaking/matchmaking-stress.test.ts(94,12): error TS18048: 'joined.payload' is possibly 'undefined'.
 src/matchmaking/queue.test.ts(187,39): error TS2503: Cannot find namespace 'fc'.
 src/matchmaking/queue.test.ts(194,46): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'GameType'.
 src/matchmaking/queue.test.ts(195,46): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'GameType'.
@@ -53,53 +47,6 @@ src/matchmaking/queue.test.ts(239,52): error TS2345: Argument of type 'unknown' 
 src/matchmaking/queue.test.ts(242,61): error TS2345: Argument of type 'unknown' is not assignable to parameter of type 'GameType'.
 src/matchmaking/redis-mock-listener-cleanup.test.ts(45,24): error TS2694: Namespace 'NodeJS' has no exported member 'ProcessWarning'.
 src/matchmaking/redis-mock-listener-cleanup.test.ts(46,40): error TS2694: Namespace 'NodeJS' has no exported member 'ProcessWarning'.
-src/ws/commands/chess-commands.test.ts(117,14): error TS18048: 'err' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(117,14): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(132,14): error TS18048: 'err' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(132,14): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(146,14): error TS18048: 'err' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(146,14): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(191,14): error TS18048: 'err' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(191,14): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(221,14): error TS18048: 'err' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(221,14): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(279,14): error TS18048: 'err' is possibly 'undefined'.
-src/ws/commands/chess-commands.test.ts(279,14): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(108,12): error TS18048: 'error' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(108,12): error TS18048: 'error.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(123,12): error TS18048: 'error' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(123,12): error TS18048: 'error.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(139,64): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(139,64): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(233,12): error TS18048: 'error' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(233,12): error TS18048: 'error.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(253,12): error TS18048: 'error' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(253,12): error TS18048: 'error.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(422,12): error TS18048: 'error' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(422,12): error TS18048: 'error.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(517,14): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(517,14): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(518,14): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(518,14): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(542,14): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(542,14): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(543,14): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(543,14): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(585,14): error TS18048: 'error' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(585,14): error TS18048: 'error.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(61,12): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(61,12): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(62,12): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(62,12): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(627,14): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(627,14): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(63,12): error TS18048: 'joined' is possibly 'undefined'.
-src/ws/commands/join-queue.test.ts(63,12): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/leave-queue.test.ts(207,12): error TS18048: 'left' is possibly 'undefined'.
-src/ws/commands/leave-queue.test.ts(208,12): error TS18048: 'left' is possibly 'undefined'.
-src/ws/commands/leave-queue.test.ts(208,12): error TS18048: 'left.payload' is possibly 'undefined'.
-src/ws/commands/leave-queue.test.ts(209,12): error TS18048: 'left' is possibly 'undefined'.
-src/ws/commands/leave-queue.test.ts(209,12): error TS18048: 'left.payload' is possibly 'undefined'.
 src/ws/delivery-manager.test.ts(106,32): error TS2345: Argument of type '{ type: "match:found"; correlationId: string; payload: { duelId: string; }; }' is not assignable to parameter of type 'ServerMessage & { correlationId: string; }'.
 src/ws/delivery-manager.test.ts(123,32): error TS2345: Argument of type '{ type: "match:found"; correlationId: string; payload: { duelId: string; }; }' is not assignable to parameter of type 'ServerMessage & { correlationId: string; }'.
 src/ws/delivery-manager.test.ts(143,32): error TS2345: Argument of type '{ type: "match:found"; correlationId: string; payload: { duelId: string; }; }' is not assignable to parameter of type 'ServerMessage & { correlationId: string; }'.
@@ -121,17 +68,6 @@ src/ws/delivery-manager.test.ts(61,32): error TS2345: Argument of type '{ type: 
 src/ws/delivery-manager.test.ts(72,32): error TS2345: Argument of type '{ type: "match:found"; correlationId: string; payload: { duelId: string; }; }' is not assignable to parameter of type 'ServerMessage & { correlationId: string; }'.
 src/ws/delivery-manager.test.ts(73,32): error TS2345: Argument of type '{ type: "match:found"; correlationId: string; payload: { duelId: string; }; }' is not assignable to parameter of type 'ServerMessage & { correlationId: string; }'.
 src/ws/delivery-manager.test.ts(82,32): error TS2345: Argument of type '{ type: "match:found"; correlationId: string; payload: { duelId: string; }; }' is not assignable to parameter of type 'ServerMessage & { correlationId: string; }'.
-src/ws/handlers.test.ts(156,12): error TS18048: 'success' is possibly 'undefined'.
-src/ws/handlers.test.ts(156,12): error TS18048: 'success.payload' is possibly 'undefined'.
-src/ws/handlers.test.ts(157,12): error TS18048: 'success' is possibly 'undefined'.
-src/ws/handlers.test.ts(177,12): error TS18048: 'err' is possibly 'undefined'.
-src/ws/handlers.test.ts(177,12): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/handlers.test.ts(185,12): error TS18048: 'err' is possibly 'undefined'.
-src/ws/handlers.test.ts(185,12): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/handlers.test.ts(196,12): error TS18048: 'err' is possibly 'undefined'.
-src/ws/handlers.test.ts(196,12): error TS18048: 'err.payload' is possibly 'undefined'.
-src/ws/handlers.test.ts(251,12): error TS18048: 'err' is possibly 'undefined'.
-src/ws/handlers.test.ts(251,12): error TS18048: 'err.payload' is possibly 'undefined'.
 src/ws/queries/queue-stats.test.ts(66,32): error TS2345: Argument of type '{ tier: number; gameType: "coin-flip"; }' is not assignable to parameter of type '{ tier: number; gameType: GameType; }'.
 src/ws/queries/queue-stats.test.ts(90,32): error TS2345: Argument of type '{ tier: number; gameType: "dice"; }' is not assignable to parameter of type '{ tier: number; gameType: GameType; }'.
 src/ws/saga/create-duel-saga.test.ts(226,68): error TS2345: Argument of type 'undefined' is not assignable to parameter of type '`0x${string}`'.
