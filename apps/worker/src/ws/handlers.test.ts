@@ -4,10 +4,11 @@
  * Covers auth flow, message routing, rate limiting, and protocol messages.
  */
 
+import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
-import { findSent, makeWs } from '../__tests__/factories/mock-ws.js';
+import { findSent, makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
 import { CLOSE_CODES } from './close-codes.js';
 
 // ── Mocks ────────────────────────────────────────────────────────────
@@ -151,8 +152,7 @@ describe('handleAuthMessage', () => {
     expect(ws.authTimeout).toBeUndefined();
     expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
 
-    const success = findSent(ws, 'auth:success');
-    expect(success).toBeDefined();
+    const success = findMessageOrFail(sentMessages(ws), 'auth:success');
     expect(success.payload.address).toBe(PLAYER_A);
     expect(success.correlationId).toEqual(expect.any(String));
   });
@@ -172,16 +172,14 @@ describe('handleMessage', () => {
   it('H.6: sends INVALID_JSON error on invalid JSON', async () => {
     await handleMessage(ws, rawBuf('not-json{{{'), deps);
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
+    const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe('INVALID_JSON');
   });
 
   it('H.7: sends INVALID_MESSAGE error on invalid schema', async () => {
     await handleMessage(ws, buf({ type: 'nonexistent:type' }), deps);
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
+    const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe('INVALID_MESSAGE');
   });
 
@@ -192,7 +190,7 @@ describe('handleMessage', () => {
     await handleMessage(ws, buf({ type: 'ping' }), deps);
 
     expect(ws.rateLimitViolations).toBe(1);
-    const err = findSent(ws, 'error');
+    const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe('RATE_LIMITED');
   });
 
@@ -229,7 +227,9 @@ describe('handleMessage', () => {
 
   it('H.12: ack with deliveryManager calls acknowledge', async () => {
     const acknowledge = vi.fn();
-    deps = makeHandlerDeps({ deliveryManager: { acknowledge } as unknown as HandlerDeps['deliveryManager'] });
+    deps = makeHandlerDeps({
+      deliveryManager: { acknowledge } as unknown as HandlerDeps['deliveryManager'],
+    });
 
     await handleMessage(ws, buf({ type: 'ack', correlationId: 'corr-123' }), deps);
 
@@ -246,8 +246,7 @@ describe('handleMessage', () => {
   it('H.14: auth:siwe when already authenticated sends ALREADY_AUTHENTICATED', async () => {
     await handleMessage(ws, buf(VALID_AUTH_MSG), deps);
 
-    const err = findSent(ws, 'error');
-    expect(err).toBeDefined();
+    const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe('ALREADY_AUTHENTICATED');
   });
 

@@ -8,6 +8,7 @@
  * be implemented yet. Failing tests = gaps to fix.
  */
 
+import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
 import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -56,8 +57,7 @@ describe('handleJoinQueue', () => {
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(true);
 
     // queue:joined message sent
-    const joined = findSent(ws, 'queue:joined');
-    expect(joined).toBeDefined();
+    const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
     expect(joined.payload.tier).toBe(TIER_1);
     expect(joined.payload.gameType).toBe(COIN_FLIP);
     expect(joined.payload.position).toBe(1);
@@ -103,8 +103,7 @@ describe('handleJoinQueue', () => {
 
     await handleJoinQueue(ws, { tier: 99, gameType: COIN_FLIP }, deps);
 
-    const error = findSent(ws, 'error');
-    expect(error).toBeDefined();
+    const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('INVALID_TIER');
 
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
@@ -118,8 +117,7 @@ describe('handleJoinQueue', () => {
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: 99 }, deps);
 
-    const error = findSent(ws, 'error');
-    expect(error).toBeDefined();
+    const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('CHOICE_INVALID');
 
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
@@ -133,8 +131,7 @@ describe('handleJoinQueue', () => {
 
     await handleJoinQueue(ws, { tier: TIER_1 }, deps);
 
-    const joined = findSent(ws, 'queue:joined');
-    expect(joined).toBeDefined();
+    const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
     // Must be one of the instant game types
     expect([GT.COIN_FLIP, GT.DICE, GT.HIGHER_LOWER]).toContain(joined.payload.gameType);
   });
@@ -228,8 +225,7 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
 
     // Should get error — player is legitimately in duel
-    const error = findSent(ws, 'error');
-    expect(error).toBeDefined();
+    const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('ALREADY_IN_DUEL');
 
     // Player should NOT be in queue
@@ -248,8 +244,7 @@ describe('handleJoinQueue', () => {
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
-    const error = findSent(ws, 'error');
-    expect(error).toBeDefined();
+    const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('RATE_LIMITED');
 
     // Player NOT in queue
@@ -316,9 +311,9 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // Both players should receive duel:cancelled via notifyPlayers
-    const cancelledCall = vi.mocked(deps.sessions.notifyPlayers).mock.calls.find(
-      (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
-    );
+    const cancelledCall = vi
+      .mocked(deps.sessions.notifyPlayers)
+      .mock.calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
     expect(cancelledCall).toBeDefined();
     // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
     expect(cancelledCall![0]).toEqual([PLAYER_A, PLAYER_B]);
@@ -357,7 +352,8 @@ describe('handleJoinQueue', () => {
     // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     const emitCalls = vi.mocked(deps.bus!.emit).mock.calls;
     const diceUpdate = emitCalls.find(
-      (c: unknown[]) => c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === DICE,
+      (c: unknown[]) =>
+        c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === DICE,
     );
     expect(diceUpdate).toBeDefined();
     // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
@@ -417,8 +413,7 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // Should send ALREADY_IN_DUEL error (recovery failed)
-    const error = findSent(ws, 'error');
-    expect(error).toBeDefined();
+    const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('ALREADY_IN_DUEL');
   });
 
@@ -512,8 +507,7 @@ describe('handleJoinQueue', () => {
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // queue:joined sent with gameType = CHESS
-      const joined = findSent(ws, 'queue:joined');
-      expect(joined).toBeDefined();
+      const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
       expect(joined.payload.gameType).toBe(CHESS);
       expect(joined.payload.tier).toBe(TIER_1);
 
@@ -537,8 +531,7 @@ describe('handleJoinQueue', () => {
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // queue:joined sent with gameType = PONG (4)
-      const joined = findSent(ws, 'queue:joined');
-      expect(joined).toBeDefined();
+      const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
       expect(joined.payload.gameType).toBe(GT.PONG);
       expect(joined.payload.tier).toBe(TIER_1);
     });
@@ -579,8 +572,7 @@ describe('handleJoinQueue', () => {
       await handleJoinQueue(ws2, { tier: TIER_1, gameType: DICE }, deps2);
 
       // Should send MATCHMAKING_ERROR (or the errorCode from the retry)
-      const error = findSent(ws2, 'error');
-      expect(error).toBeDefined();
+      const error = findMessageOrFail(sentMessages(ws2), 'error');
       // The handler uses: result.errorCode ?? 'MATCHMAKING_ERROR'
       expect(error.payload.code).toBe('QUEUE_FULL');
     });
@@ -622,8 +614,7 @@ describe('handleJoinQueue', () => {
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // queue:joined sent
-      const joined = findSent(ws, 'queue:joined');
-      expect(joined).toBeDefined();
+      const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
       expect(joined.payload.tier).toBe(TIER_1);
     });
   });
