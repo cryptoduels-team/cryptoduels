@@ -69,6 +69,11 @@ describe('RedisMock listener cleanup contract', () => {
       await redis.disconnect();
     }
 
+    // Flush the nextTick queue: process.emitWarning is async (uses nextTick).
+    // Without this, warnings emitted during the loop may not reach the handler
+    // before the assertion runs, causing false-pass.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
     const maxListenerWarnings = warnings.filter(
       (warning) => warning.name === 'MaxListenersExceededWarning',
     );

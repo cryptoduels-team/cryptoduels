@@ -29,8 +29,8 @@ describe('RedisMatchmakingQueue', () => {
     await queue.clear();
   });
 
-  afterEach(async () => {
-    await redis.disconnect?.();
+  afterEach(() => {
+    redis.disconnect();
   });
 
   describe('addPlayer', () => {

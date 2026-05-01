@@ -41,9 +41,9 @@ describe('RedisMatchmakingQueue — grace period', () => {
     await queue.clear();
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     vi.useRealTimers();
-    await redis.disconnect?.();
+    redis.disconnect();
   });
 
   it('C2.1: removePlayer(disconnect=true) saves grace entry with TTL', async () => {

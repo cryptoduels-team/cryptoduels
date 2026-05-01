@@ -42,8 +42,8 @@ describe('Queue equivalence: in-memory vs Redis', () => {
     await redisQueue.clear();
   });
 
-  afterEach(async () => {
-    await redis.disconnect?.();
+  afterEach(() => {
+    redis.disconnect();
   });
 
   // ── E1. addPlayer returns same success result ─────────────────────────
