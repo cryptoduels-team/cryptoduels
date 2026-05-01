@@ -1,6 +1,6 @@
 # tsc --noEmit baseline for worker
-# Generated: 2026-05-01T09:57:37Z
-# Total errors: 140
+# Generated: 2026-05-01T10:18:09Z
+# Total errors: 133
 # Purpose: prevent regression while incremental cleanup is in progress.
 # Regenerate: pnpm --filter worker run tsc:baseline:update
 # Tracking issue/PR: TBD
@@ -30,9 +30,6 @@ src/duels/reconcile.test.ts(254,7): error TS2345: Argument of type 'IDuelStateMa
 src/duels/reconcile.test.ts(44,27): error TS2558: Expected 0-1 type arguments, but got 2.
 src/duels/reconcile.test.ts(44,63): error TS2345: Argument of type 'never[]' is not assignable to parameter of type 'never'.
 src/events/listener.test.ts(154,14): error TS18048: 'pollCall' is possibly 'undefined'.
-src/events/listener.ts(145,14): error TS2339: Property 'isPolling' does not exist on type 'EventListener'.
-src/events/listener.ts(258,10): error TS2339: Property 'isPolling' does not exist on type 'EventListener'.
-src/events/listener.ts(83,10): error TS2339: Property 'isPolling' does not exist on type 'EventListener'.
 src/events/processor.test.ts(152,5): error TS2345: Argument of type 'unknown' is not assignable to parameter of type '{ account: undefined; batch?: { multicall?: boolean | { batchSize?: number | undefined; deployless?: boolean | undefined; wait?: number | undefined; } | undefined; } | undefined; cacheTime: number; ... 69 more ...; extend: <const client extends { ...; } & ExactPartial<...>>(fn: (client: Client<...>) => client) => Cl...'.
 src/events/processor.test.ts(41,15): error TS2677: A type predicate's type must be assignable to its parameter's type.
 src/events/processor.test.ts(48,5): error TS2322: Type 'string' is not assignable to type '"DuelCreated" | "DuelResolved" | "DuelCancelled" | "Deposited" | "Withdrawn" | "SkillDuelResolved" | "SkillDuelDraw" | undefined'.
@@ -101,10 +98,6 @@ src/ws/commands/join-queue.test.ts(627,14): error TS18048: 'joined' is possibly 
 src/ws/commands/join-queue.test.ts(627,14): error TS18048: 'joined.payload' is possibly 'undefined'.
 src/ws/commands/join-queue.test.ts(63,12): error TS18048: 'joined' is possibly 'undefined'.
 src/ws/commands/join-queue.test.ts(63,12): error TS18048: 'joined.payload' is possibly 'undefined'.
-src/ws/commands/join-queue.ts(152,9): error TS2353: Object literal may only specify known properties, and 'payload' does not exist in type '{ readonly type: "queue:left"; }'.
-src/ws/commands/join-queue.ts(218,64): error TS2345: Argument of type '`0x${string}` | undefined' is not assignable to parameter of type '`0x${string}`'.
-src/ws/commands/join-queue.ts(220,45): error TS2345: Argument of type '`0x${string}` | undefined' is not assignable to parameter of type '`0x${string}`'.
-src/ws/commands/join-queue.ts(222,27): error TS2322: Type '"queue:timeout"' is not assignable to type '"error" | "auth:success" | "chess:draw_offered" | "duel:resolved" | "duel:cancelled" | "auth:error" | "queue:joined" | "queue:left" | "match:pending" | "match:found" | "duel:resolving" | ... 9 more ... | "matchmaking:stats"'.
 src/ws/commands/leave-queue.test.ts(207,12): error TS18048: 'left' is possibly 'undefined'.
 src/ws/commands/leave-queue.test.ts(208,12): error TS18048: 'left' is possibly 'undefined'.
 src/ws/commands/leave-queue.test.ts(208,12): error TS18048: 'left.payload' is possibly 'undefined'.

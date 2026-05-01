@@ -93,7 +93,20 @@ export type ServerMessage =
   | {
       readonly type: 'queue:left';
       /** No correlationId — fire-and-forget ack of queue:leave. Losing this is harmless;
-       *  client already knows it left. No retry needed. */
+       *  client already knows it left. No retry needed.
+       *
+       *  Payload is optional: present when the server confirms which queue was left
+       *  (auto-leave during re-join, or explicit leave when player was actually queued).
+       *  Absent for idempotent acks where the player was not in any queue. */
+      readonly payload?: { readonly tier: number; readonly gameType: GameType };
+    }
+  | {
+      readonly type: 'queue:timeout';
+      /** No correlationId — fire-and-forget. Sent when the per-player max-wait timer
+       *  fires (no match found within `maxQueueWaitMs`). Server has already removed
+       *  the player from the queue and cancelled their bot timer. The client uses
+       *  `tier` + `gameType` to clear the matching UI state. */
+      readonly payload: { readonly tier: number; readonly gameType: GameType };
     }
   | {
       readonly type: 'match:pending';
