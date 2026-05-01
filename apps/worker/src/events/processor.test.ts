@@ -37,15 +37,21 @@ const TX_HASH =
  * Uses encodeEventTopics for indexed params and encodeAbiParameters for non-indexed.
  */
 function makeLog(eventName: string, args: Record<string, unknown>, overrides?: Partial<Log>): Log {
+  // Cast to AbiEvent at the boundary: vaultAbi entries narrow as a discriminated
+  // union but the const-tuple inferred shape (anonymous: false literal) doesn't
+  // structurally match the wider AbiEvent type from viem.
   const eventAbi = vaultAbi.find(
-    (e): e is AbiEvent => e.type === 'event' && 'name' in e && e.name === eventName,
-  );
+    (e) => e.type === 'event' && 'name' in e && e.name === eventName,
+  ) as AbiEvent | undefined;
   if (!eventAbi) throw new Error(`Unknown event: ${eventName}`);
 
-  // Encode topics (event selector + indexed params)
+  // Encode topics (event selector + indexed params).
+  // `eventName` is widened to `string` for our generic helper; cast at the
+  // viem call boundary because encodeEventTopics' const-narrowed eventName
+  // type cannot accept an arbitrary string.
   const topics = encodeEventTopics({
     abi: vaultAbi,
-    eventName,
+    eventName: eventName as 'DuelCreated' | 'DuelResolved' | 'DuelCancelled' | 'Deposited' | 'Withdrawn' | 'SkillDuelResolved' | 'SkillDuelDraw',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 
@@ -149,7 +155,7 @@ function createTestContext(opts?: { noDeliveryManager?: boolean; vrfHash?: strin
     sessions,
     matchmaking,
     bus,
-    publicClient as unknown as EventProcessor extends { processLogs: unknown } ? unknown : never,
+    publicClient as unknown as import('viem').PublicClient,
     VAULT,
     deliveryManager as unknown as DeliveryManager,
   );

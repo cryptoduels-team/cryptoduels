@@ -176,7 +176,9 @@ describe('SiweVerifier', () => {
   // ── 7. Missing expirationTime ─────────────────────────────────
 
   it('fails when expirationTime is missing', async () => {
-    // Override the mock to return undefined expirationTime
+    // Override the mock to return undefined expirationTime.
+    // Cast: the siwe constructor signature is wider than our mock instance shape;
+    // the test only exercises fields populated by this implementation.
     const { SiweMessage } = await import('siwe');
     vi.mocked(SiweMessage).mockImplementationOnce(function (this: MockSiweInstance) {
       this.nonce = VALID_NONCE;
@@ -185,7 +187,7 @@ describe('SiweVerifier', () => {
       this.chainId = 2020;
       this.expirationTime = undefined;
       this.verify = mockVerify;
-    });
+    } as unknown as (param: string | Partial<import('siwe').SiweMessage>) => void);
 
     const cfg = createMockConfig();
     verifier = new SiweVerifier(nonceManager, cfg);

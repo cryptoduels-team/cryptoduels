@@ -28,7 +28,11 @@ describe('useWalletWeb3', () => {
     mockUseDisconnect.mockReturnValue({ disconnect: vi.fn() } as unknown as ReturnType<
       typeof useDisconnect
     >);
-    mockUsePlayerBalance.mockReturnValue({ balance: 0n, formatted: '0.00', isLoading: false });
+    mockUsePlayerBalance.mockReturnValue({
+      balance: 0n,
+      formatted: '0.00',
+      isLoading: false,
+    } as ReturnType<typeof usePlayerBalance>);
   });
 
   it('returns address, isConnected, balance when connected', () => {
@@ -42,7 +46,7 @@ describe('useWalletWeb3', () => {
       balance: 250_000000n,
       formatted: '250.00',
       isLoading: false,
-    });
+    } as ReturnType<typeof usePlayerBalance>);
 
     const { result } = renderHook(() => useWalletWeb3());
 

@@ -222,8 +222,10 @@ describe('createDuelSaga', () => {
       await vi.advanceTimersByTimeAsync(46_000);
       await saga1;
 
-      // Second saga: createDuel succeeds normally
-      vi.mocked(deps.duelCreator.createDuel).mockResolvedValueOnce(undefined);
+      // Second saga: createDuel succeeds normally — sentinel tx hash.
+      vi.mocked(deps.duelCreator.createDuel).mockResolvedValueOnce(
+        '0x0000000000000000000000000000000000000000000000000000000000000001',
+      );
 
       // Re-add players and match again
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);

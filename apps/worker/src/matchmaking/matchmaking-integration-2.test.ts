@@ -25,6 +25,7 @@ import {
   TIER_1,
   TIER_2,
 } from '../__tests__/factories/constants.js';
+import type { BotDeps } from './bot.js';
 import { cancelAllBotTimers, resetBotRecoveryState, scheduleBotMatch } from './bot.js';
 import { MatchmakingQueue } from './queue.js';
 

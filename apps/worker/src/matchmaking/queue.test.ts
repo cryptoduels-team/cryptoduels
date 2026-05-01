@@ -2,6 +2,7 @@
  * Matchmaking queue tests — FIFO pairing, mutual exclusion, queue management.
  */
 
+import type { Arbitrary } from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MatchmakingQueue } from './queue.js';
 
@@ -184,7 +185,7 @@ describe('MatchmakingQueue', () => {
         fc.asyncProperty(
           arbAddr,
           arbAddr,
-          fc.constantFrom(0, 1, 2) as fc.Arbitrary<0 | 1 | 2>,
+          fc.constantFrom(0, 1, 2) as Arbitrary<0 | 1 | 2>,
           fc.constantFrom(1, 2, 3, 4, 5, 6),
           async (addr1, addr2, gameType, tierId) => {
             // Skip if same address generated
@@ -217,7 +218,7 @@ describe('MatchmakingQueue', () => {
             fc.stringMatching(/^[0-9a-f]{40}$/).map((hex) => `0x${hex}` as `0x${string}`),
             { minLength: 2, maxLength: 10 },
           ),
-          fc.constantFrom(0, 1, 2) as fc.Arbitrary<0 | 1 | 2>,
+          fc.constantFrom(0, 1, 2) as Arbitrary<0 | 1 | 2>,
           fc.constantFrom(1, 2, 3),
           async (addresses, gameType, tierId) => {
             // Deduplicate addresses (case-insensitive)

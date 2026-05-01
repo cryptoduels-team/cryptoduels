@@ -5,8 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelPhase } from '@/duels/types';
 import type { GamePlugin, GameResult } from '@/games/types';
+import { createMockPublicClient, type MockPublicClient } from '@/shared/test/public-client-mock';
 import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';
 import { useDuelOnChainResolver } from './useDuelOnChainResolver';
+
+/** VRF variant of GamePlugin — narrowed so `interpretResult` is accessible without runtime checks. */
+type VrfGamePlugin = Extract<GamePlugin, { resolutionMode: 'vrf' }>;
 
 // --- Mocks ---
 
@@ -65,7 +69,7 @@ function makeGameResult(winnerId: string = PLAYER): GameResult {
   };
 }
 
-function makePlugin(gameResult?: GameResult): GamePlugin {
+function makePlugin(gameResult?: GameResult): VrfGamePlugin {
   return {
     id: 1,
     name: 'Coin Flip',
@@ -82,28 +86,30 @@ function makeMockClient(options?: {
   duelTuple?: readonly unknown[];
   events?: unknown[];
   readContractSequence?: (readonly unknown[])[];
-}) {
-  const readContractCalls: unknown[] = [];
+}): MockPublicClient & import('viem').PublicClient {
+  const client = createMockPublicClient();
   let readContractCallIndex = 0;
 
-  return {
-    readContract: vi.fn(async (params: unknown) => {
-      readContractCalls.push(params);
-      if (options?.readContractSequence) {
-        const result = options.readContractSequence[readContractCallIndex];
-        readContractCallIndex++;
-        return result ?? options?.duelTuple ?? makeDuelTuple();
-      }
-      return options?.duelTuple ?? makeDuelTuple();
-    }),
-    getContractEvents: vi.fn(async () => options?.events ?? [makeDuelResolvedLog()]),
-    _readContractCalls: readContractCalls,
-  };
+  client.readContract.mockImplementation(async (params: unknown) => {
+    client._readContractCalls.push(params);
+    if (options?.readContractSequence) {
+      const result = options.readContractSequence[readContractCallIndex];
+      readContractCallIndex++;
+      return result ?? options?.duelTuple ?? makeDuelTuple();
+    }
+    return options?.duelTuple ?? makeDuelTuple();
+  });
+  client.getContractEvents.mockImplementation(async () => options?.events ?? [makeDuelResolvedLog()]);
+
+  return client;
 }
 
 function makeWsDuelResult(duelId: string = DUEL_ID): DuelResolvedPayload {
   return { duelId, seed: SEED.toString() } as DuelResolvedPayload;
 }
+
+/** OnResolved callback type — matches the hook's prop signature. */
+type OnResolvedFn = (payload: { result: import('@/duels/types').DuelResult; gameResult: GameResult | null }) => void;
 
 interface DefaultParamsOverrides {
   duelId?: string | null;
@@ -115,7 +121,7 @@ interface DefaultParamsOverrides {
   gamePlugin?: GamePlugin | undefined;
   tierConfig?: TierConfig | undefined;
   tierAmount?: string;
-  onResolved?: ReturnType<typeof vi.fn>;
+  onResolved?: import('vitest').Mock<OnResolvedFn>;
 }
 
 function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
@@ -131,7 +137,7 @@ function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
     gamePlugin: overrides.gamePlugin ?? makePlugin(),
     tierConfig: overrides.tierConfig ?? TIER_CFG,
     tierAmount: overrides.tierAmount ?? '5.00',
-    onResolved: overrides.onResolved ?? vi.fn(),
+    onResolved: overrides.onResolved ?? vi.fn<OnResolvedFn>(),
   };
 }
 
@@ -154,7 +160,7 @@ describe('useDuelOnChainResolver', () => {
 
   // 1. No-op when phase !== resolving and no WS result
   it('does not call onResolved when phase is choosing and no WS result', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const params = makeDefaultParams({ phase: 'choosing', onResolved });
 
     renderHook(() => useDuelOnChainResolver(params));
@@ -169,7 +175,7 @@ describe('useDuelOnChainResolver', () => {
 
   // 2. WS verification: happy path
   it('resolves via WS verification when wsMatchPhase is resolved and wsDuelResult matches', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const plugin = makePlugin();
     const client = makeMockClient();
 
@@ -209,12 +215,13 @@ describe('useDuelOnChainResolver', () => {
     expect(payload.result.outcome).toBe('win');
     expect(payload.result.txHash).toBe(TX_HASH);
     expect(payload.gameResult).toBeDefined();
-    expect(payload.gameResult.winnerId).toBe(PLAYER);
+    // biome-ignore lint/style/noNonNullAssertion: test — gameResult verified non-null above
+    expect(payload.gameResult!.winnerId).toBe(PLAYER);
   });
 
   // 3. WS verification: wrong duelId — skipped
   it('does not resolve when wsDuelResult.duelId does not match', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const client = makeMockClient();
 
     const params = makeDefaultParams({
@@ -237,7 +244,7 @@ describe('useDuelOnChainResolver', () => {
 
   // 4. WS verification: missing winner in event
   it('logs error and does not call onResolved when event has no winner', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const badLog = {
@@ -267,7 +274,7 @@ describe('useDuelOnChainResolver', () => {
 
   // 5. WS verification: publicClient undefined — no crash
   it('does not crash when publicClient is undefined', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
 
     const params = makeDefaultParams({
       wsMatchPhase: 'resolved',
@@ -289,7 +296,7 @@ describe('useDuelOnChainResolver', () => {
   // 6. Polling fallback: triggers after 10s delay
   it('starts polling after 10s when phase is resolving and no WS result', async () => {
     vi.useFakeTimers();
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const client = makeMockClient();
 
     const params = makeDefaultParams({
@@ -324,7 +331,7 @@ describe('useDuelOnChainResolver', () => {
   // 7. Polling fallback: polls until status=2
   it('polls until duel status is 2 (resolved), then calls onResolved', async () => {
     vi.useFakeTimers();
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
 
     const client = makeMockClient({
       readContractSequence: [
@@ -366,7 +373,7 @@ describe('useDuelOnChainResolver', () => {
   // 8. Polling fallback: cleanup on unmount
   it('clears timers on unmount during polling phase', async () => {
     vi.useFakeTimers();
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const client = makeMockClient();
 
     const params = makeDefaultParams({
@@ -397,7 +404,7 @@ describe('useDuelOnChainResolver', () => {
 
   // 9. Double processing prevention
   it('prevents calling onResolved twice via resolvedRef', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const client = makeMockClient();
 
     const params = makeDefaultParams({
@@ -436,7 +443,7 @@ describe('useDuelOnChainResolver', () => {
   // 10. Edge case: polling with RPC timeout — does not crash, retries next tick
   it('handles RPC timeout during polling without crashing', async () => {
     vi.useFakeTimers();
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const client = makeMockClient();
@@ -481,7 +488,7 @@ describe('useDuelOnChainResolver', () => {
   // 11. Edge case: WS + polling race — only resolves once
   it('resolves only once when both WS and polling find the result simultaneously', async () => {
     vi.useFakeTimers();
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const client = makeMockClient();
 
     // Start in resolving phase with no WS result
@@ -523,7 +530,7 @@ describe('useDuelOnChainResolver', () => {
 
   // 12. Edge case: calculateDuelPrize throws — fallback to zero values
   it('does not crash when calculateDuelPrize throws', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const client = makeMockClient();
 
@@ -555,7 +562,7 @@ describe('useDuelOnChainResolver', () => {
 
   // 13. Prize calculation uses tier config
   it('calls calculateDuelPrize with correct tier config args', async () => {
-    const onResolved = vi.fn();
+    const onResolved = vi.fn<OnResolvedFn>();
     const client = makeMockClient();
 
     const params = makeDefaultParams({

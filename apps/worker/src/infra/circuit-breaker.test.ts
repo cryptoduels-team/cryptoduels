@@ -157,7 +157,7 @@ describe('CircuitBreaker', () => {
   it('isFailure predicate: non-matching errors do not count', async () => {
     const cb = makeBreaker({
       failureThreshold: 1,
-      isFailure: (err) => err instanceof Error && err.message === 'transient',
+      isFailure: (err: unknown) => err instanceof Error && err.message === 'transient',
     });
 
     // This error does NOT match the predicate — should not count
