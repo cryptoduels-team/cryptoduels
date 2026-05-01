@@ -9,7 +9,7 @@ import { Chess } from 'chess.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A } from '../__tests__/factories/constants.js';
 import { ChessBot } from './bot.js';
-import type { ChessGameManager } from './manager.js';
+import type { ChessGameManager } from './game-manager.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

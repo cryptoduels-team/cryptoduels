@@ -1,6 +1,6 @@
 # tsc --noEmit baseline for worker
-# Generated: 2026-05-01T10:18:09Z
-# Total errors: 133
+# Generated: 2026-05-01T10:43:43Z
+# Total errors: 130
 # Purpose: prevent regression while incremental cleanup is in progress.
 # Regenerate: pnpm --filter worker run tsc:baseline:update
 # Tracking issue/PR: TBD
@@ -10,9 +10,6 @@
 # Multi-line tsc error continuations are intentionally stripped — we
 # track the primary error line only for stable, version-portable diffs.
 src/auth/siwe.test.ts(181,51): error TS2345: Argument of type '(this: MockSiweInstance) => void' is not assignable to parameter of type '(new (param: string | Partial<SiweMessage>) => SiweMessage) | ((this: SiweMessage, param: string | Partial<SiweMessage>) => void)'.
-src/chess/bot.test.ts(12,39): error TS2307: Cannot find module './manager.js' or its corresponding type declarations.
-src/chess/clock-ticker.test.ts(34,59): error TS2307: Cannot find module './manager.js' or its corresponding type declarations.
-src/chess/orphan-handler.test.ts(50,62): error TS2307: Cannot find module './manager.js' or its corresponding type declarations.
 src/duels/reconcile.test.ts(113,46): error TS2345: Argument of type 'never[]' is not assignable to parameter of type 'never'.
 src/duels/reconcile.test.ts(116,7): error TS2345: Argument of type 'IDuelStateManager' is not assignable to parameter of type 'DuelStateManager'.
 src/duels/reconcile.test.ts(131,46): error TS2345: Argument of type 'WorkerDuel[]' is not assignable to parameter of type 'never'.

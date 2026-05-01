@@ -47,7 +47,7 @@ describe('OrphanHandler', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     manager = mockManager();
-    handler = new OrphanHandler(manager as unknown as import('./manager.js').ChessGameManager, GRACE_MS);
+    handler = new OrphanHandler(manager as unknown as import('./game-manager.js').ChessGameManager, GRACE_MS);
   });
 
   it('handleDisconnect starts grace timer for player in active game', async () => {
