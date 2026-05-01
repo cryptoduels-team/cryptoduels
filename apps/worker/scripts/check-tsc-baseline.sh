@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
 # check-tsc-baseline.sh
 #
+# STATUS (2026-05-01): CURRENTLY UNUSED — RETAINED FOR FUTURE DRIFT.
+#   The 5-PR baseline tracking initiative (PRs #193-#198) drove all 3
+#   workspaces from 157 errors down to 0. Every workspace is now on a
+#   strict `tsc --noEmit` gate (see .github/workflows/type-check.yml).
+#   The CI no longer invokes this script and the `.tsc-baseline.txt`
+#   files have been removed. We deliberately keep this script (and its
+#   companions `regenerate-tsc-baseline.sh` and `test-check-tsc-baseline.sh`)
+#   committed so the same proven mechanism is one regen-call away if a
+#   future migration injects a fresh batch of errors that has to be
+#   drained incrementally without blocking PRs.
+#
 # Compares current `tsc --noEmit` output against the committed baseline to
 # detect TypeScript-error regressions in CI.
 #

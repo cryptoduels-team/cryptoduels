@@ -6,22 +6,20 @@
 #   (which uses tsx — no type validation) and had no CI gate for tsc. This
 #   workflow closes that gap so future PRs cannot silently regress types.
 #
-# WHY baseline tracking instead of strict tsc:
-#   apps/worker has 140 historical errors (mostly in test mocks). Fixing them
-#   is several PRs of work (see PR plan). Until that cleanup completes we
-#   gate via a normalized snapshot baseline:
-#     * .tsc-baseline.txt is the agreed-upon ceiling of allowed errors.
-#     * CI runs tsc, normalizes the output, and asserts current ⊆ baseline.
-#     * After errors are fixed, contributors regenerate the baseline so it
-#       can only shrink — never grow.
+# History (baseline phase):
+#   apps/worker and apps/web were on baseline-comparison gates from
+#   2026-05-01 to 2026-05-01 while the 157-error backlog was drained
+#   (PRs #193, #194, #195, #196, #197, #198). Strategy: a normalized
+#   snapshot baseline (.tsc-baseline.txt) was the agreed ceiling; CI ran
+#   tsc, normalized the output, and asserted current ⊆ baseline. The
+#   baseline could only shrink — never grow.
 #
-# WHY apps/web also uses baseline:
-#   Discovery during this PR showed apps/web has 17 errors (all in *.test.ts).
-#   Same pattern as worker — applying the baseline approach uniformly.
-#
-# WHY packages/shared uses strict tsc:
-#   packages/shared is clean (0 errors). It deserves a real strict gate so
-#   regressions are caught immediately without negotiating a baseline.
+# Current state (post-cleanup, steady-state):
+#   All 3 workspaces (apps/worker, apps/web, packages/shared) are now on
+#   strict `tsc --noEmit`. Any new error fails the build immediately. This
+#   is the steady-state gate — the baseline mechanism is retired (the
+#   comparison/regen shell scripts in apps/worker/scripts/ are kept on
+#   standby for any future drift situation).
 #
 # Trigger: pull_request to main only. We deliberately do NOT trigger on push
 # to main because branch protection should require this check on PRs and we
@@ -76,15 +74,15 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # ---- The gate itself --------------------------------------------------
-      # apps/worker — baseline gate (140 historical errors). The check script
-      # exits 1 if ANY new error appears that is not in .tsc-baseline.txt.
-      - name: Type-check apps/worker (baseline gate)
-        run: pnpm --filter worker run tsc:baseline:check
+      # All workspaces are on strict `tsc --noEmit`. Any new error fails the
+      # build. See the "History" comment block above for the baseline phase.
+      - name: Type-check apps/worker (strict)
+        working-directory: apps/worker
+        run: pnpm exec tsc --noEmit
 
-      # apps/web — baseline gate (17 historical errors, all in *.test.ts).
-      - name: Type-check apps/web (baseline gate)
-        run: pnpm --filter web run tsc:baseline:check
+      - name: Type-check apps/web (strict)
+        working-directory: apps/web
+        run: pnpm exec tsc --noEmit
 
-      # packages/shared — strict gate. Any new error fails the build.
       - name: Type-check packages/shared (strict)
         run: pnpm --filter @cryptoduels/shared run type-check
