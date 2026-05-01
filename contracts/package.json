@@ -22,7 +22,7 @@
     "hardhat": "^3.3.0",
     "hardhat-deploy": "^2.0.3",
     "rocketh": "^0.19.3",
-    "typescript": "~6.0.0",
+    "typescript": "~6.0.3",
     "viem": "2.47.12"
   }
 }
