@@ -6,7 +6,7 @@
 
 import type { Redis } from 'ioredis';
 import RedisMock from 'ioredis-mock';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 
 // Stub the logger to silence output during tests
@@ -27,6 +27,10 @@ describe('RedisMatchmakingQueue', () => {
     redis = new RedisMock() as unknown as Redis;
     queue = new RedisMatchmakingQueue(redis);
     await queue.clear();
+  });
+
+  afterEach(async () => {
+    await redis.disconnect?.();
   });
 
   describe('addPlayer', () => {
