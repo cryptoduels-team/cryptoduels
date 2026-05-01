@@ -19,10 +19,20 @@ else
   COMMAND=$(echo "$INPUT" | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
 fi
 
-# Extract the commit message from -m "message" or -m 'message'
-MSG=$(echo "$COMMAND" | sed -n 's/.*-m "\([^"]*\)".*/\1/p')
-if [ -z "$MSG" ]; then
-  MSG=$(echo "$COMMAND" | sed -n "s/.*-m '\\([^']*\\)'.*/\\1/p")
+# Extract the FIRST -m "message" or -m 'message' (subject, not body/trailer).
+# IMPORTANT: bash regex via =~ binds to the LEFTMOST match. The previous sed
+# implementation used a greedy `.*-m "..."` that captured the LAST -m flag,
+# which in standard multi-`-m` invocations is a Co-Authored-By trailer rather
+# than the conventional commit subject. The negated character class [^"]* is
+# already non-backtracking (bounded by the closing quote), so combined with
+# bash's leftmost-match semantics we always extract the subject.
+# DO NOT replace this with a greedy `.*` regex.
+# See __tests__/conventional-commit-check.test.sh T2 for regression coverage.
+MSG=""
+if [[ "$COMMAND" =~ -m[[:space:]]+\"([^\"]*)\" ]]; then
+  MSG="${BASH_REMATCH[1]}"
+elif [[ "$COMMAND" =~ -m[[:space:]]+\'([^\']*)\' ]]; then
+  MSG="${BASH_REMATCH[1]}"
 fi
 
 # If no -m flag (might be HEREDOC or amend), allow
