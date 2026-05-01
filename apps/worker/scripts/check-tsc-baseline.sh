@@ -63,6 +63,11 @@ fi
 echo "==> Type-check baseline gate for: $WORKSPACE_NAME"
 
 # --- Read baseline (skip comments) --------------------------------------------
+# `|| true` tolerates the zero-errors case throughout this script: POSIX
+# `grep` exits 1 when there are no matches, which under `set -o pipefail`
+# would abort the script the moment a workspace becomes clean (baseline
+# empty, current empty, or no regressions). Do NOT remove the `|| true`
+# guards on these grep pipelines.
 BASELINE_BODY="$(grep -vE '^#' "$BASELINE_FILE" | grep -vE '^[[:space:]]*$' || true)"
 BASELINE_COUNT="$(printf '%s\n' "$BASELINE_BODY" | grep -cE '^.+$' || true)"
 
