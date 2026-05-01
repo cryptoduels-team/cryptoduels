@@ -19,6 +19,7 @@ export class EventListener {
   private unwatch: (() => void) | null = null;
   private pollingTimer: ReturnType<typeof setInterval> | null = null;
   private lastProcessedBlock = 0n;
+  private isPolling = false;
 
   constructor(
     private readonly httpClient: PublicClient,
@@ -132,6 +133,8 @@ export class EventListener {
   /** Try to reconnect WebSocket subscription */
   private tryReconnectWs(): void {
     if (!this.wsClient) return;
+    // Skip if we are not in polling mode — there is nothing to reconnect from.
+    if (!this.isPolling) return;
 
     try {
       // Start WS subscription BEFORE stopping polling — if WS fails,
