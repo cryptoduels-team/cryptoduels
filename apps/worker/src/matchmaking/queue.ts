@@ -8,6 +8,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type {
   AddResult,
   IMatchmakingQueue,
@@ -40,18 +41,6 @@ export type { AddResult, MatchResult, PlayerEntry };
 /** Queue key combining tier and game type */
 function queueKey(tierId: number, gameType: GameType): string {
   return `${tierId}:${gameType}`;
-}
-
-/**
- * Normalize an address to lowercase for case-insensitive lookups.
- * Matches the SIWE auth convention in ws/handlers.ts which stores
- * ws.address as lowercase.
- *
- * Exported so RedisMatchmakingQueue can share the exact same
- * normalization rule (DRY — no parallel helper).
- */
-export function normalizeAddress(address: `0x${string}`): `0x${string}` {
-  return address.toLowerCase() as `0x${string}`;
 }
 
 /**
