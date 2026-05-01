@@ -10,6 +10,7 @@
  * Strategy: fail-open on RPC errors (better to queue than block everyone).
  */
 
+import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BOT,
@@ -20,7 +21,7 @@ import {
   TIER_1,
 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
-import { findSent, makeWs } from '../__tests__/factories/mock-ws.js';
+import { findSent, makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
 import { handleJoinQueue } from '../ws/commands/join-queue.js';
 import type { HandlerDeps } from '../ws/handlers.js';
 import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
@@ -62,8 +63,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     await handleJoinQueue(ws, { tier: TIER_6, gameType: COIN_FLIP }, deps);
 
     // Must be rejected
-    const error = findSent(ws, 'error');
-    expect(error).toBeDefined();
+    const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('INSUFFICIENT_BALANCE');
 
     // Must NOT be in queue
@@ -89,8 +89,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(true);
 
     // queue:joined message sent
-    const joined = findSent(ws, 'queue:joined');
-    expect(joined).toBeDefined();
+    const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
     expect(joined.payload.tier).toBe(TIER_6);
   });
 
@@ -113,8 +112,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(true);
 
     // queue:joined sent
-    const joined = findSent(ws, 'queue:joined');
-    expect(joined).toBeDefined();
+    findMessageOrFail(sentMessages(ws), 'queue:joined');
 
     // Warning logged (structured logger outputs via console.warn)
     expect(warnSpy).toHaveBeenCalled();
@@ -142,8 +140,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // Must be rejected
-    const error = findSent(ws, 'error');
-    expect(error).toBeDefined();
+    const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('INSUFFICIENT_BALANCE');
 
     // Must NOT be in queue

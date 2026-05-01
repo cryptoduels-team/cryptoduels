@@ -1,20 +1,16 @@
 /**
  * Shared mock WebSocket factories for worker tests.
  *
- * Creates AuthenticatedWebSocket mocks with message tracking.
+ * Creates AuthenticatedWebSocket mocks with message tracking. Sent messages are
+ * parsed and typed against the shared `ServerMessage` discriminated union, so
+ * tests can use `findMessageOrFail` (from `@cryptoduels/shared`) to get full
+ * type-safety on `payload`/`correlationId` without manual guards.
  */
 
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { vi } from 'vitest';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { PLAYER_A } from './constants.js';
-
-/** Shape of a parsed WS message for test assertions */
-interface ParsedMessage {
-  type?: string;
-  payload?: Record<string, unknown>;
-  correlationId?: string;
-  [key: string]: unknown;
-}
 
 /**
  * Create a mock AuthenticatedWebSocket with message tracking.
@@ -23,7 +19,7 @@ interface ParsedMessage {
  * via `sentMessages(ws)` and `findSent(ws, type)`.
  */
 export function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocket {
-  const sent: ParsedMessage[] = [];
+  const sent: ServerMessage[] = [];
   return {
     address,
     authenticated: true,
@@ -33,21 +29,33 @@ export function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocke
     readyState: 1, // WebSocket.OPEN
     send: vi.fn((data: string) => {
       try {
-        sent.push(JSON.parse(data) as ParsedMessage);
+        sent.push(JSON.parse(data) as ServerMessage);
       } catch {
-        sent.push({ __raw: data, __parseError: true });
+        // Best-effort: keep the message-store typed as ServerMessage but record
+        // unparseable payloads under a synthetic shape so tests can still inspect.
+        sent.push({ __raw: data, __parseError: true } as unknown as ServerMessage);
       }
     }),
     _sent: sent,
   } as unknown as AuthenticatedWebSocket;
 }
 
-/** Parse all messages sent to a mock WS */
-export function sentMessages(ws: AuthenticatedWebSocket): ParsedMessage[] {
-  return (ws as unknown as { _sent: ParsedMessage[] })._sent;
+/** Parse all messages sent to a mock WS, typed against `ServerMessage`. */
+export function sentMessages(ws: AuthenticatedWebSocket): ServerMessage[] {
+  return (ws as unknown as { _sent: ServerMessage[] })._sent;
 }
 
-/** Find first sent message by type */
-export function findSent(ws: AuthenticatedWebSocket, type: string): ParsedMessage | undefined {
-  return sentMessages(ws).find((m) => m.type === type);
+/**
+ * Find first sent message by type. Returns `undefined` if not found.
+ *
+ * Use this for ABSENCE assertions (`expect(findSent(...)).toBeUndefined()`).
+ * For PRESENCE assertions, prefer `findMessageOrFail` from
+ * `@cryptoduels/shared/src/testing/find-message.js` — it throws with a useful
+ * diagnostic and narrows to the specific variant.
+ */
+export function findSent<T extends ServerMessage['type']>(
+  ws: AuthenticatedWebSocket,
+  type: T,
+): Extract<ServerMessage, { type: T }> | undefined {
+  return sentMessages(ws).find((m): m is Extract<ServerMessage, { type: T }> => m.type === type);
 }

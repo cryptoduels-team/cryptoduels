@@ -5,10 +5,11 @@
  * and draw offer/accept flows. All handlers are synchronous.
  */
 
+import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT, PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
-import { findSent, makeWs } from '../../__tests__/factories/mock-ws.js';
+import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
 import type { HandlerDeps } from '../handlers.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './chess-draw.js';
 import { handleChessMove } from './chess-move.js';
@@ -112,8 +113,7 @@ describe('Chess command handlers', () => {
 
       handleChessMove(ws, { duelId: DUEL_ID, move: 'Qx99', fen: FEN_START }, deps);
 
-      const err = findSent(ws, 'error');
-      expect(err).toBeDefined();
+      const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('ILLEGAL_MOVE');
       expect(deps.sessions.notifyPlayers).not.toHaveBeenCalled();
     });
@@ -127,8 +127,7 @@ describe('Chess command handlers', () => {
 
       handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
-      const err = findSent(ws, 'error');
-      expect(err).toBeDefined();
+      const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('NOT_YOUR_TURN');
     });
 
@@ -141,8 +140,7 @@ describe('Chess command handlers', () => {
 
       handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
-      const err = findSent(ws, 'error');
-      expect(err).toBeDefined();
+      const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
     });
 
@@ -186,8 +184,7 @@ describe('Chess command handlers', () => {
 
       handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, depsNoChess);
 
-      const err = findSent(ws, 'error');
-      expect(err).toBeDefined();
+      const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('INTERNAL_ERROR');
     });
   });
@@ -216,8 +213,7 @@ describe('Chess command handlers', () => {
 
       handleChessResign(ws, { duelId: DUEL_ID }, deps);
 
-      const err = findSent(ws, 'error');
-      expect(err).toBeDefined();
+      const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
     });
   });
@@ -274,8 +270,7 @@ describe('Chess command handlers', () => {
 
       handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
 
-      const err = findSent(ws, 'error');
-      expect(err).toBeDefined();
+      const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('ILLEGAL_MOVE');
     });
   });

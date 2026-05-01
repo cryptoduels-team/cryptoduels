@@ -7,8 +7,8 @@
  * be implemented yet. Failing tests = gaps to fix.
  */
 
+import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BotDeps } from '../../matchmaking/bot.js';
 import {
   BOT_DELAY,
   COIN_FLIP,
@@ -18,6 +18,7 @@ import {
 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
+import type { BotDeps } from '../../matchmaking/bot.js';
 import {
   cancelAllBotTimers,
   resetBotRecoveryState,
@@ -200,13 +201,14 @@ describe('handleLeaveQueue', () => {
     await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
     await handleLeaveQueue(ws, deps);
 
-    const left = findSent(ws, 'queue:left');
-    expect(left).toBeDefined();
+    const left = findMessageOrFail(sentMessages(ws), 'queue:left');
     // DESIRED: queue:left should include which queue was left,
-    // so the client knows which UI state to clear
-    expect(left.payload).toBeDefined();
-    expect(left.payload.tier).toBe(TIER_1);
-    expect(left.payload.gameType).toBe(COIN_FLIP);
+    // so the client knows which UI state to clear. The payload is optional
+    // in the schema; this test asserts it is present and inspects its fields.
+    const { payload } = left;
+    if (!payload) throw new Error('Expected queue:left to have a payload');
+    expect(payload.tier).toBe(TIER_1);
+    expect(payload.gameType).toBe(COIN_FLIP);
   });
 
   // ── Edge: multiple leaves ───────────────────────────────────────────
