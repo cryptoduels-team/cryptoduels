@@ -359,9 +359,10 @@ describe('Gap 3: Bot-recovery guards', () => {
     // duelCounter=25, scan range is last 20 (duels 25..6). Duel at position 5 is not scanned.
     // Mock: all duels in scan range (25..6) have a different player, so no stuck duel found.
     const deps = createRecoveryDeps({ duelCounter: 25n });
-    // Override readContract to return non-bot player for all duels in scan range
-    const originalReadContract = deps.publicClient.readContract;
-    deps.publicClient.readContract = vi
+    // Override readContract to return non-bot player for all duels in scan range.
+    // vi.mocked() recovers the Mock type from the cast PublicClient interface.
+    const originalReadContract = vi.mocked(deps.publicClient.readContract);
+    const stubbed = vi
       .fn()
       .mockImplementation((args: { functionName: string }) => {
         if (args.functionName === 'duelCounter') return Promise.resolve(25n);
@@ -378,14 +379,19 @@ describe('Gap 3: Bot-recovery guards', () => {
             `0x${'00'.repeat(32)}`,
           ]);
         }
-        return originalReadContract(args);
+        // Delegate to the previous mock impl. Cast: original is the typed
+        // PublicClient.readContract signature; in our mock everything was
+        // accepting `{ functionName }`, so the cast is documented at this
+        // boundary only.
+        return (originalReadContract as unknown as (a: unknown) => Promise<unknown>)(args);
       });
+    (deps.publicClient as unknown as { readContract: typeof stubbed }).readContract = stubbed;
 
     const result = await attemptBotRecovery(BOT_ADDRESS, deps);
     expect(result).toBe(false);
 
     // Verify exactly 20 duels were scanned (duelCounter=25, scanCount=20)
-    const duelCalls = deps.publicClient.readContract.mock.calls.filter(
+    const duelCalls = stubbed.mock.calls.filter(
       (call: unknown[]) => (call[0] as Record<string, unknown>).functionName === 'duels',
     );
     expect(duelCalls.length).toBe(20);

@@ -44,12 +44,26 @@ function createMockSessions(entries: [string, { readyState: number }][]) {
   } as unknown as import('../infra/interfaces.js').ISessionManager;
 }
 
-function createMockBus() {
+/**
+ * Mock TypedEventBus that exposes the underlying `vi.fn()` for `on` and the
+ * captured unsubscribe spy. Tests need to access `.mock.calls` on `on` to
+ * inspect subscription args, and `_unsub` to verify unsubscribe was called.
+ *
+ * The intersection in the return type preserves Mock identity at the call
+ * site; only the production code receives the cast `TypedEventBus`.
+ */
+type MockBus = import('../infra/event-bus.js').TypedEventBus & {
+  on: ReturnType<typeof vi.fn>;
+  _unsub: ReturnType<typeof vi.fn>;
+};
+
+function createMockBus(): MockBus {
   const unsub = vi.fn();
+  const on = vi.fn().mockReturnValue(unsub);
   return {
-    on: vi.fn().mockReturnValue(unsub),
+    on,
     _unsub: unsub,
-  } as unknown as import('../infra/event-bus.js').TypedEventBus;
+  } as unknown as MockBus;
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────

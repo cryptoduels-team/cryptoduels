@@ -341,9 +341,9 @@ describe('useWebSocket', () => {
     });
 
     // Only 2 messages should have been flushed (third was dropped)
-    const sendCalls = ws.send.mock.calls.map((c: unknown[]) => c[0]);
+    const sendCalls = ws.send.mock.calls.map((c: unknown[]) => c[0]) as unknown as string[];
     const flushedMessages = sendCalls.filter(
-      (s: string) => s.includes('"msg1"') || s.includes('"msg2"') || s.includes('"msg3"'),
+      (s) => s.includes('"msg1"') || s.includes('"msg2"') || s.includes('"msg3"'),
     );
     expect(flushedMessages).toHaveLength(2);
   });

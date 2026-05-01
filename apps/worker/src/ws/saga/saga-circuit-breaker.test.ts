@@ -142,8 +142,10 @@ describe('Saga circuit breaker integration', () => {
       // Advance past resetTimeout (30s)
       await vi.advanceTimersByTimeAsync(31_000);
 
-      // Probe succeeds
-      vi.mocked(deps.duelCreator.createDuel).mockResolvedValue(undefined);
+      // Probe succeeds — createDuel returns the on-chain tx hash; sentinel value here.
+      vi.mocked(deps.duelCreator.createDuel).mockResolvedValue(
+        '0x0000000000000000000000000000000000000000000000000000000000000001',
+      );
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // Probe was called

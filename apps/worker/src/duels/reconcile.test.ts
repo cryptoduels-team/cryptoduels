@@ -22,8 +22,8 @@ import {
   VAULT,
 } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
-import type { IDuelStateManager, IMatchmakingQueue } from '../infra/interfaces.js';
-import type { WorkerDuel } from './state.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import type { DuelStateManager, WorkerDuel } from './state.js';
 import { WorkerDuelStatus } from './state.js';
 
 // ── Logger mock ──────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ vi.mock('../logger.js', () => ({
 
 function makeDuelState() {
   return {
-    getActiveDuels: vi.fn<[], WorkerDuel[]>().mockReturnValue([]),
+    getActiveDuels: vi.fn<() => WorkerDuel[]>().mockReturnValue([]),
     resolveDuel: vi.fn(),
     cancelDuel: vi.fn(),
     // Other DuelStateManager methods (not used by reconcile)
@@ -70,7 +70,7 @@ function makePublicClient() {
   };
 }
 
-const config = { vaultAddress: VAULT } as unknown as { vaultAddress: `0x${string}` };
+const config = { vaultAddress: VAULT } as unknown as import('../config.js').Config;
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -113,7 +113,7 @@ describe('reconcileDuelState', () => {
     duelState.getActiveDuels.mockReturnValue([]);
 
     await reconcileDuelState(
-      duelState as unknown as IDuelStateManager,
+      duelState as unknown as DuelStateManager,
       matchmaking as unknown as IMatchmakingQueue,
       publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
       config,
@@ -132,7 +132,7 @@ describe('reconcileDuelState', () => {
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE));
 
     await reconcileDuelState(
-      duelState as unknown as IDuelStateManager,
+      duelState as unknown as DuelStateManager,
       matchmaking as unknown as IMatchmakingQueue,
       publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
       config,
@@ -153,7 +153,7 @@ describe('reconcileDuelState', () => {
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
 
     await reconcileDuelState(
-      duelState as unknown as IDuelStateManager,
+      duelState as unknown as DuelStateManager,
       matchmaking as unknown as IMatchmakingQueue,
       publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
       config,
@@ -174,7 +174,7 @@ describe('reconcileDuelState', () => {
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.CANCELLED));
 
     await reconcileDuelState(
-      duelState as unknown as IDuelStateManager,
+      duelState as unknown as DuelStateManager,
       matchmaking as unknown as IMatchmakingQueue,
       publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
       config,
@@ -196,7 +196,7 @@ describe('reconcileDuelState', () => {
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.PENDING));
 
     await reconcileDuelState(
-      duelState as unknown as IDuelStateManager,
+      duelState as unknown as DuelStateManager,
       matchmaking as unknown as IMatchmakingQueue,
       publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
       config,
@@ -225,7 +225,7 @@ describe('reconcileDuelState', () => {
       .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.RESOLVED));
 
     await reconcileDuelState(
-      duelState as unknown as IDuelStateManager,
+      duelState as unknown as DuelStateManager,
       matchmaking as unknown as IMatchmakingQueue,
       publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
       config,
@@ -251,7 +251,7 @@ describe('reconcileDuelState', () => {
     publicClient.readContract.mockResolvedValue(makeOnChainTuple(99));
 
     await reconcileDuelState(
-      duelState as unknown as IDuelStateManager,
+      duelState as unknown as DuelStateManager,
       matchmaking as unknown as IMatchmakingQueue,
       publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
       config,

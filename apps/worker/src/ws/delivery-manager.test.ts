@@ -6,7 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_A } from '../__tests__/factories/constants.js';
+import { COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 
 vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
@@ -31,7 +31,12 @@ function createMessage(correlationId = 'corr-1') {
   return {
     type: 'match:found' as const,
     correlationId,
-    payload: { duelId: 'duel-123' },
+    payload: {
+      duelId: 'duel-123',
+      opponent: PLAYER_B,
+      gameType: COIN_FLIP,
+      entryAmount: '1000000',
+    },
   };
 }
 
