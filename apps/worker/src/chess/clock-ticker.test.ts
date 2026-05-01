@@ -31,7 +31,7 @@ describe('ClockTicker', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     manager = mockManager();
-    ticker = new ClockTicker(manager as unknown as import('./manager.js').ChessGameManager);
+    ticker = new ClockTicker(manager as unknown as import('./game-manager.js').ChessGameManager);
   });
 
   it('start() calls manager.tickClocks every 1000ms', () => {
