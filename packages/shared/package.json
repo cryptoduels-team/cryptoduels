@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./src/constants/*": "./src/constants/*",
     "./src/types/*": "./src/types/*",
-    "./src/validation/*": "./src/validation/*"
+    "./src/validation/*": "./src/validation/*",
+    "./src/testing/*": "./src/testing/*"
   },
   "scripts": {
     "test": "vitest run",
