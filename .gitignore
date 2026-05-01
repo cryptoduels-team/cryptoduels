@@ -51,6 +51,7 @@ lerna-debug.log*
 CLAUDE.local.md
 .superpowers/
 .playwright-mcp/
+.engram/
 
 # Misc
 .vercel/
