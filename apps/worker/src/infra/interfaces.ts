@@ -53,34 +53,6 @@ export interface IMatchmakingQueue {
   clear(): Promise<void>;
 }
 
-// ── Duel State ────────────────────────────────────────────────────────
-
-export interface WorkerDuel {
-  readonly id: string;
-  readonly player1: `0x${string}`;
-  readonly player2: `0x${string}`;
-  readonly gameType: GameType;
-  readonly entryAmount: bigint;
-  readonly status: number; // WorkerDuelStatus
-  readonly seed: bigint | null;
-  readonly winner: `0x${string}` | null;
-  readonly createdAt: number;
-}
-
-export interface IDuelStateManager {
-  addDuel(duel: WorkerDuel): void;
-  getDuel(duelId: string): WorkerDuel | undefined;
-  resolveDuel(duelId: string, winner: `0x${string}`, seed: bigint): void;
-  cancelDuel(duelId: string): void;
-  trackVrfRequest(requestId: string, duelId: string): void;
-  getDuelByVrfRequest(requestId: string): string | undefined;
-  clearVrfRequest(requestId: string): void;
-  getVrfRequestsForDuel(duelId: string): string[];
-  getActiveDuels(): WorkerDuel[];
-  clearPlayerDuels(address: `0x${string}`): void;
-  cleanup(maxAgeMs?: number): void;
-}
-
 // ── Sessions ──────────────────────────────────────────────────────────
 
 export interface ISessionManager {
