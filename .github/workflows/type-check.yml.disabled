@@ -1,3 +1,32 @@
+# =============================================================================
+# DISABLED — GitHub Actions CI postponed (free-tier minutes)
+# =============================================================================
+#
+# This workflow is intentionally disabled by renaming the file from
+# `type-check.yml` → `type-check.yml.disabled`. GitHub Actions only loads
+# files with a `.yml` or `.yaml` extension under `.github/workflows/`, so
+# this file is ignored by the runner while the contents are preserved
+# verbatim for future reactivation.
+#
+# Why disabled:
+#   - The project is pre-revenue and the GitHub Actions free tier
+#     (2,000 minutes/month for private repos) is too tight for a monorepo
+#     with contracts + worker + web matrix runs.
+#   - Local quality gates already cover the same surface for a 1-dev + AI
+#     team: `pnpm -w turbo run type-check`, vitest, hardhat test, and
+#     `pre-commit` / `pre-push` hooks under `.claude/hooks/`.
+#   - Decision recorded in user memory `project_ci_postponed.md` and
+#     reaffirmed 2026-05-01.
+#
+# How to re-enable (when revenue justifies CI minutes or team grows):
+#   git mv .github/workflows/type-check.yml.disabled .github/workflows/type-check.yml
+#   # Optional: bump pnpm/Node versions if drift since last activation.
+#   # Verify branch protection rules still reference
+#   # "Type-check (worker + web + shared)".
+#
+# Original workflow header below — preserved unchanged.
+# =============================================================================
+
 # Type-check gate for the CryptoDuels monorepo.
 #
 # WHY this workflow exists:
