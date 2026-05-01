@@ -1,0 +1,90 @@
+# Type-check gate for the CryptoDuels monorepo.
+#
+# WHY this workflow exists:
+#   PR #191 (move normalizeAddress to packages/shared) merged with 140 fresh
+#   `tsc --noEmit` errors in apps/worker because the project ran Vitest only
+#   (which uses tsx — no type validation) and had no CI gate for tsc. This
+#   workflow closes that gap so future PRs cannot silently regress types.
+#
+# WHY baseline tracking instead of strict tsc:
+#   apps/worker has 140 historical errors (mostly in test mocks). Fixing them
+#   is several PRs of work (see PR plan). Until that cleanup completes we
+#   gate via a normalized snapshot baseline:
+#     * .tsc-baseline.txt is the agreed-upon ceiling of allowed errors.
+#     * CI runs tsc, normalizes the output, and asserts current ⊆ baseline.
+#     * After errors are fixed, contributors regenerate the baseline so it
+#       can only shrink — never grow.
+#
+# WHY apps/web also uses baseline:
+#   Discovery during this PR showed apps/web has 17 errors (all in *.test.ts).
+#   Same pattern as worker — applying the baseline approach uniformly.
+#
+# WHY packages/shared uses strict tsc:
+#   packages/shared is clean (0 errors). It deserves a real strict gate so
+#   regressions are caught immediately without negotiating a baseline.
+#
+# Trigger: pull_request to main only. We deliberately do NOT trigger on push
+# to main because branch protection should require this check on PRs and we
+# want a single source of truth for status. (Adding push later is trivial.)
+
+name: Type Check
+
+on:
+  pull_request:
+    branches: [main]
+
+# Cancel in-flight runs of this workflow when a new commit is pushed to the
+# same PR — type-checks are deterministic, so an older run is wasted CI time.
+concurrency:
+  group: type-check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  type-check:
+    name: Type-check (worker + web + shared)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version). This is the OpenSSF
+      # Scorecard recommendation: tags are mutable, SHAs are not.
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+        with:
+          # Match `packageManager` in root package.json. Bumping pnpm here
+          # without bumping there will mismatch the lockfile.
+          version: 9.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # No .nvmrc or engines.node in this repo; pin to a current LTS.
+          # Matches local development on Node 22 LTS.
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        # --frozen-lockfile is the default in CI for pnpm but we set it
+        # explicitly so the intent is unmistakable in PR review.
+        run: pnpm install --frozen-lockfile
+
+      # ---- The gate itself --------------------------------------------------
+      # apps/worker — baseline gate (140 historical errors). The check script
+      # exits 1 if ANY new error appears that is not in .tsc-baseline.txt.
+      - name: Type-check apps/worker (baseline gate)
+        run: pnpm --filter worker run tsc:baseline:check
+
+      # apps/web — baseline gate (17 historical errors, all in *.test.ts).
+      - name: Type-check apps/web (baseline gate)
+        run: pnpm --filter web run tsc:baseline:check
+
+      # packages/shared — strict gate. Any new error fails the build.
+      - name: Type-check packages/shared (strict)
+        run: pnpm --filter @cryptoduels/shared run type-check
