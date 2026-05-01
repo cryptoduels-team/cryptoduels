@@ -78,7 +78,12 @@ async function doJoinQueue(
 ): Promise<void> {
   if (!ws.address) return;
 
-  // S7: Validate player has sufficient vault balance for this tier
+  // @security S7 — Vault balance gate (escrow read).
+  //   Reads `vault.balances(player)` and rejects with INSUFFICIENT_BALANCE
+  //   when below `tier.entryAmount`. Address taken from authenticated `ws`
+  //   (never from client payload) to prevent spoofing. Fail-open on RPC
+  //   error: queueing proceeds and `createDuel` re-checks on-chain at
+  //   match time, so an underfunded player still cannot enter a duel.
   const tier = TIERS.find((t) => t.id === tierId);
   if (tier) {
     try {
@@ -93,7 +98,6 @@ async function doJoinQueue(
         return;
       }
     } catch (err) {
-      // Fail-open: if RPC is down, allow queueing (createDuel will catch later)
       logger.warn('balance_check_failed', {
         address: ws.address,
         error: err instanceof Error ? err.message : String(err),
@@ -211,15 +215,21 @@ async function doJoinQueue(
       config: deps.config,
     });
 
-    // Start max-wait timeout — fires if no match found within maxQueueWaitMs
+    // Start max-wait timeout — fires if no match found within maxQueueWaitMs.
+    // Capture address into a local so the async closure preserves narrowing
+    // (ws.address is `0x${string} | undefined` on the WS type itself).
+    const address = ws.address;
     startQueueTimeout(
-      ws.address,
+      address,
       async () => {
-        const info = await deps.matchmaking.getPlayerQueueInfo(ws.address);
+        const info = await deps.matchmaking.getPlayerQueueInfo(address);
         if (!info) return; // already matched or left — no-op
-        await deps.matchmaking.removePlayer(ws.address);
+        await deps.matchmaking.removePlayer(address);
         cancelBotMatch(info.tierId, info.gameType);
-        sendMessage(ws, { type: 'queue:timeout' });
+        sendMessage(ws, {
+          type: 'queue:timeout',
+          payload: { tier: info.tierId, gameType: info.gameType },
+        });
       },
       deps.config.maxQueueWaitMs,
     );
