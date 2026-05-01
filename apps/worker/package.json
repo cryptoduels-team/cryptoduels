@@ -12,6 +12,8 @@
     "test:run": "vitest run",
     "test:agent": "vitest --reporter=agent",
     "type-check": "tsc --noEmit",
+    "tsc:baseline:check": "bash scripts/check-tsc-baseline.sh",
+    "tsc:baseline:update": "bash scripts/regenerate-tsc-baseline.sh",
     "lint": "echo 'no linter configured yet'"
   },
   "dependencies": {

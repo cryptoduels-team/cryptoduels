@@ -18,5 +18,9 @@
 *.yaml          text eol=lf
 *.yml           text eol=lf
 
+# tsc baseline snapshots — compared with `comm` in CI; CRLF bytes
+# would silently break the diff on Linux runners.
+.tsc-baseline.txt text eol=lf
+
 # Default for everything else: let Git detect text vs binary
 * text=auto

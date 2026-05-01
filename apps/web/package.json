@@ -9,6 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "type-check": "tsc --noEmit",
+    "tsc:baseline:check": "bash ../worker/scripts/check-tsc-baseline.sh .",
+    "tsc:baseline:update": "bash ../worker/scripts/regenerate-tsc-baseline.sh .",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
