@@ -8,7 +8,7 @@
 
 import type { Redis } from 'ioredis';
 import RedisMock from 'ioredis-mock';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { MatchmakingQueue } from './queue.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
@@ -33,12 +33,17 @@ const GAME_TYPE = 0; // CoinFlip
 describe('Queue equivalence: in-memory vs Redis', () => {
   let memQueue: IMatchmakingQueue;
   let redisQueue: IMatchmakingQueue;
+  let redis: Redis;
 
   beforeEach(async () => {
     memQueue = new MatchmakingQueue();
-    const redis = new RedisMock() as unknown as Redis;
+    redis = new RedisMock() as unknown as Redis;
     redisQueue = new RedisMatchmakingQueue(redis);
     await redisQueue.clear();
+  });
+
+  afterEach(() => {
+    redis.disconnect();
   });
 
   // ── E1. addPlayer returns same success result ─────────────────────────
