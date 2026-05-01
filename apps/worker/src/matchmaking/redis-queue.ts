@@ -35,7 +35,7 @@ import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 import type { Redis } from 'ioredis';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { normalizeAddress } from './queue.js';
+import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

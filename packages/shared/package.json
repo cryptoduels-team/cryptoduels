@@ -7,13 +7,17 @@
   "exports": {
     ".": "./src/index.ts",
     "./src/constants/*": "./src/constants/*",
-    "./src/types/*": "./src/types/*"
+    "./src/types/*": "./src/types/*",
+    "./src/validation/*": "./src/validation/*"
   },
   "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
     "type-check": "tsc --noEmit",
     "lint": "echo 'no linter configured yet'"
   },
   "devDependencies": {
-    "typescript": "~6.0.0"
+    "typescript": "~6.0.0",
+    "vitest": "^4.1.4"
   }
 }
