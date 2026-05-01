@@ -42,8 +42,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const INSTANCE_COUNT = 12;
 
 describe('RedisMock listener cleanup contract', () => {
-  let warnings: NodeJS.ProcessWarning[];
-  let warningHandler: (warning: NodeJS.ProcessWarning) => void;
+  // Node emits an `Error` instance (typically the internal `Warning` subclass)
+  // for `'warning'` events. We only read `.name`, so `Error` is sufficient.
+  // Note: TypeScript 6.0 removed the `NodeJS.ProcessWarning` global namespace
+  // member that previously typed this signature.
+  let warnings: Error[];
+  let warningHandler: (warning: Error) => void;
 
   beforeEach(() => {
     warnings = [];
