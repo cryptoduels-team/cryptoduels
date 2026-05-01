@@ -56,10 +56,16 @@ RAW_OUTPUT="$(cd "$WORKSPACE_DIR" && pnpm exec tsc --noEmit 2>&1 || true)"
 # 2. Strip trailing whitespace (CRLF safety on Windows-authored sources).
 # 3. Sort lexically for stable diffs.
 # 4. Deduplicate identical lines (extremely rare but defensive).
+#
+# `|| true` tolerates the zero-errors case: POSIX `grep` exits 1 when there
+# are no matches, which under `set -o pipefail` would abort the script just
+# because the workspace is clean. We want a clean workspace to produce an
+# empty NORMALIZED string, not a failure. Do NOT remove this — see also the
+# matching guard in check-tsc-baseline.sh.
 NORMALIZED="$(printf '%s\n' "$RAW_OUTPUT" \
   | grep -E '^[^[:space:]].*\([0-9]+,[0-9]+\): error TS[0-9]+:' \
   | sed -e 's/[[:space:]]\+$//' \
-  | LC_ALL=C sort -u)"
+  | LC_ALL=C sort -u || true)"
 
 ERROR_COUNT="$(printf '%s\n' "$NORMALIZED" | grep -cE '^.+$' || true)"
 TIMESTAMP="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
