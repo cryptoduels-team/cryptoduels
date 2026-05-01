@@ -101,12 +101,12 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 ### Ejemplo de output esperado
 
 ```
-━━━ Paso 1/9: Parsear tarea ━━━
+━━━ Paso 1/11: Parsear tarea ━━━
 Descripcion: Implementar deposit flow USDC en frontend
 Archivos inferidos: apps/web/src/wallet/**, apps/web/src/shared/**
 Conceptos: USDC, deposit, approve, Wagmi, wallet
 
-━━━ Paso 2/9: Inventario de skills ━━━
+━━━ Paso 2/11: Inventario de skills ━━━
 Leyendo AGENTS.md para match de triggers + archivos...
 
 [MATCH] frontend-web3         — trigger: "USDC deposit/withdraw"
@@ -121,7 +121,7 @@ Leyendo AGENTS.md para match de triggers + archivos...
 
 Skills detectadas: 8 | Descartadas: 47
 
-━━━ Paso 3/9: Clasificar y leer Core ━━━
+━━━ Paso 3/11: Clasificar y leer Core ━━━
 Core (lectura completa ahora):
 [READ] frontend-web3          — post-training + archivo principal
 [READ] usdc-erc20-approval    — post-training + trigger directo
@@ -129,7 +129,7 @@ Core (lectura completa ahora):
 Soporte (deep-read al tocar esa capa):
   shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code...
 
-━━━ Paso 4/9: Buscar contexto Engram ━━━
+━━━ Paso 4/11: Buscar contexto Engram ━━━
 [ENGRAM] mem_context → 3 observaciones recientes
 [ENGRAM] mem_search("sdd/deposit-flow") → no encontrado
 [ENGRAM] mem_search("deposit USDC") → 1 resultado (id: 847)
@@ -341,7 +341,7 @@ los tests (no el codigo de produccion) antes de continuar.
 Ejecutar SDD en orden. Cada fase se reporta:
 
 ```
-━━━ Paso 7/9: SDD Pipeline ━━━
+━━━ Paso 8/11: SDD Pipeline ━━━
 
 [SDD] Verificando artifacts existentes...
 [SDD] sdd/{change-name}/explore   → no existe
