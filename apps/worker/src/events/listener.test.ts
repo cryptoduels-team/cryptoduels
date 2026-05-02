@@ -24,6 +24,7 @@ function makeConfig(overrides?: Partial<Config>): Config {
   return {
     vaultAddress: VAULT,
     vaultDeployBlock: DEPLOY_BLOCK,
+    eventsPollIntervalMs: 3000,
     ...overrides,
   } as Config;
 }
@@ -144,7 +145,7 @@ describe('EventListener', () => {
       // Now simulate block advancement
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
 
-      // Advance timer to trigger polling (3 seconds = POLL_INTERVAL_MS)
+      // Advance timer to trigger polling (well past eventsPollIntervalMs default 250ms)
       await vi.advanceTimersByTimeAsync(3100);
 
       const calls = vi.mocked(httpClient.getContractEvents).mock.calls;

@@ -12,7 +12,6 @@ import type { ICheckpointStore } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 
-const POLL_INTERVAL_MS = 3_000; // 3 seconds
 const RONIN_MAX_BLOCK_RANGE = 200n; // Ronin RPC limit for eth_getLogs
 
 export class EventListener {
@@ -83,7 +82,7 @@ export class EventListener {
     if (this.pollingTimer) return;
     this.isPolling = true;
 
-    logger.info('events:polling_started', { intervalMs: POLL_INTERVAL_MS });
+    logger.info('events:polling_started', { intervalMs: this.cfg.eventsPollIntervalMs });
 
     this.pollingTimer = setInterval(async () => {
       try {
@@ -118,7 +117,7 @@ export class EventListener {
           error: err instanceof Error ? err.message : String(err),
         });
       }
-    }, POLL_INTERVAL_MS);
+    }, this.cfg.eventsPollIntervalMs);
   }
 
   /** Switch from WS to polling fallback */

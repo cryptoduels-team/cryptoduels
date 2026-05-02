@@ -170,6 +170,13 @@ export const config = Object.freeze({
   /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
   vrfCheckIntervalMs: optionalInt('VRF_CHECK_INTERVAL_MS', 60000),
 
+  /**
+   * Polling interval for on-chain event listener fallback (default: 250ms).
+   * Tuned for Ronin L2 ~150ms block time post-hardfork (12 may 2026).
+   * Pre-L2 sidechain (3s blocks) used 3000ms — set EVENTS_POLL_INTERVAL_MS=3000 to revert.
+   */
+  eventsPollIntervalMs: optionalInt('EVENTS_POLL_INTERVAL_MS', 250),
+
   // --- Duel Reaper — zombie duel cleanup ---
   /** Interval between reaper scans in milliseconds (default: 30s) */
   reaperIntervalMs: optionalInt('REAPER_INTERVAL_MS', 30_000),
@@ -177,8 +184,8 @@ export const config = Object.freeze({
   reaperInstantTimeoutMs: optionalInt('REAPER_INSTANT_TIMEOUT_MS', 90_000),
   /** Timeout for skill games (Chess, Pong) in milliseconds (default: 150s) */
   reaperSkillTimeoutMs: optionalInt('REAPER_SKILL_TIMEOUT_MS', 150_000),
-  /** Emergency timeout in blocks — must match contract EMERGENCY_TIMEOUT (default: 300) */
-  reaperEmergencyTimeoutBlocks: optionalInt('REAPER_EMERGENCY_TIMEOUT_BLOCKS', 300),
+  /** Emergency timeout in blocks — must match contract EMERGENCY_TIMEOUT (default: 6000, ~15 min on Ronin L2 @ ~150ms) */
+  reaperEmergencyTimeoutBlocks: optionalInt('REAPER_EMERGENCY_TIMEOUT_BLOCKS', 6000),
 
   // --- Chess game configuration ---
   /** Time limit per player in milliseconds (default: 1 min bullet) */
