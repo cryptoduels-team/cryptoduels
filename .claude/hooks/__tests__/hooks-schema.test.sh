@@ -178,6 +178,38 @@ assert_valid_json_or_empty "skills reminder stdout parseable" "$OUTPUT"
 # Cleanup
 rm -f /tmp/claude-enforce-skills-* 2>/dev/null
 
+# ── 6. lib/emit.sh JSON escape edge cases ───────────────────────────────────
+echo ""
+echo "=== lib/emit.sh JSON escape correctness ==="
+
+# shellcheck source=../lib/emit.sh
+source "$HOOKS_DIR/lib/emit.sh"
+
+# Letal case: multi-line input with a quote on line 2+
+# (regression guard for a sed ordering bug where backslash/quote escape ran
+#  per-cycle BEFORE the :a;N;$!ba slurp, leaving quotes on later lines literal)
+OUT=$(hook_emit_warning $'line1\nline2 with "quote" here')
+assert_valid_json_or_empty "multiline + quote on line 2 produces valid JSON" "$OUT"
+assert_no_invalid_decision_allow "multiline + quote → no invalid allow" "$OUT"
+
+# Multi-line with backslash AND quote mixed
+OUT=$(hook_emit_deny $'first\nsecond \\path\\ "with quote"')
+assert_valid_json_or_empty "multiline + backslash + quote produces valid JSON" "$OUT"
+assert_emits_deny "multiline deny still emits deny shape" "$OUT"
+
+# rewrite path with realistic multi-line bash command containing quotes
+OUT=$(hook_emit_rewrite $'forge test\n  --match-test "test_X"')
+assert_valid_json_or_empty "rewrite multi-line command produces valid JSON" "$OUT"
+assert_contains "rewrite preserves command escape" "test_X" "$OUT"
+
+# Tab + carriage return survive
+OUT=$(hook_emit_warning $'col1\tcol2\rwith CR')
+assert_valid_json_or_empty "tab + CR produces valid JSON" "$OUT"
+
+# Empty string
+OUT=$(hook_emit_warning "")
+assert_valid_json_or_empty "empty string produces valid JSON" "$OUT"
+
 # ── Summary ─────────────────────────────────────────────────────────────────
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

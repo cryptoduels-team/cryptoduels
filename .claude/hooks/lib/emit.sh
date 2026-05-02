@@ -29,8 +29,23 @@
 # Handles: backslash, double quote, newline, carriage return, tab.
 # Does NOT cover all control chars (U+0000..U+001F minus \n\r\t) — they should
 # not appear in hook reasons in practice.
+#
+# Uses bash parameter expansion instead of sed because GNU sed 4.9 on Git Bash
+# (Windows) does not reliably match \t / \r / real-newline patterns inside the
+# pattern space after a :a;N;$!ba slurp loop, even though it matches them on
+# single-line input. The bash form is also faster (no fork) and dependency-
+# free.
+#
+# Backslash MUST be replaced first; otherwise the `\` we insert when escaping
+# `"` would itself be doubled by the backslash pass.
 _hook_json_escape() {
-  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e ':a;N;$!ba;s/\n/\\n/g' -e 's/\r/\\r/g' -e 's/\t/\\t/g'
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
 }
 
 # Emit a warning visible to the user without blocking the tool call.
