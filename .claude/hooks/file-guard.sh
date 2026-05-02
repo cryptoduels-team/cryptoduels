@@ -3,9 +3,12 @@
 # Enforces .agentignore rules
 
 HOOK_NAME="$(basename "$0")"
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Errors logged to: .claude/hooks/hook-errors.log
-HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
-trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed\"}" >&1; exit 0' ERR
+HOOK_LOG="$HOOK_DIR/hook-errors.log"
+# shellcheck source=lib/emit.sh
+source "$HOOK_DIR/lib/emit.sh"
+trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; hook_emit_warning "[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed"; exit 0' ERR
 set -eE
 
 export PATH="/c/ProgramData/chocolatey/bin:$PATH"
@@ -21,7 +24,7 @@ fi
 
 case "$TOOL" in
   Read|Write|Edit) ;;
-  *) echo '{"decision":"allow"}'; exit 0 ;;
+  *) exit 0 ;;
 esac
 
 # Parse file_path — with jq if available, fallback to sed
@@ -32,7 +35,6 @@ else
 fi
 
 if [ -z "$FILE" ]; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
@@ -40,7 +42,6 @@ PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 IGNOREFILE="$PROJECT_DIR/.agentignore"
 
 if [ ! -f "$IGNOREFILE" ]; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
@@ -68,9 +69,9 @@ while IFS= read -r pattern || [ -n "$pattern" ]; do
 
   # Check if file matches pattern
   if [[ "$BASENAME" == $pattern ]] || [[ "$RELPATH" == $pattern ]] || [[ "$FILE" == *"$pattern"* ]]; then
-    echo "{\"decision\":\"block\",\"reason\":\"File protected by .agentignore: $pattern\"}"
+    hook_emit_deny "File protected by .agentignore: $pattern"
     exit 0
   fi
 done < "$IGNOREFILE"
 
-echo '{"decision":"allow"}'
+exit 0

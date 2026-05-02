@@ -3,8 +3,11 @@
 # Event: PreToolUse(Bash) | if: Bash(git commit *)
 
 HOOK_NAME="$(basename "$0")"
-HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
-trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK ERROR] $HOOK_NAME failed — check hook-errors.log\"}" >&1; exit 0' ERR
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+HOOK_LOG="$HOOK_DIR/hook-errors.log"
+# shellcheck source=lib/emit.sh
+source "$HOOK_DIR/lib/emit.sh"
+trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; hook_emit_warning "[HOOK ERROR] $HOOK_NAME failed — check hook-errors.log"; exit 0' ERR
 set -eE
 
 export PATH="/c/ProgramData/chocolatey/bin:$PATH"
@@ -42,5 +45,4 @@ if [ $LINT_EXIT -eq 0 ]; then
   exit 0
 fi
 
-REASON=$(printf '%s' "Biome lint found errors in staged files. Fix lint errors before committing. Run: pnpm exec biome lint --diagnostic-level=error" | sed 's/\\/\\\\/g; s/"/\\"/g')
-echo "{\"decision\":\"block\",\"reason\":\"$REASON\"}"
+hook_emit_deny "Biome lint found errors in staged files. Fix lint errors before committing. Run: pnpm exec biome lint --diagnostic-level=error"

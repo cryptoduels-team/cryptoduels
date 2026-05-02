@@ -145,33 +145,33 @@ assert_exit "exists and is executable" 0 $?
 assert_no_crash "empty input no crash" "$HOOK" ""
 assert_no_crash "malformed JSON no crash" "$HOOK" "not json at all"
 
-# Non-Bash tool → allow
+# Non-Bash tool → silent allow (modern schema: empty stdout = implicit allow)
 OUTPUT=$(echo '{"tool_name":"Edit","tool_input":{"file_path":"x.ts"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "non-Bash tool → allow" '"allow"' "$OUTPUT"
+assert_not_contains "non-Bash tool → no deny" '"deny"' "$OUTPUT"
 
-# Safe command → allow
+# Safe command → silent allow
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"ls -la"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "safe command → allow" '"allow"' "$OUTPUT"
+assert_not_contains "safe command → no deny" '"deny"' "$OUTPUT"
 
-# rm -rf / → block
+# rm -rf / → modern deny
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"rm -rf / "}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "rm -rf / → block" '"block"' "$OUTPUT"
+assert_contains "rm -rf / → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# git push main → block
+# git push main → modern deny
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "git push main → block" '"block"' "$OUTPUT"
+assert_contains "git push main → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# git reset --hard → block
+# git reset --hard → modern deny
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"git reset --hard"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "git reset --hard → block" '"block"' "$OUTPUT"
+assert_contains "git reset --hard → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# fork bomb → block
+# fork bomb → modern deny
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":":() { :|:& }; :"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "fork bomb → block" '"block"' "$OUTPUT"
+assert_contains "fork bomb → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# Empty command → allow
+# Empty command → silent allow
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":""}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "empty command → allow" '"allow"' "$OUTPUT"
+assert_not_contains "empty command → no deny" '"deny"' "$OUTPUT"
 
 # git push on non-main branch (requires real git) — test valid JSON output
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"git push origin feature/test"}}' | bash "$HOOK" 2>/dev/null)
@@ -251,9 +251,9 @@ OUTPUT=$(echo '{"tool_input":{"command":"git commit -m \"feat(contracts): add va
 assert_exit "valid commit → exit 0" 0 $?
 assert_not_contains "valid commit → no block" '"block"' "$OUTPUT"
 
-# Invalid commit → block
+# Invalid commit → modern deny
 OUTPUT=$(echo '{"tool_input":{"command":"git commit -m \"added stuff\""}}'  | bash "$HOOK" 2>/dev/null)
-assert_contains "invalid commit → block" '"block"' "$OUTPUT"
+assert_contains "invalid commit → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
 # No -m flag (amend/heredoc) → allow (exit 0)
 OUTPUT=$(echo '{"tool_input":{"command":"git commit --amend"}}'  | bash "$HOOK" 2>/dev/null)
@@ -329,29 +329,29 @@ assert_exit "exists and is executable" 0 $?
 assert_no_crash "empty input no crash" "$HOOK" ""
 assert_no_crash "malformed JSON no crash" "$HOOK" "not json"
 
-# Non Read/Write/Edit tool → allow
+# Non Read/Write/Edit tool → silent allow
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "non R/W/E tool → allow" '"allow"' "$OUTPUT"
+assert_not_contains "non R/W/E tool → no deny" '"deny"' "$OUTPUT"
 
-# Read a normal file → allow
+# Read a normal file → silent allow
 OUTPUT=$(echo '{"tool_name":"Read","tool_input":{"file_path":"'"$PROJECT_DIR"'/package.json"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "normal file → allow" '"allow"' "$OUTPUT"
+assert_not_contains "normal file → no deny" '"deny"' "$OUTPUT"
 
-# Read .env file → block (if .agentignore has .env)
+# Read .env file → modern deny (if .agentignore has .env)
 OUTPUT=$(echo '{"tool_name":"Read","tool_input":{"file_path":"'"$PROJECT_DIR"'/.env"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains ".env → block" '"block"' "$OUTPUT"
+assert_contains ".env → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# Read .env.local → block
+# Read .env.local → modern deny
 OUTPUT=$(echo '{"tool_name":"Read","tool_input":{"file_path":"'"$PROJECT_DIR"'/.env.local"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains ".env.local → block" '"block"' "$OUTPUT"
+assert_contains ".env.local → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# No file_path → allow
+# No file_path → silent allow
 OUTPUT=$(echo '{"tool_name":"Edit","tool_input":{}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "no file_path → allow" '"allow"' "$OUTPUT"
+assert_not_contains "no file_path → no deny" '"deny"' "$OUTPUT"
 
-# Write to node_modules → block
+# Write to node_modules → modern deny
 OUTPUT=$(echo '{"tool_name":"Write","tool_input":{"file_path":"'"$PROJECT_DIR"'/node_modules/foo/index.js"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "node_modules → block" '"block"' "$OUTPUT"
+assert_contains "node_modules → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 echo ""
@@ -482,38 +482,38 @@ assert_exit "exists and is executable" 0 $?
 assert_no_crash "empty input no crash" "$HOOK" ""
 assert_no_crash "malformed JSON no crash" "$HOOK" "garbage"
 
-# npm install → block
+# npm install → modern deny
 OUTPUT=$(echo '{"tool_input":{"command":"npm install lodash"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "npm install → block" '"block"' "$OUTPUT"
+assert_contains "npm install → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# npm add → block
+# npm add → modern deny
 OUTPUT=$(echo '{"tool_input":{"command":"npm add axios"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "npm add → block" '"block"' "$OUTPUT"
+assert_contains "npm add → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# yarn add → block
+# yarn add → modern deny
 OUTPUT=$(echo '{"tool_input":{"command":"yarn add express"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "yarn add → block" '"block"' "$OUTPUT"
+assert_contains "yarn add → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# npm ci → block
+# npm ci → modern deny
 OUTPUT=$(echo '{"tool_input":{"command":"npm ci"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "npm ci → block" '"block"' "$OUTPUT"
+assert_contains "npm ci → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# pnpm install → allow (no output = implicit allow)
+# pnpm install → silent allow (no output = implicit allow)
 OUTPUT=$(echo '{"tool_input":{"command":"pnpm install"}}' | bash "$HOOK" 2>/dev/null)
 assert_exit "pnpm install → exit 0" 0 $?
-assert_not_contains "pnpm install → no block" '"block"' "$OUTPUT"
+assert_not_contains "pnpm install → no deny" '"deny"' "$OUTPUT"
 
-# npm run test → NOT blocked (only package management is blocked)
+# npm run test → NOT denied (only package management is denied)
 OUTPUT=$(echo '{"tool_input":{"command":"npm run test"}}' | bash "$HOOK" 2>/dev/null)
-assert_not_contains "npm run → no block" '"block"' "$OUTPUT"
+assert_not_contains "npm run → no deny" '"deny"' "$OUTPUT"
 
-# BUG TEST: npm update → not blocked (missing from case match)
+# BUG TEST: npm update → should deny
 OUTPUT=$(echo '{"tool_input":{"command":"npm update lodash"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "npm update → should block" '"block"' "$OUTPUT"
+assert_contains "npm update → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
-# BUG TEST: npm remove → not blocked (missing from case match)
+# BUG TEST: npm remove → should deny
 OUTPUT=$(echo '{"tool_input":{"command":"npm remove lodash"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "npm remove → should block" '"block"' "$OUTPUT"
+assert_contains "npm remove → deny" '"permissionDecision":"deny"' "$OUTPUT"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 echo ""
@@ -564,18 +564,18 @@ assert_exit "exists and is executable" 0 $?
 assert_no_crash "empty input no crash" "$HOOK" ""
 assert_no_crash "malformed JSON no crash" "$HOOK" "garbage"
 
-# Non Write/Edit → allow
+# Non Write/Edit → silent allow
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "non Write/Edit → allow" '"allow"' "$OUTPUT"
+assert_not_contains "non Write/Edit → no deny" '"deny"' "$OUTPUT"
 
-# Clean content → allow
+# Clean content → silent allow
 OUTPUT=$(echo '{"tool_name":"Write","tool_input":{"content":"const x = 42;"}}' | bash "$HOOK" 2>/dev/null)
-assert_contains "clean content → allow" '"allow"' "$OUTPUT"
+assert_not_contains "clean content → no deny" '"deny"' "$OUTPUT"
 
 # Content with private key → warning
 OUTPUT=$(echo '{"tool_name":"Edit","tool_input":{"new_string":"const key = \"0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef\""}}' | bash "$HOOK" 2>/dev/null)
 assert_contains "private key → warning" "SECURITY WARNING" "$OUTPUT"
-assert_contains "private key → still allows (warn not block)" '"allow"' "$OUTPUT"
+assert_not_contains "private key → still allows (warn not deny)" '"deny"' "$OUTPUT"
 
 # Content with innerHTML → warning
 OUTPUT=$(echo '{"tool_name":"Write","tool_input":{"content":"element.innerHTML = userInput"}}' | bash "$HOOK" 2>/dev/null)
