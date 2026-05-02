@@ -505,7 +505,7 @@ describe('VRF Fulfillment', () => {
       const reqHash = duel[D.vrfRequestHash];
 
       // Cancel after delay
-      await testClient.mine({ blocks: 101 });
+      await testClient.mine({ blocks: 2001 });
       await vault.write.cancelDuel([1n], { account: player1.account });
       assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.CANCELLED);
 
@@ -555,7 +555,7 @@ describe('VRF Fulfillment', () => {
       assert.equal(duel[D.status], DuelStatus.ACTIVE);
 
       // Cancel
-      await testClient.mine({ blocks: 101 });
+      await testClient.mine({ blocks: 2001 });
       await vault.write.cancelDuel([1n], { account: player1.account });
       assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.CANCELLED);
 
