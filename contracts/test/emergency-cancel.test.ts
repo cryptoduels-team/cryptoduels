@@ -41,7 +41,7 @@ describe('emergencyCancel', () => {
     const { vault, operator, player1, player2, publicClient, testClient } =
       await withDuelForEmergencyCancel();
 
-    // Advance past EMERGENCY_TIMEOUT (300 blocks)
+    // Advance past EMERGENCY_TIMEOUT (6000 blocks ~15min on Ronin L2 @ ~150ms)
     await testClient.mine({ blocks: EMERGENCY_TIMEOUT + 1 });
 
     const hash = await vault.write.emergencyCancel([1n], {
@@ -83,7 +83,7 @@ describe('emergencyCancel', () => {
   it('reverts with EmergencyCancelTooEarly before timeout', async () => {
     const { vault, operator, testClient } = await withDuelForEmergencyCancel();
 
-    // Mine only 100 blocks — well before the 300-block timeout
+    // Mine only 100 blocks — well before the 6000-block timeout
     await testClient.mine({ blocks: 100 });
 
     await assert.rejects(

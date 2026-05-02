@@ -41,6 +41,7 @@ function createMockConfig(overrides?: Partial<Config>): Config {
     roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
     roninWsUrl: '',
     roninWsApiKey: '',
+    eventsPollIntervalMs: 3000,
     operatorPrivateKey: `0x${'ab'.repeat(32)}`,
     vaultAddress: VAULT_ADDRESS,
     usdcAddress: '0x0000000000000000000000000000000000000001' as `0x${string}`,

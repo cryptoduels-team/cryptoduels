@@ -45,9 +45,6 @@ export const GameType = {
 // ─── Duel Struct Field Indices ──────────────────────────────────────────
 export const DUEL_FIELD = { vrfRequestHash: 7 } as const;
 
-// ─── Cancel Delay ───────────────────────────────────────────────────────
-export const CANCEL_DELAY = 100n;
-
 // ─── Test Seeds ─────────────────────────────────────────────────────────
 
 /**
