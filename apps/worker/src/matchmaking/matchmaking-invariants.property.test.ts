@@ -16,13 +16,25 @@
  *           Mutation kill: skip `playerQueues.delete(addr)` after match, or skip
  *           `inDuel.delete(addr)` in clearDuel.
  *
+ * INV-5 — Honestidad observable: telemetry counters report reality.
+ *         queueDepth(t,g), getTotalWaiting(), getTotalInDuel() are exact, not
+ *         inflated. No "presencia falsa" — the system never lies about load.
+ *           Mutation kill: replace `playerQueues.size` with `playerQueues.size + 1`
+ *           in getTotalWaiting, or count grace-period players in queueDepth.
+ *
+ * INV-Q10 — Determinismo bajo timestamp collision: when two addPlayer calls
+ *         resolve with identical Date.now(), the call order — not the timestamp
+ *         tie-break — decides match order. No flakiness on fast CPUs.
+ *           Mutation kill: sort queue by joinedAt instead of using insertion
+ *           order (push), exposing tie-breaking ambiguity.
+ *
  * These properties are the executable constitution — any future change to
  * matchmaking that breaks one of them must be rejected.
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchResult } from '../infra/interfaces.js';
 import { MatchmakingQueue } from './queue.js';
 
@@ -268,6 +280,193 @@ describe('INV-3 — Unicidad (every player in ≤1 queue AND ≤1 duel)', () => 
           expect(r2.success).toBe(false);
           if (!r2.success) {
             expect(r2.errorCode).toBe('ALREADY_IN_QUEUE');
+          }
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+});
+
+// ─── INV-5: Honestidad observable ─────────────────────────────────────
+
+describe('INV-5 — Honestidad observable (counters reflect reality, no inflation)', () => {
+  it('queueDepth(t,g) equals exact (joins - matches removed) for that bucket', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbUniqueAddrs(2, 12),
+        arbGameType,
+        arbTierId,
+        async (addresses, gameType, tierId) => {
+          const q = new MatchmakingQueue();
+          let successfulJoins = 0;
+          for (const addr of addresses) {
+            const r = await q.addPlayer(addr, tierId, gameType);
+            if (r.success) successfulJoins++;
+          }
+          // Before any match: depth must equal joins
+          expect(await q.queueDepth(tierId, gameType)).toBe(successfulJoins);
+
+          let matchesDone = 0;
+          while ((await q.tryMatch(tierId, gameType)) !== null) {
+            matchesDone++;
+            // After each match: depth decreases by exactly 2
+            expect(await q.queueDepth(tierId, gameType)).toBe(
+              successfulJoins - 2 * matchesDone,
+            );
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('getTotalWaiting() equals sum of queueDepth across all (tier, gameType)', async () => {
+    type Op = { addr: `0x${string}`; tierId: number; gameType: GameType };
+
+    const arbOp: fc.Arbitrary<Op> = fc.record({
+      addr: arbAddr,
+      tierId: arbTierId,
+      gameType: arbGameType,
+    });
+
+    await fc.assert(
+      fc.asyncProperty(fc.array(arbOp, { minLength: 1, maxLength: 20 }), async (ops) => {
+        const q = new MatchmakingQueue();
+        for (const op of ops) {
+          await q.addPlayer(op.addr, op.tierId, op.gameType);
+        }
+
+        // Sum all observable buckets
+        let observedSum = 0;
+        for (const tier of [1, 2, 3]) {
+          for (const game of [0, 1, 2, 3, 4]) {
+            observedSum += await q.queueDepth(tier, game as GameType);
+          }
+        }
+
+        // The aggregate counter must equal the sum of per-bucket counters.
+        // No bucket can be "hidden" or "ghosted" from the aggregate.
+        expect(await q.getTotalWaiting()).toBe(observedSum);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  it('getTotalInDuel() equals exactly 2 × matches not yet cleared', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbUniqueAddrs(4, 12),
+        arbGameType,
+        arbTierId,
+        async (addresses, gameType, tierId) => {
+          const even = addresses.length % 2 === 0
+            ? addresses
+            : addresses.slice(0, -1);
+          if (even.length < 2) return;
+
+          const q = new MatchmakingQueue();
+          for (const addr of even) {
+            await q.addPlayer(addr, tierId, gameType);
+          }
+
+          let matched = 0;
+          let m: MatchResult | null;
+          // biome-ignore lint/suspicious/noAssignInExpressions: drain pattern
+          while ((m = await q.tryMatch(tierId, gameType)) !== null) {
+            matched++;
+            // Honesty: after every match, in-duel count is 2 × matches
+            expect(await q.getTotalInDuel()).toBe(2 * matched);
+          }
+
+          // Clear half the matched pairs — counter must update honestly
+          const matches = matched;
+          for (let i = 0; i < Math.floor(matches / 2); i++) {
+            await q.clearDuel(even[2 * i]);
+            // clearDuel of one player also clears its partner (pair invariant)
+          }
+          expect(await q.getTotalInDuel()).toBe(
+            2 * (matches - Math.floor(matches / 2)),
+          );
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+});
+
+// ─── INV-Q10: Determinismo bajo timestamp collision ──────────────────
+
+describe('INV-Q10 — FIFO determinism when Date.now() collides', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // Freeze time so every addPlayer in this block stamps the same joinedAt
+    vi.setSystemTime(new Date('2026-05-02T12:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('two players added at identical Date.now() match in call order', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbUniqueAddrs(2, 2),
+        arbGameType,
+        arbTierId,
+        async (addresses, gameType, tierId) => {
+          const [first, second] = addresses;
+          const q = new MatchmakingQueue();
+
+          await q.addPlayer(first, tierId, gameType);
+          await q.addPlayer(second, tierId, gameType);
+
+          // Both joinedAt are identical (frozen clock), but call order
+          // must determine match order — not coin-flip, not address sort.
+          const match = await q.tryMatch(tierId, gameType);
+          expect(match).not.toBeNull();
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          expect(match!.player1.toLowerCase()).toBe(first.toLowerCase());
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          expect(match!.player2.toLowerCase()).toBe(second.toLowerCase());
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+
+  it('N players with identical timestamps drain in pairs of insertion order', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbUniqueAddrs(4, 8),
+        arbGameType,
+        arbTierId,
+        async (addresses, gameType, tierId) => {
+          const even = addresses.length % 2 === 0
+            ? addresses
+            : addresses.slice(0, -1);
+          if (even.length < 2) return;
+
+          const q = new MatchmakingQueue();
+          for (const addr of even) {
+            // Clock is frozen — every joinedAt is identical
+            await q.addPlayer(addr, tierId, gameType);
+          }
+
+          const matches: MatchResult[] = [];
+          let m: MatchResult | null;
+          // biome-ignore lint/suspicious/noAssignInExpressions: drain pattern
+          while ((m = await q.tryMatch(tierId, gameType)) !== null) {
+            matches.push(m);
+          }
+
+          for (let i = 0; i < matches.length; i++) {
+            expect(matches[i].player1.toLowerCase()).toBe(
+              even[2 * i].toLowerCase(),
+            );
+            expect(matches[i].player2.toLowerCase()).toBe(
+              even[2 * i + 1].toLowerCase(),
+            );
           }
         },
       ),
