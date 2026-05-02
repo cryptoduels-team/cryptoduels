@@ -22,7 +22,7 @@
 ## Edge Cases
 
 ### VRF no responde
-- **Trigger**: VRF oracle no envía callback en `CANCEL_DELAY` bloques (100 bloques = ~5 minutos en Ronin)
+- **Trigger**: VRF oracle no envía callback en `CANCEL_DELAY` bloques (2000 bloques @ ~150ms = ~5 minutos en Ronin L2)
 - **Solución**: `cancelDuel(duelId)` disponible para cualquier jugador del duelo
 - **Access control**: `require(msg.sender == duel.player1 || msg.sender == duel.player2)`
 - **Condición**: `require(block.number > duel.createdBlock + CANCEL_DELAY)`
@@ -164,7 +164,8 @@ Ver skill `chess-anti-cheat` para implementacion detallada.
 - [ ] Access control en todas las funciones admin
 - [ ] VRF callback solo acepta del coordinator autorizado (address hardcoded)
 - [ ] Fee calculation en basis points no pierde precisión (USDC = 6 decimals, redondeo ceiling)
-- [ ] cancelDuel delay es suficiente para VRF normal (CANCEL_DELAY = 100 bloques)
+- [ ] cancelDuel delay es suficiente para VRF normal (CANCEL_DELAY = 2000 bloques ~5 min en Ronin L2)
+- [ ] emergencyCancel timeout es razonable para incidentes (EMERGENCY_TIMEOUT = 6000 bloques ~15 min en Ronin L2)
 - [ ] VRF callback tardío tras cancelación no causa doble resolución
 - [ ] Doble cancelación no devuelve fondos dos veces (status check)
 - [ ] Pause mechanism: `withdraw()` y `cancelDuel()` NUNCA se pausan
