@@ -75,13 +75,13 @@ assert_not_contains "T3: skip-flag before -m does NOT block" '"block"' "$OUTPUT"
 INPUT='{"tool_name":"Bash","tool_input":{"command":"git commit -m \"wip: not conventional\""}}'
 OUTPUT=$(echo "$INPUT" | bash "$HOOK" 2>/dev/null)
 assert_exit "T4: invalid type still exits 0 (decision via JSON)" 0 $?
-assert_contains "T4: invalid type produces block decision" '"block"' "$OUTPUT"
+assert_contains "T4: invalid type produces deny decision" '"permissionDecision":"deny"' "$OUTPUT"
 
 # T5: Multi -m, FIRST invalid -> block (proves we check FIRST)
 INPUT='{"tool_name":"Bash","tool_input":{"command":"git commit -m \"wip: bad subject\" -m \"feat: looks-conventional-but-is-body\""}}'
 OUTPUT=$(echo "$INPUT" | bash "$HOOK" 2>/dev/null)
 assert_exit "T5: invalid first -m + valid-looking body still exits 0" 0 $?
-assert_contains "T5: invalid first -m blocks the commit" '"block"' "$OUTPUT"
+assert_contains "T5: invalid first -m denies the commit" '"permissionDecision":"deny"' "$OUTPUT"
 
 # T6: No -m -> allow
 INPUT='{"tool_name":"Bash","tool_input":{"command":"git commit --amend"}}'

@@ -5,9 +5,12 @@
 # Rules are loaded from guard-rules.json (single source of truth).
 
 HOOK_NAME="$(basename "$0")"
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Errors logged to: .claude/hooks/hook-errors.log
-HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
-trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed\"}" >&1; exit 0' ERR
+HOOK_LOG="$HOOK_DIR/hook-errors.log"
+# shellcheck source=lib/emit.sh
+source "$HOOK_DIR/lib/emit.sh"
+trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; hook_emit_warning "[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed"; exit 0' ERR
 set -eE
 
 export PATH="/c/ProgramData/chocolatey/bin:$PATH"
@@ -22,7 +25,6 @@ else
 fi
 
 if [ "$TOOL" != "Bash" ]; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
@@ -34,7 +36,6 @@ else
 fi
 
 if [ -z "$CMD" ]; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
@@ -52,7 +53,7 @@ if echo "$CMD" | grep -qEi 'gh\s+pr\s+merge'; then
       HAS_REVIEW=1
     fi
     if [ "$HAS_REVIEW" -eq 0 ]; then
-      echo '{"decision":"allow","systemMessage":"MERGE SIN REVIEW: No se detectaron commits de review (fix(review):) ni rama review/. Considera ejecutar /enterprise-review antes de merge para cambios significativos."}'
+      hook_emit_warning "MERGE SIN REVIEW: No se detectaron commits de review (fix(review):) ni rama review/. Considera ejecutar /enterprise-review antes de merge para cambios significativos."
       exit 0
     fi
   fi
@@ -79,9 +80,9 @@ check_rules_with_jq() {
     [ -z "$pattern" ] && continue
     if echo "$CMD" | grep -qEi "$pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$pattern" 2>/dev/null; then
       if [ "$rule_id" = "direct-push-main" ]; then
-        echo '{"decision":"block","reason":"BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch"}'
+        hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
       else
-        echo "{\"decision\":\"block\",\"reason\":\"BLOCKED: $reason. Alternative: $alternative\"}"
+        hook_emit_deny "BLOCKED: $reason. Alternative: $alternative"
       fi
       return 0
     fi
@@ -94,7 +95,7 @@ check_rules_with_jq() {
   while IFS=$'\t' read -r rule_id pattern reason alternative; do
     [ -z "$pattern" ] && continue
     if echo "$CMD" | grep -qEi "$pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$pattern" 2>/dev/null; then
-      echo "{\"decision\":\"allow\",\"reason\":\"WARNING: $reason. Suggested: $alternative\"}"
+      hook_emit_warning "WARNING: $reason. Suggested: $alternative"
       return 0
     fi
   done <<< "$warn_rules"
@@ -149,13 +150,13 @@ check_rules_with_grep() {
         if echo "$CMD" | grep -qEi "$grep_pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$grep_pattern" 2>/dev/null; then
           if [ "$rule_type" = "block" ]; then
             if [ "$current_id" = "direct-push-main" ]; then
-              echo '{"decision":"block","reason":"BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch"}'
+              hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
             else
-              echo "{\"decision\":\"block\",\"reason\":\"BLOCKED: $current_reason. Alternative: $current_alternative\"}"
+              hook_emit_deny "BLOCKED: $current_reason. Alternative: $current_alternative"
             fi
             return 0
           else
-            echo "{\"decision\":\"allow\",\"reason\":\"WARNING: $current_reason. Suggested: $current_alternative\"}"
+            hook_emit_warning "WARNING: $current_reason. Suggested: $current_alternative"
             return 0
           fi
         fi
@@ -173,27 +174,27 @@ check_rules_with_grep() {
 # Minimal hardcoded fallback — used only if guard-rules.json is unreadable
 check_rules_hardcoded() {
   if echo "$CMD" | grep -qEi 'rm\s+-rf\s+(/|~|\.)(\s|$)'; then
-    echo '{"decision":"block","reason":"BLOCKED: Destructive rm -rf on root/home/cwd"}'
+    hook_emit_deny "BLOCKED: Destructive rm -rf on root/home/cwd"
     return 0
   fi
   if echo "$STRIPPED" | grep -qEi 'git\s+push\s+.*--force.*\s+(main|master)'; then
-    echo '{"decision":"block","reason":"BLOCKED: Force push to main/master"}'
+    hook_emit_deny "BLOCKED: Force push to main/master"
     return 0
   fi
   if echo "$STRIPPED" | grep -qEi 'git\s+push\s+.*(main|master)'; then
-    echo '{"decision":"block","reason":"BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch"}'
+    hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
     return 0
   fi
   if echo "$STRIPPED" | grep -qEi 'git\s+reset\s+--hard'; then
-    echo '{"decision":"block","reason":"BLOCKED: Hard reset — may lose work"}'
+    hook_emit_deny "BLOCKED: Hard reset — may lose work"
     return 0
   fi
   if echo "$CMD" | grep -qEi ':\(\)\s*\{'; then
-    echo '{"decision":"block","reason":"BLOCKED: Fork bomb detected"}'
+    hook_emit_deny "BLOCKED: Fork bomb detected"
     return 0
   fi
   if echo "$CMD" | grep -qEi 'npm\s+publish'; then
-    echo '{"decision":"block","reason":"BLOCKED: npm publish"}'
+    hook_emit_deny "BLOCKED: npm publish"
     return 0
   fi
 }
@@ -229,7 +230,7 @@ fi
 if echo "$CMD" | grep -q "git push"; then
   BRANCH=$(git branch --show-current 2>/dev/null)
   if [ -n "$BRANCH" ] && ! echo "$BRANCH" | grep -qE '^(feature|fix|refactor|chore|docs|review|release)/'; then
-    echo '{"decision":"block","reason":"BLOCKED: Branch '"'"''"$BRANCH"''"'"' does not follow naming convention (feature/|fix/|refactor/|chore/|docs/|review/|release/)"}'
+    hook_emit_deny "BLOCKED: Branch '$BRANCH' does not follow naming convention (feature/|fix/|refactor/|chore/|docs/|review/|release/)"
     exit 0
   fi
 fi
@@ -238,34 +239,24 @@ fi
 
 # Skip commands that don't produce useful output for compression
 if echo "$CMD" | grep -qE '^(cd|export|source|echo|cat|mkdir|cp|mv|rm|chmod|pwd|which|ls|wc|head|tail|grep|find|curl|node|npx|pnpm|gh|taskkill|netstat|timeout|sleep)\b'; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
 # Skip git action commands (no useful output to compress)
 if echo "$CMD" | grep -qE '^git (commit|push|rebase|reset|merge|cherry-pick|revert|tag|add|rm|mv|checkout|restore|stash|fetch|pull|clone|init|remote|submodule)'; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
 # Skip piped commands (rtk can't handle them well)
 if echo "$CMD" | grep -q '|'; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
 # Check if rtk.exe exists
 RTK_PATH="/c/Users/chris/bin/rtk.exe"
 if [ ! -f "$RTK_PATH" ]; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
-# Rewrite: prepend rtk to supported commands
-if command -v jq &>/dev/null; then
-  jq -n --arg cmd "$RTK_PATH $CMD" '{"decision":"allow","tool_input":{"command":$cmd}}'
-else
-  # Fallback without jq: manual JSON construction (escape quotes in CMD)
-  ESCAPED_CMD=$(printf '%s' "$RTK_PATH $CMD" | sed 's/\\/\\\\/g; s/"/\\"/g')
-  echo "{\"decision\":\"allow\",\"tool_input\":{\"command\":\"$ESCAPED_CMD\"}}"
-fi
+# Rewrite: prepend rtk to supported commands via modern updatedInput
+hook_emit_rewrite "$RTK_PATH $CMD"

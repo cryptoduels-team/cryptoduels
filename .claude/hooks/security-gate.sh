@@ -3,9 +3,12 @@
 # Warns about security anti-patterns in source code
 
 HOOK_NAME="$(basename "$0")"
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Errors logged to: .claude/hooks/hook-errors.log
-HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
-trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; echo "{\"decision\":\"allow\",\"systemMessage\":\"[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed\"}" >&1; exit 0' ERR
+HOOK_LOG="$HOOK_DIR/hook-errors.log"
+# shellcheck source=lib/emit.sh
+source "$HOOK_DIR/lib/emit.sh"
+trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; hook_emit_warning "[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed"; exit 0' ERR
 set -eE
 
 export PATH="/c/ProgramData/chocolatey/bin:$PATH"
@@ -20,7 +23,6 @@ else
 fi
 
 if [ "$TOOL" != "Write" ] && [ "$TOOL" != "Edit" ]; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
@@ -35,7 +37,6 @@ else
 fi
 
 if [ -z "$CONTENT" ]; then
-  echo '{"decision":"allow"}'
   exit 0
 fi
 
@@ -66,9 +67,6 @@ if echo "$CONTENT" | grep -qE 'wss?://.*[?&]api[_-]?key='; then
 fi
 
 if [ -n "$WARNINGS" ]; then
-  # Escape for JSON
-  WARNINGS_ESCAPED=$(echo "$WARNINGS" | sed 's/"/\\"/g')
-  echo "{\"decision\":\"allow\",\"systemMessage\":\"SECURITY WARNING: ${WARNINGS_ESCAPED}Review before proceeding.\"}"
-else
-  echo '{"decision":"allow"}'
+  hook_emit_warning "SECURITY WARNING: ${WARNINGS}Review before proceeding."
 fi
+exit 0

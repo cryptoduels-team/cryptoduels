@@ -3,7 +3,10 @@
 # Event: PreToolUse(Edit|Write) | if: Edit(**/*.{ts,tsx,sol})
 
 HOOK_NAME="$(basename "$0")"
-HOOK_LOG="$(cd "$(dirname "$0")" && pwd)/hook-errors.log"
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+HOOK_LOG="$HOOK_DIR/hook-errors.log"
+# shellcheck source=lib/emit.sh
+source "$HOOK_DIR/lib/emit.sh"
 trap 'echo "[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND" >> "$HOOK_LOG" 2>/dev/null; exit 0' ERR
 set -eE
 
@@ -42,4 +45,4 @@ if [ -f "$MARKER" ]; then exit 0; fi
 # Create marker so we don't remind again
 touch "$MARKER"
 
-echo "{\"decision\":\"allow\",\"systemMessage\":\"[REMIND] Editing source code without /enforce-skills. Consider running /enforce-skills <task> to load relevant skills before implementing.\"}"
+hook_emit_warning "[REMIND] Editing source code without /enforce-skills. Consider running /enforce-skills <task> to load relevant skills before implementing."
