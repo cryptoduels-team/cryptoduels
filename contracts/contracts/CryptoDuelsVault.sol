@@ -34,8 +34,8 @@ contract CryptoDuelsVault is
     // ─── Roles & Constants ────────────────────────────────────────────
 
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
-    uint256 public constant CANCEL_DELAY = 100;       // ~5 min on Ronin
-    uint256 public constant EMERGENCY_TIMEOUT = 300;   // ~15 min on Ronin
+    uint256 public constant CANCEL_DELAY = 2000;      // ~5 min on Ronin L2 @ ~150ms blocks
+    uint256 public constant EMERGENCY_TIMEOUT = 6000;  // ~15 min on Ronin L2 @ ~150ms blocks
     uint16 public constant MAX_FEE_BPS = 1000;         // 10% hard cap
     uint256 private constant VRF_CALLBACK_GAS_LIMIT = 500_000;
 
