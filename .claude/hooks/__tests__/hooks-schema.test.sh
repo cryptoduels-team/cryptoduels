@@ -210,6 +210,27 @@ assert_valid_json_or_empty "tab + CR produces valid JSON" "$OUT"
 OUT=$(hook_emit_warning "")
 assert_valid_json_or_empty "empty string produces valid JSON" "$OUT"
 
+# Backspace (0x08) — short JSON escape \b
+OUT=$(hook_emit_warning $'a\bb')
+assert_valid_json_or_empty "backspace produces valid JSON" "$OUT"
+assert_contains "backspace becomes \\b" '\\b' "$OUT"
+
+# Form feed (0x0C) — short JSON escape \f
+OUT=$(hook_emit_warning $'a\fb')
+assert_valid_json_or_empty "form feed produces valid JSON" "$OUT"
+assert_contains "form feed becomes \\f" '\\f' "$OUT"
+
+# Rare control char (0x01) — must use \u00XX form
+OUT=$(hook_emit_warning $'pre\x01post')
+assert_valid_json_or_empty "rare control char produces valid JSON" "$OUT"
+assert_contains "rare control char becomes \\u0001" '\\u0001' "$OUT"
+
+# Multiple rare control chars in one input (0x07 + 0x1F)
+OUT=$(hook_emit_warning $'a\x07b\x1Fc')
+assert_valid_json_or_empty "multiple rare control chars produce valid JSON" "$OUT"
+assert_contains "0x07 becomes \\u0007" '\\u0007' "$OUT"
+assert_contains "0x1F becomes \\u001F" '\\u001F' "$OUT"
+
 # ── Summary ─────────────────────────────────────────────────────────────────
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
