@@ -141,7 +141,8 @@ La resolución de duelos sigue uno de dos caminos según el tipo de juego:
   - `address public immutable feeReceiverRON` — wallet para compra de RON (20%) — **INMUTABLE**, fijada en `initialize()`, no modificable
   - `address public immutable feeReceiverTreasury` — wallet treasury (20%) — **INMUTABLE**, fijada en `initialize()`, no modificable
   - `address public feeReceiverOps` — wallet operaciones (60%) — modificable por owner (necesidad operacional)
-  - `uint256 public constant CANCEL_DELAY = 100` — bloques para cancelar (~5 min)
+  - `uint256 public constant CANCEL_DELAY = 2000` — bloques para cancelar (~5 min en Ronin L2 @ ~150ms)
+  - `uint256 public constant EMERGENCY_TIMEOUT = 6000` — bloques para `emergencyCancel` operator-only (~15 min en Ronin L2 @ ~150ms)
 - **Struct TierConfig**: `{ uint256 amount, uint16 feeBps, bool active }` — feeBps en basis points (350 = 3.5%)
 - **Struct Duel**: `{ address player1, address player2, uint256 amount, uint8 gameType, DuelStatus status, uint256 createdBlock, bytes32 vrfRequestHash }`
 - **Enum DuelStatus**: `{ NONE, ACTIVE, RESOLVED, CANCELLED }`
