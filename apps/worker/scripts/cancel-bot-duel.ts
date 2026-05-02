@@ -16,7 +16,7 @@
  * What it does:
  *   1. Reads inDuel(botAddress) — if false, nothing to do
  *   2. Scans duels from duelCounter down to find the ACTIVE one involving bot
- *   3. Checks CANCEL_DELAY (100 blocks)
+ *   3. Checks CANCEL_DELAY (2000 blocks ~5min on Ronin L2 @ ~150ms)
  *   4. Calls cancelDuel(duelId) signed by the bot's wallet
  *   5. Waits for confirmation and logs result
  */
@@ -70,7 +70,7 @@ const vaultAbi = [
 /** Duel tuple field indices */
 const F = { PLAYER1: 0, PLAYER2: 1, STATUS: 5, CREATED_BLOCK: 6 } as const;
 const STATUS_ACTIVE = 1;
-const CANCEL_DELAY = 100n;
+const CANCEL_DELAY = 2000n;
 
 // ── Chain definitions ────────────────────────────────────────────────
 

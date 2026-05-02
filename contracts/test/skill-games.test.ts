@@ -640,7 +640,7 @@ describe('Skill Games', () => {
       const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
         await withActiveSkillDuelFixture();
 
-      await testClient.mine({ blocks: 101 });
+      await testClient.mine({ blocks: 2001 });
       await vault.write.cancelDuel([1n], { account: player1.account });
 
       await checkInvariant(

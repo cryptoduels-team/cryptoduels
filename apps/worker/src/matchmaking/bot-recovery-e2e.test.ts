@@ -44,7 +44,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
   it('G6.1 — bot stuck in duel on-chain → recovery detects stuck duel and attempts cancel', async () => {
     const deps = createRecoveryDeps({
       createdBlock: 900n,
-      currentBlock: 1100n, // > 900 + 100 = cancel allowed
+      currentBlock: 3000n, // > 900 + 2000 = cancel allowed (post-L2 CANCEL_DELAY)
     });
 
     // Mark bot as inDuel in matchmaking state
@@ -236,7 +236,7 @@ describe('Gap 3: Bot-recovery guards', () => {
   it('BR.2 — cancel-too-early (currentBlock <= requiredBlock) — no cancel, no failure increment', async () => {
     await vi.advanceTimersByTimeAsync(61_000);
 
-    // createdBlock=900, requiredBlock=900+100=1000, currentBlock=950 <= 1000 → too early
+    // createdBlock=900, requiredBlock=900+2000=2900, currentBlock=950 <= 2900 → too early
     const deps = createRecoveryDeps({
       createdBlock: 900n,
       currentBlock: 950n,
@@ -339,7 +339,7 @@ describe('Gap 3: Bot-recovery guards', () => {
     const deps = createRecoveryDeps({
       duelCounter: 1n,
       createdBlock: 900n,
-      currentBlock: 1100n,
+      currentBlock: 3000n,
     });
 
     await attemptBotRecovery(BOT_ADDRESS, deps);
@@ -674,7 +674,7 @@ describe("GAP-16: clearBotLocalState doesn't remove bot from sorted set", () => 
 
     const deps = createRecoveryDeps({
       createdBlock: 900n,
-      currentBlock: 1100n,
+      currentBlock: 3000n,
     });
 
     const queue = deps.matchmaking as MatchmakingQueue;
@@ -716,7 +716,7 @@ describe("GAP-16: clearBotLocalState doesn't remove bot from sorted set", () => 
 
     const deps = createRecoveryDeps({
       createdBlock: 900n,
-      currentBlock: 1100n,
+      currentBlock: 3000n,
     });
 
     const queue = deps.matchmaking as MatchmakingQueue;
@@ -790,7 +790,7 @@ describe('GAP-G: Injectable wallet client for executeCancelDuel', () => {
 
     const deps = createRecoveryDeps({
       createdBlock: 900n,
-      currentBlock: 1100n,
+      currentBlock: 3000n,
     });
 
     // Inject the wallet client into deps — this is the API we WANT to exist
@@ -832,7 +832,7 @@ describe('GAP-G: Injectable wallet client for executeCancelDuel', () => {
 
     const deps = createRecoveryDeps({
       createdBlock: 900n,
-      currentBlock: 1100n,
+      currentBlock: 3000n,
       receiptStatus: 'success',
     });
 

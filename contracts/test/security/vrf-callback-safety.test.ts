@@ -25,7 +25,7 @@ describe('Security: VRF Callback Safety', () => {
     const reqHash = duel[7];
 
     // Cancel the duel first
-    await testClient.mine({ blocks: 101 });
+    await testClient.mine({ blocks: 2001 });
     await vault.write.cancelDuel([1n], { account: player1.account });
 
     // Snapshot state after cancellation

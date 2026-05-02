@@ -12,12 +12,14 @@ import type { ICheckpointStore } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 
-const POLL_INTERVAL_MS = 3_000; // 3 seconds
 const RONIN_MAX_BLOCK_RANGE = 200n; // Ronin RPC limit for eth_getLogs
 
 export class EventListener {
   private unwatch: (() => void) | null = null;
-  private pollingTimer: ReturnType<typeof setInterval> | null = null;
+  // setTimeout (not setInterval) — re-scheduled after each tick completes to
+  // prevent overlapping callbacks when a poll exceeds eventsPollIntervalMs
+  // (relevant on Ronin L2 with 250ms default vs slow RPC responses).
+  private pollingTimer: ReturnType<typeof setTimeout> | null = null;
   private lastProcessedBlock = 0n;
   private isPolling = false;
 
@@ -80,45 +82,54 @@ export class EventListener {
 
   /** Fallback: HTTP polling with getLogs */
   private startPolling(): void {
-    if (this.pollingTimer) return;
+    if (this.pollingTimer || this.isPolling) return;
     this.isPolling = true;
 
-    logger.info('events:polling_started', { intervalMs: POLL_INTERVAL_MS });
+    logger.info('events:polling_started', { intervalMs: this.cfg.eventsPollIntervalMs });
 
-    this.pollingTimer = setInterval(async () => {
+    const tick = async (): Promise<void> => {
       try {
         const latestBlock = await this.httpClient.getBlockNumber();
-        if (latestBlock <= this.lastProcessedBlock) return;
+        if (latestBlock > this.lastProcessedBlock) {
+          // Chunk into RONIN_MAX_BLOCK_RANGE segments (Ronin RPC limit)
+          let fromBlock = this.lastProcessedBlock + 1n;
+          while (fromBlock <= latestBlock) {
+            const toBlock =
+              fromBlock + RONIN_MAX_BLOCK_RANGE - 1n < latestBlock
+                ? fromBlock + RONIN_MAX_BLOCK_RANGE - 1n
+                : latestBlock;
 
-        // Chunk into RONIN_MAX_BLOCK_RANGE segments (Ronin RPC limit)
-        let fromBlock = this.lastProcessedBlock + 1n;
-        while (fromBlock <= latestBlock) {
-          const toBlock =
-            fromBlock + RONIN_MAX_BLOCK_RANGE - 1n < latestBlock
-              ? fromBlock + RONIN_MAX_BLOCK_RANGE - 1n
-              : latestBlock;
+            const logs = await this.httpClient.getContractEvents({
+              address: this.cfg.vaultAddress,
+              abi: vaultAbi,
+              fromBlock,
+              toBlock,
+            });
 
-          const logs = await this.httpClient.getContractEvents({
-            address: this.cfg.vaultAddress,
-            abi: vaultAbi,
-            fromBlock,
-            toBlock,
-          });
+            await this.processLogs(logs as unknown as Log[], toBlock);
+            fromBlock = toBlock + 1n;
+          }
 
-          await this.processLogs(logs as unknown as Log[], toBlock);
-          fromBlock = toBlock + 1n;
-        }
-
-        // Try to reconnect WS periodically
-        if (this.wsClient) {
-          this.tryReconnectWs();
+          // Try to reconnect WS periodically (may stop polling on success)
+          if (this.wsClient) {
+            this.tryReconnectWs();
+          }
         }
       } catch (err) {
         logger.error('events:polling_error', {
           error: err instanceof Error ? err.message : String(err),
         });
+      } finally {
+        // Schedule next tick only after this one fully completes — guarantees
+        // no overlap. Skip if polling was stopped during the tick (stop() or
+        // tryReconnectWs success).
+        if (this.isPolling) {
+          this.pollingTimer = setTimeout(() => void tick(), this.cfg.eventsPollIntervalMs);
+        }
       }
-    }, POLL_INTERVAL_MS);
+    };
+
+    this.pollingTimer = setTimeout(() => void tick(), this.cfg.eventsPollIntervalMs);
   }
 
   /** Switch from WS to polling fallback */
@@ -142,10 +153,12 @@ export class EventListener {
       this.startWsSubscription();
 
       // WS subscription started — now safe to stop polling
+      // Set isPolling=false BEFORE clearTimeout so any in-flight tick that
+      // reaches its finally block won't reschedule.
+      this.isPolling = false;
       if (this.pollingTimer) {
-        clearInterval(this.pollingTimer);
+        clearTimeout(this.pollingTimer);
         this.pollingTimer = null;
-        this.isPolling = false;
       }
 
       logger.info('events:ws_reconnected');
@@ -254,11 +267,13 @@ export class EventListener {
       this.unwatch();
       this.unwatch = null;
     }
+    // Set isPolling=false BEFORE clearTimeout so any in-flight tick that
+    // reaches its finally block won't reschedule.
+    this.isPolling = false;
     if (this.pollingTimer) {
-      clearInterval(this.pollingTimer);
+      clearTimeout(this.pollingTimer);
       this.pollingTimer = null;
     }
-    this.isPolling = false;
     logger.info('events:stopped', { lastBlock: this.lastProcessedBlock.toString() });
   }
 }

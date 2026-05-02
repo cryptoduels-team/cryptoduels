@@ -52,7 +52,7 @@ describe('Invariant: inDuel Consistency', () => {
     assert.equal(await vault.read.inDuel([player2.account.address]), true);
 
     // Mine past CANCEL_DELAY and cancel
-    await testClient.mine({ blocks: 101 });
+    await testClient.mine({ blocks: 2001 });
     await vault.write.cancelDuel([1n], { account: player1.account });
 
     // Both players should be free
