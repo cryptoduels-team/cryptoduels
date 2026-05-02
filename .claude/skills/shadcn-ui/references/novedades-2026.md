@@ -2,6 +2,57 @@
 
 Full details for CLI v4, new primitives, and ecosystem updates. Load when setting up new projects or migrating.
 
+> Verificado: 2026-05-01.
+
+## `shadcn apply` (Apr 2026) — Aplicar presets a proyecto existente
+
+`apply` es el complemento de `init` para reconfigurar un proyecto sin re-inicializarlo. Reinstala los componentes existentes y actualiza theme, colores, CSS variables, fonts e icons.
+
+```bash
+# Apply completo (theme + fonts + componentes)
+npx shadcn@latest apply --preset b2D0vQ7G4
+
+# Solo theme
+npx shadcn@latest apply --preset b2D0vQ7G4 --only theme
+
+# Solo fonts
+npx shadcn@latest apply --preset b2D0vQ7G4 --only font
+
+# Combinado
+npx shadcn@latest apply --preset b2D0vQ7G4 --only theme,font
+```
+
+Notas clave:
+- `apply` mantiene los settings actuales de `base` y `rtl` aunque el preset URL traiga otros valores. Esto evita romper proyectos que ya migraron primitivas.
+- `--only` actualmente soporta `theme` y `font` (futuras versiones añadirán otros parts).
+- Útil para CryptoDuels al evaluar nuevos themes (Luma, Sera) sin tocar componentes ya customizados.
+
+---
+
+## Sera style (Apr 2026)
+
+Nuevo style typography-first basado en print design. Características:
+- Uppercase headings
+- Underline controls (en vez de borders/shadows)
+- Construido sobre principios de diseño tipográfico clásico
+
+Probar en `shadcn/create` (web) antes de aplicar.
+
+---
+
+## Luma style (Mar 2026)
+
+Inspirado en macOS Tahoe (sin glass). Diseño "calmo":
+- Rounded geometry (radio mayor que default)
+- Soft elevation (sombras suaves, no flat)
+- Breathable layouts (más spacing entre elementos)
+
+Preset Luma incluye: `style: luma`, `baseColor: olive`, `theme: lime`, `chartColor: sky`, `iconLibrary: hugeicons`, `font: geist`. Disponible para Radix y Base UI.
+
+> Para CryptoDuels NO recomendado adoptar Luma/Sera tal cual: el proyecto usa shadcn customizado (no defaults genéricos) con `@phosphor-icons/react` y tokens propios. Estos styles sirven como referencia visual o para mostrar variantes.
+
+---
+
 ## CLI v4 (Mar 2026) — Update Principal
 
 El CLI ya no es solo un instalador; es una herramienta completa de gestion de proyecto.
@@ -114,16 +165,24 @@ Tras migrar, eliminar paquetes `@radix-ui/react-*` del package.json.
 Documentacion completa para todos los componentes con Base UI. Se elige durante `init`.
 
 **Diferencias clave Radix → Base UI:**
-- **No `asChild`**: Base UI usa render props en vez de `asChild` para composicion — mas explicito, evita bugs de Slot
-- **Floating UI**: Base UI usa `@floating-ui/react` para posicionamiento de popovers (en vez del sistema interno de Radix)
+- **`asChild` → `render` prop**: Base UI usa render props (`render={...}`) en vez de `asChild` para composicion — mas explicito, evita bugs de Slot. Eliminar `asChild` globalmente al migrar
+- **Floating UI**: Base UI usa `@floating-ui/react` para posicionamiento de popovers (en vez del sistema interno de Radix). Custom popovers deben importar de `@floating-ui/react`
 - **`checked` estricto**: Requiere boolean. Nuevo parametro `indeterminate` para seleccion parcial
-- **Paquete unificado**: Base UI es un solo paquete (como el nuevo `radix-ui` unificado)
+- **Paquete unificado**: `@base-ui-components/react` es un solo paquete (como el nuevo `radix-ui` unificado)
+- **`Select` rework**: `<Select.Content>` + `<Select.Viewport>` no mapean 1:1 — mas cercano a `Select.Content → Select.Popup`. Reorganizar donde se ponen los estilos
+- **Bonus**: `<Select multiple>`, Combobox no-dialog y Autocomplete (no existen en Radix)
 
-**Estrategia de migracion Radix → Base UI:**
-- Migracion gradual componente-a-componente, NO "big bang"
-- Empezar por componentes atomicos sin dependencias (Button, Badge)
-- Luego componentes compuestos (Dialog, Dropdown)
-- Eliminar `asChild` globalmente al migrar cada componente
+**Activar Base UI en proyecto existente:**
+- Editar `components.json`: `"style": "new-york"` → `"style": "base-vega"`
+- O instalar dep directa: `pnpm add @base-ui-components/react`
+
+**Estrategia de migracion Radix → Base UI (4 fases):**
+1. **Independent components**: Atomicos sin dependencias internas (Button, Badge)
+2. **Composite components**: Con dependencias internas (Dialog, Dropdown)
+3. **Native extensions**: Componentes que extienden APIs de Radix directamente
+4. **Global regression testing**: Style deviations e interaction issues residuales
+
+NO "big bang" global. Migracion componente-a-componente.
 
 ---
 
@@ -135,7 +194,10 @@ Soporte first-class para layouts RTL (arabe, hebreo, persa). El CLI transforma c
 
 ## Visual Styles
 
-Nuevos estilos visuales ademas de `default` y `new-york`: Vega, Nova, Maia, Lyra, Mira.
+Estilos visuales disponibles ademas de `default` y `new-york`:
+- **Vega, Nova, Maia, Lyra, Mira** (existentes)
+- **Luma** (Mar 2026) — macOS Tahoe sin glass
+- **Sera** (Apr 2026) — typography-first / print design
 
 ---
 
@@ -172,3 +234,6 @@ Usar `next-themes`: envolver root layout con `<ThemeProvider attribute="class">`
 - **`default` style deprecado**: nuevos proyectos usan `new-york` por defecto. `default` sigue funcionando para proyectos existentes.
 - **`forwardRef` removidos**: en componentes Tailwind v4, `forwardRef` fue eliminado y los tipos ajustados.
 - **`data-slot` attribute**: todos los primitivos tienen ahora un atributo `data-slot` para targeting CSS selectivo (ej: `[data-slot="button"]`). Útil en `globals.css` para estilos globales sin clases dinámicas.
+- **`tailwindcss-animate` → `tw-animate-css`**: deprecado en favor de `tw-animate-css`. Proyectos nuevos Tailwind v4 lo instalan por defecto. Migrar manualmente: `pnpm remove tailwindcss-animate && pnpm add tw-animate-css` y actualizar imports en tu CSS.
+- **CLI flags deprecados**: `--base-color`, `--src-dir`, `--no-base-style` (usar presets en su lugar).
+- **`create` deprecado**: alias de `init` en CLI v4.

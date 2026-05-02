@@ -4,14 +4,16 @@ description: SEO optimization for CryptoDuels — Next.js 16 App Router metadata
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.0"
-  updated: "2026-04-01"
+  version: "2.1"
+  updated: "2026-05-02"
   stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14"
 ---
 
 # SEO optimization — CryptoDuels
 
 SEO for a Web3 P2P gaming platform on Ronin. Focus on **public pages** (landing, games info, FAQ, legal) — app screens behind wallet auth are NOT indexable.
+
+> **2026 reality check**: AI Overviews appear in ~48% of tracked queries (BrightEdge, Feb 2026) and reduce organic CTR 18-25% on informational queries (Pew Research, 2025-2026). Traditional SEO still matters, but **citation in AI Overviews is the new "rank #1"**. See [references/ai-search-2026.md](references/ai-search-2026.md).
 
 ## Scope: what to optimize vs what to skip
 
@@ -89,7 +91,6 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  // Map slug to game info
   const game = GAMES[slug];
   if (!game) return {};
 
@@ -140,7 +141,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/privacy`, lastModified: new Date(), changeFrequency: 'yearly' as const, priority: 0.3 },
   ];
 
-  // Add individual game pages
   const gamePages = ['coin-flip', 'dice', 'higher-lower'].map((slug) => ({
     url: `${BASE}/games/${slug}`,
     lastModified: new Date(),
@@ -178,27 +178,21 @@ export default function robots(): MetadataRoute.Robots {
 
 **Key**: Block all app screens (wallet-gated). Allow landing + public info pages.
 
+> **AI crawler control (2026)**: To opt-in/out of AI training crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended), add specific user-agent rules. Detail in [references/ai-search-2026.md](references/ai-search-2026.md).
+
 ---
 
 ## Structured data (JSON-LD)
 
-Render JSON-LD in Server Components. NEVER use `next-seo` for this.
+Render JSON-LD in Server Components. NEVER use `next-seo` for this. Format: JSON-LD only (Google's explicit recommendation).
 
-### Organization (root layout)
+> **2026 critical update**: Schema markup is now a **citation signal for AI Overviews and AI Mode** (confirmed publicly by Google, Microsoft, and ChatGPT in 2025). Sites with strong entity disambiguation (`sameAs`, `knowsAbout`, Wikidata links) get cited more frequently. **Full schema patterns + 2026 strategy in [references/structured-data-2026.md](references/structured-data-2026.md)** — Organization, WebSite, WebApplication, VideoGame, BreadcrumbList, FAQ, with `@graph` nesting.
+
+### Minimal helper
 
 ```tsx
-// apps/web/app/(public)/layout.tsx or landing page
-function OrganizationJsonLd() {
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'CryptoDuels',
-    url: 'https://cryptoduels.gg',
-    logo: 'https://cryptoduels.gg/logo.png',
-    sameAs: ['https://x.com/CryptoDuels', 'https://discord.gg/cryptoduels'],
-    description: 'Plataforma de duelos P2P con USDC en la blockchain Ronin.',
-  };
-
+// Server Component — reusable
+function JsonLd<T>({ data }: { data: T }) {
   return (
     <script
       type="application/ld+json"
@@ -208,103 +202,46 @@ function OrganizationJsonLd() {
 }
 ```
 
-### WebApplication (landing page)
+### Required schema for CryptoDuels (priority order)
 
-```tsx
-function WebAppJsonLd() {
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'WebApplication',
-    name: 'CryptoDuels',
-    url: 'https://cryptoduels.gg',
-    applicationCategory: 'GameApplication',
-    operatingSystem: 'Web',
-    description: 'Duelos P2P instantáneos con USDC en Ronin. Cara o cruz, dados y más.',
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
-    },
-    inLanguage: 'es-ES',
-  };
+| Page | Schema | Notes |
+|------|--------|-------|
+| Root layout | `Organization` (with `sameAs` + `knowsAbout`) | Required day 1 |
+| Landing | `WebApplication` (applicationCategory: `GameApplication`) | Required |
+| Per-game | `VideoGame` + `BreadcrumbList` | Required when games pages launch |
+| FAQ | `FAQPage` | For AI citation only — see warning below |
+| All public | `WebSite` (with `SearchAction` if search exists) | Recommended |
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-    />
-  );
-}
-```
+### FAQPage warning (2026 reality)
 
-### FAQ (if FAQ page exists)
-
-```tsx
-function FaqJsonLd({ items }: { items: { q: string; a: string }[] }) {
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: items.map(({ q, a }) => ({
-      '@type': 'Question',
-      name: q,
-      acceptedAnswer: { '@type': 'Answer', text: a },
-    })),
-    inLanguage: 'es-ES',
-  };
-
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
-    />
-  );
-}
-```
-
-**Security**: `JSON.stringify` is safe here because we control the data. If user-generated content enters JSON-LD, sanitize `<` as `\u003c` to prevent XSS.
+Google restricts **FAQPage rich results** to government and health sites since 2023, **still in effect 2026**. The schema is still valid and helps AI Overview citation, but do **NOT** expect rich snippets in CryptoDuels FAQ. Implement for AI extraction; don't pitch internally as "we'll get the FAQ rich result".
 
 ### Validation
 
-Test structured data at:
-- [Google Rich Results Test](https://search.google.com/test/rich-results)
-- [Schema.org Validator](https://validator.schema.org/)
+- [Google Rich Results Test](https://search.google.com/test/rich-results) — eligibility check
+- [Schema.org Validator](https://validator.schema.org/) — syntax check (more permissive)
+- Search Console URL Inspection — verify what Google parsed in production
+
+**Security**: `JSON.stringify` is safe when we control the data. If user-generated content ever enters JSON-LD, sanitize `<` as `<` to prevent XSS.
 
 ---
 
 ## Spanish locale SEO (es-ES)
 
-### Language declaration
+- `<html lang="es">` already set (correct for single-language site)
+- **Title case prohibited**: "Cara o cruz" not "Cara o Cruz" (RAE + project convention)
+- **Keyword targets**: "duelos cripto", "juegos blockchain", "duelos P2P USDC", "Ronin blockchain juegos"
+- **Meta descriptions**: 150-160 chars, natural Spanish, include primary keyword
+- **NEVER "apuestas" or "casino"**: Use "duelos", "desafíos", "partidas". P2P facilitator, not gambling. Also **ranking penalty risk** (YMYL/gambling category triggers stricter quality thresholds)
+- **Structured data `inLanguage`**: Always `"es-ES"` for Spanish content
+- **OG locale**: `openGraph.locale: 'es_ES'` (underscore for OG protocol)
 
-Already set: `<html lang="es">`. This is correct for CryptoDuels (single-language site, Spain Spanish).
-
-If CryptoDuels adds English later:
-- Use `<html lang="es-ES">` for specificity
-- Add `alternates.languages` in metadata:
+If English added later:
 
 ```tsx
 alternates: {
   canonical: '/',
-  languages: {
-    'es-ES': '/',
-    'en': '/en',
-    'x-default': '/',
-  },
-},
-```
-
-### Content guidelines for SEO in Spanish
-
-- **Title case prohibited**: "Cara o cruz" not "Cara o Cruz" (RAE standard, project convention)
-- **Keyword targets**: "duelos cripto", "juegos blockchain", "duelos P2P USDC", "Ronin blockchain juegos"
-- **Meta descriptions**: Natural Spanish, include primary keyword, 150-160 chars
-- **NEVER "apuestas" or "casino"**: Use "duelos", "desafíos", "partidas" — this is a P2P facilitator, not gambling
-- **Structured data `inLanguage`**: Always `"es-ES"` for Spanish content
-
-### OG locale
-
-```tsx
-openGraph: {
-  locale: 'es_ES', // underscore format for OG protocol
+  languages: { 'es-ES': '/', 'en': '/en', 'x-default': '/' },
 }
 ```
 
@@ -369,7 +306,6 @@ useGSAP(() => {
   const mm = gsap.matchMedia();
 
   mm.add('(prefers-reduced-motion: no-preference)', () => {
-    // Full scroll animations
     gsap.from('.feature-card', {
       opacity: 0, y: 30, stagger: 0.15,
       scrollTrigger: { trigger: '.features', start: 'top 75%' },
@@ -419,17 +355,19 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 }
 ```
 
+> **Core Web Vitals reminder**: INP became a ranking signal in March 2024 and remains the primary interaction metric in 2026. LCP threshold is still 2.5s (the "lowered to 2.0s" claim circulating in clickbait blogs is **false**). See `core-web-vitals` skill.
+
 ---
 
-## Generative Engine Optimization (GEO)
+## AI search era (2026) — quick orientation
 
-AI assistants (ChatGPT, Perplexity, Gemini, Claude) now summarize and cite content. To appear in AI-generated answers:
+The detailed playbook lives in [references/ai-search-2026.md](references/ai-search-2026.md). Core rules for CryptoDuels:
 
-- **Direct definitions**: "CryptoDuels es una plataforma de duelos P2P..." — clear, quotable sentences
-- **FAQ structured data**: AI models favor FAQ schema for direct answers
-- **Unique terminology**: "duelos P2P", "facilitador peer-to-peer" — not generic "crypto games"
-- **Factual claims with specifics**: "Verificado por VRF en Ronin" > vague "blockchain verified"
-- **Schema.org WebApplication**: Helps AI categorize the platform
+1. **Schema markup is now a citation signal** — Google AI Mode and ChatGPT both confirmed using schema.org to verify entities and pick sources
+2. **AI Overviews ≠ death of SEO** — e-commerce queries trigger AI Overviews only ~4% of time (down from 29%); transactional intent still goes through traditional SERP
+3. **GEO/AEO complement SEO, don't replace it** — well-structured content with clear definitions wins citations
+4. **Direct, quotable sentences win**: "CryptoDuels es una plataforma de duelos P2P con USDC en Ronin" beats marketing fluff
+5. **llms.txt is forward-looking but not yet read by major LLMs** — implement if low cost, don't expect traffic
 
 ---
 
@@ -450,22 +388,30 @@ AI assistants (ChatGPT, Perplexity, Gemini, Claude) now summarize and cite conte
 - [ ] `robots.ts` blocking app screens
 - [ ] `canonical` on every public page
 - [ ] OG images for landing + game pages
-- [ ] Structured data: Organization + WebApplication
+- [ ] Structured data: Organization (with `sameAs` + `knowsAbout`) + WebApplication + VideoGame per game
 
 ### Medium priority
 
-- [ ] FAQ page with FAQPage JSON-LD
-- [ ] Game info pages with descriptive metadata
+- [ ] FAQ page with FAQPage JSON-LD (for AI citation, not rich snippets)
+- [ ] Game info pages with descriptive metadata + VideoGame schema
 - [ ] Image alt text (in Spanish) on all public page images
 - [ ] Internal linking from landing to game pages
 - [ ] `prefers-reduced-motion` support for GSAP animations
+
+### AI / 2026 layer
+
+- [ ] Direct quotable definitions in landing copy ("CryptoDuels es...")
+- [ ] Entity disambiguation in Organization schema (`sameAs` to Wikidata when listed)
+- [ ] Inverted-pyramid structure on FAQ + games pages (TL;DR first)
+- [ ] AI crawler policy decision documented (allow/block GPTBot, ClaudeBot, etc.) — see references
 
 ### Monitoring
 
 - [ ] Google Search Console configured
 - [ ] Rich Results Test passes for all structured data
-- [ ] Core Web Vitals passing (see core-web-vitals skill)
+- [ ] Core Web Vitals passing (see `core-web-vitals` skill — INP is primary signal)
 - [ ] No crawl errors in Search Console
+- [ ] AI citation tracking (Otterly.ai, Profound, or manual ChatGPT/Perplexity sampling)
 
 ---
 
@@ -476,11 +422,14 @@ AI assistants (ChatGPT, Perplexity, Gemini, Claude) now summarize and cite conte
 | `next-seo` package | Conflicts with built-in Metadata API | Use `export const metadata` or `generateMetadata` |
 | `opacity: 0` in CSS on H1/H2 | Googlebot may devalue hidden content | Let GSAP `from()` handle initial state client-side |
 | Unlimited USDC approval on public page | SEO pages should not have Web3 logic | Separate `(public)/` and `(app)/` layouts |
-| "Apuestas" or "casino" in metadata | Legal risk + wrong positioning | "Duelos", "desafíos", "partidas" |
+| "Apuestas" or "casino" in metadata | Legal risk + ranking penalty (YMYL gambling category) | "Duelos", "desafíos", "partidas" |
 | Missing `metadataBase` | OG images break with relative URLs | Set in root layout |
 | Title case in Spanish metadata | Violates RAE and project conventions | "Cara o cruz", not "Cara o Cruz" |
-| Web3 providers on landing page | Kills LCP, adds unnecessary JS | Load only in `(app)/` layout |
+| Web3 providers on landing page | Kills LCP/INP, adds unnecessary JS | Load only in `(app)/` layout |
 | Static `sitemap.xml` file | Goes stale, manual maintenance | Use `sitemap.ts` (auto-generated) |
+| Expecting FAQPage rich snippet | Restricted to gov/health since 2023 | Use schema for AI citation, not for rich result expectation |
+| Believing "LCP threshold dropped to 2.0s" | Clickbait myth — Google has not changed it | Verify via web.dev / Google Search Central |
+| Skipping `sameAs` in Organization | Misses AI citation opportunity in 2026 | Link to social + Wikidata/Crunchbase when available |
 
 ---
 
@@ -493,14 +442,24 @@ AI assistants (ChatGPT, Perplexity, Gemini, Claude) now summarize and cite conte
 | Lighthouse SEO audit | Full technical SEO check |
 | Google PageSpeed Insights | Performance + Core Web Vitals (affects SEO) |
 | Schema.org Validator | Validate structured data syntax |
+| Otterly.ai / Profound / Semrush AI Visibility | Track brand citation in ChatGPT/Perplexity/AI Overviews |
 
 ## References
+
+### Official sources (always verify here first)
 
 - [Next.js Metadata API](https://nextjs.org/docs/app/api-reference/functions/generate-metadata)
 - [Next.js Metadata & OG Images Guide](https://nextjs.org/docs/app/getting-started/metadata-and-og-images)
 - [Next.js JSON-LD Guide](https://nextjs.org/docs/app/guides/json-ld)
-- [Google Search Central](https://developers.google.com/search)
+- [Google Search Central — Updates](https://developers.google.com/search/updates)
+- [Google Search Central — Core Updates](https://developers.google.com/search/docs/appearance/core-updates)
+- [Google Structured Data Intro](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data)
 - [Schema.org](https://schema.org/)
-- [Core Web Vitals](../core-web-vitals/SKILL.md)
+- [web.dev Core Web Vitals](https://web.dev/articles/vitals)
+
+### Internal references (deep-dive)
+
+- [AI search era 2026 — AI Overviews, GEO, llms.txt, AI crawlers](references/ai-search-2026.md)
+- [Structured data 2026 — schema priorities, deprecations, entity disambiguation](references/structured-data-2026.md)
+- [Core Web Vitals skill](../core-web-vitals/SKILL.md)
 - [GSAP ScrollTrigger SEO discussion](https://gsap.com/community/forums/topic/39195-gsap-and-google-indexing-seo/)
-- [Web3 Technical SEO](https://victoriaolsina.com/blog/technical-seo-web3-blockchain/)

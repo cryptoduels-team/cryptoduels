@@ -25,7 +25,9 @@ metadata:
 
 # sileo-toast-notifications
 
-Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18. Runtime dep: `motion ^12`.
+> Verificado: 2026-05-01 — versión actual `sileo@0.1.5` (publicada 22 feb 2026). Sin nuevas releases en las últimas 10 semanas. Ver §13 Maintenance Status.
+
+Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18 (compatible React 19). Runtime dep: `motion ^12`.
 
 ## 1. Setup
 
@@ -225,3 +227,81 @@ Sileo does not currently document explicit `role="status"` / `aria-live` support
 - Wallet/tx flows that trigger toasts: `.claude/skills/frontend-web3`
 - Official docs: https://sileo.aaryan.design/docs/api
 - GitHub: https://github.com/hiaaryan/sileo
+
+## 13. Maintenance Status (verificado 2026-05-01)
+
+**Estado: DUDOSO — usar con abstracción wrapper (ver §14).**
+
+| Señal | Valor | Lectura |
+|-------|-------|---------|
+| Última release | v0.1.5 (22 feb 2026) | ~10 semanas sin nuevas releases |
+| Versión | 0.1.x (pre-1.0) | Sin estabilidad garantizada de API |
+| Maintainers activos | 1 (`hiaaryan`) | Bus factor = 1 |
+| Issues abiertos | 15 | Sin patrón visible de respuesta |
+| PRs sin merge | 7 | Comunidad contribuyendo, maintainer ausente |
+| Stars | ~1.3k | Tracción inicial (lanzamiento midudev tweet) |
+| Burst de releases | 10 versiones en 7 días (15-22 feb) | Burst inicial seguido de silencio |
+
+**No es "abandonada"** (umbral ~6 meses), pero el patrón "burst → silencio" en una librería pre-1.0 con un único maintainer es una **señal amarilla** para CryptoDuels — la app maneja flujos USDC reales y el toast es la UI de confirmación de tx. Si Sileo se abandona y aparece un bug con React 19.x o Next 16.x, no hay garantía de fix.
+
+**Mitigación recomendada:** envolver Sileo detrás de un módulo `apps/web/lib/notify.ts` (§14) para que un eventual swap a Sonner sea un cambio de un solo archivo, no un refactor.
+
+**Cuándo reevaluar:**
+- Antes de cada deploy a mainnet
+- Si aparece v0.2.0 o el repo cumple 6 meses de inactividad
+- Si Next.js 17 se anuncia y Sileo sigue sin actualizar peer deps
+
+**Alternativa preferente si abandonado:** [Sonner](https://sonner.emilkowal.ski/) — integración oficial shadcn/ui, mantenida activamente, API muy similar (`toast.success`, `toast.error`, `toast.promise`).
+
+## 14. Wrapper de abstracción (recomendado para CryptoDuels)
+
+Aísla la dependencia para permitir swap rápido:
+
+```ts
+// apps/web/lib/notify.ts
+import { sileo } from "sileo";
+
+type NotifyOpts = { title: string; description?: string; durationMs?: number | null };
+
+export const notify = {
+  success: (o: NotifyOpts) => sileo.success({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
+  error:   (o: NotifyOpts) => sileo.error({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
+  warning: (o: NotifyOpts) => sileo.warning({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
+  info:    (o: NotifyOpts) => sileo.info({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
+  dismiss: (id: string) => sileo.dismiss(id),
+  promise: <T,>(p: Promise<T>, msgs: { loading: NotifyOpts; success: NotifyOpts | ((v: T) => NotifyOpts); error: NotifyOpts | ((e: unknown) => NotifyOpts) }) =>
+    sileo.promise(p, msgs as never),
+};
+```
+
+Reglas de uso en componentes:
+
+- **NUNCA** importar `sileo` directamente en componentes/dominios. Solo `notify`.
+- Permite migrar a Sonner cambiando solo `lib/notify.ts` (mismo shape de API).
+- Mantiene tipado estable aunque Sileo cambie su superficie de tipos pre-1.0.
+
+## 15. CryptoDuels — eventos críticos a notificar
+
+Mapeo dominio → evento → tipo de toast (todos via `notify.*`, no `sileo.*`):
+
+| Dominio | Evento | Tipo |
+|---------|--------|------|
+| `wallet/` | `connected` | `info` |
+| `wallet/` | `disconnected` | `warning` (sticky) |
+| `wallet/` | `wrong-chain` | `error` (sticky hasta switch) |
+| `wallet/` | `deposit-pending` → `confirmed` | `promise` |
+| `wallet/` | `withdraw-pending` → `confirmed` | `promise` |
+| `wallet/` | `approval-pending` → `confirmed` | `promise` |
+| `lobby/` | `matchmaking-joined` | `info` (sticky con `dismiss` en match) |
+| `lobby/` | `opponent-found` | `success` |
+| `lobby/` | `cancel-duel` | `info` |
+| `duels/` | `duel-resolved-won` | `success` |
+| `duels/` | `duel-resolved-lost` | `error` (tono neutro, no dramático) |
+| `duels/` | `vrf-pending` | `info` (con icon spinner) |
+| `auth/` | `siwe-signed` | success silencioso (opcional) |
+| `auth/` | `siwe-failed` | `error` |
+| RPC/WS | `rate-limited` | `error` |
+| RPC/WS | `rpc-error` | `error` con opción "reintentar" (`action`) |
+| RPC/WS | `ws-disconnected` → `reconnecting` → `reconnected` | warning sticky → success al volver |
+
+Regla: nunca usar toast como única UI — el balance, estado de duelo y resultado **deben** persistir en panel UI (regla blockchain-game-security).

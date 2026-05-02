@@ -42,7 +42,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. ioredis v5.x (ESM named import: `import { Redis } from 'ioredis'`). Redis 8 GA: 87% faster commands, `ZPOPMIN` nativo desde Redis 6.2 (sigue valido en 8.x), nuevos I/O threads para multi-core.
+> Verificado: 2026-05-01. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atomico de multiples sorted sets en una sola llamada (util para multi-tier matchmaking tick).
 
 # Matchmaking Engine — CryptoDuels Worker
 
@@ -107,6 +107,19 @@ async function atomicPair(
 ```
 
 **Why Lua?** `ZPOPMIN key 2` is a single command in Redis 6.2+ (confirmed in Redis 8.x) and is atomic. The Lua script above is equivalent and works on all versions. Either way, never `ZRANGE` + `ZREM` as two separate calls.
+
+**ioredis best practice 2026**: registra el script via `defineCommand` para que ioredis cachee el SHA1 y use `EVALSHA` automaticamente (con fallback a `EVAL` en `NOSCRIPT`). Mas eficiente que `redis.eval()` raw en cada llamada.
+
+```typescript
+redis.defineCommand('atomicPair', {
+  numberOfKeys: 1,
+  lua: PAIR_LUA,
+});
+// Uso typesafe (extiende tipos en d.ts):
+const result = await redis.atomicPair(queueKey) as string[];
+```
+
+Ver `references/matchmaking-examples.md` para el patron `defineCommand` completo con tipos TypeScript.
 
 ## 4. Per-Player Mutex
 
@@ -252,86 +265,45 @@ async function expireStaleQueueEntries(
   const cutoff = Date.now() - timeoutMs;
   const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
 
-  // ZRANGEBYSCORE returns members with score (joinedAt) < cutoff
-  const stale = await redis.zrangebyscore(queueKey, '-inf', cutoff);
+  // 2026: ZRANGEBYSCORE deprecado en Redis 6.2 -> usar ZRANGE BYSCORE.
+  // ioredis sigue exponiendo el nombre legacy zrangebyscore (alias mantenido),
+  // pero la forma canonica es zrange con argumento BYSCORE.
+  const stale = await redis.zrange(queueKey, '-inf', cutoff, 'BYSCORE');
   for (const address of stale) {
     await leaveQueue(redis, address);
     notifyPlayer(address, { type: 'QUEUE_TIMEOUT', reason: 'No opponent found in time' });
   }
+  // Optimizacion alternativa: ZREMRANGEBYSCORE en una sola llamada si NO necesitas
+  // notificar a cada jugador individual (p.ej. cleanup masivo en tick de baja prioridad):
+  //   await redis.zremrangebyscore(queueKey, '-inf', cutoff);
+  // Trade-off: pierdes la notificacion individual; usar solo en GC periodico.
 }
 ```
 
 ## 8. Queue → Duel Transition
 
-This is the critical path. A pairing failure must not leave players locked.
+Critical path. **Una pairing failure NUNCA debe dejar jugadores locked.**
 
-```typescript
-async function processPair(
-  redis: Redis,
-  gameType: GameType,
-  tierUsdc: number,
-  operator: OperatorWallet
-): Promise<void> {
-  const pair = await atomicPair(redis, gameType, tierUsdc);
-  if (!pair) return; // not enough players
+Flujo conceptual (`processPair(gameType, tier, operator)`):
 
-  const [addr1, addr2] = pair;
+1. `atomicPair()` → si null, return (no hay 2 jugadores)
+2. Adquirir ambos locks via `acquirePlayerLock` en paralelo
+3. Si solo uno se adquiere → re-queue al otro y release. Return.
+4. Try:
+   - Double-check `inDuel` on-chain para AMBOS jugadores (defense in depth)
+   - Si alguno ya esta en duelo → re-queue al otro, NO al que ya esta en duelo
+   - Submit `operator.createDuel()` con `idempotencyKey = createDuel:${a1}:${a2}:${tier}:${ts}`
+   - **Escribir Redis state PRIMERO** (`player:{addr}:duel` para ambos), DESPUES notificar via WS
+5. Catch: re-queue ambos jugadores, notify `MATCH_FAILED` a ambos
+6. Finally: release ambos locks (siempre)
 
-  // Acquire both player locks (already dequeued — prevents concurrent re-join)
-  const [token1, token2] = await Promise.all([
-    acquirePlayerLock(redis, addr1),
-    acquirePlayerLock(redis, addr2),
-  ]);
+**Reglas no negociables:**
+- Lock token via `releaseLock` Lua (compare-and-delete) — nunca `DEL` ciego
+- Idempotency key incluye timestamp para que retries del mismo intento sean dedupable, pero distintos intentos generen keys distintas
+- Notify WS DESPUES de escribir Redis state — evita race en reconnect
+- El lock NO se mantiene durante confirmacion de tx (10s TTL es suficiente para submit, no para mining)
 
-  if (!token1 || !token2) {
-    // One player just joined another duel — re-queue the unlocked one
-    if (!token1 && token2) { await requeue(redis, addr2, gameType, tierUsdc); await releasePlayerLock(redis, addr2, token2!); }
-    if (!token2 && token1) { await requeue(redis, addr1, gameType, tierUsdc); await releasePlayerLock(redis, addr1, token1!); }
-    return;
-  }
-
-  try {
-    // Double-check: neither player already in a duel (on-chain defense)
-    const [inDuel1, inDuel2] = await Promise.all([
-      checkInDuelOnChain(addr1),
-      checkInDuelOnChain(addr2),
-    ]);
-    if (inDuel1 || inDuel2) {
-      await requeue(redis, inDuel1 ? addr2 : addr1, gameType, tierUsdc);
-      return; // don't re-queue the one already in a duel
-    }
-
-    // Submit createDuel via operator with idempotency key
-    const idempotencyKey = `createDuel:${addr1}:${addr2}:${tierUsdc}:${Date.now()}`;
-    const txHash = await operator.createDuel({ player1: addr1, player2: addr2, tierUsdc, idempotencyKey });
-
-    // Record active duel state in Redis
-    await Promise.all([
-      redis.hset(`player:${addr1}:duel`, { duelId: txHash, opponent: addr2, gameType, tierUsdc }),
-      redis.hset(`player:${addr2}:duel`, { duelId: txHash, opponent: addr1, gameType, tierUsdc }),
-    ]);
-
-    // Notify both players
-    notifyPlayer(addr1, { type: 'DUEL_CREATED', txHash, opponentAddress: addr2 });
-    notifyPlayer(addr2, { type: 'DUEL_CREATED', txHash, opponentAddress: addr1 });
-
-  } catch (err) {
-    // Rollback: re-queue both players
-    logger.error({ addr1, addr2, err }, 'createDuel failed — re-queuing both players');
-    await Promise.all([
-      requeue(redis, addr1, gameType, tierUsdc),
-      requeue(redis, addr2, gameType, tierUsdc),
-    ]);
-    notifyPlayer(addr1, { type: 'MATCH_FAILED', reason: 'Duel creation failed, re-queued' });
-    notifyPlayer(addr2, { type: 'MATCH_FAILED', reason: 'Duel creation failed, re-queued' });
-  } finally {
-    await Promise.all([
-      releasePlayerLock(redis, addr1, token1),
-      releasePlayerLock(redis, addr2, token2),
-    ]);
-  }
-}
-```
+Ver `references/matchmaking-examples.md` §1-2 para implementacion completa con types y `defineCommand`.
 
 ## 9. Double-Match Prevention
 
@@ -412,7 +384,9 @@ Metrics to track per queue:
 | Redis Cluster (sharded) | Use hash tag: `matchmaking:{coinflip:1000000}` to pin to one shard |
 | No Redis (local dev) | In-memory `Map<string, SortedEntry[]>` + `async-mutex` per queue |
 | High-value tiers with low volume | Increase timeout; optionally run separate tick at 2s interval |
-| Rating-based matching (future) | Add `ratingBucket` to queue key: `matchmaking:coinflip:1000000:bucket3` |
+| Multi-tier scan en una llamada (Redis 7.0+) | `ZMPOP n key1 ... keyN MIN COUNT 2` — pop atomico del primer queue no vacio. Util si tu tick recorre 4 tiers x 3 gameTypes = 12 keys |
+| Skill-based para chess (post-MVP) | Glicko-2 bucket en queue key: `matchmaking:chess:1000000:rd-bucket-3` (NO aplica a juegos de azar — coinflip/dados son 50/50, sin habilidad) |
+| Latency-aware (region) | NO aplica a CryptoDuels MVP: duelos son async (VRF callback ~3s), no real-time. Mencionado por completitud |
 
 ## 13. Common Pitfalls
 
@@ -427,6 +401,10 @@ Metrics to track per queue:
 | No max queue size | Unbounded growth under attack | `ZCARD` check before `ZADD` |
 | Notifying players before Redis state is written | Race: player receives DUEL_CREATED, reconnects, no duel state found | Write Redis state before WS notification |
 | Tick runs while pairing still in-flight | Two ticks pair the same players | Use a running-flag or `p-limit(1)` per queue during tick |
+| Cruzar threshold listpack -> skiplist (>128 members o >64 bytes/member) | Spike de memoria + latencia inesperada al pasar la barrera | Monitorear `ZCARD` y alertar antes de cruzar; pre-dimensionar via `zset-max-listpack-entries`/`zset-max-listpack-value` si tu workload es predecible |
+| `redis.eval()` raw en cada llamada | Cada call envia el script completo (sin EVALSHA caching) | Usar `redis.defineCommand()` — ioredis cachea SHA1 y hace fallback `EVAL` en `NOSCRIPT` |
+| `ZRANGEBYSCORE` (legacy) en codigo nuevo | Comando deprecado desde Redis 6.2 | Usar `ZRANGE key min max BYSCORE` (forma canonica 2026) |
+| Olvidar `commandTimeout` en cliente ioredis | Una llamada lenta bloquea el matchmaking tick | Configurar `new Redis({ commandTimeout: 3000 })` y wrappear el tick en circuit breaker |
 
 ## 14. Queue Depth Communication to Frontend
 

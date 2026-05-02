@@ -4,20 +4,22 @@ description: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.0.0"
-  updated: "2026-04-01"
+  version: "2.1.0"
+  updated: "2026-05-01"
   stack:
     react: "19.2"
-    nextjs: "16.2"
-    compiler: "babel-plugin-react-compiler 1.0"
-    tailwind: "4.2.2"
+    nextjs: "16.2.4"
+    compiler: "babel-plugin-react-compiler 1.0 (estable)"
+    tailwind: "4.2.4"
     ui: "shadcn/ui"
-    animations: "Framer Motion 12 (game UI) + GSAP 3.14 (landing/scroll)"
+    animations: "Framer Motion 12 (game UI) + GSAP 3.15 (landing/scroll)"
 ---
 
 # Vercel React Best Practices (CryptoDuels)
 
-Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por Vercel y adaptada al stack de CryptoDuels. Contiene 68 reglas en 8 categorias, priorizadas por impacto para guiar refactoring automatizado y generacion de codigo.
+Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por Vercel y adaptada al stack de CryptoDuels. Contiene 69 reglas en 8 categorias, priorizadas por impacto para guiar refactoring automatizado y generacion de codigo.
+
+> **Refresh 2026-05-01**: alineado con `vercel-labs/agent-skills` (70 reglas oficiales). Anadida `bundle-analyzable-paths`. Notas nuevas para Next.js 16.2 (`unstable_catchError`, prefetch inlining, cached navigations) y React 19.2 estable (Activity, View Transitions, RSC payload deserialization 3.5x).
 
 ## Stack de CryptoDuels
 
@@ -66,6 +68,7 @@ Referenciar estas guias al:
 ### 2. Optimizacion de bundle (CRITICO)
 
 - `bundle-barrel-imports` - Importar directo, evitar barrel files (convencion CryptoDuels: importar desde archivo fuente)
+- `bundle-analyzable-paths` - **NUEVA (Vercel oficial 2026-04)**: preferir paths estaticamente analizables (no `import(\`./games/${id}\`)`). Critico para output tracing en Vercel y para split correcto en Turbopack
 - `bundle-dynamic-imports` - Usar next/dynamic para componentes pesados (chess board, game animations)
 - `bundle-defer-third-party` - Cargar analytics/logging despues de hidratacion (Sentry, Vercel Analytics)
 - `bundle-conditional` - Cargar modulos solo cuando la feature esta activa
@@ -198,6 +201,28 @@ import { Activity } from 'react'
 </Activity>
 ```
 
+### View Transitions API (React 19.2)
+
+React 19.2 incluye soporte nativo para View Transitions. **CryptoDuels** lo usa para:
+- Animacion lobby → matchmaking → duelo (mantiene contexto visual del oponente)
+- Transiciones entre rondas de torneos (post-MVP)
+
+```tsx
+import { unstable_ViewTransition as ViewTransition } from 'react'
+
+<ViewTransition name="duel-card">
+  <DuelCard duel={duel} />
+</ViewTransition>
+```
+
+Combinar con Framer Motion solo cuando necesitas physics (spring, drag). Para transiciones de ruta/layout, View Transitions es mas barato y trabaja con SSR.
+
+### Mejoras de rendimiento React 19.2 (no son reglas, son contexto)
+
+- **3.5x speedup en deserializacion de RSC payload** — flushes de Suspense mas rapidos
+- Performance tracking integrado en Chrome DevTools (panel "React") — usar antes de optimizar manualmente
+- Fast Refresh server components en Turbopack (16.2)
+
 ### Next.js 16.2: Cache Components y PPR
 
 CryptoDuels usa `cacheComponents: true` en next.config.ts:
@@ -208,7 +233,37 @@ CryptoDuels usa `cacheComponents: true` en next.config.ts:
 - `<Suspense>` obligatorio alrededor de contenido dinamico con PPR activo
 - `revalidateTag(tag, profile)` requiere perfil de cacheLife como 2do argumento en Next.js 16
 - `updateTag(tag)` en Server Actions para read-your-writes (depositos, retiros)
-- Turbopack es bundler por defecto — hasta 10x mas rapido en Fast Refresh
+- Turbopack es bundler por defecto — `next dev` ~400% mas rapido vs 16.1, ~50% mejor renderizado
+- **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — repeat visits instantaneas (requiere `cacheComponents`)
+- **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)
+
+### Next.js 16.2: Error boundaries granulares (`unstable_catchError`)
+
+Alternativa a `error.js` con control component-level. **CryptoDuels lo usa en**: panel de duelo activo (no tirar la pagina si falla un widget), formularios de deposito/retiro, leaderboard.
+
+```tsx
+'use client'
+import { unstable_catchError, unstable_retry } from 'next/error'
+
+export function DuelPanel({ duelId }: { duelId: string }) {
+  const error = unstable_catchError()
+  if (error) {
+    return (
+      <ErrorState
+        message="No se pudo cargar el duelo"
+        onRetry={() => unstable_retry()}
+      />
+    )
+  }
+  return <DuelContent duelId={duelId} />
+}
+```
+
+Ventajas vs `<ErrorBoundary>` clasico:
+- `unstable_retry()` re-renderiza desde el server en transition (no full reload)
+- NO captura `redirect()` ni `notFound()` — framework-aware
+- Auto-clear en navegacion client-side
+- Server Actions (16.2): errores no manejados surfacean al boundary mas cercano o `useActionState` (no crashean la pagina)
 
 ### Animaciones en CryptoDuels
 

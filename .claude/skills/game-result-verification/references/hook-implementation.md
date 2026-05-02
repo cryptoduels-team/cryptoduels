@@ -1,254 +1,294 @@
 # Game Result Verification — Hook Implementation
 
-Full implementation of `useVerifyDuelResult` and `DuelResultVerifier`. Load when implementing these components.
+Extended implementation patterns for `useDuelResultVerification` and `DuelResultVerifier`.
+The current production hook lives at `apps/web/src/duels/hooks/useDuelResultVerification.ts`.
+Load this file only when extending the hook (race conditions, polling fallback, finalized state).
 
-## useVerifyDuelResult Hook
+> **State machine**: `pending → optimistic → verified | mismatch` (current).
+> Planned extensions: `finalized` (after N confirmations) and `timeout` (no event after VRF window).
+> See SKILL.md §2 for the full diagram.
+
+---
+
+## 1. Current Hook (production reference)
+
+This is the actual implementation — keep it as the baseline. Do NOT add `useCallback`/`useMemo`
+(React Compiler is active and bans manual memoization).
 
 ```typescript
-// apps/web/src/duels/useVerifyDuelResult.ts
-"use client";
+// apps/web/src/duels/hooks/useDuelResultVerification.ts
+'use client';
 
-import { useEffect, useRef, useState, useCallback } from "react";
-import { useWatchContractEvent, useBlockNumber } from "wagmi";
-import { vaultAbi } from "@/contracts/vault-abi";
-import { interpretSeed } from "@/games/seed-interpreter";
+import * as Sentry from '@sentry/nextjs';
+import { useState } from 'react';
+import { useWatchContractEvent } from 'wagmi';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { vaultAbi } from '@/contracts/vault-abi';
 
-const VAULT_ADDRESS = process.env.NEXT_PUBLIC_VAULT_ADDRESS as `0x${string}`;
-const VRF_TIMEOUT_MS = 30_000; // 30s — VRF expected ~6-8s, give 4× margin
+export type VerificationState = 'pending' | 'optimistic' | 'verified' | 'mismatch';
 
-export type VerificationStatus =
-  | "idle"
-  | "waiting"
-  | "optimistic"
-  | "verified"
-  | "finalized"
-  | "discrepancy"
-  | "timeout";
-
-export interface WsResult {
-  duelId: bigint;
+interface VerifiedResult {
   winner: `0x${string}`;
+  prize: bigint;
+  seed: bigint;
   gameType: number;
 }
 
-export interface VerificationState {
-  status: VerificationStatus;
-  /** Seed from on-chain event — undefined until verified */
-  onChainSeed?: bigint;
-  /** Winner from on-chain event — authoritative */
-  onChainWinner?: `0x${string}`;
-  /** Prize from on-chain event (bigint, 6 decimals USDC) */
-  onChainPrize?: bigint;
-  /** Result derived from on-chain seed */
-  gameResult?: ReturnType<typeof interpretSeed>;
-  /** True if WS winner matches on-chain winner */
-  isVerified: boolean;
-}
-
-export function useVerifyDuelResult(
+export function useDuelResultVerification(
   duelId: bigint | undefined,
-  wsResult: WsResult | null,
-  gameType: number
-): VerificationState {
-  const [state, setState] = useState<VerificationState>({
-    status: "idle",
-    isVerified: false,
-  });
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const resolvedRef = useRef(false);
+  wsWinner: `0x${string}` | undefined,
+) {
+  const [state, setState] = useState<VerificationState>('pending');
+  const [verifiedResult, setVerifiedResult] = useState<VerifiedResult | null>(null);
 
-  // Transition to optimistic when WS result arrives
-  useEffect(() => {
-    if (!wsResult || !duelId) return;
-    if (resolvedRef.current) return;
-
-    setState((prev) => ({
-      ...prev,
-      status: "optimistic",
-    }));
-
-    // Start timeout — if chain event doesn't arrive, show cancelDuel CTA
-    timeoutRef.current = setTimeout(() => {
-      if (!resolvedRef.current) {
-        setState((prev) =>
-          prev.status !== "verified" && prev.status !== "finalized"
-            ? { ...prev, status: "timeout", isVerified: false }
-            : prev
-        );
-      }
-    }, VRF_TIMEOUT_MS);
-
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, [wsResult, duelId]);
-
-  // Set to waiting when duel is matched but no WS result yet
-  useEffect(() => {
-    if (duelId && !wsResult && state.status === "idle") {
-      setState((prev) => ({ ...prev, status: "waiting" }));
-    }
-  }, [duelId, wsResult, state.status]);
-
-  // Watch for on-chain DuelResolved event
   useWatchContractEvent({
     address: VAULT_ADDRESS,
     abi: vaultAbi,
-    eventName: "DuelResolved",
-    enabled: !!duelId,
-    onLogs: useCallback(
-      (logs: any[]) => {
-        if (resolvedRef.current) return;
+    eventName: 'DuelResolved',
+    chainId: CHAIN_ID,
+    enabled: !!VAULT_ADDRESS && !!duelId,
+    onLogs: (logs) => {
+      for (const log of logs) {
+        if (log.args.duelId !== duelId) continue;
 
-        const match = logs.find(
-          (l) => l.args?.duelId !== undefined && l.args.duelId === duelId
-        );
-        if (!match) return;
+        const { winner, prize, seed, gameType } = log.args;
+        if (!winner || prize === undefined || seed === undefined || gameType === undefined) {
+          continue;
+        }
 
-        resolvedRef.current = true;
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        const result: VerifiedResult = { winner, prize, seed, gameType };
+        setVerifiedResult(result);
 
-        const { winner, randomSeed, prize } = match.args as {
-          winner: `0x${string}`;
-          randomSeed: bigint;
-          prize: bigint;
-        };
-
-        const gameResult = interpretSeed(gameType, randomSeed);
-
-        // Cross-validate: WS winner vs on-chain winner
-        const wsWinner = wsResult?.winner?.toLowerCase();
-        const chainWinner = winner.toLowerCase();
-        const matches = !wsResult || wsWinner === chainWinner;
-
-        setState({
-          status: matches ? "verified" : "discrepancy",
-          onChainSeed: randomSeed,
-          onChainWinner: winner,
-          onChainPrize: prize,
-          gameResult,
-          isVerified: matches,
-        });
-      },
-      [duelId, gameType, wsResult]
-    ),
+        if (wsWinner && result.winner.toLowerCase() !== wsWinner.toLowerCase()) {
+          setState('mismatch');
+          Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
+            level: 'fatal',
+            tags: { security: 'result-mismatch' },
+            extra: {
+              wsWinner,
+              chainWinner: result.winner,
+              duelId: duelId?.toString(),
+            },
+          });
+        } else {
+          setState('verified');
+        }
+        break;
+      }
+    },
   });
 
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      resolvedRef.current = false;
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  return state;
+  return {
+    state,
+    verifiedResult,
+    /** Set state to optimistic when WS result arrives before chain event */
+    markOptimistic: () => setState('optimistic'),
+  };
 }
 ```
 
-## DuelResultVerifier UI Component
+---
+
+## 2. DuelResultVerifier UI Component
+
+Composes the hook with WS context. Note: prize amount only displayed when `state === 'verified'`.
 
 ```tsx
-// apps/web/src/duels/DuelResultVerifier.tsx
-"use client";
+// apps/web/src/duels/components/DuelResultVerifier.tsx
+'use client';
 
-import { useVerifyDuelResult, WsResult } from "./useVerifyDuelResult";
-import { formatUnits } from "viem";
+import { formatUnits } from 'viem';
+import { useDuelResultVerification } from '../hooks/useDuelResultVerification';
 
 interface Props {
   duelId: bigint;
-  wsResult: WsResult | null;
-  gameType: number;
+  wsWinner?: `0x${string}`;
   playerAddress: `0x${string}`;
   onCancelDuel?: () => void;
 }
 
-export function DuelResultVerifier({
-  duelId,
-  wsResult,
-  gameType,
-  playerAddress,
-  onCancelDuel,
-}: Props) {
-  const { status, onChainPrize, onChainWinner, isVerified } =
-    useVerifyDuelResult(duelId, wsResult, gameType);
-
-  const isWinner =
-    onChainWinner?.toLowerCase() === playerAddress.toLowerCase();
+export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDuel }: Props) {
+  const { state, verifiedResult } = useDuelResultVerification(duelId, wsWinner);
+  const isWinner = verifiedResult?.winner.toLowerCase() === playerAddress.toLowerCase();
 
   return (
     <div role="status" aria-live="polite">
-      {status === "waiting" && (
-        <p>Resolviendo duelo... (~6s)</p>
-      )}
+      {state === 'pending' && <p>Resolviendo duelo...</p>}
 
-      {status === "optimistic" && wsResult && (
+      {state === 'optimistic' && (
         <p>
-          Resultado provisional —{" "}
+          Resultado provisional —{' '}
           <span aria-label="verificando en blockchain">verificando...</span>
         </p>
       )}
 
-      {status === "verified" && (
+      {state === 'verified' && verifiedResult && (
         <div>
-          <span aria-label="Resultado verificado en blockchain">
-            ✓ Verificado on-chain
-          </span>
-          {/* ONLY show prize amount after chain verification */}
-          {isWinner && onChainPrize !== undefined && (
-            <p>
-              Ganaste {formatUnits(onChainPrize, 6)} USDC
-            </p>
+          <span aria-label="Resultado verificado en blockchain">Verificado on-chain</span>
+          {isWinner && (
+            <p>Ganaste {formatUnits(verifiedResult.prize, 6)} USDC</p>
           )}
         </div>
       )}
 
-      {status === "discrepancy" && (
+      {state === 'mismatch' && verifiedResult && (
         <div role="alert">
           <strong>Discrepancia detectada</strong>
-          <p>El resultado del servidor no coincide con la blockchain.</p>
-          <p>El resultado on-chain es el válido.</p>
+          <p>El resultado on-chain prevalece. Funds siguen al ganador real.</p>
+          {isWinner && (
+            <p>Ganaste {formatUnits(verifiedResult.prize, 6)} USDC</p>
+          )}
         </div>
       )}
 
-      {status === "timeout" && (
-        <div role="alert">
-          <p>El VRF tardó más de lo esperado.</p>
-          {onCancelDuel && (
-            <button onClick={onCancelDuel}>Cancelar duelo y recuperar fondos</button>
-          )}
-        </div>
+      {/* TIMEOUT state is a planned extension — currently handled by parent via timer */}
+      {onCancelDuel && state === 'pending' && (
+        <button onClick={onCancelDuel}>Cancelar duelo</button>
       )}
     </div>
   );
 }
 ```
 
-## Race Condition: Event Arrives Before WS
+---
 
-For Scenario B (chain event arrives before WS notification), extend the hook with a `pendingChainResultRef`:
+## 3. Race Condition: Event Arrives Before WS
+
+The current hook handles WS-then-event ordering. For the inverse (event arrives before WS),
+extend with a pending ref so cross-validation happens whichever arrives last:
 
 ```typescript
-// Inside useVerifyDuelResult — add pending chain result ref
-const pendingChainResultRef = useRef<{
-  winner: `0x${string}`;
-  randomSeed: bigint;
-  prize: bigint;
-} | null>(null);
+import { useRef } from 'react';
 
-// In onLogs — store even if wsResult is null:
-pendingChainResultRef.current = { winner, randomSeed, prize };
-if (wsResult) {
-  // cross-validate immediately
+// Inside the hook
+const pendingChainResultRef = useRef<VerifiedResult | null>(null);
+const pendingWsWinnerRef = useRef<typeof wsWinner>(undefined);
+
+// In onLogs — store the chain result; cross-validate if WS already arrived
+const result: VerifiedResult = { winner, prize, seed, gameType };
+pendingChainResultRef.current = result;
+setVerifiedResult(result);
+
+const knownWsWinner = wsWinner ?? pendingWsWinnerRef.current;
+if (knownWsWinner && result.winner.toLowerCase() !== knownWsWinner.toLowerCase()) {
+  setState('mismatch');
+  // Sentry capture
 } else {
-  // WS may arrive later — transition to verified from chain alone
-  setState({ status: "verified", onChainSeed: randomSeed, ... });
+  setState('verified');
 }
 
-// In the wsResult useEffect — check if event already arrived:
-if (pendingChainResultRef.current) {
-  // event already here — skip optimistic, go straight to verified
-  const { winner, randomSeed, prize } = pendingChainResultRef.current;
-  // cross-validate and setState verified/discrepancy
-}
+// In a useEffect that watches wsWinner — cross-validate against pending chain result
+useEffect(() => {
+  if (!wsWinner) return;
+  pendingWsWinnerRef.current = wsWinner;
+  const chain = pendingChainResultRef.current;
+  if (!chain) return;
+  setState(
+    chain.winner.toLowerCase() === wsWinner.toLowerCase() ? 'verified' : 'mismatch',
+  );
+}, [wsWinner]);
 ```
+
+---
+
+## 4. Manual Polling Fallback (wagmi#3883)
+
+`useWatchContractEvent` can silently miss events when combined with other watched hooks
+(known issue: <https://github.com/wevm/wagmi/issues/3883>). Add a 10s fallback that polls
+`getContractEvents` directly:
+
+```typescript
+import { useEffect } from 'react';
+import { usePublicClient } from 'wagmi';
+
+const publicClient = usePublicClient({ chainId: CHAIN_ID });
+
+useEffect(() => {
+  if (state === 'verified' || state === 'mismatch') return;
+  if (!duelId || !publicClient) return;
+
+  const timer = setTimeout(async () => {
+    if (state === 'verified' || state === 'mismatch') return;
+
+    const logs = await publicClient.getContractEvents({
+      address: VAULT_ADDRESS,
+      abi: vaultAbi,
+      eventName: 'DuelResolved',
+      args: { duelId },
+      // Post-L2 hardfork: query from finalized to avoid reorg surprises
+      fromBlock: 'latest',
+      toBlock: 'latest',
+    });
+
+    if (logs.length > 0) {
+      // Reuse onLogs logic — extract handler to a separate function for reuse
+    }
+  }, 10_000);
+
+  return () => clearTimeout(timer);
+}, [state, duelId, publicClient]);
+```
+
+**Why `getContractEvents` and not `getLogs`:** ABI-typed event args (no manual `decodeEventLog`).
+
+---
+
+## 5. Block Confirmation Counter (verified → finalized)
+
+`finalized` is a planned state. Post-Ronin L2 hardfork (2026-05-12), block times are 100-200ms,
+so 3-confirmation counters (~300-600ms) are not user-meaningful. Use viem `blockTag: 'safe'`
+or `'finalized'` instead of counting raw blocks.
+
+```typescript
+import { useBlockNumber } from 'wagmi';
+
+const { data: safeBlock } = useBlockNumber({
+  watch: true,
+  chainId: CHAIN_ID,
+  blockTag: 'safe', // post-L2: ~12s confirmation horizon
+});
+
+useEffect(() => {
+  if (state !== 'verified' || !verifiedResult) return;
+  // Compare event blockNumber (capture via log.blockNumber) against safeBlock
+  // Transition to 'finalized' once event block <= safeBlock
+}, [safeBlock, state, verifiedResult]);
+```
+
+See `on-chain-event-listener` skill for the full L2 finality model.
+
+---
+
+## 6. Tab-Close Recovery (sessionStorage)
+
+Persist hook state when tab closes mid-VRF and rehydrate on mount. Always re-query the chain
+on rehydrate — the VRF may have resolved while the tab was closed.
+
+```typescript
+// On state transition (in a useEffect watching state)
+useEffect(() => {
+  if (!duelId) return;
+  if (state === 'pending') return;
+  sessionStorage.setItem(`duel:${duelId}`, JSON.stringify({
+    duelId: duelId.toString(),
+    state,
+    wsWinner,
+    timestamp: Date.now(),
+  }));
+}, [state, duelId, wsWinner]);
+
+// On mount — restore + force chain query
+useEffect(() => {
+  if (!duelId || !publicClient) return;
+  const saved = sessionStorage.getItem(`duel:${duelId}`);
+  if (!saved) return;
+  const parsed = JSON.parse(saved);
+  if (Date.now() - parsed.timestamp > 60_000) {
+    sessionStorage.removeItem(`duel:${duelId}`);
+    return;
+  }
+  // Fire getContractEvents with args.duelId to catch a resolved-while-away event
+}, [duelId, publicClient]);
+```
+
+Cleanup: remove the entry once `state === 'verified'` or `'mismatch'`.

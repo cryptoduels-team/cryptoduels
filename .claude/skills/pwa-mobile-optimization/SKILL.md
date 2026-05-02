@@ -44,7 +44,21 @@ PWA first: users install via browser "Add to Home Screen" — no app store, no r
 | Service Worker | Registered and active. Serwist handles this. |
 | `display` mode | Must be `standalone`, `fullscreen`, or `minimal-ui`. |
 
-Chrome fires `beforeinstallprompt` only when all criteria pass. Missing any one disables the install prompt entirely.
+Chrome fires `beforeinstallprompt` only when all criteria pass. Missing any one disables the install prompt entirely. **Chromium-only event** (Chrome, Edge, Opera, Brave, Samsung). Firefox does not fire it; iOS Safari has no auto-install prompt at all — users must use Share → Add to Home Screen manually.
+
+> **iOS 26 update (2026)**: every site added to the Home Screen now opens as a web app by default — no more "open in Safari" fallback. Combined with Safari 18.4 (Declarative Web Push, Screen Wake Lock), iOS PWA UX is materially better than it was 12 months ago. Still no auto-install prompt though — install discovery is still manual on iOS.
+
+### Richer install dialog on Android Chrome
+
+If the manifest provides `description` and `screenshots[]`, Chrome shows a fuller app-store-style install dialog instead of the small infobar. For CryptoDuels, add 2-3 portrait screenshots (game lobby, active duel, result reveal) — increases install conversion meaningfully.
+
+```ts
+// app/manifest.ts — add screenshots
+screenshots: [
+  { src: '/screenshots/lobby.png', sizes: '1080x1920', type: 'image/png', form_factor: 'narrow' },
+  { src: '/screenshots/duel.png', sizes: '1080x1920', type: 'image/png', form_factor: 'narrow' },
+],
+```
 
 ## 3. Manifest Setup
 
@@ -78,48 +92,84 @@ No `<link rel="manifest">` needed — Next.js injects it automatically from `app
 
 ## 4. Service Worker — Serwist
 
-`next-pwa` is unmaintained. **Serwist** is the maintained successor (Workbox 7 under the hood).
+`next-pwa` is unmaintained. **Serwist** is the maintained successor (Workbox 7+ under the hood). Official Next.js docs recommend Serwist for offline support.
 
-> **CRITICAL**: Serwist requires **webpack**, not Turbopack. Next.js 16 uses Turbopack by default. Add `--webpack` flag to builds: `"build": "next build --webpack"` in `package.json`. Dev can still use Turbopack — only the build step needs webpack for SW generation.
+> **TURBOPACK NOTE (updated 2026-05)**: Serwist 9.x is now **compatible with Turbopack** for production builds — the `--webpack` flag is **no longer required**. Only `@ducanh2912/next-pwa` (legacy) still needs `--webpack`. Dev mode disables the SW automatically (`disable: NODE_ENV === 'development'`); for local PWA testing, build + start.
+>
+> Optional: `@serwist/turbopack` package adds `rebuildOnChange` for dev-mode SW rebuilds when source changes — only needed if you actively iterate on SW code in dev.
 
 ```bash
-pnpm add @serwist/next @serwist/precaching @serwist/sw
+pnpm add @serwist/next serwist
 ```
 
-```js
-// next.config.mjs
+> Single `serwist` package replaces `@serwist/precaching` + `@serwist/sw`. The new API uses the `Serwist` class with `addEventListeners()` instead of the old `installSerwist()` function.
+
+```ts
+// next.config.ts (Next.js 16 prefers TS config)
 import withSerwistInit from '@serwist/next'
+import type { NextConfig } from 'next'
 
 const withSerwist = withSerwistInit({
   swSrc: 'app/sw.ts',
   swDest: 'public/sw.js',
-  disable: process.env.NODE_ENV === 'development', // disable SW in dev
+  cacheOnNavigation: true,
+  reloadOnOnline: true,
+  disable: process.env.NODE_ENV === 'development',
 })
 
-export default withSerwist({ /* next config */ })
+const nextConfig: NextConfig = { reactStrictMode: true }
+export default withSerwist(nextConfig)
 ```
 
 ```ts
-// app/sw.ts
-import { defaultCache } from '@serwist/next/browser'
-import type { PrecacheEntry } from '@serwist/precaching'
-import { installSerwist } from '@serwist/sw'
+// app/sw.ts — current Serwist API (class-based)
+import { defaultCache } from '@serwist/next/worker'
+import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist'
+import { Serwist } from 'serwist'
 
-declare const self: ServiceWorkerGlobalScope & {
-  __SW_MANIFEST: (PrecacheEntry | string)[] | undefined
+declare global {
+  interface WorkerGlobalScope extends SerwistGlobalConfig {
+    __SW_MANIFEST: (PrecacheEntry | string)[] | undefined
+  }
 }
+declare const self: ServiceWorkerGlobalScope
 
-installSerwist({
+const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: defaultCache,
-  fallbacks: { entries: [{ url: '/offline', matcher: ({ request }) => request.destination === 'document' }] },
+  fallbacks: {
+    entries: [
+      { url: '/offline', matcher: ({ request }) => request.destination === 'document' },
+    ],
+  },
 })
+
+serwist.addEventListeners()
 ```
 
-Create `app/offline/page.tsx` — shown when navigation fails with no cache. Keep it static, no wallet connection required.
+Create `app/offline/page.tsx` — shown when navigation fails with no cache. Keep it static, no wallet connection required. **CryptoDuels-specific**: offline page should explain "Conexión perdida — tu duelo activo está protegido on-chain" with a link to retry. Never imply funds are at risk.
+
+### Optional: Client-side update UX (`@serwist/window`)
+
+For a "new version available" prompt when SW updates land (useful for live tournaments where players keep tabs open for hours):
+
+```ts
+// app/_components/sw-register.tsx — 'use client'
+import { Serwist } from '@serwist/window'
+
+const sw = new Serwist('/sw.js', { scope: '/' })
+sw.addEventListener('waiting', () => {
+  // Toast: "Nueva versión disponible. Recargar?"
+  if (confirm('Nueva versión disponible. Recargar?')) {
+    sw.messageSkipWaiting()
+    location.reload()
+  }
+})
+sw.register({ immediate: false })
+```
 
 ## 5. Viewport & Touch
 
@@ -146,6 +196,8 @@ body { overscroll-behavior: none; }        /* prevent pull-to-refresh */
   padding-right: env(safe-area-inset-right);
 }
 ```
+
+> **CryptoDuels convention**: use Tailwind `min-h-[100dvh]` (dynamic viewport height) — NEVER `h-screen` or `min-h-screen`. iOS Safari address-bar collapse breaks `100vh` mid-duel and pushes the result reveal off-screen. `100dvh` accounts for the live viewport. This is enforced project-wide (see CLAUDE.md frontend conventions).
 
 ## 6. Mobile Game UX
 
@@ -179,17 +231,26 @@ Move to React Native when PWA is not enough:
 | Service worker scope | `sw.js` must be at root (`/sw.js`) to control all routes. `swDest: 'public/sw.js'` is correct. |
 | Manifest caching | Browsers cache manifests aggressively. Test installs in incognito. |
 | `standalone` hides URL bar | Expected. Users lose browser back button — implement in-app navigation. |
-| Turbopack + Serwist in dev | Disable SW in development (`process.env.NODE_ENV === 'development'`). PWA features test in production build only. |
+| Turbopack + Serwist in dev | Disable SW in development (`process.env.NODE_ENV === 'development'`). PWA features test in production build only. **Production build with Turbopack works as of Serwist 9.x** — no `--webpack` flag needed. |
+| iOS LRU cache eviction | Safari evicts PWA storage under device pressure (least-recently-used). **Never trust the SW cache as the source of truth for game state** — always re-fetch duel state from the chain or worker on resume. CryptoDuels: balances and duel history live on-chain, so this is safe by default. |
+| `Cache-Control: no-store` blocks SW caching | If your Next.js routes ship `no-store`, runtime caching can't store them. Audit response headers when offline-first behavior breaks. |
+| Service worker headers | Vercel auto-serves `/sw.js` correctly. Self-hosted: ensure `Service-Worker-Allowed: /` header if SW lives outside root. |
+| `updateViaCache: "none"` | Recommended on the registration so the browser doesn't cache `sw.js` itself — guarantees users get the new SW within minutes of deploy. |
 
 ## 9. Anti-Patterns
 
 | Anti-Pattern | Correct Approach |
 |--------------|-----------------|
 | Using `next-pwa` (shadowwalker) | Use `@serwist/next` — `next-pwa` is unmaintained, webpack-only |
+| Adding `--webpack` to build script for Serwist | No longer needed in Serwist 9.x — Turbopack production builds work natively |
+| `installSerwist()` from `@serwist/sw` | Use `new Serwist({...}).addEventListeners()` from `serwist` (single package) |
+| Importing `defaultCache` from `@serwist/next/browser` | Correct path is `@serwist/next/worker` |
 | `maximumScale` omitted | Always set to prevent accidental pinch-zoom mid-game |
 | No offline fallback page | Always define `/offline` route — blank screens break user trust |
 | Enabling SW in development | SW caches aggressively — disable in dev, test in `next build && next start` |
 | `user-scalable: yes` on inputs | iOS auto-zooms on inputs with font-size < 16px — set min font-size 16px |
+| `h-screen` / `min-h-screen` on game containers | Use `min-h-[100dvh]` — `100vh` breaks during iOS Safari address-bar collapse |
+| Trusting SW cache as game state source | iOS LRU eviction can drop the cache silently — always re-validate against chain/worker on resume |
 
 ## 10. Push Notifications for Matchmaking
 
@@ -280,3 +341,8 @@ self.addEventListener("notificationclick", (event) => {
 | `framer-motion-game-animations` | Animation performance on mobile, `will-change`, GPU compositing |
 | `web-design-guidelines` | Touch target sizing, spacing, contrast ratios for mobile game UI |
 | `nextjs16-skills` | App Router layout, viewport export, metadata API |
+| `accessibility` | WCAG 2.5.8 (48px touch targets), focus management for installed PWA |
+
+---
+
+> Verificado: 2026-05-01 — Serwist 9.x compatible con Turbopack, API class-based (`new Serwist().addEventListeners()`), iOS 26 default web app mode, Safari 18.4 Declarative Web Push.

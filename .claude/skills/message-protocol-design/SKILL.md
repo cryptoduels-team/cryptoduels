@@ -33,7 +33,9 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Zod 4 disponible para validacion de mensajes (ver skill `zod-4`). ws 8.20.0. Protocolo de mensajes vigente.
+> Verificado: 2026-05-01. Zod 4 disponible para validacion de mensajes (ver skill `zod-4`). ws 8.20.0. Protocolo de mensajes vigente.
+>
+> Refresh 2026-05: añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many. Principios evergreen sin cambios — solo capas aditivas.
 
 # WebSocket Message Protocol Design
 
@@ -126,6 +128,26 @@ Rules:
 - `error` message includes `cid` when it is responding to a specific request.
 - Implementation: `references/protocol-catalog.md` → `CorrelationManager`.
 
+### Pipelining (parallel requests)
+
+WebSocket is full-duplex — do NOT serialize HTTP-style. Multiple in-flight requests with distinct `cid`s are explicitly supported and should be the default for independent operations.
+
+```ts
+// GOOD — fire in parallel, await all
+const [auth, queue, balance] = await Promise.all([
+  ws.request('auth', { token }),
+  ws.request('join_queue', { gameType: 'coin_flip', tier: '5' }),
+  ws.request('get_balance', {}),
+]);
+
+// BAD — sequential round-trips waste the persistent connection
+await ws.request('auth', { token });
+await ws.request('join_queue', { ... });
+await ws.request('get_balance', {});
+```
+
+`CorrelationManager` MUST handle out-of-order responses — never assume FIFO. The `cid` is the only ground truth for matching response → request. Per-player request cap (10 in-flight) prevents queue exhaustion.
+
 ## Fire-and-Forget vs Request/Response
 
 | Pattern | Messages |
@@ -151,6 +173,25 @@ The `v` field in the envelope is an integer, currently `1`.
 **Migration window:** During `v1 → v2` rollout, the worker accepts both `v:1` and `v:2` simultaneously for 30+ days. After migration, `v:1` messages receive an `error` with code `4010`.
 
 **Client upgrade detection:** On `error` with code `4010` ("version mismatch"), client shows "Please refresh the page" banner.
+
+### Compatibility Modes (formal contract)
+
+Borrowed from schema-registry vocabulary. CryptoDuels target: **`FULL` compatibility within a major `v` version**, `BACKWARD_TRANSITIVE` across major versions during the migration window.
+
+| Mode | Meaning | When to use |
+|------|---------|-------------|
+| `BACKWARD` | New worker reads old client messages | Default for inbound — worker upgrades before clients |
+| `FORWARD` | Old client reads new worker messages | Default for outbound — workers add fields, old clients ignore |
+| `FULL` | Both directions safe | Required for additive `data` changes within same `v` |
+| `BACKWARD_TRANSITIVE` | New worker reads ALL prior `v` versions | Required during `v1→v2` rollout window |
+
+**Schema evolution rules (cryptoduels playbook):**
+- **Additive only within a `v`** — never rename or delete a field; only add.
+- **New fields MUST have a sensible default** the worker substitutes when reading old client messages, and old clients tolerate when reading new worker messages.
+- **Tolerant reader on both sides** — Zod 4 schemas use `.passthrough()` on outbound parsing in clients; worker uses `.strict()` on inbound (security boundary).
+- **Renames require an alias period** — emit both `oldField` and `newField` in outbound for one full migration window, then drop `oldField` when bumping `v`.
+- **Type widening is safe** (e.g. `number` → `number | string` for amounts), narrowing is breaking.
+- **Lint in CI** — every PR that touches `packages/shared/messages/*` must pass a schema-diff check (proposed: a script that compares Zod schemas across branches and flags removals/renames).
 
 ## Error Message Format
 
@@ -224,6 +265,66 @@ Client (every 30s)              Worker
 - **Worker** resets a 60s inactivity timer on every received message (not just pings).
 - On timer expiry: worker sends close frame `4008`, then terminates the socket.
 - **Client reconnect** on any unexpected close: exponential backoff starting at 1s, cap at 30s.
+
+## In-Band Token Renewal
+
+SIWE sessions are long (hours), but the WS connection can outlive the JWT lifetime. Plan for renewal **without dropping the connection**.
+
+```ts
+// Server detects token approaching expiry → push renewal hint
+{ type: "auth_renew_required", v: 1, ts: ..., data: { expiresInMs: 60000 } }
+
+// Client responds with new SIWE re-sign (uses cid)
+{ type: "auth_renew", v: 1, ts: ..., cid: "...", data: { token: "<new-jwt>" } }
+
+// Server confirms or rejects
+{ type: "auth_renewed", v: 1, ts: ..., cid: "...", data: { expiresAt: ... } }
+// or
+{ type: "error", v: 1, ts: ..., cid: "...", data: { code: 4001, message: "renewal failed" } }
+```
+
+Rules:
+- Worker pushes `auth_renew_required` when JWT has < 60s left.
+- Client has up to 30s to send `auth_renew`. After that, worker closes with `4001`.
+- Renewal failure → close with `4001` → client reconnects from scratch (full SIWE).
+- During renewal in-flight, hold non-critical messages; reject deposit/withdraw with `4003` until confirmed.
+- Cross-ref: `siwe-authentication` skill for nonce + signature mechanics.
+
+## Trace Context Propagation (optional)
+
+For distributed observability (Sentry, OpenTelemetry), add an **optional** `tc` field to the envelope. WebSocket frames have no headers, so trace context lives inside the payload.
+
+```ts
+interface Envelope<T> {
+  type: string;
+  v: 1;
+  ts: number;
+  cid?: string;
+  tc?: { traceparent: string; tracestate?: string }; // W3C trace-context
+  data: T;
+}
+```
+
+- **Worker**: extract `tc` on inbound, start a span with that parent. Inject the worker's outbound `tc` so frontend can correlate the response.
+- **Frontend**: inject the active Sentry/OTel span context into outbound `tc`.
+- **Sampling**: 1% of messages in production, 100% in staging — keeps overhead < 1ms per message.
+- **Privacy**: `tc` MUST NOT carry PII or correlationIds outside the trace standard. Use `cid` for app-level correlation.
+
+## Performance: Serialize Once, Send Many
+
+When pushing the **same** outbound message to multiple recipients (e.g. `matched` to two players, future broadcasts), serialize ONCE and reuse the buffer. JSON.stringify is the dominant cost in fan-out.
+
+```ts
+// GOOD
+const payload = JSON.stringify(matchedMsg);
+ws1.send(payload);
+ws2.send(payload);
+
+// BAD — re-serializes for each recipient
+[ws1, ws2].forEach(ws => ws.send(JSON.stringify(matchedMsg)));
+```
+
+For per-recipient personalisation (e.g. `opponent` field differs), serialize per-recipient — but in CryptoDuels, `matched` carries the SAME body to both players (each side learns the other's address). Personalisation is the exception, not the rule.
 
 ## Anti-Patterns
 

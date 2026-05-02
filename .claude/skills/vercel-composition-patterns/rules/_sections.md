@@ -28,7 +28,9 @@ context providers.
 
 **Impacto:** ALTO
 **Descripcion:** React 19+. No usar `forwardRef`; usar `use()` en vez de
-`useContext()`. ref como prop regular.
+`useContext()`. ref como prop regular. Componer mutaciones con Actions
+(`<form action>`, `useActionState`, `useOptimistic`); Server Functions
+como props sin endpoints manuales.
 
 ## 5. React Compiler (compiler)
 

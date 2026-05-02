@@ -1,5 +1,9 @@
 # WCAG 2.2 Quick Reference
 
+> **Baseline (2026-05)**: WCAG 2.2 December 2024 update applied (errata batch 2024-11-19 — see
+> [W3C errata](https://www.w3.org/WAI/WCAG22/errata/)). Now formally **ISO/IEC 40500:2025**.
+> WCAG 3.0 remains a working draft (final expected 2028–2030); not authoritative for CryptoDuels.
+
 ## Success criteria by level
 
 ### Level A (minimum)

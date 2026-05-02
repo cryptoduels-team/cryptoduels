@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-04-02. Railway: magic domains, deploy-less horizontal scaling. Vercel: Sandboxes GA. Estrategias de deploy vigentes.
+> Verificado: 2026-05-01. Vercel Rolling Releases nativo (CLI `vercel rolling-release`), Skew Protection GA (Pro 12h / Enterprise 7d, prebuilt deployments soportado desde Jan 2026), Flags SDK adapters para GrowthBook/LaunchDarkly via Edge Config. CryptoDuels: Vercel (frontend) + Railway (worker), sin CI activo en GitHub Actions.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
@@ -50,11 +50,74 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 | Estrategia | Como funciona | Riesgo | Rollback | Complejidad | Costo |
 |---|---|---|---|---|---|
-| **Canary** | Progresivo: 10% → 50% → 100% | Bajo | Cortar rollout | Media (routing) | Medio |
-| **Blue-Green** | 2 entornos, switch de trafico | Bajo | Switch de vuelta | Media (doble infra) | Alto |
-| **Rolling Releases** | Reemplazo progresivo (Vercel nativo) | Medio (version mixta) | Rollback nativo | Baja | Bajo |
+| **Canary (Rolling Releases)** | Progresivo: 10% → 50% → 100% via `vercel rolling-release` | Bajo | `abort` o instant rollback | Baja (CLI nativa) | Pro/Enterprise |
+| **Blue-Green** | 2 entornos, switch trafico (Rolling Releases con stages 50/50) | Bajo | Switch de vuelta | Baja (Vercel nativo) | Pro/Enterprise |
+| **Skew Protection** | Rutea cliente al deployment que sirvio el HTML | N/A (mitigador) | Auto | Nula (Pro defaults) | Pro/Enterprise |
 | **Feature Flags** | Codigo deployado pero desactivado | Muy bajo | Desactivar flag | Baja | Bajo |
 | **Preview** | URL por branch/PR | Nulo | No aplica | Nula (Vercel) | Gratis |
+
+---
+
+### Vercel Rolling Releases (nativo, GA 2026)
+
+**La forma recomendada de hacer canary/blue-green en Vercel** — sin middleware custom, sin Edge Config para routing, sin GitHub Actions. Vercel divide el trafico a nivel de plataforma.
+
+**Disponibilidad:** Pro y Enterprise.
+
+**Dos modos:**
+
+1. **Automatic** — stages con duraciones predefinidas, Vercel avanza solo:
+
+```bash
+vercel rolling-release configure --cfg '{
+  "enabled": true,
+  "advancementType": "automatic",
+  "stages": [
+    {"targetPercentage": 10, "duration": 5},
+    {"targetPercentage": 50, "duration": 10},
+    {"targetPercentage": 100}
+  ]
+}'
+```
+
+2. **Manual** — vos aprobas cada stage tras revisar metricas (ideal para CryptoDuels: el director valida).
+
+**Workflow CLI completo:**
+
+```bash
+vercel deploy --prod                              # crea release candidate
+vercel rolling-release start --dpl <url>          # arranca el rollout
+vercel rolling-release fetch                      # check status + metricas
+vercel rolling-release approve --dpl <url>        # avanza al siguiente stage (manual)
+vercel rolling-release complete --dpl <url>       # promociona a 100%
+vercel rolling-release abort --dpl <url>          # corta y vuelve a la base
+```
+
+**Por que importa para CryptoDuels:** sin CI/CD activo, el rollout manual desde CLI es la opcion natural. Decis cuando avanzar mirando Sentry + Speed Insights, sin esperar a configurar GitHub Actions.
+
+**Recomendacion oficial Vercel:** activar **siempre** Skew Protection junto a Rolling Releases (ver siguiente seccion).
+
+---
+
+### Skew Protection (GA 2026)
+
+**Que problema resuelve:** durante un rolling release, un usuario carga el HTML del deployment v1 pero su JS hace fetch a una API que ya esta en v2 — los formatos no coinciden y rompe la app. Esto es **version skew**.
+
+**Como funciona:** Vercel encoda el `deploymentId` en el HTML servido. Las llamadas posteriores (Server Actions, API routes, RSC payloads) se rutean automaticamente al deployment que sirvio la pagina, **sin cambios de codigo**.
+
+**Defaults (proyectos creados despues del 19-nov-2024):**
+- Pro: 12 horas de proteccion
+- Enterprise: hasta 7 dias
+- Habilitado por defecto en Next.js 14.1.4+ y SvelteKit 5.2+
+
+**Soporte prebuilt deployments (Jan 2026):** funciona con `vercel deploy --prebuilt` si configuras `deploymentId` custom en `next.config.js` (git SHA o timestamp).
+
+**Limites:**
+- Si un cliente solicita un deployment > maximum age o ya purgado: 404
+- Hard navigation (refresh, URL bar, link nuevo) sirve siempre el deployment mas reciente y dispara reload del cliente — el SPA stale se actualiza limpio
+- Solo aplica a same-origin (mitigacion de downgrade attacks)
+
+**Para CryptoDuels:** activar en Vercel Dashboard → Settings → Advanced. Cero codigo. Combinado con Rolling Releases es el setup minimo seguro.
 
 ---
 
@@ -108,6 +171,20 @@ const newPipelineFlag = flag({
 // En el componente
 const showNewPipeline = await newPipelineFlag()
 ```
+
+**Provider externo via Edge Config (recomendado para escala):**
+
+Vercel sincroniza los flags de tu provider hacia Edge Config — lecturas en **<5ms p99** desde la region mas cercana, sin network call al provider en cada request:
+
+| Provider | Adapter | Plan necesario |
+|---|---|---|
+| GrowthBook (open-source) | `@flags-sdk/growthbook` | Gratis / self-hosted |
+| LaunchDarkly | `@flags-sdk/launchdarkly` | LaunchDarkly Enterprise |
+| Statsig | `@flags-sdk/statsig` | Free tier OK |
+
+El sync es bidireccional: cambias el flag en el dashboard → Edge Config se actualiza → tu app lo ve sin redeploy.
+
+**Para CryptoDuels:** GrowthBook self-hosted es la opcion de menor friccion (gratis, sin lock-in, integra con Edge Config). LaunchDarkly solo tiene sentido si crece el equipo o necesitas A/B testing serio.
 
 > Ver skill `feature-flags` para implementacion completa.
 
@@ -173,6 +250,8 @@ Un progressive rollout solo funciona si puedes **medir el impacto** en cada fase
 - [ ] Variables de entorno configuradas en Vercel
 - [ ] Migraciones de DB ya ejecutadas (expand phase)
 - [ ] Feature flags configurados si aplica
+- [ ] **Skew Protection activo** (Settings → Advanced) — sin esto, los rollouts pueden romper sesiones activas
+- [ ] **Rolling Release configurado** para cambios de riesgo medio/alto (`vercel rolling-release configure`)
 - [ ] Alertas de Sentry activas
 - [ ] Plan de rollback definido (quien, cuando, como)
 - [ ] Equipo notificado del deploy
@@ -189,6 +268,8 @@ Un progressive rollout solo funciona si puedes **medir el impacto** en cada fase
 | Rollback manual (revert codigo + redeploy) | Usar rollback de plataforma (instantaneo, inmutable) |
 | Deployar migracion destructiva de DB | Expand-contract: agregar → migrar → limpiar |
 | Asumir que preview = produccion | Preview puede tener datos diferentes, env vars distintas |
+| Rolling Release **sin** Skew Protection | Activar Skew Protection siempre — un usuario puede cargar HTML v1 y golpear API v2, rompiendo Server Actions |
+| Implementar canary con middleware custom | Si estas en Pro/Enterprise, usar `vercel rolling-release` nativo — Vercel divide trafico a nivel CDN, mas robusto que routing aplicativo |
 
 ---
 
@@ -205,4 +286,4 @@ Un progressive rollout solo funciona si puedes **medir el impacto** en cada fase
 | Monorepo Turborepo — build pipelines | `turborepo-monorepo` |
 | Deploy de contratos Ronin (Saigon/mainnet) | `deploy-ronin` |
 
-> Verificado: 2026-03-18 — Fuentes: vercel.com/docs, vercel.com/changelog (Rolling Releases nativo en Vercel 2026)
+> Verificado: 2026-05-01 — Fuentes: vercel.com/docs/rolling-releases, vercel.com/docs/skew-protection, vercel.com/docs/cli/rolling-release, vercel.com/docs/edge-config, vercel.com/blog/version-skew-protection, vercel.com/changelog/skew-protection-now-supports-prebuilt-deployments (Jan 2026), docs.growthbook.io/guide/nextjs-and-vercel-feature-flags

@@ -35,13 +35,15 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-02. ioredis v5 ESM named import. Redis 8 GA (87% faster, JSON built-in). Patrones cache-aside vigentes.
+> Verificado: 2026-05-01. ioredis v5.4.0 estable. Redis 8.6 GA (febrero 2026, +30% caching throughput vs 8.2, TLS cert auth, eviction policies nuevas). Patrones cache-aside vigentes. Stack alineado con viem 2.21.0 `watchContractEvent`.
 
 # Caching Strategies — CryptoDuels Worker
 
 Redis is already in the worker for mutex/locks (`concurrency-patterns`) and SIWE nonces (`siwe-authentication`). This skill covers the **caching layer** on top of the same ioredis connection.
 
-> Note: ioredis is the current dependency in this project. Redis has deprecated ioredis in favor of `node-redis`, but migration is out of scope here — use ioredis as-is.
+> Note: ioredis is the current dependency in this project. Redis has deprecated ioredis in favor of `node-redis`, but migration is out of scope here — use ioredis as-is. ioredis v5.4.0 sigue mantenido sin breaking changes desde 5.0.
+
+> Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver `on-chain-event-listener` skill.
 
 ---
 
@@ -117,34 +119,75 @@ await redis.set(key, value, "EX", TTL_BASE + jitter);
 
 ---
 
-## 5. Event-Driven Invalidation
+## 5. Event-Driven Invalidation (viem watchContractEvent)
 
 When a blockchain event arrives, delete the cached value immediately. This is the primary mechanism for balance freshness.
 
 ```typescript
-// In the on-chain event listener (evm-event-listener skill)
-vaultContract.on("Deposited", async (player: string) => {
-  await redis.del(`cryptoduels:balance:${player.toLowerCase()}`);
+// In the on-chain event listener (on-chain-event-listener skill)
+import { publicClient } from "../../infrastructure/chain/viem-client";
+import { vaultAbi } from "@cryptoduels/shared/src/abi/vault";
+
+publicClient.watchContractEvent({
+  address: VAULT_ADDRESS,
+  abi: vaultAbi,
+  eventName: "Deposited",
+  onLogs: async (logs) => {
+    for (const log of logs) {
+      const player = log.args.player as `0x${string}`;
+      await redis.del(`cryptoduels:balance:${player.toLowerCase()}`);
+    }
+  },
 });
 
-vaultContract.on("Withdrawn", async (player: string) => {
-  await redis.del(`cryptoduels:balance:${player.toLowerCase()}`);
+publicClient.watchContractEvent({
+  address: VAULT_ADDRESS,
+  abi: vaultAbi,
+  eventName: "Withdrawn",
+  onLogs: async (logs) => {
+    for (const log of logs) {
+      const player = log.args.player as `0x${string}`;
+      await redis.del(`cryptoduels:balance:${player.toLowerCase()}`);
+    }
+  },
 });
 
-vaultContract.on("DuelResolved", async (_duelId: string, winner: string, loser: string) => {
-  await Promise.all([
-    redis.del(`cryptoduels:balance:${winner.toLowerCase()}`),
-    redis.del(`cryptoduels:balance:${loser.toLowerCase()}`),
-  ]);
+publicClient.watchContractEvent({
+  address: VAULT_ADDRESS,
+  abi: vaultAbi,
+  eventName: "DuelResolved",
+  onLogs: async (logs) => {
+    const keys = logs.flatMap((l) => [
+      `cryptoduels:balance:${(l.args.winner as string).toLowerCase()}`,
+      `cryptoduels:balance:${(l.args.loser as string).toLowerCase()}`,
+    ]);
+    if (keys.length > 0) await redis.del(...keys);
+  },
 });
 
 // Config invalidation
-vaultContract.on("TierSet", async () => {
-  await redis.del("cryptoduels:config:tiers");
+publicClient.watchContractEvent({
+  address: VAULT_ADDRESS,
+  abi: vaultAbi,
+  eventName: "TierSet",
+  onLogs: async () => {
+    await redis.del("cryptoduels:config:tiers");
+  },
 });
 ```
 
-**Pattern**: `on-chain-event → redis.del(key)`. On the next read, cache-aside repopulates from the chain. No pub/sub needed — the worker is a single process.
+**Pattern**: `on-chain event → redis.del(key)`. On the next read, cache-aside repopulates from the chain. No pub/sub needed — the worker is a single process.
+
+### Reliability gotchas (Ronin + viem)
+
+`watchContractEvent` is convenient but **silent failure modes** exist:
+
+1. **Filter regeneration loop** — when a previous filter is invalidated server-side, the regeneration may keep failing with `InvalidInputRpcError`, dropping events.
+2. **WebSocket silent death** — Ronin WS connections can die without firing `error`. Pair with `on-chain-event-listener` skill's HTTP polling fallback (`getLogs` + last-block tracking).
+3. **Late events**: `Deposited` may arrive minutes after the deposit tx. Cache TTL (10s) ensures eventual freshness even if invalidation is missed.
+4. **Re-orgs on Ronin** are rare but possible — invalidation is idempotent (deleting a non-existent key is a no-op), so replays cause no harm.
+
+**Defense in depth**: TTL + event invalidation. Never rely solely on event-driven invalidation for correctness — TTL is the safety net.
 
 ---
 
@@ -238,6 +281,65 @@ Use `getConfigSWR` for `cryptoduels:config:tiers` and `cryptoduels:config:fees`.
 
 ---
 
+## 7b. XFetch — Probabilistic Early Recomputation (alternative)
+
+Cuando un valor cacheado tiene tráfico predecible y costoso de regenerar (ejemplo hipotético: leaderboard agregado), XFetch decide **probabilísticamente** si refrescar antes de la expiración. Mitiga stampedes sin coordinación entre procesos.
+
+```typescript
+// Decide whether to recompute early.
+// delta = expected fetch time (ms), beta = aggressiveness (>1 favors early refresh)
+function shouldRecompute(
+  cachedAt: number,
+  ttlMs: number,
+  deltaMs: number,
+  beta = 1
+): boolean {
+  const expiresAt = cachedAt + ttlMs;
+  const now = Date.now();
+  // XFetch formula: now - delta * beta * ln(rand) >= expiresAt
+  return now - deltaMs * beta * Math.log(Math.random()) >= expiresAt;
+}
+```
+
+**Cuándo elegir XFetch vs SWR**:
+- **SWR**: simple, refresh basado en edad fija. Lo usa CryptoDuels para game config.
+- **XFetch**: tráfico bursty, fetch costoso (200ms+). Considerar para leaderboards si se introducen post-MVP.
+- Para player balance: **NI XFetch NI SWR** — la invalidación on-chain es la fuente de verdad.
+
+---
+
+## 7c. Observability — Métrica de coalescing
+
+Para detectar TTL mal calibrado, instrumentar el singleflight con un contador.
+
+```typescript
+class Singleflight {
+  private readonly inflight = new Map<string, Promise<unknown>>();
+  public coalescedCount = 0;
+  public totalCount = 0;
+
+  async do<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    this.totalCount++;
+    const existing = this.inflight.get(key);
+    if (existing) {
+      this.coalescedCount++;
+      return existing as Promise<T>;
+    }
+    const promise = fn().finally(() => this.inflight.delete(key));
+    this.inflight.set(key, promise);
+    return promise;
+  }
+
+  get coalesceRate(): number {
+    return this.totalCount === 0 ? 0 : this.coalescedCount / this.totalCount;
+  }
+}
+```
+
+**Regla 2026**: si `coalesceRate > 10%` durante una ventana sostenida, el TTL es muy corto para el tráfico — subir TTL o migrar a XFetch. Exportar la métrica al stack `observability-sli-slo`.
+
+---
+
 ## 8. ioredis Connection Patterns
 
 ```typescript
@@ -249,6 +351,7 @@ export const redis = new Redis({
   password: process.env.REDIS_PASSWORD,
   maxRetriesPerRequest: 3,
   enableAutoPipelining: true,          // auto-batch commands in same event loop tick
+  commandTimeout: 3000,                // 3s — prevents hanging commands cascading into request stalls
   retryStrategy(times) {
     if (times > 10) return null;       // stop retrying after 10 attempts
     return Math.min(times * 50, 2000); // exponential backoff, cap 2s

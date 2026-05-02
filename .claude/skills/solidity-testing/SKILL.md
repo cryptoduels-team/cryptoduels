@@ -35,27 +35,40 @@ metadata:
 > - `references/solidity-fuzz-testing.md` — load only when setting up fuzz/property-based tests
 > - `references/test-organization.md` — load only when structuring the test suite or CI pipeline
 > - `references/upgrade-testing.md` — load only when writing UUPS upgrade tests
+> - `references/runner-stack.md` — load only when bootstrapping HH3 (init, runner choice, viem assertions, ESM config)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
 # Solidity Testing — CryptoDuels
 
+> Verificado: 2026-05-02 — Hardhat 3.4.3 stable, `hardhat-toolbox-viem` recomendado oficialmente, hardhat-deploy v2 portado a HH3.
+
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | 3.x (production-ready, beta status) |
-| Toolbox | `@nomicfoundation/hardhat-toolbox` | Latest |
-| Deploy | `hardhat-deploy` | v1.x (HH2) — v2 rewrite (rocketh-based) released but HH3 port in-progress |
-| Assertions | Chai + `@nomicfoundation/hardhat-chai-matchers` | Via toolbox |
+| Framework | Hardhat | **3.4.3** (stable; plugin APIs aún en beta) |
+| Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
+| Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` (default) o `hardhat-mocha` | node:test recomendado |
+| Deploy (HH3) | `hardhat-deploy` v2 + `rocketh` | Portado a HH3, ESM, soporta proxies/diamonds declarativos |
+| Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
-| Coverage | Built-in (HH3 `--coverage`) o `solidity-coverage` (HH2) | — |
-| Gas Reporter | `hardhat-gas-reporter` v2.3+ | Etherscan V2 API — nueva config `etherscan` key |
+| Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
+| Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
 | Language | TypeScript (strict) | 5.x (5.7.3+ si usando Wagmi v3) |
 
-> **Hardhat 3 status (April 2026)**: v3.3.0 stable. Built-in gas reporting now available: `--gas-stats` (console table), `--gas-stats-json <path>` (JSON export), `--snapshot`/`--snapshot-check` (function gas snapshots). Aggregated stats (min/avg/median/max/count) replace single-value reports. OP Stack simulation, Rust-powered EDR core, first-class Solidity tests. `hardhat-deploy` HH3 port still in progress — use HH2 for deploy scripts until ported.
-> **hardhat-deploy v2**: Full rewrite using rocketh (modular). v1 API still stable for HH2. v2 adds Diamond support and browser-compatible deployments.
+> **Hardhat 3 status (May 2026)**: v3.4.3 stable. **Stack recomendado oficial**: `@nomicfoundation/hardhat-toolbox-viem` + node:test + viem (init via `npx hardhat --init` → "TypeScript Hardhat project using Node Test Runner and Viem"). Built-in gas reporting: `--gas-stats` (console), `--gas-stats-json <path>`, `--snapshot`/`--snapshot-check`. Built-in coverage: `--coverage` (instrumenta Solidity en runtime, genera HTML + lcov, fija `allowUnlimitedContractSize: true` automáticamente). Performance: coverage/gas managers solo se cargan cuando flags activas.
+> **ESM por defecto**: archivos de configuración (`hardhat.config.ts`) DEBEN usar ESM. Scripts y tests pueden ser CJS o ESM.
+> **Beta status restante**: Ledger plugin port, gas reporting para tests TypeScript (gas-stats funciona en Solidity tests; TS pendiente), gas snapshots avanzados.
+> **hardhat-deploy v2 (mayo 2026)**: rewrite completo basado en `rocketh`, ESM nativo, requiere HH3. Named accounts ahora en `rocketh/config.ts` (NO en `hardhat.config.ts`). Lee deployments de v1 sin migración. Soporta `deployViaProxy` declarativo para UUPS/Transparent y EIP-2535 Diamonds. **HCR (Hot Contract Replacement)** para dev loop con proxies. **CryptoDuels nota**: validar la migración con un dry-run en una rama antes de adoptar — los breaking changes de ESM y `rocketh/config.ts` afectan al pipeline de deploy en Ronin.
+
+## Test Runner: node:test vs Mocha (HH3)
+
+En HH3 el runner es un plugin más; **CryptoDuels usa `node:test` + `hardhat-toolbox-viem`** (recomendación oficial Nomic, alineado con `vitest` del worker). Mocha solo si arrastras tests HH2 que no compensa migrar.
+
+> Comparativa completa, init recomendado, ejemplos `node:test` + viem assertions y anti-patterns: [references/runner-stack.md](references/runner-stack.md)
 
 ## Test File Organization
 
@@ -387,16 +400,14 @@ export async function checkInvariant(
 ### Coverage
 
 ```bash
-# Hardhat 3 (built-in)
-npx hardhat test --coverage
-
-# Hardhat 2 (plugin)
-npx hardhat coverage
+npx hardhat test --coverage          # HH3 built-in (Solidity + TS tests)
+npx hardhat coverage                  # HH2 plugin solidity-coverage (DEPRECATED HH3)
 ```
 
-**Target**: > 95% para `CryptoDuelsVault`, > 90% para `GameResolver`.
+**Outputs HH3**: `coverage/html/index.html` (HTML) + `coverage/lcov.info` (CI/Codecov). Instrumenta Solidity en runtime y fija `allowUnlimitedContractSize: true` automáticamente en EDR. **Target**: > 95% Vault, > 90% Resolver.
 
-Coverage ejecuta con gas limits altos e ignora EIP-170. **No asumir** que tests que pasan bajo coverage también pasan en red — siempre ejecutar tests normales por separado.
+> **Caveat**: tests que pasan bajo coverage no garantizan paso en red real (instrumentación cambia gas) — ejecutar suite normal por separado.
+> **Migración HH2→HH3**: eliminar `require("solidity-coverage")` y usar `--coverage`. El plugin standalone v0.8.x NO soporta HH3.
 
 ### Gas Reporting
 
@@ -472,6 +483,7 @@ HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` pr
 | [references/upgrade-testing.md](references/upgrade-testing.md) | UUPS test patterns, storage validation, OZ plugin API | Tests de upgrade V1→V2 |
 | [references/test-organization.md](references/test-organization.md) | File structure, naming conventions, CI config, coverage | Estructurar test suite |
 | [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) | HH3 Solidity tests, fuzz tests, fuzzer config | Solidity tests nativos, fuzz |
+| [references/runner-stack.md](references/runner-stack.md) | node:test vs Mocha, init recomendado, viem assertions, ESM config | Setup HH3 nuevo o migración HH2→HH3 |
 | `solidity-ronin/references/testing-patterns.md` | Fixture completo, MockVRF, tests VRF/fees/games | Setup inicial de tests |
 | `defi-security/SKILL.md` | Echidna config, Foundry fuzz, CI seguridad | Property-based testing, auditoría |
 | `docs/SECURITY.md` | 17-item audit checklist | Mapear items a test cases |

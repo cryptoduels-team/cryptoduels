@@ -6,19 +6,23 @@ argument-hint: "[version-destino]"
 
 # Actualizar Next.js (CryptoDuels)
 
+> Verificado: 2026-05-01 — Next.js 16.2.4 LTS (release April 15, 2026)
+
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.2 (App Router)
-- **React**: 19 con React Compiler activo (`babel-plugin-react-compiler`)
-- **Tailwind CSS**: v4.2.2 (pinned, NO `^` — validar breaking changes antes de actualizar)
+- **Next.js actual**: 16.2.4 (App Router) — LTS hasta proxima release LTS
+- **React**: 19.2 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
+- **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
 - **Proxy**: Usamos `apps/web/proxy.ts` (NO `middleware.ts`) — ya migrado por CVE-2025-29927
 - **Bundler**: Turbopack (default desde v16, config top-level en `next.config.ts`)
 - **PWA**: Serwist 9.5 (verificar compatibilidad con nueva version)
-- **Error tracking**: Sentry (`@sentry/nextjs` 10.46 — verificar compatibilidad)
+- **Error tracking**: Sentry (`@sentry/nextjs` 10.48+ — verificar compatibilidad)
 - **Package manager**: pnpm OBLIGATORIO (NUNCA npm ni yarn)
+- **Node.js minimo**: 20.9+ (requisito Next.js 16+)
+- **Linter**: Biome 2.4 — NO usar codemod `next-lint-to-eslint-cli` (ver Notas CryptoDuels)
 
 ## Instrucciones
 
@@ -40,24 +44,51 @@ Identificar que pasos de migracion aplican segun la version actual. Para saltos 
 
 ### 4. Ejecutar codemods primero
 
-Next.js proporciona codemods para automatizar breaking changes:
+Next.js proporciona codemods para automatizar breaking changes. Desde Next.js **16.1.0+** existe el comando integrado:
 
 ```bash
-# Desde la raiz del monorepo, apuntando a apps/web
+# Comando integrado (Next.js 16.1.0+) — preferido
+cd apps/web && pnpm next upgrade [revision]
+```
+
+```bash
+# Fallback / version pre-16.1 — usar @next/codemod CLI
 pnpm dlx @next/codemod@latest upgrade [revision]
 ```
 
-Revisiones disponibles: `patch`, `minor`, `major`, o version especifica (ej: `17`).
+Revisiones disponibles: `patch`, `minor`, `major`, dist tag (`latest`, `canary`, `rc`), o version especifica (ej: `17`). Default: `minor` para versiones stable.
 
-Codemods disponibles para v16+:
+Flags utiles:
+- `--dry` — dry-run, no edita codigo
+- `--print` — muestra diff
+- `--verbose` — output detallado durante upgrade
+
+> **Smart upgrade**: si la version target es igual o menor a la actual, el comando termina sin cambios. Durante el upgrade puede pedir elegir que codemods aplicar y si correr codemods de React 19.
+
+Codemods relevantes para v16+:
 - `middleware-to-proxy` — Migra middleware.ts a proxy.ts (YA APLICADO en CryptoDuels)
-- `remove-unstable-prefix` — Elimina prefijo `unstable_` de APIs estabilizadas (cacheTag, cacheLife)
+- `next-async-request-api` — Migra `cookies()`, `headers()`, `draftMode()` y `params`/`searchParams` a async (await o `React.use()`). Si no puede automatizar, anade typecast o comentario para revision manual
+- `remove-unstable-prefix` — Elimina prefijo `unstable_` de APIs estabilizadas (cacheTag, cacheLife, after)
+- `remove-experimental_ppr` — Elimina Route Segment Config `experimental_ppr` (PPR ahora vive bajo Cache Components)
 - `next-experimental-turbo-to-turbopack` — Mueve config de `experimental.turbo` a `turbopack` top-level
+- `experimental-edge-to-edge` — Convierte `runtime: 'experimental-edge'` a `runtime: 'edge'`
+- `built-in-next-font` — Migra `@next/font` a `next/font` (probablemente N/A en CryptoDuels)
+- `next-lint-to-eslint-cli` — **NO USAR en CryptoDuels** (usamos Biome 2.4, no ESLint)
 
 ```bash
 # Ejecutar codemod especifico
 pnpm dlx @next/codemod@latest <transform> apps/web/
 ```
+
+### 4b. Generar tipos para async params (opcional)
+
+Tras migrar a async APIs, ejecutar:
+
+```bash
+cd apps/web && pnpm exec next typegen
+```
+
+Genera type helpers globales (`PageProps`, `LayoutProps`) con `params` y `searchParams` ya tipados como `Promise<...>`. Util para migrar componentes con full type safety sin escribir los tipos a mano.
 
 ### 5. Actualizar dependencias (monorepo-aware)
 
@@ -86,23 +117,56 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 
 #### proxy.ts (NO middleware.ts)
 - CryptoDuels YA usa `proxy.ts` con funcion `proxy()` exportada
+- `proxy.ts` corre en **Node.js runtime** (NO Edge). `middleware.ts` deprecado pero sigue funcionando en Edge
 - Si la guia menciona cambios en middleware, aplicarlos en `apps/web/proxy.ts`
 - Verificar que `skipProxyUrlNormalize` (antes `skipMiddlewareUrlNormalize`) este correcto en `next.config.ts`
 
 #### Turbopack
-- Desde v16, Turbopack es el bundler por defecto
+- Desde v16, Turbopack es el bundler por defecto (2-5x build mas rapido, hasta 10x Fast Refresh)
 - Config debe estar en `turbopack` top-level (NO en `experimental.turbopack`)
 - Verificar que loaders custom y resolve aliases funcionen
+- Si necesitas seguir con Webpack: `next dev --webpack` y `next build --webpack` (opt-out)
 
-#### React Compiler
+#### React Compiler (estable en v16)
+- React Compiler **1.0 estable** — `reactCompiler: true` se promovio de `experimental` a top-level en `next.config.ts`
 - Verificar compatibilidad de `babel-plugin-react-compiler` con la nueva version de React
 - El compiler reemplaza `useMemo`/`useCallback` — NO agregar manualmente
+
+#### Async Request APIs (v16 — sync FULL REMOVED)
+- `cookies()`, `headers()`, `draftMode()` de `next/headers` SOLO async (await o `React.use()`)
+- `params` y `searchParams` en `page.js`, `layout.js`, `route.js`, `default.js`, `opengraph-image`, `twitter-image`, `icon`, `apple-icon` son `Promise<...>`
+- Codemod: `next-async-request-api`. Genera tipos con `pnpm exec next typegen`
+- Saltarse esto puede causar **runtime crashes after deploy**
 
 #### APIs estabilizadas (v16+)
 - `unstable_cacheTag` -> `cacheTag`
 - `unstable_cacheLife` -> `cacheLife`
 - `unstable_after` -> `after`
 - Ejecutar codemod `remove-unstable-prefix` si aplica
+
+#### Cache Components (`cacheComponents` config)
+- `experimental.dynamicIO` -> top-level `cacheComponents: true` en `next.config.ts`
+- `experimental.ppr` ELIMINADO — PPR vive bajo Cache Components
+- Si activas `cacheComponents`, migra `export const revalidate = 60` a `"use cache"` + `cacheLife()` (route segment revalidate deprecado bajo nuevo modelo)
+- Sin `cacheComponents`, `revalidate` sigue funcionando
+
+#### `revalidateTag` requiere segundo argumento (BREAKING en v16)
+- Antes: `revalidateTag('user-123')`
+- Ahora: `revalidateTag('user-123', 'default')` — segundo arg es perfil de `cacheLife`
+- Buscar TODOS los usos de `revalidateTag` y agregar el perfil
+
+#### Image config — defaults cambiados (v16)
+- `images.minimumCacheTTL`: 60s -> **14400s (4h)** — reduce coste de revalidacion para imagenes sin `cache-control`
+- `images.qualities`: antes "todos" -> ahora **`[75]`** unicamente. Si usas otras calidades, declararlas explicitamente
+- `images.dangerouslyAllowLocalIP`: nueva flag — local IPs bloqueadas por seguridad. Solo `true` para redes privadas
+- Revisar `next.config.ts` y CryptoDuels assets criticos (avatares jugadores, NFTs/badges)
+
+#### Removed en v16
+- `next lint` (interno) — usar ESLint CLI directo. **CryptoDuels usa Biome, NO aplica**
+- AMP completo (codemod tambien removido)
+- Legacy runtime configs
+- `experimental.ppr` flag (ver Cache Components)
+- Node.js < 20.9 (minimo soportado: 20.9+)
 
 ### 7. Verificar configuracion next.config.ts
 
@@ -160,8 +224,30 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 ## Notas CryptoDuels
 
 - **NUNCA usar npm o yarn** — siempre `pnpm add`, `pnpm dlx`, `pnpm --filter`
-- **proxy.ts ya existe** — no crear middleware.ts, no ejecutar codemod middleware-to-proxy
-- **Tailwind v4.2.2 pinned** — no actualizar Tailwind sin validar tokens custom y `@theme` inline
-- **React Compiler activo** — no agregar `useMemo`/`useCallback` manuales post-upgrade
+- **proxy.ts ya existe** — no crear middleware.ts, no ejecutar codemod `middleware-to-proxy`
+- **Tailwind v4.2.4 pinned** — no actualizar Tailwind sin validar tokens custom y `@theme` inline
+- **React Compiler activo (1.0 estable)** — no agregar `useMemo`/`useCallback` manuales post-upgrade. Mover `reactCompiler` de `experimental` a top-level si todavia esta anidado
 - **Monorepo** — cambios en `packages/shared/` pueden afectar `apps/worker/` tambien
-- **Biome** — CryptoDuels usa Biome 2.4, NO ESLint. Si el codemod migra a ESLint CLI, revertir
+- **Biome 2.4** — CryptoDuels usa Biome, NO ESLint. **NO ejecutar codemod `next-lint-to-eslint-cli`**. Si el codemod intenta crear `eslint.config.mjs` o agregar `"lint": "eslint ."`, revertir
+- **`revalidateTag` segundo arg** — buscar TODOS los usos en `apps/web/` y `packages/shared/`. Cualquier `revalidateTag('foo')` debe ser `revalidateTag('foo', 'profile')` post-upgrade
+- **Image config** — verificar `next.config.ts` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`). Si CryptoDuels sirve avatars/badges/NFT thumbnails con calidades distintas, declarar lista explicita
+- **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen` antes de tocar a mano
+
+## Comando de upgrade rapido (CryptoDuels)
+
+```bash
+# 1. Branch dedicada
+git checkout -b chore/upgrade-next-X.Y
+
+# 2. Upgrade integrado (16.1+)
+cd apps/web && pnpm next upgrade minor
+
+# 3. Generar tipos async params
+pnpm exec next typegen
+
+# 4. Lock + install desde raiz
+cd ../.. && pnpm install
+
+# 5. Build con cache limpia para detectar issues reales
+pnpm turbo run build --filter=web --force
+```

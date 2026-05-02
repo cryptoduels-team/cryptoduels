@@ -25,6 +25,26 @@ Guia dedicada a las 3 metricas que Google usa como senales de ranking. Evaluadas
 | **INP** | Responsividad (latencia de interaccion) | ≤ 200ms | 200–500ms | > 500ms |
 | **CLS** | Estabilidad visual (saltos de layout) | ≤ 0.1 | 0.1–0.25 | > 0.25 |
 
+> **Verdad de origen (abril 2026)**: La libreria `web-vitals` oficial sigue exportando `LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]`. Web.dev y developers.google.com confirman 2.5s para LCP. Hay blogs SEO afirmando que Google bajo LCP a 2.0s en marzo 2026 — **NO ESTA CONFIRMADO oficialmente**. Si lees ese claim, ignorarlo. Optimizar contra los thresholds oficiales.
+
+### CrUX abril 2026 (referencia industria)
+
+Google publica datos agregados de CrUX cada mes. Snapshot 14-abril-2026 (18.2M origenes):
+- **56.5%** de origenes pasan los 3 CWV juntos (subiendo lentamente)
+- **LCP**: 69.0% good (mejor metrica en mejora)
+- **INP**: 87.2% good (la mas pasada — pero la mas critica como senal de ranking)
+- **CLS**: 81.2% good (estable)
+
+Como referencia para CryptoDuels: si tu p75 INP esta por encima de 200ms, estas peor que el 87% de la web. El bar es alto.
+
+### Mobile gaming = prioridad (CryptoDuels)
+
+CryptoDuels es mobile-first. Google evalua por dispositivo (mobile y desktop por separado) y el ranking de busqueda movil pesa mas (60%+ del trafico web es movil). Optimiza primero contra el percentil 75 mobile, no desktop. Lighthouse en CI debe correr con `--emulated-form-factor=mobile`.
+
+### Soporte cross-browser (Baseline Newly available)
+
+Desde Safari 26.2 (diciembre 2025), tanto **LCP como INP son Baseline Newly available** — todos los navegadores principales soportan las APIs `LargestContentfulPaint` y `Event Timing`. CLS aun no esta en Baseline pero fue propuesta para Interop 2026. En la practica: la libreria `web-vitals` mide consistente en todos los browsers modernos, no necesitas polyfills.
+
 ## LCP — Largest Contentful Paint
 
 ### Causas comunes de LCP lento
@@ -69,7 +89,7 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' })
 
 ## INP — Interaction to Next Paint
 
-> INP reemplazo oficialmente a FID como Core Web Vital en marzo 2024. Mide responsividad a lo largo de toda la sesion (no solo la primera interaccion). A enero 2026, 87.1% de origenes tienen buen INP — ha mejorado significativamente. Solo el 55.7% pasa los tres CWV juntos (LCP+INP+CLS).
+> INP reemplazo oficialmente a FID como Core Web Vital en marzo 2024. Mide responsividad a lo largo de toda la sesion (no solo la primera interaccion). A abril 2026, 87.2% de origenes tienen buen INP — la metrica mas pasada de las 3, pero aun asi 43% de sitios falla el threshold de 200ms. Solo el 56.5% pasa los tres CWV juntos (LCP+INP+CLS). Para CryptoDuels (juegos en tiempo real, mobile gaming): INP es la metrica mas critica — un coin flip que tarda 350ms en responder rompe la experiencia.
 
 ### Causas comunes de INP alto
 
@@ -78,11 +98,17 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' })
 3. **Event handlers sincronos** — logica pesada en onClick/onChange
 4. **Re-renders excesivos** — state updates que causan cascada
 
-### Fixes para Next.js 16
+### Fixes para Next.js 16 + React 19
 
 ```tsx
-// 1. React Compiler (auto-memoization) — habilitado en next.config.ts
-// reactCompiler: true — elimina re-renders innecesarios automaticamente
+// 1. React Compiler 1.0 STABLE (oct 2025) — habilitado en next.config.ts
+// reactCompiler: true — memoizacion automatica granular (JSX + calculos)
+// Datos reales de produccion 2026:
+//   - Subito (Italia): INP 345ms -> 271ms solo activando el compiler
+//   - Wakelet: 10% LCP / 15% INP de mejora
+//   - Sanity Studio: 20-30% reduccion en render time
+// El compiler memoiza individual JSX elements, no solo componentes enteros.
+// Detecta mutabilidad y deoptimiza automaticamente — mas robusto que useMemo manual.
 
 // 2. useTransition para updates no urgentes
 import { useTransition } from 'react'
@@ -93,25 +119,51 @@ function SearchFilter() {
   }
 }
 
-// 3. Defer analytics y scripts no criticos
+// 3. Yield to main thread — pattern probado para reducir INP p75 60-65%
+// Cuando tienes una tarea larga (filtrar lista grande, parsear datos),
+// fragmentarla y dar prioridad al render entre fragmentos.
+async function processLargeList<T>(items: T[], handler: (item: T) => void) {
+  for (let i = 0; i < items.length; i++) {
+    handler(items[i])
+    // Cada 50 items, ceder control al main thread
+    if (i % 50 === 0 && i > 0) {
+      // scheduler.yield() (Chrome 129+) o fallback con setTimeout
+      if ('scheduler' in window && 'yield' in (window as any).scheduler) {
+        await (window as any).scheduler.yield()
+      } else {
+        await new Promise((r) => setTimeout(r, 0))
+      }
+    }
+  }
+}
+
+// 4. Defer analytics y scripts no criticos
 // En layout: <Script strategy="lazyOnload" src="/analytics.js" />
 
-// 4. Debounce handlers costosos
+// 5. Debounce handlers costosos
 import { useDebouncedCallback } from 'use-debounce'
 const debouncedSearch = useDebouncedCallback((term: string) => {
   // busqueda costosa
 }, 300)
+
+// 6. Server Components agresivos (CryptoDuels)
+// Los RSC reducen JS client-side 40-60%. Para lobby con catalogo de juegos,
+// resultados historicos, leaderboards: TODO Server Component salvo el boton/input.
+// Menos JS en el main thread = INP mas bajo automaticamente.
 ```
 
-**Regla clave**: toda interaccion debe dar feedback visual en < 200ms. Si el procesamiento toma mas, usar `useTransition` o `startTransition` para no bloquear la UI.
+**Regla clave**: toda interaccion debe dar feedback visual en < 200ms. Si el procesamiento toma mas, usar `useTransition`/`startTransition` o el pattern yield-to-main-thread.
 
 ### Checklist INP
 
-- [ ] React Compiler habilitado (`reactCompiler: true`)
+- [ ] React Compiler 1.0 habilitado (`reactCompiler: true` en `next.config.ts`)
 - [ ] Sin `useEffect` sincronos pesados (mover a web workers o server)
 - [ ] Event handlers con debounce donde aplique
 - [ ] `useTransition` para filtros, busquedas, navegacion
 - [ ] Sin `JSON.parse`/`stringify` de objetos grandes en handlers
+- [ ] Yield to main thread en loops largos (`scheduler.yield()` o `setTimeout(0)`)
+- [ ] Above-the-fold en Server Components (menos JS hidratado = INP mas bajo)
+- [ ] Tags de terceros (analytics, GTM) en `<Script strategy="lazyOnload">`
 
 ## CLS — Cumulative Layout Shift
 
@@ -146,9 +198,22 @@ const debouncedSearch = useDebouncedCallback((term: string) => {
 // MAL: animate top/left/width (causa layout shift)
 // BIEN: animate transform/opacity (composited, sin layout)
 <div className="transition-transform hover:-translate-y-1">Card</div>
+
+// 5. Framer Motion (juegos in-app) — usar 'transform' siempre
+// Coin flip, dice roll, contador: animar 'rotate', 'scale', 'x', 'y' (no 'top/left')
+<motion.div animate={{ rotateY: 720, scale: [1, 1.2, 1] }} />
+
+// 6. GSAP ScrollTrigger (landing page only)
+// Reservar el espacio del pin desde el server (height fija) o usar pinSpacing.
+// Si la animacion modifica altura del documento -> CLS al recalcular pin position.
+
+// 7. Viewport mobile — SIEMPRE min-h-[100dvh], no h-screen
+// h-screen usa svh estatico = barra de iOS toggle causa salto.
+// 100dvh = viewport dinamico, sin salto cuando aparece/desaparece la barra.
+<main className="min-h-[100dvh] flex flex-col">...</main>
 ```
 
-**Regla clave**: todo elemento que aparece despues del render inicial debe tener espacio reservado. `aspect-ratio` y `min-h-[]` son tus aliados.
+**Regla clave**: todo elemento que aparece despues del render inicial debe tener espacio reservado. `aspect-ratio`, `min-h-[]`, `min-h-[100dvh]` son tus aliados.
 
 ### Checklist CLS
 
@@ -180,11 +245,15 @@ onCLS(sendToAnalytics)
 
 | Herramienta | Tipo | Uso |
 |-------------|------|-----|
-| **Vercel Speed Insights** | RUM (usuarios reales) | Monitoring continuo en produccion |
-| **Lighthouse** | Lab (sintetico) | Audit en desarrollo y CI |
+| **Vercel Speed Insights** | RUM (usuarios reales) | Monitoring continuo en produccion (free tier 10k events/mes) |
+| **Lighthouse** | Lab (sintetico) | Audit en desarrollo y CI (Lighthouse en CI != ranking de Google) |
 | **Chrome DevTools → Performance** | Lab | Debug de long tasks, layout shifts |
 | **web-vitals** (npm) | RUM | Metricas custom en tu app |
 | **PageSpeed Insights** | Lab + Field | Vista rapida con datos CrUX |
+| **Search Console → Core Web Vitals** | Field (CrUX) | LO QUE REALMENTE INFLUYE EN EL RANKING |
+| **CrUX Dashboard** (BigQuery) | Field historico | Tendencias de mes a mes |
+
+> **Important**: Lighthouse en lab no determina tu ranking. Google usa SOLO datos de campo (CrUX) — usuarios reales, devices reales, redes reales, ventana 28 dias rolling. Cambios tardan ~28 dias en reflejarse en datos de campo. Pasar Lighthouse 100/100 no garantiza pasar CWV.
 
 ```bash
 # Lighthouse CLI
@@ -228,6 +297,16 @@ export default function Hero() { return <h1>CryptoDuels</h1> }
 > - **Soft Navigation Measurement**: Para SPAs (Single Page Applications), Chrome 139 (agosto 2025) lanzó un origin trial para medir LCP/CLS/INP en navegaciones soft (client-side routing sin full page load). No es CWV oficial aun, pero relevante para Next.js App Router.
 > - **Animation Smoothness**: Metrica experimental para scroll y animaciones fluidas. Sin fecha de produccion.
 > - **CLS aspiracional**: Google menciona posible tightening a 0.05, pero sin timeline anunciado.
-> Los thresholds actuales (LCP 2.5s, INP 200ms, CLS 0.1) estan estables. Google no cambia CWV mas de una vez por ano.
+> - **Engagement Reliability (ER) y Visual Stability Index (VSI)**: aparecen frecuentemente en blogs SEO de 2026 como "Core Web Vitals 2.0", pero **NO ESTAN DOCUMENTADOS en web.dev ni developers.google.com**. Tratar como rumor SEO hasta que Google los publique oficialmente.
+> Los thresholds actuales (LCP 2.5s, INP 200ms, CLS 0.1) estan estables. Google promete no cambiar metricas estables mas de una vez por ano y siempre con anuncio en el changelog oficial.
 
-> Verificado: 2026-03-20 — Fuentes: web.dev/vitals, developers.google.com/search/docs/appearance/core-web-vitals, CrUX data enero 2026, Next.js 16 docs
+> **Update marzo-abril 2026** (segun anuncio de Google Search Central):
+> - INP elevado a senal de ranking primaria (igualado a LCP y CLS, ya no es supplementary)
+> - Evaluacion site-level: si >25% de URLs de un dominio fallan una metrica, todo el dominio se ve afectado en ranking
+> - LCP y INP ahora son Baseline Newly available (Safari 26.2 cerro el gap cross-browser)
+>
+> **Falsos rumores SEO (NO confirmados oficialmente):**
+> - LCP threshold bajado a 2.0s (web.dev sigue mostrando 2.5s, libreria web-vitals exporta [2500, 4000])
+> - "Core Web Vitals 2.0" con VSI/ER (no existe en docs oficiales)
+
+> Verificado: 2026-05-01 — Fuentes: web.dev/articles/vitals, web.dev/articles/lcp, web.dev/articles/inp, developers.google.com/search/docs/appearance/core-web-vitals, libreria @googlechrome/web-vitals (LCPThresholds/INPThresholds/CLSThresholds), CrUX data abril 2026, Next.js 16.2.4 docs, datos React Compiler 1.0 produccion (Subito/Wakelet/Sanity).

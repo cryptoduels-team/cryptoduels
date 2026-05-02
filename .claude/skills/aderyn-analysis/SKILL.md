@@ -11,7 +11,7 @@ triggers:
   - second opinion security
   - centralization risk
   - aderyn mcp
-verified: 2026-04-01
+verified: 2026-05-02
 version_tracked: "0.6.8"
 ---
 
@@ -22,7 +22,14 @@ public good). It complements Slither (Python/Trail of Bits) by using a different
 AST engine and detector philosophy — running both catches more bugs than either
 alone.
 
-**Current version:** v0.6.8 (January 2026). npm package: v0.6.5.
+**Current version:** v0.6.8 (January 22, 2026 — still latest as of 2026-05-02).
+npm package: v0.6.5.
+
+> **Release cadence (2026):** Cyfrin commits to shipping new detectors EVERY
+> MONTH. Re-verify this skill monthly and check `aderyn registry` after upgrade
+> to spot newly added detectors. Releases are **lockstep** — all crates in the
+> repo bump to the same version, even unchanged ones, so the VS Code extension
+> stays in sync.
 
 ## When to Run
 
@@ -57,10 +64,17 @@ aderyn --version   # expect 0.6.x
 ### Basic (zero-config for Hardhat projects)
 
 ```bash
-cd contracts && aderyn .
+# CRITICAL for Hardhat: compile FIRST. Aderyn does NOT auto-compile Hardhat.
+cd contracts && npx hardhat compile && aderyn .
 ```
 
 Aderyn auto-detects `hardhat.config.ts` and sets `contracts/` as source root.
+
+> **Hardhat vs Foundry compile gotcha:**
+> - **Foundry**: Aderyn auto-runs `forge build` if `foundry.toml` is detected.
+> - **Hardhat**: Aderyn does NOT auto-compile. You MUST run `npx hardhat compile`
+>   first or Aderyn analyzes stale/missing artifacts and produces silent garbage
+>   reports. CryptoDuels uses Hardhat 3 → always chain `compile && aderyn`.
 
 ### With Options
 
@@ -175,6 +189,7 @@ Aderyn ships 100+ detectors organized by severity.
 | `state-variable-could-be-immutable` | Constructor-set vars should be immutable |
 | `unused-state-variable` | Declared but unused state |
 | `unused-import` | Imported but unused symbols |
+| `unused-error` | Custom error declared but never reverted (per Cyfrin docs) |
 | `dead-code` | Unreachable code paths |
 | `empty-block` | Empty function bodies (forgotten implementation) |
 | `costly-loop` | Expensive operations in loops |
@@ -227,14 +242,17 @@ semantic ordering differences when `via_ir` is enabled in `foundry.toml`.
 ### Honest Assessment
 
 A 2025 Kleros benchmark gave both tools a 'D' grade on a specific 5-vulnerability
-test suite: Slither found 2/5, Aderyn found 1/5. Neither tool replaces manual
-audit — automated analysis catches ~30-40% of bugs. The value is in running both
-for complementary coverage, not relying on either alone.
+test suite: Slither found 2/5, Aderyn found 1/5. **2026 update**: independent
+reviews still place Aderyn behind Slither in detector breadth and ecosystem
+maturity, but the gap is closing as Cyfrin ships new detectors monthly. Industry
+consensus in 2026 is unchanged: **neither tool alone is sufficient** — automated
+static analysis catches ~15-40% of bugs (estimates vary by methodology). Pair
+Slither + Aderyn (or Wake) for second opinion, then add manual review.
 
 ## VS Code Extension
 
-Aderyn has an officially supported VS Code extension (1,800+ downloads) providing
-real-time static analysis as you write Solidity:
+Aderyn has an officially supported VS Code extension (45K+ downloads as of
+2026-05) providing real-time static analysis as you write Solidity:
 
 - **Inline diagnostics** with explanatory tooltips
 - **Project-wide vulnerability tree view** in sidebar
@@ -248,10 +266,18 @@ Install from VS Code Marketplace: search "Aderyn" or "Cyfrin".
 > exclude/include/detector config in `aderyn.toml` so both CLI and extension
 > share the same settings.
 
+> **Config bootstrap tip:** open VS Code Command Palette (Ctrl/Cmd+Shift+P)
+> and search "Aderyn: initialize config file" to scaffold a starter
+> `aderyn.toml`. Useful when the project structure is non-standard (nested
+> `hardhat.config.ts` or custom build pipeline).
+
 ## MCP Server (AI-Assisted Triage)
 
 Aderyn includes a built-in MCP (Model Context Protocol) server for AI-assisted
 analysis. Supported clients: Claude Code, Claude Desktop, Cursor.
+
+> **MCP status (v0.6.7+):** MCP is no longer beta. It graduated to stable in
+> v0.6.7 (PR #1027). Safe for production triage workflows.
 
 ```bash
 # HTTP transport (default port)

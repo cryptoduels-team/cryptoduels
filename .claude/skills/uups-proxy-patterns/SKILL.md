@@ -29,12 +29,13 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/upgrade-examples.md` — load only when writing or reviewing upgrade scripts or storage layout migration code
+> - `references/hardhat-deploy-v2-migration.md` — load ONLY when planning the v1 → v2 cutover (NOT for MVP work — see Section 6.1)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-03-20
+> Verified: 2026-05-01 (OZ v5.5.0, hardhat-deploy v2 / rocketh on HH3, ERC-7201 namespaced storage canonical)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -95,15 +96,13 @@ Full reference implementation: [`references/upgrade-examples.md`](references/upg
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-// OZ v5.6+ (Feb 2026): Initializable and UUPSUpgradeable are no longer transpiled.
-// They now live in @openzeppelin/contracts (not -upgradeable). Aliases still work but
-// will be REMOVED in the next major. Update imports proactively.
-import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+// OZ v5.5.0 (Nov 2025): Initializable, UUPSUpgradeable, ReentrancyGuard,
+// ERC721Holder, ERC1155Holder are NO LONGER transpiled. Aliases in
+// @openzeppelin/contracts-upgradeable redirect to @openzeppelin/contracts but
+// will be REMOVED in the next major (v6). Use the canonical imports below.
+import {UUPSUpgradeable} from "@openzeppelin/contracts/proxy/utils/UUPSUpgradeable.sol";
+import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
 import {OwnableUpgradeable} from "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
-import {Initializable} from "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
-// Future-proof imports (v5.6+ canonical):
-// import {Initializable} from "@openzeppelin/contracts/proxy/utils/Initializable.sol";
-// import {UUPSUpgradeable} from "@openzeppelin/contracts/proxy/utils/UUPSUpgradeable.sol";
 
 contract Vault is Initializable, OwnableUpgradeable, UUPSUpgradeable {
     // --- Storage (append-only, NEVER reorder) ---
@@ -134,6 +133,7 @@ contract Vault is Initializable, OwnableUpgradeable, UUPSUpgradeable {
 - `__UUPSUpgradeable_init()` — call always, even if it currently does nothing; ensures future compatibility
 - `_disableInitializers()` in constructor — locks the bare implementation, preventing attacker takeover
 - `/// @custom:oz-upgrades-unsafe-allow constructor` — suppresses OZ plugin warning about constructor usage
+- **OZ v5.5.0 import migration (mandatory before v6)**: import `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ERC721Holder`, `ERC1155Holder` from `@openzeppelin/contracts/...` (canonical), NOT from `-upgradeable`. Aliases still resolve but emit no deprecation warning — silent landmine before next major. Stateful contracts (`OwnableUpgradeable`, `PausableUpgradeable`, `AccessControlUpgradeable`) still come from `-upgradeable` because they hold storage.
 
 ### CryptoDuels Vault pattern (with AccessControl)
 
@@ -203,6 +203,61 @@ address public newFeature;    // slot 2 (new — appended)
 uint256[47] private __gap;    // slots 3..49 (reduced by 1)
 ```
 
+### 5.1. ERC-7201 namespaced storage (modern alternative to `__gap`)
+
+**Storage gaps are CryptoDuels' current pattern (V1 baseline).** ERC-7201 is the OZ v5 canonical replacement and the direction OZ ships in upstream contracts. Adopt it for any **new** contract; do **NOT** retrofit deployed Vault/GameResolver — that's a storage layout migration and breaks invariants.
+
+**Why it exists**: each logical module owns a struct living at a pseudo-random root slot derived from a namespace string. Adding fields = appending inside the struct. No gap arithmetic, no inheritance order coupling. If you mess up, corruption is contained inside that one struct, not across the inheritance chain.
+
+**Formula** (compiler-supported since Solidity 0.8.20):
+```
+erc7201(id) = keccak256(keccak256(id) - 1) & ~0xff
+```
+The `& ~0xff` clears the last byte — preparation for Verkle Trees (warms 256 adjacent slots).
+
+**Pattern** (manual derivation):
+```solidity
+contract GameResolverV2 {
+    /// @custom:storage-location erc7201:cryptoduels.gameresolver.main
+    struct MainStorage {
+        mapping(uint256 => Duel) duels;
+        uint256 duelCounter;
+        // Add new fields here in V3 — append-only WITHIN the struct
+    }
+
+    // keccak256(abi.encode(uint256(keccak256("cryptoduels.gameresolver.main")) - 1)) & ~bytes32(uint256(0xff))
+    bytes32 private constant MAIN_STORAGE_LOCATION =
+        0x0000000000000000000000000000000000000000000000000000000000000000; // replace with real value
+
+    function _getMainStorage() private pure returns (MainStorage storage $) {
+        assembly { $.slot := MAIN_STORAGE_LOCATION }
+    }
+
+    function duelCounter() external view returns (uint256) {
+        return _getMainStorage().duelCounter;
+    }
+}
+```
+
+**Helper from OZ** (v5+): use the `SlotDerivation` library to compute the slot at runtime instead of hard-coding the constant:
+```solidity
+using SlotDerivation for string;
+string private constant _NAMESPACE = "cryptoduels.gameresolver.main";
+
+function _slot() internal pure returns (bytes32) {
+    return _NAMESPACE.erc7201Slot();
+}
+```
+
+**Naming convention**: reverse-DNS like `cryptoduels.vault.main`, `cryptoduels.resolver.coinflip`. Must be unique across the contract and ALL its base contracts.
+
+**OZ Upgrades plugin support**: detects `@custom:storage-location` annotations and validates safety automatically per-namespace during upgrade simulation. (`hardhat-deploy` does NOT do this — see Section 8.5 below for tooling.)
+
+**Decision rule for CryptoDuels**:
+- Vault V1, GameResolver V1 → keep `__gap[N]` (already deployed pattern, tested)
+- Any NEW contract added post-MVP → use ERC-7201 from day one
+- NEVER mix `__gap` and ERC-7201 in the same contract version
+
 ---
 
 ## 6. hardhat-deploy Pattern
@@ -256,6 +311,14 @@ proxy: {
 }
 ```
 
+### 6.1. hardhat-deploy v2 (rocketh) — status and migration
+
+`hardhat-deploy` v2 is a full rewrite riding on the **rocketh** kernel. It is fully ported to Hardhat 3 (v1 also works on HH3 but receives no new features). v2 splits into modules: `@rocketh/deploy`, `@rocketh/proxy` (UUPS via `deployViaProxy`), `@rocketh/diamond`.
+
+**CryptoDuels rule for the MVP**: stay on **v1** (the pattern documented in Section 6 above). Upgrade pipelines are critical-path infrastructure — do NOT mid-MVP migrate.
+
+When CryptoDuels eventually migrates (HH3 incompatibility, Diamond need, or quiet sprint), see [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) for module map, import path changes (`Proxied.sol`, `namedAccounts` → `rocketh.config.ts`), `deployViaProxy` API, and a step-by-step playbook.
+
 ---
 
 ## 7. Upgrade Deploy Script
@@ -293,11 +356,28 @@ export default func;
 
 ---
 
+## 7.1. Storage Layout Validation Tooling
+
+`hardhat-deploy` does NOT validate storage layout compatibility before upgrading — it deploys the new impl and writes the upgrade tx blindly. CryptoDuels MUST gate every Saigon/mainnet upgrade behind one of these tools, run pre-deploy in CI:
+
+| Tool | Use case | Trade-off |
+|---|---|---|
+| **`hardhat-storage-layout-changes`** (zemse) | Diff current vs previous storage layout per contract. CLI: `hardhat storage-layout --check` (fails CI on incompatible) / `--update` (refresh artifact). | Best for the CryptoDuels v1 (`__gap`) pattern. Lightweight, no OZ plugin coupling. |
+| **`hardhat-storage-vault`** (emretepedev) | Generates a `storage-store-lock.json` per contract. `storage-check` validates against the lock. | Lockfile makes intent explicit, easy to review in PRs. |
+| **`hardhat-storage-layout`** (aurora) | Generates a human-readable layout report (no diffing). | Read-only inspection, useful for audits and onboarding. |
+| **OZ Upgrades plugin `validateUpgrade`** | Full upgrade simulation, detects ERC-7201 namespace breaks. | NOT usable on Ronin (uses TransparentProxy under the hood for setup). Acceptable as a CI-only check on a forked Hardhat network — DO NOT call deploy paths. |
+
+**CryptoDuels rule**: add `hardhat-storage-layout-changes --check` as a CI step in the contracts package. Fail the build on any storage diff. For mainnet upgrades, also re-run manually against the production proxy address as the final pre-deploy gate.
+
+**Common error to expect**: `New storage layout is incompatible: New variables should be placed after all existing inherited variables.` — this is the canonical message when something is inserted before `__gap` instead of appended.
+
+---
+
 ## 8. Pre-Upgrade Checklist
 
 | # | Check | Detail |
 |---|---|---|
-| 1 | Storage layout compatible | Append-only. No reorder, remove, or type change. Run `hardhat-storage-layout` diff. |
+| 1 | Storage layout compatible | Append-only. No reorder, remove, or type change. Run `hardhat-storage-layout-changes --check` (Section 7.1) — MUST pass in CI. For mainnet, re-run against the live proxy address. |
 | 2 | No active duels | `activeDuelCount == 0` — drain state before upgrade |
 | 3 | New implementation tested on Saigon | Full flow: deploy V1 → upgrade to V2 → verify state preserved |
 | 4 | Sourcify verification pending for new impl | Submit to `https://sourcify.roninchain.com/server/` before executing |
@@ -389,7 +469,9 @@ it("preserves state after upgrade", async () => {
 | Skipping Saigon test for mainnet upgrade | Unknown state preservation bugs | Always test upgrade flow on Saigon first |
 | Upgrading with active duels | State inconsistency during mid-duel upgrade | Drain `activeDuelCount` to 0 first |
 | Not committing `deployments/` artifacts | hardhat-deploy loses proxy address, re-deploys fresh | Always commit `deployments/<network>/` to git |
-| OZ v5.6+ imports from `-upgradeable` for stateless contracts | Aliases will be removed in next major | Use `@openzeppelin/contracts` for `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard` |
+| OZ v5.5+ imports `Initializable`/`UUPSUpgradeable` from `-upgradeable` | Aliases redirect silently now, REMOVED in v6 | Use `@openzeppelin/contracts/proxy/utils/...` for stateless contracts (Section 4) |
+| Skipping storage layout validation pre-upgrade | `hardhat-deploy` does NOT validate; OZ plugin not viable on Ronin | Run `hardhat-storage-layout-changes --check` in CI (Section 7.1) |
+| Mixing `__gap` and ERC-7201 in same contract version | Layout becomes ambiguous; tooling cannot validate | Pick ONE per contract version. Migrate to ERC-7201 only on a fresh contract, never retrofit (Section 5.1) |
 
 > **OWASP SC Top 10:2026 — #10 Proxy & Upgradeability** (new entry). Proxy vulnerabilities are now a dedicated OWASP Smart Contract category. Key risks: uninitialized implementation, storage collision, unauthorized upgrade. CryptoDuels mitigates via `_disableInitializers()`, `_authorizeUpgrade` with role check, and append-only storage. Run `slither-check-upgradeability` before every upgrade.
 
@@ -400,6 +482,7 @@ it("preserves state after upgrade", async () => {
 | Skill / File | When to read |
 |---|---|
 | [`references/upgrade-examples.md`](references/upgrade-examples.md) | Full Vault.sol V1/V2 code, deploy scripts, upgrade test |
+| [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) | When (and only when) planning v1 → v2 cutover |
 | `solidity-ronin/SKILL.md` | Contract architecture, OZ v5 import patterns, VRF, custom errors |
 | `solidity-ronin/references/uups-hardhat-deploy.md` | hardhat.config.ts, deploy script deep dive |
 | `deploy-ronin/SKILL.md` | Pre-deploy checklist, post-deploy init, Saigon → mainnet pipeline |

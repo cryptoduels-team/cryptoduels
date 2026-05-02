@@ -63,10 +63,12 @@ metadata:
 > - `references/resilience-examples.md` — load only when needing concrete circuit breaker, retry, or timeout code examples
 > - `references/graceful-shutdown.md` — load only when implementing the full shutdown class with WS drain, nonce flush, event checkpoint
 > - `references/high-availability.md` — load only when designing HA strategy, degraded modes, RPC fallback chain, or health check tiers
+> - `references/library-choice.md` — load only when evaluating cockatiel vs opossum, considering migration, or needing opossum equivalent snippets
+> - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Node.js 24 LTS: `AbortSignal` perf mejorado, Permission Model estable. Patrones de resiliencia (circuit breaker, bulkhead, retry) vigentes.
+> Verificado: 2026-05-01. Node.js 24 LTS: `AbortSignal` perf mejorado, Permission Model estable, `server.closeIdleConnections()` GA desde 18.2. Patrones de resiliencia (circuit breaker, bulkhead, retry) vigentes. Cockatiel `CountBreaker` y `breaker.toJSON()`/`initialState` añadidos al stack 2026; Opossum 9.0 (jun 2025) drop Node <20, alinea con WHATWG Fetch + `autoRenewAbortController`.
 
 # Worker Resilience — CryptoDuels Worker
 
@@ -156,8 +158,16 @@ Use `SamplingBreaker` for high-throughput paths (breaks if >20% of requests fail
 
 ```typescript
 import { SamplingBreaker } from 'cockatiel';
-breaker: new SamplingBreaker({ threshold: 0.2, duration: 30_000 })
+breaker: new SamplingBreaker({ threshold: 0.2, duration: 30_000, minimumRps: 5 })
 ```
+
+> **`minimumRps`** evita falsos trips cuando el tráfico es bajo (madrugada). Sin él, 1 fallo en 1 request en 30s = 100% failure rate → trip. Para CryptoDuels en MVP (tráfico bajo), usar `minimumRps: 2` o quedarse con `ConsecutiveBreaker`.
+
+### Variantes avanzadas y persistencia
+
+`CountBreaker` (ratio sobre últimas N ops, no ventana temporal) y `breaker.toJSON()` + `initialState` para sobrevivir restarts (evita thundering herd post-redeploy contra RPC todavía caída).
+
+> Ver detalle en `references/breaker-and-backoff-detail.md`
 
 ### CryptoDuels: what to wrap
 
@@ -204,11 +214,9 @@ const client = createPublicClient({
 
 ## 5. Retry with Backoff
 
-**Formula** (cockatiel `ExponentialBackoff` uses decorrelated jitter by default):
+Cockatiel `ExponentialBackoff` usa **decorrelated jitter** por defecto (recomendado AWS — rompe lockstep entre clients). Nunca uses retry sin jitter en producción: thundering herd garantizado.
 
-```
-delay = min(initialDelay × 2^attempt + jitter, maxDelay)
-```
+> Fórmulas extendidas (decorrelated/full/equal) y tabla comparativa: `references/breaker-and-backoff-detail.md`
 
 ```typescript
 import { retry, handleAll, ExponentialBackoff } from 'cockatiel';
@@ -308,71 +316,27 @@ SIGTERM / SIGINT received
    listeners                   checkpoint to Redis
 8. redis.quit()             ← graceful disconnect (not disconnect())
 9. httpServer.close()       ← stop HTTP after readyz already returns 503
+   + httpServer.closeIdleConnections() ← Node 18.2+: kill keep-alive idle sockets
 10. log final state + process.exit(0)
 ```
 
-**Hard watchdog** (runs in parallel with sequence):
-```
-setTimeout → process.exit(1)   ← fires at drainingSeconds - 2s if not done
-```
+> **Node 18.2+ `closeIdleConnections()`** — sin esto, sockets en estado keep-alive idle bloquean `httpServer.close()` indefinidamente. Llamar inmediatamente después de `close()` mata los idle pero permite que requests activos terminen. Es ahora el patrón canónico (alternativa a `http-terminator`).
 
-Key signal handling:
-```typescript
-// process.once() — ignore a second signal while draining
-process.once('SIGTERM', () => void shutdown('SIGTERM', deps));
-process.once('SIGINT',  () => void shutdown('SIGINT', deps));
-```
+**Hard watchdog**: `setTimeout(() => process.exit(1), drainingSeconds*1000 - 2000)` corre en paralelo. **Signals**: `process.once('SIGTERM', ...)` (no `.on()` — ignora segunda señal). **`railway.toml`**: `drainingSeconds = 30`, `healthcheckPath = "/healthz"`, `restartPolicyType = "on_failure"`.
 
-**`railway.toml`** — configure drain time:
-```toml
-[deploy]
-healthcheckPath    = "/healthz"
-healthcheckTimeout = 30
-restartPolicyType  = "on_failure"
-drainingSeconds    = 30
-```
+Railway timeline: `t=0s` SIGTERM → drain → `t=28s` `process.exit(0)` (watchdog) → `t=30s` SIGKILL si sigue vivo.
 
-**Railway shutdown timeline:**
-```
-t=0s    SIGTERM → isShuttingDown = true → /readyz returns 503
-t=1-28s Worker drains: WS clients, nonce queue, event listeners, Redis
-t=28s   Worker calls process.exit(0)  ← hard watchdog fires at t=28s
-t=30s   Railway sends SIGKILL (if process still running)
-```
-
-Full `GracefulShutdown` class with WS drain, nonce flush, event cleanup: `references/graceful-shutdown.md`
+Full `GracefulShutdown` class (WS drain, nonce flush, event cleanup) + `railway.toml` ejemplo + signal handlers completos: `references/graceful-shutdown.md`
 
 ---
 
 ## 9. Worker Lifecycle Management
 
-Full detail and code examples: `references/lifecycle-management.md`
+Init order: **1)** load+validate config (fatal), **2)** connect Redis (3× retry), **3)** verify Ronin RPC (`getBlockNumber()`), **4)** sync operator nonce, **5)** replay missed events from checkpoint (warn, continue), **6)** start WS server, **7)** set state → `ready`. Never accept WS antes de paso 7. Never skip paso 4 (nonce stale → todas las operator tx fallan).
 
-### Startup Initialization Order
+Health states: `starting` → `ready` → `draining` (sin transición de vuelta). `/readyz` devuelve 200 solo en `ready`.
 
-Dependencies must initialize in strict order. Fail fast on any critical step.
-
-| Step | Action | Failure Behavior |
-|---|---|---|
-| 1 | Load config — validate all required env vars | `process.exit(1)` immediately |
-| 2 | Connect Redis — retry 3×, 1s apart | Fatal if still unreachable |
-| 3 | Connect Ronin RPC — verify with `getBlockNumber()` | Fatal if unreachable |
-| 4 | Sync nonce counter — `getTransactionCount(operator, 'pending')` | Fatal; cannot send txs |
-| 5 | Replay missed events — `getLogs` backfill from last checkpoint block | Log warning on failure, continue |
-| 6 | Start WS server — begin accepting connections | Fatal if port bind fails |
-| 7 | Set health state → `ready` | Health endpoint returns 200 |
-
-Never accept WS connections before step 7. Never skip step 4 — a stale nonce causes all operator txs to fail.
-
-### Health Check State Machine
-
-| State | Trigger | `/health/ready` response | Accepts new WS? |
-|---|---|---|---|
-| `starting` | Process launch | 503 | No |
-| `ready` | All init steps complete | 200 | Yes |
-| `draining` | SIGTERM received | 503 | No |
-
-Transitions: `starting → ready` (init complete) · `ready → draining` (SIGTERM) · no transition back from `draining`.
+Tablas completas, código de startup secuencial, y `HealthState` enum: `references/lifecycle-management.md`
 
 ---
 
@@ -498,10 +462,21 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 | No hard watchdog | Process hangs if a step deadlocks | Always set `setTimeout(process.exit(1), ...)` |
 | `redis.disconnect()` on shutdown | Buffered writes lost | Always `redis.quit()` |
 | Submitting new txs during drain | Nonce gaps, partial state | Check `!accepting` guard in NonceQueue |
+| No `closeIdleConnections()` after `httpServer.close()` | Keep-alive idle sockets bloquean shutdown forever | Llamar `closeIdleConnections()` justo después de `close()` |
+| Circuit breaker sin `minimumRps` en SamplingBreaker | Trips falsos en bajo tráfico (1 fallo = 100%) | Set `minimumRps: 2-5` en producción de bajo volumen |
+| Breaker resetea a CLOSED en cada restart | Thundering herd contra backend roto al boot | Persistir estado con `toJSON()` + restaurar con `initialState` |
 
 ---
 
-## 15. Reference Map
+## 15. Library Choice — cockatiel vs opossum
+
+Default CryptoDuels: **cockatiel** (composición `wrap()`, AbortSignal nativo, TS-first). Opossum (9.0 jun 2025) es alternativa válida si ya usás Prometheus (`opossum-prometheus` plug-and-play). Para composición de policies sobre RPC + Redis + WS, cockatiel sigue ganando.
+
+Comparativa completa, snippets opossum equivalentes y guía de migración: `references/library-choice.md`
+
+---
+
+## 16. Reference Map
 
 | Topic | Location |
 |---|---|
@@ -509,10 +484,14 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 | Startup sequence + health state machine | `references/lifecycle-management.md` |
 | Full GracefulShutdown class (WS drain, nonce flush, event cleanup) | `references/graceful-shutdown.md` |
 | High availability: RPC fallback, failover, degraded modes, health tiers | `references/high-availability.md` |
+| Library choice: cockatiel vs opossum, snippets, migration guide | `references/library-choice.md` |
+| CountBreaker, breaker state persistence, jitter formulas extendidas | `references/breaker-and-backoff-detail.md` |
 | Operator wallet / nonce queue | `.claude/skills/operator-wallet-management` |
 | On-chain event listener / WS reconnect | `.claude/skills/on-chain-event-listener` |
 | Railway deploy config | `.claude/skills/railway-general-knowledge` |
 | WebSocket protocol / matchmaking | `.claude/skills/ws-protocol` |
 | cockatiel docs | https://github.com/connor4312/cockatiel |
+| opossum docs (alternativa) | https://github.com/nodeshift/opossum |
 | viem fallback transport | https://viem.sh/docs/clients/transports/fallback.html |
 | AWS backoff+jitter article | https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ |
+| Node.js HTTP `closeIdleConnections()` (18.2+) | https://nodejs.org/api/http.html#serverlcloseidleconnections |

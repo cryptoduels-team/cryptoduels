@@ -3,9 +3,13 @@ name: tanstack-query
 description: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination. Triggers on useQuery, useMutation, queryClient, invalidateQueries, QueryClientProvider, staleTime, queryKey, tanstack, react-query, data fetching, cache, optimistic, prefetch, HydrationBoundary, queryOptions.
 ---
 
-> Verificado: 2026-04-01. Proyecto usa `@tanstack/react-query@^5` (latest: v5.96.0, 12M+ weekly downloads). Next.js 16 App Router, Wagmi v2.
+> Verificado: 2026-05-01. Proyecto usa `@tanstack/react-query@^5` (latest: **v5.100.6**, release 2026-04-28, 12M+ weekly downloads). Next.js 16.2 App Router, Wagmi v2 (TanStack Query es peer dependency obligatoria).
 >
-> **v5.96 (Mar 2026)**: `@tanstack/eslint-plugin-query` adds `prefer-query-options` rule — enforces using `queryOptions()` helper for type-safe shared query definitions. Consider adding to Biome/ESLint config.
+> **No hay v6 para React** — confirmado May 2026. La "v6" que circula es sólo `@tanstack/svelte-query` (adapter para Svelte 5) corriendo sobre el mismo core v5. La línea v5 sigue activa y estable; no planificar migración.
+>
+> **v5.96 (Mar 2026)**: `@tanstack/eslint-plugin-query` añade regla `prefer-query-options` — fuerza el uso de `queryOptions()` para definiciones tipadas compartidas. Considerar añadir a Biome/ESLint config.
+>
+> **v5.100 (Abr 2026)**: parches de TS y mejoras en `useSuspenseQuery`. Sin breaking changes desde v5.96.
 
 ## Context Economy
 
@@ -274,7 +278,71 @@ Full implementation with Next.js 16 `params` async and `DashboardClient` example
 
 ---
 
+## Suspense + React 19 (estable en v5)
+
+`useSuspenseQuery` es la API estable para Suspense. Úsala cuando quieras pausar el render hasta que los datos estén listos (ej: detalle de duel) en vez de gestionar `isPending`/`isError` manualmente.
+
+```ts
+// duels/hooks/use-duel-suspense.ts
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-keys";
+import { fetchDuelStatus } from "../api";
+
+export function useDuelSuspense(duelId: string) {
+  // No isPending — el Suspense boundary del padre captura la espera
+  // No isError — el ErrorBoundary del padre captura el error
+  const { data } = useSuspenseQuery({
+    queryKey: queryKeys.duels.detail(duelId),
+    queryFn: () => fetchDuelStatus(duelId),
+    staleTime: 5_000,
+  });
+  return data; // siempre definido
+}
+```
+
+**Reglas:**
+- `useSuspenseQuery` requiere `<Suspense>` boundary arriba; sin él React 19 lanza warning
+- NO acepta `enabled: false` — usar `useQuery` cuando el dato pueda no estar disponible (ej: address opcional)
+- Pareja: `useSuspenseInfiniteQuery` y `useSuspenseQueries`
+- Wagmi: tras eliminar el flag `suspense`, usa `useSuspenseQuery` con los `queryKey`/`queryOptions` de `wagmi/query`
+
+### Streaming SSR experimental — alternativa a HydrationBoundary
+
+Para Next.js 16 hay `@tanstack/react-query-next-experimental` con el componente `ReactQueryStreamedHydration`. Llamar `useSuspenseQuery` directamente en Client Components y los datos llegan streamed conforme se resuelven los Suspense boundaries — sin `prefetchQuery` manual ni `dehydrate`.
+
+**Tradeoff:** más simple en Client Components, pero "experimental" (cambios sin semver). Para CryptoDuels seguimos con el patrón `HydrationBoundary` estable documentado en `references/advanced-patterns.md`.
+
+---
+
+## useMutationState — pending states compartidos
+
+Útil para mostrar "depósito en curso" en headers/lobby sin levantar estado global ni pasar props. Lee del `MutationCache` global filtrando por `mutationKey`.
+
+```ts
+// wallet/hooks/use-pending-deposits.ts
+import { useMutationState } from "@tanstack/react-query";
+
+export function usePendingDeposits(address: string) {
+  // Cuenta deposits en curso para este address
+  const variables = useMutationState({
+    filters: { mutationKey: ["deposit", address], status: "pending" },
+    select: (mutation) => mutation.state.variables as string, // amount
+  });
+  return variables; // string[] de amounts pendientes
+}
+```
+
+Para que funcione, `useDeposit` debe declarar `mutationKey: ["deposit", address]`.
+
+**Cuándo usarlo:** lobby header mostrando "1 depósito procesando", botón global de "ver pendientes". **Cuándo NO:** lógica de negocio dentro del flujo de mutación — para eso usa el callback de `useMutation` directamente.
+
+---
+
 ## Wagmi v2 Coordination
+
+Wagmi v2 declara `@tanstack/react-query` como **peer dependency obligatoria** (no bundleada). La versión instalada localmente es la única — Wagmi delega cache/lifecycle a tu `QueryClientProvider`. Por eso bumping de Wagmi puede arrastrar bumping de TanStack Query: revisa el peer range del Wagmi instalado antes de pinear versiones.
+
+> **CryptoDuels:** un único `QueryClient` para todo (Wagmi + queries propias). NO crear un client separado dentro de `WagmiProvider` — comparten cache.
 
 Wagmi v2 usa TanStack Query internamente. **No duplicar** lo que Wagmi ya provee.
 
@@ -388,6 +456,9 @@ queryOptions({
 | Dos hooks para el mismo dato | Un `queryOptions()` compartido |
 | `setQueryData` sin `cancelQueries` previo | Siempre cancelar antes de update optimista |
 | Wagmi + TanStack para mismo dato on-chain | Usar Wagmi; TanStack para off-chain |
+| `useSuspenseQuery` sin Suspense boundary | Envolver en `<Suspense>` arriba del componente |
+| `useSuspenseQuery` con `enabled: false` | Usar `useQuery` cuando el dato puede no existir |
+| `QueryClient` separado dentro de `WagmiProvider` | Un único client compartido para Wagmi + queries propias |
 
 ---
 

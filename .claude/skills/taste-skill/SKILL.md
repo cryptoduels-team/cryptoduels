@@ -3,7 +3,7 @@ name: design-taste-frontend
 description: Senior UI/UX Engineer. Architect digital interfaces overriding default LLM biases. Enforces metric-based rules, strict component architecture, CSS hardware acceleration, and balanced design engineering.
 ---
 
-> Verificado: 2026-04-02. Principios de diseno evergreen. Vigente.
+> Verificado: 2026-05-01. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern).
 
 # High-Agency Frontend Skill
 
@@ -22,6 +22,8 @@ Unless the user explicitly specifies a different stack, adhere to these structur
     * **RSC SAFETY:** Global state works ONLY in Client Components. In Next.js, wrap providers in a `"use client"` component.
     * **INTERACTIVITY ISOLATION:** If Sections 4 or 7 (Motion/Liquid Glass) are active, the specific interactive UI component MUST be extracted as an isolated leaf component with `'use client'` at the very top. Server Components must exclusively render static layouts.
 * **State Management:** Use local `useState`/`useReducer` for isolated UI. Use global state strictly for deep prop-drilling avoidance.
+    * **COMPOUND/SLOT PATTERN [2026 STANDARD]:** For multi-part components (Tabs, Accordion, Dialog, Select, Menu), default to **Compound Components + Slot Pattern** sharing implicit state via Context (Radix/shadcn convention). This kills "prop soup" — instead of `<Tabs items={[...]} renderItem={...} renderActive={...} />`, expose `<Tabs><Tabs.List><Tabs.Trigger/></Tabs.List><Tabs.Panel/></Tabs>`. Memoize the context value or split contexts to avoid render storms.
+    * **REACT COMPILER NOTE:** If React Compiler is active in the project, do NOT manually wrap components in `React.memo`, `useMemo`, or `useCallback` — the compiler handles memoization. Manual memoization can cause double-work or break Rules of React.
 * **Styling Policy:** Use Tailwind CSS (v3/v4) for 90% of styling.
     * **TAILWIND VERSION LOCK:** Check `package.json` first. Do not use v4 syntax in v3 projects.
     * **T4 CONFIG GUARD:** For v4, do NOT use `tailwindcss` plugin in `postcss.config.js`. Use `@tailwindcss/postcss` or the Vite plugin.
@@ -62,6 +64,7 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
   * **Empty States:** Beautifully composed empty states indicating how to populate data.
   * **Error States:** Clear, inline error reporting (e.g., forms).
   * **Tactile Feedback:** On `:active`, use `-translate-y-[1px]` or `scale-[0.98]` to simulate a physical push indicating success/action.
+  * **INP BUDGET (2026 ranking signal):** Every interaction MUST visually respond within **200ms** (Google CWV "Good" threshold; equal-weight ranking signal alongside LCP/CLS). If real work takes longer, render an immediate optimistic state (skeleton, spinner, disabled button with tactile press) on the same frame and defer the heavy work. NEVER block the main thread on click — break long tasks with `scheduler.yield()` (or `requestIdleCallback`) so the paint lands inside the budget.
 
 **Rule 6: Data & Form Patterns**
 * **Forms:** Label MUST sit above input. Helper text is optional but should exist in markup. Error text below input. Use a standard `gap-2` for input blocks.
@@ -78,6 +81,8 @@ To actively combat generic AI designs, systematically implement these high-end c
 * **DOM Cost:** Apply grain/noise filters exclusively to fixed, pointer-event-none pseudo-elements (e.g., `fixed inset-0 z-50 pointer-events-none`) and NEVER to scrolling containers to prevent continuous GPU repaints and mobile performance degradation.
 * **Hardware Acceleration:** Never animate `top`, `left`, `width`, or `height`. Animate exclusively via `transform` and `opacity`.
 * **Z-Index Restraint:** NEVER spam arbitrary `z-50` or `z-10` unprompted. Use z-indexes strictly for systemic layer contexts (Sticky Navbars, Modals, Overlays).
+* **CSS Containment & `content-visibility`:** For long, repeating lists (lobby duels, chat history, transaction logs, leaderboards) apply `content-visibility: auto` + `contain-intrinsic-size: <approx-height>` to off-screen items. Browser skips style/layout/paint for content outside the viewport — measurable LCP/INP wins on long pages without virtualization. Pair with `contain: layout paint style` on each item to isolate reflow scope. Use `transition-behavior: allow-discrete` + `@starting-style` if you need to animate the appearance.
+* **2026 CWV Thresholds (ranking-relevant):** LCP < **2.0s** (lowered from 2.5s), INP < **200ms**, CLS < **0.1**. Above these the page falls into "Needs Improvement" and loses ranking weight. INP is the hardest to pass — design components so the interaction-to-paint never holds the main thread synchronously.
 
 ## 6. TECHNICAL REFERENCE (Dial Definitions)
 
@@ -165,7 +170,7 @@ Do not default to generic UI. Pull from this library of advanced concepts to ens
 * **Locomotive Scroll Sequence:** Video/3D sequences where framerate is tied directly to the scrollbar.
 * **Zoom Parallax:** A central background image zooming in/out seamlessly as you scroll.
 * **Scroll Progress Path:** SVG vector lines or routes that draw themselves as the user scrolls.
-* **Liquid Swipe Transition:** Page transitions that wipe the screen like a viscous liquid.
+* **View Transitions API (2026 default):** For route changes and DOM-state swaps, prefer the native **View Transitions API** over hand-rolled FLIP libraries. SPA: wrap navigation in `document.startViewTransition(() => updateDOM())`. MPA (cross-document, same-origin): opt in via `@view-transition { navigation: auto }` in CSS — zero JS. Use `view-transition-name: <id>` on shared elements (e.g. duel card → duel detail hero) for morphed shared-element transitions. Keep total duration **200–400ms**, name fewer than ~20 elements (each pair = 2 GPU snapshots in memory). Pair with **Speculation Rules** (`<script type="speculationrules">`) to prerender likely next routes so the transition starts on already-painted content.
 
 ### Galleries & Media
 * **Dome Gallery:** A 3D gallery feeling like a panoramic dome.

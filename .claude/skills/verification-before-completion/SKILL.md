@@ -13,6 +13,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
+> Verificado: 2026-05-01 (Vitest 4.1+ `--reporter=agent`, Biome 2.4, Hardhat 3 — principios EVERGREEN)
+
 ## Overview
 
 Claiming work is complete without verification is dishonesty, not efficiency.
@@ -89,6 +91,31 @@ Skip any step = lying, not verifying
 ❌ "Should pass now" / "Looks correct"
 ```
 
+CryptoDuels — comandos canonicos para verificacion (en este orden):
+```bash
+# Worker (Vitest 4.1+)  -- usar reporter=agent para output token-efficient
+cd apps/worker && npx vitest run --reporter=agent
+
+# Frontend (Vitest + React Testing Library)
+cd apps/web && npx vitest run --reporter=agent
+
+# Contratos (Hardhat 3 + node:test)
+cd contracts && npx hardhat test           # solidity + nodejs
+cd contracts && npx hardhat test nodejs    # solo TS/node:test
+cd contracts && npx hardhat test solidity  # solo .t.sol
+
+# Lint (Biome 2.4) -- exit code != 0 si hay errores
+pnpm exec biome check .
+# CI mode (mas estricto, falla en warnings con --error-on-warnings):
+pnpm exec biome ci .
+
+# Build (frontend + worker)
+cd apps/web && pnpm run build
+cd apps/worker && pnpm run build
+```
+
+Nota Vitest 4: el reporter `agent` (alias de `minimal`) se auto-activa cuando detecta entorno AI agent y reduce drasticamente tokens. Si no lo detecta, pasarlo explicito.
+
 **Regression tests (TDD Red-Green):**
 ```
 ✅ Write → Run (pass) → Revert fix → Run (MUST FAIL) → Restore → Run (pass)
@@ -112,6 +139,15 @@ Skip any step = lying, not verifying
 ✅ Agent reports success → Check VCS diff → Verify changes → Report actual state
 ❌ Trust agent report
 ```
+
+**Smart contracts (CryptoDuels) — runtime > tests:**
+```
+✅ Tests verdes  + invariante on-chain verificada:
+   sum(playerBalances) + sum(escrows) == USDC.balanceOf(contract)
+   (post-deploy Saigon o en test stateful/foundry invariant)
+❌ "Tests pasan" sin verificar la invariante de fondos
+```
+La invariante de contabilidad es la unica garantia de solvencia. Los tests unitarios pueden pasar y aun asi haber un leak. Si la skill se aplica a contracts/, exigir esta invariante antes de declarar el trabajo "completo".
 
 ## Why This Matters
 

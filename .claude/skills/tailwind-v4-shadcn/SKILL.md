@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Tailwind v4 + shadcn/ui Production Stack
 
-Versions: tailwindcss@4.x (tested 4.0.6, 4.1.18, 4.2.2) | Production-tested: WordPress Auditor
+Versions: tailwindcss@4.x (tested 4.0.6, 4.1.18, 4.2.2, 4.2.4) | Production-tested: WordPress Auditor, CryptoDuels (4.2.4)
 Bundler: `@tailwindcss/vite` (Vite), `@tailwindcss/postcss` (Next.js), o `@tailwindcss/webpack` (webpack, nuevo en 4.2)
 
 ---
@@ -244,6 +244,11 @@ No agregar otro `@layer base` si shadcn init ya agrego uno. Un solo bloque.
 
 `@theme inline` inlinea valores en build time — no responde a cambios CSS en runtime. Usar `@theme` sin `inline` para multi-tema (data-theme="blue"|"green"). Para dark mode simple (toggle único), `@theme inline` es correcto. Full pattern con `@custom-variant dark`: [references/common-gotchas.md](references/common-gotchas.md#6).
 
+**Decisión clave (`@theme` vs `@theme inline`, [discussion #18560](https://github.com/tailwindlabs/tailwindcss/discussions/18560))**:
+- `@theme { --color-primary: var(--color-slate-900); }` → crea CSS var **global y overridable**. Para overrides en dark/multi-tema, mutar el TOKEN final (`--color-primary`).
+- `@theme inline { --color-primary: var(--color-slate-900); }` → inlinea el valor; no expone CSS var global. Para overrides debes mutar la SOURCE (`--color-slate-900`), lo cual rompe otros tokens que tambien la usen.
+- Regla: si necesitas multi-tema runtime → `@theme` (sin inline). Si solo quieres mapeo build-time → `@theme inline`. CryptoDuels usa `@theme inline` (toggle simple).
+
 ### 7. @apply con @layer base/components (Breaking Change v4)
 
 v4 no hijackea `@layer` nativo — solo clases `@utility` disponibles para `@apply`. Fix: usar `@utility custom-button { @apply px-4 py-2; }` en vez de `@layer components { .custom-button {...} }`. Ejemplos completos: [references/common-gotchas.md](references/common-gotchas.md#7).
@@ -269,7 +274,9 @@ v4 usa CSS layers nativos — orden de import importa. Recomendado: definir esti
 | `.class-name` eliminada de globals.css | Turbopack strips non-element selectors | Style prop con constante tipada |
 | `@utility` no genera estilos | JIT no escanea componentes page-specific | Style prop o mover clase a componente compartido |
 | Media query custom desaparece | Attribute/class selectors stripped | `<style dangerouslySetInnerHTML>` inline |
-| Recursion depth error (v4.2.x) | `@tailwindcss/postcss` + Turbopack | Pinear 4.0.7, usar `@tailwindcss/webpack`, o esperar fix ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726) — abierto) |
+| Recursion depth error (v4.2.x) | `@tailwindcss/postcss` + Turbopack | Pinear 4.0.7, usar `@tailwindcss/webpack`, o esperar fix ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726) — sigue "needs reproduction" en 4.2.4) |
+| `@plugin` resuelve browser entry en vez de JS | `@tailwindcss/vite` < 4.2.4 | Actualizar a 4.2.4 ([#19949](https://github.com/tailwindlabs/tailwindcss/pull/19949)) |
+| Vite alias no resuelve en `@import`/`@plugin` | `@tailwindcss/vite` < 4.2.4 | Actualizar a 4.2.4 ([#19947](https://github.com/tailwindlabs/tailwindcss/pull/19947)) |
 | CSS "one revision behind" en hot reload | Path relativo `from` en Turbopack rompe dedup | Actualizar a `@tailwindcss/postcss` latest (fix en PR #17554) |
 | `postcss.config.ts` no reconocido | Turbopack < Next.js 16.2 | Actualizar a Next.js 16.2+ (soportado desde Mar 2026) |
 
@@ -294,7 +301,7 @@ Turbopack strips `.class-name` selectors, `:root` vars not in `@theme`, `@utilit
 - **Browser compatibility**: fallbacks mejorados para Safari antiguo (colores, sombras que no renderizaban en v4.0)
 - **Bug conocido**: v4.1.18 lanza `RangeError: Invalid code point` con Turbopack build ([#88443](https://github.com/vercel/next.js/discussions/88443)). Fix: usar 4.2.1 o downgrade a 4.0.7
 
-### v4.2 (Feb 2026) → v4.2.2 (Mar 2026, latest)
+### v4.2 (Feb 2026) → v4.2.4 (Apr 21 2026, latest)
 
 - **`@tailwindcss/webpack`** — plugin nativo para webpack (alternativa a `@tailwindcss/postcss` para Next.js)
 - Nuevas paletas: `mauve`, `olive`, `mist`, `taupe`
@@ -303,7 +310,9 @@ Turbopack strips `.class-name` selectors, `:root` vars not in `@theme`, `@utilit
 - `aspect-*` permite multiples de `.25`
 - **Deprecaciones**: `start-*` y `end-*` reemplazados por `inset-s-*`/`inset-e-*`
 - v4.2.2 (Mar 18): Soporte Vite 8, fix crash con prototype properties (`row-constructor`), fix canonicalization de `@property`, mejoras de performance del Oxide scanner
-- **Bug conocido v4.2.x**: `CssSyntaxError: Exceeded maximum recursion depth while resolving tailwindcss/utilities` con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)). Afecta `@tailwindcss/postcss` + Next.js 16. **Aun abierto en v4.2.2.** Workaround: pinear a 4.0.7 o usar `@tailwindcss/webpack` directo
+- v4.2.3 (Apr 20): Canonicalizacion `tracking-*` prefiere utilities no negativas
+- v4.2.4 (Apr 21): Fix resolucion de Vite aliases en `@import`/`@plugin` ([#19947](https://github.com/tailwindlabs/tailwindcss/pull/19947)), `@plugin` ahora resuelve JS entries en vez de browser CSS entries ([#19949](https://github.com/tailwindlabs/tailwindcss/pull/19949)). **CryptoDuels alineo a 4.2.4 en commit 4d6fcb9 (resolve #204).**
+- **Bug conocido v4.2.x**: `CssSyntaxError: Exceeded maximum recursion depth while resolving tailwindcss/utilities` con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)). Afecta `@tailwindcss/postcss` + Next.js 16. **Aun "needs reproduction" en v4.2.4.** Workaround: pinear a 4.0.7 o usar `@tailwindcss/webpack` directo
 
 ### OKLCH Color Space
 
@@ -384,6 +393,15 @@ Docs oficiales:
 - `forwardRef` removido en componentes (React 19)
 - CLI `shadcn@latest init` puede fallar validando TW si no encuentra config — usar `"tailwind.config": ""` en components.json
 - Estilo por defecto cambiado de `default` a `new-york` en proyectos nuevos
+
+#### shadcn/ui novedades Apr 2026
+
+- **shadcn preset** — preset CSS reutilizable que centraliza tokens y variantes (alternativa al pattern manual de @theme inline)
+- **Partial Preset Apply** — aplicar solo subset de un preset (util para migrar incrementalmente)
+- **Pointer Cursor** — utility/comportamiento nativo para cursor en interactivos (sin css custom)
+- **Sera** — nueva linea de bloques/templates oficiales
+- **shadcn apply** — comando CLI para aplicar presets sobre proyecto existente
+- CryptoDuels: evaluar shadcn preset solo si reduce duplicacion en `globals.css`. Hoy el patron de tokens semanticos en `globals.css` (definidos en `:root` + `@theme inline`) cumple — no migrar por moda
 
 ---
 
@@ -469,5 +487,5 @@ Key rules (full catalog with code examples in [references/anti-patterns.md](refe
 
 ---
 
-Skill v4.3.0 | 2026-03-20 | tailwindcss@4.2.2
-Changelog: v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features (text-shadow, masks, drop-shadow color, overflow-wrap), v4.2 recursion bug #19726, deprecation start-*/end-*, shadcn/ui updates (data-slot, sonner, forwardRef removal), fixed v4.2 date typo | v4.1.0 Actualizado a 4.2.1, @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix movida a references/ | v4.0.0 Error #10: Turbopack CSS tree-shaking | v3.1.0 Next.js/PostCSS | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial
+Skill v4.4.0 | 2026-05-01 | tailwindcss@4.2.4
+Changelog: v4.4.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 tracking-* canonicalization, v4.2.4 fixes (Vite alias #19947, @plugin JS entries #19949), #19726 sigue "needs reproduction" en 4.2.4, shadcn/ui Apr 2026 (preset, Partial Preset Apply, Pointer Cursor, Sera, shadcn apply), @theme vs @theme inline pattern formal (discussion #18560) — override TOKEN vs override SOURCE, 2 nuevas filas en tabla (Vite alias, @plugin entry resolution) | v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features (text-shadow, masks, drop-shadow color, overflow-wrap), v4.2 recursion bug #19726, deprecation start-*/end-*, shadcn/ui updates (data-slot, sonner, forwardRef removal), fixed v4.2 date typo | v4.1.0 Actualizado a 4.2.1, @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix movida a references/ | v4.0.0 Error #10: Turbopack CSS tree-shaking | v3.1.0 Next.js/PostCSS | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial

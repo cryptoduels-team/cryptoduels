@@ -30,7 +30,16 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-04-01. Railway Q1 2026: $100M Series B (Jan 23), Architecture View, Focused PR Environments, magic domains, deploy-less horizontal scaling, DB metrics, network flows, zero-downtime volume resizing, new dashboard layout (Mar 20), smart diagnosis, DNS management. CLI: enforce 2FA, updated command structure. Railpack ya documentado.
+> Verificado: 2026-05-01. **Delta abril 2026** (changelogs #0284–#0287):
+> - **#0284 Skip Rebuilds (3-abr)** — `watchPatterns` ahora skipan deploy completo cuando ningun path coincide; Focused PR Envs solo deploya servicios afectados.
+> - **#0286 Remote MCP + Agent CLI (17-abr)** — `mcp.railway.com` (servidor MCP remoto, OAuth, sin tokens en disco) + comando `railway agent` (interactivo o `-p "prompt"` single-shot) que delega investigacion multi-step a Railway internamente.
+> - **#0287 Railway Agent + IPv6 (24-abr)** — Outbound IPv6 opt-in por servicio (Settings -> Networking -> Enable Outbound IPv6). Private networking dual-stack IPv4+IPv6 en envs creados tras 16-oct-2025; legacy = IPv6-only. **Recomendacion**: bind a `::` (todas las interfaces).
+>
+> Q1 2026 ya integrado: $100M Series B (Jan 23), Architecture View, magic domains, deploy-less horizontal scaling, DB metrics, network flows, zero-downtime volume resizing, new dashboard layout (Mar 20), smart diagnosis, DNS management, 2FA enforcement, Railpack default.
+>
+> **Confirmado oficial**: Railway NO tiene log drain nativo. Solucion: deployar **Locomotive** (template oficial, env-var driven, integra Axiom/Sentry/SigNoz/OTel HTTP) o forwarder propio (Vector / Fluent Bit). Locomotive debe ir en el mismo proyecto que el servicio cuyos logs ship.
+>
+> **Riesgo reliability documentado** (Mar 2026): incident 20-nov-2025 retraso deploys por queue, restringido por plan tier. Para CryptoDuels WS critico = mitigacion = `restartPolicyType = "ALWAYS"` + Sentry alerting + on-chain state recovery (worker reconstruye desde Ronin events, no depende de Railway uptime para correctness).
 
 # Railway General Knowledge
 
@@ -201,6 +210,13 @@ Or as `railway.json`:
 | Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
 | Railpack Node version | Defaults to Node 22. Pin via `engines.node` in `package.json` or `.nvmrc` |
 
+### Skip Rebuilds + Focused PR Environments (abr 2026)
+
+- `watchPatterns` ahora **skipea el deploy entero** cuando ningun path coincide con el commit (antes solo skipaba el rebuild). Patrones gitignore-style, uno por linea, negaciones requieren regla previa que incluya archivos.
+- **Auto-detect monorepo JS** (pnpm/npm/yarn/bun): Railway detecta el monorepo al importar el repo y crea un servicio por package con `watchPatterns` apuntando al directorio del package.
+- **Focused PR Environments**: en PRs solo se deployan servicios afectados (paths cambiados + dependencias `${{service.URL}}`). Los demas se marcan como skipped en el comentario PR; deployable manualmente desde la canvas.
+- Si configuras `rootDirectory: /app`, los patrones siguen operando desde `/`. Usar `/app/**.js` para matchear el nuevo root.
+
 ---
 
 ## 6. Services & Networking
@@ -210,6 +226,13 @@ Or as `railway.json`:
 - Format: `<service-name>.railway.internal` (WireGuard-encrypted, free)
 - Only accessible from within the same Railway project
 - Use for worker↔database, worker↔Redis, etc.
+- **Dual-stack IPv4+IPv6** (envs creados tras 16-oct-2025) — la DNS interna resuelve a ambos. **Legacy envs = IPv6-only** (binding a `0.0.0.0` falla).
+- **Bind a `::`** (todas las interfaces) para compatibilidad legacy + nuevo. En Node: `server.listen({ port, host: '::' })`.
+
+### Outbound IPv6 (opt-in, abr 2026)
+
+- Disabled por defecto. Activar en Service → Settings → Networking → **Enable Outbound IPv6** + redeploy.
+- IPv4 sigue funcionando en paralelo (no exclusivo). Útil cuando un destino externo (RPC, API) tiene mejor performance o solo soporta IPv6.
 
 ### Reference Variables (cross-service)
 
@@ -308,6 +331,12 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | Debugging | `railway ssh` | SSH into running service |
 | Volumes | `railway volume add` | Add persistent volume |
 | Networking | `railway domain` | Manage domains |
+| AI Agent (abr 2026) | `railway agent` | Interactive Railway Agent session |
+| AI Agent (abr 2026) | `railway agent -p "prompt"` | Single-shot natural-language query (debug logs, redeploy, ask config) |
+
+### Remote MCP server (abr 2026)
+
+`mcp.railway.com` permite conectar clientes (Claude Desktop, Cursor, etc.) a Railway via OAuth — sin tokens en disco, sin `railway login`. El cliente puede listar proyectos, leer/actualizar variables, redeployar, y delegar tareas multi-step al `railway-agent` interno (un solo prompt natural, Railway hace investigacion completa internamente y devuelve respuesta consolidada). Permisos por workspace/proyecto, revocable desde Settings.
 
 ---
 
@@ -410,27 +439,25 @@ railway ssh                   # SSH session into running container
 | Sentry | Error tracking + stack traces (integrate via `SENTRY_DSN` env var) |
 | Datadog/Grafana | External APM (Railway has no built-in APM) |
 
+### Log Drains — Railway NO tiene log drain nativo
+
+Railway **NO** ofrece un log drain (forward stdout a un intake URL externo). Opciones para shippear logs:
+
+| Opcion | Pros | Cons |
+|--------|------|------|
+| **Locomotive** (template oficial Railway) | Plug-and-play, env-var driven, auto-metadata (project/service/env), modos Axiom / Sentry / SigNoz / OTel HTTP | Refresh metadata cada 10–20 min (nombres pueden quedar stale al renombrar); debe deployarse en el mismo proyecto que el servicio cuyos logs ship |
+| **Vector / Fluent Bit** sidecar | Maximo control, multi-destino | Ops overhead — gestionar otro contenedor |
+| **App-side** (vendor SDK / OTel) | Sin infraestructura extra | Acoplas codigo a vendor; no captura logs nativos del runtime de Railway |
+
+**Locomotive env vars clave**: `LOCOMOTIVE_ENABLE_HTTP_LOGS=true` (logs HTTP), `LOCOMOTIVE_ENABLE_DEPLOY_LOGS=true` (build/deploy logs), `LOCOMOTIVE_MODE=axiom|sentry|signoz|otel_http`, mas las credenciales del destino. Para Sentry: `X-Sentry-Auth` header con DSN. Para OTel self-hosted (SigNoz on-prem, etc.) usar `otel_http` con la URL del Collector.
+
+**CryptoDuels recomendacion**: Sentry (errors) + Locomotive a Axiom (logs estructurados de duels/withdrawals/operator tx) — los wide-events del worker deben ir a un sistema queryable, NO solo al dashboard de Railway.
+
 ---
 
-## 15. Troubleshooting
+## 15. Troubleshooting & Anti-Patterns
 
-| Problem | Cause | Fix |
-|---------|-------|-----|
-| Build fails: "command not found: turbo" | `turbo` not in PATH during build | Add `npx` prefix: `npx turbo run build` |
-| Health check timeout | Slow startup or wrong port | Ensure `process.env.PORT` used; increase `healthcheckTimeout` |
-| WS connections drop on deploy | No drain period | Add `drainingSeconds = 30` in `railway.toml` |
-| Env vars not visible in turbo tasks | Turbo strict env mode | Add `--env-mode=loose` to build command |
-| Service loops crashing | `restartPolicyType = "ON_FAILURE"` + bug | Fix bug; temporarily use `NEVER` to inspect logs |
-| Volume prevents zero-downtime | Single-mount volumes block swap | Use external DB or accept downtime during volume deploys |
-| TCP proxy port changes on redeploy | Railway assigns new port | Always read `RAILWAY_TCP_PROXY_PORT` env var at runtime |
-| Private networking unreachable | Service name mismatch | Verify exact service name in dashboard → use `<exact-name>.railway.internal` |
-| PR env uses production secrets | Shared variable set | Override secrets in `[environments.pr]` with safe test values |
-| Scale-to-zero kills WS worker | Default idle sleep enabled | Set `sleepApplication = false` (or leave unset); verify in service settings |
-| `railway up` uploads entire monorepo | No `.railwayignore` | Add `.railwayignore` mirroring `.gitignore` + `node_modules` |
-| Cross-service deploys triggered | No `watchPatterns` set | Add `watchPatterns = ["apps/worker/**", "packages/shared/**"]` |
-| Railpack using wrong Node version | Default is Node 22 | Pin via `.nvmrc` or `engines.node` in `package.json`; Railpack reads both |
-| Railpack config not found | `railway.json` not in root | Railway does not follow rootDirectory for config — use absolute path from repo root |
-| Build still using Nixpacks | Service was created before Railpack default | Set `"builder": "RAILPACK"` in `railway.json` or update service settings in dashboard |
+Tablas situacionales (debugging build/runtime/networking + lista de patrones a evitar) movidas a `references/troubleshooting.md` para mantener este archivo bajo el umbral de tamaño. Consultar al diagnosticar fallos de deploy, health checks, WS drops, env vars no visibles, scale-to-zero, IPv6 binding, log shipping, etc.
 
 ---
 
@@ -450,27 +477,13 @@ railway ssh                   # SSH session into running container
 | SIWE nonce state | Store nonces in Redis/DB, not in-memory — restarts wipe memory |
 | Operator nonce queue | Rebuild from on-chain state on startup; Railway restart = fresh process |
 | WebSocket auth header | Ronin RPC WS requires `X-API-Key`; set as sealed Railway env var |
+| Bind a `::` no `0.0.0.0` | Private networking dual-stack (IPv4+IPv6 nuevo / IPv6-only legacy) — bind a todas las interfaces |
+| Reliability mitigation | Worker reconstruye estado on-chain en startup (Ronin events). NO depender de Railway uptime para correctness — el worker debe ser idempotente y crash-safe |
+| Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via Sentry SDK |
 
 ---
 
-## 17. Anti-Patterns
-
-| Do NOT | Do Instead |
-|--------|-----------|
-| Hardcode `PORT=8080` | `const port = process.env.PORT ?? 8080` |
-| Store session/nonce state in-memory only | Use Redis or DB for persistent state |
-| Enable scale-to-zero on WS worker | Set `sleepApplication = false` |
-| Set `rootDirectory` in monorepo | Use `buildCommand` with `--filter` instead |
-| Commit secrets to `railway.toml` | Use `railway variables set` or sealed vars |
-| Use `ON_FAILURE` for critical worker | Use `ALWAYS` (paid) for guaranteed uptime |
-| Ignore `drainingSeconds` | Set 20–60s for graceful WS connection drain |
-| Use volume for ephemeral worker data | Volumes block zero-downtime; use external store |
-| Hardcode contract addresses | Set per-environment Railway vars; reference in code |
-| Deploy from local with `railway up` in CI | Use GitHub integration for reproducible CI deploys |
-
----
-
-## 18. Reference Map
+## 17. Reference Map
 
 | File / Location | Purpose |
 |----------------|---------|
@@ -482,3 +495,4 @@ railway ssh                   # SSH session into running container
 | Railway dashboard → Variables | Set `RONIN_RPC_URL`, `VAULT_ADDRESS`, `SENTRY_DSN`, etc. |
 | Railway dashboard → Networking | TCP proxy config, custom domains, private networking |
 | Railway dashboard → Deployments | Rollback, build logs, deployment history |
+| `references/troubleshooting.md` | Tabla situacional de problemas + tabla de anti-patrones |

@@ -33,10 +33,17 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/turbo-config-examples.md` — load only when writing or debugging `turbo.json` pipeline configuration
+> - `references/turbo-2-9-features.md` — load solo cuando aplicas microsyntax (`$TURBO_ROOT$`, `$TURBO_EXTENDS$`), `description` field, `turbo query`, o evaluas Graceful Shutdown / future flags
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Turborepo **2.8** (Jan 2026): git worktree cache sharing (automatico, sin config), campo `description` en tasks de `turbo.json` (util para onboarding y AI agents), `turbo docs` CLI para buscar docs desde terminal, Agent Skill oficial. Upgrade: `npx @turbo/codemod migrate`.
+> Verificado: 2026-05-01. Proyecto en **Turborepo `^2.9.6`** (root `package.json`). Latest stable: **2.9.7**. Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7 — relevante para `apps/worker` en Railway).
+>
+> **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded).
+>
+> **Schema URL canonica**: `https://turborepo.com/schema.json` (la `.dev` sigue funcionando pero `.com` es la oficial actual).
+>
+> Upgrade: `npx @turbo/codemod migrate`.
 
 # Turborepo Monorepo — CryptoDuels
 
@@ -407,7 +414,24 @@ jobs:
 
 **Why `fetch-depth: 0`**: `--affected` needs full git history to compare branches. Shallow clones break change detection.
 
-## 12. Anti-Patterns
+## 12. Novedades 2.9 aplicables a CryptoDuels
+
+> **Lazy-load**: para ejemplos completos lee `references/turbo-2-9-features.md`. Aqui solo enumeracion para decidir cuando es relevante.
+
+| # | Feature | Cuando aplicarlo en CryptoDuels |
+|---|---------|--------------------------------|
+| 12.1 | `description` en tasks | Recomendado SIEMPRE — proyecto vibe-coded, ayuda a la AI a elegir tasks correctas |
+| 12.2 | `$TURBO_ROOT$` en `inputs` | Cuando una task especifica depende de archivos root (ej. `tsconfig.json`). Mas preciso que `globalDependencies` |
+| 12.3 | `$TURBO_EXTENDS$` en package configs | Cuando `apps/web/turbo.json` necesita appendear a arrays root (ej. outputs PWA Serwist) |
+| 12.4 | `turbo query affected` (estable) | Debugging cuando `--affected` no detecta los paquetes esperados en CI |
+| 12.5 | Graceful Shutdown (2.9.7) | Confirma que `apps/worker` en Railway recibe SIGTERM y ejecuta `drainingSeconds=30` |
+| 12.6 | TypeScript Project References | **NO usar** — Turborepo lo desaconseja oficialmente. CryptoDuels ya esta alineado con `transpilePackages` |
+| 12.7 | `futureFlags` (prep 3.0) | Ignorar por ahora; revisar antes del 3.0 release |
+| 12.8 | Schema URL `.com` vs `.dev` | Cosmetico, ambos funcionan. Actualizar si tocas el archivo |
+
+**Highlight Batch 2026**: Turbo 2.0+ ya incluye TS flags en el cache key (68-74% reduccion en builds incrementales) — esto NO requiere config nueva, viene activo por defecto.
+
+## 13. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |-------------|---------|-----|
@@ -424,7 +448,7 @@ jobs:
 | Hardcoding `"pipeline"` key (v1 API) | Deprecated in Turborepo v2 | Use `"tasks"` key |
 | No `globalDependencies` for tsconfig | tsconfig changes miss cache | Add `"tsconfig.json"` to `globalDependencies` |
 
-## 13. Reference Map
+## 14. Reference Map
 
 | Topic | Skill / Doc |
 |-------|-------------|
@@ -432,4 +456,5 @@ jobs:
 | GitHub Actions CI patterns | `.claude/skills/github-actions-templates` |
 | Deploy strategies (Vercel/Railway split) | `.claude/skills/deployment-strategies` |
 | Full config examples | `references/turbo-config-examples.md` |
-| Turborepo official docs | https://turborepo.dev/docs |
+| Novedades 2.9 (microsyntax, query, etc.) | `references/turbo-2-9-features.md` |
+| Turborepo official docs | https://turborepo.com/docs |

@@ -1,13 +1,16 @@
 # Ronin On-Chain Event Subscription
 
+> **2026-05 update — Sky Mavis Skynet sunsetting**: Sky Mavis recomienda migrar el endpoint Skynet `wss://api-gateway.skymavis.com/rpc/socket` a un provider third-party (Chainstack, Tatum, Tenderly, dRPC) **antes de Q1 2026**. El endpoint sigue activo durante la transicion pero esta deprecado. Mantenemos `X-API-Key` en config para compatibilidad. Tambien: Saigon migro a L2 (OP Stack) el 2026-02-05 — chainId **202601** (no 2021). Mainnet planificado Q1-Q2 2026 — confirmar chainId final antes de produccion.
+
 ## Ronin WS Endpoints
 
-| Network | URL | Auth |
-|---------|-----|------|
-| Mainnet | `wss://api-gateway.skymavis.com/rpc/socket` | `X-API-Key` header required |
-| Saigon (testnet) | `wss://saigon-testnet.roninchain.com/ws` | No auth required |
+| Network | URL | Auth | Notes |
+|---------|-----|------|-------|
+| Mainnet (legacy Skynet, deprecated) | `wss://api-gateway.skymavis.com/rpc/socket` | `X-API-Key` header required | Migrate to dedicated provider before Q1 2026 |
+| Mainnet (post-L2, recommended) | Provider-dependent (Chainstack/Tatum/Tenderly/dRPC) | Provider auth | Required for production after Sky Mavis sunset |
+| Saigon (testnet, post-L2) | `wss://saigon-testnet.roninchain.com/ws` | No auth required | chainId 202601 (was 2021 pre-feb 2026) |
 
-**Rate limits** (CLAUDE.md gotchas #8-9):
+**Rate limits Skynet** (CLAUDE.md gotchas #8-9):
 - HTTP: 100 req/s, 140k/day
 - WS: 10 req/s, 100 subs/day
 - Production requires dedicated provider for higher limits

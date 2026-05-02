@@ -42,7 +42,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-04-01. viem 2.x: `fromBlock` param en `watchContractEvent` facilita recovery. Redis 8 GA. ioredis v5 ESM. Recovery patterns vigentes.
+> Verificado: 2026-05-01. viem 2.21.0+: `fromBlock` param en `watchContractEvent` facilita recovery. Redis 8 GA + `XAUTOCLAIM` (6.2+) para reclaim de stream entries. ioredis v5 ESM. **Ronin L2 hardfork 12-may-2026 (block #55,577,490, ~10h downtime)** — post-fork: OP Stack + EigenDA, block times 100-200ms, ZK finality, exposes `safe`/`finalized` block tags. `CONFIRMATION_DEPTH` y `INCREMENTAL_THRESHOLD_BLOCKS` requieren rescaling post-L2 (ver §14).
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -62,86 +62,22 @@ The CryptoDuels worker runs on Railway and restarts on every deploy, OOM kill, o
 **Cross-references:**
 - `operator-wallet-management` — nonce recovery on restart
 - `resilience-patterns` — startup sequence, health gates
-- `evm-event-listener` — event subscription after recovery completes
+- `on-chain-event-listener` — event subscription after recovery completes (WS + HTTP fallback, dedup `txHash:logIndex`)
 - `matchmaking-engine` — queue state structure being reconciled
 - `event-driven-architecture` — domain events emitted during recovery
+- `idempotency-patterns` — outbox + dedupe inbox, exactly-once effects, Redis Streams
+- `redis-patterns` — Streams (XADD/XREADGROUP/XAUTOCLAIM), persistence (AOF/RDB)
+- `railway-general-knowledge` — worker idempotente + on-chain state recovery como mitigación oficial
 
 ---
 
-## 2. Startup Sequence Diagram
+## 2. Startup Sequence (11 steps)
 
-```
-Process starts
-      │
-      ▼
-┌─────────────────────────────┐
-│ 1. Validate env vars        │ ← process.exit(1) on missing
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 2. Connect Redis            │ ← retry 3×, 1s apart; fatal if fails
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 3. Connect Ronin RPC        │ ← verify with getBlockNumber(); fatal
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 4. Load checkpoint block    │ ← Redis key: checkpoint:lastBlock
-└─────────────┬───────────────┘
-              │
-      ┌───────┴───────┐
-      │               │
-  gap < 1000      gap >= 1000
-  (short down)   (long down / first boot)
-      │               │
-      ▼               ▼
-Incremental       Full rebuild
-replay from       from deploy
-checkpoint        block (or 0)
-      │               │
-      └───────┬───────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 5. Replay events in chunks  │ ← 200 blocks/chunk, Ronin limit
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 6. Reconstruct duel map     │ ← created - resolved = active
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 7. Recover pending VRF      │ ← readContract for each active duel
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 8. Sync operator nonce      │ ← getTransactionCount pending
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 9. Reconcile queues         │ ← remove in-duel players from queue
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 10. Start WS server         │ ← only now accept connections
-└─────────────┬───────────────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 11. Set state → ready       │ ← /health/ready returns 200
-└─────────────────────────────┘
-```
+> **Lazy-load**: `references/startup-sequence-diagram.md` contiene el diagrama ASCII completo con cada paso. Cargar SOLO al implementar bootstrap nuevo o debugear orden de arranque.
 
-**Rule**: Never accept WS connections before step 10. Never skip nonce sync (step 8) — a stale nonce causes all operator txs to fail.
+Orden estricto: (1) validate env → (2) connect Redis → (3) connect Ronin RPC → (4) load checkpoint → (5) replay events 200-block chunks → (6) reconstruct duel map → (7) recover pending VRF → (8) sync operator nonce → (9) reconcile queues → (10) start WS server → (11) set state `ready`.
+
+**Reglas críticas**: Nunca aceptar WS antes del paso 10. Nunca saltar sync de nonce (paso 8) — nonce stale rompe todas las operator tx. Decisión incremental vs full rebuild en paso 4 (ver §8 para threshold time-based).
 
 ---
 
@@ -218,9 +154,20 @@ async function replayEvents(
 }
 ```
 
-**Reorg handling**: The `CONFIRMATION_DEPTH = 5` constant means the worker only processes blocks at least 5 deep. Ronin has ~3s block times and fast finality, but shallow reorgs still occur. Increase to 10 for extra safety on mainnet.
+**Reorg handling**:
+- **Pre-L2** (hasta 12-may-2026): `CONFIRMATION_DEPTH = 5` (~15s buffer @ 3s/block). Ronin sidechain DPoS + Shillin fast finality 6s. Subir a 10 para extra safety en mainnet.
+- **Post-L2** (desde 12-may-2026): NO uses depth numérico (a 100-200ms/block, depth=5 da solo 0.5-1s — insuficiente). Usa block tags OP Stack: `'safe'` (~10-30 min, batch posted to L1) como default en replay; `'finalized'` (~12-15 min, ZK proof) solo para reconciliación contable. Ver §14 + `references/ronin-l2-hardfork-migration.md`.
 
-**Rate limit**: Ronin HTTP is 100 req/s. Two parallel `getLogs` calls per chunk = 2 req per iteration. With 200-block chunks at ~36k blocks/day, a 24h downtime requires ~180 chunks = 360 requests. Well within limits.
+```typescript
+// Post-L2 default (preferred)
+const safeBlock = await client.getBlock({ blockTag: 'safe' });
+const logs = await client.getLogs({
+  address: vaultAddress, event: DuelCreatedEvent,
+  fromBlock, toBlock: safeBlock.number,
+});
+```
+
+**Rate limit**: Ronin HTTP 100 req/s, 140k/día. 2 `getLogs` paralelos × 200-block chunks → 24h downtime requiere ~360 reqs (pre-L2) o ~4320 reqs (post-L2). Trivial en ambos casos.
 
 ---
 
@@ -366,21 +313,28 @@ async function reconcileQueues(
 
 ## 8. Incremental vs Full Recovery
 
-| Strategy | When | fromBlock |
-|---|---|---|
-| Incremental | gap < 1000 blocks (~50 min) | last checkpoint |
-| Full rebuild | gap >= 1000 blocks or first boot | `DEPLOY_BLOCK` constant |
+El threshold debe expresarse en **tiempo wall-clock**, no en bloques fijos — la migración L2 cambia el block time de 3s a 100-200ms (15-30× más bloques por minuto).
+
+| Régimen | Block time | Bloques en 1 hora | Threshold incremental (1h) |
+|---|---|---|---|
+| Pre-L2 (sidechain) | ~3s | ~1200 | 1000 bloques |
+| Post-L2 (OP Stack) | ~200ms | ~18000 | 18000 bloques |
 
 ```typescript
-const INCREMENTAL_THRESHOLD_BLOCKS = 1000n; // ~50 min at Ronin 3s/block
+// Time-based threshold (chain-agnostic)
+const INCREMENTAL_THRESHOLD_SECONDS = 3600; // 1 hora wall-clock
 
 async function chooseRecoveryStrategy(client: PublicClient, checkpoint: bigint) {
-  const gap = await client.getBlockNumber() - checkpoint;
-  return gap < INCREMENTAL_THRESHOLD_BLOCKS ? 'incremental' : 'full';
+  const head = await client.getBlock({ blockTag: 'latest' });
+  const checkpointBlock = await client.getBlock({ blockNumber: checkpoint });
+  const gapSeconds = Number(head.timestamp - checkpointBlock.timestamp);
+  return gapSeconds < INCREMENTAL_THRESHOLD_SECONDS ? 'incremental' : 'full';
 }
 ```
 
-**Threshold rationale**: 1000 blocks = ~50 minutes. Below that, incremental replay takes < 10 chunks and completes in seconds. Above it, a full rebuild is safer — the checkpoint itself may be stale if the process was killed before it could flush.
+**Threshold rationale**: 1h wall-clock funciona en ambos regímenes. Por debajo: incremental replay completa en segundos. Por encima: full rebuild es más seguro — el checkpoint puede estar desactualizado si el proceso se mató antes del flush, y un gap largo aumenta la probabilidad de inconsistencia incremental.
+
+**Migración**: durante el cutover (12-may-2026 ~10h downtime), el primer arranque post-L2 verá `gap > THRESHOLD` y hará full rebuild desde `DEPLOY_BLOCK` (que sigue siendo válido — el contrato persiste, solo cambia la capa de consenso).
 
 ---
 
@@ -482,18 +436,46 @@ try {
 | Concurrency: too many parallel readContract calls | RPC rate limit exceeded (100 req/s HTTP) | Batch VRF checks in groups of 20 |
 | No recovery timeout | RPC hangs forever; worker never becomes ready | Set a hard 2-minute timeout; exit and let Railway retry |
 | Nonce not synced after recovery | First operator tx uses stale nonce; fails | Always sync nonce (see `operator-wallet-management`) after event replay |
-| Full rebuild every restart | Slow startup even for short downtime | Use incremental/full threshold based on block gap |
+| Full rebuild every restart | Slow startup even for short downtime | Use incremental/full threshold based on **wall-clock time**, no bloques fijos |
+| Threshold en bloques fijos | Falla post-L2 (15-30× más bloques/min) | Usar `INCREMENTAL_THRESHOLD_SECONDS` por timestamp |
+| `CONFIRMATION_DEPTH = 5` post-L2 | Solo 0.5-1s de buffer a 200ms/block — insuficiente | Usar block tag `safe` (post-L2) en lugar de offset numérico |
+| Replay sin dedupe inbox | Mismo `txHash:logIndex` procesado N veces tras crash mid-chunk | Persistir `Set<string>` de processed log keys en Redis (TTL 24h) |
+| Confiar en delivery exactly-once | Imposible (Two Generals); duplicados garantizados | Diseñar **consumers idempotentes** keyed en `txHash:logIndex` — exactly-once **effects**, no delivery |
+| Stream consumer crash sin XAUTOCLAIM | Mensajes en PEL nunca se reclaiman | Otro worker corre `XAUTOCLAIM stream group consumer min-idle-time 0` |
 
 ---
 
-## 13. Reference Map
+## 13. Exactly-Once Effects + Outbox (Recovery-Safe)
+
+> **Lazy-load**: `references/exactly-once-outbox-recovery.md` contiene el patrón completo (dedupe inbox con `SET NX EX`, atomic checkpoint+state via Redis `MULTI/EXEC`, outbox vía Redis Streams + `XAUTOCLAIM`). Cargar SOLO al implementar dedup o atomic checkpoints.
+
+Resumen one-liner: exactly-once *delivery* es imposible (Two Generals); CryptoDuels logra exactly-once **effects** vía 3 capas — dedupe inbox keyed en `txHash:logIndex` (TTL 24h), state updates idempotentes (`Map.set`, Redis `SET`), outbox via Redis Streams para notificaciones recovery-safe. Combinado con `MULTI/EXEC` para checkpoint+state atómico (patrón Envio).
+
+Cross-refs: `idempotency-patterns` (patrón completo), `redis-patterns` §Streams (XAUTOCLAIM/PEL).
+
+---
+
+## 14. Ronin L2 Hardfork (12-may-2026)
+
+> **Lazy-load**: `references/ronin-l2-hardfork-migration.md` contiene el plan de cutover completo, dual-mode code, math de chunking pre/post-L2 y semántica de block tags OP Stack. Cargar SOLO al planear la migración.
+
+Resumen one-liner: el 12-may-2026 (block #55,577,490, ~10h downtime) Ronin migra sidechain → OP Stack L2. Block time pasa de ~3s a 100-200ms. Reemplazar `CONFIRMATION_DEPTH = 5` por `blockTag: 'safe'`, ajustar `INCREMENTAL_THRESHOLD_SECONDS` a 1800. El `DEPLOY_BLOCK` sigue válido — solo cambia la capa de consenso, no el contrato.
+
+---
+
+## 15. Reference Map
 
 | Topic | Location |
 |---|---|
-| Event subscription (running state) | `.claude/skills/evm-event-listener` |
+| Event subscription (running state) | `.claude/skills/on-chain-event-listener` |
 | Startup sequence + health state machine | `.claude/skills/resilience-patterns` |
 | Queue state structure | `.claude/skills/matchmaking-engine` |
 | Operator nonce recovery | `.claude/skills/operator-wallet-management` |
 | Domain events during recovery | `.claude/skills/event-driven-architecture` |
+| Idempotency + outbox + dedupe inbox | `.claude/skills/idempotency-patterns` |
+| Redis Streams (XAUTOCLAIM, PEL, persistence) | `.claude/skills/redis-patterns` |
+| Railway worker recovery as mitigación | `.claude/skills/railway-general-knowledge` |
 | viem getLogs docs | https://viem.sh/docs/actions/public/getLogs.html |
-| Ronin RPC limits | CLAUDE.md → Gotchas de Ronin section |
+| Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
+| Ronin RPC limits + L2 cutover | CLAUDE.md → Gotchas de Ronin section + RONIN.md |
+| OP Stack block tags (safe/finalized) | https://docs.optimism.io/ |

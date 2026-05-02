@@ -56,42 +56,24 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/operator-examples.md` — load only when needing concrete viem walletClient code examples for nonce queue or retry logic
-> - `references/nonce-queue.md` — load only when implementing the Redis-backed nonce queue in detail: `syncNonceFromChain`, `reserveNonce`, in-flight tracker, RBF, batching
-> - `references/balance-monitoring.md` — load only when implementing the balance monitor service, threshold evaluation, webhook alerts, or volume cap logic
+> - `references/operator-examples.md` — concrete viem walletClient code examples (setup, tx-sender, key rotation)
+> - `references/nonce-queue.md` — Redis-backed queue internals: `syncNonceFromChain`, `reserveNonce`, in-flight tracker, RBF, batching
+> - `references/balance-monitoring.md` — threshold evaluator, webhook alerts, VRF runway calc, volume cap implementation
+> - `references/security-playbooks.md` — key compromise response sequence, on-chain rate limit contract patterns, defense-in-depth
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. viem 2.x: `getDelegation` utility (EIP-7702), WS/IPC reconnect mejorado. ioredis v5 ESM named import. Nonce management patterns vigentes.
+> Verificado: 2026-05-02. viem 2.x `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). ioredis v5 ESM named import.
+>
+> **Ronin L2 hardfork — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack: bloques 100-200ms (vs 3s pre-L2), inflación RON <1% anual, base fee se conserva (treasury-bound, NO burn). Re-validar `pollingInterval` (3000ms → ~250ms) y `maxDuelsPerBlock` post-hardfork — ver Sección 17.
 
 # Operator Wallet Management
 
 ## 1. Operator Architecture
 
-```
-Matchmaking Queue
-      │
-      ▼
- Nonce Queue ◄── Redis INCR (atomic, gap-safe)
-      │
-      ▼
- Gas Estimator ◄── Ronin Gas Suggestion API + floor clamp
-      │
-      ▼
- sendTransaction (viem walletClient)
-      │
-      ├─── In-Flight Tracker  ◄── Map<nonce, { hash, submittedAt, data }>
-      │
-      ├─── Receipt Poller (pollingInterval: 3000ms, Ronin ~3s blocks)
-      │         │
-      │         ├── onReplaced ──► Retry Manager
-      │         └── confirmed  ──► State Update (duel ACTIVE / VRF pending)
-      │
-      └─── Retry Manager ◄── exponential backoff, speed-up, cancel
-```
+Pipeline: **Matchmaking Queue → Nonce Queue (Redis INCR, atomic) → Gas Estimator (Ronin Gas API + 20 gwei floor) → `walletClient.sendTransaction` → In-Flight Tracker (`Map<nonce, {hash, submittedAt, data}>`) + Receipt Poller (pollingInterval matches block time, see § 17 for L2) → on success: state update; on `onReplaced`/timeout: Retry Manager (backoff, speed-up, cancel)**.
 
-The operator is the only EOA that calls `createDuel()` on the Vault contract.
-It pays VRF `msg.value` from its RON balance. Players never sign individual duel transactions.
+The operator is the only EOA that calls `createDuel()` on the Vault. It pays VRF `msg.value` from its RON balance. Players never sign individual duel transactions.
 
 ---
 
@@ -222,15 +204,16 @@ Full sender with VRF fee: see [`references/operator-examples.md`](./references/o
 
 ## 6. Replace-by-Fee (RBF)
 
-**EIP-1559 minimum bump**: new fees must be ≥ 10% higher than the replaced tx.
+**EIP-1559 minimum bump**: new `maxPriorityFeePerGas` ≥ 10% higher than replaced tx. Practical guidance (MetaMask 2026 reference): `maxFeePerGas` ≥ **30%** higher absorbs base-fee swings during congestion — esp. relevant on Ronin post-L2 (sub-second blocks = base fee adjusts faster).
 
 **Gas bump strategies:**
 
-| Strategy | Formula | Use Case |
-|---|---|---|
-| Percentage (default) | `old × 1.1` | EIP-1559 minimum requirement |
-| Time-based escalation | 1.1 @ 60s, 1.3 @ 120s, 1.5 @ 300s | Automated tiers |
-| Hard cap | `min(bumped, 100 gwei)` | Prevent overpay in all strategies |
+| Strategy | maxPriorityFeePerGas | maxFeePerGas | Use Case |
+|---|---|---|---|
+| Percentage (minimum) | `old × 1.1` | `old × 1.1` | EIP-1559 hard floor |
+| Recommended (production) | `old × 1.1` | `old × 1.3` | Resists base fee spikes |
+| Time-based escalation | 1.1 @ 60s, 1.3 @ 120s, 1.5 @ 300s | mirror priority factor | Automated tiers |
+| Hard cap | `min(bumped, 100 gwei)` | `min(bumped, 200 gwei)` | Prevent overpay |
 
 ```typescript
 const MAX_GAS_CAP = parseGwei('100'); // never overpay
@@ -301,66 +284,31 @@ Full recovery playbook: see [`references/nonce-queue.md`](./references/nonce-que
 
 ## 9. RON Balance Monitoring & Alerts
 
-The operator needs RON for (1) gas on `createDuel` and (2) VRF `msg.value`. Running out halts all duel creation.
+Operator needs RON for `createDuel` gas + VRF `msg.value`. Running out halts duel creation. **Polling**: `setInterval` 60s — NEVER `watchBlocks` (Ronin WS subs cap 100/day).
 
-**Polling strategy**: `setInterval` every 60s (not `watchBlocks` — avoids Ronin WS subscription limits: 100 subs/day).
+### 9.1 Tiers + Alert Routing
 
-### 9.1 Threshold Tiers
+| Tier | Operator RON | Vault RON | Sentry | Webhook | Auto-pause |
+|---|---|---|---|---|---|
+| HEALTHY | ≥ 5 | ≥ 2 | — | — | — |
+| WARNING | < 5 | < 2 | warning | — | — |
+| CRITICAL | < 1 | < 0.5 | error | yes | — |
+| EMERGENCY | < 0.1 | < 0.1 | fatal | P1 | **YES** |
 
-| Tier | Operator RON | Vault RON (VRF) | Action |
-|---|---|---|---|
-| **HEALTHY** | >= 5 | >= 2 | Normal operation |
-| **WARNING** | < 5 | < 2 | Sentry warning |
-| **CRITICAL** | < 1 | < 0.5 | Sentry error + PagerDuty/webhook |
-| **EMERGENCY** | < 0.1 | < 0.1 | **Auto-pause matchmaking** + all alerts |
+### 9.2 Auto-Pause on EMERGENCY
 
-### 9.2 Alert Integration
+At < 0.1 RON: set `matchmakingPaused = true`; new `JOIN_QUEUE` returns `SERVICE_TEMPORARILY_UNAVAILABLE`; in-progress duels continue (nonce already reserved); auto-resume when above WARNING (5 RON). Why not pause at CRITICAL? < 1 RON still buys ~40-200 txs (gas ~0.005-0.025); EMERGENCY = ~4-20 txs left.
 
-| Tier | Sentry | PagerDuty / Webhook | Auto-pause |
-|---|---|---|---|
-| WARNING | `captureMessage` level: warning | No | No |
-| CRITICAL | `captureMessage` level: error | Yes — webhook POST | No |
-| EMERGENCY | `captureException` level: fatal | Yes — P1 incident | **Yes** |
+### 9.3 VRF Reserve + Invariant
 
-### 9.3 Auto-Pause Matchmaking on EMERGENCY
+- VRF reserve: `reserveNeeded = VRF_FEE × (SCARD('duels:pending_vrf') + 10)`; baseline ~0.01 RON/req. Alert if `vaultBalance < reserveNeeded`.
+- USDC invariant: `balanceOf(vault) == sum(balances) + sum(escrows)` — any mismatch → pause + full audit (NOT just an alert).
 
-When operator RON < 0.1 (EMERGENCY), the worker **must** stop accepting new duels:
+### 9.4 Dashboard Gauges
 
-1. Set `matchmakingPaused = true` — matchmaking checks this before queueing
-2. In-progress duels continue (nonce already assigned)
-3. New `JOIN_QUEUE` WS messages receive: `{ error: "SERVICE_TEMPORARILY_UNAVAILABLE" }`
-4. Resume automatically when balance recovers above WARNING (5 RON)
-5. Log pause/resume transitions with structured JSON
+`operator.ron_balance`, `vault.ron_balance`, `operator.tx_per_hour`, `operator.projected_runway_hours` (= balance / (avg_gas × tx_per_hour)), `operator.alert_tier` (0–3), `operator.matchmaking_paused` (0/1).
 
-**Why not pause at CRITICAL?** At < 1 RON, operator can still send ~40-200 txs (gas ~0.005-0.025 RON). Pausing too early hurts UX. EMERGENCY (< 0.1 RON) = ~4-20 txs left.
-
-### 9.4 VRF Reserve Monitoring
-
-The Vault pays VRF fees via `msg.value` in `createDuel`. Monitor that vault RON covers pending VRF callbacks:
-
-- Track `duels:pending_vrf` count in Redis (`SCARD`)
-- `reserveNeeded = VRF_FEE_PER_DUEL × (pendingDuels + 10)` (buffer)
-- VRF fee baseline: ~0.01 RON per request (verify on-chain)
-- Alert if `vaultBalance < reserveNeeded`
-
-### 9.5 Dashboard Metrics
-
-| Metric | Type | Description |
-|---|---|---|
-| `operator.ron_balance` | gauge | Current operator RON |
-| `vault.ron_balance` | gauge | Vault RON (VRF reserve) |
-| `operator.tx_per_hour` | counter | createDuel txs in rolling 1h |
-| `operator.projected_runway_hours` | gauge | `balance / (avg_gas × tx_per_hour)` |
-| `operator.alert_tier` | gauge | 0=healthy, 1=warning, 2=critical, 3=emergency |
-| `operator.matchmaking_paused` | gauge | 1 if paused, 0 if active |
-
-### 9.6 USDC Invariant Check
-
-| Asset | Source | Threshold | Action |
-|---|---|---|---|
-| USDC invariant | `balanceOf(vault)` vs `sum(balances+escrows)` | any mismatch | Pause + full audit |
-
-Full implementation (thresholds, evaluateThresholds, webhookAlert, VRF runway calc): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
+Full implementation (thresholds eval, webhookAlert, VRF runway calc, Sentry integration): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
 
 ---
 
@@ -469,53 +417,24 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 
 ## 14. Key Compromise Playbook
 
-If the operator private key is leaked or suspected compromised, execute this sequence immediately. Every minute of delay = more duels an attacker can create to drain funds or disrupt the platform.
+If the operator private key is leaked or suspected compromised, the response is a 5-step sequence: **PAUSE** (owner calls `pause()` on Vault) → **ROTATE** (new EOA + `setOperator(newAddress)`) → **AUDIT** (24h tx review) → **RESUME** (`unpause()` after audit) → **POST-MORTEM**. Critical: `pause()` is owner-only; `withdraw()` and `cancelDuel()` are NEVER paused (players can always exit).
 
-### Response Steps (in order)
-
-| Step | Action | Who | Time |
-|------|--------|-----|------|
-| 1 | **PAUSE** — call `pause()` on Vault contract | Owner/multisig (NOT operator) | Immediate |
-| 2 | **ROTATE** — deploy new operator EOA, call `setOperator(newAddress)` from owner | Owner/multisig | < 10 min |
-| 3 | **AUDIT** — review all operator transactions in last 24h for anomalies | Dev team | < 1 hour |
-| 4 | **RESUME** — update worker env with new key, redeploy, then `unpause()` | Owner/multisig | After step 3 |
-| 5 | **POST-MORTEM** — determine how the key was leaked, fix root cause | Dev team | < 24 hours |
-
-**Critical**: `pause()` is callable by owner, NOT operator. `withdraw()` and `cancelDuel()` are NOT affected by pause — players can always exit.
-
-**Rotate**: Generate new key (offline/KMS) -> fund new operator with RON -> `vault.setOperator(newAddress)` from owner -> update worker env -> redeploy.
-
-**Audit**: Look for `createDuel` calls with unusual parameters, txs not matching Redis queue entries, unusual gas spending, calls to admin functions (should be zero from operator).
-
-**Post-mortem questions**: Was the key logged accidentally? Was the Railway/CI secret accessed by unauthorized party? Was the key in a git commit (even reverted)? Was a dev machine compromised?
+Full playbook (response steps with timing, rotate procedure, audit checklist, post-mortem questions): see [`references/security-playbooks.md`](./references/security-playbooks.md) § 1
 
 ---
 
 ## 15. On-Chain Rate Limits
 
-Backend rate limits (volume caps § 10) are the first line of defense, but if the backend itself is compromised, they're useless. On-chain rate limits in the Vault contract are the **last resort** — defense-in-depth that works even when the operator key and backend are both compromised.
+Backend rate limits (§ 10) are first-line defense; on-chain limits in the Vault are last resort if backend or operator key is compromised.
 
-### Contract-Level Parameters
+| Parameter | Default (pre-L2) | Default (post-L2, see § 17) | Purpose |
+|-----------|------------------|------------------------------|---------|
+| `maxDuelsPerBlock` | 5 | 30 (or sliding window over 5s) | Per-block cap |
+| `maxTotalEscrowUSDC` | 50,000 USDC | 50,000 USDC | TVL cap |
 
-| Parameter | Suggested Default | Purpose |
-|-----------|------------------|---------|
-| `maxDuelsPerBlock` | 5 | Max `createDuel` calls per Ronin block (~3s) |
-| `maxTotalEscrowUSDC` | 50,000 USDC (50_000_000_000 raw) | TVL cap — total USDC locked in active duels |
+Defense-in-depth: backend caps → operator caps (§ 10) → on-chain caps → `pause()` (owner). Each layer independent — a compromised operator key bypasses L1–L3 but NOT L4 (owner-only).
 
-### Implementation Pattern
-
-In `CryptoDuelsVault.sol`: track `_duelsInBlock[block.number]` (mapping) and `totalEscrow` (uint256). In `createDuel`, require both `_duelsInBlock[block.number] < maxDuelsPerBlock` and `totalEscrow + duelEscrow <= maxTotalEscrowUSDC`. In `_resolveDuel`, decrement `totalEscrow`. Both limits configurable via `onlyOwner` setters with events.
-
-### Defense-in-Depth Layers
-
-```
-Layer 1: Backend rate limits (Redis counter, 100 tx/hour)     ← catches bugs
-Layer 2: Operator wallet volume caps (§ 10)                    ← catches runaway loops
-Layer 3: On-chain per-block + TVL limits (this section)        ← catches compromised backend/key
-Layer 4: pause() from owner/multisig                           ← nuclear option
-```
-
-Each layer operates independently. A compromised backend bypasses Layer 1-2 but cannot bypass Layer 3-4. A compromised operator key bypasses Layer 1-3 but cannot bypass Layer 4 (owner-only).
+Contract pattern, sliding-window post-L2 design, tuning guidance: see [`references/security-playbooks.md`](./references/security-playbooks.md) § 2
 
 ---
 
@@ -533,3 +452,37 @@ Each layer operates independently. A compromised backend bypasses Layer 1-2 but 
 
 **Code examples:** [`references/operator-examples.md`](./references/operator-examples.md)
 **Nonce queue deep dive:** [`references/nonce-queue.md`](./references/nonce-queue.md)
+**Balance monitoring:** [`references/balance-monitoring.md`](./references/balance-monitoring.md)
+**Security playbooks (compromise + on-chain limits):** [`references/security-playbooks.md`](./references/security-playbooks.md)
+
+---
+
+## 17. Ronin L2 Hardfork (12 mayo 2026)
+
+Ronin migra de sidechain a Ethereum L2 (OP Stack) el **12 mayo 2026, block 55,577,490** con ~10h de downtime de mainnet. Cambios que afectan al operator:
+
+| Aspecto | Pre-L2 (sidechain) | Post-L2 (OP Stack) | Impacto operator |
+|---|---|---|---|
+| Block time | ~3 segundos | **100-200ms** | Reducir `pollingInterval` 3000ms → ~250ms; subir `maxDuelsPerBlock` o pasar a sliding window (§ 15) |
+| Base fee mechanism | Treasury-bound (no burn) | Igual (treasury preservado) | Sin cambio en cálculo gas |
+| Priority fee floor | 20 gwei (HARD) | A reverificar con feeHistory post-fork | Mantener `defaultPriorityFee: parseGwei('20')` y validar el primer día |
+| Inflación RON | >20% anual | **<1% anual** | RON top-up cuesta menos a largo plazo, pero presupuestar reservas igual |
+| `getTransactionCount` semantics | Sidechain | L2 (mempool en Sequencer) | Sin cambio funcional para nonce sync |
+| WS subscription limits | 100 subs/día | Por confirmar post-fork | Mantener `setInterval` para balance polling (§ 9) |
+
+### 17.1 Pre-Hardfork Checklist (10-12 mayo)
+
+1. Drenar in-flight queue del operator antes de las 10h de downtime — NO dejar txs pendientes en mempool durante el corte
+2. Snapshot de Redis nonce counter + in-flight tracker
+3. Pausar matchmaking 30 min antes del hardfork (UX > liquidez)
+4. Marcar checkpoint del último bloque procesado por workers de eventos (ver `on-chain-event-listener`)
+
+### 17.2 Post-Hardfork Validation
+
+1. `eth_feeHistory` debe devolver `baseFeePerGas` non-zero — confirma EIP-1559 sigue activo
+2. Re-medir floor de `maxPriorityFeePerGas` vs Gas Suggestion API (puede que el floor de 20 gwei se relaje en L2)
+3. Resync nonce desde chain con `getTransactionCount('pending')` — el Sequencer es la nueva fuente de verdad
+4. Re-tunear `maxDuelsPerBlock` (§ 15) — con bloques de 200ms, `5/block` deja de tener sentido como tasa instantánea (~25 tx/s sostenido); pasar a sliding window de 5s o subir a 30/block
+5. Cargar 50% de carga normal y observar latencias antes de full resume
+
+Ver `deploy-ronin` skill § L2 hardfork para checklist completo de migración.

@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-04-02. Ultima estable: v1.58.2 (2026-02-06). v1.59 aun no released. 1.58 highlights: Timeline/Speedboard tab en HTML report, `isLocal` CDP option, Cmd+F en UI mode/Trace Viewer. 1.57: Chrome for Testing (reemplaza Chromium builds), `webServer.wait` regex. 1.56: Test Agents (planner/generator/healer). Direccion 2026: tooling maturity, test performance visibility.
+> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-05-02. Ultima estable: **v1.59.1** (2026-04-01). v1.60 aun no released. **v1.59 highlights**: `page.screencast` API (overlays + frame streaming para video receipts agenticos), `browser.bind()` + `playwright-cli` dashboard, `--debug=cli` agentic debugging, `npx playwright init-agents` (VS Code / Claude Code / opencode), html reporter `mergeFiles` + `disableCopyPrompt`. v1.58: Timeline/Speedboard, `isLocal` CDP. v1.57: Chrome for Testing, `webServer.wait` regex. v1.56: Test Agents (planner/generator/healer). Direccion 2026: agentic workflows + AI-powered failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -277,19 +277,17 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 9. **Mock external services** -- use `page.route()` for third-party APIs
 10. **Run in CI with retries** -- set `retries: 2` in CI to handle transient failures
 
-## Changelog por Version (v1.49–v1.58)
+## Changelog por Version (v1.49–v1.59)
 
 | Version | Fecha | Highlights |
 |---------|-------|------------|
-| v1.49 | Nov 2024 | `toMatchAriaSnapshot()`, nuevo Chromium headless |
-| v1.50 | Ene 2025 | `toContainClass()`, `failOnFlakyTests`, eliminados `_react`/`_vue` selectors |
-| v1.51 | Mar 2025 | AI prompt en tests fallidos, `locator.filter({ visible })` |
-| v1.52–53 | Abr–Jun 2025 | `testProject.workers`, `locator.describe()`, GitHub Copilot integration |
+| v1.49–v1.53 | Nov 2024 – Jun 2025 | `toMatchAriaSnapshot()`, `toContainClass()`, `failOnFlakyTests`, AI prompt en fallos, `locator.filter({ visible })`, `testProject.workers`, `locator.describe()` |
 | v1.54 | Jul 2025 | Aria snapshot refs. **Breaking**: `page.route()` glob no soporta `?`/`[]` — usar regex |
 | v1.55 | Ago 2025 | Codegen genera `toBeVisible()`, `testStepInfo.titlePath` |
 | v1.56 | Nov 2025 | `page.consoleMessages()`, `page.pageErrors()`, `page.requests()` |
-| v1.57 | Dic 2025 | Chrome for Testing builds, `webServer.wait` regex. **`page.accessibility` ELIMINADO** — usar axe |
+| v1.57 | Dic 2025 | Chrome for Testing, `webServer.wait` regex. **`page.accessibility` ELIMINADO** — usar axe |
 | v1.58 | Ene 2026 | `playwright-cli` mode (token-efficient), Playwright Agents (planner/generator/healer) |
+| v1.59 | Abr 2026 | `page.screencast` (overlays + streaming), `browser.bind()`, `--debug=cli`, `init-agents`, html `mergeFiles`. v1.59.1 fixea regresion Windows (codegen/--ui/show) |
 
 ```typescript
 // v1.54+ — page.route() glob breaking change
@@ -471,3 +469,32 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 | No cleanup | Use fixtures with teardown or create unique test data |
 | Testing implementation | Assert on visible UI behavior, not DOM structure |
 | Over-testing with E2E | Move edge cases to unit/integration tests |
+
+## Anti-Flaky Patterns 2026 (resumen)
+
+> Detalle completo + ejemplos de CryptoDuels (mock RPC viem, screencast con overlays, browser.bind, HAR): `references/anti-flaky-patterns-2026.md`
+
+| Patron 2026 | Por que importa | One-liner |
+|-------------|-----------------|-----------|
+| Regla del 5-10 | Test que pasa 1 vez NO es estable | `npx playwright test x.spec.ts --repeat-each=10 --max-failures=1` |
+| `trace: 'on-all-retries'` (nuevo) | `on-first-retry` solo guarda 1 — no podes comparar passing vs failing | Usar SOLO en `duel-lifecycle.spec.ts` y `withdraw.spec.ts`. Resto: `on-first-retry` |
+| Fixtures JSON versionados | Mock + codigo en el mismo PR cuando cambia API | Externos al test, NO inline |
+| `route.continue()` fallback | Unmatched request cuelga 30s sin error util | SIEMPRE: `if (...) fulfill else continue` |
+| `serviceWorkers: 'block'` | Serwist (PWA Crypto­Duels) intercepta antes que `page.route()` | `browser.newContext({ serviceWorkers: 'block' })` |
+| HAR files | Escenarios complejos WS + REST | `page.routeFromHAR('./recordings/x.har')` |
+| Mock drift monitor | Mocks divergen del chain real con el tiempo | 1 vez/semana correr subset E2E contra Saigon |
+
+### v1.59 highlights aplicables a CryptoDuels
+
+- `npx playwright test duel-lifecycle --debug=cli` — agente Claude Code ataca tests fallidos
+- `npx playwright init-agents --loop=claude` — genera agent files para Claude
+- `page.screencast.start()` + `showOverlay({ html })` — video receipts con chapter titles para PRs del flow connect→deposit→duel→withdraw
+- `browser.bind('session-name')` — multi-agente debugging compartiendo el mismo navegador
+
+### CryptoDuels — Reglas no-tx en CI (CRITICO)
+
+1. **NEVER** correr E2E contra mainnet Ronin. Solo Saigon o mock RPC (`tests/e2e/fixtures/ronin-rpc.ts`).
+2. **NEVER** wallets con fondos reales en CI. Generar ephemeras desde seed conocido.
+3. **MockVRFCoordinator** desplegado en Saigon es la unica forma sana del flujo completo (real VRF: 3-12s rompe CI).
+4. **WS interceptor antes de `page.goto()`** + `serviceWorkers: 'block'` — Serwist precachea y rompe la 1ra conexion WS.
+5. **trace `on-all-retries` solo** en flujos con VRF + on-chain reads. Resto: `on-first-retry`.

@@ -1,10 +1,19 @@
 # Sentry AI Agent Monitoring — Reference
 
 > Extraido del skill principal para mantenerlo bajo 500 lineas. Leer cuando se implemente AI agent monitoring.
+> Verificado: 2026-05-01.
 
 ## Overview
 
 Sentry AI Agent Monitoring proporciona observabilidad full-stack para pipelines de AI: token usage, latency, tool calls, error rates, agent-to-agent handoffs, y MCP server tracking. Los datos se conectan con logs, errors, y traces existentes de Sentry.
+
+## Frameworks soportados (2026)
+
+Auto-instrumentation Python + Node.js: **OpenAI, Anthropic, Google GenAI, LangChain, LangGraph, Pydantic AI, OpenAI Agents SDK, Vercel AI SDK v6**. Multi-agent systems: extender con custom spans + tags reflejando arquitectura.
+
+## Seer (AI debugging) — pricing 2026
+
+Desde **enero 2026** Seer dejó de ser add-on legacy. Modelo nuevo: **$40/active contributor/mes** (active = quien hace ≥2 PRs/mes a un Seer-Enabled repo). Features: Issue Fix (root cause + PR automático), trace analysis multi-agente. Útil cuando un duel falla atravesando matchmaking → operator → VRF → resolve — Seer surface el origen probable.
 
 ## Setup con OpenAI Integration (auto-instrumentacion)
 

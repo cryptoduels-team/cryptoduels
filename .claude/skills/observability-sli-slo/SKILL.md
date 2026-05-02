@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-02. Sentry v10.47 (OTel v2, FID→INP). Railway: DB metrics + network flows (Jan 2026). SLI/SLO framework vigente.
+> Verificado: 2026-05-01. Sentry v10.47 (OTel v2, FID→INP). Railway: DB metrics + network flows (Jan 2026). SLI/SLO core framework vigente. Updates 2026-05: tiered error budget policy (50%/80%), 4-tier MWMBR alerts (Google SRE Workbook), AI SRE patterns (advisory), Ronin L2 latency-target trigger.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -105,11 +105,20 @@ metadata:
 | < 1% API error rate | 1% of requests | — |
 | Duel resolution p95 < 10s | 5% of duels may exceed 10s | — |
 
-**Policy when budget is exhausted:**
-1. Freeze non-critical deploys
-2. Assign on-call engineer to reliability work
-3. Post-mortem required before resuming feature work
-4. If operator tx success drops below 99%: halt duel creation, investigate nonce/RPC
+**Tiered policy (2026 SRE practice — graduated, not binary):**
+
+| Budget consumed | Tier | Action |
+|----------------|------|--------|
+| < 50% | Normal | Proceed normally — deploys + features |
+| 50%–80% | Warning | Proceed with caution; prioritize reliability fixes; require sign-off for risky deploys |
+| > 80% | Critical | **Freeze non-critical deploys**; assign on-call to reliability work; only P0 / security fixes allowed |
+| Exhausted | Hard freeze | Post-mortem required before resuming feature work |
+
+**Special trigger — single-incident postmortem:**
+If a single incident consumes > 20% of the 30d budget, postmortem is mandatory and must include at least one P0 action item targeting root cause.
+
+**CryptoDuels-specific override:**
+If `operator_tx_success_rate` drops below 99% — halt duel creation, investigate nonce/RPC. Player funds at risk overrides normal policy gradient.
 
 ## 7. Metric Types
 
@@ -200,13 +209,16 @@ app.get('/metrics', async (_req, res) => {
 
 Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exactly the SLO-allowed pace over 30 days. A burn rate of 14.4 = budget consumed in ~2 days.
 
-**Both windows must fire simultaneously** — prevents stale long-window data from re-alerting after an incident resolves.
+**Both windows must fire simultaneously** — prevents stale long-window data from re-alerting after an incident resolves. Short window ≈ long window / 12 (Google SRE guideline).
 
-| Severity | Long window | Short window | Burn rate threshold | Budget consumed | Action |
-|----------|------------|--------------|--------------------|-----------------|----|
-| Page (critical) | 1h | 5min | 14.4 | ~2% | Wake on-call |
-| Page (high) | 6h | 30min | 6 | ~5% | Notify on-call |
-| Ticket | 3d | 6h | 1 | ~10% | Create issue |
+| Severity | Long window | Short window | Burn rate | Budget consumed | Action |
+|----------|------------|--------------|-----------|-----------------|--------|
+| Page (critical-fast) | 1h | 5min | 14.4 | ~2% in 1h | Wake on-call |
+| Page (critical-medium) | 6h | 30min | 6 | ~5% in 6h | Notify on-call |
+| Warning | 1d | 2h | 3 | ~10% in 1d | Notify channel, no page |
+| Ticket (slow burn) | 3d | 6h | 1 | ~10% in 3d | Create issue |
+
+> Source: Google SRE Workbook "Alerting on SLOs" (validated 2026-05). The 4-tier scheme replaces the older 3-tier — the new `Warning` level catches medium-speed burns that the 3d/6h ticket would miss for too long.
 
 ### CryptoDuels Alert Rules
 
@@ -254,7 +266,39 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 | Ignoring slow burns | 1x burn rate drains budget in 30d with no pages | Add ticket-level 3d/6h burn rate alert |
 | Measuring only happy path | Misses partial failures | Instrument error paths explicitly |
 
-## 13. Reference Map
+## 13. Ronin L2 Hardfork — Latency Target Re-evaluation
+
+> **TRIGGER (mandatory re-tuning event):** When Ronin migrates from current ~3s block times to L2-style 100–200ms block times, the latency-based SLOs in section 5 become artificially loose. Re-tune as follows:
+
+| SLI | Current target (3s blocks) | Post-L2 target (100–200ms blocks) | Reason |
+|-----|---------------------------|----------------------------------|--------|
+| Duel resolution p95 | < 10s | **< 5s** | tx confirmation drops from ~3s to <1s; VRF still dominates |
+| Duel resolution p99 | < 20s | **< 10s** | Tail bounded by VRF + 1 block buffer |
+| VRF callback p95 | < 8s | **< 5s** | Block-time component shrinks; VRF computation unchanged |
+
+**Process when L2 ships:**
+1. Capture 7 days of post-L2 production data BEFORE adjusting SLOs
+2. Set new targets at p95-actual × 1.3 (30% safety margin)
+3. Update `references/sli-slo-examples.md` → `slo-config.ts`
+4. Adjust burn-rate alert recording rules for the new windows
+5. Reset error budgets — do NOT carry over budget across the hardfork
+
+**Pitfall:** Do NOT pre-tune targets before measuring. Estimated targets diverge from actual L2 performance enough to mis-alert in week 1.
+
+## 14. AI-Assisted SRE (Advisory)
+
+2026 SRE practice increasingly augments humans with AI for triage and root-cause analysis. CryptoDuels can adopt selectively without replacing primary SLO/burn-rate alerting:
+
+| Pattern | Use | Risk to manage |
+|---------|-----|----------------|
+| AI root-cause summary on alert fire | Reduce on-call MTTR by pre-correlating logs/traces/metrics | Hallucinated causes — always verify before acting |
+| Anomaly detection on low-cardinality metrics | Catch slow burns before burn-rate alerts trigger | False positives in low-traffic periods (CryptoDuels pre-MVP) |
+| Auto-generated postmortem drafts | Standardize incident write-ups | Engineer review mandatory before publication |
+| Self-healing actions (auto-restart worker, auto-rotate operator key) | Reduce noise for known recoverable failures | NEVER auto-act on funds-affecting paths (deposits, withdrawals, duel resolution) |
+
+**CryptoDuels rule**: AI-assisted SRE may **observe and recommend**, but humans approve any remediation that touches operator wallet, USDC vault, or VRF flow. Funds at risk = manual gate.
+
+## 15. Reference Map
 
 | Topic | Skill / File |
 |-------|-------------|

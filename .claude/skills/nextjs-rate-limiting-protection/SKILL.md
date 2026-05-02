@@ -1,9 +1,9 @@
 ---
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.0"
-verificado: 2026-03-20
-next_version: "16.1.7"
+version: "2.1"
+verificado: 2026-05-01
+next_version: "16.2.4"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -27,15 +27,22 @@ A partir de Next.js 16, `middleware.ts` fue **renombrado a `proxy.ts`** y la fun
 | Estado | Deprecado (muestra warning) | Actual |
 | Runtime | Edge Runtime | **Node.js Runtime** (no configurable) |
 | Node.js APIs | No disponibles | Disponibles |
-| Response bodies | `NextResponse.json(...)` OK | **PROHIBIDO** — solo redirect/rewrite/headers |
+| Response bodies | `NextResponse.json(...)` OK | Tecnicamente posible, **desaconsejado** — preferir Route Handler |
 | Matcher config | Igual | Igual |
-| Rate limit 429 | Desde middleware | **Desde Route Handler** |
+| Rate limit 429 | Desde middleware | **Desde Route Handler** (recomendado) |
 
-### Limitacion Critica: `proxy.ts` NO puede retornar response bodies
+### Limitacion Critica: `proxy.ts` debe quedarse fino
 
-**`proxy.ts` solo puede**: rewrite, redirect, y modificar headers. **No puede** devolver `NextResponse.json(...)`.
+La doc oficial Next 16.2 (`docs/01-app/03-api-reference/03-file-conventions/proxy.mdx`) dice que `proxy.ts` puede "rewrite, redirect, modify request or response headers, **or respond directly**". Tecnicamente, retornar `NextResponse.json(...)` aun funciona — pero la guia oficial **Backend-for-Frontend** ubica el chequeo `checkRateLimit()` y la respuesta 429 dentro del **Route Handler**, no en `proxy.ts`.
 
-Esto cambia el patron de rate limiting: la respuesta 429 debe generarse en el **Route Handler**, no en `proxy.ts`.
+Razones para no responder bodies desde `proxy.ts`:
+
+1. **Single proxy file**: solo se admite un `proxy.ts` por proyecto. Mezclar auth + i18n + rate limiting + 429 inflama el archivo.
+2. **OpenNext incompatibility**: si self-hosteas con OpenNext, `proxy.ts` aun no esta soportado — tener la logica en Route Handler te aisla del binding.
+3. **CVE-2025-29927**: la lógica sensible no debe vivir solo en proxy. Route Handler = defense-in-depth.
+4. **Body-stream DoS (CVE Oct 2025)**: el rate limit middleware se ejecuta **despues** de `cloneBodyStream`, asi que no protege contra streams infinitos. Mitigacion real = reverse proxy (`client_max_body_size` en nginx) o Vercel/Cloudflare delante.
+
+**Patron recomendado**: chequeo en `proxy.ts`, respuesta en Route Handler.
 
 ```typescript
 // proxy.ts — SOLO puede marcar, no responder
@@ -75,7 +82,9 @@ export async function GET(request: Request) {
 
 **Alternativa recomendada**: implementar rate limiting **dentro del Route Handler** directamente (sin depender de proxy.ts para la respuesta 429).
 
-**Migración**: Ejecutar codemod oficial: `npx @next/codemod@canary middleware-to-proxy .`
+**Migración**: Ejecutar codemod oficial: `npx @next/codemod@latest middleware-to-proxy .`
+
+> **OpenNext**: aun NO soporta el rename a `proxy.ts`. Si self-hosteas con OpenNext, manten `middleware.ts` hasta que se libere el adapter compatible. Verificar antes de migrar en proyectos con `open-next` en `package.json`.
 
 > **Contexto CVE-2025-29927**: En marzo 2025, un bug critico permitia bypasear middleware via el header `x-middleware-subrequest`. La respuesta del equipo Next.js fue redisenar el layer y mover lógica sensible de auth/rate-limiting hacia Route Handlers — esta es la razon de fondo del rename. **Nunca depender exclusivamente de `proxy.ts` para seguridad critica.**
 
@@ -161,93 +170,15 @@ export async function POST(request: Request) {
 }
 ```
 
-**Token Bucket for Burst**: Use token bucket algorithm for APIs that need burst tolerance
+### Eleccion de algoritmo
 
-```typescript
-// lib/token-bucket.ts
-interface TokenBucket {
-  capacity: number
-  tokens: number
-  refillRate: number // tokens per second
-  lastRefill: number
-}
+| Algoritmo | Cuando | API Upstash |
+|-----------|--------|-------------|
+| **Sliding window** | Default. Sin "burst at boundary". Para SIWE, deposit, withdraw | `Ratelimit.slidingWindow(N, '60 s')` |
+| **Token bucket** | Tolera spikes legitimos hasta `capacity`. Para matchmaking enqueue (reconnects) | `Ratelimit.tokenBucket(refill, '60 s', capacity)` |
+| **Fixed window** | Solo si necesitas el menor coste; permite burst en el limite | `Ratelimit.fixedWindow(N, '60 s')` |
 
-export class TokenBucketLimiter {
-  private buckets = new Map<string, TokenBucket>()
-
-  async consume(key: string, tokens = 1, capacity = 100, refillRate = 10): Promise<boolean> {
-    const now = Date.now()
-    let bucket = this.buckets.get(key)
-
-    if (!bucket) {
-      bucket = { capacity, tokens: capacity, refillRate, lastRefill: now }
-      this.buckets.set(key, bucket)
-    }
-
-    // Refill tokens based on time passed
-    const timePassed = (now - bucket.lastRefill) / 1000
-    bucket.tokens = Math.min(capacity, bucket.tokens + (timePassed * refillRate))
-    bucket.lastRefill = now
-
-    if (bucket.tokens >= tokens) {
-      bucket.tokens -= tokens
-      return true
-    }
-
-    return false
-  }
-}
-```
-
-**Sliding Window Precision**: Implement sliding window counters for accurate rate limiting
-
-```typescript
-// lib/sliding-window.ts
-export class SlidingWindowLimiter {
-  private windows = new Map<string, { count: number; window: number }[]>()
-
-  async checkLimit(
-    key: string,
-    limit: number,
-    windowMs: number,
-    precision = 60 // sub-windows
-  ): Promise<{ allowed: boolean; resetTime: number }> {
-    const now = Date.now()
-    const windowSize = windowMs / precision
-    const currentWindow = Math.floor(now / windowSize)
-
-    if (!this.windows.has(key)) {
-      this.windows.set(key, [])
-    }
-
-    const windows = this.windows.get(key)!
-
-    // Remove expired windows
-    const cutoff = currentWindow - precision
-    const activeWindows = windows.filter(w => w.window > cutoff)
-
-    // Count requests in sliding window
-    const totalCount = activeWindows.reduce((sum, w) => sum + w.count, 0)
-
-    if (totalCount >= limit) {
-      const oldestWindow = Math.min(...activeWindows.map(w => w.window))
-      const resetTime = (oldestWindow + precision + 1) * windowSize
-      return { allowed: false, resetTime }
-    }
-
-    // Add/update current window
-    const existing = activeWindows.find(w => w.window === currentWindow)
-    if (existing) {
-      existing.count++
-    } else {
-      activeWindows.push({ count: 1, window: currentWindow })
-    }
-
-    this.windows.set(key, activeWindows)
-    return { allowed: true, resetTime: (currentWindow + precision) * windowSize }
-  }
-}
-```
+> Para una implementacion in-memory educativa (no apta para produccion distribuida), ver el repo `upstash/ratelimit-js`. CryptoDuels en Vercel usa siempre Upstash + Redis — NO escribir limiters in-memory propios.
 
 ## Key Patterns
 
@@ -275,79 +206,97 @@ const dynamicRatelimit = new Ratelimit({
   enableDynamicLimits: true,  // cambiar límites en runtime sin redeploy
 })
 
-// Uso en proxy.ts
+// Uso en proxy.ts (chequeo, NO respuesta) — la respuesta 429 vive en el Route Handler
 export async function proxy(request: NextRequest) {
   const ip = ipAddress(request) ?? '127.0.0.1'
   const { success, limit, remaining, reset } = await ratelimit.limit(ip)
 
   if (!success) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      {
-        status: 429,
-        headers: {
-          'X-RateLimit-Limit': limit.toString(),
-          'X-RateLimit-Remaining': remaining.toString(),
-          'X-RateLimit-Reset': reset.toString(),
-          'Retry-After': Math.ceil((reset - Date.now()) / 1000).toString(),
-        }
-      }
-    )
+    return NextResponse.next({
+      headers: {
+        'x-rate-limited': 'true',
+        'x-ratelimit-limit': limit.toString(),
+        'x-ratelimit-remaining': remaining.toString(),
+        'x-ratelimit-reset': reset.toString(),
+      },
+    })
   }
   return NextResponse.next()
 }
 ```
 
-### Tiered Rate Limits by Subscription
+### Limites por endpoint en CryptoDuels (P2P duels, NO casino)
+
+CryptoDuels tiene 3 superficies sensibles en `apps/web` que necesitan rate limits distintos. Usar limiters separados por dominio para que SIWE no compita con matchmaking.
 
 ```typescript
-// lib/rate-limit.ts
-interface RateLimitTier {
-  requestsPerHour: number
-  burstCapacity: number
-  name: string
-}
+// apps/web/lib/rate-limits.ts
+import { Ratelimit } from '@upstash/ratelimit'
+import { Redis } from '@upstash/redis'
 
-const RATE_LIMIT_TIERS: Record<string, RateLimitTier> = {
-  free: { requestsPerHour: 100, burstCapacity: 10, name: 'Free' },
-  pro: { requestsPerHour: 1000, burstCapacity: 50, name: 'Pro' },
-  enterprise: { requestsPerHour: 10000, burstCapacity: 200, name: 'Enterprise' }
-}
+const redis = Redis.fromEnv()
 
-export async function checkRateLimit({ key, request }: {
-  key: string
-  request: NextRequest
-}) {
-  const userTier = request.headers.get('x-user-tier') || 'free'
-  const tier = RATE_LIMIT_TIERS[userTier] || RATE_LIMIT_TIERS.free
+// SIWE challenge: protege contra fuerza bruta de nonces. Por IP.
+export const siweChallengeLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(5, '60 s'),
+  prefix: 'cd:siwe:challenge',
+  analytics: true,
+})
 
-  const slidingWindow = new SlidingWindowLimiter()
-  const tokenBucket = new TokenBucketLimiter()
+// SIWE verify: ventana corta para limitar replay de firmas. Por IP + address.
+export const siweVerifyLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(10, '60 s'),
+  prefix: 'cd:siwe:verify',
+})
 
-  // Check sliding window (per hour)
-  const windowResult = await slidingWindow.checkLimit(
-    `${key}:hour`,
-    tier.requestsPerHour,
-    60 * 60 * 1000
-  )
+// Matchmaking enqueue: token bucket para tolerar spikes (un usuario activo puede
+// reintentar si se cae el WS), pero capar abuse. Por playerId autenticado.
+export const matchmakingLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.tokenBucket(20, '60 s', 30), // 20 tokens/min, capacity 30
+  prefix: 'cd:match:enqueue',
+})
 
-  // Check token bucket (burst)
-  const burstAllowed = await tokenBucket.consume(
-    `${key}:burst`,
-    1,
-    tier.burstCapacity,
-    tier.burstCapacity / 60 // refill per minute
-  )
+// USDC deposit/withdraw signaling: muy restrictivo. Por playerId.
+// El movimiento de fondos real es on-chain — esto solo cubre los endpoints
+// que firman intent o consultan allowance.
+export const fundsLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(10, '60 s'),
+  prefix: 'cd:funds',
+})
+```
 
-  const rateLimited = !windowResult.allowed || !burstAllowed
+```typescript
+// apps/web/app/api/auth/siwe/challenge/route.ts
+import { siweChallengeLimiter } from '@/lib/rate-limits'
+import { headers } from 'next/headers'
 
-  return {
-    rateLimited,
-    resetTime: windowResult.resetTime,
-    tier: tier.name
+export async function POST(request: Request) {
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0] ?? '127.0.0.1'
+  const { success, reset, limit } = await siweChallengeLimiter.limit(ip)
+
+  if (!success) {
+    return Response.json(
+      { error: 'Demasiadas peticiones. Espera unos segundos.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': Math.ceil((reset - Date.now()) / 1000).toString(),
+          'X-RateLimit-Limit': limit.toString(),
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    )
   }
+
+  // ... emitir nonce SIWE
 }
 ```
+
+> **Nomenclatura CryptoDuels**: en mensajes de error usar SIEMPRE "duelo/desafio/peticion", NUNCA "bet/wager/gamble". Esto incluye los textos del 429 que ve el usuario en lobby.
 
 ### DDoS Protection with IP Filtering
 
@@ -440,14 +389,57 @@ Siempre incluir headers informativos en respuestas rate-limited:
 | `X-RateLimit-Reset` | Timestamp (epoch ms) cuando se resetea |
 | `Retry-After` | Segundos hasta que se puede reintentar |
 
+### Defense-in-depth: capa de plataforma (Vercel)
+
+Rate limiting en codigo es la 3a linea de defensa. Capas anteriores:
+
+| Capa | Mecanismo | Cubre |
+|------|-----------|-------|
+| 1 | Cloudflare / Vercel Attack Challenge Mode (free, todos los planes) | DDoS volumetrico, bots |
+| 2 | Vercel WAF rate limiting + `@vercel/firewall` SDK | Reglas declarativas que aplican sin redeploy |
+| 3 | `proxy.ts` + `@upstash/ratelimit` | Logica fina por dominio (SIWE, matchmaking) |
+| 4 | `next.config.js` `serverActions.bodySizeLimit` | DoS por body inflado en Server Actions |
+
+```typescript
+// apps/web/lib/firewall.ts — rate limit con condiciones de aplicacion
+import { checkRateLimit } from '@vercel/firewall'
+
+export async function checkPlayerLimit(playerAddress: string) {
+  const result = await checkRateLimit('per-player-deposit', {
+    rateLimitKey: playerAddress, // condicion app-level (no IP)
+  })
+  if (!result.rateLimitExceeded) return null
+  return new Response('Demasiadas peticiones', {
+    status: 429,
+    headers: { 'Retry-After': '60' },
+  })
+}
+```
+
+> **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: el bug en `cloneBodyStream` permite a un atacante mandar un stream infinito y agotar la memoria del server **antes** de que el rate limiter corra. Mitigacion correcta: reverse proxy con `client_max_body_size` (nginx default 1MB), o estar en Vercel/Cloudflare delante. CryptoDuels (Vercel) esta cubierto por defecto, pero verificar `client_max_body_size` si se introduce un reverse proxy custom.
+
+```javascript
+// next.config.mjs — limitar body de Server Actions
+export default {
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '256kb', // override del default 1MB
+      allowedOrigins: ['cryptoduels.com'],
+    },
+  },
+}
+```
+
 ## Common Mistakes
 
-- **`NextResponse.json()` en `proxy.ts`**: En Next.js 16+, `proxy.ts` no puede retornar response bodies. Pasar via headers y responder desde el Route Handler.
+- **Responder con bodies desde `proxy.ts`**: tecnicamente posible, pero la guia oficial Next 16 ubica el 429 en el Route Handler. Evita inflar el unico `proxy.ts` del proyecto.
 - **Memory leaks in serverless**: Clean up expired rate limit data to prevent memory bloat. En Next.js 16+ (Node.js runtime) esto es menos problemático pero sigue aplicando
 - **Missing IP forwarding**: Always check `x-forwarded-for` header for real client IP behind proxies. Preferir `ipAddress()` de `@vercel/functions` en Vercel
-- **Inconsistent user identification**: Use stable user IDs from JWT tokens, not session cookies
+- **Inconsistent user identification**: Use stable user IDs from JWT tokens, not session cookies. En CryptoDuels: usar la `address` del SIWE session, NUNCA cookie raw
 - **No proteger Server Actions**: Son endpoints HTTP publicos, necesitan rate limiting igual que API routes (ver patron `rateLimitAction`)
-- **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. Codemod: `npx @next/codemod@canary middleware-to-proxy .`
+- **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. Codemod: `npx @next/codemod@latest middleware-to-proxy .`. Excepcion: OpenNext aun no soporta el rename
 - **Seguridad exclusiva en `proxy.ts`**: Post CVE-2025-29927, nunca depender solo de `proxy.ts` para auth/rate-limiting. Siempre tener fallback en Route Handlers.
+- **Confiar el rate limit para mitigar DoS body-stream**: el limiter se ejecuta despues de `cloneBodyStream`. Mitigacion real = capa de plataforma + `bodySizeLimit`
 - **Missing burst protection**: Sliding windows alone allow sudden spikes — combine with token buckets
 - **In-memory en produccion distribuida**: Usar Redis/Upstash cuando hay multiples instancias. In-memory solo para desarrollo o single-instance
+- **Lenguaje casino en errores 429**: usar "duelo/peticion", NUNCA "bet/wager/gamble" en mensajes visibles al usuario

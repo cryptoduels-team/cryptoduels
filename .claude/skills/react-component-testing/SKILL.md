@@ -5,13 +5,19 @@ description: React component testing with Vitest + React Testing Library for Cry
 
 # React Component Testing — CryptoDuels
 
+> Verificado: 2026-05-01
+
 ## Stack
-- Vitest 4.1+ (`pool: 'forks'`), `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`
-- Environment: `jsdom`, globals enabled
-- React 19.2 + **React Compiler active** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+- Vitest 4.1.5 (`pool: 'forks'`), `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`
+- Environment: `jsdom`, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
+- React 19.2 + **React Compiler 1.0 stable (Oct 2025)** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 - 70+ components across: `landing/`, `lobby/`, `matchmaking/`, `duels/`, `wallet/`, `history/`, `shared/`
 
-> **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically. If you need to opt out of compiler optimization for a test helper, use `"use no memo"` directive.
+> **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically. If you need to opt out of compiler optimization for a test helper, use `"use no memo"` directive (or `'use memo'` to force-opt-in for a specific component).
+>
+> **Debugging perf in tests**: With Compiler 1.0, you cannot audit memoization by reading code (no manual `useMemo` calls). Use React DevTools Profiler in dev to validate render behavior — tests should assert *behavior*, never re-render counts.
+
+> **`act` import (React 19)**: Import `act` from `@testing-library/react` (re-exported) or directly from `react` — NOT from `react-dom/test-utils` (deprecated in React 19, removed in future). Do NOT use `react-test-renderer` — deprecated, prints a warning, recommends migration to RTL.
 
 ## 1. Setup
 
@@ -293,21 +299,48 @@ it('shows FoundState when match is found', async () => {
 });
 ```
 
-## 9. Server Components
+## 9. Server Components & Server Actions
 
-Async Server Components cannot be rendered in Vitest/jsdom. Test strategy:
+Async Server Components cannot be rendered in Vitest/jsdom (tracked in [vitest#8526](https://github.com/vitest-dev/vitest/issues/8526)). Test strategy:
 
 | Layer | How to test |
 |-------|-------------|
 | Async Server Component | Skip — use Playwright E2E |
+| Sync Server Component | Render directly with RTL (works fine) |
 | Client children | Extract and test with RTL |
 | Data-fetching logic | Test the `async function` directly (no render) |
+| `'use server'` action | Test as plain async function with mocked deps; mock with `vi.mock` from client tests |
 
 ```tsx
 // DON'T: render(<Page />) where Page is async
 // DO: test the client child
 render(<LobbyContent games={mockGames} onSelect={vi.fn()} />);
 ```
+
+### Server Actions — mock pattern
+
+For CryptoDuels future Server Actions (e.g. SIWE nonce issuance, deposit signing prep):
+
+```tsx
+// Mock the server action module
+vi.mock('@/auth/actions', () => ({
+  issueSiweNonce: vi.fn(async () => ({ nonce: 'abc123', expiresAt: 0 })),
+}));
+
+it('calls server action on connect', async () => {
+  const { issueSiweNonce } = await import('@/auth/actions');
+  const user = userEvent.setup();
+  render(<ConnectWalletButton />);
+
+  await user.click(screen.getByRole('button', { name: /conectar/i }));
+
+  await waitFor(() => {
+    expect(issueSiweNonce).toHaveBeenCalledWith({ address: expect.any(String) });
+  });
+});
+```
+
+> Treat Server Actions as **plain async functions** for unit tests — they have no transport layer in Vitest. For end-to-end validation (real `'use server'` boundary), use Playwright.
 
 ## 10. Accessibility Assertions
 ```tsx
@@ -328,7 +361,67 @@ await user.keyboard('{Tab}');
 expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 ```
 
-## 11. Anti-Patterns
+## 11. Vitest 4 — Mock changes (relevant for CryptoDuels)
+
+Vitest 4.0 (Oct 2025) and 4.1 (Mar 2026) shipped breaking changes that affect how we mock in tests:
+
+### Constructor mocks must be `function`/`class`
+```ts
+// ❌ FAILS in Vitest 4 — arrow function used as constructor
+const MockClient = vi.fn(() => ({ connect: vi.fn() }));
+new MockClient(); // throws: "is not a constructor"
+
+// ✅ Use class or function declaration
+const MockClient = vi.fn(class {
+  connect = vi.fn();
+});
+new MockClient(); // works, instanceof checks pass
+```
+
+### `vi.restoreAllMocks` no longer affects automocks
+Only restores spies created with `vi.spyOn`. If you `vi.mock('module')`, you must reset state explicitly via `vi.mocked(...).mockReset()` or `clearMocks: true` in config (we already enable this).
+
+### `mockThrow` / `mockThrowOnce` (Vitest 4.1)
+Concise way to make a mock throw — useful for testing error paths in CryptoDuels (e.g. wallet rejection, RPC failure):
+```ts
+const sendTx = vi.fn();
+sendTx.mockThrowOnce(new Error('User rejected'));
+// Next call throws once, then resumes default behavior
+```
+
+### `aroundEach` / `aroundAll` (Vitest 4.1)
+Wrap each test or suite in setup/teardown logic. Useful when you need timing or instrumentation:
+```ts
+import { aroundEach } from 'vitest';
+
+aroundEach(async (runTest) => {
+  const start = performance.now();
+  await runTest();
+  // log slow tests
+  if (performance.now() - start > 200) console.warn('slow test');
+});
+```
+
+### `--detect-async-leaks` (Vitest 4.1)
+Run with `vitest --detect-async-leaks` in CI to catch promises that resolve after the test ends — common with WS/timer code in matchmaking and duel flows.
+
+## 12. CryptoDuels — Domain testing notes
+
+Common UI flows to test in this project, with the right pattern:
+
+| Flow | Pattern |
+|---|---|
+| Lobby `GameCard` / `TierCard` selection | `userEvent.click` + `aria-pressed` assertion |
+| Wallet connect button (Tanto Widget) | Mock `useWallet`/`useAccount` from Wagmi v2 — test the disconnected/connecting/connected branches |
+| USDC deposit form (exact approval) | Mock `useSimulateContract` and `useWriteContract`; assert exact-amount call args, never max-uint |
+| SIWE auth UI | Mock the SIWE Server Action (or fetch) returning a nonce; assert wallet sign-prompt + verify-call sequence |
+| Duel game UI (CoinFlip / Dice) | Framer Motion mock from §8; assert phase transitions via visible text/role, not animation timing |
+| Duel result reveal (`DuelResolved` event) | Mock `useWatchContractEvent`; `act()` push the event; assert winner UI |
+| Matchmaking polling (WS) | Mock the `useWebSocket` hook with a fake send/recv interface — do NOT spin up a real WS server in unit tests |
+
+> NEVER assert raw USDC strings ("1000000") in component tests — components display formatted values. Test display via `formatUnits`-driven labels (e.g. "1.94 USDC"). See `money-decimal-handling` skill.
+
+## 13. Anti-Patterns
 
 | Anti-pattern | Problem | Fix |
 |---|---|---|
@@ -350,7 +443,7 @@ vi.mock('next/navigation', () => ({
 }));
 ```
 
-## 12. Decision Tree
+## 14. Decision Tree
 
 ```
 Need to test a component?

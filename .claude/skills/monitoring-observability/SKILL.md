@@ -14,7 +14,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/alerting-strategy.md` — load only when configuring alerting thresholds or pagerduty/on-call rules
+> - `references/alerting-strategy.md` — alerting thresholds, severity tiers (P0-P3), pagerduty/on-call rules
+> - `references/custom-performance-metrics.md` — frontend custom timings (VRF wait, WS latency, LoAF, sendBeacon)
+> - `references/opentelemetry-nextjs.md` — OTel setup (Next.js instrumentation hook + worker), semconv 1.41 ATTR_* naming, trace-connected logging, Node event-loop metrics
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -26,15 +28,18 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 | Capa | Herramienta | Coste |
 |------|-------------|-------|
-| Error tracking | **Sentry** ^10.43.0 (free tier: 5K errors/mes) | Gratis → $26/mes |
+| Error tracking | **Sentry** ^10.46+ (free tier: 5K errors/mes) | Gratis → $26/mes |
 | Web Vitals | **Vercel Speed Insights** (incluido en Pro) | Incluido |
 | Analytics | **Vercel Analytics** (incluido en Pro) | Incluido |
 | Logs | **Vercel Logs** + logger estructurado existente | Incluido |
 | Uptime | **Vercel Checks** o BetterUptime free | Gratis |
+| Tracing cross-service | **OpenTelemetry** (`@vercel/otel`) → Sentry OTLP | Gratis (parte del plan Sentry) |
 
-No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel cubren el 95%.
+No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-04-02):** `@sentry/nextjs` ^10.47.0 (OTel v2, FID removido→INP, tunnelRoute ad-blocker bypass, Turbopack component annotation), `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0. Speed Insights y Analytics v2 usan **resilient intake** (endpoints dinamicos, mejor cobertura). Licencia cambiada de Apache-2.0 a MIT.
+> **Versiones actuales (2026-05-01):** `@sentry/nextjs` ^10.46, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, dos entry points: stable + `/incubating`).
+>
+> **Vercel Agent (Public Beta)**: puede instalar Analytics + Speed Insights automaticamente abriendo un PR. Util para bootstrap inicial — el codigo manual abajo sigue siendo valido.
 
 ## Los 3 Pilares de Observabilidad
 
@@ -73,9 +78,13 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel cubren el 95
   ├─ Errores JS (client + server) → Sentry
   ├─ Performance (TTFB, LCP, FCP, CLS, INP) → Vercel Speed Insights
   ├─ Trafico y pageviews → Vercel Analytics
+  ├─ Trace cross-service (web → worker → Ronin) → OpenTelemetry (`@vercel/otel`)
+  ├─ Custom timings (VRF wait, WS latency) → Performance API + Sentry.metrics
   ├─ Logs de API/services → Vercel Logs (ya usamos logger estructurado)
   └─ Uptime / health check → Vercel Checks o cron /api/health
 ```
+
+> **OTel cross-service**: cuando se necesite seguir un duelo desde el click del usuario en web hasta el callback VRF del worker, ver `references/opentelemetry-nextjs.md`. Vercel Speed Insights cubre Web Vitals y Sentry cubre errores, pero **no hay traces end-to-end** sin OTel.
 
 ## Sentry
 
@@ -387,75 +396,11 @@ Implementation: maintain `Map<hashedIP, Set<address>>` in worker memory. On `que
 
 ## Frontend Performance Metrics
 
-Custom performance measurement for CryptoDuels-specific timings: VRF wait, WS latency, animation smoothness.
+Custom performance measurement para timings especificos de CryptoDuels: VRF wait, WS latency, animation smoothness (LoAF), envio en page unload (`sendBeacon`).
 
-### Custom Marks, Measures, and Observer
+> **Detalle completo + snippets**: ver `references/custom-performance-metrics.md`. Cargar solo cuando se vaya a instrumentar este bloque.
 
-```typescript
-// Mark start/end of CryptoDuels-specific operations
-performance.mark("vrf-request-sent");
-// ... VRF callback received via WS ...
-performance.mark("vrf-result-received");
-performance.measure("vrf-wait-time", "vrf-request-sent", "vrf-result-received");
-
-// WS round-trip: performance.mark("ws-send") → mark("ws-ack") → measure("ws-latency", ...)
-
-// PerformanceObserver with buffered:true captures retroactively
-const observer = new PerformanceObserver((list) => {
-  for (const entry of list.getEntries()) {
-    if (entry.name === "vrf-wait-time") {
-      Sentry.metrics.distribution("vrf_wait_ms", entry.duration, { unit: "millisecond" });
-    }
-    if (entry.name === "ws-latency") {
-      Sentry.metrics.distribution("ws_latency_ms", entry.duration, { unit: "millisecond" });
-    }
-  }
-});
-observer.observe({ type: "measure", buffered: true });
-```
-
-### Long Animation Frames (LoAF) Detection
-
-Frames >50ms cause jank during game animations. LoAF API (Chrome 123+, Edge 123+):
-
-```typescript
-if (PerformanceObserver.supportedEntryTypes?.includes("long-animation-frame")) {
-  new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) {
-      if (entry.duration > 100) { // only report severe jank
-        Sentry.metrics.distribution("loaf_duration_ms", entry.duration, {
-          unit: "millisecond", tags: { page: window.location.pathname },
-        });
-      }
-    }
-  }).observe({ type: "long-animation-frame", buffered: true });
-}
-```
-
-### Sending Metrics on Page Unload
-
-`navigator.sendBeacon()` sends data without blocking navigation. Use `visibilitychange` (not `beforeunload` — unreliable on mobile). Payload limit ~64KB.
-
-```typescript
-const metricsBuffer: Array<{ name: string; value: number; timestamp: number }> = [];
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden" && metricsBuffer.length > 0) {
-    navigator.sendBeacon("/api/metrics",
-      new Blob([JSON.stringify(metricsBuffer)], { type: "application/json" }));
-    metricsBuffer.length = 0;
-  }
-});
-```
-
-### Sentry Integration
-
-Use `Sentry.metrics.distribution()` for custom performance data. Alert thresholds in Sentry dashboard:
-- `vrf_wait_ms` p95 > 15s → P1 alert
-- `ws_latency_ms` p95 > 500ms → P2 alert
-- `loaf_duration_ms` count > 10/min → investigate animation perf
-
-### What to Measure
+Resumen de targets:
 
 | Metric | Expected range | Alert threshold |
 |--------|---------------|-----------------|
@@ -463,6 +408,24 @@ Use `Sentry.metrics.distribution()` for custom performance data. Alert threshold
 | WS latency (send → ACK) | 20-100ms | p95 > 500ms |
 | Animation FPS (rAF loop) | 55-60 fps | < 30 fps sustained |
 | LoAF (browser API, automatic) | < 50ms | > 100ms frames |
+
+Stack: `performance.mark/measure` + `PerformanceObserver({ buffered: true })` → `Sentry.metrics.distribution()`. En page unload usar `navigator.sendBeacon()` con `visibilitychange` (NO `beforeunload`).
+
+---
+
+## OpenTelemetry (cross-service tracing)
+
+Para correlacionar el flujo completo `web → worker → Ronin RPC → callback VRF` con un solo `trace_id`, se usa **OpenTelemetry** complementariamente a Sentry. Es el estandar 2026 vendor-neutral.
+
+> **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.41 `ATTR_*` naming, trace-connected logs, Node event-loop metrics): ver `references/opentelemetry-nextjs.md`.
+
+Quick facts:
+- Next.js 16 trae **instrumentation hook** built-in (`instrumentation.ts` en root con `register()`)
+- `@vercel/otel` envuelve el setup (Node + Edge auto-detect) — abstrae la verbosidad de OTel raw
+- **`@opentelemetry/semantic-conventions` v1.41** usa naming `ATTR_*` (post-1.26). El antiguo `SEMATTRS_*` esta deprecated. Especificamente: `ATTR_HTTP_URL` → `ATTR_URL_FULL`, `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`
+- Importar **solo** desde el entry point estable. `@opentelemetry/semantic-conventions/incubating` puede romper en minor releases
+- Trace-connected logs: inyectar `trace_id` y `span_id` del span activo en cada log line — permite correlacionar logs cross-service
+- Sentry acepta exportar OTLP, asi que OTel + Sentry coexisten sin doble instrumentacion
 
 ---
 
@@ -476,12 +439,17 @@ Use `Sentry.metrics.distribution()` for custom performance data. Alert threshold
 - [ ] `INVARIANT_VIOLATION` Sentry alert configured as P0/fatal
 - [ ] Game analytics events emitting (game_selected, queue_joined, duel_resolved)
 - [ ] Win rate anomaly detection active (3-sigma threshold, 20+ duel minimum)
+- [ ] OpenTelemetry instrumentado en web + worker (si se quiere trace cross-service)
+- [ ] Logger inyecta `trace_id`/`span_id` del contexto OTel activo (trace-connected logging)
+- [ ] Worker emite `nodejs.eventloop.delay.p99` cada 30s — alerta si > 100ms
 
 ## Mapa de Contenido
 
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
-| `references/alerting-strategy.md` | Estrategia de alertas por severidad y canal | Configurar alertas en Sentry |
+| `references/alerting-strategy.md` | Estrategia de alertas por severidad (P0-P3), canales, anti-fatigue | Configurar alertas en Sentry |
+| `references/custom-performance-metrics.md` | Performance API custom marks/measures, LoAF, sendBeacon, Speed Insights config | Instrumentar timings frontend (VRF wait, WS latency) |
+| `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.41 ATTR_*, trace-connected logs, Node event-loop metrics | Configurar tracing cross-service o migrar de SEMATTRS_* |
 
 ## Related Skills
 

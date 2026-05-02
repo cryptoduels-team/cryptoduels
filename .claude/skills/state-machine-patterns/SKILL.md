@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-26
+> Verificado: 2026-05-01 (XState v5.31.0 — sin v6 release, sigue en roadmap/discusion)
 
 # State Machine Patterns
 
@@ -192,6 +192,24 @@ const duelMachine = setup({
 ```
 
 **Trade-offs XState**: Overkill para CryptoDuels (3 estados simples). Record patron recomendado.
+
+### XState v5.31 — utilidades nuevas (2026)
+
+Si terminas usando XState (post-MVP, p.ej. matchmaking complejo o saga frontend), hay APIs nuevas que vale la pena conocer. Requiere TypeScript ≥ 5.0 (CryptoDuels usa 6.0, OK).
+
+| API | Que hace | Uso CryptoDuels |
+|-----|----------|-----------------|
+| `setup.extend(...)` | Extiende setup base con actions/guards/delays adicionales sin redeclarar | Reusar setup core de duel y extenderlo por gameType (chess, RPS) |
+| `actor.select(selector, eq?)` | Devuelve un `Readable<TSelected>` derivado del snapshot | Subscripcion granular en React sin re-render de toda la maquina |
+| `.with(persist({ name }))` (xstate-store) | Persiste contexto en localStorage / sessionStorage / async adapter | Verification state machine — sobrevive reload de pestana mientras VRF pendiente |
+| `.with(reset())` (xstate-store) | Resetea store a estado inicial | Limpiar maquinas frontend al desconectar wallet |
+| `getNextTransitions(state)` | Lista de transitions disponibles desde el estado actual | UI de debug del lobby — mostrar acciones validas |
+| Routable states (`route: {}` + `xstate.route` event) | Navegacion declarativa por id desde cualquier estado | Skip directo a `verified` si DuelResolved llega antes que WS |
+| `assertEvent(...)` con descriptor parcial | Wildcard matching de event types | Handlers reutilizables (`assertEvent(event, 'duel.*')`) |
+
+**No usar `cond`** (renombrado a `guard` en v5). **No usar `interpret()`** (deprecado, usar `createActor`). **No usar `services`** (renombrado a `actors`). Si ves esto en codigo legacy, migrar.
+
+**Sin v6 todavia**: la v6 sigue en roadmap (typestate-based + `machine.withInput`). No bloquea decisiones actuales — Record patron sigue siendo la recomendacion para los 4 estados simples de CryptoDuels.
 
 ## Testing State Machines
 

@@ -310,6 +310,84 @@ console.log('No active duels — safe to upgrade');
 
 ---
 
+## Timelock Guard (post-MVP, lección Drift abr-2026)
+
+Drift Protocol perdió $285M con un Safe 2-of-5 sin timelock. Configurar
+`TimelockController` (OpenZeppelin) **como Safe Guard** rompe la atomicidad
+threshold→exec — los signers deben firmar dos veces (schedule + execute) con
+delay mínimo entre medias. Inspirado en Optimism's TimelockGuard.
+
+`contracts/governance/SafeTimelockGuard.sol`
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.28;
+
+import {BaseGuard, Enum} from "@safe-global/safe-contracts/contracts/base/GuardManager.sol";
+import {TimelockController} from "@openzeppelin/contracts/governance/TimelockController.sol";
+
+/// @notice Safe Guard que delega al TimelockController.
+///         La Safe DEBE ser proposer + executor del timelock.
+contract SafeTimelockGuard is BaseGuard {
+    TimelockController public immutable timelock;
+
+    constructor(TimelockController _timelock) {
+        timelock = _timelock;
+    }
+
+    // Pre-check: la tx debe estar scheduled y lista
+    function checkTransaction(
+        address to,
+        uint256 value,
+        bytes calldata data,
+        Enum.Operation /* op */,
+        uint256, uint256, uint256,
+        address, address payable,
+        bytes memory,
+        address /* msgSender */
+    ) external view override {
+        bytes32 id = timelock.hashOperation(to, value, data, bytes32(0), bytes32(0));
+        require(timelock.isOperationReady(id), "TIMELOCK_NOT_READY");
+    }
+
+    function checkAfterExecution(bytes32, bool) external view override {}
+}
+```
+
+Setup vía Safe (delay 24h):
+
+```typescript
+import { encodeFunctionData, parseEther } from 'viem';
+
+// 1) Deploy TimelockController con Safe como sole proposer/executor
+//    minDelay: 86400 (24h), proposers: [SAFE], executors: [SAFE], admin: 0x0
+
+// 2) Deploy SafeTimelockGuard(timelockAddress)
+
+// 3) Propose Safe tx: setGuard(guardAddress)
+const setGuardCalldata = encodeFunctionData({
+  abi: SafeAbi,
+  functionName: 'setGuard',
+  args: [GUARD_ADDRESS],
+});
+
+// 4) Para cualquier upgrade futuro, dos pasos:
+// (a) Schedule
+const scheduleCalldata = encodeFunctionData({
+  abi: TimelockAbi,
+  functionName: 'schedule',
+  args: [VAULT_PROXY, 0n, upgradeCalldata, ethers.ZeroHash, ethers.ZeroHash, 86400n],
+});
+// (b) Espera 24h
+// (c) Execute (la Safe llama a la Vault, el guard verifica isOperationReady)
+```
+
+**Tradeoff:** rompe respuesta rápida ante incidentes. Tener un **Safe Module
+de emergencia separado** (sin timelock) que solo pueda llamar `pause()` —
+nunca `_authorizeUpgrade` ni `setOperator`.
+
+---
+
 ## constants/safe.ts (full file)
 
 ```typescript

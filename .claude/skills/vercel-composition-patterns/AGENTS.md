@@ -1,8 +1,8 @@
 # Patrones de composicion React
 
-**Version 2.0.0**
+**Version 2.1.0**
 Vercel Engineering (adaptado para CryptoDuels)
-Abril 2026
+Verificado: 2026-05-01
 
 > **Nota:**
 > Este documento es principalmente para agentes y LLMs al mantener,
@@ -37,6 +37,7 @@ Abril 2026
    - 3.2 Preferir children sobre render props
 4. [APIs de React 19](#4-apis-de-react-19) -- **ALTO**
    - 4.1 Cambios de API en React 19
+   - 4.2 Composicion con Actions, useActionState y useOptimistic
 5. [React Compiler](#5-react-compiler) -- **ALTO**
    - 5.1 No memoizacion manual
 6. [Composicion Server/Client](#6-composicion-serverclient) -- **ALTO**
@@ -56,8 +57,9 @@ El contenido completo con todos los ejemplos de codigo esta distribuido en:
 - `rules/patterns-explicit-variants.md`
 - `rules/patterns-children-over-render-props.md`
 - `rules/react19-no-forwardref.md`
-- `rules/compiler-no-manual-memoization.md` (NUEVO)
-- `rules/nextjs-server-client-boundary.md` (NUEVO)
+- `rules/react19-actions-composition.md` (NUEVO 2.1.0)
+- `rules/compiler-no-manual-memoization.md`
+- `rules/nextjs-server-client-boundary.md`
 
 ---
 
@@ -107,6 +109,16 @@ necesita proveer datos al hijo.
 - `ref` es prop regular (sin `forwardRef`)
 - `use()` reemplaza `useContext()` (puede llamarse condicionalmente)
 
+**4.2 Composicion con Actions** -- ALTO
+Las Actions son la primitiva de composicion para mutaciones:
+- `<form action={fn}>` para submission async sin onSubmit manual
+- `useActionState(reducer, initial)` reemplaza el triple `useState(data) + useState(pending) + useState(error)`
+- `useOptimistic(state, reducer)` muestra resultado antes del round-trip (dentro de `startTransition` o Action)
+- Server Functions (`"use server"`) se pasan como props sin endpoint
+- Encajan con compound components — el provider expone la action, los subcomponentes la consumen via context
+- **CryptoDuels**: DepositForm/WithdrawForm en `wallet/`, JoinDuel optimistic en `lobby/`, SIWE en `auth/`
+- **Gotcha**: mutaciones on-chain NO caben en Server Action — la Action orquesta la llamada al worker
+
 ### 5. React Compiler (ALTO)
 
 **5.1 No memoizacion manual** -- ALTO
@@ -115,6 +127,8 @@ Con `babel-plugin-react-compiler` activo:
 - El compiler inserta memoizacion automatica en build time
 - Escape hatch: `"use no memo"` (temporal)
 - Seguir Rules of React: no mutar estado, no efectos en render
+- Compiler-powered lint rules ahora ship en `eslint-plugin-react-hooks`
+  recommended preset (catch render loops, expensive effects, unsafe refs)
 
 ### 6. Composicion Server/Client (ALTO)
 
@@ -133,8 +147,9 @@ Con `babel-plugin-react-compiler` activo:
 | ------- | ------- |
 | games/ | Compound GameBoard con GameBoard.Header, GameBoard.Arena, GameBoard.Controls |
 | duels/ | DuelCard (Server) + DuelActions (Client) |
-| wallet/ | WalletProvider con state/actions/meta, DepositFlow como variante explicita |
-| lobby/ | LobbyLayout compone Server Components (lista) + Client Components (filtros) |
+| wallet/ | DepositForm con useActionState (USDC approve+deposit pending), WalletProvider con state/actions/meta |
+| lobby/ | LobbyLayout compone Server Components (lista) + Client Components (filtros); useOptimistic para join |
+| auth/ | SIWE form con useActionState (nonce → sign → verify) |
 
 ---
 
@@ -145,6 +160,11 @@ Con `babel-plugin-react-compiler` activo:
 3. [React use()](https://react.dev/reference/react/use)
 4. [React Compiler v1.0](https://react.dev/blog/2025/10/07/react-compiler-1)
 5. [React Compiler introduction](https://react.dev/learn/react-compiler/introduction)
-6. [Next.js Server Components](https://nextjs.org/docs/app/building-your-application/rendering/server-components)
-7. [Next.js Composition Patterns](https://nextjs.org/docs/app/building-your-application/rendering/composition-patterns)
-8. [Vercel Academy: Compound Components with shadcn/ui](https://vercel.com/academy/shadcn-ui/compound-components-and-advanced-composition)
+6. [React 19 Actions](https://react.dev/blog/2024/12/05/react-19#actions)
+7. [useActionState](https://react.dev/reference/react/useActionState)
+8. [useOptimistic](https://react.dev/reference/react/useOptimistic)
+9. [Server Functions](https://react.dev/reference/rsc/server-functions)
+10. [Next.js Server Components](https://nextjs.org/docs/app/building-your-application/rendering/server-components)
+11. [Next.js Composition Patterns](https://nextjs.org/docs/app/building-your-application/rendering/composition-patterns)
+12. [Vercel Academy: Compound Components with shadcn/ui](https://vercel.com/academy/shadcn-ui/compound-components-and-advanced-composition)
+13. [Vercel: What's new in React 19](https://vercel.com/blog/whats-new-in-react-19)

@@ -38,11 +38,12 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/vitest-examples.md` — load only when writing concrete test implementations (mock factories, WS server setup, fixture factories, complete test templates).
+> - `references/vitest-examples.md` — implementaciones concretas (mock factories, WS server setup, fixture factories, templates completos).
+> - `references/redis-testing.md` — patrones Redis: ioredis-mock vs testcontainers, `vi.hoisted` Cluster mock, `globalSetup` con `provide`/`inject`, MatchmakingQueue/NonceManager/RateLimiter completos.
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types. Vitest 4.0 breaking: `poolOptions` removido (ahora top-level), `VITEST_MAX_WORKERS` reemplaza `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`. V8 coverage ahora usa AST-based analysis (mas preciso que `v8-to-istanbul`). Requiere Vite >= 6.0, Node.js >= 20.
+> Verificado: 2026-05-02. Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0, Node.js >= 20 (Node >= 22.15 para Loader API). **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests).
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -78,12 +79,14 @@ export default defineConfig({
     },
     testTimeout: 10_000,
     hookTimeout: 15_000,
+    detectAsyncLeaks: true,       // Vitest 4.1+: async_hooks-based leak detection (config-level)
   },
 });
 ```
 
-**`pool: 'forks'` is mandatory** — the `ws` Server binds to ports. Without process isolation,
-parallel test files share the same Node.js event loop and `ws` instances bleed between files.
+**`pool: 'forks'` is mandatory** — el `ws.Server` bindea puertos. Sin process isolation, los test files paralelos comparten el mismo event loop de Node.js y las instancias `ws` se filtran entre archivos. Además, `pool: 'forks'` es necesario porque varios componentes del worker usan APIs de proceso (`process.chdir`, signal handlers para graceful shutdown) que NO están disponibles en `worker_threads`. El tradeoff es ~10-20% más lento que `threads`, aceptable para el tamaño del worker.
+
+**Vitest 4 simplificación**: `singleFork: true` ahora es `maxWorkers: 1, isolate: false`. Útil para debug local de un test file específico, NUNCA en CI.
 
 Run commands:
 ```bash
@@ -96,25 +99,54 @@ npx vitest run --coverage            # With coverage report
 ## 3. viem Mocking — Key Rules
 
 viem clients are pure objects — mock them with `vi.fn()` factories, NOT `vi.mock('viem')`.
-Mocking the entire module breaks tree-shaking and type inference.
+Mocking the entire module breaks tree-shaking and type inference. Además, **viem usa un patrón
+de decorators internos** (`.extend(...)` enriquece el cliente con actions) que hace que mockear
+el módulo entero rompa la cadena de extends y tipos derivados.
 
 Pattern:
-- `createMockPublicClient(overrides?)` → factory with `readContract`, `simulateContract`, `waitForTransactionReceipt`, `watchContractEvent`, `getBalance` all as `vi.fn()`
-- `createMockWalletClient(overrides?)` → factory with `writeContract`, `sendTransaction`, `signMessage` as `vi.fn()`
-- For `watchContractEvent`: capture the `onLogs` callback, then call it to simulate events
-- For `simulateContract`: `.mockRejectedValue(new Error('...RevertReason()'))` to test revert paths
+- `createMockPublicClient(overrides?)` → factory con `readContract`, `simulateContract`, `waitForTransactionReceipt`, `watchContractEvent`, `getBalance` todos como `vi.fn()`
+- `createMockWalletClient(overrides?)` → factory con `writeContract`, `sendTransaction`, `signMessage` como `vi.fn()`
+- Para `watchContractEvent`: capturar el callback `onLogs`, luego llamarlo para simular eventos (incluye `eventName`, `address`, `blockNumber`, `transactionHash`, `logIndex` para idempotencia)
+- Para `simulateContract`: `.mockRejectedValue(new Error('...RevertReason()'))` para probar rutas de revert
+
+### Vitest 4 breaking — `importOriginal` obligatorio si tocas `vi.mock('viem', ...)`
+
+Cuando NECESITAS mockear el módulo (caso raro: por ejemplo para mockear `createPublicClient` factory desde wagmi-style code), Vitest 4 ahora **lanza** si accedes a un export no devuelto por la factory (antes devolvía `undefined` silenciosamente). Solución: spread `importOriginal()`:
+
+```typescript
+vi.mock('viem', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('viem')>();
+  return {
+    ...actual, // CRITICO: sin esto, cualquier export no listado abajo lanza
+    createPublicClient: vi.fn(() => createMockPublicClient()),
+  };
+});
+```
+
+Mismo patrón aplica a `vi.mock('ioredis', async (importOriginal) => ({ ...await importOriginal(), Cluster: mockCluster }))`. Si omites el spread, importar `Pipeline` o cualquier otro export desde `ioredis` lanza en runtime de test.
+
+### Pre-MVP — patrón canónico para CryptoDuels
+
+Para el worker (matchmaking, on-chain listener, operator wallet), mockear los **clientes** vía factory es la pauta. NO mockees `viem` como módulo — pasa los clientes mockeados por DI (ya documentado en `dependency-injection-node`). El operator wallet (`writeContract` para `createDuel`/`resolveDuel`) y el listener (`watchContractEvent` para `Deposited`/`DuelResolved`) son los dos puntos críticos a cubrir.
 
 **See `references/vitest-examples.md` for full factory implementations.**
 
 ## 4. WebSocket (ws) Mocking — Key Rules
 
-Do NOT mock the `ws` module globally. Instantiate a real `ws.Server` on a random port per test
-and close it in `afterEach`. This tests actual WS framing without network overhead.
+**Decisión CryptoDuels**: el worker usa `ws` (NO Socket.IO). Para testing del **server side** (handlers de matchmaking, auth SIWE, broadcast, heartbeat), instancia un **real `ws.Server`** en puerto random por test y ciérralo en `afterEach`. Esto valida el framing real del protocolo sin overhead de red.
 
 Pattern:
 - `beforeEach`: `createServer()` → `new WebSocketServer({ server })` → `httpServer.listen(0)` → capture port
 - `afterEach`: wrap `wss.close()` in a Promise — NEVER fire-and-forget
-- `connectClient(port)`: helper that returns `Promise<WebSocket>` resolving on `open`
+- `connectClient(port)`: helper que devuelve `Promise<WebSocket>` resolviendo en `open`
+
+### Por qué NO usar `vitest-websocket-mock` / `mock-socket` en el worker
+
+`vitest-websocket-mock` y `vitest-mock-socket` (basados en `mock-socket`) **solo implementan el browser API** (`globalThis.WebSocket`). El worker usa el módulo `ws` de Node, que tiene API distinta (e.g. `wss.clients`, `WebSocket.terminate()`, `binaryType` defaults, `pong` event). **No son compatibles**. Reservar estas libs para tests del **frontend** que mockean el cliente WS — ver `react-component-testing` y `websocket-client-react`.
+
+### MSW WebSocket — alternativa para tests de cliente
+
+Para tests donde el worker actúa como **cliente** WS hacia otro servicio (raro en CryptoDuels MVP, pero relevante si se añade integración con feeds externos), MSW soporta WS interception (`ws.link(...)`). Requiere Node >= 22 (global `WebSocket`) o polyfill con `undici`.
 
 **See `references/vitest-examples.md` for complete WS server setup and broadcast tests.**
 
@@ -148,9 +180,9 @@ Use factory functions: `pendingDuel(overrides?)`, `activeDuel(overrides?)`, `res
 
 Full implementations in `test/fixtures/duels.ts`: **see `references/vitest-examples.md`.**
 
-## 8. Async Leak Detection
+## 8. Async Leak Detection — Vitest 4.1+
 
-The worker opens WS servers, Redis connections, and interval timers. Tests must clean up:
+El worker abre WS servers, conexiones Redis y interval timers. Tests deben limpiar:
 
 ```typescript
 // test/setup.ts
@@ -161,10 +193,39 @@ afterEach(async () => {
 });
 ```
 
-**`pool: 'forks'`** ensures each test file runs in an isolated process. If a test file hangs on
-`vitest run`, the culprit is an unclosed handle in that file. Strategy:
-1. `afterAll` cleanup for every resource opened in `beforeAll`
-2. Use `AbortController` so tests can cancel production code cleanly
+**`detectAsyncLeaks: true`** (Vitest 4.1+) usa `async_hooks` internamente para reportar resources async sin cerrar al final de cada test file. Combinable con `--detect-async-leaks` CLI. CryptoDuels lo activa por defecto en `vitest.config.ts`.
+
+**`pool: 'forks'`** asegura aislamiento por proceso. Si un test file cuelga en `vitest run`, el culpable es un handle sin cerrar en ese archivo. Estrategia:
+1. `afterAll` cleanup para cada recurso abierto en `beforeAll`
+2. `AbortController` para que tests puedan cancelar código de producción limpiamente
+
+### `aroundEach` para wrappers contextuales (AsyncLocalStorage, tracing, transactions)
+
+Vitest 4.1 añadió `aroundEach`/`aroundAll` — para casos donde el test debe ejecutarse **dentro** de un contexto (no antes/después). Caso CryptoDuels: el worker usa `AsyncLocalStorage` para propagar `correlationId` y `playerId` desde el WS message handler hasta el operator tx logger.
+
+```typescript
+import { aroundEach } from 'vitest';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+const requestContext = new AsyncLocalStorage<{ correlationId: string }>();
+
+aroundEach(async (test, use) => {
+  await requestContext.run({ correlationId: 'test-' + test.name }, async () => {
+    await use(); // el test corre DENTRO del run, no después
+  });
+});
+
+it('logs incluyen correlationId', async () => {
+  await handleDuelCreate(payload);
+  expect(logger.lastEntry).toMatchObject({ correlationId: expect.stringMatching(/^test-/) });
+});
+```
+
+**Gotcha conocido (issue #5858 vitest)**: si en lugar de `aroundEach` envuelves `vi.fixture` con `als.run(...)`, el contexto se **pierde** antes de que corra el test body. Workaround: usar `aroundEach`, o `AsyncResource.bind(fn)` para capturar el contexto, o `als.snapshot()` para thenables. Con `pool: 'forks'`, además, el contexto NO se propaga entre archivos (cada fork es un proceso fresh) — útil porque garantiza aislamiento.
+
+### File-scoped fixtures (Vitest 4.1)
+
+`test.extend('db', { scope: 'file' }, () => createDatabase())` crea la fixture una vez por archivo. Reemplaza patrones `beforeAll/afterAll` con cleanup ordenado vía `onCleanup`. Ideal para `keyPrefix` Redis isolated por file (ver §12) o un único `wss` por file que se reutiliza entre `it`. Scope `'worker'` (compartido entre archivos del mismo worker pool) NO aplica a CryptoDuels porque `pool: 'forks'` aísla cada file en su propio proceso.
 
 ## 9. Test Tags and Filtering
 
@@ -201,245 +262,37 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `describe.concurrent` with shared WS | Parallel tests write to same server state | Only use `describe.concurrent` for stateless units |
 | Missing `afterAll(engine.stop)` | Interval keeps firing after test ends, logs noise | Always stop engines/intervals in `afterAll` |
 | `globals: true` in config | Implicit globals hide import errors | Use `globals: false`, import explicitly |
+| `vi.mock('viem', () => ({ ... }))` sin spread | Vitest 4 LANZA al importar export no listado | Spread `...await importOriginal()` siempre |
+| `vitest-websocket-mock` para tests del worker | mock-socket implementa solo browser API, falla con `ws` lib | Usar `ws.Server` real en puerto random |
+| `als.run()` envolviendo `vi.fixture` | Contexto AsyncLocalStorage se pierde antes del test body | Usar `aroundEach` (Vitest 4.1) o `AsyncResource.bind()` |
+| `provide({ container })` con instancia compleja | Solo serializable cruza el boundary `provide`/`inject` | Pasar URL/string, NO instancia |
+| `singleFork: true` (Vitest 3 syntax) | Opción removida en Vitest 4 | `maxWorkers: 1, isolate: false` |
 
-## 12. Redis Integration Testing
+## 12. Redis Integration Testing — Resumen
 
-The worker uses Redis for matchmaking queues, nonce management, and rate limiting.
-Tests need a Redis-like backend — two approaches depending on the test tier.
+El worker usa Redis para matchmaking queues, nonce management, rate limiting y player state. Dos estrategias por tier de test:
 
-### Option A: `ioredis-mock` for Unit Tests
-
-API-compatible drop-in for `ioredis`. No external dependency, runs in-process, fast.
-
-```bash
-pnpm add -D ioredis-mock
-```
-
-```typescript
-import Redis from 'ioredis-mock';
-
-function createTestRedis(keyPrefix: string) {
-  return new Redis({ keyPrefix }); // isolated namespace per test
-}
-```
-
-**Limitations**: No real Lua atomicity guarantees, no true concurrency race conditions,
-some commands may behave slightly differently (e.g., `WATCH`/`MULTI` edge cases).
-Good enough for testing business logic, NOT for verifying race condition fixes.
-
-### Option B: Real Redis via `testcontainers` for Integration Tests
-
-Catches race conditions, Lua script atomicity, and pipeline edge cases that mocks miss.
-
-```bash
-pnpm add -D testcontainers @testcontainers/redis
-```
-
-```typescript
-import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
-import Redis from 'ioredis';
-
-let container: StartedRedisContainer;
-let redis: Redis;
-
-beforeAll(async () => {
-  container = await new RedisContainer().start();
-  redis = new Redis(container.getConnectionUrl());
-}, 30_000); // container startup can take time
-
-afterAll(async () => {
-  await redis.quit();
-  await container.stop();
-});
-```
-
-Tag these tests so CI can skip them when Docker is unavailable:
-```typescript
-describe('matchmaking queue (real Redis)', { tag: ['integration'] }, () => { /* ... */ });
-```
-
-### Setup Pattern: Isolated State Per Test
-
-**Critical**: every test gets a unique `keyPrefix` to prevent cross-test contamination.
-
-```typescript
-import { randomUUID } from 'node:crypto';
-
-let redis: Redis;
-let keyPrefix: string;
-
-beforeEach(() => {
-  keyPrefix = `test:${randomUUID().slice(0, 8)}:`;
-  redis = createTestRedis(keyPrefix); // or new Redis({ ...baseOpts, keyPrefix })
-});
-
-afterEach(async () => {
-  // Flush only this test's keys (safe with keyPrefix)
-  const keys = await redis.keys(`${keyPrefix}*`);
-  if (keys.length > 0) await redis.del(...keys);
-  await redis.quit();
-});
-```
-
-### Testing Matchmaking Queues
-
-Matchmaking uses a sorted set (or list) where players wait, and a Lua script atomically
-extracts a pair when 2+ players are in the same tier queue.
-
-```typescript
-it('atomically pairs two players from the queue', async () => {
-  const queue = new MatchmakingQueue(redis, { keyPrefix });
-
-  // Two players join the same tier
-  await queue.join('player-A', { tier: '5usdc', joinedAt: Date.now() });
-  await queue.join('player-B', { tier: '5usdc', joinedAt: Date.now() });
-
-  // Extract pair — Lua script does ZPOPMIN x2 atomically
-  const pair = await queue.tryMatch('5usdc');
-
-  expect(pair).not.toBeNull();
-  expect(pair!.players).toHaveLength(2);
-  expect(pair!.players).toContain('player-A');
-  expect(pair!.players).toContain('player-B');
-
-  // Queue is now empty
-  const remaining = await queue.size('5usdc');
-  expect(remaining).toBe(0);
-});
-
-it('does not match when only one player in queue', async () => {
-  const queue = new MatchmakingQueue(redis, { keyPrefix });
-  await queue.join('player-A', { tier: '5usdc', joinedAt: Date.now() });
-
-  const pair = await queue.tryMatch('5usdc');
-  expect(pair).toBeNull();
-});
-```
-
-### Testing Nonce Management
-
-The operator sends transactions with sequential nonces. Concurrent sends must not
-produce gaps or duplicates.
-
-```typescript
-it('assigns sequential nonces under concurrent sends', async () => {
-  const nonceManager = new NonceManager(redis, { keyPrefix, startNonce: 42 });
-
-  // Simulate 5 concurrent transaction sends
-  const nonces = await Promise.all(
-    Array.from({ length: 5 }, () => nonceManager.acquireNonce()),
-  );
-
-  // All nonces unique and sequential
-  const sorted = [...nonces].sort((a, b) => a - b);
-  expect(sorted).toEqual([42, 43, 44, 45, 46]);
-
-  // No gaps: next nonce should be 47
-  const next = await nonceManager.acquireNonce();
-  expect(next).toBe(47);
-});
-
-it('reclaims nonce on failed transaction', async () => {
-  const nonceManager = new NonceManager(redis, { keyPrefix, startNonce: 10 });
-
-  const nonce = await nonceManager.acquireNonce();
-  expect(nonce).toBe(10);
-
-  // Transaction failed — return nonce for reuse
-  await nonceManager.releaseNonce(nonce);
-
-  const retried = await nonceManager.acquireNonce();
-  expect(retried).toBe(10); // reused, not 11
-});
-```
-
-### Testing Rate Limiting
-
-Sliding window or token bucket rate limiter backed by Redis.
-
-```typescript
-it('allows N messages then rejects the (N+1)th', async () => {
-  const limiter = new RateLimiter(redis, {
-    keyPrefix,
-    maxRequests: 10,
-    windowMs: 60_000,
-  });
-
-  const playerId = 'player-X';
-
-  // First 10 pass
-  for (let i = 0; i < 10; i++) {
-    const result = await limiter.check(playerId);
-    expect(result.allowed).toBe(true);
-  }
-
-  // 11th rejected
-  const rejected = await limiter.check(playerId);
-  expect(rejected.allowed).toBe(false);
-  expect(rejected.retryAfterMs).toBeGreaterThan(0);
-});
-
-it('resets after window expires', async () => {
-  vi.useFakeTimers();
-  const limiter = new RateLimiter(redis, {
-    keyPrefix,
-    maxRequests: 1,
-    windowMs: 60_000,
-  });
-
-  await limiter.check('player-Y'); // consume the 1 allowed
-  expect((await limiter.check('player-Y')).allowed).toBe(false);
-
-  await vi.advanceTimersByTimeAsync(60_001);
-  expect((await limiter.check('player-Y')).allowed).toBe(true);
-
-  vi.useRealTimers();
-});
-```
-
-### Anti-Pattern: Shared Redis State Between Tests
-
-```typescript
-// BAD — tests depend on execution order, flaky in parallel
-const redis = new Redis(); // shared across all tests in file
-
-describe('queue tests', () => {
-  it('test A adds to queue', async () => { /* ... */ });
-  it('test B reads from queue — FAILS if A didn\'t run first', async () => { /* ... */ });
-});
-
-// GOOD — each test has isolated state via unique keyPrefix
-beforeEach(() => { keyPrefix = `test:${randomUUID().slice(0, 8)}:`; });
-```
-
-### Decision for CryptoDuels
-
-| Context | Strategy | Why |
+| Contexto | Estrategia | Por qué |
 |---|---|---|
-| CI (GitHub Actions) | `ioredis-mock` | Fast, no Docker dependency, free tier friendly |
-| Local integration tests | Real Redis (Docker or native) | Catches Lua atomicity bugs, race conditions |
-| `pool: 'forks'` interaction | Each forked process gets its own mock/connection | `keyPrefix` prevents cross-process collision |
+| CI (GitHub Actions free tier) | `ioredis-mock` | Sin Docker, fast, in-process |
+| Tests locales de integración | Real Redis via `testcontainers` | Captura race conditions y atomicidad Lua |
 
-Tag convention:
-```typescript
-// Unit tests (ioredis-mock, always run)
-describe('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ });
+**Patrón crítico**: cada test obtiene un `keyPrefix` único (`randomUUID().slice(0,8)`) para prevenir cross-test contamination — funciona tanto en `ioredis-mock` como en real Redis. Con `pool: 'forks'`, además, cada test file está en su proceso, evitando colisión cross-file.
 
-// Integration tests (real Redis, skipped in CI without Docker)
-describe('matchmaking queue (real Redis)', { tag: ['integration'] }, () => { /* ... */ });
-```
+**Vitest 4.1+ pattern**: usar `test.extend('redis', { scope: 'file' }, ...)` con `onCleanup` para reemplazar `beforeEach`/`afterEach` boilerplate.
 
-Run selectively:
-```bash
-npx vitest --pool=forks                          # all tests (unit only by default)
-npx vitest --pool=forks --tags integration       # local: include real Redis tests
-```
+**Vitest + parallelism gotcha**: con `globalSetup` arrancando un container compartido, usar `provide('redisUrl', ...)` + `inject('redisUrl')` para cruzar el boundary — solo serializable data (URL string), NO instancias. Un `beforeAll` que dropea/flushea afecta otros suites todavía corriendo en paralelo.
+
+**`ioredis-mock` no emite `ready`** — workaround si tu código espera ese evento: mock `on` con `vi.fn().mockImplementation((event, cb) => { if (event === 'ready') cb(); })`.
+
+**Implementaciones completas, patrones para `MatchmakingQueue`, `NonceManager`, `RateLimiter`, `vi.hoisted` para `ioredis.Cluster`, `globalSetup` para testcontainers compartidos**: ver `references/redis-testing.md`.
 
 ## 13. Reference Map
 
 | Topic | Reference |
 |---|---|
 | Full examples (mock factories, WS setup, fixtures, templates) | `references/vitest-examples.md` |
+| Redis testing completo (ioredis-mock, testcontainers, queues, nonces, rate limit) | `references/redis-testing.md` |
 | General test best practices | `.claude/skills/testing-patterns` |
 | Hardhat + Chai (contracts) | `.claude/skills/solidity-testing` |
 | WebSocket protocol spec | `.claude/skills/ws-protocol` |

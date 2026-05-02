@@ -1,5 +1,7 @@
 # Idempotency Implementation Examples
 
+> **Nota CryptoDuels (2026-05-01)**: Los ejemplos aqui estan en Python (FastAPI/SQLAlchemy/Kafka) como referencia conceptual. El stack del proyecto es TypeScript (worker en Node con `ioredis` + `ws`, frontend Next.js + viem). Al portar codigo: ver `SKILL.md` para los patterns ya adaptados al stack TS (Redis SETNX con `ioredis`, WS dedup con correlationId, viem 2.x `nonceManager`).
+
 ## FastAPI Idempotency Middleware
 
 ```python

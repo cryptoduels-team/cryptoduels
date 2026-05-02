@@ -6,10 +6,13 @@ description: >
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "1.0"
+  version: "1.1"
+  lastVerified: "2026-05-01"
 ---
 
-## Breaking Changes from Zod 3
+> Verificado: 2026-05-01. **Zod 4.4.1 stable** (canary 4.5.0) — sin Zod 5 anunciado. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns` — no se contradicen, se complementan.
+
+## Breaking Changes from Zod 3 (resumen)
 
 ```typescript
 // ❌ Zod 3 (OLD)
@@ -17,33 +20,69 @@ z.string().email()
 z.string().uuid()
 z.string().url()
 z.string().nonempty()
-z.object({ name: z.string() }).required_error("Required")
+z.object({ name: z.string() }).strict()
+z.object({ name: z.string() }).passthrough()
+error.format()      // method on ZodError
+error.flatten()     // method on ZodError
 
 // ✅ Zod 4 (NEW)
 z.email()
 z.uuid()
 z.url()
 z.string().min(1)
-z.object({ name: z.string() }, { error: "Required" })
+z.strictObject({ name: z.string() })   // strict() still works but deprecated
+z.looseObject({ name: z.string() })    // passthrough() still works but deprecated
+z.treeifyError(error)                  // top-level helper
+z.flattenError(error)                  // top-level helper
 ```
+
+Otros breaks de alto impacto:
+- `z.record(K, V)` ahora **requiere 2 argumentos** (key + value schema). Single-arg uso eliminado.
+- `.nonempty()` en arrays ya no infiere tuple `[T, ...T[]]`, infiere `T[]` (igual que `.min(1)`).
+- `z.function()` deja de ser un schema — es un "function factory" con `.input()` / `.output()` upfront en vez de `.args()` / `.returns()`.
+- Error map en `.parse()` **ya no** sobrescribe el del schema (precedencia invertida).
+- `.catch()` / `.default()` dentro de campos opcionales ahora **siempre** retornan el valor caught/default, incluso si la prop no estaba en el input.
+- `z.nativeEnum()`, `z.promise()`, `z.ostring()`/familia, `z.literal(symbol)` y `.create()` factories estáticas: **deprecadas o eliminadas**.
+- `ZodBranded` class **eliminada** — el branding se aplica directamente al tipo inferido (API `.brand<"T">()` user-facing **sin cambios**).
+
+Codemod oficial: `npx @zod/codemod --transform v3-to-v4 --dry-run ./src` (también `zod-v3-to-v4` community).
+
+## Performance (motivación del jump)
+
+14× faster string parsing · 7× faster array parsing · 2.3× smaller core bundle · ~100× menos TS instantiations · ~10× faster `tsc`.
+
+## Top-level string formats (preferir SIEMPRE sobre `z.string().X()`)
+
+```typescript
+z.email();        // default regex; configurable con { pattern: z.regexes.html5Email | rfc5322Email | unicodeEmail }
+z.uuid();         // { version: "v1".."v8" } o atajos z.uuidv4() / z.uuidv7()
+z.guid();         // UUID-permissivo (sin enforcing variant bits)
+z.url();
+z.httpUrl();      // http/https only
+z.hostname();
+z.e164();         // teléfonos E.164
+z.emoji();
+z.base64(); z.base64url();
+z.hex(); z.jwt(); z.nanoid();
+z.cuid(); z.cuid2(); z.ulid();
+z.ipv4(); z.ipv6(); z.cidrv4(); z.cidrv6(); z.mac();
+z.hash("sha256"); // o "sha1" | "sha384" | "sha512" | "md5"
+z.iso.date(); z.iso.time(); z.iso.datetime(); z.iso.duration();
+```
+
+> Las method-forms (`z.string().email()`, etc.) **siguen funcionando** pero están deprecadas y se eliminan en el próximo major. Migrar.
 
 ## Basic Schemas
 
 ```typescript
 import { z } from "zod";
 
-// Primitives
 const stringSchema = z.string();
 const numberSchema = z.number();
 const booleanSchema = z.boolean();
 const dateSchema = z.date();
 
-// Top-level validators (Zod 4)
-const emailSchema = z.email();
-const uuidSchema = z.uuid();
-const urlSchema = z.url();
-
-// With constraints
+// Constraints
 const nameSchema = z.string().min(1).max(100);
 const ageSchema = z.number().int().positive().max(150);
 const priceSchema = z.number().min(0).multipleOf(0.01);
@@ -58,65 +97,115 @@ const userSchema = z.object({
   name: z.string().min(1, { error: "Name is required" }),
   age: z.number().int().positive().optional(),
   role: z.enum(["admin", "user", "guest"]),
-  metadata: z.record(z.string(), z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),  // 2 args en v4
 });
 
 type User = z.infer<typeof userSchema>;
 
-// Parsing
-const user = userSchema.parse(data);  // Throws on error
-const result = userSchema.safeParse(data);  // Returns { success, data/error }
+const user = userSchema.parse(data);          // throws on error
+const result = userSchema.safeParse(data);    // { success, data | error }
 
-if (result.success) {
-  console.log(result.data);
-} else {
-  console.log(result.error.issues);
-}
+if (!result.success) console.log(result.error.issues);
+
+// Strict / loose en v4 → preferir top-level
+z.strictObject({ name: z.string() });   // antes: z.object({...}).strict()
+z.looseObject({ name: z.string() });    // antes: z.object({...}).passthrough()
 ```
 
-## Arrays and Records
+## Arrays, Records, Tuples
 
 ```typescript
-// Arrays
 const tagsSchema = z.array(z.string()).min(1).max(10);
-const numbersSchema = z.array(z.number()).nonempty();
+const numbersSchema = z.array(z.number()).nonempty();   // infiere T[] en v4 (no tuple)
 
-// Records (objects with dynamic keys)
-const scoresSchema = z.record(z.string(), z.number());
-// { [key: string]: number }
+const scoresSchema = z.record(z.string(), z.number());  // v4 requiere 2 args
 
-// Tuples
 const coordinatesSchema = z.tuple([z.number(), z.number()]);
-// [number, number]
 ```
 
-## Unions and Discriminated Unions
+## Unions, Discriminated Unions, XOR
 
 ```typescript
-// Simple union
+// Union simple
 const stringOrNumber = z.union([z.string(), z.number()]);
 
-// Discriminated union (more efficient)
+// Discriminated (más eficiente, error messages mejores)
 const resultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("success"), data: z.unknown() }),
   z.object({ status: z.literal("error"), error: z.string() }),
 ]);
+
+// XOR (v4.4) — exactamente UNA opción debe matchear
+const exclusivePayment = z.xor([
+  z.object({ type: z.literal("card"), cardNumber: z.string() }),
+  z.object({ type: z.literal("crypto"), wallet: z.string() }),
+]);
 ```
 
-## Transformations
+## Template Literals (v4 nuevo)
+
+Representa los template literal types de TypeScript como super-regex compuesta:
 
 ```typescript
-// Transform during parsing
-const lowercaseEmail = z.email().transform(email => email.toLowerCase());
+const hello = z.templateLiteral(["hello, ", z.string()]);
+// type: `hello, ${string}`
 
-// Coercion (convert types)
-const numberFromString = z.coerce.number();  // "42" → 42
-const dateFromString = z.coerce.date();      // "2024-01-01" → Date
+const cssUnits = z.enum(["px", "em", "rem", "%"]);
+const css = z.templateLiteral([z.number(), cssUnits]);
+// type: `${number}px` | `${number}em` | ...
 
-// Preprocessing
+// Útil para hex addresses (Ethereum/Ronin)
+const hexAddress = z.templateLiteral(["0x", z.string().regex(/^[0-9a-fA-F]{40}$/)]);
+```
+
+## Stringbool (v4 nuevo)
+
+Coerción "env-style" — útil para `process.env`, query params, etc.
+
+```typescript
+const flag = z.stringbool();
+flag.parse("true");   // true
+flag.parse("1");      // true
+flag.parse("yes");    // true
+flag.parse("on");     // true
+flag.parse("false");  // false
+flag.parse("0");      // false
+flag.parse(/* otra cosa */);  // ZodError
+
+// Customizable + case-insensitive por defecto
+z.stringbool({
+  truthy: ["true", "1", "yes", "y", "enabled"],
+  falsy:  ["false", "0", "no", "n", "disabled"],
+});
+```
+
+> Preferir `z.stringbool()` sobre `z.coerce.boolean()` para env vars — `coerce.boolean("false")` retorna `true` (Boolean("false") === true).
+
+## Branded Types (nominal typing)
+
+```typescript
+const UserId = z.string().uuid().brand<"UserId">();
+type UserId = z.infer<typeof UserId>;       // string & { __brand: "UserId" }
+
+// Permite distinguir tipos con misma shape:
+const PlayerAddress = z.string().brand<"PlayerAddress">();
+const OperatorAddress = z.string().brand<"OperatorAddress">();
+// pasar uno donde se espera el otro → TS error en compile-time
+```
+
+> v4 eliminó la clase `ZodBranded` interna. La API `.brand<"T">()` es la misma. Los brands son **type-level only** — desaparecen en runtime.
+
+## Transformations & Coerción
+
+```typescript
+const lowercaseEmail = z.email().transform(e => e.toLowerCase());
+
+const numberFromString = z.coerce.number();   // "42" → 42
+const dateFromString = z.coerce.date();       // "2024-01-01" → Date
+
 const trimmedString = z.preprocess(
   val => typeof val === "string" ? val.trim() : val,
-  z.string()
+  z.string(),
 );
 ```
 
@@ -125,21 +214,17 @@ const trimmedString = z.preprocess(
 ```typescript
 const passwordSchema = z.string()
   .min(8)
-  .refine(val => /[A-Z]/.test(val), {
-    message: "Must contain uppercase letter",
-  })
-  .refine(val => /[0-9]/.test(val), {
-    message: "Must contain number",
-  });
+  .refine(v => /[A-Z]/.test(v), { message: "Must contain uppercase" })
+  .refine(v => /[0-9]/.test(v), { message: "Must contain number" });
 
-// With superRefine for multiple errors
+// superRefine para múltiples errores con paths concretos
 const formSchema = z.object({
   password: z.string(),
   confirmPassword: z.string(),
 }).superRefine((data, ctx) => {
   if (data.password !== data.confirmPassword) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message: "Passwords don't match",
       path: ["confirmPassword"],
     });
@@ -147,49 +232,91 @@ const formSchema = z.object({
 });
 ```
 
-## Optional and Nullable
+## Optional / Nullable / Default
 
 ```typescript
-// Optional (T | undefined)
-z.string().optional()
-
-// Nullable (T | null)
-z.string().nullable()
-
-// Both (T | null | undefined)
-z.string().nullish()
-
-// Default values
-z.string().default("unknown")
-z.number().default(() => Math.random())
+z.string().optional();   // T | undefined
+z.string().nullable();   // T | null
+z.string().nullish();    // T | null | undefined
+z.string().default("unknown");
+z.number().default(() => Math.random());
 ```
 
-## Error Handling
+> v4 gotcha: si una prop tiene `.default()` o `.catch()` y es `.optional()`, ahora **siempre** retorna el caught/default — incluso si la key no estaba presente en el input. En v3 se ignoraba.
+
+## Error Handling — top-level helpers
 
 ```typescript
-// Zod 4: Use 'error' param instead of 'message'
+import { z } from "zod";
+
+const result = schema.safeParse(input);
+if (!result.success) {
+  // Tree (estructura anidada que refleja el schema)
+  const tree = z.treeifyError(result.error);
+  // { errors: [], properties: { email: { errors: ["Invalid"] } } }
+
+  // Flat (form-friendly)
+  const flat = z.flattenError(result.error);
+  // { formErrors: string[], fieldErrors: Record<string, string[]> }
+
+  // Pretty print (single string, todos los issues)
+  const pretty = z.prettifyError(result.error);
+  console.error(pretty);
+}
+```
+
+| Helper | Output | Status | Cuándo usar |
+|---|---|---|---|
+| `z.treeifyError(error)` | Estructura anidada que mirror el schema (`errors`, `properties`, `items`) | ✅ Preferido | Schemas anidados, errores estructurados al cliente |
+| `z.flattenError(error)` | `{ formErrors, fieldErrors }` | ✅ OK | Schemas planos (forms) |
+| `z.prettifyError(error)` | String legible para humanos | ✅ Logs/CLI | Logging, debugging |
+| `error.format()` | igual que `treeifyError` (legacy shape) | ❌ Deprecado | Migrar a `z.treeifyError()` |
+| `error.flatten()` | igual que `flattenError` | ❌ Deprecado | Migrar a `z.flattenError()` |
+
+## Custom Errors (param `error` unificado)
+
+```typescript
+// Zod 4 usa { error } unificado en lugar de message / required_error / invalid_type_error
 const schema = z.object({
   name: z.string({ error: "Name must be a string" }),
   email: z.email({ error: "Invalid email format" }),
   age: z.number().min(18, { error: "Must be 18 or older" }),
 });
 
-// Custom error map
+// Custom error map (per-issue)
 const customSchema = z.string({
   error: (issue) => {
-    if (issue.code === "too_small") {
-      return "String is too short";
-    }
+    if (issue.code === "too_small") return "String is too short";
     return "Invalid string";
   },
 });
 ```
 
+> Precedencia v4: error del **schema** > error pasado a `.parse()`. Era al revés en v3.
+
+## JSON Schema interop (v4)
+
+```typescript
+// Zod → JSON Schema (built-in, no library externa)
+const schema = z.object({
+  name: z.string().describe("User's full name"),
+  age: z.number().meta({ examples: [18, 99] }),
+});
+const json = z.toJSONSchema(schema);
+// → JSON Schema con descriptions y metadata
+
+// JSON Schema → Zod (v4.4 — experimental)
+const reconstructed = z.fromJSONSchema(jsonSchemaDoc);
+// Soporta draft-2020-12, draft-7, draft-4, OpenAPI 3.0
+```
+
+> `z.fromJSONSchema()` es **experimental**. Round-trip (`Zod → JSONSchema → Zod`) **no garantiza** equivalencia 1:1.
+
 ## React Hook Form Integration
 
 ```typescript
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { zodResolver } from "@hookform/resolvers/zod";  // v4+ requiere @hookform/resolvers v4+
 
 const schema = z.object({
   email: z.email(),
@@ -212,5 +339,11 @@ function Form() {
 }
 ```
 
+> Ecosystem v4-ready (May 2026): tRPC v11+, @tanstack/react-form, Conform, react-hook-form v8 + @hookform/resolvers v4+.
+
+## Zod Mini (bundle-size variant)
+
+Para entornos donde el bundle importa (edge, embebidos), Zod 4 expone `zod/mini` — misma API conceptual, menos features (no `.transform()` chains complejos), tree-shake friendly. Default sigue siendo Zod core (`zod`).
+
 ## Keywords
-zod, validation, schema, typescript, forms, parsing
+zod, validation, schema, typescript, forms, parsing, treeifyError, flattenError, stringbool, templateLiteral, xor, branded, toJSONSchema

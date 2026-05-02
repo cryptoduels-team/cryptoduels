@@ -32,10 +32,12 @@ metadata:
 > - `references/getlogs-polling.md` — load only when implementing the HTTP getLogs polling fallback
 > - `references/ronin-rate-limits.md` — load only when hitting or designing around Ronin WS/RPC rate limits
 > - `references/custom-ws-transport.md` — load only when setting up a custom WebSocket transport for viem
+> - `references/post-l2-hardfork.md` — load when implementing L1↔L2 boundary handling, retuning chunking/polling for OP Stack block times, or planning the 12-mayo-2026 mainnet hardfork cutover
+> - `references/fallback-strategy.md` — load when implementing the WS↔HTTP↔degraded mode lifecycle (replay function, circuit breaker, alerting metrics)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. viem 2.x: `fromBlock` param ahora disponible en `watchContractEvent` (PR #2082). WS/IPC transports tienen reconnect mejorado (PR #2073). `parseEventLogs` normaliza RpcLog inputs (PR #4346). Gotcha WS reconnect sigue vigente — implementar reconnect propio.
+> Verificado: 2026-05-01. viem 2.21+: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas (forzar polling sobre WS si el RPC tiene `eth_newFilter` flaky). `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. **Ronin OP Stack L2 hardfork: Saigon ya migró 2026-02-05 (chain ID 2021→202601), mainnet 2026-05-12 (chain ID 2020 sin cambio, bloque boundary 55.577.490). Block times 3s → ~250ms (12× más rápido). `eth_getLogs` NO cruza boundary L1↔L2 — split obligatorio.** Skynet sunset confirmado en anuncio Ronin Homecoming — migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC con soporte L2 day-1.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
@@ -65,6 +67,26 @@ Stack: viem (ya incluido via Wagmi/tanto-widget en frontend; instalar en worker)
 
 **Gotcha getLogs inclusividad**: `fromBlock`/`toBlock` son ambos inclusive (como `BETWEEN` en SQL).
 
+## Ronin OP Stack L2 Hardfork (12-mayo-2026)
+
+Ronin migra de sidechain independiente a Ethereum L2 sobre OP Stack. Cambios que **rompen** suposiciones del listener actual:
+
+| Métrica | Pre-L2 (sidechain) | Post-L2 (OP Stack) | Acción worker |
+|---------|-------------------|---------------------|----------------|
+| Block time | ~3 s | ~250 ms (12× más rápido) | `POLL_INTERVAL_MS` 4000 → 1000, `WATCHDOG_INTERVAL_MS` 60000 → 10000 |
+| `getLogs` chunk | 200n (Ronin sidechain timeout limit) | hasta 2000n con paid RPC | `GETLOGS_BATCH_SIZE` 200 → 2000 (mismo throughput temporal, 1/10 las requests) |
+| `eth_getLogs` cross-boundary | N/A | **NO PUEDE** cruzar L1↔L2 | Split obligatorio en backfill (ver `references/post-l2-hardfork.md`) |
+| Chain ID Mainnet | 2020 | 2020 (sin cambio) | OK |
+| Chain ID Saigon | 2021 | **202601** | Actualizar `defineChain()` para testnet |
+| RPC stack self-hosted | `ronin-geth` | `reth + op-node` | Migrar (o usar provider gestionado) |
+| Finalidad | Asumida en `latest` | `latest` (~250ms reorg risk), `safe` (~12s), `finalized` (~12 min) | Para handlers críticos: aplicar optimista en `latest`, confirmar en `safe` |
+
+**Bloque boundary mainnet**: 55.577.490 (12-may-2026 ~8am-6pm PT, ~10h downtime). Saigon ya migró 2026-02-05 en bloque 45.528.550.
+
+**Acción inmediata**: hard-codear `RONIN_MAINNET_L2_BOUNDARY = 55_577_490n` en config y rutar backfill por `backfillSafeAcrossHardfork()` (ver reference). Aunque CryptoDuels desplegará Vault post-hardfork (todos los eventos del Vault son L2-only), USDC existe pre-hardfork y cualquier `getLogs` sobre USDC desde su deploy block cruzaría boundary.
+
+Detalles completos (chunking re-tuning, finalidad, checklist pre/post): `references/post-l2-hardfork.md`.
+
 ## Setup de Clientes
 
 ### Cliente WebSocket (primario)
@@ -85,7 +107,9 @@ const ronin = defineChain({
 // Sky Mavis requiere X-API-Key header + permiso "Ronin WebSocket" en Developer Console
 // WS endpoint: wss://api-gateway.skymavis.com/rpc/socket (mainnet)
 //              wss://api-gateway.skymavis.com/rpc/testnet-socket (Saigon)
-// NOTA: Sky Mavis está deprecando Skynet. Migrar a Chainstack/dRPC/Moralis en producción.
+// NOTA 2026-05: Skynet sunset confirmado en anuncio Ronin Homecoming. Para producción
+// post-L2 (12-mayo-2026) usar provider con soporte L2 day-1: Chainstack, Alchemy,
+// Dwellir, QuickNode o dRPC. Detalles: references/post-l2-hardfork.md.
 export const wsClient = createPublicClient({
   chain: ronin,
   transport: webSocket(process.env.RONIN_WS_URL!, {
@@ -243,72 +267,15 @@ const POLL_INTERVAL_MS = 4_000   // ~0.25 req/s for polling alone
 
 **Ronin-specific getLogs limit**: Ronin RPC nodes may timeout or return errors for ranges larger than ~200 blocks. Always chunk with `batchSize = 200n` (not the 500 used in generic examples). This applies to both backfill and steady-state polling.
 
-### Replay on WS Recovery
+### Replay, Dedup, Circuit Breaker, Metrics
 
-When WS reconnects after operating in HTTP fallback mode:
+Detalles de implementación (replay function, circuit breaker state, métricas alerting, batchSize por época) en `references/fallback-strategy.md`. Resumen:
 
-```ts
-async function switchToWs(wsClient: PublicClient, handlers: EventHandlers): Promise<void> {
-  // 1. Stop HTTP polling
-  stopHttpPolling()
-
-  // 2. Replay missed blocks (HTTP poll may have a small gap)
-  const lastBlock = await loadCheckpoint()
-  const head = await httpClient.getBlockNumber()
-  if (lastBlock < head) {
-    await backfillLogs(httpClient, contracts, lastBlock + 1n, head, 200n)
-  }
-
-  // 3. Subscribe via WS — events from head onward
-  state.unwatch = subscribeVaultEvents(wsClient, VAULT_ADDRESS, handlers)
-  state.mode = 'ws'
-  metrics.modeSwitch('http', 'ws')
-
-  logger.info({ fromBlock: lastBlock, toBlock: head }, 'Replayed and switched back to WS')
-}
-```
-
-### Deduplication Across Mode Switches
-
-Mode transitions (WS→HTTP, HTTP→WS) create overlap windows where the same event may arrive from both getLogs backfill and WS subscription. The `txHash:logIndex` dedup key (see Event Deduplication section below) handles this — no additional logic needed. The in-memory `Set<string>` catches intra-session duplicates; the DB unique key catches cross-restart duplicates.
-
-### Circuit Breaker (HTTP Polling Failures)
-
-If HTTP polling also fails (3 consecutive failures), enter degraded mode. Track state with `CircuitBreakerState { httpConsecutiveFailures, mode, degradedSince, wsRetryAt }`.
-
-In degraded mode:
-- Retry HTTP polling with exponential backoff (30s -> 60s -> 120s, cap 5 min)
-- Attempt WS reconnect every 5 minutes
-- **No events are processed** — the worker is aware it has a gap
-- On recovery, replay from `lastProcessedBlock + 1` to current head before resuming
-- Alert ops team (Sentry/PagerDuty/Discord) immediately on entering degraded mode
-
-### Metrics
-
-```ts
-interface ListenerMetrics {
-  currentMode: 'ws' | 'http' | 'degraded'
-  modeSwitchCount: number          // WS↔HTTP switches since startup
-  wsDisconnects: number            // Total WS disconnections
-  wsSubsUsedToday: number          // Toward 100/day limit
-  httpPollErrors: number           // Total HTTP poll failures
-  lastProcessedBlock: bigint       // Current checkpoint
-  blockLag: bigint                 // headBlock - lastProcessedBlock
-  lastEventAt: number              // Last processed event timestamp
-  degradedTotalMs: number          // Cumulative degraded mode time
-}
-// Alert if blockLag > 50 (~2.5 min) or degradedTotalMs > 0 in 5 min window
-```
-
-### Updated batchSize for Ronin
-
-The backfill function in this skill and reference files uses `batchSize = 500n` in generic examples. **For Ronin, always use `200n`** to avoid timeouts. Update the `backfillLogs` call:
-
-```ts
-// Ronin-safe backfill
-await backfillLogs(httpClient, VAULT_ADDRESS, VAULT_ABI, lastBlock + 1n, currentHead, 200n)
-await backfillLogs(httpClient, VRF_ADDRESS,  VRF_ABI,  lastBlock + 1n, currentHead, 200n)
-```
+- **Replay on WS recovery**: stop HTTP poll → `loadCheckpoint` → backfill gap con `GETLOGS_BATCH_SIZE` correcto por época → re-subscribe
+- **Dedup cross-mode**: `txHash:logIndex` ya cubre overlap WS↔HTTP — no logic extra
+- **Circuit breaker**: 3 HTTP fails consecutivos → degraded mode (exp backoff 30→60→120s, cap 5min) + WS retry cada 5 min + alert ops
+- **Métricas clave**: `blockLag`, `modeSwitchCount`, `wsDisconnects`, `degradedTotalMs`. Alert thresholds: pre-L2 `blockLag > 50`, post-L2 `blockLag > 600` (~2.5 min en ambos casos)
+- **batchSize por época**: 200n pre-L2, 2000n post-L2 (paid RPC con OP Stack soporta 10k)
 
 ## Last Processed Block — Checkpoint
 
@@ -414,11 +381,15 @@ export async function startWorker(): Promise<void> {
 
 ```
 Tiempo real → WS watchContractEvent (wsClient)
-  WS no disponible → HTTP getLogs polling (httpClient, 4s interval)
+  WS no disponible → HTTP getLogs polling (httpClient, 4s pre-L2 / 1s post-L2)
   Ambos fallan → Degraded mode (ver WS→HTTP Fallback Strategy)
-Backfill/histórica → getLogs httpClient (batchSize 200n)
+Backfill/histórica → getLogs httpClient
+  Pre-L2 (sidechain) → batchSize 200n
+  Post-L2 (OP Stack) → batchSize 2000n
+  Cruza boundary 12-may-2026 → split obligatorio (ver post-l2-hardfork.md)
 Duplicado → (txHash, logIndex) Set/DB → skip
-Startup → loadCheckpoint → backfill → subscribe → watchdog
+Startup → loadCheckpoint → backfillSafeAcrossHardfork → subscribe → watchdog
+Fondos críticos (Withdrawn, DuelResolved payout) → confirmar en `safe` block tag (~12s post-L2)
 ```
 
 ## Anti-Patrones
@@ -432,7 +403,10 @@ Startup → loadCheckpoint → backfill → subscribe → watchdog
 | Guardar checkpoint solo al cerrar | Gap de eventos en crash | Guardar tras cada batch exitoso |
 | Usar `watchContractEvent` con `fallback()` transport | El transport type es "fallback", no "webSocket" → polling forzado, no subscriptions | Clientes separados: wsClient + httpClient |
 | Ignorar `log.removed === true` | Estado corrupto en reorgs | Deshacer o reprocessar el evento |
-| `pollingInterval` < 2000ms con HTTP Ronin | Rate limit (100 req/s, 140k/día) | Mínimo 4000ms para polling |
+| `pollingInterval` < 2000ms con HTTP Ronin pre-L2 | Rate limit (100 req/s, 140k/día) | Mínimo 4000ms pre-L2; 1000ms post-L2 (block 250ms) |
+| `getLogs(fromBlock, toBlock)` cruzando L1↔L2 boundary | Error o resultado parcial silencioso (chain ID 2020 mainnet, 202601 Saigon) | Detectar boundary y splittear en dos llamadas — ver `references/post-l2-hardfork.md` |
+| Pagar `DuelResolved` o `Withdrawn` desde `latest` post-L2 | Reorg de 1-2 bloques puede invalidar el evento → doble pago / pérdida | Esperar `safe` block tag (~12s post-L2) antes de mover fondos críticos |
+| Mantener constantes `BATCH_SIZE=200n` / `POLL=4000ms` post-hardfork | Sub-utilizas RPC paid; lag innecesario post-L2 | Re-tunear a `2000n` / `1000ms` con feature flag tras hardfork verification |
 
 ## Change Data Capture (CDC) Pattern
 
@@ -508,3 +482,5 @@ async function monitorUsdcProxy(httpClient: PublicClient, usdcAddress: Address):
 | `references/getlogs-polling.md` | Polling loop completo, sliding window, backfill batch | Al implementar backfill o fallback polling |
 | `references/custom-ws-transport.md` | Custom transport para X-API-Key en WebSocket header | Si el proveedor requiere header auth en WS |
 | `references/ronin-rate-limits.md` | Rate limits detallados Ronin WS/HTTP y estrategia de throttling | Al dimensionar polling intervals |
+| `references/post-l2-hardfork.md` | Hardfork 12-may-2026: boundary L1↔L2, retuning chunking/polling, finality tags, checklists | Al planear cutover, debug post-L2, o backfill que cruce 55.577.490 |
+| `references/fallback-strategy.md` | Detalles WS↔HTTP↔degraded: replay function, circuit breaker state, métricas alerting, batchSize por época, state machine | Al implementar el fallback completo, debug de mode switching, o configurar alerts |

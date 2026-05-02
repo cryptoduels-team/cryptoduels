@@ -26,6 +26,9 @@ metadata:
   priority: 75
 ---
 
+> Verificado: 2026-05-01 — Motion 12.38.0, React 19, React Compiler 1.0 (CryptoDuels)
+
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
@@ -67,14 +70,18 @@ metadata:
 | `MotionConfig` | Global animation defaults | Wrap app for `reducedMotion`, `transition` defaults |
 | `usePresence` | Custom exit sequencing | Call `safeToRemove()` when exit done |
 
-Package: **`motion`** (current name). Import from `motion/react`. `framer-motion` still works as alias.
+Package: **`motion`** (current name since mid-2025 — independent project after Framer fork). Import from `motion/react`. `framer-motion` still works (same library under the hood). CryptoDuels currently has `framer-motion@^12.38.0` installed.
 
 ```ts
-// Correct import
+// Correct import (Motion 12+)
 import { motion, AnimatePresence, useAnimate } from 'motion/react';
-// LazyMotion variant (mobile-optimized)
-import { LazyMotion, domAnimation, m } from 'motion/react';
+
+// LazyMotion variant (mobile-optimized) — `m` lives in a SEPARATE entry point
+import { LazyMotion, domAnimation } from 'motion/react';
+import * as m from 'motion/react-m';  // separate sub-path → smallest tree-shake
 ```
+
+> The `motion/react-m` sub-path is the official preferred way to import the lightweight `m` component since Motion 12. Importing `m` from `motion/react` still works but pulls more code into the initial bundle.
 
 ---
 
@@ -354,24 +361,32 @@ const loserVariants = { // shake + red flash
 
 ## 12. Package Note & Version
 
-The library was renamed from `framer-motion` to **`motion`** in v11+. Latest: **v12.37.0** (April 2026).
+Library renamed from `framer-motion` to **`motion`** in v11; independent project since mid-2025. Latest: **v12.38.0** (April 2026). CryptoDuels installed: `framer-motion@^12.38.0` (alias still works — zero breaking changes, migration is import-path-only).
 
 ```ts
-// Current (preferred)
-import { motion, AnimatePresence } from 'motion/react';
-
-// Legacy (still works, same package under the hood)
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';   // preferred
+import { motion, AnimatePresence } from 'framer-motion';  // legacy alias, identical
 ```
 
-Check `package.json` — use whichever is installed. Both resolve identically at runtime.
+### React 19 + React Compiler 1.0 compatibility
 
-### Motion 12.36+ highlights (relevant for CryptoDuels games)
+Motion 12 is **fully compatible** with React 19 concurrent rendering AND React Compiler 1.0 (CryptoDuels uses both):
 
-- **`dragSnapToOrigin`** now accepts `"x"` or `"y"` for per-axis snapping (useful for Pong paddle constraints)
-- **Axis-locked layout animations**: `layout="x"` and `layout="y"` — animate layout changes on a single axis only
-- **`skipInitialAnimation`** for `useSpring` — prevents spring firing on mount (useful for game state that starts idle)
-- **Fix**: height/width `auto` animations with `box-sizing: border-box` now work correctly
+- `motion` components **bypass React's render cycle** — animated values update via the browser's native pipeline (WAAPI + JS fallback for spring/gesture). No re-renders triggered by animation frames.
+- `useMotionValue` is signal-like and lives outside React state → React Compiler does NOT memoize animation values.
+- Per CryptoDuels convention (React Compiler active): NEVER manually `useMemo`/`useCallback` for motion values — the compiler handles ordinary deps and motion values are already opt-out of re-render.
+- Minimum React: **18.2+**. React 19 fully supported since Motion 12.0.
+
+### Motion 12.36–12.38 highlights (relevant for CryptoDuels games)
+
+- **Modern color animations**: `oklch`, `oklab`, `lab`, `lch`, `color-mix(...)` animate directly. Use these for tier-based glow (Bronze/Silver/Gold) — Tailwind v4 already exposes `oklch` design tokens.
+- **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount (useful for dice that must NOT spin until VRF arrives)
+- **Axis-locked layout animations**: `layout="x"` / `layout="y"` for single-axis layout transitions
+- **Reduced Motion fix**: `transition` no longer overrides instant transitions when reduced motion is on — `MotionConfig reducedMotion="user"` now behaves predictably
+- **`pointercancel` no longer pollutes pan gesture history** — fewer ghost gestures on touch
+- **`framer-motion-3d` REMOVED** — CryptoDuels does NOT use 3D scenes; coin flip is CSS `rotateY` + `perspective`, no R3F needed
+- **Mini `animate` is 2.3kb** — viable for utility animations outside React
+- **`view` renamed to `animateView`** with new `interrupt: "wait"` default
 - **No breaking changes** in Motion 12 for React
 
 ---
@@ -429,57 +444,26 @@ document.addEventListener('visibilitychange', handler);  // Correct
 // window.addEventListener('blur', handler);  // Wrong — fires on DevTools click
 ```
 
-### Pattern: save `wasAnimating` flag, restore on return
+### Pattern: save flag, restore on return + mount check + VRF-while-hidden
+
+Three rules for visibility correctness:
+
+1. **On hide**: stop suspense controls, stash `wasAnimating` flag
+2. **On show**: if progress > 0.8, jump to final state (no replay); otherwise resume
+3. **On mount**: never assume visible (middle-click opens in background tab) — `if (visibilityState === 'hidden') return;` then start when visible
+4. **VRF result while hidden**: WS still delivers (WS exempt from background throttle). Skip animation entirely, set `phase = 'feedback'` directly
 
 ```ts
-const wasAnimatingRef = useRef(false);
-useEffect(() => {
-  const handler = () => {
-    if (document.visibilityState === 'hidden') {
-      wasAnimatingRef.current = controls !== null && phase === 'suspense';
-      controls?.stop();
-    } else if (wasAnimatingRef.current) {
-      if (progress > 0.8) {
-        // >80% complete → skip to final state, don't replay tail
-        animate(scope.current, finalKeyframe, { duration: 0 });
-        setPhase('result');
-      } else {
-        controls?.play();
-      }
-      wasAnimatingRef.current = false;
-    }
-  };
-  document.addEventListener('visibilitychange', handler);
-  return () => document.removeEventListener('visibilitychange', handler);
-}, [controls, phase, progress]);
-```
-
-### Mount check — never assume visible
-
-User might open link in background tab (middle-click). Always check on mount:
-
-```ts
-useEffect(() => {
-  if (document.visibilityState === 'hidden') return; // wait for tab focus
-  startSuspenseAnimation();
-}, []);
-```
-
-### VRF result while hidden (Section 7 integration)
-
-VRF arrives via WS even in background (WS exemption). Skip animation entirely:
-
-```ts
-const handleResult = useCallback(async (result: DuelResult) => {
-  suspenseRef.current?.stop();
+// Sketch — full code in references/animation-advanced.md
+const handler = () => {
   if (document.visibilityState === 'hidden') {
-    setFinalState(result); setPhase('feedback'); return; // skip animation
+    wasAnimatingRef.current = phase === 'suspense'; controls?.stop();
+  } else if (wasAnimatingRef.current) {
+    progress > 0.8 ? jumpToFinal() : controls?.play();
+    wasAnimatingRef.current = false;
   }
-  await animate(scope.current, resultKeyframe(result), {
-    type: 'spring', stiffness: 120, damping: 14
-  });
-  setPhase('feedback');
-}, [animate, scope]);
+};
+document.addEventListener('visibilitychange', handler);
 ```
 
 > Full implementation with edge cases: `references/animation-advanced.md` § Page Visibility

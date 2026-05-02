@@ -21,7 +21,15 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-04-01. `ws` latest: **8.20.0**. Nuevo en 8.20: exporta `PerMessageDeflate` y utilidades para headers `Sec-WebSocket-Extensions`/`Sec-WebSocket-Protocol`. Opcion `closeTimeout` (desde 8.19, default 30000ms). Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame).
+> Verificado: 2026-05-01. `ws` latest: **8.20.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). Nuevo en 8.20: exporta `PerMessageDeflate` y utilidades para headers `Sec-WebSocket-Extensions`/`Sec-WebSocket-Protocol`. Opcion `closeTimeout` (desde 8.19, default 30000ms). Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`).
+>
+> **Hallazgos 2026-05 sin cambios en API:**
+> - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
+> - **Ronin Sky Mavis sunsetting Skynet** — Sky Mavis recomienda migracion a providers third-party (Chainstack, Tatum, Tenderly, dRPC) **antes de Q1 2026**. Endpoint `wss://api-gateway.skymavis.com/rpc/socket` con `X-API-Key` sigue activo durante la transicion pero deprecado. Plan: provider dedicado para mainnet. Ver `references/ronin-event-subscription.md`.
+> - **Saigon ya migro a L2 (OP Stack)** desde 2026-02-05 (block 45528550) — chainId **202601** (skill ya correcto). Mainnet migracion Q1-Q2 2026 — chainId 2020 en mainnet L1 sigue valido hasta corte.
+> - **Pino v10 GA mayo 2026** (de `logging-best-practices`) — usar para structured logging del worker.
+> - **viem `BaseError.walk()`** (de `error-handling-patterns`) — util para diagnosticar errores de `webSocket()` transport en viem.
+> - **Zod 4** (de `zod-4`) — `flatten`/`format` deprecated, usar `treeifyError`/`flattenError` en handlers de validacion de mensajes WS.
 
 ## Context Economy
 
@@ -31,6 +39,8 @@ metadata:
 > - `references/rate-limiting.md` — load only when implementing rate limiting or upgrade handler with IP limits
 > - `references/connection-lifecycle.md` — load only when implementing connection handler, session map, heartbeat, or auth handler code
 > - `references/delivery-semantics.md` — load only when implementing correlationId ACK system, retry logic, or client-side dedup
+> - `references/game-state-sync.md` — load only when implementing skill-game (Pong/Chess) bidirectional sync or VRF resolution flow details
+> - `references/security-hardening.md` — load only when implementing message validation, server authority checks, constant-time SIWE compare, or auth response timing
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -313,6 +323,56 @@ Steps:
 - Only acceptable exception: public broadcast channel with zero secrets (e.g., price ticker)
 - CryptoDuels messages are ~200 bytes — compression saves nothing but adds CPU + ~300KB/connection zlib memory
 
+**`ws` 8.20 perMessageDeflate gotcha**: si decides habilitar (NO recomendado), `serverMaxWindowBits: 8-12` reduce memoria zlib pero requiere que cliente acepte el window size negociado. Default sin cap puede usar 15 (~32KB por conexion). Tambien: en Linux con alta concurrencia, `concurrencyLimit` (default 10) puede generar backpressure si tienes >100 conexiones simultaneas comprimiendo — preferir `perMessageDeflate: false`.
+
+---
+
+## Origin Validation (CSWSH Defense)
+
+**CSWSH (Cross-Site WebSocket Hijacking)** sigue siendo vector activo en 2026 — CVE-2026-34403 (nginx-ui critical RCE) y CVE-2026-22689 (Mailpit) ambas causadas por `CheckOrigin` faltante o que retorna `true` ciegamente. WebSockets NO estan protegidos por Same-Origin Policy del browser — un sitio malicioso puede abrir WS hacia tu worker si tienes cookies de sesion en el navegador del usuario.
+
+**CryptoDuels NO usa cookies para auth** (usamos SIWE post-connect), lo que reduce drasticamente el riesgo, PERO el origin check sigue siendo defense-in-depth obligatoria:
+
+```typescript
+// apps/worker/src/ws/upgrade-handler.ts
+const ALLOWED_ORIGINS = new Set([
+  "https://cryptoduels.app",
+  "https://www.cryptoduels.app",
+  // Dev:
+  ...(process.env.NODE_ENV === "development" ? ["http://localhost:3000"] : []),
+]);
+
+server.on("upgrade", (req, socket, head) => {
+  const origin = req.headers.origin;
+  // Reject missing or non-allowed origins
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) {
+    logger.warn({ origin, ip: req.socket.remoteAddress }, "ws: rejected origin");
+    socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  // ... continue with IP rate limit + handleUpgrade
+});
+```
+
+**Reglas:**
+- **Allow-list explicito**, NEVER reflejar `req.headers.origin` o aceptar `*`
+- **Reject si `origin` falta** — clientes browser legitimos siempre lo envian; clientes server-to-server pueden saltarse esta capa con un header API key adicional
+- **Logueo de rechazos** — patron de probing puede indicar ataque dirigido
+- **Sub-protocol como segundo factor**: CryptoDuels usa `Sec-WebSocket-Protocol: cryptoduels-v1` (ver § Sub-Protocol Versioning); el upgrade handler verifica que coincida — atacante CSRF no puede setear este header arbitrariamente desde browser sin la API `WebSocket(url, [protocols])`, lo cual exige codigo cliente cooperativo
+
+**Cross-ref**: ver `security-hardening-app` skill para CSP/CORS de la app web (Next.js), y `siwe-authentication` para defense-in-depth en auth layer.
+
+---
+
+## Sub-Protocol Versioning
+
+CryptoDuels usa `Sec-WebSocket-Protocol` para versionar el contrato WS (independiente de la app version). Cliente lista versiones en orden de preferencia (`["cryptoduels-v2", "cryptoduels-v1"]`); servidor elige la primera soportada. Mismatch → HTTP `426 Upgrade Required` con header de versiones soportadas.
+
+**Bumpear version cuando**: cambio breaking en envelope, flow de auth (ej. SIWE → WebAuthn), o close codes con semantica diferente. **NO bumpear** para `type` de mensajes aditivos o campos opcionales en payloads.
+
+> Ver detalle en `references/sub-protocol-versioning.md` (patron completo cliente+servidor, reglas WHATWG strict check, ejemplo de upgrade handler).
+
 ---
 
 ## Delivery Semantics
@@ -364,127 +424,28 @@ On reconnect, server re-sends any pending ACK messages for the player's address.
 | [references/siwe-auth-flow.md](references/siwe-auth-flow.md) | Complete SIWE handshake, nonce management, `siwe` package API | Implementing auth |
 | [references/ronin-event-subscription.md](references/ronin-event-subscription.md) | Ronin WS RPC, event filters, polling fallback, replay | Implementing event listener |
 | [references/rate-limiting.md](references/rate-limiting.md) | Token bucket full impl, upgrade handler with IP limits | Implementing rate limiting |
+| [references/game-state-sync.md](references/game-state-sync.md) | VRF games event flow, skill games 60Hz/20Hz bidirectional sync, bandwidth budgets | Implementing skill-game sync (Pong/Chess) |
+| [references/security-hardening.md](references/security-hardening.md) | Zod safeParse, server authority, constant-time SIWE compare, uniform auth errors, consistent timing | Implementing message validation or auth hardening |
+| [references/sub-protocol-versioning.md](references/sub-protocol-versioning.md) | Sec-WebSocket-Protocol versioning patron cliente+servidor, WHATWG strict check, upgrade handler, naming/bumping rules | Implementing or bumping protocol version |
 | `api-patterns` skill | Message types and formats (join_queue, duel_matched, etc.) | Defining handlers |
 | `state-machine-patterns` skill | Worker mirror, side effects, notifyPlayers integration | Integrating state with WS |
 | `idempotency-patterns` skill | VRF callback handler, nonce queue, mutex | Processing on-chain events |
 | `docs/SPEC.md` section 6 | Backend worker spec, in-memory queues, SIWE | General reference |
 | `docs/ARCHITECTURE.md` | Trust model, crash recovery, security rules | General reference |
 
-## Message Injection Prevention
+## Security Hardening (Injection + Timing)
 
-Every inbound WebSocket message is untrusted input — treat it with the same rigor as HTTP request bodies.
+Every inbound WS message is untrusted input. Layered defense:
 
-### Mandatory Zod Validation
+1. **Mandatory Zod `safeParse`** on all inbound messages → invalid → `ws.close(4003)`. Never `.parse()` (throws). Never `.passthrough()`. Use Zod 4 `treeifyError`/`flattenError` for log-friendly errors (NOT deprecated `flatten`/`format`).
+2. **Server authority**: NEVER trust client-sent `tier`, `amount`, `gameType`, `duelId`. Server derives all monetary/state values from its own config + Redis lookup. Client sends intent only.
+3. **Response sanitization**: never echo client data in errors — use predetermined codes (`INVALID_GAME_TYPE`, not `Invalid game: ${msg.gameType}`).
+4. **Constant-time nonce comparison** with `crypto.timingSafeEqual` to prevent SIWE nonce enumeration.
+5. **Uniform auth errors**: all SIWE failures → `ws.close(4001, 'Authentication failed')`. Never reveal whether nonce was missing, expired, or invalid.
+6. **Consistent timing**: run full SIWE verify pipeline even when an early step fails (no short-circuit) — equalizes response time so attacker cannot infer which check failed.
+7. **Global rate cap**: 60 msg/min per connection (token bucket); 3 violations → `ws.close(4003)`.
 
-**EVERY** inbound WS message MUST pass Zod schema validation before any processing:
-
-```typescript
-// apps/worker/src/ws/message-handler.ts
-const result = ClientMessage.safeParse(parsed);
-if (!result.success) {
-  logger.warn({ errors: result.error.issues, address: ws.address }, 'invalid WS message');
-  ws.close(4003, 'INVALID_MESSAGE');
-  return;
-}
-```
-
-**Key rules:**
-- Parse JSON first — if `JSON.parse` throws, close with 4003 immediately
-- Then validate with Zod `safeParse` — never use `.parse()` (throws, harder to handle)
-- Invalid messages → log the validation errors (for debugging) + disconnect with code **4003** (INVALID_MESSAGE)
-- Do NOT echo client data in error responses — an attacker could use reflection for injection or information leakage
-- Use `.strip()` (Zod default) to remove unknown keys — never `.passthrough()` on untrusted input
-
-### Response Sanitization
-
-Never construct server→client messages by echoing or interpolating client-provided data:
-
-```typescript
-// BAD — reflects client input, potential injection
-ws.send(JSON.stringify({ type: 'error', detail: `Invalid game: ${msg.gameType}` }));
-
-// GOOD — use predetermined error codes
-ws.send(JSON.stringify({ type: 'error', code: 'INVALID_GAME_TYPE' }));
-```
-
-### Server Authority Principle
-
-RULE: NEVER trust client-sent values for: tier, amount, gameType, duelId. Server MUST look up the player's actual queue entry, balance, and duel state from Redis/memory.
-
-- Client sends intent ("I want to join tier 2"), server validates ("does this player have enough balance for tier 2?").
-- Even if client sends `{ tier: 99, amount: "999999999999" }`, server rejects with validation error.
-- This is defense-in-depth: even if Zod schema validation passes, semantic validation must follow.
-
-```typescript
-// BAD — trusts client amount
-const amount = msg.amount; // attacker sends 999999999999
-
-// GOOD — server derives amount from tier config
-const tier = TIER_CONFIG[msg.tierId];
-if (!tier) return sendError(ws, 'INVALID_TIER');
-if (playerBalance < tier.entryAmount) return sendError(ws, 'INSUFFICIENT_BALANCE');
-const amount = tier.entryAmount; // server-authoritative
-```
-
-### Rate Limit Reinforcement
-
-Max **60 messages/minute** per connection (global, across all message types). This is enforced via the token bucket in [references/rate-limiting.md](references/rate-limiting.md). The per-type limits (§ Rate Limiting per Connection) are stricter subsets within this global cap.
-
-After 3 rate-limit violations → `ws.close(4003)` (persistent abuse, same as invalid messages).
-
----
-
-## Timing Attack Mitigation
-
-Authentication and session operations must not leak information through response timing.
-
-### Constant-Time Nonce Comparison
-
-SIWE verification includes checking the nonce. Use constant-time comparison to prevent timing attacks that could enumerate valid nonces:
-
-```typescript
-import { timingSafeEqual } from 'crypto';
-
-function safeNonceCompare(provided: string, stored: string): boolean {
-  const a = Buffer.from(provided);
-  const b = Buffer.from(stored);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}
-```
-
-### Uniform Auth Error Responses
-
-Do NOT reveal whether a nonce exists, is expired, or is invalid. All auth failures return the same error:
-
-```typescript
-// BAD — leaks state information
-if (!nonceExists) ws.close(4001, 'Nonce not found');
-if (nonceExpired) ws.close(4001, 'Nonce expired');
-if (sigInvalid)   ws.close(4001, 'Invalid signature');
-
-// GOOD — same response regardless of failure reason
-ws.close(4001, 'Authentication failed');
-```
-
-**Why**: Different error messages (or different response times for each case) let an attacker enumerate valid nonces, determine if a nonce was recently issued, or distinguish between signature verification paths.
-
-### Consistent Response Timing
-
-Auth verification should not short-circuit early on failure. Even when the nonce check fails, run the full verification pipeline (or add a constant delay) so that response time does not vary based on which step failed:
-
-```typescript
-async function verifyAuth(message: string, signature: string): Promise<AuthResult> {
-  const nonceValid = safeNonceCompare(extractedNonce, storedNonce);
-  const sigValid = await verifySiweMessage(message, signature); // always run
-  const domainValid = checkDomain(message);                      // always run
-
-  if (!nonceValid || !sigValid || !domainValid) {
-    return { success: false }; // no detail about which check failed
-  }
-  return { success: true, address: extractedAddress };
-}
-```
+Full code patterns + rationale → [references/security-hardening.md](references/security-hardening.md).
 
 ---
 
@@ -492,36 +453,14 @@ async function verifyAuth(message: string, signature: string): Promise<AuthResul
 
 CryptoDuels has TWO sync models depending on game type:
 
-### VRF Games (Coin Flip, Dice, Higher/Lower) — No Real-Time Sync
+- **VRF games** (Coin Flip, Dice, Higher/Lower) — no real-time sync; event-driven flow ending in `duel_resolved` (exactly-once via ACK). Animation is cosmetic over `seed`.
+- **Skill games** (Pong, Chess) — bidirectional sync. Client → Server inputs at up to 60Hz with `seq` + `t`; Server → Client authoritative `game:state` snapshots at 20Hz; `game:end` with replay hash exactly-once.
 
-No bidirectional game state needed. Flow is purely event-driven:
+**Server is always authoritative**. Client interpolates/predicts but loses on conflict. NEVER accept outcome claims from the client.
 
-```
-Client → Server: { type: "join_queue", gameType: 0, tierId: 1 }
-Server → Client: { type: "match_found", duelId, opponent }
-Server → Client: { type: "duel_resolving", duelId }     // VRF requested
-Server → Client: { type: "duel_resolved", correlationId, duelId, winner, seed, gameType }  // exactly-once via ACK
-```
+Full specs (message shapes, bandwidth budgets, anti-patterns, compression notes) → [references/game-state-sync.md](references/game-state-sync.md).
 
-Animation is cosmetic — the result is already determined on-chain before the client even starts animating.
-
-### Skill Games (Pong, Chess) — Real-Time Bidirectional Sync
-
-| Direction | Message | Rate |
-|-----------|---------|------|
-| Client → Server | `{ type: "game:input", payload: { action: "move_paddle", y: 150, seq: 42, t: 1234567890 } }` | Up to 60/sec |
-| Server → Client | `{ type: "game:state", payload: { ball: {x,y,vx,vy}, paddles: [{y},{y}], score: [3,2], tick: 1200 } }` | 20Hz (every 50ms) |
-| Server → Client | `{ type: "game:end", correlationId, payload: { winner, replayHash, finalScore } }` | Exactly-once via ACK |
-
-**State authority**: Server sends authoritative state. Client interpolates between updates for smooth rendering. Client prediction is optional (for responsiveness) but server state always wins on conflict.
-
-**Anti-patterns**:
-- Client-authoritative state ("I scored a point") — NEVER accept outcome claims from client
-- Sending full state at 60Hz — use 20Hz with client interpolation
-- No sequence numbers on inputs — makes replay log reconstruction impossible
-
-> Cross-ref: `blockchain-game-security` skill §6 Hybrid Resolution Model for how skill game results reach the contract.
-> Cross-ref: `add-game` skill §10 Skill Game Security Checklist for input validation rules.
+> Cross-ref: `blockchain-game-security` §6 Hybrid Resolution Model · `add-game` §10 Skill Game Security Checklist.
 
 ---
 

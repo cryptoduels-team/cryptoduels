@@ -12,22 +12,26 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 1.0.0
+  version: 1.1.0
   sources:
     - Apple Human Interface Guidelines (2025-2026)
     - WWDC23 "Animate with Springs"
     - WWDC25 "Design foundations from idea to interface"
+    - WWDC25 session 356 "Get to know the new design system" (Liquid Glass)
+    - Apple Developer — Liquid Glass Technology Overview (2026)
+    - Apple Music web player Liquid Glass redesign (April 2026)
     - Framer Motion documentation
     - UX psychology research on dopamine feedback loops
 ---
 
-> Verificado: 2026-03-25
+> Verificado: 2026-05-01 (delta: Liquid Glass cross-platform en iOS 26 / macOS Tahoe / iPadOS 26 ya en producción; Apple Music web adopta versión "frosted" web-safe; tab bar shrink-on-scroll y concentricity como patrones canónicos del nuevo HIG)
 
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read reference files upfront. Only load when the specific topic is needed:
 > - `references/motion-values.md` — load only when implementing animations, springs, or transitions
 > - `references/typography-scale.md` — load only when working with type hierarchy, spacing, or font decisions
+> - `references/liquid-glass.md` — load only when implementing translucent chrome, frosted nav/toolbars, mobile bottom-nav with shrink-on-scroll, or any "glass" surface
 > - `references/adaptation-cryptoduels.md` — load only when adapting these principles to CryptoDuels-specific contexts (games, USDC, matchmaking)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
@@ -46,11 +50,9 @@ The real Apple experience is about: physics that feel real, hierarchy that guide
 
 ### 1.1 Why Springs, Not Bezier Curves
 
-Apple uses spring physics because they model how objects behave in the real world. A spring animation has **continuous position and velocity** — there are no jumps. Linear or cubic-bezier animations have sharp velocity changes at start and end, which the human eye perceives as mechanical and artificial.
+Apple uses spring physics because they model how objects behave in the real world. A spring has **continuous position and velocity** — no jumps. Linear/cubic-bezier animations have sharp velocity changes at start and end, which the human eye reads as mechanical. Springs feel natural because they are literally modeled on a physical object (mass, stiffness, damping) and our eyes evolved to track physical objects.
 
-Spring animations feel natural because they are literally modeled on a physical object attached to a spring — mass, stiffness, and damping determine the motion. Our eyes evolved to track physical objects, so spring motion feels "right" at a subconscious level.
-
-**The rule**: Every movement of an element on screen should feel like it has WEIGHT. Not like a CSS property changing from A to B, but like a physical object moving through space with inertia, momentum, and friction.
+**The rule**: Every movement on screen should feel like it has WEIGHT — not a CSS property changing from A to B, but a physical object moving through space with inertia, momentum, and friction.
 
 ### 1.2 The Three Spring Types
 
@@ -82,60 +84,19 @@ transition={{ type: "spring", duration: 0.6, bounce: 0.3 }}
 transition={{ type: "spring", duration: 0.15, bounce: 0 }}
 ```
 
-For the low-level physics model (when you need precise control):
-
-```tsx
-// Equivalent to Apple's default interactive spring
-{ type: "spring", stiffness: 170, damping: 15, mass: 1 }
-
-// Smooth, no overshoot (critically damped)
-{ type: "spring", stiffness: 300, damping: 30, mass: 1 }
-
-// Bouncy, playful
-{ type: "spring", stiffness: 170, damping: 10, mass: 1 }
-
-// Heavy, weighty (like dragging something substantial)
-{ type: "spring", stiffness: 120, damping: 20, mass: 2 }
-```
-
-> **See** `references/motion-values.md` for the complete mapping table with conversion formulas.
+> **See** `references/motion-values.md` for the low-level physics model (stiffness/damping/mass) and the complete mapping table with conversion formulas.
 
 ### 1.4 The Five Motion Principles
 
-**Principle 1: Motion serves function, NEVER decoration.**
-Every animation must answer: "What does this help the user understand?" If the answer is "nothing, it just looks cool" — remove it. Apple's HIG is explicit: "Don't use animation for the sake of using animation."
-
-**Principle 2: Motion preserves spatial continuity.**
-When an element appears, the user must understand WHERE it came from. When it disappears, they must understand WHERE it went. No element should pop into existence from nowhere. This is why Apple uses shared element transitions (Framer Motion `layoutId`) — the element morphs from its origin to its destination.
-
-**Principle 3: Motion respects physical laws.**
-If something slides down from the top, it should be dismissible by sliding it back up. If something enters from the right, it exits to the right. Violating spatial consistency makes users feel disoriented.
-
-**Principle 4: Motion communicates hierarchy.**
-Primary content animates with more weight (slower, spring-based). Secondary content animates faster and with less bounce. Background elements barely animate at all. The animation duration itself tells the user what matters.
-
-**Principle 5: Motion can be interrupted.**
-Every animation must be interruptible. If a user taps during a transition, the element should smoothly redirect to the new target from its current position — never snap, never restart. This is why springs are superior: they naturally handle velocity continuity when interrupted.
+1. **Function, not decoration.** Every animation must answer: "what does this help the user understand?" If the answer is "nothing, it just looks cool" — remove it. Apple HIG: "Don't use animation for the sake of using animation."
+2. **Preserve spatial continuity.** When an element appears, the user must understand WHERE from; when it disappears, WHERE to. No popping into existence — use shared element transitions (Framer Motion `layoutId`) to morph origin to destination.
+3. **Respect physical laws.** Slides down from top → dismissible by sliding back up. Enters from right → exits to right. Violating spatial consistency disorients users.
+4. **Communicate hierarchy.** Primary content animates with more weight (slower, spring); secondary faster with less bounce; background barely animates. Duration itself tells the user what matters.
+5. **Interruptible always.** If a user taps mid-transition, the element redirects smoothly from its current position — never snap, never restart. Springs handle velocity continuity natively; durations don't.
 
 ### 1.5 Gesture-Driven Motion
 
-Apple's direct manipulation principle: the UI responds to touch/click as if it is physical. The element follows the finger/cursor in real-time, with spring physics applied to the RELEASE, not the drag.
-
-```tsx
-// The element tracks the finger directly during drag
-// On release, springs to final position with velocity preservation
-<motion.div
-  drag
-  dragConstraints={constraintRef}
-  dragElastic={0.1}           // Slight rubber-banding at edges
-  dragTransition={{
-    bounceStiffness: 300,     // How hard it snaps back
-    bounceDamping: 20,        // How quickly it settles
-    power: 0.2,               // Deceleration power (momentum)
-    timeConstant: 200,        // Momentum decay time
-  }}
-/>
-```
+Apple's direct manipulation principle: the UI responds to touch/click as if it is physical. The element follows the finger/cursor in real-time, with spring physics applied to the RELEASE, not the drag. Use Framer Motion's `drag` + `dragElastic` (rubber-banding at edges) + `dragTransition` (momentum on release with `power`/`timeConstant`/`bounceStiffness`/`bounceDamping`). See `references/motion-values.md` for the canonical configuration.
 
 ### 1.6 Deceleration & Momentum
 
@@ -150,7 +111,7 @@ For web: use `overscroll-behavior: contain` to prevent browser bounce, then impl
 - State changes that the user initiated and expects: toggle ON/OFF should be near-instant (100-150ms)
 - Repeated actions: if a user clicks a button 10 times, the animation should not make them wait 10 times
 - Content-critical transitions: loading states should appear immediately, not fade in
-- User preference: respect `prefers-reduced-motion` for DECORATIVE animations (parallax, background effects, celebratory bounces). **Exception for CryptoDuels**: navigational scroll animations (logo scroll-to-top, anchor scroll) ALWAYS animate with 600ms easeInOutCubic regardless of `prefers-reduced-motion`, because Windows enables it by default without user awareness, and scroll animation is spatial orientation, not decoration.
+- User preference: respect `prefers-reduced-motion` for DECORATIVE animations (parallax, background, celebratory bounces). **CryptoDuels exception**: navigational scroll (logo scroll-to-top, anchor scroll) ALWAYS animates 600ms easeInOutCubic regardless — Windows enables `reduced-motion` by default without user awareness, and scroll is spatial orientation, not decoration.
 
 ```css
 /* Apply to decorative animations only — NOT to navigational scroll */
@@ -379,21 +340,29 @@ Rules:
 - Use accent at 10-20% opacity for selected/active backgrounds
 - Use the full accent for primary CTAs and active toggles
 
-### 5.3 Vibrancy and Materials
+### 5.3 Vibrancy and Materials — Liquid Glass
 
-Apple's "Liquid Glass" (2025) uses blur + saturation to create depth. On the web:
+Liquid Glass is Apple's cross-platform material system since WWDC25, now live in production across iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26, tvOS 26 (2026). It is NOT glassmorphism — it is a dynamic material with translucency, refraction, real-time specular highlights, and adaptive saturation. Apple itself ships a heavily muted "frosted" version for web (see Apple Music web player redesign, April 2026) because Metal-grade refraction and specular cannot be matched in CSS.
+
+Quick web-safe baseline (use only on fixed/sticky chrome, never on scrolling content):
 
 ```css
-/* Glass material — use ONLY on fixed/sticky elements */
-.glass-surface {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+/* Liquid Glass — web-safe baseline */
+.liquid-glass {
+  background: color-mix(in oklab, var(--background) 60%, transparent);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 ```
 
-**Performance rule**: `backdrop-filter` ONLY on fixed/sticky elements (nav, modals). NEVER on scrolling content — it causes continuous GPU repaints and kills mobile performance.
+**Three rules that matter most**:
+- **Performance**: `backdrop-filter` ONLY on `position: fixed`/`sticky` chrome. NEVER on cards inside scroll lists — it forces continuous GPU repaints.
+- **Legibility**: never put body text directly on glass over busy backgrounds. Respect `prefers-reduced-transparency` with a solid fallback (Apple does — so do we).
+- **Concentricity**: nested rounded shapes share a corner-radius relationship — outer radius minus padding equals inner radius. Mismatched radii is the #1 tell that an interface "is not Apple."
+
+> **See** `references/liquid-glass.md` for the complete pattern: tab bar shrink-on-scroll, the legibility trap (Apple's own beta walkback), the full performance matrix, and the CryptoDuels application map (where we use it, where we don't).
 
 ### 5.4 Color Temperature
 

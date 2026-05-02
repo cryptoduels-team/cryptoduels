@@ -6,7 +6,8 @@ description: >-
   Non-interactive by default: only stops for merge conflicts, test failures,
   missing review on large diffs (>100 lines), or sibling PRs that need a human
   decision. Use as /ship [--skip-review] [--draft] [--no-push].
-version: 2.0.0
+version: 2.2.0
+verified: 2026-05-02
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false
@@ -90,6 +91,8 @@ git diff --name-only origin/main...HEAD
 
 **Timeout**: 10 min por suite. Si timeout → **STOP** con warning.
 
+**Vitest 4.1 `agent` reporter (auto-detect)**: Cuando Vitest corre dentro de un AI coding agent y NO hay `reporters` configurados en `vitest.config.ts`, se activa automáticamente el reporter `agent` (omite tests verdes, solo lista failures + summary). Ahorra tokens. **Gotcha**: si el `vitest.config.ts` define `reporters` custom, la auto-detección **se desactiva** — añadir `'agent'` manualmente al array. Forzar manualmente con `--reporter=agent` si la salida es ruidosa.
+
 ### Step 3b: Dependency audit
 
 ```bash
@@ -156,6 +159,9 @@ gh pr list --state open --json number,title,headRefName,author,mergeable,mergeSt
    - Estado de CI (verde/rojo/pending)
    - Conflictos con el PR recién mergeado
    - Si introduce una regresión conocida (ej: bump a versión incompatible)
+   - **Supply-chain cooldown** (Dependabot/Renovate, post-Axios/Trivy 2026): si el bump apunta a una versión publicada **hace menos de 48h**, marcar como **ESPERAR** por defecto. Las cadenas de ataque recientes (Axios marzo 2026: 5 minutos entre publish malicioso y primer Dependabot PR; Trivy marzo 2026: force-push a 75 tags; LiteLLM; Checkmarx abril 2026) inyectan código en versiones recién publicadas; los tools auto-bump propagan el compromise antes de que sea flagged. Verificar fecha con `npm view <pkg>@<version> time.modified` o `gh pr view {N} --json createdAt`.
+   - **Dependabot impersonation check** (campaña activa 2026): atacantes con PATs robados pushean commits firmados como "dependabot[bot]". Verificar siempre el author real con `gh pr view {N} --json author,commits` — si el `author.login` NO es exactamente `dependabot[bot]` o `app/dependabot` (con el badge de GitHub App), tratar como PR humano sospechoso. Cualquier PR de "Dependabot" que añada un nuevo paquete (no un bump) o que toque archivos fuera de `package.json`/`pnpm-lock.yaml` → **STOP** y escalar.
+   - **GitHub Actions pinning** (tangencial pero relevante para CI futuro): si el PR añade/modifica `.github/workflows/*.yml`, exigir SHA pinning (`uses: org/action@<40-char-sha>`) en vez de tags mutables. Trivy demostró en marzo 2026 que un atacante puede force-push 75 tags de una acción.
 3. **Presentar al usuario un resumen narrativo**:
    ```
    ━━━ PR #{N}: {título} ━━━
@@ -352,3 +358,10 @@ Mergeado en: {commit SHA}
 - **NUNCA** auto-cerrar/auto-mergear PRs hermanos sin confirmación explícita.
 - PR body y resumen final **SIEMPRE en español**, **SIEMPRE en lenguaje natural**.
 - **NUNCA** dejar un pipeline de ship terminado con PRs abiertos sin triage (salvo `--skip-triage`).
+- **Auto-merge breaking change 2026-03-25**: `gh pr merge --auto` ya **NO** se puede habilitar sobre un PR recién creado — GitHub ahora rechaza con HTTP 422 hasta que **todos los requisitos** (checks requeridos, approvals) estén ya cumplidos (cambio no documentado, ver `community/discussions/190610`). El patrón viejo `gh pr create && gh pr merge --auto` falla. Secuencia correcta:
+  1. `gh pr create ...` → guardar URL
+  2. Esperar a que los checks corran (`gh pr checks {N} --watch`)
+  3. Esperar approval si hay branch protection (puede ser self-approval si la política lo permite)
+  4. `gh pr merge {N} --squash --delete-branch` síncrono
+  Para mergear sin checks (ej: repos sin CI como CryptoDuels post-#205), saltar al paso 4 directamente.
+- **gh CLI v2.89+ gotcha (legado, sigue vigente)**: si la branch protection permite auto-merge tras el cambio anterior, `gh pr merge --auto --squash` puede mergear pero dejar el PR técnicamente "open" hasta el siguiente refresh (issue conocido en `cli/cli#3367`). Verificar estado con `gh pr view {N} --json state,mergedAt` antes de declarar éxito.
