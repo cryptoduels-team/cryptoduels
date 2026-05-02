@@ -33,41 +33,23 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-02. Zod 4 disponible (ver skill `zod-4` para breaking changes v3→v4). Patrones de validacion vigentes.
+> Verificado: 2026-05-01. Zod 4.4.1 stable (canary 4.5.0). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas mensuales aplicados**: `treeifyError` reemplaza `flatten`/`format` (deprecados), nuevos top-level formats (`z.email()`, `z.uuid()`), `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped (branding ahora type-level).
 
 # Data Validation Patterns — CryptoDuels
 
 ## 1. Validation Boundaries
 
-Validate at EVERY boundary where data crosses trust zones.
+Validate at EVERY boundary where data crosses trust zones — data flowing INTO trusted code uses `safeParse`, data flowing OUT uses `parse`:
 
-```
-Browser / Client
-      |
-      | (raw WS Buffer)
-      v
-[InboundMessageSchema.safeParse()]   <-- BOUNDARY 1: WS input
-      |
-      | (typed InboundMessage)
-      v
-  Worker Business Logic
-      |
-      | (on-chain event)
-      v
-[BlockchainEventSchema.safeParse()]  <-- BOUNDARY 2: chain event
-      |
-      | (typed event)
-      v
-  State / DB / Matchmaking
+| # | Boundary | Direction | Method | Schema |
+|---|----------|-----------|--------|--------|
+| 1 | Client → Worker (raw WS Buffer) | inbound | `safeParse` | `InboundMessageSchema` |
+| 2 | Chain → Worker (event log decode) | inbound | `safeParse` | `BlockchainEventSchema` |
+| 3 | HTTP body / query / params | inbound | `safeParse` | route schema |
+| 4 | Worker → Client (outbound JSON) | outbound | `parse` (in tests) | `OutboundMessageSchema` |
+| 5 | Worker → Redis / persistence | outbound | trusted (skip) | – |
 
-  Worker → Frontend
-      |
-      | (outbound WS send)
-      v
-[OutboundMessageSchema.parse()]      <-- BOUNDARY 3: output shape
-```
-
-**Rule**: Never pass `unknown` or unvalidated data into business logic. Never pass typed data out without ensuring it matches the outbound schema shape.
+**Rule**: Never pass `unknown` or unvalidated data into business logic. Never ship outbound messages without a matching schema (validate in tests at minimum, ideally in code paths that touch real clients).
 
 ---
 
@@ -102,13 +84,59 @@ Browser / Client
 | `schema.nullable()` | Allow `null` |
 | `schema.default(v)` | Return `v` when input is `undefined` |
 | `schema.catch(v)` | Return `v` on any parse failure |
-| `schema.brand<"T">()` | Nominal typing (Opaque type) |
+| `schema.brand<"T">()` | Nominal typing (Opaque type) — v4 dropped `ZodBranded` class but user-facing API unchanged; brand is now type-level only |
+| `z.xor([a, b])` | Exclusive union — exactly one option must match (v4 new) |
+| `z.stringbool()` | Env-style boolean coercion (`"true"`, `"1"`, `"yes"` → true) — useful for `process.env` |
+| `z.templateLiteral([...])` | TS template literal types (e.g. `0x...`, `${number}px`) with concatenated regex (v4 new) |
+
+### Top-level string formats (v4 — `z.string().email()` etc deprecated)
+
+```typescript
+z.email()      // replaces z.string().email()
+z.uuid()       // replaces z.string().uuid()
+z.url()        // replaces z.string().url()
+z.cuid2()      // replaces z.string().cuid2()
+z.ipv4()       // replaces z.string().ip({ version: "v4" })
+z.ipv6()
+z.cidrv4(); z.cidrv6()
+z.iso.date(); z.iso.datetime(); z.iso.duration(); z.iso.time()
+z.base64(); z.base64url(); z.nanoid(); z.jwt(); z.e164()
+```
+
+Better tree-shaking and shorter call sites. **For CryptoDuels**: `AddressSchema` and `Bytes32Schema` stay as `z.string().regex(...)` because Zod has no built-in `eth_address` format yet. If a future v4.x ships one, swap then.
 
 ---
 
 ## 3. Discriminated Union for WS Messages
 
 The primary pattern for routing WS messages. Zod looks up the discriminator field in O(1) and skips irrelevant branches — fast and produces precise errors.
+
+### Message Envelope (CryptoDuels convention)
+
+Every WS message wraps a payload in a versioned envelope. This belongs at the boundary so old/new clients and servers stay compatible.
+
+```typescript
+// packages/shared/src/schemas/envelope.ts
+import { z } from "zod";
+
+export const ProtocolVersionSchema = z.literal(1);
+
+// Stable envelope for ALL WS traffic (inbound + outbound)
+export const EnvelopeSchema = z.object({
+  v: ProtocolVersionSchema,                       // protocol version
+  ts: z.number().int().nonnegative(),             // ms epoch (server-trusted on outbound)
+  cid: z.string().min(8).max(64).optional(),      // correlationId for request/response
+  // payload validated by the discriminated union below
+});
+export type Envelope = z.infer<typeof EnvelopeSchema>;
+
+// Wire shape: envelope + payload.type discriminates
+export const InboundEnvelopedSchema = EnvelopeSchema.extend({
+  payload: InboundMessageSchema,
+});
+```
+
+`cid` allows the worker to correlate a `join_queue` request with its `matched`/`error` reply, even with concurrent requests on the same socket.
 
 ```typescript
 // packages/shared/src/schemas/ws-messages.ts
@@ -202,37 +230,41 @@ export type DuelStatus = z.infer<typeof DuelStatusSchema>;
 
 **Why `.transform()` not `z.coerce.bigint()` for USDC**: `BigInt(undefined)` throws a `TypeError` (not a `ZodError`), breaking `safeParse`. Using `.transform()` gives you a proper `ZodError` and full `safeParse` safety.
 
+### Branded types for CryptoDuels primitives (recommended)
+
+Same shape, different domain meaning — branding prevents accidental mixing (e.g. `Address` vs `OperatorAddress`, `DuelId` vs `RequestId`):
+
+```typescript
+// packages/shared/src/schemas/blockchain.ts
+export const PlayerAddressSchema = AddressSchema.brand<"PlayerAddress">();
+export type PlayerAddress = z.infer<typeof PlayerAddressSchema>;
+
+export const OperatorAddressSchema = AddressSchema.brand<"OperatorAddress">();
+export type OperatorAddress = z.infer<typeof OperatorAddressSchema>;
+
+export const DuelIdSchema = Bytes32Schema.brand<"DuelId">();
+export type DuelId = z.infer<typeof DuelIdSchema>;
+
+export const VrfRequestIdSchema = Bytes32Schema.brand<"VrfRequestId">();
+export type VrfRequestId = z.infer<typeof VrfRequestIdSchema>;
+
+// At call site, accidental mixing is a compile-time error:
+function settleDuel(id: DuelId, winner: PlayerAddress) { /* ... */ }
+const reqId: VrfRequestId = ...;
+// settleDuel(reqId, ...);  // ❌ TS error — RequestId is not DuelId
+```
+
+> **v4 note**: `ZodBranded` class was dropped — branding is now applied directly to the inferred type. User-facing `.brand<"T">()` API is unchanged. Brands are erased at runtime — they only exist in TypeScript's type system.
+
 ---
 
 ## 5. Shared Schemas in packages/shared/
 
-```
-packages/shared/
-  src/
-    schemas/
-      ws-messages.ts      # InboundMessageSchema, OutboundMessageSchema
-      blockchain.ts       # Address, Bytes32, UsdcAmount, ChainId
-      duel.ts             # DuelSchema, DuelResultSchema
-    types/
-      (re-export inferred types if needed separately)
-  package.json
-```
+Layout: `packages/shared/src/schemas/{ws-messages,blockchain,envelope,duel}.ts`. Both `apps/web` and `apps/worker` import the same schemas — single source of truth, no duplication.
 
 **Export rules:**
-- Export schemas AND their inferred types from the same file
-- Use `type` keyword for type-only exports
-- NO barrel `index.ts` — import from source file directly
-
-```typescript
-// CORRECT: explicit source import
-import { InboundMessageSchema } from "@cryptoduels/shared/src/schemas/ws-messages"
-import type { InboundMessage } from "@cryptoduels/shared/src/schemas/ws-messages"
-
-// WRONG: barrel import
-import { InboundMessageSchema, InboundMessage } from "@cryptoduels/shared"
-```
-
-Both `apps/web` and `apps/worker` import the same schemas — single source of truth, no duplication.
+- Export schemas AND inferred types from the same file (use `type` keyword for type-only)
+- NO barrel `index.ts` — import from source file directly: `import { Schema } from "@cryptoduels/shared/src/schemas/ws-messages"` (NEVER `from "@cryptoduels/shared"`)
 
 ---
 
@@ -261,34 +293,52 @@ const msg = result.data; // typed
 
 ## 7. Error Formatting
 
-Zod v4 error formatting methods:
+Zod v4 error formatting methods (2026-05-01 update):
 
-| Method | Output | Best for |
-|--------|--------|----------|
-| `error.flatten()` | `{ formErrors: string[], fieldErrors: Record<string, string[]> }` | Flat schemas, form fields |
-| `error.format()` | Nested object with `_errors` arrays | Nested schemas |
-| `z.prettifyError(error)` | Human-readable multi-line string | Logging, debugging |
-| `error.issues` | Raw `ZodIssue[]` | Custom processing |
+| Method | Output | Status | Best for |
+|--------|--------|--------|----------|
+| `z.treeifyError(error)` | Nested object mirroring schema shape — `{ errors: [], properties: { field: { errors } } }` | **Preferred (v4)** | Nested schemas, structured client errors |
+| `z.prettifyError(error)` | Human-readable multi-line string | **Preferred (v4)** | Logging, debugging, server-side reporting |
+| `z.flattenError(error)` | `{ formErrors: string[], fieldErrors: Record<string, string[]> }` | OK (top-level helper, recommended over method form) | Flat schemas, form fields |
+| `error.flatten()` | Same as above | **Deprecated** — kept for compat, removed in next major | migrate to `z.flattenError()` |
+| `error.format()` | Nested object with `_errors` arrays | **Deprecated** — replaced by `z.treeifyError()` | migrate ASAP |
+| `error.issues` | Raw `ZodIssue[]` | Stable | Custom processing, Sentry tagging |
 
-**WS error response pattern:**
+**WS error response pattern (preferred, v4):**
 ```typescript
+import { z } from "zod";
+
 function sendValidationError(ws: WebSocket, error: z.ZodError): void {
-  const flat = error.flatten();
+  const tree = z.treeifyError(error);
   const payload: OutboundMessage = {
     type: "error",
     code: "VALIDATION_ERROR",
-    message: Object.entries(flat.fieldErrors)
-      .map(([field, msgs]) => `${field}: ${msgs?.join(", ")}`)
-      .join("; ") || flat.formErrors.join("; "),
+    // Compact human readable for client toast/log
+    message: z.prettifyError(error).split("\n").slice(0, 3).join(" | "),
   };
   ws.send(JSON.stringify(payload));
+  // Optional: send the full tree under details for advanced clients
+  // payload.details = tree;
 }
 ```
 
-**Custom error messages inline** (Zod v4 — use `error` param, not `message`):
+`z.prettifyError()` output:
+```
+✖ Invalid input: expected string, received number
+  → at username
+✖ Too small: expected number to be >=0
+  → at favoriteNumbers[1]
+```
+
+**Custom error messages inline** (Zod v4 — use unified `error` param, not `message`/`required_error`/`invalid_type_error`/`errorMap`):
 ```typescript
 z.string().min(1, { error: "Address required" })
 z.enum(["coin_flip", "dice"], { error: (iss) => `Unknown game: ${iss.input}` })
+
+// Conditional, replacing v3's required_error + invalid_type_error
+z.string({
+  error: (iss) => iss.input === undefined ? "Field required" : "Must be a string",
+})
 ```
 
 ---
@@ -357,78 +407,18 @@ const DuelSchema = z.looseObject({
 
 ## 10. Runtime Type Narrowing Pipeline
 
-Full flow from raw WS `Buffer` to typed domain object:
+Three-step boundary: parse JSON → `safeParse` schema → switch on discriminator. TS narrows the type per branch automatically. Full code in `references/schema-examples.md` ("Worker WS handler").
 
-```typescript
-// apps/worker/src/ws/messageHandler.ts
-import { WebSocket } from "ws";
-import { InboundMessageSchema } from "@cryptoduels/shared/src/schemas/ws-messages";
-
-export function handleRawMessage(ws: WebSocket, raw: Buffer | string): void {
-  // Step 1: Parse JSON — raw is unknown after this
-  let json: unknown;
-  try {
-    json = JSON.parse(raw.toString());
-  } catch {
-    ws.send(JSON.stringify({ type: "error", code: "INVALID_JSON", message: "Malformed message" }));
-    return;
-  }
-
-  // Step 2: Validate schema — narrows from unknown to InboundMessage
-  const result = InboundMessageSchema.safeParse(json);
-  if (!result.success) {
-    sendValidationError(ws, result.error);
-    return;
-  }
-
-  // Step 3: Route — TypeScript narrows per branch
-  const msg = result.data; // type: InboundMessage
-  switch (msg.type) {
-    case "join_queue":  return handleJoinQueue(ws, msg);  // msg: { type, gameType, tier }
-    case "leave_queue": return handleLeaveQueue(ws, msg);
-    case "auth":        return handleAuth(ws, msg);       // msg: { type, message, signature, address }
-    case "ping":        return handlePing(ws, msg);
-  }
-}
-```
+Critical points:
+- Catch JSON errors separately — they need a different error code than schema errors
+- NEVER let `result.error` propagate without `safeParse` — `.parse()` throws and crashes the WS handler
+- After the switch, TS knows each branch's exact shape (e.g. `auth` branch has `signature`, `join_queue` does not)
 
 ---
 
 ## 11. Validation in packages/shared/
 
-Export schemas AND inferred types. Both worker and frontend import identically.
-
-```typescript
-// packages/shared/src/schemas/duel.ts
-
-import { z } from "zod";
-import { AddressSchema, Bytes32Schema, UsdcAmountSchema, DuelStatusSchema }
-  from "./blockchain";
-
-export const DuelSchema = z.object({
-  id: Bytes32Schema,
-  playerA: AddressSchema,
-  playerB: AddressSchema,
-  entryAmount: UsdcAmountSchema,
-  status: DuelStatusSchema,
-  createdAt: z.number().int().positive(),
-});
-
-export type Duel = z.infer<typeof DuelSchema>;
-export type DuelInput = z.input<typeof DuelSchema>;  // entryAmount as string (before transform)
-
-export const DuelResultSchema = DuelSchema.extend({
-  winner: AddressSchema,
-  prize: UsdcAmountSchema,
-  resolvedAt: z.number().int().positive(),
-});
-
-export type DuelResult = z.infer<typeof DuelResultSchema>;
-```
-
-`z.input<>` vs `z.output<>` — critical for schemas with transforms:
-- `z.input<typeof DuelSchema>` = `{ entryAmount: string, ... }` (wire format)
-- `z.infer<typeof DuelSchema>` = `z.output<typeof DuelSchema>` = `{ entryAmount: bigint, ... }` (parsed)
+Compose: import primitives from `blockchain.ts`, build domain schemas in their own files. Always export `z.infer<>` AND `z.input<>` for schemas with transforms — `z.input` is the wire shape (e.g. `entryAmount: string`), `z.infer` is the parsed output (e.g. `entryAmount: bigint`). Full `DuelSchema` example in `references/schema-examples.md`.
 
 ---
 
@@ -444,20 +434,46 @@ export type DuelResult = z.infer<typeof DuelResultSchema>;
 | `z.coerce.bigint()` on untrusted input | `BigInt(undefined)` throws `TypeError`, breaks `safeParse` | `.string().regex().transform(BigInt)` |
 | `z.object()` where unknown keys should pass through | Silently strips new server fields | `z.looseObject()` for forward-compatible parsing |
 | Hardcoding `message:` in Zod v4 | Deprecated — still works but will be removed | Use `error:` param |
+| Using `error.flatten()` / `error.format()` | Deprecated in v4.x; removed next major | Use `z.treeifyError(error)` or `z.flattenError(error)` |
+| Using `z.string().email()`, `.uuid()`, `.url()` | Method-form deprecated in v4 (worse tree-shaking) | Use top-level `z.email()`, `z.uuid()`, `z.url()` |
+| Reusing `Address` for both player and operator | Brand-less `string` lets you swap them by mistake | `.brand<"PlayerAddress">()` and `.brand<"OperatorAddress">()` |
+| `z.coerce.boolean()` on env vars | Returns `true` for `"false"`, `"0"`, `"no"` | Use `z.stringbool()` for env-style coercion |
+| Using `.pick()` / `.omit()` on schema with refinements | Throws in v4 (silently dropped in v3) | Restructure: refine the picked subset, or use `.partial()` + manual refine |
 | Validating outbound messages in tests only | Ships malformed messages to real clients | Always `.parse()` before `ws.send()` |
 | Missing `z.input<>` type for schemas with transforms | Consumers pass wrong wire type | Export both `z.infer<>` and `z.input<>` |
 | Schema defined inline in handler | Schema re-created every call, hard to share | Define at module level, export from `shared/` |
 
 ---
 
-## 13. Reference Map
+## 13. Library Choice (senior context)
+
+**Decision for CryptoDuels: Zod 4 stays.**
+
+| Need | Best library 2026 | Why |
+|------|-------------------|-----|
+| `apps/worker` validation, schemas in `packages/shared/` | **Zod 4** | Mature ecosystem, integrates with tRPC/Wagmi/viem patterns we already use |
+| Edge function or critical bundle path on `apps/web` | Consider **Valibot** for that one boundary | 90% smaller bundle (1.37 KB vs Zod's ~17.7 KB / Zod-mini ~6.88 KB) |
+| Full TS-syntax type inference (recursive/cyclic) | **ArkType** | Only one that infers cyclic types statically, fastest runtime |
+| Cross-library interop | **Standard Schema spec** | 60-line TS spec; Zod, Valibot, ArkType all implement it |
+
+We do NOT migrate. Zod 4's bundle issue is partially mitigated by `zod/mini` (~10 KB gzip), and our shared schemas need ecosystem reach more than bundle size. If `apps/web` shows a measurable LCP regression caused by Zod weight, isolate that boundary to Valibot — don't migrate the monorepo.
+
+---
+
+## 14. Reference Map
 
 | Topic | Skill / Reference |
 |-------|-------------------|
+| Zod v3→v4 breaking changes | `.claude/skills/zod-4` |
 | WS protocol structure | `.claude/skills/ws-protocol` |
+| WS message protocol envelope | `.claude/skills/message-protocol-design` |
 | USDC decimal handling | `.claude/skills/money-decimal-handling` |
+| SIWE message validation | `.claude/skills/siwe-authentication` |
+| Idempotency on WS handlers | `.claude/skills/idempotency-patterns` |
 | TypeScript advanced types | `.claude/skills/typescript-expert` |
 | Full schema code examples | `references/schema-examples.md` |
 | Zod v4 docs | https://zod.dev/v4 |
+| Zod v4 changelog | https://zod.dev/v4/changelog |
 | Zod API reference | https://zod.dev/api |
-| Error formatting | https://zod.dev/error-formatting |
+| Error customization | https://zod.dev/error-customization |
+| Standard Schema spec | https://standardschema.dev/ |

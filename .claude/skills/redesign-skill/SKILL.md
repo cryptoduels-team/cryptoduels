@@ -3,7 +3,7 @@ name: redesign-existing-projects
 description: Upgrades existing websites and apps to premium quality. Audits current design, identifies generic AI patterns, and applies high-end design standards without breaking functionality. Works with any CSS framework or vanilla CSS.
 ---
 
-> Verificado: 2026-04-02. Principios de redesign evergreen. Vigente.
+> Verificado: 2026-05-02. Principios de redesign evergreen. Vigente.
 
 # Redesign Skill
 
@@ -170,6 +170,19 @@ Apply changes in this order for maximum visual impact with minimum risk:
 5. **Replace generic components** — swap cliche patterns for modern alternatives
 6. **Add loading, empty, and error states** — makes it feel finished
 7. **Polish typography scale and spacing** — the premium final touch
+
+## References — "Premium done right" (2026)
+
+Use these as benchmarks when calibrating "what does premium actually look like in this category". Don't copy — diagnose the patterns and apply the *principle*, not the surface.
+
+- **Linear** (`linear.app`) — restraint as identity. One accent, one type family, surgical motion.
+- **Vercel** (`vercel.com`) — geometric type, monochrome with single hue accent, generous negative space, hover micro-states everywhere.
+- **Stripe** (`stripe.com`) — gradient meshes done with intent (not the AI-purple cliché), heavy customization of every "stock" pattern.
+- **Arc / The Browser Company** (`arc.net`) — opinionated typography pairing, oversized display type with tight tracking, reveal-on-scroll without abuse.
+- **Rauno** (`rauno.me`) — masterclass on micro-interactions, transitions, and physical feel of UI on a personal site.
+- **Apple Vision / Liquid Glass marketing pages** — case studies for how to use surfaces and depth without falling into "glassmorphism everywhere".
+
+When auditing, ask: *would this fit alongside Linear/Vercel, or does it fit alongside the average ChatGPT-generated landing?* If the answer is the second one, the audit checklist above tells you what to fix.
 
 ## Rules
 

@@ -9,12 +9,13 @@ description:
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.0.0'
+  version: '2.1.0'
   react: '19.x'
   nextjs: '16.2'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   tailwind: '4.2.2'
   ui: 'shadcn/ui'
+  last-verified: '2026-05-01'
 ---
 
 # Patrones de composicion React
@@ -89,6 +90,9 @@ Referir estas guias cuando:
 
 - `react19-no-forwardref` — No usar `forwardRef`; usar `use()` en vez de
   `useContext()`
+- `react19-actions-composition` — Componer mutaciones con Actions
+  (`<form action>`, `useActionState`, `useOptimistic`). Server Functions
+  como props, sin endpoints manuales
 
 ### 5. React Compiler (ALTO)
 
@@ -110,8 +114,9 @@ Estos patrones se aplican directamente a los dominios del proyecto:
 | ------- | ---------------------- |
 | `games/` | Compound GameBoard con GameBoard.Header, GameBoard.Arena, GameBoard.Controls |
 | `duels/` | DuelCard como Server Component, DuelActions como Client Component |
-| `wallet/` | WalletProvider con state/actions/meta, DepositFlow como variante explicita |
-| `lobby/` | LobbyLayout compone Server Components (lista) + Client Components (filtros) |
+| `wallet/` | DepositForm con useActionState (pending + error), WalletProvider con state/actions/meta |
+| `lobby/` | LobbyLayout compone Server Components (lista) + Client Components (filtros); useOptimistic para join instantaneo |
+| `auth/` | SIWE form con useActionState (nonce → sign → verify) |
 
 ## Como usar
 
@@ -122,6 +127,7 @@ rules/architecture-avoid-boolean-props.md
 rules/state-context-interface.md
 rules/compiler-no-manual-memoization.md
 rules/nextjs-server-client-boundary.md
+rules/react19-actions-composition.md
 ```
 
 Cada archivo de regla contiene:

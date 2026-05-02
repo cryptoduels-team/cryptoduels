@@ -32,7 +32,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Patrones saga vigentes. Node.js 24: `AbortSignal` mas rapido (util para timeouts de saga). viem 2.x estable.
+> Verificado: 2026-05-01. Patrones saga vigentes. Node.js 24: `AbortSignal` mas rapido (util para timeouts de saga). viem 2.x estable. Industry consenso 2026: orchestration default para flujos >4 steps con branching (CryptoDuels duel saga = 6 steps con branch en VRF timeout).
 
 # Saga Orchestration — CryptoDuels
 
@@ -247,7 +247,81 @@ Cross-reference: `idempotency-patterns` for full idempotency checklist and dedup
 
 ---
 
-## 11. Anti-Patterns
+## 11. Compensation Semantics — Business-Aware Undo
+
+> Refresh 2026-05-01. Industry consenso: compensation NO es rollback técnico — es operación de negocio que ejecuta en un mundo que ya cambió.
+
+| Concepto                | Rollback (DB)                          | Compensation (saga)                                |
+|-------------------------|----------------------------------------|----------------------------------------------------|
+| Modelo                  | Snapshot/undo log atómico              | Operación de negocio nueva con efectos reales      |
+| Visibilidad intermedia  | Otros no ven estado parcial            | Otros pueden haber leído estado parcial            |
+| Reversibilidad          | Total — como si nunca pasó             | Parcial — el efecto queda en logs/eventos          |
+| En CryptoDuels          | (no aplica off-chain)                  | `cancelDuel` tx + `EscrowReturned` event on-chain  |
+
+**Implicación clave para CryptoDuels:** una vez emitido `DuelCancelled` event, terceros (subgraph indexer, frontend, analytics) ya lo procesaron. La compensación NO borra el evento — emite un evento adicional que explica la transición. Diseñar compensaciones como **transiciones de estado nuevas**, no como reversiones.
+
+### Acciones irreversibles — semantic compensation
+
+Algunas acciones no se pueden deshacer literalmente:
+
+| Acción irreversible              | Semantic compensation                                        |
+|----------------------------------|--------------------------------------------------------------|
+| USDC ya transferido a ganador    | Crear `Adjustment` record + manual ops review (NO auto-undo) |
+| Email/WS notification enviada    | Enviar mensaje correctivo nuevo (no se "des-envía")          |
+| Subgraph entity ya indexada      | Emitir evento de corrección que el subgraph procesa          |
+| VRF seed ya consumida            | No se puede re-pedir — usar seed determinísticamente         |
+
+Regla CryptoDuels: si la operación movió USDC al wallet del ganador (post-`payout`), la compensación es **manual ops + alert**, NO automática. El saga marca `status: failed-needs-manual` y emite alerta a Sentry.
+
+---
+
+## 12. Eventual Consistency Window
+
+Entre `execute(step)` exitoso y `compensate(step)` ejecutado, el sistema está en estado **transitorio inconsistente** observable por:
+
+- Subgraph indexer (puede haber indexado `DuelCreated` antes del `cancelDuel`)
+- Frontend cache (TanStack Query puede tener `duel.status === 'ACTIVE'`)
+- WS broadcasts ya emitidos a clientes
+- Analytics pipelines ya consumieron el evento
+
+**Ventana típica en CryptoDuels:**
+- Saga step normal: <500ms entre execute y posible compensate
+- VRF timeout path: hasta 120s (timeout VRF) + tiempo `cancelDuel` tx (~3-5s en Ronin)
+
+**Mitigaciones:**
+1. Frontend reads usan `useWatchEvent` para `DuelCancelled` — invalidan cache automáticamente
+2. WS protocol incluye `correlationId` por saga — clientes pueden correlacionar `duel:created` con `duel:cancelled`
+3. Subgraph emite evento `DuelLifecycle` agregado que indexa estado final, no estados intermedios
+
+---
+
+## 13. Durable Execution Engines — Decisión arquitectónica
+
+> Refresh 2026-05-01. Temporal y Restate son la opción "enterprise default" en 2026 para sagas complejas. Industry: Datadog, Netflix, Snap usan Temporal.
+
+| Approach                     | Pros                                            | Contras para CryptoDuels                              |
+|------------------------------|-------------------------------------------------|-------------------------------------------------------|
+| **Custom orchestrator + Redis** (chosen) | Sin infra extra, control total, ~400 líneas | Recovery manual, no replay, debug menos visual |
+| **Temporal** (`@temporalio/*`)  | Event history, replay automático, retries declarativos, UI inspector | +Temporal Server (Cassandra/Postgres), +Worker pool, +cluster mgmt |
+| **Restate**                  | Más ligero que Temporal, similar modelo durable | Menos maduro (2026), comunidad pequeña                |
+| **AWS Step Functions**       | Managed, JSON DSL, integración AWS              | Vendor lock, latencia red, cost por transition        |
+
+**Decisión CryptoDuels (2026-04):** custom orchestrator + Redis. Razones:
+- Worker es **single-process** (no necesitamos coordinación distribuida)
+- Volumen esperado (~100s sagas/día Saigon, ~10k/día mainnet inicial) cabe en Redis
+- Steps on-chain dominan latencia (~3-5s) — overhead de Temporal SDK es marginal pero infra adicional NO se justifica
+- Equipo 1 dev — Temporal añade superficie de operación significativa
+
+**Trigger para reconsiderar Temporal:**
+- Si necesitamos workflows multi-día (e.g., torneos con stakes vencidos)
+- Si crecemos a múltiples workers con coordinación (post-MVP)
+- Si compliance exige event history queryable (audit trail extendido)
+
+Cross-ref: `event-driven-architecture` (typed event bus actual), `state-machine-patterns` (XState v5 — útil dentro del saga step para sub-flujos).
+
+---
+
+## 14. Anti-Patterns
 
 | Anti-pattern                              | Problem                                                      |
 |-------------------------------------------|--------------------------------------------------------------|
@@ -262,10 +336,14 @@ Cross-reference: `idempotency-patterns` for full idempotency checklist and dedup
 | No correlation ID                         | Cannot trace multi-step flow in logs                         |
 | Using saga for synchronous short flows    | Overhead not justified for sub-second operations             |
 | Mutable context passed by reference       | Step mutations bleed into compensation context               |
+| God orchestrator (lógica de dominio dentro)| Orchestrator infla → cualquier cambio de regla rompe saga    |
+| Treating compensation as DB rollback      | Olvidar eventos ya emitidos / lecturas externas inconsistentes |
+| Auto-compensar acciones irreversibles     | USDC ya pagado al ganador → corrupción contable, requiere ops |
+| No diferenciar errores transitorios vs permanentes | Compensar por timeout RPC desperdicia tx + UX malo |
 
 ---
 
-## 12. Reference Map
+## 15. Reference Map
 
 | Skill / Pattern             | Relationship to Saga                                        |
 |-----------------------------|-------------------------------------------------------------|

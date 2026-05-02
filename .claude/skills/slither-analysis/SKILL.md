@@ -11,7 +11,7 @@ triggers:
   - security scan solidity
   - vulnerability scan contracts
   - slither-mcp
-verified: 2026-04-01
+verified: 2026-05-01
 auto_invoke:
   - "run slither on contracts"
   - "static analysis solidity"
@@ -25,13 +25,15 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
+> **Status (verified 2026-05-01):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Trail of Bits mantiene Slither y Medusa como herramientas **complementarias** (static analysis + coverage-guided fuzzing), NO sustitutivas. Siguen activas releases regulares. Python 3.10–3.14 soportado.
+
 ## Prerequisites
 
-- **Python 3.10+** installed (required since Slither 0.11.5)
-- **slither-analyzer 0.11.5+** installed: `pip3 install slither-analyzer` (or via `uv`: `uv pip install slither-analyzer`)
-- **solc 0.8.28** selected: `solc-select install 0.8.28 && solc-select use 0.8.28`
-- Contracts compile cleanly: `cd contracts && npx hardhat compile` must succeed before running Slither
-- **Note:** Solidity 0.8.28 has a known bug (0.8.28–0.8.33) with the IR pipeline when clearing both persistent and transient storage variables of the same type — Slither 0.11.0+ supports transient storage analysis
+- **Python 3.10+** instalado (requerido desde Slither 0.11.5; soporte oficial hasta Python 3.14)
+- **slither-analyzer 0.11.5+** instalado: `pip3 install slither-analyzer` (o `uv tool install slither-analyzer` — preferido)
+- **solc 0.8.28** seleccionado: `solc-select install 0.8.28 && solc-select use 0.8.28`
+- Contratos compilan limpios: `cd contracts && npx hardhat compile` debe pasar antes de Slither
+- **Nota:** Solidity 0.8.28 tiene bug conocido (0.8.28–0.8.33) con el pipeline IR al limpiar variables persistentes y transient storage del mismo tipo — Slither 0.11.0+ soporta análisis de transient storage
 
 ---
 
@@ -170,6 +172,10 @@ cd contracts && slither .
 ```
 
 Slither auto-reads `slither.config.json` from the working directory.
+
+> **Referencia oficial:** OpenZeppelin mantiene su propio [`slither.config.json`](https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/slither.config.json) — úsalo como base para suprimir falsos positivos conocidos en sus contracts upgradeable.
+
+> **Hardhat 3 gotcha (verificado 2026-05-01):** crytic-compile aún no anuncia soporte oficial para Hardhat 3. Si Slither falla la auto-detección del framework, fuerza con `crytic-compile . --compile-force-framework hardhat` o pasa `--hardhat-cache-directory cache --hardhat-artifacts-directory artifacts` en la config. Issue tracker: [crytic/crytic-compile](https://github.com/crytic/crytic-compile).
 
 ---
 

@@ -145,3 +145,82 @@ Tags: `@notice` (end-user), `@dev` (developer detail), `@param`, `@return`, `@in
 | Single EOA as upgrade admin | Key compromise = instant contract takeover |
 | Skipping re-review after fixes | Fixes can introduce new bugs |
 | No code freeze during audit | Changes invalidate findings |
+
+---
+
+## Audit Firms Pricing 2026 (verificado may 2026)
+
+Pricing actualizado para scope ~520 nSLOC (Vault + GameResolver):
+
+| Firm | Modelo | Pricing 2026 | Best for | Notas |
+|---|---|---|---|---|
+| **Cyfrin** | Private | $20K–$40K | EVM standard patterns | Dev education incluida; clientes: ZKsync, Chainlink, Wormhole, Securitize, Lido, Starknet, Ethena |
+| **Sherlock** | Contest | $25K–$60K prize pool | Breadth coverage | 2-3 weeks duration |
+| **Code4rena Arenas** | Contest | $20K–$50K prize | Alternativa Sherlock | Rebrand 2025-2026 del modelo C4 contest |
+| **Cantina** | Contest/Spear | $15K–$50K | Alternativa nueva 2026 | Spear Audit (manual) o Marketplace contests |
+| **Hats Finance** | Continuous bounty | TVL-based | Continuous coverage | Modelo bug bounty + audit competition combinado |
+| **OpenZeppelin** | Private | $80K–$180K | Institutional DeFi blue-chips | Solo si raise serio; 700+ Critical/High findings históricos |
+| **Trail of Bits** | Private | $2K–$5K/researcher/día (~$30K–$80K) | ZK, cryptographic, research-heavy | Caro para nuestro scope |
+| **ChainSecurity** | Private | $40K–$100K | Governance complejo, central banks | Buen second-opinion para high-TVL |
+| **Hacken** | Private | $10K–$30K | Budget option | Calidad menor |
+
+### Recomendación CryptoDuels MVP (dual-audit standard 2026)
+
+**Cyfrin private + Sherlock/Code4rena Arenas contest** = ~$45K–$90K total.
+- Cyfrin **antes** (deep dive, 2-4 weeks)
+- Contest **después** (breadth, 1-2 weeks)
+- Bug bounty Immunefi **continuo** post-audit pre-mainnet
+
+Para post-MVP con TVL >$1M: añadir ChainSecurity como second-opinion.
+
+### Industry Trends 2026
+
+- **AI-assisted auditing** estándar — AI flagga business logic patterns que rule-based scanners miss
+- **Formal verification** (Certora, Halmos) ahora pre-audit requirement para DeFi protocols
+- **Property-based testing + invariants** — Trail of Bits / Cyfrin methodology, ahora estándar
+- **$3.35B stolen 2025 / 630+ incidents**, average hack $5.3M (+66% YoY)
+- **75% of exploits 2024-2025 = access control flaws** — security debe ser continuo, no checkpoint único
+- **Auditor salary 2026**: Trail of Bits/OZ/Halborn senior $200K-$280K, lead/principal $200K-$350K+ (FYI: contexto industria)
+
+---
+
+## Bug Bounty Platform Setup (Post-Audit, Pre-Mainnet)
+
+### Immunefi (Estándar DeFi 2026)
+
+Tier sugerido CryptoDuels (alineado con Immunefi standards 2026):
+
+| Severity | Reward | Trigger Examples |
+|---|---|---|
+| **Critical** | 10% TVL (cap $50K) | Drain de fondos, bypass auth role-based, congelar `withdraw()`/`cancelDuel()`, bypass invariante contable |
+| **High** | $5K–$15K | Acceso indebido a OPERATOR_ROLE, manipulation de fee calculation, escalation de privilegios temporal |
+| **Medium** | $1K–$5K | DoS sostenido (rate-limit bypass), griefing duels (1 player bloquea otros), gas griefing significativo |
+| **Low** | $250–$1K | Information disclosure, gas griefing menor, race conditions sin impacto financiero |
+| **Info** | Swag/recognition | Best practices suggestions, NatSpec issues, gas optimizations |
+
+### Reglas (publicar en SECURITY.md)
+
+- **Scope**: solo `Vault.sol`, `GameResolver.sol`, `interfaces/`. Frontend/backend NO en bug bounty smart-contract — usar bug bounty separado web2 (HackerOne).
+- **Out of scope**: OZ contracts (report a OZ), Ronin VRF coordinator (report a Sky Mavis), known issues documentados en SECURITY.md, theoretical findings sin PoC ejecutable en Saigon fork.
+- **KYC** obligatorio para payouts > $10K (compliance, OFAC sanctions).
+- **Disclosure**: 90 días coordinated disclosure default, payout solo tras patch deployed mainnet.
+- **No DoS testing en mainnet** — solo Saigon fork con `anvil --fork-url`.
+
+### Plataformas Alternativas 2026
+
+| Platform | Modelo | Notas |
+|---|---|---|
+| **Code4rena Arenas** | Contest pre-launch | Buena para "encontrar bugs antes de mainnet"; complementa Immunefi continuo |
+| **Cantina** | Spear audits + Marketplace | Más nuevo, growing; flexibilidad escala con TVL |
+| **Hats Finance** | Continuous bounty + competitions | Modelo híbrido, atractivo para protocolos sin auditoría tradicional |
+| **HackenProof** | Private + public bounties | Alternativa Immunefi para Eastern Europe whitehats |
+
+**No reemplaza Immunefi** — Immunefi sigue siendo el "Schelling point" donde whitehats top buscan first.
+
+### Operational Setup
+
+1. Sign up Immunefi → publicar bug bounty antes de mainnet launch
+2. Fundear escrow: $50K USDC en multisig dedicated (separar de Vault funds)
+3. Designar triage team: 1 dev senior + 1 security advisor externo
+4. SLA respuesta: <48h initial, <7 días triage decision, <30 días patch+payout para Critical
+5. Post-mortem público para Critical/High patched (build trust)

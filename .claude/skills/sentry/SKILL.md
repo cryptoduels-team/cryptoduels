@@ -16,23 +16,66 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/config-files.md` — load only when setting up Sentry from scratch or copying config file contents
 > - `references/ai-agent-monitoring.md` — load only when setting up Sentry monitoring for AI agents or LLM tracing
+> - `references/worker-node-instrumentation.md` — load only when instrumentando `apps/worker` (Node.js, no Next.js): AsyncLocalStorage, WS trace propagation, viem RPC spans, graceful shutdown
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-02. `@sentry/nextjs` v**10.47.0**. v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`). Nuevo: `tunnelRoute: "/monitoring"` para bypass ad-blockers, Turbopack support para `thirdPartyErrorFilterIntegration` y component name annotation (`data-sentry-component`). Migracion v9→v10: 8 breaking changes menores. Si `sendDefaultPii` no esta seteado, Sentry NO recolecta IP — comportamiento nuevo desde v10.4.
+> Verificado: 2026-05-01. `@sentry/nextjs` v**10.50.0** (proyecto declara 10.46 en CLAUDE.md — bump menor recomendado). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`). Nuevo: `tunnelRoute: "/monitoring"` para bypass ad-blockers, Turbopack support para `thirdPartyErrorFilterIntegration` y component name annotation (`data-sentry-component`). Migracion v9→v10: 8 breaking changes menores. Si `sendDefaultPii` no esta seteado, Sentry NO recolecta IP — comportamiento nuevo desde v10.4.
+>
+> **Deltas v10.47 → v10.50** (refresh 2026-05-01):
+> - Span streaming: filter unwanted segments cuando `spanStreaming` está habilitado
+> - Server + Edge event processors migrados a span-first APIs (mejor compatibilidad OTel v2)
+> - Turbopack: global attribute `runtime.bundler` automatico — útil para filtrar issues por bundler
+> - App Router: bugfix en normalizacion de trailing slashes (parametrizacion correcta de transactions)
+> - SSR: `lastEventId` correcto para paginas SSR (antes devolvía null en algunos casos)
+> - `skipOpenTelemetrySetup`: ya no setea atributo `sentry.drop_transaction` en spans
+> - CVEs parchados: `devalue` 5.6.4 (CVE-2026-30226), `flatted` 3.4.2 (CVE-2026-32141), `next` 16.1.7 (CVE-2026-1525, CVE-2026-33036). **Bump obligatorio para parchar Next 16.2.4.**
 
 # Sentry — Next.js 16
 
 ## Contexto CryptoDuels
 
 ```
-SDK: @sentry/nextjs ^10.45.0 (v10 usa OpenTelemetry v2 internamente)
-Verificado: 2026-03-20 (actualizado: 10.44→10.45)
-Stack: Next.js 16 App Router (frontend), Node.js worker (backend), Solidity contracts (Ronin)
+SDK: @sentry/nextjs ^10.50.0 (v10 usa OpenTelemetry v2 internamente)
+Verificado: 2026-05-01 (actualizado: 10.47→10.50)
+Stack: Next.js 16.2.4 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
 Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII)
-Budget: Sentry free tier (5K errors/mes) o Team ($26/mes)
+Budget: Free tier (5K errors/mes, 50 replays) | Team $26/mes (50K errors, 5M spans, 50 replays) | Business $80/mes
+```
+
+### Errores específicos de CryptoDuels (tags + contexto)
+
+Los errores del dominio se etiquetan con `tags` específicos para alertas y triage rápido:
+
+| Dominio | Tag típico | Cuando capturar manualmente |
+|---------|-----------|------------------------------|
+| Smart contracts (viem) | `module: 'contracts', error_kind: 'ContractFunctionRevertedError'` | `beforeSend` desencripta `reason` del revert (custom errors) |
+| SIWE auth | `module: 'auth', error_kind: 'siwe_verification_failed'` | nonce reuse, signature mismatch, address mismatch |
+| WebSocket | `module: 'ws', error_kind: 'protocol_violation'` | Mensajes inválidos, auth post-connect timeout, heartbeat fail |
+| Operator wallet | `module: 'operator', error_kind: 'nonce_drift' \| 'rpc_timeout'` | Tx replacement, EIP-1559 underpriced |
+| VRF callback | `module: 'vrf', error_kind: 'callback_late' \| 'duel_already_resolved'` | Late callbacks tras `cancelDuel` |
+| Matchmaking | `module: 'matchmaking', error_kind: 'queue_corruption'` | Player en 2 colas simultáneas, mutex expired |
+
+```typescript
+// Ejemplo: filtrar y enriquecer ContractFunctionRevertedError de viem
+import { ContractFunctionRevertedError } from 'viem'
+
+Sentry.init({
+  // ...
+  beforeSend(event, hint) {
+    const err = hint.originalException
+    if (err instanceof ContractFunctionRevertedError) {
+      event.tags = { ...event.tags, error_kind: 'ContractFunctionRevertedError' }
+      event.extra = { ...event.extra,
+        revert_reason: err.data?.errorName,
+        revert_args: JSON.stringify(err.data?.args ?? []),
+      }
+    }
+    return event
+  },
+})
 ```
 
 ## Setup Rapido
@@ -131,6 +174,50 @@ export default function Error({ error, reset }: {
 }
 ```
 
+### React 19 — `reactErrorHandler` (root-level hooks)
+
+React 19 expone tres hooks de error en `createRoot` y `hydrateRoot` que **complementan** los Error Boundaries. Sentry los integra con `reactErrorHandler` (requiere SDK ≥ v8.6.0; CryptoDuels usa 10.50.x ✓). Next.js App Router instancia el root internamente, pero si tienes islas de hidratación custom (provider tree con `createRoot` propio) o un widget montado fuera del árbol Next, configúralo así:
+
+```tsx
+import { createRoot } from 'react-dom/client'
+import * as Sentry from '@sentry/nextjs'
+
+const root = createRoot(container, {
+  // Errores no atrapados por ningún ErrorBoundary
+  onUncaughtError: Sentry.reactErrorHandler((error, errorInfo) => {
+    console.warn('Uncaught error', error, errorInfo.componentStack)
+  }),
+  // Errores capturados por un ErrorBoundary (puede duplicar — preferir solo uncaught)
+  onCaughtError: Sentry.reactErrorHandler(),
+  // Recuperaciones automáticas (concurrent mode)
+  onRecoverableError: Sentry.reactErrorHandler(),
+})
+```
+
+**Recomendación senior**: solo `onUncaughtError` + `onRecoverableError`. Para errores cubiertos por boundary usa el componente. En dev, React duplica el callback al global handler — verificar siempre con build de producción.
+
+#### Custom Error Boundary con `captureReactException` (SDK ≥ 9.8.0)
+
+Cuando `src/app/error.tsx` no es suficiente y necesitas un boundary custom (ej. para aislar el `<DuelArena>` sin crash de toda la app), usa la clase + `captureReactException` para preservar el componentStack:
+
+```tsx
+import * as Sentry from '@sentry/nextjs'
+
+class DuelArenaBoundary extends React.Component {
+  state = { hasError: false }
+  static getDerivedStateFromError() { return { hasError: true } }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    Sentry.captureReactException(error, info, {
+      tags: { module: 'games', boundary: 'duel-arena' },
+    })
+  }
+  render() {
+    if (this.state.hasError) return <DuelFallback />
+    return this.props.children
+  }
+}
+```
+
 ## Sentry.logger — Structured Logging
 
 Logs estructurados nativos en Sentry (requiere `enableLogs: true`). Los logs emitidos durante un span activo se vinculan automaticamente al trace (`sentry.trace.parent_span_id`) — click-through desde log → trace completo.
@@ -212,6 +299,36 @@ span?.setAttributes({
 })
 ```
 
+### Métricas críticas de CryptoDuels
+
+Wrappear flujos críticos en spans con `op` semántico permite construir dashboards y alertas:
+
+```typescript
+// apps/worker — duel resolution latency (matchmaking → DuelResolved event)
+await Sentry.startSpan(
+  {
+    op: 'duel.resolution',
+    name: `resolve duel ${duelId}`,
+    attributes: { 'duel.id': duelId, 'duel.game_type': gameType, 'duel.tier': tierId },
+  },
+  async (span) => {
+    const tMatch = Date.now()
+    await operatorService.createDuel(player1, player2, gameType, tierId)
+    span.setAttribute('duel.create_tx_ms', Date.now() - tMatch)
+
+    const result = await waitForDuelResolved(duelId, { timeout: 60_000 })
+    span.setAttributes({
+      'duel.vrf_callback_ms': result.vrfMs,
+      'duel.total_resolution_ms': Date.now() - tMatch,
+      'duel.winner': result.winner,
+    })
+    return result
+  }
+)
+```
+
+SLO sugerido: p95 `duel.total_resolution_ms` < 30s; p99 < 60s. Con `tracesSampleRate: 0.1` en prod alcanza para el dashboard.
+
 ## Crons Monitoring
 
 ### Automatico (Vercel Cron Jobs)
@@ -247,11 +364,35 @@ Si el cron no ejecuta o excede `maxRuntime`, Sentry genera alerta.
 
 ## Session Replay — GDPR
 
-Session Replay graba sesión para reproducir errores. Configuración: ver `instrumentation-client.ts` arriba.
+Session Replay graba sesión para reproducir errores (NO es video — graba cambios DOM, lo cual permite scrubbing). Configuración: ver `instrumentation-client.ts` arriba.
 
 - `replaysOnErrorSampleRate: 1.0` — graba 100% sesiones con error
 - `replaysSessionSampleRate: 0` — NO graba sesiones normales (privacidad + cuota)
 - `unmask: ['.safe-to-show']` — unmasking selectivo para elementos sin PII
+
+### Nuevas features 2026
+
+- **Rage clicks & dead clicks**: Sentry detecta automáticamente clicks repetidos en el mismo elemento sin response (rage) y clicks que no producen ningún efecto (dead). En CryptoDuels útil para detectar UX rota en botones de "Connect Wallet" o "Confirm Deposit".
+- **Replay AI Summaries** (Early Adopter): Sentry genera resumen escrito con capítulos de la sesión. Activar desde el proyecto en Sentry UI; coste extra.
+- **Server-side scrubbing**: además del masking client-side, Sentry escanea credit cards / SSN / API tokens en el server. No reemplaza al masking de Replay — capa adicional.
+- **Acceso granular**: Business plan permite restringir quién en el equipo ve replays (útil cuando hay PII potencial residual).
+
+### CryptoDuels — flujo wallet protegido
+
+```typescript
+// instrumentation-client.ts — unmask selectivo en zonas seguras
+Sentry.replayIntegration({
+  maskAllText: true,
+  maskAllInputs: true,
+  blockAllMedia: true,
+  // Whitelist: elementos sin PII, útiles para debugging
+  unmask: ['.replay-safe', '[data-public]'],  // ej. botones del lobby, game-state UI
+  // Block: zonas con wallet address / signature
+  block: ['.wallet-address', '.siwe-signature'],
+})
+```
+
+Importante: **`maskAllInputs: true` es OBLIGATORIO**. La connection-flow del SIWE usa inputs ocultos para el nonce y mensaje firmado — sin masking, esos valores quedan grabados en el replay.
 
 ## Server Actions & Route Handlers
 
@@ -265,7 +406,7 @@ Ver ejemplos completos en [`references/config-files.md`](references/config-files
 
 > Detalle completo en `references/ai-agent-monitoring.md`. Leer al implementar.
 
-Sentry AI Agent Monitoring trackea pipelines AI: token usage, latency, tool calls, errors, agent-to-agent handoffs, MCP server tracking. Soporta OpenAI, Vercel AI SDK v6, Anthropic, LangChain.
+Sentry AI Agent Monitoring trackea pipelines AI: token usage, latency, tool calls, errors, agent-to-agent handoffs, **MCP server tracking GA en 2026**. Soporta OpenAI, Vercel AI SDK v6, Anthropic, Google GenAI, LangChain, LangGraph, Pydantic AI, OpenAI Agents SDK — auto-detecta el SDK instalado.
 
 ```typescript
 // Auto-instrumentacion: agregar openAIIntegration() a integrations[]
@@ -339,5 +480,7 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 | Skill `monitoring-observability` | SLI/SLO/SLA, Vercel Analytics, Speed Insights, health check | Setup completo de observabilidad |
 | Skill `logging-best-practices` | Wide events, canonical log lines | Disenar logging strategy |
 | `references/alerting-strategy.md` de monitoring-observability | Alertas por severidad P0-P3 | Configurar alertas Sentry |
-| `references/ai-agent-monitoring.md` | AI Agent Monitoring detallado: setup, gen_ai.* attrs, dashboard, MCP | Implementar AI agent monitoring |
+| `references/config-files.md` | Contenido completo de los 5 archivos de config Next.js | Setup desde cero o copia |
+| `references/ai-agent-monitoring.md` | AI Agent Monitoring: setup, `gen_ai.*` attrs, dashboard, MCP servers GA | Implementar AI agent monitoring |
+| `references/worker-node-instrumentation.md` | `@sentry/node` worker: AsyncLocalStorage, WS trace propagation, viem RPC, graceful shutdown | Instrumentar `apps/worker` |
 

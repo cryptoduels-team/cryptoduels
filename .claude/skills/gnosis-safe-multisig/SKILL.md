@@ -31,9 +31,11 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/sdk-examples.md` — load only when implementing Safe SDK code (proposing/confirming/executing transactions programmatically)
+> - `references/sdk-examples.md` — load only when implementing Safe SDK code (proposing/confirming/executing transactions programmatically) or wiring TimelockController as a Safe Guard
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
+
+> **Verificado: 2026-05-02** — protocol-kit `7.0.0` / api-kit `4.1.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
 
 # Gnosis Safe Multisig on Ronin
 
@@ -75,11 +77,23 @@ Safe acts as the `owner` of UUPS proxies. All privileged calls
 ## 3. SDK Setup
 
 ```bash
-npm install @safe-global/protocol-kit @safe-global/api-kit @safe-global/types-kit
+pnpm add @safe-global/protocol-kit@^7.0.0 \
+         @safe-global/api-kit@^4.1.0 \
+         @safe-global/types-kit@^3.1.0
 ```
 
-**CRITICAL:** Use `safeVersion: '1.3.0'`. Ronin has v1.3.0 deployed — v1.4.1
-addresses are NOT present and will cause deployment failures.
+**Versiones (May 2026):** protocol-kit `7.0.0`, api-kit `4.1.0`, relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `3.1.0`, testing-kit `0.3.0`.
+
+**Breaking change v7.0.0:** the deprecated **default verifier** was removed — if upgrading from v6.x, signatures using the old verifier will fail. Audit all custom verifier flows before upgrading. New exports: `SAFE_FEATURES`, `hasSafeFeature`, signature utils — use them to gate features by `safeVersion` instead of branching on the version string manually.
+
+**CRITICAL:** Use `safeVersion: '1.3.0'`. Ronin canonical singletons are v1.3.0; v1.4.1 and v1.5.0 are NOT canonically deployed on Ronin (mainnet 2020 / Saigon 202601) — passing them causes "contract not deployed" errors. Verify status before any migration:
+
+```bash
+# Check safe-deployments registry for Ronin (chain id 2020)
+curl -s https://raw.githubusercontent.com/safe-global/safe-deployments/main/src/assets/v1.4.1/safe.json \
+  | jq '.networkAddresses["2020"]'
+# Empty/null → v1.4.1 NOT on Ronin. Stay on v1.3.0.
+```
 
 ```typescript
 // constants/safe.ts
@@ -231,13 +245,23 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 
 ### Recommended Safe setup
 
-| Parameter | Value |
-|---|---|
-| Owners | Dev wallet + second device + cold backup key |
-| Threshold | 2-of-3 |
-| safeVersion | `'1.3.0'` |
-| Network | Ronin mainnet (2020) |
-| UI | https://multisig.roninchain.com |
+| Parameter | Value | Note |
+|---|---|---|
+| Owners | Dev hot key + second device + cold backup | Must be **distinct** from operator hot key (`secrets-management`) |
+| Threshold | **2-of-3** mínimo (MVP) → **3-of-5** post-revenue | Drift 2026: 2-of-5 con 0 timelock = fatal. Subir threshold reduce social engineering |
+| safeVersion | `'1.3.0'` | Único canonical en Ronin |
+| Network | Ronin mainnet (2020) | Saigon (202601) requires manual `contractNetworks` |
+| Hardware wallet | Ledger / Trezor mandatory para todos los owners | Software wallets vulnerables a malware (Bybit, Drift) |
+| UI | https://multisig.roninchain.com | Den-operated, integra Safe v1.3.0 |
+| Timelock guard | TimelockController como Safe Guard (post-MVP) | 24-48h delay para `_authorizeUpgrade` |
+
+### Signer rotation procedure
+
+1. Propose Safe tx: `swapOwner(prevOwner, oldOwner, newOwner)` — NO usar `removeOwner` + `addOwner` separado (dos tx = dos ventanas de riesgo)
+2. Verify newOwner address en hardware wallet device, no copiar del UI
+3. Run `safe-tx-hashes-util` (Cyfrin) para confirmar EIP-712 hash matches
+4. Threshold + 1 de los owners actuales firma; ejecuta
+5. Post-rotation: confirmar `getOwners()` en chain via `cast call`
 
 ### Protected contract functions (require Safe approval)
 
@@ -260,51 +284,115 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 
 ---
 
-## 8. Ronin Gotchas
+## 8. Lecciones del hack Drift (1 abril 2026, $285M)
 
-| Gotcha | Detail |
+UNC4736 (Lazarus) drenó Drift Protocol vía governance multisig. Pese a ser
+Solana + durable nonces, las **lecciones operacionales aplican 1:1 a Safe**:
+
+| Lección | Aplicación a CryptoDuels Safe |
 |---|---|
-| v1.3.0 only | Ronin mainnet has Safe v1.3.0. Using default SDK (v1.4.1) causes "contract not deployed" errors |
-| `contractNetworks` mandatory | Protocol-kit does not auto-detect Ronin — always pass `contractNetworks` |
-| L2 singleton recommended | Use `GnosisSafeL2` singleton (emits extra events) for better indexer/UI compatibility |
-| No `CREATE2` at `0x4e59b...` | Ronin blacklists the canonical CREATE2 factory; Safe proxy factory uses `0x47211...` — covered by v1.3.0 addresses above |
-| EIP-1559 gas | Ronin floor is 20 gwei. Never hardcode gas; let SDK estimate or set `maxFeePerGas` dynamically |
-| Saigon not in registry | Testnet addresses must be provided manually via `contractNetworks` (same addresses if deployed) |
-| Transaction Service URL | Ronin's service: `https://transaction.multisig.roninchain.com` — not the generic Safe API |
-| `saltNonce` is permanent | Once a Safe is deployed with a nonce, the address is fixed. Use the same nonce across environments for deterministic addresses |
-| WS API key | Backend worker RPC needs `X-API-Key` header for WebSocket; Safe SDK uses HTTP — use `RONIN_RPC_URL` (HTTP) |
+| 0 timelock = fatal | Drift migró a 0 timelock 5 días antes del hack. **Configurar `TimelockController` (24-48h) como Safe Guard ANTES del primer upgrade real**. Ver `references/sdk-examples.md#timelock-guard` |
+| Threshold bajo amplifica social engineering | Drift: 2-of-5 → solo 2 signers comprometidos. **Subir a 3-of-5 antes de manejar TVL > $50k** |
+| Blind signing = root cause | Signers "aprobaron rutina" sin verificar raw calldata. **Obligatorio**: verificar `safeTxHash` EIP-712 en hardware wallet device + `safe-tx-hashes-util` (Cyfrin) en máquina aislada |
+| Atacantes esperan ventanas | Lazarus campaña >6 meses para Drift y Bybit. Asume **vigilancia activa sobre tu Safe** desde el día 1 |
+| Atomicidad threshold→exec | Drift atómico en 1 segundo (block 410344005 → 410344009). Timelock obligatorio rompe esta atomicidad |
+| Dispositivos dedicados | Signing devices separadas de la dev box — malware aislado nunca llega a Safe owners |
+| Monitoring on-chain | Alertas para `addOwnerWithThreshold`, `swapOwner`, `changeThreshold`, `enableModule` en tu Safe — Tenderly Web3 Actions o subgraph custom |
+
+**Patrón vinculado:** mismo modus operandi en Bybit ($1.5B feb 2025), Radiant ($50M oct 2024), WazirX ($200M).
+Ninguno fue bug de smart contract — todo operacional. Tu auditoría Solidity NO te protege de esto.
 
 ---
 
-## 9. Anti-Patterns
+## 9. Outlook: Safe v1.4.1 / v1.5.0 (NO migrar todavía)
+
+| Versión | Estado Ronin (May 2026) | Cuándo migrar |
+|---|---|---|
+| v1.3.0 | **Canonical desplegado** | Status quo (mantener) |
+| v1.4.1 | Solo `canonical` + `zksync` types — Ronin chain id `2020` NO presente en `safe-deployments` registry | Esperar a que Den o Safe Foundation desplieguen oficialmente. NO desplegar manualmente — perderías compatibilidad con UI multisig.roninchain.com |
+| v1.5.0 | Solo zksync canonical inicialmente | N/A para Ronin. Feature destacada (**Module Guards**) requiere v1.5.0 — útil cuando llegue, no antes |
+
+**Verificación periódica** (script para `/verify-skills`):
+
+```bash
+curl -s https://raw.githubusercontent.com/safe-global/safe-deployments/main/src/assets/v1.4.1/safe.json \
+  | jq -e '.networkAddresses["2020"]' && echo "v1.4.1 LIVE on Ronin" || echo "still v1.3.0 only"
+```
+
+**Ronin L2 hardfork (12 mayo 2026, block #55,577,490):** ~10h downtime. Las **addresses Safe v1.3.0 NO cambian** post-hardfork (el state se preserva), pero:
+- Las tx en flight durante el window se atrasan — **no proponer Safe txs el día del hardfork**
+- Verificar post-hardfork que `getCode(safeSingleton)` sigue retornando bytecode esperado
+- Den confirmó compatibilidad continuada del UI multisig.roninchain.com
+
+Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM diffs).
+
+---
+
+## 10. Ronin Gotchas
+
+| Gotcha | Detail |
+|---|---|
+| v1.3.0 only | Ronin mainnet has Safe v1.3.0 canonical. Default SDK (v1.4.1) causa "contract not deployed". `safeVersion: '1.3.0'` mandatorio |
+| `contractNetworks` mandatory | Protocol-kit no auto-detecta Ronin — siempre pasar `contractNetworks` |
+| L2 singleton recommended | Usar `GnosisSafeL2` singleton (emite extra events) para mejor compat indexer/UI |
+| No `CREATE2` at `0x4e59b...` | Ronin blacklists el canonical CREATE2 factory; Safe proxy factory usa `0x47211...` — cubierto por v1.3.0 addresses |
+| EIP-1559 gas | Ronin floor 20 gwei. Nunca hardcodear; SDK estima o setear `maxFeePerGas` dinámicamente |
+| Saigon not in registry | Testnet addresses manuales via `contractNetworks` (mismas si desplegadas) |
+| Transaction Service URL | Ronin: `https://transaction.multisig.roninchain.com` — NO el generic Safe API |
+| `saltNonce` permanent | Una vez desplegado con un nonce, la address es fija. Usar mismo nonce cross-env para addresses determinísticas |
+| WS API key | Worker RPC necesita `X-API-Key` header para WebSocket; Safe SDK usa HTTP — usar `RONIN_RPC_URL` (HTTP) |
+| Hardfork 12-may-2026 | ~10h downtime. NO programar Safe ops ese día. Verificar `getCode(singleton)` post-hardfork |
+| Safe Tx Service license (FSL 1.1) | Desde 17-feb-2026 el código del Transaction Service es Functional Source License (MIT Future). Para CryptoDuels: solo afecta self-hosting; usando endpoint Den no impacta |
+
+---
+
+## 11. Anti-Patterns
 
 | Do NOT | Correct Approach |
 |---|---|
 | Use `@safe-global/protocol-kit` without `contractNetworks` on Ronin | Always pass `RONIN_CONTRACT_NETWORKS` |
-| Default `safeVersion` (1.4.1) | Explicitly set `safeVersion: '1.3.0'` |
+| Default `safeVersion` (1.4.1) | Explicitly set `safeVersion: '1.3.0'` (Ronin canonical) |
+| Migrar a v1.4.1/v1.5.0 antes de verificar registry | Verificar `safe-deployments` JSON para chainId 2020 PRIMERO |
 | `transferOwnership` after deploy in same script | Pass Safe address to `initialize()` directly |
 | Unlimited USDC approval from Safe | Use exact approval matching entry fee amount |
 | Skip Saigon test for upgrades | Always test full upgrade flow on Saigon first |
 | Hardcode gas price | Use dynamic estimation; respect 20 gwei floor |
 | Use `selfdestruct` or `returnbomb` in implementation | Ronin restricts both; will fail or behave unexpectedly |
-| Share Safe signer key with operator key | Keep Safe owners and operator key strictly separated |
+| **Share Safe signer key with operator hot key** | Keep Safe owners and operator key strictly separated. Operator wallet PK CRITICAL → `secrets-management` |
 | Execute upgrade with active duels | Drain duel state to zero before any upgrade |
 | Use TransparentProxy or ProxyAdmin pattern | Ronin: UUPS only — ProxyAdmin is not whitelisted |
-| Trust Safe UI blindly without raw TX verification | Bybit Feb 2025: $1.5B stolen via compromised Safe UI — signers approved malicious delegatecall without verifying raw calldata. **Always verify raw TX on a separate device or using cast decode** |
-| Skip hardware wallet for Safe signers | Software wallets are vulnerable to malware. Use Ledger/Trezor for all Safe owners in production |
+| Trust Safe UI blindly without raw TX verification | Bybit Feb 2025: $1.5B robado via UI Safe comprometido. **Siempre verificar raw TX en device separado o `cast decode-tx`** |
+| Skip hardware wallet for Safe signers | Software wallets vulnerables a malware (Bybit, Drift). Ledger/Trezor para todos los owners en prod |
+| **0 timelock para `_authorizeUpgrade`** | Drift abr-2026: 0 timelock fue el factor decisivo. Configurar `TimelockController` (24-48h) como Safe Guard ANTES del primer upgrade |
+| **Threshold 2-of-3 con TVL alto** | OK para MVP/pre-revenue. Subir a 3-of-5 al manejar > $50k TVL — Drift cayó con 2-of-5 |
+| **Usar misma máquina para code y signing** | Drift/Radiant: malware en dev box → tx aprobada. Dispositivo de signing dedicado (air-gapped si posible) |
+| **Aprobar txs sin monitoreo on-chain** | Lazarus prepara durante meses. Alertas activas para `enableModule`/`addOwner`/`changeThreshold` en tu Safe via Tenderly o subgraph |
+| Pegar calldata desde el "copy" de Safe UI | Bybit lesson: copiar siempre desde la wallet extension (MetaMask), decodificar en Etherscan |
+| Sign + execute en el mismo paso | SIEMPRE separar: signHash → verificación EIP-712 en HW → executeTransaction (verifica `execTransaction` calldata) |
 
 ---
 
-## 10. Reference Map
+## 12. Reference Map
 
 | Skill | When to use |
 |---|---|
-| `deploy-ronin` | Hardhat deploy scripts, `hardhat-deploy`, Sourcify verification |
-| `solidity-ronin` | Ronin-specific Solidity patterns, VRF, EIP-1559 |
-| `defi-security` | Reentrancy, invariant checks, pre-upgrade security review |
+| `deploy-ronin` | Hardhat deploy scripts, `hardhat-deploy`, Sourcify verification, hardfork 12-may-2026 |
+| `solidity-ronin` | Ronin-specific Solidity patterns, VRF, EIP-1559, post-L2 EVM diffs |
+| `uups-proxy-patterns` | Storage layout safety, OZ v5 init pattern (UUPS owner = Safe) |
+| `defi-security` | Reentrancy, invariant checks, pre-upgrade review, Drift hack lessons completas |
+| `secrets-management` | Operator hot key handling — STRICTLY separated from Safe owners |
+| `monitoring-observability` | Alertas on-chain Safe (Tenderly Web3 Actions, subgraph) |
 
 **External refs:**
 - Safe SDK docs: https://docs.safe.global/sdk/protocol-kit
-- Ronin multisig UI: https://multisig.roninchain.com
+- protocol-kit v7.0.0 release: https://github.com/safe-global/safe-core-sdk/releases
+- Ronin multisig UI (Den): https://multisig.roninchain.com
 - Ronin Transaction Service: https://transaction.multisig.roninchain.com
 - Safe v1.3.0 contract repo: https://github.com/safe-global/safe-contracts/tree/v1.3.0
+- safe-deployments registry: https://github.com/safe-global/safe-deployments
+- safe-tx-hashes-util (Cyfrin verifier): https://github.com/pcaversaccio/safe-tx-hashes-util
+- Drift hack analysis (Cyfrin): https://www.cyfrin.io/blog/drift-hack-learnings
+- Drift incident report (BlockSec): https://blocksec.com/blog/drift-protocol-incident-multisig-governance-compromise-via-durable-nonce-exploitation
+- Safe v1.5.0 announcement: https://safefoundation.org/blog/introducing-safe-v1-5-0-module-guards-enhanced-smart-account-features
+- Optimism TimelockGuard: https://www.optimism.io/blog/timelock-guard
+- Ronin L2 hardfork: https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum

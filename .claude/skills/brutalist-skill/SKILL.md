@@ -5,9 +5,13 @@ description: Raw mechanical interfaces fusing Swiss typographic print with milit
 
 # SKILL: Industrial Brutalism & Tactical Telemetry UI
 
+> Verificado: 2026-05-01 (Swiss design + brutalism son corrientes evergreen — principios estables. Actualizada lista de fuentes mono variables 2026 y ejemplos de tactile brutalism / Bloomberg-style dense interfaces.)
+
 ## 1. Skill Meta
 **Name:** Industrial Brutalism & Tactical Telemetry Interface Engineering
 **Description:** Advanced proficiency in architecting web interfaces that synthesize mid-century Swiss Typographic design, industrial manufacturing manuals, and retro-futuristic aerospace/military terminal interfaces. This discipline requires absolute mastery over rigid modular grids, extreme typographic scale contrast, purely utilitarian color palettes, and the programmatic simulation of analog degradation (halftones, CRT scanlines, bitmap dithering). The objective is to construct digital environments that project raw functionality, mechanical precision, and high data density, deliberately discarding conventional consumer UI patterns.
+
+**2026 context:** This style has resurged as **tactile brutalism** — the disciplined counter-reaction to AI-generated SaaS homogeneity (gradient-driven Aurora UI à la Linear/Vercel/Stripe). Tactile brutalism is intentionally raw but executed with precision; it must NOT be confused with chaotic anti-design. UX research in 2026 showed disciplined brutalist layouts scored reasonable usability, while chaotic variants saw task success drop to 8–10% on information-heavy pages. Discipline is non-negotiable.
 
 ## 2. Visual Archetypes
 The design system operates by merging two distinct but highly compatible visual paradigms. **Pick ONE per project and commit to it. Do not alternate or mix both modes within the same interface.**
@@ -25,7 +29,10 @@ Typography is the primary structural and decorative infrastructure. Imagery is s
 
 ### 3.1 Macro-Typography (Structural Headers)
 *   **Classification:** Neo-Grotesque / Heavy Sans-Serif.
-*   **Optimal Web Fonts:** Neue Haas Grotesk (Black), Inter (Extra Bold/Black), Archivo Black, Roboto Flex (Heavy), Monument Extended.
+*   **Optimal Web Fonts (2026):**
+    *   **Free / Open Source:** Inter (Extra Bold/Black), Archivo Black, Roboto Flex (Heavy axis), Overused Grotesk (variable, Helvetica-inspired), Geist Sans (Vercel, variable).
+    *   **Premium / Foundry:** Neue Haas Grotesk (Black), Suisse Int'l (Black, 18 styles), Söhne (Klim Type — modern Akzidenz-Grotesk), Aktiv Grotesk (Bruno Maag — Weight/Width/Italic variable axes), GT Flexa (variable-first, 112 styles), Swiss NG (132 styles + variable), Monument Extended, Helvetica Now.
+    *   **Variable axes to exploit:** prefer fonts with `wght` + `wdth` axes for kinetic typography (font weight/width mapped to scroll position is a 2026 hallmark). Use `font-variation-settings` directly, not `font-weight` aliases.
 *   **Implementation Parameters:**
     *   **Scale:** Deployed at massive scales using fluid typography (e.g., `clamp(4rem, 10vw, 15rem)`).
     *   **Tracking (Letter-spacing):** Extremely tight, often negative (`-0.03em` to `-0.06em`), forcing glyphs to form solid architectural blocks.
@@ -33,13 +40,17 @@ Typography is the primary structural and decorative infrastructure. Imagery is s
     *   **Casing:** Exclusively uppercase for structural impact.
 
 ### 3.2 Micro-Typography (Data & Telemetry)
-*   **Classification:** Monospace / Technical Sans.
-*   **Optimal Web Fonts:** JetBrains Mono, IBM Plex Mono, Space Mono, VT323, Courier Prime.
+*   **Classification:** Monospace / Technical Sans. **In 2026, prefer variable monospace fonts** — they cut payload and let you tweak weight/width without shipping multiple files.
+*   **Optimal Web Fonts (2026):**
+    *   **Free / Open Source:** **Geist Mono** (Vercel, variable weight axis, no ligatures, OFL — pairs naturally with Geist Sans), **JetBrains Mono** (variable, programming ligatures), IBM Plex Mono, Space Mono, VT323 (CRT/pixel), Courier Prime, Commit Mono.
+    *   **Premium:** **Berkeley Mono v2 / TX-02** (U.S. Graphics — variable with 3 axes: `wdth`, `wght`, `slnt`; 5 widths × 12 weights × 2 slants; 150+ ligatures; ~$75 dev license). The reference for premium telemetry interfaces in 2026.
+    *   **Pairing rule:** if macro is Inter/Geist Sans → micro is Geist Mono or JetBrains Mono (geometric rationality). If macro is Söhne/Suisse → Berkeley Mono (refined humanist mono).
 *   **Implementation Parameters:**
     *   **Scale:** Fixed and small (`10px` to `14px` / `0.7rem` to `0.875rem`).
     *   **Tracking:** Generous (`0.05em` to `0.1em`) to simulate mechanical typewriter spacing or terminal matrices.
     *   **Leading:** Standard to tight (`1.2` to `1.4`).
     *   **Casing:** Exclusively uppercase. Used for all metadata, navigation, unit IDs, and coordinates.
+    *   **Ligatures:** Disable (`font-variant-ligatures: none`) for telemetry/data tables — `=>` should read as two glyphs, not a single arrow. Keep ligatures only when displaying source code blocks.
 
 ### 3.3 Textural Contrast (Artistic Disruption)
 *   **Classification:** High-Contrast Serif.
@@ -90,3 +101,28 @@ To prevent the design from appearing purely digital, simulated analog degradatio
 1.  **Grid Determinism:** Utilize `display: grid; gap: 1px;` with contrasting parent/child background colors to generate mathematically perfect, razor-thin dividing lines without complex border declarations.
 2.  **Semantic Rigidity:** Construct the DOM using precise semantic tags (`<data>`, `<samp>`, `<kbd>`, `<output>`, `<dl>`) to accurately reflect the technical nature of the telemetry.
 3.  **Typography Clamping:** Implement CSS `clamp()` functions exclusively for macro-typography to ensure massive text scales aggressively while maintaining structural integrity across viewports.
+4.  **Variable Font Axes:** When using variable fonts (Berkeley Mono TX-02, Geist Mono, Aktiv Grotesk, GT Flexa), drive weight/width via `font-variation-settings: "wght" 700, "wdth" 90` rather than legacy `font-weight`. Lets you animate axes for kinetic typography (e.g., scroll-linked weight changes — a 2026 hallmark of disciplined brutalism).
+5.  **Tabular Numerals:** For all numeric data — balances, prize pools, leaderboards, timestamps — set `font-variant-numeric: tabular-nums` so digits align in vertical columns. Non-negotiable for financial/telemetry interfaces.
+6.  **Disable mono ligatures in data tables:** `font-variant-ligatures: none` on `<table>`, `<dl>`, and any telemetry container. `==`, `=>`, `!=` should NOT be drawn as composite glyphs in data rows.
+
+## 9. Reference Implementations (2026)
+Study these sites — they execute the discipline correctly. **Not all are pure brutalism**; some are tactile-brutalism hybrids worth studying for typography/grid mechanics:
+
+*   **Pure Swiss Industrial Print:** Bloomberg Businessweek (digital), CIA.gov, Manufactum, Pentagram case studies.
+*   **Tactile brutalism (disciplined, not chaotic):** Balenciaga, Liveblocks docs, Klim Type Foundry site, Linear changelog (despite Linear's overall Aurora UI direction, the changelog page nails the dense-monospace pattern), Vercel's `/docs` typography hierarchy.
+*   **Tactical telemetry / terminal:** Ghostty terminal docs, Bloomberg Terminal (the actual product), Are.na, Datasette interfaces.
+*   **Avoid as references:** Anything tagged "neo-brutalism" with chunky drop shadows + bright pastel blocks (Gumroad-style). That is a distinct visual language — playful, decorative, NOT industrial. Do not confuse the two.
+
+## 10. CryptoDuels Application Notes
+This style is **NOT for the player-facing landing or game UI** (which target a broader audience and lean on `soft-skill` warmth + `taste-skill` polish). It IS the right fit for:
+
+*   **Operator/admin dashboards:** duel resolution metrics, VRF callback latency tables, operator-wallet nonce queue status, fee processor accounting reports, on-chain event replay diagnostics.
+*   **Accounting / treasury views:** USDC balance reconciliation, escrow vs vault invariant monitors, cross-chain bridge reports.
+*   **Leaderboards (data-dense view):** if a power-user "Bloomberg-style" leaderboard is added later, this is the language for it. Player-facing leaderboard stays warm.
+*   **Internal tools:** Slither/Aderyn report viewers, Sourcify verification status, Saigon vs mainnet diff reports.
+
+**Mandatory pairings when applying to CryptoDuels admin:**
+*   Numeric BigInt USDC balances → tabular nums + monospace + `formatUnits` (see `money-decimal-handling`).
+*   Live data tables → `tanstack-table` + virtualization (see `tanstack-table`).
+*   Color tokens → still go through `globals.css` + `@theme inline` even if the palette is `#0A0A0A` / `#EAEAEA` — no hex literals in components (project convention, see CLAUDE.md). Add `--color-telemetry-bg`, `--color-telemetry-fg`, `--color-hazard-red` tokens.
+*   Accessibility: red (`#E61919`) as the only accent fails WCAG AA contrast on `#F4F4F0` for body text — restrict to ≥18pt or bold ≥14pt, OR use it only for borders/strikes, never for sustained reading copy.

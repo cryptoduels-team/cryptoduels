@@ -32,10 +32,11 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/eda-examples.md` — load only when implementing the typed EventEmitter, domain events, or CQRS patterns
+> - `references/eda-evolution.md` — load only when implementing AsyncLocalStorage correlation, versioning a domain event, or debating CQRS / message broker upgrades (see section 12 index)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Node.js 24 LTS: `EventTarget` enhancements, `AsyncLocalStorage` con `AsyncContextFrame`. Patrones EDA vigentes.
+> Verificado: 2026-05-01. Node.js 24 LTS: `EventTarget` enhancements, `AsyncLocalStorage` con `AsyncContextFrame`. `eventemitter3` sigue como mejor opción para single-instance worker (no hay v6 release). Patrones EDA vigentes.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -353,7 +354,24 @@ Mitigation:
 
 ---
 
-## 12. Anti-Patterns
+## 12. Evolution & Decisions (load on demand)
+
+The following topics live in `references/eda-evolution.md` to keep this file under the 500-line budget. Lazy-load it when the trigger applies.
+
+| Section | Topic | Trigger to load |
+|---------|-------|-----------------|
+| 12 | AsyncLocalStorage correlation context (Node 24) | Implementing handler logging/tracing or wiring `correlationId` through async chains |
+| 13 | Domain event versioning (V1 → V2 strategy)      | About to change a payload shape on the bus |
+| 14 | CQRS Lite vs Full CQRS — when to graduate       | Team debates "should we adopt full CQRS?" |
+| 15 | Internal bus vs Redis Streams vs Kafka          | Team debates moving off `eventemitter3` |
+
+Quick rules without loading the file:
+- **Correlation**: use `AsyncLocalStorage` (Node 24 `AsyncContextFrame`) wrapping `bus.emit`. Never a global var.
+- **Versioning**: bump version on any breaking shape change; upcast at the bridge, not in handlers.
+- **CQRS**: stay lite (single worker, blockchain IS the log). Revisit on multi-instance or > 100/s duels.
+- **Broker**: stay on `eventemitter3` for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
+
+## 16. Anti-Patterns
 
 | Anti-pattern                          | Problem                                             | Fix                                              |
 |---------------------------------------|-----------------------------------------------------|--------------------------------------------------|
@@ -369,7 +387,7 @@ Mitigation:
 | Not persisting checkpoint block       | Full replay from genesis on every restart           | Save `lastProcessedBlock` to disk after each batch|
 | Emitting during dry-run replay        | Sends stale WS notifications on startup             | Pass `dryRun` flag; suppress bus emissions       |
 
-## 13. Event Sourcing Pattern
+## 17. Event Sourcing Pattern
 
 CryptoDuels already does implicit event sourcing: the worker reconstructs duel state from on-chain events at startup. This section formalizes that pattern.
 
@@ -438,9 +456,9 @@ The blockchain gives us immutability, ordering, and durability for free. Don't r
 |-------|-------------|
 | `duel-state-recovery` | Implements the actual replay logic at startup |
 | `on-chain-event-listener` | Captures raw events from the blockchain (the CDC layer) |
-| `event-driven-architecture` section 8 | Event sourcing lite (the lightweight version already documented above) |
+| `event-driven-architecture` section 8 | Event sourcing lite (the lightweight version documented above)           |
 
-## 14. Reference Map
+## 18. Reference Map
 
 | Related skill / file                  | Relationship                                                    |
 |---------------------------------------|-----------------------------------------------------------------|

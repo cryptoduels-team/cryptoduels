@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-04-02. Principios de codigo limpio evergreen. Vigente.
+> Verificado: 2026-05-01. Principios de codigo limpio evergreen. Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 
@@ -92,6 +92,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | God functions | Split by responsibility |
 | `style={{}}` inline con Tailwind disponible | Clases Tailwind (`className`) |
 | Sanitizar solo algunos campos free-text en un schema Zod | Aplicar `sanitizedString()` a TODOS los campos free-text del schema para cobertura consistente de defense-in-depth |
+| Helper de un solo uso generado por LLM (`getX()` que solo wrappea `obj.x`) | Inline el acceso directo |
+| Comentarios narrativos tipo "First we import X, then we call Y" | Borrarlos — el codigo se lee solo |
+| Logica duplicada copy-pasted entre dominios por sugerencia de LLM | Extraer a `packages/shared/` si es transversal o a la utility del dominio |
 
 ---
 
@@ -212,6 +215,7 @@ Rules specific to this project. They extend (never replace) the general principl
 | **`unknown` with narrowing** | Acceptable for external data (API responses, `catch` clauses) — narrow with type guard before use |
 | **`BigInt` → `string` in JSON** | Never serialize `BigInt` directly; call `.toString()` first |
 | **Explicit type exports** | In `packages/shared/`, always `export type { Foo }` — no value exports |
+| **`import type` para tipos** | Biome 2.4 `useImportType` activo — `import type { Foo }` cuando solo se usa como tipo, evita imports en runtime |
 
 ### Language rules
 

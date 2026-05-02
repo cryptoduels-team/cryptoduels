@@ -15,10 +15,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/rounding-strategies.md` — load only when choosing a rounding strategy (ROUND_DOWN vs ROUND_HALF_EVEN, etc.)
+> - `references/display-formatting.md` — load when implementing display formatting beyond `formatUSDC` (timestamps relativos, fechas, porcentajes, anti-patrones detallados)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-03-18
+> Verificado: 2026-05-01 (viem 2.47.x — formatUnits/parseUnits sin cambios; ECMAScript Decimal sigue en Stage 1, NO en ES2026)
 
 # Money & Decimal Handling
 
@@ -32,6 +33,8 @@ Campos monetarios en la plataforma:
 
 Stack: Solidity uint256 (on-chain) → viem BigInt (backend/frontend) → string (API/JSON) → formatted display.
 Moneda unica: USDC (6 decimales, address `0x0b7007c13325c48911f73a2dad5fa5dcbf808adc`).
+
+> **USDC es un proxy upgradeable**: Circle/Sky Mavis pueden cambiar la implementacion. Aunque `decimals()` ha sido `6` siempre, NO hardcodearlo en logica que no sea trivial. Para constantes/labels esta bien (`USDC_DECIMALS = 6`), pero los flujos de deposit/withdraw pueden leer `decimals()` on-chain una vez en init para defenderse. Auditorias recientes (2025-2026) flaggean este patron como medium-severity en cross-chain protocols. En CryptoDuels, como solo soportamos USDC en Ronin, el riesgo es bajo — pero registrar `decimals()` en boot del worker es una mitigacion barata.
 
 ## Regla de Oro
 
@@ -120,6 +123,44 @@ formatUnits(1n, 6)           // "0.000001"
 
 **CRITICO**: Siempre usar `parseUnits(string, 6)`, nunca `BigInt(float * 1e6)`.
 
+### Gotcha TypeScript: `parseUnits` espera `${number}` (template literal type)
+
+Desde viem 2.x, `parseUnits` tipa el primer argumento como ` `${number}` `, no `string`. Si tu input es `string` (formularios, API), TypeScript se queja. Dos soluciones:
+
+```typescript
+// Opcion 1: helper local (recomendado para inputs del usuario)
+import { parseUnits as viemParseUnits } from 'viem'
+
+export function parseUSDC(value: string): bigint {
+  return viemParseUnits(value as `${number}`, 6)
+}
+
+// Opcion 2: validar + cast con Zod (mejor: valida formato antes)
+import { z } from 'zod'
+import { parseUnits } from 'viem'
+
+const usdcInput = z.string().regex(/^\d+(\.\d{1,6})?$/)
+const safe = usdcInput.parse(userInput) as `${number}`
+const raw = parseUnits(safe, 6)
+```
+
+El cast es seguro despues de validar con regex/Zod — si el string no matchea ` `${number}` ` runtime, viem lanza `InvalidDecimalNumberError` igualmente.
+
+### Wagmi v2 — `formatUnits` deprecado en hooks
+
+`useBalance` en Wagmi v2 ya NO devuelve el campo `formatted` ni acepta `unit`. Llamar `formatUnits` de viem directamente sobre `data.value`:
+
+```typescript
+// MAL (Wagmi v1 pattern, deprecated)
+const { data } = useBalance({ address, token: USDC, unit: 'wei' })
+return <span>{data?.formatted}</span>
+
+// BIEN (Wagmi v2)
+import { formatUnits } from 'viem'
+const { data } = useBalance({ address, token: USDC })
+return <span>{data ? formatUSDC(data.value) : '—'}</span>
+```
+
 ### Fee Calculation (TypeScript)
 
 ```typescript
@@ -182,24 +223,9 @@ Ver seccion completa en **Display Formatting (Intl API)** abajo.
 
 ## Display Formatting (Intl API)
 
-### Por que NO `style: 'currency'`
+Locale obligatorio: `es-ES` (norma RAE — `1.500,00` con `.` miles y `,` decimal). USDC NO es ISO 4217, asi que **NUNCA** usar `style: 'currency'` con `'USDC'` (RangeError) ni con `'USD'` (mostraria `$`/`US$`).
 
-USDC **no es ISO 4217**. No existe un codigo de moneda registrado para USDC, asi que `Intl.NumberFormat` con `style: 'currency', currency: 'USDC'` lanza `RangeError`. Tampoco usar `currency: 'USD'` — USDC no es USD, y mostraria `$` o `US$` que es incorrecto.
-
-**Patron correcto**: formato numerico plano + sufijo "USDC" manual.
-
-### Locale es-ES (obligatorio)
-
-Toda la UI es es-ES (norma RAE) segun CLAUDE.md. Los separadores son:
-
-| Locale | Miles | Decimal | Ejemplo |
-|--------|-------|---------|---------|
-| `es-ES` | `.` | `,` | `1.500,00` |
-| `en-US` | `,` | `.` | `1,500.00` |
-
-**SIEMPRE usar `es-ES`** en formatters. Si en el futuro se soportan otros locales, el locale se sacara de contexto (i18n), pero el default es `es-ES`.
-
-### formatUSDC — Funcion principal
+**Patron**: `Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })` + sufijo `' USDC'` manual. Instanciar formatters **una vez** fuera de componentes (caros de crear, baratos de usar).
 
 ```typescript
 import { formatUnits } from 'viem'
@@ -209,142 +235,12 @@ const usdcFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 2,
 })
 
-const usdcFormatterPrecise = new Intl.NumberFormat('es-ES', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-})
-
-/**
- * Formatea un monto USDC raw (bigint 6 decimales) para display.
- * Montos >= 1 USDC: 2 decimales. Montos < 1 USDC: hasta 6 decimales.
- */
 export function formatUSDC(rawAmount: bigint): string {
-  const value = formatUnits(rawAmount, 6)
-  const num = parseFloat(value)
-
-  if (num >= 1) {
-    return usdcFormatter.format(num) + ' USDC'
-  }
-
-  return usdcFormatterPrecise.format(num) + ' USDC'
+  return usdcFormatter.format(parseFloat(formatUnits(rawAmount, 6))) + ' USDC'
 }
-
-// Ejemplos:
-formatUSDC(10_000_000n)   // "10,00 USDC"
-formatUSDC(1_500_000_000n) // "1.500,00 USDC"
-formatUSDC(500_000n)      // "0,50 USDC"
-formatUSDC(1_234_567n)    // "1,23 USDC"
-formatUSDC(123n)          // "0,000123 USDC"
 ```
 
-**Nota**: Los formatters se instancian UNA vez fuera de la funcion — `Intl.NumberFormat` es costoso de crear, barato de usar.
-
-### Intl.RelativeTimeFormat — Timestamps de duelos
-
-Para mostrar "hace 3 minutos", "hace 1 hora" en resultados de duelos y actividad:
-
-```typescript
-const relativeFormatter = new Intl.RelativeTimeFormat('es', {
-  numeric: 'auto',  // "ayer" en vez de "hace 1 dia"
-  style: 'long',
-})
-
-const DIVISIONS: { amount: number; name: Intl.RelativeTimeFormatUnit }[] = [
-  { amount: 60, name: 'seconds' },
-  { amount: 60, name: 'minutes' },
-  { amount: 24, name: 'hours' },
-  { amount: 7, name: 'days' },
-  { amount: 4.34524, name: 'weeks' },
-  { amount: 12, name: 'months' },
-  { amount: Infinity, name: 'years' },
-]
-
-export function timeAgo(dateMs: number): string {
-  let duration = (dateMs - Date.now()) / 1000
-
-  for (const division of DIVISIONS) {
-    if (Math.abs(duration) < division.amount) {
-      return relativeFormatter.format(Math.round(duration), division.name)
-    }
-    duration /= division.amount
-  }
-
-  return relativeFormatter.format(Math.round(duration), 'years')
-}
-
-// Ejemplos:
-timeAgo(Date.now() - 30_000)      // "hace 30 segundos"
-timeAgo(Date.now() - 180_000)     // "hace 3 minutos"
-timeAgo(Date.now() - 86_400_000)  // "ayer"
-```
-
-### Intl.DateTimeFormat — Fechas absolutas
-
-Para historial de duelos, registros, y cualquier fecha que no sea reciente:
-
-```typescript
-const dateFormatter = new Intl.DateTimeFormat('es-ES', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
-
-const dateOnlyFormatter = new Intl.DateTimeFormat('es-ES', {
-  dateStyle: 'long',
-})
-
-// Ejemplos:
-dateFormatter.format(new Date())      // "26 mar 2026, 14:30"
-dateOnlyFormatter.format(new Date())  // "26 de marzo de 2026"
-```
-
-### Porcentajes y basis points
-
-```typescript
-const percentFormatter = new Intl.NumberFormat('es-ES', {
-  style: 'percent',
-  minimumFractionDigits: 1,
-})
-
-// 0.05 → "5,0 %"   (nota: es-ES pone espacio antes de %)
-
-function bpsToPercent(bps: number): string {
-  return percentFormatter.format(bps / 10000)
-}
-
-bpsToPercent(500)   // "5,0 %"
-bpsToPercent(250)   // "2,5 %"
-```
-
-### Anti-patrones de formateo
-
-```typescript
-// MAL: toFixed() — ignora locale, separador siempre es "."
-(10.5).toFixed(2)  // "10.50" (ingles, no es-ES)
-
-// MAL: template literals con interpolacion manual
-`${(amount / 1_000_000).toFixed(2)} USDC`  // Float + toFixed = doble error
-
-// MAL: style: 'currency' con USDC
-new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USDC' })
-// RangeError: Invalid currency code
-
-// MAL: currency: 'USD' como workaround
-new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' })
-// "10,00 US$" — incorrecto, USDC ≠ USD
-
-// MAL: crear Intl formatter dentro de un render/loop
-function BadComponent({ amount }: { amount: bigint }) {
-  // Se crea un nuevo formatter en CADA render — costoso
-  const fmt = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2 })
-  return <span>{fmt.format(Number(formatUnits(amount, 6)))} USDC</span>
-}
-
-// BIEN: formatter fuera del componente o en un modulo de utilidades
-```
-
-### Nota sobre expansion futura
-
-Toda la UI es actualmente **es-ES (norma RAE)** segun CLAUDE.md. Si en el futuro se soportan mas locales, los formatters deben recibir el locale como parametro (o via React context i18n). `Intl` maneja esto nativamente — por eso se usa en vez de formateo manual con `toFixed()` o string manipulation, que solo funcionaria para un locale hardcoded.
+**Patrones extendidos** (Intl.RelativeTimeFormat para "hace 3 min", Intl.DateTimeFormat para fechas absolutas, porcentajes desde basis points, anti-patrones detallados): ver `references/display-formatting.md`.
 
 ## Zod Schema para campos monetarios
 
@@ -443,6 +339,26 @@ const treasury = totalFee / 5n
 const ops = totalFee / 5n * 3n  // Estos 3 no suman totalFee!
 // BIEN: ultimo receiver recibe remainder
 const ops = totalFee - ron - treasury  // Garantiza sum == totalFee
+
+// MAL: mezclar BigInt con Number en operaciones (TypeError runtime)
+const balance = parseUnits('10', 6)
+const fee = balance * 0.05  // TypeError: Cannot mix BigInt and other types
+// BIEN: convertir explicitamente o usar BigInt en ambos lados
+const fee = (balance * 5n) / 100n  // BigInt puro
+// O si necesitas un % derivado de Number (raro):
+const fee = (balance * BigInt(Math.round(0.05 * 10000))) / 10000n
+
+// MAL: BigInt → Number sin verificar safe range (perdida silenciosa)
+const balance = await contract.read.balances([address])  // bigint, posible 21M USDC = 21_000_000_000_000n
+const display = Number(balance)  // OK si < 2^53, pero peligroso si crece
+// BIEN: usar formatUnits que devuelve string, luego parseFloat solo para Intl
+const display = parseFloat(formatUnits(balance, 6))  // safe — 21M cabe en double
+
+// MAL: confiar en JSON.stringify default con BigInt (TypeError)
+JSON.stringify({ amount: 10n })  // TypeError
+// BIEN: replacer global o toString explicito
+const replacer = (_k: string, v: unknown) => typeof v === 'bigint' ? v.toString() : v
+JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 ```
 
 ## Key Principles
@@ -453,12 +369,26 @@ const ops = totalFee - ron - treasury  // Garantiza sum == totalFee
 4. **Remainder to last** — En distribuciones, el ultimo receptor absorbe el remainder
 5. **String in JSON** — BigInt no es serializable. Siempre `.toString()` en API boundary
 6. **6 decimales USDC** — `parseUnits(x, 6)`, `formatUnits(x, 6)`. NUNCA hardcodear 18 (eso es ETH)
+7. **Nunca mezclar BigInt y Number** — `bigint + number` lanza `TypeError`. Convertir explicitamente con `BigInt(n)`
+8. **Validar antes de cast** — `parseUnits` espera ` `${number}` `. Si tu input es `string`, validar con Zod/regex y luego castear
+
+## Future Watch
+
+| Tema | Estado 2026-05 | Accion |
+|------|----------------|--------|
+| ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
+| viem 3.0 | No anunciado a 2026-05. v2.47.x estable | Sin accion |
+| Wagmi v3 | No anunciado. v2 sigue siendo el standard | Sin accion |
+| USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
+
+**Nota**: Aunque Decimal128 llegue eventualmente a JS, **CryptoDuels seguira usando BigInt** porque las cantidades on-chain son enteros (uint256), no decimales arbitrarios. La conversion a Decimal128 solo tendria sentido para display avanzado (porcentajes con muchos decimales, scoring), no para fee/balance arithmetic.
 
 ## Mapa de Contenido
 
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
 | `references/rounding-strategies.md` | Comparativa de modos de redondeo con ejemplos numericos | Decidir estrategia de redondeo para fees |
+| `references/display-formatting.md` | Intl.* completo: RelativeTimeFormat, DateTimeFormat, percent, anti-patrones | Formateo avanzado mas alla de `formatUSDC` |
 | `docs/ECONOMY.md` | Tiers, fees, distribucion completa | Implementar economia del juego |
 
 ## CryptoDuels Cross-References

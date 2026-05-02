@@ -32,36 +32,25 @@ metadata:
   priority: 85
 ---
 
+> Verificado: 2026-05-01 (viem siwe API estable; EIP-4361 Final desde Aug 2025; ERC-1271 Final; ERC-6492 adoptado por Coinbase Smart Wallet y Safe; EIP-7702 activo en Ethereum mainnet pero no en Ronin; ERC-7715/7710 en DRAFT)
+
 ## Context Economy
 
-> **Lazy-load rule**: Do NOT read sub-files upfront. Load `references/implementation-examples.md` only when needing concrete code examples.
+> **Lazy-load**: NO leer sub-files upfront. Load `references/implementation-examples.md` para código concreto. Load `references/advanced-standards.md` para EIP-7702/ERC-7715, smart wallet audit, o decisión JWT vs PASETO.
 
 # SIWE Authentication — CryptoDuels
 
 ## 1. Auth Architecture
 
-```
-Client                         Server (Worker)
-  |                                 |
-  |-- GET /auth/nonce ------------->|
-  |<-- { nonce, sessionId } --------|  nonce stored in Redis, TTL 300s
-  |                                 |
-  |  [user signs SIWE message]      |
-  |                                 |
-  |-- POST /auth/verify ----------->|  parse + verify + GETDEL nonce
-  |<-- { accessToken, exp } --------|  JWT access token (15 min)
-  |   [Set-Cookie: refreshToken]    |  refresh token in HttpOnly cookie
-  |                                 |
-  |-- WS connect ------------------>|
-  |-- first msg: { type:"auth",     |
-  |    token: accessToken } ------->|  verify JWT, register session
-  |<-- { type:"auth_ok" } ---------|  5s timeout enforced
-  |                                 |
-  |  [play duels via WebSocket]     |
-  |                                 |
-  |-- POST /auth/refresh ---------->|  rotate refresh token
-  |<-- { accessToken, exp } --------|
-```
+| Step | Client → Server | Server response | Side effects |
+|------|-----------------|-----------------|--------------|
+| 1 | `GET /auth/nonce` | `{ nonce, sessionId }` | Redis SET nonce, TTL 300s |
+| 2 | (user firma SIWE message offline) | — | — |
+| 3 | `POST /auth/verify` con message + signature | `{ accessToken, exp }` + `Set-Cookie: refreshToken` (HttpOnly) | Parse + verify, GETDEL nonce, emit JWT 15m + refresh 7d |
+| 4 | WS connect (sin credentials en URL) | — | Server arranca timer 5s |
+| 5 | WS first msg `{ type:"auth", token }` | `{ type:"auth_ok" }` | Verify JWT, register session, clear timer |
+| 6 | (play duels vía WebSocket) | — | — |
+| 7 | `POST /auth/refresh` | `{ accessToken, exp }` + nuevo cookie | Rotate refresh token (GETDEL old) |
 
 ---
 
@@ -87,13 +76,32 @@ import { createPublicClient, http } from "viem";
 > `verifySiweMessage` calls `eth_chainId` and `eth_call` (for EIP-1271) — requires a PublicClient.
 > viem also exposes it as a client action: `publicClient.verifySiweMessage({ message, signature })`.
 
+### `validateSiweMessage` vs `verifySiweMessage`
+
+| Function | Network calls | Use case |
+|----------|---------------|----------|
+| `validateSiweMessage` | NONE — pure offline check of message fields (address, domain, nonce, scheme, time) | Cliente-side pre-flight, tests, fast path antes de RPC |
+| `verifySiweMessage` | SÍ — `eth_chainId` + `eth_call` for EIP-1271 / ERC-6492 | Backend canonical verification |
+
+`validateSiweMessage` valida estructura sin firmar; `verifySiweMessage` verifica la firma criptográfica. SIEMPRE usar el segundo en backend — nunca el primero como única defensa.
+
+### `blockNumber` / `blockTag` (smart wallet edge cases)
+
+`verifySiweMessage` acepta `blockNumber` o `blockTag` opcionales. Solo aplican cuando la firma proviene de un Smart Contract Account (EIP-1271/ERC-6492):
+
+```typescript
+publicClient.verifySiweMessage({ message, signature, blockTag: "safe" });
+```
+
+Útil si necesitas verificar contra un block específico (e.g., el wallet aún no estaba desplegado en `latest` pero sí en un block más nuevo). Para EOAs el parámetro es ignorado.
+
 ### `generateSiweNonce`
 
 viem ships a built-in nonce generator. CryptoDuels uses `crypto.randomBytes` for server-side nonces (more entropy, 32-char hex), but `generateSiweNonce()` is acceptable for frontend-only flows or tests.
 
-### ERC-4361 Status (Aug 2025)
+### ERC-4361 Status (Final, Aug 2025)
 
-ERC-4361 moved to **Final** status in August 2025. The spec is stable — no breaking changes expected. All field names, message format, and verification rules are frozen.
+ERC-4361 está en estado **Final** desde agosto 2025. El spec es estable — sin breaking changes esperados. Todos los nombres de campo, message format y reglas de verification están congelados. La verificación por EOA usa EIP-191; smart contract accounts usan EIP-1271 (auto-detectado por `verifySiweMessage`).
 
 ---
 
@@ -132,60 +140,18 @@ Expiration Time: 2026-03-19T10:05:00.000Z
 
 ## 4. Backend Flow
 
-### Step 1 — Generate nonce
+### Pasos del flujo
 
-```typescript
-import { createHash, randomBytes } from "crypto";
+1. **Server genera nonce**: `randomBytes(16).toString("hex")` + sessionId, `redis.set("siwe:nonce:{sessionId}", nonce, "EX", 300)` → devuelve `{ nonce, sessionId }`.
+2. **Client firma**: `createSiweMessage({ domain, address, nonce, chainId, ... })` + `walletClient.signMessage({ message })` (vía tanto-widget).
+3. **Server verifica**:
+   - `parsed = parseSiweMessage(messageStr)`
+   - `storedNonce = redis.getdel("siwe:nonce:{sessionId}")` (atomic anti-replay)
+   - Validar `storedNonce === parsed.nonce`, `parsed.chainId === EXPECTED_CHAIN_ID`
+   - `verifySiweMessage(publicClient, { message, signature, domain, nonce })`
+4. **Server emite JWT**: `jose.SignJWT({ sub: parsed.address, chainId })` con HS256, expiry 15m. Refresh token opaque en HttpOnly cookie (§6).
 
-const nonce = randomBytes(16).toString("hex"); // 32-char hex
-const sessionId = randomBytes(16).toString("hex");
-await redis.set(`siwe:nonce:${sessionId}`, nonce, "EX", 300);
-return { nonce, sessionId };
-```
-
-### Step 2 — Client signs (frontend, no server work)
-
-```typescript
-// apps/web — uses tanto-widget provider
-const message = createSiweMessage({ domain, address, nonce, chainId, ... });
-const signature = await walletClient.signMessage({ message });
-```
-
-See `references/implementation-examples.md` → `siwe-verifier.ts` for full flow.
-
-### Step 3 — Server verifies
-
-```typescript
-import { parseSiweMessage, verifySiweMessage } from "viem/siwe";
-
-const parsed = parseSiweMessage(messageStr);
-
-// Fetch and delete nonce atomically (anti-replay)
-const storedNonce = await redis.getdel(`siwe:nonce:${sessionId}`);
-if (!storedNonce || storedNonce !== parsed.nonce) throw new AuthError("invalid_nonce");
-
-const valid = await verifySiweMessage(publicClient, {
-  message: messageStr,
-  signature,
-  domain: EXPECTED_DOMAIN,
-  nonce: storedNonce,
-});
-if (!valid) throw new AuthError("invalid_signature");
-if (parsed.chainId !== EXPECTED_CHAIN_ID) throw new AuthError("wrong_chain");
-```
-
-### Step 4 — Issue JWT
-
-```typescript
-const accessToken = jwt.sign(
-  { sub: parsed.address, chainId: parsed.chainId },
-  JWT_SECRET,
-  { expiresIn: "15m" }
-);
-// refresh token set in HttpOnly cookie — see references/jwt-manager.ts
-```
-
-Full implementations: `references/implementation-examples.md`
+Implementación completa con tipos y error handling: `references/implementation-examples.md` → `siwe-verifier.ts`, `nonce-handler.ts`, `jwt-manager.ts`.
 
 ---
 
@@ -226,6 +192,8 @@ After SIWE verification (or Waypoint JWT validation) succeeds, the server issues
 
 Access token is stateless (verified by signature). Refresh token is stateful (validated against Redis).
 
+> **¿JWT o PASETO?** CryptoDuels mantiene JWT (HS256 con `jose`) por compatibilidad con Waypoint id_token (también JWT) y porque el refresh token es opaque random — no se beneficia de PASETO. Mitigaciones obligatorias: algorithm pinning explícito (`algorithms: ["HS256"]`), nunca usar `jsonwebtoken` (acepta `alg: none` por default), HttpOnly cookie + rotation. Detalle de la decisión y comparativa: `references/advanced-standards.md` § 5.
+
 ### Refresh Flow
 
 ```
@@ -265,28 +233,17 @@ session:refresh:{tokenId}         →  { address, chainId, deviceId }     TTL 7d
 
 ### Redis Session Store
 
-```typescript
-// Key layout:
-// session:refresh:{tokenId}         → JSON { address, chainId, deviceId }  EX 604800 (7d)
-// session:player:{address}:devices  → Redis SET of deviceIds               EX 604800
-// session:revoked:{jti}             → "1"                                  EX 900 (15m)
+Key layout (TTLs en segundos):
 
-const tokenId = randomBytes(16).toString("hex");
-const deviceId = deriveDeviceId(req); // fingerprint from User-Agent + IP prefix
-await redis.set(`session:refresh:${tokenId}`, JSON.stringify({ address, chainId, deviceId }), "EX", 604800);
-await redis.sadd(`session:player:${address}:devices`, deviceId);
-await redis.expire(`session:player:${address}:devices`, 604800);
-```
+| Key | Value | TTL |
+|-----|-------|-----|
+| `session:refresh:{tokenId}` | JSON `{ address, chainId, deviceId }` | 604800 (7d) |
+| `session:player:{address}:devices` | SET de `deviceId` | 604800 |
+| `session:revoked:{jti}` | `"1"` (blocklist) | 900 (15m, = access token lifetime) |
 
-### Revocation
+`deviceId = deriveDeviceId(req)` (fingerprint User-Agent + IP prefix). `tokenId = randomBytes(16).toString("hex")`. En cada JWT verify: check blocklist `session:revoked:{jti}` ANTES de confiar en el token. Force logout = `redis.set("session:revoked:{jti}", "1", "EX", 900)`.
 
-```typescript
-// Force logout — add jti to blocklist with TTL = access token lifetime
-await redis.set(`session:revoked:${jti}`, "1", "EX", 900);
-// On every JWT verify: check blocklist BEFORE trusting the token
-```
-
-Full implementation: `references/implementation-examples.md` → `jwt-manager.ts`
+Implementación completa: `references/implementation-examples.md` → `jwt-manager.ts`
 
 ### Wallet Change Detection
 
@@ -361,9 +318,9 @@ const signature = await signMessage({ message: siweMessageString });
 
 Always validate `parsed.chainId === EXPECTED_CHAIN_ID` server-side.
 
-### EIP-1271 (Contract Wallets / Safe)
+### Smart Wallets (EIP-1271, ERC-6492) y EIP-7702
 
-`verifySiweMessage` from `viem/siwe` handles EIP-1271 automatically via `eth_call`. Pass the PublicClient for the correct network:
+`verifySiweMessage` de `viem/siwe` maneja EIP-1271 (smart contract wallets como Safe/Waypoint) automáticamente vía `eth_call`. También soporta ERC-6492 (counterfactual wallets pre-deployment) transparentemente.
 
 ```typescript
 import { createPublicClient, http } from "viem";
@@ -373,28 +330,22 @@ const roninClient = createPublicClient({
   transport: http(process.env.RONIN_RPC_URL),
 });
 
-// Works for both EOA and Safe/contract wallets
+// Funciona para EOA, Safe, Waypoint, y wallets pre-deployment (ERC-6492)
 const valid = await verifySiweMessage(roninClient, { message, signature, ... });
 ```
 
-See `gnosis-safe-multisig` skill for Safe deployment on Ronin.
+**Estado en Ronin (May 2026):**
 
-### EIP-7702 Delegated Accounts (Pectra, May 2025)
+| Standard | Status | Acción CryptoDuels |
+|----------|--------|--------------------|
+| EIP-1271 | Final, soportado | viem lo maneja — sin cambios |
+| ERC-6492 | Adoptado en ecosystem | viem lo maneja — sin cambios |
+| EIP-7702 | NO soportado en Ronin | Sin acción; viem lo manejaría si Ronin lo adopta |
+| ERC-7715/7710 | DRAFT, no en Ronin | Re-evaluar H2 2026 si Waypoint integra delegation toolkit |
 
-EIP-7702 lets an EOA temporarily delegate execution to a smart contract via a new Type 4 transaction. The EOA's code field is set to a delegation marker (`0xef0100 || contractAddress`) for the transaction duration, then reverts to normal EOA.
+**Regla universal:** Nunca asumas que una SIWE signature es ECDSA-only. Usa `verifySiweMessage` que auto-detecta EOA vs contract vs delegated EOA. NO reimplementes la detección con `getCode` (rompe ERC-6492 + EIP-7702).
 
-**Impact on SIWE for CryptoDuels:**
-
-| Concern | Impact | Mitigation |
-|---------|--------|-----------|
-| Signing address unchanged | EOA address stays the same under EIP-7702 — SIWE session binding preserved | No action needed |
-| Signature type may vary | If EOA has active delegation, verification may route through EIP-1271 (`eth_call`) instead of `ecrecover` | `verifySiweMessage` handles both automatically |
-| Session key delegation | EIP-7702 enables delegated session keys that could sign SIWE messages on behalf of the EOA | Verify `address` matches expected player identity; do not trust delegated signers |
-| Delegation to malicious contract | If EOA delegates to compromised code, auth signatures could be manipulated | Not actionable at SIWE layer — wallet-level concern |
-
-**For CryptoDuels (Ronin):** EIP-7702 is an Ethereum mainnet feature (Pectra upgrade). Ronin does not support EIP-7702 as of April 2026. However, keep `verifySiweMessage` (which already handles EIP-1271) so the code is forward-compatible if Ronin adopts it.
-
-**Rule:** Never assume a SIWE signature is ECDSA-only. Always use `verifySiweMessage` which auto-detects EOA vs contract wallet verification.
+> Detalle profundo de EIP-7702 (Pectra), ERC-6492 (counterfactual wallets), ERC-7715/7710 (delegated permissions), y la decisión PASETO vs JWT: ver `references/advanced-standards.md`. Safe deployment on Ronin: ver [`gnosis-safe-multisig`](../gnosis-safe-multisig/SKILL.md).
 
 ---
 
@@ -443,39 +394,19 @@ if (body.type === "waypoint") {
 
 > **Algorithm note:** Official examples use `RS256`, but JWKS may include EC P-256 keys. Use `jose`'s `createRemoteJWKSet` — auto-selects by `kid` match, no algorithm hardcoding needed.
 
-### Code Example (jose — preferred)
+### Verifier (jose — preferred)
 
-Use `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet` with JWKS URL + `jwtVerify` with issuer/audience/clockTolerance validation.
+Usar `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet(jwksUrl, { cooldownDuration: 30_000 })` + `jwtVerify(token, JWKS, { issuer, audience, clockTolerance: "60s" })`. `createRemoteJWKSet` cachea JWKS automáticamente y re-fetchea solo en `kid` mismatch (zero-downtime key rotation). `cooldownDuration` previene hammering. NUNCA hardcodear keys — JWKS hace rotation un config change, no emergencia.
 
-```typescript
-import { createRemoteJWKSet, jwtVerify } from "jose";
-
-const JWKS = createRemoteJWKSet(
-  new URL("https://waypoint.roninchain.com/.well-known/jwks.json"),
-  { cooldownDuration: 30_000 }, // prevent hammering on kid mismatch
-);
-
-const { payload } = await jwtVerify(token, JWKS, {
-  issuer: "https://id.skymavis.com",
-  audience: process.env.WAYPOINT_CLIENT_ID,
-  clockTolerance: "60s", // tolerates minor clock skew
-});
-```
-
-`createRemoteJWKSet` caches JWKS automatically and re-fetches only when a new `kid` is encountered (zero-downtime key rotation). `cooldownDuration` prevents repeated fetches within the window. Never hardcode public keys — JWKS makes rotation a config change, not an emergency.
-
-Full example with error handling: `references/implementation-examples.md` → `waypoint-validator.ts`
+Implementación completa con error handling: `references/implementation-examples.md` → `waypoint-validator.ts`
 
 ### Frontend → Backend Flow
 
-1. User clicks "Connect" → tanto-widget opens Waypoint popup → social login → receives `id_token`
-2. Frontend sends: `POST /auth/verify { type: "waypoint", idToken: "<jwt>" }`
-3. Backend validates JWT via JWKS → extracts address from `sub` → issues session (Section 6)
-4. Frontend uses accessToken for WS auth (Section 7) — identical from here on
+User clicks "Connect" → tanto-widget abre Waypoint popup → social login → recibe `id_token`. Frontend `POST /auth/verify { type: "waypoint", idToken }` → backend valida JWT vía JWKS → extrae address del `sub` → emite session (§6). Desde ahí, mismo flujo WS que SIWE (§7).
 
 ### Key Rotation & Gotchas
 
-`jose`'s `createRemoteJWKSet` re-fetches JWKS automatically on `kid` mismatch. `cooldownDuration` prevents hammering. Set cache TTL well under the 7-day grace period. Monitor for `JOSEError: "no applicable key found"` (missed rotation or endpoint unreachable).
+Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unreachable). Cache TTL << 7-day grace period.
 
 | Gotcha | Impact | Mitigation |
 |--------|--------|-----------|
@@ -545,6 +476,7 @@ Full example with error handling: `references/implementation-examples.md` → `w
 | EIP-1271 Safe/contract wallet on Ronin | `gnosis-safe-multisig` |
 | Waypoint setup, Gas Sponsoring, fiat on-ramp | [`ronin-waypoint-integration`](../ronin-waypoint-integration/SKILL.md) |
 | Full code examples | `references/implementation-examples.md` |
+| EIP-7702 / ERC-6492 / ERC-7715 / PASETO vs JWT | `references/advanced-standards.md` |
 
 ### references/implementation-examples.md Contents
 
@@ -555,3 +487,13 @@ Full example with error handling: `references/implementation-examples.md` → `w
 | `jwt-manager.ts` | Issue / verify / refresh JWT with rotating refresh tokens |
 | `ws-auth.ts` | WebSocket post-connect auth with timeout + session eviction |
 | `waypoint-validator.ts` | Waypoint JWT validation via JWKS + `jose` (`createRemoteJWKSet` + `jwtVerify`) |
+
+### references/advanced-standards.md Contents
+
+| Section | Description |
+|---------|-------------|
+| ERC-1271 | Smart contract signature verification, EOA vs contract detection, overhead notes |
+| ERC-6492 | Counterfactual smart wallet signatures (pre-deployment) |
+| EIP-7702 | EOA → smart contract delegation (Pectra), impacto SIWE, status Ronin |
+| ERC-7715 / ERC-7710 | Delegated permissions (DRAFT), MetaMask Delegation Toolkit, no-relevance MVP |
+| PASETO vs JWT | Decisión CryptoDuels (mantener JWT), hard rules siempre activas |

@@ -1,4 +1,5 @@
 ---
+# Verified: 2026-05-02 — viem 2.47.12 (project pin), wagmi v2.x, React 19. Ronin L2 hardfork 2026-05-12.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -57,16 +58,22 @@ Verify duel outcomes on-chain before showing authoritative results. The WS notif
 
 ```
 WS notification  →  optimistic  (fast, ~0ms, backend-provided)
-Pending tx       →  likely      (tx in mempool, ~1s)
-DuelResolved log →  verified    (on-chain, ~6s, authoritative)
-N confirmations  →  finalized   (irreversible, use 3+ blocks on Ronin)
+Pending tx       →  likely      (tx in mempool, ~1s pre-L2 / ~200ms post-L2)
+DuelResolved log →  verified    (on-chain, ~6s pre-L2 / ~400ms post-L2)
+'safe' blockTag  →  finalized   (~12s post-L2 hardfork — preferred over raw block counts)
 ```
+
+> **Post-L2 (2026-05-12)**: block times drop to 100-200ms. Counting raw block confirmations
+> (e.g. "3 blocks") produces sub-second windows that are not user-meaningful AND offer no
+> security guarantee. Use viem `blockTag: 'safe' | 'finalized'` for the FINALIZED transition
+> instead. See `on-chain-event-listener` skill for the full L2 finality model.
 
 **Rules:**
 - Show game animation on WS result (good UX)
 - Show "You won X USDC" **only after** `DuelResolved` event confirmed
 - Seed ALWAYS from on-chain event — NEVER from WS payload
 - Backend is a "trusted facilitator" — if it lies, chain catches it
+- Post-L2: gate fund-sensitive UI (withdraw enable, balance update) on `'safe'` blockTag, not raw block count
 
 ---
 
@@ -202,9 +209,10 @@ The hook supports these options — critical for Ronin:
 | `onLogs` | `(logs, prevLogs) => void` | required | Process and cross-validate |
 | `onError` | `(error) => void` | - | Log to Sentry, trigger polling fallback |
 | `poll` | `boolean` | WS: false, HTTP: true | Force `true` if Ronin WS unreliable |
-| `pollingInterval` | `number` | config default | `4_000` (4s, match Ronin block time) |
+| `pollingInterval` | `number` | config default | Pre-L2: `4_000` (4s). Post-L2 (2026-05-12): omit and inherit client default — Ronin block ~150ms makes 4s polling miss windows. If overriding, use `500-1000` |
 | `strict` | `boolean` | `false` | `true` — reject logs that don't match ABI |
 | `syncConnectedChain` | `boolean` | config default | `false` — we pin `chainId` explicitly |
+| `batch` | `boolean` | `true` | Keep `true` — onLogs receives an array; iterate to find matching `duelId` |
 
 **IMPORTANT:** Do NOT wrap `onLogs` in `useCallback` — React Compiler handles memoization. Manual `useCallback`/`useMemo` is banned in this project.
 
@@ -245,82 +253,43 @@ Scenario D (no WS): DuelResolved arrives, WS was lost → hook sets verified fro
 
 ### 6.1 Manual Polling Fallback (after 10s)
 
-If `useWatchContractEvent` misses the event (known wagmi bug with concurrent watchers), fall back to manual `getContractEvents` polling:
+`useWatchContractEvent` can silently miss events when combined with other watched hooks
+([wagmi#3883](https://github.com/wevm/wagmi/issues/3883)). Add a 10s safety net using
+`getContractEvents` (ABI-typed wrapper around `eth_getLogs`) — code in
+[references/hook-implementation.md §4](references/hook-implementation.md).
 
-```typescript
-// Polling fallback — start after 10s if still pending/optimistic
-import { usePublicClient } from "wagmi";
+### 6.2 React 19 Suspense — Not Applicable
 
-const publicClient = usePublicClient({ chainId: CHAIN_ID });
+`useWatchContractEvent` is a side-effect subscription, not a data-fetching hook. It does NOT
+suspend (unlike `useReadContract` with `query.suspense: true`). Wrapping the verifier in a
+`<Suspense>` boundary will NOT pause render until an event arrives.
 
-useEffect(() => {
-  if (state !== "pending" && state !== "optimistic") return;
-  if (!duelId || !publicClient) return;
-
-  const timer = setTimeout(async () => {
-    if (state === "verified" || state === "mismatch") return;
-
-    const logs = await publicClient.getContractEvents({
-      address: VAULT_ADDRESS,
-      abi: vaultAbi,
-      eventName: "DuelResolved",
-      args: { duelId },
-      fromBlock: "latest", // or track specific block range
-    });
-
-    if (logs.length > 0) {
-      // Process first matching log — same logic as onLogs callback
-    }
-  }, 10_000); // 10s fallback
-
-  return () => clearTimeout(timer);
-}, [state, duelId, publicClient]);
-```
-
-**Why `getContractEvents` over `getLogs`:** `getContractEvents` is viem's ABI-typed wrapper around `eth_getLogs`. It provides full TypeScript inference on event args — no manual `decodeEventLog` needed. Use it for both polling fallback and historical event fetching.
+**Pattern**: render the component eagerly; conditionally render result UI based on `state`.
+For initial historical lookup (e.g. `/verify` page), use `useReadContract` or a Server
+Component with `getContractEvents` — those CAN integrate with Suspense.
 
 ---
 
 ## 7. DuelResolved Event ABI Reference
 
-The event emitted by `CryptoDuelsVault` (verified against deployed contract):
-
 ```typescript
-// From apps/web/src/contracts/vault-abi.ts
+// apps/web/src/contracts/vault-abi.ts — verified against deployed contract
 {
-  name: "DuelResolved",
-  type: "event",
+  name: "DuelResolved", type: "event",
   inputs: [
-    { name: "duelId",   type: "uint256", indexed: true },
-    { name: "winner",   type: "address", indexed: true },
-    { name: "seed",     type: "uint256", indexed: false },  // raw VRF output
+    { name: "duelId",   type: "uint256", indexed: true  },  // NOT bytes32
+    { name: "winner",   type: "address", indexed: true  },
+    { name: "seed",     type: "uint256", indexed: false },  // NOT randomSeed — raw VRF output
     { name: "gameType", type: "uint8",   indexed: false },  // 0=CoinFlip, 1=Dice, 2=HigherLower
-    { name: "prize",    type: "uint256", indexed: false },  // net prize after fee (USDC 6 dec)
-    { name: "fee",      type: "uint256", indexed: false },  // fee collected (USDC 6 dec)
+    { name: "prize",    type: "uint256", indexed: false },  // net prize, USDC 6dec
+    { name: "fee",      type: "uint256", indexed: false },  // collected fee, USDC 6dec
   ],
 }
 ```
 
-**Key fields:**
-- `duelId` is `uint256` (NOT bytes32) — indexed, used for filtering
-- `seed` (NOT `randomSeed`) — the raw VRF output. Apply `interpretSeed(gameType, seed)` to derive the visual result
-- `gameType` is emitted in the event itself — no need to fetch from separate `DuelCreated` event for verification
-
-**Companion event — DuelCreated:**
-```typescript
-{
-  name: "DuelCreated",
-  type: "event",
-  inputs: [
-    { name: "duelId",   type: "uint256", indexed: true },
-    { name: "player1",  type: "address", indexed: true },
-    { name: "player2",  type: "address", indexed: true },
-    { name: "gameType", type: "uint8",   indexed: false },
-    { name: "tier",     type: "uint8",   indexed: false },
-    { name: "amount",   type: "uint256", indexed: false },  // entry amount per player
-  ],
-}
-```
+`gameType` is emitted in the event — no need to correlate with `DuelCreated` for the
+verification path. For replay UI (player addresses), pair with `DuelCreated(duelId, player1,
+player2, gameType, tier, amount)`. Source of truth: `apps/web/src/contracts/vault-abi.ts`.
 
 ---
 
@@ -377,31 +346,17 @@ Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
 
 ## 10. Verification for Each Game Type
 
-### CoinFlip — Display
-```tsx
-const { details } = interpretCoinFlip(onChainSeed);
-// details.result === "HEADS" | "TAILS"
-// Animate: coin spinning → lands on result
-// Trigger animation only after seed available (use onChainSeed, not WS)
-```
+Always derive `details` from `interpretSeed(gameType, onChainSeed)` (§3) — never from WS.
+Animations trigger only after the seed is available; same seed = identical replay.
 
-### Dice — Display
-```tsx
-const { details } = interpretDice(onChainSeed);
-// details.p1Roll: 1-6, details.p2Roll: 1-6
-// Animate: both dice rolling → stop at exact values from seed
-// Values are deterministic — same seed = same roll every replay
-```
+| Game | `details` shape | Animation |
+|------|-----------------|-----------|
+| CoinFlip | `{ result: "HEADS" \| "TAILS" }` | Coin spins, lands on result |
+| Dice | `{ p1Roll: 1-6, p2Roll: 1-6 }` | Both dice roll, stop at seed values |
+| HigherLower | `{ p1Value: 1-100, p2Value: 1-100 }` | Numbers count up, highlight higher |
 
-### HigherLower — Display
-```tsx
-const { details } = interpretHigherLower(onChainSeed);
-// details.p1Value: 1-100, details.p2Value: 1-100
-// Animate: numbers counting up → reveal → highlight higher
-// Replayable from seed alone — link sharable replay to duelId
-```
-
-**Replay from seed:** Any user can recompute the game outcome from `seed` in the `DuelResolved` event. This is the verifiability guarantee — no trust required.
+**Replay guarantee**: any user can recompute the outcome from `seed` in `DuelResolved` —
+no backend trust required. Animation patterns: see `framer-motion-game-animations` skill.
 
 ---
 
@@ -457,157 +412,60 @@ The MISMATCH state is a **high-severity security event**. It means the WebSocket
 
 ### Block Confirmation Counter (VERIFIED → FINALIZED)
 
-The VERIFIED state means the DuelResolved event was seen. FINALIZED means N block confirmations have passed (default: 3).
+**Post-L2 hardfork (2026-05-12)**: do NOT count raw blocks. Block times of ~150ms make
+3-block windows (≈450ms) meaningless to users AND to security (no real reorg protection).
 
-**Implementation:**
+Use viem `blockTag` instead of arithmetic on block numbers:
+
 ```tsx
-const { data: currentBlock } = useBlockNumber({ watch: true, chainId: CHAIN_ID });
+import { useBlockNumber } from 'wagmi';
 
+// 'safe' = ~12s post-L2 (one fast-finality epoch), suitable for fund-sensitive UI
+const { data: safeBlock } = useBlockNumber({
+  watch: true,
+  chainId: CHAIN_ID,
+  blockTag: 'safe',
+});
+
+// Capture log.blockNumber when DuelResolved arrives, then transition once safeBlock catches up
 useEffect(() => {
-  if (state === 'verified' && resolvedAtBlock && currentBlock) {
-    const confirmations = Number(currentBlock - resolvedAtBlock);
-    if (confirmations >= REQUIRED_CONFIRMATIONS) {
-      transition('finalized');
-      sessionStorage.removeItem(`duel:${duelId}`);
-    }
+  if (state !== 'verified' || !verifiedResult || !safeBlock) return;
+  if (verifiedResult.blockNumber <= safeBlock) {
+    setState('finalized');
+    sessionStorage.removeItem(`duel:${duelId}`);
   }
-}, [currentBlock, state, resolvedAtBlock]);
+}, [safeBlock, state, verifiedResult]);
 ```
 
-**Display:** Show "Confirmado (N/3)" counter during VERIFIED state. Players understand this as "your result is being cemented on the blockchain."
+**Display:** During VERIFIED, show "Confirmando finalidad..." (no counter). On FINALIZED,
+show a checkmark + "Finalizado". This communicates security guarantee, not arbitrary block math.
+
+For backend-side finality semantics, see `on-chain-event-listener` §Finalidad.
 
 ---
 
-## 11. Replay Data Model
+## 11. Replay Data Model & Fairness Disclosure
 
-Every resolved duel produces a self-contained replay record that anyone can verify independently.
+Every resolved duel must be independently verifiable. Given `seed` + `gameType` from the
+`DuelResolved` event, anyone can reproduce the outcome via `interpretSeed()` — this is the
+core trust guarantee.
 
-### Schema
+**Required UI surfaces:**
+- Result card link: `https://explorer.roninchain.com/tx/{txHash}` (Ronin Explorer)
+- Truncated tx hash with copy button on every result screen
+- Standalone `/verify?duel={duelId}` public page (no auth) — recomputes outcome from seed
+- Shareable link `/verify?duel={duelId}` for social proof
 
-```typescript
-// packages/shared/types/replay.ts
-export interface DuelReplay {
-  duelId: bigint;                // uint256 — indexed in DuelResolved
-  gameType: number;              // 0=CoinFlip, 1=Dice, 2=HigherLower
-  players: [Address, Address];   // [player1, player2] from DuelCreated
-  seed: bigint;                  // raw VRF output (uint256)
-  blockNumber: bigint;           // block where DuelResolved was emitted
-  txHash: `0x${string}`;        // transaction hash of resolution
-  winner: Address;               // on-chain winner
-  prize: bigint;                 // net prize in USDC (6 decimals)
-  fee: bigint;                   // fee collected (6 decimals)
-  timestamp: number;             // block timestamp (unix seconds)
-}
-```
+**Fetching history (`getContractEvents`)**: Ronin RPC limits to **200 blocks per call** —
+chunk loops are mandatory. Storage options: The Graph subgraph (prod), worker-indexed DB, or
+on-demand client fetch (small ranges).
 
-### Fetching Historical Events with getContractEvents
+**Anti-patterns**: hiding VRF seed, requiring auth to verify, showing only WS results without
+on-chain link, "trust us" with no proof.
 
-Use viem's typed `getContractEvents` instead of raw `getLogs`. Ronin RPC limits to **200 blocks per call**:
-
-```typescript
-const RONIN_LOG_CHUNK = 200n;
-
-async function fetchDuelHistory(
-  client: PublicClient,
-  fromBlock: bigint,
-  toBlock: bigint,
-): Promise<DuelReplay[]> {
-  const allLogs = [];
-  for (let start = fromBlock; start <= toBlock; start += RONIN_LOG_CHUNK) {
-    const end = start + RONIN_LOG_CHUNK - 1n > toBlock
-      ? toBlock : start + RONIN_LOG_CHUNK - 1n;
-
-    const logs = await client.getContractEvents({
-      address: VAULT_ADDRESS,
-      abi: vaultAbi,
-      eventName: "DuelResolved",
-      fromBlock: start,
-      toBlock: end,
-    });
-    allLogs.push(...logs);
-
-    // Respect Ronin HTTP rate limit (100 req/s)
-    if (toBlock - fromBlock > 10_000n) {
-      await new Promise((r) => setTimeout(r, 50));
-    }
-  }
-  return allLogs.map(mapLogToReplay);
-}
-```
-
-Full chunked implementation with rate limiting: [references/replay-fairness.md](references/replay-fairness.md)
-
-### Deterministic Reconstruction
-
-Given `seed` + `gameType`, anyone can reproduce the outcome with `interpretSeed()` (section 3). This is the core verifiability guarantee — no trust in backend or frontend required.
-
-### Storage Options
-
-| Option | Use case | Trade-off |
-|--------|----------|-----------|
-| The Graph subgraph | Production history page, pagination | Requires subgraph deployment + indexing lag |
-| Local DB (SQLite/Postgres) | Backend worker indexing | Self-hosted, immediate, needs sync logic |
-| On-demand `getContractEvents` | Standalone `/verify` page | No infra needed, slow for large ranges |
-
-Full implementation details: [references/replay-fairness.md](references/replay-fairness.md)
-
----
-
-## 12. Fairness Disclosure UX
-
-Fairness verification is a **CORE trust feature** — not optional. Players must be able to independently verify any duel result on-chain.
-
-### Post-Duel "Verify on Ronin Explorer" Link
-
-Every duel result screen MUST include:
-
-```tsx
-// After DuelResolved event received (state === "verified")
-<a
-  href={`https://explorer.roninchain.com/tx/${txHash}`}
-  target="_blank"
-  rel="noopener noreferrer"
-  className="text-sm text-muted-foreground underline"
->
-  Verificar en Ronin Explorer
-</a>
-```
-
-Additionally show the VRF transaction hash truncated with a copy button:
-
-```tsx
-<span className="font-mono text-xs">
-  {txHash.slice(0, 10)}...{txHash.slice(-8)}
-</span>
-<CopyButton value={txHash} />
-```
-
-### Standalone `/verify` Page
-
-A public page where anyone can verify any duel result:
-
-1. User enters `duelId` (or arrives via `/verify?duel=0x...` deep link)
-2. Page fetches `DuelResolved` event by duelId filter via `getContractEvents`
-3. Displays: seed, gameType, both players, prize, fee, txHash
-4. Runs `interpretSeed(gameType, seed)` client-side — shows computed winner + game details
-5. Shows "Verify on Ronin Explorer" link to the resolution tx
-6. Result is fully reproducible — page works without authentication
-
-### Anti-Patterns
-
-| Anti-pattern | Correct approach |
-|-------------|-----------------|
-| Only showing results from WebSocket | Always link to on-chain tx as source of truth |
-| Hiding VRF seed from players | Display seed and explain it determines the outcome |
-| No way to verify past duels | `/verify` page with duelId lookup |
-| Requiring login to verify results | Verification page is public — no auth needed |
-| "Trust us" without proof | Every result links to explorer tx + shows reproducible seed |
-
-### Shareable Result Links
-
-After every duel, generate a shareable link: `/verify?duel={duelId}`. This lets players share proof of their wins on social media with independently verifiable on-chain data.
-
-Full UX specifications and component structure: [references/replay-fairness.md](references/replay-fairness.md)
+> Full schema (`DuelReplay`), chunked `getContractEvents` loop, subgraph schema, `/verify`
+> page component spec, and a11y/SEO details: [references/replay-fairness.md](references/replay-fairness.md).
+> Worker-side indexing: see `subgraph-indexing` and `duel-state-recovery` skills.
 
 ---
 
@@ -622,5 +480,7 @@ Full UX specifications and component structure: [references/replay-fairness.md](
 | `frontend-web3` skill §6 | `useWatchContractEvent` setup |
 | `add-game` skill | Full game plugin structure |
 | `framer-motion-game-animations` skill | Animation components tied to seed |
-| `references/hook-implementation.md` | Extended hook pattern with race conditions |
+| `references/hook-implementation.md` | Extended hook pattern: race conditions, polling fallback, finalized state, tab-close recovery |
 | `references/replay-fairness.md` | Replay data model details, `/verify` page spec, subgraph schema |
+| `on-chain-event-listener` skill §Finalidad | Post-L2 `safe`/`finalized` block tag model |
+| `commit-reveal-games` skill | L2 hardfork timeline + post-MVP commit-reveal alternative |

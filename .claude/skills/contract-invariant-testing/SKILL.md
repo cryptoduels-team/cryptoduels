@@ -25,10 +25,13 @@ metadata:
   priority: 80
 ---
 
+> **Verificado: 2026-05-01** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Halmos (a16z) consolidado como capa symbolic complementaria a fuzzing. Echidna sigue activo (update 2026-01-16) pero en mantenimiento, no nuevas features. Foundry `forge invariant` sin breaking changes desde v1.0 — defaults siguen 256 runs / depth 15.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/invariant-examples.md` — load only when writing Foundry or Echidna invariant test code
+> - `references/medusa-halmos.md` — load only when configuring Medusa (parallel fuzzer) or Halmos (symbolic execution)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -225,15 +228,15 @@ function invariant_vrfIdempotency() public {
 
 ---
 
-## 7. Echidna
+## 7. Echidna (Maintenance Mode)
 
-Echidna (Trail of Bits) is an alternative property-based fuzzer with coverage-guided mutation and a smarter seed dictionary. It uses Slither for static analysis to pre-populate the dictionary.
+Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with coverage-guided mutation and a Slither-fed seed dictionary. **Status as of 2026-05**: in maintenance — Trail of Bits has shifted active development to Medusa (see §7b). Use Echidna only if your audit pipeline already depends on it; new projects should default to Medusa.
 
-**When to prefer Echidna over Foundry:**
-- Deeper coverage-guided fuzzing campaigns (multi-day)
-- Already using `crytic-compile` in the audit pipeline
-- Medusa v1.0 (Trail of Bits, 2026) — parallelized Go fuzzer, outperforms Echidna in benchmarks. Shares Echidna-compatible test harness. Consider as primary fuzzer for CryptoDuels.
-- Foundry v1.0 stable — `forge invariant` now production-ready with `--snapshot` gas tracking
+**When Echidna still fits:**
+- Existing audit pipeline already uses `crytic-compile` + `echidna.yaml` and migration cost is high
+- Need `dappfoundry` mode to run `invariant_*` Foundry tests through the Echidna engine
+- Multi-day coverage-guided campaigns where Haskell engine quirks are well-understood
+- Last meaningful release tracked: `2.2.x` series (Jan 2026 maintenance update)
 
 **Property naming:** `echidna_` prefix, no arguments, returns `bool`.
 
@@ -263,6 +266,68 @@ filterFunctions:
 ```
 
 **Echidna also supports `foundry` test mode** — it can run `invariant_`-prefixed functions directly from a Foundry test file, bridging the two toolchains.
+
+---
+
+## 7b. Medusa (Successor — 2026 Standard)
+
+**Medusa** (Trail of Bits, Go-based) is the parallelized successor to Echidna. **5–7x faster** on equivalent hardware via parallel workers + coverage guidance. As of 2026-03-10 it is the recommended primary fuzzer for new audit pipelines.
+
+**For CryptoDuels:** the same `VaultHandler` from §5 works directly. Medusa interprets `targetContracts` like Foundry's `targetContract(address)`, runs `echidna_`-prefixed properties unchanged, and adds an `optimizationTesting` mode (find inputs that maximize a numeric return — useful for adversarial fee/escrow extraction).
+
+**Key differentiators vs. Echidna:**
+- Parallel workers (set `fuzzing.workers` to CPU core count)
+- Persistent on-disk corpus (`corpusDirectory`)
+- `optimizationTesting` (Medusa-only) — finds worst-case fee accounting drift
+- JSON config instead of YAML
+
+**Run:** `medusa fuzz --config medusa.json`
+
+Full `medusa.json` config, Echidna→Medusa mapping table, optimization-test pattern, and CI workflow in `references/medusa-halmos.md` §1.
+
+---
+
+## 7c. Halmos (Symbolic — Bug Absence Proof)
+
+**Halmos** (a16z) is a symbolic execution tool for Solidity — *complementary, not a replacement* for fuzzers. Where fuzzers prove the **presence** of a bug (find one), Halmos proves its **absence** within bounded transaction depth by checking invariants against the **whole range of valid inputs**.
+
+**Strengths for CryptoDuels:**
+- Reuses Foundry test files (`check_*` prefix) — zero rewrite for stateless properties
+- Catches precision-loss bugs and accumulation errors that fuzzers miss in default config
+- Plugs into existing `forge` toolchain
+
+**Limitations:**
+- Stateful invariants need a workaround pattern (a16z published guide — see reference)
+- Slow vs. fuzzing — practical depth ~5–10 transactions
+- Loops with symbolic bounds explode — keep handler loops bounded (we already do, §5)
+
+**Coverage of the 4 CryptoDuels invariants:**
+
+| Invariant | Fuzzer (Foundry/Medusa) | Halmos | Verdict |
+|-----------|-------------------------|--------|---------|
+| 1 — Accounting balance | Strong | Stronger (proves no counterexample) | Halmos as audit gate |
+| 2 — inDuel consistency | Adequate | Cheap to add | Both |
+| 3 — Fee exactness (precision loss) | Often misses | Catches | **Halmos critical here** |
+| 4 — VRF idempotency | Adequate | Hard (stateful) | Fuzzer only |
+
+**Run:** `halmos --contract VaultHalmosTest`
+
+Full `check_*` examples (stateless + bounded-stateful workaround) and pre-deploy CI workflow in `references/medusa-halmos.md` §2.
+
+---
+
+## 7d. Tooling Decision Matrix (2026)
+
+| Tool | Strength | CryptoDuels Role |
+|------|----------|------------------|
+| **Foundry `forge invariant`** | Native handler/ghost ergonomics, fast iteration | **Primary** — all 4 invariants, dev loop |
+| **Medusa** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** — overnight/CI campaigns, replaces Echidna |
+| **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** — invariant 3 (fee math precision), stateless properties |
+| Echidna | Mature Haskell engine, `dappfoundry` mode | Optional — only if pipeline already integrated |
+| Certora | Industrial formal verification | Out of scope for solo MVP (commercial license, hours of setup per spec) |
+| **Recon / create-chimera-app** | Unified scaffold + VS Code extension running Foundry+Echidna+Medusa+Halmos in parallel | **Recommended starter** for new invariant repos — zero config wiring |
+
+**CryptoDuels strategy:** Foundry primary in dev. Medusa nightly in CI on `main`. Halmos as pre-deploy gate for fee/accounting math. Skip Echidna unless we hit a Medusa regression.
 
 ---
 
@@ -384,6 +449,7 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Topic | Resource |
 |-------|----------|
 | Full handler + invariant test code | `references/invariant-examples.md` |
+| Medusa config + Halmos stateful patterns | `references/medusa-halmos.md` |
 | Hardhat test patterns | `.claude/skills/solidity-testing` |
 | Security invariant definitions | `docs/SECURITY.md` |
 | Ronin VRF interface | `.claude/skills/solidity-ronin` |
@@ -391,3 +457,8 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Foundry official invariant docs | https://getfoundry.sh/forge/advanced-testing/invariant-testing/ |
 | WETH handler reference | https://github.com/horsefacts/weth-invariant-testing |
 | Echidna repository | https://github.com/crytic/echidna |
+| Medusa repository | https://github.com/crytic/medusa |
+| Halmos (a16z symbolic) | https://github.com/a16z/halmos |
+| Halmos stateful invariants guide | https://a16zcrypto.com/posts/article/implementing-stateful-invariant-testing-with-halmos/ |
+| Recon / create-chimera-app starter | https://github.com/Recon-Fuzz/create-chimera-app |
+| Solidity fuzzer benchmark (devdacian/Cyfrin) | https://github.com/devdacian/solidity-fuzzing-comparison |

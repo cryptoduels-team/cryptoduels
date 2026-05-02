@@ -33,13 +33,24 @@ metadata:
 
 ## Context Economy
 
-> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/env-setup.md` — load only when configuring `.env` for deployment
-> - `references/l2-migration-prep.md` — load only when preparing for OP Stack L2 migration
->
-> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+> **Lazy-load**: NO leas sub-files upfront. `references/env-setup.md` (configurando `.env`), `references/l2-migration-prep.md` (pre/post-hardfork mainnet 12mayo), `references/launch-strategy.md` (T-2/T-4 pre-launch mainnet). Reading all eagerly wastes context.
 
 # Deploy Ronin — CryptoDuels Deployment Operations
+
+> **Verificado: 2026-05-01** (refresh mensual `devops`).
+> **Mainnet L2 hardfork: 12 mayo 2026, block 55,577,490** (~10h downtime). Plan: NO hacer deploys mainnet entre 11am–9pm ET ese día.
+> **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
+
+## Current Deployments (Saigon — actualizar tras cada deploy)
+
+| Contract | Address | Status |
+|----------|---------|--------|
+| `CryptoDuelsVault` (proxy) | `0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e` | Deployed |
+| `GameResolver` | `0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c` | Deployed |
+| Mainnet Vault | TBD | Pending L2 hardfork |
+| Mainnet GameResolver | TBD | Pending L2 hardfork |
+
+> **Drift check obligatorio**: tras CADA deploy, sincronizar `packages/shared/src/constants/addresses.ts` (campos `vault`, `gameResolver`). El archivo es la fuente única que consume frontend + worker. Ver [Address Drift Sync](#address-drift-sync) abajo. **Estado actual: DRIFT ACTIVO — el archivo tiene `vault: ''` cuando ya hay Vault desplegado en Saigon.**
 
 ## Deploy Pipeline Overview
 
@@ -124,7 +135,7 @@ cd contracts
 npx hardhat deploy --network saigon --gasprice 20000000000
 ```
 
-**`--gasprice 20000000000` is MANDATORY on Ronin.** EIP-1559 floor is 20 gwei. Hardhat's provider sometimes ignores the config value — the CLI flag forces it.
+**`--gasprice 20000000000` is MANDATORY on Ronin.** EIP-1559 floor is 20 gwei (Ronin docs ahora recomiendan **≥ 21 gwei**, formula `basefee*2 + 20` para evitar replacement underpriced post-L2). Hardhat's provider sometimes ignores the config value — el CLI flag forces it. Si ves `replacement transaction underpriced`, sube a `21000000000`.
 
 ### Step 3: Verify on Sourcify
 
@@ -170,6 +181,64 @@ Run: `npx hardhat run scripts/post-deploy/001_set_tiers.ts --network saigon`
 ```
 
 Run: `npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon`
+
+## Address Drift Sync (CRÍTICO post-deploy)
+
+Tras CADA deploy, sincroniza el archivo de constantes compartidas. **Sin este paso, frontend y worker apuntan a `0x0` y todo el flujo de duelos se rompe en runtime.**
+
+```typescript
+// packages/shared/src/constants/addresses.ts
+export const ADDRESSES = Object.freeze({
+  mainnet: Object.freeze({
+    chainId: 2020,
+    usdc: '0x0b7007c13325c48911f73a2dad5fa5dcbf808adc' as `0x${string}`,
+    vrf: '0x16a62a921e7fec5bf867ff5c805b662db757b778' as `0x${string}`,
+    vault: '<MAINNET_VAULT_PROXY>' as `0x${string}`,
+    gameResolver: '<MAINNET_GAME_RESOLVER>' as `0x${string}`,
+  }),
+  saigon: Object.freeze({
+    chainId: 202601,
+    usdc: '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77' as `0x${string}`,
+    vrf: '0xa60c1e07fa030e4b49eb54950adb298ab94dd312' as `0x${string}`,
+    vault: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e' as `0x${string}`,
+    gameResolver: '0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c' as `0x${string}`,
+  }),
+} as const);
+```
+
+**Verificación obligatoria post-update**:
+```bash
+cd contracts
+# Lee el address del proxy desde deployments/<network>/CryptoDuelsVault.json
+node -e "const d = require('./deployments/saigon/CryptoDuelsVault.json'); console.log('Vault proxy:', d.address);"
+node -e "const d = require('./deployments/saigon/GameResolver.json'); console.log('GameResolver:', d.address);"
+
+# Compara con packages/shared/src/constants/addresses.ts → DEBEN COINCIDIR
+```
+
+> **Estado actual del repo (2026-05-01)**: `addresses.ts` tiene `vault: ''` para Saigon a pesar de que el Vault está desplegado. **El frontend/worker fallarán al intentar leer `vault.balanceOf()` o `createDuel()` con address vacía.** Sincronizar en el próximo PR.
+
+## VRF Native Pricing (Ronin)
+
+Ronin VRF cobra **service charge + fulfillment gas**. NO es subscription como Chainlink.
+
+```
+estimate_random_fee = service_charge + fulfillment_gas_fee
+service_charge      = 0.01 USD (en RON)
+fulfillment_gas_fee = gas_price × (gas_callback + 500_000)
+gas_price           >= 21 GWEI (recomendado: basefee*2 + 20)
+additional_gas      = 500_000 (fixed para verificar proofs + generar seed)
+```
+
+**Ejemplo para CryptoDuels** (`callbackGasLimit = 250_000`, `gasPrice = 22 GWEI`):
+```
+fulfillment_gas_fee = 22e9 × (250_000 + 500_000) = 0.0165 RON
+total = service_charge (~0.01 USD en RON) + 0.0165 RON
+```
+
+**En `requestRandomSeed(...)`**: pasar `msg.value` >= `estimate_random_fee`. Si no alcanza, el VRF coordinator NO encolará la request y la tx revertirá. En CryptoDuels el operator paga el VRF fee al llamar `createDuel()` — presupuestar **0.05 RON por duel** como margen seguro.
+
+**Headroom obligatorio** en `callbackGasLimit`: gas del callback varía con storage writes y emit events. Para `_fulfillRandomSeed` actual (resolve duel + transfer fees) usar **300k**. Si añades nuevos game resolvers, re-medir con `REPORT_GAS=true`.
 
 ## Health Check Post-Deploy
 
@@ -294,135 +363,93 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 
 ## L2 Migration Prep (OP Stack)
 
-Ronin is migrating to an OP Stack L2. Summary here — deep dive in [references/l2-migration-prep.md](references/l2-migration-prep.md).
+Ronin → OP Stack L2 (Optimism stack + EigenDA + Boundless ZK + Conduit sequencer). Resumen aquí, **deep dive en [references/l2-migration-prep.md](references/l2-migration-prep.md)**.
 
-**Timeline**: Q1-Q2 2026 (still on track as of April 2026). Saigon testnet migrated to OP Stack L2 on **February 5, 2026** at block **45,528,550**. Mainnet chain ID stays **2020**.
+**Timeline confirmado**:
+- Saigon → L2: **5 feb 2026, block 45,528,550** (chain ID L1 viejo `2021` retired; chain ID L2 = **202601**) ✅
+- Mainnet → L2: **12 mayo 2026, block 55,577,490** — ~10h downtime (11am–9pm ET). Chain ID **2020 sin cambios**.
 
-> **Hardhat 3.3.0** (April 2026): built-in `--gas-stats` and `--snapshot` for deploy cost tracking. Consider using `--gas-stats-json` in CI to monitor deploy costs post-L2 migration.
+> **NO desplegar mainnet en ventana de hardfork**. Completa deploys mainnet ANTES de 12mayo o ESPERA al post-hardfork (≥ 13 mayo) y re-test todo en Saigon primero.
 
-### Key L2 Architecture
+### Cambios críticos para CryptoDuels
 
-| Component | Detail |
-|-----------|--------|
-| Stack | Optimism OP Stack |
-| DA layer | EigenDA (up to 1M TPS) |
-| ZK proofs | Boundless (fast withdrawals + ZK validity) |
-| Sequencer | Conduit (custom, high-availability) |
-| Gas token | RON (unchanged) |
-| Tokenomics | "Proof of Distribution" — rewards active Contributors (builders), not passive validators |
-
-### Saigon Testnet — Already L2 (CRITICAL)
-
-The Saigon testnet is now an OP Stack L2. This has **immediate developer impact**:
-
-- Blocks 0–45,528,549 = old L1 backend
-- Blocks 45,528,550+ = new L2 backend
-- **`eth_getLogs` cannot span both ranges in a single call** — split historical queries at this block
-- Chain ID remains 202601 (unchanged)
-
-### Skynet RPC Sunsetting
-
-Sky Mavis is **sunsetting Skynet services** as part of the permissionless ecosystem transition. Use a dedicated RPC provider for production:
-
-- Dwellir, Alchemy, QuickNode, Chainstack — all confirmed L2-ready
-- Public RPC: `https://api.roninchain.com/rpc` (100/s, 140k/day — dev only)
-
-### What changes
-
-| Aspect | Current | Post-migration |
-|--------|---------|----------------|
-| Gas model | EIP-1559 only | EIP-1559 + L1 data fee (EigenDA) |
-| Skynet RPC | Available | **Sunsetting** — migrate to dedicated provider |
-| VRF coordinator | Current addresses | Monitor docs — may get new addresses at hardfork |
-| Rewards model | Passive validators | "Proof of Distribution" — active contributors |
+| Aspecto | Pre-L2 | Post-L2 |
+|---------|--------|---------|
+| Gas model | EIP-1559 only | EIP-1559 + L1 data fee (EigenDA, mínimo) |
+| Block time | ~3s | **100-200ms** (15× más rápido) — re-medir polling intervals |
+| Skynet RPC | Available | **Sunsetting** — migrar a Dwellir/Alchemy/QuickNode/Chainstack |
+| VRF coordinator | Current addresses | Monitor docs — puede cambiar en hardfork |
 | Oracle infra | Chainlink | **API3 feeds** (Chainlink ceasing support on Ronin) |
+| Tokenomics | RON inflation 20% | RON inflation < 1% + "Proof of Distribution" rewards |
 
-### What stays the same
+**No cambian**: chain ID 2020, RON gas token, USDC addresses, storage de contratos.
 
-- Chain ID: 2020 (mainnet), 202601 (Saigon)
-- RON as gas token
-- USDC addresses (bridges maintain compatibility)
-- Contract state and storage
+### Quick checklist pre-12mayo
 
-### Preparation checklist
+1. No hardcoded gas prices (usar EIP-1559 dynamic + `--gasprice`)
+2. VRF coordinator vía env var (ya abstraído)
+3. NO `eth_getLogs` spanning Saigon block 45,528,550 (split historical queries)
+4. Migrar off Skynet RPC para producción
+5. Re-test todo el flujo en Saigon (ya es L2 — testbed legítimo)
 
-| # | Action | Status |
-|---|--------|--------|
-| 1 | No hardcoded gas prices | Use EIP-1559 dynamic + `--gasprice` flag |
-| 2 | VRF coordinator via env var | Already abstracted in deploy scripts — monitor for new addresses |
-| 3 | No `eth_getLogs` spanning Saigon block 45,528,550 | Split historical queries at this boundary |
-| 4 | Migrate off Skynet RPC | Use Dwellir/Alchemy/QuickNode/Chainstack for production |
-| 5 | Re-test on Saigon post-migration | Saigon is ALREADY L2 — test there before any mainnet deploy |
-| 6 | Budget for L1 data fees | L2 txs include additional EigenDA cost |
+> **Hardhat 3.3.0** (April 2026): `--gas-stats` y `--snapshot` para deploy cost tracking. Útil en CI post-L2 para monitorear cambios de gas.
 
-## Soft Launch Strategy
+## Soft Launch Strategy & TDS
 
-Control risk during initial mainnet launch by capping deposits and restricting tiers.
+Plan de lanzamiento mainnet con TVL cap progresivo (10k → 50k → ilimitado), activación de tiers escalonada, y registro Trusted Domain System.
 
-### TVL Cap
+> **Carga [references/launch-strategy.md](references/launch-strategy.md) cuando estés en T-2/T-4 semanas pre-launch mainnet.** Para deploys regulares testnet/dev, NO es relevante.
 
-Add `maxTVL` to the Vault contract. Check in `deposit()`: `require(totalDeposited + amount <= maxTVL, ExceedsMaxTVL())`. Admin function: `setMaxTVL(uint256) onlyOwner` + emit `MaxTVLUpdated`.
+## Rollback Strategy
 
-| Phase | maxTVL | Duration | Advance when |
-|-------|--------|----------|--------------|
-| Soft launch | 10,000 USDC | 2–4 weeks | Zero incidents, 50+ unique players |
-| Growth | 50,000 USDC | 4–8 weeks | Stable ops, audit complete |
-| Open | `type(uint256).max` | Ongoing | Full confidence |
+UUPS proxies son **upgradeable, NO downgradeable instantáneamente**. Hay 3 niveles según severidad:
 
-### Tier Activation
-
-Start with low tiers only. Admin function: `setTierActive(uint8 tierId, bool active) onlyOwner` — requires `tiers[tierId].amount > 0`, emits `TierActiveUpdated`.
-
-| Phase | Active tiers | Entry amounts |
-|-------|-------------|---------------|
-| Soft launch | Tier 1 only | 1–5 USDC |
-| Growth | Tiers 1–2 | 1–25 USDC |
-| Open | All tiers | 1–100 USDC |
-
-### Monitoring Alerts
-
-| Alert | Threshold | Action |
-|-------|-----------|--------|
-| TVL warning | 80% of maxTVL | Notify team — prepare to raise cap or pause deposits |
-| TVL critical | 95% of maxTVL | Immediate decision: raise cap or pause new deposits |
-| Tier volume spike | >20 duels/hour on a single tier | Review for abuse patterns |
-
-### Post-deploy init for soft launch
+### Nivel 1 — Pause (Emergencia <5 min)
 
 ```bash
-# Set initial TVL cap (10,000 USDC = 10_000_000_000 in 6 decimals)
-npx hardhat run scripts/post-deploy/004_set_max_tvl.ts --network ronin
-# Configure only Tier 1 as active (Tier 2–3 with active=false)
-npx hardhat run scripts/post-deploy/001_set_tiers.ts --network ronin
+# Bug crítico detectado — pausar nuevas operaciones inmediatamente
+npx hardhat run scripts/emergency/pause.ts --network ronin
 ```
 
-## Ronin Trusted Domain System (TDS)
+`pause()` bloquea `deposit()`, `createDuel()`. **`withdraw()` y `cancelDuel()` NUNCA se pausan** (CLAUDE.md). Players pueden retirar fondos siempre.
 
-TDS registration makes CryptoDuels appear as **verified** ("Mavis' Friends") in Ronin Wallet. Without it, users see a **yellow "Unverified" warning banner** when connecting — kills trust and conversion.
+### Nivel 2 — Hotfix Upgrade (1-4 horas)
 
-| Status | User experience |
-|--------|----------------|
-| **Not registered** | Yellow warning: "This site is not verified by Ronin" |
-| **Registered** | Green verified badge — project name and logo shown, no warning |
+Deploy V2 con el fix; UUPS proxy mantiene state, solo cambia implementation. Multisig propone+ejecuta `upgradeToAndCall()` en mainnet (deployer-only en Saigon).
 
-### Registration process
+```bash
+# 1. Implementación V2 desplegada (storage layout compatible)
+npx hardhat deploy --network ronin --tags CryptoDuelsVaultV2 --gasprice 21000000000
 
-1. **Prepare assets**: project name, domain (`cryptoduels.gg`), description, logo (SVG/PNG, min 256x256), deployed contract addresses
-2. **Submit PR** to [axieinfinity/ronin-ecosystem-projects](https://github.com/axieinfinity/ronin-ecosystem-projects) on GitHub following their template
-3. **Required in PR**: project name, category (Gaming), domain(s), logo file, contract addresses (mainnet), brief description
-4. **Review**: Sky Mavis reviews — typically **1–2 weeks** for approval
-5. **Merge**: verified status propagates to Ronin Wallet within hours
+# 2. Multisig ejecuta upgradeToAndCall(newImpl, "") via Gnosis Safe
+# 3. Verificar: vault.implementation() === newImpl
 
-### Timeline
+# 4. Re-verify Sourcify (proxy address sin cambios, implementación nueva)
+npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network ronin
+```
 
-| Action | When |
-|--------|------|
-| Prepare assets | During Saigon testing phase |
-| Submit TDS PR | **Before mainnet launch** — at least 2 weeks ahead |
-| Approval | 1–2 weeks after submission |
-| Go live | Only after TDS approval (recommended) |
+### Nivel 3 — Migración fondos (último recurso)
 
-**Not a hard requirement** — the dApp works without TDS, but UX suffers. Submit as soon as mainnet contract addresses are known. Do NOT launch marketing until TDS is approved.
+Si V2 hotfix NO es posible (storage incompatible, bug en initialize, etc.):
+
+1. `pause()` el Vault original
+2. Deploy NUEVO Vault con state limpio
+3. Owner llama función custom `emergencyWithdrawAll(newVault)` que transfiere balances player-by-player al nuevo Vault
+4. Update `addresses.ts` con nuevo address
+5. Frontend/worker apunta al nuevo Vault
+
+**Esto requiere**: función `emergencyWithdrawAll(address)` con `onlyOwner` + `whenPaused` + emit eventos. **Diseñarla DESDE V1**, no se puede agregar post-bug sin upgrade primero.
+
+### Pre-deploy: simular rollback
+
+Antes de mainnet, simular en Saigon:
+```bash
+# 1. Deploy V1
+# 2. Simular bug → pause
+# 3. Deploy V2 con fix → upgrade
+# 4. Verificar state preservado, balances intactos
+# 5. Tests de upgrade en `solidity-testing` skill
+```
 
 ## Anti-Patterns
 
@@ -438,13 +465,17 @@ TDS registration makes CryptoDuels appear as **verified** ("Mavis' Friends") in 
 | Ignore L2 migration warnings | Monitor and re-test on Saigon before mainnet deploys |
 | Run post-deploy scripts on wrong network | Always verify `--network` flag matches intent |
 | Transfer ownership before health check | Full health check + functional test BEFORE ownership transfer |
+| Olvidar sync `addresses.ts` post-deploy | Frontend/worker rompen en runtime con `'0x'` address. Ver [Address Drift Sync](#address-drift-sync) |
+| Deploy mainnet entre 11am–9pm ET del 12mayo | Hardfork window — esperar a post-13mayo y re-test Saigon |
+| Hardcodear gas en 20 gwei post-L2 | Ronin docs ahora ≥21 gwei, formula `basefee*2 + 20` |
 
 ## Reference Map
 
 | Reference | Content | When to read |
 |-----------|---------|-------------|
 | [references/env-setup.md](references/env-setup.md) | Complete .env structure, key management, RPC config | Initial setup |
-| [references/l2-migration-prep.md](references/l2-migration-prep.md) | OP Stack timeline, gas changes, migration checklist | Before mainnet deploy in 2026 |
+| [references/l2-migration-prep.md](references/l2-migration-prep.md) | OP Stack timeline, gas changes, migration checklist | Pre/post 12mayo2026 mainnet hardfork |
+| [references/launch-strategy.md](references/launch-strategy.md) | Soft launch (TVL cap, tier activation), TDS registration, post-L2 considerations | T-2/T-4 semanas pre-launch mainnet |
 | `solidity-ronin/SKILL.md` | Deploy scripts, hardhat.config, contract patterns | Writing deploy scripts |
 | `solidity-ronin/references/uups-hardhat-deploy.md` | hardhat-deploy UUPS pattern, upgrade scripts | Deploy and upgrade scripts |
 | `solidity-testing/SKILL.md` | Pre-deploy tests, coverage, gas reporting | Before any deploy |
@@ -454,22 +485,12 @@ TDS registration makes CryptoDuels appear as **verified** ("Mavis' Friends") in 
 
 ## Deployment Log
 
-Track every deployment persistently across sessions. Before deploying, read the log to verify current state.
-
-### Log script
+Track every deployment persistently across sessions. Append-only log at `scripts/deployments.log`, format: `TIMESTAMP | NETWORK | CONTRACT | ADDRESS | TX_HASH`.
 
 ```bash
+# Pre-deploy: read log para verificar estado y evitar re-deploys accidentales
+cat .claude/skills/deploy-ronin/scripts/deployments.log
+
+# Post-deploy: registrar
 .claude/skills/deploy-ronin/scripts/log-deployment.sh <network> <contract> <address> <txHash>
 ```
-
-### Pre-deploy: check existing deployments
-
-Read `deployments.log` (in the scripts directory) to verify what's already deployed. This prevents accidental re-deploys and helps track upgrade history.
-
-### Format
-
-```
-TIMESTAMP | NETWORK | CONTRACT | ADDRESS | TX_HASH
-```
-
-The log is append-only and persists across conversations.

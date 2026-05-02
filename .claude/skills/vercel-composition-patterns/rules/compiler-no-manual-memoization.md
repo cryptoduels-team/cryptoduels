@@ -72,6 +72,9 @@ function ProblematicComponent() {
 4. **`"use no memo"`**: escape hatch temporal, NO solucion permanente
 5. **Seguir Rules of React**: no mutar estado, no efectos en render — el compiler
    depende de que el codigo sea puro
+6. **Compiler-powered lint rules**: con React Compiler 1.0, `eslint-plugin-react-hooks`
+   recommended preset incluye reglas que detectan render loops, trabajo costoso
+   en effects, y acceso inseguro a refs durante render
 
 ### Contexto Next.js 16.2
 

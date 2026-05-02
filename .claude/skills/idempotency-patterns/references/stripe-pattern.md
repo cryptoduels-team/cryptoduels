@@ -1,5 +1,7 @@
 # Stripe-Style Idempotency Pattern
 
+> **Nota CryptoDuels (2026-05-01)**: Los ejemplos de codigo aqui estan en Python/FastAPI por razones historicas; el patron es **agnostico al lenguaje**. Para portar a TypeScript: reemplazar `redis.asyncio` con `ioredis`, `FastAPI` con un handler Express/Hono, y SQLAlchemy con la libreria de DB que elijas. Las **decisiones arquitectonicas** (key generation, TTL window, lock strategy, response caching, IETF Idempotency-Key header) aplican igual.
+
 Stripe's idempotency implementation is considered the gold standard. Here's how to replicate it.
 
 ## How Stripe Does It

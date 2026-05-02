@@ -400,3 +400,46 @@ declare module 'ioredis' {
   }
 }
 ```
+
+---
+
+## optimistic-join-queue.ts
+
+Implementación optimistic con Redis `WATCH` + `MULTI/EXEC`. Referenciado desde `SKILL.md` §12.
+
+```typescript
+async function optimisticJoinQueue(address: string, tier: number): Promise<boolean> {
+  const MAX_RETRIES = 3;
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    await redis.watch(`player:${address}:state`);
+    const state = await redis.get(`player:${address}:state`);
+    if (state === 'in_duel' || state === 'in_queue') {
+      await redis.unwatch();
+      return false;
+    }
+    const result = await redis.multi()
+      .set(`player:${address}:state`, 'in_queue')
+      .sadd(`matchmaking:queue:tier:${tier}`, address)
+      .exec();
+    if (result) return true; // transaction succeeded
+    // null = key modified by another client, retry
+  }
+  throw new Error(`Optimistic lock failed after ${MAX_RETRIES} retries`);
+}
+```
+
+---
+
+## bounded-parallelism-libs.md
+
+Tabla comparativa de librerías para bounded parallelism (referenciado desde `SKILL.md` §7).
+
+| Library | Pattern | Best for | Notes |
+|---|---|---|---|
+| `p-limit` | Limiter wrapper per-task | Ad-hoc parallelism (operator tx fan-out) | El más simple; lo que usamos por defecto |
+| `p-map` | `pMap(items, mapper, {concurrency})` | Mapping array → promises (balance checks) | Soporta `stopOnError: false` para resiliencia |
+| `p-queue` | Persistent queue with priority | Long-lived backpressure (matchmaking ticks) | Soporta priority + pause/resume |
+| `@supercharge/promise-pool` | Pool con error collection | Batch processing con per-item error tracking | Devuelve `{results, errors}` separados |
+| Pure JS (shared iterator) | Workers consuming iterator | Sin dependencias / cold-path scripts | Patrón documentado por Maxim Orlov |
+
+**Regla CryptoDuels**: `p-limit` para tx fan-out (caso 90%), `p-map` con `stopOnError: false` para batch reads donde un fallo no debe abortar el resto, `p-queue` solo si necesitas pausar/reanudar (no es nuestro caso actual).

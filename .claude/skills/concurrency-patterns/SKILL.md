@@ -31,11 +31,12 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/concurrency-examples.md` — load only when implementing mutex, Redlock, or bounded parallelism code
+> - `references/concurrency-examples.md` — load only when implementing mutex, Redlock, matchmaking queue, message-serializer, or bounded parallelism code
+> - `references/modern-cancellation.md` — load only when implementing fenced locks (correctness-critical paths) or AbortSignal cooperative cancellation
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Node.js 24 LTS: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing). ioredis v5 ESM named import. Redis 8 GA (87% faster). Patrones vigentes.
+> Verificado: 2026-05-01. Node.js 24 LTS (Oct 2025): `AsyncLocalStorage` ahora usa `AsyncContextFrame` por defecto (más rápido, menos overhead, fix de edge cases — fallback con `--no-async-context-frame`). `AbortSignal.any()` y `AbortSignal.timeout()` estables como primitivas de cancelación. ioredis v5.4.0, Redis 8 GA. **Cambio en docs oficiales de Redis (2025–2026)**: la página de distributed locks ahora reconoce el critique de Kleppmann y recomienda **fencing tokens** para correctness-critical paths — antes solo lo mencionaba antirez en su blog. Patrones vigentes; ajustes en §7 (bounded parallelism alternatives), §11 (fencing tokens implementación), §13 (AbortSignal cooperativo).
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -242,6 +243,8 @@ const results = await Promise.all(
 | VRF request checks | 5 | Webhook / callback processing |
 | WebSocket event fan-out | 50 | In-process, not RPC-bound |
 
+**Library alternatives (2026)**: `p-limit` (default), `p-map` con `stopOnError:false` para batch reads resilientes, `p-queue` solo si requieres pausar/reanudar. Tabla comparativa completa (`p-limit`, `p-map`, `p-queue`, `@supercharge/promise-pool`, pure JS shared iterator) en `references/concurrency-examples.md` → sección `bounded-parallelism-libs.md`.
+
 See `references/concurrency-examples.md` → `bounded-sender.ts` for a full nonce-aware tx sender.
 
 ## 8. Atomic Redis Operations (Lua Scripts)
@@ -353,16 +356,15 @@ a stale lock, or a direct contract call bypassing the worker entirely.
 **Never skip the worker-side lock** because the contract exists. Gas waste and reverts degrade UX
 and inflate operator costs.
 
-## 11. Distributed Locking Deep Dive (Redlock)
+## 11. Distributed Locking Deep Dive (Redlock + Fencing Tokens)
 
-**Redlock algorithm** (multiple Redis nodes, or single for MVP): (1) get current time, (2) `SET key value NX PX ttl` on each node, (3) lock acquired if majority succeed AND elapsed < TTL, (4) on failure, release ALL nodes.
+Redlock algorithm: `SET key value NX PX ttl` en cada nodo, lock adquirido si mayoría OK AND elapsed < TTL. Para correctness-critical (fondos), combinar con **fencing tokens** (`INCR fence:{key}` → token monotónico verificado en gateway) — neutraliza el escenario "lock expirado bajo GC pause".
 
-See §3 and §8 for acquire/release implementation with ioredis.
+**Regla CryptoDuels**: Redlock como advisory lock (reducir contention). Para fondos/tx: fencing token + idempotency key (`idempotency-patterns`) + on-chain check (`inDuel`).
 
+**Anti-pattern**: distributed locks para performance. Añaden 2–5ms latency. Para throughput limiting → token bucket o `p-limit` (§7).
 
-**Anti-pattern: distributed locks for performance**. Distributed locks are for **correctness**
--- ensuring a player can't be in two duels. They add 2-5ms latency per acquisition. For
-throughput limiting, use a token bucket or `p-limit` (§7) instead.
+> Detalle completo (Kleppmann critique status 2026, tabla de mitigaciones, implementación de fencing tokens en 3 piezas) en `references/distributed-locks-deep-dive.md`. Implementación `fenced-lock.ts` en `references/modern-cancellation.md`.
 
 ## 12. Pessimistic vs Optimistic Locking
 
@@ -375,28 +377,7 @@ proceeds until the lock is released. This is the mutex pattern from `3-`5.
 **Optimistic**: Read state + version, operate, write **only if version unchanged**. Retry on conflict.
 
 
-**Optimistic implementation with Redis WATCH**:
-
-```typescript
-async function optimisticJoinQueue(address: string, tier: number): Promise<boolean> {
-  const MAX_RETRIES = 3;
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    await redis.watch(`player:${address}:state`);
-    const state = await redis.get(`player:${address}:state`);
-    if (state === 'in_duel' || state === 'in_queue') {
-      await redis.unwatch();
-      return false;
-    }
-    const result = await redis.multi()
-      .set(`player:${address}:state`, 'in_queue')
-      .sadd(`matchmaking:queue:tier:${tier}`, address)
-      .exec();
-    if (result) return true; // transaction succeeded
-    // null = key modified by another client, retry
-  }
-  throw new Error(`Optimistic lock failed after ${MAX_RETRIES} retries`);
-}
-```
+**Optimistic implementation with Redis WATCH**: ver `references/concurrency-examples.md` → `optimistic-join-queue.ts` (read state → MULTI/EXEC con retry hasta 3 intentos; `null` en `exec()` = WATCH detectó modificación → reintentar).
 
 **Comparison**:
 
@@ -424,7 +405,28 @@ only one transaction per block can flip a player's `inDuel` from false to true.
 
 **Rule of thumb**: Money/transactions — pessimistic. Queries/queues with cheap retries — optimistic.
 
-## 13. Decision Tree
+## 13. AbortSignal — Cancelación Cooperativa
+
+`AbortController` / `AbortSignal` (estables desde Node 15.4, mejorados en 20+/24) cancelan operaciones async. **Diferencia con `resilience-patterns`** (timeouts/circuit breaker): aquí el foco es **propagar cancelación a tareas concurrentes** — cuando el padre aborta, las hijas deben detenerse.
+
+| API | Qué hace | CryptoDuels uso |
+|---|---|---|
+| `AbortSignal.timeout(ms)` | Signal que aborta solo tras N ms | Timeout simple en RPC reads |
+| `AbortSignal.any([s1, s2])` | Combina signals — aborta cuando CUALQUIERA aborta | WS disconnect + matchmaking timeout combinados |
+| `signal.throwIfAborted()` | Throw `AbortError` si ya aborted | Check entre awaits en loops largos |
+| `signal.reason` | Razón del abort | Distinguir timeout vs cancel manual |
+
+| Caso CryptoDuels | Pattern |
+|---|---|
+| Player WS disconnect cancela su matchmaking | `AbortSignal.any([disconnectSignal, AbortSignal.timeout(60_000)])` |
+| RPC read a Ronin con presupuesto de 5s | `AbortSignal.timeout(5000)` propagado a viem |
+| Bounded fan-out con graceful shutdown | `pLimit` + propagar `shutdownController.signal` a cada submit |
+
+**Anti-pattern crítico — `Promise.race(timer, task)` para timeouts**: la operación perdedora **sigue ejecutándose en background** ("orphaned task"). Conexiones RPC zombi a Ronin se acumulan tras timeouts repetidos. Solución: `AbortSignal.timeout(ms)` propagado al RPC. ioredis y viem aceptan signals nativamente desde 2025.
+
+Implementaciones completas (matchmaking cancelable con sleep cancelable, batch RPC, anti-pattern demo) en `references/modern-cancellation.md`. Para `shutdownController` global, ver `resilience-patterns`.
+
+## 14. Decision Tree
 
 | Scenario | Pattern |
 |---|---|
@@ -432,17 +434,21 @@ only one transaction per block can flip a player's `inDuel` from false to true.
 | No Redis available / local dev | async-mutex per-key map (§4) |
 | Multiple worker replicas (Railway) | Redlock (§5, §11) |
 | Matchmaking tick — dequeue race | SPOP or Lua atomic pop (§6) |
-| Rate-limiting RPC calls | p-limit (§7) |
+| Rate-limiting RPC calls | p-limit / p-map (§7) |
+| Batch reads donde fallos parciales son OK | `pMap(items, fn, {stopOnError: false})` (§7) |
 | Read-modify-write in Redis | Lua script (§8) |
 | WS message order per player | Promise chain queue (§9) |
 | Last-resort duplicate duel prevention | inDuel contract check (§10) |
 | Limit concurrent balance checks | p-limit with higher N (§7) |
 | Long operation exceeds lock TTL | Lock renewal / extend Lua script (§8) |
-| Stale lock after TTL expiry | Fencing token pattern (§11) |
-| Fund operation (deposit/withdraw) | Pessimistic lock (§12) |
+| Stale lock after TTL expiry on fund ops | Fencing token (§11) |
+| Fund operation (deposit/withdraw) | Pessimistic lock + fencing token (§11, §12) |
 | Queue join with low contention | Optimistic lock with WATCH (§12) |
+| Cancelar matchmaking on disconnect | `AbortSignal.any([wsSignal, timeoutSignal])` (§13) |
+| Timeout en RPC reads sin orphan tasks | `AbortSignal.timeout(ms)` (§13, NO `Promise.race`) |
+| Combinar player disconnect + worker shutdown | `AbortSignal.any([...])` (§13) |
 
-## 14. Anti-Patterns
+## 15. Anti-Patterns
 
 | Anti-Pattern | Problem | Fix |
 |---|---|---|
@@ -458,18 +464,30 @@ only one transaction per block can flip a player's `inDuel` from false to true.
 | Holding lock across `createDuel` tx wait | Lock held for block confirmation time (~3s) | Release after submission, not confirmation |
 | Omitting `finally` in mutex release | Deadlock on exception in critical section | Always `try/finally { release() }` |
 | Growing `playerMutexes` map unbounded | Memory leak over time | Delete mutex on player session end |
-| Distributed lock for rate limiting | Wrong tool -- adds latency, doesn't control rate | Use token bucket or p-limit (§7) |
+| Distributed lock for rate limiting | Wrong tool — adds latency, doesn't control rate | Use token bucket or p-limit (§7) |
 | Optimistic lock on fund operations | Retry = potential double-spend or gas waste | Use pessimistic lock for money ops |
+| `Promise.race(task, timer)` para timeouts | Task perdedor sigue corriendo (orphaned task, conexiones zombi) | `AbortSignal.timeout(ms)` + propagar al RPC (§13) |
+| Redlock sin fencing token para fondos | Lock expirado bajo GC pause = potencial double-spend | Fencing token via `INCR` + verificación en gateway (§11) |
+| `AbortSignal` no checked entre awaits en loops | Cancelación ignorada, task sigue tras `controller.abort()` | `signal.throwIfAborted()` tras cada await en loops largos (§13) |
 
-## 15. Reference Map
+## 16. Reference Map
 
 | Topic | Reference |
 |---|---|
-| Full code examples | `references/concurrency-examples.md` |
+| Mutex / matchmaking / bounded sender / optimistic WATCH / library alternatives | `references/concurrency-examples.md` |
+| Distributed locks deep dive (Redlock, Kleppmann, fencing tokens concept) | `references/distributed-locks-deep-dive.md` |
+| Fenced lock + AbortSignal patterns | `references/modern-cancellation.md` |
 | Operator nonce management | `.claude/skills/operator-wallet-management` |
-| Idempotency for tx retries | `.claude/skills/idempotency-patterns` (if available) |
+| Idempotency for tx retries | `.claude/skills/idempotency-patterns` |
 | WebSocket protocol spec | `.claude/skills/ws-protocol` |
+| Circuit breaker / shutdown / timeouts genéricos | `.claude/skills/resilience-patterns` |
+| Redis data structures (sorted sets, streams) | `.claude/skills/redis-patterns` |
+| Matchmaking engine completo | `.claude/skills/matchmaking-engine` |
 | ioredis Lua defineCommand | https://github.com/redis/ioredis#lua-scripting |
 | async-mutex API | https://github.com/DirtyHairy/async-mutex |
 | p-limit API | https://github.com/sindresorhus/p-limit |
-| Redlock algorithm | https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/ |
+| p-map API (con `stopOnError`) | https://github.com/sindresorhus/p-map |
+| Redlock algorithm + Kleppmann critique reconocido | https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/ |
+| Kleppmann original "How to do distributed locking" | https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html |
+| Node.js 24 AsyncContextFrame docs | https://nodejs.org/api/async_context.html |
+| AbortSignal.any / AbortSignal.timeout (MDN) | https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal |

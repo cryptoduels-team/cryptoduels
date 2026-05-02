@@ -45,23 +45,26 @@ metadata:
 
 ## Ronin Gotchas (CRITICAL — overrides general knowledge)
 
-These 10 rules override default Solidity/EVM knowledge. Violating any = broken deploy or lost funds.
+> **Verificado: 2026-05-01** (refresh mensual blockchain). Hardfork L2 inminente: 12 mayo 2026.
+
+These rules override default Solidity/EVM knowledge. Violating any = broken deploy or lost funds.
 
 | # | Rule | Why |
 |---|------|-----|
 | 1 | **UUPS only** — NEVER `TransparentUpgradeableProxy` + OZ v5 | OZ v5 auto-creates ProxyAdmin, which is NOT whitelisted on Ronin. Deploy fails silently. |
-| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` handles UUPS proxies correctly on Ronin. |
+| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` (v2 / rocketh, ya portado a Hardhat 3) maneja UUPS correctamente en Ronin. |
 | 3 | **VRF has NO subscriptions** — pay with `msg.value` directly | Ronin VRF ≠ Chainlink VRF. No `VRFCoordinatorV2`, no subscription IDs, no LINK. |
 | 4 | **VRF callback is `_fulfillRandomSeed(bytes32, uint256)`** (internal) | The coordinator calls `rawFulfillRandomSeed` externally, which routes to this internal override. |
-| 5 | **EIP-1559 active** — floor 20 gwei + dynamic base_fee | NEVER hardcode gas price. Use `provider.getFeeData()`. Ronin floor = 20 gwei ON TOP of base_fee. |
+| 5 | **EIP-1559 active** — floor **21 gwei** mínimo VRF + dynamic base_fee | NEVER hardcode gas price. Use `provider.getFeeData()`. **El mínimo VRF subió de 20 → 21 gwei** (verified Ronin docs 2026-05). Recomendado: `basefee * 2 + 20 gwei` (cumple ≥21 gwei en condiciones normales). |
 | 6 | **No `selfdestruct`** | Blacklisted by Ronin guidelines. |
 | 7 | **No returnbomb** | Do not return arbitrary amounts of data to callers. |
-| 8 | **CREATE2 factory `0x4e59b...` blacklisted** | Use alternative factory `0x47211409ff98f42834203db289387c71e2275eae` if needed. |
+| 8 | **CREATE2 factory `0x4e59b...` blacklisted (HASTA hardfork L2)** | Por ahora: usar alternativa `0x47211409ff98f42834203db289387c71e2275eae`. **Sky Mavis confirmó que el blacklist se levanta en el hardfork L2 (12 may 2026)** — post-hardfork puedes usar el factory canónico de Arachnid. |
 | 9 | **Sourcify URL needs trailing slash** | `https://sourcify.roninchain.com/server/` — without `/` it 404s. |
-| 10 | **EVM version = Cancun (or later)** | Transient storage (`TSTORE`/`TLOAD`) available. Set `evmVersion: "cancun"` (or "prague"/"fusaka") in hardhat config. Default as of Solidity 0.8.30 is `prague`; 0.8.31+ defaults to `fusaka`. Pin explicitly. |
-| 11 | **Solidity 0.8.34 required if `--via-ir`** | Bug in 0.8.28–0.8.33: deleting transient + persistent vars of the same type in IR pipeline emits wrong opcode (`sstore`/`tstore` mixed). Not a risk without `--via-ir`. Update if using IR pipeline. |
-| 12 | **OZ v5.6 import shift (breaking soon)** | Since v5.5: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ReentrancyGuardTransient` moved to `@openzeppelin/contracts`. In v5.6.0 (Feb 2026): these are **no longer transpiled** — aliases in `-upgradeable` still work but **will be removed in the next major**. Update imports now. |
-| 13 | **OZ v5.6 ECDSA change** | Signature malleability protection partly deprecated in v5.6. CryptoDuels no usa ECDSA directo en contratos (viem maneja firmas), pero awareness for future features. |
+| 10 | **EVM version = Cancun (Ronin actual)** | Transient storage (`TSTORE`/`TLOAD`) disponible. Set `evmVersion: "cancun"` explícito. **Default solc 0.8.30 = `prague`, 0.8.31+ = `fusaka`** — Ronin actual NO soporta Prague/Fusaka, debes pinear `cancun` aunque el solc sea más nuevo. Post-hardfork L2 (OP Stack), el target EVM se alinea con Ethereum L1. |
+| 11 | **Solidity 0.8.34 obligatorio si `--via-ir`** | Bug high-severity en 0.8.28–0.8.33 reportado por Hexens (feb 2026): borrar simultáneamente vars transient + persistent del mismo tipo en pipeline IR emite el opcode equivocado (`sstore`/`tstore` cruzados) por colisión de helpers Yul. **CryptoDuels NO usa `--via-ir` por defecto** — solo crítico si lo activamos. Update profiláctico recomendado. |
+| 12 | **OZ v5.6 import shift (breaking en próxima major)** | Desde v5.5: `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ReentrancyGuardTransient`, `ERC721Holder`, `ERC1155Holder` movidos a `@openzeppelin/contracts`. En v5.6+: ya **no transpilados** — los alias en `-upgradeable` redirigen pero **serán removidos en la próxima major (v6)**. Update imports ahora. `ReentrancyGuardUpgradeable` (variante stateful con `__ReentrancyGuard_init`) sigue en `contracts-upgradeable`. |
+| 13 | **OZ v5.6 ECDSA change** | Signature malleability protection partly deprecated in v5.6. CryptoDuels no usa ECDSA directo en contratos (viem maneja firmas SIWE off-chain), pero awareness for future features. |
+| 14 | **Hardfork L2 ventana congelada** | El **12 mayo 2026 (block 55,577,490, ~10h downtime)** se ejecuta el hardfork OP Stack. **NO ejecutes deploys/upgrades en esa ventana**. Pre-hardfork: pausar sistema. Post: re-validar VRF coord, USDC, RPC endpoints, chainId. |
 
 ## Contract Architecture
 
@@ -104,9 +107,11 @@ Ronin VRF is native (not Chainlink). The contract must:
 3. Override `_fulfillRandomSeed(bytes32 reqHash, uint256 randomSeed)` (internal)
 4. Send RON with the request as `msg.value` to pay the VRF fee
 
-**Gas recommendation:** `callbackGasLimit = 500_000`, `gasPriceToFulfill = basefee * 2 + 20 gwei`
+**Gas recommendation:** `callbackGasLimit = 500_000`, `gasPriceToFulfill = basefee * 2 + 20 gwei`.
 
-**Cost:** ~0.02 RON per request (~$0.08 USD). Oracle refunds unused gas.
+> **Verificado 2026-05**: el mínimo VRF subió de 20 → **21 gwei** en Ronin. La fórmula `basefee*2 + 20 gwei` cumple porque basefee ≥ 0.5 gwei en condiciones normales. Si compilas/forwardeas un valor literal, asegúrate `gasPriceToFulfill ≥ 21e9`.
+
+**Cost:** ~0.0175 RON por request con `callbackGasLimit=250k` a 22 gwei (`fulfillment_gas_fee = 22 gwei × (250k + 500k) = 0.015 RON` + `service_charge ≈ 0.0025 RON`). Con 500k callback (CryptoDuels): ~0.025 RON (~$0.10 USD a $4/RON). Oracle reembolsa gas no usado.
 
 > **Deep dive**: See [references/vrf-integration.md](references/vrf-integration.md)
 
@@ -376,9 +381,15 @@ cd contracts && npx hardhat sourcify --endpoint https://sourcify.roninchain.com/
 | **Chain ID** | 2020 | 202601 |
 | **RPC HTTP** | `https://api.roninchain.com/rpc` | `https://saigon-testnet.roninchain.com/rpc` |
 
-## Ronin L2 Migration (OP Stack)
+## Ronin L2 Migration (OP Stack) — confirmado 12 mayo 2026
 
-Ronin is migrating from an Ethereum sidechain to a full Ethereum L2 using **Optimism's OP Stack**. Target: **Q1–Q2 2026** (final hardfork). RON remains the gas token. Data availability via EigenDA.
+Ronin migra de sidechain a Ethereum L2 con **OP Stack de Optimism**. **Fecha confirmada: 12 mayo 2026, block #55,577,490, ~10h downtime**. RON sigue como gas token (custom gas token de OP Stack). DA via EigenDA. Block times post-hardfork: **100–200ms** (vs 3s actuales).
+
+**Cambios económicos paralelos al hardfork (contexto)**:
+- **Inflación RON: >20% → <1%** (Proof of Distribution reemplaza emisiones a validadores pasivos por recompensas a builders activos según Builder Score: gas generado, treasury revenue, TVL, mindshare).
+- **Marketplace fee 0.5% → 1.25%** al Treasury.
+- **CREATE2 factory canónico (`0x4e59b...`) deja de estar blacklisted** post-hardfork.
+- **Block time 3s → 100–200ms** — invariantes de tiempo basadas en `block.number` cambian dramáticamente. Si usas `CancelTooEarly` u otras ventanas con block deltas, recalibra: lo que ahora es ~5min (100 blocks × 3s) post-hardfork será ~10–20s. Considera migrar a `block.timestamp` para timing semántico.
 
 ### New Gas Model: Dual-Fee Structure
 

@@ -25,12 +25,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-04-01"
+  updated: "2026-05-01"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-04-01
+> Verified: 2026-05-01 (tanto-widget hooks unchanged, RNS contracts unchanged pre-L2 hardfork on May 12)
 
 ## 1. What is RNS
 
@@ -209,10 +209,19 @@ export function truncateAddress(address: string): string {
 
 ## 7. Contract Addresses
 
+Verified against official docs 2026-05-01. Source: https://docs.skymavis.com/ronin/rns/reference/deployments
+
 | Contract | Mainnet | Saigon Testnet |
 |----------|---------|---------------|
 | RNS Unified (Registry + Registrar) | `0x67c409dab0ee741a1b1be874bd1333234cfdbf44` | `0xf0c99c9677eda0d13291c093b27e6512e4acdf83` |
 | Public Resolver | `0xadb077d236d9e81fb24b96ae9cb8089ab9942d48` | `0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6` |
+| RNS Reverse Registrar | `0xb8618a73cc08d2c4097d5c0e0f32fa4af4547e2f` | `0x0cc07f120dffdf507a6e983c54bcb402fc6bf716` |
+| RON Registrar Controller | `0x662852853614cbbb5d04bf2e29955b97e3c50b69` | `0x512699b52ac2dc2b2ad505d9f29dcdad078fa799` |
+| RNS Auction | `0xd55e6d80aea1ff4650bc952c1653ab3cf1b940a9` | `0xb962edded164f55d136e491a3022246815e1b5a8` |
+| Name Checker | `0x486334ab27ffdc989fd6cbaf44e711ffa80a7bc2` | `0xbc07dfda8f91aae03141b98278cb2321e36ec2f3` |
+| RNS Domain Price | `0x2bdc555a87db9207e5d175f0c12b237736181675` | `0x51caf51678f469e9dd4c878a7b0cebebbd4a4ab5` |
+
+For CryptoDuels MVP we only read from **RNS Unified** + **Public Resolver** (via the tanto-widget hooks). The other contracts are listed for completeness — useful if you ever need to register, auction, or query domain prices/availability programmatically.
 
 ### rnsjs library (non-React fallback)
 
@@ -235,21 +244,32 @@ const { name } = await rns.getName('0xbd4b...0ab5');    // reverse
 
 > Note: rnsjs import is `RNS` (not `RNSInstance`). The class name was corrected from earlier docs.
 
-## 8. OP Stack Migration Impact on RNS
+## 8. OP Stack Migration — RNS Impact
 
-Ronin is migrating from sidechain to Ethereum L2 via OP Stack (Saigon testnet migrated Feb 2026, mainnet targeted Q1-Q2 2026).
+Full L2 migration timeline (mainnet hard fork May 12 2026, block 55,577,490) lives in the `deploy-ronin` skill. RNS-specific considerations:
 
-| Consideration | Detail |
-|---------------|--------|
-| Saigon chain ID changed | 2021 -> 202601. RNS contracts on testnet may need address verification post-migration. |
-| Mainnet chain ID stays 2020 | No change for production RNS addresses. |
-| `eth_getLogs` range split | Post-migration, log queries cannot span L1/L2 boundary in a single call. If querying RNS events, target the correct block range. |
-| Contract continuity | No official RNS redeployment announced — existing contracts expected to carry over. Monitor Ronin blog for updates. |
-| Block times faster (100-200ms) | Resolution latency may improve; cache TTLs from TanStack Query remain appropriate. |
+- **Contract addresses above remain authoritative** — no official RNS redeployment has been announced. Verify post-fork via `id.roninchain.com` or by calling `name()` on the Reverse Registrar.
+- **tanto-widget hooks abstract chain ID changes** — if Sky Mavis updates the SDK to point at new endpoints, the hooks work transparently. Pin `@sky-mavis/tanto-widget` to a known-good version for the migration window.
+- **Faster block times (100-200ms post-fork)** mean resolution latency may improve. TanStack Query's default cache TTL stays appropriate — no tuning needed (see `tanstack-query` skill for cache coordination details).
 
-**Action for CryptoDuels:** After mainnet OP Stack migration, verify RNS contract addresses still respond correctly. The tanto-widget hooks abstract this — if Sky Mavis updates their SDK, hooks will work transparently.
+## 9. Reverse Resolution & Avatar Records
 
-## 9. Gotchas
+### Reverse resolution (already what useRnsName does)
+
+`useRnsName({ address })` IS reverse resolution under the hood — it queries the special-purpose `addr.reverse` namespace via the **RNS Reverse Registrar**, then asks the resolver for the `name()` text. Users who haven't set a primary name return `null`. Sky Mavis recommends users set a primary name on `id.roninchain.com` to be discoverable in apps.
+
+For CryptoDuels: no extra wiring needed — `useRnsName` is the right tool.
+
+### Avatar / text records — gap in tanto-widget (current limitation)
+
+RNS follows **ENSIP-12** (avatar text records on the resolver). The Public Resolver supports `text(node, key)` for arbitrary keys including `avatar`. **However, tanto-widget exposes only `useRnsName` and `useRnsAddress` — no `useRnsAvatar` or generic `useRnsTextRecord` hook as of the verification date.**
+
+Implications for CryptoDuels:
+- **MVP scope**: do NOT implement avatars. The `PlayerName` component stays text-only. Plenty of value without them.
+- **If ever needed post-MVP**: drop down to `useReadContract` (Wagmi v2) against the Public Resolver address, calling `text(namehash(name), 'avatar')`. Verify ownership per ENSIP-12 (NFT owner must match the resolved address) before rendering. Consider building this only after Sky Mavis ships a hook — adding a maintained dep is preferable to a hand-rolled namehash + IPFS gateway implementation.
+- **Track upstream**: watch `tanto-kit` releases for a future `useRnsAvatar`/`useRnsTextRecord`. Cheap to swap once available.
+
+## 10. Gotchas
 
 | Gotcha | Detail |
 |--------|--------|
@@ -262,7 +282,7 @@ Ronin is migrating from sidechain to Ethereum L2 via OP Stack (Saigon testnet mi
 | rnsjs is stale (v0.2.3, 2024) | Ethers-based, no updates in 2 years. For React, always use tanto-widget hooks instead. |
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider` wrapping the app. |
 
-## 10. Anti-Patterns
+## 11. Anti-Patterns
 
 | Anti-pattern | Why it's wrong |
 |--------------|---------------|
@@ -276,7 +296,7 @@ Ronin is migrating from sidechain to Ethereum L2 via OP Stack (Saigon testnet mi
 | Installing rnsjs for React components | Unnecessary dependency. tanto-widget already provides useRnsName/useRnsAddress. |
 | Caching .ron names forever client-side | Names can expire or be transferred. Let TanStack Query handle TTL-based caching. |
 
-## 11. Sky Mavis Frontend Guidelines (Official)
+## 12. Sky Mavis Frontend Guidelines (Official)
 
 Per the official RNS frontend design guidelines:
 
@@ -285,7 +305,7 @@ Per the official RNS frontend design guidelines:
 3. **Always show full address** — via tooltip, expandable section, or copy button. The .ron name supplements but never fully replaces the address.
 4. **Graceful degradation** — if resolution fails or no name exists, display the truncated address without error states.
 
-## 12. Reference Map
+## 13. Reference Map
 
 | Resource | Link |
 |----------|------|
@@ -296,7 +316,11 @@ Per the official RNS frontend design guidelines:
 | RNS frontend design guidelines | https://docs.skymavis.com/ronin/rns/reference/frontend-guidelines |
 | RNS domain management | https://id.roninchain.com/ |
 | tanto-kit GitHub (monorepo) | https://github.com/skymavis/tanto-kit |
+| RNS contracts source (Solidity) | https://github.com/axieinfinity/rns-contracts |
+| ENSIP-12 (avatar text records spec) | https://docs.ens.domains/ensip/12/ |
 | rnsjs npm (v0.2.3, stale) | https://www.npmjs.com/package/@roninnetwork/rnsjs |
-| Ronin OP Stack announcement | https://blog.roninchain.com/p/powering-ronins-homecoming-to-ethereum |
+| Ronin L2 hardfork May 12 2026 | https://blog.roninchain.com/p/powering-ronins-homecoming-to-ethereum |
 | Related skill | `.claude/skills/frontend-web3/SKILL.md` |
 | Related skill | `.claude/skills/ronin-waypoint-integration/SKILL.md` |
+| Related skill | `.claude/skills/tanstack-query/SKILL.md` (cache coordination) |
+| Related skill | `.claude/skills/deploy-ronin/SKILL.md` (L2 migration timeline) |

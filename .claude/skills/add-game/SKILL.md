@@ -1,10 +1,11 @@
 ---
 name: add-game
 description: >-
-  End-to-end guide for adding a new instant game to CryptoDuels.
-  Covers all 4 layers: GameResolver.sol contract, deploy/swap, backend WS schema, frontend plugin.
+  End-to-end guide for adding a new game to CryptoDuels.
+  Covers all 4 layers: shared registry, GameResolver.sol contract (VRF) or skill engine,
+  deploy/swap, backend WS schema, frontend plugin (vrf | skill discriminated union).
   Triggers: add game, new game, game type, GameResolver, resolve, seed, game plugin,
-  animation, interpretResult, registry, Rock Paper Scissors, commit-reveal, instant game,
+  animation, interpretResult, registry, Rock Paper Scissors, instant game, skill game,
   extend games, game ID, gameType, P2P game, duel type.
 trigger: "cuando agregues un juego nuevo, modifiques GameResolver, o extiendas tipos de duelo"
 scope: root
@@ -21,504 +22,250 @@ metadata:
     - "**/registry.ts"
     - "**/resolver.ts"
     - "**/animation.tsx"
+    - "**/constants/games.ts"
+    - "**/types/duel.ts"
     - "docs/GAMES.md"
   bashPattern:
     - "gameType"
     - "GameResolver"
+    - "GameType"
     - "game"
   priority: 75
 ---
 
 ## Context Economy
 
-> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/rps-example.md` — load only when implementing a Rock-Paper-Scissors style game or need a concrete new-game implementation reference
-> - `references/animation-a11y-patterns.md` — load only when implementing game animation error handling, Page Visibility API, screen reader announcements, or color-blind safe feedback
+> **Lazy-load rule**: Do NOT read sub-files upfront. Load only when the topic applies:
+> - `references/layer-implementation.md` — code patterns for the 4 layers (shared, contract/skill engine, deploy, backend WS, frontend plugin) + test seed derivation + parity test. Read once you start implementing
+> - `references/rps-example.md` — when implementing a VRF game with bit-decoded choices (RPS-style template)
+> - `references/animation-a11y-patterns.md` — when implementing animation error boundary, Page Visibility, screen reader, color-blind feedback
 >
-> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+> Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
-> Verificado: 2026-04-02. Patrones de adicion de juegos vigentes. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> Verificado: 2026-05-01. Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
 
 # Add Game — End-to-End Guide
 
-> Add a new instant P2P game to CryptoDuels across all 4 layers.
-> This skill COMPLEMENTS existing skills — read cross-references, don't re-implement.
+> Add a new P2P game to CryptoDuels across all 4 layers.
+> COMPLEMENTS sister skills — read cross-references, don't re-implement.
 
 ## 1. Game Type Registry (Canonical)
 
-| gameType | Name | Seed Logic | Status |
-|----------|------|------------|--------|
-| 0 | CoinFlip | `seed % 2` → 0=P1, 1=P2 | Active |
-| 1 | Dice | `(seed%6)+1` vs `((seed>>8)%6)+1`, tie: `(seed>>16)%2` | Active |
-| 2 | HigherLower | `(seed%100)+1` vs `((seed>>8)%100)+1`, tie: `(seed>>16)%2` | Active |
-| 3+ | Reserved for new games | — | — |
+**Single source of truth**: `packages/shared/src/types/duel.ts` (`GameType` enum) and `packages/shared/src/constants/games.ts` (`GAME_META`). Frontend, backend and contract MUST agree.
+
+| gameType | Const | Slug | Resolution | Status |
+|----------|-------|------|------------|--------|
+| 0 | `COIN_FLIP` | coin-flip | VRF (with choice CARA/CRUZ) | Active |
+| 1 | `DICE` | dice-roll | VRF | Active |
+| 2 | `HIGHER_LOWER` | higher-lower | VRF | Active |
+| 3 | `CHESS` | chess | Skill (worker authoritative) | Active |
+| 4 | `PONG` | pong | Skill (worker authoritative) | Active |
+| 5+ | Reserved for new games | — | — | — |
 
 **Rules:**
 - `gameType` is `uint8`, sequential, starting from 0. Max 255 types.
-- Same ID MUST be used in contract, WS schema, and frontend. NEVER reuse IDs.
-- ONLY P2P (1v1) instant games. NEVER casino/house-vs-player.
-- Fees are per tier, NOT per game type — adding a game doesn't change economy.
+- Same ID MUST be used in `GameType` enum, `GAME_META`, contract, and registry. NEVER reuse IDs.
+- VRF games: contract `resolve()` returns winner from seed. Skill games: backend worker is authoritative; contract resolver is bypassed and worker submits the winner via `setWinner()`-style flow.
+- Instant VRF games are matchmade in a UNIFIED queue (worker picks random `gameType` from `INSTANT_GAME_TYPES`); skill games each get a DEDICATED queue.
+- ONLY P2P (1v1). NEVER casino/house-vs-player.
+- Fees per tier, NOT per game type.
 
 ---
 
-## 2. Checklist End-to-End (10 Steps)
-
-Follow this order. Each step references the detailed section below.
-
-- [ ] **Step 1** — Design algorithm: seed → result, verify uniformity, define tiebreaker
-- [ ] **Step 2** — Add case in `GameResolver.sol` → `resolve()` function
-- [ ] **Step 3** — Add custom error if missing (`InvalidGameType()`)
-- [ ] **Step 4** — Write Solidity tests: known seeds (P1/P2/tie), fuzz test range
-- [ ] **Step 5** — Deploy new `GameResolver` to Saigon, Sourcify verify
-- [ ] **Step 6** — Call `setGameResolver()` — ONLY when no ACTIVE duels
-- [ ] **Step 7** — Update WS schema: increment `.max(N)` in `join_queue` validation
-- [ ] **Step 8** — Create frontend plugin: 3 files (`config.ts`, `animation.tsx`, `resolver.ts`)
-- [ ] **Step 9** — Register in `games/registry.ts`
-- [ ] **Step 10** — Update `docs/GAMES.md` with new game spec
-
----
-
-## 3. Layer 1: Contract (`GameResolver.sol`)
-
-> Cross-ref: `solidity-ronin` skill for GameResolver architecture, VRF callback pattern.
-
-### Pattern: Adding a New Case
-
-```solidity
-function resolve(uint8 gameType, uint256 seed) external pure returns (uint8 winner) {
-    if (gameType == 0) {
-        // CoinFlip: seed % 2 → 0=P1, 1=P2
-        return seed % 2 == 0 ? 1 : 2;
-    } else if (gameType == 1) {
-        // Dice
-        uint256 p1 = (seed % 6) + 1;
-        uint256 p2 = ((seed >> 8) % 6) + 1;
-        if (p1 > p2) return 1;
-        if (p2 > p1) return 2;
-        return (seed >> 16) % 2 == 0 ? 1 : 2;
-    } else if (gameType == 2) {
-        // HigherLower
-        uint256 p1 = (seed % 100) + 1;
-        uint256 p2 = ((seed >> 8) % 100) + 1;
-        if (p1 > p2) return 1;
-        if (p2 > p1) return 2;
-        return (seed >> 16) % 2 == 0 ? 1 : 2;
-    } else if (gameType == 3) {
-        // === NEW GAME GOES HERE ===
-        // ...
-    } else {
-        revert InvalidGameType();
-    }
-}
-```
-
-### Algorithm Design Rules
-
-1. **MUST be `pure`** — no storage reads/writes, fully deterministic
-2. **MUST return `1` (P1 wins) or `2` (P2 wins)** — NEVER return 0
-3. **MUST use non-overlapping bit ranges** for each player's value:
-   - Player 1: bits 0–7 (`seed % N` or `seed & 0xFF`)
-   - Player 2: bits 8–15 (`(seed >> 8) % N`)
-   - Tiebreaker: bits 16+ (`(seed >> 16) % 2`)
-4. **MUST include tiebreaker** if ties are possible
-5. **Bias check**: `seed % N` over `uint256` has bias ~10^-77 for N < 2^128 — negligible
-
----
-
-## 4. Layer 2: Deploy & Swap
-
-> Cross-ref: `deploy-ronin` skill for full deploy + Sourcify procedure.
-
-### Procedure
-
-1. Deploy new `GameResolver` with `hardhat-deploy`:
-   ```bash
-   cd contracts && npx hardhat deploy --network saigon --tags GameResolver
-   ```
-
-2. Verify on Sourcify:
-   ```bash
-   npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
-   ```
-
-3. Call `vault.setGameResolver(newResolverAddress)` from owner wallet.
-
-### Critical Rule
-
-**NEVER call `setGameResolver()` while duels with `status == ACTIVE` exist.**
-
-Check first:
-```solidity
-// Verify no active duels before swapping resolver
-// Query DuelCreated events without matching DuelResolved/DuelCancelled
-```
-
-Wait for all active duels to resolve or cancel before swapping. The Vault reads `GameResolver` at resolution time — swapping mid-duel would apply new logic to old duels.
-
----
-
-## 5. Layer 3: Backend Worker
-
-> Cross-ref: `ws-protocol` skill for Zod schema and message parsing.
-
-### Update Zod Schema
-
-In the `join_queue` message validation, increment the `gameType` max:
-
-```typescript
-// Before (3 games: 0, 1, 2)
-gameType: z.number().int().min(0).max(2)
-
-// After (4 games: 0, 1, 2, 3)
-gameType: z.number().int().min(0).max(3)
-```
-
-### What Does NOT Change
-
-- Matchmaking queue is generic by `(gameType, tierId)` — no changes needed
-- Backend does NOT know game logic — only the contract resolves
-- WebSocket message flow is unchanged
-- Duel lifecycle is unchanged
-
----
-
-## 6. Layer 4: Frontend Plugin
-
-> Cross-ref: `frontend-web3` skill §8 for `GamePlugin` interface and `interpretResult`.
-
-### File Structure
+## 2. Decision Tree: VRF vs Skill
 
 ```
-apps/web/src/games/<game-name>/
-├── config.ts          — GamePlugin export
-├── animation.tsx      — Framer Motion component
-└── resolver.ts        — interpretResult (mirrors Solidity logic)
-```
+¿El resultado depende solo de azar (sin input del jugador)?
+  SI → VRF-instant       (CoinFlip choice-only, Dice, Higher/Lower)
+  NO ↓
 
-### `resolver.ts` — Mirror Solidity Logic
+¿Hay choice del jugador ANTES del VRF (revelable inmediatamente)?
+  SI → VRF + choices param   (CoinFlip CARA/CRUZ — choice se manda en duel:choose, contrato no la conoce)
 
-**MUST produce identical results to `GameResolver.sol` for the same seeds.**
+¿Choice debe estar OCULTA del oponente hasta resolver?
+  SI → commit-reveal     (post-MVP — ver skill commit-reveal-games)
 
-```typescript
-import type { GameResult } from "../types";
-
-export function interpretResult(seed: bigint, players: [string, string]): GameResult {
-  // Mirror the EXACT Solidity logic using BigInt arithmetic
-  // Use same bit shifts: seed % Nn, (seed >> 8n) % Nn, (seed >> 16n) % 2n
-  // Return { winnerId, loserId, winnerDisplay, loserDisplay } — all strings (addresses / display values)
-}
-```
-
-Key rules:
-- Use `BigInt` throughout — NEVER convert to `Number` before math on raw seed
-- Use `% Nn` (BigInt literal) not `% N` (Number)
-- Match Solidity's unsigned integer behavior (no negatives possible with uint256 seed)
-
-### `animation.tsx` — Game Animation
-
-```tsx
-"use client";
-
-import { motion } from "framer-motion";
-import type { GameAnimationProps } from "../types";
-
-export function NewGameAnimation({ result, onComplete }: GameAnimationProps) {
-  // ~2-3 seconds animation
-  // Call onComplete() when animation finishes
-  // Use Framer Motion for smooth transitions
-
-  return (
-    <motion.div
-      onAnimationComplete={onComplete}
-      // ...
-    >
-      {/* Game-specific animation */}
-    </motion.div>
-  );
-}
-```
-
-### Animation Requirements (MANDATORY)
-
-These rules are confirmed from coin flip debugging. Violating any of them causes silent visual failures that Playwright tests do NOT reproduce.
-
-1. **Add `data-game-animation` to the container div** — exempts the animation from the global `prefers-reduced-motion` CSS kill rule. Without it, Windows users with "Animation effects" OFF see no animation.
-
-2. **NEVER check `window.matchMedia('(prefers-reduced-motion: reduce)')` to skip game animations** — this fires for Windows users with system animation effects disabled. Check `document.documentElement.dataset.reduceMotion === 'true'` only (explicit user opt-out).
-
-3. **Render `data-game-animation` wrapper OUTSIDE AnimatePresence** — `AnimatePresence` sets `opacity: 0` on entering children. CSS spec: `opacity < 1` on any ancestor forces `transform-style: flat`, which kills `preserve-3d` and `backfaceVisibility`. Game animation must be in a sibling or parent of AnimatePresence, never a child.
-
-4. **Single perspective container** — if the game visual has 3D transforms, one parent sets `perspective: 800`. The inner visual component (coin body, dice face) must NOT set its own `perspective`. Double perspective flattens the 3D context in Chrome.
-
-5. **No `motion.div` as direct ancestor of 3D CSS** — Framer Motion animates `opacity` on `motion.div`. If a `motion.div` is an ancestor of an element with `transform-style: preserve-3d`, the opacity animation at any value < 1 will flatten the 3D.
-
-6. **CSS keyframes for continuous suspense spin, CSS transition for deterministic flip result** — Framer Motion for non-3D siblings (text reveal, glow pulse, winner ring).
-
-Cross-ref: `framer-motion-game-animations` skill §9 and §11 for full patterns and CSS specificity override.
-
-### `config.ts` — Plugin Export
-
-```typescript
-import type { GamePlugin } from "../types";
-import { NewGameAnimation } from "./animation";
-import { interpretResult } from "./resolver";
-
-export const newGame: GamePlugin = {
-  id: 3, // MUST match contract gameType
-  name: "New Game",
-  description: "Short description for lobby UI",
-  icon: "PhosphorIconName", // Phosphor icon name string (Light variant), e.g. "DiceFive"
-  Animation: NewGameAnimation,
-  interpretResult,
-};
-```
-
-### Register in Registry
-
-```typescript
-// apps/web/src/games/registry.ts
-import { newGame } from "./new-game/config";
-
-export const games: Record<number, GamePlugin> = {
-  0: coinFlip,
-  1: dice,
-  2: higherLower,
-  3: newGame, // Add new entry
-};
+¿Es estrategia/reflejos en tiempo real?
+  SI → SKILL             (Chess, Pong — backend autoritativo)
 ```
 
 ---
 
-## 7. Test Seed Derivation
+## 3. Checklist End-to-End (12 Steps)
 
-### Method for Any Game
+Order matters. For code patterns, see [references/layer-implementation.md](references/layer-implementation.md).
 
-Given an algorithm: `p1 = (seed % M) + offset`, `p2 = ((seed >> 8) % M) + offset`:
-
-```typescript
-// Construct seeds for test cases:
-// P1 wins:       find seed where p1Value > p2Value
-// P2 wins:       find seed where p2Value > p1Value
-// Tie + P1 wins: find seed where p1Value == p2Value AND (seed >> 16) % 2 == 0
-// Tie + P2 wins: find seed where p1Value == p2Value AND (seed >> 16) % 2 == 1
-
-function deriveTestSeed(p1Raw: number, p2Raw: number, tiebreaker: 0 | 1 = 0): bigint {
-  // p1Raw goes in bits 0-7, p2Raw in bits 8-15, tiebreaker in bit 16
-  return BigInt(p1Raw) | (BigInt(p2Raw) << 8n) | (BigInt(tiebreaker) << 16n);
-}
-```
-
-### Known Seeds for Existing Games
-
-| Game | Seed (hex) | P1 Value | P2 Value | Tiebreaker | Winner |
-|------|-----------|----------|----------|------------|--------|
-| CoinFlip | `0x0` | — | — | — | P1 (even) |
-| CoinFlip | `0x1` | — | — | — | P2 (odd) |
-| Dice | `0x0300` (p2=3, p1=0→1? depends on mod) | Calculate | Calculate | — | Calculate |
-| Dice | `deriveTestSeed(5, 2)` | 6 | 3 | — | P1 |
-| Dice | `deriveTestSeed(1, 4)` | 2 | 5 | — | P2 |
-| Dice | `deriveTestSeed(3, 3, 0)` | 4 | 4 | P1 | P1 |
-| Dice | `deriveTestSeed(3, 3, 1)` | 4 | 4 | P2 | P2 |
-
-Use `deriveTestSeed()` to construct seeds for new games with the same bit-range pattern.
+- [ ] **Step 1** — Decide VRF vs Skill (§2). Design algorithm/rules
+- [ ] **Step 2** — Add ID to `GameType` enum + entry to `GAME_META` in `packages/shared/`
+- [ ] **Step 3** — Add to `INSTANT_GAME_TYPES` (VRF) or `SKILL_GAME_TYPES` (skill) array
+- [ ] **Step 4** — VRF only: add `_resolveXxx()` helper + case in `GameResolver.sol`
+- [ ] **Step 5** — VRF only: write Solidity tests (known seeds + fuzz). Skill: write engine + invariant tests
+- [ ] **Step 6** — VRF only: deploy new `GameResolver` to Saigon, Sourcify verify (cross-ref `deploy-ronin`)
+- [ ] **Step 7** — VRF only: call `vault.setGameResolver()` — ONLY when no `ACTIVE` duels
+- [ ] **Step 8** — Backend: bump `gameType.max(N)` in `QueueJoinSchema` (Zod). Skill games add dedicated message types
+- [ ] **Step 9** — Frontend: create plugin folder `apps/web/src/games/<slug>/` with PascalCase `<Name>Animation.tsx` (VRF) or `<Name>Game.tsx` (skill) + `resolver.ts` (VRF) + `config.ts`
+- [ ] **Step 10** — Register in `apps/web/src/games/registry.ts` (and add icon to `GAME_ICONS`)
+- [ ] **Step 11** — Parity test (VRF only): Solidity ↔ TypeScript identical winners over 100+ seeds
+- [ ] **Step 12** — Update `docs/GAMES.md` with new game spec
 
 ---
 
-## 8. Parity Test (Solidity ↔ TypeScript)
+## 4. Layers — Pointer
 
-> Cross-ref: `solidity-testing` skill for fuzz test patterns.
+Code patterns y reglas detalladas viven en [references/layer-implementation.md](references/layer-implementation.md):
 
-Every new game MUST have a parity test verifying contract and frontend produce identical results:
+- **Layer 1A**: shared constants (`GameType`, `GAME_META`, `INSTANT_GAME_TYPES`/`SKILL_GAME_TYPES`)
+- **Layer 1B**: VRF contract — `_resolveXxx()` helper pattern, bit allocation rules, modulo bias analysis
+- **Layer 1C**: skill engine — server authoritative, fixed tick rate, anti-cheat, replay log
+- **Layer 2**: deploy & swap — hardhat-deploy v2, Sourcify, `setGameResolver()` con cero ACTIVE duels
+- **Layer 3**: backend — Zod schema bump, skill game message types, structured logging
+- **Layer 4**: frontend — `GamePlugin` discriminated union, naming conventions, `interpretResult` con `choices` param, registry
 
-```typescript
-// test/parity/game-parity.test.ts
-import { expect } from "chai";
-import { ethers } from "hardhat";
-
-describe("GameResolver ↔ interpretResult parity", () => {
-  let gameResolver: GameResolver;
-  const GAME_TYPE = 3; // New game's ID
-
-  before(async () => {
-    const factory = await ethers.getContractFactory("GameResolver");
-    gameResolver = await factory.deploy();
-  });
-
-  const KNOWN_SEEDS = [
-    0n, 1n, 255n, 256n, 65535n,
-    // Add derived seeds from §7
-    deriveTestSeed(0, 0, 0),
-    deriveTestSeed(0, 0, 1),
-    deriveTestSeed(0, 1, 0),
-    deriveTestSeed(1, 0, 0),
-  ];
-
-  // Two fixed addresses that mirror DuelCreated player1/player2
-  const PLAYERS: [string, string] = [
-    "0x0000000000000000000000000000000000000001",
-    "0x0000000000000000000000000000000000000002",
-  ];
-
-  KNOWN_SEEDS.forEach((seed) => {
-    it(`game ${GAME_TYPE} seed ${seed} matches`, async () => {
-      const onChainWinner = await gameResolver.resolve(GAME_TYPE, seed);
-      const frontendResult = interpretResult(seed, PLAYERS);
-      // onChainWinner is 1 (P1) or 2 (P2); map to address for comparison
-      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
-      expect(frontendResult.winnerId).to.equal(expectedWinner);
-    });
-  });
-
-  // Fuzz: random seeds
-  for (let i = 0; i < 100; i++) {
-    const randomSeed = BigInt(ethers.hexlify(ethers.randomBytes(32)));
-    it(`fuzz seed ${i}: ${randomSeed}`, async () => {
-      const onChainWinner = await gameResolver.resolve(GAME_TYPE, randomSeed);
-      const frontendResult = interpretResult(randomSeed, PLAYERS);
-      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
-      expect(frontendResult.winnerId).to.equal(expectedWinner);
-    });
-  }
-});
-```
+Plus: test seed derivation helper y parity test template.
 
 ---
 
-## 9. Security Checklist
+## 5. Animation Rules (VRF games — MANDATORY)
 
-Before shipping a new game, verify ALL items:
+> Cross-ref: `framer-motion-game-animations` §9 y §11 (3D + CSS specificity).
 
-- [ ] Algorithm is `pure` — no storage reads/writes
-- [ ] Returns only `1` or `2`, NEVER `0`
-- [ ] Bit ranges don't overlap between player values
-- [ ] Tiebreaker exists if ties are possible
-- [ ] `seed % N` bias is negligible for the range used (N < 2^128)
-- [ ] `setGameResolver()` executed with no ACTIVE duels
-- [ ] `interpretResult` produces identical results to contract (parity test passes)
-- [ ] Fuzz test covers 100+ random seeds without failure
-- [ ] Game is P2P only — no house edge, no casino mechanics
+Reglas confirmadas en debugging real. Violar cualquiera = fallos visuales silenciosos que Playwright NO reproduce.
 
-> Cross-ref: `defi-security` skill §Threat Model for VRF security and admin safety patterns.
+1. **`data-game-animation` en el container** — exime del kill rule global de `prefers-reduced-motion`. Sin esto, Windows users con "Animation effects" OFF no ven nada.
+2. **NEVER `window.matchMedia('(prefers-reduced-motion: reduce)')` para skip de game animation** — fires en Windows con animation effects disabled. Usar SOLO `document.documentElement.dataset.reduceMotion === 'true'` (opt-out explícito de CryptoDuels).
+3. **`data-game-animation` wrapper FUERA de AnimatePresence** — AnimatePresence pone `opacity: 0` en entering children → cualquier `opacity < 1` en ancestor fuerza `transform-style: flat` → mata `preserve-3d`. Game animation debe ser sibling o parent de AnimatePresence, NUNCA child.
+4. **Single perspective container** — un solo `perspective: 800` en el parent. Inner visual NO setea su propio `perspective`. Doble perspective aplana el 3D en Chrome.
+5. **No `motion.div` como ancestor directo de 3D CSS** — Framer Motion anima opacity en `motion.div` → cualquier valor < 1 aplana hijos `preserve-3d`.
+6. **CSS keyframes para spin continuo de suspense, CSS transition para flip determinista del resultado** — Framer Motion solo para siblings 2D (text reveal, glow pulse, winner ring).
 
-## Gotchas — Errores Comunes al Agregar Juegos
+Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tienen 3D — siguen animation-a11y rules generales.
+
+---
+
+## 6. Security Checklists
+
+### VRF games
+
+- [ ] Algoritmo `pure`, sin storage
+- [ ] Returns SOLO `1` o `2`, NEVER `0`
+- [ ] Bit ranges no se solapan (P1 bits 0-7, P2 bits 8-15, tiebreaker bit 16+)
+- [ ] Tiebreaker bits 16+ (NUNCA 0–15)
+- [ ] `setGameResolver()` con cero duelos `ACTIVE`
+- [ ] `interpretResult` cubre `seed = 0n`
+- [ ] Parity test 100+ seeds passing
+- [ ] `choices` param: lanza si mapping incompleto/inválido (worker corrupto defense)
+- [ ] VRF callback: verificar `duel.status == ACTIVE` (late callbacks pueden llegar tras cancel)
+
+### Skill games
+
+- [ ] Server AUTORITATIVO — cliente solo envía inputs
+- [ ] Validación per-input (move legality, bounds, speed cap)
+- [ ] Fixed tick rate (60Hz Pong, per-move Chess)
+- [ ] Lag compensation: aceptar inputs hasta 200ms tarde, rechazar más viejos (anti-lag-switching)
+- [ ] Disconnect grace 5s → forfeit
+- [ ] Replay log con timestamps; hash on-chain post-game
+- [ ] Rate limit per player (anti-spam)
+- [ ] Reconnect entrega state actual sin perder duelo
+
+---
+
+## 7. Gotchas
 
 | # | Gotcha | Consecuencia | Fix |
 |---|--------|-------------|-----|
-| 1 | Usar `Number()` en lugar de `BigInt` en `resolver.ts` | Pérdida de precisión con seeds grandes | ALWAYS `BigInt` con sufijo `n` |
-| 2 | Olvidar incrementar `.max(N)` en Zod schema del backend | Join queue rechaza el nuevo gameType | Checklist paso 7 — actualizar ANTES de deploy frontend |
-| 3 | Tiebreaker usa mismos bits que player values | Correlación entre resultado y desempate | Usar bits 16+ para tiebreaker, nunca bits 0-15 |
-| 4 | `setGameResolver()` con duelos ACTIVE | Nuevo resolver aplica lógica diferente a duelos viejos | ALWAYS esperar que no haya duelos activos |
-| 5 | `interpretResult` no cubre `seed = 0` | Edge case: VRF podría retornar 0 (extremadamente raro) | Test explícito con `seed = 0n` |
+| 1 | Olvidar añadir a `GameType` enum + `GAME_META` antes de tocar contract/frontend | Drift entre layers | Step 2-3 PRIMERO siempre |
+| 2 | Olvidar bump de `gameType.max(N)` en Zod del worker | `queue:join` rechaza el nuevo gameType | Step 8 antes de deploy frontend |
+| 3 | `Number()` en lugar de `BigInt` sobre seed crudo | Pérdida de precisión >2^53 | Sufijo `n` en literales (`% 5n`, `>> 8n`) |
+| 4 | Tiebreaker en bits 0-15 | Correlación con player values | Bits 16+ exclusivamente |
+| 5 | `setGameResolver()` con duelos ACTIVE | Lógica nueva aplica a duelos viejos | Esperar drain o cancelar |
+| 6 | Importar Phosphor desde root en RSC | Hydration mismatch / SSR breakage | `@phosphor-icons/react/dist/ssr` SIEMPRE |
+| 7 | Plugin sin `satisfies GamePlugin` (skill games) | Type mismatch silencioso | `satisfies GamePlugin` o anotación explícita |
+| 8 | `interpretResult` ignora `choices` cuando el juego permite elegir | Ganador asignado al address equivocado | Si meta lo permite, leer mapping y mapear winner por choice ganadora |
+| 9 | Skill game encolado en queue unificado | No machea (queue separada) | Añadir a `SKILL_GAME_TYPES`, NO a `INSTANT_GAME_TYPES` |
+| 10 | Hardcodear `gas` en deploy para Ronin | Tx revertida (post-12-mayo L2 hardfork) | Confiar en EIP-1559, mínimo 21 gwei VRF (cross-ref deploy-ronin) |
+| 11 | Renombrar `name`/`description` en plugin sin tocar `GAME_META` | Drift visible en UI | Plugin lee de `GAME_META[GameType.X]` — modificar shared, no plugin |
 
 ---
 
-## 10. Skill Game Security Checklist
-
-When adding a skill game (Pong, Chess, etc. — NOT VRF games), verify ALL items:
-
-- [ ] **Server is AUTHORITATIVE**: client sends inputs (paddle position, chess move), server validates + simulates
-- [ ] **Never trust client state**: position, score, time are all server-reconstructed from input log
-- [ ] **Input validation per game**:
-  - Pong: paddle Y within bounds, movement speed capped at `MAX_SPEED` per tick
-  - Chess: validate move with chess.js (or equivalent), reject illegal moves immediately
-  - Generic: every input has timestamp, sequence number, within physically possible range
-- [ ] **Fixed tick rate**: server simulates at fixed rate (60Hz for Pong, per-move for Chess)
-- [ ] **Lag compensation**: accept inputs up to 200ms late, reject older (no lag switching exploit)
-- [ ] **Disconnect handling**:
-  - Pong: opponent auto-wins after 5s disconnect (ball keeps moving, AI does nothing)
-  - Chess: clock keeps running, timeout = loss
-  - Generic: grace period (5s), then forfeit
-- [ ] **Replay log**: server stores ALL inputs with timestamps. Hash published on-chain with result
-- [ ] **Anti-cheat rate limit**: max 60 inputs/sec for Pong, 1 move/sec for Chess
-
-### Recommended Libraries for Skill Games
-
-| Library | License | Use Case |
-|---------|---------|----------|
-| **Colyseus** | MIT | Authoritative multiplayer game server. Room-based, state sync, reconnection. Consider for Pong |
-| **chess.js** | MIT | Move validation, FEN/PGN support. Use for Chess move legality |
-| Custom physics | — | Pong: simple fixed-step AABB collision. Server-side Box2D is overkill |
-
-> Cross-ref: `blockchain-game-security` skill §6 Hybrid Resolution Model for contract-level skill game resolution.
-
----
-
-## 11. Design Constraints
+## 8. Design Constraints
 
 | Constraint | Rule |
 |------------|------|
 | Game type | ONLY P2P 1v1 — NEVER casino/house-vs-player |
-| Resolution | ONLY VRF-instant in MVP — multi-turn is post-MVP |
+| Resolution | VRF-instant o Skill (worker autoritativo) — commit-reveal post-MVP |
 | Economy | Fees per tier, NOT per game type |
 | ID space | `uint8` — max 255 types |
 | Naming | NEVER "bet/gamble/wager" — ALWAYS "duel/challenge/entry fee/prize pool" |
-| Parity | Frontend `interpretResult` MUST match `GameResolver.resolve()` exactly |
+| UI language | Español RAE, sin title case ("Cara o cruz", no "Cara o Cruz") |
+| Parity (VRF) | `interpretResult` MUST match `GameResolver.resolve()` exactamente |
 
 ---
 
-## 12. Complete Example: Rock-Paper-Scissors
-
-See [references/rps-example.md](references/rps-example.md) for a full implementation template of RPS (gameType 3), including:
-- Algorithm design (VRF-instant, outcomes matrix)
-- Solidity `resolve()` case
-- TypeScript `interpretResult`
-- Animation component
-- Config and registry
-- Known test seeds
-- Parity test
-
-Use this as a copy-paste starting point when adding any new game.
-
----
-
-## 13. Reference Map
+## 9. Reference Map
 
 | Reference | Content | Read When |
 |-----------|---------|-----------|
-| [references/rps-example.md](references/rps-example.md) | RPS complete template | Adding any new game |
-| [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md) | Error boundary, Page Visibility, screen reader, color-blind patterns | Implementing animation or accessibility |
-| `solidity-ronin` skill | GameResolver arch, VRF callback | Writing the contract |
-| `solidity-testing` skill §Fuzz Tests | Fuzz test patterns | Writing tests |
-| `frontend-web3` skill §8 | GamePlugin interface, interpretResult | Creating frontend plugin |
-| `ws-protocol` skill §Message Parsing | Zod schema, join_queue validation | Updating backend |
-| `deploy-ronin` skill | Deploy + Sourcify procedure | Deploying resolver |
-| `defi-security` skill §Threat Model | VRF security, admin safety | Security review |
-| `docs/GAMES.md` | Game specs, future games | General reference |
+| [references/layer-implementation.md](references/layer-implementation.md) | Code patterns 4 layers + parity test | Implementing |
+| [references/rps-example.md](references/rps-example.md) | RPS-style template (VRF + bit-decoded choices) | Adding any new VRF game |
+| [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md) | ErrorBoundary, Page Visibility, screen reader, color-blind, focus | Implementing animation o a11y |
+| `commit-reveal-games` skill | 2-phase commit/reveal (post-MVP) | Hidden choice antes de revelar |
+| `solidity-ronin` skill | UUPS, hardhat-deploy v2, VRF native | Writing/deploying contract |
+| `solidity-testing` skill | loadFixture, fuzz, time helpers | Writing tests |
+| `frontend-web3` skill §8 | GamePlugin interface, on-chain verify | Frontend plugin |
+| `ws-protocol` skill | Server setup, SIWE, queue lifecycle | Backend handler |
+| `data-validation-patterns` skill | Zod boundary validation | WS schema |
+| `message-protocol-design` skill | Envelope (type/version/timestamp/correlationId) | Skill game messages |
+| `framer-motion-game-animations` | 3D rules, Page Visibility, error boundary | Animation |
+| `chess-anti-cheat` skill | Engine detection, timing analysis | Chess-like skill games |
+| `blockchain-game-security` §6 | Hybrid resolution model | Skill game security |
+| `deploy-ronin` skill | Pre-deploy, ≥21 gwei VRF, 12-mayo hardfork | Deploy step |
+| `error-handling-patterns` | viem `BaseError.walk()` | Parity test errors |
+| `zod-4` | `treeifyError`/`flattenError` | WS validation errors |
+| `defi-security` §Threat Model | VRF security, admin safety | Security review |
+| `docs/GAMES.md` | Specs, future games | Reference |
 
 ---
 
-## Animation Robustness Checklist
+## 10. Animation Robustness (MANDATORY for VRF games)
 
-Every game animation MUST satisfy all items. Violations cause frozen UIs, broken mobile experiences, or invisible results in background tabs. Code patterns: [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md).
+Cada animación VRF MUST satisfacer todos los items. Patrones de código: [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md).
 
-- [ ] **Error boundary**: Wrap `Animation` in `ErrorBoundary` with `TextOnlyResult` fallback (game icon + "Resultado: [Ganador] gano [amount] USDC"). NEVER let animation crash bubble to route-level error boundary — it loses duel context
-- [ ] **`onError` prop**: Every `Animation` accepts `onError?: (error: Error) => void` for non-throwing failures (canvas, WebGL). Parent switches to `TextOnlyResult` on call
-- [ ] **Page Visibility API**: Listen to `visibilitychange`. Pause animation when `document.hidden`. If >80% complete when hidden, skip to final state on resume. If hidden during VRF wait, skip suspense entirely. NEVER use `setTimeout`/`setInterval` for game animation timing (throttled in background tabs)
-- [ ] **Mobile scroll prevention**: `overscroll-behavior: contain` + `touchAction: none` on `data-game-animation` container during animation. Remove `touchAction: none` after completion
-- [ ] **Screen Wake Lock**: Acquire `navigator.wakeLock.request('screen')` when duel becomes active (before VRF wait + animation). Prevents mobile screens from sleeping during the critical result sequence. Feature detect with `if ('wakeLock' in navigator)` — no-op on unsupported browsers. Auto-releases when tab goes to background; re-acquire on `document.addEventListener('visibilitychange', ...)` when `document.visibilityState === 'visible'` and duel is still active. Release explicitly on duel end (result displayed + `onComplete` fired) or page navigation. Wrap in try/catch — `request()` rejects if page is not visible at call time
-
----
-
-## Accessibility Checklist
-
-Every game plugin MUST implement ALL items (WCAG 2.1 AA). Code patterns: [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md).
-
-- [ ] **Screen reader announcement**: `aria-live="assertive"` region (with `role="status"`, `className="sr-only"`) present in DOM BEFORE result arrives. Announces: `"{gameName}: {resultDisplay}. Ganaste {amount} USDC"` or `"Perdiste"`. Use `assertive` not `polite` — results are time-critical. Text in Spanish matching registry names
-- [ ] **Color-blind safe feedback**: Triple redundancy — icon + text + color. Winners: `Check` icon (Phosphor) + "Ganaste" + green. Losers: `X` icon + "Perdiste" + red. Color is SUPPLEMENTARY, never sole indicator. Min contrast 4.5:1
-- [ ] **`prefers-reduced-motion`**: Check `document.documentElement.dataset.reduceMotion === 'true'` (CryptoDuels explicit opt-out, NOT `prefers-reduced-motion` media query — Windows false positives, see §6 rule 2). Skip all animation, show result with max 200ms opacity fade-in, fire `onComplete()` immediately
-- [ ] **Focus management**: After result renders, focus "Jugar de nuevo" button (or "Volver al lobby", or result container with `tabIndex={-1}` as fallback). Focus MUST move after render, not during animation. Visible focus ring required
-- [ ] **Game icon**: `aria-label={gameName}` + `role="img"` on game icons
-- [ ] **Keyboard navigation**: Game selector tiles use `role="radiogroup"` + `role="radio"` + `aria-checked` + arrow keys. Enter/Space selects
+- [ ] **Error boundary**: Wrap `Animation` en `ErrorBoundary` con `TextOnlyResult` fallback. NEVER bubble a route-level (pierde duel context).
+- [ ] **`onError` prop opcional**: para fallos non-throwing (canvas, WebGL). Parent switch a `TextOnlyResult`.
+- [ ] **Page Visibility API**: pausar en `document.hidden`. Si >80% completo al esconder → skip a final state. Si esconder durante VRF wait → skip suspense entero. NEVER `setTimeout`/`setInterval` para timing (throttle en background).
+- [ ] **Mobile scroll prevention**: `overscrollBehavior: 'contain'` + `touchAction: 'none'` durante animación. Quitar `touchAction` post-completion.
+- [ ] **Screen Wake Lock**: `navigator.wakeLock.request('screen')` cuando duelo activo. Feature-detect (`'wakeLock' in navigator`). Re-acquire en `visibilitychange` → visible. Release on duel end. Wrap en try/catch.
 
 ---
 
-### Fairness Disclosure UX
+## 11. Accessibility (MANDATORY)
 
-After result display, show a "Verificar en cadena" section:
+WCAG 2.1 AA. Patrones: [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md).
 
-1. **VRF Transaction Hash**: link to `https://app.roninchain.com/tx/{vrfTxHash}`
-2. **Raw Seed**: display the `randomSeed` from the `DuelResolved` event
-3. **Algorithm**: show the formula used (e.g., "seed % 2 → Cara/Cruz")
-4. **Independent Verification**: text explaining "Cualquiera puede verificar este resultado leyendo el evento DuelResolved on-chain y aplicando la fórmula del juego al seed"
+- [ ] **Screen reader**: `aria-live="assertive"` + `role="status"` + `className="sr-only"` SIEMPRE en DOM (no condicional). Texto en español RAE: `"{gameName}: {resultDisplay}. Ganaste {amount} USDC"` o `"Perdiste"`.
+- [ ] **Color-blind safe**: triple redundancia — icon (`Check`/`X` Phosphor) + texto + color. Color SUPLEMENTARIO. Contraste mínimo 4.5:1.
+- [ ] **`prefers-reduced-motion`**: check `document.documentElement.dataset.reduceMotion === 'true'` (NO media query directa). Skip animation, max 200ms opacity fade-in, `onComplete()` inmediato.
+- [ ] **Focus management**: tras render del resultado, focus en "Jugar de nuevo" → "Volver al lobby" → result container (`tabIndex={-1}` fallback). Después de render, NO durante animation. Visible focus ring.
+- [ ] **Game icon**: `aria-label={gameName}` + `role="img"`.
+- [ ] **Keyboard nav**: game selector con `role="radiogroup"` + `role="radio"` + `aria-checked` + arrow keys + Enter/Space.
 
-This is a trust differentiator — CryptoDuels is provably fair, and the UI should make that visible.
+---
+
+## 12. Fairness Disclosure UX (VRF games)
+
+Tras mostrar resultado, sección "Verificar en cadena":
+
+1. **VRF Tx Hash**: link a `https://app.roninchain.com/tx/{vrfTxHash}` (mainnet) o `https://saigon-app.roninchain.com/tx/{vrfTxHash}` (testnet)
+2. **Raw Seed**: del evento `DuelResolved`
+3. **Algoritmo**: fórmula usada ("seed % 2 → Cara/Cruz")
+4. **Verificación independiente**: "Cualquiera puede verificar este resultado leyendo el evento DuelResolved on-chain y aplicando la fórmula del juego al seed"
+
+Esto es el trust differentiator — provably fair tiene que ser visible.
+
+---
+
+## 13. Complete Example: Rock-Paper-Scissors
+
+Ver [references/rps-example.md](references/rps-example.md) — VRF game con bit-decoded choices, gameType placeholder. Cubre algoritmo, contrato, resolver TS, animation, config, registry, parity test, docs update. Copy-paste starting point para juegos VRF nuevos.
+
+> Nota: el ejemplo usa gameType placeholder. Si añades RPS real, su ID va al final de la secuencia (siguiente disponible), NO el `3` del ejemplo (ya ocupado por Chess).

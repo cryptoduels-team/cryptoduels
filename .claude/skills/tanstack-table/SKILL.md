@@ -1,6 +1,6 @@
 ---
 name: tanstack-table
-description: TanStack Table v8 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, shadcn/ui integration, server-side patterns, TanStack Query coordination. Triggers on useReactTable, createColumnHelper, columnDef, DataTable, manualPagination, manualSorting, getCoreRowModel, flexRender, tanstack table, data table, column definitions, row model, header groups, DuelTable, TransactionTable, table sorting, table filtering, table pagination.
+description: TanStack Table v8 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination. Triggers on useReactTable, createColumnHelper, columnDef, DataTable, manualPagination, manualSorting, getCoreRowModel, flexRender, useVirtualizer, tanstack table, data table, column definitions, row model, header groups, DuelTable, TransactionTable, LeaderboardTable, LobbyPlayerList, table sorting, table filtering, table pagination, table virtualization.
 ---
 
 # TanStack Table v8 — CryptoDuels Integration
@@ -14,6 +14,15 @@ npx shadcn@latest add table
 ```
 
 Use **v8 stable** API throughout. Do NOT use v9/alpha API (`useTable`, `tableFeatures`, `createCoreRowModel`).
+
+> **Estado de v9 (verificado 2026-05-01):** v9 sigue en alpha (`9.0.0-alpha.29`), sin fecha de release. Cambios planificados (informativos, NO migrar todavía):
+> - Rename `useReactTable` → `useTable`
+> - Bundle size 4–6 kB (vs ~16 kB de v8) con tree-shaking real
+> - Opciones de import-time renombradas con prefijo `_features` y `_rowModels`
+> - Compatibilidad oficial con React Compiler
+> - Plugin system público
+>
+> Mientras v9 no sea estable, el proyecto se queda en v8 (`@tanstack/react-table@^8.21.3`). El patrón de este SKILL ya está estructurado para minimizar coste de migración cuando llegue (controlled state + manual mode).
 
 ---
 
@@ -208,24 +217,21 @@ const gameFilter = columnFilters.find((f) => f.id === 'game')?.value as string |
 const resultFilter = columnFilters.find((f) => f.id === 'result')?.value as string | undefined
 ```
 
-Toolbar example with Phosphor icons:
+Toolbar example con Phosphor icons:
 
 ```tsx
 // duels/components/duel-table/duel-table-toolbar.tsx
 import { FunnelSimple } from '@phosphor-icons/react'
 
-export function DuelTableToolbar({
-  columnFilters,
-  onColumnFiltersChange,
-}: { columnFilters: ColumnFiltersState; onColumnFiltersChange: (f: ColumnFiltersState) => void }) {
+export function DuelTableToolbar({ columnFilters, onColumnFiltersChange }: {
+  columnFilters: ColumnFiltersState; onColumnFiltersChange: (f: ColumnFiltersState) => void
+}) {
   const setFilter = (id: string, value: string | undefined) => {
     onColumnFiltersChange(
-      value
-        ? [...columnFilters.filter((f) => f.id !== id), { id, value }]
-        : columnFilters.filter((f) => f.id !== id)
+      value ? [...columnFilters.filter((f) => f.id !== id), { id, value }]
+            : columnFilters.filter((f) => f.id !== id)
     )
   }
-
   return (
     <div className="flex items-center gap-2 mb-4">
       <FunnelSimple className="text-foreground-muted" weight="light" />
@@ -285,6 +291,54 @@ export function TablePagination({
 
 ---
 
+## Virtualización (> 500 filas)
+
+TanStack Table NO trae virtualización built-in. Para listas largas usa `@tanstack/react-virtual` (ya instalado: `^3.13.24`).
+
+| Tabla | Virtualizar |
+|------|---|
+| `DuelTable`, `TransactionTable` (paginadas 20/page) | NO |
+| `LeaderboardTable` (top 100 con scroll infinito > 200 filas en DOM) | SÍ |
+| `LobbyPlayerList` (jugadores online > 500) | SÍ |
+
+```tsx
+// lobby/components/lobby-player-table.tsx
+const parentRef = useRef<HTMLDivElement>(null)
+const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel() })
+const { rows } = table.getRowModel()
+
+const rowVirtualizer = useVirtualizer({
+  count: rows.length,
+  getScrollElement: () => parentRef.current,
+  estimateSize: () => 48,           // altura FIJA: sin jitter
+  overscan: 10,                     // buffer fuera del viewport
+})
+
+return (
+  <div ref={parentRef} className="h-[600px] overflow-auto">
+    <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
+      {rowVirtualizer.getVirtualItems().map((vRow) => {
+        const row = rows[vRow.index]
+        return (
+          <div key={row.id} className="absolute top-0 left-0 w-full flex"
+               style={{ transform: `translateY(${vRow.start}px)`, height: 48 }}>
+            {row.getVisibleCells().map((cell) => (
+              <div key={cell.id} className="flex-1 px-3 py-2">
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </div>
+            ))}
+          </div>
+        )
+      })}
+    </div>
+  </div>
+)
+```
+
+**Reglas:** altura FIJA (no variable, evita re-medición y jitter). `<div>` con flex en lugar de `<table>` (`position: absolute` rompe layout nativo de `<tr>/<td>`). El row model de TanStack sigue funcionando — virtualizas sobre `rows` ya sorteado/filtrado. NO mezclar virtualización + paginación: una u otra.
+
+---
+
 ## TanStack Query Integration
 
 Table state drives query keys. When state changes, React Query refetches automatically.
@@ -328,16 +382,15 @@ export function useDuelTableQuery(
 
 Compose in the page:
 
-```typescript
+```tsx
 // duels/components/duel-table/duel-history-table.tsx
 'use client'
-
 export function DuelHistoryTable() {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'resolvedAt', desc: true }])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
 
-  // Reset to page 0 when filters/sorting change
+  // Reset page 0 al cambiar sorting/filters
   const handleSortingChange = (s: SortingState) => { setSorting(s); setPagination((p) => ({ ...p, pageIndex: 0 })) }
   const handleFiltersChange = (f: ColumnFiltersState) => { setColumnFilters(f); setPagination((p) => ({ ...p, pageIndex: 0 })) }
 
@@ -346,21 +399,12 @@ export function DuelHistoryTable() {
   return (
     <div>
       <DuelTableToolbar columnFilters={columnFilters} onColumnFiltersChange={handleFiltersChange} />
-      {isPending ? (
-        <TableSkeleton rows={pagination.pageSize} cols={duelColumns.length} />
-      ) : (
-        <DataTable
-          columns={duelColumns}
-          data={data?.items ?? []}
-          rowCount={data?.total ?? 0}
-          sorting={sorting}
-          onSortingChange={handleSortingChange}
-          columnFilters={columnFilters}
-          onColumnFiltersChange={handleFiltersChange}
-          pagination={pagination}
-          onPaginationChange={setPagination}
-        />
-      )}
+      {isPending
+        ? <TableSkeleton rows={pagination.pageSize} cols={duelColumns.length} />
+        : <DataTable columns={duelColumns} data={data?.items ?? []} rowCount={data?.total ?? 0}
+            sorting={sorting} onSortingChange={handleSortingChange}
+            columnFilters={columnFilters} onColumnFiltersChange={handleFiltersChange}
+            pagination={pagination} onPaginationChange={setPagination} />}
     </div>
   )
 }

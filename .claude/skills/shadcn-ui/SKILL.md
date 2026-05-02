@@ -16,7 +16,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # shadcn/ui Component Integration
 
-Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible with React 19 and Tailwind CSS v4. CLI v4.0+ (March 2026).
+Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible with React 19 y Tailwind CSS v4. CLI v4.0+ (March 2026), `shadcn apply` (Apr 2026).
+
+> Verificado: 2026-05-01 (ventana 2026-04-01 → 2026-05-01).
 
 ## Core Principles
 
@@ -45,6 +47,12 @@ npx shadcn@latest add button --view      # inspect full payload
 
 # Check for component updates
 npx shadcn diff
+
+# Aplicar preset a proyecto existente (Apr 2026)
+npx shadcn@latest apply --preset <preset-string>
+npx shadcn@latest apply --preset <preset-string> --only theme       # solo theme
+npx shadcn@latest apply --preset <preset-string> --only font        # solo fonts
+npx shadcn@latest apply --preset <preset-string> --only theme,font  # combinado
 ```
 
 The CLI:
@@ -79,7 +87,7 @@ npx shadcn@latest init --preset <preset-string>
 > **Nota:** `create` esta deprecado en CLI v4 y es alias de `init`.
 
 This creates `components.json` with your configuration:
-- **style**: default, new-york (classic) OR visual styles: Vega, Nova, Maia, Lyra, Mira
+- **style**: default, new-york (classic) OR visual styles: Vega, Nova, Maia, Lyra, Mira, **Luma** (Mar 2026, macOS Tahoe-inspired), **Sera** (Apr 2026, typography-first con uppercase headings y underline controls)
 - **baseColor**: slate, gray, zinc, neutral, stone, mauve, olive, mist, taupe
 - **cssVariables**: true/false for CSS variable usage
 - **tailwind config**: paths to Tailwind files (v3) or CSS file (v4)
@@ -97,6 +105,7 @@ shadcn/ui components require:
 - **Primitives**: Radix UI OR Base UI (depending on your choice during init)
 - **class-variance-authority** (for variant styling)
 - **clsx** and **tailwind-merge** (for class composition)
+- **`tw-animate-css`** (sustituye al deprecado `tailwindcss-animate`; instalado por defecto en proyectos nuevos Tailwind v4)
 
 > **Tailwind v4 note:** With Tailwind CSS v4, there is no `tailwind.config.ts` file. Configuration is done via CSS using `@theme` inline in your stylesheet. The CLI detects your Tailwind version automatically and generates components accordingly.
 
@@ -387,10 +396,15 @@ Before committing components:
 Ver detalles completos en [`references/novedades-2026.md`](references/novedades-2026.md). Cargar al configurar proyectos nuevos o migrar.
 
 Resumen de cambios clave:
-- **CLI v4 (Mar 2026)**: nuevos comandos `info`, `docs`, flags `--dry-run/--diff/--view`, presets portables, `shadcn/skills` para AI agents, fonts como registry type, flag `--monorepo`
+- **`shadcn apply` (Apr 2026)**: nuevo comando para aplicar preset a proyecto existente sin re-init. Soporta `--only theme`, `--only font`, `--only theme,font` (partial preset apply). Mantiene `base` y `rtl` actuales aunque el preset URL traiga otros valores
+- **Sera style (Apr 2026)**: typography-first, basado en print design, con underline controls y uppercase headings
+- **Luma style (Mar 2026)**: rounded geometry, soft elevation, breathable layouts (inspired macOS Tahoe sin glass). Disponible en `shadcn/create` para Radix y Base UI
+- **CLI v4 (Mar 2026)**: nuevos comandos `info`, `docs`, flags `--dry-run/--diff/--view`, presets portables, `shadcn/skills` para AI agents, fonts como registry type, flag `--monorepo`, `init --template <next|vite|...>`, `init --base <radix|base-ui>`
+- **Blocks for Radix and Base UI (Feb 2026)**: todos los blocks (login, signup, sidebar, dashboard) ahora vienen en variantes Radix y Base UI. `npx shadcn add` resuelve la variante automáticamente según `components.json`
 - **`radix-ui` package unificado (Feb 2026)**: `new-york` style migra de `@radix-ui/react-*` → `radix-ui`. Script automático: `npx shadcn@latest migrate radix`
-- **Base UI support (Jan 2026)**: alternativa a Radix UI. Sin `asChild` (usa render props). Elegir durante `init --base radix|base-ui`
-- **Visual Styles**: Vega, Nova, Maia, Lyra, Mira (además de `default` y `new-york`)
-- **Deprecaciones**: `toast` → Sileo (CryptoDuels) / sonner (otros). `forwardRef` removido. `data-slot` attribute en todos los primitivos. `default` style → `new-york` en proyectos nuevos
+- **Base UI support (Jan 2026)**: alternativa a Radix UI. Sin `asChild` (usa render prop `render`). Elegir durante `init --base radix|base-ui`. Para activar Base UI en proyecto existente: cambiar `style: "new-york"` → `style: "base-vega"` en `components.json` o instalar `@base-ui-components/react`
+- **`tw-animate-css`** sustituye al deprecado `tailwindcss-animate`. Proyectos nuevos Tailwind v4 lo instalan por defecto
+- **Visual Styles**: `default`, `new-york`, Vega, Nova, Maia, Lyra, Mira, **Luma**, **Sera**
+- **Deprecaciones**: `toast` → Sileo (CryptoDuels) / sonner (otros). `forwardRef` removido. `data-slot` attribute en todos los primitivos. `default` style → `new-york` en proyectos nuevos. `tailwindcss-animate` → `tw-animate-css`
 - **MCP Server (Aug 2025)**: instalar componentes + leer docs desde el chat
 - **Dark Mode Next.js**: `next-themes` + `<ThemeProvider attribute="class">`

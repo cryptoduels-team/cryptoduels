@@ -3,7 +3,7 @@ name: deploy-to-vercel
 description: Deploy applications and websites to Vercel. Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment".
 metadata:
   author: vercel (adapted for CryptoDuels)
-  version: "4.0.0"
+  version: "4.1.0"
 ---
 
 # Deploy to Vercel — CryptoDuels
@@ -14,7 +14,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-04-02. Vercel CLI Q1 2026: AI agent CLI (`discover`/`guide` commands, `--format=json`), OAuth 2.0 Device Flow login (legacy methods removed Feb 26), Sandboxes con filesystem persistence. Alerta: axios supply chain attack (Mar 31) — `axios@1.14.1`/`0.30.4` afectados.
+> Verificado: 2026-05-01. Deltas Abr 2026: (a) Retention smart — preview deployments con PR abierto/no-merged ya NO se borran al expirar la ventana (todos los planes); (b) Hobby retention cap 30 días desde 29-Abr (no aplica Pro); (c) Native Deployment Checks (lint/typecheck en paralelo al build, marcables como `required`); (d) `vercel rolling-release` y `vercel redirects` CLI; (e) `vercel httpstat` para timing; (f) Edge Functions standalone DEPRECATED — migrar a Node.js runtime; Routing Middleware sigue Edge OK. Seguridad activa: CVE-2026-23869 (RSC DoS, afecta Next 13/14/15/16) y CVE-2026-29057 (http-proxy request smuggling) — upgrade Next.js obligatorio.
+> Q1 2026 (vigente): AI agent CLI (`discover`/`guide`, `--format=json`), OAuth 2.0 Device Flow login (legacy `--github`/`--gitlab`/`--bitbucket`/`--oob` removidos 26-Feb-2026; `team`/SAML hasta 1-Jun-2026). Alerta histórica: axios supply chain (Mar 31) — `axios@1.14.1`/`0.30.4` afectados.
 
 ```
 cryptoduels/              ← monorepo root
@@ -36,6 +37,8 @@ cryptoduels/              ← monorepo root
 | **Node.js Version** | 22 (required — v20 causes vague build errors) |
 
 > Why `cd ../..`? Vercel sets the working directory to `apps/web`. We must navigate to the monorepo root to run `turbo`, which reads `turbo.json` and resolves workspace dependencies.
+>
+> **Alternativa simplificada (Vercel 2026)**: Cuando `Root Directory = apps/web`, `turbo` está disponible globalmente en el build container y el filter se infiere automáticamente desde la root config. Build Command alternativo: `turbo build` (sin `cd ../..`, sin `--filter=web`, sin `npx`). Útil si querés evitar `npx` y dejar que Vercel resuelva el workspace. Tradeoff: menos explícito, depende de que Vercel detecte el monorepo correctamente. **Mantenemos `cd ../.. && npx turbo run build --filter=web` por explicitud y reproducibilidad local.**
 
 ### Turborepo Cache — Environment Variable Declarations
 
@@ -96,6 +99,54 @@ Our `proxy.ts` middleware generates a per-request nonce injected into CSP header
 - **All pages are dynamically rendered** — no static HTML shell at CDN edge.
 - `unsafe-eval` is allowed in dev/preview (for Turbopack HMR); **blocked in production**.
 - **Do NOT enable `cacheComponents: true`** in `next.config.ts` — nonce-based CSP and PPR/Cache Components are fundamentally incompatible (static shell scripts have no access to the per-request nonce). See `next-cache-components` skill for details.
+
+> **Routing Middleware sigue corriendo en Edge runtime** (V8, no Node.js APIs, 25s response timeout). Esto es lo que necesitamos para `proxy.ts` — Edge Functions standalone están deprecadas (Abr 2026), pero Routing Middleware NO lo está. No migrar `proxy.ts` a Node.js runtime.
+
+---
+
+## Runtime: Node.js por defecto (Edge deprecation 2026)
+
+**Vercel deprecó Edge Functions standalone** (Abr 2026) — recomienda Node.js runtime para Vercel Functions, con Fluid compute y Active CPU pricing. Para CryptoDuels:
+
+- **Routing Middleware (`proxy.ts`)**: SIGUE en Edge runtime (no migrar — es un caso soportado).
+- **Vercel Functions / Route Handlers (`app/api/*/route.ts`)**: usar Node.js runtime (default — no `export const runtime = 'edge'`).
+- **Si encontrás `export const runtime = 'edge'` en route handlers**: removerlo (deja default Node.js). Excepción: handlers que necesitan correr en geo-edge específico Y son stateless.
+
+Ventajas Node.js runtime: full npm ecosystem (incluyendo viem 2.47.5, ws), Fluid compute (cold-start mitigation), Active CPU pricing (sólo pagás CPU activa, no idle), full Node APIs.
+
+---
+
+## Native Deployment Checks (Abr 2026)
+
+Vercel ahora corre `lint` y `typecheck` (cualquier script en `package.json`) **en paralelo al build** en cada deployment. Configurable en Dashboard → Settings → Deployment Checks.
+
+Recomendación CryptoDuels:
+- **Activar** check `lint` (Biome) y `typecheck` (`tsc --noEmit`) marcados como `required` en Production.
+- En Preview: `required: false` para no bloquear iteración rápida.
+- **Vercel Agent** investiga fallos automáticamente y propone fix en el PR — útil pero validar manualmente.
+
+```jsonc
+// apps/web/package.json — los scripts deben existir para que Vercel los ejecute
+{
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit"
+  }
+}
+```
+
+Si CI ya corre estos checks en GitHub Actions → mantener ambos (defense-in-depth) o desactivar en Vercel para evitar duplicación. Recordatorio: **el workflow type-check de GH Actions está pospuesto** (free-tier minutes, ver commit `797daaf`) — Native Deployment Checks lo reemplaza temporalmente sin gastar minutos del free tier.
+
+---
+
+## Retention Policy (Abr 2026)
+
+Cambios relevantes:
+- **Hobby plan**: cap máximo 30 días desde 29-Abr-2026. Deployments fuera de la ventana se borran automáticamente.
+- **Excepciones (todos los planes)**: las 10 producciones más recientes + cualquier deployment aliased se preservan SIEMPRE.
+- **Smart retention para previews (17-Abr-2026, todos los planes)**: previews con PR abierto/no-merged ya NO se borran al expirar. Podés usar ventanas cortas sin perder previews activos.
+
+Implicación CryptoDuels: si estamos en Hobby, no contamos con previews mayores a 30 días para debugging histórico — usar git tags + redeploy manual si necesitamos un build viejo. Pro plan: configurar retention según necesidad de auditoría.
 
 ---
 
@@ -195,11 +246,25 @@ vercel inspect <deployment-url>
 # Install CLI (pnpm, as per project convention)
 pnpm add -g vercel
 
-# Authenticate
+# Authenticate (OAuth 2.0 Device Flow desde Feb 2026)
 vercel login
 ```
 
+> **Login flow change (Feb-2026)**: `vercel login your@email.com` (email-based) y los flags `--github`/`--gitlab`/`--bitbucket`/`--oob` están **deprecados/removidos**. El flujo actual es OAuth 2.0 Device Flow — `vercel login` abre una URL para autorizar el dispositivo. SAML team login (`--team`) sigue soportado hasta 1-Jun-2026.
+
 Then link and deploy as above.
+
+---
+
+### Comandos útiles 2026 (post-Abr)
+
+| Comando | Uso |
+|---------|-----|
+| `vercel httpstat <path>` | Visualizar timing HTTP del deployment con bypass de protection automático |
+| `vercel rolling-release configure/start/approve/complete` | Gestionar rolling releases para gradual rollout (ver `deployment-strategies` skill) |
+| `vercel redirects list` / `vercel redirects add /old /new --status 301` | Gestionar redirects a nivel proyecto sin tocar `next.config.ts` |
+| `vercel discover --format=json` / `vercel guide` | (Para AI agents) descubrir Marketplace integrations e instrucciones de setup en JSON/markdown |
+| `vercel env update KEY` | Mismas guards de Development que `vercel env add` |
 
 ---
 
@@ -253,3 +318,15 @@ Deployment failed due to network restrictions. To fix this:
 ### CLI Auth Failure
 
 Fall back to the no-auth deploy script (see above).
+
+### CVE-2026-23869 (RSC DoS) — bloqueante producción
+
+Vulnerabilidad high-severity en React Server Components que provoca DoS. Afecta Next.js 13.x/14.x/15.x/16.x. **Antes de deploy a producción**: confirmar que `apps/web/package.json` tiene una versión patched de Next.js (16.2.4 actual del proyecto incluye el fix). Si CI muestra warning de Vercel sobre RSC DoS → upgrade ya. Vercel aplicó mitigaciones a nivel plataforma pero el upgrade del paquete sigue siendo obligatorio.
+
+### CVE-2026-29057 (http-proxy request smuggling)
+
+Backport fix incluido en parches recientes de Next.js. Si el deploy depende de proxying de requests (rewrite/redirect via `next.config.ts` con destino externo), validar que estás en la última patch.
+
+### Build/output stale tras cambio de env
+
+Aún después de declarar `NEXT_PUBLIC_*` en `turbo.json`, si Vercel sirve build stale: forzar rebuild sin cache desde Dashboard → Deployments → menú `…` del último deploy → **Redeploy** sin marcar "Use existing Build Cache".

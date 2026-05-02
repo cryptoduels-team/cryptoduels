@@ -1,6 +1,6 @@
 ---
 name: nextjs16-skills
-description: Key facts and links for Next.js 16 (v16.2.0). Use for planning, writing, and troubleshooting Next.js 16 changes.
+description: Key facts and links for Next.js 16 (v16.2.4). Use for planning, writing, and troubleshooting Next.js 16 changes.
 trigger: "cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16"
 scope: frontend
 auto_invoke:
@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-04-01. Proyecto CryptoDuels usa `next@^16.2.0`, `react@^19.2.4`. Ultimo estable: **16.2.x**. No 16.3 aun.
+> Verificado: 2026-05-01. Proyecto CryptoDuels usa `next@16.2.4`, `react@^19.2.4`. Ultimo estable: **16.2.4** (backport de seguridad/bug fixes, ~15 dias). 16.3 en canary.
 
 ## Context Economy
 
@@ -25,9 +25,12 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current version reference: v16.2.0 (CryptoDuels: `next@^16.1.6`, pendiente upgrade)
+- Current version reference: v16.2.4 (CryptoDuels: `next@16.2.4`, alineado en commit 2e96a83)
+- Changelog en vivo: https://next-changelog.vercel.app/
+- GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
 - 16.2 blog: https://nextjs.org/blog/next-16-2
+- 16.2 Turbopack deep-dive: https://nextjs.org/blog/next-16-2-turbopack
 
 ## Upgrade
 
@@ -46,9 +49,11 @@ Codemod covers (high-level): moves Turbopack config, migrates `next lint` → ES
 
 TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 
-## What's New (v16.2 — 2026-03-18)
+## What's New (v16.2 — 2026-03-18) y patches 16.2.1–16.2.4
 
-> Upgrade: `npm install next@latest react@latest react-dom@latest`
+> Upgrade: `pnpm add next@latest react@latest react-dom@latest` (CryptoDuels usa pnpm — NO `npm install`)
+
+### Features 16.2 (release minor)
 
 - **`transitionTypes` en `<Link>`**: nueva prop `transitionTypes={['slide-in']}` — pasa tipos a `React.addTransitionType` para triggear animaciones View Transition distintas según contexto de navegación. Solo App Router.
 - **Build Adapters estables**: `adapterPath` promovido a opción top-level estable (antes alpha). Permite deployment platforms y custom integrations modificar el build output.
@@ -56,12 +61,37 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 - **`AGENTS.md` en `create-next-app`**: nuevos proyectos incluyen `AGENTS.md` que instruye a agentes IA (Claude Code, Cursor) a leer docs bundleados en `node_modules/next/dist/docs/` antes de escribir código. 100% pass rate en evals vs 79% sin él.
 - **`@vercel/next-browser`** (experimental): CLI que expone component tree, props, hooks, PPR shells, screenshots vía shell commands para agentes IA. `npx skills add vercel-labs/next-browser`.
 - **~87% faster `next dev` startup** (vs 16.1) — Turbopack defers compilation until browser requests route.
-- **Server Fast Refresh** — fine-grained server-side hot reloading (RSC changes without full page reload).
+- **~25–60% faster RSC -> HTML render** (React contribution): payload deserialization 350% más rápida.
+- **Server Fast Refresh** — fine-grained server-side hot reloading (RSC changes without full page reload). Real-world: 67–100% faster app refresh, 400–900% faster compile time.
 - **Subresource Integrity (SRI)** for JavaScript files via Turbopack.
 - **Separate `.next/dev` output directory** — dev and build use different dirs, enabling concurrent `next dev` + `next build`.
+- **`next start --inspect`**: extiende debugger Node.js a producción (16.1 solo cubría `next dev`).
 - **`images.qualities` default**: changed from all qualities to `[75]` only. Restore with `images: { qualities: [25, 50, 75, 100] }`.
-- **Security**: CVE-2026-27979 (PPR DoS via `next-resume` header, fixed in 16.1.7+), CVE-2026-29057 (http-proxy patch).
-- **Redesigned default error page**.
+- **`ImageResponse`**: 2x más rápido en imágenes simples, hasta 20x en complejas.
+- **Redesigned default error page** y nueva 500 error page.
+- **Hydration diff indicator** y **error cause chains** completos en consola/DevTools.
+
+### Turbopack 16.2 (200+ fixes y features adicionales)
+
+- **Web Worker Origin**: workers heredan correctamente el origin del app (soporte WASM en Workers).
+- **`postcss.config.ts`**: PostCSS configs en TypeScript funcionan sin workaround `.js`.
+- **`turbopack.ignoreIssue`**: silencia warnings ruidosos de paquetes 3rd-party.
+- **Lightning CSS configuration** (experimental): control granular del procesado CSS.
+- **Tree Shaking de dynamic imports**: elimina código no usado en `import()` dinámico.
+- **Inline Loader Configuration** y **Log Filtering**.
+- **Web worker origin fix** (transitive, ahora estable).
+
+### Patches 16.2.1 → 16.2.4 (Marzo–Abril 2026)
+
+`16.2.4` es backport de seguridad y bug fixes. Highlights:
+
+- **Fix HMR roto por `manifest.ts`** en 16.2 (#91981, propagado hasta #92273).
+- **Fix race condition en `styled-jsx`**: estilos perdidos por concurrent rendering (#92459).
+- **Fix ISR revalidation errors**: ahora se reportan correctamente vía `onRequestError` (#92282).
+- **Asset deduplication on emit**: detecta conflictos de contenido al escribir (#92292).
+- **`turbo-tasks-backend`**: estabilidad en task cancellation y error handling (#92254).
+- **Security backport**: `http-proxy` patch (CVE-2026-29057) y `maxPostponedStateSize` enforcement (CVE-2026-27979).
+- **CVE-2026-23869** disclosed y parcheado en línea 16.2.x (ver "Security Fixes" abajo).
 
 ### browserToTerminal Config (16.2)
 
@@ -175,15 +205,22 @@ async function getPostContent(slug: string) {
 - TypeScript: 5.1+
 - Browsers: Chrome/Edge/Firefox 111+, Safari 16.4+
 
-## Security Fixes (16.1.7 — 2026-03-16)
+## Security Fixes (acumulado 16.1.7 → 16.2.4)
 
-Upgrade from 16.1.6 recommended. Key CVEs fixed:
+Upgrade a 16.2.4 recomendado. CVEs relevantes:
 
-- **CVE-2026-29057**: HTTP request smuggling via `Transfer-Encoding: chunked` in rewrite proxying. Crafted `DELETE`/`OPTIONS` requests could smuggle a second request to unintended backend routes. Does NOT impact Vercel-hosted apps (rewrites handled at CDN).
-- **CVE-2026-27979**: Unbounded postponed resume buffering DoS. Requests with `next-resume: 1` header could buffer without limit. Fix: `maxPostponedStateSize` is now always enforced.
-- **CVE-2026-27980**: Image optimization disk cache unbounded. Fix: new `images.maximumDiskCacheSize` config option + LRU eviction.
-- **CVE-2026-27977**: Cross-site dev-only WebSocket connections from privacy-sensitive origins now blocked.
-- **CVE-2026-27978**: Server Action submissions from privacy-sensitive contexts disallowed by default.
+### Línea 16.1.7 (2026-03-16)
+
+- **CVE-2026-29057**: HTTP request smuggling via `Transfer-Encoding: chunked` en rewrite proxying. `DELETE`/`OPTIONS` crafted podían smuggler una segunda request. NO impacta Vercel (rewrites en CDN).
+- **CVE-2026-27979**: Unbounded postponed resume buffering DoS. Requests con `next-resume: 1` buffered sin límite. Fix: `maxPostponedStateSize` enforced siempre.
+- **CVE-2026-27980**: Image optimization disk cache unbounded. Fix: `images.maximumDiskCacheSize` + LRU eviction.
+- **CVE-2026-27977**: Cross-site dev-only WebSocket connections desde privacy-sensitive origins bloqueadas.
+- **CVE-2026-27978**: Server Action submissions desde privacy-sensitive contexts disallowed by default.
+
+### Línea 16.2.x (Marzo–Abril 2026)
+
+- **CVE-2026-23869**: disclosed y parcheado en backport 16.2.x (detalles bajo embargo en advisory oficial; aplicar `pnpm add next@16.2.4`).
+- **CVE-2025-55184** (high, RSC DoS) y **CVE-2025-55183** (medium, Source Code Exposure): identificados en React Server Components afectando 13.x, 14.x, 15.x y 16.x. Upgrade urgente recomendado por el equipo Next.js.
 
 ### New config: Image LRU Disk Cache (16.1.7+)
 
@@ -196,10 +233,23 @@ const nextConfig = {
 }
 ```
 
-## Canary-Only Features (as of March 2026)
+## Canary 16.3 (en preparación, no usar en producción)
 
-- Authentication primitives: `forbidden()`, `unauthorized()`, `forbidden.js`, `unauthorized.js` — not yet stable.
-- No 16.2 stable release exists. Only canary builds available.
+> Para CryptoDuels: NO upgradear a canary. Esperar al stable. Esta seccion solo informa qué viene.
+
+- **Auto-generación de `AGENTS.md` / `CLAUDE.md`** en `next dev` (opt-out con `agentRules: false` en `next.config.ts`).
+- **`images.maximumResponseBody`** ahora aplica también a imágenes locales (antes solo remotas).
+- **Static metadata simplifications**: pipeline de generación más rápido y menos memoria.
+- **Authentication primitives** todavía en canary: `forbidden()`, `unauthorized()`, `forbidden.js`, `unauthorized.js`. No hay timeline público para 16.3 estable; basados en cadencia previa esperar Junio–Julio 2026.
+
+```typescript
+// next.config.ts — opt-out (16.3+)
+import type { NextConfig } from 'next'
+const nextConfig: NextConfig = {
+  agentRules: false, // desactiva auto-gen de AGENTS.md/CLAUDE.md
+}
+export default nextConfig
+```
 
 ## Turbopack Build Cache (opt-in)
 

@@ -36,10 +36,11 @@ metadata:
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/redis-examples.md` — load only when needing concrete ioredis pipeline, sorted set, or pub/sub code examples
 > - `references/rate-limiting.md` — load only when implementing or debugging rate limiting (Lua scripts, algorithm comparison, penalty escalation)
+> - `references/streams-cluster.md` — load only when (a) implementando consumer groups en Streams, o (b) preparando migracion a Redis Cluster
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. ioredis v5.x (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major). Redis 8 GA: 87% faster commands, 2x throughput con I/O threading (`io-threads`), JSON/TimeSeries/Bloom built-in (no modules separados). Streams: nuevos `XDELEX`/`XACKDEL` en Redis 8.2. Railway provee Redis 7.x por defecto — validar version.
+> Verificado: 2026-05-01. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico). Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. Railway provee Redis 7.x por defecto — validar version. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global).
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -52,7 +53,7 @@ Redis (via ioredis) is the **sole** persistent store for the worker process. The
 | Concurrency | Player mutex locks | String (SET NX EX) | `concurrency-patterns` |
 | Auth | SIWE nonces | String (SET EX) | `siwe-authentication` |
 | Cache | RPC responses, contract reads | String / Hash | `caching-strategies` |
-| Rate limiting | Request counters per IP/player | String (INCR + EXPIRE) | `redis-rate-limiting` |
+| Rate limiting | Request counters per IP/player | Sorted set + Hash + Lua | **this skill** §11 |
 | Matchmaking queue | Players waiting per tier | Set | **this skill** |
 | Saga state | Duel lifecycle steps | Hash | `saga-orchestration` |
 | Event checkpoints | Last processed block number | String | `evm-event-listener` |
@@ -98,7 +99,7 @@ Pattern: `cryptoduels:{scope}:{identifier}[:{sub}]`
 | `cryptoduels:session:{address}` | Hash | 24 h | **redis-patterns** |
 | `cryptoduels:cache:block:{blockNumber}` | String | 60 s | `caching-strategies` |
 | `cryptoduels:cache:balance:{address}` | String | 5 s | `caching-strategies` |
-| `cryptoduels:ratelimit:{ip}:{window}` | String | window TTL | `redis-rate-limiting` |
+| `cryptoduels:ratelimit:{ip}:{window}` | String | window TTL | **this skill** §11 |
 | `cryptoduels:queue:tier:{tierId}` | Set | none | **redis-patterns** |
 | `cryptoduels:saga:{duelId}` | Hash | 1 h after resolve | `saga-orchestration` |
 | `cryptoduels:checkpoint:block` | String | none (permanent) | `evm-event-listener` |
@@ -109,9 +110,14 @@ Pattern: `cryptoduels:{scope}:{identifier}[:{sub}]`
 
 ---
 
-## 4. Sorted Sets for Leaderboards
+## 4. Sorted Sets — Matchmaking Queues + Leaderboards
 
-Sorted Sets maintain members ordered by a floating-point score. O(log N) writes, O(log N + K) reads.
+Sorted Sets en CryptoDuels tienen **dos usos primarios**:
+
+1. **Matchmaking queues** (FIFO fair pairing): score = `joinedAt` timestamp ms. ZADD al unirse, atomic pair extraction via Lua. Detalle completo en `matchmaking-engine` skill — esta seccion documenta solo los comandos base.
+2. **Leaderboards** (wins, earnings): score = win count o USDC ganado.
+
+O(log N) writes, O(log N + K) reads. Redis 8.6 reduce memoria de sorted sets en **30.5%** vs versiones previas — relevante para queues con miles de miembros y leaderboards permanentes.
 
 ### Commands
 
@@ -190,6 +196,21 @@ redisSub.on("message", (channel, message) => {
 
 **Self-message handling**: include `instanceId` in payload and discard if `payload.instanceId === process.env.INSTANCE_ID`.
 
+### Pub/Sub vs Sharded Pub/Sub (cluster mode — post-MVP)
+
+CryptoDuels v1 corre Redis standalone. Cuando escalemos a Redis Cluster (multi-shard), el Pub/Sub clasico hace **fan-out global**: cada `PUBLISH` se replica a TODOS los nodos por el cluster bus, sin importar slots — degrada a O(N nodos) por mensaje.
+
+Solucion (Redis 7+): **Sharded Pub/Sub** con `SSUBSCRIBE` / `SPUBLISH` / `SUNSUBSCRIBE`. Las shard channels se hashean a slots como las keys, asi el mensaje solo viaja dentro del shard que owns el slot. ioredis 5.x lo soporta con flag explicito:
+
+```typescript
+const cluster = new Redis.Cluster(nodes, { shardedSubscribers: true })
+cluster.on("smessage", (channel, message) => { /* ... */ })
+await cluster.ssubscribe("duel{tier1}:resolved")  // todas las channels del mismo subscribe deben mapear al mismo slot ({tier1} = hash tag)
+await cluster.spublish("duel{tier1}:resolved", payload)
+```
+
+**Cuando importa para CryptoDuels**: solo si pasamos a Redis Cluster con multiples shards. En standalone (Railway default) Pub/Sub clasico es perfecto. Documentado aqui para no caer en el anti-pattern al escalar.
+
 Full example: `references/redis-examples.md` → `pubsub.ts`
 
 ---
@@ -257,20 +278,19 @@ Use MULTI/EXEC when: updating two related keys that must stay consistent. For si
 
 ---
 
-## 8. Streams (Advanced — Post-MVP)
+## 8. Streams — Outbox y Consumer Groups
 
-Redis Streams provide durable, ordered message queues with consumer groups. Each message is acknowledged explicitly; unacknowledged messages can be reclaimed.
+Redis Streams = log durable ordenado con consumer groups. **CryptoDuels usa Streams para el outbox de eventos on-chain** (ver `idempotency-patterns`) — patron exactly-once entre VRF callback → broadcast WS.
 
-| Feature | Set (current matchmaking) | Stream |
-|---------|--------------------------|--------|
-| Durability | None (lost on crash) | Persistent |
-| Consumer groups | No | Yes (parallel consumers) |
-| Acknowledgement | No | XACK required |
-| Complexity | Low | Medium |
+Reglas clave (detalle completo en `references/streams-cluster.md`):
+- **Two-phase startup**: `XREADGROUP ... 0` para drenar el PEL propio ANTES de leer `>` (mensajes nuevos). Saltarlo = mensajes pendientes nunca se procesan.
+- **Janitor con XAUTOCLAIM**: background loop por consumer reclama mensajes huerfanos (idle > 60s) de workers caidos. Redis 8.4 unifica esto con `XREADGROUP CLAIM <ms>`.
+- **Connection pool gotcha**: `BLOCK` bloquea la conexion entera — usa cliente ioredis dedicado para el consumer loop.
+- **Trim obligatorio**: `XADD ... MAXLEN ~ N *` (approximate, mucho mas barato).
+- **Redis 8.6**: stream idempotency nativo en XADD; antes de eso dedup es responsabilidad del producer (eventId + SET).
+- **Redis 8.2**: `XDELEX` (borra si ACKed) y `XACKDEL` (ack+delete atomico) — liberar memoria del outbox sin esperar trim.
 
-**CryptoDuels v1 verdict**: the matchmaking queue is a simple Set (`SADD`/`SRANDMEMBER`). Streams are relevant if durability is needed (e.g., surviving worker restarts with in-flight matches). Defer to post-MVP.
-
-Key commands if adopted: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XPENDING`, `XAUTOCLAIM`.
+Comandos: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XPENDING`, `XAUTOCLAIM`, `XDELEX` (8.2+), `XACKDEL` (8.2+).
 
 ---
 
@@ -323,15 +343,19 @@ Full setup with error handling: `references/redis-examples.md` → `redis-client
 ### Eviction policy
 
 ```
-maxmemory-policy allkeys-lru
+maxmemory-policy allkeys-lru     # Redis 7 default for CryptoDuels
+maxmemory-policy allkeys-lfm     # Redis 8.6+ — least recently MODIFIED
 ```
 
-`allkeys-lru` evicts the least-recently-used key across the entire keyspace when memory is full. Correct for CryptoDuels because:
-- Permanent keys (leaderboards, checkpoints) are accessed regularly → LRU keeps them alive
-- Stale cache entries get evicted naturally
-- Explicit TTLs handle the rest
+`allkeys-lru` evicta el key menos recientemente **leido**. Funciona para CryptoDuels porque keys permanentes (leaderboards, checkpoints) se leen regularmente.
 
-**Monitor**: `MEMORY USAGE cryptoduels:leaderboard:wins` — sorted sets grow with player count. At 10k players ≈ 500 KB, well within limits.
+**Redis 8.6+ alternativa: `allkeys-lfm`** (Least Recently Modified). Mejor para workloads donde un key se escribe una vez y se lee muchas veces — tipico de leaderboards. LRU los marca como "calientes" cada lectura aunque sean estables; LFM solo cuenta writes, dando ventaja a evictar caches volatiles antes que estructuras estables. Si pasamos a Redis 8.6 considerar `allkeys-lfm` para CryptoDuels.
+
+### Hot key detection (Redis 8.6+)
+
+`HOTKEYS` y comandos asociados detectan keys con trafico desbalanceado (un key recibiendo >X% de operaciones). Util para descubrir contention en `cryptoduels:queue:tier:1` si se vuelve cuello de botella, o `cryptoduels:lock:player:{addr}` si un player esta atascado en un loop.
+
+**Monitor**: `MEMORY USAGE cryptoduels:leaderboard:wins` — sorted sets grow with player count. Redis 8.6 reduce sorted set memory ~30%, asi que 10k players ≈ 350 KB (antes 500 KB).
 
 **NEVER use `KEYS *` in production** — it blocks Redis on the full keyspace. Use `SCAN` with a cursor instead.
 
@@ -391,10 +415,20 @@ Apply cheapest check first: type-specific sliding window → global token bucket
 | Connection setup | **this skill** §9 |
 | Memory / eviction | **this skill** §10 |
 | Key naming registry | **this skill** §3 |
+| Streams (outbox) | **this skill** §8 + `idempotency-patterns` |
 
 ---
 
-## 14. Anti-Patterns
+## 13. Cluster Mode (Post-MVP)
+
+CryptoDuels v1 corre Redis standalone. Documentado para no caer en gotchas si escalamos a multi-shard. Detalle en `references/streams-cluster.md`.
+
+Reglas no negociables si pasamos a cluster:
+- **`slotsRefreshInterval`**: ioredis v5 lo desactiva por default — habilitar explicito (5000ms).
+- **`retryDelayOnFailover * maxRedirections > cluster-node-timeout`**: sino comandos fallan durante failover.
+- **Hash tags `{playerAddress}`**: keys del mismo player deben compartir hash tag para que MULTI / pipeline / Lua funcionen (sino CROSSSLOT).
+- **Sharded Pub/Sub**: usa `SSUBSCRIBE`/`SPUBLISH` (ver §5) — Pub/Sub clasico hace fan-out global a TODOS los nodos.
+- **`CLUSTER SLOT-STATS`** (Redis 8.2+): metricas per-slot (keys, CPU, IO) — detectar slots calientes.
 
 | Anti-Pattern | Problem | Fix |
 |-------------|---------|-----|
@@ -410,6 +444,13 @@ Apply cheapest check first: type-specific sliding window → global token bucket
 | Using `ZADD` with `NX` flag for score increment | NX skips update if member exists | Use `ZINCRBY` for incremental updates |
 | Hardcoding key strings across files | Typos, inconsistency, hard to rename | Use typed key registry — `key-registry.ts` |
 | No error handler on ioredis instance | Unhandled 'error' events crash Node.js | Always attach `.on('error', ...)` |
+| Pub/Sub clasico en Redis Cluster | Fan-out global a todos los nodos = O(N nodos) por mensaje | Sharded Pub/Sub (`SSUBSCRIBE`/`SPUBLISH`) — §5 / §13 |
+| `XREADGROUP BLOCK` en pool compartido | Cuelga toda la pool, GETs simples esperan eternamente | Conexion ioredis dedicada para consumer loop |
+| Saltar Phase 1 (drain PEL) en consumer startup | Mensajes pending nunca se procesan tras reinicio | Two-phase: `XREADGROUP ... 0` antes que `>` — §8 |
+| Stream sin trim ni consumer ack | Crece infinito, memoria explota | `XADD MAXLEN ~ N` + XACK explicito tras procesar |
+| Cluster sin hash tags entre keys del mismo player | MULTI/script Lua falla con CROSSSLOT | Hash tag `{playerAddress}` en keys relacionadas — §13 |
+| `slotsRefreshInterval: 0` en ioredis 5 cluster | Cluster topology cambia y cliente queda desactualizado | Habilitar explicitamente (`5000`ms tipico) — §13 |
+| Asumir Redis 7 features en Railway | Railway puede provisionar 6.x o 7.x — features 8.x faltan | Validar con `INFO server` al startup, fallback paths |
 
 ---
 
@@ -419,6 +460,7 @@ Apply cheapest check first: type-specific sliding window → global token bucket
 |------|----------|
 | `references/redis-examples.md` | Full TypeScript: client setup, leaderboard, pub/sub, key registry, pipeline examples |
 | `references/rate-limiting.md` | Lua scripts (sliding window + token bucket), algorithm comparison, PenaltyManager, monitoring metrics |
+| `references/streams-cluster.md` | Streams consumer groups (two-phase, janitor, XAUTOCLAIM, Redis 8.x XDELEX/XACKDEL/idempotency) + Cluster mode (hash tags, sharded pub/sub, slotsRefreshInterval) |
 
 ### Related skills
 

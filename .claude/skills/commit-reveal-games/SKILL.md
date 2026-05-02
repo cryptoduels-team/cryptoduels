@@ -31,7 +31,10 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
-> Verificado: 2026-04-02. Patron commit-reveal evergreen (Solidity 0.8.28, OZ v5). Post-MVP feature.
+> Verificado: 2026-05-01. Patron commit-reveal evergreen (Solidity 0.8.28, OZ v5). Post-MVP feature.
+> **Delta 2026-05**: incluir `msg.sender` en commitment hash (anti-replay), recalibrar windows
+> a block time post-L2 Ronin (100-200ms, NO 3s), `block.prevrandao` > `blockhash` para tie-break,
+> aviso explicito sobre time separation commit↔reveal, y nota sobre Commit-Reveal²/Flashblocks.
 
 # Commit-Reveal Games — End-to-End Guide
 
@@ -90,13 +93,20 @@ contract CommitRevealResolver {
     error InvalidChoice();
     error RevealDeadlineNotPassed();
     error RevealDeadlinePassed();
+    error RevealTooEarly();      // commit y reveal en mismo bloque/ventana minima
     error NothingToTimeout();
 
-    // Ronin ~3s/bloque. 100 bloques ≈ 5 minutos.
-    uint256 public constant REVEAL_DEADLINE_BLOCKS = 100;
+    // Ronin post-L2 (Q2 2026): block time 100-200ms. Para ~5min de reveal window:
+    // 5min * 60s / 0.15s ≈ 2000 bloques. Recalibrar segun bloque time real al deploy.
+    // PRE-L2 (~3s/bloque) usaba 100 bloques. NO copiar ese valor sin recalcular.
+    uint256 public constant REVEAL_DEADLINE_BLOCKS = 2000;
+    // Minimo de bloques entre commit y reveal — bloquea ataque "same-tx" (un contrato
+    // que llame commitChoice y revealChoice en la misma tx). Con block time 150ms,
+    // 5 bloques ≈ 750ms — suficiente delay sin penalizar UX humana.
+    uint256 public constant MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL = 5;
     uint8   public constant MAX_CHOICE = 2; // 0=Rock 1=Paper 2=Scissors
 
-    struct Commitment { bytes32 hash; uint8 choice; bool revealed; }
+    struct Commitment { bytes32 hash; uint8 choice; bool revealed; uint256 commitBlock; }
     struct DuelPhase  { bool p1Committed; bool p2Committed; uint256 revealDeadlineBlock; }
 
     mapping(uint256 => mapping(address => Commitment)) private _commitments;
@@ -119,6 +129,7 @@ function commitChoice(uint256 duelId, bytes32 commitment) external {
     _requireActivePlayer(duelId, msg.sender); // verifica contra el Vault
 
     c.hash = commitment;
+    c.commitBlock = block.number; // anchor para MIN_BLOCKS_BETWEEN
 
     bool isP1 = _isPlayer1(duelId, msg.sender);
     if (isP1) phase.p1Committed = true; else phase.p2Committed = true;
@@ -142,9 +153,14 @@ function revealChoice(uint256 duelId, uint8 choice, bytes32 salt) external {
     if (block.number > phase.revealDeadlineBlock)   revert RevealDeadlinePassed();
     if (c.revealed)                                 revert AlreadyRevealed();
     if (choice > MAX_CHOICE)                        revert InvalidChoice();
+    // Time separation commit↔reveal — bloquea ataque "reveal en la misma tx que commit"
+    if (block.number < c.commitBlock + MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL)
+        revert RevealTooEarly();
 
-    // duelId en el hash previene replay cross-duelo
-    if (keccak256(abi.encodePacked(duelId, choice, salt)) != c.hash)
+    // CRITICO: msg.sender + duelId previenen replay cross-player y cross-duelo.
+    // Sin msg.sender, otro jugador podria copiar tu commitment hash desde el evento
+    // CommitmentSubmitted y reusarlo (el contrato no podria distinguir quien es el dueno).
+    if (keccak256(abi.encodePacked(msg.sender, duelId, choice, salt)) != c.hash)
         revert InvalidCommitment();
 
     // Checks-effects-interactions
@@ -189,8 +205,14 @@ function _resolve(uint256 duelId) internal {
 
     address winner;
     if (c1 == c2) {
-        // blockhash acceptable para P2P bajo riesgo; para stakes altos: integrar VRF
-        winner = uint256(blockhash(phase.revealDeadlineBlock)) % 2 == 0 ? p1 : p2;
+        // Tie-break: prevrandao > blockhash en 2026.
+        // - blockhash(N) devuelve 0 si N esta fuera de los ultimos 256 bloques (post-L2
+        //   con bloques de 150ms = solo ~38s de ventana — muy fragil).
+        // - block.prevrandao (EIP-4399) viene del RANDAO del beacon. En L2/Ronin que
+        //   herede de L1 es la opcion preferida. Conserva sesgo low-stake (proposer
+        //   puede withhold), pero suficiente para tie-break en P2P duels.
+        // Para stakes altos: usar Ronin VRF en lugar de prevrandao.
+        winner = uint256(keccak256(abi.encodePacked(block.prevrandao, duelId))) % 2 == 0 ? p1 : p2;
     } else {
         winner = (c2 + 1) % 3 == c1 ? p1 : p2; // (p2+1)%3==p1 → p1 gana
     }
@@ -214,19 +236,31 @@ Vault NO llama VRF — el resolver llama `vault.resolveDuel(duelId, winner)` dir
 
 | Vector | Mitigación |
 |--------|------------|
-| Salt débil — 3 opciones trivialmente brute-forceables | Salt 32 bytes de `crypto.getRandomValues`. Sin salt: 3 hashes posibles |
+| Salt débil — 3 opciones trivialmente brute-forceables | Salt 32 bytes de `crypto.getRandomValues`. Sin salt: 3 hashes posibles. Entropia minima 256 bits |
 | Replay cross-duelo | `duelId` incluido en el hash. NUNCA omitirlo |
+| Replay cross-player (commitment copy) | `msg.sender` incluido en el hash. Sin esto, otro jugador podria copiar tu hash desde el evento `CommitmentSubmitted` y reusarlo |
 | Front-running del reveal | Fase reveal abre solo cuando AMBOS han committeado |
 | Griefing — perdedor no revela | `claimTimeout` tras `REVEAL_DEADLINE_BLOCKS` |
+| Same-tx commit+reveal (smart contract abuse) | `MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL` — minimo 5 bloques (~750ms post-L2) |
 | Double-commit | `if (c.hash != 0) revert AlreadyCommitted()` |
 | Choice fuera de rango | `if (choice > MAX_CHOICE) revert InvalidChoice()` |
 | Gas segundo revealer | Documentar en UX; considerar Ronin Gas Sponsoring |
+| Tie-break manipulable (blockhash expira) | `block.prevrandao` (EIP-4399) en lugar de `blockhash` para post-L2 con bloques cortos |
+| Metadata leakage (byte-size analysis) | Padding de transacciones cuando privacidad importa. P2P duels low-stake: aceptable |
 
-**Fórmula canónica:**
+**Fórmula canónica (2026 — incluye `msg.sender`):**
 ```solidity
-bytes32 commitment = keccak256(abi.encodePacked(duelId, choice, salt));
-// NO incluir msg.sender — el contrato ya verifica quién llama
+// Backend / Frontend genera:
+bytes32 commitment = keccak256(abi.encodePacked(msg.sender, duelId, choice, salt));
+// El contrato verifica con msg.sender en revealChoice — previene replay cross-player.
+// NO usar abi.encode (sin Packed) — bytes32 sufren padding y producen hashes distintos
+// para los mismos datos. SIEMPRE encodePacked con tipos fijos (no arrays/strings dinamicos).
 ```
+
+> **Heuristica entropy**: si la entropia del input es menor que la del salt (3 opciones RPS = ~1.6 bits),
+> el atacante NO puede brute-forcear el hash directamente, pero tampoco lo necesita: solo necesita probar
+> los `2^(salt_bits)` hashes posibles. Con salt de 256 bits eso es computacionalmente imposible.
+> Salt < 128 bits = INSEGURO. NUNCA usar `Math.random()` (32 bits efectivos en V8).
 
 ---
 
@@ -267,8 +301,11 @@ type CommitRevealPhase =
   | "waiting-result"   // reveal enviado, esperando resolución
   | "resolved";
 
-// Countdown: blocksRemaining proviene del evento BothCommitted
-const secondsRemaining = blocksRemaining * 3; // Ronin ~3s/bloque
+// Countdown: blocksRemaining proviene del evento BothCommitted.
+// IMPORTANTE: leer el block time real del entorno, NO hardcodear.
+// Ronin pre-L2: 3s. Ronin post-L2 (Q2 2026): ~0.15s. Diferencia 20x.
+const BLOCK_TIME_MS = Number(process.env.NEXT_PUBLIC_RONIN_BLOCK_TIME_MS ?? 150);
+const secondsRemaining = Math.ceil((blocksRemaining * BLOCK_TIME_MS) / 1000);
 ```
 
 **Generación y persistencia del salt:**
@@ -283,8 +320,15 @@ export function generateSalt(): `0x${string}` {
   return ("0x" + Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join("")) as `0x${string}`;
 }
 
-export function buildCommitment(duelId: bigint, choice: number, salt: `0x${string}`): `0x${string}` {
-  return keccak256(encodePacked(["uint256", "uint8", "bytes32"], [duelId, choice, salt]));
+export function buildCommitment(
+  player: `0x${string}`,    // CRITICO: msg.sender on-chain. Sin esto, el commitment es portable.
+  duelId: bigint,
+  choice: number,
+  salt: `0x${string}`,
+): `0x${string}` {
+  return keccak256(
+    encodePacked(["address", "uint256", "uint8", "bytes32"], [player, duelId, choice, salt]),
+  );
 }
 
 // Salt persiste en localStorage entre commit y reveal; limpiar tras resolución
@@ -357,14 +401,18 @@ export const rockPaperScissorsCommitReveal: CommitRevealPlugin = {
 
 **Checklist pre-deploy:**
 
-- [ ] Salt 32 bytes via `crypto.getRandomValues` (nunca `Math.random`)
-- [ ] `duelId` incluido en el commitment hash
+- [ ] Salt 32 bytes via `crypto.getRandomValues` (nunca `Math.random`). Entropia minima 256 bits
+- [ ] `msg.sender` + `duelId` ambos incluidos en el commitment hash (anti-replay cross-player y cross-duelo)
+- [ ] `MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL` >= 5 bloques (anti same-tx commit+reveal)
+- [ ] `REVEAL_DEADLINE_BLOCKS` calculado para block time REAL del entorno (NO copiar 100 de la doc legacy)
 - [ ] `choice > MAX_CHOICE` revierte con `InvalidChoice`
-- [ ] `claimTimeout` funciona cuando solo un jugador reveló
-- [ ] Deadline en bloques, no timestamp
+- [ ] `claimTimeout` (reveal phase) y `claimCommitTimeout` (commit phase) ambos implementados
+- [ ] Deadline en bloques, no timestamp (timestamps son manipulables ±15s por proposer)
+- [ ] Tie-break usa `block.prevrandao`, NO `blockhash` (post-L2 blockhash expira en ~38s)
 - [ ] Todos los eventos emitidos (CommitmentSubmitted, ChoiceRevealed, DuelResolved, TimeoutClaimed)
 - [ ] `determineWinner` produce resultados idénticos al contrato (test los 9 pares RPS)
 - [ ] Salt limpiado de localStorage tras resolución (`clearSalt(duelId)`)
+- [ ] Frontend lee `BLOCK_TIME_MS` desde env, NO hardcodea 3000ms
 
 ---
 
@@ -409,6 +457,33 @@ function claimCommitTimeout(uint256 duelId) external {
 **Frontend:** Show countdown "Waiting for opponent to choose... (4:32 remaining)" with a "Cancel and refund" button that becomes active after COMMIT_DEADLINE_BLOCKS.
 
 **Anti-pattern:** Relying on the backend to detect abandoned commits — the timeout MUST be enforceable on-chain by the player themselves.
+
+---
+
+## 8. Alternativas Modernas (2026) — cuándo NO usar commit-reveal classic
+
+Commit-reveal vainilla sigue siendo el estandar para juegos P2P low-stake. Pero el ecosistema 2026
+ofrece variantes y alternativas relevantes:
+
+| Patron | Cuando aplica a CryptoDuels | Tradeoff vs commit-reveal |
+|--------|------------------------------|----------------------------|
+| **Commit-Reveal² (arxiv 2504.03936)** | NO para CryptoDuels: pensado para randomness beacons distribuidos con N validators, no para 2 jugadores | Mitiga last-revealer attack via reveal-order randomization — overkill para P2P 1v1 |
+| **Encrypted mempools (Shutter Network)** | NO disponible en Ronin todavia. Uso futuro si Ronin integra threshold encryption | Elimina front-running sin gas duplicado. Requiere infra de keypers |
+| **Flashbots Protect / private orderflow** | NO aplicable: Ronin no tiene mercado de block builders maduro | Gratis para usuario, pero centraliza orderflow |
+| **Batch auctions (CoW Protocol style)** | NO aplicable: duels son 1v1 instantaneos, no swaps agregables | Elimina MEV pero requiere off-chain solvers |
+| **VRF directo (skip player choice)** | SI, para juegos donde la eleccion no aporta gameplay (CoinFlip, Dice) | Es el patron del MVP — usar `add-game` skill, NO esta |
+| **ZK proofs de la eleccion** | NO para CryptoDuels: complejidad y gas no justifican | Privacidad cripto-grade pero verificacion ~300k gas + circuit work |
+
+**Regla**: para CryptoDuels (USDC entry fee bajo-medio, juegos 1v1 instantaneos), commit-reveal classic
+con las mitigaciones de este doc es la opcion correcta. Considerar alternativas SOLO si:
+- Stakes superan $10k por duel → considerar VRF tie-break + auditoria adicional
+- Ronin integra encrypted mempools nativos → reevaluar
+- Aparecen juegos N>2 jugadores → re-disenar con commit-reveal² o threshold
+
+> **Nota EIP-7702**: Ronin sigue en hardfork **Cancun** a fecha de mayo 2026 — Prague (que incluye 7702)
+> aun no esta deployado. Esto significa que NO podemos asumir delegated transactions para que el
+> backend pague el gas del reveal en nombre del jugador. Cuando Ronin migre a Prague, el segundo
+> revealer podria no necesitar tener RON.
 
 ---
 

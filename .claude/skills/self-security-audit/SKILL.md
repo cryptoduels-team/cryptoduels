@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-04-01
+  Verified: 2026-05-01
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -45,16 +45,17 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 ## Toolchain completo (todo gratis)
 
-### Versiones actuales (abril 2026)
+### Versiones actuales (mayo 2026)
 
-| Herramienta | Version | Fecha release |
+| Herramienta | Version | Fecha release / estado |
 |---|---|---|
-| Slither | 0.11.5 | Enero 2026 |
-| Aderyn | 0.6.8 | Enero 2026 |
+| Slither | 0.11.5 | Enero 2026 (last release, sigue activo) |
+| Aderyn | 0.6.8 | Enero 2026 (MCP integration graduada) |
 | Mythril | latest (pip) | Activo |
-| Foundry | v1.0+ | Febrero 2025 |
-| Echidna | 2.3.0 | 2025 |
-| Medusa | v1.0 | Febrero 2025 |
+| Foundry | v1.0+ | Febrero 2025 (forge invariant + EIP-7702 cheatcodes) |
+| Echidna | 2.3.0 | **Maintenance Mode** desde 2026 — usar Medusa como successor |
+| Medusa | v1.0 | Febrero 2025 — successor oficial de Echidna |
+| Halmos | latest | 2026 — symbolic verification para precision proofs |
 | Certora Prover | 8.8.0 | Febrero 2026 |
 | Semgrep | latest | Activo |
 | OWASP ZAP | 2.17.0 | 2026 |
@@ -67,9 +68,10 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **Slither** v0.11.5 | Análisis estático | 92+ detectores: reentrancy, unchecked transfers, transient storage, entry-points, upgradeability (Ronin hack check) | `cd contracts && slither . --hardhat-ignore-compile` |
 | **Aderyn** v0.6.8 (Cyfrin) | Análisis estático | 100+ detectors: AST traversal, centralización, via_ir semantic ordering | `cd contracts && aderyn .` |
 | **Mythril** | Ejecución simbólica | Reentrancy, integer overflow, unchecked calls, EVM bytecode | `myth analyze contracts/src/CryptoDuelsVault.sol --solv 0.8.28` |
-| **Foundry** v1.0+ | Fuzz testing | Invariantes de negocio, 2x mas rapido, afterInvariant() hook, shrinking mejorado | `cd contracts && forge test --match-contract Invariant --gas-report` |
-| **Echidna** v2.3.0 | Property testing + symbolic | Propiedades violadas, symbolic execution mode, solvers Bitwuzla/cvc5/Z3 | `echidna contracts/test/VaultEchidna.sol --contract VaultEchidna` |
-| **Medusa** v1.0 (nuevo) | Parallel fuzz testing | Coverage-guided, parallelizado (Go), mutational, supera Echidna en benchmarks 2026 | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
+| **Foundry** v1.0+ | Fuzz testing | `forge invariant` stateful, EIP-7702 cheatcodes (`vm.signDelegation`/`vm.attachDelegation`), afterInvariant() hook, 2x mas rapido | `cd contracts && forge test --match-contract Invariant --gas-report` |
+| **Echidna** v2.3.0 | Property testing | Propiedades violadas, multi-solver. **Maintenance Mode 2026** — usar Medusa para casos nuevos | `echidna contracts/test/VaultEchidna.sol --contract VaultEchidna` |
+| **Medusa** v1.0 | Parallel fuzz testing | Successor oficial de Echidna 2026 — coverage-guided, parallelizado (Go), mutational | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
+| **Halmos** | Symbolic verification | **Precision proofs** ligeras sin escribir CVL — symbolic execution puro, ideal para invariantes simples antes de escalar a Certora | `halmos --contract CryptoDuelsVault` |
 | **Certora Prover** v8.8.0 | Verificación formal | Prueba matemática, uncheckedOverflow built-in, Foundry integration (alpha), read-only reentrancy rule | `certoraRun contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | Style, mejores prácticas, security rules | `solhint 'contracts/src/**/*.sol'` |
 | **Gas reports** | DoS prevention | Funciones que excedan gas limit del bloque | `cd contracts && forge test --gas-report` |
@@ -114,8 +116,123 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 - **Echidna MCP preview**: fuzzing guiado por LLM via MCP (experimental)
 - **Certora AI Composer**: generacion de specs CVL asistida por AI (open-source)
 - **AI-assisted invariant discovery**: Certora auto-invariant + Medusa ML-guided mutation
-- **OpenZeppelin AI code gen**: generacion segura de codigo que sigue sus propios standards
+- **OpenZeppelin AI code gen + Contracts MCP**: codigo seguro auto-genenerado segun sus standards. Reportan **50% menos tiempo de audit**
+- **Cyfrin Aderyn MCP**: Aderyn callable directo desde Claude Code/Cursor (graduado 2026)
+- **Cyfrin AI First Flights + Solodit API** (49K findings) — sin "AI Auditor" standalone aun
+- **CertiK AI Auditor**: public testing abril 2026, **88.6% accuracy** en 35 hacks 2026
+- **Coinbase Frosty** (interno, abril 2026): full audit en 1-2h, ~1/100 del costo manual
+- **AI tools detection rate**: ~40% findings vs human-only (sube de ~30% que reportaba 2025)
+- **Consenso 2026 = HIBRIDO**: AI primer paso (triage/atack-paths) → human business logic. AI no reemplaza, multiplica
 - Tendencia general: atacantes encadenan vulnerabilidades (flash loan + oracle + upgrade governance)
+
+### AI auditors aplicados a CryptoDuels
+
+| Tool | Estado | Uso recomendado en CryptoDuels |
+|---|---|---|
+| **Claude Opus** (este modelo) | Disponible | Code review pre-PR, threat model brainstorm, generacion de tests de vulnerabilidad |
+| **Aderyn MCP** | Production | Static analysis on-demand desde el editor (segunda opinion a Slither) |
+| **OpenZeppelin Contracts MCP** | Production | Validar que UUPS/SafeERC20/AccessControl siguen standards OZ v5 |
+| **Cyfrin Solodit API** | Beta (acceso vetted) | Buscar findings historicos en proyectos similares (DeFi P2P, vaults, VRF) |
+| **CertiK AI Auditor** | Public testing 2026 | Evaluar antes de mainnet — 88.6% accuracy probada en hacks reales |
+| **Coinbase Frosty** | Interno (no publico) | No disponible — referencia de capacidad esperada |
+| **Cyfrin AI Auditor (standalone)** | NO existe aun | Esperar anuncio oficial — monitorear cyfrin.io/blog |
+
+## Workflow integrado del toolchain (orden canonico)
+
+Esta skill orquesta otras skills. El orden NO es arbitrario — cada herramienta consume el output de la anterior y el costo aumenta progresivamente:
+
+```
+1. Slither      (segundos, AST)             → first-pass cheap, marca todo lo obvio
+2. Aderyn       (segundos, AST)             → segunda opinion, distinta filosofia detector
+3. Halmos       (minutos, symbolic)         → precision proofs ligeras (sin escribir CVL)
+4. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes; supera Echidna
+5. Foundry      (horas, stateful invariant) → afterInvariant() + EIP-7702 cheatcodes
+6. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
+7. AI review    (asincrono)                 → Claude Opus + Aderyn MCP + OZ Contracts MCP
+8. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
+```
+
+**Regla META**: NO saltear pasos. Si Slither encuentra issues, fixear ANTES de correr Medusa — fuzz sobre codigo con bugs estaticos conocidos es desperdicio de CPU.
+
+## Triage policy (false positives + severity)
+
+Sin politica de triage, las herramientas generan ruido y nadie las ejecuta. Reglas META:
+
+| Tipo finding | Accion obligatoria |
+|---|---|
+| **CRITICAL** (drain, bypass auth, upgrade hijack) | BLOQUEA merge. Fix antes de PR. Crear test de regresion |
+| **HIGH** (logica rota, DoS permanente) | BLOQUEA mainnet deploy. OK en testnet con tracking issue |
+| **MEDIUM** (best practice, gas, info leak) | Issue con etiqueta `security-medium`. Fix en sprint actual o siguiente |
+| **LOW / INFO** | Triage en batch mensual. Documentar si se descarta |
+| **False positive** | NUNCA borrar — anotar en `references/static-analysis-playbook.md` con justificacion del por que (linea + commit) |
+
+**Severity unificada (CVSS-style)**:
+- CRITICAL ≥ 9.0 (perdida directa de fondos o control total)
+- HIGH 7.0–8.9 (perdida indirecta o degradacion mayor)
+- MEDIUM 4.0–6.9 (riesgo limitado o requiere combinacion)
+- LOW < 4.0 (best practice, info leak menor)
+
+**Cross-tool dedupe**: si Slither + Aderyn reportan lo mismo → 1 finding. Si discrepan → revisar manualmente.
+
+## Pre-deploy gate criteria
+
+Checklist binaria antes de QUALQUIER deploy a Ronin mainnet. Si falta UN item, NO se deploya.
+
+### Bloqueantes (criticos)
+
+- [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificacion documentada
+- [ ] 4 invariantes formales del Vault: minimo Foundry + Halmos passing (Certora ideal)
+- [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes
+- [ ] Coverage de tests Solidity: ≥ 95% lines, ≥ 90% branches en Vault y GameResolver
+- [ ] Storage layout test passing (UUPS proxy compatibility)
+- [ ] TruffleHog en CI: 0 secrets verificados
+- [ ] Semgrep `p/owasp-top-ten` + `p/security-audit`: 0 HIGH backend
+- [ ] Owner del Vault = Gnosis Safe multisig (NUNCA EOA)
+- [ ] OZ Monitor configurado en Saigon con alertas funcionales
+- [ ] Script accounting invariant corriendo cada N bloques (verificado en testnet)
+- [ ] Volume caps del operator implementados (Redis counter + auto-pause)
+- [ ] Code freeze de 7 dias minimo (sin merges de logica nueva al branch de release)
+- [ ] CertiK AI Auditor o equivalente ejecutado, findings triageados
+
+### Recomendados (no bloqueantes, fuertemente sugeridos)
+
+- [ ] Dual-audit externo si presupuesto disponible (ver seccion abajo)
+- [ ] Bug bounty Immunefi listo para activarse en T+24h post-launch
+- [ ] Incident response plan ensayado (drill P0 al menos 1 vez)
+- [ ] Subgraph desplegado y funcional para reconstruccion historica
+
+## Coverage targets por skill domain
+
+Estas son las metricas que esta skill META exige a las skills hermanas. Si una skill no cumple → bloquea el pre-deploy gate.
+
+| Skill domain | Target | Como se mide |
+|---|---|---|
+| `slither-analysis` | 0 HIGH+ unjustified | `slither . --fail-high` en CI |
+| `aderyn-analysis` | 0 HIGH+ unjustified | `aderyn .` exit code |
+| `contract-invariant-testing` | 4/4 invariantes Vault verificadas | Foundry + Halmos passing reports |
+| `foundry-fuzz-testing` | 50K runs, depth 500, 0 contraejemplos | `forge test --invariant` summary |
+| `solidity-testing` | ≥ 95% lines, ≥ 90% branches | `forge coverage --report summary` |
+| `defi-security` | OWASP SC 2026 1-10 verificados | `references/manual-review-checklist.md` checked |
+| `blockchain-game-security` | Full-stack threat model documentado | `docs/SECURITY.md` updated |
+| `siwe-authentication` | Replay protection + nonce queue verified | Vitest passing + integration test |
+| `operator-wallet-management` | Volume caps + balance monitoring | Redis counter + Sentry alert configurada |
+| `gnosis-safe-multisig` | Owner Vault = Safe address | `vault.owner() == SAFE_ADDR` test |
+| `secrets-management` | TruffleHog 0 verified secrets | CI job passing |
+
+## Dual-audit externo (cuando aplica)
+
+Self-audit no reemplaza auditoria profesional para protocolos con TVL real. **2026 pricing reference**:
+
+| Tipo | Costo aprox | Cuando |
+|---|---|---|
+| **Single audit** Cyfrin/Sherlock | $25-45K | MVP con TVL bajo (< $500K esperado) |
+| **Dual audit** (Cyfrin + Sherlock) | **$45-90K** | TVL esperado > $1M, antes de mainnet — recomendado |
+| **Contest competitivo** Code4rena/Sherlock | $30-100K (variable) | Alternativa: muchos auditors, hallazgos distribuidos |
+| **Bug bounty** Immunefi Critical tier | **10% TVL cap, max $50K** | Post-launch SIEMPRE — incentivo continuo |
+
+**CryptoDuels policy**: dual-audit externo SOLO si presupuesto disponible Y antes de mainnet con TVL esperado > $1M. Si no hay budget, prolongar testnet + bounty desde dia 1.
+
+**MiCA EU**: si CryptoDuels opera USDC en jurisdiccion EU con calificacion regulatoria, audits externos pueden ser requisito legal (no solo recomendacion).
 
 ## Metodología de 6 fases
 
@@ -322,14 +439,16 @@ Cosas que parecen seguras pero NO lo son en nuestra arquitectura:
 
 ## Bug Bounty Program (Immunefi)
 
-Lanzar post-MVP, antes de mainnet idealmente.
+Lanzar post-MVP, antes de mainnet idealmente. **Immunefi 2026 standard tiers** (CryptoDuels alineado con la norma):
 
-| Severidad | Reward | Ejemplo |
-|---|---|---|
-| Crítico | $5,000 - $50,000 | Drain de fondos, bypass auth |
-| Alto | $1,000 - $5,000 | Lógica rota, DoS permanente |
-| Medio | $500 - $1,000 | Info leak, DoS temporal |
-| Bajo | $100 - $500 | Best practice violation |
+| Severidad | Reward | Cap | Ejemplo |
+|---|---|---|---|
+| **Critical** | 10% del TVL en riesgo | **$50,000 max** (CryptoDuels MVP) | Drain de fondos, bypass auth, freeze contractual |
+| **High** | $5,000 - $10,000 | — | Logica rota, DoS permanente |
+| **Medium** | $1,000 - $2,500 | — | Info leak, DoS temporal |
+| **Low** | $100 - $500 | — | Best practice violation |
+
+> **Nota**: el cap Critical de $50K es razonable para MVP con TVL bajo. Cuando TVL crezca, ajustar el cap proporcionalmente (10% TVL es el estandar Immunefi para Critical).
 
 **Scope:** Smart contracts + Backend worker + Frontend. Fuera de scope: third-party services, social engineering.
 
@@ -350,7 +469,15 @@ Lanzar post-MVP, antes de mainnet idealmente.
 
 ## Limitacion honesta
 
-Las herramientas automaticas detectan ~30% de vulnerabilidades segun OpenZeppelin (2025: "30% of manual findings were also flagged by at least one tool"). El 70% restante requiere razonamiento humano. Con toolchain completo (Slither + Aderyn + Mythril + Foundry + Medusa + Echidna + Certora), podemos acercarnos al 70-90% de cobertura de una auditoria profesional ($5K-$50K para nuestro scope). El 10-30% restante requiere ojos humanos expertos. Dato clave 2025: $2B perdidos en DeFi, 75% por access control. Trail of Bits usa Slither como primer paso en toda auditoria manual.
+Datos 2026 (publicados en investigaciones del sector):
+- **Tools automaticas detectan ~40%** de hallazgos vs. human-only (sube de ~30% en 2025 gracias a AI-assisted: Aderyn MCP + OZ Contracts MCP + Claude/CertiK)
+- **70-90% cobertura** alcanzable con toolchain META completo (Slither + Aderyn + Halmos + Medusa + Foundry + Certora + AI review)
+- **10-30% restante** = razonamiento humano experto sobre business logic, novel attack chains, economic exploits
+- **2025 stats**: $4.0B perdidos en DeFi total — **$2.12B (53%) access control**, **$512M (12.8%) smart contract bugs**, resto (oracle/bridge/social)
+- **2026 trend**: AI dev tools introducen nuevos vectores — exposicion de credentials a 2x rate vs human-only ("AI fixes typos but creates timebombs")
+- Trail of Bits sigue usando Slither como primer paso en toda auditoria manual — no es opcional, es el baseline
+
+**Para CryptoDuels MVP**: con self-audit riguroso + AI-review + bug bounty desde dia 1, alcanzamos cobertura suficiente para TVL bajo (< $500K). Para escalar a TVL > $1M sin auditoria externa = **negligencia**.
 
 ## Referencias detalladas
 

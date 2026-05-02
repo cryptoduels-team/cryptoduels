@@ -13,8 +13,18 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-03-18.
+> API design principles and decision-making. Verificado: 2026-05-01.
 > **Learn to THINK, not copy fixed patterns.**
+
+## 2026 Landscape (Refresh)
+
+The 2026 API landscape is **co-existence and specialization**, NOT replacement. Most production systems mix paradigms:
+- **Frontend ↔ REST/GraphQL** (public surface)
+- **Service ↔ Service ↔ gRPC** (internal high-perf)
+- **TS Monorepo internal tools ↔ tRPC** (admin, dashboards)
+- **Real-time ↔ WebSocket / SSE**
+
+For CryptoDuels: REST for reads + WebSocket for real-time. NO GraphQL (over-engineering for current scope), NO tRPC (worker is pure Node, frontend is Next.js — types shared via `packages/shared/`, which gives us 80% of tRPC's benefit without the lock-in).
 
 ## Project-Specific Context (CryptoDuels)
 
@@ -92,7 +102,8 @@ export async function GET(req: Request) {
 | `rest.md` | Resource naming, HTTP methods, status codes | Designing REST API |
 | `response.md` | Envelope pattern, error format, pagination | Response structure |
 | `graphql.md` | Schema design, when to use, security | Considering GraphQL |
-| `trpc.md` | TypeScript monorepo, type safety | TS fullstack projects |
+| `trpc.md` | TypeScript monorepo, type safety, v11 GA | TS fullstack projects |
+| `hono.md` | Edge / multi-runtime, RPC mode (`hc()`) | Edge APIs, Express drop-in, post-MVP worker REST growth |
 | `versioning.md` | URI/Header/Query versioning | API evolution planning |
 | `auth.md` | JWT, OAuth, Passkey, API Keys | Auth pattern selection |
 | `rate-limiting.md` | Token bucket, sliding window | API protection |
@@ -210,88 +221,39 @@ pnpm add nanoid
 
 ---
 
-## Unique ID Generation
+## Cursor Pagination (CryptoDuels reads)
 
-### On-Chain: Contract-Authoritative IDs
+For CryptoDuels REST reads (duel history, leaderboard, transaction log), **cursor pagination is the default** — datasets grow continuously and offset pagination degrades on large tables.
 
-The `duelId` is an auto-incremented `uint256` inside the smart contract. This is the **single source of truth** for any operation that touches funds (create, resolve, cancel, withdraw). Never generate duel IDs off-chain — the contract owns this counter.
-
-```solidity
-uint256 public nextDuelId; // incremented in createDuel()
-```
-
-### Off-Chain: Correlation IDs
-
-Off-chain systems (WebSocket messages, matchmaking queue, operator tx dedup) need their own IDs for tracking. These are **correlation IDs** — they reference or accompany the on-chain `duelId` but never replace it.
-
-Use cases:
-- **WS message tracking**: client sends action, server replies with same `correlationId`
-- **Matchmaking queue entries**: track queue position before a duel exists on-chain
-- **Operator tx dedup**: prevent duplicate `createDuel` submissions during retries
-- **Share links**: short URL-safe IDs for sharing duel results (`?duel=abc123`)
-
-### Options Compared
-
-| Format | Ordered | Length | Encoding | Sortable | Best For |
-|--------|---------|--------|----------|----------|----------|
-| **UUID v4** | No | 36 chars | Hex + dashes | No | Generic correlationId where order doesn't matter |
-| **UUID v7** | Yes (time) | 36 chars | Hex + dashes | As string (with care) | Duel history queries needing time order |
-| **ULID** | Yes (time) | 26 chars | Crockford Base32 | Yes (string sort = time sort) | Display + sort + DB indexes |
-| **nanoid** | No | Configurable | URL-safe Base64 | No | Short share links, URL slugs |
-
-### Decision for CryptoDuels
-
-| Context | ID Type | Why |
-|---------|---------|-----|
-| Fund operations (create, resolve, cancel) | On-chain `uint256 duelId` | Contract is authoritative. No ambiguity. |
-| Off-chain correlation (WS, queue, dedup) | **ULID** | Time-sortable, no collision across worker instances, 26 chars, string-sortable in DB |
-| Share links | **nanoid** (10-12 chars) | Short, URL-safe, human-friendly |
+### Pattern
 
 ```typescript
-import { ulid } from 'ulidx'
-
-// Matchmaking queue entry
-const queueEntry = {
-  correlationId: ulid(), // 01HZXK3V7P8QRTG5N2M1JDWC4E
-  player: '0x...',
-  gameType: 0,
-  tierId: 1,
-}
-
-// WS message with correlation
-const wsMessage = {
-  type: 'join_queue',
-  correlationId: ulid(),
-  data: { gameType: 0, tierId: 1 },
-}
-
-// After on-chain creation, link both IDs
-const duel = {
-  duelId: 42n,                    // from contract event
-  correlationId: queueEntry.correlationId, // tracks the full lifecycle
+// Request: GET /api/duels?limit=20&after=<opaque_cursor>
+// Response envelope:
+{
+  data: [...],
+  pagination: {
+    nextCursor: "eyJpZCI6MTAwLCJjcmVhdGVkQXQiOiIyMDI2LTA1LTAxIn0",
+    hasMore: true,
+  }
 }
 ```
 
-### Package
+### Rules
+- **Opaque cursors**: Base64-encode `{lastId, lastSortKey}`. NEVER expose raw DB IDs as the cursor (clients hard-code them, breaking future schema changes).
+- **Keyset SQL underneath**: `WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`. Composite index `(created_at DESC, id DESC)` mandatory.
+- **Server-enforced max page size** (e.g. 100). NEVER trust client `limit`.
+- **Invalid/expired cursor → `410 Gone`** with clear error: client must restart.
+- **Always include `hasMore`** so clients don't infer end-of-data from short pages.
+- For duel history specifically: use `(blockNumber DESC, logIndex DESC)` as the keyset — guarantees deterministic order matching on-chain causality, even if `created_at` collides.
 
-Use **`ulidx`** (TypeScript-native, zero dependencies, ESM-first). Avoid the original `ulid` package — it is unmaintained and has CJS-only issues in modern ESM setups.
+### When NOT cursor
 
-```bash
-pnpm add ulidx
-```
+Use **offset pagination** ONLY for:
+- Leaderboard top-N (small, capped, page-jump UX needed)
+- Admin dashboards with explicit "page 5 of 12" UI
 
-For nanoid (share links only):
-
-```bash
-pnpm add nanoid
-```
-
-### Anti-Patterns
-
-- **Sequential IDs off-chain** — reveals business metrics (total duels, growth rate) and is predictable (attacker can enumerate). Always use random or time+random IDs off-chain.
-- **Using off-chain IDs for fund operations** — the contract `duelId` is the only valid reference for `resolveDuel()`, `cancelDuel()`, etc. Off-chain IDs are for correlation only.
-- **UUID v4 for sortable queries** — if you need time ordering (duel history, audit logs), use ULID or UUID v7. UUID v4 requires a separate `createdAt` column and index.
-- **Generating duel IDs off-chain and passing to contract** — creates race conditions and ID conflicts between worker instances. Let the contract auto-increment.
+Both cases must cap `offset` at a low number (e.g. 1000) to prevent slow-scan abuse.
 
 ---
 

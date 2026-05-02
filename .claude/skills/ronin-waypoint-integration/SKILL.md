@@ -27,8 +27,11 @@ metadata:
     - "**/*waypoint*"
     - "**/*tanto*"
   priority: 75
-  verified: "2026-04-01"
+  verified: "2026-05-01"
+  last_refresh: "2026-05-01"
 ---
+
+> **Verificado 2026-05-01** (refresh mensual `web3`): tanto-widget en `0.0.4` (sin breaking changes en `keylessWalletConfig` durante abril 2026), Trial Mode limits sin cambios (200 users / 50 RON), production upgrade sigue en 1 working day. **Aclaracion conceptual añadida**: Waypoint usa MPC (no ERC-4337) — el address es EOA estandar, no smart contract wallet. Ver §16 (Waypoint vs Account Abstraction) y §17 (ERC-1271 y SIWE compatibility).
 
 ## Context Economy
 
@@ -406,7 +409,72 @@ Ronin is migrating from an Ethereum sidechain to an Ethereum L2 using OP Stack. 
 | Using `yarn` or `npm` for installs | Project convention is pnpm | Always use `pnpm add` |
 | Querying eth_getLogs across L1/L2 boundary | Returns incomplete data post-migration | Split queries by block range (L1 vs L2) |
 
-## 15. Reference Map
+## 16. Waypoint vs Account Abstraction (ERC-4337)
+
+> **Aclaracion clave 2026**: Aunque la industria habla de "smart wallets" y account abstraction (ERC-4337) como sinonimos de keyless, **Waypoint NO es ERC-4337**. Confundirlos lleva a decisiones de arquitectura incorrectas.
+
+| Caracteristica | Waypoint (MPC) | ERC-4337 (Account Abstraction) |
+|----------------|----------------|--------------------------------|
+| Modelo de cuenta | EOA estandar (single signer) | Smart contract account |
+| Mecanismo "keyless" | MPC: 2 shards (device + Sky Mavis) | Smart contract con logica de validacion programable |
+| Address on-chain | EOA address (`0x...`) — indistinguible de wallet con seed | Contract address — `eth_getCode != "0x"` |
+| Firma de tx | ECDSA secp256k1 (post-MPC reconstruction) | UserOperation firmado, validado via `validateUserOp` |
+| Gas sponsoring | Via Ronin Gas Sponsoring (custom Sky Mavis system) | Via Paymaster contract estandar (ERC-4337) |
+| Session keys | No nativo (auth re-required) | Si — feature core de AA |
+| Recovery social | Si (via Sky Mavis account) | Si (via guardian system on-chain) |
+| Atomic batching | No (cada tx es individual) | Si (multiples calls en un UserOp) |
+| Bundler / EntryPoint | No aplica | Requiere infra ERC-4337 (no existe en Ronin actualmente) |
+
+### Estado de ERC-4337 en Ronin (2026)
+
+- Ronin **no tiene EntryPoint contract oficial** desplegado en mainnet ni infraestructura de bundlers a 2026-05-01
+- Account abstraction en juegos Ronin (citado por Sky Mavis) se refiere a **session keys via Waypoint Gas Sponsoring**, NO a ERC-4337 estandar
+- EIP-7702 (Pectra hardfork mayo 2025) permitiria que EOAs ejecuten codigo smart contract temporalmente — Ronin L2 (post-hardfork 12 mayo 2026) podria habilitarlo, pero **Waypoint no lo usa actualmente**
+- Glamsterdam (Q2 2026 en Ethereum) eleva AA a nivel protocolo — sin impacto inmediato en Ronin
+
+### CryptoDuels: por que Waypoint es suficiente
+
+Para CryptoDuels MVP no necesitamos ERC-4337:
+1. **Gas sponsoring** ya cubierto via Ronin Local Studio program (Waypoint nativo)
+2. **Session keys** no requeridas: el operator firma `createDuel`, no el usuario
+3. **Atomic batching** no critico: deposito + duelo son operaciones separadas por diseno (UX)
+4. **Recovery social** ya incluido via Sky Mavis account
+
+Adoptar ERC-4337 ahora seria **complejidad sin valor agregado** — Waypoint resuelve el 95% del problema de UX a costo cero.
+
+## 17. ERC-1271 y SIWE Compatibility
+
+ERC-1271 es el estandar para que **smart contract wallets** firmen mensajes (vs EOAs que usan ECDSA). SIWE (EIP-4361) explicitamente requiere ERC-1271 cuando el firmante es un smart contract.
+
+### Waypoint NO requiere ERC-1271
+
+Como Waypoint es **EOA estandar** (post-MPC reconstruction), las firmas son ECDSA secp256k1 normales. El backend SIWE las verifica con `ecrecover` igual que cualquier wallet con seed phrase:
+
+```ts
+// Backend SIWE verification — Waypoint funciona sin codigo especial
+import { verifyMessage } from 'viem';
+
+const valid = await verifyMessage({
+  address: waypointAddress,    // EOA address del JWT sub
+  message: siweMessage,
+  signature: signatureFromWaypointPopup,
+});
+// No hay rama if-smart-contract: ecrecover suficiente
+```
+
+### Cuando ERC-1271 entra en juego
+
+Solo si CryptoDuels integrara **Gnosis Safe multisig** (ver `gnosis-safe-multisig` skill) como wallet de jugador:
+- viem expone `verifyMessage` que automaticamente detecta `eth_getCode != "0x"` y delega a `isValidSignature`
+- Para Waypoint: esta deteccion es no-op (es EOA), zero overhead
+
+### Decision CryptoDuels MVP
+
+- Backend SIWE usa `viem.verifyMessage` directamente — funciona para Waypoint, Ronin Wallet seed, y futuro Safe sin cambios
+- NO implementar logica custom ERC-1271 hasta tener requisito real (multisig players)
+- Documentar este punto evita gastar 2-3 dias debuggeando "por que SIWE funciona con Waypoint sin ERC-1271"
+
+## 18. Reference Map
 
 | File | Contents |
 |------|----------|
@@ -414,6 +482,7 @@ Ronin is migrating from an Ethereum sidechain to an Ethereum L2 using OP Stack. 
 | `../frontend-web3/SKILL.md` | Wagmi v2 hooks, USDC approval, vault interactions |
 | `../siwe-authentication/SKILL.md` | SIWE flow for Ronin Wallet users |
 | `../deploy-ronin/SKILL.md` | Contract addresses, Saigon testnet, Sourcify |
+| `../gnosis-safe-multisig/SKILL.md` | ERC-1271 verification context (only if Safe wallets adopted) |
 
 **Official docs:**
 - Setup: https://docs.skymavis.com/mavis/ronin-waypoint/guides/get-started

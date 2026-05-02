@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-04-01. Proyecto CryptoDuels usa `next@^16.2.0`, `react@^19.2.4`. Ultimo estable: 16.2.x. Turbopack default en dev+build. No 16.3 aun.
+> Verificado: 2026-05-01. Proyecto CryptoDuels usa `next@16.2.4` (commit `2e96a83`), `react@^19.2.4`. Ultimo estable: 16.2.4 (release 2026-04-16). Turbopack default en dev+build. No 16.3 aun.
 
 ## Context Economy
 
@@ -258,6 +258,11 @@ const nextConfig: NextConfig = {
 - `http-proxy` parcheado contra request smuggling en rewrites (CVE-2026-29057)
 - `maxPostponedStateSize` siempre respetado en cache components (CVE-2026-27979)
 
+### Security Fixes (v16.2.4)
+
+- CVE-2026-23869 parchado en backport. Detalle: `vercel.com/changelog/summary-of-cve-2026-23869`
+- **Mantener pinned a `16.2.4` exacto** (sin caret) hasta validar `16.3.x` cuando salga — los CVE de Next.js suelen requerir bump inmediato
+
 ## Deprecated Browser APIs — Evitar
 
 | Evitar | Usar en su lugar |
@@ -305,12 +310,14 @@ import FAQWrapper from "./faq-wrapper"
 ## v16.2 Performance & Security Highlights
 
 - **87% faster dev server startup** vs 16.1 — Turbopack defers module compilation until browser requests route
+- **350% faster RSC payload deserialization** (React contribution) → **25-60% faster HTML render** segun tamano del payload RSC. Critico para CryptoDuels lobby con muchos `DuelCard` server-rendered
 - **Server Fast Refresh** — server components hot-reload without full page reload
 - **Subresource Integrity (SRI)** for JS files via Turbopack
 - **Separate `.next/dev` output** — `next dev` and `next build` use different dirs, enabling concurrent execution
 - **`images.qualities` default changed** from all qualities to `[75]` only — restore via `images: { qualities: [25, 50, 75, 100] }`
-- **Security patches**: CVE-2026-27979 (PPR DoS via `next-resume` header), CVE-2026-29057 (http-proxy)
+- **Security patches**: CVE-2026-27979 (PPR DoS via `next-resume` header), CVE-2026-29057 (http-proxy), CVE-2026-23869 (16.2.4)
 - **AI Agent DevTools** (experimental) — terminal access to React DevTools and Next.js diagnostics for AI coding agents
+- **Focus management rework** (App Router) — tras navegacion ya no se enfoca el primer descendiente, ahora se *blurea* el elemento activo (matcheando navegacion del browser). Verificar a11y custom: si dependias del auto-focus, ahora hay que llamar `ref.focus()` explicito en `useEffectEvent`
 
 ## v16.2 Config Reference (nuevo)
 
@@ -324,8 +331,16 @@ const nextConfig: NextConfig = {
 
   // Build Adapters (stable en 16.2, antes alpha)
   // adapterPath: './my-adapter/dist/index.js',
+
+  // Server Fast Refresh (16.2.x patch) — hot-reload de Server Components
+  // sin recargar pagina completa. Activar en dev acelera iteracion en RSC
+  serverFastRefresh: true,
 }
 ```
+
+### Production debugger (16.2)
+
+`next start --inspect` engancha el Node.js debugger al servidor de produccion (antes solo `next dev --inspect` en 16.1). Util para profiling CPU/memoria en CryptoDuels Vercel preview o staging — NO en produccion publica.
 
 ### transitionTypes en Link (16.2)
 

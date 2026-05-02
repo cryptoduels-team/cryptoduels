@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18
+> Verificado: 2026-05-01 (pino v10 GA — drop Node 18; OTel semconv estilo `ATTR_*`)
 
 # Logging Best Practices
 
@@ -136,7 +136,9 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 
 - JSON estructurado en produccion, pretty-print en desarrollo
 - Configurar una sola instancia en `src/lib/logger.ts` e importar en toda la app
-- Pino es el logger mas rapido para Node.js (10x mas rapido que Winston)
+- Pino sigue siendo ~6x mas rapido que Winston en benchmarks 2026 (~222k ops/s vs ~36k ops/s)
+- **Pino v10 GA (mayo 2026)** dropea soporte Node.js 18 — usar Node.js 20+ (22 LTS recomendado). Native TypeScript type stripping en Node.js 22+ permite ejecutar `.ts` sin transpilar
+- Considerar Pino v10 para nuevos servicios; v9.x sigue soportada en mantenimiento
 
 ### Vercel Observability
 
@@ -150,17 +152,176 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 - Proporciona traceId/spanId automaticos para correlacion de requests
 - Combinar con wide events: incluir `traceId` en cada wide event para unir logs con traces
 
+#### Semantic Conventions (`@opentelemetry/semantic-conventions`)
+
+- **Estilo nuevo `ATTR_*`** (estable, semver-compatible): `ATTR_HTTP_ROUTE`, `ATTR_SERVICE_NAME`, `ATTR_USER_ID`. El estilo viejo `SEMRESATTRS_*` / `SEMATTRS_*` esta deprecated desde v1.26.0
+- Importar conventions experimentales solo desde `/incubating` (no semver) — no usar en wide events de produccion sin aceptar churn
+- Opt-in a stable HTTP semconv via env var: `OTEL_SEMCONV_STABILITY_OPT_IN=http` (o `http/dup` para migracion gradual)
+- Logs OTel: el data model envuelve cada log con typed attributes (`duration` numero, no string) — esto acelera percentiles y range queries downstream
+- Correlacion automatica: cuando hay span context activo, OTel inyecta `trace_id`, `span_id`, `trace_flags` en el log record
+
 ### Correlacion de Requests
 
 En Next.js no hay middleware con request context nativo. Opciones:
 - Usar `x-request-id` header (generado en proxy.ts o por Vercel)
 - Pasar `requestId` como parametro a traves de la cadena de llamadas
-- Usar `AsyncLocalStorage` para propagacion implicita
+- Usar `AsyncLocalStorage` para propagacion implicita (preferido en 2026)
+
+## Node.js Worker (CryptoDuels backend)
+
+### Stack recomendado
+
+- **Pino v10** (v9.x ok) sobre stdout — Railway parsea JSON line-delimited automaticamente
+- **AsyncLocalStorage** para `requestId`/`playerId`/`traceId` — overhead despreciable en Node.js 20+
+- **OTel SDK** opcional para correlacion logs<->traces; inyectar `trace_id`/`span_id` en cada wide event
+
+### Patron AsyncLocalStorage + Pino child logger
+
+```typescript
+// lib/logger.ts
+import pino from 'pino';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+type LogContext = { requestId: string; playerId?: string; traceId?: string };
+
+export const logContext = new AsyncLocalStorage<LogContext>();
+
+const baseLogger = pino({
+  level: process.env.LOG_LEVEL || 'info',
+  base: {
+    service: 'cryptoduels-worker',
+    version: process.env.GIT_SHA,
+    region: process.env.RAILWAY_REGION,
+    environment: process.env.NODE_ENV,
+  },
+  // Redact sensitive paths automatically (Pino built-in)
+  redact: {
+    paths: [
+      'req.headers.authorization',
+      'req.headers.cookie',
+      '*.privateKey',
+      '*.signature',
+      '*.password',
+    ],
+    censor: '[REDACTED]',
+  },
+});
+
+// Child logger reads context on every log call
+export const logger = new Proxy(baseLogger, {
+  get(target, prop) {
+    const ctx = logContext.getStore();
+    if (ctx && typeof target[prop] === 'function') {
+      return target.child(ctx)[prop].bind(target.child(ctx));
+    }
+    return target[prop];
+  },
+});
+
+// Wrap WS message handler with context
+export function withRequestContext<T>(ctx: LogContext, fn: () => T): T {
+  return logContext.run(ctx, fn);
+}
+```
+
+**Ventajas vs. parameter-drilling:**
+- Cero `requestId` threading por la cadena async
+- Survive `await`, callbacks, background jobs
+- Funciona con error handlers sin pasar contexto
+
+### Railway log drains
+
+- Railway **NO tiene log drain nativo** — opciones para forwarding:
+  - **Locomotive** (community): forwarder JSON/JSONL con metadata Railway (project/service/env). Requiere `LOCOMOTIVE_RAILWAY_API_KEY` (project-scoped tokens NO funcionan)
+  - **Vector / Fluent Bit** sidecar: stream stdout a Datadog, Axiom, Better Stack
+  - **Vendor SDK directo**: pino-datadog, pino-axiom, etc.
+- Railway parsea JSON automaticamente: `level` -> `severity`, `message` -> texto. Filtros web: `@attributeName:value`, `@duel.id:abc`, ranges sobre numericos (`@duration_ms:>500`)
+- **Critico**: cada log debe ser **single-line JSON** — multi-line stack traces se parsean como `error` por defecto (bien) pero pierde contexto si no estan dentro de un objeto
+
+### Sentry + structured logs
+
+- Sentry 10.46 captura `logger.error(...)` automaticamente si tienes `Sentry.init()` antes de crear el logger
+- Para wide events de errores: emitir `logger.error(wideEvent)` ademas de `Sentry.captureException(err, { extra: wideEvent })` — Sentry es para alerting, los logs son para query
+- NO duplicar Sentry breadcrumbs con cada log line — solo errores criticos. Configurar `Sentry.addIntegration(new Sentry.Integrations.Console({ levels: ['error'] }))`
+
+### Wide events para CryptoDuels (eventos criticos)
+
+**Acciones que SIEMPRE requieren wide event** (per CLAUDE.md, "log critico obligatorio"):
+- `deposit` — USDC entra al Vault
+- `withdraw` — USDC sale del Vault
+- `duel_create` — operator firma createDuel
+- `duel_resolve` — VRF callback resuelve ganador
+- `operator_tx` — cualquier tx firmada por operator wallet
+- `fee_collect` — fee transferido a treasury
+
+**Schema obligatorio:**
+
+```typescript
+const wideEvent = {
+  // Standard
+  timestamp: '2026-05-01T...',
+  request_id: ctx.requestId,
+  trace_id: ctx.traceId,        // OTel correlation
+  duration_ms: 142,
+
+  // Action — el campo que dispara queries y dashboards
+  action: 'duel_resolve',         // enum: deposit | withdraw | duel_create | duel_resolve | operator_tx | fee_collect
+  outcome: 'success',             // success | error | reverted
+
+  // Player
+  player: {
+    id: '0xabc...',               // wallet address (high cardinality)
+    rns: 'alice.ron',             // si esta resuelto
+  },
+
+  // Money — USDC siempre como string (BigInt no es JSON-safe)
+  amount_usdc: '5000000',         // 5.000000 USDC en raw 6-decimal units
+  amount_usdc_display: '5.00',    // human-readable
+
+  // Duel context (cuando aplica)
+  duel: {
+    id: 1234,
+    game_type: 'coin_flip',
+    tier_id: 2,
+    opponent: '0xdef...',
+    winner: '0xabc...',
+  },
+
+  // On-chain (cuando aplica)
+  tx: {
+    hash: '0x...',
+    block_number: 12345678,
+    gas_used: '85000',
+    nonce: 142,
+  },
+
+  // VRF (para duel_resolve)
+  vrf: {
+    request_id: '0x...',
+    seed: '0x...',
+    callback_latency_ms: 8400,
+  },
+
+  // Errors
+  error: {                        // solo si outcome != success
+    code: 'INSUFFICIENT_BALANCE',
+    message: '...',
+    revert_reason: '0x08c379a0...',
+  },
+};
+```
+
+**Invariante**: cada operacion que mueve fondos o cambia estado on-chain emite **exactamente un wide event** al final, con `tx.hash` cuando esta confirmada. Esto es la audit trail off-chain que cruza con eventos on-chain (`emit Deposited(...)`).
 
 References:
 - [Logging Sucks](https://loggingsucks.com)
-- [Observability Wide Events 101](https://boristane.com/blog/observability-wide-events-101/)
 - [Stripe - Canonical Log Lines](https://stripe.com/blog/canonical-log-lines)
+- [Canonical Log Lines, Evolved with OpenTelemetry (2026)](https://bookofdaniel.in/posts/canonical-log-lines-evolved/)
+- [Wide Logging - Stripe pattern (2026)](https://blog.alcazarsec.com/tech/posts/wide-logging)
+- [Pino docs](https://getpino.io)
+- [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/)
+- [Railway logs & filtering](https://docs.railway.com/observability/logs)
+- [AsyncLocalStorage contextual logging](https://www.dash0.com/guides/contextual-logging-in-nodejs)
 
 ## CryptoDuels Cross-References
 

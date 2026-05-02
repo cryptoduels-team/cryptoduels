@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, advanced patterns, property-based testing, mutation testing.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -8,10 +8,12 @@ auto_invoke:
   - "corregir bug"
   - "escribir test primero"
   - "ciclo red-green-refactor"
+  - "vibe coding"
+  - "AI generated code"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-04-06
+> Verificado: 2026-05-01 (TDD principles evergreen — fast-check 4.7.0, Stryker 9.6.1, hallazgos AI-TDD 2026)
 
 # Test-Driven Development (TDD)
 
@@ -23,6 +25,17 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **Violating the letter of the rules is violating the spirit of the rules.**
 
+## Por qué TDD es CRÍTICO en CryptoDuels
+
+100% del código es AI-driven (vibe coding). El director NO escribe código directamente. Sin TDD:
+- LLMs hallucinan APIs (chess.js methods inexistentes, viem functions que no son)
+- Context contamination: si dejas código roto en context y pides "arregla", el LLM copia patrones rotos
+- Sin spec medible, cada iteración del LLM "interpreta" distinto el requisito
+
+**Tests son la única especificación que el LLM no puede negociar.**
+
+Detalle completo en `references/ai-assisted-tdd.md` — leer ANTES de delegar feature a sub-agente o iterar con el LLM.
+
 ## When to Use
 
 **Always:**
@@ -33,7 +46,7 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **Exceptions (ask your human partner):**
 - Throwaway prototypes
-- Generated code
+- Generated code (pero igual valida con tests post-hoc)
 - Configuration files
 
 Thinking "skip TDD just this once"? Stop. That's rationalization.
@@ -56,29 +69,13 @@ Implement fresh from tests. Period.
 
 ## Red-Green-Refactor
 
-```dot
-digraph tdd_cycle {
-    rankdir=LR;
-    red [label="RED\nWrite failing test", shape=box, style=filled, fillcolor="#ffcccc"];
-    verify_red [label="Verify fails\ncorrectly", shape=diamond];
-    green [label="GREEN\nMinimal code", shape=box, style=filled, fillcolor="#ccffcc"];
-    verify_green [label="Verify passes\nAll green", shape=diamond];
-    refactor [label="REFACTOR\nClean up", shape=box, style=filled, fillcolor="#ccccff"];
-    next [label="Next", shape=ellipse];
-
-    red -> verify_red;
-    verify_red -> green [label="yes"];
-    verify_red -> red [label="wrong\nfailure"];
-    green -> verify_green;
-    verify_green -> refactor [label="yes"];
-    verify_green -> green [label="no"];
-    refactor -> verify_green [label="stay\ngreen"];
-    verify_green -> next;
-    next -> red;
-}
+```
+RED  -> Verify RED  -> GREEN -> Verify GREEN -> REFACTOR -> next test
+ ^                                                              |
+ +--------------------------------------------------------------+
 ```
 
-### RED - Write Failing Test
+### RED — Write Failing Test
 
 Write one minimal test showing what should happen.
 
@@ -120,12 +117,12 @@ Vague name, tests mock not code
 - Clear name
 - Real code (no mocks unless unavoidable)
 
-### Verify RED - Watch It Fail
+### Verify RED — Watch It Fail
 
 **MANDATORY. Never skip.**
 
 ```bash
-npm test path/to/test.test.ts
+pnpm vitest run path/to/test.test.ts
 ```
 
 Confirm:
@@ -134,22 +131,18 @@ Confirm:
 - Fails because feature missing (not typos)
 
 **Test passes?** You're testing existing behavior. Fix test.
-
 **Test errors?** Fix error, re-run until it fails correctly.
 
-### GREEN - Minimal Code
+### GREEN — Minimal Code
 
-Write simplest code to pass the test.
+Write simplest code to pass the test. Don't add features, refactor other code, or "improve" beyond the test.
 
 <Good>
 ```typescript
 async function retryOperation<T>(fn: () => Promise<T>): Promise<T> {
   for (let i = 0; i < 3; i++) {
-    try {
-      return await fn();
-    } catch (e) {
-      if (i === 2) throw e;
-    }
+    try { return await fn(); }
+    catch (e) { if (i === 2) throw e; }
   }
   throw new Error('unreachable');
 }
@@ -161,54 +154,27 @@ Just enough to pass
 ```typescript
 async function retryOperation<T>(
   fn: () => Promise<T>,
-  options?: {
-    maxRetries?: number;
-    backoff?: 'linear' | 'exponential';
-    onRetry?: (attempt: number) => void;
-  }
-): Promise<T> {
-  // YAGNI
-}
+  options?: { maxRetries?: number; backoff?: 'linear' | 'exponential'; onRetry?: (n: number) => void; }
+): Promise<T> { /* YAGNI */ }
 ```
 Over-engineered
 </Bad>
 
-Don't add features, refactor other code, or "improve" beyond the test.
+### Verify GREEN — Watch It Pass
 
-### Verify GREEN - Watch It Pass
-
-**MANDATORY.**
-
-```bash
-npm test path/to/test.test.ts
-```
-
-Confirm:
-- Test passes
-- Other tests still pass
-- Output pristine (no errors, warnings)
+**MANDATORY.** Confirm test passes, other tests still pass, output pristine.
 
 **Test fails?** Fix code, not test.
-
 **Other tests fail?** Fix now.
 
-### REFACTOR - Clean Up
+### REFACTOR — Clean Up
 
-After green only:
-- Remove duplication
-- Improve names
-- Extract helpers
-
-Keep tests green. Don't add behavior.
-
-### Repeat
-
-Next failing test for next feature.
+After green only: remove duplication, improve names, extract helpers. Keep tests green. Don't add behavior.
 
 ## Good Tests
 
 | Quality | Good | Bad |
-|---------|------|-----|
+|---|---|---|
 | **Minimal** | One thing. "and" in name? Split it. | `test('validates email and domain and whitespace')` |
 | **Clear** | Name describes behavior | `test('test1')` |
 | **Shows intent** | Demonstrates desired API | Obscures what code should do |
@@ -216,20 +182,21 @@ Next failing test for next feature.
 ## Common Rationalizations
 
 | Excuse | Reality |
-|--------|---------|
-| "Too simple to test" | Simple code breaks. Test takes 30 seconds. |
+|---|---|
+| "Too simple to test" | Simple code breaks. Test takes 30s. |
 | "I'll test after" | Tests passing immediately prove nothing. |
 | "Tests after achieve same goals" | Tests-after = "what does this do?" Tests-first = "what should this do?" |
 | "Already manually tested" | Ad-hoc ≠ systematic. No record, can't re-run. |
-| "Deleting X hours is wasteful" | Sunk cost fallacy. Keeping unverified code is technical debt. |
+| "Deleting X hours is wasteful" | Sunk cost fallacy. Unverified code = tech debt. |
 | "Keep as reference, write tests first" | You'll adapt it. That's testing after. Delete means delete. |
 | "Need to explore first" | Fine. Throw away exploration, start with TDD. |
 | "Test hard = design unclear" | Listen to test. Hard to test = hard to use. |
 | "TDD will slow me down" | TDD faster than debugging. Pragmatic = test-first. |
 | "Manual test faster" | Manual doesn't prove edge cases. You'll re-test every change. |
-| "Existing code has no tests" | You're improving it. Add tests for existing code. |
+| "Existing code has no tests" | You're improving it. Add tests. |
+| "The LLM already wrote it, why test?" | LLM hallucinates. Tests are the only spec it can't negotiate. |
 
-## Red Flags - STOP and Start Over
+## Red Flags — STOP and Start Over
 
 - Code before test
 - Test after implementation
@@ -238,12 +205,12 @@ Next failing test for next feature.
 - Tests added "later"
 - Rationalizing "just this once"
 - "I already manually tested it"
-- "Tests after achieve the same purpose"
 - "It's about spirit not ritual"
 - "Keep as reference" or "adapt existing code"
 - "Already spent X hours, deleting is wasteful"
 - "TDD is dogmatic, I'm being pragmatic"
 - "This is different because..."
+- "The LLM is fast, just iterate"
 
 **All of these mean: Delete code. Start over with TDD.**
 
@@ -251,229 +218,108 @@ Next failing test for next feature.
 
 **Bug:** Empty email accepted
 
-**RED**
 ```typescript
+// RED
 test('rejects empty email', async () => {
   const result = await submitForm({ email: '' });
   expect(result.error).toBe('Email required');
 });
-```
 
-**Verify RED**
-```bash
-$ npm test
-FAIL: expected 'Email required', got undefined
-```
+// Verify RED: FAIL: expected 'Email required', got undefined ✓
 
-**GREEN**
-```typescript
+// GREEN
 function submitForm(data: FormData) {
-  if (!data.email?.trim()) {
-    return { error: 'Email required' };
-  }
+  if (!data.email?.trim()) return { error: 'Email required' };
   // ...
 }
+
+// Verify GREEN: PASS ✓
+// REFACTOR: extract validation if multiple fields
 ```
 
-**Verify GREEN**
-```bash
-$ npm test
-PASS
-```
-
-**REFACTOR**
-Extract validation for multiple fields if needed.
-
-## TDD Schools: Chicago vs London
+## TDD Schools (resumen)
 
 | | Chicago (Inside-Out) | London (Outside-In) |
 |---|---|---|
 | Start from | Smallest unit, no mocks | User-facing boundary |
 | Design | Emerges bottom-up | Driven top-down |
 | Collaborators | Real objects | Mocked interfaces |
-| Tests survive | Refactoring | Protocol changes |
 | Best for | Pure domain logic | I/O-heavy integration |
 
-### When to Use Each in CryptoDuels
+CryptoDuels application:
+- `MatchmakingQueue`, `NonceQueue`, resolvers → Chicago (in-memory, deterministic)
+- WS handlers, saga, event processor → London (mock I/O)
+- Smart contracts → Chicago (real EVM via Hardhat EDR)
+- React reducer → Chicago (pure function)
 
-| Layer | School | Why |
-|---|---|---|
-| `MatchmakingQueue`, `NonceQueue`, resolvers | Chicago | In-memory, deterministic, design emerges from tests |
-| WS handlers, saga, event processor | London | Mock I/O (duelCreator, sessions, publicClient), test wiring |
-| Smart contracts | Chicago | Real EVM via Hardhat EDR, no JS mocks |
-| React reducer | Chicago | Pure function, no mocks needed |
-
-### Double-Loop TDD
-
-```
-OUTER LOOP (acceptance/integration)
-  RED  -- failing acceptance test (user-observable behavior)
-  ...inner loops run for each unit...
-  GREEN -- acceptance test passes
-  REFACTOR
-
-INNER LOOP (unit)
-  RED -> GREEN -> REFACTOR (per collaborator)
-```
-
-Example outer test: "Player joins queue, matches bot, receives duel:created"
-Inner units driven by outer: queue.tryMatch, createDuelSaga, nonceQueue.enqueue
-
-## Advanced Patterns
-
-### Transformation Priority Premise
-
-When making a failing test pass, prefer simpler transformations:
-
-1. `{} -> nil` -- return nothing
-2. `nil -> constant` -- return a literal
-3. `constant -> scalar` -- return a variable
-4. `unconditional -> if` -- split execution
-5. `scalar -> collection` -- return array/map
-6. `statement -> recursion/loop` -- iterate
-
-If your GREEN jumps to step 5 when step 2 would pass, you have **under-tested**.
-
-### Three GREEN Strategies
-
-| Strategy | When | Risk |
-|---|---|---|
-| **Obvious Implementation** | Algorithm is trivially correct | Over-implements beyond tests |
-| **Fake It** | Return hardcoded value, generalize via more tests | Slow if abused |
-| **Triangulate** | Add 3+ examples to force the correct generalization | Verbose but safe |
-
-Use Triangulate for boundary conditions. Use Obvious for well-understood algorithms. Use Fake It when unsure.
-
-### Walking Skeleton
-
-Thinnest E2E implementation exercising every layer. Build this first to validate wiring:
-
-1. Contract: deploy + single createDuel + fulfillVRF
-2. Worker: process one DuelResolved event
-3. Frontend: receive WS message, render state change
-
-Not feature-complete -- just proves the architecture works end-to-end.
+Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strategies, Walking Skeleton: ver `references/tdd-per-layer.md`.
 
 ## TDD by Stack Layer
 
-Each layer has different test runners, mock patterns, and fixture conventions.
-
-| Layer | Runner | Mocks | Key Pattern |
+| Layer | Runner | Mocks | Pattern |
 |---|---|---|---|
-| Worker (`apps/worker/`) | Vitest `pool:forks` | `vi.fn()` on I/O, real queues | `createMockDeps()` factory |
-| Contracts (`contracts/`) | `node:test` + Hardhat EDR | Solidity mock contracts | `loadFixture()` 3-tier chain |
-| Frontend (`apps/web/`) | Vitest + jsdom | Almost none (pure functions) | Message builder helpers |
+| Worker | Vitest 4.1+ `pool:forks` | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest + jsdom | Almost none (pure functions) | Message builder helpers |
 
-**Worker rule**: Real `MatchmakingQueue`/`DuelStateManager`, mock `duelCreator`/`sessions`/`publicClient`.
-**Contract rule**: Real EVM always. Mock contracts in Solidity, never in JS.
-**Frontend rule**: Test reducers and resolvers as pure functions. No component render tests yet.
-
-For detailed config, fixtures, and gap analysis per layer, see `references/tdd-per-layer.md`.
+Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
 ## Typed Mocks — No `any` from Day 1
 
-> **Regla**: NUNCA `as any` en mocks de test. Usar `as unknown as T` o `Partial<T>`.
-> Los `any` en tests son deuda técnica invisible — biome los marca pero si no hay
-> gate, se acumulan (417 en CryptoDuels antes de B4 cleanup).
-
-### Patrones correctos
-
-```typescript
-// MAL — propaga any, pierde type safety en el uso
-const mockDeps = { service: { call: vi.fn() } } as any;
-
-// BIEN — mantiene type safety al usar mockDeps
-const mockDeps = { service: { call: vi.fn() } } as unknown as HandlerDeps;
-
-// MEJOR — Partial es explícito sobre qué se mockea
-const mockDeps: Partial<HandlerDeps> = { service: { call: vi.fn() } };
-
-// MEJOR para factories compartidas — indexed access types
-const mockService = { call: vi.fn() } as unknown as HandlerDeps['service'];
-```
-
-### Catch blocks
+> NUNCA `as any` en mocks. Usar `as unknown as T` o `Partial<T>`. Los `any` en tests son deuda técnica invisible (CryptoDuels acumuló 417 antes del cleanup B4).
 
 ```typescript
 // MAL
-} catch (err: any) { expect(err.message).toBe('...') }
+const mockDeps = { service: { call: vi.fn() } } as any;
 
 // BIEN
+const mockDeps = { service: { call: vi.fn() } } as unknown as HandlerDeps;
+
+// MEJOR — Partial es explícito
+const mockDeps: Partial<HandlerDeps> = { service: { call: vi.fn() } };
+
+// Catch blocks
 } catch (err: unknown) {
   expect(err).toBeInstanceOf(Error);
   expect((err as Error).message).toBe('...');
 }
 ```
 
-### Callbacks y event handlers
+`biome-ignore` solo cuando el tipo real NO es exportado o es excesivamente complejo (3+ niveles de generics). Siempre con justificación explícita.
 
-```typescript
-// MAL
-let captured: any;
-vi.mocked(emitter.on).mockImplementation((_, cb: any) => { captured = cb; });
+## Property-Based Testing (resumen)
 
-// BIEN
-let captured: ((data: unknown) => void) | undefined;
-vi.mocked(emitter.on).mockImplementation((_, cb) => { captured = cb as typeof captured; });
-```
-
-### Cuándo biome-ignore es aceptable en tests
-
-Solo cuando el tipo real NO es exportado o es excesivamente complejo (3+ niveles de generics):
-```typescript
-// biome-ignore lint/suspicious/noExplicitAny: chess.js Game instance lacks exported type for full mock
-const mockGame = { fen: vi.fn(), move: vi.fn() } as any;
-```
-Siempre con justificación explícita. Nunca como "shortcut".
-
-## Property-Based Testing
-
-Property tests generate hundreds of random inputs and verify invariants hold for ALL of them. Complements example-based TDD -- does NOT replace it.
-
-### Where It Fits in the Cycle
+Property tests generan cientos de inputs aleatorios y verifican invariantes. **Complementan** TDD example-based, no lo reemplazan.
 
 ```
-RED:    Write failing example test (specific input -> specific output)
+RED:    Failing example test
 GREEN:  Minimal implementation passes
-GREEN+: Add property test -- confirm the general rule holds
-        If property fails -> you found a bug examples missed
-REFACTOR: Property tests survive refactoring if invariants hold
+GREEN+: Property test — confirma la regla general
+REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-### When Property > Example
+**Stack actual**: `fast-check` **4.7.0** (2026-04-18) + `@fast-check/vitest`. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
 
-| Property tests | Example tests |
+**Targets de alto valor**: game resolvers (winner ∈ players), fee math (≤ pot), MatchmakingQueue (no self-match), VRF determinismo, parseUnits/formatUnits roundtrip.
+
+Setup, ejemplos, breaking changes 3.x→4.x, race condition detection, model-based testing: ver `references/property-based-testing.md`.
+
+## Mutation Testing (resumen)
+
+Mide **calidad de tests**, no de código. Stryker introduce mutantes (`>` → `>=`) y verifica si tests los detectan. Mutante survived = blind spot. Target: 80%+ critical paths, 70%+ overall.
+
+**Stack actual**: `@stryker-mutator/core` **9.6.1** (2026-04-10). Node 20+. Mutation switching mejora 20-70% performance.
+
+**Critical targets en CryptoDuels**:
+| File | Por qué |
 |---|---|
-| Pure functions with large input space (BigInt seeds) | Named business scenarios |
-| Structural guarantees (winner is always a player) | Happy path / error path docs |
-| Encoding/decoding roundtrips | Integration sequencing |
-| Edge case discovery | Stakeholder sign-off |
+| `auth/origin-validator.ts` | Surviving `.endsWith()` mutant = CSWSH bypass |
+| `operator/nonce-queue.ts` | Off-by-one = transacciones stuck |
+| `games/*/resolver.ts` | Flip winner/loser = fondos a address equivocada |
+| `matchmaking/queue.ts` | Boundary mutants = self-match o duplicados |
+| `CryptoDuelsVault.sol` | Fee arithmetic, `inDuel` guards (Gambit, no Stryker) |
 
-### High-Value Targets in CryptoDuels
-
-- Game resolvers: `interpretResult(seed, players)` -- winner always one of the two players
-- Fee math: `fee = (2 * entry * bps) / 10000` -- fee never exceeds pot
-- MatchmakingQueue: `tryMatch` never produces (A, A) self-match
-- VRF seed determinism: same seed always produces same result
-
-Setup and examples: see `references/property-based-testing.md`.
-
-## Mutation Testing
-
-Measures **test quality**, not code quality. Creates mutants (small source changes like `>` to `>=`) and checks if tests catch them. If a mutant survives, your tests have a coverage hole -- even at 100% line coverage.
-
-**Mutation score** = killed mutants / total mutants. Target: 80%+ critical paths, 70%+ overall.
-
-### Critical Mutation Targets
-
-| File | Why |
-|---|---|
-| `origin-validator.ts` | Security: surviving `.endsWith()` mutant = auth bypass |
-| `nonce-queue.ts` | Off-by-one on nonce increment = stuck transactions |
-| Game resolvers | Flip winner/loser = fund-critical |
-| `CryptoDuelsVault.sol` | Fee arithmetic, inDuel guards |
-
-Setup (Stryker for TS, Gambit for Solidity): see `references/mutation-testing.md`.
+Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
 
 ## Verification Checklist
 
@@ -487,30 +333,36 @@ Before marking work complete:
 - [ ] Output pristine (no errors, warnings)
 - [ ] Tests use real code (mocks only if unavoidable)
 - [ ] Edge cases and errors covered
+- [ ] Si código fue generado por LLM: tests revisados contra `testing-anti-patterns.md`
 
 Can't check all boxes? You skipped TDD. Start over.
 
 ## When Stuck
 
 | Problem | Solution |
-|---------|----------|
+|---|---|
 | Don't know how to test | Write wished-for API. Write assertion first. Ask your human partner. |
 | Test too complicated | Design too complicated. Simplify interface. |
 | Must mock everything | Code too coupled. Use dependency injection. |
 | Test setup huge | Extract helpers. Still complex? Simplify design. |
+| LLM keeps generating tests that pass instantly | Verify RED skipped — force the LLM to show failing output before implementing |
 
 ## Debugging Integration
 
 Bug found? Write failing test reproducing it. Follow TDD cycle. Test proves fix and prevents regression.
 
-Never fix bugs without a test.
+**Never fix bugs without a test.** Especialmente cuando el LLM "ya identificó el bug" — pídele el test que repro primero, sin él no hay garantía de que entendió el problema.
 
 ## Testing Anti-Patterns
 
-When adding mocks or test utilities, read @testing-anti-patterns.md to avoid common pitfalls:
+When adding mocks or test utilities, read `testing-anti-patterns.md` to avoid:
 - Testing mock behavior instead of real behavior
 - Adding test-only methods to production classes
 - Mocking without understanding dependencies
+- Incomplete mocks
+- Integration tests as afterthought
+
+Crítico cuando revisas tests generados por LLM — son los anti-patterns más comunes en código vibe-coded.
 
 ## Final Rule
 
@@ -523,23 +375,25 @@ No exceptions without your human partner's permission.
 
 ## Cross-References
 
-| Skill | Relacion | Cuando leer |
-|-------|----------|-------------|
+| Skill | Relación | Cuándo leer |
+|---|---|---|
 | `testing-patterns` | AAA pattern, mocking strategies, test pyramid | Estructurar tests TDD |
-| `solidity-testing` | TDD con Hardhat+Chai para contratos Solidity | Bugs en contratos |
-| `contract-invariant-testing` | Property-based TDD para invariantes del vault | Tests de contratos criticos |
-| `e2e-testing-patterns` | TDD de flujos completos connect->deposit->duel | Features de plataforma completa |
-| `systematic-debugging` | Root cause antes de escribir el test de regresion | Al corregir un bug |
-| `verification-before-completion` | Verificar que todos los tests pasan antes de cerrar | Pre-commit/PR |
-| `references/tdd-per-layer.md` | Test config, mocks, fixtures per layer | Setting up tests in a new layer |
-| `references/property-based-testing.md` | fast-check setup and invariant examples | Adding property tests to pure functions |
-| `references/mutation-testing.md` | Stryker/Gambit config and CI integration | Measuring test quality |
+| `solidity-testing` | TDD con Hardhat 3 + node:test para contratos | Bugs en contratos |
+| `contract-invariant-testing` | Property-based TDD para invariantes del vault | Tests de contratos críticos |
+| `foundry-fuzz-testing` | Fuzz/invariant en Foundry para Solidity | Alternativa robusta a Hardhat |
+| `e2e-testing-patterns` | TDD de flujos completos connect→deposit→duel | Features full-platform |
+| `vitest-worker-testing` | Vitest 4.1 setup específico worker | Tests del worker |
+| `react-component-testing` | Vitest + RTL para componentes Next.js 16 | Component tests frontend |
+| `systematic-debugging` | Root cause antes de escribir test de regresión | Al corregir un bug |
+| `verification-before-completion` | Verificar todos los tests pasan antes de cerrar | Pre-commit/PR |
+| `enforce-skills` | Pipeline TDD + SDD para tareas grandes | Features con múltiples archivos |
 
 ## Mapa de Contenido
 
-| Archivo | Descripcion | Cuando leer |
-|---------|-------------|-------------|
-| `testing-anti-patterns.md` | Mock pitfalls, test-only methods, incomplete mocks | Writing or reviewing mocks |
-| `references/tdd-per-layer.md` | Per-layer test config, patterns, and gaps | Setting up tests in worker/contracts/frontend |
-| `references/property-based-testing.md` | fast-check setup, CryptoDuels invariants | Adding property tests to pure functions |
-| `references/mutation-testing.md` | Stryker + Gambit config, CI, targets | Measuring and improving test quality |
+| Archivo | Descripción | Cuándo leer |
+|---|---|---|
+| `testing-anti-patterns.md` | Mock pitfalls, test-only methods, incomplete mocks | Writing/reviewing mocks, especialmente código generado por LLM |
+| `references/ai-assisted-tdd.md` | TDD como guardrail vs LLM hallucinations, hard reset pattern, TDD prompting paradox | **CRÍTICO**: antes de iterar con LLM o delegar a sub-agente |
+| `references/tdd-per-layer.md` | Per-layer test config, mocks, fixtures, gaps actuales | Setting up tests en worker/contracts/frontend |
+| `references/property-based-testing.md` | fast-check 4.7+ setup, breaking changes v4, CryptoDuels invariants | Adding property tests a pure functions |
+| `references/mutation-testing.md` | Stryker 9.6+ + Gambit config, CI nightly, targets críticos | Measuring/improving test quality |

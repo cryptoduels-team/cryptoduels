@@ -3,7 +3,7 @@ name: high-end-visual-design
 description: Teaches the AI to design like a high-end agency. Defines the exact fonts, spacing, shadows, card structures, and animations that make a website feel expensive. Blocks all the common defaults that make AI designs look cheap or generic.
 ---
 
-> Verificado: 2026-04-02. Principios de diseno evergreen — sin dependencias versionadas. Vigente.
+> Verificado: 2026-05-01. Principios de diseno evergreen — sin dependencias versionadas. Vigente. Refresh menor: OKLCH como sistema de color preferido, Liquid Glass como evolucion de glass, "Barely There UI" como contra-trend a AI defaults.
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -20,6 +20,7 @@ If your generated code includes ANY of the following, the design instantly fails
 - **Banned Icons:** Standard thick-stroked Lucide, FontAwesome, or Material Icons. Use only ultra-light, precise lines (e.g., Phosphor Light, Remix Line).
 - **Banned Borders & Shadows:** Generic 1px solid gray borders. Harsh, dark drop shadows (`shadow-md`, `rgba(0,0,0,0.3)`).
 - **Banned Inline Hex Colors:** `bg-[#hex]`, `text-[#hex]`, `border-[#hex]` in Tailwind className. All colors must reference CSS variable tokens. Hardcoded values break theme switching.
+  - **Color space preference (2026):** When defining tokens in `globals.css` or `@theme inline`, prefer `oklch()` over `hex`/`hsl()` for new palettes. OKLCH is perceptually uniform — equal numerical L changes produce equal perceived lightness changes across hues, eliminating the "yellow looks brighter than blue at the same `--lightness`" problem of HSL. It also unlocks P3 wide-gamut on modern displays. Tailwind v4 ships its default palette in OKLCH for this reason. Provide a hex/rgb fallback line above the `oklch` declaration only if you must support browsers older than Chrome 111 / Safari 15.4 / Firefox 113 (sub-7% of global users in 2026).
 - **Banned Layouts:** Edge-to-edge sticky navbars glued to the top. Symmetrical, boring 3-column Bootstrap-style grids without massive whitespace gaps.
 - **Banned Motion:** Standard `linear` or `ease-in-out` transitions. Instant state changes without interpolation.
 
@@ -27,9 +28,11 @@ If your generated code includes ANY of the following, the design instantly fails
 Before writing code, silently "roll the dice" and select ONE combination from the following archetypes based on the prompt's context to ensure the output is uniquely tailored but always premium:
 
 ### A. Vibe & Texture Archetypes (Pick 1)
-1. **Ethereal Glass (SaaS / AI / Tech):** Deepest OLED black (`#050505`), radial mesh gradients (e.g., subtle glowing purple/emerald orbs) in the background. Vantablack cards with heavy `backdrop-blur-2xl` and pure white/10 hairlines. Wide geometric Grotesk typography.
+1. **Ethereal Glass / Liquid Glass (SaaS / AI / Tech):** Deepest OLED black (`#050505`), radial mesh gradients (e.g., subtle glowing purple/emerald orbs) in the background. Vantablack cards with heavy `backdrop-blur-2xl` and pure white/10 hairlines. Wide geometric Grotesk typography.
+   - **Liquid Glass evolution (Apple WWDC25):** Glass surfaces should *float above content without stealing focus* — they create spatial relationships, not visual noise. Apply a subtle inner highlight + outer shadow combo so the surface reads as a *physical pane* of glass, not a flat translucent rectangle. Avoid heavy saturated tints on glass; let the underlying content tint it through the blur. Pair with concentric radii (Section 4A) for the hardware-grade feel.
 2. **Editorial Luxury (Lifestyle / Real Estate / Agency):** Warm creams (`#FDFBF7`), muted sage, or deep espresso tones. High-contrast Variable Serif fonts for massive headings. Subtle CSS noise/film-grain overlay (`opacity-[0.03]`) for a physical paper feel.
 3. **Soft Structuralism (Consumer / Health / Portfolio):** Silver-grey or completely white backgrounds. Massive bold Grotesk typography. Airy, floating components with unbelievably soft, highly diffused ambient shadows.
+4. **Barely There UI (Editorial / Luxury / Author / Read-heavy):** A direct counter-reaction to AI-generated visual noise. Almost-hidden navigation that materializes only on scroll. Ultra-thin (300/Light) typography at large sizes. Massive whitespace as the primary structural element — content does the talking, not chrome. Interactions are so subtle they feel like breathing (e.g., a 1px underline that fades in over 600ms on hover). No cards, no shadows, no gradients — just type, space, and a single accent color used sparingly. Use this archetype when the brand sells trust, taste, or substance over spectacle.
 
 ### B. Layout Archetypes (Pick 1)
 1. **The Asymmetrical Bento:** A masonry-like CSS Grid of varying card sizes (e.g., `col-span-8 row-span-2` next to stacked `col-span-4` cards) to break visual monotony.

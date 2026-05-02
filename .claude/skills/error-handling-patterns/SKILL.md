@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-18
+> Verificado: 2026-05-01
 
 # Error Handling Patterns
 
@@ -70,6 +70,8 @@ Worker internal error
 
 ### Patron en WebSocket Handlers
 
+`error` en `catch` es `unknown` (TS 4.4+, default en TS 6 con `useUnknownInCatchVariables`). NUNCA acceder a `.message` sin narrowing — usar `instanceof` o type guards.
+
 ```typescript
 ws.on('message', async (raw) => {
     try {
@@ -79,37 +81,41 @@ ws.on('message', async (raw) => {
 
         await handleAction(msg, player)
     } catch (error) {
+        // 1. Custom domain errors → mapear a code estable + mensaje en espanol
         if (error instanceof DuelError) {
-            ws.send(JSON.stringify({ type: 'error', code: error.code, message: error.message }))
-        } else {
-            logger.error('unhandled_ws_error', error)
-            ws.send(JSON.stringify({ type: 'error', code: 'INTERNAL_ERROR' }))
+            return ws.send(JSON.stringify({
+                type: 'error',
+                code: error.code,
+                message: error.message,
+            }))
         }
+        // 2. SyntaxError de JSON.parse → bad request, no INTERNAL_ERROR
+        if (error instanceof SyntaxError) {
+            return ws.send(JSON.stringify({ type: 'error', code: 'INVALID_JSON' }))
+        }
+        // 3. Resto: log con cause chain + respuesta generica
+        logger.error('unhandled_ws_error', {
+            err: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error,
+            cause: error instanceof Error ? error.cause : undefined,
+        })
+        ws.send(JSON.stringify({ type: 'error', code: 'INTERNAL_ERROR' }))
     }
 })
 ```
 
-### Patron en Contract Interactions
+### Patron en Contract Interactions (viem 2.x — preferido)
 
-```typescript
-import { decodeErrorResult } from 'viem'
+Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom errors del contrato. Patron idiomatico viem 2.x: navega la cadena envuelta (transport → contract → revert) sin decodificar calldata manualmente.
 
-async function createDuel(player1: Address, player2: Address, tierId: bigint) {
-    try {
-        const tx = await vaultContract.write.createDuel([player1, player2, tierId])
-        return tx
-    } catch (error) {
-        const decoded = decodeErrorResult({ abi: vaultAbi, data: error.data })
-        if (decoded.errorName === 'InsufficientBalance') {
-            throw new InsufficientBalanceError(`Player balance too low for tier ${tierId}`)
-        }
-        if (decoded.errorName === 'PlayerAlreadyInDuel') {
-            throw new AlreadyInDuelError(`Player already in active duel`)
-        }
-        throw error // Re-throw unknown errors
-    }
-}
-```
+**Reglas no negociables**:
+
+- `error instanceof BaseError` antes de `walk()` — proteccion frente a errores no-viem.
+- Verificar revert con `instanceof ContractFunctionRevertedError` (no solo truthy).
+- Custom error en el ABI (sino `errorName` queda vacio).
+- Pre-validar con `simulateContract` — detecta revert antes de firmar (ahorra gas).
+- Preservar revert original como `cause` al re-throw como worker domain error.
+
+> Ver detalle completo (codigo, comparativa con `decodeErrorResult`, `Error.cause` chain walking) en `references/viem-error-walking.md`.
 
 ### Reglas clave
 
@@ -334,6 +340,45 @@ async function retry<T>(
 const data = await retry(() => fetch(url).then(r => r.json()), 3);
 ```
 
+## Error.cause (ES2022 — Node 20+)
+
+Estandar para encadenar errores preservando el original. Reemplaza patrones legacy (`error.originalError`, `error.inner`).
+
+**Reglas `cause` no negociables**:
+
+- `new Error(msg, { cause })` cuando re-throw enriqueciendo contexto. NUNCA descartar el original.
+- `cause` acepta cualquier valor — util para payload estructurado: `cause: { code: 'NONCE_MISMATCH', expected, actual }`.
+- En logs de produccion, aplanar la cadena para Sentry/Datadog (no todos los formateadores siguen `cause` por defecto).
+- NO usar `cause` para errores de logica de negocio que ya tienen `code` propio — el code es el contrato API, `cause` es debugging.
+
+> Ver helper `flattenErrorChain` y ejemplos completos en `references/viem-error-walking.md`.
+
+## AsyncLocalStorage + React 19 root callbacks
+
+Dos mecanismos para captura/reporte transversal de errores en CryptoDuels:
+
+- **Worker (Node.js)**: `AsyncLocalStorage` propaga `requestId`/`playerId`/`duelId` sin pasar por argumento. Un error N capas abajo conserva el contexto del request. Reglas: solo correlation context (NO state caching ni sessions). Node 20/22 requiere patch enero 2026; Node 24+ usa `AsyncContextFrame`.
+- **Frontend (React 19)**: `createRoot`/`hydrateRoot` exponen `onCaughtError`, `onUncaughtError`, `onRecoverableError`. Reportar a Sentry desde alli + combinar con `error.tsx` de Next.js 16 (boundaries para fallback UI; root callbacks como red de seguridad global). Ojo: definir los callbacks **override** los defaults — si querés log dev-mode, llamarlo manual dentro del callback.
+
+> Ver setup, helpers y ejemplos completos (incluyendo `error.tsx` con fallback de Sentry) en `references/async-context-and-react19.md`.
+
+## Result types — neverthrow + horizonte TC39
+
+Alternativa al try/catch encadenado para pipelines largos. **No mezclar paradigmas en la misma capa**. El proyecto actualmente usa try/catch + custom errors; migrar a Result solo si la deuda de try/catch encadenado lo justifica.
+
+**Decision rapida — cuando usar `neverthrow` vs try/catch nativo**:
+
+| Caso | Usar |
+|------|------|
+| Flujo lineal con 2-3 pasos, errores simples | try/catch nativo |
+| Pipeline de 5+ pasos, errores tipados, propagacion frecuente | `safeTry` + Result |
+| Boundary HTTP/WS handler (capa final) | try/catch (necesitas mapear a respuesta) |
+| Logica de dominio pura con resultado esperado de fallo | Result type |
+
+**TC39 (no usar todavia)**: throw expressions y try operator estan en Stage 1 — implementar Result en userland con neverthrow sigue siendo lo correcto hoy.
+
+> Ver ejemplo `safeTry` con generators y detalle TC39 en `references/proposals-and-neverthrow.md`.
+
 ## Mejores Practicas
 
 1. **Fail fast** — validar input temprano, fallar rapido
@@ -362,7 +407,7 @@ const data = await retry(() => fetch(url).then(r => r.json()), 3);
 - **NO filtrar bearer credentials completos a Sentry** — `sessionToken`, `refreshToken`, API keys NUNCA van enteros en `metadata`. Usar prefix de 8 chars para correlacion: `sessionTokenPrefix: token.slice(0, 8)`. Un Sentry comprometido expone credenciales activas. (Detectado: enterprise-review Mar 2026, auth.ts 3 ubicaciones)
 - **NO `return null` en catch generico de SIWE verify** — Si la verificacion SIWE retorna `null` ante errores de infra (RPC caido, nonce mismatch), el usuario ve "firma invalida" cuando el problema es la infra. SIEMPRE distinguir errores de auth de errores de infraestructura.
 
-> Verificado: Mar 2026 — Adaptado a CryptoDuels (contratos Solidity custom errors + backend WebSocket)
+> Verificado: May 2026 — Adaptado a CryptoDuels: viem 2.x BaseError.walk + ContractFunctionRevertedError, Error.cause/chain walking (ES2022 / Node 20+), AsyncLocalStorage para correlation context (Node 20/22 patched ene-2026, Node 24 AsyncContextFrame), React 19 root callbacks (onCaughtError/onUncaughtError/onRecoverableError), TS 6 narrowing en catch (unknown), neverthrow safeTry como alternativa al try/catch encadenado, horizonte TC39 (throw expressions / try operator) — solo Stage 1.
 
 ## CryptoDuels Cross-References
 

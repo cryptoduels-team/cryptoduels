@@ -283,6 +283,38 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 
 **But:** 95% of "no root cause" cases are incomplete investigation.
 
+## Tooling: Node Inspector for CryptoDuels
+
+For Vitest 4 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
+
+```bash
+# Single test file, single worker, breakpoint on first line
+pnpm vitest --inspect-brk --no-file-parallelism path/to/file.test.ts
+
+# Watch mode keeping debugger connection across reruns
+pnpm vitest --inspect-brk --no-file-parallelism --isolate=false
+```
+
+Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCode (`type: "node", request: "attach", port: 9229`).
+
+**Critical gotchas for Vitest 4:**
+- Without `--no-file-parallelism`, breakpoints are unreliable (child workers don't honor `--inspect-brk`)
+- `debugger` statements inside test files are NOT honored under `--inspect-brk` (known issue) — use line breakpoints in DevTools/VSCode instead
+- For browser mode tests, use the compound launch config (Node `--inspect-brk` + Chrome `attach`); breakpoints in test code attach to the Node side, breakpoints in component code attach to the Chrome side
+
+**Turborepo monorepo gotcha:** if you run `turbo run test` the debugger flag is swallowed by Turbo's wrapper. Run Vitest directly inside the workspace: `cd apps/worker && pnpm vitest --inspect-brk ...`.
+
+## AI-Assisted Debugging (2026)
+
+This codebase is vibe-coded. AI proposes most fixes. Debugging research from 2026 (ICST 2026, Scientific Reports 2025) reveals failure modes you MUST guard against:
+
+- **Debugging decay**: LLM fix accuracy drops sharply after ~3 failed attempts on the same bug. This matches Phase 4.5 ("3+ fixes failed → question architecture"). When you hit attempt #3, the bug is NOT going to fall to attempt #4 — it's an architecture or context-gap problem.
+- **Semantic-preserving fragility**: LLMs lose 78% of their fault-localization accuracy under non-functional refactors (renames, formatting, equivalent restructuring). If a fix lands and tests pass after a refactor, the real cause may be a structural coincidence — re-run Phase 1 with the fresh code.
+- **Vague pseudo-hypotheses**: 2026 UCSD observational study found developers (and LLMs) often produce explanations too vague to be testable ("maybe it's a race condition", "could be the cache"). Phase 3 requires a hypothesis specific enough to predict an OBSERVABLE outcome before running the experiment. If you can't predict what you'll see, you don't have a hypothesis yet.
+- **AI-generated code is HARDER to debug**: 45.2% of developers report AI-written code takes longer to debug than human-written code, because the AI lacks full project context. Treat AI-proposed fixes as Phase 3 hypotheses, not Phase 4 implementations — verify before applying.
+
+**Anti-pattern specific to AI workflows:** asking the AI for "another fix" after the first didn't work. This is `Fix #N+1` without re-investigating Phase 1. Force a Phase 1 reset between attempts.
+
 ## Supporting Techniques
 
 These techniques are part of systematic debugging and available in this directory:
@@ -297,6 +329,7 @@ These techniques are part of systematic debugging and available in this director
 - **`resilience-patterns`** - Circuit breakers, retries, timeouts para bugs de sistemas distribuidos
 - **`observability-sli-slo`** - Logs y metricas para investigar bugs en produccion
 - **`on-chain-event-listener`** - Diagnosticar bugs en callbacks VRF y eventos on-chain
+- **`vitest-worker-testing`** - Vitest 4 setup, mocking viem/Wagmi para reproducir bugs deterministicamente
 
 ## Real-World Impact
 

@@ -1,10 +1,10 @@
 ---
 name: playwright-best-practices
-description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, y features v1.58+ (failOnFlakyTests, toContainClass, Chrome for Testing, Playwright Agents)."
+description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright (director prefiere agent-browser para QA visual), POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59+ (Screencast API, browser.bind, CLI debugger, async disposables)."
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.0"
+  version: "2.1"
   stack: "Next.js 16.2, React 19, pnpm, Vitest (unit), Playwright (E2E)"
   related_skills:
     - e2e-testing-patterns
@@ -14,7 +14,7 @@ metadata:
     - siwe-authentication
 ---
 
-> Verificado: 2026-04-02. Playwright 1.58.2 (estable). 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, JSON formatting en network panel. 1.57: Chrome for Testing, `webServer.wait` regex, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). `browser.bind()` API para MCP/CLI.
+> Verificado: 2026-05-01. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows). 1.59 (Apr 1, 2026): Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots. 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). **Breaking 1.59**: dropped macOS 14 WebKit, removed `@playwright/experimental-ct-svelte`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -32,21 +32,26 @@ CryptoDuels es una plataforma de duelos P2P en Ronin. El frontend es Next.js 16.
 
 ### Cuando usar agent-browser vs Playwright
 
+> **DECISION DEL DIRECTOR (preferencia activa)**: para CUALQUIER QA visual, smoke check, o verificacion ad-hoc, usar **agent-browser** (CDP 9222) por defecto. Playwright SOLO para tests reproducibles que deban correr en CI/CD. NEVER abrir nuevas ventanas Playwright para QA visual ni instanciar browsers ad-hoc — siempre reusar la sesion CDP del agent-browser.
+
 | Escenario | Herramienta | Por que |
 |-----------|-------------|---------|
-| Verificar visualmente un cambio de UI | agent-browser | Feedback inmediato via CDP, sin escribir test |
-| Smoke test rapido en dev | agent-browser | Mas rapido que escribir un spec completo |
-| Responsive check (mobile/tablet) | agent-browser | Resize + screenshot interactivo |
-| Captura de pantalla para documentacion | agent-browser | Output visual directo |
-| Test E2E que debe correr en CI | **Playwright** | Reproducible, headless, paralelo |
-| Regression test permanente | **Playwright** | Se commitea, corre en cada PR |
-| Test multi-usuario (2 jugadores en duelo) | **Playwright** | Multiples browser contexts controlados |
-| Flujo completo connect -> deposit -> duel -> withdraw | **Playwright** | Assertions tipadas, retry automatico |
-| Accesibilidad automatizada (axe-core) | **Playwright** | Integracion @axe-core/playwright |
-| Visual regression con snapshots | **Playwright** | toHaveScreenshot() con threshold |
-| Performance budgets / Web Vitals | **Playwright** | Lighthouse integration en CI |
+| Verificar visualmente un cambio de UI | **agent-browser** | Feedback inmediato via CDP, sin escribir test |
+| Smoke test rapido en dev | **agent-browser** | Mas rapido que escribir un spec completo |
+| Responsive check (mobile/tablet) | **agent-browser** | Resize + screenshot interactivo |
+| Captura de pantalla para documentacion | **agent-browser** | Output visual directo |
+| Inspeccionar wallet UI / Tanto Widget | **agent-browser** | Ver el estado real del modal, conexion |
+| Verificar layouts shadcn/ui | **agent-browser** | Inspector visual sin recompilar tests |
+| Test E2E que debe correr en CI | Playwright | Reproducible, headless, paralelo |
+| Regression test permanente | Playwright | Se commitea, corre en cada PR |
+| Test multi-usuario (2 jugadores en duelo) | Playwright | Multiples browser contexts controlados |
+| Flujo completo connect -> deposit -> duel -> withdraw | Playwright | Assertions tipadas, retry automatico |
+| Accesibilidad automatizada (axe-core) | Playwright | Integracion @axe-core/playwright |
+| Visual regression con snapshots | Playwright | toHaveScreenshot() con threshold |
+| Performance budgets / Web Vitals | Playwright | Lighthouse integration en CI |
+| Tests con MetaMask real (no mock) | Playwright + Synpress | Caching de wallet, popups reales |
 
-**Regla general**: agent-browser para exploracion y QA visual ad-hoc. Playwright para tests que deben ser reproducibles y automatizados.
+**Regla general**: agent-browser para exploracion y QA visual ad-hoc (DEFAULT). Playwright SOLO para tests que deben ser reproducibles y automatizados en CI.
 
 ---
 
@@ -207,59 +212,24 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 
 ---
 
-## Playwright v1.58+ — Novedades relevantes
+## Playwright 1.59+ / Synpress / Auth / a11y — ver referencia
 
-### failOnFlakyTests (v1.58)
+Para evitar inflar este SKILL.md, las novedades v1.59 (Apr 2026), Synpress, best practices de `storageState` (incluyendo `indexedDB: true` para SIWE), y patrones de accesibilidad axe-core viven en:
 
-Falla el CI si algun test es flaky (pasa tras retry). Activar SIEMPRE en CI:
+**[advanced/playwright-1-59-features.md](advanced/playwright-1-59-features.md)** — Lectura obligatoria si vas a:
 
-```typescript
-// playwright.config.ts
-import { defineConfig } from '@playwright/test';
+- Pinear version (1.59.1+ obligatorio en Windows; 1.59.0 tiene regression)
+- Usar Screencast API, `browser.bind()`, `--debug=cli`, `await using` (v1.59)
+- Setup `storageState` para SIWE con tanto-widget (atencion: `indexedDB: true`)
+- Integrar Synpress para tests con MetaMask real (suite de release)
+- Activar `@axe-core/playwright` en CI para WCAG 2.2 AA
 
-export default defineConfig({
-  failOnFlakyTests: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-});
-```
+Recordatorio de defaults para CryptoDuels:
 
-### toContainClass (v1.58)
-
-Nueva assertion para verificar clases CSS sin depender del orden:
-
-```typescript
-// Verificar estado visual de un componente
-const tierButton = page.getByTestId('tier-5-usdc');
-await expect(tierButton).toContainClass('bg-primary text-primary-foreground');
-
-// Funciona independientemente del orden de clases en el DOM
-await expect(tierButton).toContainClass('text-primary-foreground bg-primary');
-```
-
-### Chrome for Testing (v1.57+)
-
-Desde v1.57, Playwright usa Chrome for Testing en vez de Chromium raw. Sin impacto funcional en tests existentes. El icono y titulo del browser cambian en modo headed.
-
-```typescript
-// Para branded Chrome en config (opcional, Playwright ya lo usa por defecto)
-{
-  name: 'Google Chrome',
-  use: { ...devices['Desktop Chrome'], channel: 'chrome' },
-}
-```
-
-### Playwright Agents (v1.58)
-
-Tres agentes AI integrados: **planner** (explora y genera test plan), **generator** (convierte plan en tests), **healer** (repara tests fallidos). Para CryptoDuels:
-
-```bash
-# Inicializar agentes para Claude Code
-npx playwright init-agents --loop=claude
-```
-
-Los agentes generan archivos de definicion que se pueden usar con Claude Code subagents para generar y mantener tests automaticamente.
-
-> **Nota CryptoDuels**: Los Playwright Agents son utiles para generar tests iniciales de flujos UI, pero los flujos Web3 (SIWE, wallet mock, USDC) requieren fixtures custom que los agentes no generan automaticamente. Usar agentes para el scaffolding y luego adaptar manualmente.
+- `failOnFlakyTests: !!process.env.CI` — siempre activado en CI
+- `toContainClass` (v1.58) en lugar de regex sobre `className`
+- Auth state en `playwright/.auth/` (NUNCA commitear, agregar a `.gitignore`)
+- agent-browser DEFAULT para QA visual; Playwright SOLO tests CI
 
 ---
 

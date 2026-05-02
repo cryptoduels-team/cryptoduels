@@ -32,7 +32,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-01. Patrones DI sin framework siguen vigentes. Node.js 24 LTS: `require(esm)` estable — simplifica interop ESM/CJS en composition root.
+> Verificado: 2026-05-01. Patrones DI sin framework siguen vigentes — confirmado por docs Vitest 4.1+ ("refactor to dependency injection" como recomendación oficial frente a `vi.mock` frágil). Node.js 24 LTS: `require(esm)` estable simplifica interop ESM/CJS en composition root. TypeScript 6.0: inferencia recursiva mejorada y mejor inference en composición de funciones — el patrón `ReturnType<typeof createX>` (sección 5) ahora resuelve sin fricción incluso en factories con dependencias anidadas. La decisión "no frameworks pesados (tsyringe/Inversify/NestJS)" sigue firme: 6 deps root no justifican `reflect-metadata` ni decoradores.
 
 # Dependency Injection — Node.js Worker (No Framework)
 
@@ -356,7 +356,69 @@ Adding a new dep only touches the interface and the composition root — not the
 
 ---
 
-## 12. Reference Map
+## 12. AsyncLocalStorage as Injectable Context (Node 24+)
+
+For per-request/per-duel context propagation (correlation IDs, request-scoped logger child, traceId for Sentry), Node 24's `AsyncLocalStorage` slots cleanly into the DI model — it is just another infra dep wired at the composition root.
+
+```typescript
+// types/deps.ts
+import type { AsyncLocalStorage } from "node:async_hooks";
+
+export interface RequestContext {
+  correlationId: string;
+  playerId?: string;
+  traceId?: string;
+}
+
+export type IContextStore = AsyncLocalStorage<RequestContext>;
+```
+
+```typescript
+// apps/worker/src/index.ts (composition root)
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const contextStore: IContextStore = new AsyncLocalStorage();
+
+const matchmaker = createMatchmaker({
+  redis,
+  eventBus,
+  logger,
+  contextStore, // ← inyectable, mockeable en tests
+});
+```
+
+```typescript
+// services/matchmaker.ts
+export interface MatchmakerDeps {
+  redis: IRedisClient;
+  eventBus: IEventBus;
+  logger: ILogger;
+  contextStore: IContextStore;
+}
+
+export function createMatchmaker(deps: MatchmakerDeps) {
+  const { redis, eventBus, logger, contextStore } = deps;
+
+  async function handlePlayerJoined(payload: PlayerJoinedPayload): Promise<void> {
+    const ctx = contextStore.getStore();
+    const childLogger = ctx ? logger.child({ correlationId: ctx.correlationId }) : logger;
+    childLogger.info({ playerId: payload.playerId }, "player joined queue");
+    // ... rest of logic
+  }
+
+  return { handlePlayerJoined };
+}
+```
+
+In tests: pass a fresh `new AsyncLocalStorage()` (zero cost, no globals leaked between tests). For tests that don't care about context, omit `.run(...)` — `getStore()` returns `undefined` and the service handles it gracefully.
+
+**Why injectable instead of imported singleton?** Two parallel test files importing the same module would share the store and contaminate each other. Injection keeps each test isolated.
+
+**Cross-reference:** `error-handling-patterns` and `monitoring-observability` use this same store for correlation IDs across the duel pipeline (WS receive → matchmaker → operator-sender → Sentry span).
+
+---
+
+## 13. Reference Map
 
 | Skill | Relation |
 |---|---|

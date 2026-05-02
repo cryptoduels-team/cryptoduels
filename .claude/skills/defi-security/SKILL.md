@@ -50,17 +50,19 @@ metadata:
 
 # Contract Security — CryptoDuels
 
+> **Verificado**: 2026-05-01 — Refresh mensual aplicado (Q1+Q2 2026 hacks: Drift $285M, Kelp $292M; EIP-7702 attack surfaces detalladas; intent-based liquidity exhaustion).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
-> **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`).
+> **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing ≥21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna→Medusa/Halmos toolchain (ver skills hermanas).
 
-## 2025–2026 Threat Landscape Summary
+## 2026 Threat Landscape Summary
 
-- **$137M lost in DeFi exploits in 2026** (Ethereum ecosystem alone, as of Q1)
-- **$1.4B Bybit hack (Feb 2025)**: Largest crypto theft ever. Safe{Wallet} UI compromised via malicious JS injection on AWS S3. Multisig signers blind-signed a `delegatecall` to attacker contract. **Lesson for CryptoDuels**: Multisig is necessary but NOT sufficient — verify raw TX data, use dedicated offline signing devices, monitor for unauthorized `delegatecall`.
-- **EIP-7702 (Pectra fork, May 2025)**: Breaks `tx.origin == msg.sender` and `isContract()` assumptions. EOAs can now execute contract code via delegation. Over $12M drained via EIP-7702 phishing by Aug 2025. **CryptoDuels impact**: LOW — our contracts don't rely on `tx.origin` checks or `isContract()`, but be aware when reviewing third-party integrations.
-- **Ronin OP Stack migration (Q1–Q2 2026)**: Transitioning from sidechain to Ethereum L2 via OP Stack. Inherits Ethereum security model, permissionless verification. **CryptoDuels impact**: Post-migration, contracts may need redeployment; verify VRF coordinator addresses, gas model changes, and block time assumptions.
-- **Off-chain attacks dominate**: 80.5% of stolen funds in 2024–2025 came from off-chain vectors (compromised accounts, supply chain, UI manipulation). Smart contract bugs are still critical but no longer the #1 vector.
-- **AI-assisted auditing**: AI models now flag business logic patterns that rule-based scanners miss. Formal verification (Certora, Halmos) becoming standard pre-audit requirement for DeFi protocols.
+- **Q1 2026**: $501M drained / 145 events (DefiLlama). Q2 abrió con megahacks en abril. **Drift Protocol $285M (1-abr)** vía social engineering + Solana durable nonces (TX pre-firmadas, atribuido DPRK). **Kelp DAO $292M (19-abr)** vía bridge LayerZero — mayor exploit del año.
+- **Bybit $1.4B (feb 2025)**: Safe{Wallet} UI compromised; signers blind-signed `delegatecall`. Lesson: verify raw TX data offline, monitorizar `delegatecall`.
+- **EIP-7702 (Pectra, may 2025)**: 2-3M delegations/día en EVM chains. Rompe `tx.origin`/`isContract()`. **CryptoDuels impact**: LOW directo, ALTO indirecto vía frontend wallet phishing (usuario delega, atacante drena tras `withdraw()` legítimo).
+- **Intent-based / cross-chain (2026)**: liquidity exhaustion contra ERC-7683 bridges (Across, deBridge, UniswapX). **CryptoDuels impact**: NULA single-chain Ronin. Re-evaluar post-MVP.
+- **Ronin OP Stack hardfork 12-may-2026**: verificar VRF coordinator, gas floor 20 gwei, block times post-fork.
+- **Off-chain dominan**: 80.5% fondos robados 2024-2025 = compromised accounts, supply chain, UI/social. Smart contract bugs ya NO son #1 vector.
+- **Audit landscape**: Cyfrin/OZ/ToB/ChainSecurity ofrecen formal verification (Certora, Halmos) pre-audit. Dual-audit (private + contest) estándar 2026 para high-TVL.
 
 > **Deep dive**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md)
 
@@ -220,7 +222,9 @@ usdc.forceApprove(spender, amount);
 | Off-chain supply chain attack | **MEDIA** | Pin dependencies, SBOM, audit CI/CD pipeline |
 | Integer overflow en fees | **BAJA** | Solidity 0.8 checked math |
 | Proxy admin takeover | **CRITICA** | Gnosis Safe multisig, timelock en mainnet |
-| Ronin OP Stack migration | **MEDIA** | Re-verify VRF addresses, gas model, block times post-migration |
+| Ronin OP Stack migration | **MEDIA** | Re-verify VRF addresses, gas model, block times post-hardfork (12-may-2026) |
+| Pre-signed admin TX (Drift-style) | **ALTA** | Safe proposals con expiración corta (<24h), decode obligatorio antes de firmar, alerta en Sentry si TX pendiente >12h |
+| EIP-7702 frontend phishing | **MEDIA** | Frontend NUNCA solicita autorización 7702; warning prominente si wallet de usuario muestra 7702 delegation activa |
 
 ### Invariantes de Seguridad
 
@@ -415,11 +419,13 @@ function deposit(uint256 amount) external nonReentrant whenNotPaused {
 
 | Hack | Loss | Root Cause | CryptoDuels Lesson |
 |------|------|------------|-------------------|
-| **Bybit (Feb 2025)** | $1.4B | Safe{Wallet} UI compromised via JS injection on AWS; blind-signed `delegatecall` to attacker contract | NEVER trust UI alone for multisig. Verify raw TX data on signing device. Monitor `delegatecall` events. No arbitrary `delegatecall` in contracts. |
-| **Ronin Bridge (2022)** | $625M | Operator key = single point of failure | Rate limits on-chain for operator (`maxDuelsPerHour`, `maxUSDCPerHour`). Timelock for admin ops post-MVP. |
-| **Nomad Bridge (2022)** | $190M | Upgrade corrupted storage root — anyone could prove arbitrary messages | Invariant check script after every UUPS upgrade: verify `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` on Saigon before mainnet. |
-| **Euler (2023)** | $197M | Donation without health check allowed insolvent borrows | Verify accounting invariant in every function that moves funds — not just at upgrade time. |
-| **Curve (2023)** | $70M | Vyper compiler bug broke reentrancy guard silently | Don't rely only on `ReentrancyGuard` — also follow CEI pattern manually as defense in depth. |
+| **Drift (Apr 2026)** | $285M | Pre-signed TXs via durable nonces + social engineering | Safe proposals con expiración <24h, decode obligatorio offline, two-eyes verbal antes de firmar |
+| **Kelp DAO (Apr 2026)** | $292M | LayerZero bridge drained | Si añadimos cross-chain post-MVP: NO usar bridges custodiados, evaluar intent-based con cuidado |
+| **Bybit (Feb 2025)** | $1.4B | Safe{Wallet} UI compromised; blind-signed `delegatecall` | NEVER trust UI alone. Verify raw TX data on device. No arbitrary `delegatecall` |
+| **Ronin Bridge (2022)** | $625M | Operator key SPOF | Rate limits on-chain (`maxDuelsPerHour`, `maxUSDCPerHour`). Timelock post-MVP |
+| **Nomad Bridge (2022)** | $190M | Upgrade corrupted storage root | Invariant check post-upgrade: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)` |
+| **Euler (2023)** | $197M | Donation sin health check | Verify accounting invariant en CADA función que mueva fondos |
+| **Curve (2023)** | $70M | Vyper compiler bug rompió reentrancy guard | NO rely solo en `ReentrancyGuard` — CEI pattern como defense in depth |
 
 ## VRF Front-Running Prevention
 
@@ -453,6 +459,18 @@ Circle can pause USDC globally via `pause()` on the token contract. If paused:
 - **Degraded mode**: Worker continues matchmaking but blocks new deposits. Show user notice.
 - **Monitor**: Poll `USDC.paused()` state periodically (every 60s). If `true`, enter degraded mode immediately.
 - **Recovery**: When unpaused, resume normal operations. No manual intervention needed.
+
+## EIP-7702 + Drift Attacks + Audit Landscape 2026 (Quick Ref)
+
+**EIP-7702**: activo Pectra (may 2025), 2-3M delegations/día. Frontend CryptoDuels NUNCA pide firmas 7702, pero usuario con wallet ya delegada (sweeper malicioso) puede tener saldo USDC drenado tras `withdraw()` legítimo. Detectar con `eth_getCode` + prefix `0xef0100`.
+
+**Drift Protocol lesson (abr 2026, $285M)**: NO rompió código, rompió proceso humano via durable nonces (TX pre-firmadas). Multisig ops CryptoDuels DEBEN: Safe proposals expiración <24h, decode calldata offline, Sentry alerta si pendiente >12h, regla two-eyes verbal antes de firmar.
+
+**Audit firms pricing 2026** (~520 nSLOC scope): Cyfrin $20-40K, Sherlock contest $25-60K, Code4rena Arenas (rebrand) $20-50K, OpenZeppelin $80-180K, Trail of Bits caro/scope. **Recomendación**: dual-audit estándar (Cyfrin + Sherlock contest ~$50K total). **Bug bounty post-audit**: Immunefi tier Critical 10% TVL cap $50K. Cantina/Hats Finance alternativas.
+
+**OpenZeppelin Advisories** (verificado may 2026, `/openzeppelin/openzeppelin-contracts`): sin Critical/High nuevas afectando OZ v5 desde GHSA-9rcw-c2f9-2j55 (jul 2025, Low). `pnpm audit` mensual.
+
+> **Deep dives**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md) (EIP-7702 vectors, Drift post-mortem) · [references/audit-prep.md](references/audit-prep.md) (pricing tables, bug bounty rules)
 
 ## Gotchas — Errores Comunes
 

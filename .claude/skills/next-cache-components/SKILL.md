@@ -3,9 +3,13 @@ name: next-cache-components
 description: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag
 ---
 
-# Cache Components (Next.js 16+)
+# Cache Components (Next.js 16.2+)
 
-Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content in a single route. Stable in Next.js 16: `cacheLife`, `cacheTag`, and `updateTag` are no longer prefixed with `unstable_`.
+> Verificado: 2026-05-01 contra Next.js 16.2.x
+
+Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content in a single route. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, and `updateTag` are no longer prefixed with `unstable_`. `cacheComponents` replaces both `experimental.ppr` and `experimental.dynamicIO`.
+
+**Three directives now stable**: `use cache` (in-memory LRU), `use cache: private` (browser-only, runtime APIs OK), `use cache: remote` (durable shared cache via cache handlers).
 
 ---
 
@@ -38,6 +42,10 @@ Our `proxy.ts` middleware generates a per-request nonce for CSP headers. This is
 ### If/when CSP switches to hash-based SRI (future)
 
 If the project moves away from nonce-based CSP to hash-based SRI, `cacheComponents` could be reconsidered. SRI is currently experimental and webpack-only — incompatible with Turbopack (the default bundler in Next.js 16).
+
+### Workaround: `use cache: private` for nonce-aware cache (advanced)
+
+`use cache: private` (stable in 16.2) allows `headers()`/`cookies()` access inside a cached scope, but results are stored only in the browser (never on the server). This does NOT solve the PPR static-shell nonce problem (the shell is still built without runtime context), so it does NOT unblock `cacheComponents` for CryptoDuels — but it IS useful for per-user runtime data (e.g. wallet-specific stats) once PPR is enabled in a future post-CSP-rework world.
 
 ---
 
@@ -105,7 +113,13 @@ export default function LobbyPage() {
 
 ---
 
-## `use cache` Directive
+## `use cache` Directive — Three Variants
+
+| Directive | Storage | Runtime APIs (`cookies`/`headers`) | Shared across instances | Use case |
+|-----------|---------|------------------------------------|--------------------------|----------|
+| `'use cache'` | In-memory LRU (server) | No | No (per-instance) | Default — game metadata, tiers |
+| `'use cache: private'` | Browser memory only | Yes | N/A (per-browser) | Per-user runtime data, compliance-sensitive |
+| `'use cache: remote'` | External handler (Redis/KV) | No | Yes | Multi-instance shared cache (Vercel KV, custom Redis) |
 
 Can be placed at file, component, or function level.
 
@@ -125,6 +139,44 @@ export async function getTierConfig() {
   return db.tierConfig.findMany()
 }
 ```
+
+### `use cache: remote` — durable shared cache (multi-instance)
+
+For deployments with N server instances (Vercel multi-region, Railway with replicas), `use cache` only persists in one node's memory — wasted hits. `use cache: remote` writes to a shared cache handler (e.g. Vercel KV, Redis):
+
+```tsx
+// next.config.ts
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  cacheHandlers: {
+    remote: { handler: '@vercel/kv-cache-handler' }, // or custom
+  },
+}
+
+// In a component
+async function getGlobalLeaderboard() {
+  'use cache: remote'
+  cacheLife({ expire: 300 })  // 5 min, shared across all instances
+  cacheTag('leaderboard')
+  return fetchLeaderboard()
+}
+```
+
+**Status in CryptoDuels**: not currently relevant — `cacheComponents` is OFF. Document for the post-CSP-rework future. Worker (`apps/worker`) Redis is for matchmaking/sessions, NOT a cache handler for the Next.js frontend.
+
+### `use cache: private` — runtime APIs allowed, browser-only storage
+
+```tsx
+async function PersonalizedStats({ userId }: { userId: string }) {
+  'use cache: private'
+  cacheLife({ expire: 60 })
+
+  const session = (await cookies()).get('siwe-session')?.value  // OK here
+  return fetchUserStats(userId, session)
+}
+```
+
+Result is stored ONLY in the browser's memory — never on the server, never shared. Doesn't persist across page reloads. Compliance-friendly for PII.
 
 ---
 
@@ -165,18 +217,18 @@ async function getGameMeta(gameType: string) {
 }
 ```
 
-### `revalidateTag()` — Background revalidation (stale-while-revalidate)
+**Tag limits**: max 256 chars per tag, max 128 tags per cache entry. Hit either and the build throws.
 
-```tsx
-'use server'
-import { revalidateTag } from 'next/cache'
+### `updateTag()` vs `revalidateTag()` — pick the right one
 
-export async function onContractUpgrade() {
-  revalidateTag('game-meta', 'max')  // second arg = cacheLife profile
-}
-```
+| | `updateTag` | `revalidateTag` |
+|---|---|---|
+| **Where callable** | Server Actions ONLY | Server Actions + Route Handlers |
+| **Semantics** | Immediate expire — next read blocks for fresh | Stale-while-revalidate — serves stale, refreshes background |
+| **UX** | User sees their own write within same nav | Eventually consistent |
+| **Use case** | User mutations (form submit, settings update) | Webhooks, CMS pushes, scheduled refresh |
 
-### `updateTag()` — Immediate invalidation (read-your-writes)
+### `updateTag()` — read-your-writes (Server Actions only)
 
 ```tsx
 'use server'
@@ -184,9 +236,26 @@ import { updateTag } from 'next/cache'
 
 export async function updateTierConfig(data: FormData) {
   await db.tiers.update(data)
-  updateTag('tier-config')  // next request sees fresh data within same req
+  updateTag('tier-config')  // next read in this request blocks for fresh data
 }
 ```
+
+Calling `updateTag` from a Route Handler or Client Component throws. For those contexts use `revalidateTag` with `{ expire: 0 }`.
+
+### `revalidateTag()` — background revalidation (16.0+ requires profile)
+
+```tsx
+import { revalidateTag } from 'next/cache'
+
+// In a Server Action or Route Handler
+revalidateTag('game-meta', 'max')         // built-in profile (recommended)
+revalidateTag('news-feed', 'hours')
+revalidateTag('webhook-trigger', { expire: 0 })  // immediate, for webhooks
+```
+
+> **Deprecation**: the single-argument form `revalidateTag('tag')` is deprecated in 16. Always pass a profile or `{ expire }` as second arg.
+
+**Trap**: with `profile="max"`, tagged data is marked stale but only refetched when a page using that tag is next visited — calling `revalidateTag` does NOT immediately trigger N revalidations across all consumers.
 
 ---
 
@@ -215,7 +284,7 @@ async function CachedUserStats({ userId }: { userId: string }) {
 }
 ```
 
-Exception: `'use cache: private'` allows runtime APIs but opt-in per function.
+Exception: `'use cache: private'` allows `cookies()/headers()/searchParams` but storage is browser-only (per-user, no server persistence). See "use cache: private" section above.
 
 ---
 
@@ -254,12 +323,22 @@ async function getCachedTiers() {
 
 ---
 
+## Next.js 16.2 Specifics (informational — disabled in CryptoDuels)
+
+These ride along with `cacheComponents: true`:
+
+- **Cached Navigations**: when enabled, Next caches RSC payloads from navigations and the initial HTML, so revisiting a route is instant. Independent toggle but requires `cacheComponents`.
+- **React `<Activity>` integration**: instead of unmounting on client navigation, Next sets the leaving route to `Activity` mode `"hidden"` — state preserved, effects torn down and rebuilt on return. Reduces re-fetch churn.
+- **Hydration-mismatch diff overlay**: server vs client expected output shown as `+ Client / - Server` git-diff in the dev error overlay.
+- **`unstable_retry()`**: combines `router.refresh()` + `reset()` inside `startTransition()` to recover from segment errors. Expected to replace `reset()` for most error boundaries.
+
 ## Limitations
 
 - Edge runtime not supported — requires Node.js runtime
 - Static export (`output: 'export'`) not supported
 - `Math.random()` / `Date.now()` inside `use cache` execute once at build time
 - The `dynamic` route segment config is incompatible with `cacheComponents`
+- `unstable_cache` is the legacy API — replace with `use cache` directive
 
 For request-time non-determinism outside a cached function:
 ```tsx
@@ -276,9 +355,19 @@ async function DynamicContent() {
 
 ## Sources
 
-- [Cache Components Guide](https://nextjs.org/docs/app/getting-started/cache-components)
+- [Caching (Getting Started)](https://nextjs.org/docs/app/getting-started/caching)
 - [use cache Directive](https://nextjs.org/docs/app/api-reference/directives/use-cache)
+- [use cache: private Directive](https://nextjs.org/docs/app/api-reference/directives/use-cache-private)
+- [use cache: remote Directive](https://nextjs.org/docs/app/api-reference/directives/use-cache-remote)
 - [cacheComponents Config](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents)
-- [Next.js 16 Release](https://nextjs.org/blog/next-16)
+- [cacheHandlers Config](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers)
+- [cacheLife](https://nextjs.org/docs/app/api-reference/functions/cacheLife)
+- [cacheTag](https://nextjs.org/docs/app/api-reference/functions/cacheTag)
+- [updateTag](https://nextjs.org/docs/app/api-reference/functions/updateTag)
+- [revalidateTag](https://nextjs.org/docs/app/api-reference/functions/revalidateTag)
+- [PPR Platform Guide](https://nextjs.org/docs/app/guides/ppr-platform-guide)
+- [Upgrading to Next.js 16](https://nextjs.org/docs/app/guides/upgrading/version-16)
+- [Next.js 16 Release Notes](https://nextjs.org/blog/next-16)
+- [updateTag vs revalidateTag (Discussion #84805)](https://github.com/vercel/next.js/discussions/84805)
 - [Next.js CSP + Nonce Guide](https://nextjs.org/docs/app/guides/content-security-policy)
 - [GH Issue #89754: Nonce-based CSP incompatibility](https://github.com/vercel/next.js/issues/89754)

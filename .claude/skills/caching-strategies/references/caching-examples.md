@@ -20,6 +20,8 @@ export const redis = new Redis({
   password: process.env.REDIS_PASSWORD,
   // Automatically batch commands issued in the same event loop tick
   enableAutoPipelining: true,
+  // Cap each command at 3s — prevents hangs cascading into request stalls
+  commandTimeout: 3000,
   // Retry up to 10 times with exponential backoff (max 2s between retries)
   maxRetriesPerRequest: 3,
   retryStrategy(times: number) {
@@ -269,15 +271,17 @@ export async function invalidate(...keys: string[]): Promise<void> {
 
 ## balance-cache.ts
 
-Player balance caching with event-driven invalidation.
+Player balance caching with event-driven invalidation (viem stack).
 
 ```typescript
 // apps/worker/src/domains/wallet/balance-cache.ts
-import type { Contract } from "ethers";
+import type { PublicClient } from "viem";
+import { vaultAbi } from "@cryptoduels/shared/src/abi/vault";
 import { cacheAside, invalidate } from "../../infrastructure/redis/cache-service";
 
 const BALANCE_TTL_S = 10;
 const BALANCE_JITTER_S = 3;
+const VAULT_ADDRESS = process.env.VAULT_ADDRESS as `0x${string}`;
 
 function balanceKey(address: string): string {
   return `cryptoduels:balance:${address.toLowerCase()}`;
@@ -288,12 +292,18 @@ function balanceKey(address: string): string {
  * Fetches on-chain on miss; auto-expires after 10–13s.
  */
 export async function getCachedBalance(
-  address: string,
-  vault: Contract
+  address: `0x${string}`,
+  publicClient: PublicClient
 ): Promise<bigint> {
   return cacheAside<bigint>(
     balanceKey(address),
-    () => vault.getBalance(address) as Promise<bigint>,
+    async () =>
+      publicClient.readContract({
+        address: VAULT_ADDRESS,
+        abi: vaultAbi,
+        functionName: "balanceOf",
+        args: [address],
+      }) as Promise<bigint>,
     BALANCE_TTL_S,
     BALANCE_JITTER_S
   );
@@ -303,27 +313,60 @@ export async function getCachedBalance(
  * Invalidate balance cache for one or more addresses.
  * Call this from on-chain event handlers.
  */
-export async function invalidateBalances(...addresses: string[]): Promise<void> {
+export async function invalidateBalances(
+  ...addresses: string[]
+): Promise<void> {
   const keys = addresses.map(balanceKey);
   await invalidate(...keys);
 }
 
 /**
  * Register blockchain event listeners for balance invalidation.
- * Call once at worker startup after the vault contract is initialized.
+ * Call once at worker startup. Returns unwatch fns for graceful shutdown.
  */
-export function registerBalanceInvalidationListeners(vault: Contract): void {
-  vault.on("Deposited", async (player: string) => {
-    await invalidateBalances(player);
+export function registerBalanceInvalidationListeners(
+  publicClient: PublicClient
+): Array<() => void> {
+  const unwatchDeposited = publicClient.watchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    eventName: "Deposited",
+    onLogs: async (logs) => {
+      for (const log of logs) {
+        await invalidateBalances(log.args.player as string);
+      }
+    },
+    onError: (err) => console.error("[cache] Deposited watch error:", err),
   });
 
-  vault.on("Withdrawn", async (player: string) => {
-    await invalidateBalances(player);
+  const unwatchWithdrawn = publicClient.watchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    eventName: "Withdrawn",
+    onLogs: async (logs) => {
+      for (const log of logs) {
+        await invalidateBalances(log.args.player as string);
+      }
+    },
+    onError: (err) => console.error("[cache] Withdrawn watch error:", err),
   });
 
-  vault.on("DuelResolved", async (_duelId: string, winner: string, loser: string) => {
-    await invalidateBalances(winner, loser);
+  const unwatchResolved = publicClient.watchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    eventName: "DuelResolved",
+    onLogs: async (logs) => {
+      for (const log of logs) {
+        await invalidateBalances(
+          log.args.winner as string,
+          log.args.loser as string
+        );
+      }
+    },
+    onError: (err) => console.error("[cache] DuelResolved watch error:", err),
   });
+
+  return [unwatchDeposited, unwatchWithdrawn, unwatchResolved];
 }
 ```
 
@@ -331,26 +374,38 @@ export function registerBalanceInvalidationListeners(vault: Contract): void {
 
 ## config-cache.ts
 
-Game config caching with stale-while-revalidate.
+Game config caching with stale-while-revalidate (viem stack).
 
 ```typescript
 // apps/worker/src/domains/games/config-cache.ts
-import type { Contract } from "ethers";
+import type { PublicClient } from "viem";
 import type { TierConfig } from "@cryptoduels/shared/src/types/game";
-import { staleWhileRevalidate, invalidate } from "../../infrastructure/redis/cache-service";
+import { vaultAbi } from "@cryptoduels/shared/src/abi/vault";
+import {
+  staleWhileRevalidate,
+  invalidate,
+} from "../../infrastructure/redis/cache-service";
 
 const TIERS_KEY = "cryptoduels:config:tiers";
 const FEES_KEY = "cryptoduels:config:fees";
 const CONFIG_SOFT_TTL_MS = 30_000;  // trigger background refresh after 30s
 const CONFIG_HARD_TTL_S = 300;      // Redis key expires after 5 min
+const VAULT_ADDRESS = process.env.VAULT_ADDRESS as `0x${string}`;
 
 /**
  * Get game tiers config. Returns stale data immediately, refreshes in background.
  */
-export async function getCachedTiers(vault: Contract): Promise<TierConfig[]> {
+export async function getCachedTiers(
+  publicClient: PublicClient
+): Promise<TierConfig[]> {
   return staleWhileRevalidate<TierConfig[]>(
     TIERS_KEY,
-    () => vault.getTiers() as Promise<TierConfig[]>,
+    async () =>
+      publicClient.readContract({
+        address: VAULT_ADDRESS,
+        abi: vaultAbi,
+        functionName: "getTiers",
+      }) as Promise<TierConfig[]>,
     CONFIG_SOFT_TTL_MS,
     CONFIG_HARD_TTL_S
   );
@@ -359,10 +414,17 @@ export async function getCachedTiers(vault: Contract): Promise<TierConfig[]> {
 /**
  * Get fee basis points. Returns stale data immediately, refreshes in background.
  */
-export async function getCachedFeeBps(vault: Contract): Promise<number> {
+export async function getCachedFeeBps(
+  publicClient: PublicClient
+): Promise<number> {
   return staleWhileRevalidate<number>(
     FEES_KEY,
-    () => vault.feeBps() as Promise<number>,
+    async () =>
+      publicClient.readContract({
+        address: VAULT_ADDRESS,
+        abi: vaultAbi,
+        functionName: "feeBps",
+      }) as Promise<number>,
     CONFIG_SOFT_TTL_MS,
     CONFIG_HARD_TTL_S
   );
@@ -370,15 +432,33 @@ export async function getCachedFeeBps(vault: Contract): Promise<number> {
 
 /**
  * Register listeners to invalidate config on contract events.
- * Call once at worker startup.
+ * Call once at worker startup. Returns unwatch fns for graceful shutdown.
  */
-export function registerConfigInvalidationListeners(vault: Contract): void {
-  vault.on("TierSet", async () => {
-    await invalidate(TIERS_KEY);
+export function registerConfigInvalidationListeners(
+  publicClient: PublicClient
+): Array<() => void> {
+  const unwatchTier = publicClient.watchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    eventName: "TierSet",
+    onLogs: async () => {
+      await invalidate(TIERS_KEY);
+    },
+    onError: (err) => console.error("[cache] TierSet watch error:", err),
   });
 
-  vault.on("FeeBpsSet", async () => {
-    await invalidate(FEES_KEY);
+  const unwatchFee = publicClient.watchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    eventName: "FeeBpsSet",
+    onLogs: async () => {
+      await invalidate(FEES_KEY);
+    },
+    onError: (err) => console.error("[cache] FeeBpsSet watch error:", err),
   });
+
+  return [unwatchTier, unwatchFee];
 }
 ```
+
+> **Reliability note (2026)**: viem `watchContractEvent` may silently drop events under filter regeneration loops or WS death. Pair with the HTTP `getLogs` polling fallback documented in the `on-chain-event-listener` skill, and rely on cache TTL as the safety net for missed invalidations.

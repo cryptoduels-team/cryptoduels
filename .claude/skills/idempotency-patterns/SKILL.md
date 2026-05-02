@@ -19,7 +19,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-03-18. Stack: Solidity (Hardhat), Node.js worker, Redis, viem. Adaptado a CryptoDuels.
+> Verificado: 2026-05-01. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.21.0 + ioredis), frontend (viem 2.47.5), Ronin VRF nativo. Adaptado a CryptoDuels.
+>
+> **Refresh 2026-05-01**: añadidas secciones WS message dedup (correlationId), viem 2.x `createNonceManager` nativo como alternativa al `async-mutex` manual, Outbox/Inbox pattern para eventos on-chain → WS, EIP-3009 nonces para replay protection permanente. Sub-files Python en `references/` y `examples/` siguen siendo conceptualmente válidos pero el stack del proyecto es TypeScript — adaptar al portarlos.
 
 # Idempotency Patterns
 
@@ -186,40 +188,126 @@ async function handleVRFCallback(requestId: string, randomSeed: bigint) {
 
 ## Operator Nonce Queue (Transaction Idempotency)
 
-El operator envia transacciones on-chain. Para evitar nonce collisions y duplicados:
+El operator envia transacciones on-chain — para evitar nonce collisions y duplicados, dos opciones:
+
+- **Opcion A (recomendada)**: viem 2.x `nonceManager` nativo (>= 2.16). Account-level, automatico, in-memory.
+- **Opcion B**: Mutex manual con `async-mutex` cuando necesitas control total (reset on failure, instrumentacion custom).
+
+Tradeoff clave: viem nativo es in-memory; si necesitas persistencia entre restarts del worker (multi-instance), combinar con Redis INCR — ver skill `operator-wallet-management`.
+
+> Ver detalle completo (ambas implementaciones, codigo) en `references/viem-nonce-manager.md`.
+
+## WebSocket Message Dedup (correlationId)
+
+Los WS no garantizan exactly-once: reconexion + replay del cliente, broker re-delivery, o doble handler en el server pueden duplicar mensajes. Para CryptoDuels (joinQueue, leaveQueue, ackResolve), enforce idempotencia con `correlationId` por mensaje.
+
+### Envelope con correlationId
 
 ```typescript
-// apps/worker/src/lib/nonce-queue.ts
-import { Mutex } from 'async-mutex'
-
-const nonceMutex = new Mutex()
-let currentNonce: number | null = null
-
-/**
- * Send a transaction with managed nonce.
- * Mutex ensures sequential nonce assignment — no gaps, no duplicates.
- */
-export async function sendTransaction(
-  fn: (nonce: number) => Promise<`0x${string}`>,
-): Promise<`0x${string}`> {
-  return nonceMutex.runExclusive(async () => {
-    if (currentNonce === null) {
-      currentNonce = await publicClient.getTransactionCount({ address: operatorAddress })
-    }
-
-    const nonce = currentNonce
-    currentNonce++
-
-    try {
-      return await fn(nonce)
-    } catch (error) {
-      // Reset nonce on failure to re-sync
-      currentNonce = null
-      throw error
-    }
-  })
+// packages/shared/src/ws-protocol.ts
+export interface WsMessage<T = unknown> {
+  type: string
+  version: number
+  correlationId: string  // UUIDv4 generado por el cliente — clave de idempotencia
+  timestamp: number
+  payload: T
 }
 ```
+
+### Server-side enforcement (worker)
+
+```typescript
+// apps/worker/src/ws/dedup.ts
+import { Redis } from 'ioredis'
+
+const redis = new Redis(process.env.REDIS_URL!)
+const WS_DEDUP_PREFIX = 'ws:dedup:'
+const WS_DEDUP_TTL = 300  // 5 min — ventana suficiente para reconnect
+
+/**
+ * Returns true if message is a duplicate (already seen).
+ * Uses SET NX with TTL — atomic claim per correlationId.
+ */
+export async function isDuplicateWsMessage(
+  playerId: string,
+  correlationId: string,
+): Promise<boolean> {
+  const key = `${WS_DEDUP_PREFIX}${playerId}:${correlationId}`
+  const claimed = await redis.set(key, '1', 'EX', WS_DEDUP_TTL, 'NX')
+  return claimed === null  // null = key already exists = duplicate
+}
+
+// Uso en handler
+async function handleWsMessage(ws: WebSocket, raw: string) {
+  const msg: WsMessage = JSON.parse(raw)
+  const playerId = ws.playerId  // resuelto post-SIWE
+
+  if (await isDuplicateWsMessage(playerId, msg.correlationId)) {
+    logger.info('Duplicate WS message ignored', {
+      playerId, correlationId: msg.correlationId, type: msg.type,
+    })
+    // Opcional: re-emitir respuesta cacheada (vease siguiente seccion)
+    return
+  }
+
+  await dispatch(msg, ws)
+}
+```
+
+**Scope clave**: `${playerId}:${correlationId}`. NUNCA usar solo `correlationId` global — colisiones entre clientes.
+
+### Cachear respuestas (opcional, recomendado para `joinQueue`)
+
+```typescript
+// apps/worker/src/ws/dedup.ts
+const WS_RESPONSE_PREFIX = 'ws:resp:'
+
+export async function getCachedWsResponse(
+  playerId: string,
+  correlationId: string,
+): Promise<WsMessage | null> {
+  const cached = await redis.get(`${WS_RESPONSE_PREFIX}${playerId}:${correlationId}`)
+  return cached ? JSON.parse(cached) : null
+}
+
+export async function cacheWsResponse(
+  playerId: string,
+  correlationId: string,
+  response: WsMessage,
+): Promise<void> {
+  await redis.set(
+    `${WS_RESPONSE_PREFIX}${playerId}:${correlationId}`,
+    JSON.stringify(response),
+    'EX', WS_DEDUP_TTL,
+  )
+}
+
+// Handler con response replay
+async function handleWsMessage(ws: WebSocket, raw: string) {
+  const msg: WsMessage = JSON.parse(raw)
+  const playerId = ws.playerId
+
+  // Si es duplicado, replay de la respuesta original
+  const cached = await getCachedWsResponse(playerId, msg.correlationId)
+  if (cached) {
+    ws.send(JSON.stringify({ ...cached, replayed: true }))
+    return
+  }
+
+  // Claim + procesar
+  if (await isDuplicateWsMessage(playerId, msg.correlationId)) {
+    return  // En proceso por otra request — el cliente reintentara
+  }
+
+  const response = await dispatch(msg, ws)
+  await cacheWsResponse(playerId, msg.correlationId, response)
+  ws.send(JSON.stringify(response))
+}
+```
+
+**Por que esto importa en CryptoDuels**: si `joinQueue` se duplica por reconnect, el jugador podria entrar a 2 colas y crear 2 duelos con el mismo opponent. Con dedup + response replay, el segundo `joinQueue` retorna la misma `queuePosition` que el primero — semantica idempotente exacta.
+
+Ver tambien: `message-protocol-design`, `ws-protocol`, `websocket-client-react`.
 
 ## Key Decisions
 
@@ -263,6 +351,25 @@ if (failed) {
 ## Anti-patrones
 
 - **NO usar catch-all para discriminar Redis errors** — Un `catch` que asume "key exists = duplicado" para CUALQUIER error de Redis silencia fallos de infraestructura (connection timeout, pool exhaustion). Fix: verificar error type antes de marcar como duplicado; otros errores → degradacion graceful.
+
+## Outbox / Inbox Pattern (eventos on-chain → WebSocket)
+
+Cuando el worker detecta `DuelResolved` on-chain y debe notificar a los jugadores via WS, el flujo tiene un **dual-write problem**: actualizar estado interno + push WS NO son atomicos. Si el push WS falla, el cliente nunca sabe el resultado.
+
+- **Outbox (worker)**: clave dedup `txHash:logIndex`, persistido en Redis Stream `ws:outbox` con SETNX antes de enqueue. Si push WS falla, el mensaje queda en stream para retry.
+- **Inbox (cliente)**: set de `dedupKey`/`correlationId` en `sessionStorage`, LRU 1000 keys. Mensajes con dedupKey ya visto se descartan.
+
+**Resultado**: end-to-end exactly-once. Outbox garantiza at-least-once durable; Inbox descarta duplicados. Combinado con `DuelStatus` on-chain, hay **3 capas defensivas**.
+
+> Ver detalle completo (codigo Outbox + Inbox, fuentes) en `references/outbox-inbox-patterns.md`.
+
+## Replay Protection On-Chain (post-MVP) y Standards HTTP
+
+CryptoDuels MVP no usa firmas off-chain de jugadores (operator hace todas las tx). Si en el futuro se agregan firmas (gasless deposits, meta-transactions), aplicar EIP-712 + per-user nonces / Permit2 bitmap / EIP-3009 segun caso.
+
+Standards HTTP (post-MVP, si exponemos REST): IETF Idempotency-Key Header, HTTP 409 Conflict para in-flight, modelo Stripe (24h window).
+
+> Ver detalle (matriz EIP-712/3009/1344, antipatron ECDSA malleability, RFC links, Stripe pattern) en `references/onchain-replay-protection.md` y `references/stripe-pattern.md`.
 
 ## Related Skills
 

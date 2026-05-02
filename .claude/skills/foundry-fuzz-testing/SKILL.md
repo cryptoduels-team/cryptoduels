@@ -3,7 +3,8 @@ name: foundry-fuzz-testing
 description: >-
   Fuzz and invariant testing for CryptoDuels contracts using Foundry forge.
   Covers: fuzz test patterns, invariant definitions, cheatcodes (vm.prank,
-  vm.deal, vm.expectRevert), Hardhat 3 integration, VRF mock for testing.
+  vm.deal, vm.expectRevert, vm.assumeNoRevert, EIP-7702 sign/attachDelegation),
+  Hardhat 3 native Solidity tests interop, VRF mock for testing.
 triggers:
   - fuzz
   - invariant test
@@ -11,10 +12,30 @@ triggers:
   - foundry test
   - property testing
   - fuzzing solidity
-verified: 2026-03-26
+verified: 2026-05-02
+foundry_version: "1.7.0"
+forge_std_version: "1.10.0"
+hardhat_version: "3.x"
 ---
 
 # Foundry Fuzz & Invariant Testing
+
+> **Verificado: 2026-05-02** — Foundry v1.7.0, forge-std v1.10.0, Hardhat 3 GA.
+> **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
+> (Echidna, formal property catalog). Esta skill se enfoca en **fuzz patterns + cheatcodes
+> + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
+
+## Foundry v1.7.0 — Qué cambió en 2026 (delta)
+
+| Área | Novedad | Impacto en CryptoDuels |
+|------|---------|------------------------|
+| Versioning | Releases ahora **inmutables** (no se sobreescriben) | Pin `foundryup --version 1.7.0` reproducible en CI |
+| RPC | **MPP** (Machine Payments Protocol) — paga HTTP 402 challenges con la wallet configurada | Ronin RPC sigue free-tier; útil si migras a provider de pago |
+| Tempo | Upstreamed desde fork → ahora en `forge`/`cast`/`anvil`/`chisel` | Time travel determinista mejorado en tests |
+| forge-std v1.10 | `setSeed`, `random{Bool,Bytes,Int}`, `expectPartialRevert(..., address)`, `skip(bool,string)`, `parseTomlType`, `getArtifactPathByCode` | Mejor control de fuzz determinismo |
+| EIP-7702 | `vm.signDelegation` / `vm.attachDelegation` / `vm.signAndAttachDelegation` | Útil si CryptoDuels añade smart account delegations |
+| Hardhat 3 GA | Tests Solidity nativos compatibles con forge-std + `--coverage` built-in + `--chain-type` | Permite mismo `.t.sol` en HH y Foundry sin plugin |
+| `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor
 
 ## When to Run
 
@@ -25,18 +46,32 @@ verified: 2026-03-26
 | Before deploy | `forge test --fuzz-runs 100000` | 100,000 | Exhaustive pre-production sweep |
 | CI daily | `forge test --fuzz-seed $DAILY_SEED --fuzz-runs 50000` | 50,000 | Reproducible daily regression |
 
-Configure in `foundry.toml`:
+Configure in `foundry.toml` (Foundry v1.7.0 — todos los params relevantes):
 
 ```toml
+[profile.default]
+solc_version = "0.8.28"          # CryptoDuels pinned solc
+evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes
+dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada test
+
 [fuzz]
 runs = 10000
-seed = "0x1"              # Pin seed for reproducibility in CI
+seed = "0x1"                     # Pin seed para reproducibilidad en CI
+max_test_rejects = 65536         # Cuántos vm.assume reject antes de abortar test
+show_metrics = true              # Print coverage metrics por fuzz run
 
 [invariant]
-runs = 256                # Number of call sequences
-depth = 50                # Calls per sequence (default 15 is too shallow)
-fail_on_revert = false    # true catches unexpected reverts
+runs = 256                       # Number of call sequences
+depth = 50                       # Calls per sequence (default 15 is too shallow)
+fail_on_revert = false           # true catches unexpected reverts
+shrink_run_limit = 5000          # Intentos para shrinkear secuencia que falla
+show_metrics = true              # Coverage por handler/selector — debug gold
+corpus_dir = "test/corpus"       # Persiste secuencias interesantes (Foundry v1.3+)
 ```
+
+> **Por qué `evm_version = "prague"`**: Ronin todavía corre Shanghai/Cancun, pero
+> los cheatcodes `vm.signDelegation` requieren Prague. Si no usas EIP-7702 en tests,
+> deja `cancun` para coincidir con Ronin mainnet.
 
 ## Fuzz Testing Basics
 
@@ -77,14 +112,29 @@ contract FuzzDepositTest is Test {
 }
 ```
 
-### bound() vs vm.assume()
+### bound() vs vm.assume() vs vm.assumeNoRevert()
 
 | Technique | Behavior | Use When |
 |-----------|----------|----------|
 | `bound(x, min, max)` | Wraps x into [min, max] range | Constraining numeric ranges (preferred) |
 | `vm.assume(condition)` | Discards input if false, retries | Filtering non-numeric conditions |
+| `vm.assumeNoRevert()` (forge-std v1.10+) | Discards el run actual si la siguiente call revierte | Cuando NO te importa qué inputs hacen revert (function pre-conditions) |
 
 **Anti-pattern**: `vm.assume()` that filters >90% of inputs wastes fuzzer budget. Always prefer `bound()` for numeric ranges.
+
+`vm.assumeNoRevert()` es el patrón moderno (Foundry 2026) para tests donde no quieres
+hardcodear las pre-conditions de la función bajo test:
+
+```solidity
+function testFuzz_depositValid(uint256 amount) public {
+    vm.assumeNoRevert();           // Si vault.deposit reverts, descarta este input
+    vault.deposit(amount);          // Solo runs válidos asertan invariants
+    assertGt(vault.balances(msg.sender), 0);
+}
+```
+
+> **Cuidado**: si demasiados runs reviertan, llegarás al límite `max_test_rejects`
+> (default 65536) y el test fallará. Sube el límite o estrecha con `bound()`.
 
 ```solidity
 // BAD: filters most inputs
@@ -132,108 +182,52 @@ Two dimensions control thoroughness:
 
 ### The Handler Pattern
 
-Direct invariant tests call random contract functions — but real users follow logical sequences (deposit before duel, etc.). A Handler wraps your contract to enforce realistic call ordering and track ghost state.
+Direct invariant tests call random contract functions — but real users follow logical sequences (deposit before duel, etc.). A Handler wraps your contract to enforce realistic call ordering, track ghost state, and bound inputs to realistic ranges.
+
+> **Plantilla completa + ghost variable catalog + targetSelector/excludeSender en
+> `references/handler-pattern.md`** — cargar bajo demanda al escribir un Handler nuevo.
+
+Esqueleto mínimo:
 
 ```solidity
 contract VaultHandler is Test {
     Vault public vault;
-    MockUSDC public usdc;
-
-    // Ghost variables track state the invariant checker needs
     uint256 public ghost_totalDeposited;
     uint256 public ghost_totalWithdrawn;
-    uint256 public ghost_totalEscrowed;
-    mapping(address => bool) public ghost_hasDeposit;
-
-    // Actor management
     address[] public actors;
     address internal currentActor;
 
-    modifier useActor(uint256 actorSeed) {
-        currentActor = actors[bound(actorSeed, 0, actors.length - 1)];
-        vm.startPrank(currentActor);
-        _;
-        vm.stopPrank();
+    modifier useActor(uint256 seed) {
+        currentActor = actors[bound(seed, 0, actors.length - 1)];
+        vm.startPrank(currentActor); _; vm.stopPrank();
     }
 
-    constructor(Vault _vault, MockUSDC _usdc) {
-        vault = _vault;
-        usdc = _usdc;
-        for (uint256 i = 0; i < 10; i++) {
-            actors.push(makeAddr(string(abi.encode("actor", i))));
-        }
-    }
-
-    function deposit(uint256 amount, uint256 actorSeed) external useActor(actorSeed) {
-        amount = bound(amount, 1e6, 10_000e6); // 1 to 10k USDC
-
+    function deposit(uint256 amount, uint256 seed) external useActor(seed) {
+        amount = bound(amount, 1e6, 10_000e6);
         deal(address(usdc), currentActor, amount);
         usdc.approve(address(vault), amount);
         vault.deposit(amount);
-
         ghost_totalDeposited += amount;
-        ghost_hasDeposit[currentActor] = true;
     }
-
-    function withdraw(uint256 amount, uint256 actorSeed) external useActor(actorSeed) {
-        uint256 balance = vault.balances(currentActor);
-        if (balance == 0) return; // skip if nothing to withdraw
-
-        amount = bound(amount, 1, balance);
-        vault.withdraw(amount);
-
-        ghost_totalWithdrawn += amount;
-    }
+    // ... withdraw, createDuel, resolveDuel ...
 }
 
 contract AccountingInvariantTest is Test {
-    Vault vault;
-    MockUSDC usdc;
-    VaultHandler handler;
-
     function setUp() public {
-        usdc = new MockUSDC();
-        vault = new Vault(address(usdc));
-        handler = new VaultHandler(vault, usdc);
-
-        // CRITICAL: only target the handler, not the vault directly
-        targetContract(address(handler));
+        // ... deploy ...
+        targetContract(address(handler));   // CRITICAL: handler, not vault
     }
 
-    /// Accounting invariant: vault USDC balance == tracked deposits - withdrawals
     function invariant_accountingBalances() public view {
         assertEq(
             usdc.balanceOf(address(vault)),
-            handler.ghost_totalDeposited() - handler.ghost_totalWithdrawn(),
-            "Vault balance must equal deposits minus withdrawals"
+            handler.ghost_totalDeposited() - handler.ghost_totalWithdrawn()
         );
     }
 
-    /// No tokens created from thin air
-    function invariant_noFreeTokens() public view {
-        assertGe(
-            handler.ghost_totalDeposited(),
-            handler.ghost_totalWithdrawn(),
-            "Cannot withdraw more than deposited"
-        );
-    }
-
-    /// Call summary for debugging (printed on failure)
-    function invariant_callSummary() public view {}
+    function invariant_callSummary() public view {}  // Forge prints call seq on fail
 }
 ```
-
-### Ghost Variables
-
-Ghost variables are state tracked in the Handler that mirrors what the contract should have. They let you assert invariants that the contract itself does not expose.
-
-| Ghost Variable | Tracks |
-|---------------|--------|
-| `ghost_totalDeposited` | Sum of all deposits ever made |
-| `ghost_totalWithdrawn` | Sum of all withdrawals ever made |
-| `ghost_totalEscrowed` | Sum currently locked in active duels |
-| `ghost_activeDuelCount` | Number of duels in ACTIVE status |
-| `ghost_resolvedFees` | Sum of fees collected from resolved duels |
 
 ### Coverage-Guided Fuzzing (Foundry v1.3+)
 
@@ -261,6 +255,19 @@ The fuzzer stores interesting call sequences and mutates them to find new covera
 | `vm.mockCall(addr, data, ret)` | Mock VRF coordinator response | Mock `requestRandomSeed` return |
 | `makeAddr(name)` | Create labeled address | `address player = makeAddr("alice");` |
 | `vm.snapshotState()` | Snapshot EVM state for comparison | Verify no-op after double callback |
+| `vm.assumeNoRevert()` (v1.10+) | Discards fuzz run if next call reverts | Skip pre-condition violations sin hardcodear bound |
+| `vm.setSeed(uint256)` (v1.10+) | Pin RNG seed mid-test for determinismo | Reproducir bugs encontrados por fuzz |
+| `vm.randomBytes(uint256)` (v1.10+) | Generate random bytes deterministically | Mock VRF seeds reproducibles |
+| `vm.randomBool()` / `vm.randomInt()` (v1.10+) | Reemplazo limpio de `keccak256(abi.encode(..))` | Choices random en handlers |
+| `vm.expectPartialRevert(bytes4, address)` (v1.10+) | Expect revert con error en address específica | Verificar que error vino del Vault, no de ERC20 |
+| `vm.skip(bool, string)` (v1.10+) | Skip test con razón al log | Skip tests Ronin-only en CI Mainnet |
+| `vm.signDelegation(addr, pk)` (EIP-7702) | Firma delegación EOA → contract | Tests si CryptoDuels añade smart accounts |
+| `vm.attachDelegation(signed)` (EIP-7702) | Designa next call como tx EIP-7702 | Combina con signDelegation |
+| `vm.signAndAttachDelegation(addr, pk)` (EIP-7702) | Firma + attach en un solo paso | Atajo común |
+
+> **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
+> Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o
+> simulas escenarios futuros. Para tests actuales mantén `evm_version = "cancun"`.
 
 ### Custom Error Assertions
 
@@ -344,20 +351,46 @@ function test_vrfPayment_exactAmount() public {
 }
 ```
 
-## Hardhat 3 Integration
+## Hardhat 3 Integration (GA en 2026)
 
-Hardhat 3 supports Solidity tests natively — same format as Foundry. No plugin needed.
+Hardhat 3 ya está GA. Soporta **Solidity tests nativos** Foundry-compatible: mismo formato `.t.sol`,
+mismos cheatcodes via `forge-std`, sin plugin. Permite mantener un único repo de tests que corre
+en ambos runners (forge para velocidad, hardhat para integración con TS/scripts deploy).
 
 ### Setup
 
-HH3 detects `.t.sol` files automatically. It uses `forge-std` for the test base and cheatcodes.
+HH3 detecta `.t.sol` automáticamente. Usa `forge-std` instalado vía npm o forge.
 
 ```bash
-# Run all Solidity tests (detects .t.sol automatically)
+# Instalar forge-std en proyecto Hardhat 3
+npm install --save-dev github:foundry-rs/forge-std
+
+# Run all Solidity tests
 npx hardhat test
 
-# Run alongside TypeScript integration tests
-npx hardhat test test/invariants/
+# Run con coverage (built-in en HH3, NO necesita plugin)
+npx hardhat test --coverage
+
+# Run contra chain específica (Ronin = chain-type custom)
+npx hardhat test --chain-type optimism   # built-in: l1, optimism
+```
+
+### Configuración HH3 declarativa
+
+```ts
+// hardhat.config.ts (HH3 — declarativo, sin side-effects)
+import type { HardhatUserConfig } from "hardhat/config";
+
+const config: HardhatUserConfig = {
+  solidity: { version: "0.8.28", settings: { evmVersion: "cancun" } },
+  test: {
+    solidity: {
+      timeout: 60_000,
+      // Hardhat 3 lee mismos params que foundry.toml [fuzz]/[invariant]
+    },
+  },
+};
+export default config;
 ```
 
 ### Import Compatibility

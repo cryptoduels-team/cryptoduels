@@ -6,10 +6,13 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-04-01. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026 (new edition),
+  Last updated: 2026-05-01. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026 (Reentrancy
+  dropped #2→#8, Proxy new at #10, Business Logic at #2 — 122 incidents / $905.4M from 2025),
   Helmet.js docs, Next.js 16 official docs (Context7), OWASP WebSocket Cheat Sheet,
-  CertiK Hack3D Q1 2026, CVE-2026-27979 (Next.js PPR DoS), CVE-2026-23864 (RSC DoS),
-  CVE-2025-55182/66478 (React RCE), CVE-2026-32302 (CSWSH origin bypass).
+  CertiK Hack3D Q1 2026, Hacken Q1 2026 ($464.5M / phishing-led), DefiLlama April 2026
+  (worst month since Feb 2025: $606M / 12 incidents), CVE-2026-27979 (Next.js PPR DoS),
+  CVE-2026-23864 (RSC DoS), CVE-2025-55182/66478 (React RCE), CVE-2026-32302 (CSWSH origin
+  bypass), CVE-2026-1526 (undici WS decompression bomb DoS, March 2026).
 ---
 
 # Blockchain Game Security — CryptoDuels GGA Rules
@@ -172,10 +175,14 @@ A SIWE message signed for `evil.com` must not authenticate against `cryptoduels.
 Log: `{ action, playerId, ip, origin, timestamp }` for connect/disconnect/auth.
 Never log: message payloads, signatures, session tokens, nonces. Logs are observable.
 
-**RULE WS-8 — `perMessageDeflate: false` in production** (WARNING)
-| CWE-311 |
-Compression with shared context enables CRIME/BREACH-style attacks.
-Disable unless there is a documented bandwidth justification.
+**RULE WS-8 — `perMessageDeflate: false` in production** (BLOCKER on Node.js worker)
+| CWE-311 + CWE-409 | CVE-2026-1526 (undici WS decompression bomb DoS, March 2026) |
+Compression with shared context enables CRIME/BREACH-style attacks. CVE-2026-1526
+escalated this from WARNING: a malicious peer can send a tiny compressed frame that
+expands to GB-scale memory ("decompression bomb") and crash the Node.js worker — single
+malformed frame kills all in-progress duels. CryptoDuels uses `ws` server-side; verify
+`perMessageDeflate: false` in `WebSocketServer` options. If `ws` client is added later,
+upgrade undici beyond patched range.
 
 **RULE WS-9 — NEVER pass auth tokens in query string** (BLOCKER)
 | CWE-598 | OWASP WebSocket Cheat Sheet |
@@ -262,7 +269,7 @@ ownership MUST have explicit access control:
 - Never leave `initialize()` callable after deployment — use `_disableInitializers()` in the constructor
 
 **RULE SC-7 — Guard against gas griefing and unbounded loops** (WARNING)
-| CWE-400 | OWASP SC DoS (displaced from 2026 Top 10 but still relevant) |
+| CWE-400 | OWASP SC DoS (displaced from 2026 Top 10) — same Top 10 reshuffle dropped Reentrancy from #2 to #8 and added Proxy at #10; Business Logic climbed to #2. Audit weighting MUST follow the new ranking. |
 DoS attacks that don't steal funds can still freeze player balances indefinitely:
 - Never iterate over unbounded arrays in state-mutating functions
 - Gas stipend in `.transfer()` / `.send()` (2300 gas) is too low for complex recipients — use `.call{value:...}`
@@ -323,54 +330,18 @@ Permit2 approval grants the contract permission to spend any ERC-20 on behalf of
 
 ## 6. Hybrid Resolution Model
 
-CryptoDuels uses TWO resolution paths depending on game type:
+CryptoDuels uses TWO resolution paths:
+- **VRF (trustless)** — Coin Flip, Dice, Higher/Lower. On-chain `_fulfillRandomSeed` decides winner via `GameResolver.resolve()`. Worker only observes events.
+- **Skill (operator)** — Pong, Chess. Worker calls `resolveSkillDuel(duelId, winner, replayHash)`. 10-min dispute window verifies `keccak256(replayLog) == storedHash`.
 
-| Path | Games | Authority | Dispute |
-|------|-------|-----------|---------|
-| VRF (trustless) | Coin Flip, Dice, Higher/Lower | On-chain `_fulfillRandomSeed` | None needed — deterministic |
-| Skill (operator) | Pong, Chess (future) | Worker calls `resolveSkillDuel(duelId, winner, replayHash)` | 10-min dispute window |
-
-**VRF path**: `_fulfillRandomSeed(bytes32 reqId, uint256 seed)` calculates winner ON-CHAIN from `seed + gameType + players` via `GameResolver.resolve()`. Worker only observes `DuelResolved` event. NOBODY can manipulate results.
-
-**Skill path**: Worker determines winner from authoritative game state. Calls `resolveSkillDuel(duelId, winner, replayHash)` passing winner address + keccak256 hash of the full replay log. Contract stores hash on-chain.
-
-**Dispute window**: 10 minutes post-resolution. Anyone can submit the replay log; contract verifies `keccak256(replayLog) == storedHash`. Community/admin reviews the replay for cheating.
-
-**Anti-pattern**: Using worker to resolve VRF games. If `seed % 2` can be computed in Solidity, DO IT IN SOLIDITY — never trust off-chain for what can be trustless.
+**Anti-pattern**: Using worker to resolve VRF games. If computable in Solidity, DO IT IN SOLIDITY.
 
 > Deep dive: [references/hybrid-resolution-security.md](references/hybrid-resolution-security.md)
+> Detection heuristics (VRF fairness math, collusion, self-match, disconnect, bot farming): [references/game-integrity-detection.md](references/game-integrity-detection.md)
 
 ---
 
-## 6a. VRF Fairness Guarantees
-
-- **Ronin VRF**: validator cannot choose seed (deterministic from block hash + request nonce)
-- **Unpredictable**: nobody can predict seed before callback (commit-reveal by VRF coordinator)
-- **Deterministic**: `interpretResult` MUST be deterministic — same seed + same players = same winner ALWAYS
-- **Statistical**: over 1000 duels, player1 win rate should converge to 50% +/- 3%
-
-**Game formulas** (all computed on-chain in `GameResolver.resolve()`):
-- Coin Flip: `seed % 2` → 0=P1, 1=P2
-- Dice: `(seed % 6) + 1` vs `((seed >> 8) % 6) + 1`, tiebreaker `(seed >> 16) % 2`
-- Higher/Lower: `(seed % 100) + 1` vs `((seed >> 8) % 100) + 1`, tiebreaker `(seed >> 16) % 2`
-
-**Modulo bias**: `seed % N` over `uint256` has bias ~10^-77 for N < 2^128 — negligible. Dice (N=6) divides 2^256 evenly enough. Anti-pattern: using modulo for non-power-of-2 ranges where N is large (not applicable to our games).
-
----
-
-## 6b. Collusion and Win Trading Detection
-
-| Control | Implementation | Threshold |
-|---------|---------------|-----------|
-| Pair tracking | Redis sorted set `collu:{addrA}:{addrB}` with INCR + 24h TTL | Alert at 3+ matches in 24h with >80% one-sided |
-| Random matchmaking | Shuffle queue, NOT FIFO | Never match same pair twice in a row |
-| Post-MVP anomaly | Isolation Forest on (address, win_rate, opponent_diversity, time_pattern) | Flag for manual review |
-
-**Key rule**: Matchmaking MUST be randomized. FIFO queues allow coordinated queue timing for guaranteed pair matching.
-
----
-
-## 6c. P2P Game Integrity (Anti-Cheat)
+## 6a. P2P Game Integrity (Anti-Cheat)
 
 **RULE GAME-1 — Authoritative server for all game state; client sends intent, not outcome** (BLOCKER)
 | CWE-602 | OWASP A01:2025 Broken Access Control |
@@ -405,7 +376,12 @@ Full address exposure pre-match enables targeted DoS (DDoS at the opponent's IP/
 **RULE GAME-6 — Audit all third-party dependencies in the game path** (WARNING)
 | CWE-1104 | OWASP A03:2025 Software Supply Chain Failures |
 The #1 most costly attack vector in 2025 was supply chain compromise ($1.45B — Bybit hack
-by Lazarus Group injecting malicious JS into a third-party signing service).
+by Lazarus Group injecting malicious JS into a third-party signing service). Q1 2026
+confirmed the shift: $306M phishing, $25M AWS KMS compromise (Resolv Labs), $40M fake-VC
+social engineering (Step Finance), $293M Kelp DAO + $285M Drift (April alone — both
+DPRK-attributed, both via signer/operator compromise + multisig social engineering rather
+than contract bugs). CertiK warns AI-assisted "agentic" tooling is now scanning new
+contracts at machine speed — assume zero-day window between deploy and exploitation.
 For CryptoDuels, the highest-risk third-party dependencies in the game path are:
 - `@sky-mavis/tanto-widget` — wallet integration; pin exact version, monitor for updates
 - Any npm package that touches private key derivation or transaction signing
@@ -506,43 +482,18 @@ the sole auth enforcement point for fund-adjacent routes.
 
 ```
 Adding/changing WS message handler?
-  → WS-1, WS-2, WS-3, WS-4, WS-7, WS-8, WS-9, WS-10, WS-11, WS-12
-
-Implementing or changing SIWE auth?
-  → WS-5, WS-6, WS-11, FE-3, FE-4
-
-Changing CSP or security headers?
-  → CSP-1 through CSP-9, HDR-1 through HDR-6
-
-Upgrading Next.js or React versions?
-  → CSP-8 (next-resume DoS), CSP-9 (RSC Flight DoS/RCE), FE-7
-
-Adding USDC approve() or allowance logic?
-  → ERC-1, ERC-2, ERC-3, ERC-4, SC-5
-
-Adding or modifying game resolution logic on-chain?
-  → SC-1, SC-2, SC-3, SC-4, SC-6, SC-9
-
-Adding or upgrading UUPS proxy / contract admin?
-  → SC-6, SC-7, SC-8, SC-9
-
-Adding or modifying game resolution logic (VRF or skill)?
-  → §6 Hybrid Resolution Model, §6a VRF Fairness, §6b Collusion Detection
-
-Adding or modifying game state in the worker?
-  → GAME-1, GAME-2, GAME-3, GAME-4, GAME-6
-
-Adding a new npm dependency in the game/fund path?
-  → GAME-6
-
-Adding frontend wallet or fund display?
-  → FE-1, FE-2, FE-3, FE-4
-
-Adding error handling or exception boundaries?
-  → FE-6
-
-Modifying proxy.ts (Next.js routing/headers)?
-  → CSP-1, CSP-7, CSP-8, CSP-9, FE-7
+  WS message handler          → WS-1..4, WS-7..12
+  SIWE auth                   → WS-5, WS-6, WS-11, FE-3, FE-4
+  CSP / security headers      → CSP-1..9, HDR-1..6
+  Next.js / React upgrade     → CSP-8, CSP-9, FE-7
+  USDC approve / allowance    → ERC-1..4, SC-5
+  On-chain game resolution    → SC-1..4, SC-6, SC-9, §6
+  UUPS proxy / contract admin → SC-6..9
+  Worker game state           → GAME-1..4, §6a
+  New npm dep (game/fund)     → GAME-6
+  Frontend wallet / funds     → FE-1..4
+  Error handling boundaries   → FE-6
+  proxy.ts (Next.js)          → CSP-1, CSP-7..9, FE-7
 ```
 
 ---
@@ -555,3 +506,4 @@ Modifying proxy.ts (Next.js routing/headers)?
 | `references/ws-security-checklist.md` | Checklist exhaustivo WS para code review | En PR review de worker |
 | `references/approval-attack-patterns.md` | ERC-20 multiple-withdrawal y casos reales 2024-2026 | Al auditar flujo de aprobacion USDC (TODO: create) |
 | `references/hybrid-resolution-security.md` | Hybrid resolution model deep dive — VRF vs skill games, dispute window, resolveSkillDuel | Al implementar skill games o revisar resolution paths |
+| `references/game-integrity-detection.md` | VRF fairness math, collusion/win-trading, self-match, disconnect, bot-farming heuristics | Al disenar matchmaking o anti-fraud detection |
