@@ -147,10 +147,10 @@ La capa de tests del queue **no testea** los siguientes items, no por pereza sin
 
 | # | Pregunta adversarial | Por qué fuera de scope del queue | Dónde sí se testea |
 |---|---|---|---|
-| §1.7 | Autoridad on-chain (Redis vs blockchain divergence) | El queue es Redis-only. La divergencia se produce en la frontera saga → contrato | `bot-saga.test.ts` E.1-5 + invariante on-chain `sum(balances)+sum(escrows)==USDC.balanceOf(contract)` |
+| §1.7 | Autoridad on-chain (Redis vs blockchain divergence) | El queue es Redis-only. La divergencia se produce en la frontera saga → contrato | `matchmaking-adversarial-2.test.ts` E.1-5 (lifecycle Redis ↔ on-chain) + `bot-saga.test.ts` C1.1-6 (compensación) + invariante on-chain `sum(balances)+sum(escrows)==USDC.balanceOf(contract)` |
 | Q3 | Balance drain post-encolado (jugador encola con balance OK, balance baja antes de match) | El queue no observa balances. La validación está en el saga al firmar `createDuel` | Cubierto pre-encolado en `reconnect.test.ts` S7.1-4. Post-encolado se cubrirá cuando exista UI de withdraw concurrente |
 | Q4 | Operator sin RON al firmar `createDuel` | Es estado del operator wallet, no del queue | `operator-wallet-management` skill + `nonce-queue-mutation-coverage.test.ts` cubren la cola del operator |
-| Q9 | VRF callback nunca llega | VRF es servicio externo. El queue ya no es dueño del estado tras `[3] EJECUTAR ON-CHAIN` | `duel-reaper-mutation-coverage.test.ts` (timeout de duelos huérfanos) + `e2e VRF timeout E.5` |
+| Q9 | VRF callback nunca llega | VRF es servicio externo. El queue ya no es dueño del estado tras `[3] EJECUTAR ON-CHAIN` | `duel-reaper-mutation-coverage.test.ts` (timeout de duelos huérfanos) + `matchmaking-adversarial-2.test.ts` E.5 (VRF timeout → cancel + requeue) |
 
 > *Estos cuatro rechazos no son "no testeable" — son "testeable en otro layer". El que escribe un test del queue para Q4 está haciéndolo mal.*
 
