@@ -28,6 +28,23 @@
  *           Mutation kill: sort queue by joinedAt instead of using insertion
  *           order (push), exposing tie-breaking ambiguity.
  *
+ * INV-MP — Match post-conditions (consolidated): the side effects of a
+ *         successful tryMatch are atomic and complete — p1 ≠ p2, both
+ *         removed from queue, both registered in duel state. If any of
+ *         these is broken, the property fails immediately on a single tryMatch.
+ *           Mutation kill: skip `playerQueues.delete(p1.address)` OR skip
+ *           `inDuel.set(p2, ...)` — the property catches partial post-conditions
+ *           that fragmented assertions in INV-1/INV-2/INV-3 might miss.
+ *
+ * INV-BI — Bucket independence (compositionality): tryMatch on bucket
+ *         (tierA, gameA) NEVER changes queueDepth or membership of any
+ *         other bucket (tierB, gameB).
+ *           Regression guard against refactors that degrade bucket keying
+ *           to a single dimension (only tier or only game) or share a
+ *           global counter across buckets. Stryker StringLiteral mutations
+ *           on the bucket-key string are excluded by config; this property
+ *           catches the structural bug at the observable level instead.
+ *
  * These properties are the executable constitution — any future change to
  * matchmaking that breaks one of them must be rejected.
  */
@@ -518,6 +535,158 @@ describe('INV-Q10 — FIFO determinism when Date.now() collides', () => {
         },
       ),
       { numRuns: 50 },
+    );
+  });
+});
+
+// ─── INV-MP: Match post-conditions consolidated ──────────────────────
+
+describe('INV-MP — tryMatch post-conditions are atomic and complete', () => {
+  it('after successful tryMatch: p1 != p2, both out of queue, both in duel — all hold simultaneously', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbUniqueAddrs(2, 8),
+        arbGameType,
+        arbTierId,
+        async (addresses, gameType, tierId) => {
+          const q = new MatchmakingQueue();
+          for (const addr of addresses) {
+            await q.addPlayer(addr, tierId, gameType);
+          }
+
+          const m = await q.tryMatch(tierId, gameType);
+          expect(m).not.toBeNull();
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          const p1 = m!.player1;
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          const p2 = m!.player2;
+
+          // 1. No self-match — addresses must differ
+          expect(p1.toLowerCase()).not.toBe(p2.toLowerCase());
+
+          // 2. Both removed from queue (atomic dequeue)
+          expect(await q.isInQueue(p1)).toBe(false);
+          expect(await q.isInQueue(p2)).toBe(false);
+
+          // 3. Both registered in duel state (atomic enqueue to inDuel)
+          expect(await q.isInDuel(p1)).toBe(true);
+          expect(await q.isInDuel(p2)).toBe(true);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('tryMatch on empty/single-player bucket: state unchanged, returns null', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.option(arbAddr, { nil: undefined }),
+        arbGameType,
+        arbTierId,
+        async (singletonOrNothing, gameType, tierId) => {
+          const q = new MatchmakingQueue();
+          if (singletonOrNothing !== undefined) {
+            await q.addPlayer(singletonOrNothing, tierId, gameType);
+          }
+
+          const depthBefore = await q.queueDepth(tierId, gameType);
+          const inQueueBefore = singletonOrNothing
+            ? await q.isInQueue(singletonOrNothing)
+            : null;
+
+          const result = await q.tryMatch(tierId, gameType);
+
+          // Match impossible — no side effects.
+          expect(result).toBeNull();
+          expect(await q.queueDepth(tierId, gameType)).toBe(depthBefore);
+          if (singletonOrNothing !== undefined && inQueueBefore !== null) {
+            expect(await q.isInQueue(singletonOrNothing)).toBe(inQueueBefore);
+          }
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+});
+
+// ─── INV-BI: Bucket independence (compositionality) ──────────────────
+
+describe('INV-BI — operations on bucketA never affect bucketB observables', () => {
+  it('queueDepth and per-player observables of bucketB are invariant under tryMatch on bucketA', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbUniqueAddrs(4, 10),
+        arbTierId,
+        arbGameType,
+        arbTierId,
+        arbGameType,
+        async (addresses, tierA, gameA, tierB, gameB) => {
+          // Skip when both buckets are identical — invariant only
+          // applies to distinct buckets.
+          if (tierA === tierB && gameA === gameB) return;
+
+          const half = Math.floor(addresses.length / 2);
+          if (half < 2) return; // need ≥2 in each bucket for meaningful match
+
+          const q = new MatchmakingQueue();
+          const addrsA = addresses.slice(0, half);
+          const addrsB = addresses.slice(half);
+
+          for (const a of addrsA) await q.addPlayer(a, tierA, gameA);
+          for (const b of addrsB) await q.addPlayer(b, tierB, gameB);
+
+          // Snapshot bucket B observables BEFORE matching on bucket A.
+          const depthBBefore = await q.queueDepth(tierB, gameB);
+          const inQueueBBefore = new Map<string, boolean>();
+          for (const b of addrsB) {
+            inQueueBBefore.set(b.toLowerCase(), await q.isInQueue(b));
+          }
+
+          // Mutate bucket A — tryMatch changes A's state.
+          const ma = await q.tryMatch(tierA, gameA);
+          expect(ma).not.toBeNull();
+
+          // Bucket B must be unchanged: same depth, same membership
+          // for every B-address. Cross-contamination would fail here.
+          expect(await q.queueDepth(tierB, gameB)).toBe(depthBBefore);
+          for (const b of addrsB) {
+            expect(await q.isInQueue(b)).toBe(
+              inQueueBBefore.get(b.toLowerCase()),
+            );
+            // Bucket-B players should NOT have been matched into a duel
+            // by a tryMatch on bucket A.
+            expect(await q.isInDuel(b)).toBe(false);
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('addPlayer to bucketA never changes queueDepth of bucketB', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbAddr,
+        arbAddr,
+        arbTierId,
+        arbGameType,
+        arbTierId,
+        arbGameType,
+        async (addrA, addrB, tierA, gameA, tierB, gameB) => {
+          if (tierA === tierB && gameA === gameB) return;
+          if (addrA.toLowerCase() === addrB.toLowerCase()) return;
+
+          const q = new MatchmakingQueue();
+          await q.addPlayer(addrB, tierB, gameB);
+          const depthBBefore = await q.queueDepth(tierB, gameB);
+
+          await q.addPlayer(addrA, tierA, gameA);
+
+          // Adding to bucket A leaves bucket B's depth invariant.
+          expect(await q.queueDepth(tierB, gameB)).toBe(depthBBefore);
+        },
+      ),
+      { numRuns: 100 },
     );
   });
 });
