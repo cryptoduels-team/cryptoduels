@@ -286,6 +286,53 @@ describe('INV-3 — Unicidad (every player in ≤1 queue AND ≤1 duel)', () => 
       { numRuns: 50 },
     );
   });
+
+  // Pair release symmetry — discovered as a Stryker survivor (L275 in queue.ts):
+  // mutating `inDuel.set(p2, {...})` to `inDuel.set(p2, {})` corrupted the
+  // partner reference, but only clearDuel(p2) exposed it (clearDuel(p1) still
+  // worked because L270 was untouched). This test enforces SYMMETRIC pair
+  // release — clearDuel from either side must release both.
+  it('clearDuel from either matched side releases both partners (pair invariant)', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbAddr,
+        arbAddr,
+        arbGameType,
+        arbTierId,
+        fc.boolean(),
+        async (a, b, gameType, tierId, clearViaSecond) => {
+          if (a.toLowerCase() === b.toLowerCase()) return;
+          const q = new MatchmakingQueue();
+          await q.addPlayer(a, tierId, gameType);
+          await q.addPlayer(b, tierId, gameType);
+          const m = await q.tryMatch(tierId, gameType);
+          expect(m).not.toBeNull();
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          expect(await q.isInDuel(m!.player1)).toBe(true);
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          expect(await q.isInDuel(m!.player2)).toBe(true);
+
+          // Clear from one side — picked randomly per run
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          const clearTarget = clearViaSecond ? m!.player2 : m!.player1;
+          await q.clearDuel(clearTarget);
+
+          // Both sides must be released — partner reference enables this
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          expect(await q.isInDuel(m!.player1)).toBe(false);
+          // biome-ignore lint/style/noNonNullAssertion: verified above
+          expect(await q.isInDuel(m!.player2)).toBe(false);
+
+          // Both can rejoin the queue afterwards (no orphaned in-duel state)
+          const rA = await q.addPlayer(a, tierId, gameType);
+          const rB = await q.addPlayer(b, tierId, gameType);
+          expect(rA.success).toBe(true);
+          expect(rB.success).toBe(true);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
 });
 
 // ─── INV-5: Honestidad observable ─────────────────────────────────────
