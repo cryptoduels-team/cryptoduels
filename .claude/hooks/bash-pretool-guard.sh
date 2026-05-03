@@ -70,15 +70,23 @@ STRIPPED=$(echo "$CMD" | sed 's/\$(cat <<.*EOF.*//g; s/git commit -m "[^"]*"//g;
 check_rules_with_jq() {
   # Process ALL block rules in a single jq call
   # NOTE: jq.exe on Windows (Git Bash) emits \r\n in text mode. The trailing \r
-  # contaminates the last read field ($alternative) and breaks the emitted JSON
+  # contaminates the last read field and breaks the emitted JSON output
   # ("Hook JSON output validation failed"). | tr -d '\r' is no-op on Linux/macOS
   # and a real strip on Windows.
+  #
+  # caseSensitive field (boolean, default false): when true, use `grep -E`
+  # without `-i`. Necessary for rules where letter case is the ONLY signal
+  # distinguishing dangerous from safe (e.g. `git branch -D` vs `git branch -d`).
   local block_rules
-  block_rules=$(jq -r '.rules.block[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null | tr -d '\r') || return 1
+  block_rules=$(jq -r '.rules.block[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")\t\(.caseSensitive // false)"' "$RULES_FILE" 2>/dev/null | tr -d '\r') || return 1
 
-  while IFS=$'\t' read -r rule_id pattern reason alternative; do
+  while IFS=$'\t' read -r rule_id pattern reason alternative case_sensitive; do
     [ -z "$pattern" ] && continue
-    if echo "$CMD" | grep -qEi "$pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$pattern" 2>/dev/null; then
+    local grep_flags='-qEi'
+    if [ "$case_sensitive" = "true" ]; then
+      grep_flags='-qE'
+    fi
+    if echo "$CMD" | grep $grep_flags "$pattern" 2>/dev/null || echo "$STRIPPED" | grep $grep_flags "$pattern" 2>/dev/null; then
       if [ "$rule_id" = "direct-push-main" ]; then
         hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
       else
@@ -90,11 +98,15 @@ check_rules_with_jq() {
 
   # Process ALL warn rules in a single jq call — same CRLF strip as block rules
   local warn_rules
-  warn_rules=$(jq -r '.rules.warn[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")"' "$RULES_FILE" 2>/dev/null | tr -d '\r') || return 0
+  warn_rules=$(jq -r '.rules.warn[]? | "\(.id // "")\t\(.pattern // "")\t\(.reason // "")\t\(.alternative // "")\t\(.caseSensitive // false)"' "$RULES_FILE" 2>/dev/null | tr -d '\r') || return 0
 
-  while IFS=$'\t' read -r rule_id pattern reason alternative; do
+  while IFS=$'\t' read -r rule_id pattern reason alternative case_sensitive; do
     [ -z "$pattern" ] && continue
-    if echo "$CMD" | grep -qEi "$pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$pattern" 2>/dev/null; then
+    local grep_flags='-qEi'
+    if [ "$case_sensitive" = "true" ]; then
+      grep_flags='-qE'
+    fi
+    if echo "$CMD" | grep $grep_flags "$pattern" 2>/dev/null || echo "$STRIPPED" | grep $grep_flags "$pattern" 2>/dev/null; then
       hook_emit_warning "WARNING: $reason. Suggested: $alternative"
       return 0
     fi
@@ -104,10 +116,14 @@ check_rules_with_jq() {
 }
 
 check_rules_with_grep() {
-  # Grep-based fallback: extract patterns from JSON without jq
+  # Grep-based fallback: extract patterns from JSON without jq.
+  # Field order in JSON for each rule: id, pattern, [caseSensitive], category,
+  # reason, alternative. The check fires on `alternative` since it's always
+  # last in each rule.
   local current_pattern=""
   local current_reason=""
   local current_alternative=""
+  local current_case_sensitive="false"
   local rule_type=""
   local current_id=""
 
@@ -132,6 +148,11 @@ check_rules_with_grep() {
       current_pattern=$(echo "$line" | sed 's/.*"pattern"\s*:\s*"//; s/"\s*,\?\s*$//; s/\r$//')
       continue
     fi
+    # Extract caseSensitive — boolean, defaults to false if missing
+    if echo "$line" | grep -q '"caseSensitive"'; then
+      current_case_sensitive=$(echo "$line" | sed 's/.*"caseSensitive"\s*:\s*//; s/\s*,\?\s*$//; s/\r$//')
+      continue
+    fi
     # Extract reason — strip trailing \r
     if echo "$line" | grep -q '"reason"'; then
       current_reason=$(echo "$line" | sed 's/.*"reason"\s*:\s*"//; s/"\s*,\?\s*$//; s/\r$//')
@@ -147,7 +168,12 @@ check_rules_with_grep() {
         local grep_pattern
         grep_pattern=$(echo "$current_pattern" | sed 's/\\\\/\\/g')
 
-        if echo "$CMD" | grep -qEi "$grep_pattern" 2>/dev/null || echo "$STRIPPED" | grep -qEi "$grep_pattern" 2>/dev/null; then
+        local grep_flags='-qEi'
+        if [ "$current_case_sensitive" = "true" ]; then
+          grep_flags='-qE'
+        fi
+
+        if echo "$CMD" | grep $grep_flags "$grep_pattern" 2>/dev/null || echo "$STRIPPED" | grep $grep_flags "$grep_pattern" 2>/dev/null; then
           if [ "$rule_type" = "block" ]; then
             if [ "$current_id" = "direct-push-main" ]; then
               hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
@@ -165,6 +191,7 @@ check_rules_with_grep() {
       current_pattern=""
       current_reason=""
       current_alternative=""
+      current_case_sensitive="false"
       current_id=""
       continue
     fi
