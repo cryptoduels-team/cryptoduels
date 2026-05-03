@@ -621,5 +621,126 @@ describe('createDuelSaga', () => {
       expect(partialFailureCalls.length).toBe(0);
       errorSpy.mockRestore();
     });
+
+    /**
+     * MK-5 — L165 OptionalChaining `resolveTimeout?.()`. Mutation removes
+     * the optional check; if resolveTimeout is somehow undefined, the call
+     * would throw. Verify happy path completes without error.
+     */
+    it('MK-5 — happy path resolves timeout cleanly (resolveTimeout invoked)', async () => {
+      const deps = makeDeps();
+      // Default duelCreator.createDuel resolves immediately with undefined
+      // (see makeDeps). Saga reaches the success branch and calls
+      // resolveTimeout?.(). Without throw, the test passes.
+      await expect(
+        createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
+      ).resolves.toBeUndefined();
+
+      // Critical observable: createDuel was actually invoked (not short-circuited)
+      expect(deps.duelCreator.createDuel).toHaveBeenCalled();
+    });
+
+    /**
+     * MK-6 — L215/L216 BooleanLiteral on initial r1/r2 success flags.
+     * Initial values are `{ success: false }`. If addPlayer THROWS for
+     * BOTH players, those defaults persist, and onCompensationRequeue
+     * MUST NOT fire (since r1.success || r2.success is false).
+     */
+    it('MK-6 — when both addPlayer attempts throw, onCompensationRequeue is NOT called', async () => {
+      const queue = new MatchmakingQueue();
+      const onCompensationRequeue = vi.fn();
+      const deps = makeDeps({
+        matchmaking: queue,
+        onCompensationRequeue,
+      } as unknown as Partial<HandlerDeps>);
+
+      // Mock addPlayer to ALWAYS throw — both r1 and r2 stay { success: false }
+      queue.addPlayer = vi.fn(async () => {
+        throw new Error('storage failed');
+      });
+
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+      await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+      // Neither r1 nor r2 succeeded → callback must NOT fire
+      expect(onCompensationRequeue).not.toHaveBeenCalled();
+    });
+
+    /**
+     * MK-7 — L206/L210 BlockStatement + ConditionalExpression on the
+     * `if (!p1Cleared)` guards. Each clearDuelWithRetry returning false
+     * must push exactly one error entry. Mutation to `if (true)` would
+     * always push, mutation to BlockStatement {} skips push.
+     *
+     * Test: monkey-patch the matchmaking.clearDuel to throw repeatedly,
+     * exhausting retries → both p1Cleared and p2Cleared become false.
+     */
+    it('MK-7 — clearDuelWithRetry exhausted for both players pushes errors[]', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({ matchmaking: queue });
+
+      // Force clearDuel to throw every time → exhaust retries (3 attempts)
+      queue.clearDuel = vi.fn(async () => {
+        throw new Error('redis down');
+      });
+
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+      const loggerMod = await import('../../logger.js');
+      const errorSpy = vi.spyOn(loggerMod.logger, 'error');
+
+      await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+      // partial_failure log MUST fire because errors[] is non-empty after
+      // both clearDuelWithRetry calls returned false (and pushed errors).
+      const partialFailureCalls = errorSpy.mock.calls.filter(
+        (c) => c[0] === 'saga:compensate:partial_failure',
+      );
+      expect(partialFailureCalls.length).toBe(1);
+      const payload = partialFailureCalls[0][1] as
+        | { errors?: Array<{ step: string }> }
+        | undefined;
+      // Both clearDuel:p1 and clearDuel:p2 must be in errors[]
+      const steps = payload?.errors?.map((e) => e.step) ?? [];
+      expect(steps).toContain('clearDuel:p1');
+      expect(steps).toContain('clearDuel:p2');
+      errorSpy.mockRestore();
+    });
+
+    /**
+     * MK-8 — L69 ConditionalExpression on `errorMsg` instanceof Error check.
+     * Verify both branches: real Error → message field; non-Error → String().
+     */
+    it('MK-8 — errorMsg dispatches to message vs String() based on type', async () => {
+      // Path A: throw a real Error — message field used
+      const depsA = makeDeps();
+      vi.mocked(depsA.duelCreator.createDuel).mockRejectedValue(
+        new Error('CONCRETE_MESSAGE'),
+      );
+
+      const loggerMod = await import('../../logger.js');
+      const errorSpy = vi.spyOn(loggerMod.logger, 'error');
+
+      await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, depsA);
+
+      const failureLog = errorSpy.mock.calls.find((c) => c[0] === 'saga:duel:failed');
+      expect(failureLog).toBeDefined();
+      expect((failureLog?.[1] as { error?: string })?.error).toBe('CONCRETE_MESSAGE');
+
+      errorSpy.mockClear();
+
+      // Path B: throw a string — String() coerce
+      const depsB = makeDeps();
+      vi.mocked(depsB.duelCreator.createDuel).mockRejectedValue('STRING_VALUE');
+
+      await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, depsB);
+
+      const failureLog2 = errorSpy.mock.calls.find((c) => c[0] === 'saga:duel:failed');
+      expect(failureLog2).toBeDefined();
+      expect((failureLog2?.[1] as { error?: string })?.error).toBe('STRING_VALUE');
+
+      errorSpy.mockRestore();
+    });
   });
 });
