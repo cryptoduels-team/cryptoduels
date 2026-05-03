@@ -314,9 +314,16 @@ describe('RedisMatchmakingQueue', () => {
       );
     });
 
-    it('RQ.7: Lua eval throws — error propagated', async () => {
-      // Mock eval to throw (simulates Redis connection error during Lua execution)
-      vi.spyOn(redis, 'eval').mockRejectedValueOnce(new Error('NOSCRIPT'));
+    it('RQ.7: Lua call throws — error propagated', async () => {
+      // RedisMatchmakingQueue uses defineCommand (`atomicAddPlayer`) instead of
+      // raw `eval`. We mock the registered command directly to simulate a
+      // Redis connection error during Lua execution.
+      const redisWithCmd = redis as unknown as {
+        atomicAddPlayer: (...args: unknown[]) => Promise<unknown>;
+      };
+      vi.spyOn(redisWithCmd, 'atomicAddPlayer').mockRejectedValueOnce(
+        new Error('NOSCRIPT'),
+      );
 
       await expect(queue.addPlayer('0xaaa', 1, 0)).rejects.toThrow('NOSCRIPT');
     });

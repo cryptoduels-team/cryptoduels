@@ -267,5 +267,38 @@ describeIfRedis(
       // Both players get fresh TTLs (within a few seconds of each other)
       expect(Math.abs(ttlA - ttlB)).toBeLessThan(5);
     });
+
+    /**
+     * defineCommand resilience under SCRIPT FLUSH.
+     *
+     * After registering a Lua script via defineCommand, ioredis caches the
+     * SHA1 and uses EVALSHA on subsequent calls. If a Redis admin runs
+     * `SCRIPT FLUSH` (or Redis restarts and loses the cache), the next
+     * EVALSHA returns NOSCRIPT — ioredis transparently re-loads the script
+     * via EVAL and retries. This test exercises that recovery path against
+     * real Redis (the previous `redis.eval()` raw implementation could not
+     * leverage this because there was no cached SHA to invalidate).
+     */
+    it('addPlayer recovers after SCRIPT FLUSH (defineCommand NOSCRIPT fallback)', async () => {
+      await redis.flushdb();
+      const queue = new RedisMatchmakingQueue(redis);
+      const addrA = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
+      const addrB = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
+
+      // First add: ioredis caches the script SHA via SCRIPT LOAD.
+      const r1 = await queue.addPlayer(addrA, 1, 0);
+      expect(r1.success).toBe(true);
+
+      // Admin wipes the script cache server-side.
+      await redis.script('FLUSH');
+
+      // Next add: EVALSHA fails (NOSCRIPT), ioredis must recover via EVAL.
+      const r2 = await queue.addPlayer(addrB, 1, 0);
+      expect(r2.success).toBe(true);
+
+      // And tryMatch must also recover (tests atomicPair script).
+      const match = await queue.tryMatch(1, 0);
+      expect(match).not.toBeNull();
+    });
   },
 );
