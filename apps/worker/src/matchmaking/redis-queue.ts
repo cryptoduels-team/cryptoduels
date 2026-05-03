@@ -43,9 +43,32 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ATOMIC_PAIR_LUA = readFileSync(join(__dirname, 'lua', 'atomic-pair.lua'), 'utf-8');
 
 /**
+ * Crash-recovery TTL safety net for orphaned mm:player keys.
+ *
+ * The in-memory queue-timeout setTimeout is the primary cleanup mechanism
+ * (60s default per tier, configurable). If the worker crashes between
+ * addPlayer and tryMatch/removePlayer, that setTimeout is lost — the
+ * mm:player:{addr} key persists in Redis indefinitely and the player
+ * sees ALREADY_IN_QUEUE forever on reconnect.
+ *
+ * 600s (10 min) is generous: 10x the default queue-timeout, so a normal
+ * match cycle never trips the TTL. Only crash-orphaned entries do.
+ *
+ * NOTE: TTL is set ONLY on mm:player:{addr} (Hash, individual). The
+ * mm:queue:{tier}:{game} sorted set has no TTL by design — adding one
+ * would risk cascading removal of OTHER active players in the same
+ * queue when their TTLs differ. Stale queue entries pointing at expired
+ * mm:player keys are tolerable: tryMatch will pop them, attempt to
+ * notify players who have no live WebSocket, and the saga compensation
+ * (bot-saga C1.5 path) re-queues survivors cleanly.
+ */
+const PLAYER_KEY_TTL_SECONDS = 600;
+
+/**
  * Lua script for atomic addPlayer — prevents TOCTOU race condition.
  * KEYS[1] = player hash key, KEYS[2] = induel set, KEYS[3] = queue sorted set
- * ARGV[1] = joinedAt, ARGV[2] = tierId, ARGV[3] = gameType, ARGV[4] = address
+ * ARGV[1] = joinedAt, ARGV[2] = tierId, ARGV[3] = gameType, ARGV[4] = address,
+ * ARGV[5] = playerKeyTtlSeconds
  * Returns: [1, position] on success, [0, errorCode] on failure.
  */
 const ATOMIC_ADD_PLAYER_LUA = `
@@ -56,6 +79,7 @@ local joinedAt  = ARGV[1]
 local tierId    = ARGV[2]
 local gameType  = ARGV[3]
 local address   = ARGV[4]
+local ttl       = tonumber(ARGV[5])
 
 -- Check if player already in queue
 if redis.call('EXISTS', playerKey) == 1 then
@@ -67,9 +91,10 @@ if redis.call('SISMEMBER', induelKey, address) == 1 then
   return {0, 'ALREADY_IN_DUEL'}
 end
 
--- Atomic: ZADD + HSET
+-- Atomic: ZADD + HSET + EXPIRE (TTL safety net for crash recovery)
 redis.call('ZADD', queueKey, joinedAt, address)
 redis.call('HSET', playerKey, 'tierId', tierId, 'gameType', gameType, 'joinedAt', joinedAt)
+redis.call('EXPIRE', playerKey, ttl)
 
 -- Get position (0-based rank + 1)
 local rank = redis.call('ZRANK', queueKey, address)
@@ -193,6 +218,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       String(tierId),
       String(gameType),
       addr,
+      String(PLAYER_KEY_TTL_SECONDS),
     )) as [number, number | string];
 
     const [ok, value] = result;
