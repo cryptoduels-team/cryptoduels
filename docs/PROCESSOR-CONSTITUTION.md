@@ -6,7 +6,7 @@
 
 ## 0. Identidad
 
-El processor es el **traductor canónico** que toma eventos emitidos por el contrato `CryptoDuelsVault` y los convierte en tres cosas: estado actualizado del worker, notificaciones al jugador, y eventos de dominio para el resto del sistema.
+El processor es el **traductor canónico** que toma eventos emitidos por el contrato `CryptoDuelsVault` y los convierte en cuatro efectos coordinados: estado actualizado del worker, integridad del matchmaking (clear de los duelos terminados), notificaciones al jugador, y eventos de dominio para el resto del sistema.
 
 **NO origina eventos**, **NO mueve fondos**, **NO decide resultados**. Solo interpreta lo que el contrato ya hizo y propaga esa verdad hacia adentro.
 
@@ -19,7 +19,7 @@ La frontera mental es nítida: **el contrato es el oráculo, el processor es el 
 | # | Propiedad | Significado | Si falla |
 |---|---|---|---|
 | 1 | **Idempotencia por `txHash:logIndex`** | Un evento se procesa exactamente una vez, aunque llegue 5 veces en polls distintos | Doble notificación, doble actualización de estado, payouts duplicados percibidos |
-| 2 | **Atomicidad del efecto** | Los efectos secundarios de un handler (state + matchmaking + bus + delivery) se ejecutan como una unidad lógica por evento | Estado fragmentado: un jugador notificado, el otro no |
+| 2 | **Cohesión del efecto + recovery por idempotencia** | Los efectos secundarios de un handler (state, matchmaking, bus, delivery) se ejecutan en orden documentado por evento. La atomicidad real **no es transaccional** — viene por idempotencia (#1): si el worker crashea a mitad, el reintento converge al mismo estado final | Estado fragmentado de forma permanente — solo evitable si la propiedad #1 funciona |
 | 3 | **Recuperabilidad ante fallo del handler** | Si el handler revienta a mitad, el evento sale del set de dedup y se reintenta en el siguiente poll | Evento perdido para siempre; jugador sin notificar |
 | 4 | **Autoridad on-chain** | El contrato es la única verdad; el processor solo refleja. Nunca asume, nunca se adelanta | Worker contradice al contrato → confianza rota |
 | 5 | **Honestidad observable** | Cada evento procesado deja log estructurado con `action`, `duelId`, `txHash`, `timestamp` | Imposible auditar movimiento de fondos cuando algo va mal |
@@ -65,7 +65,7 @@ La frontera mental es nítida: **el contrato es el oráculo, el processor es el 
 |---|---|---|---|
 | Sin double-process | Set in-memory `processedEvents` con `txHash:logIndex` | Cleanup a la mitad cuando supera 10k entradas | El estado on-chain mismo es inmutable: aun si se procesa dos veces, el efecto idempotente en `duelState` (resolveDuel sobre duelo ya resuelto) no causa daño |
 | Sin batch-crash | `try/catch` alrededor de `decodeEventLog` | `try/catch` alrededor del handler entero | Borrado del `processedEvents` en error → próximo poll lo ve como nuevo |
-| Sin notificación perdida | `DeliveryManager.trackCritical` con ACK + retry | Fallback a `sessions.notifyPlayer` directo si no hay deliveryManager | Reconnect del cliente con grace period reentrega lo encolado |
+| Sin notificación perdida | `DeliveryManager.trackCritical` con ACK + retry hasta `maxRetries` | Fallback a `sessions.notifyPlayer` directo si no hay deliveryManager | Retry timer del DeliveryManager (`ackTimeoutMs × maxRetries`) cubre micro-disconnects de forma emergente — si el cliente se reconecta dentro de la ventana, el siguiente reintento le llega |
 | Sin estado divergente | Lectura on-chain de `duels[duelId]` para tracking VRF | `duelState` local actualizado en cada handler | Reaper periódico detecta duelos huérfanos y los reconcilia |
 
 > *Si una capa cae por bug, la siguiente atrapa. Nunca confiar en una sola defensa cuando hay dinero en juego.*
