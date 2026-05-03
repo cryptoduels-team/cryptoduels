@@ -11,7 +11,8 @@
     "src/ws/saga/create-duel-saga.ts",
     "src/duels/duel-reaper.ts",
     "src/events/processor.ts",
-    "src/operator/nonce-queue.ts"
+    "src/operator/nonce-queue.ts",
+    "src/auth/siwe.ts"
   ],
   "mutator": {
     "excludedMutations": ["StringLiteral", "ObjectLiteral"]
