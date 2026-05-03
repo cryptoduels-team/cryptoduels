@@ -674,4 +674,49 @@ describe('EventListener mutation coverage', () => {
       listener.stop();
     });
   });
+
+  // ─── REGRESSION — #231: tryReconnectWs failure preserves polling ─────
+
+  describe('tryReconnectWs failure preserves polling state', () => {
+    /**
+     * REGRESSION-#231 — exposes (and locks the fix for) the latent bug
+     * where startWsSubscription's internal try/catch swallows errors from
+     * a retry attempt, letting tryReconnectWs proceed as if the reconnect
+     * had succeeded. End state: isPolling=false, pollingTimer=null,
+     * unwatch=null → listener processes nothing.
+     *
+     * With the fix, when WS retry fails, polling MUST continue.
+     */
+    it('when WS retry fails, polling continues (listener not stuck)', async () => {
+      let watchCalls = 0;
+      const wsClient = {
+        watchContractEvent: vi.fn().mockImplementation(() => {
+          watchCalls++;
+          // Both attempts throw — simulates persistent WS failure.
+          throw new Error('WS unavailable');
+        }),
+      } as unknown as PublicClient;
+
+      const httpClient = makeHttpClient({ blockNumber: 100n });
+      const listener = new EventListener(httpClient, wsClient, makeConfig(), vi.fn());
+      await listener.start(100n);
+      expect(watchCalls).toBe(1); // initial WS attempt failed → polling started
+
+      // First polling tick with progress → triggers tryReconnectWs.
+      vi.mocked(httpClient.getBlockNumber).mockResolvedValue(150n);
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(watchCalls).toBe(2); // retry attempted (and threw again)
+
+      // After failed retry, polling MUST keep running. With the bug, the
+      // listener tears down its own timer and falsely logs ws_reconnected.
+      vi.mocked(httpClient.getBlockNumber).mockResolvedValue(200n);
+      const callsBefore = vi.mocked(httpClient.getBlockNumber).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(1100);
+      const callsAfter = vi.mocked(httpClient.getBlockNumber).mock.calls.length;
+
+      expect(callsAfter).toBeGreaterThan(callsBefore);
+
+      listener.stop();
+    });
+  });
 });
