@@ -69,10 +69,11 @@
       },
       {
         "id": "git-branch-force-delete",
-        "pattern": "git\\s+branch\\s+-D",
+        "pattern": "git\\s+branch\\s+-D\\b",
+        "caseSensitive": true,
         "category": "history-destruction",
-        "reason": "Elimina rama sin verificar si esta mergeada",
-        "alternative": "git branch -d (falla si no esta mergeada)"
+        "reason": "Elimina rama sin verificar si esta mergeada (mayuscula -D fuerza el borrado)",
+        "alternative": "git branch -d (lowercase, falla si no esta mergeada)"
       },
       {
         "id": "git-rebase-interactive-main",

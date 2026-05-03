@@ -177,6 +177,15 @@ assert_not_contains "empty command → no deny" '"deny"' "$OUTPUT"
 OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"git push origin feature/test"}}' | bash "$HOOK" 2>/dev/null)
 assert_valid_json "git push feature → valid JSON" "$OUTPUT"
 
+# Case-sensitive `git branch -D` enforcement (caseSensitive: true rule)
+# Regression test: prior to fix, grep -i flag matched both -d and -D, blocking
+# the safe lowercase variant. Now -D blocks, -d allowed.
+OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"git branch -D some-stale-branch"}}' | bash "$HOOK" 2>/dev/null)
+assert_contains "git branch -D (uppercase) → deny" '"permissionDecision":"deny"' "$OUTPUT"
+
+OUTPUT=$(echo '{"tool_name":"Bash","tool_input":{"command":"git branch -d some-merged-branch"}}' | bash "$HOOK" 2>/dev/null)
+assert_not_contains "git branch -d (lowercase) → no deny" '"permissionDecision":"deny"' "$OUTPUT"
+
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 echo ""
 echo "=== Hook 4/22: biome-format.sh (PostToolUse[Write|Edit]) ==="
