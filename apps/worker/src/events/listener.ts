@@ -147,24 +147,28 @@ export class EventListener {
     // Skip if we are not in polling mode — there is nothing to reconnect from.
     if (!this.isPolling) return;
 
-    try {
-      // Start WS subscription BEFORE stopping polling — if WS fails,
-      // polling continues uninterrupted. Event dedup prevents double-processing.
-      this.startWsSubscription();
+    // Attempt subscription. startWsSubscription catches its own errors
+    // internally (logs and falls back to polling). We MUST verify success
+    // by checking that this.unwatch was actually assigned before tearing
+    // down the polling timer — otherwise a failed retry would leave the
+    // listener with no polling AND no WS (issue #231).
+    this.startWsSubscription();
 
-      // WS subscription started — now safe to stop polling
-      // Set isPolling=false BEFORE clearTimeout so any in-flight tick that
-      // reaches its finally block won't reschedule.
-      this.isPolling = false;
-      if (this.pollingTimer) {
-        clearTimeout(this.pollingTimer);
-        this.pollingTimer = null;
-      }
-
-      logger.info('events:ws_reconnected');
-    } catch {
-      // WS still down — polling continues (never stopped)
+    if (!this.unwatch) {
+      logger.warn('events:ws_reconnect_failed_keep_polling');
+      return;
     }
+
+    // WS subscription confirmed — safe to stop polling.
+    // Set isPolling=false BEFORE clearTimeout so any in-flight tick that
+    // reaches its finally block won't reschedule.
+    this.isPolling = false;
+    if (this.pollingTimer) {
+      clearTimeout(this.pollingTimer);
+      this.pollingTimer = null;
+    }
+
+    logger.info('events:ws_reconnected');
   }
 
   /** Replay events from last processed block to current block */
