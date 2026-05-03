@@ -19,8 +19,8 @@ lcov-report/
 .nyc_output/
 
 # Stryker mutation testing
-.stryker-tmp/
-reports/mutation/
+**/.stryker-tmp/
+**/reports/mutation/
 
 # Hardhat / Solidity
 contracts/artifacts/
