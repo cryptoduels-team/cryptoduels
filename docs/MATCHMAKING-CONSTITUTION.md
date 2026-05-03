@@ -1,8 +1,11 @@
 # Matchmaking — Constitución del dominio
 
+> **Status**: Active · **Versión**: 2.0 · **Última actualización**: 2026-05-03 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
+>
+> **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §14 (vocabulario) → §1 (las 8 reglas) → §11 (cómo verificarlas).
 
 ## 0. Identidad
 
@@ -12,7 +15,7 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
 
 > *"Árbitro neutral" es la clave filosófica. Si el matchmaking no es neutral, todo el proyecto miente.*
 
-## 1. Las 7 propiedades no negociables
+## 1. Las 8 propiedades no negociables
 
 | # | Propiedad | Significado | Si falla |
 |---|---|---|---|
@@ -23,6 +26,7 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
 | 5 | **Honestidad observable** | El sistema dice la verdad: cuántos esperan, cuánto se tarda en media, si va a ser bot. Sin números inflados ni "presencia falsa" | El proyecto se convierte en casino |
 | 6 | **Liveness (sin esperas eternas)** | Nadie espera indefinidamente. Cada cola con timeout claro y salida explícita: cancelar o aceptar bot | Usuario atrapado, churn |
 | 7 | **Autoridad on-chain** | El emparejamiento en Redis **NO es definitivo**. Lo definitivo es `createDuel` confirmado on-chain. Hasta entonces, todo es revertible | Si Redis y blockchain divergen, gana blockchain SIEMPRE |
+| 8 | **Consentimiento del bot** | Un humano NUNCA es emparejado contra un bot sin haberlo aceptado explícitamente. El bot se OFRECE (mensaje propuesto: `queue:bot_offered`), el cliente DECIDE (`queue:bot_accepted` o `queue:leave`), y solo entonces se procede. Los nombres concretos del protocolo se establecerán al implementar — la propiedad es la separación oferta → decisión → match | El proyecto se convierte en casino: el árbitro inyecta jugadores artificiales sin consentimiento |
 
 ## 2. Flujo conceptual en 5 fases
 
@@ -48,15 +52,38 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
 **La frontera entre [3] y [4] es el momento crítico del sistema.**
 Antes, todo es revertible en Redis. Después, manda blockchain.
 
+### Diagrama de capas
+
+```mermaid
+flowchart LR
+    Client[Cliente WS] -->|queue:join| Queue[MatchmakingQueue<br/>queue.ts]
+    Queue -->|tryMatch atomic| Saga[CreateDuelSaga<br/>create-duel-saga.ts]
+    Saga -->|signs createDuel| Operator[Operator Wallet<br/>nonce-queue.ts]
+    Operator -->|tx Ronin| Contract[CryptoDuelsVault<br/>on-chain]
+    Contract -->|emit DuelCreated| Listener[Event Listener<br/>listener.ts]
+    Listener --> Processor[Event Processor<br/>processor.ts]
+    Processor -->|match:found| Client
+    Processor -->|clearDuel on resolved| Queue
+    Reaper[DuelReaper<br/>duel-reaper.ts] -.->|cleanup orphans| Queue
+    Reaper -.->|emergencyCancel| Contract
+```
+
+**Lectura rápida**: cliente entra por la izquierda, viaja por queue → saga → operator → contrato. La verdad final emerge del contrato (DuelCreated) y rebota hacia el cliente vía processor. El reaper limpia estados zombie. El queue **no envía notificaciones directamente** — eso es responsabilidad del processor sobre eventos on-chain (clave de la propiedad #7).
+
 ## 3. Defensa en profundidad
 
 Las propiedades no se garantizan con una sola línea. Capas redundantes que se pisan:
 
 | Invariante | Capa 1 | Capa 2 | Capa 3 |
 |---|---|---|---|
-| No self-match | Validación al encolar (rechazo si ya está) | `ZPOPMIN 2` saca dos miembros distintos por construcción | Contrato revierte si `player1 == player2` |
-| No doble duelo | Mutex Redis por jugador | Single-queue invariant | Mapping `inDuel` on-chain |
-| Atomicidad del pop | Lua/`ZPOPMIN` nativo | Mutex en ambos antes de `createDuel` | `inDuel` check on-chain antes de firmar |
+| No self-match (#3) | Validación al encolar (rechazo si ya está) | `ZPOPMIN 2` saca dos miembros distintos por construcción | Contrato revierte si `player1 == player2` |
+| No doble duelo (#3) | Mutex Redis por jugador | Single-queue invariant | Mapping `inDuel` on-chain |
+| Atomicidad del pop (#2) | Lua/`ZPOPMIN` nativo | Mutex en ambos antes de `createDuel` | `inDuel` check on-chain antes de firmar |
+| Justicia FIFO (#1) | Sorted set ordenado por `joinedAt` | Tiebreak por `Date.now()` | Tiebreak final por orden de llamada (`INV-Q10`) |
+| Recuperabilidad (#4) | Grace period en reconnect | Replay de eventos al arrancar el worker | `emergencyCancel` on-chain tras timeout configurable |
+| Honestidad observable (#5) | Counters derivados de tamaños reales (`Map.size`) | Property tests (INV-5) verifican exactitud | Audit log estructurado (`wideLogger`) cross-checkable |
+| Liveness (#6) | Per-player `queueTimeout` configurable | Bot match offer (post-consent) tras timeout | `DuelReaper` periódico para duelos huérfanos |
+| Consentimiento del bot (#8) | Mensaje explícito de oferta del bot | Cliente DEBE responder accept para proceder | Sin accept, no se firma `createDuel` (no hay match) |
 
 > *Si una capa cae por bug, la siguiente atrapa. Nunca confiar en una sola defensa cuando hay dinero.*
 
@@ -78,7 +105,7 @@ Lo que un casino hace y CryptoDuels **NO** hace:
 ## 5. Validación senior
 
 **Validan (Apple / Microsoft / Google):**
-- Cada propiedad de las 7 con **test que falle** si se viola, en caso adversarial (no happy path)
+- Cada propiedad de las 8 con **test que falle** si se viola, en caso adversarial (no happy path). La #8 (consentimiento del bot) es spec ejecutable a satisfacer cuando se implemente el flujo de oferta — los `it.todo` lockean el contrato
 - Flujo observable: log estructurado por paso con `playerA`, `playerB`, `gameType`, `tier`, `phase`, `latencyMs`
 - Crash a mitad del flujo testeado explícitamente (matar el worker entre [3] y [4] y verificar recovery)
 - Autoridad on-chain claramente delimitada: nadie en el código asume que Redis dice la verdad final
@@ -90,7 +117,7 @@ Lo que un casino hace y CryptoDuels **NO** hace:
 - Tests que solo cubran happy path. **El happy path no es donde se rompe nada**
 - Mockear Redis en tests de integración (los mocks divergen del comportamiento real bajo carga)
 
-## 6. Las 10 preguntas adversariales
+## 6. Las 11 preguntas adversariales
 
 Los tests deben dar respuesta concreta a estas **antes** de implementar:
 
@@ -104,21 +131,22 @@ Los tests deben dar respuesta concreta a estas **antes** de implementar:
 8. ¿Qué pasa si la cola tiene un solo jugador durante 5 minutos?
 9. ¿Qué pasa si el VRF callback nunca llega tras `createDuel`?
 10. ¿Qué pasa si A y B se encolaron simultáneamente con el mismo timestamp?
+11. ¿Qué pasa si `match:found` se enviase ANTES de que `DuelCreated` se confirme on-chain?
 
-Si la suite TDD no tiene un test rojo por cada una **antes** de implementar, no es TDD del matchmaking ideal.
+Si la suite TDD no tiene un test rojo por cada una **antes** de implementar, no es TDD del matchmaking ideal. (Ver §10 para preguntas que se rechazan conscientemente en el queue layer y §11 para el mapeo a tests concretos.)
 
 ## 7. Operacionalización
 
-Esta constitución se traduce en código por dos vías complementarias:
+Esta constitución se traduce en código por **cuatro vías complementarias**:
 
 | Capa | Forma | Responsabilidad |
 |---|---|---|
 | **Property-based tests** | `fast-check` en `apps/worker/src/matchmaking/` | Cada propiedad de §1 verificada contra inputs aleatorios |
-| **Tests adversariales narrativos** | Tests específicos por escenario | Las 10 preguntas de §6, una por test |
+| **Tests adversariales narrativos** | Tests específicos por escenario | Las 11 preguntas de §6, una por test (o rechazo consciente en §10) |
 | **Specs de change concretos** | Artefactos SDD (`sdd/<change>/spec`) | Requirements de cambios específicos, GIVEN/WHEN/THEN testeable |
 | **Defensa en código** | Mutex, Lua, `inDuel`, etc. | §3, una capa por archivo, comentada con su rol |
 
-**Regla de oro**: cualquier change futuro de matchmaking se rechaza si rompe alguno de los siete invariantes de §1. Sin excepciones.
+**Regla de oro**: cualquier change futuro de matchmaking se rechaza si rompe alguno de los ocho invariantes de §1. Sin excepciones.
 
 ## 8. Referencias
 
@@ -151,12 +179,29 @@ La capa de tests del queue **no testea** los siguientes items, no por pereza sin
 | Q3 | Balance drain post-encolado (jugador encola con balance OK, balance baja antes de match) | El queue no observa balances. La validación está en el saga al firmar `createDuel` | Cubierto pre-encolado en `reconnect.test.ts` S7.1-4. Post-encolado se cubrirá cuando exista UI de withdraw concurrente |
 | Q4 | Operator sin RON al firmar `createDuel` | Es estado del operator wallet, no del queue | `operator-wallet-management` skill + `nonce-queue-mutation-coverage.test.ts` cubren la cola del operator |
 | Q9 | VRF callback nunca llega | VRF es servicio externo. El queue ya no es dueño del estado tras `[3] EJECUTAR ON-CHAIN` | `duel-reaper-mutation-coverage.test.ts` (timeout de duelos huérfanos) + `matchmaking-adversarial-2.test.ts` E.5 (VRF timeout → cancel + requeue) |
+| Q11 | `match:found` puede preceder a `DuelCreated` on-chain | Cross-cutting: la queue propone, el saga firma, el processor reacciona al evento. La queue NO debe poseer la decisión de notificar. La arquitectura garantiza el orden: listener → processor.handleDuelCreated → fire `match:found` | Garantía estructural: `processor.test.ts` prueba que `handleDuelCreated` ES quien dispara `match:found` (10+ assertions sobre el handler); `bot-saga.test.ts` C1.* prueba que cuando `createDuel` falla el saga compensa sin emitir el evento → processor nunca se invoca → `match:found` nunca se dispara. Property cross-stack pura belongs en E2E |
+| **Sybil** | mismo humano se empareja consigo mismo via dos addresses | **Aceptado por diseño**: cada address paga su entry fee on-chain. El humano gana de un lado, pierde del otro, neto cero menos la protocol fee. Sin exploit económico. La arquitectura no conoce identidades humanas, sólo addresses | (sin test — by design. Un test que "previniera" Sybil rompería UX legítima de wallets compartidos) |
 
-> *Estos cuatro rechazos no son "no testeable" — son "testeable en otro layer". El que escribe un test del queue para Q4 está haciéndolo mal.*
+> *Estos seis rechazos no son "no testeable" — son "testeable en otro layer" o "no debe testearse, by design". El que escribe un test del queue para Q4 está haciéndolo mal.*
 
-## 11. Traceability matrix — Pregunta → Test
+## 11. Traceability matrix
 
-Garantía de §6: cada pregunta tiene al menos un test que falla si el comportamiento se rompe.
+Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se rompe, y cada **pregunta adversarial** de §6 también.
+
+### 11.A — Propiedades del §1 → Test
+
+| # | Propiedad | Test concreto |
+|---|---|---|
+| 1 | Justicia FIFO | `matchmaking-invariants.property.test.ts::INV-1` (insertion order) + `INV-Q10` (timestamp collision tie-break) |
+| 2 | Atomicidad del emparejamiento | `matchmaking-invariants.property.test.ts::INV-2` (conservation + concurrent non-overlap) + `matchmaking-multi-worker.property.test.ts::INV-Q7` (multi-instance) + `matchmaking-adversarial.test.ts::S4.1-S4.2` (race guardrail) |
+| 3 | Unicidad por jugador | `matchmaking-invariants.property.test.ts::INV-3` (random-ops invariant + double-add reject + pair release) + `matchmaking-adversarial.test.ts::F.3` |
+| 4 | Recuperabilidad | `restart-recovery.test.ts::G3.1-G3.4` (worker restart) + `reconnect.test.ts::G2.1-G2.5` (grace period) + `matchmaking-invariants.property.test.ts::INV-Cancel` (pre-match cancellation) |
+| 5 | Honestidad observable | `matchmaking-invariants.property.test.ts::INV-5` (3 properties: depth exact + sum-of-buckets + duel count) |
+| 6 | Liveness | `queue-timeout.test.ts::QT.1-QT.5` + `QT.H1-H5` (re-arm + cleanup) + `bot.test.ts` (bot match path) |
+| 7 | Autoridad on-chain | **Fuera de scope queue layer** — ver §10. Garantizado por arquitectura |
+| 8 | Consentimiento del bot | `matchmaking-invariants.property.test.ts::INV-Consent` (4 `it.todo` que lockean el contrato hasta que el flujo de oferta se implemente) |
+
+### 11.B — Preguntas adversariales del §6 → Test
 
 | Q | Pregunta | Test/archivo concreto |
 |---|---|---|
@@ -170,5 +215,71 @@ Garantía de §6: cada pregunta tiene al menos un test que falla si el comportam
 | 8 | 1 jugador en cola 5 min | `queue-timeout.test.ts::QT.1` (callback fires) + `bot.test.ts` (bot match path) |
 | 9 | VRF callback nunca llega | **Fuera de scope queue** — ver §10. Cubierto post-`[3]` en duel-reaper |
 | 10 | Mismo timestamp | `matchmaking-invariants.property.test.ts::INV-Q10` (fake-timer collision) |
+| 11 | `match:found` puede preceder a `DuelCreated` on-chain | **Fuera de scope queue** — ver §10. Garantizado por arquitectura |
 
-> *Si añades una pregunta adversarial nueva (Q11+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*
+> *Si añades una propiedad nueva (#9+) o pregunta nueva (Q12+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*
+
+## 12. Methodology — pinning fast-check counterexamples
+
+Cuando una property test encuentra un counterexample (fast-check shrink output), el bug DEBE convertirse en un test determinista antes de mergear el fix:
+
+```ts
+// Real example pattern:
+it('REGRESSION: <bug-id> — <one-line description>', async () => {
+  // Inputs from the shrunk counterexample:
+  const addresses = ['0x...'] as const;
+  const ops = [/* exact reproducer */];
+  // Same assertion that originally failed
+});
+```
+
+**Por qué**: fast-check usa seeds aleatorios. Si el shrink no se pinea, el bug puede regresar invisible (un seed futuro puede no replicarlo). El test pinned garantiza que el fix es estable.
+
+**Ubicación**: dentro del `describe` original como `it('REGRESSION-<id>')` o, si son muchos, en archivo `*-regressions.test.ts` adjunto.
+
+**Disciplina**: el PR que arregla el bug DEBE incluir tanto el fix como el test pinned. PRs sin pin se rechazan en review — la spec ejecutable se debilita si el shrink se pierde.
+
+## 13. Decision log — por qué estos algoritmos y no otros
+
+Las decisiones arquitecturales del matchmaking no son obvias. Documentadas aquí para que un reviewer futuro entienda los trade-offs antes de proponer cambios.
+
+| Decisión | Alternativas descartadas | Por qué |
+|---|---|---|
+| **FIFO estricto** (no skill-based) | ELO matching, MMR, lobbies privados | El proyecto vende "duelos P2P deterministas con dinero real". Un sistema que ajusta oponente por skill cambia el contrato económico (un buen jugador apuesta más esperando ganar más → casino-flavor). FIFO es auditable, neutral, y respeta la propiedad #5 (honestidad). |
+| **Bucket por `(tier, gameType)`** | Single global queue + filtrado al match, o bucket por sólo tier | Filtrar al match es O(n) por intento → no escala. Bucket sólo por tier mezclaría tipos de juego incompatibles. La clave compuesta hace la búsqueda O(1) y mantiene la atomicidad del pop. |
+| **Redis sorted set + Lua** (no in-memory map) | Map en memoria del worker | Worker se reinicia → estado se pierde. Redis sobrevive restart, soporta multi-instance horizontal scale (propiedad #7), y `ZPOPMIN`+Lua dan atomicidad cross-process. Trade-off: latencia de red ~1-3ms por op. Aceptable. |
+| **Operator hot wallet** (no auto-firma cliente-side) | Cliente firma `createDuel` directamente | Cliente firmando = el cliente decide cuándo se mueve dinero, sin que el matchmaker pueda ofrecer atomicidad. El operator centraliza la decisión de firma post-match, manteniendo la frontera [3]→[4] limpia. Trade-off: operator es punto de centralización (mitigado por nonce queue + emergencyCancel). |
+| **Notificación post-confirmación** (`match:found` después de `DuelCreated`) | Notificación optimista al match en Redis | Optimista = miente: el cliente ve "¡emparejado!" pero el dinero podría no estar comprometido aún. Si `createDuel` falla, hay que des-notificar (UX rota). Esperar confirmación on-chain es la propiedad #7 hecha visible. |
+| **Bot consent explícito** (no auto-bot al timeout) | Auto-match con bot tras N segundos | Auto-match es la línea casino: el sistema decide por el jugador. La oferta explícita respeta la propiedad #8. Trade-off: una hop extra de UX. Aceptable — el dinero del jugador es prioritario. |
+| **Grace period en disconnect** (no immediate remove) | Remover al primer disconnect | Las redes móviles tienen micro-disconnects (~3-5s) constantes. Remover de inmediato = el jugador legítimo pierde su sitio en la cola. Grace period configurable mitiga sin abrir loophole de "reconnect infinito". |
+
+**Cuándo revisitar**: si alguna alternativa descartada se vuelve viable (ej. cliente firma directo cuando account abstraction esté maduro en Ronin), revisar la fila correspondiente y actualizar el "Por qué".
+
+## 14. Glosario
+
+Términos usados en este doc, en orden de aparición conceptual:
+
+| Término | Significado |
+|---|---|
+| **Address** | Dirección Ethereum/Ronin (`0x...`). Identidad blockchain del jugador |
+| **Tier** | Nivel económico del duelo (1, 2, 3 → entry fee creciente en USDC) |
+| **Game type** | Tipo de juego (`coin-flip`, `dice`, `RPS`, `chess`, etc.) — define mecánica de resolución |
+| **Bucket** | Agrupación `(tier, gameType)`. Sólo jugadores en el mismo bucket pueden emparejarse |
+| **Entry fee** | USDC que cada jugador escrows on-chain al confirmarse el duelo |
+| **inDuel** | Estado de un jugador "actualmente en duelo activo" (Set en Redis + mapping en contrato) |
+| **`createDuel`** | Función del contrato `CryptoDuelsVault` que crea el duelo on-chain (fija jugadores, escrows, gameType) |
+| **`DuelCreated`** | Evento emitido por el contrato cuando `createDuel` confirma. Es la SEÑAL canónica de que el duelo existe |
+| **`match:found`** | Mensaje WS que notifica a los dos jugadores que su duelo está confirmado. Se envía SÓLO tras `DuelCreated` |
+| **Operator** | Hot wallet del backend que firma `createDuel` (su clave vive en el server, no en el cliente) |
+| **Saga** | Orquestador de un flujo multi-paso con compensación. `create-duel-saga.ts` coordina match → firma → confirmación |
+| **Processor** | Módulo que traduce eventos on-chain a estado del worker + notificaciones (ver `docs/PROCESSOR-CONSTITUTION.md`) |
+| **Reaper** | Proceso periódico que detecta y limpia duelos huérfanos (timeouts, estados zombie) |
+| **VRF** | Verifiable Random Function — servicio Ronin que provee aleatoriedad on-chain auditable para juegos instantáneos |
+| **`ZPOPMIN`** | Comando Redis: extrae atómicamente el miembro con menor score de un sorted set. Base de la propiedad #2 |
+| **Lua** | Lenguaje de scripting embebido en Redis. Garantiza atomicidad cross-comando dentro de un script |
+| **Memurai** | Implementación de Redis para Windows. Usada en `*.wire.test.ts` para validar Lua atomicity real |
+| **Stryker** | Framework de mutation testing. Mide si los tests detectan faults reales |
+| **fast-check** | Framework de property-based testing. Genera inputs aleatorios y reduce counterexamples |
+| **Property test** | Test que verifica una propiedad sobre N inputs aleatorios (ej. `INV-1`) |
+| **Model-based test** | Test que ejecuta los mismos comandos en una implementación real y un modelo abstracto, asegurando que coinciden tras cada paso |
+| **`it.todo`** | Marca de Vitest que declara un test pendiente sin ejecutarlo. Usado para lockear contratos de spec antes de que el código exista |
