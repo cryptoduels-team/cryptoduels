@@ -127,3 +127,48 @@ Esta constitución se traduce en código por dos vías complementarias:
 - Specs SDD activos: `sdd/matchmaking-tdd-enterprise/spec` (#686), `/design` (#687)
 - Contrato: `contracts/contracts/CryptoDuelsVault.sol` — autoridad final
 - `docs/SPEC.md` — spec global del producto
+
+## 9. Layers del TDD (cómo se construye la spec ejecutable)
+
+La constitución se traduce a tests en **cuatro capas**, cada una con un propósito distinto. Si una capa no existe, la otra no compensa.
+
+| Capa | Archivo | Granularidad | Qué demuestra |
+|---|---|---|---|
+| **Invariantes property-based** | `matchmaking-invariants.property.test.ts` | observable post-secuencia | Cada propiedad de §1 se cumple para inputs aleatorios |
+| **Model-based lockstep** | `matchmaking-model.property.test.ts` | observable por comando | El estado real coincide con un modelo abstracto tras CADA operación |
+| **Multi-instance** | `matchmaking-multi-worker.property.test.ts` | dos workers, mismo Redis | Estado coherente entre instancias, sin matches duplicados |
+| **Mutation testing** | `stryker.config.json` + `*-mutation-coverage.test.ts` | mutaciones que sobreviven | Los tests detectan faults reales, no sólo cubren líneas |
+
+Adicional para escenarios concretos: `matchmaking-adversarial*.test.ts` (Q1-Q10 narrativos), `queue-timeout.test.ts` (liveness), `restart-recovery.test.ts` (Q6), `reconnect.test.ts` (Q2), `redis-concurrency.wire.test.ts` (Memurai real para Lua atomicity).
+
+## 10. Properties FUERA DE SCOPE en la capa queue (rechazos conscientes)
+
+La capa de tests del queue **no testea** los siguientes items, no por pereza sino porque pertenecen a capas adyacentes. Si alguno aparece como gap en una review, no es bug del queue — es un test fuera de sitio.
+
+| # | Pregunta adversarial | Por qué fuera de scope del queue | Dónde sí se testea |
+|---|---|---|---|
+| §1.7 | Autoridad on-chain (Redis vs blockchain divergence) | El queue es Redis-only. La divergencia se produce en la frontera saga → contrato | `bot-saga.test.ts` E.1-5 + invariante on-chain `sum(balances)+sum(escrows)==USDC.balanceOf(contract)` |
+| Q3 | Balance drain post-encolado (jugador encola con balance OK, balance baja antes de match) | El queue no observa balances. La validación está en el saga al firmar `createDuel` | Cubierto pre-encolado en `reconnect.test.ts` S7.1-4. Post-encolado se cubrirá cuando exista UI de withdraw concurrente |
+| Q4 | Operator sin RON al firmar `createDuel` | Es estado del operator wallet, no del queue | `operator-wallet-management` skill + `nonce-queue-mutation-coverage.test.ts` cubren la cola del operator |
+| Q9 | VRF callback nunca llega | VRF es servicio externo. El queue ya no es dueño del estado tras `[3] EJECUTAR ON-CHAIN` | `duel-reaper-mutation-coverage.test.ts` (timeout de duelos huérfanos) + `e2e VRF timeout E.5` |
+
+> *Estos cuatro rechazos no son "no testeable" — son "testeable en otro layer". El que escribe un test del queue para Q4 está haciéndolo mal.*
+
+## 11. Traceability matrix — Pregunta → Test
+
+Garantía de §6: cada pregunta tiene al menos un test que falla si el comportamiento se rompe.
+
+| Q | Pregunta | Test/archivo concreto |
+|---|---|---|
+| 1 | A pulsa "buscar" 2 veces en 50 ms | `matchmaking-invariants.property.test.ts::INV-3` (single-queue invariant) + `matchmaking-adversarial.test.ts::F.3` (rapid double-join) |
+| 2 | A se desconecta entre encolar y emparejar | `reconnect.test.ts::G2.1-G2.5` (grace period + restoration) |
+| 3 | Balance drain post-queue | **Fuera de scope queue** — ver §10 |
+| 4 | Operator sin RON | **Fuera de scope queue** — ver §10 |
+| 5 | `createDuel` revierte (B en otro flujo) | `matchmaking-adversarial-2.test.ts::E.1` (compensation + requeue) |
+| 6 | Worker se reinicia entre `[3]` y `[4]` | `restart-recovery.test.ts::G3.1-G3.4` |
+| 7 | Dos workers concurrentes | `matchmaking-multi-worker.property.test.ts::INV-Q7` (3 properties) + `redis-concurrency.wire.test.ts` (Memurai real) |
+| 8 | 1 jugador en cola 5 min | `queue-timeout.test.ts::QT.1` (callback fires) + `bot.test.ts` (bot match path) |
+| 9 | VRF callback nunca llega | **Fuera de scope queue** — ver §10. Cubierto post-`[3]` en duel-reaper |
+| 10 | Mismo timestamp | `matchmaking-invariants.property.test.ts::INV-Q10` (fake-timer collision) |
+
+> *Si añades una pregunta adversarial nueva (Q11+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*
