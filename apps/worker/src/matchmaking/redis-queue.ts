@@ -179,8 +179,70 @@ function parseGraceData(raw: string, address: string): GraceData | null {
   return null;
 }
 
+/**
+ * ioredis defineCommand registration — best practice 2026.
+ *
+ * Each script is registered ONCE per Redis client. ioredis caches the SHA1
+ * after first execution and uses EVALSHA on subsequent calls (smaller wire
+ * payload, faster server-side dispatch). On NOSCRIPT errors (e.g. after a
+ * `SCRIPT FLUSH` admin command or Redis restart that wipes the script
+ * cache), ioredis transparently falls back to EVAL and re-loads the script.
+ *
+ * The previous implementation used `redis.eval()` raw — every call shipped
+ * the full Lua source over the wire and gained no caching benefit. The
+ * NOSCRIPT recovery path also did not exist.
+ */
+const ATOMIC_ADD_PLAYER_NUM_KEYS = 3;
+const ATOMIC_PAIR_NUM_KEYS = 2;
+const ATOMIC_CLEAR_DUEL_NUM_KEYS = 1;
+
+interface RedisWithMatchmakingCommands extends Redis {
+  atomicAddPlayer(
+    playerKey: string,
+    induelKey: string,
+    queueKey: string,
+    joinedAt: string,
+    tierId: string,
+    gameType: string,
+    address: string,
+    ttl: string,
+  ): Promise<[number, number | string]>;
+  atomicPair(queueKey: string, induelKey: string): Promise<string[]>;
+  atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
+}
+
+let commandsRegistered = new WeakSet<Redis>();
+
+function ensureCommandsRegistered(redis: Redis): RedisWithMatchmakingCommands {
+  if (!commandsRegistered.has(redis)) {
+    redis.defineCommand('atomicAddPlayer', {
+      numberOfKeys: ATOMIC_ADD_PLAYER_NUM_KEYS,
+      lua: ATOMIC_ADD_PLAYER_LUA,
+    });
+    redis.defineCommand('atomicPair', {
+      numberOfKeys: ATOMIC_PAIR_NUM_KEYS,
+      lua: ATOMIC_PAIR_LUA,
+    });
+    redis.defineCommand('atomicClearDuel', {
+      numberOfKeys: ATOMIC_CLEAR_DUEL_NUM_KEYS,
+      lua: ATOMIC_CLEAR_DUEL_LUA,
+    });
+    commandsRegistered.add(redis);
+  }
+  return redis as RedisWithMatchmakingCommands;
+}
+
+/** Test-only — reset the registration tracker (for `vi.unmock` style cleanup). */
+export function _resetDefineCommandTracker(): void {
+  commandsRegistered = new WeakSet<Redis>();
+}
+
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
-  constructor(private readonly redis: Redis) {}
+  private readonly redis: RedisWithMatchmakingCommands;
+
+  constructor(redis: Redis) {
+    this.redis = ensureCommandsRegistered(redis);
+  }
 
   async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
     const addr = normalizeAddress(address);
@@ -207,10 +269,10 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       }
     }
 
-    // Atomic check-and-write via Lua — prevents TOCTOU race condition
-    const result = (await this.redis.eval(
-      ATOMIC_ADD_PLAYER_LUA,
-      3,
+    // Atomic check-and-write via Lua — prevents TOCTOU race condition.
+    // defineCommand-cached: first call uses EVAL+SCRIPT LOAD, subsequent
+    // calls use EVALSHA. NOSCRIPT errors auto-fallback to EVAL.
+    const result = await this.redis.atomicAddPlayer(
       PLAYER_KEY(addr),
       INDUEL_KEY,
       queueKey,
@@ -219,7 +281,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       String(gameType),
       addr,
       String(PLAYER_KEY_TTL_SECONDS),
-    )) as [number, number | string];
+    );
 
     const [ok, value] = result;
 
@@ -281,7 +343,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
     // Atomic pair extraction via Lua (ZPOPMIN x2 + SADD induel)
-    const result = (await this.redis.eval(ATOMIC_PAIR_LUA, 2, queueKey, INDUEL_KEY)) as string[];
+    const result = await this.redis.atomicPair(queueKey, INDUEL_KEY);
 
     if (!result || result.length < 4) return null;
 
@@ -331,7 +393,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
    */
   async clearDuel(address: `0x${string}`): Promise<void> {
     const addr = normalizeAddress(address);
-    await this.redis.eval(ATOMIC_CLEAR_DUEL_LUA, 1, INDUEL_KEY, addr, DUEL_KEY_PREFIX);
+    await this.redis.atomicClearDuel(INDUEL_KEY, addr, DUEL_KEY_PREFIX);
   }
 
   async isInQueue(address: `0x${string}`): Promise<boolean> {
