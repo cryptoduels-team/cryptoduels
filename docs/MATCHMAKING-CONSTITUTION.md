@@ -12,7 +12,7 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
 
 > *"Árbitro neutral" es la clave filosófica. Si el matchmaking no es neutral, todo el proyecto miente.*
 
-## 1. Las 7 propiedades no negociables
+## 1. Las 8 propiedades no negociables
 
 | # | Propiedad | Significado | Si falla |
 |---|---|---|---|
@@ -23,6 +23,7 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
 | 5 | **Honestidad observable** | El sistema dice la verdad: cuántos esperan, cuánto se tarda en media, si va a ser bot. Sin números inflados ni "presencia falsa" | El proyecto se convierte en casino |
 | 6 | **Liveness (sin esperas eternas)** | Nadie espera indefinidamente. Cada cola con timeout claro y salida explícita: cancelar o aceptar bot | Usuario atrapado, churn |
 | 7 | **Autoridad on-chain** | El emparejamiento en Redis **NO es definitivo**. Lo definitivo es `createDuel` confirmado on-chain. Hasta entonces, todo es revertible | Si Redis y blockchain divergen, gana blockchain SIEMPRE |
+| 8 | **Consentimiento del bot** | Un humano NUNCA es emparejado contra un bot sin haberlo aceptado explícitamente. El bot se OFRECE (mensaje propuesto: `queue:bot_offered`), el cliente DECIDE (`queue:bot_accepted` o `queue:leave`), y solo entonces se procede. Los nombres concretos del protocolo se establecerán al implementar — la propiedad es la separación oferta → decisión → match | El proyecto se convierte en casino: el árbitro inyecta jugadores artificiales sin consentimiento |
 
 ## 2. Flujo conceptual en 5 fases
 
@@ -78,7 +79,7 @@ Lo que un casino hace y CryptoDuels **NO** hace:
 ## 5. Validación senior
 
 **Validan (Apple / Microsoft / Google):**
-- Cada propiedad de las 7 con **test que falle** si se viola, en caso adversarial (no happy path)
+- Cada propiedad de las 8 con **test que falle** si se viola, en caso adversarial (no happy path). La #8 (consentimiento del bot) es spec ejecutable a satisfacer cuando se implemente el flujo de oferta — los `it.todo` lockean el contrato
 - Flujo observable: log estructurado por paso con `playerA`, `playerB`, `gameType`, `tier`, `phase`, `latencyMs`
 - Crash a mitad del flujo testeado explícitamente (matar el worker entre [3] y [4] y verificar recovery)
 - Autoridad on-chain claramente delimitada: nadie en el código asume que Redis dice la verdad final
@@ -118,7 +119,7 @@ Esta constitución se traduce en código por dos vías complementarias:
 | **Specs de change concretos** | Artefactos SDD (`sdd/<change>/spec`) | Requirements de cambios específicos, GIVEN/WHEN/THEN testeable |
 | **Defensa en código** | Mutex, Lua, `inDuel`, etc. | §3, una capa por archivo, comentada con su rol |
 
-**Regla de oro**: cualquier change futuro de matchmaking se rechaza si rompe alguno de los siete invariantes de §1. Sin excepciones.
+**Regla de oro**: cualquier change futuro de matchmaking se rechaza si rompe alguno de los ocho invariantes de §1. Sin excepciones.
 
 ## 8. Referencias
 
@@ -151,8 +152,10 @@ La capa de tests del queue **no testea** los siguientes items, no por pereza sin
 | Q3 | Balance drain post-encolado (jugador encola con balance OK, balance baja antes de match) | El queue no observa balances. La validación está en el saga al firmar `createDuel` | Cubierto pre-encolado en `reconnect.test.ts` S7.1-4. Post-encolado se cubrirá cuando exista UI de withdraw concurrente |
 | Q4 | Operator sin RON al firmar `createDuel` | Es estado del operator wallet, no del queue | `operator-wallet-management` skill + `nonce-queue-mutation-coverage.test.ts` cubren la cola del operator |
 | Q9 | VRF callback nunca llega | VRF es servicio externo. El queue ya no es dueño del estado tras `[3] EJECUTAR ON-CHAIN` | `duel-reaper-mutation-coverage.test.ts` (timeout de duelos huérfanos) + `matchmaking-adversarial-2.test.ts` E.5 (VRF timeout → cancel + requeue) |
+| Q11 | `match:found` puede preceder a `DuelCreated` on-chain | Cross-cutting: la queue propone, el saga firma, el processor reacciona al evento. La queue NO debe poseer la decisión de notificar. La arquitectura garantiza el orden: listener → processor.handleDuelCreated → fire `match:found` | Garantía estructural: `processor.test.ts` prueba que `handleDuelCreated` ES quien dispara `match:found` (10+ assertions sobre el handler); `bot-saga.test.ts` C1.* prueba que cuando `createDuel` falla el saga compensa sin emitir el evento → processor nunca se invoca → `match:found` nunca se dispara. Property cross-stack pura belongs en E2E |
+| **Sybil** | mismo humano se empareja consigo mismo via dos addresses | **Aceptado por diseño**: cada address paga su entry fee on-chain. El humano gana de un lado, pierde del otro, neto cero menos la protocol fee. Sin exploit económico. La arquitectura no conoce identidades humanas, sólo addresses | (sin test — by design. Un test que "previniera" Sybil rompería UX legítima de wallets compartidos) |
 
-> *Estos cuatro rechazos no son "no testeable" — son "testeable en otro layer". El que escribe un test del queue para Q4 está haciéndolo mal.*
+> *Estos cinco rechazos no son "no testeable" — son "testeable en otro layer" o "no debe testearse, by design". El que escribe un test del queue para Q4 está haciéndolo mal.*
 
 ## 11. Traceability matrix — Pregunta → Test
 
@@ -170,5 +173,26 @@ Garantía de §6: cada pregunta tiene al menos un test que falla si el comportam
 | 8 | 1 jugador en cola 5 min | `queue-timeout.test.ts::QT.1` (callback fires) + `bot.test.ts` (bot match path) |
 | 9 | VRF callback nunca llega | **Fuera de scope queue** — ver §10. Cubierto post-`[3]` en duel-reaper |
 | 10 | Mismo timestamp | `matchmaking-invariants.property.test.ts::INV-Q10` (fake-timer collision) |
+| 11 | `match:found` puede preceder a `DuelCreated` on-chain | **Fuera de scope queue** — ver §10. Garantizado por arquitectura: queue no envía notificaciones, sólo el processor sobre eventos de chain |
 
-> *Si añades una pregunta adversarial nueva (Q11+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*
+> *Si añades una pregunta adversarial nueva (Q12+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*
+
+## 12. Methodology — pinning fast-check counterexamples
+
+Cuando una property test encuentra un counterexample (fast-check shrink output), el bug DEBE convertirse en un test determinista antes de mergear el fix:
+
+```ts
+// Real example pattern:
+it('REGRESSION: <bug-id> — <one-line description>', async () => {
+  // Inputs from the shrunk counterexample:
+  const addresses = ['0x...'] as const;
+  const ops = [/* exact reproducer */];
+  // Same assertion that originally failed
+});
+```
+
+**Por qué**: fast-check usa seeds aleatorios. Si el shrink no se pinea, el bug puede regresar invisible (un seed futuro puede no replicarlo). El test pinned garantiza que el fix es estable.
+
+**Ubicación**: dentro del `describe` original como `it('REGRESSION-<id>')` o, si son muchos, en archivo `*-regressions.test.ts` adjunto.
+
+**Disciplina**: el PR que arregla el bug DEBE incluir tanto el fix como el test pinned. PRs sin pin se rechazan en review — la spec ejecutable se debilita si el shrink se pierde.
