@@ -543,6 +543,135 @@ describe('DuelReaper', () => {
     });
 
     /**
+     * MK-R-11 — L244/L254/L270 BooleanLiteral on emergencyCancel branch
+     * return values. Each branch returns specific true/false to drive
+     * the outer reaped++ counter.
+     */
+    it('MK-R-11 — emergencyCancel too_early returns false, already_handled returns true', async () => {
+      const reaper = createReaper();
+      const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+
+      // First tick: too_early
+      mocks.duelState.getActiveDuels.mockReturnValueOnce([duel]);
+      mocks.publicClient.readContract.mockResolvedValueOnce(
+        makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
+      );
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
+      mocks.creator.emergencyCancel.mockResolvedValueOnce({ status: 'too_early' });
+
+      const debugMock = vi.mocked((await import('../logger.js')).logger.debug);
+      debugMock.mockClear();
+
+      await reaper.tick();
+
+      // too_early path: scan_complete with reaped=0 (return false didn't increment)
+      const scan1 = debugMock.mock.calls.find((c) => c[0] === 'reaper:scan_complete');
+      expect((scan1?.[1] as { reaped?: number })?.reaped).toBe(0);
+
+      // Second tick: already_handled → reaped=1
+      mocks.duelState.getActiveDuels.mockReturnValueOnce([duel]);
+      mocks.publicClient.readContract.mockResolvedValueOnce(
+        makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
+      );
+      mocks.creator.emergencyCancel.mockResolvedValueOnce({ status: 'already_handled' });
+      debugMock.mockClear();
+
+      await reaper.tick();
+
+      const scan2 = debugMock.mock.calls.find((c) => c[0] === 'reaper:scan_complete');
+      expect((scan2?.[1] as { reaped?: number })?.reaped).toBe(1);
+    });
+
+    /**
+     * MK-R-12 — L285 BooleanLiteral on soft_timeout_pending return false.
+     * Verifies the soft-timeout path does NOT mark duel as reaped.
+     */
+    it('MK-R-12 — soft_timeout_pending path returns false (not reaped)', async () => {
+      const reaper = createReaper({
+        reaperInstantTimeoutMs: 30_000,
+        reaperEmergencyTimeoutBlocks: 100,
+      });
+      const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+      mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+      mocks.publicClient.readContract.mockResolvedValue(
+        makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
+      );
+      // blocksElapsed = 50, threshold = 100 → soft timeout (no emergencyCancel)
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1050n);
+
+      const debugMock = vi.mocked((await import('../logger.js')).logger.debug);
+      debugMock.mockClear();
+
+      await reaper.tick();
+
+      // emergencyCancel must NOT have been called (boundary not crossed)
+      expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+      // Reaped counter stays 0 (soft timeout returns false)
+      const scan = debugMock.mock.calls.find((c) => c[0] === 'reaper:scan_complete');
+      expect((scan?.[1] as { reaped?: number })?.reaped).toBe(0);
+    });
+
+    /**
+     * MK-R-13 — L220 ConditionalExpression on `if (onChainStatus === ACTIVE)`.
+     * Mutation to `true` would treat all statuses as active, mutation to
+     * `false` would skip the active path entirely. Test PENDING (unexpected)
+     * branch which returns false without entering the ACTIVE handler.
+     */
+    it('MK-R-13 — unexpected on-chain status returns false (no emergency)', async () => {
+      const reaper = createReaper();
+      const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+      mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+      // Send PENDING (status=0) — neither RESOLVED, CANCELLED, nor ACTIVE
+      mocks.publicClient.readContract.mockResolvedValue(
+        makeOnChainTuple(DuelStatus.PENDING),
+      );
+
+      const errorMock = vi.mocked((await import('../logger.js')).logger.error);
+      errorMock.mockClear();
+
+      await reaper.tick();
+
+      // Must log unexpected_status, NOT call emergencyCancel
+      expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+      const unexpected = errorMock.mock.calls.find(
+        (c) => c[0] === 'reaper:unexpected_status',
+      );
+      expect(unexpected).toBeDefined();
+    });
+
+    /**
+     * MK-R-14 — L99 / L118 ConditionalExpression on start()/stop() guards.
+     * start() called twice should not create double interval. stop() must
+     * clear interval. start() after stop() must work (full lifecycle).
+     */
+    it('MK-R-14 — start()/stop() lifecycle: idempotent start, clean restart', async () => {
+      const reaper = createReaper();
+
+      reaper.start();
+      reaper.start(); // second call — guard prevents double interval
+
+      // Advance + verify: only ONE tick should occur per interval (5s)
+      mocks.duelState.getActiveDuels.mockReturnValue([]);
+      await vi.advanceTimersByTimeAsync(5_500);
+
+      // getActiveDuels invocations: should be 1 (from one tick)
+      expect(mocks.duelState.getActiveDuels).toHaveBeenCalledTimes(1);
+
+      reaper.stop();
+      reaper.stop(); // idempotent stop
+
+      mocks.duelState.getActiveDuels.mockClear();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(mocks.duelState.getActiveDuels).not.toHaveBeenCalled();
+
+      // Restart → should resume firing
+      reaper.start();
+      await vi.advanceTimersByTimeAsync(5_500);
+      expect(mocks.duelState.getActiveDuels).toHaveBeenCalled();
+      reaper.stop();
+    });
+
+    /**
      * MK-R-10 — L331 LogicalOperator (`!p1 || !p2` -> `&&`) and BooleanLiteral.
      * notifyPlayers must log "undelivered" if EITHER notification fails (OR),
      * not only when BOTH fail (AND).
