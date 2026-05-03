@@ -1,0 +1,23 @@
+{
+  "_comment": "Mutation testing focused on matchmaking queue invariants. Validates that the 14 property tests in matchmaking-invariants.property.test.ts and matchmaking-multi-worker.property.test.ts genuinely catch the bugs their headers claim to catch (mutation kill comments).",
+  "packageManager": "pnpm",
+  "testRunner": "vitest",
+  "reporters": ["html", "clear-text", "progress"],
+  "coverageAnalysis": "off",
+  "mutate": [
+    "src/matchmaking/queue.ts",
+    "src/matchmaking/redis-queue.ts"
+  ],
+  "vitest": {
+    "configFile": "vitest.config.ts"
+  },
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": null
+  },
+  "concurrency": 2,
+  "timeoutMS": 60000,
+  "tempDirName": ".stryker-tmp",
+  "cleanTempDir": true
+}
