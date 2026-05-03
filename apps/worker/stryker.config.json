@@ -9,7 +9,8 @@
     "src/matchmaking/queue.ts",
     "src/matchmaking/redis-queue.ts",
     "src/ws/saga/create-duel-saga.ts",
-    "src/duels/duel-reaper.ts"
+    "src/duels/duel-reaper.ts",
+    "src/events/processor.ts"
   ],
   "mutator": {
     "excludedMutations": ["StringLiteral", "ObjectLiteral"]
