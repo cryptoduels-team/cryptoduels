@@ -11,6 +11,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:agent": "vitest --reporter=agent",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "type-check": "tsc --noEmit",
     "lint": "echo 'no linter configured yet'"
   },
