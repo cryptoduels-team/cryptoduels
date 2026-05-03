@@ -523,4 +523,103 @@ describe('createDuelSaga', () => {
       await expect(createDuelSaga(match, COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
     });
   });
+
+  // ─── Mutation kill targets — Stryker survivors at saga critical lines ───
+  // These tests are designed to KILL specific surviving mutations identified
+  // by Stryker baseline. Each test header documents the target line + mutation.
+
+  describe('Mutation kills — saga compensation paths', () => {
+    /**
+     * MK-1 — L229 LogicalOperator (`r1.success || r2.success` -> `&&`).
+     * If only one player succeeds in the requeue, the bot reschedule must
+     * STILL fire so the surviving player gets matched. Mutation to `&&`
+     * skips the callback when only one succeeds — money-related: a player
+     * stuck in queue with no opponent.
+     */
+    it('MK-1 — partial requeue (only p1 succeeds) STILL triggers onCompensationRequeue', async () => {
+      const queue = new MatchmakingQueue();
+      const onCompensationRequeue = vi.fn();
+      const deps = makeDeps({
+        matchmaking: queue,
+        onCompensationRequeue,
+      } as unknown as Partial<HandlerDeps>);
+
+      // Mock addPlayer to: succeed for p1, fail for p2
+      const realAddPlayer = queue.addPlayer.bind(queue);
+      let calls = 0;
+      queue.addPlayer = vi.fn(async (addr, tier, game) => {
+        calls++;
+        if (calls === 1) return realAddPlayer(addr, tier, game); // p1 success
+        return { success: false, errorCode: 'ALREADY_IN_QUEUE' as const, errorMessage: 'fake fail' };
+      });
+
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+      await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+      // onCompensationRequeue MUST be called even though only p1 was requeued.
+      // If the LogicalOperator mutation (|| -> &&) survived, this fails.
+      expect(onCompensationRequeue).toHaveBeenCalledWith(TIER_1, COIN_FLIP);
+    });
+
+    /**
+     * MK-2 — L231 OptionalChaining (`deps.onCompensationRequeue?.(...)` -> non-optional call).
+     * If callback is missing, mutation crashes. Must tolerate undefined deps field.
+     */
+    it('MK-2 — compensation path tolerates absent onCompensationRequeue callback', async () => {
+      const deps = makeDeps(); // no onCompensationRequeue
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+      // Must NOT throw — the optional chaining guard must hold.
+      await expect(
+        createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
+      ).resolves.toBeUndefined();
+    });
+
+    /**
+     * MK-3 — L257 UnaryOperator (`nonce: -1` -> `nonce: +1`).
+     * The wideLogger entry uses -1 as the "nonce unknown" sentinel. Mutation
+     * to +1 would produce false telemetry implying a real nonce was used.
+     */
+    it('MK-3 — wideLogger.operatorTx invoked with nonce: -1 sentinel exactly', async () => {
+      const deps = makeDeps();
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+      const wideLoggerMod = await import('../../infra/wide-logger.js');
+      const operatorTxSpy = vi.spyOn(wideLoggerMod.wideLogger, 'operatorTx');
+
+      await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+      // The compensate path emits a wideLog entry with the sentinel.
+      const compensateCalls = operatorTxSpy.mock.calls.filter(
+        (c) => (c[0] as { txId?: string }).txId?.startsWith('saga:compensate'),
+      );
+      expect(compensateCalls.length).toBeGreaterThan(0);
+      expect(compensateCalls[0][0]).toMatchObject({ nonce: -1, success: false });
+      operatorTxSpy.mockRestore();
+    });
+
+    /**
+     * MK-4 — L266 EqualityOperator (`errors.length > 0` boundary).
+     * Conditional log only fires when errors accumulated. Mutation flips
+     * the boundary, producing spurious logs (or missing them).
+     */
+    it('MK-4 — partial_failure log fires ONLY when errors array is non-empty', async () => {
+      // Path A: full happy compensation — no errors pushed.
+      const depsA = makeDeps();
+      vi.mocked(depsA.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+      const loggerMod = await import('../../logger.js');
+      const errorSpy = vi.spyOn(loggerMod.logger, 'error');
+
+      await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, depsA);
+
+      const partialFailureCalls = errorSpy.mock.calls.filter(
+        (c) => c[0] === 'saga:compensate:partial_failure',
+      );
+      // Happy compensation: no errors → no partial_failure log
+      expect(partialFailureCalls.length).toBe(0);
+      errorSpy.mockRestore();
+    });
+  });
 });
