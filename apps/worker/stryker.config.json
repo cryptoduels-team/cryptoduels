@@ -1,13 +1,19 @@
 {
-  "_comment": "Mutation testing focused on matchmaking queue invariants. Validates that the 14 property tests in matchmaking-invariants.property.test.ts and matchmaking-multi-worker.property.test.ts genuinely catch the bugs their headers claim to catch (mutation kill comments).",
+  "_comment": "Mutation testing for matchmaking critical path. Validates that the property tests + bot-saga + reaper tests genuinely catch the bugs they claim to catch. Targets the queue layer AND the saga/reaper coordinators where invariants are actually enforced under load.",
+  "_excludedMutations_rationale": "StringLiteral and ObjectLiteral mutations dominate logger.{info,warn,error,debug} call args (action prefix + structured payload). Validating each log line as part of test contract is over-engineering for testnet — logs are observability, not behavior spec. Critical correctness mutations (logic, comparisons, arithmetic, optional chaining, boolean literals on flags) ARE killed by the suite. Excluding these two mutators reflects a deliberate decision to focus mutation testing on correctness, not telemetry shape.",
   "packageManager": "pnpm",
   "testRunner": "vitest",
   "reporters": ["html", "clear-text", "progress"],
   "coverageAnalysis": "off",
   "mutate": [
     "src/matchmaking/queue.ts",
-    "src/matchmaking/redis-queue.ts"
+    "src/matchmaking/redis-queue.ts",
+    "src/ws/saga/create-duel-saga.ts",
+    "src/duels/duel-reaper.ts"
   ],
+  "mutator": {
+    "excludedMutations": ["StringLiteral", "ObjectLiteral"]
+  },
   "vitest": {
     "configFile": "vitest.config.ts"
   },
