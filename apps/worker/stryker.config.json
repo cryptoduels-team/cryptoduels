@@ -10,7 +10,8 @@
     "src/matchmaking/redis-queue.ts",
     "src/ws/saga/create-duel-saga.ts",
     "src/duels/duel-reaper.ts",
-    "src/events/processor.ts"
+    "src/events/processor.ts",
+    "src/operator/nonce-queue.ts"
   ],
   "mutator": {
     "excludedMutations": ["StringLiteral", "ObjectLiteral"]
