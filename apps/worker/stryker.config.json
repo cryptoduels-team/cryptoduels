@@ -13,7 +13,8 @@
     "src/events/processor.ts",
     "src/operator/nonce-queue.ts",
     "src/auth/siwe.ts",
-    "src/events/listener.ts"
+    "src/events/listener.ts",
+    "src/ws/server.ts"
   ],
   "mutator": {
     "excludedMutations": ["StringLiteral", "ObjectLiteral"]
