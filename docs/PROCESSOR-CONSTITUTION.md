@@ -1,11 +1,11 @@
 # Processor — Constitución del dominio
 
-> **Status**: Active · **Versión**: 2.0 · **Última actualización**: 2026-05-04 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 2.1 · **Última actualización**: 2026-05-04 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo que traduce eventos on-chain a estado del worker y notificaciones al jugador.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
 >
-> **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §10 (vocabulario) → §1 (las 8 reglas) → §6 (preguntas adversariales) → §7 (techo honesto del 70,37 %).
+> **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §11 (vocabulario) → §1 (las 8 reglas) → §10 (cómo verificarlas) → §12 (por qué estas decisiones) → §7 (techo honesto del 70,37 %).
 
 ## 0. Identidad
 
@@ -192,7 +192,41 @@ Después del round 4, el round 5 añadió 7 tests más sin moverlo del 70,37 %. 
 - Constitución hermana: `docs/MATCHMAKING-CONSTITUTION.md`
 - Spec global del producto: `docs/SPEC.md`
 
-## 10. Glosario
+## 10. Traceability matrix
+
+Garantía dual: cada **propiedad** de §1 tiene un test concreto (o gap declarado), y cada **pregunta adversarial** de §6 también. Los IDs `MK-P-N` corresponden a tests focalizados en `apps/worker/src/events/processor-mutation-coverage.test.ts` (41 tests totales).
+
+### 10.A — Propiedades del §1 → Test
+
+| # | Propiedad | Test concreto |
+|---|---|---|
+| 1 | Idempotencia por `txHash:logIndex` | `MK-P-3` (mismo log dos veces es no-op: `trackCritical` no se duplica) + `MK-P-26` (cleanup boundary procesa 50 eventos distintos sin colisión) |
+| 2 | Cohesión + recovery por idempotencia | Garantía estructural por propiedad #1: el patrón `processedEvents.add(eventKey)` antes del handler + `processedEvents.delete(eventKey)` en catch (`processLogs` L66-77) garantiza convergencia. **No test unit-level** de "crash a mitad → idempotent retry" — sería test de chaos a nivel sistema |
+| 3 | Recuperabilidad ante fallo del handler | `MK-P-2` (`gameType` inválido tira → catch en `processLogs` borra `eventKey` → batch continúa) |
+| 4 | Autoridad on-chain | Garantía estructural: el processor solo lee del log + `publicClient.readContract` post-evento. No hay path donde el processor "decida" estado sin evento on-chain. **Verificable por inspección, no por test unit-level** |
+| 5 | Honestidad observable | `MK-P-27` (`Deposited.wideLogger.balanceChanged` recibe `txHash` real) + `MK-P-28` (`Withdrawn` análogo). `logger.info` en cada handler con `action`, `duelId`, `txHash` (assertion implícita por convención de log shape) |
+| 6 | Entrega crítica con ACK | `MK-P-19..24` (cada handler emite al bus con `txHash` real) + `MK-P-30/31/32` (fallback sin `deliveryManager` → `sessions.notifyPlayers`) + `MK-P-9` (todos los handlers toleran `bus` undefined sin crash) |
+| 7 | Decodificación tolerante | `MK-P-33` (log con topics corruptos → decode falla → no crash, no state change) |
+| 8 | Degradación elegante | `MK-P-4` (sin `publicClient` → VRF skip), `MK-P-9` (sin `bus`), `MK-P-14` (sin `chessGameManager` → warn no crash), `MK-P-30/31/32` (sin `deliveryManager`), `MK-P-39` (solo uno de `publicClient`/`vaultAddress`) |
+
+### 10.B — Preguntas adversariales del §6 → Test
+
+| Q | Pregunta | Test/archivo concreto |
+|---|---|---|
+| 1 | Mismo log llega 3 veces en un solo batch | `MK-P-3` (mismo log 2 veces no-op). Extensión a 3+ es trivial por inducción del set semantics; no testeada literalmente |
+| 2 | `decodeEventLog` revienta por desincronización ABI | `MK-P-33` (log con topics corruptos) |
+| 3 | `DuelResolved` para `duelId` desconocido | `MK-P-35` (no crash, no `bus.emit DuelResolved`). Análogos: `MK-P-36` (`DuelCancelled` desconocido), `MK-P-37` (`SkillDuelResolved` desconocido), `MK-P-38` (`SkillDuelDraw` desconocido) |
+| 4 | `bus` es `undefined` | `MK-P-9` (todos los handlers toleran), `MK-P-29` (no se dispara `events:process_log_failed`) |
+| 5 | `deliveryManager` no inyectado | `MK-P-30` (`DuelResolved` fallback), `MK-P-31` (`DuelCancelled` fallback), `MK-P-32` (chess game start fallback), `MK-P-17` (`SkillDuelResolved` fallback), `MK-P-18` (`SkillDuelDraw` fallback) |
+| 6 | `publicClient.readContract` falla en VRF tracking | **GAP honesto** — el path es `try/catch` con `logger.warn('event:vrf_track_failed')` (L194-200 de `processor.ts`). **No hay test unit que mockee `readContract` para que tire**. Razón: el handler completa el duelo aún sin VRF tracking — el VRF timeout monitor reconcilia escaneando `duelState` directamente. Roadmap: añadir test si VRF tracking se vuelve crítico para latencia de timeout |
+| 7 | `chessGameManager.createGame` revienta dentro de `handleDuelCreated` | `MK-P-15` (FATAL log + duel sigue registrado + no `chess:game_start` notifications) |
+| 8 | Evento con `gameType` que no está en el enum | `MK-P-2` (`gameType=99` → `toGameType` tira → catch en batch → siguiente evento procesa OK) |
+| 9 | `processedEvents` cruza 10.000 a mitad de un batch | **Rechazo consciente** — documentado en §7 como survivor aceptado. Reproducir requiere 10.000+ eventos sintéticos; coste/beneficio negativo a unit-level. La cobertura honesta sería E2E Playwright bajo carga sostenida |
+| 10 | Dos handlers concurrentes sobre el mismo `duelId` | **Rechazo by design** — `processLogs` itera secuencialmente sobre el batch (`for (const log of logs)` L65). No hay concurrencia interna entre handlers de un mismo batch. Concurrencia entre instancias del worker es out-of-design (worker single-instance por design — la concurrencia es responsabilidad del queue layer, ver `MATCHMAKING-CONSTITUTION.md` §10) |
+
+> *Si añades una propiedad nueva (#9+) o pregunta nueva (Q11+), DEBE aparecer aquí con test concreto antes de cerrar el PR — o como gap declarado / rechazo consciente justificado.*
+
+## 11. Glosario
 
 Términos usados en este doc, en orden de aparición conceptual:
 
@@ -221,3 +255,20 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **VRF** | Verifiable Random Function — servicio Ronin que provee aleatoriedad on-chain auditable para juegos instantáneos. El processor solo lee el resultado, no lo origina |
 | **Reaper** | Proceso periódico (`duel-reaper.ts`) que detecta duelos huérfanos (timeout VRF, estados zombie) y los reconcilia con `emergencyCancel` on-chain |
 | **Stryker** | Framework de mutation testing usado para validar que los tests detectan faults reales en `processor.ts`. El techo declarado de 70,37 % (§7) sale de cinco rondas de Stryker |
+
+## 12. Decision log — por qué estos algoritmos y no otros
+
+Las decisiones arquitecturales del processor no son obvias. Documentadas aquí para que un reviewer futuro entienda los trade-offs antes de proponer cambios.
+
+| Decisión | Alternativas descartadas | Por qué |
+|---|---|---|
+| **`Set<string>` para dedup** | `Map<string, timestamp>` para LRU real, `WeakSet`, Bloom filter probabilístico | `Set` mantiene orden de inserción → cleanup FIFO best-effort sin overhead de timestamp por entrada. LRU real tendría que ordenar por timestamp en cleanup → O(n log n), no compensa para un caso donde el set rara vez supera 10k bajo carga normal. Bloom filter introduce false positives (un evento legítimo se descartaría como duplicado) — inaceptable cuando se mueven fondos. |
+| **Cleanup a la mitad cuando supera MAX** | Eliminar el más viejo en cada add post-threshold (LRU 1-by-1), TTL time-based con barrido periódico | Cleanup amortizado: el coste se paga una vez cada ~5.000 inserts, no en cada uno → complejidad O(1) amortizada por insert. LRU 1-by-1 paga el coste en cada insert post-threshold. TTL time-based requiere barrido completo del set para eliminar expirados → O(n) periódico. Half-cleanup gana en simplicidad + amortización. |
+| **Marcar como procesado ANTES del handler** | Marcar después del handler exitoso, marcar en bloque al final del batch | Marcar antes garantiza que un crash a mitad del handler no procese el mismo evento dos veces si se reintenta antes del exit final del proceso. Si el handler tira (catch nivel batch), `processedEvents.delete(eventKey)` lo libera para retry. Si el proceso muere hard, el set in-memory se pierde → siguiente arranque ve todos como nuevos → la idempotency on-chain (`resolveDuel` sobre duelo ya resuelto = no-op por design) cubre el caso. Trade-off aceptado: convergencia en lugar de exactly-once estricto. |
+| **`DeliveryManager` para mensajes con implicación de fondos** | Kafka/Redis Streams para todo, `sessions.notifyPlayer` fire-and-forget para todo, message queue dedicada | Kafka añade complejidad operacional desproporcionada para un servidor de 1 instancia. Fire-and-forget pierde mensajes con micro-disconnects (móvil) — inaceptable en `match:found`/`duel:resolved`/`duel:cancelled`/`chess:game_over`. Distinguir critical (ACK + retry vía `DeliveryManager`) vs progress (`duel:resolving` fire-and-forget) usa el mecanismo costoso solo donde compromete fondos del jugador. |
+| **`correlationId` único por mensaje** (no compartido entre P1 y P2) | Mismo `correlationId` para ambos jugadores en el mismo evento, `correlationId` derivado del `txHash:logIndex` | `correlationId` per-message permite que P1 y P2 ACKeen independientemente. Si P1 ACK pero P2 no, el retry va solo a P2. Compartir el ID introduciría ambigüedad ("¿qué jugador acaba de confirmar?") y obligaría al `DeliveryManager` a llevar bookkeeping per-player adicional. `crypto.randomUUID()` es trivial, no hay coste real. |
+| **Decode silencioso con `logger.warn`** | Throw que rompe el batch, throw catch-todo que continúa silenciosamente, error code typed que se propaga | Un solo log corrupto del contrato (ABI desincronizada por upgrade, evento experimental) no debe bloquear los siguientes 6 logs del batch. Silenciar sin log dejaría el corruptus invisible — imposible auditar. `logger.warn('events:decode_failed')` con `txHash` + `logIndex` permite triage post-hoc sin parar el flujo. |
+| **Dependencias opcionales en constructor** (`bus`, `publicClient`, `vaultAddress`, `deliveryManager`, `chessGameManager`) | Inyección requerida con fallbacks `null` lanzando, factory builder pattern, contenedor DI | Permite arrancar el worker aún cuando una dependencia transitoria está caída (Redis cae brevemente, IPC del chess engine no inicializa). Cada handler verifica con guard `if (this.deliveryManager)` o optional chain `bus?.emit`. Es la propiedad #8 (degradación elegante) hecha visible en código. Trade-off: cada handler tiene paths duplicados (con/sin DM) → tests duplicados (los `MK-P-30..32`). Aceptado por compatibilidad operacional. |
+| **VRF tracking via `publicClient.readContract` post-evento** | Añadir `vrfRequestHash` al evento `DuelCreated`, llevarlo en el `tx receipt`, calcular determinísticamente client-side | Modificar el contrato es breaking change costoso (requiere upgrade UUPS, redeploy, verify, sync de ABI). El read post-evento es opcional (skipped si no hay `publicClient` — propiedad #8) y non-fatal si falla (`try/catch` con `logger.warn` — gap honesto Q6). El VRF timeout monitor reconcilia escaneando `duelState` aunque el tracking falle. Trade-off: latencia extra de un round-trip RPC por `DuelCreated`. Aceptado. |
+
+**Cuándo revisitar**: si alguna alternativa descartada se vuelve viable (ej. account abstraction maduro en Ronin permite que el cliente firme y el evento incluya `vrfRequestHash` en topics; carga real fuerza superar 10k constante en `processedEvents` y el cleanup amortizado deja de ser eficiente), revisar la fila correspondiente y actualizar el "Por qué".
