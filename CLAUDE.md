@@ -19,6 +19,7 @@ Estado: pre-implementacion, equipo 1 dev + IA. Detalle en `docs/` (SPEC, ARCHITE
 - Importacion explicita desde archivo fuente. **NEVER barrel imports**.
 - TDD OBLIGATORIO Y BASE DE CUALQUIER ACCIÓN: bug fix = test que falle PRIMERO, luego corregir.
 - No adivinar rendimiento — medir primero, optimizar despues.
+- Explicar TODO en palabras simples. Nada de lenguaje técnico.
 
 ## Frontend (`apps/web/`)
 
