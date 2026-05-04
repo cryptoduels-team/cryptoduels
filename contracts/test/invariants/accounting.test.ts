@@ -3,34 +3,17 @@ import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
 import { TIER_1 } from '../helpers/constants.js';
 import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
+import { assertAccountingInvariant } from '../helpers/assertions.js';
 
 /**
  * Invariant: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault)
  *
  * This is the core accounting invariant. If it ever breaks, funds are either
  * created from nothing or destroyed — both catastrophic.
+ *
+ * El helper `assertAccountingInvariant` vive en `helpers/assertions.ts` y se
+ * comparte con `multi-tier-escrow.test.ts` y `vault.property.test.ts`.
  */
-
-/** Helper: verify the accounting invariant holds */
-// biome-ignore lint/suspicious/noExplicitAny: Hardhat viem contract instances lack stable exported types
-async function assertAccountingInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
-  let sumBalances = 0n;
-  for (const player of players) {
-    sumBalances += await vault.read.balances([player]);
-  }
-  const escrow = await vault.read.totalEscrow();
-  let sumFees = 0n;
-  for (const receiver of feeReceivers) {
-    sumFees += await vault.read.accumulatedFees([receiver]);
-  }
-  const contractUsdc = await usdc.read.balanceOf([vault.address]);
-
-  assert.equal(
-    sumBalances + escrow + sumFees,
-    contractUsdc,
-    `ACCOUNTING INVARIANT VIOLATED: sum(balances)=${sumBalances} + totalEscrow=${escrow} + sum(fees)=${sumFees} = ${sumBalances + escrow + sumFees} != USDC.balanceOf(vault)=${contractUsdc}`,
-  );
-}
 
 describe('INV-Accounting (example-based)', () => {
   it('after deposits: sum(balances) == USDC.balanceOf(vault)', async () => {
@@ -46,12 +29,12 @@ describe('INV-Accounting (example-based)', () => {
     assert.equal(escrow, 0n);
     assert.equal(p1Bal + p2Bal, contractUsdc);
 
-    await assertAccountingInvariant(
+    await assertAccountingInvariant({
       vault,
       usdc,
-      [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
-    );
+      players: [player1.account.address, player2.account.address],
+      feeReceivers: [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
+    });
   });
 
   it('after createDuel: balances reduced, escrow increased, total unchanged', async () => {
@@ -67,12 +50,12 @@ describe('INV-Accounting (example-based)', () => {
     assert.equal(p2Bal, parseUnits('95', 6)); // 100 - 5
     assert.equal(escrow, TIER_1.amount * 2n); // 10 USDC in escrow
 
-    await assertAccountingInvariant(
+    await assertAccountingInvariant({
       vault,
       usdc,
-      [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
-    );
+      players: [player1.account.address, player2.account.address],
+      feeReceivers: [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
+    });
   });
 
   it('after resolveDuel: escrow cleared, winner credited, fees distributed, total unchanged', async () => {
@@ -101,12 +84,12 @@ describe('INV-Accounting (example-based)', () => {
     assert.ok(ronFees + treasuryFees + opsFees > 0n, 'Fees should be > 0');
 
     // Core invariant holds
-    await assertAccountingInvariant(
+    await assertAccountingInvariant({
       vault,
       usdc,
-      [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
-    );
+      players: [player1.account.address, player2.account.address],
+      feeReceivers: [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
+    });
   });
 
   it('after cancelDuel: escrow returned to balances, total unchanged', async () => {
@@ -132,11 +115,11 @@ describe('INV-Accounting (example-based)', () => {
     assert.equal(ronFees, 0n);
 
     // Core invariant holds
-    await assertAccountingInvariant(
+    await assertAccountingInvariant({
       vault,
       usdc,
-      [player1.account.address, player2.account.address],
-      [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
-    );
+      players: [player1.account.address, player2.account.address],
+      feeReceivers: [feeRON.account.address, feeTreasury.account.address, feeOps.account.address],
+    });
   });
 });

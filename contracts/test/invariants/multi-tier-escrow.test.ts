@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
 import { DUEL_FIELD, TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
 import { withDepositsFixture } from '../helpers/fixtures.js';
+import { assertAccountingInvariant } from '../helpers/assertions.js';
 
 /**
  * Invariant: Multi-tier concurrent duels — totalEscrow accumulation.
@@ -11,33 +12,10 @@ import { withDepositsFixture } from '../helpers/fixtures.js';
  * tiers are active simultaneously, and that resolving one doesn't corrupt others.
  *
  * Core invariant: sum(balances) + totalEscrow + sum(accFees) == USDC.balanceOf(vault)
+ *
+ * El helper `assertAccountingInvariant` se importa de `helpers/assertions.ts`
+ * (compartido con `accounting.test.ts` y `vault.property.test.ts`).
  */
-
-/**
- * Helper: verify accounting invariant.
- * Automatically sums ALL wallet client balances via viem.getWalletClients()
- * so callers don't need to manually enumerate players.
- */
-// biome-ignore lint/suspicious/noExplicitAny: viem contract instances and client have dynamic APIs
-async function assertAccountingInvariant(vault: any, usdc: any, viemClient: any, feeReceivers: string[]) {
-  const wallets = await viemClient.getWalletClients();
-  let sumBalances = 0n;
-  for (const w of wallets) {
-    sumBalances += await vault.read.balances([w.account.address]);
-  }
-  const escrow = await vault.read.totalEscrow();
-  let sumFees = 0n;
-  for (const r of feeReceivers) {
-    sumFees += await vault.read.accumulatedFees([r]);
-  }
-  const contractUsdc = await usdc.read.balanceOf([vault.address]);
-
-  assert.equal(
-    sumBalances + escrow + sumFees,
-    contractUsdc,
-    `INVARIANT VIOLATED: balances(${sumBalances}) + escrow(${escrow}) + fees(${sumFees}) = ${sumBalances + escrow + sumFees} != USDC(${contractUsdc})`,
-  );
-}
 
 describe('INV-Accounting / multi-tier (example-based)', () => {
   it('concurrent duels at tiers 1, 2, 3 — totalEscrow == sum of all escrows', async () => {
@@ -78,11 +56,23 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
     assert.equal(actualEscrow, expectedEscrow, 'totalEscrow == sum of all tier escrows');
 
     // Verify invariant with all accounts (auto-discovered via viem)
-    await assertAccountingInvariant(vault, usdc, viem, [
-      feeRON.account.address,
-      feeTreasury.account.address,
-      feeOps.account.address,
-    ]);
+    await assertAccountingInvariant({
+      vault,
+      usdc,
+      players: [
+        player1.account.address,
+        player2.account.address,
+        extra1.account.address,
+        extra2.account.address,
+        extra3.account.address,
+        extra4.account.address,
+      ],
+      feeReceivers: [
+        feeRON.account.address,
+        feeTreasury.account.address,
+        feeOps.account.address,
+      ],
+    });
   });
 
   it('resolve one duel while others active — totalEscrow decreases correctly', async () => {
@@ -135,11 +125,21 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
     );
 
     // Invariant must still hold
-    await assertAccountingInvariant(vault, usdc, viem, [
-      feeRON.account.address,
-      feeTreasury.account.address,
-      feeOps.account.address,
-    ]);
+    await assertAccountingInvariant({
+      vault,
+      usdc,
+      players: [
+        player1.account.address,
+        player2.account.address,
+        extra1.account.address,
+        extra2.account.address,
+      ],
+      feeReceivers: [
+        feeRON.account.address,
+        feeTreasury.account.address,
+        feeOps.account.address,
+      ],
+    });
   });
 
   it('full lifecycle: create 3 duels, resolve all — accounting invariant holds', async () => {
@@ -194,10 +194,22 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
     assert.equal(await vault.read.totalEscrow(), 0n, 'All escrow cleared');
 
     // Invariant must hold after all resolutions
-    await assertAccountingInvariant(vault, usdc, viem, [
-      feeRON.account.address,
-      feeTreasury.account.address,
-      feeOps.account.address,
-    ]);
+    await assertAccountingInvariant({
+      vault,
+      usdc,
+      players: [
+        player1.account.address,
+        player2.account.address,
+        extra1.account.address,
+        extra2.account.address,
+        extra3.account.address,
+        extra4.account.address,
+      ],
+      feeReceivers: [
+        feeRON.account.address,
+        feeTreasury.account.address,
+        feeOps.account.address,
+      ],
+    });
   });
 });
