@@ -75,7 +75,7 @@ Complejidad: SUSTANCIAL — 8 archivos, feature cross-cutting. Pipeline TDD + SD
 
 **TDD se aplica siempre que la complejidad sea MODERADO o superior.** Solo TRIVIAL se salta TDD
 (typos, traducciones, ajustes CSS). SDD se aplica solo en SUSTANCIAL.
-La carga de skills (Pasos 1-5) SIEMPRE se ejecuta.
+La carga de skills (Pasos 0-5: rama git + parsear + inventario + Core + Engram + brief) SIEMPRE se ejecuta.
 
 ---
 
@@ -84,7 +84,7 @@ La carga de skills (Pasos 1-5) SIEMPRE se ejecuta.
 Cada paso DEBE imprimir output visible. No es opcional. Formato:
 
 ```
-━━━ Paso N/12: [Nombre del paso] ━━━
+━━━ Paso N/13: [Nombre del paso] ━━━
 ```
 
 Dentro de cada paso, cada accion individual se reporta con prefijo:
@@ -280,9 +280,9 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 **No escribir codigo hasta que el usuario confirme.**
 
 Flujo segun nivel:
-- **TRIVIAL**: saltar al Paso 9 (aplicar fix directo) → Paso 12 (guardar aprendizajes Engram si los hay). Sin TDD ni SDD ni REFACTOR.
-- **MODERADO**: Paso 7 (TDD RED) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 12. Sin SDD.
-- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12.
+- **TRIVIAL**: saltar al Paso 9 (fix directo) → Paso 12 (desglose, opcional si el diff se entiende solo) → Paso 13 (`mem_save` si hay aprendizaje). Sin TDD ni SDD ni REFACTOR.
+- **MODERADO**: Paso 7 (TDD RED) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 12 (desglose) → Paso 13 (`mem_save`). Sin SDD.
+- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12 (desglose) → Paso 13 (`mem_save`).
 
 ## Paso 7: TDD RED — Escribir tests que describen el comportamiento deseado
 
@@ -385,7 +385,7 @@ los tests (no el codigo de produccion) antes de continuar.
 Ejecutar SDD en orden. Cada fase se reporta:
 
 ```
-━━━ Paso 8/12: SDD Pipeline ━━━
+━━━ Paso 8/13: SDD Pipeline ━━━
 
 [SDD] Verificando artifacts existentes...
 [SDD] sdd/{change-name}/explore   → no existe
@@ -431,7 +431,7 @@ Modos segun complejidad:
 
 | Nivel | Modo | Objetivo |
 |-------|------|----------|
-| **TRIVIAL** | Fix directo | Aplicar el cambio puntual (typo, traduccion, ajuste CSS). NO hay tests previos: salir al Paso 12 al terminar. |
+| **TRIVIAL** | Fix directo | Aplicar el cambio puntual (typo, traduccion, ajuste CSS). NO hay tests previos: salir al Paso 12 (desglose, opcional) o directamente al Paso 13 (`mem_save`) al terminar. |
 | **MODERADO / SUSTANCIAL** | GREEN (TDD) | El MINIMO codigo necesario para que los tests del Paso 7 pasen. NO optimizar, NO refactorizar, NO sobre-disenar — eso vive en el Paso 10. |
 
 ### Deep-read (Fase 2)
@@ -524,7 +524,7 @@ Ver `test-driven-development/references/mutation-testing.md` para config y targe
 **Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
 
 ```
-━━━ Paso 11/12: Verificar ━━━
+━━━ Paso 11/13: Verificar ━━━
 
 [SDD] Ejecutando sdd-verify contra spec...
 [SDD] Verificacion: X/Y requisitos cumplidos
@@ -567,7 +567,7 @@ Si la tarea no produjo ninguno de estos, no guardar nada. La tarea TRIVIAL puede
 ### Formato
 
 ```
-━━━ Paso 12/12: Guardar aprendizajes Engram ━━━
+━━━ Paso 13/13: Guardar aprendizajes Engram ━━━
 
 [ENGRAM] mem_save:
   title: "Verbo + que (corto, buscable)"
