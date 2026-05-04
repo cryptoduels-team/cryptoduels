@@ -23,6 +23,7 @@ import { createInterface } from 'node:readline/promises';
 import {
   extractLayoutFromBuildInfo,
   compareLayouts,
+  validateLayoutShape,
   type Diff,
   type StorageLayout,
 } from './lib.js';
@@ -58,41 +59,6 @@ function loadBaseline(contractName: string): StorageLayout | null {
     );
   }
   return validateLayoutShape(parsed, path);
-}
-
-/**
- * Valida que `parsed` es un `StorageLayout` válido. Sin esto, un baseline
- * corrupto se propaga a `compareLayouts` y produce NaN en los slots.
- */
-function validateLayoutShape(parsed: unknown, contextPath: string): StorageLayout {
-  if (typeof parsed !== 'object' || parsed === null) {
-    throw new Error(`Layout at ${contextPath} is not an object`);
-  }
-  const obj = parsed as { storage?: unknown; types?: unknown };
-  if (!Array.isArray(obj.storage)) {
-    throw new Error(`Layout at ${contextPath}: 'storage' is not an array`);
-  }
-  for (const entry of obj.storage as unknown[]) {
-    if (
-      typeof entry !== 'object' ||
-      entry === null ||
-      typeof (entry as { label?: unknown }).label !== 'string' ||
-      typeof (entry as { slot?: unknown }).slot !== 'string' ||
-      typeof (entry as { offset?: unknown }).offset !== 'number' ||
-      typeof (entry as { type?: unknown }).type !== 'string'
-    ) {
-      throw new Error(
-        `Layout at ${contextPath}: malformed storage entry: ${JSON.stringify(entry)}`,
-      );
-    }
-  }
-  // `types` puede ser null en baselines de contratos stateless (legacy).
-  // Normalizamos a {} para satisfacer el tipo `Record<string, unknown>`.
-  const types =
-    obj.types === null || obj.types === undefined
-      ? {}
-      : (obj.types as Record<string, unknown>);
-  return { storage: obj.storage as StorageLayout['storage'], types };
 }
 
 function saveBaseline(contractName: string, layout: StorageLayout): void {

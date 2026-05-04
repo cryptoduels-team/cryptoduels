@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import {
   extractLayoutFromBuildInfo,
   compareLayouts,
-  type StorageLayout,
+  validateLayoutShape,
 } from '../../scripts/storage-layout/lib.js';
 import {
   TRACKED_CONTRACTS,
@@ -46,7 +46,10 @@ describe('INV-StorageLayoutStability (sentinel): baseline ↔ compiled storage l
         `Missing baseline: ${baselinePath}. Run 'pnpm storage:update' to create.`,
       );
 
-      const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as StorageLayout;
+      const baseline = validateLayoutShape(
+        JSON.parse(readFileSync(baselinePath, 'utf8')),
+        baselinePath,
+      );
       const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
       const current = extractLayoutFromBuildInfo(buildInfo, sourceFile, contractName);
 

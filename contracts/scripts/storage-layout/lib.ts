@@ -66,6 +66,49 @@ export type CompareResult = {
   diffs: Diff[];
 };
 
+// ─── validateLayoutShape ────────────────────────────────────────────────
+
+/**
+ * Valida que `parsed` es un `StorageLayout` con shape mínimo (storage es
+ * array, cada entry tiene label/slot/offset/type del tipo correcto).
+ *
+ * Sin esto, un baseline corrupto (merge conflict mal resuelto, edición a
+ * mano, encoding inválido) se propaga a `compareLayouts` y produce errores
+ * opacos como `Cannot read property 'test' of undefined`. Con esto, el
+ * mensaje de error apunta al archivo y al entry concreto.
+ *
+ * `types` puede ser null en baselines de contratos stateless legacy → se
+ * normaliza a `{}` para satisfacer el tipo `Record<string, unknown>`.
+ */
+export function validateLayoutShape(parsed: unknown, contextPath: string): StorageLayout {
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new Error(`Layout at ${contextPath} is not an object`);
+  }
+  const obj = parsed as { storage?: unknown; types?: unknown };
+  if (!Array.isArray(obj.storage)) {
+    throw new Error(`Layout at ${contextPath}: 'storage' is not an array`);
+  }
+  for (const entry of obj.storage as unknown[]) {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      typeof (entry as { label?: unknown }).label !== 'string' ||
+      typeof (entry as { slot?: unknown }).slot !== 'string' ||
+      typeof (entry as { offset?: unknown }).offset !== 'number' ||
+      typeof (entry as { type?: unknown }).type !== 'string'
+    ) {
+      throw new Error(
+        `Layout at ${contextPath}: malformed storage entry: ${JSON.stringify(entry)}`,
+      );
+    }
+  }
+  const types =
+    obj.types === null || obj.types === undefined
+      ? {}
+      : (obj.types as Record<string, unknown>);
+  return { storage: obj.storage as StorageLayout['storage'], types };
+}
+
 // ─── extractLayoutFromBuildInfo ─────────────────────────────────────────
 
 /**
