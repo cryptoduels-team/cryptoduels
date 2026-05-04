@@ -40,6 +40,19 @@ function baselinePath(contractName: string): string {
   return join(BASELINE_DIR, `${contractName}.baseline.json`);
 }
 
+/**
+ * Carga el layout actual desde el build-info más reciente, asegurando que
+ * el `.sol` no fue modificado después del último compile (assertNotStale).
+ */
+function loadCurrentLayout(contract: TrackedContract): StorageLayout {
+  const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
+  return extractLayoutFromBuildInfo(
+    buildInfo,
+    contract.sourceFile,
+    contract.contractName,
+  );
+}
+
 function loadBaseline(contractName: string): StorageLayout | null {
   const path = baselinePath(contractName);
   if (!existsSync(path)) return null;
@@ -110,12 +123,7 @@ function checkContract(contract: TrackedContract): {
   status: 'matches' | 'safe-pending-update' | 'unsafe' | 'missing-baseline';
   diffs: Diff[];
 } {
-  const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
-  const current = extractLayoutFromBuildInfo(
-    buildInfo,
-    contract.sourceFile,
-    contract.contractName,
-  );
+  const current = loadCurrentLayout(contract);
   const baseline = loadBaseline(contract.contractName);
   if (!baseline) return { status: 'missing-baseline', diffs: [] };
 
@@ -171,12 +179,7 @@ async function check(): Promise<number> {
 
 async function update(): Promise<number> {
   for (const contract of TRACKED_CONTRACTS) {
-    const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
-    const current = extractLayoutFromBuildInfo(
-      buildInfo,
-      contract.sourceFile,
-      contract.contractName,
-    );
+    const current = loadCurrentLayout(contract);
     const baseline = loadBaseline(contract.contractName);
     const name = contract.contractName;
 

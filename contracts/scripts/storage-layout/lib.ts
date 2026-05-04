@@ -241,30 +241,28 @@ export function compareLayouts(
       }
     }
 
-    if (baseEntry.slot !== curEntry.slot && baseEntry.label !== GAP_LABEL) {
-      diffs.push({
-        kind: 'SLOT_MOVED',
-        field: baseEntry.label,
-        severity: 'UNSAFE',
-        from: baseEntry.slot,
-        to: curEntry.slot,
-      });
-    }
-
+    // Slot/offset move detection (skip __gap — su shrinkage se maneja en paso 4).
+    // Mutuamente excluyente: slot distinto, o mismo slot con offset distinto.
     // Offset change en el mismo slot rompe struct packing (Solidity reinterpreta
     // los bytes existentes a una posición distinta dentro del slot).
-    if (
-      baseEntry.slot === curEntry.slot &&
-      baseEntry.offset !== curEntry.offset &&
-      baseEntry.label !== GAP_LABEL
-    ) {
-      diffs.push({
-        kind: 'SLOT_MOVED',
-        field: baseEntry.label,
-        severity: 'UNSAFE',
-        from: `slot ${baseEntry.slot} offset ${baseEntry.offset}`,
-        to: `slot ${curEntry.slot} offset ${curEntry.offset}`,
-      });
+    if (baseEntry.label !== GAP_LABEL) {
+      if (baseEntry.slot !== curEntry.slot) {
+        diffs.push({
+          kind: 'SLOT_MOVED',
+          field: baseEntry.label,
+          severity: 'UNSAFE',
+          from: baseEntry.slot,
+          to: curEntry.slot,
+        });
+      } else if (baseEntry.offset !== curEntry.offset) {
+        diffs.push({
+          kind: 'SLOT_MOVED',
+          field: baseEntry.label,
+          severity: 'UNSAFE',
+          from: `slot ${baseEntry.slot} offset ${baseEntry.offset}`,
+          to: `slot ${curEntry.slot} offset ${curEntry.offset}`,
+        });
+      }
     }
   }
 
@@ -272,14 +270,15 @@ export function compareLayouts(
   // Edge case: baseline vacío (contrato stateless previo). En ese caso TODOS
   // los slots están libres en el proxy, así que cualquier ADDED es SAFE.
   // Sentinel `-1` hace que `slotNum > -1` sea siempre true para slots >= 0.
-  const baselineLastPreGapSlot = baselineGap
-    ? parseDecimalSlot(baselineGap.slot, GAP_LABEL) - 1
-    : baseline.storage.length > 0
-      ? parseDecimalSlot(
-          baseline.storage[baseline.storage.length - 1]!.slot,
-          baseline.storage[baseline.storage.length - 1]!.label,
-        )
-      : -1;
+  let baselineLastPreGapSlot: number;
+  if (baselineGap) {
+    baselineLastPreGapSlot = parseDecimalSlot(baselineGap.slot, GAP_LABEL) - 1;
+  } else if (baseline.storage.length > 0) {
+    const lastEntry = baseline.storage[baseline.storage.length - 1]!;
+    baselineLastPreGapSlot = parseDecimalSlot(lastEntry.slot, lastEntry.label);
+  } else {
+    baselineLastPreGapSlot = -1;
+  }
 
   for (const curEntry of current.storage) {
     if (baselineByLabel.has(curEntry.label)) continue;
@@ -308,16 +307,14 @@ export function compareLayouts(
   //   (c) Shrinkage compensa exactamente ADDED safe count → SAFE; cualquier
   //       otra combinación (incluido 0 shrinkage con ADDED safe > 0) → UNSAFE
   if (baselineGap && currentGap) {
-    const baselineGapSize = parseGapSize(baselineGap.type);
-    const currentGapSize = parseGapSize(currentGap.type);
-    const baselineGapBase = parseGapBase(baselineGap.type);
-    const currentGapBase = parseGapBase(currentGap.type);
-    const gapShrinkage = baselineGapSize - currentGapSize;
+    const baselineGapParsed = parseGapType(baselineGap.type);
+    const currentGapParsed = parseGapType(currentGap.type);
+    const gapShrinkage = baselineGapParsed.size - currentGapParsed.size;
     const safeAddedCount = diffs.filter(
       (d) => d.kind === 'ADDED' && d.severity === 'SAFE',
     ).length;
 
-    const gapBaseChanged = baselineGapBase !== currentGapBase;
+    const gapBaseChanged = baselineGapParsed.base !== currentGapParsed.base;
     const gapGrew = gapShrinkage < 0;
     const gapBalanced = gapShrinkage === safeAddedCount;
 
@@ -356,31 +353,19 @@ function parseDecimalSlot(slot: string, label: string): number {
 }
 
 /**
- * Parsea el tamaño N de un tipo `t_array(BASE)N_storage`.
- * Lanza error si el formato no matchea — el silent failure previo (devolver 0)
- * podía hacer que un baseline corrupto pasara como SAFE.
+ * Parsea base + tamaño de un tipo `t_array(BASE)N_storage`. Lanza error si
+ * el formato no matchea — el silent failure previo (devolver 0) podía hacer
+ * que un baseline corrupto pasara como SAFE.
+ *
+ * Si la base cambia entre baseline y current (ej. `t_uint256` → `t_bytes32`),
+ * el gate marca UNSAFE — aunque ambos sean 32 bytes, podría no serlo en otro caso.
  */
-function parseGapSize(type: string): number {
-  const match = /^t_array\(.+\)(\d+)_storage$/.exec(type);
+function parseGapType(type: string): { base: string; size: number } {
+  const match = /^t_array\((.+)\)(\d+)_storage$/.exec(type);
   if (!match) {
     throw new Error(
-      `Unable to parse gap size from type '${type}' — expected pattern 't_array(BASE)<N>_storage'`,
+      `Unable to parse gap type '${type}' — expected pattern 't_array(<BASE>)<N>_storage'`,
     );
   }
-  return Number.parseInt(match[1]!, 10);
-}
-
-/**
- * Parsea la base BASE de un tipo `t_array(BASE)N_storage`. Si la base cambia
- * entre baseline y current (ej. `t_uint256` → `t_bytes32`), el gate debe
- * marcar UNSAFE — aunque ambos sean 32 bytes, podría no serlo en otro caso.
- */
-function parseGapBase(type: string): string {
-  const match = /^t_array\((.+)\)\d+_storage$/.exec(type);
-  if (!match) {
-    throw new Error(
-      `Unable to parse gap base from type '${type}' — expected pattern 't_array(<BASE>)N_storage'`,
-    );
-  }
-  return match[1]!;
+  return { base: match[1]!, size: Number.parseInt(match[2]!, 10) };
 }
