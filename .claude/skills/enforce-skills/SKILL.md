@@ -38,7 +38,7 @@ unico y reporta cada paso al usuario.
 [9]  Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
 [10] REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
 [11] SDD: verificar                                     ← solo SUSTANCIAL
-[12] Cerrar sesión Engram (mem_session_summary)
+[12] Guardar aprendizajes en Engram (mem_save)
 ```
 
 ## Filosofia TDD-first
@@ -61,7 +61,7 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 
 | Nivel | Criterio | Pipeline |
 |-------|----------|----------|
-| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + Paso 9 (aplicar fix directo) + Paso 12 (cierre Engram). Sin TDD ni SDD. |
+| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + Paso 9 (aplicar fix directo) + Paso 12 (guardar aprendizajes Engram). Sin TDD ni SDD. |
 | **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + Paso 9 (GREEN) + Paso 10 (REFACTOR) + Paso 12. Sin SDD formal. |
 | **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-12 con TDD + SDD. |
 
@@ -316,7 +316,7 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 **No escribir codigo hasta que el usuario confirme.**
 
 Flujo segun nivel:
-- **TRIVIAL**: saltar al Paso 9 (aplicar fix directo) → Paso 12 (cierre Engram). Sin TDD ni SDD ni REFACTOR.
+- **TRIVIAL**: saltar al Paso 9 (aplicar fix directo) → Paso 12 (guardar aprendizajes Engram si los hay). Sin TDD ni SDD ni REFACTOR.
 - **MODERADO**: Paso 7 (TDD RED) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 12. Sin SDD.
 - **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12.
 
@@ -329,15 +329,23 @@ Flujo segun nivel:
 
 ### Paso 7.1: Identificar escenarios de test
 
-A partir de la descripcion de la tarea y el Brief, listar los escenarios que
-el codigo debe cubrir. Incluir:
+**Antes de listar**, hacer una busqueda Engram especifica del modulo bajo test. Es DISTINTA a la busqueda generica del Paso 4 — aqui se buscan bugs previos, regressions y patrones de test ya establecidos para que los nuevos escenarios cubran el historial real:
+
+```
+[ENGRAM] mem_search("bugfix/{modulo}", project: "cryptoduels")
+[ENGRAM] mem_search("test patterns {modulo}", project: "cryptoduels")
+```
+
+Si hay matches, leer con `mem_get_observation(id)` y anadir los escenarios de regresion correspondientes.
+
+A partir de la descripcion de la tarea, el Brief, y los hallazgos Engram, listar los escenarios que el codigo debe cubrir. Incluir:
 
 - **Happy path**: el flujo normal funciona
 - **Edge cases**: limites, valores vacios, timeouts
 - **Error paths**: que pasa cuando falla X
 - **Concurrencia**: operaciones simultaneas o en rapida sucesion
 - **State transitions**: cada transicion del state machine
-- **Regression**: los bugs conocidos que estamos arreglando (de Engram)
+- **Regression**: los bugs conocidos que estamos arreglando (de Engram — Paso 4 + busqueda especifica de este Paso 7.1)
 
 Imprimir la lista al usuario:
 ```
@@ -457,10 +465,22 @@ Modos segun complejidad:
 | **MODERADO / SUSTANCIAL** | GREEN (TDD) | El MINIMO codigo necesario para que los tests del Paso 7 pasen. NO optimizar, NO refactorizar, NO sobre-disenar — eso vive en el Paso 10. |
 
 ### Deep-read (Fase 2)
-Antes de tocar un archivo, revisar la tabla de Soporte:
+Antes de tocar un archivo, dos acciones combinadas:
+
+1. **Skill Soporte** — revisar la tabla de Soporte y deep-read de la skill que corresponda:
 ```
 [DEEP] Leyendo skill shadcn-ui para archivo wallet/DepositForm.tsx...
 ```
+
+2. **Engram especifico del modulo** — buscar memorias del modulo concreto que se va a tocar. Es DISTINTA de la busqueda generica del Paso 4: aqui el alcance es el modulo bajo edicion (no la tarea entera):
+```
+[ENGRAM] mem_search("{modulo o feature}", project: "cryptoduels")
+[ENGRAM] mem_search("bugfix/{modulo}", project: "cryptoduels")
+```
+
+Si hay matches, leer con `mem_get_observation(id)` y aplicar lo aprendido (gotchas, decisiones previas, anti-patrones del modulo) ANTES de editar.
+
+Este paso captura conocimiento que el Paso 4 no encontro porque no sabias aun que ibas a tocar este modulo concreto.
 
 ### Recall (Fase 3)
 Si aparece un patron no cubierto por skills cargadas:
@@ -544,22 +564,50 @@ Ver `test-driven-development/references/mutation-testing.md` para config y targe
 
 Guardar resultado en Engram: `sdd/{change-name}/verify-report`
 
-## Paso 12: Cerrar sesion Engram
+## Paso 12: Guardar aprendizajes en Engram (`mem_save`)
 
-**Obligatorio para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Antes de declarar la tarea como "lista", invocar `mem_session_summary` con la estructura del protocolo Engram global de `CLAUDE.md`:
+**Obligatorio para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Antes de declarar la tarea como "lista", guardar lo aprendido en ESTA tarea con `mem_save` — uno o varios, segun haya hallazgos.
+
+> **NO confundir con `mem_session_summary`**: esto NO cierra la sesion. El comando `/enforce-skills` se invoca multiples veces por sesion; el cierre de sesion es aparte y vive en `CLAUDE.md` global. Aqui solo persistimos lo aprendido en la tarea concreta para que futuras invocaciones lo encuentren.
+
+### Que guardar
+
+Self-check: "¿En esta tarea tome una decision, arregle un bug, aprendi algo no obvio, o establecimos una convencion? Si si → `mem_save` AHORA."
+
+Tipos validos (`type` de `mem_save`):
+- `decision` — decision arquitectural, eleccion de libreria, tradeoff resuelto.
+- `bugfix` — bug fix con root cause documentado.
+- `pattern` — patron establecido (naming, estructura, convencion).
+- `discovery` — hallazgo no obvio, gotcha, edge case.
+- `architecture` — cambio estructural relevante.
+- `config` — cambio de configuracion o entorno.
+
+Si la tarea no produjo ninguno de estos, no guardar nada. La tarea TRIVIAL puede salir sin save.
+
+### Formato
 
 ```
-━━━ Paso 12/12: Cerrar sesion Engram ━━━
+━━━ Paso 12/12: Guardar aprendizajes Engram ━━━
 
-[ENGRAM] mem_session_summary con:
-  - Goal: que se trabajo
-  - Discoveries: hallazgos tecnicos, gotchas
-  - Accomplished: items completados con detalles clave
-  - Next Steps: que queda para la proxima sesion
-  - Relevant Files: archivos tocados o referenciados
+[ENGRAM] mem_save:
+  title: "Verbo + que (corto, buscable)"
+  type: decision | bugfix | pattern | discovery | architecture | config
+  scope: project
+  topic_key: "categoria/slug-estable" (ej: "matchmaking/bot-pairing", "deploy/ronin-saigon")
+  content:
+    Que: una frase, que se hizo
+    Por que: motivacion (user request, bug, performance)
+    Donde: archivos/paths afectados
+    Aprendido: gotchas, edge cases, sorpresas (si aplica)
 ```
 
-Sin este paso la siguiente sesion arranca a ciegas. NO marcar la tarea como cerrada antes de ejecutarlo.
+Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Engram) lo encontrara y enriquecera el Brief automaticamente.
+
+### Que NO va aqui
+
+- Resumen de sesion completo → eso es `mem_session_summary`, lo gestionas fuera del comando.
+- Cosas obvias del codebase (las recuperas leyendo).
+- Detalles efimeros de la tarea (estado en progreso, contexto temporal).
 
 ---
 
@@ -589,5 +637,5 @@ produces better results than fixing at review time.
 10. **GREEN = minimo (MODERADO+) / fix directo (TRIVIAL)** — en Paso 9, solo el codigo minimo para que los tests pasen. TRIVIAL aplica el cambio directamente porque no hay tests previos.
 11. **REFACTOR sin romper** — en Paso 10, cada cambio de refactor debe mantener tests verdes. Si un test falla, revertir.
 12. **SDD artifacts se reusan** — si ya existen, no regenerar (salvo obsoletos).
-13. **Engram siempre, cierre obligatorio** — leer antes (Paso 4), guardar progreso durante (Pasos 8-9), y cerrar con `mem_session_summary` (Paso 12) antes de declarar la tarea como lista. Para TODOS los niveles.
+13. **Engram en pasos intermedios** — buscar contexto en Paso 4 (generico de la tarea), Paso 7.1 (especifico del modulo bajo test) y Paso 9 Deep-read (especifico del modulo bajo edicion). Guardar aprendizajes con `mem_save` en Paso 12 (NO `mem_session_summary` — ese es de cierre de sesion, vive aparte y `/enforce-skills` se invoca varias veces por sesion).
 14. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
