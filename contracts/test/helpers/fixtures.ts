@@ -1,5 +1,8 @@
 import { network } from 'hardhat';
-import { encodeFunctionData, type PublicClient, parseUnits } from 'viem';
+import { encodeFunctionData, getContract, type PublicClient, parseUnits } from 'viem';
+import { Artifact_CryptoDuelsVault } from '../../generated/artifacts/CryptoDuelsVault.js';
+import { Artifact_MockERC20 } from '../../generated/artifacts/MockERC20.js';
+import { Artifact_MockVRFCoordinator } from '../../generated/artifacts/MockVRFCoordinator.js';
 
 // ABI fragment for initialize
 export const INITIALIZE_ABI = [
@@ -32,17 +35,27 @@ export async function deployFixture() {
   const [owner, operator, player1, player2, feeRON, feeTreasury, feeOps, outsider] =
     await viem.getWalletClients();
 
-  // Deploy mock USDC (6 decimals)
-  const usdc = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
+  // Deploy mock USDC (6 decimals). Re-bind with statically-typed ABI for narrowing.
+  const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
+  const usdc = getContract({
+    abi: Artifact_MockERC20.abi,
+    address: usdcDeployed.address,
+    client: { public: publicClient, wallet: owner },
+  });
 
-  // Deploy mock VRF coordinator
-  const vrfCoordinator = await viem.deployContract('MockVRFCoordinator');
+  // Deploy mock VRF coordinator. Re-bind for typing.
+  const vrfCoordinatorDeployed = await viem.deployContract('MockVRFCoordinator');
+  const vrfCoordinator = getContract({
+    abi: Artifact_MockVRFCoordinator.abi,
+    address: vrfCoordinatorDeployed.address,
+    client: { public: publicClient, wallet: owner },
+  });
 
   // Deploy GameResolver
   const resolver = await viem.deployContract('GameResolver');
 
   // Deploy CryptoDuelsVault implementation
-  const vaultImpl = await viem.deployContract('CryptoDuelsVault', [vrfCoordinator.address]);
+  const vaultImpl = await viem.deployContract('CryptoDuelsVault', [vrfCoordinatorDeployed.address]);
 
   // Encode initialize call
   const initData = encodeFunctionData({
@@ -62,8 +75,14 @@ export async function deployFixture() {
   // Deploy TestProxy pointing to vault implementation
   const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
 
-  // Get vault contract at proxy address
-  const vault = await viem.getContractAt('CryptoDuelsVault', proxy.address);
+  // Build vault with statically-typed ABI so reads narrow correctly (viem getContractAt
+  // from hardhat-viem returns `unknown` because the ABI flows at runtime, not at type level).
+  // Importing the const-typed ABI from generated artifacts gives full type narrowing.
+  const vault = getContract({
+    abi: Artifact_CryptoDuelsVault.abi,
+    address: proxy.address,
+    client: { public: publicClient, wallet: owner },
+  });
 
   // Mint USDC to players
   const MINT_AMOUNT = parseUnits('1000', 6);

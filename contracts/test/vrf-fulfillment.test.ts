@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
-import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
+import { decodeEventLog, encodeFunctionData, getAddress, getContract, parseUnits } from 'viem';
+import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
+import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
+import { Artifact_TestnetVRFCoordinator } from '../generated/artifacts/TestnetVRFCoordinator.js';
 import { DuelStatus, TIER_1 } from './helpers/constants.js';
 import { withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
@@ -50,14 +53,24 @@ async function deployWithTestnetVRFFixture() {
   const [owner, operator, player1, player2, feeRON, feeTreasury, feeOps, outsider] =
     await viem.getWalletClients();
 
-  const usdc = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
+  const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
+  const usdc = getContract({
+    abi: Artifact_MockERC20.abi,
+    address: usdcDeployed.address,
+    client: { public: publicClient, wallet: owner },
+  });
 
   // Deploy TestnetVRFCoordinator (owner = deployer = owner wallet by default)
-  const testnetVRF = await viem.deployContract('TestnetVRFCoordinator');
+  const testnetVRFDeployed = await viem.deployContract('TestnetVRFCoordinator');
+  const testnetVRF = getContract({
+    abi: Artifact_TestnetVRFCoordinator.abi,
+    address: testnetVRFDeployed.address,
+    client: { public: publicClient, wallet: owner },
+  });
 
   const resolver = await viem.deployContract('GameResolver');
 
-  const vaultImpl = await viem.deployContract('CryptoDuelsVault', [testnetVRF.address]);
+  const vaultImpl = await viem.deployContract('CryptoDuelsVault', [testnetVRFDeployed.address]);
 
   const initData = encodeFunctionData({
     abi: INITIALIZE_ABI,
@@ -74,7 +87,11 @@ async function deployWithTestnetVRFFixture() {
   });
 
   const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
-  const vault = await viem.getContractAt('CryptoDuelsVault', proxy.address);
+  const vault = getContract({
+    abi: Artifact_CryptoDuelsVault.abi,
+    address: proxy.address,
+    client: { public: publicClient, wallet: owner },
+  });
 
   // Mint & approve
   const MINT_AMOUNT = parseUnits('1000', 6);
@@ -162,7 +179,11 @@ describe('VRF Fulfillment', () => {
         .find((e) => e?.eventName === 'DuelCreated');
 
       assert.ok(event, 'DuelCreated event not found');
-      const args = (event as { args: Record<string, unknown> }).args;
+      assert.equal(event.eventName, 'DuelCreated');
+      // Narrow the discriminated union by event name. After this guard, viem's
+      // typed ABI gives us the concrete args shape for DuelCreated.
+      if (event.eventName !== 'DuelCreated') throw new Error('unreachable');
+      const { args } = event;
       assert.equal(getAddress(args.player1), getAddress(player1.account.address));
       assert.equal(getAddress(args.player2), getAddress(player2.account.address));
       assert.equal(args.gameType, 0);
@@ -269,7 +290,9 @@ describe('VRF Fulfillment', () => {
         .find((e) => e?.eventName === 'DuelResolved');
 
       assert.ok(event, 'DuelResolved event not found');
-      const args = (event as { args: Record<string, unknown> }).args;
+      assert.equal(event.eventName, 'DuelResolved');
+      if (event.eventName !== 'DuelResolved') throw new Error('unreachable');
+      const { args } = event;
       assert.equal(getAddress(args.winner), getAddress(player1.account.address));
       assert.equal(args.seed, 0n);
       assert.equal(args.gameType, 0);
@@ -488,7 +511,8 @@ describe('VRF Fulfillment', () => {
       await assert.rejects(
         testnetVRF.write.fulfillPending({ account: outsider.account }),
         (err: unknown) => {
-          assert.ok((err as Error).message.includes('OnlyOwner'), `Expected OnlyOwner, got: ${err.message}`);
+          const message = err instanceof Error ? err.message : String(err);
+          assert.ok(message.includes('OnlyOwner'), `Expected OnlyOwner, got: ${message}`);
           return true;
         },
       );
