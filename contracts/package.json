@@ -19,6 +19,7 @@
     "@rocketh/signer": "^0.19.1",
     "@rocketh/viem": "^0.19.1",
     "dotenv": "^17.4.2",
+    "fast-check": "^4.7.0",
     "hardhat": "^3.4.3",
     "hardhat-deploy": "^2.0.5",
     "rocketh": "^0.19.4",

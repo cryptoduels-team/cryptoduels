@@ -39,7 +39,7 @@ async function assertAccountingInvariant(vault: any, usdc: any, viemClient: any,
   );
 }
 
-describe('Invariant: Multi-Tier Concurrent Escrow', () => {
+describe('INV-Accounting / multi-tier (example-based)', () => {
   it('concurrent duels at tiers 1, 2, 3 — totalEscrow == sum of all escrows', async () => {
     const base = await withDepositsFixture();
     const { vault, usdc, viem, operator, player1, player2, feeRON, feeTreasury, feeOps } = base;

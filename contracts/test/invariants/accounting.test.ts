@@ -32,7 +32,7 @@ async function assertAccountingInvariant(vault: any, usdc: any, players: string[
   );
 }
 
-describe('Invariant: Accounting', () => {
+describe('INV-Accounting (example-based)', () => {
   it('after deposits: sum(balances) == USDC.balanceOf(vault)', async () => {
     const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps } =
       await withDepositsFixture();

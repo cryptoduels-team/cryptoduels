@@ -11,7 +11,7 @@ import { withActiveDuelFixture } from '../helpers/fixtures.js';
  * simultaneously, breaking escrow accounting.
  */
 
-describe('Invariant: inDuel Consistency', () => {
+describe('INV-InDuel (example-based)', () => {
   it('after createDuel: both players inDuel == true', async () => {
     const { vault, player1, player2 } = await withActiveDuelFixture();
 
