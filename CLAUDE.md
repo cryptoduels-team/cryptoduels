@@ -75,3 +75,4 @@ Windows 11, Git Bash. Forward slashes en paths. Hooks en `.mjs` con `node script
 ## Idioma de respuesta
 
 Toda comunicacion en **español de España (norma RAE)**. Tú/vale/comprueba/vosotros. NO voseo. Codigo e identificadores en inglés.
+**Explicar todo en palabras simples**. Antes de usar jerga técnica, dar contexto en una línea o analogía. La claridad gana sobre la concisión cuando el receptor puede no dominar el término.
