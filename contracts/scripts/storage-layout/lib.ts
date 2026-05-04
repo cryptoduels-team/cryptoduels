@@ -127,17 +127,25 @@ export function extractLayoutFromBuildInfo(
 
 // ─── compareLayouts ─────────────────────────────────────────────────────
 
+const GAP_LABEL = '__gap';
+/** Regex permitida para slots numéricos en formato decimal solc. */
+const SLOT_DECIMAL_RE = /^\d+$/;
+
 /**
  * Compara dos storage layouts y devuelve la lista de diffs + flag safe.
  *
  * Reglas de severidad (UUPS __gap pattern):
  *   - REMOVED: siempre UNSAFE (rompe alineamiento de slots)
  *   - TYPE_CHANGED en mismo slot: siempre UNSAFE (reinterpreta bytes existentes)
- *   - SLOT_MOVED: UNSAFE excepto si es __gap (puede shrinkear)
+ *   - SLOT_MOVED: UNSAFE excepto si es __gap (puede shrinkear). También se
+ *     evalúa OFFSET — un cambio de offset en el mismo slot rompe struct packing
  *   - ADDED: SAFE solo si está APPENDED al final (después del último campo
  *     baseline pre-gap) y compensa con __gap shrinkage equivalente
  *   - GAP_RESIZED: SAFE si shrinkage compensa exactamente N nuevos campos
- *     APPENDED safe; UNSAFE si crece o se reduce sin nuevos campos
+ *     APPENDED safe; UNSAFE si crece, si gap-base type cambia, si shrinkage
+ *     no balancea con ADDED safe count (incluido el caso "0 shrinkage + 1+ ADDED")
+ *
+ * Lanza error si el tipo del `__gap` no encaja con `t_array(BASE)N_storage`.
  */
 export function compareLayouts(
   baseline: StorageLayout,
@@ -152,8 +160,8 @@ export function compareLayouts(
     current.storage.map((e) => [e.label, e]),
   );
 
-  const baselineGap = baselineByLabel.get('__gap');
-  const currentGap = currentByLabel.get('__gap');
+  const baselineGap = baselineByLabel.get(GAP_LABEL);
+  const currentGap = currentByLabel.get(GAP_LABEL);
 
   // 1. Detectar campos REMOVED (en baseline pero no en current).
   for (const baseEntry of baseline.storage) {
@@ -167,22 +175,18 @@ export function compareLayouts(
     }
   }
 
-  // 2. Detectar TYPE_CHANGED y SLOT_MOVED para campos comunes.
+  // 2. Para campos comunes: TYPE_CHANGED + SLOT_MOVED + offset (struct packing).
+  // Acumulamos los diff del gap aparte para decidir su severity en paso 4
+  // con toda la información disponible (sin mutación post-hoc).
+  let gapTypeChanged: { from: string; to: string } | null = null;
+
   for (const baseEntry of baseline.storage) {
     const curEntry = currentByLabel.get(baseEntry.label);
     if (!curEntry) continue;
 
     if (baseEntry.type !== curEntry.type) {
-      // __gap puede cambiar de tamaño (t_array(...)N_storage → t_array(...)M_storage)
-      // SOLO si es resize hacia abajo y compensa nuevos campos APPENDED.
-      if (baseEntry.label === '__gap') {
-        diffs.push({
-          kind: 'GAP_RESIZED',
-          from: baseEntry.type,
-          to: curEntry.type,
-          // Severity se decide en paso 4 cuando comparamos contra ADDED appended.
-          severity: 'SAFE',
-        });
+      if (baseEntry.label === GAP_LABEL) {
+        gapTypeChanged = { from: baseEntry.type, to: curEntry.type };
       } else {
         diffs.push({
           kind: 'TYPE_CHANGED',
@@ -194,7 +198,7 @@ export function compareLayouts(
       }
     }
 
-    if (baseEntry.slot !== curEntry.slot && baseEntry.label !== '__gap') {
+    if (baseEntry.slot !== curEntry.slot && baseEntry.label !== GAP_LABEL) {
       diffs.push({
         kind: 'SLOT_MOVED',
         field: baseEntry.label,
@@ -203,27 +207,42 @@ export function compareLayouts(
         to: curEntry.slot,
       });
     }
+
+    // Offset change en el mismo slot rompe struct packing (Solidity reinterpreta
+    // los bytes existentes a una posición distinta dentro del slot).
+    if (
+      baseEntry.slot === curEntry.slot &&
+      baseEntry.offset !== curEntry.offset &&
+      baseEntry.label !== GAP_LABEL
+    ) {
+      diffs.push({
+        kind: 'SLOT_MOVED',
+        field: baseEntry.label,
+        severity: 'UNSAFE',
+        from: `slot ${baseEntry.slot} offset ${baseEntry.offset}`,
+        to: `slot ${curEntry.slot} offset ${curEntry.offset}`,
+      });
+    }
   }
 
   // 3. Detectar ADDED (en current pero no en baseline).
-  // Necesitamos saber el último slot pre-gap del baseline para discernir
-  // appended (SAFE) vs inserted (UNSAFE).
-  //
   // Edge case: baseline vacío (contrato stateless previo). En ese caso TODOS
   // los slots están libres en el proxy, así que cualquier ADDED es SAFE.
   // Sentinel `-1` hace que `slotNum > -1` sea siempre true para slots >= 0.
   const baselineLastPreGapSlot = baselineGap
-    ? Number.parseInt(baselineGap.slot, 10) - 1
+    ? parseDecimalSlot(baselineGap.slot, GAP_LABEL) - 1
     : baseline.storage.length > 0
-      ? Number.parseInt(baseline.storage[baseline.storage.length - 1]!.slot, 10)
+      ? parseDecimalSlot(
+          baseline.storage[baseline.storage.length - 1]!.slot,
+          baseline.storage[baseline.storage.length - 1]!.label,
+        )
       : -1;
 
   for (const curEntry of current.storage) {
     if (baselineByLabel.has(curEntry.label)) continue;
-    const slotNum = Number.parseInt(curEntry.slot, 10);
+    const slotNum = parseDecimalSlot(curEntry.slot, curEntry.label);
 
     if (slotNum > baselineLastPreGapSlot) {
-      // APPENDED (después del último campo pre-gap del baseline).
       diffs.push({
         kind: 'ADDED',
         field: curEntry.label,
@@ -231,7 +250,6 @@ export function compareLayouts(
         reason: `Field appended at slot ${curEntry.slot} (after baseline's last pre-gap slot)`,
       });
     } else {
-      // INSERTED dentro del rango baseline — rompe slots.
       diffs.push({
         kind: 'ADDED',
         field: curEntry.label,
@@ -241,31 +259,35 @@ export function compareLayouts(
     }
   }
 
-  // 4. Verificar coherencia __gap shrinkage vs ADDED safe.
-  // Si gap se redujo en K, deben existir exactamente K ADDED safe.
+  // 4. Verificar coherencia __gap. Tres invariantes:
+  //   (a) Tipo BASE del array idéntico (t_uint256 vs t_bytes32 → UNSAFE)
+  //   (b) Tipo crece (gap shrinkage negativo) → UNSAFE
+  //   (c) Shrinkage compensa exactamente ADDED safe count → SAFE; cualquier
+  //       otra combinación (incluido 0 shrinkage con ADDED safe > 0) → UNSAFE
   if (baselineGap && currentGap) {
     const baselineGapSize = parseGapSize(baselineGap.type);
     const currentGapSize = parseGapSize(currentGap.type);
+    const baselineGapBase = parseGapBase(baselineGap.type);
+    const currentGapBase = parseGapBase(currentGap.type);
     const gapShrinkage = baselineGapSize - currentGapSize;
     const safeAddedCount = diffs.filter(
       (d) => d.kind === 'ADDED' && d.severity === 'SAFE',
     ).length;
 
-    if (gapShrinkage !== safeAddedCount) {
-      // Marcar el GAP_RESIZED como UNSAFE si está descompensado.
-      const gapDiff = diffs.find((d) => d.kind === 'GAP_RESIZED');
-      if (gapDiff) {
-        gapDiff.severity = 'UNSAFE';
-      } else if (gapShrinkage !== 0) {
-        // Gap cambió pero no detectamos GAP_RESIZED diff (caso raro — gap igual pero
-        // count desbalanceado). Empuja un diff genérico.
-        diffs.push({
-          kind: 'GAP_RESIZED',
-          from: baselineGap.type,
-          to: currentGap.type,
-          severity: 'UNSAFE',
-        });
-      }
+    const gapBaseChanged = baselineGapBase !== currentGapBase;
+    const gapGrew = gapShrinkage < 0;
+    const gapBalanced = gapShrinkage === safeAddedCount;
+
+    if (gapTypeChanged || gapShrinkage !== 0 || safeAddedCount > 0) {
+      const severity: 'SAFE' | 'UNSAFE' =
+        !gapBaseChanged && !gapGrew && gapBalanced ? 'SAFE' : 'UNSAFE';
+
+      diffs.push({
+        kind: 'GAP_RESIZED',
+        from: baselineGap.type,
+        to: currentGap.type,
+        severity,
+      });
     }
   }
 
@@ -274,10 +296,48 @@ export function compareLayouts(
 }
 
 /**
- * Parsea el tamaño N de un tipo `t_array(t_uint256)N_storage`.
- * Devuelve 0 si el formato no matchea (defensivo).
+ * Parsea un slot decimal. Lanza error explícito si no encaja con `^\d+$`.
+ * Slots fuera de este formato (mappings calculados, BigInt strings) no se
+ * comparan numéricamente — caen al loop por label, no por slot.
+ *
+ * Para entries del struct top-level (que es lo que `compareLayouts` lee al
+ * computar el último pre-gap), el formato decimal es una invariante de solc.
+ */
+function parseDecimalSlot(slot: string, label: string): number {
+  if (!SLOT_DECIMAL_RE.test(slot)) {
+    throw new Error(
+      `Storage entry '${label}' has non-decimal slot '${slot}' — expected '\\d+'. Cannot compare layouts safely.`,
+    );
+  }
+  return Number.parseInt(slot, 10);
+}
+
+/**
+ * Parsea el tamaño N de un tipo `t_array(BASE)N_storage`.
+ * Lanza error si el formato no matchea — el silent failure previo (devolver 0)
+ * podía hacer que un baseline corrupto pasara como SAFE.
  */
 function parseGapSize(type: string): number {
-  const match = /\)(\d+)_storage$/.exec(type);
-  return match ? Number.parseInt(match[1] ?? '0', 10) : 0;
+  const match = /^t_array\(.+\)(\d+)_storage$/.exec(type);
+  if (!match) {
+    throw new Error(
+      `Unable to parse gap size from type '${type}' — expected pattern 't_array(BASE)<N>_storage'`,
+    );
+  }
+  return Number.parseInt(match[1]!, 10);
+}
+
+/**
+ * Parsea la base BASE de un tipo `t_array(BASE)N_storage`. Si la base cambia
+ * entre baseline y current (ej. `t_uint256` → `t_bytes32`), el gate debe
+ * marcar UNSAFE — aunque ambos sean 32 bytes, podría no serlo en otro caso.
+ */
+function parseGapBase(type: string): string {
+  const match = /^t_array\((.+)\)\d+_storage$/.exec(type);
+  if (!match) {
+    throw new Error(
+      `Unable to parse gap base from type '${type}' — expected pattern 't_array(<BASE>)N_storage'`,
+    );
+  }
+  return match[1]!;
 }

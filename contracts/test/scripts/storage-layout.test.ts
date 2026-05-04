@@ -203,6 +203,51 @@ describe('compareLayouts', () => {
     );
   });
 
+  it('UNSAFE: campo APPENDED sin __gap shrinkage compensatorio (CRITICAL #2)', () => {
+    // Escenario fund-loss: dev añade un campo al final del struct PERO
+    // olvida reducir __gap proporcionalmente. El total de slots ocupados
+    // crece sin el mecanismo compensador → futuros upgrades shippearán
+    // con menos capacidad de la declarada y eventualmente romperán layout.
+    const APPENDED_WITHOUT_GAP_SHRINKAGE: StorageLayout = {
+      storage: [
+        { label: 'balances', slot: '0', offset: 0, type: 't_mapping(t_address,t_uint256)' },
+        { label: 'accumulatedFees', slot: '1', offset: 0, type: 't_mapping(t_address,t_uint256)' },
+        { label: 'duels', slot: '2', offset: 0, type: 't_mapping(t_uint256,t_struct(Duel))' },
+        { label: 'inDuel', slot: '3', offset: 0, type: 't_mapping(t_address,t_bool)' },
+        { label: 'newField', slot: '4', offset: 0, type: 't_uint256' },
+        { label: '__gap', slot: '5', offset: 0, type: 't_array(t_uint256)46_storage' }, // gap mismo tamaño
+      ],
+      types: {},
+    };
+    const result = compareLayouts(BASELINE, APPENDED_WITHOUT_GAP_SHRINKAGE);
+    assert.equal(
+      result.safe,
+      false,
+      'append sin shrinkage del gap debe ser UNSAFE (capacidad de upgrade silenciosamente menor)',
+    );
+  });
+
+  it('UNSAFE: offset cambiado en mismo slot (CRITICAL #1 — struct packing roto)', () => {
+    // Solidity empaca uint8/uint16 en el mismo slot. Si dos campos packed
+    // intercambian su offset, los bytes existentes se reinterpretan = corrupt.
+    const PACKED_BASELINE: StorageLayout = {
+      storage: [
+        { label: 'a', slot: '0', offset: 0, type: 't_uint8' },
+        { label: 'b', slot: '0', offset: 1, type: 't_uint8' },
+      ],
+      types: {},
+    };
+    const PACKED_OFFSETS_SWAPPED: StorageLayout = {
+      storage: [
+        { label: 'a', slot: '0', offset: 1, type: 't_uint8' }, // movido a offset 1
+        { label: 'b', slot: '0', offset: 0, type: 't_uint8' }, // movido a offset 0
+      ],
+      types: {},
+    };
+    const result = compareLayouts(PACKED_BASELINE, PACKED_OFFSETS_SWAPPED);
+    assert.equal(result.safe, false, 'cambio de offset en packing es UNSAFE');
+  });
+
   it('SAFE: contrato stateless → primer storage añadido en upgrade es SAFE', () => {
     // Edge case: GameResolver es stateless en v1. Si una v2 añade su primer
     // field, ese campo ocupa slot 0 (libre antes) — NO rompe nada porque no

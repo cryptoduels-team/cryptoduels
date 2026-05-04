@@ -1,62 +1,44 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   extractLayoutFromBuildInfo,
   compareLayouts,
   type StorageLayout,
 } from '../../scripts/storage-layout/lib.js';
+import {
+  TRACKED_CONTRACTS,
+  BASELINE_DIR,
+  loadLatestBuildInfoFor,
+} from '../../scripts/storage-layout/build-info.js';
 
 /**
  * Sentinel E2E: valida en cada `pnpm test` que el storage layout actual
  * coincide con el baseline committed. Defense-in-depth para `pnpm storage:check` —
  * atrapa drift incluso cuando el dev olvida correr el gate manualmente.
  *
+ * `assertNotStale: true` fuerza que el build-info más reciente sea posterior
+ * al `.sol` real. Sin esto, el sentinel podía pasar contra un build-info
+ * antiguo mientras el `.sol` ya estaba modificado — silent failure crítico.
+ *
  * Si este test falla:
  *   1. ¿El cambio del .sol es INTENCIONAL? → `pnpm storage:update` y commit
  *      del baseline actualizado junto al .sol change.
  *   2. ¿Cambio NO intencional? → revierte el cambio al .sol (estás rompiendo
  *      compatibilidad de upgrade).
+ *   3. ¿Mensaje "Stale build-info"? → corre `pnpm --filter contracts compile`
+ *      antes del test.
  *
  * Cubre `INV-StorageLayoutStability` — invariante implícito que sostiene la
  * propiedad principal del vault: los slots de storage no se reinterpretan
  * entre upgrades, por lo que las balances/duels/inDuel mappings persisten.
  */
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const CONTRACTS_ROOT = join(HERE, '..', '..');
-const BUILD_INFO_DIR = join(CONTRACTS_ROOT, 'artifacts', 'build-info');
-const BASELINE_DIR = join(CONTRACTS_ROOT, 'storage-layouts');
-
-const TRACKED_CONTRACTS = [
-  {
-    sourceFile: 'project/contracts/CryptoDuelsVault.sol',
-    contractName: 'CryptoDuelsVault',
-  },
-  {
-    sourceFile: 'project/contracts/GameResolver.sol',
-    contractName: 'GameResolver',
-  },
-] as const;
-
-function loadLatestBuildInfoFor(sourceFile: string, contractName: string): unknown {
-  const candidates = readdirSync(BUILD_INFO_DIR)
-    .filter((f) => f.endsWith('.output.json'))
-    .map((f) => join(BUILD_INFO_DIR, f));
-
-  for (const path of candidates) {
-    const json = JSON.parse(readFileSync(path, 'utf8')) as {
-      output?: { contracts?: Record<string, Record<string, unknown>> };
-    };
-    if (json.output?.contracts?.[sourceFile]?.[contractName]) return json;
-  }
-  throw new Error(`No build-info found for ${contractName} — compile first.`);
-}
-
 describe('INV-StorageLayoutStability (sentinel): baseline ↔ compiled storage layout', () => {
-  for (const { sourceFile, contractName } of TRACKED_CONTRACTS) {
+  for (const contract of TRACKED_CONTRACTS) {
+    const { sourceFile, contractName } = contract;
+
     it(`${contractName}: layout actual coincide con storage-layouts/${contractName}.baseline.json`, () => {
       const baselinePath = join(BASELINE_DIR, `${contractName}.baseline.json`);
       assert.ok(
@@ -65,7 +47,7 @@ describe('INV-StorageLayoutStability (sentinel): baseline ↔ compiled storage l
       );
 
       const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as StorageLayout;
-      const buildInfo = loadLatestBuildInfoFor(sourceFile, contractName);
+      const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
       const current = extractLayoutFromBuildInfo(buildInfo, sourceFile, contractName);
 
       const result = compareLayouts(baseline, current);

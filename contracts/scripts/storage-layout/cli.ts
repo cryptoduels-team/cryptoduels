@@ -3,84 +3,37 @@
  * CLI para storage-layout gate.
  *
  * Uso:
- *   pnpm --filter contracts storage:check    # exit 1 si UNSAFE diff
- *   pnpm --filter contracts storage:update   # regenera baseline (interactivo)
+ *   pnpm --filter contracts storage:check    # exit 1 si UNSAFE diff o si SAFE diffs sin baseline update
+ *   pnpm --filter contracts storage:update   # regenera baseline (interactivo, requiere TTY)
  *
  * Filosofía:
  *   - Toda la lógica de comparación vive en lib.ts (puro, testeado)
  *   - Esta CLI solo hace I/O: leer build-info, leer/escribir baseline,
- *     dispatch a lib.ts, format output.
+ *     dispatch a lib.ts, format output
  *   - `--update` requiere confirmación explícita ("¿Es INTENCIONAL? y/N")
- *     para evitar que el gate se convierta en teatro.
+ *     en TTY interactivo. En non-TTY (CI, pipe), aborta para evitar deadlock
+ *   - `--check` con SAFE diffs sin actualizar baseline trata como UNSAFE
+ *     (acumulación silenciosa de drift es peligrosa — fuerza al dev a commitear
+ *     baseline tras un cambio antes de mergear)
  */
 
-import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import {
   extractLayoutFromBuildInfo,
   compareLayouts,
   type Diff,
   type StorageLayout,
-} from './lib.ts';
-
-// ─── Config ─────────────────────────────────────────────────────────────
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const CONTRACTS_ROOT = join(HERE, '..', '..');
-const BUILD_INFO_DIR = join(CONTRACTS_ROOT, 'artifacts', 'build-info');
-const BASELINE_DIR = join(CONTRACTS_ROOT, 'storage-layouts');
-
-/**
- * Contratos bajo gate. Source-of-truth: si un contrato es proxy upgradeable
- * que custodia fondos o estado crítico, pertenece aquí.
- */
-// Hardhat 3 prefija paths con `project/` (cambio respecto a Hardhat 2).
-// Source-of-truth: keys de `output.contracts` en `artifacts/build-info/*.output.json`.
-const TRACKED_CONTRACTS = [
-  {
-    sourceFile: 'project/contracts/CryptoDuelsVault.sol',
-    contractName: 'CryptoDuelsVault',
-  },
-  {
-    sourceFile: 'project/contracts/GameResolver.sol',
-    contractName: 'GameResolver',
-  },
-] as const;
+} from './lib.js';
+import {
+  TRACKED_CONTRACTS,
+  BASELINE_DIR,
+  loadLatestBuildInfoFor,
+  type TrackedContract,
+} from './build-info.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────
-
-/**
- * Lee TODOS los build-info `*.output.json` de la carpeta y devuelve el más
- * reciente que contenga el contrato pedido. Hardhat puede generar varios
- * build-info si compila en chunks distintos.
- */
-function loadBuildInfoFor(sourceFile: string, contractName: string): unknown {
-  if (!existsSync(BUILD_INFO_DIR)) {
-    throw new Error(
-      `Build-info directory not found at ${BUILD_INFO_DIR}. Run 'pnpm --filter contracts compile' first.`,
-    );
-  }
-
-  const candidates = readdirSync(BUILD_INFO_DIR)
-    .filter((f) => f.endsWith('.output.json'))
-    .map((f) => join(BUILD_INFO_DIR, f));
-
-  for (const path of candidates) {
-    const json = JSON.parse(readFileSync(path, 'utf8')) as {
-      output?: { contracts?: Record<string, Record<string, unknown>> };
-    };
-    const fileContracts = json.output?.contracts?.[sourceFile];
-    if (fileContracts && fileContracts[contractName]) {
-      return json;
-    }
-  }
-
-  throw new Error(
-    `No build-info found containing ${contractName} at ${sourceFile}. Compile first.`,
-  );
-}
 
 function baselinePath(contractName: string): string {
   return join(BASELINE_DIR, `${contractName}.baseline.json`);
@@ -89,7 +42,57 @@ function baselinePath(contractName: string): string {
 function loadBaseline(contractName: string): StorageLayout | null {
   const path = baselinePath(contractName);
   if (!existsSync(path)) return null;
-  return JSON.parse(readFileSync(path, 'utf8')) as StorageLayout;
+  let raw: string;
+  try {
+    raw = readFileSync(path, 'utf8');
+  } catch (e) {
+    throw new Error(`Failed to read baseline at ${path}: ${(e as Error).message}`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    throw new Error(
+      `Failed to parse baseline JSON at ${path}: ${(e as Error).message}. ` +
+        `If this is a merge conflict, resolve it. Otherwise re-run 'storage:update'.`,
+    );
+  }
+  return validateLayoutShape(parsed, path);
+}
+
+/**
+ * Valida que `parsed` es un `StorageLayout` válido. Sin esto, un baseline
+ * corrupto se propaga a `compareLayouts` y produce NaN en los slots.
+ */
+function validateLayoutShape(parsed: unknown, contextPath: string): StorageLayout {
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new Error(`Layout at ${contextPath} is not an object`);
+  }
+  const obj = parsed as { storage?: unknown; types?: unknown };
+  if (!Array.isArray(obj.storage)) {
+    throw new Error(`Layout at ${contextPath}: 'storage' is not an array`);
+  }
+  for (const entry of obj.storage as unknown[]) {
+    if (
+      typeof entry !== 'object' ||
+      entry === null ||
+      typeof (entry as { label?: unknown }).label !== 'string' ||
+      typeof (entry as { slot?: unknown }).slot !== 'string' ||
+      typeof (entry as { offset?: unknown }).offset !== 'number' ||
+      typeof (entry as { type?: unknown }).type !== 'string'
+    ) {
+      throw new Error(
+        `Layout at ${contextPath}: malformed storage entry: ${JSON.stringify(entry)}`,
+      );
+    }
+  }
+  // `types` puede ser null en baselines de contratos stateless (legacy).
+  // Normalizamos a {} para satisfacer el tipo `Record<string, unknown>`.
+  const types =
+    obj.types === null || obj.types === undefined
+      ? {}
+      : (obj.types as Record<string, unknown>);
+  return { storage: obj.storage as StorageLayout['storage'], types };
 }
 
 function saveBaseline(contractName: string, layout: StorageLayout): void {
@@ -111,13 +114,21 @@ function formatDiff(d: Diff): string {
     case 'TYPE_CHANGED':
       return `  ${tag} TYPE        ${d.field}: ${d.from} → ${d.to}`;
     case 'SLOT_MOVED':
-      return `  ${tag} SLOT_MOVED  ${d.field}: slot ${d.from} → ${d.to}`;
+      return `  ${tag} SLOT_MOVED  ${d.field}: ${d.from} → ${d.to}`;
     case 'GAP_RESIZED':
       return `  ${tag} GAP_RESIZED ${d.from} → ${d.to}`;
   }
 }
 
 async function confirm(question: string): Promise<boolean> {
+  // En non-TTY (CI, pipe) abortamos en lugar de colgar el proceso esperando
+  // input que nunca llegará. Better fail-fast que deadlock silencioso.
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    console.error(
+      'Non-interactive stdin/stdout — storage:update requires a TTY. Run manually in a terminal.',
+    );
+    return false;
+  }
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const answer = (await rl.question(`${question} (y/N): `)).trim().toLowerCase();
@@ -129,83 +140,107 @@ async function confirm(question: string): Promise<boolean> {
 
 // ─── Commands ───────────────────────────────────────────────────────────
 
+function checkContract(contract: TrackedContract): {
+  status: 'matches' | 'safe-pending-update' | 'unsafe' | 'missing-baseline';
+  diffs: Diff[];
+} {
+  const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
+  const current = extractLayoutFromBuildInfo(
+    buildInfo,
+    contract.sourceFile,
+    contract.contractName,
+  );
+  const baseline = loadBaseline(contract.contractName);
+  if (!baseline) return { status: 'missing-baseline', diffs: [] };
+
+  const result = compareLayouts(baseline, current);
+  if (result.diffs.length === 0) return { status: 'matches', diffs: [] };
+  if (!result.safe) return { status: 'unsafe', diffs: result.diffs };
+  return { status: 'safe-pending-update', diffs: result.diffs };
+}
+
 async function check(): Promise<number> {
   let unsafeCount = 0;
   let missingBaselineCount = 0;
+  let pendingUpdateCount = 0;
 
-  for (const { sourceFile, contractName } of TRACKED_CONTRACTS) {
-    const buildInfo = loadBuildInfoFor(sourceFile, contractName);
-    const current = extractLayoutFromBuildInfo(buildInfo, sourceFile, contractName);
-    const baseline = loadBaseline(contractName);
+  for (const contract of TRACKED_CONTRACTS) {
+    const { status, diffs } = checkContract(contract);
+    const name = contract.contractName;
 
-    if (!baseline) {
+    if (status === 'matches') {
+      console.log(`✓ ${name}: storage layout matches baseline`);
+      continue;
+    }
+
+    if (status === 'missing-baseline') {
       console.error(
-        `❌ ${contractName}: no baseline found at ${baselinePath(contractName)}`,
+        `❌ ${name}: no baseline found at ${baselinePath(name)}\n` +
+          `   Run 'pnpm --filter contracts storage:update' to create it.`,
       );
-      console.error(`   Run 'pnpm --filter contracts storage:update' to create it.`);
       missingBaselineCount++;
       continue;
     }
 
-    const result = compareLayouts(baseline, current);
-
-    if (result.safe && result.diffs.length === 0) {
-      console.log(`✓ ${contractName}: storage layout matches baseline`);
-      continue;
-    }
-
-    if (result.safe) {
-      console.log(`✓ ${contractName}: SAFE diffs detected (appendable):`);
-      for (const d of result.diffs) console.log(formatDiff(d));
-      console.log(
-        `   → Run 'storage:update' if these changes are INTENTIONAL upgrades.`,
+    if (status === 'safe-pending-update') {
+      console.error(
+        `⚠ ${name}: SAFE diffs detected but baseline NOT updated. ` +
+          `Run 'storage:update' and commit the new baseline before merging.`,
       );
+      for (const d of diffs) console.error(formatDiff(d));
+      pendingUpdateCount++;
       continue;
     }
 
-    console.error(`❌ ${contractName}: UNSAFE storage layout changes:`);
-    for (const d of result.diffs) console.error(formatDiff(d));
-    console.error(
-      `   These changes BREAK upgrade compatibility. Revert or restructure.`,
-    );
+    console.error(`❌ ${name}: UNSAFE storage layout changes:`);
+    for (const d of diffs) console.error(formatDiff(d));
+    console.error(`   These changes BREAK upgrade compatibility. Revert or restructure.`);
     unsafeCount++;
   }
 
   if (missingBaselineCount > 0) return 2;
-  if (unsafeCount > 0) return 1;
+  if (unsafeCount > 0 || pendingUpdateCount > 0) return 1;
   return 0;
 }
 
 async function update(): Promise<number> {
-  for (const { sourceFile, contractName } of TRACKED_CONTRACTS) {
-    const buildInfo = loadBuildInfoFor(sourceFile, contractName);
-    const current = extractLayoutFromBuildInfo(buildInfo, sourceFile, contractName);
-    const baseline = loadBaseline(contractName);
+  for (const contract of TRACKED_CONTRACTS) {
+    const buildInfo = loadLatestBuildInfoFor(contract, { assertNotStale: true });
+    const current = extractLayoutFromBuildInfo(
+      buildInfo,
+      contract.sourceFile,
+      contract.contractName,
+    );
+    const baseline = loadBaseline(contract.contractName);
+    const name = contract.contractName;
 
     if (!baseline) {
-      console.log(`📝 ${contractName}: creating new baseline`);
-      saveBaseline(contractName, current);
+      console.log(`📝 ${name}: creating new baseline`);
+      saveBaseline(name, current);
       continue;
     }
 
     const result = compareLayouts(baseline, current);
-
     if (result.diffs.length === 0) {
-      console.log(`✓ ${contractName}: no changes`);
+      console.log(`✓ ${name}: no changes`);
       continue;
     }
 
-    console.log(`🔍 ${contractName}: changes detected:`);
+    const unsafeCount = result.diffs.filter((d) => d.severity === 'UNSAFE').length;
+    console.log(`🔍 ${name}: ${result.diffs.length} change(s) (${unsafeCount} UNSAFE):`);
     for (const d of result.diffs) console.log(formatDiff(d));
 
-    const confirmed = await confirm(
-      `Are these changes INTENTIONAL upgrades you want to baseline?`,
-    );
+    const prompt = unsafeCount > 0
+      ? `⚠ ${unsafeCount} UNSAFE change(s) will be baselined as the new starting point. ` +
+        `This LEGITIMIZES these changes for future upgrades — only confirm if the change is correct on-chain. Confirm?`
+      : `Are these changes INTENTIONAL upgrades you want to baseline?`;
+
+    const confirmed = await confirm(prompt);
     if (confirmed) {
-      saveBaseline(contractName, current);
-      console.log(`✓ ${contractName}: baseline updated`);
+      saveBaseline(name, current);
+      console.log(`✓ ${name}: baseline updated`);
     } else {
-      console.log(`✗ ${contractName}: skipped (baseline unchanged)`);
+      console.log(`✗ ${name}: skipped (baseline unchanged)`);
     }
   }
   return 0;
