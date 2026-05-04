@@ -38,7 +38,8 @@ unico y reporta cada paso al usuario.
 [9]  Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
 [10] REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
 [11] SDD: verificar                                     ← solo SUSTANCIAL
-[12] Guardar aprendizajes en Engram (mem_save)
+[12] Desglose final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
+[13] Guardar aprendizajes en Engram (mem_save)
 ```
 
 ## Filosofia TDD-first
@@ -61,9 +62,9 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 
 | Nivel | Criterio | Pipeline |
 |-------|----------|----------|
-| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + Paso 9 (aplicar fix directo) + Paso 12 (guardar aprendizajes Engram). Sin TDD ni SDD. |
-| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + Paso 9 (GREEN) + Paso 10 (REFACTOR) + Paso 12. Sin SDD formal. |
-| **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-12 con TDD + SDD. |
+| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + 9 (fix directo) + 13 (mem_save si hay aprendizaje). Desglose (Paso 12) opcional — si el diff se entiende solo, saltar. Sin TDD ni SDD. |
+| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + 9 (GREEN) + 10 (REFACTOR) + 12 (desglose) + 13 (mem_save). Sin SDD formal. |
+| **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-13 con TDD + SDD. Desglose (Paso 12) obligatorio. |
 
 **Imprimir la clasificacion al usuario:**
 ```
@@ -101,6 +102,9 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 | `[TDD]` | Test-Driven Development operation |
 | `[SDD]` | Operacion del pipeline SDD |
 | `[SENIOR]` | Filtro senior — gate de validacion (¿Apple/MS/Google?) |
+| `[CTX7]` | Consulta de doc oficial via Context7 (libreria/framework) |
+| `[WEB]` | Busqueda web (issue trackers, blog posts, errores concretos) |
+| `[OUTPUT]` | Desglose final en lenguaje simple para el director |
 
 ### Verbosidad de SKIPs (opt-in)
 
@@ -160,6 +164,47 @@ Soporte (deep-read al tocar esa capa):
 Por defecto se imprimen solo los `[MATCH]`. Para listar TODOS los skills evaluados (`[MATCH]` y `[SKIP]`), invocar con `--verbose-skills`.
 
 ---
+
+## Fuentes externas (web + Context7) — capacidad transversal
+
+Las skills cargadas son la fuente primaria, pero el cutoff de entrenamiento del modelo y el drift de versiones obligan a complementar con fuentes oficiales actualizadas en momentos concretos.
+
+### Cuando consultar
+
+| Situacion | Fuente preferida |
+|-----------|------------------|
+| Skill marcada como **post-training** en `AGENTS.md § Post-training Skills` | Context7 (verificar version actual de la libreria) |
+| Skill con `Verificado: <fecha>` y la fecha es vieja (heuristica: > 3 meses) | Context7 + web |
+| Bug con mensaje de error exacto buscable | Web (GitHub issues, Stack Overflow) |
+| Test RED falla por razon distinta a la esperada (Paso 7.3) | Web + Context7 |
+| Patron `[RECALL]` no cubierto por skills cargadas (Paso 9) | Context7 si es libreria/framework, web si es patron general |
+| Bug en libreria upstream (ejemplo: `@rocketh/proxy`, issue #246) | Web (GitHub issues del repo upstream) — ANTES de implementar workaround |
+| Skill con gap detectado `[EVOLVE]` (Paso 9 Fase 4) | Context7 + web → alimentan `update-skills` o `learn` |
+
+### Cuando NO consultar
+
+- Tarea TRIVIAL (typo, traduccion, ajuste CSS) → over-engineering.
+- Conceptos genericos estables: clean-code, SOLID, error handling, testing patterns.
+- Skill cargada cubre el tema y esta fresca (`Verificado:` reciente).
+
+### Como reportar
+
+```
+[CTX7] Consultando doc oficial: <libreria> <feature>
+[CTX7] Encontrado: <hallazgo en 1 linea>
+
+[WEB] Buscando: "<query exacta>"
+[WEB] Fuente: <URL del issue/post>
+[WEB] Hallazgo: <que aporta al problema>
+```
+
+### Decision sobre `Verificado:` en frontmatter
+
+Las skills usan `Verificado: <fecha>` informalmente en su contenido (no en frontmatter parseable). El pipeline trata esa marca como **heuristica humana**, no como gate automatico — si ves una skill core con fecha vieja, activa `[CTX7]` antes de aplicar sus reglas a ciegas. Cambiar esto a campo de frontmatter parseable es un proyecto aparte (afectaria 90+ skills) y queda fuera de scope de este pipeline.
+
+### Citar la fuente en el desglose final
+
+Si Context7 o web aportaron al resultado, incluir la fuente en el Paso 12 (desglose) bajo "Fuentes consultadas". Da trazabilidad al director.
 
 ## Paso 0: Verificar rama git
 
@@ -329,14 +374,20 @@ Flujo segun nivel:
 
 ### Paso 7.1: Identificar escenarios de test
 
-**Antes de listar**, hacer una busqueda Engram especifica del modulo bajo test. Es DISTINTA a la busqueda generica del Paso 4 — aqui se buscan bugs previos, regressions y patrones de test ya establecidos para que los nuevos escenarios cubran el historial real:
+**Antes de listar**, dos consultas combinadas:
 
+1. **Engram especifico del modulo bajo test** (DISTINTA de la busqueda generica del Paso 4 — aqui se buscan bugs previos, regressions y patrones de test ya establecidos):
 ```
 [ENGRAM] mem_search("bugfix/{modulo}", project: "cryptoduels")
 [ENGRAM] mem_search("test patterns {modulo}", project: "cryptoduels")
 ```
 
-Si hay matches, leer con `mem_get_observation(id)` y anadir los escenarios de regresion correspondientes.
+2. **Web (issue tracker upstream) si el bug bajo test toca una libreria externa**. Antes de reinventar un workaround, comprobar si el repo upstream tiene issue abierto o fix mergeado. Ejemplo concreto: PR #246 (`@rocketh/proxy`) — el repo upstream puede tener el fix antes que tu reimplementacion:
+```
+[WEB] Buscando: site:github.com <libreria-upstream> "<error exacto>"
+```
+
+Si hay matches, leer con `mem_get_observation(id)` o el issue/PR correspondiente y anadir los escenarios de regresion / casos cubiertos por upstream.
 
 A partir de la descripcion de la tarea, el Brief, y los hallazgos Engram, listar los escenarios que el codigo debe cubrir. Incluir:
 
@@ -564,9 +615,57 @@ Ver `test-driven-development/references/mutation-testing.md` para config y targe
 
 Guardar resultado en Engram: `sdd/{change-name}/verify-report`
 
-## Paso 12: Guardar aprendizajes en Engram (`mem_save`)
+## Paso 12: Desglose final en lenguaje simple
 
-**Obligatorio para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Antes de declarar la tarea como "lista", guardar lo aprendido en ESTA tarea con `mem_save` — uno o varios, segun haya hallazgos.
+**Obligatorio para MODERADO y SUSTANCIAL. Opcional TRIVIAL** (si el diff se entiende solo, saltar — typo, traduccion).
+
+El desglose es **output al director**, no a memoria. Diferente proposito que `mem_save` (Paso 13): aqui explicas lo realizado en lenguaje simple para que el director entienda y pueda pedir ajustes ANTES de cerrar la tarea con `mem_save`.
+
+### Estructura fija (4 secciones)
+
+```
+[OUTPUT] Desglose final
+
+### Que pasaba
+<problema en lenguaje simple, sin jerga. 2-4 frases.>
+
+### Como se abordo
+<decisiones tomadas y alternativas descartadas. Cita skills/fuentes externas usadas.
+Si hubo bifurcaciones, explicar por que se eligio una via y no otra.>
+
+### Como se cerro
+<resultado verificable: tests verdes, archivos cambiados, comando ejecutado, URL desplegada,
+PR abierto. Datos concretos que el director pueda comprobar.>
+
+### Resumen
+<1-2 frases finales que un newcomer entienda sin contexto previo.>
+
+### Fuentes consultadas (si aplica)
+- Context7: <libreria> <feature>
+- Web: <URL/issue concreto>
+```
+
+### Principio sobre vocabulario
+
+Cualquier termino de dominio (blockchain, async, Redis, smart contract, etc.) se define una vez entre parentesis la primera vez que aparece. Ejemplo correcto:
+
+> "El bug estaba en el VRF callback (la funcion que llama el oraculo de aleatoriedad cuando ya tiene el numero generado). Si llegaba tarde..."
+
+NO usar listas cerradas de jerga prohibida — el principio es abierto: si el lector no es ingeniero del stack, todo termino tecnico cuenta como dominio y se explica.
+
+### Si el director pide ajustes
+
+Si tras leer el desglose el director pide modificar algo:
+1. Aplicar el ajuste (volver al Paso 9 o Paso 10 segun corresponda).
+2. Re-ejecutar el filtro senior del Paso 10 si tocaste codigo.
+3. Volver al Paso 12 con el desglose actualizado.
+4. Solo despues de aprobacion → Paso 13 (`mem_save`).
+
+Razon: si guardas en Engram antes de los ajustes, las memorias reflejan trabajo ya superado.
+
+## Paso 13: Guardar aprendizajes en Engram (`mem_save`)
+
+**Obligatorio para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Despues de presentar el desglose y aplicar ajustes si los hubo, guardar lo aprendido en ESTA tarea con `mem_save` — uno o varios, segun haya hallazgos.
 
 > **NO confundir con `mem_session_summary`**: esto NO cierra la sesion. El comando `/enforce-skills` se invoca multiples veces por sesion; el cierre de sesion es aparte y vive en `CLAUDE.md` global. Aqui solo persistimos lo aprendido en la tarea concreta para que futuras invocaciones lo encuentren.
 
@@ -637,5 +736,13 @@ produces better results than fixing at review time.
 10. **GREEN = minimo (MODERADO+) / fix directo (TRIVIAL)** — en Paso 9, solo el codigo minimo para que los tests pasen. TRIVIAL aplica el cambio directamente porque no hay tests previos.
 11. **REFACTOR sin romper** — en Paso 10, cada cambio de refactor debe mantener tests verdes. Si un test falla, revertir.
 12. **SDD artifacts se reusan** — si ya existen, no regenerar (salvo obsoletos).
-13. **Engram en pasos intermedios** — buscar contexto en Paso 4 (generico de la tarea), Paso 7.1 (especifico del modulo bajo test) y Paso 9 Deep-read (especifico del modulo bajo edicion). Guardar aprendizajes con `mem_save` en Paso 12 (NO `mem_session_summary` — ese es de cierre de sesion, vive aparte y `/enforce-skills` se invoca varias veces por sesion).
-14. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
+13. **Engram en pasos intermedios** — buscar contexto en Paso 4 (generico de la tarea), Paso 7.1 (especifico del modulo bajo test) y Paso 9 Deep-read (especifico del modulo bajo edicion). Guardar aprendizajes con `mem_save` en Paso 13 (NO `mem_session_summary` — ese es de cierre de sesion, vive aparte y `/enforce-skills` se invoca varias veces por sesion).
+14. **Fuentes externas cuando aporta valor** — Context7 para doc oficial de libs, web para bugs/issues upstream. Activar segun la tabla de criterios de la seccion `Fuentes externas`. NO activar en TRIVIAL ni cuando la skill cubre el tema y esta fresca. Citar la fuente en el desglose del Paso 12.
+15. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
+16. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
+
+---
+
+## Techo de tamano y refactor pendiente
+
+Este archivo supera 700 lineas (techo blando). Antes de anadir la siguiente seccion sustancial, mover ejemplos largos (output del pipeline, formatos detallados de Brief/desglose) a `references/` subdirectorio y dejar `SKILL.md` como indice + reglas. Se acepta el bloat actual como deuda explicita.
