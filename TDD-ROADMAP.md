@@ -1,4 +1,4 @@
-# TDD Roadmap — CryptoDuels
+# TDD roadmap — CryptoDuels
 
 > Auditoría del estado de TDD por dominio y plan de pulido antes de la implementación real del emparejamiento.
 >
@@ -42,6 +42,8 @@
 | ☐ | `web/duel` + `web/games/*` | C | property en resolvers |
 | ☐ | `web/matchmaking` + `web/ws` (cliente) | C | tests boundary cliente |
 | ☐ | `web/auth` + `web/lobby` + `web/shared/lib` | C | tests boundary mínimos |
+
+> Los nombres de la columna **Dominio** son agrupaciones lógicas por dominio de negocio (screaming arch), no rutas 1:1. Equivalencias: `worker/processor` → `apps/worker/src/events/processor.ts`; `worker/listener` → `apps/worker/src/events/listener.ts`; `worker/nonce-queue` → `apps/worker/src/operator/nonce-queue.ts`; `worker/ws-server` → `apps/worker/src/ws/server.ts`; `worker/ws-saga` → `apps/worker/src/ws/saga/`; `worker/siwe` → `apps/worker/src/auth/siwe.ts`; `contracts/vault` → `contracts/contracts/CryptoDuelsVault.sol`; `contracts/resolver` → `contracts/contracts/GameResolver.sol`.
 
 ---
 
