@@ -113,7 +113,7 @@ interface SystemPair {
   real: MatchmakingQueue;
 }
 
-class AddPlayerCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, true> {
+class AddPlayerCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> {
   constructor(
     readonly addr: `0x${string}`,
     readonly tier: number,
@@ -135,7 +135,7 @@ class AddPlayerCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, 
 }
 
 class RemovePlayerCommand
-  implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, true>
+  implements fc.AsyncCommand<ModelQueue, MatchmakingQueue>
 {
   constructor(readonly addr: `0x${string}`) {}
 
@@ -150,7 +150,7 @@ class RemovePlayerCommand
   toString = () => `removePlayer(${this.addr.slice(0, 6)})`;
 }
 
-class TryMatchCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, true> {
+class TryMatchCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> {
   constructor(readonly tier: number, readonly game: GameType) {}
 
   check = (_m: ModelQueue) => true;
@@ -173,7 +173,7 @@ class TryMatchCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, t
   toString = () => `tryMatch(${this.tier}, ${this.game})`;
 }
 
-class ClearDuelCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, true> {
+class ClearDuelCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> {
   constructor(readonly addr: `0x${string}`) {}
 
   check = (_m: ModelQueue) => true;
@@ -189,7 +189,7 @@ class ClearDuelCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, 
 }
 
 class CheckObservablesCommand
-  implements fc.AsyncCommand<ModelQueue, MatchmakingQueue, true>
+  implements fc.AsyncCommand<ModelQueue, MatchmakingQueue>
 {
   constructor(readonly addr: `0x${string}`) {}
 
@@ -220,7 +220,7 @@ const arbAddr = fc.constantFrom(...ADDR_POOL);
 const arbTier = fc.constantFrom(1, 2, 3);
 const arbGame = fc.constantFrom(0, 1, 2) as fc.Arbitrary<GameType>;
 
-const arbCommands: fc.Arbitrary<fc.AsyncCommand<ModelQueue, MatchmakingQueue, true>>[] = [
+const arbCommands: fc.Arbitrary<fc.AsyncCommand<ModelQueue, MatchmakingQueue>>[] = [
   fc
     .tuple(arbAddr, arbTier, arbGame)
     .map(([a, t, g]) => new AddPlayerCommand(a, t, g)),

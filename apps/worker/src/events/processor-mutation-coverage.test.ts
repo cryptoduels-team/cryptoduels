@@ -801,7 +801,7 @@ describe('EventProcessor mutation coverage', () => {
         publicClient as unknown as import('viem').PublicClient,
         VAULT,
         dm,
-        chessGameManager as unknown as Parameters<typeof EventProcessor>[7],
+        chessGameManager as unknown as ConstructorParameters<typeof EventProcessor>[7],
       );
 
       const log = makeLog('DuelCreated', {
@@ -944,7 +944,7 @@ describe('EventProcessor mutation coverage', () => {
         publicClient as unknown as import('viem').PublicClient,
         VAULT,
         undefined, // no deliveryManager
-        chessGameManager as unknown as Parameters<typeof EventProcessor>[7],
+        chessGameManager as unknown as ConstructorParameters<typeof EventProcessor>[7],
       );
 
       const log = makeLog('DuelCreated', {
@@ -1468,7 +1468,7 @@ describe('EventProcessor mutation coverage', () => {
         publicClient as unknown as import('viem').PublicClient,
         VAULT,
         dm,
-        chessGameManager as unknown as Parameters<typeof EventProcessor>[7],
+        chessGameManager as unknown as ConstructorParameters<typeof EventProcessor>[7],
       );
 
       const log = makeLog('DuelCreated', {
@@ -1561,7 +1561,7 @@ describe('EventProcessor mutation coverage', () => {
         publicClient as unknown as import('viem').PublicClient,
         VAULT,
         dm,
-        chessGameManager as unknown as Parameters<typeof EventProcessor>[7],
+        chessGameManager as unknown as ConstructorParameters<typeof EventProcessor>[7],
       );
 
       const log = makeLog('DuelCreated', {
@@ -1627,7 +1627,7 @@ describe('EventProcessor mutation coverage', () => {
         publicClient as unknown as import('viem').PublicClient,
         VAULT,
         dm,
-        chessGameManager as unknown as Parameters<typeof EventProcessor>[7],
+        chessGameManager as unknown as ConstructorParameters<typeof EventProcessor>[7],
       );
 
       const log = makeLog('DuelCreated', {
