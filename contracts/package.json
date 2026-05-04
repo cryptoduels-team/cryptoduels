@@ -9,20 +9,20 @@
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {
-    "@nomicfoundation/hardhat-node-test-runner": "^3.0.12",
-    "@nomicfoundation/hardhat-viem": "^3.0.4",
+    "@nomicfoundation/hardhat-node-test-runner": "^3.0.14",
+    "@nomicfoundation/hardhat-viem": "^3.0.6",
     "@openzeppelin/contracts": "^5.6.1",
     "@openzeppelin/contracts-upgradeable": "^5.1.0",
-    "@rocketh/deploy": "^0.19.1",
-    "@rocketh/node": "^0.19.3",
-    "@rocketh/proxy": "^0.19.6",
-    "@rocketh/signer": "^0.19.0",
-    "@rocketh/viem": "^0.19.0",
+    "@rocketh/deploy": "^0.19.2",
+    "@rocketh/node": "^0.19.4",
+    "@rocketh/proxy": "^0.19.7",
+    "@rocketh/signer": "^0.19.1",
+    "@rocketh/viem": "^0.19.1",
     "dotenv": "^17.4.2",
-    "hardhat": "^3.3.0",
-    "hardhat-deploy": "^2.0.3",
-    "rocketh": "^0.19.3",
+    "hardhat": "^3.4.3",
+    "hardhat-deploy": "^2.0.5",
+    "rocketh": "^0.19.4",
     "typescript": "~6.0.3",
-    "viem": "2.47.12"
+    "viem": "2.48.8"
   }
 }
