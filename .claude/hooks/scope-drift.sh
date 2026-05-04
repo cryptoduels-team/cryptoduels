@@ -25,7 +25,7 @@ if [ -z "$PLAN_FILE" ]; then
 fi
 
 if [ -z "$PLAN_FILE" ] || [ ! -f "$PLAN_FILE" ]; then
-  echo '{"status":"no_plan","message":"No plan file found — cannot detect scope drift"}'
+  # Silent: no plan to compare against (typical case when used as Stop hook)
   exit 0
 fi
 
@@ -33,7 +33,7 @@ fi
 PLANNED=$(grep -oE '(apps|packages|contracts|docs|\.claude)/[a-zA-Z0-9_./-]+\.(ts|tsx|sol|json|css|md|mjs|sh)' "$PLAN_FILE" | sort -u)
 
 if [ -z "$PLANNED" ]; then
-  echo '{"status":"no_files_in_plan","message":"Plan exists but no file paths detected"}'
+  # Silent: plan has no parseable file paths
   exit 0
 fi
 
@@ -47,15 +47,26 @@ PLANNED_COUNT=$(echo "$PLANNED" | grep -c '[^[:space:]]' || echo 0)
 ACTUAL_COUNT=$(echo "$ACTUAL" | grep -c '[^[:space:]]' || echo 0)
 
 if [ "$ADDED_COUNT" -eq 0 ] && [ "$MISSING_COUNT" -eq 0 ]; then
-  echo "{\"status\":\"clean\",\"planned\":$PLANNED_COUNT,\"actual\":$ACTUAL_COUNT}"
+  # Silent: no drift detected
+  exit 0
+fi
+
+# Drift detected — emit as systemMessage so it surfaces to the user
+MSG="Scope drift detectado vs $PLAN_FILE — planeado:$PLANNED_COUNT cambiado:$ACTUAL_COUNT extras:$ADDED_COUNT faltan:$MISSING_COUNT"
+if [ "$ADDED_COUNT" -gt 0 ]; then
+  EXTRA=$(echo "$ADDED" | tr '\n' ',' | sed 's/,$//')
+  MSG="$MSG | Unplanned: $EXTRA"
+fi
+if [ "$MISSING_COUNT" -gt 0 ]; then
+  MISS=$(echo "$MISSING" | tr '\n' ',' | sed 's/,$//')
+  MSG="$MSG | Missing: $MISS"
+fi
+
+# Use emit lib if available
+if [ -f "$(dirname "$0")/lib/emit.sh" ]; then
+  # shellcheck source=lib/emit.sh
+  source "$(dirname "$0")/lib/emit.sh"
+  hook_emit_warning "$MSG"
 else
-  echo "{\"status\":\"drift\",\"planned\":$PLANNED_COUNT,\"actual\":$ACTUAL_COUNT,\"unplanned_files\":$ADDED_COUNT,\"missing_files\":$MISSING_COUNT}"
-  if [ "$ADDED_COUNT" -gt 0 ]; then
-    echo "Unplanned files:"
-    echo "$ADDED" | sed 's/^/  + /'
-  fi
-  if [ "$MISSING_COUNT" -gt 0 ]; then
-    echo "Missing planned files:"
-    echo "$MISSING" | sed 's/^/  - /'
-  fi
+  echo "$MSG"
 fi

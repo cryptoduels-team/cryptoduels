@@ -86,6 +86,24 @@
           {
             "type": "command",
             "if": "Bash(git commit *)",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/main-branch-guard.sh\"",
+            "timeout": 3
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/console-log-guard.sh\"",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/todo-fixme-guard.sh\"",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit *)",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-audit-precommit.sh\"",
             "timeout": 15,
             "statusMessage": "Security audit..."
@@ -138,6 +156,35 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-gate.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx,js,jsx,sol})",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/casino-terminology-guard.sh\"",
+            "timeout": 3
+          },
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx,js,jsx,sol})",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/randomness-source-guard.sh\"",
+            "timeout": 3
+          },
+          {
+            "type": "command",
+            "if": "Edit(apps/web/**/*.{ts,tsx,js,jsx})",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/forward-ref-guard.sh\"",
+            "timeout": 3
+          },
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx,js,jsx,sol})",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/unlimited-approval-guard.sh\"",
+            "timeout": 3
           }
         ]
       },
@@ -284,6 +331,29 @@
             "statusMessage": "Compiling Solidity..."
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx,js,jsx})",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/assert-mock-mode-guard.sh\"",
+            "timeout": 3
+          },
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx,js,jsx})",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/bigint-math-order-guard.sh\"",
+            "timeout": 3
+          },
+          {
+            "type": "command",
+            "if": "Edit(**/*.{ts,tsx})",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-test-runner.sh\"",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "Stop": [
@@ -292,8 +362,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell.exe -Command \"[Console]::Beep(800, 200); [Console]::Beep(1000, 200)\"",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/notify-stop.sh\"",
             "timeout": 3
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope-drift.sh\"",
+            "timeout": 5
           }
         ]
       }
