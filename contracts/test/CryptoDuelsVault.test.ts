@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeEventLog, parseUnits, zeroAddress } from 'viem';
-import { DEFAULT_ADMIN_ROLE, DuelStatus, OPERATOR_ROLE, TIER_1 } from './helpers/constants.js';
+import { DEFAULT_ADMIN_ROLE, DUEL_FIELD, DuelStatus, OPERATOR_ROLE, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 describe('CryptoDuelsVault', () => {
@@ -360,7 +360,7 @@ describe('CryptoDuelsVault', () => {
 
       // Get reqHash from duel
       const duel = await vault.read.duels([1n]);
-      const reqHash = duel[7]; // vrfRequestHash
+      const reqHash = duel[DUEL_FIELD.vrfRequestHash]; // vrfRequestHash
 
       // Fulfill with seed=0 (even -> P1 wins)
       await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
@@ -380,7 +380,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, player2 } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      const reqHash = duel[7];
+      const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
       await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 1n]);
 
@@ -392,7 +392,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, player1, player2 } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       assert.equal(await vault.read.inDuel([player1.account.address]), false);
       assert.equal(await vault.read.inDuel([player2.account.address]), false);
@@ -401,7 +401,7 @@ describe('CryptoDuelsVault', () => {
     it('reduces totalEscrow to zero', async () => {
       const { vault, vrfCoordinator } = await withActiveDuelFixture();
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
       assert.equal(await vault.read.totalEscrow(), 0n);
     });
 
@@ -409,7 +409,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, publicClient } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      const hash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      const hash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
       const event = receipt.logs.find((log) => {
@@ -431,7 +431,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, outsider } = await withActiveDuelFixture();
       const duel = await vault.read.duels([1n]);
       await assert.rejects(
-        vault.write.rawFulfillRandomSeed([duel[7], 0n], {
+        vault.write.rawFulfillRandomSeed([duel[DUEL_FIELD.vrfRequestHash], 0n], {
           account: outsider.account,
         }),
         (err: unknown) => {
@@ -473,7 +473,7 @@ describe('CryptoDuelsVault', () => {
       await testClient.mine({ blocks: 2001 });
       await vault.write.cancelDuel([1n], { account: player1.account });
       const duel = await vault.read.duels([1n]);
-      assert.equal(duel[5], DuelStatus.CANCELLED);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
     });
 
     it('reverts before CANCEL_DELAY', async () => {
@@ -519,7 +519,7 @@ describe('CryptoDuelsVault', () => {
       // cancelDuel MUST work during pause
       await vault.write.cancelDuel([1n], { account: player1.account });
       const duel = await vault.read.duels([1n]);
-      assert.equal(duel[5], DuelStatus.CANCELLED);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
     });
 
     it('player2 can also cancel', async () => {
@@ -527,7 +527,7 @@ describe('CryptoDuelsVault', () => {
       await testClient.mine({ blocks: 2001 });
       await vault.write.cancelDuel([1n], { account: player2.account });
       const duel = await vault.read.duels([1n]);
-      assert.equal(duel[5], DuelStatus.CANCELLED);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
     });
 
     it('reduces totalEscrow', async () => {
@@ -545,7 +545,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, player1, player2, testClient } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      const reqHash = duel[7];
+      const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
       // Cancel first
       await testClient.mine({ blocks: 2001 });
@@ -573,7 +573,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, feeRON, feeTreasury, feeOps } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       // Tier 1: 5 USDC entry, pot = 10 USDC, fee = 10 * 400 / 10000 = 400000 (0.40 USDC)
       // feeRON = 400000 * 2000 / 10000 = 80000 (0.08 USDC)
@@ -592,7 +592,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, usdc, vrfCoordinator, feeRON } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       // Claim fees for RON receiver
       const balanceBefore = await usdc.read.balanceOf([feeRON.account.address]);
@@ -615,7 +615,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, feeRON, publicClient } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       const hash = await vault.write.claimFees([feeRON.account.address]);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -641,7 +641,7 @@ describe('CryptoDuelsVault', () => {
       await vault.write.setFeeReceiverOps([outsider.account.address]);
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       // New ops wallet should have accumulated fees
       const newOpsFees = await vault.read.accumulatedFees([outsider.account.address]);
@@ -656,7 +656,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       // pot = 10 USDC, fee = 0.40, prize = 9.60
       // 0.40 + 9.60 = 10.00 ✓
@@ -809,7 +809,7 @@ describe('CryptoDuelsVault', () => {
         await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       await checkInvariant(
         vault,
@@ -824,7 +824,7 @@ describe('CryptoDuelsVault', () => {
         await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[7], 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel[DUEL_FIELD.vrfRequestHash], 0n]);
 
       // Claim all fees
       await vault.write.claimFees([feeRON.account.address]);

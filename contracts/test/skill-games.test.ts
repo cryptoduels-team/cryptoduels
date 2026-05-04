@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeEventLog, keccak256, parseUnits, toBytes } from 'viem';
-import { DuelStatus, TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────
@@ -129,7 +129,7 @@ describe('Skill Games', () => {
       const { vault } = await withActiveSkillDuelFixture();
       const duel = await vault.read.duels([1n]);
       // vrfRequestHash is index 7 in the struct tuple
-      const vrfRequestHash = duel[7];
+      const vrfRequestHash = duel[DUEL_FIELD.vrfRequestHash];
       assert.equal(
         vrfRequestHash,
         '0x0000000000000000000000000000000000000000000000000000000000000000',
@@ -139,7 +139,7 @@ describe('Skill Games', () => {
     it('skill duel is ACTIVE after creation', async () => {
       const { vault } = await withActiveSkillDuelFixture();
       const duel = await vault.read.duels([1n]);
-      assert.equal(duel[5], DuelStatus.ACTIVE);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.ACTIVE);
     });
 
     it('deducts balances and sets inDuel', async () => {
@@ -197,7 +197,7 @@ describe('Skill Games', () => {
       const duel = await base.vault.read.duels([1n]);
       // VRF request hash should NOT be zero
       assert.notEqual(
-        duel[7],
+        duel[DUEL_FIELD.vrfRequestHash],
         '0x0000000000000000000000000000000000000000000000000000000000000000',
       );
     });
@@ -269,7 +269,7 @@ describe('Skill Games', () => {
       });
 
       const duel = await vault.read.duels([1n]);
-      assert.equal(duel[5], DuelStatus.RESOLVED);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.RESOLVED);
     });
 
     it('reduces totalEscrow to zero', async () => {
@@ -458,7 +458,7 @@ describe('Skill Games', () => {
       });
 
       const duel = await vault.read.duels([1n]);
-      assert.equal(duel[5], DuelStatus.RESOLVED);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.RESOLVED);
     });
 
     it('reduces totalEscrow to zero', async () => {

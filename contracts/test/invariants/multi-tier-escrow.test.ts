@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
-import { DUEL_FIELD, TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
+import { TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
 import { withDepositsFixture } from '../helpers/fixtures.js';
 import { assertAccountingInvariant } from '../helpers/assertions.js';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 
 /**
  * Invariant: Multi-tier concurrent duels — totalEscrow accumulation.
@@ -114,8 +115,7 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
     assert.equal(escrowBefore, TIER_1.amount * 2n + TIER_2.amount * 2n);
 
     // Resolve duel 1 only
-    const duel1 = await vault.read.duels([1n]);
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, duel1[7], 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     const escrowAfter = await vault.read.totalEscrow();
     assert.equal(
@@ -182,12 +182,7 @@ describe('INV-Accounting / multi-tier (example-based)', () => {
 
     // Resolve all 3
     for (const duelId of [1n, 2n, 3n]) {
-      const duel = await vault.read.duels([duelId]);
-      await vrfCoordinator.write.fulfillRandomSeed([
-        vault.address,
-        duel[DUEL_FIELD.vrfRequestHash],
-        0n,
-      ]);
+      await resolveDuelWithSeed({ vault, vrfCoordinator, duelId, seed: 0n });
     }
 
     // All escrow should be cleared

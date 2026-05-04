@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeEventLog, parseUnits } from 'viem';
-import { DuelStatus } from './helpers/constants.js';
+import { DUEL_FIELD, DuelStatus } from './helpers/constants.js';
 import { withActiveDuelFixture } from './helpers/fixtures.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────
@@ -50,7 +50,7 @@ describe('emergencyCancel', () => {
 
     // Verify duel status is CANCELLED
     const duel = await vault.read.duels([1n]);
-    assert.equal(duel[5], DuelStatus.CANCELLED);
+    assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
 
     // Verify funds returned to both players (95 + 5 = 100 USDC each)
     const p1Balance = await vault.read.balances([player1.account.address]);
@@ -122,7 +122,7 @@ describe('emergencyCancel', () => {
 
     // Resolve the duel via VRF callback
     const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7]; // vrfRequestHash
+    const reqHash = duel[DUEL_FIELD.vrfRequestHash];
     await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
 
     await testClient.mine({ blocks: EMERGENCY_TIMEOUT + 1 });

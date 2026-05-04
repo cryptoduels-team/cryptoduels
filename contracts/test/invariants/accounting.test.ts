@@ -4,6 +4,7 @@ import { parseUnits } from 'viem';
 import { TIER_1 } from '../helpers/constants.js';
 import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
 import { assertAccountingInvariant } from '../helpers/assertions.js';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 
 /**
  * Invariant: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault)
@@ -62,11 +63,8 @@ describe('INV-Accounting (example-based)', () => {
     const { vault, usdc, vrfCoordinator, player1, player2, feeRON, feeTreasury, feeOps } =
       await withActiveDuelFixture();
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7]; // vrfRequestHash
-
     // Resolve: seed=0 -> player1 wins (CoinFlip: even = P1)
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // Escrow should be cleared
     const escrow = await vault.read.totalEscrow();

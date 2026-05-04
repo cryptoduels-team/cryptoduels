@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { keccak256, toHex } from 'viem';
-import { DuelStatus } from '../helpers/constants.js';
+import { DUEL_FIELD, DuelStatus } from '../helpers/constants.js';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 import { withActiveDuelFixture } from '../helpers/fixtures.js';
 
 /**
@@ -21,9 +22,6 @@ describe('Security: VRF Callback Safety', () => {
     const { vault, vrfCoordinator, player1, player2, testClient, feeRON } =
       await withActiveDuelFixture();
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-
     // Cancel the duel first
     await testClient.mine({ blocks: 2001 });
     await vault.write.cancelDuel([1n], { account: player1.account });
@@ -35,7 +33,7 @@ describe('Security: VRF Callback Safety', () => {
     const ronFeesAfterCancel = await vault.read.accumulatedFees([feeRON.account.address]);
 
     // Late VRF callback — should be a silent no-op
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 42n });
 
     // No state should have changed
     assert.equal(
@@ -60,23 +58,20 @@ describe('Security: VRF Callback Safety', () => {
     );
 
     // Status should still be CANCELLED
-    assert.equal((await vault.read.duels([1n]))[5], DuelStatus.CANCELLED);
+    assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.CANCELLED);
   });
 
   it('double callback: second call is no-op', async () => {
     const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-
     // First callback resolves the duel
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     const p1BalAfterResolve = await vault.read.balances([player1.account.address]);
     const escrowAfterResolve = await vault.read.totalEscrow();
 
     // Second callback with different seed — should be no-op
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 999n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 999n });
 
     assert.equal(
       await vault.read.balances([player1.account.address]),
@@ -88,7 +83,7 @@ describe('Security: VRF Callback Safety', () => {
       escrowAfterResolve,
       'Escrow should not change on double callback',
     );
-    assert.equal((await vault.read.duels([1n]))[5], DuelStatus.RESOLVED);
+    assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
   });
 
   it('callback with invalid requestId: no-op (maps to duel 0 which has status NONE)', async () => {
@@ -103,7 +98,7 @@ describe('Security: VRF Callback Safety', () => {
 
     // The real duel should still be ACTIVE and unaffected
     const duel = await vault.read.duels([1n]);
-    assert.equal(duel[5], DuelStatus.ACTIVE, 'Real duel should remain ACTIVE');
+    assert.equal(duel[DUEL_FIELD.status], DuelStatus.ACTIVE, 'Real duel should remain ACTIVE');
 
     // Escrow should be unchanged
     const escrow = await vault.read.totalEscrow();

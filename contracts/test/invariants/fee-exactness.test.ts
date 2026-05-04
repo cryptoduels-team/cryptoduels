@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
 import { TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 import { withDepositsFixture } from '../helpers/fixtures.js';
 
 /**
@@ -30,11 +31,9 @@ async function createAndResolveDuel(
   });
 
   const duelId = await vault.read.duelCounter();
-  const duel = await vault.read.duels([duelId]);
-  const reqHash = duel[7];
 
   // Resolve with seed=0 -> player1 wins
-  await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+  await resolveDuelWithSeed({ vault, vrfCoordinator, duelId, seed: 0n });
 
   const p1BalAfter = await vault.read.balances([player1.account.address]);
   const p2BalAfter = await vault.read.balances([player2.account.address]);
