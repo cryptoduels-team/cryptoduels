@@ -12,10 +12,10 @@
 - **Owner = Gnosis Safe**: Multisig para máxima seguridad en operaciones admin
 
 ### Invariantes del Contrato
-1. `sum(balances[]) + sum(activeEscrows[]) == USDC.balanceOf(contract)` — Siempre. Los fees se transfieren inmediatamente a las 3 wallets de fee en la resolución (no se acumulan en el contrato). Si se acumularan, la invariante sería: `sum(balances[]) + sum(activeEscrows[]) + accumulatedFees == USDC.balanceOf(contract)`.
-2. Un jugador no puede estar en dos duelos simultáneos — enforced on-chain con `mapping(address => bool) public inDuel`, verificado en `createDuel()` y reseteado en resolución/cancelación.
-3. Solo el VRF oracle (coordinator address hardcoded) puede resolver duelos (callback verificado por `VRFConsumer` base contract)
-4. El fee nunca excede los bps configurados para el tier: `fee = pot × feeBps / 10000`, redondeo siempre a favor del contrato (ceiling)
+1. **`INV-Accounting`** — `sum(balances[]) + sum(activeEscrows[]) + sum(accumulatedFees[]) == USDC.balanceOf(contract)` siempre, después de toda operación. El contrato usa **pull pattern** para los fees: se acumulan en `accumulatedFees[receiver]` y se reclaman vía `claimFees(receiver)`. El dust por redondeo del cálculo del fee también permanece en el contrato y se contabiliza dentro de esta invariante (no se pierde).
+2. **`INV-InDuel`** — un jugador no puede estar en dos duelos simultáneos. Enforced on-chain con `mapping(address => bool) public inDuel`, verificado en `createDuel()` y reseteado en resolución/cancelación.
+3. **`INV-VRFAuthority`** — solo el VRF oracle (coordinator address hardcoded) puede resolver duelos de azar (callback verificado por `VRFConsumer` base contract).
+4. **`INV-FeeExactness`** — el fee nunca excede los bps configurados para el tier: `fee = (2 × entry × feeBps) / 10000`, calculado con división entera Solidity (**floor**). El dust resultante (cuando el cálculo no divide exacto) queda en el contrato y forma parte de `INV-Accounting`.
 
 ---
 
