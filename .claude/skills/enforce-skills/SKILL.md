@@ -23,20 +23,22 @@ Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline
 unico y reporta cada paso al usuario.
 
-## Pipeline completo (hasta 11 pasos)
+## Pipeline completo (13 pasos)
 
 ```
-[1] Parsear tarea + clasificar complejidad
-[2] Inventario de skills        ← Fase 1
-[3] Clasificar y leer Core      ← Fase 1
-[4] Buscar contexto Engram
-[5] Compilar y presentar Brief
-[6] Confirmar con usuario
-[7] TDD RED: escribir tests que describen el comportamiento deseado  ← NUEVO
-[8] SDD: explorar + proponer + spec + design + tasks   ← solo SUSTANCIAL
-[9] Aplicar (GREEN: hacer que los tests pasen)          ← Fases 2, 3, 4
-[10] REFACTOR: simplificar manteniendo tests verdes     ← NUEVO
+[0]  Verificar rama git (CLAUDE.md prohíbe trabajar en main)
+[1]  Parsear tarea
+[2]  Inventario de skills            ← Fase 1
+[3]  Clasificar y leer Core          ← Fase 1
+[4]  Buscar contexto Engram
+[5]  Compilar y presentar Brief (incluye filtro senior)
+[6]  Confirmar con usuario
+[7]  TDD RED: escribir tests que describen el comportamiento deseado
+[8]  SDD: explorar + proponer + spec + design + tasks   ← solo SUSTANCIAL
+[9]  Aplicar (GREEN para MODERADO+, fix directo para TRIVIAL)   ← Fases 2, 3, 4
+[10] REFACTOR: simplificar manteniendo tests verdes (incluye filtro senior)
 [11] SDD: verificar                                     ← solo SUSTANCIAL
+[12] Cerrar sesión Engram (mem_session_summary)
 ```
 
 ## Filosofia TDD-first
@@ -59,9 +61,9 @@ En el Paso 1, clasificar la tarea en uno de tres niveles:
 
 | Nivel | Criterio | Pipeline |
 |-------|----------|----------|
-| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 1-5 (brief) + aplicar directo. Sin TDD ni SDD. |
-| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 1-7 (brief + TDD RED) + aplicar (GREEN). Sin SDD formal. |
-| **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 1-11 con TDD + SDD. |
+| **TRIVIAL** | 1 archivo, fix puntual, typo, traduccion, ajuste CSS | Pasos 0-6 (brief) + Paso 9 (aplicar fix directo) + Paso 12 (cierre Engram). Sin TDD ni SDD. |
+| **MODERADO** | 2-3 archivos, feature localizada, refactor acotado | Pasos 0-7 (brief + TDD RED) + Paso 9 (GREEN) + Paso 10 (REFACTOR) + Paso 12. Sin SDD formal. |
+| **SUSTANCIAL** | 3+ archivos, feature cross-cutting, cambio arquitectural | Pipeline completo 0-12 con TDD + SDD. |
 
 **Imprimir la clasificacion al usuario:**
 ```
@@ -81,15 +83,16 @@ La carga de skills (Pasos 1-5) SIEMPRE se ejecuta.
 Cada paso DEBE imprimir output visible. No es opcional. Formato:
 
 ```
-━━━ Paso N/11: [Nombre del paso] ━━━
+━━━ Paso N/12: [Nombre del paso] ━━━
 ```
 
 Dentro de cada paso, cada accion individual se reporta con prefijo:
 
 | Prefijo | Significado |
 |---------|-------------|
+| `[GIT]` | Verificacion o accion sobre rama git |
 | `[MATCH]` | Skill detectada por trigger o archivo |
-| `[SKIP]` | Skill descartada (no matchea) |
+| `[SKIP]` | Skill descartada (no matchea) — solo se imprime con `--verbose-skills` |
 | `[READ]` | Leyendo archivo de skill completo |
 | `[DEEP]` | Deep-read de skill Soporte al tocar esa capa |
 | `[RECALL]` | Recargando skill por patron desconocido |
@@ -97,16 +100,34 @@ Dentro de cada paso, cada accion individual se reporta con prefijo:
 | `[ENGRAM]` | Operacion de memoria persistente |
 | `[TDD]` | Test-Driven Development operation |
 | `[SDD]` | Operacion del pipeline SDD |
+| `[SENIOR]` | Filtro senior — gate de validacion (¿Apple/MS/Google?) |
+
+### Verbosidad de SKIPs (opt-in)
+
+Por defecto, el inventario de skills (Paso 2) imprime SOLO los `[MATCH]` y un agregado al final:
+
+```
+[MATCH] frontend-web3 — trigger: "USDC deposit/withdraw"
+[MATCH] usdc-erc20-approval — trigger: "approve USDC, deposit flow"
+... (8 matches en total)
+
+Skills detectadas: 8 | Descartadas: 84 (no matchean)
+```
+
+Para depurar el matcher, invocar con flag `--verbose-skills`. Eso lista CADA skill descartada con su razon. Razon: con 90+ skills, listar todos los SKIPs es ruido por defecto.
 
 ### Ejemplo de output esperado
 
 ```
-━━━ Paso 1/11: Parsear tarea ━━━
+━━━ Paso 0/12: Verificar rama git ━━━
+[GIT] Rama actual: feature/deposit-flow ✓ (no es main)
+
+━━━ Paso 1/12: Parsear tarea ━━━
 Descripcion: Implementar deposit flow USDC en frontend
 Archivos inferidos: apps/web/src/wallet/**, apps/web/src/shared/**
 Conceptos: USDC, deposit, approve, Wagmi, wallet
 
-━━━ Paso 2/11: Inventario de skills ━━━
+━━━ Paso 2/12: Inventario de skills ━━━
 Leyendo AGENTS.md para match de triggers + archivos...
 
 [MATCH] frontend-web3         — trigger: "USDC deposit/withdraw"
@@ -114,31 +135,57 @@ Leyendo AGENTS.md para match de triggers + archivos...
 [MATCH] shadcn-ui             — archivo: apps/web/src/components/**
 [MATCH] tailwind-v4-shadcn    — archivo: apps/web/**
 [MATCH] next-best-practices   — trigger: "Next.js App Router"
-[SKIP]  solidity-ronin        — no matchea archivos ni triggers
-[SKIP]  ws-protocol           — no matchea archivos ni triggers
-[SKIP]  deploy-ronin          — no matchea archivos ni triggers
-... (listar TODAS)
 
-Skills detectadas: 8 | Descartadas: 47
+Skills detectadas: 8 | Descartadas: 84 (no matchean — usar --verbose-skills para detalle)
 
-━━━ Paso 3/11: Clasificar y leer Core ━━━
+━━━ Paso 3/12: Clasificar y leer Core ━━━
 Core (lectura completa ahora):
-[READ] frontend-web3          — post-training + archivo principal
+[READ] frontend-web3          — post-training (AGENTS.md §Post-training Skills) + archivo principal
 [READ] usdc-erc20-approval    — post-training + trigger directo
 
 Soporte (deep-read al tocar esa capa):
   shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code...
 
-━━━ Paso 4/11: Buscar contexto Engram ━━━
+━━━ Paso 4/12: Buscar contexto Engram ━━━
 [ENGRAM] mem_context → 3 observaciones recientes
 [ENGRAM] mem_search("sdd/deposit-flow") → no encontrado
 [ENGRAM] mem_search("deposit USDC") → 1 resultado (id: 847)
 [ENGRAM] mem_get_observation(847) → decision previa sobre approval flow
+
+━━━ Paso 5/12: Compilar y presentar Brief ━━━
+... (brief)
+[SENIOR] Filtro senior aplicado al plan: ✓ (¿Apple/MS/Google validaria?)
 ```
 
-CADA skill en AGENTS.md debe aparecer como [MATCH] o [SKIP]. Sin excepciones.
+Por defecto se imprimen solo los `[MATCH]`. Para listar TODOS los skills evaluados (`[MATCH]` y `[SKIP]`), invocar con `--verbose-skills`.
 
 ---
+
+## Paso 0: Verificar rama git
+
+`CLAUDE.md` prohibe trabajar en `main`. Antes de hacer NADA, verificar la rama actual:
+
+```bash
+git rev-parse --abbrev-ref HEAD
+```
+
+| Resultado | Accion |
+|-----------|--------|
+| `main` | BLOQUEAR. Proponer nombre de rama (`feature/<change-name>`, `fix/<bug>`, `refactor/<scope>`, `chore/<scope>`) y crearla con `git checkout -b`. |
+| Otra | Continuar al Paso 1. |
+
+Imprimir:
+```
+[GIT] Rama actual: <rama> ✓
+```
+
+o, si esta en main:
+```
+[GIT] Rama actual: main → BLOQUEADO
+[GIT] Crear rama feature/<change-name>? (y/n)
+```
+
+**Nunca** modificar archivos hasta tener una rama distinta de `main`.
 
 ## Paso 1: Parsear la tarea
 
@@ -171,10 +218,14 @@ Case-insensitive, match parcial permitido (ej: "solidity" matchea "solidity-roni
 
 **C. Transversales** — siempre incluir: `clean-code`.
 
-**D. Prioridad** — skills marcadas con `(post-training)` van primero.
+**D. Prioridad** — skills listadas en la seccion `## Post-training Skills` de `AGENTS.md` van primero. Esa seccion enumera skills cuyo conocimiento es posterior al cutoff del modelo (Next.js 16, Tailwind v4, Wagmi v2, Zod 4, etc.) — son las mas criticas porque el modelo no las domina por default.
 
-Imprimir CADA skill como `[MATCH]` o `[SKIP]` con razon.
-Al final: `Skills detectadas: N | Descartadas: M`
+Imprimir solo `[MATCH]` con razon (formato compacto). Al final:
+```
+Skills detectadas: N | Descartadas: M (no matchean — usar --verbose-skills para detalle)
+```
+
+Con `--verbose-skills`, imprimir tambien CADA `[SKIP]` con razon para depurar el matcher.
 
 ## Paso 3: Clasificar y leer Core
 
@@ -182,7 +233,7 @@ Separar en dos tiers:
 
 | Tier | Criterio | Accion |
 |------|----------|--------|
-| **Core** | Post-training + las que tocan archivos principales de la tarea | `Read(".claude/skills/{id}/SKILL.md")` completo AHORA |
+| **Core** | Post-training (ver `## Post-training Skills` en AGENTS.md) + las que tocan archivos principales de la tarea | `Read(".claude/skills/{id}/SKILL.md")` completo AHORA |
 | **Soporte** | Match por archivo secundario, transversales, match parcial | Registrar con 1-2 reglas clave. Deep-read cuando se toque esa capa |
 
 Imprimir `[READ] skill-id — razon` por cada Core leida.
@@ -240,6 +291,20 @@ Formato exacto:
 - Artifacts existentes: (listar o "ninguno — se crearan en Paso 7")
 ```
 
+### Filtro senior (gate obligatorio antes de presentar)
+
+`CLAUDE.md` exige aplicar el filtro senior antes de cada accion. Antes de mostrar el brief al usuario:
+
+```
+[SENIOR] Revisando el plan: ¿un ingeniero de Apple/Microsoft/Google validaria este enfoque?
+  - Conceptos correctos vs atajos: ✓
+  - Trade-offs explicitos: ✓
+  - Anti-patrones evitados: ✓
+  - Si algun punto falla → replantear ANTES de mostrar el brief
+```
+
+Si el filtro pasa, mostrar el brief al usuario. Si no, replantear primero y volver a aplicarlo.
+
 ## Paso 6: Confirmar
 
 Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
@@ -250,9 +315,10 @@ Presentar el brief con la complejidad clasificada. Preguntar segun nivel:
 
 **No escribir codigo hasta que el usuario confirme.**
 
-Si la complejidad es TRIVIAL, saltar al Paso 9 directamente (aplicar).
-Si la complejidad es MODERADO, ejecutar Paso 7 (TDD) + Paso 9 (aplicar). Sin SDD.
-Si la complejidad es SUSTANCIAL, ejecutar todos: TDD → SDD → Aplicar.
+Flujo segun nivel:
+- **TRIVIAL**: saltar al Paso 9 (aplicar fix directo) → Paso 12 (cierre Engram). Sin TDD ni SDD ni REFACTOR.
+- **MODERADO**: Paso 7 (TDD RED) → Paso 9 (GREEN) → Paso 10 (REFACTOR) → Paso 12. Sin SDD.
+- **SUSTANCIAL**: Paso 7 → Paso 8 (SDD) → Paso 9 → Paso 10 → Paso 11 (verify) → Paso 12.
 
 ## Paso 7: TDD RED — Escribir tests que describen el comportamiento deseado
 
@@ -341,7 +407,7 @@ los tests (no el codigo de produccion) antes de continuar.
 Ejecutar SDD en orden. Cada fase se reporta:
 
 ```
-━━━ Paso 8/11: SDD Pipeline ━━━
+━━━ Paso 8/12: SDD Pipeline ━━━
 
 [SDD] Verificando artifacts existentes...
 [SDD] sdd/{change-name}/explore   → no existe
@@ -381,12 +447,14 @@ Si un artifact SDD ya existe (encontrado en Engram en Paso 4):
 
 Cada artifact generado se guarda en Engram con `mem_save`.
 
-## Paso 9: Aplicar — GREEN (hacer que los tests pasen)
+## Paso 9: Aplicar
 
-Ejecutar las tasks del SDD (o aplicar directamente si MODERADO). Por cada task/archivo:
+Modos segun complejidad:
 
-> **Objetivo**: el MINIMO codigo necesario para que los tests del Paso 7 pasen.
-> No optimizar, no refactorizar, no sobre-disenar. Solo GREEN.
+| Nivel | Modo | Objetivo |
+|-------|------|----------|
+| **TRIVIAL** | Fix directo | Aplicar el cambio puntual (typo, traduccion, ajuste CSS). NO hay tests previos: salir al Paso 12 al terminar. |
+| **MODERADO / SUSTANCIAL** | GREEN (TDD) | El MINIMO codigo necesario para que los tests del Paso 7 pasen. NO optimizar, NO refactorizar, NO sobre-disenar — eso vive en el Paso 10. |
 
 ### Deep-read (Fase 2)
 Antes de tocar un archivo, revisar la tabla de Soporte:
@@ -451,12 +519,22 @@ cambio de refactor. Si un test falla, revertir el cambio.
 Ejecutar mutation testing (`npx stryker run`) para verificar que los tests detectan faults reales, no solo cubren lineas.
 Ver `test-driven-development/references/mutation-testing.md` para config y targets.
 
+### Filtro senior (gate obligatorio antes de cerrar el refactor)
+
+```
+[SENIOR] Revisando el codigo final: ¿un ingeniero de Apple/Microsoft/Google validaria este resultado?
+  - Cumple convenciones de CLAUDE.md (tamaño archivo, naming, screaming arch): ✓
+  - Sin atajos que silencian errores (`as any`, `@ts-ignore`, etc.): ✓
+  - Manejo explicito de edge cases: ✓
+  - Si algun punto falla → corregir ANTES de avanzar al siguiente paso
+```
+
 ## Paso 11: Verificar (solo SUSTANCIAL)
 
 **Saltar este paso si la complejidad es TRIVIAL o MODERADO.**
 
 ```
-━━━ Paso 11/11: Verificar ━━━
+━━━ Paso 11/12: Verificar ━━━
 
 [SDD] Ejecutando sdd-verify contra spec...
 [SDD] Verificacion: X/Y requisitos cumplidos
@@ -465,6 +543,23 @@ Ver `test-driven-development/references/mutation-testing.md` para config y targe
 ```
 
 Guardar resultado en Engram: `sdd/{change-name}/verify-report`
+
+## Paso 12: Cerrar sesion Engram
+
+**Obligatorio para TODOS los niveles** (TRIVIAL, MODERADO, SUSTANCIAL). Antes de declarar la tarea como "lista", invocar `mem_session_summary` con la estructura del protocolo Engram global de `CLAUDE.md`:
+
+```
+━━━ Paso 12/12: Cerrar sesion Engram ━━━
+
+[ENGRAM] mem_session_summary con:
+  - Goal: que se trabajo
+  - Discoveries: hallazgos tecnicos, gotchas
+  - Accomplished: items completados con detalles clave
+  - Next Steps: que queda para la proxima sesion
+  - Relevant Files: archivos tocados o referenciados
+```
+
+Sin este paso la siguiente sesion arranca a ciegas. NO marcar la tarea como cerrada antes de ejecutarlo.
 
 ---
 
@@ -482,16 +577,17 @@ produces better results than fixing at review time.
 
 ## Reglas de este comando
 
-1. **Skills SIEMPRE, TDD para MODERADO+, SDD solo SUSTANCIAL** — skills (Pasos 1-5) siempre. TDD (Paso 7) para MODERADO y SUSTANCIAL. SDD (Paso 8) solo SUSTANCIAL.
-2. **TDD antes de SDD** — los tests describen el comportamiento deseado ANTES de disenar la solucion. SDD planifica COMO resolver lo que los tests ya validaron.
-3. **RED obligatorio** — al menos 1 test DEBE fallar en la fase RED. Si todos pasan, los tests no cubren el bug.
-4. **Verbosidad obligatoria** — cada paso imprime output visible. Sin silencio.
-5. **CADA skill evaluada** — todas las skills de AGENTS.md aparecen como MATCH o SKIP.
-6. **Brief es contrato** — violar una regla del brief es un bug.
-7. **Deep-read es obligatorio** — al tocar una capa con skills Soporte, leer ANTES de editar.
-8. **No codigo de produccion sin tests** — para MODERADO+, NO escribir codigo de produccion hasta que existan tests que fallen (Paso 7 completado).
-9. **GREEN = minimo** — en Paso 9, solo el codigo minimo para que los tests pasen. No sobre-disenar.
-10. **REFACTOR sin romper** — en Paso 10, cada cambio de refactor debe mantener tests verdes. Si un test falla, revertir.
-11. **SDD artifacts se reusan** — si ya existen, no regenerar (salvo obsoletos).
-12. **Engram siempre** — leer antes, guardar despues.
-13. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
+1. **Rama git distinta de main** — Paso 0 obligatorio. `CLAUDE.md` prohibe trabajar en `main`. Si esta en main, BLOQUEAR y proponer rama.
+2. **Filtro senior es gate** — al final del Paso 5 (plan) y Paso 10 (codigo): "¿un ingeniero de Apple/Microsoft/Google validaria esto?". Si NO, replantear antes de avanzar.
+3. **Skills SIEMPRE, TDD para MODERADO+, SDD solo SUSTANCIAL** — skills (Pasos 1-5) siempre. TDD (Paso 7) para MODERADO y SUSTANCIAL. SDD (Paso 8) solo SUSTANCIAL.
+4. **TDD antes de SDD** — los tests describen el comportamiento deseado ANTES de disenar la solucion. SDD planifica COMO resolver lo que los tests ya validaron.
+5. **RED obligatorio** — al menos 1 test DEBE fallar en la fase RED. Si todos pasan, los tests no cubren el bug.
+6. **Verbosidad obligatoria, SKIPs opt-in** — cada paso imprime output visible. SKIPs solo con `--verbose-skills` para no saturar la consola con 80+ lineas por defecto.
+7. **Brief es contrato** — violar una regla del brief es un bug.
+8. **Deep-read es obligatorio** — al tocar una capa con skills Soporte, leer ANTES de editar.
+9. **No codigo de produccion sin tests** — para MODERADO+, NO escribir codigo de produccion hasta que existan tests que fallen (Paso 7 completado).
+10. **GREEN = minimo (MODERADO+) / fix directo (TRIVIAL)** — en Paso 9, solo el codigo minimo para que los tests pasen. TRIVIAL aplica el cambio directamente porque no hay tests previos.
+11. **REFACTOR sin romper** — en Paso 10, cada cambio de refactor debe mantener tests verdes. Si un test falla, revertir.
+12. **SDD artifacts se reusan** — si ya existen, no regenerar (salvo obsoletos).
+13. **Engram siempre, cierre obligatorio** — leer antes (Paso 4), guardar progreso durante (Pasos 8-9), y cerrar con `mem_session_summary` (Paso 12) antes de declarar la tarea como lista. Para TODOS los niveles.
+14. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
