@@ -1,8 +1,11 @@
 # Processor — Constitución del dominio
 
+> **Status**: Active · **Versión**: 2.0 · **Última actualización**: 2026-05-04 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo que traduce eventos on-chain a estado del worker y notificaciones al jugador.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
+>
+> **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §10 (vocabulario) → §1 (las 8 reglas) → §6 (preguntas adversariales) → §7 (techo honesto del 70,37 %).
 
 ## 0. Identidad
 
@@ -58,6 +61,27 @@ La frontera mental es nítida: **el contrato es el oráculo, el processor es el 
 ```
 
 **El paso [2] es el punto crítico del sistema.** Marcar como procesado **antes** de llamar al handler garantiza que un crash a medio handler libere el slot para retry. Marcarlo después abriría una ventana donde el mismo evento podría procesarse dos veces si el polling es agresivo.
+
+### Diagrama de capas
+
+```mermaid
+flowchart LR
+    Contract[CryptoDuelsVault<br/>on-chain] -->|emit Log| Listener[Event Listener<br/>listener.ts]
+    Listener -->|batch logs| Processor[Event Processor<br/>processor.ts]
+    Processor -->|dedup txHash:logIndex| Dedup[(processedEvents Set)]
+    Processor -->|decodeEventLog| Decode{decode OK?}
+    Decode -->|no| Audit[wideLogger<br/>decode_failed]
+    Decode -->|yes| Dispatch[Dispatch por eventName]
+    Dispatch --> Handler[handleDuelCreated /<br/>handleDuelResolved / etc.]
+    Handler --> State[DuelStateManager<br/>duel-state.ts]
+    Handler --> Queue[MatchmakingQueue<br/>queue.ts<br/>clearDuel]
+    Handler --> Bus[Domain Bus<br/>event-bus.ts]
+    Handler --> Delivery[DeliveryManager<br/>delivery-manager.ts]
+    Delivery -->|critical + ACK retry| Client[Cliente WS]
+    Reaper[DuelReaper<br/>duel-reaper.ts] -.->|reconciliation| State
+```
+
+**Lectura rápida**: el contrato emite eventos, el listener los entrega en batch al processor. El processor primero deduplica (no procesar dos veces el mismo `txHash:logIndex`), luego decodifica el ABI; si la decodificación falla, deja log y continúa con el siguiente. Si pasa, el dispatch lo manda al handler correcto, que ejecuta cuatro efectos coordinados: actualizar `duelState`, limpiar el matchmaking si es un duelo terminado, emitir al bus para subscribers, y notificar al cliente vía DeliveryManager con ACK + retry. El reaper opera en paralelo reconciliando duelos huérfanos.
 
 ## 3. Defensa en profundidad
 
@@ -167,3 +191,33 @@ Después del round 4, el round 5 añadió 7 tests más sin moverlo del 70,37 %. 
 - ABI del Vault: `apps/worker/src/operator/abi.ts`
 - Constitución hermana: `docs/MATCHMAKING-CONSTITUTION.md`
 - Spec global del producto: `docs/SPEC.md`
+
+## 10. Glosario
+
+Términos usados en este doc, en orden de aparición conceptual:
+
+| Término | Significado |
+|---|---|
+| **Log on-chain** | Registro emitido por el contrato cuando se ejecuta un evento (`DuelCreated`, etc.). Contiene `topics` (event signature + indexed args) y `data` (non-indexed args codificados en ABI) |
+| **Batch** | Conjunto de logs entregado por el listener al processor en una sola llamada. Procesado log a log con dedup independiente |
+| **`txHash`** | Hash de la transacción que produjo el log. Identificador canónico de la transacción on-chain |
+| **`logIndex`** | Posición del log dentro de la transacción. Una sola tx puede emitir varios logs (ej. transfer + custom event) |
+| **`eventKey`** | Composición `${txHash}:${logIndex}`. Clave única de dedup global del processor |
+| **`processedEvents`** | Set in-memory de `eventKey` ya procesados. Cleanup a la mitad cuando supera 10.000 entradas (FIFO best-effort) |
+| **`decodeEventLog`** | Función de viem que toma `(abi, data, topics)` y devuelve `{ eventName, args }` decodificados. Puede tirar si la ABI no coincide con el log |
+| **ABI** | Application Binary Interface — descripción del contrato (eventos, funciones, tipos). El processor depende de que la ABI compilada coincida con la del contrato deployado |
+| **Handler** | Función específica por evento (`handleDuelCreated`, `handleDuelResolved`, etc.). Encapsula los efectos coordinados de un tipo de evento |
+| **`gameType`** | Campo del evento decodificado que identifica el juego (`coin-flip`, `dice`, `RPS`, `chess`, etc.). El handler lo usa para distinguir entre instant duels (VRF) y skill duels (motor de habilidad) y rutar al efecto correcto |
+| **`match:found`** | Mensaje WS crítico que notifica al jugador que su duelo está confirmado on-chain. Se entrega vía `DeliveryManager` con ACK + retry. NUNCA se emite antes de `DuelCreated` (propiedad #4 + cross-doc con `MATCHMAKING-CONSTITUTION.md` §1.7) |
+| **`DuelStateManager`** | Módulo que mantiene el estado in-memory de duelos activos (`addDuel`, `resolveDuel`, `cancelDuel`). Proyección refrescable del estado on-chain |
+| **`MatchmakingQueue`** | La cola de emparejamiento (ver `docs/MATCHMAKING-CONSTITUTION.md`). El processor llama `clearDuel` cuando un duelo termina para liberar a los jugadores |
+| **`DeliveryManager`** | Módulo de entrega crítica al cliente WS. `trackCritical(playerId, msg)` reintenta hasta `maxRetries` o ACK del cliente |
+| **`correlationId`** | Identificador único por mensaje crítico. Permite que el cliente confirme el ACK exacto y el DeliveryManager pare el retry |
+| **`bus`** | Event bus interno del worker. Subscribers reaccionan a eventos de dominio (`duel:created`, `duel:resolved`). Inyectable y opcional — si falta, el processor sigue funcionando |
+| **`publicClient`** | Cliente viem read-only contra Ronin. Usado por el processor para leer `duels[duelId]` post-evento (tracking VRF). Inyectable y opcional |
+| **`chessGameManager`** | Módulo que crea partidas de ajedrez en `handleDuelCreated` cuando el `gameType` es skill duel. Inyectable y opcional |
+| **`sessions`** | Mapa de sesiones WS activas por `playerId`. Fallback de notificación cuando no hay `DeliveryManager` |
+| **`wideLogger`** | Logger estructurado para audit trail. `balanceChanged({ action, playerId, amount, txHash })` es el evento canónico cuando se mueven fondos |
+| **VRF** | Verifiable Random Function — servicio Ronin que provee aleatoriedad on-chain auditable para juegos instantáneos. El processor solo lee el resultado, no lo origina |
+| **Reaper** | Proceso periódico (`duel-reaper.ts`) que detecta duelos huérfanos (timeout VRF, estados zombie) y los reconcilia con `emergencyCancel` on-chain |
+| **Stryker** | Framework de mutation testing usado para validar que los tests detectan faults reales en `processor.ts`. El techo declarado de 70,37 % (§7) sale de cinco rondas de Stryker |
