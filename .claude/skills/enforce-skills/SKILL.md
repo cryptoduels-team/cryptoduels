@@ -122,44 +122,7 @@ Para depurar el matcher, invocar con flag `--verbose-skills`. Eso lista CADA ski
 
 ### Ejemplo de output esperado
 
-```
-━━━ Paso 0/12: Verificar rama git ━━━
-[GIT] Rama actual: feature/deposit-flow ✓ (no es main)
-
-━━━ Paso 1/12: Parsear tarea ━━━
-Descripcion: Implementar deposit flow USDC en frontend
-Archivos inferidos: apps/web/src/wallet/**, apps/web/src/shared/**
-Conceptos: USDC, deposit, approve, Wagmi, wallet
-
-━━━ Paso 2/12: Inventario de skills ━━━
-Leyendo AGENTS.md para match de triggers + archivos...
-
-[MATCH] frontend-web3         — trigger: "USDC deposit/withdraw"
-[MATCH] usdc-erc20-approval   — trigger: "approve USDC, deposit flow"
-[MATCH] shadcn-ui             — archivo: apps/web/src/components/**
-[MATCH] tailwind-v4-shadcn    — archivo: apps/web/**
-[MATCH] next-best-practices   — trigger: "Next.js App Router"
-
-Skills detectadas: 8 | Descartadas: 84 (no matchean — usar --verbose-skills para detalle)
-
-━━━ Paso 3/12: Clasificar y leer Core ━━━
-Core (lectura completa ahora):
-[READ] frontend-web3          — post-training (AGENTS.md §Post-training Skills) + archivo principal
-[READ] usdc-erc20-approval    — post-training + trigger directo
-
-Soporte (deep-read al tocar esa capa):
-  shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code...
-
-━━━ Paso 4/12: Buscar contexto Engram ━━━
-[ENGRAM] mem_context → 3 observaciones recientes
-[ENGRAM] mem_search("sdd/deposit-flow") → no encontrado
-[ENGRAM] mem_search("deposit USDC") → 1 resultado (id: 847)
-[ENGRAM] mem_get_observation(847) → decision previa sobre approval flow
-
-━━━ Paso 5/12: Compilar y presentar Brief ━━━
-... (brief)
-[SENIOR] Filtro senior aplicado al plan: ✓ (¿Apple/MS/Google validaria?)
-```
+Ver `references/output-example.md` para el ejemplo completo del pipeline ejecutado en una tarea concreta (deposit flow USDC).
 
 Por defecto se imprimen solo los `[MATCH]`. Para listar TODOS los skills evaluados (`[MATCH]` y `[SKIP]`), invocar con `--verbose-skills`.
 
@@ -304,51 +267,7 @@ Imprimir cada operacion y resultado (encontrado/no encontrado).
 
 ## Paso 5: Compilar y presentar el Brief
 
-Formato exacto:
-
-```markdown
-## Skills Brief — [titulo corto]
-
-### Skills detectadas (N total)
-
-**Core (leidas):**
-| # | Skill | Razon del match |
-|---|-------|-----------------|
-| 1 | skill-id | trigger: "keyword" / archivo: path |
-
-**Soporte (deep-read pendiente):**
-| # | Skill | Regla clave | Cuando leer |
-|---|-------|-------------|-------------|
-| 5 | skill-id | "Siempre usar X" | Al editar contracts/ |
-
-### Reglas obligatorias
-1. **[skill-id]** Regla concreta extraida de la lectura...
-2. **[skill-id]** Regla concreta...
-
-### Anti-patrones
-1. **[skill-id]** NO hacer X porque Y
-
-### Contexto Engram
-- [topic-key] — resumen de 1 linea del contenido encontrado
-- (o "Sin contexto previo relevante")
-
-### SDD Status
-- Artifacts existentes: (listar o "ninguno — se crearan en Paso 7")
-```
-
-### Filtro senior (gate obligatorio antes de presentar)
-
-`CLAUDE.md` exige aplicar el filtro senior antes de cada accion. Antes de mostrar el brief al usuario:
-
-```
-[SENIOR] Revisando el plan: ¿un ingeniero de Apple/Microsoft/Google validaria este enfoque?
-  - Conceptos correctos vs atajos: ✓
-  - Trade-offs explicitos: ✓
-  - Anti-patrones evitados: ✓
-  - Si algun punto falla → replantear ANTES de mostrar el brief
-```
-
-Si el filtro pasa, mostrar el brief al usuario. Si no, replantear primero y volver a aplicarlo.
+Formato exacto y filtro senior gate documentados en `references/brief-format.md`. Resumen: tablas Core/Soporte + Reglas obligatorias + Anti-patrones + Contexto Engram + SDD Status. Antes de presentar al director, aplicar `[SENIOR]` gate. Si no pasa el filtro, replantear primero.
 
 ## Paso 6: Confirmar
 
@@ -617,51 +536,13 @@ Guardar resultado en Engram: `sdd/{change-name}/verify-report`
 
 ## Paso 12: Desglose final en lenguaje simple
 
-**Obligatorio para MODERADO y SUSTANCIAL. Opcional TRIVIAL** (si el diff se entiende solo, saltar — typo, traduccion).
+**Obligatorio para MODERADO y SUSTANCIAL. Opcional TRIVIAL** (si el diff se entiende solo, saltar).
 
 El desglose es **output al director**, no a memoria. Diferente proposito que `mem_save` (Paso 13): aqui explicas lo realizado en lenguaje simple para que el director entienda y pueda pedir ajustes ANTES de cerrar la tarea con `mem_save`.
 
-### Estructura fija (4 secciones)
+Estructura fija de 4 secciones (Que pasaba / Como se abordo / Como se cerro / Resumen) + Fuentes consultadas. Detalle completo, principio sobre vocabulario y flujo de ajustes en `references/desglose-format.md`.
 
-```
-[OUTPUT] Desglose final
-
-### Que pasaba
-<problema en lenguaje simple, sin jerga. 2-4 frases.>
-
-### Como se abordo
-<decisiones tomadas y alternativas descartadas. Cita skills/fuentes externas usadas.
-Si hubo bifurcaciones, explicar por que se eligio una via y no otra.>
-
-### Como se cerro
-<resultado verificable: tests verdes, archivos cambiados, comando ejecutado, URL desplegada,
-PR abierto. Datos concretos que el director pueda comprobar.>
-
-### Resumen
-<1-2 frases finales que un newcomer entienda sin contexto previo.>
-
-### Fuentes consultadas (si aplica)
-- Context7: <libreria> <feature>
-- Web: <URL/issue concreto>
-```
-
-### Principio sobre vocabulario
-
-Cualquier termino de dominio (blockchain, async, Redis, smart contract, etc.) se define una vez entre parentesis la primera vez que aparece. Ejemplo correcto:
-
-> "El bug estaba en el VRF callback (la funcion que llama el oraculo de aleatoriedad cuando ya tiene el numero generado). Si llegaba tarde..."
-
-NO usar listas cerradas de jerga prohibida — el principio es abierto: si el lector no es ingeniero del stack, todo termino tecnico cuenta como dominio y se explica.
-
-### Si el director pide ajustes
-
-Si tras leer el desglose el director pide modificar algo:
-1. Aplicar el ajuste (volver al Paso 9 o Paso 10 segun corresponda).
-2. Re-ejecutar el filtro senior del Paso 10 si tocaste codigo.
-3. Volver al Paso 12 con el desglose actualizado.
-4. Solo despues de aprobacion → Paso 13 (`mem_save`).
-
-Razon: si guardas en Engram antes de los ajustes, las memorias reflejan trabajo ya superado.
+Si el director pide ajustes: aplicar → re-ejecutar filtro senior si tocaste codigo → volver al Paso 12 → solo tras aprobacion ir al Paso 13. Razon: si guardas en Engram antes de los ajustes, las memorias reflejan trabajo ya superado.
 
 ## Paso 13: Guardar aprendizajes en Engram (`mem_save`)
 
@@ -743,6 +624,10 @@ produces better results than fixing at review time.
 
 ---
 
-## Techo de tamano y refactor pendiente
+## Referencias
 
-Este archivo supera 700 lineas (techo blando). Antes de anadir la siguiente seccion sustancial, mover ejemplos largos (output del pipeline, formatos detallados de Brief/desglose) a `references/` subdirectorio y dejar `SKILL.md` como indice + reglas. Se acepta el bloat actual como deuda explicita.
+Detalle largo movido a `references/` para mantener `SKILL.md` como indice + reglas:
+
+- `references/output-example.md` — ejemplo completo de output del pipeline
+- `references/brief-format.md` — formato exacto del Brief (Paso 5) + filtro senior gate
+- `references/desglose-format.md` — estructura del desglose final (Paso 12) + principio sobre vocabulario + flujo de ajustes
