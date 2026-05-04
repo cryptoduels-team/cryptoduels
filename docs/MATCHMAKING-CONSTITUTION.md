@@ -154,6 +154,7 @@ Esta constitución se traduce en código por **cuatro vías complementarias**:
 - Skill: `.claude/skills/matchmaking-engine/SKILL.md` (implementación táctica)
 - Specs SDD activos: `sdd/matchmaking-tdd-enterprise/spec` (#686), `/design` (#687)
 - Contrato: `contracts/contracts/CryptoDuelsVault.sol` — autoridad final
+- Constitución hermana: `docs/PROCESSOR-CONSTITUTION.md` — el processor traduce los eventos on-chain del contrato a estado del worker (qué pasa después de que `createDuel` confirma)
 - `docs/SPEC.md` — spec global del producto
 
 ## 9. Layers del TDD (cómo se construye la spec ejecutable)
