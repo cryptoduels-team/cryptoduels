@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { zeroHash } from 'viem';
 import { DUEL_FIELD, DuelStatus } from './constants.js';
 import { withActiveDuelFixture } from './fixtures.js';
 
@@ -97,7 +98,7 @@ describe('INV-StructFieldsAlignment (sentinel): DUEL_FIELD ↔ Duel struct on-ch
     assert.equal(reqHash.length, 66, 'vrfRequestHash debería ser 32 bytes (66 chars con 0x)');
     assert.notEqual(
       reqHash,
-      `0x${'00'.repeat(32)}`,
+      zeroHash,
       'vrfRequestHash de un duel ACTIVE no debería ser zero (createDuel solicita VRF)',
     );
   });

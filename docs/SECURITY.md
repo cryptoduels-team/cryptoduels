@@ -16,6 +16,7 @@
 2. **`INV-InDuel`** — un jugador no puede estar en dos duelos simultáneos. Enforced on-chain con `mapping(address => bool) public inDuel`, verificado en `createDuel()` y reseteado en resolución/cancelación.
 3. **`INV-VRFIdempotency`** — el callback VRF solo lo invoca el coordinator hardcoded (verificado por `VRFConsumer.rawFulfillRandomSeed`) Y el handler aplica el guard `duel.status == ACTIVE` antes de cualquier write. Los callbacks duplicados o tardíos (tras `cancelDuel`/`emergencyCancel`) son no-op silenciosos, sin doble resolución ni doble pago.
 4. **`INV-FeeExactness`** — el fee nunca excede los bps configurados para el tier: `fee = (2 × entry × feeBps) / 10000`, calculado con división entera Solidity (**floor**). El remainder lo absorbe el `prize` del ganador (`prize = pot - fee`), por lo que `INV-Accounting` se mantiene sin fugas.
+5. **`INV-StructFieldsAlignment`** (sentinel) — los índices de la constante `DUEL_FIELD` en `contracts/test/helpers/constants.ts` deben coincidir con el orden del `struct Duel` on-chain (`CryptoDuelsVault.sol`). Toda lectura del struct vía tupla (`vault.read.duels(id)[INDEX]`) depende de esta alineación. Verificado por `contracts/test/helpers/duel-field.sentinel.test.ts` con tipo + valor conocido en cada uno de los 8 fields. Si el contrato reordena el struct sin actualizar la constante, el sentinel falla en CI.
 
 ---
 
