@@ -11,6 +11,15 @@ export default defineConfig({
     settings: {
       optimizer: { enabled: true, runs: 200 },
       evmVersion: 'cancun',
+      // Habilita storageLayout en build-info para el gate de
+      // `scripts/storage-layout/cli.ts` (P1.1.c). Sin esto, solc omite
+      // el bloque y el gate falla con error claro.
+      outputSelection: {
+        '*': {
+          '*': ['storageLayout', 'abi', 'evm.bytecode', 'evm.deployedBytecode', 'metadata'],
+          '': ['ast'],
+        },
+      },
     },
   },
   networks: {

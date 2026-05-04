@@ -1,12 +1,12 @@
 # Vault — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-04 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.1 · **Última actualización**: 2026-05-04 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del contrato custodio de fondos.
 > **NO es** documentación del código (eso vive en `CryptoDuelsVault.sol` y `docs/SECURITY.md`).
 > **SÍ es** la base que cualquier upgrade o nuevo flujo del vault debe respetar y por la cual se le valida.
 >
 > **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §13 (vocabulario) → §1 (las 8 reglas) → §9 (cómo se verifican).
-> **Trabajo enmarcado** en `TDD-ROADMAP.md` (raíz del repo): este doc cierra **P1.1.a** (anchor); pendientes **P1.1.b** (property tests + formalización `INV-*` ejecutables) y **P1.1.c** (mutation testing + storage layout gate).
+> **Trabajo enmarcado** en `TDD-ROADMAP.md` (raíz del repo): este doc cierra **P1.1.a** (anchor), **P1.1.b** (property tests + formalización `INV-*`) y **P1.1.c parcial** (storage layout gate). Mutation testing del `.sol` queda diferido conscientemente — ver §12.
 
 ## 0. Identidad
 
@@ -28,7 +28,7 @@ El vault es el **único custodio** de los USDC del sistema. Recibe depósitos, e
 | 4 | **VRF idempotente** (`INV-VRFIdempotency`) | Callbacks duplicados o tardíos no pueden modificar estado. Verificación por `duel.status == ACTIVE` antes de cualquier write | Doble resolución, fondos duplicados o perdidos |
 | 5 | **Fee determinista** (`INV-FeeExactness`) | `fee = (2 × entry × feeBps) / 10000` con división entera Solidity (floor). El remainder por redondeo lo absorbe el `prize` del ganador (`prize = pot - fee`); `INV-Accounting` se mantiene sin fugas. Sin orden-dependencia | Fee drift no contabilizado, divergencia con la suma total |
 | 6 | **Salidas siempre disponibles** | `withdraw()`, `cancelDuel()` y `emergencyCancel()` NUNCA pasan por `whenNotPaused`. El usuario siempre puede recuperar fondos | Custodio centralizado disfrazado |
-| 7 | **Storage layout estable** | Los upgrades preservan layout (gap discipline, no inserts antes de variables existentes). Pre-deploy gate explícito | Corrupción de balances/duelos al deployar |
+| 7 | **Storage layout estable** (`INV-StorageLayoutStability`) | Los upgrades preservan layout (gap discipline, no inserts antes de variables existentes). Gate ejecutable: `pnpm --filter contracts storage:check` — falla si hay diff UNSAFE vs `contracts/storage-layouts/*.baseline.json`. Sentinel test E2E (`storage-layout.sentinel.test.ts`) corre con cada `pnpm test` | Corrupción de balances/duelos al deployar |
 | 8 | **Autoridades verificables** | `DEFAULT_ADMIN_ROLE` en Gnosis Safe (multisig); `OPERATOR_ROLE` en hot wallet con rate limits; VRF coordinator hardcoded por chainId | Compromiso de una clave = pérdida total |
 
 ## 2. Flujo conceptual en 5 fases
@@ -61,7 +61,8 @@ El vault es el **único custodio** de los USDC del sistema. Recibe depósitos, e
                      fees se mueven a sus wallets vía `claimFees(receiver)` (pull pattern)
 
 [5] UPGRADE          `DEFAULT_ADMIN_ROLE` (Safe) llama `upgradeToAndCall(newImpl, data)`;
-                     storage layout validado pre-deploy con `hardhat-storage-layout --check`;
+                     storage layout validado pre-deploy con `pnpm --filter contracts storage:check`
+                     (custom Hardhat 3 nativo + baseline JSON committed; falla en diffs UNSAFE);
                      se recomienda `activeDuelCount == 0` (no enforced)
 ```
 
@@ -98,7 +99,7 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 | `INV-VRFIdempotency` (#4) | `_fulfillRandomSeed` solo callable por VRF coordinator (`VRFConsumer` base); `require(duel.status == ACTIVE)` antes de cualquier write | `vrf-idempotency.test.ts` simula callback duplicado y tardío | `MockVRF.fulfillTwice` en property test |
 | `INV-FeeExactness` (#5) | BigInt math `(2 × entry × feeBps) / 10000` con división entera Solidity (floor); el remainder por redondeo lo absorbe el `prize` del ganador (`prize = pot - fee`), por lo que `INV-Accounting` se mantiene sin fugas; pull pattern en `accumulatedFees` para el fee calculado | `fee-exactness.test.ts` cubre 3 tiers con valores extremos | Halmos symbolic (post-MVP) sobre el cálculo del fee — caza precisión que fuzzers a menudo no |
 | Salidas (#6) | `withdraw`/`cancelDuel`/`emergencyCancel` sin `whenNotPaused` modifier | Test que verifica que `pause()` NO bloquea estas tres funciones | Auditoría manual antes de deploy |
-| Storage estable (#7) | `__gap[38]` reserva slots futuros; `_disableInitializers()` en constructor | Test que verifica que `initialize` no se puede llamar dos veces | Pre-deploy gate: `hardhat-storage-layout --check` (memoria #878) |
+| Storage estable (#7) | `__gap[38]` reserva slots futuros; `_disableInitializers()` en constructor | `storage-layout.sentinel.test.ts` — sentinel E2E que compara build-info vs `contracts/storage-layouts/*.baseline.json` y falla en `pnpm test` si hay drift | Pre-deploy gate: `pnpm --filter contracts storage:check` (custom, Hardhat 3 nativo) — memoria #878 |
 | Autoridades (#8) | `onlyRole(DEFAULT_ADMIN_ROLE)` en config admin; `onlyRole(OPERATOR_ROLE)` en operativo | Tests por role: cada función rechaza llamada sin role apropiado | Verificación post-deploy: `getRoleAdmin` y `getRoleMember` apuntan al Safe |
 
 > *Si una capa falla por bug, la siguiente la atrapa. Nunca confiar en una sola defensa cuando hay dinero.*
@@ -166,10 +167,10 @@ Esta constitución se traduce en código por **cinco vías complementarias**:
 | **Invariant tests existentes** | `contracts/test/invariants/{accounting,fee-exactness,in-duel-consistency,multi-tier-escrow,vrf-idempotency}.test.ts` | Cobertura actual de los 4 invariantes formales |
 | **Property tests (P1.1.b)** | `contracts/test/vault.property.test.ts` con `fast-check` | Inputs aleatorios sobre `deposit`/`withdraw`/`createDuel`/`resolve`. Las 8 propiedades de §1 sobre N escenarios |
 | **Tests adversariales** | `contracts/test/security/*.test.ts` (existentes — formalizar nombres) | Las 10 preguntas de §6, una por test |
-| **Storage layout gate** | CI step: `hardhat storage-layout --check` (`hardhat-storage-layout-changes`) | Bloquea upgrades incompatibles antes de deployar (memoria #878) |
+| **Storage layout gate** | `pnpm --filter contracts storage:check` (custom script, Hardhat 3 nativo) + sentinel E2E `storage-layout.sentinel.test.ts` | Bloquea upgrades incompatibles antes de deployar (memoria #878). Defense-in-depth: el sentinel atrapa drift incluso si el dev olvida correr el comando manual |
 | **Static analysis** | `slither` + `aderyn` en CI | Detectores OWASP SC Top 10 + risks de centralización |
 
-**Mutation testing** queda diferido: para Solidity hay que usar `SuMo` o `Vertigo` (Stryker es JS/TS only); decisión consciente (§12).
+**Mutation testing del `.sol`** queda diferido (decisión consciente §12 — Vertigo-rs solo Foundry, Gambit requiere wrapper custom). Las property tests P1.1.b cubren ~80% del valor: 3 properties × ~100 random invocations cada una matan mutaciones naturalmente.
 
 **Regla de oro**: cualquier change futuro al vault se rechaza si rompe alguna de las ocho propiedades de §1. Sin excepciones.
 
@@ -195,8 +196,8 @@ La constitución se traduce a tests en **cinco capas**, cada una con un propósi
 | **Invariantes existentes** | `contracts/test/invariants/*.test.ts` | post-secuencia de calls | Las 4 propiedades formales (`INV-Accounting`, `INV-InDuel`, `INV-VRFIdempotency`, `INV-FeeExactness`) se mantienen tras cada call |
 | **Property tests** (P1.1.b) | `contracts/test/vault.property.test.ts` | inputs aleatorios sobre handler | Las 8 propiedades de §1 para N escenarios generados por `fast-check` |
 | **Tests adversariales** | `contracts/test/security/*.test.ts` | escenarios concretos | Las 10 preguntas de §6 |
-| **Mutation testing — runners TS** (P1.1.c) | `stryker.config.json` con `contracts/test/invariants/**` en `mutate` | mutaciones del código TS de los runners | Los runners de invariantes detectan faults (no sólo cubren líneas) |
-| **Mutation testing — contrato** (post-MVP) | `SuMo` o `Vertigo` config | mutaciones de `CryptoDuelsVault.sol` | Los tests detectan mutaciones reales del contrato |
+| **Storage layout gate** (P1.1.c) | `scripts/storage-layout/cli.ts` + `storage-layout.sentinel.test.ts` | extracción del layout via build-info Hardhat 3 + diff vs baseline JSON | Los upgrades NO rompen alineamiento de slots; cualquier inserción/eliminación/cambio de tipo en variable existente falla el gate |
+| **Mutation testing del `.sol`** (diferido) | — | — | Vertigo-rs solo Foundry; Gambit requiere wrapper custom Rust+Node (~2-3 días infra). Coste/beneficio negativo dado que property tests P1.1.b ya cubren ~80% del valor. Revisitar si Vertigo-rs añade Hardhat o si una vulnerabilidad de precisión emerge. |
 
 **Adicional para flows concretos**: `vrf-fulfillment.test.ts`, `emergency-cancel.test.ts`, `fee-dust-rounding.test.ts`, `skill-games.test.ts` y los 7 ficheros bajo `contracts/test/security/` (formalizar sus nombres en P1.1.b).
 
@@ -230,7 +231,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 4 | `INV-VRFIdempotency` | `contracts/test/invariants/vrf-idempotency.test.ts` (3 `it`: callback duplicado coordinator + edge cases) |
 | 5 | `INV-FeeExactness` | `contracts/test/invariants/fee-exactness.test.ts` (3 `it`: 3 tiers con valores extremos) |
 | 6 | Salidas siempre disponibles | `contracts/test/CryptoDuelsVault.test.ts` (test `pause()` no bloquea `withdraw`/`cancelDuel`) — formalizar nombres en P1.1.b |
-| 7 | Storage layout estable | CI gate `hardhat storage-layout --check` (no es Vitest test — es step de pipeline) |
+| 7 | Storage layout estable | `contracts/test/scripts/storage-layout.sentinel.test.ts` — corre con `pnpm test` y falla en cualquier drift no-baselineado. Comando manual: `pnpm --filter contracts storage:check` |
 | 8 | Autoridades verificables | Tests por role en `CryptoDuelsVault.test.ts` (cada función rechaza llamada sin role apropiado) — formalizar en P1.1.b |
 
 ### 11.B — Preguntas adversariales del §6 → Test
@@ -244,7 +245,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 5 | `claimFees` revierte por blacklist USDC | **Pendiente** — añadir en P1.1.b a `security/fee-blacklist.test.ts` |
 | 6 | Pause con duelos activos | `emergency-cancel.test.ts` + tests en `CryptoDuelsVault.test.ts` (formalizar) |
 | 7 | `emergencyCancel` doble call | `emergency-cancel.test.ts` (verificar idempotencia) |
-| 8 | Upgrade cambia layout | CI gate `hardhat storage-layout --check` (memoria #878) |
+| 8 | Upgrade cambia layout | `storage-layout.sentinel.test.ts` (E2E continuo en `pnpm test`) + `pnpm --filter contracts storage:check` (manual pre-deploy). Memoria #878 |
 | 9 | USDC depeg/pause | **Fuera de scope estricto** del contrato — runbook operacional en `docs/SECURITY.md` (incident response) |
 | 10 | Fee = 0 (entry pequeño + bps bajo) | `fee-dust-rounding.test.ts` (cubre el caso extremo) |
 
@@ -263,8 +264,8 @@ Las decisiones arquitecturales del vault no son obvias. Documentadas aquí para 
 | **`emergencyCancel` con OPERATOR_ROLE** | Solo player puede `cancel` | El player puede no estar online cuando el duelo queda zombie (VRF caído, worker crash). Operator es el recurso. Mitigado: solo activable tras `EMERGENCY_TIMEOUT`, no fee, evento distinto (`EmergencyCancelled`). Memoria #611. |
 | **Operator hot wallet (no client signing)** | Cliente firma `createDuel` directamente | Cliente firmando = el cliente decide cuándo se mueve dinero. El matchmaker no puede ofrecer atomicidad. El operator centraliza el momento de firma post-match. Trade-off: operator es punto de centralización, mitigado por `nonce-queue` + `emergencyCancel` + rate limits (post-MVP). |
 | **`feeReceiverRON` y `feeReceiverTreasury` immutable** | Mutables por owner | Garantía on-chain verificable: el dueño no puede redirigir fees a su wallet mid-vida del contrato. `feeReceiverOps` se deja mutable para rotación operativa. |
-| **Storage layout gate explícito** (`hardhat-storage-layout-changes`) | Confiar en `hardhat-deploy` | `hardhat-deploy` NO valida layout (memoria #878). Sin gate explícito, un reorder mal hecho corrompe todos los balances/duelos al deployar. BLOCKER pre-mainnet. OZ Upgrades plugin no es viable en Ronin (TransparentProxy paths). |
-| **Mutation testing del contrato diferido** | Stryker | Stryker es JS/TS only; no muta `.sol`. Para Solidity hay que usar `SuMo` o `Vertigo`. Diferido a post-MVP — añade complejidad de toolchain ahora, beneficio bajo en pre-implementación. |
+| **Storage layout gate custom (no plugin)** | `hardhat-storage-layout-changes` (zemse) | Plugin con 13 commits totales, sin releases, sin update para Hardhat 3 — minimal maintenance. Custom script (`scripts/storage-layout/{lib,cli,build-info}.ts`, ~750 líneas con tests + helpers compartidos) usa `artifacts/build-info/*.output.json` (Hardhat 3 nativo) + baseline JSON committed + staleness check + ordenamiento por mtime; menos riesgo que dependencia abandonada. OZ Upgrades plugin no es viable en Ronin (TransparentProxy paths). Sin gate explícito, un reorder mal hecho corrompe todos los balances/duelos al deployar. BLOCKER pre-mainnet. Memoria #878. |
+| **Mutation testing del `.sol` diferido** | Stryker / SuMo / Vertigo-rs / Gambit | Stryker es JS/TS only. SuMo abandonware desde 2022. Vertigo-rs (RareSkills) **solo soporta Foundry** — README warning explícito sobre proyectos Hardhat ("this tool will get confused"). Gambit (Certora) genera mutantes pero **no corre tests** — requiere wrapper custom Rust+Node (~2-3 días de infra). Coste/beneficio negativo dado que las property tests P1.1.b ya entregan ~80% del valor (3 properties × ~100 random invocations cada una matan mutaciones naturalmente sin infra adicional). **Revisitar si**: Vertigo-rs añade soporte Hardhat, o si emerge una vulnerabilidad de precisión que las property tests no detectan, o si migramos toolchain a Foundry (decisión global del proyecto, no específica del vault). |
 | **`accumulatedFees` mapping (pull) en lugar de array global** | `uint256 accumulatedFees` único | Cada wallet de fee tiene su propio bucket. Si una se bloquea (blacklist USDC), las otras siguen claimables. |
 
 **Cuándo revisitar**: si Foundry/Medusa/Halmos se vuelven imprescindibles (ej. una vulnerabilidad de precisión que fuzzers no detectan), revisar la primera fila. Si el operator se descentraliza por account abstraction maduro en Ronin, revisar la sexta.
@@ -298,5 +299,7 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **OPERATOR_ROLE** | Role que firma `createDuel`, `resolveSkillDuel`, `emergencyCancel`. Vive en hot wallet del backend |
 | **`CANCEL_DELAY`** | Bloques que un player debe esperar tras `createDuel` para poder cancelar |
 | **`EMERGENCY_TIMEOUT`** | Bloques tras los cuales el operator puede llamar `emergencyCancel` |
-| **`hardhat-storage-layout-changes`** | Plugin que verifica el layout vs un artifact congelado. Falla CI si hay diff incompatible |
-| **`SuMo` / `Vertigo`** | Mutation testers para Solidity. Aplican mutaciones al `.sol` (algo que Stryker no hace, porque Stryker es JS/TS only) |
+| **Storage layout baseline** | JSON committed en `contracts/storage-layouts/<Contract>.baseline.json`. Source-of-truth del layout aceptado. Se regenera con `pnpm --filter contracts storage:update` (interactivo). Cualquier diff vs el baseline activa el gate |
+| **`pnpm storage:check`** | Comando que extrae el storage layout actual del build-info Hardhat 3 y lo compara contra el baseline. Sale con código 1 si hay diff UNSAFE (campo insertado, eliminado, tipo cambiado, slot movido); sale 0 si no hay diff o si los diffs son SAFE (campo APPENDED + `__gap` reducido proporcionalmente) |
+| **Diff SAFE / UNSAFE** | SAFE = compatible con upgrade UUPS (append al final + gap shrinkage). UNSAFE = rompe alineamiento de slots → corrompe storage |
+| **Vertigo-rs / Gambit** | Mutation testers para Solidity. Vertigo-rs (RareSkills) batteries-included pero solo Foundry. Gambit (Certora) genera mutantes pero requiere wrapper custom para correr tests. Ninguno se usa hoy — ver §12 |

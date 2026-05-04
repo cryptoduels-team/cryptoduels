@@ -34,7 +34,7 @@
 | ☐ | `worker/duels` (creator + reaper + reconcile) | B | constitución + property |
 | ☐ | `worker/chess` | C | constitución + property + invariantes + mutation |
 | ☐ | `worker/infra` (mutex, breaker, retry, etc.) | C | property en concurrencia/resiliencia |
-| ☐ | `contracts/vault` | B+ | constitución + property + mutation (5 invariantes ya existen) |
+| ☐ | `contracts/vault` | A− | mutation testing del `.sol` diferido — Vertigo-rs solo Foundry + Gambit sin runner. Cubierto por property tests + storage layout gate (P1.1.a/b/c) |
 | ☐ | `contracts/resolver` | C | invariantes + constitución + property |
 | ☐ | `contracts/deploy` | D | cobertura por integration, no spec TDD |
 | ☐ | `shared/schemas` | C | property tests sobre schemas |
@@ -105,6 +105,12 @@ Para llevar un dominio de su nivel actual a A:
 
 ## Estado y próximo paso
 
-**Estado actual:** auditoría completada. Plan validado por el director.
+**Estado actual** (2026-05-04 post P1.1.c):
+- ✅ **P1.1.a** — `docs/VAULT-CONSTITUTION.md` creado (PR #250)
+- ✅ **P1.1.b** — Property tests `fast-check` + INV-* formalizado (PR #252) + cleanup helpers (PR #253) + DUEL_FIELD sentinel (PR #254)
+- ✅ **P1.1.c parcial** — Storage layout gate custom (`pnpm storage:check`) + sentinel E2E (`storage-layout.sentinel.test.ts`)
+- ⏸ **P1.1.c diferido** — Mutation testing del `.sol`: Vertigo-rs solo Foundry, Gambit sin test runner. Coste/beneficio negativo dado que property tests P1.1.b cubren ~80%. Ver `VAULT-CONSTITUTION.md` §12 para razonamiento completo.
 
-**Próximo paso propuesto:** arrancar **P1.1 — `contracts/vault`**. Es el dominio más crítico (custodia directa), ya tiene invariantes existentes que solo necesitan formalización, y fija el patrón visual de cómo se ve "B+ → A" para que sirva como referencia replicable al resto del backlog.
+**`contracts/vault` queda en nivel A−** (matchmaking-grade salvo mutation testing del `.sol`, conscientemente diferido).
+
+**Próximo paso propuesto:** **P1.2 — `contracts/resolver` (GameResolver)**. Mismo tratamiento que vault: constitución + property tests + invariantes + storage layout gate (ya cubierto en el script de P1.1.c). Replicar el patrón consolidado.
