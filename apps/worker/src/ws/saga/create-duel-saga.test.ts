@@ -550,7 +550,7 @@ describe('createDuelSaga', () => {
       queue.addPlayer = vi.fn(async (addr, tier, game) => {
         calls++;
         if (calls === 1) return realAddPlayer(addr, tier, game); // p1 success
-        return { success: false, errorCode: 'ALREADY_IN_QUEUE' as const, errorMessage: 'fake fail' };
+        return { success: false as const, errorCode: 'ALREADY_IN_QUEUE' as const, errorMessage: 'fake fail' };
       });
 
       vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
