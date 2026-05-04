@@ -474,6 +474,8 @@ HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` pr
 | Deploy en mainnet sin test Saigon | Test → Saigon deploy → mainnet |
 | Require strings en contratos | Custom errors (ahorra gas) |
 | Test solo happy path | Incluir edge cases, reverts, boundary values |
+| Magic indices a structs (`duel[6]`, `duel[7]`) | Constante exportada en `helpers/constants.ts` (ej. `DUEL_FIELD = { status: 6, vrfRequestHash: 7 }`); refactor cuando se añada el segundo uso |
+| Helpers de assertion duplicados inline en cada test file | Si el aserto se repite en 2+ files, extraer a `helpers/assertions.ts` (ej. `assertAccountingInvariant`) — evita drift de mensaje y mantenimiento triple |
 
 ## Reference Map
 
