@@ -19,7 +19,6 @@ Estado: pre-implementacion, equipo 1 dev + IA. Detalle en `docs/` (SPEC, ARCHITE
 - Importacion explicita desde archivo fuente. **NEVER barrel imports**.
 - TDD OBLIGATORIO Y BASE DE CUALQUIER ACCIÓN: bug fix = test que falle PRIMERO, luego corregir.
 - No adivinar rendimiento — medir primero, optimizar despues.
-- Explicar TODO en palabras simples. Nada de lenguaje técnico.
 
 ## Frontend (`apps/web/`)
 
@@ -76,3 +75,4 @@ Windows 11, Git Bash. Forward slashes en paths. Hooks en `.mjs` con `node script
 ## Idioma de respuesta
 
 Toda comunicacion en **español de España (norma RAE)**. Tú/vale/comprueba/vosotros. NO voseo. Codigo e identificadores en inglés.
+**Explicar todo en palabras simples**. Antes de usar jerga técnica, dar contexto en una línea o analogía. La claridad gana sobre la concisión cuando el receptor puede no dominar el término.
