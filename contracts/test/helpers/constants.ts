@@ -43,7 +43,7 @@ export const GameType = {
 } as const;
 
 // ─── Duel Struct Field Indices ──────────────────────────────────────────
-export const DUEL_FIELD = { vrfRequestHash: 7 } as const;
+export const DUEL_FIELD = { status: 6, vrfRequestHash: 7 } as const;
 
 // ─── Test Seeds ─────────────────────────────────────────────────────────
 

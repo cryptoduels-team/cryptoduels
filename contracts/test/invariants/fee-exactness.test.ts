@@ -51,7 +51,7 @@ async function createAndResolveDuel(
   };
 }
 
-describe('Invariant: Fee Exactness', () => {
+describe('INV-FeeExactness (example-based)', () => {
   it('Tier 1: 5 USDC entry, 400 bps -> fee = 0.40, prize = 9.60', async () => {
     const base = await withDepositsFixture();
     const { p1Delta, p2Delta, totalFees } = await createAndResolveDuel(base, TIER_1.id);

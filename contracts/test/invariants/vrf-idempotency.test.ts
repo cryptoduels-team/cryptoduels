@@ -15,7 +15,7 @@ import { withActiveDuelFixture } from '../helpers/fixtures.js';
  * A double-resolution would double-credit the winner and break accounting.
  */
 
-describe('Invariant: VRF Idempotency', () => {
+describe('INV-VRFIdempotency (example-based)', () => {
   it('first VRF callback resolves duel and changes status to RESOLVED', async () => {
     const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
 

@@ -277,6 +277,9 @@ importers:
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
+      fast-check:
+        specifier: ^4.7.0
+        version: 4.7.0
       hardhat:
         specifier: ^3.4.3
         version: 3.4.3(bufferutil@4.1.0)(utf-8-validate@6.0.6)
