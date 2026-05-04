@@ -277,3 +277,65 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 | `clean-architecture` | SOLID, hexagonal architecture, ports/adapters, DDD | SOLID, arquitectura hexagonal, ports/adapters, DDD |
 | `clean-code` | Code quality, readability, refactoring for clarity | codigo nuevo, revisar calidad, refactorizar para claridad |
 | `verify-skills` | Verify skill content against actual project code | verificar compliance, auditar implementacion, check patterns |
+
+---
+
+## Post-training Skills
+
+Skills cuyo conocimiento es **posterior al cutoff de entrenamiento del modelo** (Enero 2026) o que documentan APIs/versiones con cambios importantes que el modelo no domina por defecto. El comando `enforce-skills` las prioriza en el tier **Core** (Paso 3) — siempre lectura completa antes de tocar codigo de su scope.
+
+Criterio de inclusion: la skill cubre una libreria/herramienta/version cuya documentacion estable salio en 2025-2026, o tiene breaking changes vs la version anterior, o es una herramienta de nicho que el modelo no conoce. Si la skill cubre conceptos genericos estables (clean code, SOLID, error handling), NO va aqui.
+
+### Frameworks y libs con cambios recientes
+
+- `nextjs16-skills` — Next.js 16 (release Q4 2025)
+- `next-cache-components` — Cache Components solo desde N16
+- `next-best-practices` — incluye App Router + RSC + N16
+- `next-upgrade` — codemods y migracion N16
+- `nextjs-rate-limiting-protection` — N16+ APIs
+- `core-web-vitals` — INP en lugar de FID, thresholds 2025
+- `vercel-react-best-practices` — React 19.2 + N16.2
+- `vercel-composition-patterns` — patrones React 19+
+- `tailwind-v4-shadcn` — Tailwind v4 (`@theme inline`, breaking vs v3)
+- `tanstack-query` — v5 (cambios fuertes en API)
+- `tanstack-table` — v8 headless
+- `zod-4` — Zod 4 (breaking changes desde v3)
+- `vitest-worker-testing` — Vitest 4.1+ (`pool: 'forks'`)
+- `react-component-testing` — Vitest + RTL para React 19
+
+### Web3 / blockchain
+
+- `frontend-web3` — Wagmi v2 + viem 2.x
+- `usdc-erc20-approval-flows` — Wagmi v2 hooks (`useSimulateContract`)
+- `solidity-ronin` — Hardhat 3, OpenZeppelin v5, Solidity 0.8.28
+- `uups-proxy-patterns` — OZ v5 UUPSUpgradeable
+- `defi-security` — OWASP SC Top 10 2025
+- `slither-analysis` — Slither 0.11.x
+- `aderyn-analysis` — Cyfrin Aderyn
+- `foundry-fuzz-testing` — forge invariant 2026
+- `subgraph-indexing` — graph-cli reciente
+- `ronin-waypoint-integration` — SDK actual
+- `rns-integration` — Ronin Name Service SDK
+- `gnosis-safe-multisig` — Safe v1.3.0 + protocol-kit
+
+### Tooling y herramientas de nicho
+
+- `agent-browser` — herramienta interna del proyecto
+- `agentation` — herramienta interna del proyecto
+- `agentation-self-driving` — herramienta interna del proyecto
+- `expect-cli` — herramienta interna del proyecto
+- `qa-visual` — usa agent-browser (interno)
+- `sileo-toast-notifications` — libreria de nicho
+- `gsap-react` — `useGSAP` hook (introducido v3.12)
+- `playwright-best-practices` — Playwright moderno con SIWE
+- `sentry` — Sentry para Next.js 16
+- `state-machine-patterns` — XState v5.31.0
+
+### Seguridad y observabilidad recientes
+
+- `vulnerability-scanner` — OWASP 2025, SBOM/SLSA
+- `security-hardening-app` — CSP nonce N16, CSWSH
+- `nextjs-rate-limiting-protection` — N16+ patterns
+- `siwe-authentication` — EIP-4361 actual
+- `data-validation-patterns` — Zod en boundaries
+- `monitoring-observability` — Vercel Analytics, Sentry actual
