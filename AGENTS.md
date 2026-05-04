@@ -295,13 +295,17 @@ Criterio de inclusion: la skill cubre una libreria/herramienta/version cuya docu
 - `nextjs-rate-limiting-protection` — N16+ APIs
 - `core-web-vitals` — INP en lugar de FID, thresholds 2025
 - `vercel-react-best-practices` — React 19.2 + N16.2
-- `vercel-composition-patterns` — patrones React 19+
+- `vercel-composition-patterns` — React 19 APIs + React Compiler (verified 2026-05-01)
 - `tailwind-v4-shadcn` — Tailwind v4 (`@theme inline`, breaking vs v3)
+- `shadcn-ui` — CLI v4.0+ (mar 2026), `shadcn apply` (abr 2026), Radix/Base UI
 - `tanstack-query` — v5 (cambios fuertes en API)
 - `tanstack-table` — v8 headless
 - `zod-4` — Zod 4 (breaking changes desde v3)
 - `vitest-worker-testing` — Vitest 4.1+ (`pool: 'forks'`)
 - `react-component-testing` — Vitest + RTL para React 19
+- `accessibility` — ISO/IEC 40500:2025 + N16.2 + Tailwind v4 + Framer Motion 12
+- `pwa-mobile-optimization` — N16.2 App Router + Serwist
+- `seo` — N16.2 metadata API + AI Overviews 2026 + GSAP 3.14
 
 ### Web3 / blockchain
 
@@ -309,14 +313,28 @@ Criterio de inclusion: la skill cubre una libreria/herramienta/version cuya docu
 - `usdc-erc20-approval-flows` — Wagmi v2 hooks (`useSimulateContract`)
 - `solidity-ronin` — Hardhat 3, OpenZeppelin v5, Solidity 0.8.28
 - `uups-proxy-patterns` — OZ v5 UUPSUpgradeable
-- `defi-security` — OWASP SC Top 10 2025
+- `defi-security` — OWASP SC Top 10 2026
+- `blockchain-game-security` — OWASP SC Top 10 2026 + CVEs 2026 + N16 + WS
 - `slither-analysis` — Slither 0.11.x
 - `aderyn-analysis` — Cyfrin Aderyn
 - `foundry-fuzz-testing` — forge invariant 2026
+- `contract-invariant-testing` — Foundry stateful + Echidna 2026
 - `subgraph-indexing` — graph-cli reciente
 - `ronin-waypoint-integration` — SDK actual
 - `rns-integration` — Ronin Name Service SDK
 - `gnosis-safe-multisig` — Safe v1.3.0 + protocol-kit
+- `add-game` — end-to-end con stack 2026 (interna del proyecto)
+- `commit-reveal-games` — OZ v5 + viem (interna del proyecto, post-MVP)
+- `deploy-ronin` — Ronin Saigon/mainnet + Sourcify
+- `duel-state-recovery` — viem `getLogs` + Ronin 200-block chunking
+- `game-result-verification` — viem 2.47.12 + Wagmi v2 + Ronin L2 hardfork 2026-05-12
+- `matchmaking-engine` — viem + Redis Lua atomic pairing (interna del proyecto)
+- `money-decimal-handling` — viem `parseUnits`/`formatUnits` + BigInt
+- `on-chain-event-listener` — viem `watchContractEvent` + Ronin chunking
+- `operator-wallet-management` — viem `nonceManager` + Redis INCR
+- `ws-protocol` — ws lib + SIWE + Ronin (interna del proyecto)
+- `siwe-authentication` — EIP-4361 + viem/siwe + Redis GETDEL
+- `chess-anti-cheat` — Stockfish 18 (ene 2026) + Maia-2 + frameworks 2026
 
 ### Tooling y herramientas de nicho
 
@@ -327,15 +345,24 @@ Criterio de inclusion: la skill cubre una libreria/herramienta/version cuya docu
 - `qa-visual` — usa agent-browser (interno)
 - `sileo-toast-notifications` — libreria de nicho
 - `gsap-react` — `useGSAP` hook (introducido v3.12)
-- `playwright-best-practices` — Playwright moderno con SIWE
+- `gsap-core` — v3.12+ (todos plugins free desde v3.12)
+- `gsap-scrolltrigger` — v3.12+
+- `gsap-plugins` — v3.12+ (catalogo completo free)
+- `gsap-utils` — v3.12+ utilidades matematicas
+- `gsap-performance` — patrones modernos (transforms, will-change, quickTo)
+- `framer-motion-game-animations` — Framer Motion v12
+- `playwright-best-practices` — Playwright 1.59+ (SIWE, wallet mocking)
+- `e2e-testing-patterns` — Playwright 1.59.1 + agentic workflows 2026
+- `websocket-client-react` — React 19.2+ `useEffectEvent` + `useSyncExternalStore`
 - `sentry` — Sentry para Next.js 16
 - `state-machine-patterns` — XState v5.31.0
+- `railway-general-knowledge` — plataforma con cambios frecuentes (CLI, Turborepo workers)
+- `performance-load-testing` — k6 1.7.1 + lighthouse 12.6.1 + web-vitals 5.2.0 (verified 2026-05-01)
 
 ### Seguridad y observabilidad recientes
 
 - `vulnerability-scanner` — OWASP 2025, SBOM/SLSA
 - `security-hardening-app` — CSP nonce N16, CSWSH
 - `nextjs-rate-limiting-protection` — N16+ patterns
-- `siwe-authentication` — EIP-4361 actual
-- `data-validation-patterns` — Zod en boundaries
-- `monitoring-observability` — Vercel Analytics, Sentry actual
+- `data-validation-patterns` — Zod 4 en boundaries
+- `monitoring-observability` — Vercel Analytics + Sentry actual
