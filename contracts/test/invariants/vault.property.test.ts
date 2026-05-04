@@ -129,7 +129,7 @@ describe('INV-VRFIdempotency (property)', () => {
             treasury: await vault.read.accumulatedFees([feeTreasury.account.address]),
             ops: await vault.read.accumulatedFees([feeOps.account.address]),
             escrow: await vault.read.totalEscrow(),
-            duelStatus: (await vault.read.duels([duelId]))[6], // [6] = status
+            duelStatus: (await vault.read.duels([duelId]))[DUEL_FIELD.status],
           });
 
           const stateAfterFirst = await snapshotState();
@@ -250,6 +250,13 @@ describe('INV-Accounting (property)', () => {
                 const reqHash = duel[DUEL_FIELD.vrfRequestHash];
                 await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
                 break;
+              }
+              default: {
+                // Exhaustiveness check: si se añade un nuevo arm a Op y se olvida
+                // un case aquí, TS falla en compile-time. Sin esto, un kind nuevo
+                // se ignoraría silenciosamente y `executedOps` no incrementaría.
+                const _exhaustive: never = op;
+                throw new Error(`Op kind no manejado: ${JSON.stringify(_exhaustive)}`);
               }
             }
             executedOps += 1;
