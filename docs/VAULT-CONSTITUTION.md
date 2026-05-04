@@ -6,6 +6,7 @@
 > **SÍ es** la base que cualquier upgrade o nuevo flujo del vault debe respetar y por la cual se le valida.
 >
 > **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §13 (vocabulario) → §1 (las 8 reglas) → §9 (cómo se verifican).
+> **Trabajo enmarcado** en `TDD-ROADMAP.md` (raíz del repo): este doc cierra **P1.1.a** (anchor); pendientes **P1.1.b** (property tests + formalización `INV-*` ejecutables) y **P1.1.c** (mutation testing + storage layout gate).
 
 ## 0. Identidad
 
@@ -25,7 +26,7 @@ El vault es el **único custodio** de los USDC del sistema. Recibe depósitos, e
 | 2 | **Atomicidad contable** (`INV-Accounting`) | `sum(balances) + sum(escrows) + sum(accumulatedFees) == USDC.balanceOf(vault)` después de TODA operación | Doble-spending invisible |
 | 3 | **Unicidad on-chain del estado de duelo** (`INV-InDuel`) | `inDuel[player] == true` ⇔ existe exactamente UN duelo `ACTIVE` con ese jugador | Doble compromiso de fondos |
 | 4 | **VRF idempotente** (`INV-VRFIdempotency`) | Callbacks duplicados o tardíos no pueden modificar estado. Verificación por `duel.status == ACTIVE` antes de cualquier write | Doble resolución, fondos duplicados o perdidos |
-| 5 | **Fee determinista** (`INV-FeeExactness`) | `fee = (2 × entry × feeBps) / 10000` con redondeo ceiling. Sin dust acumulable. Sin orden-dependencia | Fee drift acumulable, fondos atrapados |
+| 5 | **Fee determinista** (`INV-FeeExactness`) | `fee = (2 × entry × feeBps) / 10000` con división entera Solidity (floor). El dust por redondeo permanece en el contrato y se contabiliza vía `INV-Accounting`. Sin orden-dependencia | Fee drift no contabilizado, divergencia con la suma total |
 | 6 | **Salidas siempre disponibles** | `withdraw()`, `cancelDuel()` y `emergencyCancel()` NUNCA pasan por `whenNotPaused`. El usuario siempre puede recuperar fondos | Custodio centralizado disfrazado |
 | 7 | **Storage layout estable** | Los upgrades preservan layout (gap discipline, no inserts antes de variables existentes). Pre-deploy gate explícito | Corrupción de balances/duelos al deployar |
 | 8 | **Autoridades verificables** | `DEFAULT_ADMIN_ROLE` en Gnosis Safe (multisig); `OPERATOR_ROLE` en hot wallet con rate limits; VRF coordinator hardcoded por chainId | Compromiso de una clave = pérdida total |
@@ -48,7 +49,8 @@ El vault es el **único custodio** de los USDC del sistema. Recibe depósitos, e
 [3] RESOLVE          azar: VRF coordinator invoca `_fulfillRandomSeed`;
                      skill: operator invoca `resolveSkillDuel(id, winner, replayHash)`;
                      en ambos casos, gate `require(duel.status == ACTIVE)`;
-                     calcula `fee` con ceiling, paga `prize` al ganador (o split en draw),
+                     calcula `fee` con división entera (floor; dust queda en el contrato),
+                     paga `prize` al ganador (o split en draw),
                      acumula `fee` en `accumulatedFees[receiver]`,
                      libera `inDuel[A] = inDuel[B] = false`;
                      emite `DuelResolved` / `SkillDuelResolved` / `SkillDuelDraw`
@@ -94,7 +96,7 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 | `INV-Accounting` (#2) | `actualReceived = balanceOf.after - before` en `deposit` (fee-on-transfer USDC safe) | `accounting.test.ts` post-condición tras cada call | `invariant_accountingBalance` ejecuta tras N calls aleatorios |
 | `INV-InDuel` (#3) | `require(!inDuel[A] && !inDuel[B])` en `createDuel`; reset atómico en resolve/cancel | `in-duel-consistency.test.ts` cubre 3 transiciones | Property test (post-formalización P1.1.b) cobertura aleatoria |
 | `INV-VRFIdempotency` (#4) | `_fulfillRandomSeed` solo callable por VRF coordinator (`VRFConsumer` base); `require(duel.status == ACTIVE)` antes de cualquier write | `vrf-idempotency.test.ts` simula callback duplicado y tardío | `MockVRF.fulfillTwice` en property test |
-| `INV-FeeExactness` (#5) | BigInt math `(2 × entry × feeBps) / 10000` con ceiling; pull pattern en `accumulatedFees` | `fee-exactness.test.ts` cubre 3 tiers con valores extremos | Halmos symbolic (post-MVP) sobre el cálculo del fee — caza precisión que fuzzers a menudo no |
+| `INV-FeeExactness` (#5) | BigInt math `(2 × entry × feeBps) / 10000` con división entera Solidity (floor); el dust por redondeo permanece en el contrato y se contabiliza vía `INV-Accounting`; pull pattern en `accumulatedFees` para el fee calculado | `fee-exactness.test.ts` cubre 3 tiers con valores extremos | Halmos symbolic (post-MVP) sobre el cálculo del fee — caza precisión que fuzzers a menudo no |
 | Salidas (#6) | `withdraw`/`cancelDuel`/`emergencyCancel` sin `whenNotPaused` modifier | Test que verifica que `pause()` NO bloquea estas tres funciones | Auditoría manual antes de deploy |
 | Storage estable (#7) | `__gap[38]` reserva slots futuros; `_disableInitializers()` en constructor | Test que verifica que `initialize` no se puede llamar dos veces | Pre-deploy gate: `hardhat-storage-layout --check` (memoria #878) |
 | Autoridades (#8) | `onlyRole(DEFAULT_ADMIN_ROLE)` en config admin; `onlyRole(OPERATOR_ROLE)` en operativo | Tests por role: cada función rechaza llamada sin role apropiado | Verificación post-deploy: `getRoleAdmin` y `getRoleMember` apuntan al Safe |
@@ -153,7 +155,7 @@ Los tests deben dar respuesta concreta a estas **antes** de cualquier change al 
 9. ¿Qué pasa si USDC sufre depeg o es pausado por su admin?
 10. ¿Qué pasa si la fee calculada es 0 (entry pequeño + bps bajo)?
 
-Si la suite TDD no tiene un test rojo por cada una **antes** de implementar el cambio, no es TDD del vault ideal.
+Si la suite TDD no tiene un test rojo por cada una **antes** de implementar el cambio, no es la suite TDD que el vault merece.
 
 ## 7. Operacionalización
 
@@ -278,7 +280,7 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **Balance** | Saldo del jugador dentro del vault, depositado pero no escrowed. Disponible para `withdraw` |
 | **Escrow** | Cantidad bloqueada por un duelo activo. No es del jugador hasta que el duelo se resuelva o cancele |
 | **Tier** | Nivel económico del duelo (entry fee + feeBps). Configurable por DEFAULT_ADMIN_ROLE |
-| **Fee** | Comisión del protocolo: `(2 × entry × feeBps) / 10000` con ceiling. Acumulada en `accumulatedFees`, reclamable vía `claimFees` |
+| **Fee** | Comisión del protocolo: `(2 × entry × feeBps) / 10000` con división entera Solidity (floor). El dust por redondeo (cuando el cálculo no divide exacto) queda en el contrato y forma parte de `INV-Accounting`. Acumulada en `accumulatedFees`, reclamable vía `claimFees` |
 | **inDuel** | Mapping `address → bool` que indica si un jugador está en duelo activo. Bloquea doble-duelo |
 | **DuelStatus** | Enum del duelo: `ACTIVE`, `RESOLVED`, `CANCELLED`. Transiciones one-way |
 | **VRF** | Verifiable Random Function de Ronin. Provee aleatoriedad on-chain auditable para juegos de azar |
