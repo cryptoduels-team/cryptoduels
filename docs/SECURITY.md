@@ -12,10 +12,10 @@
 - **Owner = Gnosis Safe**: Multisig para máxima seguridad en operaciones admin
 
 ### Invariantes del Contrato
-1. **`INV-Accounting`** — `sum(balances[]) + sum(activeEscrows[]) + sum(accumulatedFees[]) == USDC.balanceOf(contract)` siempre, después de toda operación. El contrato usa **pull pattern** para los fees: se acumulan en `accumulatedFees[receiver]` y se reclaman vía `claimFees(receiver)`. El dust por redondeo del cálculo del fee también permanece en el contrato y se contabiliza dentro de esta invariante (no se pierde).
+1. **`INV-Accounting`** — `sum(balances[]) + sum(activeEscrows[]) + sum(accumulatedFees[]) == USDC.balanceOf(contract)` siempre, después de toda operación. El contrato usa **pull pattern** para los fees: se acumulan en `accumulatedFees[receiver]` y se reclaman vía `claimFees(receiver)`. Cualquier remainder por redondeo (del fee o del split de fees) se acredita explícitamente al ganador o a `feeOps`, sin fugas — por eso la suma cuadra.
 2. **`INV-InDuel`** — un jugador no puede estar en dos duelos simultáneos. Enforced on-chain con `mapping(address => bool) public inDuel`, verificado en `createDuel()` y reseteado en resolución/cancelación.
-3. **`INV-VRFAuthority`** — solo el VRF oracle (coordinator address hardcoded) puede resolver duelos de azar (callback verificado por `VRFConsumer` base contract).
-4. **`INV-FeeExactness`** — el fee nunca excede los bps configurados para el tier: `fee = (2 × entry × feeBps) / 10000`, calculado con división entera Solidity (**floor**). El dust resultante (cuando el cálculo no divide exacto) queda en el contrato y forma parte de `INV-Accounting`.
+3. **`INV-VRFIdempotency`** — el callback VRF solo lo invoca el coordinator hardcoded (verificado por `VRFConsumer.rawFulfillRandomSeed`) Y el handler aplica el guard `duel.status == ACTIVE` antes de cualquier write. Los callbacks duplicados o tardíos (tras `cancelDuel`/`emergencyCancel`) son no-op silenciosos, sin doble resolución ni doble pago.
+4. **`INV-FeeExactness`** — el fee nunca excede los bps configurados para el tier: `fee = (2 × entry × feeBps) / 10000`, calculado con división entera Solidity (**floor**). El remainder lo absorbe el `prize` del ganador (`prize = pot - fee`), por lo que `INV-Accounting` se mantiene sin fugas.
 
 ---
 
@@ -163,7 +163,7 @@ Ver skill `chess-anti-cheat` para implementacion detallada.
 - [ ] Integer overflow/underflow (Solidity 0.8+ tiene checks built-in)
 - [ ] Access control en todas las funciones admin
 - [ ] VRF callback solo acepta del coordinator autorizado (address hardcoded)
-- [ ] Fee calculation en basis points no pierde precisión (USDC = 6 decimals, redondeo ceiling)
+- [ ] Fee calculation en basis points no pierde precisión (USDC = 6 decimals, redondeo floor; remainder absorbido por `prize`, contabilizado vía `INV-Accounting`)
 - [ ] cancelDuel delay es suficiente para VRF normal (CANCEL_DELAY = 2000 bloques ~5 min en Ronin L2)
 - [ ] emergencyCancel timeout es razonable para incidentes (EMERGENCY_TIMEOUT = 6000 bloques ~15 min en Ronin L2)
 - [ ] VRF callback tardío tras cancelación no causa doble resolución
