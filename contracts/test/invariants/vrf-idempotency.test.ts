@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
-import { DuelStatus } from '../helpers/constants.js';
+import { DUEL_FIELD, DuelStatus } from '../helpers/constants.js';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 import { withActiveDuelFixture } from '../helpers/fixtures.js';
 
 /**
@@ -19,18 +20,16 @@ describe('INV-VRFIdempotency (example-based)', () => {
   it('first VRF callback resolves duel and changes status to RESOLVED', async () => {
     const { vault, vrfCoordinator, player1 } = await withActiveDuelFixture();
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-
     // Duel should be ACTIVE before callback
-    assert.equal(duel[5], DuelStatus.ACTIVE);
+    const duel = await vault.read.duels([1n]);
+    assert.equal(duel[DUEL_FIELD.status], DuelStatus.ACTIVE);
 
     // First callback
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // Duel should be RESOLVED
     const duelAfter = await vault.read.duels([1n]);
-    assert.equal(duelAfter[5], DuelStatus.RESOLVED);
+    assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.RESOLVED);
 
     // Winner (player1 for seed=0) should have prize
     const p1Bal = await vault.read.balances([player1.account.address]);
@@ -41,11 +40,8 @@ describe('INV-VRFIdempotency (example-based)', () => {
     const { vault, vrfCoordinator, player1, player2, feeRON, feeTreasury, feeOps } =
       await withActiveDuelFixture();
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-
     // First callback — resolves the duel
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // Snapshot balances after first resolution
     const p1BalAfterFirst = await vault.read.balances([player1.account.address]);
@@ -56,7 +52,7 @@ describe('INV-VRFIdempotency (example-based)', () => {
     const opsFeesAfterFirst = await vault.read.accumulatedFees([feeOps.account.address]);
 
     // Second callback — should be a no-op (status != ACTIVE → early return)
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // ALL balances must be identical
     assert.equal(
@@ -94,19 +90,16 @@ describe('INV-VRFIdempotency (example-based)', () => {
   it('status remains RESOLVED after duplicate callback', async () => {
     const { vault, vrfCoordinator } = await withActiveDuelFixture();
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-
     // First callback
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
-    assert.equal((await vault.read.duels([1n]))[5], DuelStatus.RESOLVED);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
+    assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
 
     // Second callback
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
-    assert.equal((await vault.read.duels([1n]))[5], DuelStatus.RESOLVED);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
+    assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
 
     // Third callback (extra paranoia)
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
-    assert.equal((await vault.read.duels([1n]))[5], DuelStatus.RESOLVED);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 42n });
+    assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
   });
 });

@@ -42,7 +42,7 @@ describe('Security: VRF Request Safety', () => {
 
     const duelId = await vault.read.duelCounter();
     const duel = await vault.read.duels([duelId]);
-    assert.equal(duel[5], DuelStatus.ACTIVE, 'Duel should be ACTIVE');
+    assert.equal(duel[DUEL_FIELD.status], DuelStatus.ACTIVE, 'Duel should be ACTIVE');
     assert.notEqual(
       duel[DUEL_FIELD.vrfRequestHash],
       zeroHash,

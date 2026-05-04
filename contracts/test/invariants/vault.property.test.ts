@@ -5,6 +5,7 @@ import { parseUnits } from 'viem';
 import { DUEL_FIELD, GameType, TIER_1, TIER_2, TIER_3 } from '../helpers/constants.js';
 import { withDepositsFixture } from '../helpers/fixtures.js';
 import { assertAccountingInvariant } from '../helpers/assertions.js';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 
 /**
  * Property-based tests for vault invariants.
@@ -52,11 +53,9 @@ describe('INV-FeeExactness (property)', () => {
         );
 
         const duelId = await vault.read.duelCounter();
-        const duel = await vault.read.duels([duelId]);
-        const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
         // seed=0 → player1 wins (CoinFlip determinístico)
-        await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+        await resolveDuelWithSeed({ vault, vrfCoordinator, duelId, seed: 0n });
 
         // Lecturas on-chain post-resolución
         const [ronFees, treasuryFees, opsFees, p1After, p2After] = await Promise.all([
@@ -116,11 +115,9 @@ describe('INV-VRFIdempotency (property)', () => {
             { account: operator.account, value: VRF_FEE_RON },
           );
           const duelId = await vault.read.duelCounter();
-          const duel = await vault.read.duels([duelId]);
-          const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
           // 1er callback (legítimo)
-          await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, seed]);
+          await resolveDuelWithSeed({ vault, vrfCoordinator, duelId, seed });
 
           const snapshotState = async () => ({
             p1: await vault.read.balances([player1.account.address]),
@@ -139,7 +136,7 @@ describe('INV-VRFIdempotency (property)', () => {
           // en `_fulfillRandomSeed`). El coordinator delega sin validar — los duplicados
           // entran al vault y caen en el early-return silencioso (no revierten).
           for (let i = 1; i < numCallbacks; i++) {
-            await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, seed]);
+            await resolveDuelWithSeed({ vault, vrfCoordinator, duelId, seed });
           }
 
           const stateAfterAll = await snapshotState();
@@ -246,9 +243,7 @@ describe('INV-Accounting (property)', () => {
                   { account: operator.account, value: VRF_FEE_RON },
                 );
                 const duelId = await vault.read.duelCounter();
-                const duel = await vault.read.duels([duelId]);
-                const reqHash = duel[DUEL_FIELD.vrfRequestHash];
-                await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+                await resolveDuelWithSeed({ vault, vrfCoordinator, duelId, seed: 0n });
                 break;
               }
               default: {

@@ -43,7 +43,19 @@ export const GameType = {
 } as const;
 
 // ─── Duel Struct Field Indices ──────────────────────────────────────────
-export const DUEL_FIELD = { status: 6, vrfRequestHash: 7 } as const;
+// Mapeo a `struct Duel` en `CryptoDuelsVault.sol` (orden source-of-truth).
+// Si añades/reordenas un field on-chain, ACTUALIZA aquí — y los tests fallarán
+// inmediatamente porque cambia la indexación de las tuplas que `viem` devuelve.
+export const DUEL_FIELD = {
+  player1: 0,
+  player2: 1,
+  amount: 2,
+  gameType: 3,
+  tier: 4,
+  status: 5,
+  createdBlock: 6,
+  vrfRequestHash: 7,
+} as const;
 
 // ─── Test Seeds ─────────────────────────────────────────────────────────
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 import { deployFixture } from '../helpers/fixtures.js';
 
 /**
@@ -51,9 +52,7 @@ describe('Security: Fee Overflow/Underflow', () => {
       value: parseUnits('0.02', 18),
     });
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // pot = 2 * 1_000_000 = 2_000_000
     // fee = 2_000_000 * 400 / 10000 = 80_000 (0.08 USDC)
@@ -106,9 +105,7 @@ describe('Security: Fee Overflow/Underflow', () => {
       value: parseUnits('0.02', 18),
     });
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // pot = 2 * 10_000_000_000 = 20_000_000_000
     // fee = 20_000_000_000 * 400 / 10000 = 800_000_000 (800 USDC)
@@ -164,9 +161,7 @@ describe('Security: Fee Overflow/Underflow', () => {
       value: parseUnits('0.02', 18),
     });
 
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // Fee should be exactly 0
     const ronFees = await vault.read.accumulatedFees([feeRON.account.address]);

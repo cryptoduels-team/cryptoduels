@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DuelStatus } from '../helpers/constants.js';
+import { DUEL_FIELD, DuelStatus } from '../helpers/constants.js';
+import { resolveDuelWithSeed } from '../helpers/duels.js';
 import { withActiveDuelFixture } from '../helpers/fixtures.js';
 
 /**
@@ -20,7 +21,7 @@ describe('INV-InDuel (example-based)', () => {
 
     // Verify the duel is indeed ACTIVE
     const duel = await vault.read.duels([1n]);
-    assert.equal(duel[5], DuelStatus.ACTIVE);
+    assert.equal(duel[DUEL_FIELD.status], DuelStatus.ACTIVE);
   });
 
   it('after resolveDuel (VRF callback): both players inDuel == false', async () => {
@@ -31,9 +32,7 @@ describe('INV-InDuel (example-based)', () => {
     assert.equal(await vault.read.inDuel([player2.account.address]), true);
 
     // Resolve via VRF callback
-    const duel = await vault.read.duels([1n]);
-    const reqHash = duel[7];
-    await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 0n]);
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
 
     // Both players should be free
     assert.equal(await vault.read.inDuel([player1.account.address]), false);
@@ -41,7 +40,7 @@ describe('INV-InDuel (example-based)', () => {
 
     // Duel status should be RESOLVED
     const duelAfter = await vault.read.duels([1n]);
-    assert.equal(duelAfter[5], DuelStatus.RESOLVED);
+    assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.RESOLVED);
   });
 
   it('after cancelDuel: both players inDuel == false', async () => {
@@ -61,6 +60,6 @@ describe('INV-InDuel (example-based)', () => {
 
     // Duel status should be CANCELLED
     const duelAfter = await vault.read.duels([1n]);
-    assert.equal(duelAfter[5], DuelStatus.CANCELLED);
+    assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.CANCELLED);
   });
 });

@@ -5,22 +5,12 @@ import { decodeEventLog, encodeFunctionData, getAddress, getContract, parseUnits
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_TestnetVRFCoordinator } from '../generated/artifacts/TestnetVRFCoordinator.js';
-import { DuelStatus, TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD as D, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────
-
-/** Duel struct field indices when read via vault.read.duels */
-const D = {
-  player1: 0,
-  player2: 1,
-  amount: 2,
-  gameType: 3,
-  tier: 4,
-  status: 5,
-  createdBlock: 6,
-  vrfRequestHash: 7,
-} as const;
+// `D` se mantiene como alias local para no romper los 30+ usos `D.player1`,
+// `D.status`, etc. en este archivo. Apunta al `DUEL_FIELD` exportado en helpers
+// — fuente única de verdad para todos los tests.
 
 // ABI fragment for initialize (needed for TestnetVRFCoordinator fixture)
 const INITIALIZE_ABI = [
