@@ -31,14 +31,15 @@ function makeDepositedLog(txHash: `0x${string}`, logIndex: number): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === 'Deposited',
   ) as AbiEvent | undefined;
-  if (!eventAbi) throw new Error('vaultAbi missing Deposited event'); // R2 F-type-design M2
+  if (!eventAbi) throw new Error('vaultAbi missing Deposited event');
   const topics = encodeEventTopics({
     abi: vaultAbi,
     eventName: 'Deposited',
     args: { player: PLAYER },
   }) as [`0x${string}`, ...`0x${string}`[]];
-  type IndexedAbiParam = AbiParameter & { indexed?: boolean };
-  const nonIndexed = eventAbi.inputs.filter((i: IndexedAbiParam) => !i.indexed);
+  const nonIndexed = eventAbi.inputs.filter(
+    (i: AbiParameter & { indexed?: boolean }) => !i.indexed,
+  );
   const data =
     nonIndexed.length > 0
       ? encodeAbiParameters(
@@ -228,8 +229,8 @@ describe('INV-IsolatedFailures — per-log try/catch, peers unaffected', () => {
           maxLength: 6,
         }),
         fc.integer({ min: 0, max: 5 }),
-        async (txSeeds, failIdxRaw) => {
-          const failingIdx = failIdxRaw % txSeeds.length;
+        async (txSeeds, failPick) => {
+          const failingIdx = failPick % txSeeds.length;
           const failingTxHash = txHashFromSeed(txSeeds[failingIdx]);
           const bus = makeBus();
           vi.mocked(bus.emit).mockImplementation((_event, payload) => {
@@ -245,7 +246,7 @@ describe('INV-IsolatedFailures — per-log try/catch, peers unaffected', () => {
           const emittedTxHashes = calls.map(
             (c) => (c[1] as { txHash: string }).txHash,
           );
-          // Sanity (R1 F2): every log's tx in attempted set. A weak `>= 2`
+          // Sanity: every log's tx in attempted set. A weak `>= 2` global
           // would silently pass a fail-fast regression when failingIdx >= 1.
           for (let i = 0; i < logs.length; i++) {
             expect(emittedTxHashes).toContain(logs[i].transactionHash);
@@ -365,34 +366,27 @@ describe('INV-CleanupBound — dedup set bounded, oldest evicted on overflow', (
       for (let i = 0; i < total; i++) {
         logs.push(makeUndecodableLog(txHashFromSeed(i + 1), i % 256));
       }
+      const decodeWarnCount = () =>
+        warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length;
       await processor.processLogs(logs);
       // First batch: each distinct log warned once.
-      expect(
-        warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length,
-      ).toBe(total);
+      expect(decodeWarnCount()).toBe(total);
 
       // Re-process FIRST log: cleanup (triggered at size > MAX, i.e. on
       // 10001st insert) evicted oldest MAX/2+1 entries. First log gone.
       warnSpy.mockClear();
       await processor.processLogs([logs[0]]);
-      expect(
-        warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length,
-      ).toBe(1);
+      expect(decodeWarnCount()).toBe(1);
 
       // Re-process the LAST log. Still in the (post-cleanup) set. Dedup skip.
       warnSpy.mockClear();
       await processor.processLogs([logs[total - 1]]);
-      expect(
-        warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length,
-      ).toBe(0);
-      // R2 F-silent-failure M1: probe a middle position. After cleanup at iter
-      // 10001 (size 10001 → delete 5001 oldest → size 5000), entries [5001..]
-      // survived. Re-process logs[8000] (well within survivors): dedup skip.
+      expect(decodeWarnCount()).toBe(0);
+      // Probe middle position. After cleanup at iter 10001 (size 10001 →
+      // delete 5001 oldest → size 5000), entries [5001..] survived.
       warnSpy.mockClear();
       await processor.processLogs([logs[8000]]);
-      expect(
-        warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length,
-      ).toBe(0);
+      expect(decodeWarnCount()).toBe(0);
     } finally {
       warnSpy.mockRestore();
     }
