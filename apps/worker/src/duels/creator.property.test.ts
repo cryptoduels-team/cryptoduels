@@ -172,13 +172,14 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
         // enqueue with 0 calls and break here.
         expect(enqueue).toHaveBeenCalled();
 
-        // Order pin: the enqueue call begins BEFORE any write completes.
-        // invocationCallOrder is a globally monotonic counter — `<=` is
-        // the right semantic since the write happens INSIDE the enqueue
-        // callback (synchronous-ish via promise chain).
+        // Order pin: enqueue STARTS strictly before write — invocationCallOrder
+        // increments on call entry, and write happens INSIDE the enqueue
+        // callback. R3 simplification: `<` is the tighter semantic (a regression
+        // that bypassed enqueue entirely would still satisfy `<=` if both
+        // counters were 0 by chance).
         const enqOrder = enqueue.mock.invocationCallOrder[0];
         const writeOrder = writeContract.mock.invocationCallOrder[0];
-        expect(enqOrder).toBeLessThanOrEqual(writeOrder);
+        expect(enqOrder).toBeLessThan(writeOrder);
       }),
       { numRuns: 30 },
     );
@@ -281,7 +282,9 @@ describe('INV-EmergencyCancelDiscriminated — typed result + retry semantics', 
   it('arbitrary permanent revert → throws + exactly 1 enqueue (no retry)', async () => {
     // Pinned to the SUT's PERMANENT_REVERTS list (creator.ts L414-420).
     // DuelNotActive and EmergencyCancelTooEarly have their own discriminated
-    // paths above; the rest throw and must NOT retry.
+    // paths above; the rest throw and must NOT retry. R3 simplification:
+    // numRuns=5 instead of 15 — domain has 3 elements, oversample doesn't
+    // strengthen the assertion.
     const permanentArb = fc.constantFrom('AccessControl', 'InsufficientFunds', 'Ownable');
 
     await fc.assert(
@@ -296,7 +299,7 @@ describe('INV-EmergencyCancelDiscriminated — typed result + retry semantics', 
         // result in 3 enqueues for that error class.
         expect(enqueue).toHaveBeenCalledTimes(1);
       }),
-      { numRuns: 15 },
+      { numRuns: 5 },
     );
   });
 

@@ -112,7 +112,7 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 | PerDuelIsolation (#4) | `for (const duel of staleDuels)` con try/catch interno — el throw nunca cruza la frontera del for | El `tick()` exterior tiene su propio try/catch que loggea pero no propaga — incluso si el for tuviera leak, el setInterval no se rompe | El error counter `errors++` se reporta en `scan_complete` log para alerting |
 | OnChainAuthority (#5) | `await this.publicClient.readContract(...)` es la PRIMERA línea de `handleStaleDuel`/loop body de `reconcile` — sin success no se entra al switch | Validación de tuple shape (`length >= DUEL_FIELD.CREATED_BLOCK + 1`) antes de leer índices — un RPC malformado lanza, no devuelve datos basura | Tests con RPC throw verifican que no hay mutación posterior |
 | StaleAndBlockBoundary (#6) | `now - duel.createdAt >= timeout` con `>=` literal. Misma forma para `blocksElapsed >= BigInt(threshold)` | Distintos timeouts por gameType (`reaperInstantTimeoutMs` vs `reaperSkillTimeoutMs`) — chess es lento por design, no se confunde con coinflip | Mutation kill test (`MK-R-3`, `MK-R-4`) pin el `>=` exacto frente a `>` |
-| StartupReconciliation (#7) | Switch exhaustivo sobre `DuelStatus` enum (`ACTIVE`, `RESOLVED`, `CANCELLED`, `PENDING`); el `default` clause loggea error y skipea | Try/catch por duelo dentro del for — RPC error en duel #1 no aborta duel #2 | Log `reconcile:complete` reporta `staleCleared` + `errors` para post-mortem |
+| StartupReconciliation (#7) | Branching exhaustivo sobre `DuelStatus` (if/else if con casos `ACTIVE`, `RESOLVED`, `CANCELLED`, `PENDING`); el `else` final loggea error y skipea. Defense in depth adicional: tuple-shape guard `Array.isArray + length >= STATUS+1` antes de indexar (espejo de reaper) | Try/catch por duelo dentro del for — RPC error en duel #1 no aborta duel #2 | Log `reconcile:complete` reporta `staleCleared` + `errors` para post-mortem |
 
 > *Si una capa cae por bug, la siguiente atrapa. El dominio toca el wallet operator y los fondos escrowed — cualquier crack aquí puede congelar fondos de players o doble-cobrar fees.*
 
@@ -199,7 +199,7 @@ La constitución se traduce a tests en **cuatro capas**, cada una con propósito
 |---|---|---|---|
 | **Property-based Creator** | `creator.property.test.ts` (3 INV-X) | observable post-call | INV-NonceQueueSerialization, INV-VrfFeeBoundary, INV-EmergencyCancelDiscriminated |
 | **Property-based Reaper** | `duel-reaper.property.test.ts` (3 INV-X) | observable post-tick | INV-PerDuelIsolation, INV-OnChainAuthority, INV-StaleAndBlockBoundary |
-| **Property-based Reconcile** | `reconcile.property.test.ts` (1 INV-X agrupado) | observable post-reconcile | INV-StartupReconciliation cubre los 4 status paths + RPC error isolation |
+| **Property-based Reconcile** | `reconcile.property.test.ts` (1 INV-X distribuido en 3 it() blocks: empty + arbitrary mix + RPC isolation slice) | observable post-reconcile | INV-StartupReconciliation cubre los 4 status paths + RPC error isolation + early-return |
 | **Adversariales narrativos** | `creator.test.ts`, `duel-reaper.test.ts`, `reconcile.test.ts`, `state.test.ts` | escenario nombrado + mutation kills | Casos canónicos del lifecycle + MK-R-1..14 explícitos |
 
 Adicional: `reconcile.integration.test.ts` cubre integración con `DuelStateManager` real — esa capa NO valida los invariantes de §1, valida el wiring del módulo end-to-end.
@@ -232,7 +232,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 |---|---|---|
 | 1 | INV-NonceQueueSerialization | `creator.property.test.ts::INV-NonceQueueSerialization` (1 test: arbitrary method invocation → nonceQueue.enqueue called ≥ 1 vez) + `creator.test.ts::1, 2, 6, 12, 13, 14` |
 | 2 | INV-VrfFeeBoundary | `creator.property.test.ts::INV-VrfFeeBoundary` (2 tests: arbitrary gameType → exact value semantics, fallback path on RPC failure) + `creator.test.ts::1, 2, 4, 5` |
-| 3 | INV-EmergencyCancelDiscriminated | `creator.property.test.ts::INV-EmergencyCancelDiscriminated` (3 tests: known revert→shape, transient→3 retries, permanent→1 attempt) + `creator.test.ts::6, 7, 8, 9, 10, 11, 16, 17, 18, 19` |
+| 3 | INV-EmergencyCancelDiscriminated | `creator.property.test.ts::INV-EmergencyCancelDiscriminated` (5 tests: success path 'sent', DuelNotActive→'already_handled', EmergencyCancelTooEarly→'too_early', arbitrary permanent→throw+1 attempt, transient→3 attempts max) + `creator.test.ts::6, 7, 8, 9, 10, 11, 16, 17, 18, 19` |
 | 4 | INV-PerDuelIsolation | `duel-reaper.property.test.ts::INV-PerDuelIsolation` (1 test: arbitrary array of outcomes → all duels processed regardless of errors in others) + `duel-reaper.test.ts::R.10` |
 | 5 | INV-OnChainAuthority | `duel-reaper.property.test.ts::INV-OnChainAuthority` (2 tests: RPC fails→no mutation; RPC succeeds→read order < mutation order) + `duel-reaper.test.ts::R.4, R.5, R.7` |
 | 6 | INV-StaleAndBlockBoundary | `duel-reaper.property.test.ts::INV-StaleAndBlockBoundary` (2 tests: age vs timeout boundary, blocks vs threshold boundary) + `duel-reaper.test.ts::MK-R-3, MK-R-4` |
