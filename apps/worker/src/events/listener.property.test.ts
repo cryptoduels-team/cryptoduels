@@ -51,6 +51,14 @@ function makeHttpClient(): PublicClient {
   } as unknown as PublicClient;
 }
 
+// Default harness for tests that don't customize wsClient or onLogs.
+function makeHarness(cfg?: Partial<Config>) {
+  const httpClient = makeHttpClient();
+  const onLogs = vi.fn<(logs: Log[]) => Promise<void>>().mockResolvedValue(undefined);
+  const listener = new EventListener(httpClient, null, makeConfig(cfg), onLogs);
+  return { httpClient, onLogs, listener };
+}
+
 // Shape we read from `getContractEvents` invocation args.
 type GetEventsArgs = { readonly fromBlock: bigint; readonly toBlock: bigint };
 
@@ -85,10 +93,7 @@ describe('INV-CheckpointMonotonic — checkpoint never decreases', () => {
       fc.asyncProperty(
         fc.array(fc.bigInt({ min: 1n, max: 5000n }), { minLength: 2, maxLength: 5 }),
         async (heads) => {
-          const onLogs = vi.fn().mockResolvedValue(undefined);
-          const httpClient = makeHttpClient();
-          const listener = new EventListener(httpClient, null, makeConfig(), onLogs);
-
+          const { httpClient, listener } = makeHarness();
           vi.mocked(httpClient.getBlockNumber).mockResolvedValue(heads[0]);
           await listener.start();
           const observed: bigint[] = [listener.checkpoint];
@@ -267,12 +272,9 @@ describe('INV-EmptyRangeAdvances — empty range advances checkpoint to toBlock'
   it('empty replay span ends with checkpoint = head and onLogs uncalled', async () => {
     await fc.assert(
       fc.asyncProperty(replaySpanArb, async ({ from, to }) => {
-        const httpClient = makeHttpClient();
-        const onLogs = vi.fn().mockResolvedValue(undefined);
-
+        const { httpClient, onLogs, listener } = makeHarness();
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(to);
         vi.mocked(httpClient.getContractEvents).mockResolvedValue([]);
-        const listener = new EventListener(httpClient, null, makeConfig(), onLogs);
         await listener.start(from);
 
         expect(listener.checkpoint).toBe(to);
@@ -292,11 +294,8 @@ describe('INV-ChunkedRange — every chunk size <= RONIN_MAX_BLOCK_RANGE', () =>
   it('replay over arbitrary span emits only chunks under the cap', async () => {
     await fc.assert(
       fc.asyncProperty(replaySpanArb, async ({ from, to }) => {
-        const httpClient = makeHttpClient();
-        const onLogs = vi.fn().mockResolvedValue(undefined);
-
+        const { httpClient, listener } = makeHarness();
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(to);
-        const listener = new EventListener(httpClient, null, makeConfig(), onLogs);
         await listener.start(from);
 
         const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
@@ -321,11 +320,8 @@ describe('INV-NoOverlapNoGap — chunks tile the span exactly', () => {
   it('replay chunks: first.from=from+1, last.to=to, adjacent contiguous', async () => {
     await fc.assert(
       fc.asyncProperty(replaySpanArb, async ({ from, to }) => {
-        const httpClient = makeHttpClient();
-        const onLogs = vi.fn().mockResolvedValue(undefined);
-
+        const { httpClient, listener } = makeHarness();
         vi.mocked(httpClient.getBlockNumber).mockResolvedValue(to);
-        const listener = new EventListener(httpClient, null, makeConfig(), onLogs);
         await listener.start(from);
 
         const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
