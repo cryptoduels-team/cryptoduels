@@ -30,7 +30,7 @@
 | ☐ | `worker/listener` | B | constitución + property + invariantes |
 | ☐ | `worker/ws-server` | B | constitución + property + invariantes |
 | ✅ | `worker/ws-saga` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + 8 mutation kills MK-1..MK-8 + circuit breaker integration C3.1-C3.5; INV-NoCrash hardening regression P1.4) |
-| ☐ | `worker/siwe` | B | property + constitución |
+| ✅ | `worker/siwe` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests; mutation testing diferido a P3+) |
 | ☐ | `worker/duels` (creator + reaper + reconcile) | B | constitución + property |
 | ☐ | `worker/chess` | C | constitución + property + invariantes + mutation |
 | ☐ | `worker/infra` (mutex, breaker, retry, etc.) | C | property en concurrencia/resiliencia |
@@ -115,8 +115,11 @@ Para llevar un dominio de su nivel actual a A:
 | ⏸ P1.1.c diferido | mutation testing del `.sol` | Vertigo-rs solo Foundry, Gambit sin runner; property tests cubren ~80% | — | `VAULT-CONSTITUTION.md` §12 |
 | ✅ P1.2 | `contracts/resolver` constitution + 4 INV-X | `RESOLVER-CONSTITUTION.md` + `resolver.property.test.ts` (`INV-Domain`/`Symmetry`/`Tiebreaker`/`DomainGuard`) | **A** | PR #258 |
 | ✅ P1.3 | `worker/nonce-queue` constitution + 7 INV-X | `NONCE-QUEUE-CONSTITUTION.md` + `nonce-queue.property.test.ts` (7 INV-X) + `nonce-queue.regressions.test.ts` (Q7, Q9, REGRESSION #597) | **A** | PR #259 |
-| ✅ P1.4 | `worker/ws-saga` constitution + 7 INV-X | `WS-SAGA-CONSTITUTION.md` + `create-duel-saga.property.test.ts` (7 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering, CircuitFastFail, CompensationCB, RetryEscalation) + `match:pending` hardening regresión cazada por property test | **A** | esta sesión |
+| ✅ P1.4 | `worker/ws-saga` constitution + 7 INV-X | `WS-SAGA-CONSTITUTION.md` + `create-duel-saga.property.test.ts` (7 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering, CircuitFastFail, CompensationCB, RetryEscalation) + `match:pending` hardening regresión cazada por property test | **A** | PR #260 |
+| ✅ P2.1 | `worker/siwe` constitution + 7 INV-X | `SIWE-CONSTITUTION.md` + `siwe.property.test.ts` (4 INV-X: NonceConsumption, UniformFailure, AllChecksRun, NoBypass) + `nonce.property.test.ts` (3 INV-X: SingleUse, TTL, UniqueGeneration) | **A** | PR #TBD |
 
 **Estado fila P1**: cerrada. Custodia directa de fondos: `contracts/vault` en **A−** (mutation testing del `.sol` diferido conscientemente — Vertigo-rs solo Foundry, Gambit sin runner; cubierto por property tests + storage layout gate); `contracts/resolver`, `worker/nonce-queue` y `worker/ws-saga` en **A**.
 
-**Próximo paso propuesto:** **P2 — Seguridad de boundaries y auth**. Empezar por **P2.1 — `worker/siwe`** (B → A). Replay protection, origin/domain validation, nonce reuse con property. Después `worker/duels` (creator + reaper + reconcile) y `shared/schemas`.
+**Estado fila P2 (en progreso)**: P2.1 cerrada. `worker/siwe` en **A** — replay protection (INV-NonceConsumption), uniform failure shape (INV-UniformFailure anti info-leak), all-checks-run sin short-circuit (INV-AllChecksRun anti timing-oracle), strict AND (INV-NoBypass), nonce single-use con TTL 5min y collision-free generation. Co-domain `nonce.ts` y `origin-validator.ts` cubiertos.
+
+**Próximo paso propuesto:** **P2.2 — `worker/duels`** (creator + reaper + reconcile, B → A). Ciclo de vida del duelo desde `DuelCreated` hasta resolve/payout/timeout. Después **P2.3 — `shared/schemas`** (frontera web↔worker, C → A) con property tests sobre validación de mensajes.
