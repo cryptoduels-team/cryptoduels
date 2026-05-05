@@ -1,11 +1,11 @@
 # Processor — Constitución del dominio
 
-> **Status**: Active · **Versión**: 2.1 · **Última actualización**: 2026-05-04 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 2.2 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo que traduce eventos on-chain a estado del worker y notificaciones al jugador.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
 >
-> **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §11 (vocabulario) → §1 (las 8 reglas) → §10 (cómo verificarlas) → §12 (por qué estas decisiones) → §7 (techo honesto del 70,37 %).
+> **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §11 (vocabulario) → §1 (las 8 reglas) → §13 (property tests ejecutables P3.2) → §10 (cómo verificarlas) → §12 (por qué estas decisiones) → §7 (techo honesto del 70,37 %).
 
 ## 0. Identidad
 
@@ -182,6 +182,7 @@ Después del round 4, el round 5 añadió 7 tests más sin moverlo del 70,37 %. 
 - Memoria Engram: `pattern/processor-tdd-treatment` (#924) — datos brutos de las 5 rondas Stryker
 - Tests focalizados: `apps/worker/src/events/processor-mutation-coverage.test.ts`
 - Tests behavior: `apps/worker/src/events/processor.test.ts`
+- Property-based tests (P3.2): `apps/worker/src/events/processor.property.test.ts` (7 INV-X / 8 it() blocks, fast-check 4.7)
 - Stryker config: `apps/worker/stryker.config.json`
 - Productor de eventos: `apps/worker/src/events/listener.ts`
 - Consumidor crítico de notificaciones: `apps/worker/src/ws/delivery-manager.ts`
@@ -198,30 +199,30 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto (o gap declarad
 
 ### 10.A — Propiedades del §1 → Test
 
-| # | Propiedad | Test concreto |
-|---|---|---|
-| 1 | Idempotencia por `txHash:logIndex` | `MK-P-3` (mismo log dos veces es no-op: `trackCritical` no se duplica) + `MK-P-26` (cleanup boundary procesa 50 eventos distintos sin colisión) |
-| 2 | Cohesión + recovery por idempotencia | Garantía estructural por propiedad #1: el patrón `processedEvents.add(eventKey)` antes del handler + `processedEvents.delete(eventKey)` en catch (`processLogs` L66-77) garantiza convergencia. **No test unit-level** de "crash a mitad → idempotent retry" — sería test de chaos a nivel sistema |
-| 3 | Recuperabilidad ante fallo del handler | `MK-P-2` (`gameType` inválido tira → catch en `processLogs` borra `eventKey` → batch continúa) |
-| 4 | Autoridad on-chain | Garantía estructural: el processor solo lee del log + `publicClient.readContract` post-evento. No hay path donde el processor "decida" estado sin evento on-chain. **Verificable por inspección, no por test unit-level** |
-| 5 | Honestidad observable | `MK-P-27` (`Deposited.wideLogger.balanceChanged` recibe `txHash` real) + `MK-P-28` (`Withdrawn` análogo). `logger.info` en cada handler con `action`, `duelId`, `txHash` (assertion implícita por convención de log shape) |
-| 6 | Entrega crítica con ACK | `MK-P-19..24` (cada handler emite al bus con `txHash` real) + `MK-P-30/31/32` (fallback sin `deliveryManager` → `sessions.notifyPlayers`) + `MK-P-9` (todos los handlers toleran `bus` undefined sin crash) |
-| 7 | Decodificación tolerante | `MK-P-33` (log con topics corruptos → decode falla → no crash, no state change) |
-| 8 | Degradación elegante | `MK-P-4` (sin `publicClient` → VRF skip), `MK-P-9` (sin `bus`), `MK-P-14` (sin `chessGameManager` → warn no crash), `MK-P-30/31/32` (sin `deliveryManager`), `MK-P-39` (solo uno de `publicClient`/`vaultAddress`) |
+| # | Propiedad | Tests example-based (MK-P-N) | Tests property-based (P3.2) |
+|---|---|---|---|
+| 1 | Idempotencia por `txHash:logIndex` | `MK-P-3` (mismo log dos veces es no-op: `trackCritical` no se duplica) + `MK-P-26` (cleanup boundary procesa 50 eventos distintos sin colisión) | `INV-DedupIdempotence` (numRuns=25, repetitions ∈ [2,5]) + `INV-DedupKeyComposition` (mismo tx, distintos logIndex → N emisiones) |
+| 2 | Cohesión + recovery por idempotencia | Garantía estructural por propiedad #1: el patrón `processedEvents.add(eventKey)` antes del handler + `processedEvents.delete(eventKey)` en catch (`processLogs` L66-77) garantiza convergencia. **No test unit-level** de "crash a mitad → idempotent retry" — sería test de chaos a nivel sistema | `INV-RetryOnError` formaliza el patrón: throw evicts key → second processLogs re-invokes (numRuns=25) |
+| 3 | Recuperabilidad ante fallo del handler | `MK-P-2` (`gameType` inválido tira → catch en `processLogs` borra `eventKey` → batch continúa) | `INV-IsolatedFailures` (failingIdx aleatorio en batch → peers procesan, numRuns=25) + `INV-RetryOnError` |
+| 4 | Autoridad on-chain | Garantía estructural: el processor solo lee del log + `publicClient.readContract` post-evento. No hay path donde el processor "decida" estado sin evento on-chain. **Verificable por inspección, no por test unit-level** | — (estructural) |
+| 5 | Honestidad observable | `MK-P-27` (`Deposited.wideLogger.balanceChanged` recibe `txHash` real) + `MK-P-28` (`Withdrawn` análogo). `logger.info` en cada handler con `action`, `duelId`, `txHash` (assertion implícita por convención de log shape) | — (observabilidad cubierta por example-based) |
+| 6 | Entrega crítica con ACK | `MK-P-19..24` (cada handler emite al bus con `txHash` real) + `MK-P-30/31/32` (fallback sin `deliveryManager` → `sessions.notifyPlayers`) + `MK-P-9` (todos los handlers toleran `bus` undefined sin crash) | — (specific a handler shape, no a invariante de dominio del routing) |
+| 7 | Decodificación tolerante | `MK-P-33` (log con topics corruptos → decode falla → no crash, no state change) | `INV-DecodeFailureNoRetry` formaliza: undecodable log + N repeticiones → exactly 1 warn (key retenida, numRuns=20) |
+| 8 | Degradación elegante | `MK-P-4` (sin `publicClient` → VRF skip), `MK-P-9` (sin `bus`), `MK-P-14` (sin `chessGameManager` → warn no crash), `MK-P-30/31/32` (sin `deliveryManager`), `MK-P-39` (solo uno de `publicClient`/`vaultAddress`) | — (cubierto por example-based; orthogonal a routing invariants) |
 
 ### 10.B — Preguntas adversariales del §6 → Test
 
 | Q | Pregunta | Test/archivo concreto |
 |---|---|---|
-| 1 | Mismo log llega 3 veces en un solo batch | `MK-P-3` (mismo log 2 veces no-op). Extensión a 3+ es trivial por inducción del set semantics; no testeada literalmente |
-| 2 | `decodeEventLog` revienta por desincronización ABI | `MK-P-33` (log con topics corruptos) |
+| 1 | Mismo log llega 3 veces en un solo batch | `MK-P-3` (mismo log 2 veces no-op) + property `INV-DedupIdempotence` (P3.2: repetitions ∈ [2,5] cubre 3+ exhaustivamente con shrinking) |
+| 2 | `decodeEventLog` revienta por desincronización ABI | `MK-P-33` (log con topics corruptos) + property `INV-DecodeFailureNoRetry` (P3.2: garbage topics + N retries → exactly 1 warn) |
 | 3 | `DuelResolved` para `duelId` desconocido | `MK-P-35` (no crash, no `bus.emit DuelResolved`). Análogos: `MK-P-36` (`DuelCancelled` desconocido), `MK-P-37` (`SkillDuelResolved` desconocido), `MK-P-38` (`SkillDuelDraw` desconocido) |
 | 4 | `bus` es `undefined` | `MK-P-9` (todos los handlers toleran), `MK-P-29` (no se dispara `events:process_log_failed`) |
 | 5 | `deliveryManager` no inyectado | `MK-P-30` (`DuelResolved` fallback), `MK-P-31` (`DuelCancelled` fallback), `MK-P-32` (chess game start fallback), `MK-P-17` (`SkillDuelResolved` fallback), `MK-P-18` (`SkillDuelDraw` fallback) |
 | 6 | `publicClient.readContract` falla en VRF tracking | **GAP honesto** — el path es `try/catch` con `logger.warn('event:vrf_track_failed')` (L194-200 de `processor.ts`). **No hay test unit que mockee `readContract` para que tire**. Razón: el handler completa el duelo aún sin VRF tracking — el VRF timeout monitor reconcilia escaneando `duelState` directamente. Roadmap: añadir test si VRF tracking se vuelve crítico para latencia de timeout |
 | 7 | `chessGameManager.createGame` revienta dentro de `handleDuelCreated` | `MK-P-15` (FATAL log + duel sigue registrado + no `chess:game_start` notifications) |
 | 8 | Evento con `gameType` que no está en el enum | `MK-P-2` (`gameType=99` → `toGameType` tira → catch en batch → siguiente evento procesa OK) |
-| 9 | `processedEvents` cruza 10.000 a mitad de un batch | **Rechazo consciente** — documentado en §7 como survivor aceptado. Reproducir requiere 10.000+ eventos sintéticos; coste/beneficio negativo a unit-level. La cobertura honesta sería E2E Playwright bajo carga sostenida |
+| 9 | `processedEvents` cruza 10.000 a mitad de un batch | **Resuelto en P3.2** — property `INV-CleanupBound` cubre el caso con un test determinista de `MAX+100` logs verificando que (a) cleanup ejecutó (oldest evicted), (b) newest retained (re-process del último → dedup skip), (c) re-process del primero → re-warn (key gone). Sigue habiendo gap E2E para carga sostenida real, pero unit-level está cerrado |
 | 10 | Dos handlers concurrentes sobre el mismo `duelId` | **Rechazo by design** — `processLogs` itera secuencialmente sobre el batch (`for (const log of logs)` L65). No hay concurrencia interna entre handlers de un mismo batch. Concurrencia entre instancias del worker es out-of-design (worker single-instance por design — la concurrencia es responsabilidad del queue layer, ver `MATCHMAKING-CONSTITUTION.md` §10) |
 
 > *Si añades una propiedad nueva (#9+) o pregunta nueva (Q11+), DEBE aparecer aquí con test concreto antes de cerrar el PR — o como gap declarado / rechazo consciente justificado.*
@@ -272,3 +273,34 @@ Las decisiones arquitecturales del processor no son obvias. Documentadas aquí p
 | **VRF tracking via `publicClient.readContract` post-evento** | Añadir `vrfRequestHash` al evento `DuelCreated`, llevarlo en el `tx receipt`, calcular determinísticamente client-side | Modificar el contrato es breaking change costoso (requiere upgrade UUPS, redeploy, verify, sync de ABI). El read post-evento es opcional (skipped si no hay `publicClient` — propiedad #8) y non-fatal si falla (`try/catch` con `logger.warn` — gap honesto Q6). El VRF timeout monitor reconcilia escaneando `duelState` aunque el tracking falle. Trade-off: latencia extra de un round-trip RPC por `DuelCreated`. Aceptado. |
 
 **Cuándo revisitar**: si alguna alternativa descartada se vuelve viable (ej. account abstraction maduro en Ronin permite que el cliente firme y el evento incluya `vrfRequestHash` en topics; carga real fuerza superar 10k constante en `processedEvents` y el cleanup amortizado deja de ser eficiente), revisar la fila correspondiente y actualizar el "Por qué".
+
+## 13. Property tests ejecutables (P3.2 — added 2026-05-05)
+
+Los example-based tests de `processor.test.ts` y los focalizados de `processor-mutation-coverage.test.ts` cubren el comportamiento canónico por handler. P3.2 añade una capa **property-based** en `processor.property.test.ts` (fast-check 4.7) que formaliza 7 invariantes de routing/dedup como contratos ejecutables sobre input space arbitrario. La capa es ortogonal al mutation testing del §7: el property layer captura invariantes de dominio sobre todos los inputs posibles; el mutation layer captura mutaciones del SUT sobre los inputs que los example tests usan.
+
+### 13.A — INV-X distribuidos sobre 8 it() blocks
+
+| INV-X | it() block | Numruns | Path del SUT cubierto |
+|---|---|---|---|
+| INV-DedupIdempotence | `repeated processLogs with same log produces exactly one emission` | 25 | Dedup hit branch (early-return) en `processLog` L84 |
+| INV-DedupKeyComposition | `same txHash with N distinct logIndices produces N emissions` | 25 | Distinct-keys path: confirma `${tx}:${idx}` composition vs `txHash`-only regression |
+| INV-OrderingPreserved | `handler invocation order matches log input array order` | 25 | `for...of` + `await` per log; regresión a `Promise.all(logs.map)` surface aquí |
+| INV-IsolatedFailures | `one log throwing leaves preceding and following logs attempted` | 25 | Per-log `try/catch` en `processLogs` L66-77; regresión a break-on-error surface aquí |
+| INV-RetryOnError | `after throw, second processLogs call re-invokes handler` | 25 | Outer-catch delete branch (`processedEvents.delete(eventKey)` en `processLogs` catch) |
+| INV-DecodeFailureNoRetry | `repeated processLogs with same undecodable log warns exactly once` | 20 | Internal decode-fail try/catch en `processLog` L99-111 (key retained) |
+| INV-CleanupBound (below) | `below MAX: every distinct log handled exactly once` | 20 | Cleanup NOT triggered branch (size ≤ MAX) |
+| INV-CleanupBound (above) | `above MAX: cleanup evicts oldest, retains newest — re-process behavior` | 1 (deterministic) | Cleanup triggered branch (`size > MAX_PROCESSED_EVENTS` en `processLog` L88-94) |
+
+### 13.B — Anti-patterns evitados (lecciones de P3.1)
+
+| Anti-pattern | Cómo se evita en este suite |
+|---|---|
+| **`property-test-no-op-coverage`** (mock invocado nunca → vacuous pass) | Cada it() incluye sanity assertion de tipo `expect(handler).toHaveBeenCalled()` o `expect(calls.length).toBeGreaterThanOrEqual(1)` ANTES del invariant assertion estricto |
+| **`branch-coverage-property-test`** (invariante asserteada solo en un path) | INV-CleanupBound tiene 2 it() blocks (below + above MAX). El cleanup branch en sí mismo no se cubre con property-based variation porque requiere input fijo de `MAX+100` logs (varianza no aporta info — un it() determinista con `numRuns=1` implícito) |
+| **`arbitrary-bootstrap-collision`** (arbitrary boundary colisiona con bootstrap state) | `txHashFromSeed(n)` con `min: 1` (no 0) evita colisión con cualquier sentinel `0x000...000`. `logIndex` rangos [0, 50] sin solapamiento con `MAX/256` modulo en INV-CleanupBound |
+
+### 13.C — Por qué se añadió esta capa
+
+Los example-based tests prueban "el handler se invocó con tx=0xabc" — un punto del input space. Los property tests prueban "para cualquier (tx, idx) válido, el handler se invoca exactamente una vez" — el invariante sobre el espacio. Una regresión que rompiese el dedup solo para logIndices > 100 sería visible para fast-check en numRuns=25 con shrinking, pero invisible para example tests fijos. La capa property-based no reemplaza la example-based — la complementa con cobertura sobre el espacio de inputs.
+
+> *El techo del 70,37% en mutation testing (§7) sigue siendo honesto. Property tests no suben ese número directamente — atacan un eje ortogonal. La cobertura combinada (mutation + property + example) es la garantía de matchmaking-grade.*
