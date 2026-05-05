@@ -1,51 +1,26 @@
 /**
- * Property-based invariant tests for `NonceQueue`.
+ * Property-based invariant tests for `NonceQueue` — executable §1 of
+ * `docs/NONCE-QUEUE-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * Complements `nonce-queue.test.ts` (example-based) and
+ * `nonce-queue-mutation-coverage.test.ts` (Stryker survivors, baseline 80.82%
+ * per PR #225).
  *
- * Operationalizes `docs/NONCE-QUEUE-CONSTITUTION.md` §1 (7 non-negotiable
- * properties) using `fast-check` 4.7 random input + shrinking. Complements the
- * example-based tests in `nonce-queue.test.ts` and the mutation-targeted tests
- * in `nonce-queue-mutation-coverage.test.ts` (Stryker baseline 80.82%, PR #225).
+ * Properties: INV-Sequential, INV-Conservation (tri-state outcomes),
+ * INV-Mutex (strict peak=1 + dispatched count), INV-DrainTerminal,
+ * INV-RetryBound (cap 4), INV-NoSpuriousRetry, INV-ReSyncOnFailure (split:
+ * else-branch-only=1 sync, retry-path=4 syncs).
  *
- * INV-Sequential       — N successful enqueues receive nonces [N0..N0+N-1].
- *                        Mutation kill: replace `currentNonce++` with `currentNonce += 0`
- *                        or shuffle pop order in queue.
+ * Q9 — non-Error throw safety: defense at line 83 (`error instanceof Error`).
+ * REGRESSION #597 — `currentNonce++` POST-await; pins both failure (counter
+ * preserved) and success (counter advances by 1) halves; nonce-error pin
+ * captures observed nonce values to defeat sync() masking.
  *
- * INV-Conservation     — currentNonce final == initial + #successes.
- *                        Failures (whether nonce-related or generic) NEVER
- *                        advance the counter beyond the number of confirmed
- *                        broadcasts. Mutation kill: increment BEFORE await.
- *
- * INV-Mutex            — at most ONE `execute()` runs in flight at any moment.
- *                        Mutation kill: remove the `processing` guard.
- *
- * INV-DrainTerminal    — `drain()` is permanent (`accepting=false` irreversible).
- *                        Mutation kill: reset `accepting=true` after drain.
- *
- * INV-RetryBound       — nonce-error retries capped at MAX_NONCE_RETRIES (3).
- *                        Total `execute()` invocations never exceed 4.
- *                        Mutation kill: relax the retry guard `< MAX` to `<= MAX`.
- *
- * INV-NoSpuriousRetry  — generic errors (timeout, insufficient funds, revert)
- *                        invoke `execute()` exactly once, never retry.
- *                        Mutation kill: replace nonce-error guard with `true`.
- *
- * INV-ReSyncOnFailure  — errors whose message contains "nonce" or "replacement"
- *                        trigger `sync()` before reject. Defense against the
- *                        operator's local counter drifting from chain state.
- *                        Mutation kill: change the `||` on the resync condition.
- *
- * REGRESSION #597 — currentNonce only increments AFTER `execute()` succeeds,
- *                   never before. Past production bug: chess event replay on
- *                   startup advanced the counter without broadcasting, causing
- *                   "replacement transaction underpriced" on every subsequent
- *                   send. The pin tests freeze this contract.
- *
- * These properties are the executable constitution — any future change that
- * breaks one MUST be rejected.
+ * Mutation kill claims and traceability: see constitution §11.A and the
+ * inline `Mutation kill` notes in each describe block.
  */
 
 import fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NonceQueue } from './nonce-queue.js';
 
 vi.mock('../logger.js', () => ({
@@ -57,9 +32,19 @@ vi.mock('../logger.js', () => ({
   },
 }));
 
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
 // ─── Fixtures ──────────────────────────────────────────────────────────
 
 const INITIAL_NONCE = 100;
+
+interface MockClient {
+  getTransactionCount: ReturnType<typeof vi.fn>;
+  _setNonce: (n: number) => void;
+}
 
 function createMockPublicClient(initial: number = INITIAL_NONCE) {
   let nonce = initial;
@@ -68,7 +53,7 @@ function createMockPublicClient(initial: number = INITIAL_NONCE) {
     _setNonce: (n: number) => {
       nonce = n;
     },
-  } as unknown as import('viem').PublicClient & { _setNonce: (n: number) => void };
+  } as unknown as import('viem').PublicClient & MockClient;
 }
 
 async function freshQueue(initial: number = INITIAL_NONCE) {
@@ -138,29 +123,57 @@ describe('INV-Sequential — Nonces are strictly monotonic and gap-free', () => 
 // ─── INV-Conservation ─────────────────────────────────────────────────
 
 describe('INV-Conservation — currentNonce advances exactly by #successes', () => {
-  it('mixed successes and generic failures: final nonce = initial + #successes', async () => {
+  /**
+   * Tri-state outcome to cover all three branches:
+   *   - 'success'             → resolve, +1 to counter
+   *   - 'genericFail'         → reject 'Insufficient funds' (no retry, no sync) → 0
+   *   - 'nonceErrorThenOk'    → reject 'nonce too low' once, then resolve → +1
+   *
+   * The 'nonceErrorThenOk' branch is what the retry-path mutation
+   * `currentNonce++` (in the catch block) would corrupt — sync() resets
+   * the counter back to the chain value, but a spurious increment between
+   * the bad assignment and the sync() would survive a `before/after`
+   * comparison only if no other state advances. Conservation across
+   * many iterations exposes accumulated drift even after sync resets.
+   */
+  it('mixed success / generic-failure / nonce-then-success: final = initial + #success-class', async () => {
+    const outcome = fc.constantFrom('success', 'genericFail', 'nonceErrorThenOk');
+
     await fc.assert(
       fc.asyncProperty(
-        fc.array(fc.boolean(), { minLength: 1, maxLength: 20 }),
+        fc.array(outcome, { minLength: 1, maxLength: 15 }),
         async (outcomes) => {
-          const { queue } = await freshQueue();
-          let successes = 0;
+          const { queue, client } = await freshQueue();
+          // Track the chain-side nonce so sync() during retries returns the
+          // realistic value (chain advances by 1 per confirmed broadcast).
+          let chainNonce = INITIAL_NONCE;
+          let expectedAdvances = 0;
 
-          for (const ok of outcomes) {
+          for (const kind of outcomes) {
+            let attempt = 0;
             const execute = vi.fn().mockImplementation(async (nonce: number) => {
-              if (!ok) throw new Error('Insufficient funds'); // generic, no retry
+              attempt++;
+              if (kind === 'genericFail') throw new Error('Insufficient funds');
+              if (kind === 'nonceErrorThenOk' && attempt === 1) {
+                throw new Error('nonce too low');
+              }
+              // Successful broadcast — chain counts the tx
+              chainNonce++;
+              client._setNonce(chainNonce);
               return txHashOf(nonce);
             });
 
             try {
-              await queue.enqueue('mixed', execute);
-              successes++;
-            } catch {
-              // expected on the failure branches of the random outcome array
+              await queue.enqueue(kind, execute);
+              expect(kind === 'success' || kind === 'nonceErrorThenOk').toBe(true);
+              expectedAdvances++;
+            } catch (err) {
+              expect(kind).toBe('genericFail');
+              expect((err as Error).message).toBe('Insufficient funds');
             }
           }
 
-          expect(getCurrentNonce(queue)).toBe(INITIAL_NONCE + successes);
+          expect(getCurrentNonce(queue)).toBe(INITIAL_NONCE + expectedAdvances);
         },
       ),
       { numRuns: 50 },
@@ -171,7 +184,7 @@ describe('INV-Conservation — currentNonce advances exactly by #successes', () 
 // ─── INV-Mutex ────────────────────────────────────────────────────────
 
 describe('INV-Mutex — At most one execute() runs concurrently', () => {
-  it('concurrent enqueues never exceed inflight=1 inside execute()', async () => {
+  it('concurrent enqueues run strictly serialized (peak=1, all dispatched)', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 2, max: 12 }), async (n) => {
         const { queue } = await freshQueue();
@@ -181,7 +194,12 @@ describe('INV-Mutex — At most one execute() runs concurrently', () => {
         const execute = vi.fn().mockImplementation(async (nonce: number) => {
           currentConcurrent++;
           maxConcurrent = Math.max(maxConcurrent, currentConcurrent);
-          await new Promise((r) => setImmediate(r));
+          // Yield multiple times so any pending processNext invocations get
+          // a fair chance to interleave if the mutex were broken.
+          for (let i = 0; i < 5; i++) {
+            await new Promise((r) => setImmediate(r));
+            maxConcurrent = Math.max(maxConcurrent, currentConcurrent);
+          }
           currentConcurrent--;
           return txHashOf(nonce);
         });
@@ -190,7 +208,10 @@ describe('INV-Mutex — At most one execute() runs concurrently', () => {
           Array.from({ length: n }, (_, i) => queue.enqueue(`p${i}`, execute)),
         );
 
-        expect(maxConcurrent).toBeLessThanOrEqual(1);
+        // Strict equality: catches BOTH mutex-broken (peak > 1) AND
+        // dispatch-broken (peak === 0, execute never called).
+        expect(maxConcurrent).toBe(1);
+        expect(execute).toHaveBeenCalledTimes(n);
       }),
       { numRuns: 30 },
     );
@@ -200,12 +221,13 @@ describe('INV-Mutex — At most one execute() runs concurrently', () => {
 // ─── INV-DrainTerminal ────────────────────────────────────────────────
 
 describe('INV-DrainTerminal — drain() is permanent (accepting=false irreversible)', () => {
-  it('after drain, all subsequent enqueues reject regardless of count', async () => {
+  it('after drain, all subsequent enqueues reject and accounting stays at zero', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 10 }), async (postDrainAttempts) => {
         const { queue } = await freshQueue();
         await queue.drain(50);
         expect(queue.isAccepting).toBe(false);
+        expect(queue.pendingCount).toBe(0);
 
         for (let i = 0; i < postDrainAttempts; i++) {
           await expect(queue.enqueue(`post-${i}`, vi.fn())).rejects.toThrow(
@@ -213,6 +235,7 @@ describe('INV-DrainTerminal — drain() is permanent (accepting=false irreversib
           );
         }
         expect(queue.isAccepting).toBe(false);
+        expect(queue.pendingCount).toBe(0);
       }),
       { numRuns: 30 },
     );
@@ -236,11 +259,15 @@ describe('INV-RetryBound — nonce-error retries capped at MAX_NONCE_RETRIES (3)
         });
 
         if (k <= 3) {
-          // Eventually succeeds within the retry budget
-          await queue.enqueue('bounded', execute);
+          // Eventually succeeds within the retry budget. Verify the resolved
+          // hash matches the (re-synced) nonce so a regression that resolves
+          // with undefined or a stale value is caught.
+          const txHash = await queue.enqueue('bounded', execute);
           expect(attempts).toBe(k + 1);
+          expect(txHash).toBe(txHashOf(INITIAL_NONCE));
+          expect(getCurrentNonce(queue)).toBe(INITIAL_NONCE + 1);
         } else {
-          // Exhausts the retry budget and rejects
+          // Exhausts the retry budget and rejects with the original message
           await expect(queue.enqueue('exhaust', execute)).rejects.toThrow(/nonce too low/);
           // 1 initial + 3 retries = 4 attempts total, hard cap
           expect(attempts).toBe(4);
@@ -278,72 +305,61 @@ describe('INV-NoSpuriousRetry — generic errors are never retried', () => {
 
 // ─── INV-ReSyncOnFailure ──────────────────────────────────────────────
 
-describe('INV-ReSyncOnFailure — nonce/replacement errors trigger sync() before reject', () => {
+describe('INV-ReSyncOnFailure — nonce/replacement errors trigger sync() with strict counts', () => {
   /**
-   * "nonce too low" / "nonce has already been used" → goes through retry path,
-   * each retry calls sync(); on exhaustion, the final else branch ALSO calls
-   * sync() because msg contains "nonce". Either way, sync is invoked.
-   *
-   * "replacement transaction underpriced" → not in the retry list, falls
-   * straight to the else branch which detects "replacement" and calls sync().
-   *
-   * "invalid nonce; ..." → not in the retry list, but the else branch
-   * detects "nonce" and calls sync().
+   * Else-branch-only messages: NOT in the retry-list, so reach the final
+   * else and trigger sync() exactly once. A mutation that DELETES the
+   * else-branch sync (lines 98-100) survives `toHaveBeenCalled()` for
+   * retry-path messages because the per-retry syncs keep the spy hot —
+   * but the else-branch-only assertion catches it directly.
    */
-  it('every nonce-related error message reaches sync() before rejection', async () => {
-    const nonceErrors = fc.constantFrom(
-      'nonce too low',
-      'nonce has already been used',
+  it('else-branch-only errors call sync() exactly once before reject', async () => {
+    const elseOnly = fc.constantFrom(
       'replacement transaction underpriced',
       'invalid nonce; got 5, expected 3',
     );
 
     await fc.assert(
-      fc.asyncProperty(nonceErrors, async (msg) => {
+      fc.asyncProperty(elseOnly, async (msg) => {
+        const { queue } = await freshQueue();
+        const syncSpy = vi.spyOn(queue, 'sync');
+        syncSpy.mockClear(); // clear the startup sync from freshQueue
+
+        const execute = vi.fn().mockRejectedValue(new Error(msg));
+        await expect(queue.enqueue('else-only', execute)).rejects.toThrow(msg);
+
+        expect(syncSpy).toHaveBeenCalledTimes(1);
+      }),
+      { numRuns: 20 },
+    );
+  });
+
+  /**
+   * Retry-path messages: trigger sync() between each retry (3x) plus once
+   * more in the final else when retries exhaust (msg includes "nonce").
+   * Total = 4 syncs. Strict count kills mutations on the retry-path sync
+   * AND the final-else sync independently.
+   */
+  it('retry-path errors call sync() exactly 4 times (3 retries + 1 final else)', async () => {
+    const retryPath = fc.constantFrom('nonce too low', 'nonce has already been used');
+
+    await fc.assert(
+      fc.asyncProperty(retryPath, async (msg) => {
         const { queue } = await freshQueue();
         const syncSpy = vi.spyOn(queue, 'sync');
         syncSpy.mockClear();
 
         const execute = vi.fn().mockRejectedValue(new Error(msg));
-        await expect(queue.enqueue('nonce-err', execute)).rejects.toThrow(msg);
+        await expect(queue.enqueue('retry-path', execute)).rejects.toThrow(msg);
 
-        expect(syncSpy).toHaveBeenCalled();
+        // 3 retries × 1 sync each + 1 final-else sync = 4
+        expect(syncSpy).toHaveBeenCalledTimes(4);
       }),
       { numRuns: 20 },
     );
   });
 });
 
-// ─── REGRESSION pins ──────────────────────────────────────────────────
-
-describe('REGRESSION — bug #597: currentNonce only increments AFTER execute() success', () => {
-  /**
-   * Past production bug: during chess event replay on worker startup,
-   * `NonceQueue` advanced `currentNonce` BEFORE awaiting `execute()`. When
-   * `execute()` threw (e.g., "duel already resolved" from a replayed event
-   * that the chain had already processed), the local nonce counter was
-   * already advanced, leading to "replacement transaction underpriced" on
-   * every subsequent send. Fix at line 79: increment AFTER successful
-   * broadcast. These pins freeze the contract.
-   */
-  it('execute() throwing generic error preserves currentNonce', async () => {
-    const { queue } = await freshQueue();
-    const before = getCurrentNonce(queue);
-
-    const execute = vi.fn().mockRejectedValue(new Error('duel already resolved'));
-    await expect(queue.enqueue('replay', execute)).rejects.toThrow('duel already resolved');
-
-    expect(getCurrentNonce(queue)).toBe(before);
-  });
-
-  it('execute() throwing nonce-error preserves currentNonce after exhausting retries', async () => {
-    const { queue } = await freshQueue();
-    const before = getCurrentNonce(queue);
-
-    const execute = vi.fn().mockRejectedValue(new Error('nonce too low'));
-    await expect(queue.enqueue('exhaust', execute)).rejects.toThrow();
-
-    // After 4 attempts all failing, the local counter never advances
-    expect(getCurrentNonce(queue)).toBe(before);
-  });
-});
+// REGRESSION pins (#597) and Q9 (non-Error throws) live in
+// `nonce-queue.regressions.test.ts` to keep this file focused on the §1
+// invariant matrix and under the 400-line cap.

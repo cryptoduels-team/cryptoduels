@@ -69,10 +69,10 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 
 | Invariante | Capa 1 | Capa 2 | Capa 3 |
 |---|---|---|---|
-| Asignación monotónica (#1) | Mutex `processing` serializa | Lectura local de `currentNonce` antes del await | `sync()` resincroniza contra cadena en cualquier desviación |
+| Asignación monotónica (#1) | Mutex `processing` serializa | Lectura local de `currentNonce` antes del await | `sync()` resincroniza contra cadena en startup y tras fallos nonce-related en el catch path |
 | Conservación (#2) | `currentNonce++` POST-await (línea 79) | Catch genérico no avanza el contador | `sync()` corrige drift al inicio y tras fallos nonce |
-| Mutex (#3) | Flag `processing` boolean | `inflight` counter para drain | `processNext` early-return si ya está procesando |
-| Drain irreversible (#4) | `accepting=false` setter en drain | `enqueue` rechaza si `!accepting` | drain rechaza items en cola al expirar timeout |
+| Mutex (#3) | Flag `processing` boolean (línea 64) — early-return cuando ya está procesando | `try/finally` libera el flag aún en throw (línea 105) | (sin tercera capa — el `processing` flag es la única defensa real; ver §13 decision log) |
+| Drain irreversible (#4) | `accepting=false` setter en drain (línea 118) | `enqueue` rechaza si `!accepting` (línea 52) | `inflight` counter espera a que terminen las txs en vuelo (línea 121) |
 | Retry acotado (#5) | `item.retries < MAX_NONCE_RETRIES` guard | `sync()` entre intentos limpia drift | Reject final + log estructurado para alerting |
 | Sin retry oportunista (#6) | `isNonceError` check restringido a 2 patrones | Otros errores caen al else branch | Tests example-based fijan los mensajes exactos |
 | Resync (#7) | `msg.includes('nonce')` o `'replacement')` en else | `await this.sync().catch(() => {})` no propaga fallos del sync | Log estructurado `nonce:failed` para auditoría |
@@ -186,12 +186,12 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | # | Propiedad | Test concreto |
 |---|---|---|
 | 1 | INV-Sequential | `nonce-queue.property.test.ts::INV-Sequential` (2 properties: secuencial + concurrent serializado) |
-| 2 | INV-Conservation | `nonce-queue.property.test.ts::INV-Conservation` (mixed success/failure outcomes) |
+| 2 | INV-Conservation | `nonce-queue.property.test.ts::INV-Conservation` (tri-state outcome: success / generic-fail / nonce-fail-then-success — cubre los tres branches de la conservación) |
 | 3 | INV-Mutex | `nonce-queue.property.test.ts::INV-Mutex` (concurrent enqueues, max inflight ≤ 1) |
 | 4 | INV-DrainTerminal | `nonce-queue.property.test.ts::INV-DrainTerminal` (post-drain enqueues siempre rechazan) + `nonce-queue.test.ts::NQ.10` (drain con item bloqueante) |
 | 5 | INV-RetryBound | `nonce-queue.property.test.ts::INV-RetryBound` (K errores antes de éxito, cap 4) + `nonce-queue.test.ts::NQ.9` (cap exhausted) |
-| 6 | INV-NoSpuriousRetry | `nonce-queue.property.test.ts::INV-NoSpuriousRetry` (5 mensajes genéricos, todos 1 call) + `nonce-queue-mutation-coverage.test.ts::MK-N-4` |
-| 7 | INV-ReSyncOnFailure | `nonce-queue.property.test.ts::INV-ReSyncOnFailure` (4 mensajes nonce/replacement) + `MK-N-1`, `MK-N-2`, `MK-N-3` |
+| 6 | INV-NoSpuriousRetry | `nonce-queue.property.test.ts::INV-NoSpuriousRetry` (5 mensajes genéricos, todos 1 call con regex match) + `nonce-queue-mutation-coverage.test.ts::MK-N-4` |
+| 7 | INV-ReSyncOnFailure | `nonce-queue.property.test.ts::INV-ReSyncOnFailure` split en dos: else-branch-only (`replacement`, `invalid nonce; ...`) → `toHaveBeenCalledTimes(1)`; retry-path (`nonce too low`, `nonce has already been used`) → `toHaveBeenCalledTimes(4)` strict + `MK-N-1`, `MK-N-2`, `MK-N-3` |
 
 ### 11.B — Preguntas adversariales del §6 → Test
 
@@ -199,13 +199,13 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 |---|---|---|
 | 1 | `nonce too low` persistente | `INV-RetryBound` (k=4 case rejects after 4 attempts) |
 | 2 | Error genérico no-nonce | `INV-NoSpuriousRetry` |
-| 3 | Drain con 5 items en cola | `nonce-queue.test.ts::drain` + `MK-N-11` (queue array reset) |
+| 3 | Drain con N items en cola | `INV-DrainTerminal` (property con N=1..10 post-drain attempts) + `MK-N-11` (queue array reset con 1 in-flight + 2 queued) + `nonce-queue.test.ts::drain` |
 | 4 | Dos enqueues en el mismo tick | `INV-Mutex` (n=2..12 concurrent) + `INV-Sequential` (concurrent serializado) |
 | 5 | `execute()` resuelve post drain timeout | `MK-N-9` (drain waits for inflight) + `MK-N-10` (drain respects timeout) |
 | 6 | `sync()` falla durante retry | Cubierto por `await this.sync().catch(() => {})` defensa en código (no propaga); test futuro a añadir si se enriquece la lógica |
 | 7 | Script externo consume nonces durante burst | `INV-RetryBound` k=1..3 case (modela exactamente esto: primer attempt falla nonce-too-low, sync, retry exitoso) |
-| 8 | Event replay reenfila tx duplicada | `REGRESSION` pin tests (#597) — execute genérico-fail no avanza nonce |
-| 9 | `execute()` lanza valor no-Error | Cubierto por `error instanceof Error ? err : new Error(String(err))` (línea 83) — falta test explícito, follow-up |
+| 8 | Event replay reenfila tx duplicada | `REGRESSION` pin tests (#597) — 3 pins: FAILURE genérico no avanza nonce, FAILURE nonce-error captura nonces observados (sortea sync masking), SUCCESS avanza por exactamente 1 |
+| 9 | `execute()` lanza valor no-Error | `nonce-queue.property.test.ts::Q9` (2 tests: queue se mantiene funcional tras non-Error throw + non-Error con String() conteniendo "replacement" dispara sync) |
 
 > *Si añades una propiedad nueva (#8+) o pregunta nueva (Q10+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*
 
