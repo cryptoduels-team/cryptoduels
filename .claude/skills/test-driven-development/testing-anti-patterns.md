@@ -446,6 +446,7 @@ BEFORE writing a saga that orchestrates fund-moving steps:
 | Property test no-op coverage (mock invoked never → vacuous pass) | Add sanity assertion BEFORE strict invariant: confirm SUT path exercised |
 | Branch coverage gap in property test (invariant asserted on one path of multi-branch SUT) | Add 2nd it() block per branch; e.g. INV-X with empty + non-empty paths |
 | Arbitrary bootstrap collision (arbitrary boundary collides with SUT bootstrap state, hides early-return) | Set arbitrary `min` to skip sentinel values (e.g. `0n`, `0x000…`) the SUT special-cases |
+| Property test mock leak (module-level spy accumulates calls across numRuns AND shrink iterations) | `(spy as Mock).mockClear()` as FIRST line of property body — `beforeEach` clears only between `it()` blocks, not within a single property's N runs |
 
 ## Red Flags
 
