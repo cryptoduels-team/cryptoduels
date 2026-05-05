@@ -83,6 +83,14 @@ export class SiweVerifier {
       // Parse or verification error — all flags remain false
     }
 
+    // Zero-address defense in depth: a successful ECDSA recovery on a valid
+    // signature can never produce 0x000...0 (would require knowing the private
+    // key for zero, which does not exist). But if the upstream `siwe` library
+    // ever regresses to return zero on edge cases (empty signature recovered
+    // to a default), we MUST refuse the auth here. Pinned by INV-NoBypass
+    // address-shape property test.
+    const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+
     if (
       nonceValid &&
       sigValid &&
@@ -90,7 +98,8 @@ export class SiweVerifier {
       chainValid &&
       uriValid &&
       hasExpiration &&
-      address
+      address &&
+      address.toLowerCase() !== ZERO_ADDRESS
     ) {
       logger.info('auth:success', { address });
       return { success: true, address };

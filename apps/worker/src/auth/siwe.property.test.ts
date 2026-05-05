@@ -84,6 +84,8 @@ interface FlagOpts {
   readonly chainValid: boolean;
   readonly uriValid: boolean;
   readonly hasExpiration: boolean;
+  /** Override the recovered address. Defaults to VALID_ADDRESS. */
+  readonly recoveredAddress?: string;
 }
 
 interface MockBundle {
@@ -95,12 +97,12 @@ interface MockBundle {
 
 function buildBundle(flags: FlagOpts): MockBundle {
   // Reset the GLOBAL mockVerify queue between iterations of fc.asyncProperty.
-  // Without this, mockResolvedValueOnce slots accumulate across runs — a
-  // failed iteration mid-shrink could leak queued return values into the
-  // next iteration, masking the true counterexample (anti-pattern #9 —
-  // history accumulated across property iterations). Spies created below
-  // are fresh per-call so they don't need clearing.
-  mockVerify.mockClear();
+  // mockReset (not mockClear) because mockResolvedValueOnce queues a slot
+  // that mockClear leaves intact — a failed iteration mid-shrink could leak
+  // a queued return value into the next iteration. mockReset clears history
+  // AND queued implementations (anti-pattern #9 — history accumulated across
+  // property iterations). Spies created below are fresh per-call.
+  mockVerify.mockReset();
 
   const nonceConsume = vi.fn().mockReturnValue(flags.nonceConsumed);
   const nonceManager = {
@@ -136,7 +138,7 @@ function buildBundle(flags: FlagOpts): MockBundle {
 
   mockVerify.mockResolvedValueOnce({
     success: flags.sigValid,
-    data: { address: VALID_ADDRESS },
+    data: { address: flags.recoveredAddress ?? VALID_ADDRESS },
   });
 
   return {
@@ -226,7 +228,7 @@ describe('INV-NonceConsumption — consume(expectedNonce) called once on every p
     // nonce semantics exist yet, so the ctor throw path documents the
     // current contract and pins it against future drift.
     globalThis.__siweCtorThrows = true;
-    const { verifier, nonceManagerSpy } = buildParseFailureBundle();
+    const { verifier, nonceManagerSpy, domainSpy, originSpy } = buildParseFailureBundle();
 
     const result = await verifier.verify('garbage', VALID_SIGNATURE, VALID_NONCE);
 
@@ -236,6 +238,15 @@ describe('INV-NonceConsumption — consume(expectedNonce) called once on every p
     // Acceptable because a malformed message reveals NO honest nonce, so
     // there is no replay vector to mitigate.
     expect(nonceManagerSpy).not.toHaveBeenCalled();
+    // R2 hardening: pin that the ctor-throw path leaves ALL downstream
+    // spies untouched. A future mutation that "rescues" the catch by
+    // assigning flags inside it (e.g. `catch { sigValid = true }`) would
+    // require the catch block to also call domainSpy/originSpy/mockVerify
+    // to satisfy NoBypass — these assertions ensure the catch stays an
+    // empty rescue, NOT a happy-path-by-mutation.
+    expect(domainSpy).not.toHaveBeenCalled();
+    expect(originSpy).not.toHaveBeenCalled();
+    expect(mockVerify).not.toHaveBeenCalled();
   });
 });
 
@@ -330,6 +341,30 @@ describe('INV-AllChecksRun — every check evaluated independently of order', ()
       { numRuns: 40 },
     );
   });
+
+  it('consume(nonce) invoked BEFORE await message.verify (replay window closed)', async () => {
+    // R2 hardening — pin the semantic ordering of constitution §2 fase 2:
+    // consume happens during the synchronous evaluate-all block, BEFORE the
+    // single async await on signature recovery. A refactor that moves
+    // consume after the await would open a replay window during the ~1ms
+    // ECDSA recover for any concurrent verify with the same nonce.
+    const { verifier, nonceManagerSpy } = buildBundle({
+      nonceMatches: true,
+      nonceConsumed: true,
+      sigValid: true,
+      domainValid: true,
+      chainValid: true,
+      uriValid: true,
+      hasExpiration: true,
+    });
+
+    await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    // invocationCallOrder is a globally-monotonic counter across all mocks.
+    const consumeOrder = nonceManagerSpy.mock.invocationCallOrder[0];
+    const verifyOrder = mockVerify.mock.invocationCallOrder[0];
+    expect(consumeOrder).toBeLessThan(verifyOrder);
+  });
 });
 
 // ─── INV-NoBypass ──────────────────────────────────────────────────────
@@ -367,5 +402,48 @@ describe('INV-NoBypass — success ⇔ ALL seven booleans true (strict AND)', ()
       }),
       { numRuns: 100 },
     );
+  });
+
+  it('zero address (0x000...0) recovered with all flags true → success: false', async () => {
+    // R2 hardening — defense in depth against the upstream `siwe` library
+    // ever returning a zero-address recovery on edge inputs (empty/invalid
+    // signatures recoverable to a default). The verifier MUST refuse auth
+    // for the zero address regardless of the seven boolean flags.
+    const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+    const { verifier } = buildBundle({
+      nonceMatches: true,
+      nonceConsumed: true,
+      sigValid: true,
+      domainValid: true,
+      chainValid: true,
+      uriValid: true,
+      hasExpiration: true,
+      recoveredAddress: ZERO_ADDRESS,
+    });
+
+    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(result).toEqual({ success: false });
+    expect(Object.keys(result)).toEqual(['success']);
+  });
+
+  it('empty-string address recovered with all flags true → success: false', async () => {
+    // Belt-and-suspenders: an empty string is falsy in JS, so the original
+    // `&& address` guard already rejects it. Pin the behavior so a refactor
+    // that loosens the truthy check (e.g. `address !== undefined`) breaks.
+    const { verifier } = buildBundle({
+      nonceMatches: true,
+      nonceConsumed: true,
+      sigValid: true,
+      domainValid: true,
+      chainValid: true,
+      uriValid: true,
+      hasExpiration: true,
+      recoveredAddress: '',
+    });
+
+    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(result).toEqual({ success: false });
   });
 });
