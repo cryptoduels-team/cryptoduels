@@ -35,6 +35,15 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+// Re-import the mocked logger so tests can assert on calls (mockClear, mock.calls).
+const loggerModule = await import('../../logger.js');
+const mockedLogger = loggerModule.logger as unknown as {
+  info: ReturnType<typeof vi.fn>;
+  warn: ReturnType<typeof vi.fn>;
+  error: ReturnType<typeof vi.fn>;
+  debug: ReturnType<typeof vi.fn>;
+};
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -60,6 +69,13 @@ type NotifyPlayersFn = SagaDeps['sessions']['notifyPlayers'];
 type BusEmitFn = (event: string, payload: Record<string, unknown>) => void;
 type OnCompensationRequeueFn = (tierId: number, gameType: GameType) => void;
 
+// Typed mock helper: collapses the repeated `vi.fn() as unknown as T` cast.
+// Pass an optional vi.fn() instance (already configured with .mockResolvedValue,
+// .mockImplementation, etc.) when the test needs custom behavior.
+function mockFn<T>(impl?: ReturnType<typeof vi.fn>): T {
+  return (impl ?? vi.fn()) as unknown as T;
+}
+
 interface MakeDepsOpts {
   readonly matchmaking?: IMatchmakingQueue;
   readonly createDuel?: CreateDuelFn;
@@ -70,18 +86,20 @@ interface MakeDepsOpts {
 
 function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {
   const queue = opts.matchmaking ?? new MatchmakingQueue();
-  const defaultCreateDuel: CreateDuelFn = vi
-    .fn()
-    .mockResolvedValue(
-      '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
-    ) as unknown as CreateDuelFn;
+  const defaultCreateDuel = mockFn<CreateDuelFn>(
+    vi
+      .fn()
+      .mockResolvedValue(
+        '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
+      ),
+  );
   return {
     matchmaking: queue,
     duelCreator: { createDuel: opts.createDuel ?? defaultCreateDuel },
     sessions: {
-      notifyPlayers: opts.notifyPlayers ?? (vi.fn() as unknown as NotifyPlayersFn),
+      notifyPlayers: opts.notifyPlayers ?? mockFn<NotifyPlayersFn>(),
     },
-    bus: opts.bus ?? { emit: vi.fn() as unknown as BusEmitFn },
+    bus: opts.bus ?? { emit: mockFn<BusEmitFn>() },
     onCompensationRequeue: opts.onCompensationRequeue,
   };
 }
@@ -99,8 +117,8 @@ describe('INV-CircuitFastFail — OPEN circuit blocks createDuel calls', () => {
         const createDuel = vi.fn().mockRejectedValue(new Error('tx reverted'));
         const notifyPlayers = vi.fn();
         const deps = makeDeps({
-          createDuel: createDuel as unknown as CreateDuelFn,
-          notifyPlayers: notifyPlayers as unknown as NotifyPlayersFn,
+          createDuel: mockFn<CreateDuelFn>(createDuel),
+          notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
         });
 
         // Trip the breaker (failureThreshold = 3).
@@ -163,8 +181,8 @@ describe('INV-CompensationCB — partial requeue still triggers bot reschedule',
         const onCompensationRequeue = vi.fn();
         const deps = makeDeps({
           matchmaking: queue,
-          createDuel: vi.fn().mockRejectedValue(new Error('tx reverted')) as unknown as CreateDuelFn,
-          onCompensationRequeue: onCompensationRequeue as unknown as OnCompensationRequeueFn,
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+          onCompensationRequeue: mockFn<OnCompensationRequeueFn>(onCompensationRequeue),
         });
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
@@ -190,8 +208,8 @@ describe('INV-CompensationCB — partial requeue still triggers bot reschedule',
     const onCompensationRequeue = vi.fn();
     const deps = makeDeps({
       matchmaking: queue,
-      createDuel: vi.fn().mockRejectedValue(new Error('tx reverted')) as unknown as CreateDuelFn,
-      onCompensationRequeue: onCompensationRequeue as unknown as OnCompensationRequeueFn,
+      createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+      onCompensationRequeue: mockFn<OnCompensationRequeueFn>(onCompensationRequeue),
     });
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
@@ -217,10 +235,11 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     }));
 
     const busEmit = vi.fn();
+    mockedLogger.error.mockClear();
     const deps = makeDeps({
       matchmaking: queue,
-      createDuel: vi.fn().mockRejectedValue(new Error('tx reverted')) as unknown as CreateDuelFn,
-      bus: { emit: busEmit as unknown as BusEmitFn },
+      createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+      bus: { emit: mockFn<BusEmitFn>(busEmit) },
     });
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
@@ -235,6 +254,20 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     const players = escalations.map((c) => (c[1] as { player: string }).player);
     expect(players).toContain(PLAYER1);
     expect(players).toContain(PLAYER2);
+
+    // Pin the per-player exhausted error log. A regression that swaps `error`
+    // for `info` (or drops the log entirely) would survive the bus assertion
+    // above — monitoring would lose its alert source. One `saga:clearDuel:exhausted`
+    // call per player, both with the address payload.
+    const exhaustedCalls = mockedLogger.error.mock.calls.filter(
+      (c) => c[0] === 'saga:clearDuel:exhausted',
+    );
+    expect(exhaustedCalls).toHaveLength(2);
+    const exhaustedAddresses = exhaustedCalls.map(
+      (c) => (c[1] as { address: string }).address,
+    );
+    expect(exhaustedAddresses).toContain(PLAYER1);
+    expect(exhaustedAddresses).toContain(PLAYER2);
   });
 
   it(
@@ -261,8 +294,8 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
         const busEmit = vi.fn();
         const deps = makeDeps({
           matchmaking: queue,
-          createDuel: vi.fn().mockRejectedValue(new Error('tx reverted')) as unknown as CreateDuelFn,
-          bus: { emit: busEmit as unknown as BusEmitFn },
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+          bus: { emit: mockFn<BusEmitFn>(busEmit) },
         });
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);

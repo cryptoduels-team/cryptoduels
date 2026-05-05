@@ -76,6 +76,13 @@ type NotifyPlayersFn = SagaDeps['sessions']['notifyPlayers'];
 type BusEmitFn = (event: string, payload: Record<string, unknown>) => void;
 type OnCompensationRequeueFn = (tierId: number, gameType: GameType) => void;
 
+// Typed mock helper: collapses the repeated `vi.fn() as unknown as T` cast.
+// Pass an optional vi.fn() instance (already configured with .mockResolvedValue,
+// .mockImplementation, etc.) when the test needs custom behavior.
+function mockFn<T>(impl?: ReturnType<typeof vi.fn>): T {
+  return (impl ?? vi.fn()) as unknown as T;
+}
+
 interface MakeDepsOpts {
   readonly matchmaking?: IMatchmakingQueue;
   readonly createDuel?: CreateDuelFn;
@@ -87,18 +94,20 @@ interface MakeDepsOpts {
 
 function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {
   const queue = opts.matchmaking ?? new MatchmakingQueue();
-  const defaultCreateDuel: CreateDuelFn = vi
-    .fn()
-    .mockResolvedValue(
-      '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
-    ) as unknown as CreateDuelFn;
+  const defaultCreateDuel = mockFn<CreateDuelFn>(
+    vi
+      .fn()
+      .mockResolvedValue(
+        '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
+      ),
+  );
   return {
     matchmaking: queue,
     duelCreator: { createDuel: opts.createDuel ?? defaultCreateDuel },
     sessions: {
-      notifyPlayers: opts.notifyPlayers ?? (vi.fn() as unknown as NotifyPlayersFn),
+      notifyPlayers: opts.notifyPlayers ?? mockFn<NotifyPlayersFn>(),
     },
-    bus: opts.bus ?? { emit: vi.fn() as unknown as BusEmitFn },
+    bus: opts.bus ?? { emit: mockFn<BusEmitFn>() },
     config: opts.config,
     onCompensationRequeue: opts.onCompensationRequeue,
   };
@@ -123,7 +132,7 @@ describe('INV-Atomicity — both players end in pre-match state on any failure',
         const queue = new MatchmakingQueue();
         const deps = makeDeps({
           matchmaking: queue,
-          createDuel: vi.fn().mockRejectedValue(new Error(errorMsg)) as unknown as CreateDuelFn,
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
         });
 
         await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -152,7 +161,7 @@ describe('INV-Atomicity — both players end in pre-match state on any failure',
         const queue = new MatchmakingQueue();
         const deps = makeDeps({
           matchmaking: queue,
-          createDuel: vi.fn().mockRejectedValue(thrown) as unknown as CreateDuelFn,
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(thrown)),
         });
 
         await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -178,8 +187,8 @@ describe('INV-Compensation — every failure executes the full compensation pipe
       fc.asyncProperty(genericErrorArb, async (errorMsg) => {
         const notifyPlayers = vi.fn();
         const deps = makeDeps({
-          createDuel: vi.fn().mockRejectedValue(new Error(errorMsg)) as unknown as CreateDuelFn,
-          notifyPlayers: notifyPlayers as unknown as NotifyPlayersFn,
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
+          notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
         });
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
@@ -201,7 +210,7 @@ describe('INV-Compensation — every failure executes the full compensation pipe
         const addSpy = vi.spyOn(queue, 'addPlayer');
         const deps = makeDeps({
           matchmaking: queue,
-          createDuel: vi.fn().mockRejectedValue(new Error(errorMsg)) as unknown as CreateDuelFn,
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
         });
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
@@ -262,8 +271,8 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
 
           const deps = makeDeps({
             matchmaking: brokenQueue,
-            createDuel: vi.fn().mockRejectedValue(new Error(errorMsg)) as unknown as CreateDuelFn,
-            notifyPlayers: brokenNotify as unknown as NotifyPlayersFn,
+            createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
+            notifyPlayers: mockFn<NotifyPlayersFn>(brokenNotify),
             bus: brokenBus,
           });
 
@@ -304,8 +313,8 @@ describe('INV-NotifyOrdering — match:pending pre-createDuel, duel:cancelled on
         '0x0000000000000000000000000000000000000000000000000000000000000001' as `0x${string}`,
       );
     const deps = makeDeps({
-      createDuel: createDuel as unknown as CreateDuelFn,
-      notifyPlayers: notifyPlayers as unknown as NotifyPlayersFn,
+      createDuel: mockFn<CreateDuelFn>(createDuel),
+      notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
     });
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
@@ -325,8 +334,8 @@ describe('INV-NotifyOrdering — match:pending pre-createDuel, duel:cancelled on
       fc.asyncProperty(genericErrorArb, async (errorMsg) => {
         const notifyPlayers = vi.fn();
         const deps = makeDeps({
-          createDuel: vi.fn().mockRejectedValue(new Error(errorMsg)) as unknown as CreateDuelFn,
-          notifyPlayers: notifyPlayers as unknown as NotifyPlayersFn,
+          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
+          notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
         });
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);

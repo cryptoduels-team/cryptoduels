@@ -394,12 +394,14 @@ async function createDuelSaga(match, ...) {
 
 **The fix:**
 ```typescript
-// ✅ GOOD: best-effort notify, sage continues even if it throws
+// ✅ GOOD: best-effort notify, saga continues even if it throws
 async function createDuelSaga(match, ...) {
   try {
     deps.sessions.notifyPlayers([p1, p2], { type: 'match:pending', ... });
   } catch (err) {
-    logger.warn('saga:notify:pending_failed', { error: errorMsg(err) });
+    logger.warn('saga:notify:pending_failed', {
+      player1, player2, error: errorMsg(err),
+    });
   }
 
   try {
