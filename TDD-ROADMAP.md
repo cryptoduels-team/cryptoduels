@@ -27,7 +27,7 @@
 | ✅ | `worker/matchmaking` | **A** | — (referencia) |
 | ☐ | `worker/processor` | B+ | property + invariantes INV-X ejecutables |
 | ✅ | `worker/nonce-queue` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + REGRESSION pin #597; mutation testing baseline 80.82% PR #225) |
-| ☐ | `worker/listener` | B | constitución + property + invariantes |
+| ✅ | `worker/listener` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + REGRESSION-#231 pin; mutation testing baseline 80.54% PR #232) |
 | ☐ | `worker/ws-server` | B | constitución + property + invariantes |
 | ✅ | `worker/ws-saga` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + 8 mutation kills MK-1..MK-8 + circuit breaker integration C3.1-C3.5; INV-NoCrash hardening regression P1.4) |
 | ✅ | `worker/siwe` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests; mutation testing diferido a P3+) |
@@ -118,10 +118,13 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ P1.4 | `worker/ws-saga` constitution + 7 INV-X | `WS-SAGA-CONSTITUTION.md` + `create-duel-saga.property.test.ts` (7 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering, CircuitFastFail, CompensationCB, RetryEscalation) + `match:pending` hardening regresión cazada por property test | **A** | PR #260 |
 | ✅ P2.1 | `worker/siwe` constitution + 7 INV-X | `SIWE-CONSTITUTION.md` + `siwe.property.test.ts` (4 INV-X: NonceConsumption, UniformFailure, AllChecksRun, NoBypass) + `nonce.property.test.ts` (3 INV-X: SingleUse, TTL, UniqueGeneration) | **A** | PR #261 |
 | ✅ P2.2 | `worker/duels` constitution + 7 INV-X | `DUELS-CONSTITUTION.md` + `creator.property.test.ts` (3 INV-X: NonceQueueSerialization, VrfFeeBoundary, EmergencyCancelDiscriminated) + `duel-reaper.property.test.ts` (3 INV-X: PerDuelIsolation, OnChainAuthority, StaleAndBlockBoundary) + `reconcile.property.test.ts` (1 INV-X: StartupReconciliation) | **A** | PR #262 |
-| ✅ P2.3 | `shared/schemas` constitution + 7 INV-X | `SCHEMAS-CONSTITUTION.md` + `schemas.property.test.ts` (5 INV-X: DiscriminatedRouting, NoThrowSafeParse, StripsExtraKeys, RejectUnknownType, BoundaryConstraints) + `normalize-address.property.test.ts` (2 INV-X: IdempotenceLowercase, CanonicalEquality) | **A** | PR #TBD |
+| ✅ P2.3 | `shared/schemas` constitution + 7 INV-X | `SCHEMAS-CONSTITUTION.md` + `schemas.property.test.ts` (5 INV-X: DiscriminatedRouting, NoThrowSafeParse, StripsExtraKeys, RejectUnknownType, BoundaryConstraints) + `normalize-address.property.test.ts` (2 INV-X: IdempotenceLowercase, CanonicalEquality) | **A** | PR #263 |
+| ✅ P3.1 | `worker/listener` constitution + 7 INV-X | `LISTENER-CONSTITUTION.md` + `listener.property.test.ts` (7 INV-X: CheckpointMonotonic, NoCheckpointAdvanceOnError, CheckpointAdvancesByMaxBlock, EmptyRangeAdvances, ChunkedRange, NoOverlapNoGap, ReconnectSafety) | **A** | PR #TBD |
 
 **Estado fila P1**: cerrada. Custodia directa de fondos: `contracts/vault` en **A−** (mutation testing del `.sol` diferido conscientemente — Vertigo-rs solo Foundry, Gambit sin runner; cubierto por property tests + storage layout gate); `contracts/resolver`, `worker/nonce-queue` y `worker/ws-saga` en **A**.
 
 **Estado fila P2 (cerrada)**: P2.1 + P2.2 + P2.3 completadas. `worker/siwe` en **A** (replay protection, uniform failure, all-checks-run, strict AND + nonce single-use + TTL + unique generation). `worker/duels` en **A** (creator + reaper + reconcile cubiertos por 7 INV-X). `shared/schemas` en **A** (boundary validation web↔worker — `ClientMessageSchema` discriminated union + `normalizeAddress` idempotente y canonical, 7 INV-X: DiscriminatedRouting, NoThrowSafeParse, StripsExtraKeys, RejectUnknownType, BoundaryConstraints, IdempotenceLowercase, CanonicalEquality).
 
-**Próximo paso propuesto:** **fila P3 — Resiliencia y observabilidad**: `worker/listener` (reorgs + missed blocks + dedup), `worker/processor` (INV-X ejecutables nombrados), `worker/ws-server` (sessions + delivery + heartbeat), `worker/infra` (player-mutex + circuit-breaker + retry).
+**Estado fila P3 (en curso)**: P3.1 completada. `worker/listener` en **A** (event subscription resilience — WS primary + HTTP polling fallback + replay + checkpoint con 7 INV-X: CheckpointMonotonic, NoCheckpointAdvanceOnError, CheckpointAdvancesByMaxBlock, EmptyRangeAdvances, ChunkedRange, NoOverlapNoGap, ReconnectSafety). REGRESSION-#231 pin para `tryReconnectWs` stuck-state heredada de PR #232.
+
+**Próximo paso propuesto:** **P3.2 — `worker/processor`** (INV-X ejecutables nombrados sobre dedup de logs, ordering, idempotency con `processedTxHashes`). Después P3.3 (`worker/ws-server`) y P3.4 (`worker/infra`).
