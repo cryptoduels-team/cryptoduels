@@ -26,7 +26,7 @@ Apoya en dos colaboradores:
 | 1 | **INV-NonceConsumption — Replay bloqueado** | Cuando el SIWE message parsea, `nonceManager.consume(expectedNonce)` se llama EXACTAMENTE una vez con el nonce esperado, sin importar si el resto de checks pasa | Cualquier mensaje con nonce válido podría reutilizarse — un MITM que captura el mensaje firmado lo replay-attacka tras el rejection inicial |
 | 2 | **INV-UniformFailure — Forma uniforme de fallo** | Toda failure devuelve EXACTAMENTE `{ success: false }`. `Object.keys(result).length === 1`. Sin `address`, sin `reason`, sin extra keys | Atacante distingue tipo de fallo (nonce vs domain vs sig) por shape de respuesta → enumera condiciones internas → pivota |
 | 3 | **INV-AllChecksRun — Sin short-circuits** | Los siete predicados (nonceMatches, nonceConsumed, sigValid, domainValid, chainValid, uriValid, hasExpiration) se evalúan SIEMPRE cuando el message parsea. No `if (!nonceMatches) return`; sí `nonceValid = ... && ...; sigValid = ...` | Timing oracle: ECDSA recover ~1ms, string compare ~1µs. Atacante mide latency response y deduce qué check falló primero |
-| 4 | **INV-NoBypass — AND estricto** | `result.success === true` ⇔ TODOS los siete booleanos true Y `address` definida. Un solo `false` → failure. Sin `\|\|`, sin OR de subsets | Mutación `&&` → `\|\|` permite bypass: nonce consumed solo, o domain válido solo → auth con cualquier firma |
+| 4 | **INV-NoBypass — AND estricto** | `result.success === true` ⇔ TODOS los predicados true Y `address` definida. Un solo `false` → failure. Sin `\|\|`, sin OR de subsets. El verifier compone seis booleanos (`nonceValid`, `sigValid`, `domainValid`, `chainValid`, `uriValid`, `hasExpiration`); `nonceValid` se sub-divide en `nonceMatches && nonceConsumed`, lo que el property test trata como dos slots adversariales independientes — total siete sub-predicados | Mutación `&&` → `\|\|` permite bypass: nonce consumed solo, o domain válido solo → auth con cualquier firma |
 | 5 | **INV-SingleUse — Single-use real** | `NonceManager.consume(n)` devuelve true SOLO la primera vez tras `generate()`. Posteriores invocaciones devuelven false aunque el nonce esté dentro de TTL | Replay window abierto: misma sesión firmada autoriza N veces → soporte ataque relay |
 | 6 | **INV-TTL — Frescura forzada** | `NonceManager.consume(n)` devuelve false si `Date.now() - createdAt > 5min`, incluso si nunca se consumió | Nonces antiguos persisten autorizables → ventana de oportunidad para mensajes capturados pre-deploy |
 | 7 | **INV-UniqueGeneration — Generación colisión-free** | `NonceManager.generate()` produce 16 bytes random hex (32 chars `[0-9a-f]`) — colisiones estadísticamente imposibles (2^128 preimages) | Predictabilidad → atacante predice nonce de víctima, prepara firma offline, replay |
@@ -48,7 +48,9 @@ Apoya en dos colaboradores:
                       address = verifyResult.data.address
                       ── SIN short-circuits — todos se evalúan ──
 
-[3] AND-DECIDE        if (nonce∧nonceConsumed∧sig∧domain∧chain∧uri∧hasExp∧address)
+[3] AND-DECIDE        nonceValid = nonceMatches && nonceConsumed   ── 2 sub-predicados
+                      if (nonceValid ∧ sigValid ∧ domainValid ∧ chainValid
+                          ∧ uriValid ∧ hasExpiration ∧ address)
                           → log auth:success; return { success: true, address }
                       else
                           → log auth:failed; return { success: false }
@@ -89,7 +91,7 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 | AllChecksRun (#3) | Los flags se asignan secuencialmente con `=` (no `if (...) return`) | El `await message.verify()` está SIEMPRE dentro del try, evaluado tras los checks síncronos | Tests property-based con flag tuples 2^7 = 128 combos verifican cada uno |
 | NoBypass (#4) | Un solo `if (a && b && c && d && e && f && g && address)` chequea TODOS | Test property compara contra ground-truth AND para 100 inputs aleatorios | Mutation testing target — `&&` → `\|\|` muere por strict count |
 | SingleUse (#5) | `Map.delete()` antes del check TTL — el get() recupera, delete() bloquea posteriores | TTL 5min limita ventana incluso si el delete fallara | `has()` reusa misma lógica que consume — no hay "soft-check" que pueda divergir |
-| TTL (#6) | Cleanup periódico cada 1 min remueve expirados del store | `consume()` aplica check TTL post-get → expirado nunca cuenta como consumido válido | Cleanup timer `unref()` permite shutdown sin colgar |
+| TTL (#6) | Cleanup periódico cada 1 min remueve expirados del store | `consume()` borra del store ANTES de evaluar TTL → un nonce expirado se borra y devuelve `false` (idempotente, no resucitable por race) | Cleanup timer `unref()` permite shutdown sin colgar |
 | UniqueGeneration (#7) | `crypto.randomBytes(16)` — 128 bits entropy | Format `/^[0-9a-f]{32}$/` pinned por property test | Set.size === N para N hasta 1000 confirma ausencia de colisión |
 
 > *Si una capa cae por bug, la siguiente atrapa. La auth es la frontera con la wallet del usuario — cualquier crack invalida toda la sesión y abre el path al fund movement downstream.*
@@ -204,13 +206,13 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 
 | # | Propiedad | Test concreto |
 |---|---|---|
-| 1 | INV-NonceConsumption | `siwe.property.test.ts::INV-NonceConsumption` (2 props: any-flag-combination → consume×1, parse-failure → no consume) |
-| 2 | INV-UniformFailure | `siwe.property.test.ts::INV-UniformFailure` (2 props: failing-flag-combo → keys=['success'], parse-failure → keys=['success']) + `siwe.test.ts::T.10` |
-| 3 | INV-AllChecksRun | `siwe.property.test.ts::INV-AllChecksRun` (2 props: all spies invoked, mockVerify always called when message parses) |
+| 1 | INV-NonceConsumption | `siwe.property.test.ts::INV-NonceConsumption` (2 tests: any-flag-combination → consume×1, parse-failure → no consume) |
+| 2 | INV-UniformFailure | `siwe.property.test.ts::INV-UniformFailure` (2 tests: failing-flag-combo → keys=['success'], parse-failure → keys=['success']) + `siwe.test.ts::T.10` |
+| 3 | INV-AllChecksRun | `siwe.property.test.ts::INV-AllChecksRun` (2 tests: all spies invoked, mockVerify always called when message parses) |
 | 4 | INV-NoBypass | `siwe.property.test.ts::INV-NoBypass::result.success matches ground-truth AND` (100 numRuns covering 2^7 flag space) |
-| 5 | INV-SingleUse | `nonce.property.test.ts::INV-SingleUse` (2 props: arbitrary N + has() agrees) + `nonce.test.ts::consume returns false for already-consumed` |
-| 6 | INV-TTL | `nonce.property.test.ts::INV-TTL` (2 props: age>TTL→false, age≤TTL→true) + `nonce.test.ts::consume returns false for expired` |
-| 7 | INV-UniqueGeneration | `nonce.property.test.ts::INV-UniqueGeneration` (2 props: Set.size===N up to 1000, format pinned `/^[0-9a-f]{32}$/`) + `nonce.test.ts::generates unique nonces` |
+| 5 | INV-SingleUse | `nonce.property.test.ts::INV-SingleUse` (2 tests: arbitrary N + has() agrees) + `nonce.test.ts::consume returns false for already-consumed` |
+| 6 | INV-TTL | `nonce.property.test.ts::INV-TTL` (2 tests: age>TTL→false, age≤TTL→true) + `nonce.test.ts::consume returns false for expired` |
+| 7 | INV-UniqueGeneration | `nonce.property.test.ts::INV-UniqueGeneration` (2 tests: Set.size===N up to 1000, format pinned `/^[0-9a-f]{32}$/`) + `nonce.test.ts::generates unique nonces` |
 
 ### 11.B — Preguntas adversariales del §6 → Test
 

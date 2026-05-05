@@ -116,7 +116,7 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ P1.2 | `contracts/resolver` constitution + 4 INV-X | `RESOLVER-CONSTITUTION.md` + `resolver.property.test.ts` (`INV-Domain`/`Symmetry`/`Tiebreaker`/`DomainGuard`) | **A** | PR #258 |
 | ✅ P1.3 | `worker/nonce-queue` constitution + 7 INV-X | `NONCE-QUEUE-CONSTITUTION.md` + `nonce-queue.property.test.ts` (7 INV-X) + `nonce-queue.regressions.test.ts` (Q7, Q9, REGRESSION #597) | **A** | PR #259 |
 | ✅ P1.4 | `worker/ws-saga` constitution + 7 INV-X | `WS-SAGA-CONSTITUTION.md` + `create-duel-saga.property.test.ts` (7 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering, CircuitFastFail, CompensationCB, RetryEscalation) + `match:pending` hardening regresión cazada por property test | **A** | PR #260 |
-| ✅ P2.1 | `worker/siwe` constitution + 7 INV-X | `SIWE-CONSTITUTION.md` + `siwe.property.test.ts` (4 INV-X: NonceConsumption, UniformFailure, AllChecksRun, NoBypass) + `nonce.property.test.ts` (3 INV-X: SingleUse, TTL, UniqueGeneration) | **A** | esta sesión |
+| ✅ P2.1 | `worker/siwe` constitution + 7 INV-X | `SIWE-CONSTITUTION.md` + `siwe.property.test.ts` (4 INV-X: NonceConsumption, UniformFailure, AllChecksRun, NoBypass) + `nonce.property.test.ts` (3 INV-X: SingleUse, TTL, UniqueGeneration) | **A** | PR #TBD |
 
 **Estado fila P1**: cerrada. Custodia directa de fondos: `contracts/vault` en **A−** (mutation testing del `.sol` diferido conscientemente — Vertigo-rs solo Foundry, Gambit sin runner; cubierto por property tests + storage layout gate); `contracts/resolver`, `worker/nonce-queue` y `worker/ws-saga` en **A**.
 

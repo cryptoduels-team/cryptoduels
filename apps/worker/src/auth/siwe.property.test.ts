@@ -94,6 +94,14 @@ interface MockBundle {
 }
 
 function buildBundle(flags: FlagOpts): MockBundle {
+  // Reset the GLOBAL mockVerify queue between iterations of fc.asyncProperty.
+  // Without this, mockResolvedValueOnce slots accumulate across runs — a
+  // failed iteration mid-shrink could leak queued return values into the
+  // next iteration, masking the true counterexample (anti-pattern #9 —
+  // history accumulated across property iterations). Spies created below
+  // are fresh per-call so they don't need clearing.
+  mockVerify.mockClear();
+
   const nonceConsume = vi.fn().mockReturnValue(flags.nonceConsumed);
   const nonceManager = {
     generate: vi.fn().mockReturnValue('any'),
@@ -306,9 +314,9 @@ describe('INV-AllChecksRun — every check evaluated independently of order', ()
   });
 
   it('mockVerify (signature recovery) ALWAYS called when message parses', async () => {
+    // mockVerify is reset inside buildBundle(); no extra mockClear here.
     await fc.assert(
       fc.asyncProperty(flagsArb, async (flags) => {
-        mockVerify.mockClear();
         const { verifier } = buildBundle(flags);
 
         await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
