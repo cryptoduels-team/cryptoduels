@@ -35,7 +35,7 @@
 | ☐ | `worker/chess` | C | constitución + property + invariantes + mutation |
 | ☐ | `worker/infra` (mutex, breaker, retry, etc.) | C | property en concurrencia/resiliencia |
 | ☐ | `contracts/vault` | A− | mutation testing del `.sol` diferido — Vertigo-rs solo Foundry + Gambit sin runner. Cubierto por property tests + storage layout gate (P1.1.a/b/c) |
-| ☐ | `contracts/resolver` | C | invariantes + constitución + property |
+| ✅ | `contracts/resolver` | **A** | — (matchmaking-grade: constitución + property tests + INV-* + storage layout sentinel; mutation testing `.sol` diferido conscientemente con mismo razonamiento que vault — ver `docs/RESOLVER-CONSTITUTION.md` §12) |
 | ☐ | `contracts/deploy` | D | cobertura por integration, no spec TDD |
 | ☐ | `shared/schemas` | C | property tests sobre schemas |
 | ☐ | `web/wallet` | C | property en flujos de dinero |
@@ -113,4 +113,7 @@ Para llevar un dominio de su nivel actual a A:
 
 **`contracts/vault` queda en nivel A−** (matchmaking-grade salvo mutation testing del `.sol`, conscientemente diferido).
 
-**Próximo paso propuesto:** **P1.2 — `contracts/resolver` (GameResolver)**. Mismo tratamiento que vault: constitución + property tests + invariantes + storage layout gate (ya cubierto en el script de P1.1.c). Replicar el patrón consolidado.
+**Estado actual** (2026-05-05 post P1.2):
+- ✅ **P1.2** — `docs/RESOLVER-CONSTITUTION.md` (14 secciones) + `contracts/test/invariants/resolver.property.test.ts` (4 invariantes ejecutables: `INV-Domain`, `INV-Symmetry`, `INV-Tiebreaker`, `INV-DomainGuard`). `contracts/resolver` pasa de C → **A**. Mutation testing del `.sol` diferido con mismo razonamiento que vault.
+
+**Próximo paso propuesto:** **P1.3 — `worker/nonce-queue`**. Pasar de B+ → A: añadir property tests sobre la cola de nonces del operator + invariantes `INV-X` + (opcional) constitución si la complejidad lo amerita.
