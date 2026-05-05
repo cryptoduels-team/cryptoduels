@@ -3,7 +3,17 @@ import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { deriveTestSeed, GameType } from './helpers/constants.js';
 
-describe('GameResolver', () => {
+/**
+ * Example-based tests for `GameResolver.sol`. Cobertura adversarial concreta
+ * (seeds específicos, edge cases, tiebreaker forzado).
+ *
+ * Property tests con `fast-check` viven en
+ * `contracts/test/invariants/resolver.property.test.ts` y cubren las 4
+ * invariantes ejecutables nombradas: INV-Domain, INV-Symmetry, INV-Tiebreaker,
+ * INV-DomainGuard. Ver `docs/RESOLVER-CONSTITUTION.md` §1, §11.A.
+ */
+
+describe('GameResolver (example-based)', () => {
   async function deploy() {
     const { viem } = await network.connect();
     const resolver = await viem.deployContract('GameResolver');
@@ -207,23 +217,8 @@ describe('GameResolver', () => {
     });
   });
 
-  // ─── Fuzz: always returns 1 or 2 ───────────────────────────────────
-
-  describe('Fuzz: resolve always returns 1 or 2', () => {
-    const FUZZ_COUNT = 20;
-    for (let i = 0; i < FUZZ_COUNT; i++) {
-      const seed = BigInt(
-        '0x' +
-          Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(''),
-      );
-
-      for (const gameType of [0, 1, 2] as const) {
-        it(`gameType=${gameType} seed=${seed.toString(16).slice(0, 16)}...`, async () => {
-          const { resolver } = await deploy();
-          const winner = await resolver.read.resolve([gameType, seed]);
-          assert.ok(winner === 1 || winner === 2, `Expected 1 or 2, got ${winner}`);
-        });
-      }
-    }
-  });
+  // INV-Domain ("winner ∈ {1, 2} ∀ input") está cubierto por el property test
+  // determinista y reproducible en `test/invariants/resolver.property.test.ts`
+  // (numRuns=1000, deploy-once). El bloque fuzz previo con `Math.random` +
+  // 60 deploys se eliminó: no era reproducible y duplicaba cobertura.
 });
