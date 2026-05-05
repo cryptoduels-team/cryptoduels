@@ -32,6 +32,11 @@ const SYMMETRY_SAMPLES = 4000;
 //   stderr = sqrt(0.5*0.5/4000) ≈ 0.00791
 //   2.576 × stderr ≈ 0.0204
 // Banda conservadora ±0.04 → P(false negative) << 1% bajo H0=0.5.
+//
+// Detection floor: ~4pp de asimetría. Bugs sub-4pp (sesgos sutiles, no
+// estructurales) requieren más samples — por ej. 40 000 → ±0.013, 400 000
+// → ±0.0041. Trade-off elegido: 4000 atrapa los bugs catastróficos (módulo
+// invertido, comparación al revés, tiebreaker mal direccionado) en <1s/gameType.
 const SYMMETRY_TOLERANCE = 0.04;
 
 describe('GameResolver — properties', () => {
@@ -94,7 +99,7 @@ describe('GameResolver — properties', () => {
 
   // ─── INV-Tiebreaker ────────────────────────────────────────────────────
 
-  describe('INV-Tiebreaker (property)', () => {
+  describe('INV-Tiebreaker (exhaustive)', () => {
     /**
      * Construye un seed donde `(seed % modulus) == ((seed >> 8) % modulus) == tieValue`,
      * forzando un empate determinista en el contrato. Bit 16 controla el desempate.
@@ -122,42 +127,75 @@ describe('GameResolver — properties', () => {
       return BigInt(lowByte) | (BigInt(highByte) << 8n) | (BigInt(tiebreaker) << 16n);
     };
 
-    it('Dice tie: bit 16 controla winner (0→P1, 1→P2) ∀ tieValue ∈ [0,5]', async () => {
-      const tieValueArb = fc.integer({ min: 0, max: 5 });
-
-      await fc.assert(
-        fc.asyncProperty(tieValueArb, async (tieValue) => {
-          const seedP1Wins = buildTieSeed(6, tieValue, 0);
-          const seedP2Wins = buildTieSeed(6, tieValue, 1);
-
-          const [winnerBit0, winnerBit1] = await Promise.all([
-            resolver.read.resolve([GameType.Dice, seedP1Wins]),
-            resolver.read.resolve([GameType.Dice, seedP2Wins]),
-          ]);
-
-          return winnerBit0 === 1 && winnerBit1 === 2;
-        }),
-        { numRuns: 6, endOnFailure: true }, // 6 valores posibles, exhaustivo
+    /**
+     * Sanity-check independiente: re-implementa la lectura del contrato en JS y
+     * verifica que el seed construido produce p1 == p2 == expectedTieValue. Si la
+     * fórmula `buildTieSeed` o el bit allocation del contrato divergen, este aserto
+     * falla **antes** del test on-chain con un mensaje accionable. Sin él, una
+     * fórmula rota podría producir un no-tie donde p1 gana naturalmente y el leg
+     * `tiebreaker=0` pasaría falsamente.
+     */
+    const assertSeedForcesTie = (
+      seed: bigint,
+      modulus: number,
+      expectedTieValue: number,
+      label: string,
+    ): void => {
+      const p1Roll = Number(seed % BigInt(modulus));
+      const p2Roll = Number((seed >> 8n) % BigInt(modulus));
+      assert.equal(
+        p1Roll,
+        expectedTieValue,
+        `${label}: p1Roll=${p1Roll} ≠ expected ${expectedTieValue} — buildTieSeed broken`,
       );
+      assert.equal(
+        p2Roll,
+        expectedTieValue,
+        `${label}: p2Roll=${p2Roll} ≠ expected ${expectedTieValue} — buildTieSeed broken`,
+      );
+    };
+
+    /**
+     * Caso de uso: para cada tieValue en el rango exhaustivo del modulus, construye
+     * los dos seeds (tb=0 y tb=1), verifica precondition (forzaron tie) y dispara
+     * resolve. Loop literal en lugar de `fc.integer` — fast-check no garantiza
+     * unicidad en `numRuns`, así que la cobertura aquí es 100% determinista.
+     */
+    const runExhaustiveTiebreakerTest = async (
+      gameType: number,
+      modulus: number,
+    ): Promise<void> => {
+      for (let tieValue = 0; tieValue < modulus; tieValue++) {
+        const seedP1Wins = buildTieSeed(modulus, tieValue, 0);
+        const seedP2Wins = buildTieSeed(modulus, tieValue, 1);
+
+        assertSeedForcesTie(seedP1Wins, modulus, tieValue, `tieValue=${tieValue}, tb=0`);
+        assertSeedForcesTie(seedP2Wins, modulus, tieValue, `tieValue=${tieValue}, tb=1`);
+
+        const [winnerBit0, winnerBit1] = await Promise.all([
+          resolver.read.resolve([gameType, seedP1Wins]),
+          resolver.read.resolve([gameType, seedP2Wins]),
+        ]);
+
+        assert.equal(
+          winnerBit0,
+          1,
+          `tieValue=${tieValue}, tb=0: expected winner=1 (P1), got ${winnerBit0}`,
+        );
+        assert.equal(
+          winnerBit1,
+          2,
+          `tieValue=${tieValue}, tb=1: expected winner=2 (P2), got ${winnerBit1}`,
+        );
+      }
+    };
+
+    it('Dice tie: bit 16 controla winner (0→P1, 1→P2) ∀ tieValue ∈ [0,5]', async () => {
+      await runExhaustiveTiebreakerTest(GameType.Dice, 6);
     });
 
     it('HigherLower tie: bit 16 controla winner (0→P1, 1→P2) ∀ tieValue ∈ [0,99]', async () => {
-      const tieValueArb = fc.integer({ min: 0, max: 99 });
-
-      await fc.assert(
-        fc.asyncProperty(tieValueArb, async (tieValue) => {
-          const seedP1Wins = buildTieSeed(100, tieValue, 0);
-          const seedP2Wins = buildTieSeed(100, tieValue, 1);
-
-          const [winnerBit0, winnerBit1] = await Promise.all([
-            resolver.read.resolve([GameType.HigherLower, seedP1Wins]),
-            resolver.read.resolve([GameType.HigherLower, seedP2Wins]),
-          ]);
-
-          return winnerBit0 === 1 && winnerBit1 === 2;
-        }),
-        { numRuns: 50, endOnFailure: true }, // muestreo amplio del rango [0, 99]
-      );
+      await runExhaustiveTiebreakerTest(GameType.HigherLower, 100);
     });
   });
 
