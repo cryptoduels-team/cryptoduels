@@ -127,11 +127,23 @@ export async function createDuelSaga(
 
   logger.info('saga:duel:start', { player1, player2, gameType, tierId });
 
-  // Step 1: Notify both players — match is pending
-  deps.sessions.notifyPlayers([player1, player2], {
-    type: 'match:pending',
-    payload: { gameType, tier: tierId },
-  });
+  // Step 1: Notify both players — match is pending.
+  // Wrapped in try/catch: notification is best-effort UX; if the session
+  // layer throws (closed sockets, OOM during JSON.stringify, broken impl),
+  // the saga MUST continue with createDuel rather than propagate the error
+  // to the bot.ts caller. Property test INV-NoCrash pins this contract.
+  try {
+    deps.sessions.notifyPlayers([player1, player2], {
+      type: 'match:pending',
+      payload: { gameType, tier: tierId },
+    });
+  } catch (err) {
+    logger.warn('saga:notify:pending_failed', {
+      player1,
+      player2,
+      error: errorMsg(err),
+    });
+  }
 
   // Step 2: Submit createDuel on-chain (with timeout protection)
   const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 45_000;

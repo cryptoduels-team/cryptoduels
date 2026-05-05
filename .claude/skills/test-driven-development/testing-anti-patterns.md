@@ -369,6 +369,64 @@ const execute = vi.fn().mockImplementation(async (n) => {
 
 **Found in:** `apps/worker/src/operator/nonce-queue.regressions.test.ts` Q7 drift test + `nonce-queue.property.test.ts` INV-Conservation (R1+R2 fixes). The mock-evolution pattern is mandatory for any property test that exercises a retry path with re-sync semantics.
 
+## Anti-Pattern 10: Sync notify call NOT wrapped in try/catch in fund-moving sagas
+
+**The violation:**
+```typescript
+// ❌ BAD: notify is best-effort UX, but a sync throw kills the whole saga
+async function createDuelSaga(match, ...) {
+  // Step 1: notify match:pending — SYNC call, no protection
+  deps.sessions.notifyPlayers([p1, p2], { type: 'match:pending', ... });
+
+  // Step 2: on-chain createDuel
+  try {
+    await deps.duelCreator.createDuel(...);
+  } catch (err) {
+    await compensate(...);
+  }
+}
+```
+
+**Why this is wrong:**
+- A saga that orchestrates a fund-moving operation MUST treat notification failures as best-effort. If `notifyPlayers` throws synchronously (closed sockets, OOM during `JSON.stringify`, broken impl), the saga propagates the error to the caller (`bot.ts`). The bot loop's unhandled rejection crashes the worker process.
+- Property test `INV-NoCrash` for the saga MUST pass with a fully broken queue + notify + bus. A sync throw at the first notify breaks this guarantee silently — it's the only step not in a try/catch, so it looks safe but isn't.
+- Detected in P1.4 grade-up via property test `INV-NoCrash`. The fast-check shrunk counterexample was `["tx reverted"]`; the actual culprit was the unprotected `notifyPlayers` call BEFORE the try block.
+
+**The fix:**
+```typescript
+// ✅ GOOD: best-effort notify, sage continues even if it throws
+async function createDuelSaga(match, ...) {
+  try {
+    deps.sessions.notifyPlayers([p1, p2], { type: 'match:pending', ... });
+  } catch (err) {
+    logger.warn('saga:notify:pending_failed', { error: errorMsg(err) });
+  }
+
+  try {
+    await deps.duelCreator.createDuel(...);
+  } catch (err) {
+    await compensate(...);
+  }
+}
+```
+
+### Gate Function
+
+```
+BEFORE writing a saga that orchestrates fund-moving steps:
+  Identify all SYNC calls (no await) before the first try block.
+  Each one must EITHER:
+    - Be guaranteed not to throw (impossible to verify in practice for IO)
+    - OR be wrapped in its own try/catch with a warning log
+
+  Property test:
+    INV-NoCrash MUST pass with EVERY dependency throwing — including
+    notify, bus, queue methods. If a single sync call breaks the test,
+    that's the missing guard.
+```
+
+**Found in:** `apps/worker/src/ws/saga/create-duel-saga.ts` line 130-140 hardening (P1.4). Generalizes to any saga: the only `.then().catch()` substitute that holds under all dependency-failure modes is a try/catch on EVERY pre-await side-effect.
+
 ## Quick Reference
 
 | Anti-Pattern | Fix |
@@ -382,6 +440,7 @@ const execute = vi.fn().mockImplementation(async (n) => {
 | Bare catch in fc loops | Classify catch against expected outcome |
 | `toHaveBeenCalled()` on retry paths | Split + assert strict counts |
 | Static mock for stateful chain | Mock evolves with broadcast semantics |
+| Sync notify pre-await without guard | Wrap in try/catch + warning log |
 
 ## Red Flags
 
