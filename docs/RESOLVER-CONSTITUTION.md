@@ -150,8 +150,9 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 - Skill: `.claude/skills/contract-invariant-testing/SKILL.md` — los nombres `INV-*` y la metodología de invariantes salen de aquí
 - Skill: `.claude/skills/solidity-ronin/SKILL.md` — análisis cuantitativo del modulo bias para Ronin VRF (`% 2`, `% 6`, `% 100`)
 - Skill: `.claude/skills/defi-security/SKILL.md` — modelo de amenazas OWASP SC Top 10 2026
-- Memoria Engram: `#949` — patrón de property tests `node:test + fast-check` (P1.1.b)
-- Memoria Engram: `#878` — storage layout gate (cubre la stateless-ness del resolver)
+- Memoria Engram (topic_key `contracts/vault-property-tests`) — patrón `node:test + fast-check` para property tests on-chain (P1.1.b)
+- Memoria Engram (topic_key `architecture/vault-constitution`) — esqueleto canónico de constitución de dominio (14 secciones)
+- Memoria Engram (topic_key `architecture/storage-layout-gate`) — gate de storage layout que cubre la stateless-ness del resolver
 - Contrato: `contracts/contracts/GameResolver.sol` — autoridad final
 - Interfaz: `contracts/contracts/interfaces/IGameResolver.sol` — contrato externo
 
@@ -192,8 +193,8 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 |---|---|---|
 | 1 | `INV-Domain` | `contracts/test/invariants/resolver.property.test.ts::INV-Domain (property)` (1000 runs) |
 | 2 | `INV-Symmetry` | `contracts/test/invariants/resolver.property.test.ts::INV-Symmetry (property)` (4000 samples por gameType, 3 it blocks) |
-| 3 | `INV-Tiebreaker` | `contracts/test/invariants/resolver.property.test.ts::INV-Tiebreaker (property)` (Dice exhaustivo + HigherLower 50 samples) |
-| 4 | `INV-DomainGuard` | `contracts/test/invariants/resolver.property.test.ts::INV-DomainGuard (property)` (200 runs) + `GameResolver.test.ts::Invalid game type` (example-based: 3, 255) |
+| 3 | `INV-Tiebreaker` | `contracts/test/invariants/resolver.property.test.ts::INV-Tiebreaker (exhaustive)` — Dice exhaustivo (6 tieValues) + HigherLower exhaustivo (100 tieValues), con `assertSeedForcesTie` precondition |
+| 4 | `INV-DomainGuard` | `contracts/test/invariants/resolver.property.test.ts::INV-DomainGuard (property)` (200 runs) + `GameResolver.test.ts::describe('Invalid game type')` (2 example-based `it`: type 3 y type 255) |
 | 5 | `INV-Determinism` | Compiler-guaranteed: `pure` keyword. No testeable como property; `GameResolver.test.ts` example-based valida casos concretos como ground truth |
 | 6 | `INV-PureStateless` | `contracts/test/scripts/storage-layout.sentinel.test.ts` — verifica `{storage:[],types:{}}` baseline (P1.1.c) |
 | 7 | `INV-ModuloBiasNegligible` | Demostración matemática en §12 — `bias = N / 2^256 < 10^-70` para `N < 10^6`. Sin test ejecutable (bias indistinguible de cero en muestreo finito) |

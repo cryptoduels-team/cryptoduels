@@ -39,6 +39,10 @@ const SYMMETRY_SAMPLES = 4000;
 // invertido, comparación al revés, tiebreaker mal direccionado) en <1s/gameType.
 const SYMMETRY_TOLERANCE = 0.04;
 
+// Arbitrary uint256 — reusable across properties que necesitan seeds aleatorios.
+const MAX_UINT256 = 2n ** 256n - 1n;
+const seedArb = fc.bigInt({ min: 0n, max: MAX_UINT256 });
+
 describe('GameResolver — properties', () => {
   // Resolver desplegado UNA vez. Todas las properties leen del mismo contrato.
   let resolver: Awaited<ReturnType<typeof deployResolver>>;
@@ -56,7 +60,6 @@ describe('GameResolver — properties', () => {
         GameType.Dice,
         GameType.HigherLower,
       );
-      const seedArb = fc.bigInt({ min: 0n, max: 2n ** 256n - 1n });
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
@@ -118,14 +121,14 @@ describe('GameResolver — properties', () => {
      *
      * Despejamos primero `highByte` desde p2, luego `lowByte` desde p1.
      */
-    const buildTieSeed = (modulus: number, tieValue: number, tiebreaker: 0 | 1): bigint => {
+    function buildTieSeed(modulus: number, tieValue: number, tiebreaker: 0 | 1): bigint {
       const k = 256 % modulus;
       const k2 = 65536 % modulus;
       const mod = (n: number) => ((n % modulus) + modulus) % modulus;
       const highByte = mod(tieValue - k * tiebreaker);
       const lowByte = mod(tieValue - k * highByte - k2 * tiebreaker);
       return BigInt(lowByte) | (BigInt(highByte) << 8n) | (BigInt(tiebreaker) << 16n);
-    };
+    }
 
     /**
      * Sanity-check independiente: re-implementa la lectura del contrato en JS y
@@ -135,12 +138,12 @@ describe('GameResolver — properties', () => {
      * fórmula rota podría producir un no-tie donde p1 gana naturalmente y el leg
      * `tiebreaker=0` pasaría falsamente.
      */
-    const assertSeedForcesTie = (
+    function assertSeedForcesTie(
       seed: bigint,
       modulus: number,
       expectedTieValue: number,
       label: string,
-    ): void => {
+    ): void {
       const p1Roll = Number(seed % BigInt(modulus));
       const p2Roll = Number((seed >> 8n) % BigInt(modulus));
       assert.equal(
@@ -153,7 +156,7 @@ describe('GameResolver — properties', () => {
         expectedTieValue,
         `${label}: p2Roll=${p2Roll} ≠ expected ${expectedTieValue} — buildTieSeed broken`,
       );
-    };
+    }
 
     /**
      * Caso de uso: para cada tieValue en el rango exhaustivo del modulus, construye
@@ -161,10 +164,7 @@ describe('GameResolver — properties', () => {
      * resolve. Loop literal en lugar de `fc.integer` — fast-check no garantiza
      * unicidad en `numRuns`, así que la cobertura aquí es 100% determinista.
      */
-    const runExhaustiveTiebreakerTest = async (
-      gameType: number,
-      modulus: number,
-    ): Promise<void> => {
+    async function runExhaustiveTiebreakerTest(gameType: number, modulus: number): Promise<void> {
       for (let tieValue = 0; tieValue < modulus; tieValue++) {
         const seedP1Wins = buildTieSeed(modulus, tieValue, 0);
         const seedP2Wins = buildTieSeed(modulus, tieValue, 1);
@@ -188,7 +188,7 @@ describe('GameResolver — properties', () => {
           `tieValue=${tieValue}, tb=1: expected winner=2 (P2), got ${winnerBit1}`,
         );
       }
-    };
+    }
 
     it('Dice tie: bit 16 controla winner (0→P1, 1→P2) ∀ tieValue ∈ [0,5]', async () => {
       await runExhaustiveTiebreakerTest(GameType.Dice, 6);
@@ -204,7 +204,6 @@ describe('GameResolver — properties', () => {
   describe('INV-DomainGuard (property)', () => {
     it('gameType ∈ [3, 255] revierte con InvalidGameType', async () => {
       const invalidGameTypeArb = fc.integer({ min: 3, max: 255 });
-      const seedArb = fc.bigInt({ min: 0n, max: 2n ** 256n - 1n });
 
       await fc.assert(
         fc.asyncProperty(invalidGameTypeArb, seedArb, async (gameType, seed) => {
@@ -212,7 +211,7 @@ describe('GameResolver — properties', () => {
             await resolver.read.resolve([gameType, seed]);
             return false; // unreachable: debe haber revertido
           } catch (err) {
-            return (err as Error).message.includes('InvalidGameType');
+            return matchesCustomError(err, 'InvalidGameType');
           }
         }),
         { numRuns: NUM_RUNS_DOMAIN_GUARD, endOnFailure: true },
@@ -240,4 +239,25 @@ function randomUint256(): bigint {
     acc = (acc << 8n) | BigInt(byte);
   }
   return acc;
+}
+
+/**
+ * Verifica que un error revertido corresponde al custom error `errorName` exacto.
+ *
+ * Estrategia dual:
+ *   1. **Estructurada** — viem decodifica custom errors a `err.cause.data.errorName`
+ *      cuando el ABI está disponible. Match exacto, robusto a renames de mensajes.
+ *   2. **Fallback regex con word boundary** — si la decodificación estructurada
+ *      no está disponible (RPC raw, ABI reload), regex `\bErrorName\b` evita
+ *      falsos positivos contra futuros errores con prefijo similar (ej. añadir
+ *      `InvalidGameTypeForTier` no debe colar como `InvalidGameType`).
+ *
+ * Sin esto, `message.includes('InvalidGameType')` pasaría con cualquier custom
+ * error que contenga el substring — silent failure si el contrato evoluciona.
+ */
+function matchesCustomError(err: unknown, errorName: string): boolean {
+  const decoded = (err as { cause?: { data?: { errorName?: string } } }).cause?.data?.errorName;
+  if (decoded !== undefined) return decoded === errorName;
+  const message = (err as Error).message;
+  return new RegExp(`\\b${errorName}\\b`).test(message);
 }
