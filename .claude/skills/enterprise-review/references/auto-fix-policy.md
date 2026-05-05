@@ -1,115 +1,136 @@
-# AUTO-FIX Policy — Dry-Run + ASK Checkpoint
+# AUTO-FIX Policy — Autonomous con Audit Trail
 
-Política para fixes automáticos durante el review. Sustituye al modelo "AUTO-FIX silencioso" original, que aplicaba cambios sin que el usuario los viera hasta el resumen final.
+Política para fixes automáticos durante el review. **Modo por defecto: autónomo** — el review aplica fixes sin interrumpir, registra cada uno en Engram + dashboard final, y sólo bloquea para decisiones que mueven dinero o tocan arquitectura.
 
 ## Principios
 
-1. **Ningún cambio se commitea sin diff visible.**
-2. **AUTO-FIX no es un permiso para ejecutar — es un permiso para PROPONER.**
-3. **ASK items se presentan SÍNCRONAMENTE entre rondas, no acumulados al final.**
-4. **El usuario puede vetar cualquier AUTO-FIX en lote o granularmente.**
+1. **Autonomía por defecto** — el review no interrumpe el flujo del usuario salvo en casos donde la decisión humana es estrictamente necesaria.
+2. **Audit trail completo** — cada fix aplicado se documenta con diff exacto, justificación y reversibilidad. El usuario lo ve en el dashboard final, no entre rondas.
+3. **Bloqueo sólo para CRITICAL/HIGH ASK** — security, fund-loss, cambios arquitecturales y eliminación de funcionalidad siguen requiriendo decisión humana sincrónica.
+4. **MEDIUM/LOW ASK auto-resuelven** con la recomendación más conservadora del agente y quedan en el dashboard para review post-merge.
 
 ## Clasificación
 
 | Categoría | Default | Comportamiento |
 |-----------|---------|----------------|
-| **AUTO-FIX-SAFE** | Sin pregunta, diff mostrado en resumen de ronda | Cambios mecánicos verificables (rename import, eliminar variable no usada, reemplazar `h-screen` → `min-h-[100dvh]`) |
-| **AUTO-FIX-REVIEW** | Diff mostrado al usuario antes de commit | Cambios mecánicos pero con riesgo semántico (extraer magic number, simplificación de condicional) |
-| **ASK** | Bloquea hasta respuesta del usuario | Decisiones de arquitectura, cambios > 20 líneas, cambios a API pública, lógica de negocio |
+| **AUTO-FIX-SAFE** | Aplicado en silencio, listado en dashboard | Cambios mecánicos verificables (rename import, eliminar variable no usada, reemplazar `h-screen` → `min-h-[100dvh]`) |
+| **AUTO-FIX-REVIEW** | Aplicado en silencio + sanity check post-fix; rollback automático si tests rompen; diff completo en dashboard | Cambios mecánicos pero con riesgo semántico (extraer magic number, simplificación condicional) |
+| **ASK-CRITICAL** | **BLOQUEA siempre** — pregunta sincrónica al usuario | Findings de seguridad, fund-loss, reentrancy, auth bypass |
+| **ASK-HIGH** | **BLOQUEA siempre** — pregunta sincrónica | Cambios arquitecturales, eliminación de API pública, cambios a state machines críticas |
+| **ASK-MEDIUM** | Auto-resuelve con recomendación conservadora; reportado en dashboard | Race conditions menores, cambios de lógica con confidence < 0.7 |
+| **ASK-LOW** | Auto-resuelve; sólo dashboard | Naming, estilo, simplificaciones marginales |
 
 ### AUTO-FIX-SAFE (lista cerrada)
 
-Sólo estos casos se aplican sin checkpoint:
+- Imports no usados, variables no usadas, `console.log` residual.
+- Reemplazos 1:1 con regla del proyecto: `h-screen` → `min-h-[100dvh]`, Lucide → Phosphor, Sonner → Sileo, barrel → directo.
+- Trailing whitespace, EOL inconsistente, comentarios duplicados o vacíos.
 
-- Imports no usados (verificable por compilador)
-- Variables no usadas (verificable por linter)
-- `console.log` residual (greppable exacto)
-- Imports relativos malformados (path resolution objetivo)
-- Reemplazos 1:1 con regla del proyecto:
-  - `h-screen` → `min-h-[100dvh]`
-  - Lucide → Phosphor (icon-by-icon)
-  - Sonner refs → Sileo
-  - Barrel imports → import directo
-- Trailing whitespace, EOL inconsistente
-- Comentarios duplicados o vacíos
+### AUTO-FIX-REVIEW (con sanity check)
 
-**Cualquier otra cosa NO es AUTO-FIX-SAFE**, incluso si parece trivial.
+Tras aplicar el fix:
 
-### AUTO-FIX-REVIEW (requiere checkpoint con diff)
+1. Re-ejecutar tests del paquete afectado.
+2. Si pasan → fix queda. Diff exacto se registra en Engram con `topic_key: review/{branch}/{sha7}/auto-fixes`.
+3. Si rompen → rollback automático del fix concreto (no de toda la ronda), marcar como `ASK-MEDIUM` para reporte en dashboard.
 
-- Magic numbers → constantes nombradas (la constante puede romper semántica intencional)
-- Simplificación de condicionales (puede cambiar evaluación lazy)
-- Extraer función para DRY (puede afectar perfil de inlining)
-- Reordenar imports por convención (puede romper side-effects de import order)
-- Nombres de variables (puede tener significado en logs externos)
+Esto sustituye al modelo viejo de "checkpoint sincrónico bloqueante". El audit trail vive en Engram + dashboard, no en preguntas durante el review.
 
-### ASK (siempre bloquea)
+### ASK-CRITICAL / ASK-HIGH (bloqueo sincrónico — único punto de fricción)
 
-- Cambios de arquitectura
-- Diff > 20 líneas en un solo archivo
-- Cambios a API pública (export, función exportada, tipo exportado)
-- Eliminación de funcionalidad
-- Cambios a lógica de negocio
-- Cambios a state machines (completeness de enums)
-- Findings de seguridad: auth, XSS, reentrancy, fund loss
-- Race conditions, concurrencia
-- Cualquier finding con confidence < 0.7 del agente
+Estos son los **únicos** findings que pausan el review:
 
-## Checkpoint protocol
+- Findings de seguridad: auth, XSS, reentrancy, fund loss, IDOR.
+- Race conditions y concurrencia que mueven estado crítico.
+- Cambios arquitecturales (capa nueva, dependencia nueva, cambio de patrón establecido).
+- Eliminación de funcionalidad o cambio a API pública.
+- Findings con confidence ≥ 0.85 del agente cross-model.
 
-Al final de cada ronda (antes del commit):
+El review pausa, presenta el finding con contexto, y espera respuesta del usuario:
 
 ```
 +====================================================================+
-|                       FIX-FIRST CHECKPOINT R{N}                     |
+|                   ASK CRITICAL/HIGH — R{N}                          |
 +====================================================================+
-| Hallazgos clasificados:                                             |
-|   AUTO-FIX-SAFE:    {N} aplicados (ver resumen abajo)               |
-|   AUTO-FIX-REVIEW:  {N} pendientes — requieren tu OK                |
-|   ASK:              {N} pendientes — requieren tu decisión          |
-+--------------------------------------------------------------------+
-| Diff resumen AUTO-FIX-SAFE:                                         |
-|   archivo1.ts:    -3 +5 (unused imports + console.log)             |
-|   archivo2.tsx:   -1 +1 (h-screen → min-h-[100dvh])                |
-+--------------------------------------------------------------------+
-| AUTO-FIX-REVIEW pendientes:                                         |
-|   1. {finding} en {archivo}:{linea}                                 |
-|      Diff propuesto: ... (mostrar diff completo)                    |
-|      ¿Aplicar? (y/n/skip)                                          |
-+--------------------------------------------------------------------+
-| ASK pendientes:                                                     |
-|   1. {finding} en {archivo}:{linea} — confidence {N}%               |
-|      Contexto: {1-2 líneas}                                        |
-|      Opciones: a) {opción 1}  b) {opción 2}  c) skip                |
+| Finding: {1 línea}                                                  |
+| Archivo: {ruta}:{línea}                                             |
+| Severidad: {CRITICAL | HIGH}                                        |
+| Confidence agente: {N}%                                             |
+|                                                                     |
+| Contexto: {2-3 líneas}                                              |
+| Riesgo si se ignora: {fund-loss | data-loss | regression | etc}     |
+|                                                                     |
+| Opciones:                                                           |
+|   a) Fix automático sugerido (diff abajo)                          |
+|   b) Custom fix (escribe la solución)                              |
+|   c) Aceptar el riesgo (justificar en PR body)                     |
+|   d) Bloquear merge (issue tracker)                                |
 +====================================================================+
 ```
 
-El usuario responde antes de que la ronda commitee. Esto resuelve la contradicción entre "Fix-First silencioso" y "production-ready visible".
+### ASK-MEDIUM / ASK-LOW (autonomía conservadora)
 
-## Excepciones
+El agente aplica la recomendación más conservadora **automáticamente** y registra:
 
-### `--auto-approve-safe`
+- En Engram: `topic_key: review/{branch}/{sha7}/medium-low-auto-resolved`.
+- En el dashboard final: lista resumida con diff resumen para review post-merge.
 
-Flag que permite saltar el checkpoint para AUTO-FIX-SAFE únicamente. AUTO-FIX-REVIEW y ASK siguen bloqueando. Útil para CI/CD donde no hay humano para confirmar pero se quiere progreso en cambios mecánicos.
+Si el usuario discrepa, puede revertir manualmente. El coste de revertir un MEDIUM es bajo; el coste de pausar el review en cada uno es alto.
 
-### `--no-auto-fix`
+## Flags
 
-Flag que desactiva todos los fixes automáticos. Todos los findings se reportan como ASK. Útil cuando el usuario quiere control total sobre cada cambio.
+| Flag | Efecto |
+|------|--------|
+| `--interactive` | Activa el modo legacy: AUTO-FIX-REVIEW pasa a checkpoint sincrónico, ASK-MEDIUM también bloquea |
+| `--no-auto-fix` | Desactiva todos los fixes automáticos. Todo se reporta como ASK |
+| `--strict-security` | Sube ASK-MEDIUM con security context a ASK-HIGH (bloquea) — recomendado para `contracts/`, `auth/`, `wallet/` |
+
+Por defecto el review es **autónomo** (no `--interactive`). El usuario sólo aparece para decisiones críticas.
+
+## Audit trail (sustituye al checkpoint)
+
+Tras cada ronda, antes del commit, el review escribe en Engram:
+
+```
+mem_save(
+  title: "Auto-fixes R{N} — {branch} — {sha7}",
+  topic_key: "review/{branch}/{sha7}/R{N}/auto-fixes",
+  type: "decision",
+  content: |
+    Round: R{N}
+    AUTO-FIX-SAFE applied: {N}
+      - {archivo}:{linea} — {1 línea descripción}
+      - ...
+    AUTO-FIX-REVIEW applied: {N}
+      - {archivo}:{linea} — {1 línea descripción} — sanity check: PASSED
+      - ...
+    AUTO-FIX-REVIEW rolled back: {N}
+      - {archivo}:{linea} — {razón rollback}
+      - ...
+    ASK-MEDIUM auto-resolved: {N}
+      - {archivo}:{linea} — {recomendación aplicada}
+      - ...
+    ASK-CRITICAL/HIGH resolved by user: {N}
+      - {archivo}:{linea} — {decisión del usuario}
+)
+```
+
+Esto da audit trail completo sin bloquear. El usuario revisa el dashboard al final.
 
 ## Reglas duras
 
-1. **El diff propuesto debe ser exacto** — no un resumen. El usuario ve los caracteres que se van a aplicar.
-2. **Nunca acumular ASK items** entre rondas. R1 termina con ASK respondidas; R2 empieza limpia.
-3. **Si el usuario veta un AUTO-FIX, se documenta** en Engram con `topic_key: review/{branch}/{SHA}/vetos`.
-4. **Si confidence < 0.7**, el finding sube de categoría automáticamente (REVIEW → ASK, SAFE → REVIEW).
-5. **Findings de seguridad NUNCA son AUTO-FIX**, incluso si la corrección es trivial. Toda decisión de seguridad pasa por humano.
+1. **Findings de seguridad NUNCA son AUTO-FIX**, incluso si la corrección es trivial. Toda decisión de seguridad pasa por humano (ASK-CRITICAL).
+2. **Sanity check post-fix obligatorio** para AUTO-FIX-REVIEW — sin él, el modo autónomo se desactiva para esa ronda.
+3. **Rollback automático granular** — si un fix rompe tests, sólo ese fix se revierte; la ronda continúa.
+4. **Confidence < 0.7 sube de categoría** — REVIEW → ASK-MEDIUM (auto-resuelve), SAFE → REVIEW.
+5. **Confidence ≥ 0.85 en finding de seguridad** sube a ASK-CRITICAL incluso si la heurística inicial lo clasificó MEDIUM.
 
 ## Anti-patrones
 
 | Anti-patrón | Por qué está mal |
 |-------------|------------------|
-| Aplicar magic-number-extraction sin diff preview | El número puede tener significado contextual no obvio |
-| Acumular ASK hasta el resumen final | El usuario no tiene oportunidad de redirigir el review |
-| Asumir confidence alta sin verificar el agente la reportó | confidence implícito del 100% es mentira estadística |
-| `--auto-approve-safe` en código de seguridad (`contracts/`, `auth/`, `wallet/`) | El blast radius de un fix incorrecto es enorme |
-| Aplicar AUTO-FIX-REVIEW silencioso porque "se ve obvio" | La política existe precisamente para los casos obvios — son donde más errores se cometen |
+| Aplicar AUTO-FIX-REVIEW sin sanity check post-fix | Pierde la garantía de no-regresión que hace el modo autónomo seguro |
+| Bloquear el review en MEDIUM/LOW por "ser cuidadoso" | Coste de fricción supera el coste de revertir un MEDIUM post-merge |
+| Auto-resolver findings de seguridad porque "el agente recomendó algo" | El blast radius de un fix incorrecto en seguridad es enorme — humano siempre |
+| Saltar el audit trail en Engram por velocidad | Sin trail, las decisiones del review son irreproducibles entre sesiones |
+| `--no-auto-fix` como default permanente | Desactiva el valor del review — el usuario termina ignorando los findings |

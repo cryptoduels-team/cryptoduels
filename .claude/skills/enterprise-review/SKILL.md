@@ -181,15 +181,17 @@ cd apps/web && pnpm vitest run && pnpm build
 
 Quality gates (ver `references/quality-gates.md`): coverage delta no negativo + complejidad ≤ 20 en archivos del diff.
 
-### Paso 1.6: Checkpoint sincrónico (AUTO-FIX-REVIEW + ASK)
+### Paso 1.6: Aplicar AUTO-FIX-REVIEW + auto-resolver ASK-MEDIUM/LOW
 
-**Antes de commit de la ronda**, presentar al usuario:
+**Modo autónomo por defecto** (`references/auto-fix-policy.md`):
 
-- Diff resumen de AUTO-FIX-SAFE aplicados.
-- AUTO-FIX-REVIEW pendientes con diff completo, una por una, y/n/skip.
-- ASK pendientes con confidence score y opciones a/b/skip.
+- **AUTO-FIX-REVIEW**: aplicar el fix → re-ejecutar tests del paquete → si pasan, queda; si rompen, rollback automático granular del fix concreto y reclasificar como ASK-MEDIUM en dashboard.
+- **ASK-MEDIUM/LOW**: aplicar la recomendación más conservadora del agente, registrar en Engram + dashboard final.
+- **ASK-CRITICAL/HIGH**: ÚNICO punto de bloqueo sincrónico — preguntar al usuario antes de continuar (security, fund-loss, arquitectura, eliminación de API).
 
-Sin esta respuesta, R2 no comienza. Resuelve la contradicción Fix-First/no-interactive del modelo anterior.
+Audit trail obligatorio en Engram (`topic_key: review/{branch}/{sha7}/R{N}/auto-fixes`) con diff exacto de cada fix aplicado.
+
+**Flag `--interactive`**: activa el modo legacy donde AUTO-FIX-REVIEW y ASK-MEDIUM también bloquean. No es el default.
 
 ### Paso 1.7: Commit + transición
 
@@ -228,7 +230,7 @@ Si cualquiera falla → activar **rollback selectivo** (`references/rollback-pro
 
 ### Paso 2.3: Aplicar fixes MEDIUM + nuevos
 
-Misma metodología que R1: leer, fix root-cause, verificar. Checkpoint sincrónico antes del commit.
+Misma metodología que R1: leer, fix root-cause, verificar. Modo autónomo (`references/auto-fix-policy.md`) — sólo ASK-CRITICAL/HIGH pausan; el resto se aplica con sanity check + audit trail.
 
 ### Paso 2.4: Gate R2
 
@@ -254,7 +256,7 @@ Invocar `/pr-review-toolkit:review-pr` con foco en code-simplifier + type-design
 
 ### Paso 3.2: Aplicar fixes LOW + simplificaciones
 
-Checkpoint sincrónico antes del commit.
+Modo autónomo: aplicar con sanity check, registrar en Engram + dashboard final. Sin bloqueo (los LOW no requieren decisión humana sincrónica).
 
 ### Paso 3.3: Senior gate
 
@@ -364,7 +366,7 @@ Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 m
 - **Gate obligatorio**: tests + quality gates + Semgrep deben pasar antes de cada commit. Sin excepciones.
 - **Un commit por ronda**: audit trail.
 - **Root cause siempre**: si un fix es parche → rollback (`references/rollback-protocol.md`).
-- **Checkpoint sincrónico**: AUTO-FIX-REVIEW y ASK se resuelven entre rondas, no al final.
+- **Modo autónomo por defecto**: el review aplica fixes con audit trail en Engram + dashboard final. Sólo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` activa el modo legacy con bloqueo en cada categoría.
 - **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
 - **Cross-model OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator`.
 - **Rollback documentado**: cada revert se registra en Engram con razón y plan de re-ejecución.
