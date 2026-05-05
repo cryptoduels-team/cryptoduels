@@ -270,6 +270,105 @@ TDD cycle:
 
 **If you're testing mock behavior, you violated TDD** - you added mocks without watching test fail against real code first.
 
+## Anti-Pattern 7: Bare `catch {}` in test loops over fast-check outcomes
+
+**The violation:**
+```typescript
+// ❌ BAD: catch swallows ANY rejection, masks unexpected bugs
+for (const ok of outcomes) {
+  try {
+    await queue.enqueue('mixed', execute);
+    successes++;
+  } catch {
+    // expected on the failure branches
+  }
+}
+```
+
+**Why this is wrong:**
+- The bare `catch` absorbs unrelated errors (e.g., a regression that produces `'NonceQueue is draining'` from a mutation that flips `accepting=false` prematurely).
+- The conservation invariant is then checked against `successes`, which is still consistent — so the test passes even when something else broke.
+- Property tests that iterate over outcome arrays MUST classify the catch against the expected outcome.
+
+**The fix:**
+```typescript
+// ✅ GOOD: classify error against expected outcome
+for (const ok of outcomes) {
+  try {
+    await queue.enqueue('mixed', execute);
+    expect(ok).toBe(true);  // sanity: success only on the success branch
+    successes++;
+  } catch (err) {
+    expect(ok).toBe(false);  // failure only on the failure branch
+    expect((err as Error).message).toBe('Insufficient funds');
+  }
+}
+```
+
+**Found in:** `apps/worker/src/operator/nonce-queue.property.test.ts` INV-Conservation (R1 fix). Also a recurring pattern in older property tests across `matchmaking/`.
+
+## Anti-Pattern 8: `toHaveBeenCalled()` for spies on retry/loop paths
+
+**The violation:**
+```typescript
+// ❌ BAD: passes for the wrong reason on retry-path messages
+expect(syncSpy).toHaveBeenCalled();
+```
+
+**Why this is wrong:**
+- For messages that trigger the retry catch path (`'nonce too low'`), `sync()` is called between EACH retry. The spy stays "hot" with multiple invocations.
+- A mutation that DELETES the final-else `sync()` call (the one the test was supposed to verify) survives because the per-retry syncs make `toHaveBeenCalled()` return true regardless.
+- Strict count assertions kill this class of mutation.
+
+**The fix:**
+```typescript
+// ✅ GOOD: split the property by error type and assert exact counts
+// Else-branch only ('replacement', 'invalid nonce; ...') — exactly 1 sync
+expect(syncSpy).toHaveBeenCalledTimes(1);
+
+// Retry path ('nonce too low') — exactly 4 syncs (3 retries + 1 final-else)
+expect(syncSpy).toHaveBeenCalledTimes(4);
+```
+
+**Found in:** `apps/worker/src/operator/nonce-queue.property.test.ts` INV-ReSyncOnFailure (R1 fix). General pattern: any spy called inside a retry loop needs strict count to defeat per-iteration spam masking.
+
+## Anti-Pattern 9: Mock that doesn't simulate state evolution
+
+**The violation:**
+```typescript
+// ❌ BAD: mock returns same value forever, even after operations that
+// would advance chain state in production
+const mockClient = {
+  getTransactionCount: vi.fn().mockResolvedValue(100),
+};
+```
+
+**Why this is wrong:**
+- Real `getTransactionCount('pending')` advances by 1 per confirmed broadcast.
+- A static mock makes property tests pass for the wrong reason — `sync()` always reads the initial value, masking bugs where retries should observe advanced state.
+- For INV-Conservation specifically, the test would fail (correctly!) when a success advances `currentNonce` to 101, then a nonce-fail-then-OK runs `sync()` which reads stale 100 — the chain effectively went backward in the simulation.
+
+**The fix:**
+```typescript
+// ✅ GOOD: mock evolves state alongside production semantics
+function createMockPublicClient(initial = 100) {
+  let nonce = initial;
+  return {
+    getTransactionCount: vi.fn().mockImplementation(() => Promise.resolve(nonce)),
+    _setNonce: (n: number) => { nonce = n; },
+  };
+}
+
+// In the test: advance the chain when the production code "broadcasts"
+const execute = vi.fn().mockImplementation(async (n) => {
+  chainNonce++;
+  client._setNonce(chainNonce);
+  return txHashOf(n);
+});
+```
+
+**Found in:** `apps/worker/src/operator/nonce-queue.regressions.test.ts` Q7 drift test + `nonce-queue.property.test.ts` INV-Conservation (R1+R2 fixes). The mock-evolution pattern is mandatory for any property test that exercises a retry path with re-sync semantics.
+
 ## Quick Reference
 
 | Anti-Pattern | Fix |
@@ -280,6 +379,9 @@ TDD cycle:
 | Incomplete mocks | Mirror real API completely |
 | Tests as afterthought | TDD - tests first |
 | Over-complex mocks | Consider integration tests |
+| Bare catch in fc loops | Classify catch against expected outcome |
+| `toHaveBeenCalled()` on retry paths | Split + assert strict counts |
+| Static mock for stateful chain | Mock evolves with broadcast semantics |
 
 ## Red Flags
 

@@ -26,7 +26,7 @@
 |---|---|---|---|
 | ✅ | `worker/matchmaking` | **A** | — (referencia) |
 | ☐ | `worker/processor` | B+ | property + invariantes INV-X ejecutables |
-| ☐ | `worker/nonce-queue` | B+ | property + invariantes |
+| ✅ | `worker/nonce-queue` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + REGRESSION pin #597; mutation testing baseline 80.82% PR #225) |
 | ☐ | `worker/listener` | B | constitución + property + invariantes |
 | ☐ | `worker/ws-server` | B | constitución + property + invariantes |
 | ☐ | `worker/ws-saga` | B | constitución + property + invariantes |
@@ -105,15 +105,15 @@ Para llevar un dominio de su nivel actual a A:
 
 ## Estado y próximo paso
 
-**Estado actual** (2026-05-04 post P1.1.c):
-- ✅ **P1.1.a** — `docs/VAULT-CONSTITUTION.md` creado (PR #250)
-- ✅ **P1.1.b** — Property tests `fast-check` + INV-* formalizado (PR #252) + cleanup helpers (PR #253) + DUEL_FIELD sentinel (PR #254)
-- ✅ **P1.1.c parcial** — Storage layout gate custom (`pnpm storage:check`) + sentinel E2E (`storage-layout.sentinel.test.ts`)
-- ⏸ **P1.1.c diferido** — Mutation testing del `.sol`: Vertigo-rs solo Foundry, Gambit sin test runner. Coste/beneficio negativo dado que property tests P1.1.b cubren ~80%. Ver `VAULT-CONSTITUTION.md` §12 para razonamiento completo.
+**Estado actual** (2026-05-05 post P1.3):
 
-**`contracts/vault` queda en nivel A−** (matchmaking-grade salvo mutation testing del `.sol`, conscientemente diferido).
+| Fase | Dominio | Resultado | Nivel | Refs |
+|---|---|---|---|---|
+| ✅ P1.1.a | `contracts/vault` constitution | `docs/VAULT-CONSTITUTION.md` | — | PR #250 |
+| ✅ P1.1.b | `contracts/vault` property tests + INV-* | `*-invariants/*.property.test.ts` + cleanup helpers + DUEL_FIELD sentinel | — | PR #252, #253, #254 |
+| ✅ P1.1.c | `contracts/vault` storage layout gate | `pnpm storage:check` + `storage-layout.sentinel.test.ts` | **A−** | PR #255 |
+| ⏸ P1.1.c diferido | mutation testing del `.sol` | Vertigo-rs solo Foundry, Gambit sin runner; property tests cubren ~80% | — | `VAULT-CONSTITUTION.md` §12 |
+| ✅ P1.2 | `contracts/resolver` constitution + 4 INV-X | `RESOLVER-CONSTITUTION.md` + `resolver.property.test.ts` (`INV-Domain`/`Symmetry`/`Tiebreaker`/`DomainGuard`) | **A** | PR #258 |
+| ✅ P1.3 | `worker/nonce-queue` constitution + 7 INV-X | `NONCE-QUEUE-CONSTITUTION.md` + `nonce-queue.property.test.ts` (7 INV-X) + `nonce-queue.regressions.test.ts` (Q7, Q9, REGRESSION #597) | **A** | esta sesión |
 
-**Estado actual** (2026-05-05 post P1.2):
-- ✅ **P1.2** — `docs/RESOLVER-CONSTITUTION.md` (14 secciones) + `contracts/test/invariants/resolver.property.test.ts` (4 invariantes ejecutables: `INV-Domain`, `INV-Symmetry`, `INV-Tiebreaker`, `INV-DomainGuard`). `contracts/resolver` pasa de C → **A**. Mutation testing del `.sol` diferido con mismo razonamiento que vault.
-
-**Próximo paso propuesto:** **P1.3 — `worker/nonce-queue`**. Pasar de B+ → A: añadir property tests sobre la cola de nonces del operator + invariantes `INV-X` + (opcional) constitución si la complejidad lo amerita.
+**Próximo paso propuesto:** **P1.4 — `worker/ws-saga`** (B → A). Orquesta `match → createDuel → VRF → resolve → payout`. Necesita constitución + property tests sobre el lifecycle saga + invariantes `INV-X` con compensación. Es el último de la fila P1 (custodia directa de fondos).
