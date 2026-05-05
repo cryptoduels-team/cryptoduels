@@ -1,12 +1,12 @@
 ---
 name: enterprise-review
 description: >-
-  Review PR enterprise en 3 rondas automaticas: Discovery, Hardening, Polish.
-  Usa /pr-review-toolkit:review-pr como motor de analisis en cada ronda,
-  Semgrep Pro (security-audit + OWASP Top 10) en R2 Hardening,
-  /simplify en R3 Polish, aplica enforce-skills para cargar conocimiento
-  relevante, cross-ref contra specs si existen, y anota anti-patrones
-  confirmados en skills.
+  Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
+  Discovery, Hardening, Polish. Usa /pr-review-toolkit:review-pr como motor en cada ronda
+  con diff incremental, Semgrep Pro como gate de entrada (R0), /simplify en R3,
+  rollback protocol entre rondas, AUTO-FIX con dry-run + ASK checkpoint sincrónico,
+  cross-model adversarial OBLIGATORIO en contracts/auth/wallet, métricas objetivas
+  por capa (coverage, complexity, mutation, bundle), senior gate final.
   Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready.
   Usar como /enterprise-review [PR-number o branch].
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
@@ -19,467 +19,361 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch
 cross-references:
   - skills/qa-visual
   - skills/ship
+  - skills/enterprise-review/references/rollback-protocol
+  - skills/enterprise-review/references/auto-fix-policy
+  - skills/enterprise-review/references/quality-gates
 ---
 
-# Enterprise Review — 3 Rondas Automaticas
-
-## Fix-First Classification
-
-Before reporting findings in any round, classify each one:
-
-| AUTO-FIX (apply silently) | ASK (requires human judgment) |
-|---------------------------|-------------------------------|
-| Dead code, unused vars/imports | Security: auth, XSS, reentrancy, fund loss |
-| Stale/misleading comments | Race conditions, concurrency |
-| Magic numbers → named constants | Architecture/design decisions |
-| Missing explicit return types | Large changes (>20 lines) |
-| Barrel imports → direct imports | Remove functionality |
-| `h-screen` → `min-h-[100dvh]` | Change public API |
-| Lucide → Phosphor icons | Business logic changes |
-| Sonner → Sileo refs | Enum completeness (state machines) |
-| `console.log` residual | |
-| N+1 queries obvios | |
-
-**Protocol**: AUTO-FIX items are applied silently during each round. ASK items are collected and reported to the user between rounds. Reference this table in steps that involve finding/fixing issues.
+# Enterprise Review — Rondas Adaptativas
 
 ## Mandato Enterprise
 
-> **CryptoDuels es un proyecto serio, no un proyecto local para cuatro gatos o de clase. Exijo soluciones Enterprise-grade (escalables, seguras y mantenibles) al nivel de estándares de Google, Microsoft y Apple. Descarta cualquier parche, solución temporal o código de baja calidad. Queremos siempre Production-ready.**
+> CryptoDuels mueve USDC real. Estándares Google/Microsoft/Apple: sin parches, root-cause siempre, production-ready después de cada ronda, escalable a 10x, mantenible.
 
-Este review aplica estandares de ingenieria de Google, Microsoft y Apple:
-
-- **Sin parches**: cada fix resuelve root cause, no sintomas
-- **Production-ready**: el codigo debe ser deployable despues de cada ronda
-- **Escalable**: las soluciones deben funcionar a 10x escala actual
-- **Seguro**: OWASP Top 10, RBAC verificado, sin IDOR, sin secrets expuestos
-- **Mantenible**: max 400 lineas, nombres descriptivos, capas claras
-
-> Si un hallazgo requiere "parche rapido" vs "solucion correcta", siempre elegir la solucion correcta.
+**Si un fix es parche en lugar de solución correcta, revertir y aplicar la correcta** (ver `references/rollback-protocol.md`).
 
 ## Pre-requisitos
 
-Antes de empezar el review:
+1. **Branch**: `feature/`, `fix/`, `refactor/` o `chore/`. NUNCA `main`.
+2. **Diff base**: `git diff main...HEAD --stat`. Sin diff → PARAR.
+3. **Engram context**:
+   - `mem_context(project: "cryptoduels")` — sesiones recientes.
+   - `mem_search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
+   - `mem_search("sdd/{change-name}")` — artifacts SDD para cross-ref.
+4. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
+5. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
+6. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
 
-1. **Branch**: debe ser una rama `feature/`, `fix/`, `refactor/` o `chore/` (NUNCA `main`)
-2. **Diff base**: obtener el diff contra `main` para entender el scope del PR
+## Tablas de soporte (referencias)
 
-```
-git diff main...HEAD --stat
-git diff main...HEAD
-```
+- **Fix-First Classification + dry-run + ASK checkpoint**: ver `references/auto-fix-policy.md`.
+- **Quality Gates objetivos por capa**: ver `references/quality-gates.md`.
+- **Rollback entre rondas**: ver `references/rollback-protocol.md`.
 
-Si no hay diff (branch = main), PARAR y pedir al usuario que cree una rama.
+### Severidad enterprise (resumen)
 
-3. **Enforce-skills**: antes de R1, ejecutar enforce-skills inline sobre los archivos del diff.
-   Esto carga las reglas relevantes de las skills del proyecto Y verifica que los cambios
-   tienen SDD artifacts asociados (si es código nuevo, no fixes).
-
-4. **SDD cross-reference**: si el diff corresponde a un cambio con SDD artifacts en engram,
-   verificar que la implementación cumple con las specs. Incluir en R1 Discovery:
-   - ¿Los archivos creados coinciden con el file tree del design?
-   - ¿Las interfaces implementadas coinciden con las specs?
-   - ¿Se completaron todos los tasks del breakdown?
-
-5. **Engram context**: cargar contexto previo antes de empezar
-   - `mem_context(project: "cryptoduels")` — sesiones recientes
-   - `mem_search(query: "review/{branch-name}")` → si ya existe un review para este branch, mostrar dashboard y preguntar si re-review
-   - `mem_search(query: "sdd/{change-name}")` → artifacts SDD para cross-reference
-
-## Ronda 1 — Discovery
-
-**Objetivo**: encontrar todos los problemas. Cast wide net.
-
-### Paso 1.1: Analisis con pr-review-toolkit
-
-Invocar `/pr-review-toolkit:review-pr` que lanza agentes especializados:
-- code-reviewer (bugs, logica, seguridad)
-- code-simplifier (claridad, mantenibilidad)
-- silent-failure-hunter (errores silenciosos)
-- type-design-analyzer (tipos, interfaces)
-
-Esperar el reporte consolidado.
-
-### Paso 1.2: Enforce-skills + SDD cross-reference
-
-1. Parsear archivos del diff
-2. Match contra el indice de CLAUDE.md (misma logica que enforce-skills Paso 2)
-3. Leer skills Core
-4. Compilar reglas aplicables al diff
-
-### Conflict precedent check
-
-Si el diff toca codigo donde 2+ skills tienen jurisdiccion (ej: security + clean-code
-en un error handler), consultar `.claude/conflict-precedents.md` antes de clasificar
-el hallazgo. Aplicar la resolucion pre-definida, no la opinion del reviewer.
-5. **SDD check**: buscar artifacts en engram (`sdd/{change-name}/spec`, `design`, `tasks`)
-   - Si existen, cross-reference: ¿la implementación cumple las specs?
-   - Reportar discrepancias como findings MEDIUM o HIGH según severidad
-
-**No invocar `/enforce-skills` como skill separada** — ejecutar su logica inline.
-
-### Security audit check (condicional)
-
-Si el diff toca capas críticas, cargar `self-security-audit` para R2 Hardening:
-
-| Patrón de archivo | Acción |
-|-------------------|--------|
-| `contracts/**` | Cargar skill — ejecutar Fase 2 (static analysis checklist) en R2 |
-| `apps/worker/src/**/auth/**` | Cargar skill — revisar vectores de auth/session |
-| `apps/web/src/wallet/**` | Cargar skill — revisar vectores de flujo de fondos |
-| `**/operator**` | Cargar skill — revisar vectores de operator wallet |
-
-Si el diff NO toca estas capas → no cargar (evitar ruido en cambios de UI/docs).
-
-Cuando se carga, integrar en R2 Hardening:
-- Ejecutar los comandos de static analysis del playbook contra los archivos del diff
-- Cross-reference findings contra los 12 vectores de ataque del skill
-- Incluir security grade en el sprint journal (Paso F.0)
-
-### Paso 1.3: Clasificar hallazgos enterprise
-
-| Severidad | Criterio | Accion |
+| Severidad | Criterio | Acción |
 |-----------|----------|--------|
-| **CRITICAL** | Seguridad, fund loss, reentrancy, auth bypass | Fix inmediato |
-| **HIGH** | Logica incorrecta, violacion arquitectura, invariante rota | Fix en esta ronda |
-| **MEDIUM** | Code smell, naming, falta de validacion no-critica | Fix en R2 |
-| **LOW** | Estilo, simplificacion, mejora menor | Fix en R3 |
+| **CRITICAL** | Seguridad, fund loss, reentrancy, auth bypass, regresión introducida por ronda anterior | Fix inmediato O rollback |
+| **HIGH** | Lógica incorrecta, arquitectura rota, invariante violada | Fix en la ronda actual |
+| **MEDIUM** | Code smell, validación no-crítica faltante | Fix en ronda siguiente |
+| **LOW** | Estilo, simplificación, mejora menor | Fix en última ronda (Polish) |
 
-> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
+## Adaptive round loop
 
-### Paso 1.4: Aplicar fixes CRITICAL + HIGH
+> Las 3 rondas históricas (R1/R2/R3) ahora son **plantillas**, no contador fijo. El loop sale cuando se cumple `exit_condition`, con tope duro de 5 rondas.
 
-Para cada fix:
-1. Leer el archivo completo antes de editar (Read tool)
-2. Aplicar la solucion correcta (root cause, no parche)
-3. Verificar que el fix no rompe otros archivos
+```
+R0 (Pre-flight)  →  R1 (Discovery)  →  R2 (Hardening)  →  R3 (Polish)
+                            ↑                                   ↓
+                            └─── R4/R5 si exit_condition no se cumple
+```
 
-### Paso 1.5: Gate R1
+### Exit condition (cualquiera basta)
+
+1. **CLEARED**: 0 CRITICAL + 0 HIGH después de aplicar fixes y AUTO-FIX-REVIEW + ASK respondidos.
+2. **STABLE**: 2 rondas consecutivas sin nuevos hallazgos ≥ MEDIUM y diff incremental vacío.
+3. **TOPE DURO**: 5 rondas. Si llega aquí → BLOQUEO + escalación al usuario (síntoma de PR no listo).
+
+### Min rondas obligatorias
+
+- R0 + R1 + R3 son **siempre** ejecutadas (R3 contiene senior gate).
+- R2 se ejecuta si R1 dejó algún hallazgo MEDIUM o si Semgrep flagueó algo en R0.
+- R4/R5 sólo si exit_condition no se cumple.
+
+---
+
+## R0 — Pre-flight Security + Setup
+
+**Objetivo**: bloquear el pipeline ANTES de cualquier R1 si hay vulnerabilidad o el entorno no está listo. Antes era R2; moverlo a R0 evita invertir trabajo sobre código vulnerable.
+
+### Paso 0.1: Semgrep Pro (gate de entrada)
 
 ```bash
-# Contratos
+export PATH="$PATH:/c/Users/chris/AppData/Roaming/Python/Python314/Scripts" && export PYTHONUTF8=1 && \
+semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
+  --include "*.ts" --include "*.tsx" --include "*.sol" --include "*.py" \
+  --include "*.mjs" --include "*.js" \
+  --exclude "node_modules" --exclude ".next" --exclude "dist" \
+  --json > /tmp/semgrep-r0.json
+```
+
+| Severidad Semgrep | Mapeo | Acción |
+|---|---|---|
+| ERROR | CRITICAL | **BLOQUEO** — no continuar a R1 hasta resolver |
+| WARNING | HIGH | Fix obligatorio antes de R1 |
+| INFO | MEDIUM | Reportar, fix en R2 |
+
+### Paso 0.2: Audit dependencias
+
+```bash
+pnpm audit --audit-level=high --json > /tmp/audit-r0.json
+```
+
+CRITICAL/HIGH sin auto-fix → BLOQUEO + ASK al usuario antes de continuar.
+
+### Paso 0.3: Slither (sólo si diff toca `contracts/`)
+
+```bash
+cd contracts && npx slither . --json /tmp/slither-r0.json
+```
+
+Slither HIGH = 0 (bloqueante). MEDIUM ≤ 1 con justificación.
+
+### Paso 0.4: Diff baseline para rondas incrementales
+
+Capturar `git rev-parse HEAD` como `BASELINE_SHA`. Cada ronda posterior corre el motor sólo sobre `git diff {BASELINE_SHA}...HEAD`, no sobre el diff completo. Esto evita re-analizar código no cambiado entre rondas.
+
+### Paso 0.5: Self-security-audit (condicional)
+
+Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/**` o `**/operator**` → cargar skill `self-security-audit` para integrar en R2.
+
+### Gate R0
+
+Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar al usuario.
+
+---
+
+## R1 — Discovery
+
+**Objetivo**: identificar todos los hallazgos en el diff. Cast wide net.
+
+### Paso 1.1: Análisis con pr-review-toolkit (con assertion de completion)
+
+Invocar `/pr-review-toolkit:review-pr` con scope = diff incremental (`git diff {BASELINE_SHA}...HEAD`). Tras invocación:
+
+1. Verificar que el output contiene secciones de los 4 agentes esperados (code-reviewer, code-simplifier, silent-failure-hunter, type-design-analyzer).
+2. Si falta alguna sección → reintentar UNA vez.
+3. Si segunda vez falla → BLOQUEO + reportar al usuario.
+4. Findings vacíos NO es señal de "OK" — verificar que el agente realmente analizó (logs/output).
+
+### Paso 1.2: Enforce-skills inline + SDD cross-ref
+
+1. Parsear archivos del diff.
+2. Match contra índice `AGENTS.md`/CLAUDE.md.
+3. Leer skills Core. Conflict precedent en `.claude/conflict-precedents.md` si 2+ skills concurren.
+4. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
+
+### Paso 1.3: Clasificar hallazgos
+
+Aplicar tabla de severidad + tabla AUTO-FIX-SAFE/REVIEW/ASK (`references/auto-fix-policy.md`).
+
+### Paso 1.4: Aplicar AUTO-FIX-SAFE (sin checkpoint)
+
+Sólo categoría AUTO-FIX-SAFE de la policy. Cualquier otra cosa va al checkpoint del Paso 1.6.
+
+### Paso 1.5: Gate R1 con retry policy
+
+Tests obligatorios según diff:
+
+```bash
+# contracts (si aplica)
 cd contracts && npx hardhat test
 
-# Frontend (si aplica)
-cd apps/web && npm run build
+# worker (si aplica)
+cd apps/worker && pnpm vitest run
 
-# Backend (si aplica)
-cd apps/worker && npm run build
+# web (si aplica)
+cd apps/web && pnpm vitest run && pnpm build
 ```
 
-- Si pasa: continuar al paso 1.6
-- Si falla: corregir errores antes de continuar
+**Retry policy**: si un test falla, reintentar 2 veces antes de declarar failure. Si las 3 ejecuciones fallan → fix obligatorio. Si 1-2 fallan pero la 3ª pasa → flaky test detectado, reportar como MEDIUM finding.
 
-### Paso 1.6: Commit + Resumen R1
+Quality gates (ver `references/quality-gates.md`): coverage delta no negativo + complejidad ≤ 20 en archivos del diff.
 
-Commit con mensaje `fix(review): R1 discovery — N fixes (C:X H:Y)`
+### Paso 1.6: Checkpoint sincrónico (AUTO-FIX-REVIEW + ASK)
 
-Continuar directamente a R2 (sin pedir confirmacion).
+**Antes de commit de la ronda**, presentar al usuario:
+
+- Diff resumen de AUTO-FIX-SAFE aplicados.
+- AUTO-FIX-REVIEW pendientes con diff completo, una por una, y/n/skip.
+- ASK pendientes con confidence score y opciones a/b/skip.
+
+Sin esta respuesta, R2 no comienza. Resuelve la contradicción Fix-First/no-interactive del modelo anterior.
+
+### Paso 1.7: Commit + transición
+
+Commit Conventional Commits estricto (sin enums entre paréntesis):
+
+```
+fix(review): R1 discovery — resolve N findings
+
+- {N} CRITICAL fixed
+- {N} HIGH fixed
+- {N} AUTO-FIX-SAFE applied
+- {N} ASK items resolved
+```
+
+Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 ---
 
-## Ronda 2 — Hardening
+## R2 — Hardening
 
-**Objetivo**: verificar que los fixes de R1 son root-cause, resolver MEDIUM.
+**Objetivo**: verificar root-cause de R1, resolver MEDIUM, detectar nuevos hallazgos.
 
-### Paso 2.1: Re-scan con pr-review-toolkit
+### Paso 2.1: Re-scan incremental
 
-Invocar `/pr-review-toolkit:review-pr` de nuevo sobre el diff actualizado.
+`/pr-review-toolkit:review-pr` con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
 
-### Paso 2.2: Semgrep Security Scan
+### Paso 2.2: Verificar root-cause de fixes R1
 
-Ejecutar Semgrep sobre los archivos del diff para detectar vulnerabilidades que el analisis estatico de pr-review-toolkit no cubre (injection, OWASP, crypto misuse, etc.):
+Para cada fix de R1:
 
-```bash
-export PATH="$PATH:/c/Users/chris/AppData/Roaming/Python/Python314/Scripts" && export PYTHONUTF8=1 && semgrep scan --pro --config p/security-audit --config p/owasp-top-ten --include "*.ts" --include "*.tsx" --include "*.sol" --include "*.py" --include "*.mjs" --include "*.js" --exclude "node_modules" --exclude ".next" --exclude "dist" --text
+- ¿Resuelve el problema raíz, no el síntoma?
+- ¿Introdujo efectos secundarios?
+- ¿El patrón es consistente con el codebase?
+
+Si cualquiera falla → activar **rollback selectivo** (`references/rollback-protocol.md`).
+
+### Paso 2.3: Aplicar fixes MEDIUM + nuevos
+
+Misma metodología que R1: leer, fix root-cause, verificar. Checkpoint sincrónico antes del commit.
+
+### Paso 2.4: Gate R2
+
+Quality gates R2 (`references/quality-gates.md`): R1 gates + coverage cumple threshold por capa + complejidad ≤ 15.
+
+### Paso 2.5: Commit + transición
+
+```
+fix(review): R2 hardening — N MEDIUM resolved, N new findings, N root-cause verifications
 ```
 
-**Clasificacion de hallazgos Semgrep**:
-
-| Severidad Semgrep | Severidad Enterprise Review | Accion |
-|--------------------|----------------------------|--------|
-| **ERROR** | **CRITICAL** | Fix inmediato antes de continuar |
-| **WARNING** | **HIGH** | Fix en esta ronda (R2) |
-| **INFO** | **MEDIUM** | Fix en esta ronda (R2) o R3 si es menor |
-
-**Si Semgrep reporta hallazgos**:
-1. Clasificar cada hallazgo segun la tabla anterior
-2. Para CRITICAL y HIGH: corregir usando enforce-skills (SDD) — leer archivo, aplicar fix root-cause, verificar
-3. Para MEDIUM: incluir en el lote de fixes de Paso 2.4
-4. Re-ejecutar Semgrep despues de los fixes para confirmar que los hallazgos se resolvieron
-5. Si quedan hallazgos CRITICAL sin resolver, **NO avanzar a R3** — el gate bloquea
-
-**Si Semgrep no reporta hallazgos**: continuar al siguiente paso normalmente.
-
-### Paso 2.3: Verificar root-cause de fixes R1
-
-Para cada fix de R1, verificar:
-- El fix resuelve el problema raiz, no solo el sintoma?
-- Se introdujeron efectos secundarios?
-- El patron aplicado es consistente con el resto del codebase?
-
-### Paso 2.4: Aplicar fixes MEDIUM + nuevos hallazgos
-
-Misma metodologia que R1: leer, fix root-cause, verificar. Incluir hallazgos MEDIUM de Semgrep en este lote.
-
-> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
-
-### Paso 2.5: Gate R2
-
-Mismos gates que R1. Si pasa, commit: `fix(review): R2 hardening — N fixes (M:X new:Y semgrep:Z)`
-
-Continuar directamente a R3 (sin pedir confirmacion).
+Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
 
 ---
 
-## Ronda 3 — Polish
+## R3 — Polish + Senior Gate
 
-**Objetivo**: calidad final, simplificacion, anotar anti-patrones descubiertos.
+**Objetivo**: calidad final + filtro senior + anotar anti-patrones.
 
-### Paso 3.1: Review focalizado
+### Paso 3.1: Review focalizado + /simplify
 
-Invocar `/pr-review-toolkit:review-pr` una ultima vez.
-Foco en: code-simplifier (claridad), type-design-analyzer (tipos finales).
+Invocar `/pr-review-toolkit:review-pr` con foco en code-simplifier + type-design-analyzer. Luego `/simplify` para detectar DRY, complejidad, abstracciones innecesarias.
 
-### Paso 3.2: Simplificacion con /simplify
+### Paso 3.2: Aplicar fixes LOW + simplificaciones
 
-Invocar `/simplify` sobre los archivos del diff para detectar oportunidades de:
-- Reutilizacion de codigo (DRY)
-- Reduccion de complejidad ciclomatica
-- Extraccion de funciones/componentes
-- Eliminacion de abstracciones innecesarias
+Checkpoint sincrónico antes del commit.
 
-Integrar los hallazgos de `/simplify` en el lote de fixes LOW.
+### Paso 3.3: Senior gate
 
-### Paso 3.3: Aplicar fixes LOW + simplificaciones
+> "¿Un ingeniero senior de Apple, Microsoft o Google validaría este código?"
 
-Solo cambios que mejoran legibilidad sin alterar comportamiento. Incluir hallazgos de `/simplify`.
+Para CADA archivo del diff aplicar las preguntas:
 
-> Apply Fix-First Classification: AUTO-FIX items silently, report ASK items.
+1. ¿La lógica es la **mínima** necesaria, o hay over-engineering?
+2. ¿Los nombres comunican intent o son genéricos (`data`, `result`, `temp`)?
+3. ¿Las capas están separadas (no mezcla I/O + lógica + presentación)?
+4. ¿Los tipos expresan invariantes o son `any`/`unknown` por comodidad?
+5. ¿Los comentarios explican el **porqué** o repiten el **qué**?
+6. ¿Hay rollback/recovery path en operaciones que mueven dinero o estado?
+7. ¿La complejidad es justificada por el dominio o autoinflingida?
 
-### Paso 3.4: Anotar anti-patrones en skills
+Si CUALQUIERA falla → MEDIUM o HIGH finding según gravedad. Volver a Paso 3.1 hasta pasar el gate.
 
-**Criterios para anotar**:
-- El patron aparecio en **2+ archivos** (no es un one-off)
-- Es un anti-patron **confirmado** (se corrigio y la correccion es mejor)
-- La skill relevante **no lo menciona** ya
+### Paso 3.4: Anotar anti-patrones (max 3)
 
-**Proceso**:
-1. Identificar max 3 anti-patrones
-2. Abrir la skill relevante con Read tool
-3. Agregar a su seccion de anti-patrones
+Criterios: 2+ archivos, anti-patrón confirmado, no mencionado en skill relevante. Editar la skill correspondiente añadiendo el anti-patrón.
 
-### Paso 3.5: Gate R3 + Commit
+### Paso 3.5: Quality gates R3
 
-Commit: `fix(review): R3 polish — N fixes + M anti-patterns annotated`
+R2 gates + mutation score (si aplica) + type coverage 99%+ + bundle size dentro de threshold.
+
+### Paso 3.6: Commit + Engram
+
+```
+fix(review): R3 polish — N LOW resolved, N anti-patterns annotated, senior gate passed
+```
+
+Guardar en `review/{branch}/{HEAD-SHA-7}/R3`.
 
 ---
 
-## Resumen Final
+## Cross-Model Adversarial Review (OBLIGATORIO en paths críticos)
 
-Despues de R3, generar resumen ejecutivo en espanol natural.
+### Trigger
 
-```markdown
-# Enterprise Review — Resumen Final
+**Mandatorio** (no opcional) cuando el diff toca:
 
-## Metricas
+- `contracts/**`
+- `apps/worker/src/**/auth/**`, `apps/worker/src/**/session/**`
+- `apps/web/src/wallet/**`
+- `**/operator**`
+- Flag `--adversarial` para forzar en otros paths.
 
-| Metrica | R1 | R2 | R3 | Total |
-|---------|----|----|-----|-------|
-| Hallazgos encontrados | | | | |
-| CRITICAL corregidos | | | | |
-| HIGH corregidos | | | | |
-| MEDIUM corregidos | | | | |
-| LOW corregidos | | | | |
-| Semgrep hallazgos | — | | — | |
-| Skills cargadas | | | | |
-| Anti-patrones anotados | — | — | | |
+### Proceso
 
-## Narrativa
+1. Lanzar sub-agente con **modelo distinto** (Opus → Sonnet o viceversa).
+2. Sub-agente recibe diff limpio — NO findings de R1-R3.
+3. Foco: seguridad, lógica, edge cases, fund loss potential.
+4. Cada finding con confidence score 0-100%.
 
-[Parrafo en espanol natural explicando que se hizo, que se encontro,
-y como quedo el codigo. Dirigido a un tech lead que quiere entender
-el estado del PR en 30 segundos.]
+### Reconciliación
 
-## Commits del review
+| Situación | Etiqueta | Tratamiento |
+|---|---|---|
+| Sólo en cross-model | `CROSS-MODEL FINDING` | Tratar como MEDIUM mínimo, escalar a HIGH si confidence ≥ 80% |
+| En ambos | `CONFIRMED (both models)` | Severidad max de los dos |
+| Contradictorios | `CONFLICTING` | Escalación obligatoria al usuario |
 
-1. `fix(review): R1 discovery — ...`
-2. `fix(review): R2 hardening — ...`
-3. `fix(review): R3 polish — ...`
+Findings cross-model siguen Fix-First (`references/auto-fix-policy.md`). Findings de seguridad NUNCA son AUTO-FIX.
 
-## Recomendaciones post-merge
+---
 
-[Items que no se pudieron resolver en el review.]
-```
+## Resumen Final + Dashboard
 
-## Review Dashboard
-
-### Persistence (Engram)
-
-After completing each round, save state to Engram:
-- **Topic key**: `review/{branch-name}/state`
-- **Data**: branch, commit SHA, timestamp, findings by severity, round status
-
-### Pre-Review Check
-
-When starting `enterprise-review` or `ship`:
-1. Query Engram for `review/{branch-name}/state`
-2. If review exists for current HEAD → show "Already reviewed" + dashboard, skip
-3. If review exists but HEAD changed → show "Stale review — N commits since last review"
-4. If no review → proceed normally
-
-### Dashboard Format
-
-After final round, display:
+Tras la última ronda (R3 mínimo, R5 máximo), generar resumen ejecutivo en español + dashboard:
 
 ```
 +====================================================================+
 |                    REVIEW READINESS DASHBOARD                       |
 +====================================================================+
-| Review          | Last Run            | Commit   | Status           |
-|-----------------|---------------------|----------|------------------|
-| Enterprise R1   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
-| Enterprise R2   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
-| Enterprise R3   | {timestamp}         | {sha7}   | CLEARED/ISSUES   |
+| Round   | Timestamp        | SHA     | Status    | Gates           |
+|---------|------------------|---------|-----------|-----------------|
+| R0      | {ISO}            | {sha7}  | CLEARED   | sec OK          |
+| R1      | {ISO}            | {sha7}  | CLEARED   | tests + cov     |
+| R2      | {ISO}            | {sha7}  | CLEARED   | root-cause OK   |
+| R3      | {ISO}            | {sha7}  | CLEARED   | senior gate OK  |
 +--------------------------------------------------------------------+
-| VERDICT: {CLEARED/BLOCKED} — {summary}                              |
+| VERDICT: CLEARED — {summary}                                        |
+| Adversarial: {N/A | CONFIRMED | CROSS-MODEL FINDING resolved}      |
 +====================================================================+
 ```
 
-### Persistencia en Engram
-
-Al completar cada ronda, guardar estado:
-
-```
-mem_save(
-  title: "Enterprise review R{N} — {branch}",
-  type: "decision",
-  topic_key: "review/{branch-name}/R{N}",
-  content: findings, fixes applied, build status
-)
-```
-
-Al completar R3, guardar resumen ejecutivo:
-
-```
-mem_save(
-  title: "Enterprise review complete — {branch}",
-  type: "decision",
-  topic_key: "review/{branch-name}/state",
-  content: full dashboard + metrics + narrative + commits
-)
-```
-
-Esto permite que futuras sesiones detecten si un branch ya fue reviewed y a qué commit.
+Persistir en `review/{branch}/{HEAD-SHA-7}/state` con dashboard, métricas, narrativa, commits.
 
 ## Fase Final: Ship (opcional)
 
-Despues de completar las 3 rondas y generar el Resumen Final + Dashboard, evaluar si el PR esta listo para ship.
+### F.0: Sprint Journal
 
-### Paso F.0: Sprint Journal
+Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
-Antes de ofrecer ship, generar un sprint journal (skill `sprint-journal`) con:
-- Decisiones tomadas durante el review
-- Hallazgos por severidad (tabla R1+R2+R3)
-- Scope drift (ejecutar `bash .claude/hooks/scope-drift.sh`)
-- Security grade (Semgrep + GGA results)
-- Metricas (tests antes/despues, TS errors)
+### F.1-F.4: Decisión de ship
 
-Guardar en engram con topic_key `sprint/{branch-name}`.
+| Situación | Acción |
+|---|---|
+| 0 CRITICAL + 0 HIGH sin resolver | Ofrecer `/ship` al usuario |
+| 1+ CRITICAL/HIGH sin resolver | BLOQUEO — listar issues pendientes |
 
-### Paso F.1: Verificar issues CRITICAL pendientes
+Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 min desde el último gate (HEAD puede haber cambiado fuera del control del review).
 
-Revisar el dashboard final y los hallazgos de R1-R3:
-- Contar issues CRITICAL que quedaron sin resolver (ASK items rechazados por el usuario, o items que no se pudieron corregir)
-- Contar issues HIGH que quedaron sin resolver
+## Reglas duras
 
-### Paso F.2: Decision de ship
+- **Adaptive loop, no contador fijo**: salir por exit_condition, no por número de rondas.
+- **Gate obligatorio**: tests + quality gates + Semgrep deben pasar antes de cada commit. Sin excepciones.
+- **Un commit por ronda**: audit trail.
+- **Root cause siempre**: si un fix es parche → rollback (`references/rollback-protocol.md`).
+- **Checkpoint sincrónico**: AUTO-FIX-REVIEW y ASK se resuelven entre rondas, no al final.
+- **Topic key con SHA**: `review/{branch}/{sha7}/...` siempre — el reuse de branch no debe colisionar.
+- **Cross-model OBLIGATORIO** en `contracts/`, `auth/`, `wallet/`, `operator`.
+- **Rollback documentado**: cada revert se registra en Engram con razón y plan de re-ejecución.
+- **Conventional Commits estricto**: `fix(review): R{N} {phase} — {prosa}`. Sin enums entre paréntesis.
+- **Max 3 anti-patrones por R3**: prevenir skill bloat.
+- **Español natural** en todo output al usuario.
 
-| Situacion | Accion |
-|-----------|--------|
-| **0 CRITICAL sin resolver** | Ir a Paso F.3 — ofrecer ship |
-| **1+ CRITICAL sin resolver** | Ir a Paso F.4 — reportar bloqueo |
+## Cuándo NO usar este skill
 
-### Paso F.3: Ofrecer ship al usuario
-
-Si no quedan issues CRITICAL sin resolver, mostrar checkpoint:
-
-```
-+====================================================================+
-|                         SHIP CHECKPOINT                             |
-+====================================================================+
-| VERDICT: CLEARED — Review completado sin issues criticos.           |
-|                                                                     |
-| Quieres que ejecute /ship para crear el PR?                        |
-|   > Si  — invoco /ship ahora                                       |
-|   > No  — termino el review aqui                                    |
-+====================================================================+
-```
-
-- Si el usuario responde **si** → invocar `/ship` para crear el PR
-- Si el usuario responde **no** → terminar normalmente con el Resumen Final ya generado
-
-### Paso F.4: Bloqueo por issues criticos
-
-Si quedan issues CRITICAL sin resolver, NO ofrecer ship. En su lugar, reportar:
-
-```
-+====================================================================+
-|                         SHIP BLOCKED                                |
-+====================================================================+
-| VERDICT: BLOCKED — {N} issue(s) CRITICAL sin resolver.              |
-|                                                                     |
-| Issues pendientes:                                                  |
-|   1. {descripcion del issue CRITICAL}                               |
-|   2. ...                                                            |
-|                                                                     |
-| Resolver estos issues antes de hacer ship.                          |
-+====================================================================+
-```
-
-Terminar el review reportando los issues pendientes. El usuario puede resolver manualmente y re-ejecutar `/enterprise-review` o invocar `/ship` por su cuenta.
-
-## Cross-Model Adversarial Review (Optional)
-
-### Trigger
-
-Activate when:
-- Flag `--adversarial` is passed
-- OR diff touches `contracts/`, `auth/`, `wallet/` directories
-
-### Process
-
-1. Launch sub-agent with **different model** (if main review used Opus → use Sonnet, and vice versa)
-2. Sub-agent receives clean diff only — NO findings from R1-R3
-3. Focus areas: security, logic errors, edge cases, fund loss potential
-4. Each finding includes a confidence score (0-100%)
-
-### Reconciliation
-
-After cross-model review completes:
-
-| Situation | Label |
-|-----------|-------|
-| Finding only in cross-model | `CROSS-MODEL FINDING` — new perspective |
-| Finding in both reviews | `CONFIRMED (both models)` — high confidence |
-| Contradictory findings | `CONFLICTING` — flag for human review |
-
-### Integration with Fix-First
-
-Cross-model findings follow the same Fix-First Classification table. AUTO-FIX items are applied; ASK items are reported with their confidence scores.
-
-## Reglas del skill
-
-- **Secuencial**: R1 → R2 → R3. No saltar rondas. No paralelizar rondas
-- **Gate obligatorio**: tests/build deben pasar antes de cada commit. Sin excepciones
-- **Un commit por ronda**: audit trail del viaje de mejora
-- **Root cause siempre**: si un fix es un parche, revertir y aplicar solucion correcta
-- **Respetar scope del PR**: no refactorizar codigo fuera del diff
-- **Sin confirmacion entre rondas**: R1 → R2 → R3 ejecutan de corrido sin pedir OK
-- **Max 3 anti-patrones**: para prevenir skill bloat. Solo patrones en 2+ archivos
-- **Espanol para resumenes**: todo output al usuario en espanol natural
-
-## Cuando NO usar este skill
-
-- PR de 1-3 archivos con cambios triviales → usar `/pr-review-toolkit:review-pr` directamente
-- Typos, docs, configs → no necesita 3 rondas
-- Draft PRs o WIP → esperar a que el PR este listo
+- PR de 1-3 archivos triviales → `/pr-review-toolkit:review-pr` directo.
+- Typos, docs, configs → no necesita rondas.
+- Draft PRs o WIP → esperar a estado listo.
