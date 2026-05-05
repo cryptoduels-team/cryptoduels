@@ -15,7 +15,7 @@ vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
-// Mirror of `sessions.ts:15`. Drift breaks INV-NotifyBackpressureSafety threshold assertion.
+// Mirror of the threshold constant in `sessions.ts`. Drift breaks INV-NotifyBackpressureSafety.
 const BACKPRESSURE_THRESHOLD = 64 * 1024;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -26,7 +26,7 @@ function addressFromSeed(n: number): `0x${string}` {
   return `0x${(n + 1).toString(16).padStart(40, '0')}` as `0x${string}`;
 }
 
-interface MockSocket {
+interface MockSessionWs {
   readyState: number;
   bufferedAmount: number;
   send: ReturnType<typeof vi.fn>;
@@ -39,7 +39,7 @@ interface MockSocket {
   rateLimitViolations: number;
 }
 
-function createMockSocket(opts: { readyState?: number; bufferedAmount?: number } = {}): MockSocket {
+function createMockSessionWs(opts: { readyState?: number; bufferedAmount?: number } = {}): MockSessionWs {
   return {
     readyState: opts.readyState ?? WebSocket.OPEN,
     bufferedAmount: opts.bufferedAmount ?? 0,
@@ -55,7 +55,7 @@ function createMockSocket(opts: { readyState?: number; bufferedAmount?: number }
 }
 
 /** Cast helper — SUT only consumes the structural subset (readyState, bufferedAmount, send, close). */
-function asAuthWs(ws: MockSocket): AuthenticatedWebSocket {
+function asAuthWs(ws: MockSessionWs): AuthenticatedWebSocket {
   return ws as unknown as AuthenticatedWebSocket;
 }
 
@@ -88,13 +88,13 @@ describe('SessionManager · property-based invariants', () => {
         }),
         async (addrSeeds, ops) => {
           const sm = new SessionManager();
-          const lastWsByAddr = new Map<`0x${string}`, MockSocket>();
-          const replacedOpen: MockSocket[] = [];
+          const lastWsByAddr = new Map<`0x${string}`, MockSessionWs>();
+          const replacedOpen: MockSessionWs[] = [];
 
           for (const [addrIdx, openState] of ops) {
             // Map operation address index into our pool (modular wrap so all ops are valid).
             const addr = addressFromSeed(addrSeeds[addrIdx % addrSeeds.length] as number);
-            const ws = createMockSocket({
+            const ws = createMockSessionWs({
               readyState: openState ? WebSocket.OPEN : WebSocket.CLOSED,
             });
             const prior = lastWsByAddr.get(addr);
@@ -145,7 +145,7 @@ describe('SessionManager · property-based invariants', () => {
         async (addrSeed, buffer) => {
           const sm = new SessionManager();
           const addr = addressFromSeed(addrSeed);
-          const ws = createMockSocket({ readyState: WebSocket.OPEN, bufferedAmount: buffer });
+          const ws = createMockSessionWs({ readyState: WebSocket.OPEN, bufferedAmount: buffer });
           sm.register(addr, asAuthWs(ws));
 
           const result = sm.notifyPlayer(addr, samplePayload);
@@ -187,7 +187,7 @@ describe('SessionManager · property-based invariants', () => {
         async (addrSeed, [readyState, buffer]) => {
           const sm = new SessionManager();
           const addr = addressFromSeed(addrSeed);
-          const ws = createMockSocket({ readyState, bufferedAmount: buffer });
+          const ws = createMockSessionWs({ readyState, bufferedAmount: buffer });
           sm.register(addr, asAuthWs(ws));
 
           const result = sm.notifyPlayer(addr, samplePayload);
@@ -232,11 +232,11 @@ describe('SessionManager · property-based invariants', () => {
         fc.integer({ min: 1000, max: 4999 }),
         async (addrSeeds, readyStates, code) => {
           const sm = new SessionManager();
-          const sockets: { ws: MockSocket; wasOpen: boolean }[] = [];
+          const sockets: { ws: MockSessionWs; wasOpen: boolean }[] = [];
           for (let i = 0; i < addrSeeds.length; i++) {
             const readyState = readyStates[i % readyStates.length] ?? WebSocket.OPEN;
             const wasOpen = readyState === WebSocket.OPEN;
-            const ws = createMockSocket({ readyState });
+            const ws = createMockSessionWs({ readyState });
             sm.register(addressFromSeed(addrSeeds[i] as number), asAuthWs(ws));
             sockets.push({ ws, wasOpen });
           }

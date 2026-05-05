@@ -15,7 +15,7 @@ vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
-// Mirror of `heartbeat.ts:11`. Drift breaks the timer advance assertion.
+// Mirror of HEARTBEAT_INTERVAL_MS in `heartbeat.ts`. Drift breaks the timer advance assertion.
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
 interface MockHeartbeatWs {
