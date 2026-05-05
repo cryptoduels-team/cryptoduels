@@ -40,8 +40,16 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-// Re-import the mocked logger so tests can assert on calls.
-const { logger: mockedLogger } = await import('../../logger.js');
+// Re-import the mocked logger so tests can assert on calls. The factory at
+// vi.mock above replaces every method with vi.fn(); cast through unknown to
+// reveal the mock surface (mockClear, mock.calls) the test relies on.
+const loggerModule = await import('../../logger.js');
+const mockedLogger = loggerModule.logger as unknown as {
+  info: ReturnType<typeof vi.fn>;
+  warn: ReturnType<typeof vi.fn>;
+  error: ReturnType<typeof vi.fn>;
+  debug: ReturnType<typeof vi.fn>;
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -230,6 +238,12 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
     async () => {
       await fc.assert(
         fc.asyncProperty(genericErrorArb, async (errorMsg) => {
+          // Reset call history per iteration so each generated errorMsg
+          // independently witnesses the warn log assertion below. Without
+          // this, iteration 1 populates the call history and iterations 2-N
+          // pass for free even if the saga regressed for those errors.
+          mockedLogger.warn.mockClear();
+
           const brokenQueue = {
             clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
             addPlayer: vi.fn().mockRejectedValue(new Error('Redis down')),

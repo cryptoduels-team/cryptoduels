@@ -117,6 +117,6 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ P1.3 | `worker/nonce-queue` constitution + 7 INV-X | `NONCE-QUEUE-CONSTITUTION.md` + `nonce-queue.property.test.ts` (7 INV-X) + `nonce-queue.regressions.test.ts` (Q7, Q9, REGRESSION #597) | **A** | PR #259 |
 | ✅ P1.4 | `worker/ws-saga` constitution + 7 INV-X | `WS-SAGA-CONSTITUTION.md` + `create-duel-saga.property.test.ts` (7 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering, CircuitFastFail, CompensationCB, RetryEscalation) + `match:pending` hardening regresión cazada por property test | **A** | esta sesión |
 
-**Estado fila P1**: cerrada. Toda la custodia directa de fondos (vault, resolver, nonce-queue, ws-saga) está en nivel A.
+**Estado fila P1**: cerrada. Custodia directa de fondos: `contracts/vault` en **A−** (mutation testing del `.sol` diferido conscientemente — Vertigo-rs solo Foundry, Gambit sin runner; cubierto por property tests + storage layout gate); `contracts/resolver`, `worker/nonce-queue` y `worker/ws-saga` en **A**.
 
 **Próximo paso propuesto:** **P2 — Seguridad de boundaries y auth**. Empezar por **P2.1 — `worker/siwe`** (B → A). Replay protection, origin/domain validation, nonce reuse con property. Después `worker/duels` (creator + reaper + reconcile) y `shared/schemas`.
