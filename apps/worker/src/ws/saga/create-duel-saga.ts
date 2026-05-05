@@ -107,11 +107,22 @@ export async function clearDuelWithRetry(
     maxRetries,
     error: errorMsg(lastError),
   });
-  bus?.emit('CompensationEscalation', {
-    player: address,
-    error: errorMsg(lastError),
-    step: 'clearDuel',
-  });
+  // Wrap bus emit: a thrown bus must NOT propagate out of clearDuelWithRetry,
+  // because the caller (compensate()) relies on the boolean return to decide
+  // whether to push an error entry. An unhandled bus throw would skip the
+  // second player's clearDuel and break INV-Atomicity.
+  try {
+    bus?.emit('CompensationEscalation', {
+      player: address,
+      error: errorMsg(lastError),
+      step: 'clearDuel',
+    });
+  } catch (busErr) {
+    logger.warn('saga:bus:escalation_failed', {
+      address,
+      error: errorMsg(busErr),
+    });
+  }
   return false;
 }
 
@@ -127,11 +138,23 @@ export async function createDuelSaga(
 
   logger.info('saga:duel:start', { player1, player2, gameType, tierId });
 
-  // Step 1: Notify both players — match is pending
-  deps.sessions.notifyPlayers([player1, player2], {
-    type: 'match:pending',
-    payload: { gameType, tier: tierId },
-  });
+  // Step 1: Notify both players — match is pending.
+  // Wrapped in try/catch: notification is best-effort UX; if the session
+  // layer throws (closed sockets, OOM during JSON.stringify, broken impl),
+  // the saga MUST continue with createDuel rather than propagate the error
+  // to the bot.ts caller. Property test INV-NoCrash pins this contract.
+  try {
+    deps.sessions.notifyPlayers([player1, player2], {
+      type: 'match:pending',
+      payload: { gameType, tier: tierId },
+    });
+  } catch (err) {
+    logger.warn('saga:notify:pending_failed', {
+      player1,
+      player2,
+      error: errorMsg(err),
+    });
+  }
 
   // Step 2: Submit createDuel on-chain (with timeout protection)
   const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 45_000;
@@ -201,12 +224,26 @@ async function compensate(
   const { player1, player2 } = match;
   const errors: Array<{ step: string; error: string }> = [];
 
-  // 1. Clear inDuel flags (with retry + escalation)
-  const p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
+  // 1. Clear inDuel flags (with retry + escalation).
+  // Each clearDuelWithRetry is wrapped in its own try/catch — even though the
+  // helper already swallows internal failures and returns boolean, an unexpected
+  // throw (e.g., a bug in retry helper itself) MUST NOT abort the second player's
+  // compensation. Defense in depth per §3 row 2 of WS-SAGA-CONSTITUTION.
+  let p1Cleared = false;
+  try {
+    p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
+  } catch (err) {
+    errors.push({ step: 'clearDuel:p1', error: errorMsg(err) });
+  }
   if (!p1Cleared) {
     errors.push({ step: 'clearDuel:p1', error: 'exhausted retries' });
   }
-  const p2Cleared = await clearDuelWithRetry(player2, deps.matchmaking, deps.bus);
+  let p2Cleared = false;
+  try {
+    p2Cleared = await clearDuelWithRetry(player2, deps.matchmaking, deps.bus);
+  } catch (err) {
+    errors.push({ step: 'clearDuel:p2', error: errorMsg(err) });
+  }
   if (!p2Cleared) {
     errors.push({ step: 'clearDuel:p2', error: 'exhausted retries' });
   }

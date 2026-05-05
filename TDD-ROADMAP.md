@@ -29,7 +29,7 @@
 | ✅ | `worker/nonce-queue` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + REGRESSION pin #597; mutation testing baseline 80.82% PR #225) |
 | ☐ | `worker/listener` | B | constitución + property + invariantes |
 | ☐ | `worker/ws-server` | B | constitución + property + invariantes |
-| ☐ | `worker/ws-saga` | B | constitución + property + invariantes |
+| ✅ | `worker/ws-saga` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + 8 mutation kills MK-1..MK-8 + circuit breaker integration C3.1-C3.5; INV-NoCrash hardening regression P1.4) |
 | ☐ | `worker/siwe` | B | property + constitución |
 | ☐ | `worker/duels` (creator + reaper + reconcile) | B | constitución + property |
 | ☐ | `worker/chess` | C | constitución + property + invariantes + mutation |
@@ -114,6 +114,9 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ P1.1.c | `contracts/vault` storage layout gate | `pnpm storage:check` + `storage-layout.sentinel.test.ts` | **A−** | PR #255 |
 | ⏸ P1.1.c diferido | mutation testing del `.sol` | Vertigo-rs solo Foundry, Gambit sin runner; property tests cubren ~80% | — | `VAULT-CONSTITUTION.md` §12 |
 | ✅ P1.2 | `contracts/resolver` constitution + 4 INV-X | `RESOLVER-CONSTITUTION.md` + `resolver.property.test.ts` (`INV-Domain`/`Symmetry`/`Tiebreaker`/`DomainGuard`) | **A** | PR #258 |
-| ✅ P1.3 | `worker/nonce-queue` constitution + 7 INV-X | `NONCE-QUEUE-CONSTITUTION.md` + `nonce-queue.property.test.ts` (7 INV-X) + `nonce-queue.regressions.test.ts` (Q7, Q9, REGRESSION #597) | **A** | esta sesión |
+| ✅ P1.3 | `worker/nonce-queue` constitution + 7 INV-X | `NONCE-QUEUE-CONSTITUTION.md` + `nonce-queue.property.test.ts` (7 INV-X) + `nonce-queue.regressions.test.ts` (Q7, Q9, REGRESSION #597) | **A** | PR #259 |
+| ✅ P1.4 | `worker/ws-saga` constitution + 7 INV-X | `WS-SAGA-CONSTITUTION.md` + `create-duel-saga.property.test.ts` (7 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering, CircuitFastFail, CompensationCB, RetryEscalation) + `match:pending` hardening regresión cazada por property test | **A** | esta sesión |
 
-**Próximo paso propuesto:** **P1.4 — `worker/ws-saga`** (B → A). Orquesta `match → createDuel → VRF → resolve → payout`. Necesita constitución + property tests sobre el lifecycle saga + invariantes `INV-X` con compensación. Es el último de la fila P1 (custodia directa de fondos).
+**Estado fila P1**: cerrada. Custodia directa de fondos: `contracts/vault` en **A−** (mutation testing del `.sol` diferido conscientemente — Vertigo-rs solo Foundry, Gambit sin runner; cubierto por property tests + storage layout gate); `contracts/resolver`, `worker/nonce-queue` y `worker/ws-saga` en **A**.
+
+**Próximo paso propuesto:** **P2 — Seguridad de boundaries y auth**. Empezar por **P2.1 — `worker/siwe`** (B → A). Replay protection, origin/domain validation, nonce reuse con property. Después `worker/duels` (creator + reaper + reconcile) y `shared/schemas`.
