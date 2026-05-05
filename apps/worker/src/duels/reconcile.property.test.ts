@@ -98,6 +98,25 @@ const outcomeArb: fc.Arbitrary<ChainOutcome> = fc.constantFrom(
 );
 
 describe('INV-StartupReconciliation — deterministic action per status, RPC errors isolated', () => {
+  // R2 fix M3 (reconcile side): empty getActiveDuels → no RPC at all.
+  it('empty getActiveDuels → ZERO readContract / clearDuel / mutation calls', async () => {
+    const mocks = makeMocks();
+    mocks.duelState.getActiveDuels.mockReturnValue([]);
+
+    await reconcileDuelState(
+      mocks.duelState as unknown as DuelStateManager,
+      mocks.matchmaking as unknown as IMatchmakingQueue,
+      mocks.publicClient as unknown as Parameters<typeof reconcileDuelState>[2],
+      config,
+    );
+
+    // The early-return path (reconcile.ts:46-49) must skip everything.
+    expect(mocks.publicClient.readContract).not.toHaveBeenCalled();
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
+    expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+    expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
+  });
+
   it('arbitrary mix of on-chain statuses (1..6 duels) → exact action counts', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(outcomeArb, { minLength: 1, maxLength: 6 }), async (outcomes) => {

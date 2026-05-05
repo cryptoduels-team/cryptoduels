@@ -1,11 +1,6 @@
 /**
- * Property-based invariant tests for `DuelReaper` — executable §1.4-§1.6
- * of `docs/DUELS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
- *
- * Properties covered (reaper-level):
- *   INV-PerDuelIsolation       — one duel error never aborts processing of others
- *   INV-OnChainAuthority       — readContract precedes any in-memory mutation
- *   INV-StaleAndBlockBoundary  — `>=` boundaries inclusive (timeout, blocks)
+ * Property tests for DuelReaper — executable §1.4-§1.6 of
+ * `docs/DUELS-CONSTITUTION.md`. fast-check 4.7 with shrinking.
  */
 
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
@@ -133,17 +128,10 @@ afterEach(() => {
 // the rest. Each duel is processed inside its own try/catch within the for.
 
 describe('INV-PerDuelIsolation — error in one duel does not abort others', () => {
-  // Each outcome maps to a fully-controlled mock setup for that duel slot.
-  //   'rpc_error'        → readContract rejects (read-side error)
-  //   'mm_clear_throw'   → readContract → RESOLVED, but matchmaking.clearDuel
-  //                        rejects (mutation-side error inside clearMatchmaking).
-  //                        Constitution §1.4 isolation MUST cover throw sites
-  //                        beyond just readContract — clearMatchmaking is the
-  //                        most likely future regression site.
-  //   'resolved'         → clean self-heal, mutation success
-  //   'cancelled'        → clean self-heal, mutation success
-  // The property: regardless of which slots fail (read OR mutation), ALL
-  // slots are visited (readContract.calls === outcomes.length).
+  // Outcome covers BOTH error-classes per constitution §1.4: read-side
+  // (rpc_error) AND mutation-side (mm_clear_throw — most likely future
+  // regression site). Property: regardless of which slot fails, ALL slots
+  // are visited (readContract.calls === outcomes.length).
   type Outcome = 'rpc_error' | 'mm_clear_throw' | 'resolved' | 'cancelled';
   const outcomeArb: fc.Arbitrary<Outcome> = fc.constantFrom(
     'rpc_error',
@@ -159,10 +147,8 @@ describe('INV-PerDuelIsolation — error in one duel does not abort others', () 
         const duels = outcomes.map((_, i) => makeDuel({ duelId: BigInt(i + 1) }));
         mocks.duelState.getActiveDuels.mockReturnValue(duels);
 
-        // matchmaking.clearDuel uses Promise.allSettled inside clearMatchmaking
-        // — rejections are logged, not propagated. To exercise the per-duel
-        // isolation we need the rejection to happen inside the duel's try-
-        // catch frame. Default to resolve; per-iteration override below.
+        // clearDuel uses Promise.allSettled inside clearMatchmaking — rejections
+        // are logged, not propagated. Per-iteration stub queue mirrors outcomes.
         const clearStubs: Array<() => Promise<unknown>> = [];
 
         for (const o of outcomes) {
@@ -170,10 +156,6 @@ describe('INV-PerDuelIsolation — error in one duel does not abort others', () 
             mocks.publicClient.readContract.mockRejectedValueOnce(new Error('rpc'));
             clearStubs.push(() => Promise.resolve());
           } else if (o === 'mm_clear_throw') {
-            // Self-heal path: status RESOLVED → clearMatchmaking is invoked.
-            // Inside clearMatchmaking, allSettled isolates rejections; the
-            // outer per-duel try-catch must still treat the duel as handled
-            // and continue to the next.
             mocks.publicClient.readContract.mockResolvedValueOnce(
               makeOnChainTuple(DuelStatus.RESOLVED),
             );
@@ -191,9 +173,8 @@ describe('INV-PerDuelIsolation — error in one duel does not abort others', () 
           }
         }
 
-        // Wire clearDuel to drain the per-duel stub queue. Each clearMatchmaking
-        // pumps two clearDuel calls (player1, player2); we cycle the same stub
-        // for both to keep the index aligned with `duels[]`.
+        // clearMatchmaking pumps 2 clearDuel calls per duel (p1, p2). Cycle
+        // the same stub for both so stubIdx aligns with `duels[]`.
         let stubIdx = 0;
         let callsForCurrent = 0;
         mocks.matchmaking.clearDuel.mockImplementation(() => {
@@ -208,17 +189,10 @@ describe('INV-PerDuelIsolation — error in one duel does not abort others', () 
 
         await reaper.tick();
 
-        // Strict count (anti-pattern #8): a mutation that early-returned
-        // on first error would leave readContract.calls < outcomes.length.
-        // Equally important: a rejection from clearMatchmaking that escaped
-        // the inner allSettled would propagate to the outer per-duel
-        // try-catch but STILL allow the next duel's readContract.
+        // Strict counts (anti-pattern #8). Read-side OR mutation-side throws
+        // never short-circuit the for-loop. mm_clear_throw on RESOLVED also
+        // counts as resolveDuel (mutation happens BEFORE the inner throw).
         expect(mocks.publicClient.readContract).toHaveBeenCalledTimes(outcomes.length);
-
-        // Resolved duels should be reflected in resolveDuel calls; cancelled
-        // in cancelDuel. RPC errors and mm-clear-throw on RESOLVED both call
-        // resolveDuel (the mutation happens BEFORE the throw). Counts ground-
-        // truth the per-duel paths and prove non-error outcomes still complete.
         const resolvedCount = outcomes.filter(
           (o) => o === 'resolved' || o === 'mm_clear_throw',
         ).length;
@@ -237,7 +211,11 @@ describe('INV-PerDuelIsolation — error in one duel does not abort others', () 
 // in-memory is a mirror that follows.
 
 describe('INV-OnChainAuthority — read precedes mutate; failed read → no mutation', () => {
-  it('readContract throws → no resolveDuel / cancelDuel / emergencyCancel', async () => {
+  it('readContract throws → ZERO mutations across ALL entry points', async () => {
+    // §1.5 says "sin readContract success, NO mutación" — applies to EVERY
+    // entry point, not just the 3 named in the SUT switch. A regression
+    // that pre-fired notification or cleared matchmaking optimistically
+    // would slip past a narrower assert.
     const { reaper, mocks } = buildReaper();
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
     mocks.publicClient.readContract.mockRejectedValue(new Error('rpc timeout'));
@@ -247,6 +225,9 @@ describe('INV-OnChainAuthority — read precedes mutate; failed read → no muta
     expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
     expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
     expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+    expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
+    expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
+    expect(mocks.duelState.clearVrfRequest).not.toHaveBeenCalled();
   });
 
   it('readContract succeeds → invocation order is read < mutate', async () => {
@@ -287,34 +268,97 @@ describe('INV-OnChainAuthority — read precedes mutate; failed read → no muta
 // emergencyCancel. Mutation `>` would leave both edge cases stuck.
 
 describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
-  it('arbitrary age relative to timeout → stale iff age >= timeout', async () => {
-    // delta ∈ [-5000, +5000] ms relative to timeout boundary.
-    // For delta < 0, the duel is fresh and readContract MUST NOT be called.
-    // For delta >= 0, the duel is stale and readContract IS called.
-    const deltaArb = fc.integer({ min: -5_000, max: 5_000 });
+  // R2 M2: fc.integer/bigInt shrink does not GUARANTEE delta=0 is sampled;
+  // the literal `>=` invariant needs a deterministic pin.
+  it('delta=0 (exact timeout boundary) → IS stale, readContract called', async () => {
+    const { reaper, mocks } = buildReaper();
+    const now = Date.now();
+    const duel = makeDuel({ createdAt: now - INSTANT_TIMEOUT_MS }); // age == timeout exactly
+    mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+    mocks.publicClient.readContract.mockResolvedValue(
+      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
+    );
+    mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
+    vi.setSystemTime(now);
 
+    await reaper.tick();
+
+    // `>=` boundary inclusive — readContract MUST fire at exact timeout.
+    expect(mocks.publicClient.readContract).toHaveBeenCalled();
+  });
+
+  it('delta=0n (exact block threshold) → emergencyCancel fires', async () => {
+    const { reaper, mocks } = buildReaper();
+    const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+    mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+    const createdBlock = 1000n;
+    // blocksElapsed == BLOCK_THRESHOLD exactly (delta=0n)
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, createdBlock));
+    mocks.publicClient.getBlockNumber.mockResolvedValue(createdBlock + BigInt(BLOCK_THRESHOLD));
+    mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
+
+    await reaper.tick();
+
+    // `>=` boundary inclusive — emergencyCancel MUST fire at exact threshold.
+    expect(mocks.creator.emergencyCancel).toHaveBeenCalledTimes(1);
+  });
+
+  // R2 M1: skill-timeout branch (duel-reaper.ts:128-133). Default makeDuel
+  // uses COIN_FLIP (instant timeout) — without this, the skill branch is
+  // never exercised. A regression that swapped the two timeouts would pass.
+  it('skill game age == SKILL_TIMEOUT_MS → IS stale (skill branch boundary)', async () => {
+    const { reaper, mocks } = buildReaper();
+    const now = Date.now();
+    // Skill duel exactly at the skill timeout boundary. Below the instant
+    // timeout boundary the SUT would treat it as fresh — only the skill
+    // branch produces "stale" at this age.
+    const skillDuel = makeDuel({
+      gameType: 3 as 0 | 1 | 2 | 3 | 4, // CHESS = skill
+      createdAt: now - SKILL_TIMEOUT_MS,
+    });
+    mocks.duelState.getActiveDuels.mockReturnValue([skillDuel]);
+    mocks.publicClient.readContract.mockResolvedValue(
+      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
+    );
+    mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
+    vi.setSystemTime(now);
+
+    await reaper.tick();
+
+    expect(mocks.publicClient.readContract).toHaveBeenCalled();
+  });
+
+  // R2 fix M3 (reaper side): empty getActiveDuels → no RPC at all.
+  it('empty getActiveDuels → ZERO readContract / getBlockNumber calls', async () => {
+    const { reaper, mocks } = buildReaper();
+    mocks.duelState.getActiveDuels.mockReturnValue([]);
+
+    await reaper.tick();
+
+    // The early-return path in tickInternal must skip RPC entirely.
+    expect(mocks.publicClient.readContract).not.toHaveBeenCalled();
+    expect(mocks.publicClient.getBlockNumber).not.toHaveBeenCalled();
+  });
+
+  it('arbitrary age relative to timeout → stale iff age >= timeout', async () => {
+    // delta < 0 → fresh (no readContract); delta >= 0 → stale.
     await fc.assert(
-      fc.asyncProperty(deltaArb, async (delta) => {
+      fc.asyncProperty(fc.integer({ min: -5_000, max: 5_000 }), async (delta) => {
         const { reaper, mocks } = buildReaper();
         const now = Date.now();
-        // age = INSTANT_TIMEOUT_MS + delta. delta=0 means age==timeout.
-        const createdAt = now - (INSTANT_TIMEOUT_MS + delta);
-        const duel = makeDuel({ createdAt });
-
+        const duel = makeDuel({ createdAt: now - (INSTANT_TIMEOUT_MS + delta) });
         mocks.duelState.getActiveDuels.mockReturnValue([duel]);
         mocks.publicClient.readContract.mockResolvedValue(
           makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
         );
         mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
-
         vi.setSystemTime(now);
+
         await reaper.tick();
 
         if (delta < 0) {
-          // Not yet stale → no readContract.
           expect(mocks.publicClient.readContract).not.toHaveBeenCalled();
         } else {
-          // delta >= 0 (boundary inclusive) → readContract called.
           expect(mocks.publicClient.readContract).toHaveBeenCalled();
         }
       }),
@@ -323,33 +367,26 @@ describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
   });
 
   it('arbitrary blocks elapsed → emergencyCancel iff blocks >= threshold', async () => {
-    // We hold the duel stale (past timeout) and vary blocksElapsed only.
-    // Delta from threshold ∈ [-50, +50] blocks. Boundary inclusive (`>=`).
-    const blockDeltaArb = fc.bigInt({ min: -50n, max: 50n });
-
+    // Hold duel stale; vary blocksElapsed only. delta < 0 → soft timeout.
     await fc.assert(
-      fc.asyncProperty(blockDeltaArb, async (delta) => {
+      fc.asyncProperty(fc.bigInt({ min: -50n, max: 50n }), async (delta) => {
         const { reaper, mocks } = buildReaper();
         const duel = makeDuel({ createdAt: Date.now() - 60_000 });
         mocks.duelState.getActiveDuels.mockReturnValue([duel]);
-
         const createdBlock = 1000n;
-        const blocksElapsed = BigInt(BLOCK_THRESHOLD) + delta;
         mocks.publicClient.readContract.mockResolvedValue(
           makeOnChainTuple(DuelStatus.ACTIVE, createdBlock),
         );
-        mocks.publicClient.getBlockNumber.mockResolvedValue(createdBlock + blocksElapsed);
-        // Don't actually fire emergency tx — short-circuit with too_early.
+        mocks.publicClient.getBlockNumber.mockResolvedValue(
+          createdBlock + BigInt(BLOCK_THRESHOLD) + delta,
+        );
         mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
 
         await reaper.tick();
 
         if (delta < 0n) {
-          // Soft timeout: blocks not yet sufficient.
           expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
         } else {
-          // Inclusive boundary: delta=0 means exactly at threshold,
-          // emergencyCancel MUST fire.
           expect(mocks.creator.emergencyCancel).toHaveBeenCalledTimes(1);
         }
       }),
