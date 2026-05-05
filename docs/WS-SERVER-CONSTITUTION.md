@@ -225,7 +225,7 @@ El ws-server **no testea** los siguientes items, no por pereza sino porque perte
 | 1 | SIWE signature verification | Auth layer separada (`apps/worker/src/auth/siwe.ts`, P2.1) | `siwe.property.test.ts` (4 INV-X) |
 | 2 | Origin/IP rate-limit en upgrade | Capa de gateway (server.ts:48-72), security-hardening, no transport core | `server-mutation-coverage.test.ts` + `rate-limiter.test.ts` |
 | 3 | Schema validation de mensajes inbound | Capa de schemas (P2.3) | `schemas.property.test.ts` (5 INV-X) |
-| 4 | Saga compensación si fallo on-chain post-match:found | Capa saga (P1.4) | `create-duel-saga.property.test.ts` (7 INV-X) |
+| 4 | Saga compensación si fallo on-chain post-match:found | Capa saga (P1.4) | `create-duel-saga.property.test.ts` (4 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering) + `create-duel-saga.resilience.property.test.ts` (3 INV-X: CircuitFastFail, CompensationCB, RetryEscalation) — 7 INV-X total |
 | 5 | Order de delivery de N mensajes a un cliente | El SUT no garantiza orden FIFO inter-correlationId; el cliente debe ordenar por su propia lógica si lo necesita | Diseño aceptado: cada mensaje crítico es independiente (correlationId distinto) |
 | 6 | Persistencia de pending acks across worker restart | Pending `Map` es in-memory; restart pierde tracks. Compensación delegada a saga.recover() | Diseño aceptado: trade-off latencia vs durabilidad. La saga reescribe el flow tras recovery |
 | 7 | Replay de mensajes críticos al reconnectar mismo wallet | El nuevo socket NO recibe automáticamente los pendings del anterior; SESSION_REPLACED cierra al previo y los timers expiran. Cliente debe re-suscribirse vía REST | Cubierto en design por arquitectura: WS optimista, REST canónico para estado al reconnect |

@@ -218,17 +218,25 @@ describe('SessionManager · property-based invariants', () => {
     await fc.assert(
       fc.asyncProperty(
         fc.uniqueArray(fc.integer({ min: 0, max: 9 }), { minLength: 1, maxLength: 10 }),
-        // Per-socket boolean: true=OPEN, false=CLOSED. Mix to exercise both branches.
-        fc.array(fc.boolean(), { minLength: 1, maxLength: 10 }),
+        // Per-socket readyState. Three-way oneof exercises ALL non-OPEN branches the
+        // SUT skips (CLOSED + CLOSING) — backs the inline comment claim above that
+        // both are not touched.
+        fc.array(
+          fc.oneof(
+            fc.constant(WebSocket.OPEN),
+            fc.constant(WebSocket.CLOSED),
+            fc.constant(WebSocket.CLOSING),
+          ),
+          { minLength: 1, maxLength: 10 },
+        ),
         fc.integer({ min: 1000, max: 4999 }),
-        async (addrSeeds, openFlags, code) => {
+        async (addrSeeds, readyStates, code) => {
           const sm = new SessionManager();
           const sockets: { ws: MockSocket; wasOpen: boolean }[] = [];
           for (let i = 0; i < addrSeeds.length; i++) {
-            const wasOpen = openFlags[i % openFlags.length] ?? true;
-            const ws = createMockSocket({
-              readyState: wasOpen ? WebSocket.OPEN : WebSocket.CLOSED,
-            });
+            const readyState = readyStates[i % readyStates.length] ?? WebSocket.OPEN;
+            const wasOpen = readyState === WebSocket.OPEN;
+            const ws = createMockSocket({ readyState });
             sm.register(addressFromSeed(addrSeeds[i] as number), asAuthWs(ws));
             sockets.push({ ws, wasOpen });
           }

@@ -116,17 +116,19 @@ describe('DeliveryManager · property-based invariants', () => {
   // ─── INV-DeliveryRetryBound ──────────────────────────────────────────
   //
   // For a tracked critical message that is NEVER ack'd and the player STAYS online:
-  //   - notifyPlayer is invoked exactly maxRetries times in total
+  //   - notifyPlayer is invoked EXACTLY maxRetries times in total
   //     (1 initial + (maxRetries - 1) retries; on the maxRetries-th tick the SUT
   //     gives up and logs delivery:exhausted instead of resending — see
-  //     processor.ts/delivery-manager.ts:103-112).
+  //     delivery-manager.ts:103-112).
   //   - pendingCount === 0 after maxRetries timeouts.
-  //   - logger.error called once with delivery:exhausted.
+  //   - logger.error called exactly once with delivery:exhausted.
   //
   // Why it matters: unbounded retries would loop forever for a wedged client →
   // memory leak + log spam. The cap is the only thing that bounds the loop.
+  // Strict equality (=== maxRetries) catches BOTH off-by-one regressions and a
+  // dropped-retry-loop regression that would still pass under a loose `<=` bound.
 
-  it('INV-DeliveryRetryBound — attempts ≤ maxRetries; exhaustion logs+removes', async () => {
+  it('INV-DeliveryRetryBound — attempts === maxRetries; exhaustion logs+removes', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.string({ minLength: 1, maxLength: 16 }),
@@ -154,9 +156,10 @@ describe('DeliveryManager · property-based invariants', () => {
           // Invariant 1: pending cleared after exhaustion.
           expect(dm.pendingCount).toBe(0);
 
-          // Invariant 2: total sends bounded by maxRetries.
-          expect(notifyPlayer.mock.calls.length).toBeLessThanOrEqual(maxRetries);
-          expect(notifyPlayer.mock.calls.length).toBeGreaterThanOrEqual(1);
+          // Invariant 2: total sends EQUAL maxRetries (initial + maxRetries-1 retries).
+          // Strict equality catches off-by-one regressions in `attempts >= maxRetries`
+          // AND catches a dropped-retry-loop regression that a loose `<=` bound would miss.
+          expect(notifyPlayer.mock.calls.length).toBe(maxRetries);
 
           // Invariant 3: exhaustion path logged exactly once.
           const exhaustedCalls = (logger.error as ReturnType<typeof vi.fn>).mock.calls.filter(
@@ -197,9 +200,11 @@ describe('DeliveryManager · property-based invariants', () => {
             dm.trackCritical(PLAYER, makeMessage(correlationId));
           }
 
-          // Sanity: SUT was invoked the requested number of times.
-          // (rules out an arbitrary that produced n=0 due to bootstrap collision.)
-          expect(n).toBeGreaterThanOrEqual(2);
+          // Sanity: SUT exercised — at least one call to notifyPlayer happened.
+          // (Rules out a no-op SUT that silently swallows trackCritical entirely;
+          // the strict invariant below would also catch it but the sanity surfaces
+          // the failure mode explicitly.)
+          expect(notifyPlayer.mock.calls.length).toBeGreaterThan(0);
 
           // Invariant 1: only one immediate send across N tracks.
           expect(notifyPlayer).toHaveBeenCalledOnce();

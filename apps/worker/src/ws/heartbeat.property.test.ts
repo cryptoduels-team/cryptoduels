@@ -91,8 +91,16 @@ describe('Heartbeat · property-based invariants', () => {
   it('INV-HeartbeatTermination — dead → terminate+remove; alive → ping+isAlive=false', async () => {
     await fc.assert(
       fc.asyncProperty(
-        // 1..8 sockets per scenario; minLength 1 to avoid vacuous pass on empty pool.
-        fc.array(fc.boolean(), { minLength: 1, maxLength: 8 }),
+        // Force mixed branches: shrinking on `fc.array(fc.boolean())` can converge to
+        // single-element single-state arrays that exercise only ONE branch. Forcing
+        // ≥1 alive AND ≥1 dead per run guarantees BOTH branches run on every iteration,
+        // closing the branch-coverage gap a pure boolean array would leave open.
+        fc
+          .tuple(
+            fc.array(fc.constant(true), { minLength: 1, maxLength: 4 }),
+            fc.array(fc.constant(false), { minLength: 1, maxLength: 4 }),
+          )
+          .map(([aliveOnes, deadZeros]) => [...aliveOnes, ...deadZeros]),
         async (aliveFlags) => {
           const sockets = aliveFlags.map((alive, i) =>
             makeWs({ isAlive: alive, address: addressFromSeed(i) }),
