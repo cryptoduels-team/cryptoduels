@@ -105,15 +105,14 @@ describe('INV-CanonicalEquality — every casing variant maps to the same lowerc
     );
   });
 
-  it('output preserves the 0x prefix exactly (lowercase x stays lowercase)', () => {
+  it('output preserves the 0x prefix exactly and overall length', () => {
     fc.assert(
       fc.property(hexAddressArb, (addr) => {
         const result = normalizeAddress(addr);
-        // The TS template literal `0x${string}` requires the prefix at compile
-        // time, but a regression in the function body could still emit `0X`.
-        // This guards the contract at runtime.
+        // Length and prefix must survive normalization. A regression that
+        // stripped the prefix or returned a different length would break
+        // every downstream consumer using the result as a key.
         expect(result.startsWith('0x')).toBe(true);
-        expect(result).not.toContain('0X');
         expect(result.length).toBe(addr.length);
       }),
       { numRuns: 30 },

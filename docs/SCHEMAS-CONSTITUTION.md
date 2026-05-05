@@ -28,7 +28,7 @@ La frontera de validación web↔worker es la **única superficie de confianza**
 | 2 | **INV-NoThrowSafeParse — `safeParse` jamás lanza** | Schemas | Para todo `input: unknown` arbitrary (objetos malformados, primitives, `null`, `undefined`, prototype-pollution), `ClientMessageSchema.safeParse(input)` retorna `{success:true,data}` o `{success:false,error}`. NUNCA lanza `TypeError`, `SyntaxError` u otra excepción no-Zod | Un input malformado crashea el WS handler → conexión cae, posible reinicio del worker bajo flooding → DoS trivial |
 | 3 | **INV-StripsExtraKeys — Claves extra eliminadas del output** | Schemas | Si `safeParse(input)` retorna success, `result.data` SOLO contiene las claves listadas en el schema correspondiente. Claves extra del input son strippedeadas (z.object default behavior) | Payload smuggling: cliente envía `{type:'ping', __proto__: {...}}` o `{type:'queue:join', payload:{tier:1, malicious:'x'}}` → claves extra fluyen al handler → prototype pollution o leaks |
 | 4 | **INV-RejectUnknownType — `type` no listado falla** | Schemas | Si `input.type` no está en `KNOWN_TYPES`, o si `input` no es un objeto, `safeParse` retorna `{success:false}`. El handler downstream nunca recibe un mensaje con `type` desconocido | Un cliente malicioso o desactualizado envía `{type:'admin:reset'}` → si el match es laxo, el worker podría enrutarlo. Strict gate cierra esta vía |
-| 5 | **INV-BoundaryConstraints — Límites inclusivos exactos** | Schemas | Constraints declarados en schemas son **inclusive en el límite válido y exclusive en el inválido**: `tier ∈ [1, 6]`, `gameType ∈ [0, 4]`, `duelId.length ∈ [1, 78]`, `signature.length ∈ [1, 256]`, `correlationId.length ∈ [1, 64]`, `timestamp > 0` (positive integer) | Off-by-one en boundaries: `tier:7` aceptado → matchmaking quiebra (no existe tier 7); `gameType:5` aceptado → handler no encuentra game; `duelId.length:79` → posible buffer overflow downstream; `timestamp:0` → math con `Date.now() - 0` → garbage |
+| 5 | **INV-BoundaryConstraints — Límites inclusivos exactos** | Schemas | Constraints declarados en schemas son **inclusive en el límite válido y exclusive en el inválido**: `tier ∈ [1, 6]`, `gameType ∈ [0, 4]`, `duelId.length ∈ [1, 78]`, `signature.length ∈ [1, 256]`, `correlationId.length ∈ [1, 64]`, `timestamp > 0` (positive integer), `auth:siwe.v` int ≥ 1 (default 1, optional). Tier y gameType bounds derivan de `TIERS`/`GameType` en `packages/shared/` — no magic numbers en el test | Off-by-one en boundaries: `tier:7` aceptado → matchmaking quiebra (no existe tier 7); `gameType:5` aceptado → handler no encuentra game; `duelId.length:79` → posible buffer overflow downstream; `timestamp:0` → math con `Date.now() - 0` → garbage |
 | 6 | **INV-IdempotenceLowercase — Lowercase es punto fijo** | normalize-address | Para todo input válido `x: 0x${hex40}`, `normalizeAddress(normalizeAddress(x)) === normalizeAddress(x)`. Aplicar la función dos veces no cambia el resultado | Si f no es idempotente, una clave que pasó por `normalizeAddress` una vez podría no colisionar con la misma clave que pasó dos veces → matchmaking duplica al mismo player en queue |
 | 7 | **INV-CanonicalEquality — Mismo byte string sin importar casing** | normalize-address | Para todo casing alterno `c(x)` (uppercase/lowercase/mixed/checksum) sobre los 40 nibbles hex de un address válido, `normalizeAddress(c(x)) === x.toLowerCase()`. Todas las representaciones colisionan al mismo lowercase canónico | Player A se conecta con address EIP-55 checksum (`0xAbc...`), player A reconecta con all-lowercase del mismo address. Sin canonicalización, queue los trata como dos players → self-match posible |
 
@@ -36,10 +36,10 @@ La frontera de validación web↔worker es la **única superficie de confianza**
 
 ```
 [1] RECEIVE              ws.on('message', (raw: Buffer) => ...)
-                         JSON.parse(raw.toString())   [o catch error → close 4010]
+                         JSON.parse(raw.toString())   [o catch → sendError 'INVALID_JSON']
 
 [2] VALIDATE             ClientMessageSchema.safeParse(parsed)
-                         ├─ success:false → sendError(ws, 'INVALID_MESSAGE', code 4010) + return
+                         ├─ success:false → sendError(ws, 'INVALID_MESSAGE') + return
                          └─ success:true  → result.data tipado por discriminator
 
 [3] ROUTE                switch (result.data.type) {
@@ -61,9 +61,9 @@ La frontera de validación web↔worker es la **única superficie de confianza**
 flowchart LR
     Client[WS Client] -->|raw Buffer| Server[ws.Server.on message]
     Server -->|JSON.parse| Parsed{Parsed?}
-    Parsed -->|throw| Close4010[close 4010 INVALID_JSON]
+    Parsed -->|throw| ErrorJson[sendError INVALID_JSON]
     Parsed -->|object| SafeParse[ClientMessageSchema.safeParse]
-    SafeParse -->|success:false| ErrorMsg[error INVALID_MESSAGE 4010]
+    SafeParse -->|success:false| ErrorMsg[sendError INVALID_MESSAGE]
     SafeParse -->|success:true| Switch{switch by type}
     Switch -->|auth:siwe| Auth[handleAuth]
     Switch -->|queue:join| Queue[handleQueueJoin]
@@ -86,11 +86,11 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 
 | Invariante | Capa 1 | Capa 2 | Capa 3 |
 |---|---|---|---|
-| DiscriminatedRouting (#1) | `z.discriminatedUnion('type', [...])` — Zod hace lookup O(1) por discriminator | TypeScript `z.infer<typeof ClientMessageSchema>` produce union con `type` narrowing — `switch` exhaustivo en handler | `ValidatedClientMessage` exportado se consume en `apps/worker/src/ws/router.ts` con `never` en default branch (exhaustivity) |
+| DiscriminatedRouting (#1) | `z.discriminatedUnion('type', [...])` — Zod hace lookup O(1) por discriminator | TypeScript `z.infer<typeof ClientMessageSchema>` produce union con `type` narrowing — `switch` exhaustivo en handler | `ValidatedClientMessage` se consume en `apps/worker/src/ws/handlers.ts:153` (switch sobre `msg.type` cubre los 10 casos; default branch envía `UNKNOWN_MESSAGE_TYPE` error). Refactor futuro: añadir `assertNever(msg)` en default para exhaustividad estática |
 | NoThrowSafeParse (#2) | `safeParse(input)` por contrato Zod nunca lanza ZodError — wrapping interno catchea | Test property con `fc.anything()` cubre primitives, arrays, null, undefined, objetos malformados | Boundary handler en `ws/server.ts` envuelve también con try/catch de JSON.parse; doble red |
 | StripsExtraKeys (#3) | `z.object({...})` por defecto es `strict:'strip'` (Zod 4 default) — claves extra desaparecen del output | Tipos TS inferidos NO incluyen las claves extra; handler no las puede acceder por construcción | Property test verifica que `'malicious' in result.data === false` para inputs con claves extra |
 | RejectUnknownType (#4) | `discriminatedUnion` exige match exacto del literal `type`; cualquier otro valor → `success:false` | El catch del switch en handler no tiene `default:` que acepte unknown — sería type error en TS | Property test con `type` randomized strings verifica que solo los 10 conocidos passan |
-| BoundaryConstraints (#5) | Constraints explícitos: `.int().min(1).max(6)` para tier, `.min(1).max(78)` para length, etc. | Constants compartidas (futuro): si los rangos cambian, un único punto de update. Hoy, magic numbers en schemas.ts pero documented inline | Property test con `fc.integer({min:..., max:...})` y filter para casos fuera del rango verifica boundary inclusive |
+| BoundaryConstraints (#5) | Constraints explícitos: `.int().min(1).max(6)` para tier, `.min(1).max(78)` para length, etc. Magic numbers en schemas.ts (algunos con comentario inline: `duelId.max(78) // uint256 as decimal string`, `move // UCI or SAN notation`, `fen // FEN string`) | Property test deriva tier/gameType bounds de `TIERS`/`GameType` en `packages/shared/` — drift en shared rompe el test antes que el SUT mute en producción | Property test con `fc.integer({min:..., max:...})` cubre boundary inclusive (1, 6, 0, 4, 78, 256, 64) y outside (0, 7, -1, 5, 79, 257, 65) |
 | IdempotenceLowercase (#6) | `String.prototype.toLowerCase()` es idempotente por spec ECMA-262 | TypeScript template literal `0x${string}` enforza que el resultado mantiene el prefijo `0x` | Property test `f(f(x)) === f(x)` con `numRuns: 50` cubre el espacio combinatorio |
 | CanonicalEquality (#7) | `toLowerCase()` mapea uppercase A-F a lowercase a-f deterministically | Hex digits 0-9 son invariantes al casing — `'5'.toLowerCase() === '5'` | Property test con `randomCasingArb` (per-nibble booleano para uppercase) genera todas las representaciones y verifica colisión |
 
@@ -155,7 +155,7 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 | Capa | Forma | Responsabilidad |
 |---|---|---|
 | **Property-based tests** | `fast-check` 4.7 en `schemas.property.test.ts` (5 INV-X), `normalize-address.property.test.ts` (2 INV-X) | Cada propiedad de §1 verificada contra inputs aleatorios con shrinking |
-| **Tests ejemplo-based** | `schemas.test.ts` (14 tests existentes), `normalize-address.test.ts` (4 tests existentes) | Casos canónicos con nombres + boundary cases explícitos |
+| **Tests ejemplo-based** | `schemas.test.ts` (18 tests existentes), `normalize-address.test.ts` (4 tests existentes) | Casos canónicos con nombres + boundary cases explícitos |
 | **Defensa en código** | `z.discriminatedUnion`, `z.object` con strip default, `safeParse` siempre, `String.prototype.toLowerCase()` | §3, una capa por sección |
 
 **Regla de oro**: cualquier change futuro de `schemas.ts` o `normalize-address.ts` se rechaza si rompe alguno de los siete invariantes de §1. Sin excepciones.
@@ -181,8 +181,8 @@ La constitución se traduce a tests en **cuatro capas**, cada una con propósito
 |---|---|---|---|
 | **Property-based Schemas** | `schemas.property.test.ts` (5 INV-X) | observable post-`safeParse` | INV-DiscriminatedRouting, INV-NoThrowSafeParse, INV-StripsExtraKeys, INV-RejectUnknownType, INV-BoundaryConstraints |
 | **Property-based Normalize** | `normalize-address.property.test.ts` (2 INV-X) | observable post-`normalizeAddress` | INV-IdempotenceLowercase, INV-CanonicalEquality |
-| **Adversariales narrativos** | `schemas.test.ts` (14 tests), `normalize-address.test.ts` (4 tests) | escenario nombrado | Casos canónicos del happy path + 1 sample por error |
-| **Type-level guard** | `z.infer<typeof ClientMessageSchema>` consumido como tipo en `ws/router.ts` con switch exhaustivo | compile-time | Imposibilidad estática de routing a un type no registrado |
+| **Adversariales narrativos** | `schemas.test.ts` (18 tests), `normalize-address.test.ts` (4 tests) | escenario nombrado | Casos canónicos del happy path + 1 sample por error |
+| **Type-level guard** | `z.infer<typeof ClientMessageSchema>` consumido como tipo en `ws/handlers.ts:153` con switch sobre los 10 casos + `default: sendError('UNKNOWN_MESSAGE_TYPE')` | compile-time + runtime | Routing imposible a un type no registrado por construcción Zod; el default branch es defensa adicional |
 
 ## 10. Properties FUERA DE SCOPE en este dominio (rechazos conscientes)
 
@@ -193,7 +193,7 @@ La frontera de validación **no testea** los siguientes items, no por pereza sin
 | 1 | Mensaje muy grande (>1KB) llega al handler | Tamaño se enforce a nivel WS server (`maxPayload`), no en schema | `ws/server.ts` config + ws library option |
 | 2 | Connection-level rate limit | Capa upstream (`security-hardening-app`), no schema | `apps/worker/src/ws/rate-limiter.ts` (futuro) |
 | 3 | Mensajes server→client validados | Server-authoritative — frontend no valida (decisión `validation/index.ts:1-6`) | Out-of-scope hasta que un frontend lo necesite |
-| 4 | Schema versioning entre clientes v1 y v2 | `versionField` con default 1 + opcional cubre minor compat. Breaking requeriría discriminator de versión adicional | Future change cuando se rompa compat |
+| 4 | Schema versioning **cross-version** entre clientes v1 y v2 | El boundary del campo `versionField` (int ≥ 1, default 1, optional) SÍ se cubre en `schemas.property.test.ts::INV-BoundaryConstraints::versionField`. Lo que queda fuera de scope es la **historia de migración cross-version** — eso requiere discriminator de versión adicional. `versionField` está scoped solo a `AuthMessageSchema` actualmente; los otros 9 schemas no lo usan | Future change cuando se rompa compat |
 | 5 | Address inválida (no 40 hex chars) llega a normalizeAddress | Tipo TS `0x${string}` enforza prefijo en compile-time. La validación de longitud es responsabilidad del schema upstream | Schemas que aceptan address valida con regex (no en MVP) |
 | 6 | normalize-address concurrente bajo race | Función pura sin side effects — no aplica concurrency | N/A |
 | 7 | Mensaje firmado con SIWE pero address no canónico | SIWE skill recovera address y normaliza antes de comparar con session | `siwe.ts` + `SIWE-CONSTITUTION.md` |
@@ -214,9 +214,9 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 2 | INV-NoThrowSafeParse | `schemas.property.test.ts::INV-NoThrowSafeParse` (1 prop: arbitrary `unknown` → no throw, returns success/error union) + `schemas.test.ts::unknown types::null, non-object` |
 | 3 | INV-StripsExtraKeys | `schemas.property.test.ts::INV-StripsExtraKeys` (1 prop: valid input + extra keys → success and extras absent in data) + `schemas.test.ts::strips unknown keys` |
 | 4 | INV-RejectUnknownType | `schemas.property.test.ts::INV-RejectUnknownType` (1 prop: arbitrary string `type` ∉ KNOWN_TYPES → success:false) + `schemas.test.ts::unknown types::hack_server` |
-| 5 | INV-BoundaryConstraints | `schemas.property.test.ts::INV-BoundaryConstraints` (1 prop split en 5 it() blocks: tier, gameType, duelId.length, signature.length, choice enum) + `schemas.test.ts::queue:join::tier 0/7, gameType 5` |
+| 5 | INV-BoundaryConstraints | `schemas.property.test.ts::INV-BoundaryConstraints` (8 it() blocks: tier ∈ [TIER_MIN..TIER_MAX], gameType ∈ [GAME_TYPE_MIN..GAME_TYPE_MAX], duelId.length ∈ [1,78], signature.length ∈ [1,256], correlationId.length ∈ [1,64], timestamp > 0, choice enum, versionField int ≥ 1 + default) + `schemas.test.ts::queue:join::tier 0/7, gameType 5` |
 | 6 | INV-IdempotenceLowercase | `normalize-address.property.test.ts::INV-IdempotenceLowercase` (1 prop: f(f(x)) === f(x), numRuns 50) |
-| 7 | INV-CanonicalEquality | `normalize-address.property.test.ts::INV-CanonicalEquality` (1 prop: f(c(x)) === lowercase(x) para cualquier casing c, numRuns 50) + `normalize-address.test.ts::lowercases all variants` |
+| 7 | INV-CanonicalEquality | `normalize-address.property.test.ts::INV-CanonicalEquality` (3 it() blocks: random per-nibble casing, all-upper vs all-lower, prefix+length preserved) + `normalize-address.test.ts::lowercases all-uppercase EIP-55, lowercases mixed-case checksum, preserves 0x prefix exactly` |
 
 ### 11.B — Preguntas adversariales del §6 → Test
 
@@ -225,9 +225,9 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 1 | Objeto `{}` sin `type` | `schemas.property.test.ts::INV-NoThrowSafeParse` (cubre el caso) + `schemas.test.ts::auth:siwe::missing payload` |
 | 2 | `null` como mensaje | `schemas.property.test.ts::INV-NoThrowSafeParse` + `schemas.test.ts::unknown types::null` |
 | 3 | Prototype pollution `__proto__` | `schemas.property.test.ts::INV-StripsExtraKeys` (z.object strip cubre) + `schemas.test.ts::strips unknown keys` |
-| 4 | `tier:7` fuera de rango | `schemas.property.test.ts::INV-BoundaryConstraints::tier` + `schemas.test.ts::queue:join::rejects invalid tier (7)` |
-| 5 | `gameType:5` fuera de rango | `schemas.property.test.ts::INV-BoundaryConstraints::gameType` + `schemas.test.ts::queue:join::rejects invalid gameType (5)` |
-| 6 | Claves extra en payload | `schemas.property.test.ts::INV-StripsExtraKeys` + `schemas.test.ts::strips unknown keys` |
+| 4 | `tier:7` fuera de rango | `schemas.property.test.ts::INV-BoundaryConstraints::tier ∈ [TIER_MIN..TIER_MAX]` + `schemas.test.ts::queue:join::rejects invalid tier (7)` |
+| 5 | `gameType:5` fuera de rango | `schemas.property.test.ts::INV-BoundaryConstraints::gameType ∈ [GAME_TYPE_MIN..GAME_TYPE_MAX]` + `schemas.test.ts::queue:join::rejects invalid gameType (5)` |
+| 6 | Claves extra en payload | `schemas.property.test.ts::INV-StripsExtraKeys::payload-level extras are stripped (host: type=queue:join)` + `schemas.test.ts::strips unknown keys` |
 | 7 | Type desconocido `admin:reset` | `schemas.property.test.ts::INV-RejectUnknownType` + `schemas.test.ts::unknown types::hack_server` |
 | 8 | Mismo address casing distinto | `normalize-address.property.test.ts::INV-CanonicalEquality` + `normalize-address.test.ts::mixed-case` |
 | 9 | `f(f(x))` muta | `normalize-address.property.test.ts::INV-IdempotenceLowercase` |
@@ -248,7 +248,7 @@ it('REGRESSION: <bug-id> — <one-line description>', () => {
 
 **Por qué**: fast-check usa seeds aleatorios. Si el shrink no se pinea, el bug puede regresar invisible (un seed futuro puede no replicarlo). El test pinned garantiza que el fix es estable.
 
-**Caso vacío en P2.3**: el grade-up no encontró bugs nuevos — el código pre-existente (schemas.ts 112 LoC, normalize-address.ts 13 LoC) ya cumplía las 7 propiedades antes del property test. Esto es esperado en un grade-up de un módulo que ya pasó por iteraciones manuales — los property tests actúan como pin futuro contra mutaciones (mutation testing diferido a P3+).
+**Caso vacío en P2.3**: el grade-up no encontró bugs nuevos — el código pre-existente (schemas.ts 111 LoC, normalize-address.ts 13 LoC) ya cumplía las 7 propiedades antes del property test. Esto es esperado en un grade-up de un módulo que ya pasó por iteraciones manuales — los property tests actúan como pin futuro contra mutaciones (mutation testing diferido a P3+).
 
 ## 13. Decision log — por qué este diseño y no otro
 
@@ -266,7 +266,7 @@ Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí par
 | **Property tests viven junto al SUT** | Centralizar en `tests/properties/` | Locality: cuando alguien edita el SUT, los tests adyacentes son lo primero que ven. Convención del proyecto en P1.2-P2.2 |
 | **`fast-check` añadido a `packages/shared` devDep** | Mover el property test de normalize-address a worker | El SUT vive en shared; los tests deben vivir junto. Coste devDep (~80KB) es aceptable; no se incluye en bundle |
 | **5 INV-X schemas + 2 INV-X normalize = 7 total** | Más INV-X granulares (8-10) | 7 cubre el espacio sin redundancia; cada INV-X tiene un test property con propósito distinto. Más es overengineering |
-| **`it()` blocks dentro de cada describe INV-X cuando aplica** | Un solo property gigante por INV-X | INV-BoundaryConstraints tiene 5 boundaries distintos (tier, gameType, length×2, choice) — distribuir en 5 it() blocks mejora legibilidad y aísla failures |
+| **`it()` blocks dentro de cada describe INV-X cuando aplica** | Un solo property gigante por INV-X | INV-BoundaryConstraints tiene 8 boundaries distintos (tier, gameType, length×3, timestamp, choice, versionField) — distribuir en 8 it() blocks mejora legibilidad y aísla failures |
 
 **Cuándo revisitar**: si el frontend empieza a validar server messages, mover schemas server→client a `packages/shared`. Si el envelope crece (`ts`/`cid`/`tc`), revisitar `versionField` y considerar `EnvelopeSchema` separado. Si normalize-address aparece en hot path de matchmaking (>10K ops/s), revisitar si hace falta caching (no aplica MVP).
 
@@ -283,7 +283,7 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **Strip behavior** | Default de `z.object` en Zod 4: claves no listadas se eliminan del output. Defensa contra payload smuggling |
 | **Payload smuggling** | Vector donde el cliente añade claves no listadas que fluyen al estado del worker (prototype pollution, leaks, business logic bypass) |
 | **Server-authoritative** | Modelo donde el servidor es la única fuente de verdad. Frontend muestra estado pero no lo valida — confía al server |
-| **Tolerant reader / strict writer** | Patrón Postel: aceptar lo más posible al leer (looseObject), emitir lo más estricto al escribir (strict). En CryptoDuels invertido: strict reader (boundary security), tolerant writer (forward compat |
+| **Tolerant reader / strict writer** | Patrón Postel: aceptar lo más posible al leer (looseObject), emitir lo más estricto al escribir (strict). En CryptoDuels invertido: strict reader (boundary security), tolerant writer (forward compat) |
 | **EIP-55 checksum** | Spec de Ethereum para representar address con casing mixto que codifica un checksum. Display-only — para comparaciones se usa lowercase |
 | **Idempotente** | `f(f(x)) === f(x)` para todo x. Aplicar la función dos veces no cambia el resultado |
 | **Punto fijo** | Valor `y` tal que `f(y) === y`. Para `normalizeAddress`, todo string lowercase válido es punto fijo |

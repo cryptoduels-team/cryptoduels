@@ -1,20 +1,15 @@
 /**
- * Property-based invariant tests for `ClientMessageSchema` — executable §1.1-1.5
- * of `docs/SCHEMAS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
- *
- * Properties covered (5 of 7 — remaining 2 live in normalize-address.property.test.ts):
- *   INV-DiscriminatedRouting — every valid type discriminates to its schema with no ambiguity.
- *   INV-NoThrowSafeParse     — safeParse never throws for arbitrary unknown input.
- *   INV-StripsExtraKeys      — extra keys disappear from result.data on success.
- *   INV-RejectUnknownType    — unknown type fields produce success:false.
- *   INV-BoundaryConstraints  — tier, gameType, length and enum boundaries are inclusive.
+ * Property-based tests for ClientMessageSchema (5 of 7 INV-X — see DUELS-style
+ * `docs/SCHEMAS-CONSTITUTION.md` §1.1-1.5). Remaining 2 in normalize-address.
  */
 
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { ClientMessageSchema } from './schemas.js';
 
-// ─── Known type literals (must mirror schemas.ts ClientMessageSchema branches) ─
+// ─── Drift guards — fail at import if SUT grows without test update ────────
 
 const KNOWN_TYPES = [
   'auth:siwe',
@@ -31,15 +26,22 @@ const KNOWN_TYPES = [
 
 type KnownType = (typeof KNOWN_TYPES)[number];
 
+if (KNOWN_TYPES.length !== ClientMessageSchema.options.length) {
+  throw new Error(
+    `KNOWN_TYPES drift: ${KNOWN_TYPES.length} test types vs ${ClientMessageSchema.options.length} schema variants. Update KNOWN_TYPES.`,
+  );
+}
+
+// Bounds derived from shared constants (no magic numbers in the test).
+const TIER_MIN = Math.min(...TIERS.map((t) => t.id));
+const TIER_MAX = Math.max(...TIERS.map((t) => t.id));
+const GAME_TYPE_MIN = Math.min(...Object.values(GameType));
+const GAME_TYPE_MAX = Math.max(...Object.values(GameType));
+
 // ─── Arbitrary builders — one valid input per branch ───────────────────────
 
-const duelIdArb = fc
-  .string({ minLength: 1, maxLength: 78 })
-  .filter((s) => s.length >= 1 && s.length <= 78);
-
-const correlationIdArb = fc
-  .string({ minLength: 1, maxLength: 64 })
-  .filter((s) => s.length >= 1 && s.length <= 64);
+const duelIdArb = fc.string({ minLength: 1, maxLength: 78 });
+const correlationIdArb = fc.string({ minLength: 1, maxLength: 64 });
 
 function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
   switch (type) {
@@ -47,16 +49,18 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
       return fc.record({
         type: fc.constant('auth:siwe'),
         payload: fc.record({
-          message: fc.string({ minLength: 1, maxLength: 2048 }).filter((s) => s.length >= 1),
-          signature: fc.string({ minLength: 1, maxLength: 256 }).filter((s) => s.length >= 1),
+          message: fc.string({ minLength: 1, maxLength: 2048 }),
+          signature: fc.string({ minLength: 1, maxLength: 256 }),
         }),
       });
     case 'queue:join':
       return fc.record({
         type: fc.constant('queue:join'),
         payload: fc.record({
-          tier: fc.integer({ min: 1, max: 6 }),
-          gameType: fc.option(fc.integer({ min: 0, max: 4 }), { nil: undefined }),
+          tier: fc.integer({ min: TIER_MIN, max: TIER_MAX }),
+          gameType: fc.option(fc.integer({ min: GAME_TYPE_MIN, max: GAME_TYPE_MAX }), {
+            nil: undefined,
+          }),
         }),
       });
     case 'queue:leave':
@@ -80,8 +84,8 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
         type: fc.constant('chess:move'),
         payload: fc.record({
           duelId: duelIdArb,
-          move: fc.string({ minLength: 2, maxLength: 10 }).filter((s) => s.length >= 2),
-          fen: fc.string({ minLength: 10, maxLength: 100 }).filter((s) => s.length >= 10),
+          move: fc.string({ minLength: 2, maxLength: 10 }),
+          fen: fc.string({ minLength: 10, maxLength: 100 }),
         }),
       });
     case 'chess:resign':
@@ -94,78 +98,85 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
   }
 }
 
-// ─── INV-DiscriminatedRouting ──────────────────────────────────────────────
-// Constitution §1.1 — every valid input for a known type discriminates to that
-// schema's variant. result.data.type matches the input.type without ambiguity.
+// ─── INV-DiscriminatedRouting — §1.1 ──────────────────────────────────────
+// Iterating KNOWN_TYPES deterministically ensures all 10 branches run every time.
 
 describe('INV-DiscriminatedRouting — every known type discriminates correctly', () => {
-  it('all 10 known types parse and preserve the discriminator field', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.constantFrom(...KNOWN_TYPES), async (type) => {
-        await fc.assert(
-          fc.asyncProperty(buildValidInput(type), async (input) => {
-            const result = ClientMessageSchema.safeParse(input);
-            // Ground truth: a well-formed input for a known branch parses, and
-            // the discriminator survives the parse. A regression that swapped
-            // branches or dropped a literal would break this exact equality.
-            expect(result.success).toBe(true);
-            if (result.success) expect(result.data.type).toBe(type);
-          }),
-          { numRuns: 5 },
-        );
-      }),
-      { numRuns: 25 },
-    );
-  });
+  for (const type of KNOWN_TYPES) {
+    it(`type='${type}' parses and preserves the discriminator`, async () => {
+      await fc.assert(
+        fc.asyncProperty(buildValidInput(type), async (input) => {
+          const result = ClientMessageSchema.safeParse(input);
+          expect(result.success).toBe(true);
+          if (result.success) expect(result.data.type).toBe(type);
+        }),
+        { numRuns: 25 },
+      );
+    });
+  }
 });
 
-// ─── INV-NoThrowSafeParse ──────────────────────────────────────────────────
-// Constitution §1.2 — safeParse must NEVER throw for arbitrary unknown input.
-// A throw here would crash the WS handler under adversarial flood.
+// ─── INV-NoThrowSafeParse — §1.2 ──────────────────────────────────────────
+// safeParse must NEVER throw — a throw crashes the WS handler under flood.
 
 describe('INV-NoThrowSafeParse — safeParse handles arbitrary unknown without throwing', () => {
   it('arbitrary primitives, arrays, objects, null, undefined → never throws', () => {
     fc.assert(
       fc.property(fc.anything(), (input) => {
-        // anything() covers strings, numbers, booleans, null, undefined,
-        // arrays, plain objects, mixed nesting. The contract is binary:
-        // safeParse returns a discriminated union, never a thrown error.
         const result = ClientMessageSchema.safeParse(input);
         expect(typeof result.success).toBe('boolean');
-        if (result.success) {
-          expect(result.data).toBeDefined();
-        } else {
-          expect(result.error).toBeDefined();
-        }
+        if (result.success) expect(result.data).toBeDefined();
+        else expect(result.error).toBeDefined();
       }),
       { numRuns: 100 },
     );
   });
 });
 
-// ─── INV-StripsExtraKeys ───────────────────────────────────────────────────
-// Constitution §1.3 — z.object default strip behavior removes extra keys.
-// Defense vs payload smuggling: a client cannot inject keys that flow to the
-// handler. A regression to passthrough or looseObject would break this.
+// ─── INV-StripsExtraKeys — §1.3 ───────────────────────────────────────────
+// z.object default strip removes extras at every nesting level. Defense vs
+// payload smuggling. `Object.hasOwn` (not `in`) avoids prototype-chain false
+// positives like `__proto__` / `toString` that fc.string() can generate.
 
-describe('INV-StripsExtraKeys — extra keys are stripped from result.data', () => {
-  it('valid input with extra top-level keys → success and extras absent', () => {
+describe('INV-StripsExtraKeys — extra keys are stripped from result.data (top + payload)', () => {
+  const RESERVED_KEYS = ['type', 'payload', 'requestId', 'correlationId', 'v'];
+
+  it('top-level extras are stripped (host: type=ping)', () => {
     fc.assert(
       fc.property(
         fc.record({
-          extraKey: fc.string({ minLength: 1, maxLength: 20 }).filter(
-            (s) => !['type', 'payload', 'requestId', 'correlationId'].includes(s),
-          ),
+          extraKey: fc
+            .string({ minLength: 1, maxLength: 20 })
+            .filter((s) => !RESERVED_KEYS.includes(s)),
           extraValue: fc.anything(),
         }),
         ({ extraKey, extraValue }) => {
           const input = { type: 'ping', [extraKey]: extraValue };
           const result = ClientMessageSchema.safeParse(input);
           expect(result.success).toBe(true);
-          if (result.success) {
-            // Strict assertion: the extra key MUST NOT appear in the output.
-            // A regression that switched to looseObject/passthrough would leak it.
-            expect(extraKey in result.data).toBe(false);
+          if (result.success) expect(Object.hasOwn(result.data, extraKey)).toBe(false);
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+
+  // Constitution §1 INV-#3 names exactly: {type:'queue:join', payload:{tier:1,malicious:'x'}}
+  it('payload-level extras are stripped (host: type=queue:join, the §1 example)', () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          extraKey: fc
+            .string({ minLength: 1, maxLength: 20 })
+            .filter((s) => !['tier', 'gameType'].includes(s)),
+          extraValue: fc.anything(),
+        }),
+        ({ extraKey, extraValue }) => {
+          const input = { type: 'queue:join', payload: { tier: 1, [extraKey]: extraValue } };
+          const result = ClientMessageSchema.safeParse(input);
+          expect(result.success).toBe(true);
+          if (result.success && result.data.type === 'queue:join') {
+            expect(Object.hasOwn(result.data.payload, extraKey)).toBe(false);
           }
         },
       ),
@@ -174,9 +185,9 @@ describe('INV-StripsExtraKeys — extra keys are stripped from result.data', () 
   });
 });
 
-// ─── INV-RejectUnknownType ─────────────────────────────────────────────────
-// Constitution §1.4 — type fields not in KNOWN_TYPES must fail. A laxer match
-// (regex, prefix) would let a malicious client smuggle through admin-like types.
+// ─── INV-RejectUnknownType — §1.4 ─────────────────────────────────────────
+// Match must be EXACT (literal). Regex/prefix/case-insensitive would silently
+// admit adversarial near-miss variants.
 
 describe('INV-RejectUnknownType — unknown type strings always fail', () => {
   it('arbitrary string not in KNOWN_TYPES → success:false', () => {
@@ -187,8 +198,6 @@ describe('INV-RejectUnknownType — unknown type strings always fail', () => {
           .filter((s) => !(KNOWN_TYPES as readonly string[]).includes(s)),
         (unknownType) => {
           const result = ClientMessageSchema.safeParse({ type: unknownType });
-          // Strict reject — the discriminator is a literal-only match. Any
-          // string that is not one of the 10 registered types must fail.
           expect(result.success).toBe(false);
         },
       ),
@@ -196,19 +205,30 @@ describe('INV-RejectUnknownType — unknown type strings always fail', () => {
     );
   });
 
-  it('non-object inputs (string, number, null, array) → success:false', () => {
+  it('adversarial near-miss variants (case, padding, suffix) → success:false', () => {
     fc.assert(
       fc.property(
         fc.oneof(
-          fc.string(),
-          fc.integer(),
-          fc.constant(null),
-          fc.array(fc.anything()),
-          fc.boolean(),
+          fc.constantFrom(...KNOWN_TYPES).map((s) => s + ' '),
+          fc.constantFrom(...KNOWN_TYPES).map((s) => ' ' + s),
+          fc.constantFrom(...KNOWN_TYPES).map((s) => s.toUpperCase()),
+          fc.constantFrom(...KNOWN_TYPES).map((s) => s + ':admin'),
         ),
-        (input) => {
-          const result = ClientMessageSchema.safeParse(input);
+        (variant) => {
+          const result = ClientMessageSchema.safeParse({ type: variant });
           expect(result.success).toBe(false);
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+
+  it('non-object inputs (string, number, null, array, boolean) → success:false', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(fc.string(), fc.integer(), fc.constant(null), fc.array(fc.anything()), fc.boolean()),
+        (input) => {
+          expect(ClientMessageSchema.safeParse(input).success).toBe(false);
         },
       ),
       { numRuns: 50 },
@@ -216,33 +236,32 @@ describe('INV-RejectUnknownType — unknown type strings always fail', () => {
   });
 });
 
-// ─── INV-BoundaryConstraints ───────────────────────────────────────────────
-// Constitution §1.5 — declared min/max are inclusive on the valid side and
-// exclusive on the invalid side. A mutation `>=` ↔ `>` here would silently
-// admit out-of-range values and crash matchmaking downstream.
+// ─── INV-BoundaryConstraints — §1.5 ───────────────────────────────────────
+// Inclusive on valid side, exclusive on invalid. A `>=` ↔ `>` mutation here
+// would silently admit out-of-range and crash matchmaking downstream.
 
-describe('INV-BoundaryConstraints — tier, gameType, lengths, enums are inclusive', () => {
-  it('tier ∈ [1, 6] inclusive, < 1 or > 6 rejected', () => {
+describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, version are inclusive', () => {
+  it(`tier ∈ [${TIER_MIN}, ${TIER_MAX}] inclusive (derived from TIERS)`, () => {
     fc.assert(
       fc.property(fc.integer({ min: -100, max: 100 }), (tier) => {
         const result = ClientMessageSchema.safeParse({ type: 'queue:join', payload: { tier } });
-        // Truth table: only 1..6 inclusive parses.
-        const expectSuccess = tier >= 1 && tier <= 6 && Number.isInteger(tier);
-        expect(result.success).toBe(expectSuccess);
+        const ok = tier >= TIER_MIN && tier <= TIER_MAX && Number.isInteger(tier);
+        expect(result.success).toBe(ok);
       }),
       { numRuns: 50 },
     );
   });
 
-  it('gameType ∈ [0, 4] inclusive when present, < 0 or > 4 rejected', () => {
+  it(`gameType ∈ [${GAME_TYPE_MIN}, ${GAME_TYPE_MAX}] inclusive when present (derived from GameType)`, () => {
     fc.assert(
       fc.property(fc.integer({ min: -50, max: 50 }), (gameType) => {
         const result = ClientMessageSchema.safeParse({
           type: 'queue:join',
           payload: { tier: 1, gameType },
         });
-        const expectSuccess = gameType >= 0 && gameType <= 4 && Number.isInteger(gameType);
-        expect(result.success).toBe(expectSuccess);
+        const ok =
+          gameType >= GAME_TYPE_MIN && gameType <= GAME_TYPE_MAX && Number.isInteger(gameType);
+        expect(result.success).toBe(ok);
       }),
       { numRuns: 50 },
     );
@@ -251,30 +270,60 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, enums are inclusi
   it('duelId.length ∈ [1, 78] inclusive (uint256 decimal max)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 100 }), (len) => {
-        const duelId = 'x'.repeat(len);
         const result = ClientMessageSchema.safeParse({
           type: 'chess:resign',
-          payload: { duelId },
+          payload: { duelId: 'x'.repeat(len) },
         });
-        const expectSuccess = len >= 1 && len <= 78;
-        expect(result.success).toBe(expectSuccess);
+        expect(result.success).toBe(len >= 1 && len <= 78);
       }),
-      { numRuns: 30 },
+      { numRuns: 50 },
     );
   });
 
   it('signature.length ∈ [1, 256] inclusive', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 300 }), (len) => {
-        const signature = 'x'.repeat(len);
         const result = ClientMessageSchema.safeParse({
           type: 'auth:siwe',
-          payload: { message: 'm', signature },
+          payload: { message: 'm', signature: 'x'.repeat(len) },
         });
-        const expectSuccess = len >= 1 && len <= 256;
-        expect(result.success).toBe(expectSuccess);
+        expect(result.success).toBe(len >= 1 && len <= 256);
       }),
-      { numRuns: 30 },
+      { numRuns: 50 },
+    );
+  });
+
+  it('correlationId.length ∈ [1, 64] inclusive (host: type=ack)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 80 }), (len) => {
+        const result = ClientMessageSchema.safeParse({
+          type: 'ack',
+          correlationId: 'x'.repeat(len),
+        });
+        expect(result.success).toBe(len >= 1 && len <= 64);
+      }),
+      { numRuns: 50 },
+    );
+  });
+
+  it('duel:choose.timestamp must be a positive integer', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.integer({ min: -10, max: 10 }),
+          fc.constantFrom(0, -1, 1.5, 1, Number.MAX_SAFE_INTEGER),
+        ),
+        (timestamp) => {
+          const result = ClientMessageSchema.safeParse({
+            type: 'duel:choose',
+            requestId: 'r',
+            payload: { duelId: 'd', choice: 'CARA', timestamp },
+          });
+          const ok = Number.isInteger(timestamp) && (timestamp as number) > 0;
+          expect(result.success).toBe(ok);
+        },
+      ),
+      { numRuns: 50 },
     );
   });
 
@@ -294,11 +343,43 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, enums are inclusi
             requestId: 'r',
             payload: { duelId: 'd', choice, timestamp: 1 },
           });
-          const expectSuccess = choice === 'CARA' || choice === 'CRUZ';
-          expect(result.success).toBe(expectSuccess);
+          expect(result.success).toBe(choice === 'CARA' || choice === 'CRUZ');
         },
       ),
       { numRuns: 30 },
     );
+  });
+
+  // versionField is z.number().int().min(1).default(1).optional() in
+  // schemas.ts:15, scoped to AuthMessageSchema. Mutation to min(0), dropping
+  // .int(), or changing the default to 0 would fail this test.
+  it('versionField (auth:siwe.v) — int >= 1, default 1, omitting parses', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.constantFrom(0, -1, 1.5, 1, 2, 100),
+          fc.constant('one' as unknown as number),
+        ),
+        (v) => {
+          const result = ClientMessageSchema.safeParse({
+            type: 'auth:siwe',
+            v,
+            payload: { message: 'm', signature: 's' },
+          });
+          const ok = typeof v === 'number' && Number.isInteger(v) && (v as number) >= 1;
+          expect(result.success).toBe(ok);
+        },
+      ),
+      { numRuns: 30 },
+    );
+
+    const omitted = ClientMessageSchema.safeParse({
+      type: 'auth:siwe',
+      payload: { message: 'm', signature: 's' },
+    });
+    expect(omitted.success).toBe(true);
+    if (omitted.success && omitted.data.type === 'auth:siwe') {
+      expect(omitted.data.v).toBe(1);
+    }
   });
 });
