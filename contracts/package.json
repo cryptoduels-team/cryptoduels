@@ -22,7 +22,7 @@
     "@rocketh/viem": "^0.19.1",
     "dotenv": "^17.4.2",
     "fast-check": "^4.7.0",
-    "hardhat": "^3.4.3",
+    "hardhat": "^3.4.4",
     "hardhat-deploy": "^2.0.5",
     "rocketh": "^0.19.4",
     "typescript": "~6.0.3",
