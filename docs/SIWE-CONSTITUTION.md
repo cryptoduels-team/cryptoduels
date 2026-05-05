@@ -195,6 +195,7 @@ El verifier **no testea** los siguientes items, no por pereza sino porque perten
 | Rate limiting per address | Brute-forcing nonces | Capa upstream (rate limiter en WsServer) | Out-of-MVP, post-launch |
 | SIWE message format compliance EIP-4361 | Exhaustivo del campo `Statement`, `Resources`, etc. | Lo hace `siwe` library | upstream tests |
 | Multi-instance verifier sync | Dos workers verificando contra el mismo nonce store distribuido | El verifier es in-process, single-worker MVP. Multi-instance requiere Redis-backed nonce store | Out-of-MVP, evaluación post launch |
+| OriginValidator property test (dot-boundary fuzz) | ¿`evil-target.vercel.app` matchea `*.target.vercel.app` con inputs aleatorios? | `OriginValidator` es co-domain con su propio módulo + 30 unit tests + Vercel preview real-world scenarios. Property test de origin-validator pertenece a un grade-up independiente del módulo (futuro P2.x cuando se promueva a domain de primera clase) — P2.1 cubre el dot-boundary check via `INV-NoBypass` con `flags.domainValid` y `flags.uriValid` mockeados | `origin-validator.test.ts` (30 tests existentes) + futuro `origin-validator.property.test.ts` |
 
 > *Estos ocho rechazos no son "no testeable" — son "testeable en otro layer". Quien escribe un test del verifier para race conditions del WS server está haciéndolo mal.*
 

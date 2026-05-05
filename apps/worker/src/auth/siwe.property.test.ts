@@ -1,19 +1,7 @@
 /**
  * Property-based invariant tests for `SiweVerifier` — executable §1.1-§1.4
  * of `docs/SIWE-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
- *
- * Companion to `nonce.property.test.ts` (manager-level §1.5-§1.7) and
- * `siwe.test.ts` (canonical example-based cases T.1-T.11).
- *
- * Properties covered here (verifier-level):
- *   INV-NonceConsumption    — consume(expectedNonce) ALWAYS called once when
- *                             the SIWE message parses, regardless of outcome.
- *   INV-UniformFailure      — every failure returns EXACTLY { success: false };
- *                             keys.length === 1 (no info leak via shape).
- *   INV-AllChecksRun        — no short-circuit: even if domain fails, nonce/uri
- *                             are still evaluated (timing-attack mitigation).
- *   INV-NoBypass            — success ⇔ AND of all seven internal booleans.
- *                             Any single false → result.success === false.
+ * Companion to `nonce.property.test.ts` (manager-level §1.5-§1.7).
  */
 
 import fc from 'fast-check';
@@ -23,12 +11,8 @@ import type { Config } from '../config.js';
 import type { NonceManager } from './nonce.js';
 import { SiweVerifier } from './siwe.js';
 
-// Resolved at module load — vi.mock() is hoisted before this line, so the
-// imported SiweMessage IS the mock factory. vi.mocked() reveals the mock
-// methods (.mockImplementationOnce, .mockClear) without a `require` call.
+// vi.mock() is hoisted; the imported SiweMessage IS the mock factory.
 const MockedSiweMessage = vi.mocked(SiweMessage);
-
-// ─── Mock setup ────────────────────────────────────────────────────────
 
 interface MockSiweInstance {
   nonce: string;
@@ -48,9 +32,7 @@ const mockVerify = vi.fn();
 
 vi.mock('siwe', () => {
   const MockSiweMessage = vi.fn().mockImplementation(function (this: MockSiweInstance) {
-    if (globalThis.__siweCtorThrows) {
-      throw new Error('Invalid SIWE message');
-    }
+    if (globalThis.__siweCtorThrows) throw new Error('Invalid SIWE message');
     // Defaults overridden per-test via mockImplementationOnce.
     this.nonce = 'valid-nonce-abc';
     this.domain = 'cryptoduels.gg';
@@ -95,16 +77,18 @@ interface MockBundle {
   readonly originSpy: ReturnType<typeof vi.fn>;
 }
 
-function buildBundle(flags: FlagOpts): MockBundle {
-  // Reset the GLOBAL mockVerify queue between iterations of fc.asyncProperty.
-  // mockReset (not mockClear) because mockResolvedValueOnce queues a slot
-  // that mockClear leaves intact — a failed iteration mid-shrink could leak
-  // a queued return value into the next iteration. mockReset clears history
-  // AND queued implementations (anti-pattern #9 — history accumulated across
-  // property iterations). Spies created below are fresh per-call.
-  mockVerify.mockReset();
+// Build the collaborator surface (nonceManager, cfg, spies) common to both
+// `buildBundle` (full SUT bundle with queued mock impls) and the parse-
+// failure variant (which leaves the default SiweMessage factory intact).
+// Single source of truth for the `as unknown as T` casts.
+interface CollaboratorOpts {
+  readonly nonceConsumed?: boolean;
+  readonly domainValid?: boolean;
+  readonly uriValid?: boolean;
+}
 
-  const nonceConsume = vi.fn().mockReturnValue(flags.nonceConsumed);
+function buildCollaborators(opts: CollaboratorOpts = {}): MockBundle {
+  const nonceConsume = vi.fn().mockReturnValue(opts.nonceConsumed ?? true);
   const nonceManager = {
     generate: vi.fn().mockReturnValue('any'),
     consume: nonceConsume,
@@ -113,20 +97,38 @@ function buildBundle(flags: FlagOpts): MockBundle {
     size: 0,
   } as unknown as NonceManager;
 
-  const domainCheck = vi.fn().mockReturnValue(flags.domainValid);
-  const originCheck = vi.fn().mockReturnValue(flags.uriValid);
+  const domainCheck = vi.fn().mockReturnValue(opts.domainValid ?? true);
+  const originCheck = vi.fn().mockReturnValue(opts.uriValid ?? true);
   const cfg = {
     siweDomains: { isAllowedDomain: domainCheck },
     allowedOrigins: { isAllowedOrigin: originCheck },
     chainId: CONFIG_CHAIN_ID,
   } as unknown as Config;
 
-  // Drive message-side flags via the SiweMessage mock factory.
-  // mockImplementationOnce overrides the default for the next constructor
-  // call only — exactly one new SiweMessage(...) per verify() invocation.
-  // Cast: the siwe ctor accepts string|Partial<SiweMessage>; the test only
-  // exercises the fields populated by SiweVerifier, so the narrower mock
-  // signature is sufficient.
+  return {
+    verifier: new SiweVerifier(nonceManager, cfg),
+    nonceManagerSpy: nonceConsume,
+    domainSpy: domainCheck,
+    originSpy: originCheck,
+  };
+}
+
+function buildBundle(flags: FlagOpts): MockBundle {
+  // Reset the GLOBAL mockVerify queue between iterations of fc.asyncProperty.
+  // mockReset (not mockClear) because mockResolvedValueOnce queues a slot
+  // that mockClear leaves intact — a failed iteration mid-shrink could leak
+  // a queued return value into the next iteration. Anti-pattern #9.
+  mockVerify.mockReset();
+
+  const bundle = buildCollaborators({
+    nonceConsumed: flags.nonceConsumed,
+    domainValid: flags.domainValid,
+    uriValid: flags.uriValid,
+  });
+
+  // mockImplementationOnce overrides the default factory for the NEXT ctor
+  // call only. Cast narrows to the fields SiweVerifier reads (the upstream
+  // ctor accepts a wider string|Partial<SiweMessage>).
   MockedSiweMessage.mockImplementationOnce(function (this: MockSiweInstance) {
     this.nonce = flags.nonceMatches ? VALID_NONCE : 'mismatched-nonce';
     this.domain = 'cryptoduels.gg';
@@ -141,41 +143,13 @@ function buildBundle(flags: FlagOpts): MockBundle {
     data: { address: flags.recoveredAddress ?? VALID_ADDRESS },
   });
 
-  return {
-    verifier: new SiweVerifier(nonceManager, cfg),
-    nonceManagerSpy: nonceConsume,
-    domainSpy: domainCheck,
-    originSpy: originCheck,
-  };
+  return bundle;
 }
 
-// Variant for parse-failure tests: skips mockImplementationOnce so the
-// default mock factory (which honours globalThis.__siweCtorThrows) stays
-// active. Returns the same spy surface as buildBundle.
+// Parse-failure variant: leaves the default SiweMessage factory active so
+// the test honours `globalThis.__siweCtorThrows`. No mock impls queued.
 function buildParseFailureBundle(): MockBundle {
-  const nonceConsume = vi.fn().mockReturnValue(true);
-  const nonceManager = {
-    generate: vi.fn().mockReturnValue('any'),
-    consume: nonceConsume,
-    has: vi.fn().mockReturnValue(true),
-    stop: vi.fn(),
-    size: 0,
-  } as unknown as NonceManager;
-
-  const domainCheck = vi.fn().mockReturnValue(true);
-  const originCheck = vi.fn().mockReturnValue(true);
-  const cfg = {
-    siweDomains: { isAllowedDomain: domainCheck },
-    allowedOrigins: { isAllowedOrigin: originCheck },
-    chainId: CONFIG_CHAIN_ID,
-  } as unknown as Config;
-
-  return {
-    verifier: new SiweVerifier(nonceManager, cfg),
-    nonceManagerSpy: nonceConsume,
-    domainSpy: domainCheck,
-    originSpy: originCheck,
-  };
+  return buildCollaborators();
 }
 
 // Each FlagOpts arbitrary draws an independent boolean per slot.
@@ -198,11 +172,7 @@ afterEach(() => {
   globalThis.__siweCtorThrows = false;
 });
 
-// ─── INV-NonceConsumption ──────────────────────────────────────────────
-// Constitution §1.1 — replay protection. The nonce is consumed regardless
-// of whether the surrounding signature/domain/chain checks pass. A buggy
-// implementation that skipped consume() on early failure would leave the
-// nonce reusable after the first replay attempt.
+// ─── INV-NonceConsumption (§1.1 — replay protection) ──────────────────
 
 describe('INV-NonceConsumption — consume(expectedNonce) called once on every parse', () => {
   it('any flag combination → consume(expectedNonce) invoked exactly once', async () => {
@@ -212,10 +182,9 @@ describe('INV-NonceConsumption — consume(expectedNonce) called once on every p
 
         await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
-        // Strict count assertion (anti-pattern #8) — any code path that
-        // double-consumed (retry) or skip-consumed (early return) would
-        // break this exact equality. Includes the success path (all-true
-        // flags) for symmetry: the consume happens regardless of outcome.
+        // Strict count (anti-pattern #8): a double-consume (retry) or
+        // skip-consume (early return) would break this exact equality.
+        // Includes the all-true success path: consume is unconditional.
         expect(nonceManagerSpy).toHaveBeenCalledTimes(1);
         expect(nonceManagerSpy).toHaveBeenCalledWith(VALID_NONCE);
       }),
@@ -224,36 +193,26 @@ describe('INV-NonceConsumption — consume(expectedNonce) called once on every p
   });
 
   it('SiweMessage constructor throws → consume NOT called (parse precedes consume)', async () => {
-    // Boundary: when the SIWE library rejects the raw string, no expected
-    // nonce semantics exist yet, so the ctor throw path documents the
-    // current contract and pins it against future drift.
+    // Boundary — a malformed message reveals NO honest nonce, so the
+    // ctor-throw path leaves the consume short-circuited (acceptable: no
+    // replay vector to mitigate when nothing was committed to the wire).
     globalThis.__siweCtorThrows = true;
     const { verifier, nonceManagerSpy, domainSpy, originSpy } = buildParseFailureBundle();
 
     const result = await verifier.verify('garbage', VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
-    // Documents — and pins — the current behavior: the consume is inside
-    // the try block, so a parse failure short-circuits before consume().
-    // Acceptable because a malformed message reveals NO honest nonce, so
-    // there is no replay vector to mitigate.
     expect(nonceManagerSpy).not.toHaveBeenCalled();
-    // R2 hardening: pin that the ctor-throw path leaves ALL downstream
-    // spies untouched. A future mutation that "rescues" the catch by
-    // assigning flags inside it (e.g. `catch { sigValid = true }`) would
-    // require the catch block to also call domainSpy/originSpy/mockVerify
-    // to satisfy NoBypass — these assertions ensure the catch stays an
-    // empty rescue, NOT a happy-path-by-mutation.
+    // R2 hardening pin: ALL downstream spies untouched on ctor-throw. A
+    // mutation `catch { sigValid = true }` would still need to call domain/
+    // origin/verify spies to satisfy NoBypass — these assertions block that.
     expect(domainSpy).not.toHaveBeenCalled();
     expect(originSpy).not.toHaveBeenCalled();
     expect(mockVerify).not.toHaveBeenCalled();
   });
 });
 
-// ─── INV-UniformFailure ────────────────────────────────────────────────
-// Constitution §1.2 — anti info-leak. Every failure returns the exact same
-// shape so an attacker probing distinct error conditions cannot learn which
-// check failed via response inspection.
+// ─── INV-UniformFailure (§1.2 — anti info-leak via response shape) ────
 
 describe('INV-UniformFailure — every failure returns { success: false } verbatim', () => {
   it('any non-success flag combination → result keys === ["success"], success === false', async () => {
@@ -404,46 +363,31 @@ describe('INV-NoBypass — success ⇔ ALL seven booleans true (strict AND)', ()
     );
   });
 
-  it('zero address (0x000...0) recovered with all flags true → success: false', async () => {
-    // R2 hardening — defense in depth against the upstream `siwe` library
-    // ever returning a zero-address recovery on edge inputs (empty/invalid
-    // signatures recoverable to a default). The verifier MUST refuse auth
-    // for the zero address regardless of the seven boolean flags.
-    const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
-    const { verifier } = buildBundle({
-      nonceMatches: true,
-      nonceConsumed: true,
-      sigValid: true,
-      domainValid: true,
-      chainValid: true,
-      uriValid: true,
-      hasExpiration: true,
-      recoveredAddress: ZERO_ADDRESS,
-    });
+  // Address-shape pin (R2 hardening): even with all 7 flags TRUE, a degenerate
+  // recovered address must NOT auth.
+  //   - Zero address: defense in depth against an upstream `siwe` regression
+  //     returning 0x0 on edge signature inputs (would auth a null identity).
+  //   - Empty string: falsy guard belt-and-suspenders; a refactor that
+  //     loosens `&& address` to `address !== undefined` would break here.
+  const ALL_TRUE_FLAGS = {
+    nonceMatches: true,
+    nonceConsumed: true,
+    sigValid: true,
+    domainValid: true,
+    chainValid: true,
+    uriValid: true,
+    hasExpiration: true,
+  } as const;
+
+  it.each([
+    ['zero address (0x000...0)', '0x0000000000000000000000000000000000000000'],
+    ['empty-string address', ''],
+  ])('all flags true but recovered address is %s → success: false', async (_label, addr) => {
+    const { verifier } = buildBundle({ ...ALL_TRUE_FLAGS, recoveredAddress: addr });
 
     const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
     expect(result).toEqual({ success: false });
     expect(Object.keys(result)).toEqual(['success']);
-  });
-
-  it('empty-string address recovered with all flags true → success: false', async () => {
-    // Belt-and-suspenders: an empty string is falsy in JS, so the original
-    // `&& address` guard already rejects it. Pin the behavior so a refactor
-    // that loosens the truthy check (e.g. `address !== undefined`) breaks.
-    const { verifier } = buildBundle({
-      nonceMatches: true,
-      nonceConsumed: true,
-      sigValid: true,
-      domainValid: true,
-      chainValid: true,
-      uriValid: true,
-      hasExpiration: true,
-      recoveredAddress: '',
-    });
-
-    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
-
-    expect(result).toEqual({ success: false });
   });
 });

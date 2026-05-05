@@ -33,18 +33,29 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// RAII-style helper: each property iteration spins a fresh NonceManager and
+// guarantees `stop()` runs even if assertions throw. Without this, the 1-min
+// `setInterval` in NonceManager.start() would leak per iteration.
+function withManager<T>(fn: (m: NonceManager) => T): T {
+  const local = new NonceManager();
+  try {
+    return fn(local);
+  } finally {
+    local.stop();
+  }
+}
+
 // ─── INV-SingleUse ─────────────────────────────────────────────────────
 // Constitution §1.5 — replay protection. Once consumed, a nonce can NEVER
 // authenticate again, regardless of TTL window remaining.
 
 describe('INV-SingleUse — consume(n) succeeds at most once', () => {
   it('arbitrary N (1..50): generate N, consume all → all true; consume again → all false', () => {
+    // Fresh manager per iteration: prior nonces would otherwise survive
+    // across runs and starve the property of independence.
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 50 }), (count) => {
-        // Fresh manager per iteration: prior nonces would otherwise survive
-        // across runs and starve the property of independence.
-        const local = new NonceManager();
-        try {
+        withManager((local) => {
           const nonces = Array.from({ length: count }, () => local.generate());
 
           // First wave — every nonce is fresh and within TTL.
@@ -57,9 +68,7 @@ describe('INV-SingleUse — consume(n) succeeds at most once', () => {
           // `.every()` over the entire wave.
           const secondWave = nonces.map((n) => local.consume(n));
           expect(secondWave.every((r) => r === false)).toBe(true);
-        } finally {
-          local.stop();
-        }
+        });
       }),
       { numRuns: 25 },
     );
@@ -68,17 +77,14 @@ describe('INV-SingleUse — consume(n) succeeds at most once', () => {
   it('after consume(n), has(n) is false (storage is cleared, not just flagged)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 20 }), (count) => {
-        const local = new NonceManager();
-        try {
+        withManager((local) => {
           const nonces = Array.from({ length: count }, () => local.generate());
           for (const n of nonces) local.consume(n);
           // has() probing must NOT resurrect a consumed nonce. The store is
           // the single source of truth for replay rejection.
           expect(nonces.every((n) => local.has(n) === false)).toBe(true);
           expect(local.size).toBe(0);
-        } finally {
-          local.stop();
-        }
+        });
       }),
       { numRuns: 15 },
     );
@@ -97,15 +103,15 @@ describe('INV-TTL — consume(n) returns false past 5-minute window', () => {
     fc.assert(
       fc.property(ageBeyondTtlArb, (extraAge) => {
         vi.useFakeTimers();
-        const local = new NonceManager();
         try {
-          const n = local.generate();
-          vi.advanceTimersByTime(NONCE_TTL_MS + extraAge);
-          expect(local.consume(n)).toBe(false);
-          // has() must agree — TTL is the single semantic for freshness.
-          expect(local.has(n)).toBe(false);
+          withManager((local) => {
+            const n = local.generate();
+            vi.advanceTimersByTime(NONCE_TTL_MS + extraAge);
+            expect(local.consume(n)).toBe(false);
+            // has() must agree — TTL is the single semantic for freshness.
+            expect(local.has(n)).toBe(false);
+          });
         } finally {
-          local.stop();
           vi.useRealTimers();
         }
       }),
@@ -120,13 +126,13 @@ describe('INV-TTL — consume(n) returns false past 5-minute window', () => {
     fc.assert(
       fc.property(ageWithinTtlArb, (age) => {
         vi.useFakeTimers();
-        const local = new NonceManager();
         try {
-          const n = local.generate();
-          vi.advanceTimersByTime(age);
-          expect(local.consume(n)).toBe(true);
+          withManager((local) => {
+            const n = local.generate();
+            vi.advanceTimersByTime(age);
+            expect(local.consume(n)).toBe(true);
+          });
         } finally {
-          local.stop();
           vi.useRealTimers();
         }
       }),
@@ -144,17 +150,14 @@ describe('INV-UniqueGeneration — generate() never returns a duplicate', () => 
   it('N generations (N up to 1000) → Set size equals N', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 1000 }), (count) => {
-        const local = new NonceManager();
-        try {
+        withManager((local) => {
           const seen = new Set<string>();
           for (let i = 0; i < count; i++) seen.add(local.generate());
           // Strict size check (anti-pattern #8): a regression to a counter
           // or sequential generator would still pass `seen.size > 0` but
           // break this exact equality.
           expect(seen.size).toBe(count);
-        } finally {
-          local.stop();
-        }
+        });
       }),
       { numRuns: 5 },
     );
@@ -163,8 +166,7 @@ describe('INV-UniqueGeneration — generate() never returns a duplicate', () => 
   it('every generated nonce matches the documented format /^[0-9a-f]{32}$/', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 100 }), (count) => {
-        const local = new NonceManager();
-        try {
+        withManager((local) => {
           for (let i = 0; i < count; i++) {
             const n = local.generate();
             // Pins the format contract — the SIWE message embeds the nonce
@@ -172,9 +174,7 @@ describe('INV-UniqueGeneration — generate() never returns a duplicate', () => 
             // different length would silently break clients that parse it.
             expect(n).toMatch(/^[0-9a-f]{32}$/);
           }
-        } finally {
-          local.stop();
-        }
+        });
       }),
       { numRuns: 10 },
     );
