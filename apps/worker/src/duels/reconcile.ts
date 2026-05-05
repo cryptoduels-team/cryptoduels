@@ -65,6 +65,15 @@ export async function reconcileDuelState(
       // duels() returns a struct tuple matching DUEL_FIELD indices.
       // Cast needed because viem readContract returns opaque type for const ABI tuples.
       const tuple = onChainDuel as readonly unknown[];
+      // Defense in depth: validate shape before indexing (matches duel-reaper.ts:188).
+      // A malformed RPC response would otherwise silently return NaN from
+      // Number(undefined). DUELS-CONSTITUTION §3 row 5 lists this as the
+      // shared validation layer between reaper and reconcile.
+      if (!Array.isArray(tuple) || tuple.length < DUEL_FIELD.STATUS + 1) {
+        throw new Error(
+          `Unexpected duel tuple shape for duelId=${duelId}, length=${(tuple as unknown[])?.length}`,
+        );
+      }
       const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
 
       if (onChainStatus === ON_CHAIN_STATUS.PENDING) {
