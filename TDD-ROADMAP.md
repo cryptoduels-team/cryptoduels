@@ -37,7 +37,7 @@
 | ☐ | `contracts/vault` | A− | mutation testing del `.sol` diferido — Vertigo-rs solo Foundry + Gambit sin runner. Cubierto por property tests + storage layout gate (P1.1.a/b/c) |
 | ✅ | `contracts/resolver` | **A** | — (matchmaking-grade: constitución + property tests + INV-* + storage layout sentinel; mutation testing `.sol` diferido conscientemente con mismo razonamiento que vault — ver `docs/RESOLVER-CONSTITUTION.md` §12) |
 | ☐ | `contracts/deploy` | D | cobertura por integration, no spec TDD |
-| ☐ | `shared/schemas` | C | property tests sobre schemas |
+| ✅ | `shared/schemas` (worker/ws/schemas + shared/validation/normalize-address) | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests; mutation testing diferido a P3+) |
 | ☐ | `web/wallet` | C | property en flujos de dinero |
 | ☐ | `web/duel` + `web/games/*` | C | property en resolvers |
 | ☐ | `web/matchmaking` + `web/ws` (cliente) | C | tests boundary cliente |
@@ -117,10 +117,11 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ P1.3 | `worker/nonce-queue` constitution + 7 INV-X | `NONCE-QUEUE-CONSTITUTION.md` + `nonce-queue.property.test.ts` (7 INV-X) + `nonce-queue.regressions.test.ts` (Q7, Q9, REGRESSION #597) | **A** | PR #259 |
 | ✅ P1.4 | `worker/ws-saga` constitution + 7 INV-X | `WS-SAGA-CONSTITUTION.md` + `create-duel-saga.property.test.ts` (7 INV-X: Atomicity, Compensation, NoCrash, NotifyOrdering, CircuitFastFail, CompensationCB, RetryEscalation) + `match:pending` hardening regresión cazada por property test | **A** | PR #260 |
 | ✅ P2.1 | `worker/siwe` constitution + 7 INV-X | `SIWE-CONSTITUTION.md` + `siwe.property.test.ts` (4 INV-X: NonceConsumption, UniformFailure, AllChecksRun, NoBypass) + `nonce.property.test.ts` (3 INV-X: SingleUse, TTL, UniqueGeneration) | **A** | PR #261 |
-| ✅ P2.2 | `worker/duels` constitution + 7 INV-X | `DUELS-CONSTITUTION.md` + `creator.property.test.ts` (3 INV-X: NonceQueueSerialization, VrfFeeBoundary, EmergencyCancelDiscriminated) + `duel-reaper.property.test.ts` (3 INV-X: PerDuelIsolation, OnChainAuthority, StaleAndBlockBoundary) + `reconcile.property.test.ts` (1 INV-X: StartupReconciliation) | **A** | PR #TBD |
+| ✅ P2.2 | `worker/duels` constitution + 7 INV-X | `DUELS-CONSTITUTION.md` + `creator.property.test.ts` (3 INV-X: NonceQueueSerialization, VrfFeeBoundary, EmergencyCancelDiscriminated) + `duel-reaper.property.test.ts` (3 INV-X: PerDuelIsolation, OnChainAuthority, StaleAndBlockBoundary) + `reconcile.property.test.ts` (1 INV-X: StartupReconciliation) | **A** | PR #262 |
+| ✅ P2.3 | `shared/schemas` constitution + 7 INV-X | `SCHEMAS-CONSTITUTION.md` + `schemas.property.test.ts` (5 INV-X: DiscriminatedRouting, NoThrowSafeParse, StripsExtraKeys, RejectUnknownType, BoundaryConstraints) + `normalize-address.property.test.ts` (2 INV-X: IdempotenceLowercase, CanonicalEquality) | **A** | PR #TBD |
 
 **Estado fila P1**: cerrada. Custodia directa de fondos: `contracts/vault` en **A−** (mutation testing del `.sol` diferido conscientemente — Vertigo-rs solo Foundry, Gambit sin runner; cubierto por property tests + storage layout gate); `contracts/resolver`, `worker/nonce-queue` y `worker/ws-saga` en **A**.
 
-**Estado fila P2 (en progreso)**: P2.1 + P2.2 cerradas. `worker/siwe` en **A** (replay protection, uniform failure, all-checks-run, strict AND + nonce single-use + TTL + unique generation). `worker/duels` en **A** (creator + reaper + reconcile cubiertos por 7 INV-X: NonceQueueSerialization, VrfFeeBoundary, EmergencyCancelDiscriminated, PerDuelIsolation, OnChainAuthority, StaleAndBlockBoundary, StartupReconciliation).
+**Estado fila P2 (cerrada)**: P2.1 + P2.2 + P2.3 completadas. `worker/siwe` en **A** (replay protection, uniform failure, all-checks-run, strict AND + nonce single-use + TTL + unique generation). `worker/duels` en **A** (creator + reaper + reconcile cubiertos por 7 INV-X). `shared/schemas` en **A** (boundary validation web↔worker — `ClientMessageSchema` discriminated union + `normalizeAddress` idempotente y canonical, 7 INV-X: DiscriminatedRouting, NoThrowSafeParse, StripsExtraKeys, RejectUnknownType, BoundaryConstraints, IdempotenceLowercase, CanonicalEquality).
 
-**Próximo paso propuesto:** **P2.3 — `shared/schemas`** (frontera web↔worker, C → A) con property tests sobre validación de mensajes Zod. Después fila P3 (`worker/listener`, `worker/processor`, `worker/ws-server`, `worker/infra`).
+**Próximo paso propuesto:** **fila P3 — Resiliencia y observabilidad**: `worker/listener` (reorgs + missed blocks + dedup), `worker/processor` (INV-X ejecutables nombrados), `worker/ws-server` (sessions + delivery + heartbeat), `worker/infra` (player-mutex + circuit-breaker + retry).
