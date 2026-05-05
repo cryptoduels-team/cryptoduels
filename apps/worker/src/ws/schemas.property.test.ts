@@ -371,9 +371,9 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
   it('versionField (auth:siwe.v) — int >= 1, default 1, omitting parses', () => {
     fc.assert(
       fc.property(
-        fc.oneof(
+        fc.oneof<Array<fc.Arbitrary<number | string>>>(
           fc.constantFrom(0, -1, 1.5, 1, 2, 100),
-          fc.constant('one' as unknown as number),
+          fc.constant('one'),
         ),
         (v) => {
           const result = ClientMessageSchema.safeParse({
@@ -381,7 +381,7 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
             v,
             payload: { message: 'm', signature: 's' },
           });
-          const ok = typeof v === 'number' && Number.isInteger(v) && (v as number) >= 1;
+          const ok = typeof v === 'number' && Number.isInteger(v) && v >= 1;
           expect(result.success).toBe(ok);
         },
       ),
