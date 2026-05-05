@@ -122,8 +122,8 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes:
 | DeliveryAckCancelsRetry (#3) | `clearTimeout(delivery.timer)` antes de `pending.delete` (orden: cancel timer ANTES de invalidar la entry) | `pending.delete` short-circuita futuras retries vía `if (!delivery) return` al inicio de `retry(C)` | Property test: ack + advance timers `ackTimeoutMs * N` (N=1..10) verifica `notifyPlayer.callCount === 1` post-ack |
 | DeliveryRetryBound (#4) | `if (attempts >= maxRetries) { delete + log; return }` ANTES del increment | `attempts++` se hace ANTES del re-send; el next-tick check usa el incrementado | Property test: arbitrary `maxRetries ∈ [1,5]` y `ackTimeoutMs ∈ [100,2000]` ms; advance `maxRetries * ackTimeoutMs` y verifica `pendingCount=0` + `delivery:exhausted` log único |
 | DeliveryIdempotentTrack (#5) | `if (this.pending.has(correlationId)) return;` PRIMERA línea de `trackCritical` (antes de cualquier side-effect) | El send + pending.set son atómicos (sincrónicos sin awaits intermedios) — no hay ventana de race entre check y set | Property test: arbitrary N ∈ [2,6] tracks consecutivos del mismo correlationId verifica `notifyPlayer.callCount === 1` y `pendingCount === 1` |
-| HeartbeatTermination (#6) | Branch `if (!ws.isAlive) { terminate; remove; continue }` con `continue` explícito (evita doble side-effect) | El else-branch hace `ws.isAlive = false` ANTES del ping (post-condición para el próximo tick) | Property test con `fc.array(fc.boolean())` mixto verifica per-socket: dead → terminate+remove+no-ping, alive → ping+isAlive=false+no-terminate |
-| CloseAllDrains (#7) | `for-of` itera entries; cada socket `if (readyState === OPEN) close(code, reason)` | `sessions.clear()` después del loop garantiza Map vacío incluso si algún `close()` fallara silenciosamente | Property test: arbitrary mix de OPEN/CLOSED, verifica `close` exactamente una vez por OPEN socket con (code, reason); `onlineCount === 0` post-call |
+| HeartbeatTermination (#6) | Branch `if (!ws.isAlive) { terminate; remove; continue }` con `continue` explícito (evita doble side-effect) | El else-branch hace `ws.isAlive = false` ANTES del ping (post-condición para el próximo tick) | Property test con arbitrary force-mixed (`fc.tuple(fc.array(constant(true)), fc.array(constant(false))).map(...)`) garantiza ≥1 alive AND ≥1 dead por iteración: dead → terminate+remove+no-ping, alive → ping+isAlive=false+no-terminate |
+| CloseAllDrains (#7) | `for-of` itera entries; cada socket `if (readyState === OPEN) close(code, reason)` | `sessions.clear()` después del loop garantiza Map vacío incluso si algún `close()` fallara silenciosamente | Property test: arbitrary 3-way oneof OPEN/CLOSED/CLOSING verifica `close` exactamente una vez por OPEN socket con (code, reason); CLOSED y CLOSING NO tocados; `onlineCount === 0` post-call |
 
 > *Si una capa cae por bug, la siguiente atrapa. La frontera de transporte WS es la diferencia entre "el dominio computó el resultado" y "el cliente lo recibió". Cualquier crack aquí compromete UX y estado del cliente.*
 
@@ -247,8 +247,8 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 3 | INV-DeliveryAckCancelsRetry | `delivery-manager.property.test.ts::INV-DeliveryAckCancelsRetry` (1 it() con post-ack tick advance arbitrario) + `delivery-manager.test.ts::DM.3`, `H7.1` |
 | 4 | INV-DeliveryRetryBound | `delivery-manager.property.test.ts::INV-DeliveryRetryBound` (1 it() con arbitrary maxRetries ∈ [1,5] y ackTimeoutMs ∈ [100,2000]) + `delivery-manager.test.ts::DM.7`, `H7.3` |
 | 5 | INV-DeliveryIdempotentTrack | `delivery-manager.property.test.ts::INV-DeliveryIdempotentTrack` (1 it() con N ∈ [2,6] duplicate tracks) + `delivery-manager.test.ts::DM.2` |
-| 6 | INV-HeartbeatTermination | `heartbeat.property.test.ts::INV-HeartbeatTermination` (1 it() con arbitrary `fc.array(fc.boolean())` aliveFlags) + `heartbeat.test.ts` (4 tests) + `sessions.test.ts::SS.8` |
-| 7 | INV-CloseAllDrains | `sessions.property.test.ts::INV-CloseAllDrains` (1 it() con arbitrary mix OPEN/CLOSED + arbitrary close code) + `sessions.test.ts::SS.7` |
+| 6 | INV-HeartbeatTermination | `heartbeat.property.test.ts::INV-HeartbeatTermination` (1 it() con arbitrary force-mixed `fc.tuple(fc.array(constant(true)), fc.array(constant(false))).map(...)` — garantiza ≥1 alive AND ≥1 dead por iteración para forzar branch coverage de ambas ramas) + `heartbeat.test.ts` (4 tests) + `sessions.test.ts::SS.8` |
+| 7 | INV-CloseAllDrains | `sessions.property.test.ts::INV-CloseAllDrains` (1 it() con arbitrary 3-way oneof OPEN/CLOSED/CLOSING + arbitrary close code) + `sessions.test.ts::SS.7` |
 
 ### 11.B — Preguntas adversariales del §6 → Test
 
@@ -261,7 +261,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 5 | trackCritical 5x del mismo correlationId | `delivery-manager.property.test.ts::INV-DeliveryIdempotentTrack` (N ∈ [2,6]) + `delivery-manager.test.ts::DM.2` |
 | 6 | Socket black-hole (NAT timeout) | `heartbeat.property.test.ts::INV-HeartbeatTermination` (dead branch) + `heartbeat.test.ts` |
 | 7 | Disconnect mid-flight con 3 acks pendientes | `delivery-manager.test.ts::H6.2` (offline deletes pending) + `delivery-manager.test.ts::DM.6` |
-| 8 | closeAll sobre Map mixto OPEN/CLOSED | `sessions.property.test.ts::INV-CloseAllDrains` (arbitrary mix) + `sessions.test.ts::SS.7` |
+| 8 | closeAll sobre Map mixto OPEN/CLOSED/CLOSING | `sessions.property.test.ts::INV-CloseAllDrains` (arbitrary 3-way oneof) + `sessions.test.ts::SS.7` |
 | 9 | maxRetries=1 (edge case) | `delivery-manager.property.test.ts::INV-DeliveryRetryBound` cubre (arbitrary `min:1`) — counterexample histórico durante develop fue `[" ",1,100]`, ver §12 |
 
 > *Si añades una propiedad nueva (#8+) o pregunta nueva (Q10+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*
