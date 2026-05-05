@@ -26,7 +26,7 @@
 |---|---|---|---|
 | ✅ | `worker/matchmaking` | **A** | — (referencia) |
 | ☐ | `worker/processor` | B+ | property + invariantes INV-X ejecutables |
-| ☐ | `worker/nonce-queue` | B+ | property + invariantes |
+| ✅ | `worker/nonce-queue` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + REGRESSION pin #597; mutation testing baseline 80.82% PR #225) |
 | ☐ | `worker/listener` | B | constitución + property + invariantes |
 | ☐ | `worker/ws-server` | B | constitución + property + invariantes |
 | ☐ | `worker/ws-saga` | B | constitución + property + invariantes |
@@ -116,4 +116,7 @@ Para llevar un dominio de su nivel actual a A:
 **Estado actual** (2026-05-05 post P1.2):
 - ✅ **P1.2** — `docs/RESOLVER-CONSTITUTION.md` (14 secciones) + `contracts/test/invariants/resolver.property.test.ts` (4 invariantes ejecutables: `INV-Domain`, `INV-Symmetry`, `INV-Tiebreaker`, `INV-DomainGuard`). `contracts/resolver` pasa de C → **A**. Mutation testing del `.sol` diferido con mismo razonamiento que vault.
 
-**Próximo paso propuesto:** **P1.3 — `worker/nonce-queue`**. Pasar de B+ → A: añadir property tests sobre la cola de nonces del operator + invariantes `INV-X` + (opcional) constitución si la complejidad lo amerita.
+**Estado actual** (2026-05-05 post P1.3):
+- ✅ **P1.3** — `docs/NONCE-QUEUE-CONSTITUTION.md` (14 secciones) + `apps/worker/src/operator/nonce-queue.property.test.ts` (7 invariantes ejecutables con `fast-check` 4.7: `INV-Sequential`, `INV-Conservation`, `INV-Mutex`, `INV-DrainTerminal`, `INV-RetryBound`, `INV-NoSpuriousRetry`, `INV-ReSyncOnFailure` + REGRESSION pin bug #597). `worker/nonce-queue` pasa de B+ → **A**. Mutation baseline 80.82% (PR #225) preservado.
+
+**Próximo paso propuesto:** **P1.4 — `worker/ws-saga`** (B → A): orquesta `match → createDuel → VRF → resolve → payout`. Necesita constitución + property tests sobre el lifecycle saga + invariantes `INV-X` con compensación. Es el último de la fila P1 (custodia directa de fondos).
