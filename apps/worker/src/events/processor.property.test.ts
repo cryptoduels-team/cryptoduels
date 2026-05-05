@@ -30,7 +30,8 @@ function txHashFromSeed(n: number): `0x${string}` {
 function makeDepositedLog(txHash: `0x${string}`, logIndex: number): Log {
   const eventAbi = vaultAbi.find(
     (e) => e.type === 'event' && 'name' in e && e.name === 'Deposited',
-  ) as AbiEvent;
+  ) as AbiEvent | undefined;
+  if (!eventAbi) throw new Error('vaultAbi missing Deposited event'); // R2 F-type-design M2
   const topics = encodeEventTopics({
     abi: vaultAbi,
     eventName: 'Deposited',
@@ -130,7 +131,6 @@ function balanceChangedCalls(bus: TypedEventBus): unknown[][] {
 }
 
 // ─── INV-DedupIdempotence — Constitution §1.1 ────────────────────────────
-
 // Cross-coverage (R1 F3): single-log repetitions here cover the dedup HIT
 // branch. A `txHash`-only regression escapes locally but is caught by
 // INV-DedupKeyComposition (same tx, N distinct logIndex → N emissions).
@@ -160,7 +160,6 @@ describe('INV-DedupIdempotence — same (txHash, logIndex) handled once', () => 
 });
 
 // ─── INV-DedupKeyComposition — Constitution §1.2 ─────────────────────────
-
 describe('INV-DedupKeyComposition — distinct (tx, idx) keys not collapsed', () => {
   it('same txHash with N distinct logIndices produces N emissions', async () => {
     await fc.assert(
@@ -189,7 +188,6 @@ describe('INV-DedupKeyComposition — distinct (tx, idx) keys not collapsed', ()
 });
 
 // ─── INV-OrderingPreserved — Constitution §1.3 ───────────────────────────
-
 describe('INV-OrderingPreserved — sequential dispatch in input order', () => {
   it('handler invocation order matches log input array order', async () => {
     await fc.assert(
@@ -221,7 +219,6 @@ describe('INV-OrderingPreserved — sequential dispatch in input order', () => {
 });
 
 // ─── INV-IsolatedFailures — Constitution §1.4 ────────────────────────────
-
 describe('INV-IsolatedFailures — per-log try/catch, peers unaffected', () => {
   it('one log throwing leaves preceding and following logs attempted', async () => {
     await fc.assert(
@@ -264,7 +261,6 @@ describe('INV-IsolatedFailures — per-log try/catch, peers unaffected', () => {
 });
 
 // ─── INV-RetryOnError — Constitution §1.5 ────────────────────────────────
-
 describe('INV-RetryOnError — handler throw evicts key for next-tick retry', () => {
   it('after throw, second processLogs call re-invokes handler', async () => {
     await fc.assert(
@@ -298,7 +294,6 @@ describe('INV-RetryOnError — handler throw evicts key for next-tick retry', ()
 });
 
 // ─── INV-DecodeFailureNoRetry — Constitution §1.6 ────────────────────────
-
 describe('INV-DecodeFailureNoRetry — undecodable log warns once, key retained', () => {
   it('repeated processLogs with same undecodable log warns exactly once', async () => {
     await fc.assert(
@@ -333,7 +328,6 @@ describe('INV-DecodeFailureNoRetry — undecodable log warns once, key retained'
 });
 
 // ─── INV-CleanupBound — Constitution §1.7 ────────────────────────────────
-
 describe('INV-CleanupBound — dedup set bounded, oldest evicted on overflow', () => {
   it('below MAX: every distinct log handled exactly once (no spurious cleanup)', async () => {
     await fc.assert(
@@ -388,6 +382,14 @@ describe('INV-CleanupBound — dedup set bounded, oldest evicted on overflow', (
       // Re-process the LAST log. Still in the (post-cleanup) set. Dedup skip.
       warnSpy.mockClear();
       await processor.processLogs([logs[total - 1]]);
+      expect(
+        warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length,
+      ).toBe(0);
+      // R2 F-silent-failure M1: probe a middle position. After cleanup at iter
+      // 10001 (size 10001 → delete 5001 oldest → size 5000), entries [5001..]
+      // survived. Re-process logs[8000] (well within survivors): dedup skip.
+      warnSpy.mockClear();
+      await processor.processLogs([logs[8000]]);
       expect(
         warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length,
       ).toBe(0);
