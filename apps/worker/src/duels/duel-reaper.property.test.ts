@@ -134,43 +134,94 @@ afterEach(() => {
 
 describe('INV-PerDuelIsolation — error in one duel does not abort others', () => {
   // Each outcome maps to a fully-controlled mock setup for that duel slot.
-  // 'rpc_error' makes readContract reject; the others return a resolvable
-  // on-chain tuple. The property: regardless of which slots fail, ALL slots
-  // are visited (readContract.calls === outcomes.length).
-  type Outcome = 'rpc_error' | 'resolved' | 'cancelled';
-  const outcomeArb: fc.Arbitrary<Outcome> = fc.constantFrom('rpc_error', 'resolved', 'cancelled');
+  //   'rpc_error'        → readContract rejects (read-side error)
+  //   'mm_clear_throw'   → readContract → RESOLVED, but matchmaking.clearDuel
+  //                        rejects (mutation-side error inside clearMatchmaking).
+  //                        Constitution §1.4 isolation MUST cover throw sites
+  //                        beyond just readContract — clearMatchmaking is the
+  //                        most likely future regression site.
+  //   'resolved'         → clean self-heal, mutation success
+  //   'cancelled'        → clean self-heal, mutation success
+  // The property: regardless of which slots fail (read OR mutation), ALL
+  // slots are visited (readContract.calls === outcomes.length).
+  type Outcome = 'rpc_error' | 'mm_clear_throw' | 'resolved' | 'cancelled';
+  const outcomeArb: fc.Arbitrary<Outcome> = fc.constantFrom(
+    'rpc_error',
+    'mm_clear_throw',
+    'resolved',
+    'cancelled',
+  );
 
-  it('arbitrary mix of outcomes (1..6) → readContract called for every duel', async () => {
+  it('arbitrary mix of read+mutation outcomes (1..6) → readContract called for every duel', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(outcomeArb, { minLength: 1, maxLength: 6 }), async (outcomes) => {
         const { reaper, mocks } = buildReaper();
         const duels = outcomes.map((_, i) => makeDuel({ duelId: BigInt(i + 1) }));
         mocks.duelState.getActiveDuels.mockReturnValue(duels);
 
+        // matchmaking.clearDuel uses Promise.allSettled inside clearMatchmaking
+        // — rejections are logged, not propagated. To exercise the per-duel
+        // isolation we need the rejection to happen inside the duel's try-
+        // catch frame. Default to resolve; per-iteration override below.
+        const clearStubs: Array<() => Promise<unknown>> = [];
+
         for (const o of outcomes) {
           if (o === 'rpc_error') {
             mocks.publicClient.readContract.mockRejectedValueOnce(new Error('rpc'));
+            clearStubs.push(() => Promise.resolve());
+          } else if (o === 'mm_clear_throw') {
+            // Self-heal path: status RESOLVED → clearMatchmaking is invoked.
+            // Inside clearMatchmaking, allSettled isolates rejections; the
+            // outer per-duel try-catch must still treat the duel as handled
+            // and continue to the next.
+            mocks.publicClient.readContract.mockResolvedValueOnce(
+              makeOnChainTuple(DuelStatus.RESOLVED),
+            );
+            clearStubs.push(() => Promise.reject(new Error('mm down')));
           } else if (o === 'resolved') {
             mocks.publicClient.readContract.mockResolvedValueOnce(
               makeOnChainTuple(DuelStatus.RESOLVED),
             );
+            clearStubs.push(() => Promise.resolve());
           } else {
             mocks.publicClient.readContract.mockResolvedValueOnce(
               makeOnChainTuple(DuelStatus.CANCELLED),
             );
+            clearStubs.push(() => Promise.resolve());
           }
         }
+
+        // Wire clearDuel to drain the per-duel stub queue. Each clearMatchmaking
+        // pumps two clearDuel calls (player1, player2); we cycle the same stub
+        // for both to keep the index aligned with `duels[]`.
+        let stubIdx = 0;
+        let callsForCurrent = 0;
+        mocks.matchmaking.clearDuel.mockImplementation(() => {
+          const stub = clearStubs[stubIdx];
+          callsForCurrent++;
+          if (callsForCurrent >= 2) {
+            stubIdx++;
+            callsForCurrent = 0;
+          }
+          return stub ? stub() : Promise.resolve();
+        });
 
         await reaper.tick();
 
         // Strict count (anti-pattern #8): a mutation that early-returned
         // on first error would leave readContract.calls < outcomes.length.
+        // Equally important: a rejection from clearMatchmaking that escaped
+        // the inner allSettled would propagate to the outer per-duel
+        // try-catch but STILL allow the next duel's readContract.
         expect(mocks.publicClient.readContract).toHaveBeenCalledTimes(outcomes.length);
 
         // Resolved duels should be reflected in resolveDuel calls; cancelled
-        // in cancelDuel. RPC errors don't mutate. The counts ground-truth
-        // the per-duel paths and prove non-error outcomes still complete.
-        const resolvedCount = outcomes.filter((o) => o === 'resolved').length;
+        // in cancelDuel. RPC errors and mm-clear-throw on RESOLVED both call
+        // resolveDuel (the mutation happens BEFORE the throw). Counts ground-
+        // truth the per-duel paths and prove non-error outcomes still complete.
+        const resolvedCount = outcomes.filter(
+          (o) => o === 'resolved' || o === 'mm_clear_throw',
+        ).length;
         const cancelledCount = outcomes.filter((o) => o === 'cancelled').length;
         expect(mocks.duelState.resolveDuel).toHaveBeenCalledTimes(resolvedCount);
         expect(mocks.duelState.cancelDuel).toHaveBeenCalledTimes(cancelledCount);

@@ -8,6 +8,7 @@
  *   INV-EmergencyCancelDiscriminated — known reverts → typed result; permanent NO retry
  */
 
+import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import type { PublicClient, WalletClient } from 'viem';
 import { parseEther } from 'viem';
@@ -35,8 +36,22 @@ const REPLAY_HASH = `0x${'cc'.repeat(32)}` as `0x${string}`;
 const OPERATOR_ACCOUNT = { address: `0x${'aa'.repeat(20)}` } as const;
 const DUEL_ID = 42n;
 
-// CoinFlip(0), Dice(1), HigherLower(2) are VRF games. Chess(3) is skill.
-const SKILL_GAME_TYPE = 3;
+// Source-of-truth set imported from shared. GameType ∈ {0..4}: CoinFlip,
+// Dice, HigherLower (VRF) + Chess, Pong (skill). The arbitrary below
+// enumerates ALL five so a future regression that excluded PONG from
+// `isSkillGame` (or added a new GameType to shared but not the reaper's
+// SKILL_TYPES_SET) gets flagged here.
+const ALL_GAME_TYPES = [
+  GameType.COIN_FLIP,
+  GameType.DICE,
+  GameType.HIGHER_LOWER,
+  GameType.CHESS,
+  GameType.PONG,
+] as const;
+const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
+function isSkill(gameType: GameType): boolean {
+  return SKILL_TYPES_SET.has(gameType);
+}
 
 // ─── Bundle ────────────────────────────────────────────────────────────
 
@@ -108,14 +123,25 @@ afterEach(() => {
 // concurrent writes collide on the same nonce → revert cascade.
 
 describe('INV-NonceQueueSerialization — every public tx method enqueues before writing', () => {
-  type Method = 'createDuel' | 'resolveSkillDuel' | 'resolveSkillDuelDraw' | 'cancelDuel';
+  // R1 fix H2: include emergencyCancel (the most security-critical operator
+  // method — moves escrow). The constitution §1.1 explicitly enumerates it,
+  // so the property must too. We use the success path (default mocks) so
+  // emergencyCancel returns { status: 'sent' } and writeContract is called.
+  type Method =
+    | 'createDuel'
+    | 'resolveSkillDuel'
+    | 'resolveSkillDuelDraw'
+    | 'cancelDuel'
+    | 'emergencyCancel';
   const methodArb: fc.Arbitrary<Method> = fc.constantFrom(
     'createDuel',
     'resolveSkillDuel',
     'resolveSkillDuelDraw',
     'cancelDuel',
+    'emergencyCancel',
   );
-  const gameTypeArb = fc.integer({ min: 0, max: 3 });
+  // R1 fix H1: enumerate ALL 5 game types (was 0..3, missing PONG=4).
+  const gameTypeArb = fc.constantFrom(...ALL_GAME_TYPES);
 
   it('arbitrary tx method → enqueue called ≥1 AND enqueue order ≤ write order', async () => {
     await fc.assert(
@@ -124,7 +150,7 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
 
         switch (method) {
           case 'createDuel':
-            await creator.createDuel(PLAYER1, PLAYER2, gameType as 0 | 1 | 2 | 3, 1);
+            await creator.createDuel(PLAYER1, PLAYER2, gameType, 1);
             break;
           case 'resolveSkillDuel':
             await creator.resolveSkillDuel(DUEL_ID, 1, REPLAY_HASH);
@@ -134,6 +160,10 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
             break;
           case 'cancelDuel':
             await creator.cancelDuel(DUEL_ID);
+            break;
+          case 'emergencyCancel':
+            // Default mocks → simulateContract resolves → status: 'sent'.
+            await creator.emergencyCancel(DUEL_ID);
             break;
         }
 
@@ -162,19 +192,21 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
 
 describe('INV-VrfFeeBoundary — value semantics by gameType', () => {
   it('arbitrary gameType → skill=0n exact, VRF>0n', async () => {
+    // R1 fix H1: enumerate ALL 5 game types (CHESS + PONG both skill).
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 0, max: 3 }), async (gameType) => {
+      fc.asyncProperty(fc.constantFrom(...ALL_GAME_TYPES), async (gameType) => {
         const { creator, simulateContract } = buildBundle();
 
-        await creator.createDuel(PLAYER1, PLAYER2, gameType as 0 | 1 | 2 | 3, 1);
+        await creator.createDuel(PLAYER1, PLAYER2, gameType, 1);
 
         const simCall = simulateContract.mock.calls[0]?.[0] as { value?: bigint };
         const value = simCall?.value;
 
-        if (gameType === SKILL_GAME_TYPE) {
+        if (isSkill(gameType)) {
           // Strict equality (anti-pattern #8): mutation `value !== 0n`
           // (e.g., passing the estimated fee anyway) would fail this exact
           // check. >0 wouldn't catch a regression that sent vrfFee for skill.
+          // Covers BOTH chess and pong via SKILL_GAME_TYPES set.
           expect(value).toBe(0n);
         } else {
           // VRF games: must be strictly positive. Both estimated path and
@@ -209,6 +241,21 @@ describe('INV-VrfFeeBoundary — value semantics by gameType', () => {
 // retry up to 3 attempts with exponential backoff.
 
 describe('INV-EmergencyCancelDiscriminated — typed result + retry semantics', () => {
+  it('happy path → { sent, txHash } + exactly 1 enqueue (no retry on success)', async () => {
+    // R1 fix H2: pin the success branch of the discriminated union. The
+    // constitution names 'sent' first in `{ sent | already_handled | too_early }`,
+    // so the property MUST cover it. Without this, a regression that
+    // optimistically retried successful tx (e.g., misclassifying success as
+    // transient and re-enqueueing) would not be caught.
+    const { creator, enqueue } = buildBundle();
+
+    const r = await creator.emergencyCancel(DUEL_ID);
+
+    expect(r).toEqual({ status: 'sent', txHash: TX_HASH });
+    // Strict count (anti-pattern #8): retry-on-success would be > 1.
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it('DuelNotActive revert → { already_handled } + exactly 1 enqueue (no retry)', async () => {
     const failingSim = vi.fn().mockRejectedValue(new Error('reverted: DuelNotActive'));
     const { creator, enqueue } = buildBundle({ simulateImpl: failingSim });
