@@ -1,7 +1,4 @@
-/**
- * Property-based invariant tests for EventProcessor — executable §1 of
- * `docs/PROCESSOR-CONSTITUTION.md`. fast-check 4.7. 7 INV-X / 8 it().
- */
+/** Property-based invariants for EventProcessor — §1 of `docs/PROCESSOR-CONSTITUTION.md`. fast-check 4.7. 7 INV-X / 8 it(). */
 
 import fc from 'fast-check';
 import type { AbiEvent, AbiParameter, Log } from 'viem';
@@ -134,6 +131,10 @@ function balanceChangedCalls(bus: TypedEventBus): unknown[][] {
 
 // ─── INV-DedupIdempotence — Constitution §1.1 ────────────────────────────
 
+// Cross-coverage (R1 F3): single-log repetitions here cover the dedup HIT
+// branch. A `txHash`-only regression escapes locally but is caught by
+// INV-DedupKeyComposition (same tx, N distinct logIndex → N emissions).
+
 describe('INV-DedupIdempotence — same (txHash, logIndex) handled once', () => {
   it('repeated processLogs with same log produces exactly one emission', async () => {
     await fc.assert(
@@ -147,8 +148,7 @@ describe('INV-DedupIdempotence — same (txHash, logIndex) handled once', () => 
           for (let i = 0; i < repetitions; i++) {
             await processor.processLogs([log]);
           }
-          // Sanity: handler ran (proves dedup is OBSERVED, not vacuously
-          // satisfied via a no-op path).
+          // Sanity: handler ran (dedup observed, not vacuously satisfied).
           expect(vi.mocked(bus.emit)).toHaveBeenCalled();
           // Invariant: exactly one BalanceChanged for the unique key.
           expect(balanceChangedCalls(bus).length).toBe(1);
@@ -178,8 +178,8 @@ describe('INV-DedupKeyComposition — distinct (tx, idx) keys not collapsed', ()
           const calls = balanceChangedCalls(bus);
           // Sanity: emissions observed (handler exercised).
           expect(calls.length).toBeGreaterThanOrEqual(1);
-          // Invariant: one emission per (tx, idx). A regression that hashed
-          // only txHash would compress all to a single emit.
+          // Invariant: one emission per (tx, idx). `txHash`-only regression
+          // compresses to 1 emit and fails strict equality.
           expect(calls.length).toBe(logIndices.length);
         },
       ),
@@ -209,8 +209,7 @@ describe('INV-OrderingPreserved — sequential dispatch in input order', () => {
           );
           // Sanity: every input log emitted (no swallowed handler).
           expect(emittedOrder.length).toBe(logs.length);
-          // Invariant: order preserved. A regression to Promise.all(logs.map)
-          // would surface as scrambled txHashes (non-deterministic resolution).
+          // Invariant: order preserved. Promise.all regression scrambles tx.
           for (let i = 0; i < logs.length; i++) {
             expect(emittedOrder[i]).toBe(logs[i].transactionHash);
           }
@@ -246,11 +245,16 @@ describe('INV-IsolatedFailures — per-log try/catch, peers unaffected', () => {
           );
           await processor.processLogs(logs);
           const calls = balanceChangedCalls(bus);
-          // Sanity: handler dispatch loop ran past the failure point.
-          expect(calls.length).toBeGreaterThanOrEqual(2);
-          // Invariant: every log's emit was ATTEMPTED (calls includes the
-          // throwing one — `mock.calls` records the invocation regardless).
-          // A regression to break-on-error would yield calls.length=failingIdx+1.
+          const emittedTxHashes = calls.map(
+            (c) => (c[1] as { txHash: string }).txHash,
+          );
+          // Sanity (R1 F2): every log's tx in attempted set. A weak `>= 2`
+          // would silently pass a fail-fast regression when failingIdx >= 1.
+          for (let i = 0; i < logs.length; i++) {
+            expect(emittedTxHashes).toContain(logs[i].transactionHash);
+          }
+          // Invariant: every emit ATTEMPTED (mock.calls records pre-throw).
+          // Break-on-error regression → calls.length=failingIdx+1.
           expect(calls.length).toBe(logs.length);
         },
       ),
@@ -284,8 +288,7 @@ describe('INV-RetryOnError — handler throw evicts key for next-tick retry', ()
           const callCount = balanceChangedCalls(bus).length;
           // Sanity: 1st call happened (handler observed).
           expect(callCount).toBeGreaterThanOrEqual(1);
-          // Invariant: retry occurred. A regression that left the key in
-          // the dedup set after error would skip the 2nd attempt → count=1.
+          // Invariant: retry occurred. Key-not-evicted regression → count=1.
           expect(callCount).toBe(2);
         },
       ),
@@ -314,10 +317,10 @@ describe('INV-DecodeFailureNoRetry — undecodable log warns once, key retained'
             const decodeWarns = warnSpy.mock.calls.filter(
               (c) => c[0] === 'events:decode_failed',
             );
-            // Sanity: decode-failure path was exercised.
+            // Sanity: decode-failure path exercised.
             expect(decodeWarns.length).toBeGreaterThanOrEqual(1);
-            // Invariant: ONE warn even after N retries. A regression that
-            // evicted the key on decode failure would re-warn on each call.
+            // Invariant: ONE warn after N retries. Key-evicted regression
+            // would re-warn on each call.
             expect(decodeWarns.length).toBe(1);
           } finally {
             warnSpy.mockRestore();
@@ -359,8 +362,7 @@ describe('INV-CleanupBound — dedup set bounded, oldest evicted on overflow', (
   });
 
   it('above MAX: cleanup evicts oldest, retains newest — re-process behavior', async () => {
-    // Deterministic single-run test (numRuns=1 implicit): the input shape
-    // (10100 logs) makes property-based variation expensive without info gain.
+    // Deterministic (numRuns=1 implicit): 10100-log shape varies cheaply.
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     try {
       const { processor } = makeProcessor();
@@ -375,9 +377,8 @@ describe('INV-CleanupBound — dedup set bounded, oldest evicted on overflow', (
         warnSpy.mock.calls.filter((c) => c[0] === 'events:decode_failed').length,
       ).toBe(total);
 
-      // Re-process the FIRST log. The cleanup branch (triggered at
-      // size > MAX_PROCESSED_EVENTS, i.e., at log MAX+1) evicted the oldest
-      // ~MAX/2 + 1 entries — the first log is gone. Re-warn expected.
+      // Re-process FIRST log: cleanup (triggered at size > MAX, i.e. on
+      // 10001st insert) evicted oldest MAX/2+1 entries. First log gone.
       warnSpy.mockClear();
       await processor.processLogs([logs[0]]);
       expect(
