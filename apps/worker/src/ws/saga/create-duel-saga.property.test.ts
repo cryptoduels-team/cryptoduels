@@ -35,9 +35,13 @@ import {
   type SagaDeps,
 } from './create-duel-saga.js';
 
+// Logger spy is the module-level mock; tests import { logger } below.
 vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
+
+// Re-import the mocked logger so tests can assert on calls.
+const { logger: mockedLogger } = await import('../../logger.js');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -182,7 +186,7 @@ describe('INV-Compensation — every failure executes the full compensation pipe
     );
   });
 
-  it('failure → addPlayer attempted for BOTH players (compensation requeue)', async () => {
+  it('failure → addPlayer attempted EXACTLY ONCE for each player', async () => {
     await fc.assert(
       fc.asyncProperty(genericErrorArb, async (errorMsg) => {
         const queue = new MatchmakingQueue();
@@ -194,6 +198,10 @@ describe('INV-Compensation — every failure executes the full compensation pipe
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
+        // Strict count (anti-pattern #8): a buggy retry loop that called
+        // addPlayer twice for one player would pass `toContain` but fails
+        // strict count. Compensation must call each player exactly once.
+        expect(addSpy).toHaveBeenCalledTimes(2);
         const addressesCalled = addSpy.mock.calls.map((c) => c[0]);
         expect(addressesCalled).toContain(PLAYER1);
         expect(addressesCalled).toContain(PLAYER2);
@@ -248,6 +256,18 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
           await expect(
             createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
           ).resolves.toBeUndefined();
+
+          // Pin the regression: a future `catch {}` that drops the warn log
+          // must fail this assertion. Without it, the property "always
+          // resolves" can be satisfied by silent swallow.
+          expect(mockedLogger.warn).toHaveBeenCalledWith(
+            'saga:notify:pending_failed',
+            expect.objectContaining({
+              player1: PLAYER1,
+              player2: PLAYER2,
+              error: expect.any(String),
+            }),
+          );
         }),
         { numRuns: 5 },
       );
@@ -262,7 +282,13 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
 describe('INV-NotifyOrdering — match:pending pre-createDuel, duel:cancelled only on failure', () => {
   it('SUCCESS path: match:pending fires, duel:cancelled does NOT', async () => {
     const notifyPlayers = vi.fn();
-    const createDuel = vi.fn().mockResolvedValue(undefined);
+    // Use the typed sentinel so the mock honors the `Promise<0x{string}>`
+    // contract of duelCreator.createDuel.
+    const createDuel = vi
+      .fn()
+      .mockResolvedValue(
+        '0x0000000000000000000000000000000000000000000000000000000000000001' as `0x${string}`,
+      );
     const deps = makeDeps({
       createDuel: createDuel as unknown as CreateDuelFn,
       notifyPlayers: notifyPlayers as unknown as NotifyPlayersFn,

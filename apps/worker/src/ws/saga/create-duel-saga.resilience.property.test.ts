@@ -92,12 +92,16 @@ function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {
 // thundering-herd retries during chain degradation.
 
 describe('INV-CircuitFastFail — OPEN circuit blocks createDuel calls', () => {
-  it('after N consecutive failures, subsequent invocations skip createDuel entirely', async () => {
+  it('after N consecutive failures, subsequent invocations skip createDuel AND still compensate', async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 5 }), async (extraInvocations) => {
         resetDuelCircuitBreaker();
         const createDuel = vi.fn().mockRejectedValue(new Error('tx reverted'));
-        const deps = makeDeps({ createDuel: createDuel as unknown as CreateDuelFn });
+        const notifyPlayers = vi.fn();
+        const deps = makeDeps({
+          createDuel: createDuel as unknown as CreateDuelFn,
+          notifyPlayers: notifyPlayers as unknown as NotifyPlayersFn,
+        });
 
         // Trip the breaker (failureThreshold = 3).
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
@@ -105,13 +109,25 @@ describe('INV-CircuitFastFail — OPEN circuit blocks createDuel calls', () => {
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
         const callsAtOpen = createDuel.mock.calls.length;
+        const cancelledAtOpen = notifyPlayers.mock.calls.filter(
+          (c) => (c[1] as { type: string }).type === 'duel:cancelled',
+        ).length;
 
-        // Extra invocations while OPEN must NOT reach createDuel.
+        // Extra invocations while OPEN must NOT reach createDuel...
         for (let i = 0; i < extraInvocations; i++) {
           await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
         }
 
         expect(createDuel.mock.calls.length).toBe(callsAtOpen);
+
+        // ...AND must still compensate. Constitution §1.5 explicitly: the
+        // CircuitOpenError is treated as any other failure → compensation
+        // runs. A mutation that early-returns on circuit-open without
+        // compensating would pass the call-count assertion but fail this.
+        const cancelledAfter = notifyPlayers.mock.calls.filter(
+          (c) => (c[1] as { type: string }).type === 'duel:cancelled',
+        ).length;
+        expect(cancelledAfter - cancelledAtOpen).toBe(extraInvocations);
       }),
       { numRuns: 10 },
     );
@@ -221,7 +237,13 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     expect(players).toContain(PLAYER2);
   });
 
-  it('clearDuel succeeds on attempt N≤3 → NO escalation emitted', async () => {
+  it(
+    'clearDuel succeeds on attempt N≤3 → NO escalation emitted',
+    // Worst case (succeedAtAttempt=3) incurs 100ms+200ms backoff per player
+    // × 2 players × 10 runs ≈ 6s. Default vitest testTimeout is 5s; bump
+    // explicitly to avoid CI flake on slow runners.
+    { timeout: 15_000 },
+    async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 3 }), async (succeedAtAttempt) => {
         const queue = new MatchmakingQueue();
@@ -252,5 +274,6 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
       }),
       { numRuns: 10 },
     );
-  });
+  },
+  );
 });
