@@ -185,7 +185,7 @@ La constitución se traduce a tests en **cuatro capas**, cada una con propósito
 
 | Capa | Archivo | Granularidad | Qué demuestra |
 |---|---|---|---|
-| **Property-based** | `listener.property.test.ts` (7 INV-X) | observable post-`start()` o post-`processLogs` | Las 7 INV-X de §1, con `fast-check` 4.7 numRuns 25-50 |
+| **Property-based** | `listener.property.test.ts` (7 INV-X / 9 it() blocks) | observable post-`start()` o post-`processLogs` | Las 7 INV-X de §1, con `fast-check` 4.7 numRuns 20-25; INV-CheckpointMonotonic y INV-NoCheckpointAdvanceOnError tienen 2 it() blocks cada una para cubrir paths separados |
 | **Adversariales narrativos** | `listener.test.ts` (10 tests: L.1-L.9 + checkpoint persistence) | escenario nombrado | Casos canónicos del happy path + 1 sample por error |
 | **Mutation coverage** | `listener-mutation-coverage.test.ts` (19 tests, MK-L-1..19) | mutation kill | Aseguran que el suite mate Stryker mutations específicas (80.54% score) |
 | **REGRESSION pin** | `listener-mutation-coverage.test.ts::REGRESSION-#231` | bug determinista | Issue #231 — ws retry fail con polling tear-down |
@@ -216,7 +216,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 
 | # | Propiedad | Test concreto |
 |---|---|---|
-| 1 | INV-CheckpointMonotonic | `listener.property.test.ts::INV-CheckpointMonotonic` (1 prop: arbitrary block sequences → checkpoint always non-decreasing) + `listener.test.ts::L.4 — empty range advances` |
+| 1 | INV-CheckpointMonotonic | `listener.property.test.ts::INV-CheckpointMonotonic` (2 it() blocks: empty-batch flow via queriedToBlock + non-empty-batch flow via max(blockNumber)) + `listener.test.ts::L.4 — empty range advances` |
 | 2 | INV-NoCheckpointAdvanceOnError | `listener.property.test.ts::INV-NoCheckpointAdvanceOnError` (2 props: onLogs throws → checkpoint stays; getBlockNumber rejects → checkpoint stays) + `listener.test.ts::L.8 — poll tick with error` |
 | 3 | INV-CheckpointAdvancesByMaxBlock | `listener.property.test.ts::INV-CheckpointAdvancesByMaxBlock` (1 prop: shuffled batches of arbitrary block numbers → checkpoint = max) + `listener-mutation-coverage.test.ts::MK-L-15` |
 | 4 | INV-EmptyRangeAdvances | `listener.property.test.ts::INV-EmptyRangeAdvances` (1 prop: consecutive empty ranges → checkpoint advances to last toBlock) + `listener.test.ts::L.4 — processLogs with NO events` |

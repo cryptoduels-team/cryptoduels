@@ -1,10 +1,7 @@
 /**
  * Property-based invariant tests for EventListener — executable §1 of
  * `docs/LISTENER-CONSTITUTION.md`. fast-check 4.7 with shrinking.
- *
- * 7 INV-X covered: CheckpointMonotonic, NoCheckpointAdvanceOnError,
- * CheckpointAdvancesByMaxBlock, EmptyRangeAdvances, ChunkedRange,
- * NoOverlapNoGap, ReconnectSafety.
+ * 7 INV-X covered (see constitution §1 for full names).
  */
 
 import fc from 'fast-check';
@@ -13,9 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { EventListener } from './listener.js';
 
-// ─── Constants derived from SUT ───────────────────────────────────────────
-// Mirror of `listener.ts:15`. Drift breaks chunking invariants — change BOTH
-// places if Ronin updates its limit.
+// Mirror of `listener.ts:15`. Drift breaks chunking invariants.
 const RONIN_MAX_BLOCK_RANGE = 200n;
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
@@ -56,31 +51,24 @@ function makeHttpClient(): PublicClient {
   } as unknown as PublicClient;
 }
 
-// Type alias: shape we read from `getContractEvents` invocation args.
+// Shape we read from `getContractEvents` invocation args.
 type GetEventsArgs = { readonly fromBlock: bigint; readonly toBlock: bigint };
 
 // ─── Arbitraries ──────────────────────────────────────────────────────────
 
-const blockNumberArb = fc.bigInt({ min: 1n, max: 10000n });
-
-// Replay span [from, to] with bounded width so we don't generate 10k chunks.
+// Replay span [from, to] with bounded width — keeps chunk count <= ~10/run.
 const replaySpanArb = fc
-  .tuple(blockNumberArb, fc.bigInt({ min: 1n, max: 2000n }))
+  .tuple(fc.bigInt({ min: 1n, max: 10000n }), fc.bigInt({ min: 1n, max: 2000n }))
   .map(([from, width]) => ({ from, to: from + width }));
 
-// Batch of logs with random block numbers — used for out-of-order tests.
-// min=2n so the test driver can use vaultDeployBlock=1 and replay enters the
-// chunk loop (from=2 → to=head). With min=1n the head could equal 1n and the
-// loop would short-circuit at `latestBlock <= lastProcessedBlock`, leaving
-// processLogs unexercised — silently making the property a no-op.
+// Logs with min=2n: combined with vaultDeployBlock=1 the SUT enters the chunk
+// loop (from=2 → head). min=1n could make head=1n and short-circuit at
+// `latestBlock <= lastProcessedBlock`, silently skipping processLogs.
 const logBatchArb = fc
   .array(fc.bigInt({ min: 2n, max: 1000n }), { minLength: 1, maxLength: 8 })
   .map((blocks) => blocks.map((b, i) => makeMockLog(b, i)));
 
-// ─── Suite-wide timer fixture ─────────────────────────────────────────────
-// Hoisted to module scope so every property test gets fake timers without
-// repeating the boilerplate per describe (saves ~60 LoC).
-
+// Suite-wide timer fixture (saves boilerplate vs per-describe).
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.clearAllTimers();
@@ -92,7 +80,7 @@ afterEach(() => {
 // Constitution §1.1 — checkpoint(t2) >= checkpoint(t1) for any t2 >= t1.
 
 describe('INV-CheckpointMonotonic — checkpoint never decreases', () => {
-  it('observed checkpoint across polling ticks is non-decreasing', async () => {
+  it('observed checkpoint across polling ticks is non-decreasing (empty batches)', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(fc.bigInt({ min: 1n, max: 5000n }), { minLength: 2, maxLength: 5 }),
@@ -113,6 +101,52 @@ describe('INV-CheckpointMonotonic — checkpoint never decreases', () => {
           listener.stop();
 
           // Strict non-decreasing — robust to RPC nodes reporting stale heads.
+          for (let i = 1; i < observed.length; i++) {
+            expect(observed[i] >= observed[i - 1]).toBe(true);
+          }
+        },
+      ),
+      { numRuns: 25 },
+    );
+  });
+
+  it('observed checkpoint across polling ticks is non-decreasing (non-empty batches)', async () => {
+    // R2 hardening: empty-batch sibling above exercises queriedToBlock path.
+    // This drives the maxBlock-from-batch path (listener.ts:240-245).
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.bigInt({ min: 2n, max: 5000n }), { minLength: 2, maxLength: 4 }),
+        async (heads) => {
+          const onLogs = vi.fn().mockResolvedValue(undefined);
+          const httpClient = makeHttpClient();
+          const listener = new EventListener(
+            httpClient,
+            null,
+            makeConfig({ vaultDeployBlock: 1 }),
+            onLogs,
+          );
+
+          let currentHead = heads[0];
+          vi.mocked(httpClient.getBlockNumber).mockImplementation(() =>
+            Promise.resolve(currentHead),
+          );
+          vi.mocked(httpClient.getContractEvents).mockImplementation(() =>
+            Promise.resolve([makeMockLog(currentHead)]),
+          );
+
+          await listener.start();
+          const observed: bigint[] = [listener.checkpoint];
+
+          for (let i = 1; i < heads.length; i++) {
+            currentHead = heads[i];
+            await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 100);
+            observed.push(listener.checkpoint);
+          }
+          listener.stop();
+
+          // The non-empty path ALSO must guarantee monotonicity. A regression
+          // that mistakenly assigned `lastProcessedBlock = minBlock` would
+          // surface here but would slip past the empty-batch sibling test.
           for (let i = 1; i < observed.length; i++) {
             expect(observed[i] >= observed[i - 1]).toBe(true);
           }
