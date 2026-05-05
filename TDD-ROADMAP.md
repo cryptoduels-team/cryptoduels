@@ -25,7 +25,7 @@
 | ✓ | Dominio | Nivel actual | Hueco hasta A |
 |---|---|---|---|
 | ✅ | `worker/matchmaking` | **A** | — (referencia) |
-| ☐ | `worker/processor` | B+ | property + invariantes INV-X ejecutables |
+| ✅ | `worker/processor` | **A** | — (matchmaking-grade: constitución 2.2 + 7 INV-X property tests + 41 mutation kills MK-P-1..41 + techo Stryker 70.37%) |
 | ✅ | `worker/nonce-queue` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + REGRESSION pin #597; mutation testing baseline 80.82% PR #225) |
 | ✅ | `worker/listener` | **A** | — (matchmaking-grade: constitución + 7 INV-X property tests + REGRESSION-#231 pin; mutation testing baseline 80.54% PR #232) |
 | ☐ | `worker/ws-server` | B | constitución + property + invariantes |
@@ -119,12 +119,13 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ P2.1 | `worker/siwe` constitution + 7 INV-X | `SIWE-CONSTITUTION.md` + `siwe.property.test.ts` (4 INV-X: NonceConsumption, UniformFailure, AllChecksRun, NoBypass) + `nonce.property.test.ts` (3 INV-X: SingleUse, TTL, UniqueGeneration) | **A** | PR #261 |
 | ✅ P2.2 | `worker/duels` constitution + 7 INV-X | `DUELS-CONSTITUTION.md` + `creator.property.test.ts` (3 INV-X: NonceQueueSerialization, VrfFeeBoundary, EmergencyCancelDiscriminated) + `duel-reaper.property.test.ts` (3 INV-X: PerDuelIsolation, OnChainAuthority, StaleAndBlockBoundary) + `reconcile.property.test.ts` (1 INV-X: StartupReconciliation) | **A** | PR #262 |
 | ✅ P2.3 | `shared/schemas` constitution + 7 INV-X | `SCHEMAS-CONSTITUTION.md` + `schemas.property.test.ts` (5 INV-X: DiscriminatedRouting, NoThrowSafeParse, StripsExtraKeys, RejectUnknownType, BoundaryConstraints) + `normalize-address.property.test.ts` (2 INV-X: IdempotenceLowercase, CanonicalEquality) | **A** | PR #263 |
-| ✅ P3.1 | `worker/listener` constitution + 7 INV-X | `LISTENER-CONSTITUTION.md` + `listener.property.test.ts` (7 INV-X: CheckpointMonotonic, NoCheckpointAdvanceOnError, CheckpointAdvancesByMaxBlock, EmptyRangeAdvances, ChunkedRange, NoOverlapNoGap, ReconnectSafety) | **A** | PR #TBD |
+| ✅ P3.1 | `worker/listener` constitution + 7 INV-X | `LISTENER-CONSTITUTION.md` + `listener.property.test.ts` (7 INV-X: CheckpointMonotonic, NoCheckpointAdvanceOnError, CheckpointAdvancesByMaxBlock, EmptyRangeAdvances, ChunkedRange, NoOverlapNoGap, ReconnectSafety) | **A** | PR #264 |
+| ✅ P3.2 | `worker/processor` constitution v2.2 + 7 INV-X property layer | `PROCESSOR-CONSTITUTION.md` v2.2 (existing 2.1 enriched with §13) + `processor.property.test.ts` (7 INV-X / 8 it() blocks: DedupIdempotence, DedupKeyComposition, OrderingPreserved, IsolatedFailures, RetryOnError, DecodeFailureNoRetry, CleanupBound below+above MAX) | **A** | PR #TBD |
 
 **Estado fila P1**: cerrada. Custodia directa de fondos: `contracts/vault` en **A−** (mutation testing del `.sol` diferido conscientemente — Vertigo-rs solo Foundry, Gambit sin runner; cubierto por property tests + storage layout gate); `contracts/resolver`, `worker/nonce-queue` y `worker/ws-saga` en **A**.
 
 **Estado fila P2 (cerrada)**: P2.1 + P2.2 + P2.3 completadas. `worker/siwe` en **A** (replay protection, uniform failure, all-checks-run, strict AND + nonce single-use + TTL + unique generation). `worker/duels` en **A** (creator + reaper + reconcile cubiertos por 7 INV-X). `shared/schemas` en **A** (boundary validation web↔worker — `ClientMessageSchema` discriminated union + `normalizeAddress` idempotente y canonical, 7 INV-X: DiscriminatedRouting, NoThrowSafeParse, StripsExtraKeys, RejectUnknownType, BoundaryConstraints, IdempotenceLowercase, CanonicalEquality).
 
-**Estado fila P3 (en curso)**: P3.1 completada. `worker/listener` en **A** (event subscription resilience — WS primary + HTTP polling fallback + replay + checkpoint con 7 INV-X: CheckpointMonotonic, NoCheckpointAdvanceOnError, CheckpointAdvancesByMaxBlock, EmptyRangeAdvances, ChunkedRange, NoOverlapNoGap, ReconnectSafety). REGRESSION-#231 pin para `tryReconnectWs` stuck-state heredada de PR #232.
+**Estado fila P3 (en curso)**: P3.1 + P3.2 completadas. `worker/listener` en **A** (event subscription resilience — WS primary + HTTP polling fallback + replay + checkpoint con 7 INV-X: CheckpointMonotonic, NoCheckpointAdvanceOnError, CheckpointAdvancesByMaxBlock, EmptyRangeAdvances, ChunkedRange, NoOverlapNoGap, ReconnectSafety). REGRESSION-#231 pin para `tryReconnectWs` stuck-state heredada de PR #232. `worker/processor` en **A** (event routing exactly-once — la constitución existente 2.1 con 8 propiedades + 41 mutation kills + techo 70.37% Stryker se enriquece con capa property-based: 7 INV-X ortogonales sobre routing/dedup que cazan regresiones invisibles a example tests fijos).
 
-**Próximo paso propuesto:** **P3.2 — `worker/processor`** (INV-X ejecutables nombrados sobre dedup de logs, ordering, idempotency con `processedTxHashes`). Después P3.3 (`worker/ws-server`) y P3.4 (`worker/infra`).
+**Próximo paso propuesto:** **P3.3 — `worker/ws-server`** (sessions + delivery + heartbeat con INV-X sobre lifecycle de sesión, ACK delivery semantics, drainingSeconds graceful shutdown). Después P3.4 (`worker/infra` — player-mutex + circuit-breaker + retry).

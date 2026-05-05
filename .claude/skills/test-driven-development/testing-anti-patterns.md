@@ -443,6 +443,9 @@ BEFORE writing a saga that orchestrates fund-moving steps:
 | `toHaveBeenCalled()` on retry paths | Split + assert strict counts |
 | Static mock for stateful chain | Mock evolves with broadcast semantics |
 | Sync notify pre-await without guard | Wrap in try/catch + warning log |
+| Property test no-op coverage (mock invoked never → vacuous pass) | Add sanity assertion BEFORE strict invariant: confirm SUT path exercised |
+| Branch coverage gap in property test (invariant asserted on one path of multi-branch SUT) | Add 2nd it() block per branch; e.g. INV-X with empty + non-empty paths |
+| Arbitrary bootstrap collision (arbitrary boundary collides with SUT bootstrap state, hides early-return) | Set arbitrary `min` to skip sentinel values (e.g. `0n`, `0x000…`) the SUT special-cases |
 
 ## Red Flags
 
