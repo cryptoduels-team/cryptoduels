@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import { ClientMessageSchema } from './schemas.js';
 
 // ─── Drift guards — fail at import if SUT grows without test update ────────
-
 const KNOWN_TYPES = [
   'auth:siwe',
   'queue:join',
@@ -54,15 +53,27 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
         }),
       });
     case 'queue:join':
-      return fc.record({
-        type: fc.constant('queue:join'),
-        payload: fc.record({
-          tier: fc.integer({ min: TIER_MIN, max: TIER_MAX }),
-          gameType: fc.option(fc.integer({ min: GAME_TYPE_MIN, max: GAME_TYPE_MAX }), {
-            nil: undefined,
+      // Three branches: gameType present / explicit undefined / key omitted.
+      return fc.oneof(
+        fc.record({
+          type: fc.constant('queue:join'),
+          payload: fc.record({ tier: fc.integer({ min: TIER_MIN, max: TIER_MAX }) }),
+        }),
+        fc.record({
+          type: fc.constant('queue:join'),
+          payload: fc.record({
+            tier: fc.integer({ min: TIER_MIN, max: TIER_MAX }),
+            gameType: fc.constant(undefined),
           }),
         }),
-      });
+        fc.record({
+          type: fc.constant('queue:join'),
+          payload: fc.record({
+            tier: fc.integer({ min: TIER_MIN, max: TIER_MAX }),
+            gameType: fc.integer({ min: GAME_TYPE_MIN, max: GAME_TYPE_MAX }),
+          }),
+        }),
+      );
     case 'queue:leave':
       return fc.record({ type: fc.constant('queue:leave') });
     case 'duel:choose':
@@ -98,8 +109,7 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
   }
 }
 
-// ─── INV-DiscriminatedRouting — §1.1 ──────────────────────────────────────
-// Iterating KNOWN_TYPES deterministically ensures all 10 branches run every time.
+// ─── INV-DiscriminatedRouting — §1.1 (deterministic for-loop covers all 10 types) ──
 
 describe('INV-DiscriminatedRouting — every known type discriminates correctly', () => {
   for (const type of KNOWN_TYPES) {
@@ -116,13 +126,19 @@ describe('INV-DiscriminatedRouting — every known type discriminates correctly'
   }
 });
 
-// ─── INV-NoThrowSafeParse — §1.2 ──────────────────────────────────────────
-// safeParse must NEVER throw — a throw crashes the WS handler under flood.
+// ─── INV-NoThrowSafeParse — §1.2 (widen anything() to match "for all unknown") ─
 
 describe('INV-NoThrowSafeParse — safeParse handles arbitrary unknown without throwing', () => {
   it('arbitrary primitives, arrays, objects, null, undefined → never throws', () => {
+    const widened = fc.anything({
+      withBigInt: true,
+      withMap: true,
+      withSet: true,
+      withDate: true,
+      withTypedArray: true,
+    });
     fc.assert(
-      fc.property(fc.anything(), (input) => {
+      fc.property(widened, (input) => {
         const result = ClientMessageSchema.safeParse(input);
         expect(typeof result.success).toBe('boolean');
         if (result.success) expect(result.data).toBeDefined();
@@ -133,10 +149,7 @@ describe('INV-NoThrowSafeParse — safeParse handles arbitrary unknown without t
   });
 });
 
-// ─── INV-StripsExtraKeys — §1.3 ───────────────────────────────────────────
-// z.object default strip removes extras at every nesting level. Defense vs
-// payload smuggling. `Object.hasOwn` (not `in`) avoids prototype-chain false
-// positives like `__proto__` / `toString` that fc.string() can generate.
+// ─── INV-StripsExtraKeys — §1.3 (Object.hasOwn avoids prototype-chain false positives) ──
 
 describe('INV-StripsExtraKeys — extra keys are stripped from result.data (top + payload)', () => {
   const RESERVED_KEYS = ['type', 'payload', 'requestId', 'correlationId', 'v'];
@@ -161,33 +174,38 @@ describe('INV-StripsExtraKeys — extra keys are stripped from result.data (top 
     );
   });
 
-  // Constitution §1 INV-#3 names exactly: {type:'queue:join', payload:{tier:1,malicious:'x'}}
-  it('payload-level extras are stripped (host: type=queue:join, the §1 example)', () => {
+  // Constitution §1 INV-#3 names: {type:'queue:join', payload:{tier:1,malicious:'x'}}.
+  // Rotate 4 hosts with progressively richer payloads (queue/auth/chess/duel) to
+  // pin z.object strip across shapes (Zod strip is uniform; sampling broadens).
+  type HostBuild = (k: string, v: unknown) => Record<string, unknown>;
+  const PAYLOAD_HOSTS: ReadonlyArray<{ build: HostBuild; reserved: readonly string[] }> = [
+    { build: (k, v) => ({ type: 'queue:join', payload: { tier: 1, [k]: v } }), reserved: ['tier', 'gameType'] },
+    { build: (k, v) => ({ type: 'auth:siwe', payload: { message: 'm', signature: 's', [k]: v } }), reserved: ['message', 'signature'] },
+    { build: (k, v) => ({ type: 'chess:move', payload: { duelId: 'd', move: 'e2e4', fen: 'rnbqkbnr/pppppppp', [k]: v } }), reserved: ['duelId', 'move', 'fen'] },
+    { build: (k, v) => ({ type: 'duel:choose', requestId: 'r', payload: { duelId: 'd', choice: 'CARA', timestamp: 1, [k]: v } }), reserved: ['duelId', 'choice', 'timestamp'] },
+  ];
+
+  it('payload-level extras are stripped across 4 host shapes (queue/auth/chess/duel)', () => {
     fc.assert(
       fc.property(
-        fc.record({
-          extraKey: fc
-            .string({ minLength: 1, maxLength: 20 })
-            .filter((s) => !['tier', 'gameType'].includes(s)),
-          extraValue: fc.anything(),
-        }),
-        ({ extraKey, extraValue }) => {
-          const input = { type: 'queue:join', payload: { tier: 1, [extraKey]: extraValue } };
-          const result = ClientMessageSchema.safeParse(input);
+        fc.constantFrom(...PAYLOAD_HOSTS),
+        fc.string({ minLength: 1, maxLength: 20 }),
+        fc.anything(),
+        (host, extraKey, extraValue) => {
+          if (host.reserved.includes(extraKey)) return; // skip collisions with real fields
+          const result = ClientMessageSchema.safeParse(host.build(extraKey, extraValue));
           expect(result.success).toBe(true);
-          if (result.success && result.data.type === 'queue:join') {
+          if (result.success && 'payload' in result.data) {
             expect(Object.hasOwn(result.data.payload, extraKey)).toBe(false);
           }
         },
       ),
-      { numRuns: 50 },
+      { numRuns: 80 },
     );
   });
 });
 
-// ─── INV-RejectUnknownType — §1.4 ─────────────────────────────────────────
-// Match must be EXACT (literal). Regex/prefix/case-insensitive would silently
-// admit adversarial near-miss variants.
+// ─── INV-RejectUnknownType — §1.4 (exact literal match, no regex/prefix/case) ──
 
 describe('INV-RejectUnknownType — unknown type strings always fail', () => {
   it('arbitrary string not in KNOWN_TYPES → success:false', () => {
@@ -236,9 +254,7 @@ describe('INV-RejectUnknownType — unknown type strings always fail', () => {
   });
 });
 
-// ─── INV-BoundaryConstraints — §1.5 ───────────────────────────────────────
-// Inclusive on valid side, exclusive on invalid. A `>=` ↔ `>` mutation here
-// would silently admit out-of-range and crash matchmaking downstream.
+// ─── INV-BoundaryConstraints — §1.5 (inclusive on valid side, exclusive on invalid) ─
 
 describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, version are inclusive', () => {
   it(`tier ∈ [${TIER_MIN}, ${TIER_MAX}] inclusive (derived from TIERS)`, () => {
@@ -306,12 +322,12 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
     );
   });
 
-  it('duel:choose.timestamp must be a positive integer', () => {
+  it('duel:choose.timestamp must be a positive integer (incl. NaN / Infinity rejection)', () => {
     fc.assert(
       fc.property(
         fc.oneof(
           fc.integer({ min: -10, max: 10 }),
-          fc.constantFrom(0, -1, 1.5, 1, Number.MAX_SAFE_INTEGER),
+          fc.constantFrom(0, -1, 1.5, 1, Number.MAX_SAFE_INTEGER, NaN, Infinity, -Infinity),
         ),
         (timestamp) => {
           const result = ClientMessageSchema.safeParse({
@@ -319,6 +335,7 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
             requestId: 'r',
             payload: { duelId: 'd', choice: 'CARA', timestamp },
           });
+          // Number.isInteger rejects NaN, Infinity, -Infinity, fractionals.
           const ok = Number.isInteger(timestamp) && (timestamp as number) > 0;
           expect(result.success).toBe(ok);
         },
@@ -350,9 +367,7 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
     );
   });
 
-  // versionField is z.number().int().min(1).default(1).optional() in
-  // schemas.ts:15, scoped to AuthMessageSchema. Mutation to min(0), dropping
-  // .int(), or changing the default to 0 would fail this test.
+  // versionField: z.number().int().min(1).default(1).optional(), only on AuthMessageSchema.
   it('versionField (auth:siwe.v) — int >= 1, default 1, omitting parses', () => {
     fc.assert(
       fc.property(
