@@ -140,3 +140,38 @@ describe('REGRESSION — bug #597: currentNonce only increments AFTER execute() 
     expect(getCurrentNonce(queue)).toBe(before + 1);
   });
 });
+
+// ─── Q7 — sync() corrects drift from external nonce consumption ───────
+
+describe('Q7 — sync() corrects drift introduced by external nonce consumption', () => {
+  /**
+   * Adversarial scenario: a manual deploy/cancel script consumed nonces
+   * outside the queue while the queue had stale local state. First attempt
+   * fails with `nonce too low`; the catch path calls `sync()`, which reads
+   * the chain-advanced count; the retry uses the corrected nonce and
+   * succeeds. This exercises the actual drift-correction path that
+   * `INV-RetryBound` only models implicitly with a static mock.
+   */
+  it('first attempt fails with stale nonce; retry uses chain-advanced nonce', async () => {
+    const { queue, client } = await freshQueue();
+    let attempt = 0;
+
+    const execute = vi.fn().mockImplementation(async (nonce: number) => {
+      attempt++;
+      if (attempt === 1) {
+        // External script consumed nonces 100, 101 → chain 'pending' is now 102
+        client._setNonce(102);
+        throw new Error('nonce too low');
+      }
+      return txHashOf(nonce);
+    });
+
+    const txHash = await queue.enqueue('drift', execute);
+
+    expect(attempt).toBe(2);
+    expect(execute.mock.calls[0]?.[0]).toBe(INITIAL_NONCE); // stale local read
+    expect(execute.mock.calls[1]?.[0]).toBe(102); // sync() corrected from chain
+    expect(txHash).toBe(txHashOf(102));
+    expect(getCurrentNonce(queue)).toBe(103); // post-success +1
+  });
+});

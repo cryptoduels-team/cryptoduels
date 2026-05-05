@@ -203,7 +203,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 4 | Dos enqueues en el mismo tick | `INV-Mutex` (n=2..12 concurrent) + `INV-Sequential` (concurrent serializado) |
 | 5 | `execute()` resuelve post drain timeout | `MK-N-9` (drain waits for inflight) + `MK-N-10` (drain respects timeout) |
 | 6 | `sync()` falla durante retry | Cubierto por `await this.sync().catch(() => {})` defensa en código (no propaga); test futuro a añadir si se enriquece la lógica |
-| 7 | Script externo consume nonces durante burst | `INV-RetryBound` k=1..3 case (modela exactamente esto: primer attempt falla nonce-too-low, sync, retry exitoso) |
+| 7 | Script externo consume nonces durante burst | `nonce-queue.regressions.test.ts::Q7` — drift dedicado: primer attempt con nonce stale → throws nonce-too-low → sync lee chain count corregido → retry usa nuevo nonce y resuelve. Complementa `INV-RetryBound` (mock estático) con drift real |
 | 8 | Event replay reenfila tx duplicada | `REGRESSION` pin tests (#597) — 3 pins: FAILURE genérico no avanza nonce, FAILURE nonce-error captura nonces observados (sortea sync masking), SUCCESS avanza por exactamente 1 |
 | 9 | `execute()` lanza valor no-Error | `nonce-queue.property.test.ts::Q9` (2 tests: queue se mantiene funcional tras non-Error throw + non-Error con String() conteniendo "replacement" dispara sync) |
 

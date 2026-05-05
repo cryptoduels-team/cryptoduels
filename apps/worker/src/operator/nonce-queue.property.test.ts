@@ -358,6 +358,37 @@ describe('INV-ReSyncOnFailure — nonce/replacement errors trigger sync() with s
       { numRuns: 20 },
     );
   });
+
+  /**
+   * Ordering invariant: the constitution §1 row 7 says "dispara sync() ANTES
+   * del reject". This test pins that contract via a state flag set inside
+   * the sync() mock — at the moment the caller observes the rejection,
+   * sync() MUST already have completed. A mutation that moved the
+   * `await this.sync()` call AFTER `item.reject(error)` would let the
+   * rejection propagate while sync was still pending; the flag would be
+   * false at the catch site.
+   */
+  it('sync() completes BEFORE the rejection reaches the caller', async () => {
+    const { queue } = await freshQueue();
+    let syncCompleted = false;
+
+    vi.spyOn(queue, 'sync').mockImplementation(async () => {
+      // Force a microtask boundary so any out-of-order reject would
+      // observably precede the flag flip.
+      await new Promise((r) => setImmediate(r));
+      syncCompleted = true;
+    });
+
+    const execute = vi.fn().mockRejectedValue(new Error('replacement underpriced'));
+    let observedAtRejection: boolean | null = null;
+    try {
+      await queue.enqueue('order', execute);
+    } catch {
+      observedAtRejection = syncCompleted;
+    }
+
+    expect(observedAtRejection).toBe(true);
+  });
 });
 
 // REGRESSION pins (#597) and Q9 (non-Error throws) live in
