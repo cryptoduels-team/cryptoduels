@@ -21,7 +21,7 @@ function isReadContractParams(
   queryKey: readonly unknown[],
 ): { params: Record<string, unknown> } | null {
   if (!Array.isArray(queryKey) || queryKey.length < 2) return null;
-  if (queryKey[0] !== 'readContract') return null;
+  if (queryKey[0] !== PLAYER_BALANCE_QUERY_KEY_PREFIX) return null;
   const params = queryKey[1];
   if (!params || typeof params !== 'object') return null;
   return { params: params as Record<string, unknown> };
