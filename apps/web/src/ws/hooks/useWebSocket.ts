@@ -105,8 +105,13 @@ export function useWebSocket({
       }
       // Evict expired entries first — otherwise a long disconnect's TTL'd
       // ghosts would permanently block fresh messages with `accepted: false`.
-      const evicted = evictExpired(queueRef.current, Date.now());
-      const result = enqueue(evicted, msg, Date.now() + messageTtlMs, maxQueueSize);
+      // Single `now` snapshot guarantees monotonicity: `expiresAt = now + ttl`
+      // is strictly > the eviction boundary, so the message we just enqueued
+      // cannot be retroactively killed even under NTP backward correction.
+      // Caught by Sonnet adversarial R2 (P4.4 R2, Finding R2-6).
+      const now = Date.now();
+      const evicted = evictExpired(queueRef.current, now);
+      const result = enqueue(evicted, msg, now + messageTtlMs, maxQueueSize);
       if (!result.accepted) {
         console.error(
           JSON.stringify({
@@ -163,11 +168,12 @@ export function useWebSocket({
         // C1 fix: empty catch is a project rule violation. Log structured
         // so server protocol drift / proxy injection / encoding mismatches
         // are visible in ops, then drop the malformed frame.
+        // No payload preview — WS payloads may carry nonces / partial SIWE
+        // signatures (project rule: "Never log WS payloads or auth tokens").
         console.error(
           JSON.stringify({
             action: 'ws:invalid_json',
-            preview:
-              typeof event.data === 'string' ? event.data.slice(0, 80) : '(non-string)',
+            payloadLength: typeof event.data === 'string' ? event.data.length : -1,
             error: err instanceof Error ? err.message : String(err),
           }),
         );
@@ -179,8 +185,8 @@ export function useWebSocket({
         console.error(
           JSON.stringify({
             action: 'ws:invalid_payload_shape',
-            preview:
-              typeof event.data === 'string' ? event.data.slice(0, 80) : '(non-string)',
+            payloadLength: typeof event.data === 'string' ? event.data.length : -1,
+            actualType: typeof parsed,
           }),
         );
         return;
@@ -227,8 +233,13 @@ export function useWebSocket({
         return;
       }
 
-      // Discriminated union check — route by type field
-      const serverMsg = parsed as ServerMessage; // safe: validated by type checks below
+      // Discriminated union erasure — `parsed` was validated as a non-null object
+      // above; the per-`type` branches that follow narrow it variant-by-variant.
+      // FOLLOW-UP (P5+): replace with Zod-based wire-boundary validation via
+      // `@cryptoduels/shared/src/types/message` schemas — would tighten the
+      // payload shape per variant instead of relying on caller-side narrowing.
+      // biome-ignore lint/suspicious/noExplicitAny: erased at the WS boundary; Zod migration pending.
+      const serverMsg = parsed as ServerMessage;
 
       if (serverMsg.type === 'auth:success') {
         attemptsRef.current = 0;
@@ -315,8 +326,13 @@ export function useWebSocket({
     maxAttempts,
   ]);
 
-  // Keep ref in sync with latest connect callback
-  connectRef.current = connect;
+  // Keep ref in sync with latest connect callback. Wrapped in useEffect to
+  // avoid mutation during render (Rules of React — same lesson as P4.3 R2
+  // CRITICAL fix on `terminalRef`). React 19 + Next.js 16 StrictMode would
+  // double-fire any side-effectful render-time write.
+  useEffect(() => {
+    connectRef.current = connect;
+  });
 
   // Connect/disconnect reactively on wallet state change.
   // Must react to isConnected/address changes — useMountEffect (empty deps)

@@ -18,7 +18,7 @@
  */
 
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BASE_DELAY_MS,
   backoffDelay,
@@ -149,6 +149,37 @@ describe('WsBackoff · property-based invariants', () => {
       const u = defaultUnitRng();
       expect(u).toBeGreaterThanOrEqual(0);
       expect(u).toBeLessThan(1); // strict — must not equal 1
+    }
+  });
+
+  // ─── defaultUnitRng deterministic strict-bound at Uint32 max ──────────
+  //
+  // Sonnet R2-4 caught that the 1000-iter empirical test has a near-zero
+  // probability of hitting the maximal Uint32 (`0xFFFFFFFF`) — so a
+  // regression that swapped the divisor `0x100000000 → 0xFFFFFFFF`
+  // (off-by-one) would pass 99.977% of empirical runs. This deterministic
+  // test injects `0xFFFFFFFF` directly via `crypto.getRandomValues` mock
+  // and asserts the result stays `< 1`.
+  //
+  // If the divisor is `0x100000000` (correct): `0xFFFFFFFF / 0x100000000 ≈ 0.99999999...`.
+  // If the divisor is `0xFFFFFFFF` (regression): `0xFFFFFFFF / 0xFFFFFFFF === 1.0`. FAIL.
+
+  it('defaultUnitRng — strict < 1 even at Uint32 max (deterministic)', () => {
+    const realGetRandom = crypto.getRandomValues.bind(crypto);
+    try {
+      // Force the maximal Uint32 — without this mock, hitting 0xFFFFFFFF
+      // by chance is ~1/2^32 per call.
+      vi.spyOn(crypto, 'getRandomValues').mockImplementation((arr) => {
+        if (arr instanceof Uint32Array) {
+          for (let i = 0; i < arr.length; i++) arr[i] = 0xff_ff_ff_ff;
+        }
+        return arr;
+      });
+      const u = defaultUnitRng();
+      expect(u).toBeLessThan(1); // strict — regression in divisor would fail here
+      expect(u).toBeGreaterThan(0.9999999); // and still close to 1
+    } finally {
+      vi.spyOn(crypto, 'getRandomValues').mockImplementation(realGetRandom);
     }
   });
 });

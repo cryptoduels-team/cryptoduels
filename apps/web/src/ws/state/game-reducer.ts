@@ -205,19 +205,21 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'resolving',
       };
     case 'duel:resolved':
-      // Guard: only accept duel:resolved from `matched` or `resolving`.
+      // Phase guard: only accept duel:resolved from `matched` or `resolving`.
       // A pre-`matched` phase has no `activeDuelId` yet — accepting `resolved`
       // there would set `duelResult` with a duelId the client never tracked,
       // producing a fake "you won" UI without an on-chain anchor (fund-display
       // divergence). Caught by Sonnet adversarial review (P4.4 R1, Finding 1).
-      if (state.matchPhase !== 'matched' && state.matchPhase !== 'resolving') {
-        // Resolved-with-same-duelId is the idempotency case (server retry):
-        // absorb it. Otherwise drop the stale message.
-        if (state.matchPhase === 'resolved' && state.activeDuelId === msg.payload.duelId) {
-          return state;
-        }
-        return state;
-      }
+      // The `resolved + sameDuelId` idempotency case (server retry) is also a
+      // no-op and falls through this same return.
+      if (state.matchPhase !== 'matched' && state.matchPhase !== 'resolving') return state;
+      // duelId guard: reconnect-replay can deliver a stale `duel:resolved` for a
+      // PREVIOUS duel while the client is now `matched` for a NEW duel. Without
+      // this guard, the previous duel's `winner` would overwrite `duelResult`
+      // for a duelId the user is no longer playing — same fund-display
+      // divergence pattern as F1, by a different trigger path. Caught by Sonnet
+      // adversarial R2 (P4.4 R2, Finding R2-1).
+      if (state.activeDuelId !== null && state.activeDuelId !== msg.payload.duelId) return state;
       return {
         ...state,
         matchPhase: 'resolved',
@@ -241,7 +243,15 @@ export function gameReducer(state: GameState, action: Action): GameState {
     case 'duel:force_cancelled': {
       const { duelId, reason } = msg.payload ?? {};
       if (!duelId || (reason !== 'timeout' && reason !== 'emergency')) {
-        console.error('[WS] Invalid duel:force_cancelled payload', msg.payload);
+        // Structured log — discrete fields only, no payload spread
+        // (project rule: "Never log WS payloads or auth tokens").
+        console.error(
+          JSON.stringify({
+            action: 'ws:invalid_force_cancelled_payload',
+            duelIdPresent: Boolean(duelId),
+            reasonValid: reason === 'timeout' || reason === 'emergency',
+          }),
+        );
         return state;
       }
       return {
@@ -256,6 +266,13 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     }
     case 'chess:game_start':
+      // Phase + duelId guard (P4.4 R2, Sonnet R2-5): without this, a stale
+      // chess:game_start from a previous duel could pre-populate the chess
+      // board for the wrong duel during play-again or reconnect-replay.
+      // Accept ONLY when the client is in `matched` for the same duelId
+      // (the server only emits chess:game_start after match:found).
+      if (state.matchPhase !== 'matched' || state.activeDuelId !== msg.payload.duelId)
+        return state;
       return {
         ...state,
         pendingGameStart: {

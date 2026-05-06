@@ -249,6 +249,44 @@ describe('gameReducer · property-based invariants', () => {
       { numRuns: 100 },
     );
 
+    // Sub-property C (R2-2 fix): different-duelId stale absorbing.
+    // Sonnet R2 caught that sub-property B sets `activeDuelId === payload.duelId`
+    // by construction — it never explored the case where the client's active
+    // duelId differs from the incoming `duel:resolved` payload. R2-1 added the
+    // duelId guard; this property certifies its behavior across both
+    // legitimate source phases.
+    fc.assert(
+      fc.property(
+        fc.constantFrom<MatchPhase>('matched', 'resolving'),
+        arbDuelId,
+        fc
+          .tuple(arbDuelId, arbSeed, arbAddress, arbGameType)
+          .map<ServerMessage>(([duelId, seed, winner, gt]) => ({
+            type: 'duel:resolved',
+            correlationId: 'cid',
+            payload: { duelId, seed, winner, gameType: gt },
+          })),
+        (phase, activeDuelId, msg) => {
+          // Force a different duelId so the R2-1 guard fires.
+          fc.pre(
+            msg.type === 'duel:resolved' && activeDuelId !== msg.payload.duelId,
+          );
+          const state: GameState = {
+            ...INITIAL_GAME_STATE,
+            matchPhase: phase,
+            activeDuelId,
+            opponent: '0x1111111111111111111111111111111111111111',
+          };
+          // Different duelId during matched/resolving: the reducer MUST absorb
+          // the message to prevent fund-display divergence (stale `winner`
+          // overwriting `duelResult` for a duelId the user is no longer playing).
+          const next = gameReducer(state, { type: 'WS_MESSAGE', payload: msg });
+          expect(next).toBe(state);
+        },
+      ),
+      { numRuns: 100 },
+    );
+
     // Sub-property B: duplicate duel:resolved from a legitimate source.
     // Sonnet-F2 fix (P4.4 R1): the previous test description claimed coverage
     // of duel:resolved but the body only exercised match:found. Add explicit
