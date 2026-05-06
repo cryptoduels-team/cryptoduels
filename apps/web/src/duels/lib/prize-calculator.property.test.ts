@@ -90,22 +90,19 @@ describe('DuelPrizeCalculator · property-based invariants', () => {
     fc.assert(
       fc.property(
         fc.oneof(
-          fc.bigInt({ min: -10_000_000n, max: -1n }).map((entry) => ({
-            entry,
-            bps: 100n,
-            shouldThrow: true,
-          })),
+          // Branch 1: negative entry
+          fc.bigInt({ min: -10_000_000n, max: -1n }).map((entry) => ({ entry, bps: 100n })),
+          // Branch 2: bps above 10_000
           fc
             .bigInt({ min: 10_001n, max: 1_000_000n })
-            .map((bps) => ({ entry: 1_000_000n, bps, shouldThrow: true })),
+            .map((bps) => ({ entry: 1_000_000n, bps })),
+          // Branch 3: negative bps
           fc
             .bigInt({ min: -1_000_000n, max: -1n })
-            .map((bps) => ({ entry: 1_000_000n, bps, shouldThrow: true })),
+            .map((bps) => ({ entry: 1_000_000n, bps })),
         ),
-        ({ entry, bps, shouldThrow }) => {
-          if (shouldThrow) {
-            expect(() => calculateDuelPrize(entry, bps)).toThrow(RangeError);
-          }
+        ({ entry, bps }) => {
+          expect(() => calculateDuelPrize(entry, bps)).toThrow(RangeError);
         },
       ),
       { numRuns: 25 },

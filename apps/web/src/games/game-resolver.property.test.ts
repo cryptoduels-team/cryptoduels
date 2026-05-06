@@ -72,14 +72,15 @@ describe('GameResolverDeterminism · property-based invariants', () => {
   // resolver to credit funds. If the JS resolver ever produced different
   // outputs across calls, the UI could show a winner that disagrees with
   // the contract's payout — masking fund-loss.
+  //
+  // Per-resolver `it.each` (R1 M3 fix) gives clean failure isolation —
+  // a regression in a single resolver fails only its case, not the bundle.
 
-  it('INV-ResolverDeterministic — same (seed, players, choices) yields same GameResult across resolvers', () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(...VRF_RESOLVERS),
-        arbSeed,
-        arbAddressPair,
-        ({ resolver, usesChoices }, seed, players) => {
+  it.each(VRF_RESOLVERS)(
+    'INV-ResolverDeterministic — $name yields same GameResult on identical input',
+    ({ resolver, usesChoices }) => {
+      fc.assert(
+        fc.property(arbSeed, arbAddressPair, (seed, players) => {
           const choices = usesChoices
             ? ({
                 [players[0] as `0x${string}`]: 'CARA',
@@ -89,11 +90,11 @@ describe('GameResolverDeterminism · property-based invariants', () => {
           const a = resolver(seed, players, choices);
           const b = resolver(seed, players, choices);
           expect(a).toEqual(b);
-        },
-      ),
-      { numRuns: 25 },
-    );
-  });
+        }),
+        { numRuns: 25 },
+      );
+    },
+  );
 
   // ─── INV-ResolverWinnerInPlayers ──────────────────────────────────────
   //
@@ -105,13 +106,11 @@ describe('GameResolverDeterminism · property-based invariants', () => {
   // Why it matters: this property pins the address space — the resolver
   // cannot leak garbage or third-party addresses through its output.
 
-  it('INV-ResolverWinnerInPlayers — winnerId/loserId ∈ players AND winner ≠ loser', () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(...VRF_RESOLVERS),
-        arbSeed,
-        arbAddressPair,
-        ({ resolver, usesChoices }, seed, players) => {
+  it.each(VRF_RESOLVERS)(
+    'INV-ResolverWinnerInPlayers — $name keeps winner/loser ∈ players AND winner ≠ loser',
+    ({ resolver, usesChoices }) => {
+      fc.assert(
+        fc.property(arbSeed, arbAddressPair, (seed, players) => {
           const choices = usesChoices
             ? ({
                 [players[0] as `0x${string}`]: 'CARA',
@@ -122,11 +121,11 @@ describe('GameResolverDeterminism · property-based invariants', () => {
           expect([players[0], players[1]]).toContain(result.winnerId);
           expect([players[0], players[1]]).toContain(result.loserId);
           expect(result.winnerId).not.toBe(result.loserId);
-        },
-      ),
-      { numRuns: 25 },
-    );
-  });
+        }),
+        { numRuns: 25 },
+      );
+    },
+  );
 
   // ─── INV-ResolverWellFormedShape ──────────────────────────────────────
   //
@@ -137,13 +136,11 @@ describe('GameResolverDeterminism · property-based invariants', () => {
   // <empty>"). The shape contract is part of the GameResult type, but
   // TypeScript can't enforce non-emptiness; property tests can.
 
-  it('INV-ResolverWellFormedShape — VRF resolvers always emit non-empty display strings', () => {
-    fc.assert(
-      fc.property(
-        fc.constantFrom(...VRF_RESOLVERS),
-        arbSeed,
-        arbAddressPair,
-        ({ resolver, usesChoices }, seed, players) => {
+  it.each(VRF_RESOLVERS)(
+    'INV-ResolverWellFormedShape — $name emits non-empty display strings',
+    ({ resolver, usesChoices }) => {
+      fc.assert(
+        fc.property(arbSeed, arbAddressPair, (seed, players) => {
           const choices = usesChoices
             ? ({
                 [players[0] as `0x${string}`]: 'CARA',
@@ -155,11 +152,11 @@ describe('GameResolverDeterminism · property-based invariants', () => {
           expect(typeof result.loserDisplay).toBe('string');
           expect(result.winnerDisplay.length).toBeGreaterThan(0);
           expect(result.loserDisplay.length).toBeGreaterThan(0);
-        },
-      ),
-      { numRuns: 25 },
-    );
-  });
+        }),
+        { numRuns: 25 },
+      );
+    },
+  );
 
   // ─── INV-ResolverWellFormedShape (skill-mode mappers) ─────────────────
   //

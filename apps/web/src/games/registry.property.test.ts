@@ -23,30 +23,41 @@ const REGISTERED_GAME_TYPES = [0, 1, 2, 3, 4] as const;
 const arbRegisteredGameType = fc.constantFrom(...REGISTERED_GAME_TYPES);
 
 describe('GameRegistry · property-based invariants', () => {
-  // ─── INV-RegistryFrozen ───────────────────────────────────────────────
+  // ─── INV-GameIconsFrozen ──────────────────────────────────────────────
   //
-  // The internal REGISTRY object is `Object.freeze`-d at module load — any
-  // attempt to add, mutate or delete entries MUST throw in strict mode (or
-  // silently fail in sloppy mode). Same for `GAME_ICONS`.
+  // The exposed `GAME_ICONS` object is `Object.freeze`-d at module load —
+  // any attempt to add, mutate or delete entries MUST throw in strict mode.
+  // The internal REGISTRY is module-private and cannot be probed directly;
+  // its frozen-ness is verified indirectly via INV-RegistryGameTypeIsPluginId
+  // (a mutated registry would surface as drift in plugin.id).
   //
   // Why it matters: AGENTS.md §Security mandates `Object.freeze` on static
   // registries (gameType, tier config, fee tables) to prevent runtime
   // mutation. The property test is the runtime guard against a regression
-  // that swaps `Object.freeze` for a plain object.
+  // that swaps `Object.freeze` for a plain object — probing BOTH registered
+  // slots AND novel keys (a frozen object rejects both; a sealed object
+  // would only reject novel keys, distinguishing the two).
 
-  it('INV-RegistryFrozen — getGame results and GAME_ICONS are immutable references', () => {
-    // Object.freeze applies to the wrapping object, not to plugin instances.
-    // We probe the registry's contract: GAME_ICONS is the exposed frozen view.
+  it('INV-GameIconsFrozen — GAME_ICONS rejects mutation on registered AND novel keys', () => {
     expect(Object.isFrozen(GAME_ICONS)).toBe(true);
 
-    // Sanity: mutation throws (strict mode is enabled by ES module scope).
+    // Probe both registered slots (frozen + sealed both reject) and novel
+    // keys (only frozen rejects — distinguishes from sealed-only).
     fc.assert(
-      fc.property(arbRegisteredGameType, fc.string({ minLength: 1, maxLength: 5 }), (gt) => {
-        expect(() => {
-          // biome-ignore lint/suspicious/noExplicitAny: probe mutation, expect throw
-          (GAME_ICONS as any)[gt] = null;
-        }).toThrow();
-      }),
+      fc.property(
+        arbRegisteredGameType,
+        fc.string({ minLength: 6, maxLength: 12 }),
+        (registeredKey, novelKey) => {
+          expect(() => {
+            // biome-ignore lint/suspicious/noExplicitAny: probe mutation, expect throw
+            (GAME_ICONS as any)[registeredKey] = null;
+          }).toThrow();
+          expect(() => {
+            // biome-ignore lint/suspicious/noExplicitAny: probe novel-key add, expect throw
+            (GAME_ICONS as any)[novelKey] = null;
+          }).toThrow();
+        },
+      ),
       { numRuns: 5 },
     );
   });

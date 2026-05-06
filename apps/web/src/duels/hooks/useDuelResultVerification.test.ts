@@ -10,6 +10,7 @@ vi.mock('wagmi', () => ({
 
 vi.mock('@sentry/nextjs', () => ({
   captureMessage: vi.fn(),
+  addBreadcrumb: vi.fn(),
 }));
 
 vi.mock('@/contracts/vault-abi', async () => {
@@ -47,29 +48,29 @@ describe('useDuelResultVerification', () => {
     vi.clearAllMocks();
     capturedOnLogs = undefined;
 
-    (useWatchContractEvent as Mock).mockImplementation((config: { onLogs?: (logs: unknown[]) => void }) => {
-      capturedOnLogs = config.onLogs;
-    });
+    (useWatchContractEvent as Mock).mockImplementation(
+      (config: { onLogs?: (logs: unknown[]) => void }) => {
+        capturedOnLogs = config.onLogs;
+      },
+    );
   });
 
   it('returns pending state when no WS result is provided', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, undefined));
 
-    expect(result.current.state).toBe('pending');
-    expect(result.current.verifiedResult).toBeNull();
+    expect(result.current.state.kind).toBe('pending');
   });
 
   it('transitions to optimistic when markOptimistic is called', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
-    expect(result.current.state).toBe('pending');
+    expect(result.current.state.kind).toBe('pending');
 
     act(() => {
       result.current.markOptimistic();
     });
 
-    expect(result.current.state).toBe('optimistic');
-    expect(result.current.verifiedResult).toBeNull();
+    expect(result.current.state.kind).toBe('optimistic');
   });
 
   it('transitions to verified when chain winner matches WS winner', () => {
@@ -90,13 +91,15 @@ describe('useDuelResultVerification', () => {
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
-    expect(result.current.state).toBe('verified');
-    expect(result.current.verifiedResult).toEqual({
-      winner: PLAYER_A,
-      prize: 20_000_000n,
-      seed: 123456n,
-      gameType: 1,
-    });
+    expect(result.current.state.kind).toBe('verified');
+    if (result.current.state.kind === 'verified') {
+      expect(result.current.state.verifiedResult).toEqual({
+        winner: PLAYER_A,
+        prize: 20_000_000n,
+        seed: 123456n,
+        gameType: 1,
+      });
+    }
   });
 
   it('transitions to mismatch and calls Sentry when chain winner differs from WS winner', () => {
@@ -111,7 +114,7 @@ describe('useDuelResultVerification', () => {
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
-    expect(result.current.state).toBe('mismatch');
+    expect(result.current.state.kind).toBe('mismatch');
     expect(Sentry.captureMessage).toHaveBeenCalledOnce();
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
       'Duel result mismatch: WS vs on-chain winner',
@@ -137,11 +140,84 @@ describe('useDuelResultVerification', () => {
       capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
-    expect(result.current.state).toBe('mismatch');
-    // The verifiedResult must contain the chain winner, NOT the WS winner
-    // biome-ignore lint/style/noNonNullAssertion: test — verifiedResult verified non-null by mismatch state above
-    expect(result.current.verifiedResult!.winner).toBe(PLAYER_B);
-    // biome-ignore lint/style/noNonNullAssertion: test — verifiedResult verified non-null by mismatch state above
-    expect(result.current.verifiedResult!.winner).not.toBe(PLAYER_A);
+    expect(result.current.state.kind).toBe('mismatch');
+    if (result.current.state.kind === 'mismatch') {
+      // The verifiedResult must contain the chain winner, NOT the WS winner
+      expect(result.current.state.verifiedResult.winner).toBe(PLAYER_B);
+      expect(result.current.state.verifiedResult.winner).not.toBe(PLAYER_A);
+    }
+  });
+
+  it('markOptimistic is monotonic — does not regress from terminal state', () => {
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+    });
+
+    expect(result.current.state.kind).toBe('verified');
+
+    act(() => {
+      result.current.markOptimistic();
+    });
+
+    // Terminal state is absorbing — markOptimistic does not regress to 'optimistic'
+    expect(result.current.state.kind).toBe('verified');
+  });
+
+  it('onLogs replay does not downgrade mismatch back to verified', () => {
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+    // First batch: chain disagrees → mismatch + Sentry fatal
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+    });
+    expect(result.current.state.kind).toBe('mismatch');
+
+    // Replay (e.g. websocket reconnect) with a benign matching log — must NOT downgrade
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+    });
+
+    expect(result.current.state.kind).toBe('mismatch');
+    if (result.current.state.kind === 'mismatch') {
+      // The chain truth is still the original disagreement
+      expect(result.current.state.verifiedResult.winner).toBe(PLAYER_B);
+    }
+    // Sentry fatal fired exactly once — replay did not retrigger
+    expect(Sentry.captureMessage).toHaveBeenCalledOnce();
+  });
+
+  it('emits Sentry breadcrumb on partial-decode for the watched duelId', () => {
+    renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([
+        {
+          args: {
+            duelId: DUEL_ID,
+            // winner missing → partial decode
+            seed: 1n,
+            gameType: 1,
+            prize: 10n,
+          },
+        },
+      ]);
+    });
+
+    expect(Sentry.addBreadcrumb).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: 'duel-log-verifier',
+        level: 'warning',
+        data: expect.objectContaining({
+          duelId: DUEL_ID.toString(),
+          missing: ['winner'],
+        }),
+      }),
+    );
   });
 });

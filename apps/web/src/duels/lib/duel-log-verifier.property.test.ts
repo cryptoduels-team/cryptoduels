@@ -1,6 +1,6 @@
 /**
- * Property-based invariants for DuelLogVerifier — §3 of `docs/DUEL-GAMES-CONSTITUTION.md`.
- * fast-check 4.7. 4 INV-X / 4 it() blocks.
+ * Property-based invariants for DuelLogVerifier — §4 of `docs/DUEL-GAMES-CONSTITUTION.md`.
+ * fast-check 4.7. 5 INV-X / 5 it() blocks.
  *
  * `extractAndVerifyDuelLog` decides whether a `DuelResolved` log agrees with
  * the optimistic WS hint. Property tests pin down its filter + cross-validate
@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type DuelResolvedLog,
   extractAndVerifyDuelLog,
+  type SkipEvent,
 } from './duel-log-verifier';
 
 // ─── Arbitrary helpers ─────────────────────────────────────────────────
@@ -46,7 +47,7 @@ function arbWellFormedLog(
  * Arbitrary partial log: at least one of (winner, prize, seed, gameType) is
  * missing. Used to assert `INV-VerifierIgnoresIncompleteLogs`.
  */
-const arbIncompleteLog = fc
+const arbIncompleteLog: fc.Arbitrary<DuelResolvedLog> = fc
   .tuple(
     arbDuelId,
     fc.option(arbAddress, { nil: undefined }),
@@ -77,29 +78,37 @@ describe('DuelLogVerifier · property-based invariants', () => {
   // Why it matters: Sentry alerts and UI banners depend on this state.
   // Returning 'verified' on a mismatch would silently mask a fund-loss
   // adjacent disagreement.
+  //
+  // Single fc.property → preserves shrinking precision (R1 H1 fix).
 
   it('INV-VerifierMismatchOnDifferentWinners — disagreeing winners yield mismatch with chain truth', () => {
     fc.assert(
       fc.property(
         arbDuelId,
-        fc
-          .tuple(arbAddress, arbAddress)
-          .filter(([a, b]) => a.toLowerCase() !== b.toLowerCase()),
-        (duelId, [chainWinner, wsWinner]) => {
-          return fc.assert(
-            fc.property(arbWellFormedLog(duelId, chainWinner), (log) => {
-              const outcome = extractAndVerifyDuelLog([log], duelId, wsWinner);
-              expect(outcome).not.toBeNull();
-              if (!outcome) return;
-              expect(outcome.state).toBe('mismatch');
-              expect(outcome.verifiedResult.winner).toBe(chainWinner);
-              expect(outcome.verifiedResult.winner).not.toBe(wsWinner);
-            }),
-            { numRuns: 5 },
-          );
+        arbAddress,
+        arbAddress,
+        arbPrize,
+        arbSeed,
+        arbGameType,
+        (duelId, chainWinner, wsHintSource, prize, seed, gameType) => {
+          // Force disagreement: derive the WS hint from a different address seed.
+          const wsWinner: `0x${string}` =
+            chainWinner.toLowerCase() === wsHintSource.toLowerCase()
+              ? // collision unlikely under arbAddress range, but guard anyway
+                addressFromSeed(99_999)
+              : wsHintSource;
+          const log: DuelResolvedLog = {
+            args: { duelId, winner: chainWinner, prize, seed, gameType },
+          };
+          const outcome = extractAndVerifyDuelLog([log], duelId, wsWinner);
+          expect(outcome).not.toBeNull();
+          if (!outcome) return;
+          expect(outcome.state).toBe('mismatch');
+          expect(outcome.verifiedResult.winner).toBe(chainWinner);
+          expect(outcome.verifiedResult.winner.toLowerCase()).not.toBe(wsWinner.toLowerCase());
         },
       ),
-      { numRuns: 10 },
+      { numRuns: 25 },
     );
   });
 
@@ -113,34 +122,38 @@ describe('DuelLogVerifier · property-based invariants', () => {
   //
   // Why it matters: a case-sensitive comparison would generate a flood of
   // false-positive mismatches (Sentry fatal-level), drowning real alerts.
+  //
+  // L3 fix: case mutation is on the hex body only (preserves '0x' prefix),
+  // matching real Wagmi/viem checksum output.
 
   it('INV-VerifierVerifiedOnSameWinnerCaseInsensitive — same address (any case) or undefined hint yields verified', () => {
     fc.assert(
       fc.property(
         arbDuelId,
         arbAddress,
-        // WS hint may be undefined OR a case-mutated copy of the chain winner.
         fc.boolean(),
         fc.boolean(),
-        (duelId, chainWinner, wsHintProvided, upperCase) => {
-          const wsWinner = wsHintProvided
-            ? upperCase
-              ? (chainWinner.toUpperCase() as `0x${string}`)
+        arbPrize,
+        arbSeed,
+        arbGameType,
+        (duelId, chainWinner, wsHintProvided, upperCaseBody, prize, seed, gameType) => {
+          const wsWinner: `0x${string}` | undefined = wsHintProvided
+            ? upperCaseBody
+              ? // Mutate hex body only — preserves '0x' prefix per real Wagmi shape
+                (`0x${chainWinner.slice(2).toUpperCase()}` as `0x${string}`)
               : chainWinner
             : undefined;
-          return fc.assert(
-            fc.property(arbWellFormedLog(duelId, chainWinner), (log) => {
-              const outcome = extractAndVerifyDuelLog([log], duelId, wsWinner);
-              expect(outcome).not.toBeNull();
-              if (!outcome) return;
-              expect(outcome.state).toBe('verified');
-              expect(outcome.verifiedResult.winner).toBe(chainWinner);
-            }),
-            { numRuns: 5 },
-          );
+          const log: DuelResolvedLog = {
+            args: { duelId, winner: chainWinner, prize, seed, gameType },
+          };
+          const outcome = extractAndVerifyDuelLog([log], duelId, wsWinner);
+          expect(outcome).not.toBeNull();
+          if (!outcome) return;
+          expect(outcome.state).toBe('verified');
+          expect(outcome.verifiedResult.winner).toBe(chainWinner);
         },
       ),
-      { numRuns: 10 },
+      { numRuns: 25 },
     );
   });
 
@@ -151,23 +164,30 @@ describe('DuelLogVerifier · property-based invariants', () => {
   // partially decode a log when ABI mismatches; the verifier should keep
   // walking the array rather than crash the WS handler.
   //
+  // Also covers F4: when `args` itself is undefined (rare but possible on
+  // full decode failure), the verifier MUST guard and skip — never throw.
+  //
   // Why it matters: a TypeError thrown inside `useWatchContractEvent`
   // would be silently caught by Wagmi and the UI would stay stuck — the
   // exact failure mode FIX 4 in `useDuelOnChainResolver.ts` documents.
 
-  it('INV-VerifierIgnoresIncompleteLogs — partial logs yield null (no mismatch, no verified)', () => {
+  it('INV-VerifierIgnoresIncompleteLogs — partial logs and missing-args logs yield null', () => {
+    // Branch 1: partial-decode — some args fields missing
     fc.assert(
       fc.property(arbIncompleteLog, arbAddress, (log, wsWinner) => {
-        // The log's duelId may match or not — in either case, an incomplete
-        // matching log must be skipped. We force a match to exercise the
-        // completeness branch directly.
-        const matchingLog: DuelResolvedLog = {
-          args: { ...log.args, duelId: log.args.duelId },
-        };
-        const outcome = extractAndVerifyDuelLog([matchingLog], log.args.duelId!, wsWinner);
+        const outcome = extractAndVerifyDuelLog([log], log.args!.duelId!, wsWinner);
         expect(outcome).toBeNull();
       }),
       { numRuns: 25 },
+    );
+    // Branch 2: missing-args wrapper entirely (F4)
+    fc.assert(
+      fc.property(arbDuelId, arbAddress, (duelId, wsWinner) => {
+        const log: DuelResolvedLog = {} as DuelResolvedLog; // args undefined
+        const outcome = extractAndVerifyDuelLog([log], duelId, wsWinner);
+        expect(outcome).toBeNull();
+      }),
+      { numRuns: 10 },
     );
   });
 
@@ -184,21 +204,85 @@ describe('DuelLogVerifier · property-based invariants', () => {
   it('INV-VerifierFiltersUnrelatedDuelIds — logs for other duelIds are skipped', () => {
     fc.assert(
       fc.property(
-        fc
-          .tuple(arbDuelId, arbDuelId)
-          .filter(([a, b]) => a !== b),
+        arbDuelId,
+        arbDuelId,
         arbAddress,
-        ([watchedId, otherId], chainWinner) => {
-          return fc.assert(
-            fc.property(arbWellFormedLog(otherId, chainWinner), (log) => {
-              const outcome = extractAndVerifyDuelLog([log], watchedId, undefined);
-              expect(outcome).toBeNull();
-            }),
-            { numRuns: 5 },
-          );
+        arbPrize,
+        arbSeed,
+        arbGameType,
+        (watchedId, otherIdSource, chainWinner, prize, seed, gameType) => {
+          const otherId = otherIdSource === watchedId ? watchedId + 1n : otherIdSource;
+          const log: DuelResolvedLog = {
+            args: { duelId: otherId, winner: chainWinner, prize, seed, gameType },
+          };
+          const outcome = extractAndVerifyDuelLog([log], watchedId, undefined);
+          expect(outcome).toBeNull();
         },
       ),
-      { numRuns: 10 },
+      { numRuns: 25 },
+    );
+  });
+
+  // ─── INV-VerifierWalksPastBadEntries (R1 H2) ──────────────────────────
+  //
+  // Mixed arrays: the verifier MUST walk past leading partial / unrelated
+  // entries and resolve from the FIRST well-formed matching log. A
+  // regression that replaces `continue` with `return null` would pass the
+  // 4 single-log properties above — this property closes the gap.
+  //
+  // Also asserts that `onSkip` is called for partial-decode entries at the
+  // watched duelId (observability contract — F3 fix).
+
+  it('INV-VerifierWalksPastBadEntries — array of [stale, partial, valid] resolves to valid + emits skip events', () => {
+    fc.assert(
+      fc.property(
+        arbDuelId,
+        arbDuelId,
+        arbAddress,
+        arbPrize,
+        arbSeed,
+        arbGameType,
+        (watchedId, otherIdSource, chainWinner, prize, seed, gameType) => {
+          const otherId = otherIdSource === watchedId ? watchedId + 1n : otherIdSource;
+          const stale: DuelResolvedLog = {
+            args: { duelId: otherId, winner: chainWinner, prize, seed, gameType },
+          };
+          const partial: DuelResolvedLog = {
+            args: {
+              duelId: watchedId,
+              // winner missing → partial decode AT watchedId
+              prize,
+              seed,
+              gameType,
+            },
+          };
+          const valid: DuelResolvedLog = {
+            args: { duelId: watchedId, winner: chainWinner, prize, seed, gameType },
+          };
+
+          const skips: SkipEvent[] = [];
+          const outcome = extractAndVerifyDuelLog(
+            [stale, partial, valid],
+            watchedId,
+            undefined,
+            (s) => skips.push(s),
+          );
+
+          // Must resolve from the valid (third) entry — `continue` semantics
+          expect(outcome).not.toBeNull();
+          if (!outcome) return;
+          expect(outcome.state).toBe('verified');
+          expect(outcome.verifiedResult.winner).toBe(chainWinner);
+
+          // Stale (other duelId) is silently filtered — no skip emitted
+          // Partial AT watchedId emits a skip with reason 'partial-decode'
+          expect(skips).toHaveLength(1);
+          expect(skips[0]?.reason).toBe('partial-decode');
+          expect(skips[0]?.duelId).toBe(watchedId);
+          expect(skips[0]?.missing).toContain('winner');
+        },
+      ),
+      { numRuns: 25 },
     );
   });
 });

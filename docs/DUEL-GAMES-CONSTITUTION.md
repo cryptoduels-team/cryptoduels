@@ -16,18 +16,19 @@ Version: 1.0  ·  Status: ACTIVE  ·  Owner: web/duel + web/games/* (P4.3 grade-
 | INV-2 | `INV-PrizeFeeBoundedByPot` | DuelPrizeCalculator | `0 ≤ fee ≤ pot` — never overdraws. |
 | INV-3 | `INV-PrizeAccountingComplete` | DuelPrizeCalculator | `prize + fee == pot` — no dust, no double-credit. |
 | INV-4 | `INV-PrizeRangeGuards` | DuelPrizeCalculator | Negative entry / out-of-range bps throw `RangeError`. |
-| INV-5 | `INV-ResolverDeterministic` | GameResolverDeterminism | Same input → same `GameResult` (mirror of contract). |
-| INV-6 | `INV-ResolverWinnerInPlayers` | GameResolverDeterminism | `winnerId/loserId ∈ players`, `winner ≠ loser`. |
-| INV-7 | `INV-ResolverWellFormedShape` | GameResolverDeterminism | `winnerDisplay/loserDisplay` non-empty strings. |
+| INV-5 | `INV-ResolverDeterministic` | GameResolverDeterminism | Same input → same `GameResult` (mirror of contract). Per-resolver `it.each` (3 cases). |
+| INV-6 | `INV-ResolverWinnerInPlayers` | GameResolverDeterminism | `winnerId/loserId ∈ players`, `winner ≠ loser`. Per-resolver `it.each` (3 cases). |
+| INV-7 | `INV-ResolverWellFormedShape` | GameResolverDeterminism | `winnerDisplay/loserDisplay` non-empty strings. Per-resolver `it.each` (3 cases) + skill-mappers branch. |
 | INV-8 | `INV-VerifierMismatchOnDifferentWinners` | DuelLogVerifier | WS hint disagrees with chain → `state: 'mismatch'`, payload is chain truth. |
-| INV-9 | `INV-VerifierVerifiedOnSameWinnerCaseInsensitive` | DuelLogVerifier | Case-folded equality OR no hint → `state: 'verified'`. |
-| INV-10 | `INV-VerifierIgnoresIncompleteLogs` | DuelLogVerifier | Partial decodes (missing winner/prize/seed/gameType) skip — never throw. |
+| INV-9 | `INV-VerifierVerifiedOnSameWinnerCaseInsensitive` | DuelLogVerifier | Case-folded equality OR no hint → `state: 'verified'`. Hex-body case mutation (R1 L3). |
+| INV-10 | `INV-VerifierIgnoresIncompleteLogs` | DuelLogVerifier | Partial decodes AND missing-args wrapper skip — never throw (R1 F4). |
 | INV-11 | `INV-VerifierFiltersUnrelatedDuelIds` | DuelLogVerifier | Logs for other duelIds skip — no cross-duel leakage. |
-| INV-12 | `INV-RegistryFrozen` | GameRegistry | `GAME_ICONS` is `Object.freeze`-d; mutation throws in strict mode. |
-| INV-13 | `INV-RegistryGameTypeIsPluginId` | GameRegistry | Registry key matches `plugin.id` — no contract↔frontend drift. |
-| INV-14 | `INV-RegistryIconCoverage` | GameRegistry | Every registered gameType has an icon; unknown types fall back. |
+| INV-12 | `INV-VerifierWalksPastBadEntries` | DuelLogVerifier | Mixed array `[stale, partial, valid]` resolves to valid + emits `onSkip` for partial-at-watched-id (R1 H2 + F3 fixes). |
+| INV-13 | `INV-GameIconsFrozen` | GameRegistry | `GAME_ICONS` rejects mutation on registered AND novel keys (R1 F6 honest naming). |
+| INV-14 | `INV-RegistryGameTypeIsPluginId` | GameRegistry | Registry key matches `plugin.id` — no contract↔frontend drift. |
+| INV-15 | `INV-RegistryIconCoverage` | GameRegistry | Every registered gameType has an icon; unknown types fall back. |
 
-Total: 4 SUTs / 14 INV-X / 14 it() blocks.
+Total: 4 SUTs / 15 INV-X / 17 it() blocks (after R1 enterprise-review hardening — added INV-VerifierWalksPastBadEntries, per-resolver `it.each` × 3, added markOptimistic-monotonic + replay-no-downgrade + breadcrumb example tests).
 
 ---
 
@@ -143,15 +144,19 @@ glitches.
 | File | INV-X | it() | Tool |
 |------|-------|------|------|
 | `apps/web/src/duels/lib/prize-calculator.property.test.ts` | 4 | 4 | fast-check 4.7 |
-| `apps/web/src/games/game-resolver.property.test.ts` | 3 | 4 | fast-check 4.7 |
-| `apps/web/src/duels/lib/duel-log-verifier.property.test.ts` | 4 | 4 | fast-check 4.7 |
+| `apps/web/src/games/game-resolver.property.test.ts` | 3 | 10 (3 INV × 3 resolvers via `it.each` + 1 skill-mappers branch) | fast-check 4.7 |
+| `apps/web/src/duels/lib/duel-log-verifier.property.test.ts` | 5 | 5 | fast-check 4.7 |
 | `apps/web/src/games/registry.property.test.ts` | 3 | 3 | fast-check 4.7 |
-| **Total** | **14** | **15** | |
+| **Total** | **15** | **22** | |
 
-`numRuns` defaults to 25 per property; nested `fc.assert` (DuelLogVerifier
-INV-8/9/11) uses 10×5 to keep run-time linear.
+`numRuns` defaults to 25 per property. R1 hardening eliminated nested
+`fc.assert` in DuelLogVerifier — single `fc.property` everywhere preserves
+shrinking precision. `fc.assert` is split per-branch only when the SUT has
+a true branching contract (e.g. INV-VerifierIgnoresIncompleteLogs covers
+both partial-decode and missing-args branches).
 
-Pure property tests; existing example tests untouched.
+Pure property tests + 3 new example tests in the hook (markOptimistic-monotonic,
+replay-no-downgrade, breadcrumb-on-partial) added in R1 enterprise-review.
 
 ---
 
@@ -212,6 +217,22 @@ Those are unaffected by the extraction since the hook's surface is unchanged.
 11. **No mutation testing in P4.3** — Stryker integration deferred. The 4 pure SUTs are simple enough that property tests + branch coverage (incl. range guards) approach the mutation kill ceiling.
 
 12. **PongPhysics out of scope** — the physics simulator is a real-time game component, not a pure resolver. Its determinism is testable but heavy (frame-by-frame state). Defer to a future grade-up if needed.
+
+13. **R1 enterprise-review TYPE-CC fix** — the original hook held two `useState` slots (`state` + `verifiedResult: VerifiedResult | null`), allowing impossible combinations like `state: 'verified' & verifiedResult: null` or `state: 'pending' & verifiedResult: stale`. Refactored to a single `VerificationState` discriminated union (`{ kind: 'pending' | 'optimistic' | 'verified' | 'mismatch'; verifiedResult? }`) — impossible states are now unrepresentable. Hook is not consumed in production yet (only by its example test), so the API change is non-breaking.
+
+14. **R1 monotonic transitions (F1, F2)** — `markOptimistic` and `onLogs` both use functional `setState((prev) => ...)` so terminal states (`verified`, `mismatch`) are absorbing. Prevents two real failure modes: (a) parent re-render with stale `markOptimistic` regressing chain-truth state, (b) websocket reconnect replaying a benign matching log over a `mismatch` Sentry-fatal state. Two new example tests pin these in.
+
+15. **R1 partial-decode observability (F3)** — the verifier now accepts an optional `onSkip` callback that surfaces structured `SkipEvent`s for `missing-args` and `partial-decode` AT the watched duelId. The hook forwards these to Sentry as warning-level breadcrumbs. Logs for other duelIds are silently filtered (not anomalies). One new example test pins the breadcrumb path.
+
+16. **R1 missing-args guard (F4)** — `DuelResolvedLog.args` is now optional (`args?:`). Verifier guards `if (!log.args) continue` before reading `args.duelId`. Defends against viem versions where full decode failure produces a log without args wrapper. Property test exercises this branch.
+
+17. **R1 walk-past-bad-entries (H2)** — added INV-VerifierWalksPastBadEntries: feeds mixed arrays `[stale, partial, valid]` and asserts the verifier resolves from the valid entry while emitting an `onSkip` for the partial-at-watched-id. Closes the gap that a regression `continue → return null` would slip through the 4 single-log properties.
+
+18. **R1 nested-`fc.assert` removal (H1)** — flattened all properties in `duel-log-verifier.property.test.ts` to single `fc.property` calls. The previous nested pattern lost shrinking precision for the inner property; on a real failure the bisected reproducer would be useless. INV-VerifierIgnoresIncompleteLogs is the only place that retains 2 outer `fc.assert` calls — they cover two structurally distinct branches (partial-decode vs missing-args) and each keeps its own shrinker.
+
+19. **R1 per-resolver `it.each` (M3)** — game-resolver INV-X switched from `fc.constantFrom(...VRF_RESOLVERS)` to `it.each(VRF_RESOLVERS)`. Failure isolation: a regression in `dice` fails only its case, not all three. Test count grew from 4 to 10 it() (3 INV × 3 resolvers + 1 skill-mappers branch).
+
+20. **R1 hex-body case mutation (L3)** — case-mutation in INV-VerifierVerifiedOnSameWinnerCaseInsensitive now uses `\`0x${chainWinner.slice(2).toUpperCase()}\`` (preserves `0x` prefix), matching real Wagmi/viem checksum output. Previous `chainWinner.toUpperCase()` produced `"0X..."` (uppercase prefix) which no real path emits.
 
 ---
 
