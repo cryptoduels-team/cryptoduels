@@ -36,9 +36,12 @@ vi.mock('@/contracts/addresses', () => ({
   get VAULT_ADDRESS() {
     return mockVaultAddress as `0x${string}` | undefined;
   },
+  USDC_ADDRESS: '0x2222222222222222222222222222222222222222' as `0x${string}`,
   USDC_DECIMALS: 6,
   CHAIN_ID: 2020,
 }));
+
+const MOCK_USDC_ADDRESS = '0x2222222222222222222222222222222222222222' as `0x${string}`;
 
 vi.mock('@/contracts/vault-abi', () => ({
   vaultAbi: [],
@@ -93,7 +96,12 @@ describe('isUsdcBalanceQuery', () => {
   it('returns true for a matching balanceOf query key', () => {
     const queryKey = [
       'readContract',
-      { functionName: 'balanceOf', args: [PLAYER], chainId: 2020 },
+      {
+        address: MOCK_USDC_ADDRESS,
+        functionName: 'balanceOf',
+        args: [PLAYER],
+        chainId: 2020,
+      },
     ] as const;
     expect(isUsdcBalanceQuery(queryKey, PLAYER)).toBe(true);
   });
@@ -101,7 +109,12 @@ describe('isUsdcBalanceQuery', () => {
   it('returns false when args contain a different wallet address', () => {
     const queryKey = [
       'readContract',
-      { functionName: 'balanceOf', args: [OTHER], chainId: 2020 },
+      {
+        address: MOCK_USDC_ADDRESS,
+        functionName: 'balanceOf',
+        args: [OTHER],
+        chainId: 2020,
+      },
     ] as const;
     expect(isUsdcBalanceQuery(queryKey, PLAYER)).toBe(false);
   });
@@ -111,7 +124,12 @@ describe('isAllowanceQuery', () => {
   it('returns true for a matching allowance query key', () => {
     const queryKey = [
       'readContract',
-      { functionName: 'allowance', args: [PLAYER, VAULT_ADDRESS], chainId: 2020 },
+      {
+        address: MOCK_USDC_ADDRESS,
+        functionName: 'allowance',
+        args: [PLAYER, VAULT_ADDRESS],
+        chainId: 2020,
+      },
     ] as const;
     expect(isAllowanceQuery(queryKey, PLAYER)).toBe(true);
   });
@@ -119,7 +137,12 @@ describe('isAllowanceQuery', () => {
   it('returns false when owner address differs', () => {
     const queryKey = [
       'readContract',
-      { functionName: 'allowance', args: [OTHER, VAULT_ADDRESS], chainId: 2020 },
+      {
+        address: MOCK_USDC_ADDRESS,
+        functionName: 'allowance',
+        args: [OTHER, VAULT_ADDRESS],
+        chainId: 2020,
+      },
     ] as const;
     expect(isAllowanceQuery(queryKey, PLAYER)).toBe(false);
   });

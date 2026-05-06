@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/shared/lib/cn';
+import { isValidAmountInput } from '@/wallet/lib/amount-validator';
 
 interface AmountInputProps {
   value: string;
@@ -23,8 +24,7 @@ export function AmountInput({
 }: AmountInputProps) {
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const raw = e.target.value;
-    // Allow digits and up to one decimal point with 2 decimal places
-    if (/^\d*\.?\d{0,2}$/.test(raw) || raw === '') {
+    if (isValidAmountInput(raw)) {
       onChange(raw);
     }
   }
