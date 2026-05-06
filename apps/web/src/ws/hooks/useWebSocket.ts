@@ -9,6 +9,7 @@ import { backoffDelay } from '@/ws/lib/ws-backoff';
 import {
   EMPTY_QUEUE,
   enqueue,
+  evictExpired,
   prepareFlush,
   type WsMessageQueue,
 } from '@/ws/lib/ws-message-queue';
@@ -78,25 +79,65 @@ export function useWebSocket({
   // Stable send — queues if not connected, respects backpressure.
   // Pure queue logic lives in `ws-message-queue.ts`; the side effect
   // (`ws.send`) stays here in the hook.
+  //
+  // Observability contract (P4.4 R1):
+  //   - `bufferedAmount > 64KB` drops are LOGGED structured (H3 fix).
+  //   - `enqueue` overflow (`accepted: false`) is LOGGED structured (H1 fix).
+  //   - Stale (expired) entries are evicted BEFORE checking capacity, so a
+  //     long disconnect cannot block fresh messages with dead ghosts (H2 fix).
   const send = useCallback(
     (msg: ClientMessage) => {
       const ws = wsRef.current;
       if (ws?.readyState === WebSocket.OPEN) {
-        // Backpressure check: skip non-critical messages if buffer is full
+        // Backpressure check: skip non-critical messages if buffer is full.
         if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
+          console.error(
+            JSON.stringify({
+              action: 'ws:backpressure_drop',
+              msgType: msg.type,
+              buffered: ws.bufferedAmount,
+            }),
+          );
           return;
         }
         ws.send(JSON.stringify(msg));
         return;
       }
-      const result = enqueue(queueRef.current, msg, Date.now() + messageTtlMs, maxQueueSize);
+      // Evict expired entries first — otherwise a long disconnect's TTL'd
+      // ghosts would permanently block fresh messages with `accepted: false`.
+      const evicted = evictExpired(queueRef.current, Date.now());
+      const result = enqueue(evicted, msg, Date.now() + messageTtlMs, maxQueueSize);
+      if (!result.accepted) {
+        console.error(
+          JSON.stringify({
+            action: 'ws:queue_overflow',
+            msgType: msg.type,
+            maxSize: maxQueueSize,
+            currentSize: evicted.length,
+          }),
+        );
+      }
       queueRef.current = result.queue;
     },
     [maxQueueSize, messageTtlMs],
   );
 
   const flushQueue = useCallback((ws: WebSocket) => {
-    const { fresh } = prepareFlush(queueRef.current, Date.now());
+    // `prepareFlush` partitions into (fresh, expired). The hook owns the
+    // side effect (`ws.send`) plus the observability of dropped expired
+    // messages — operators need visibility into how often TTL is too short
+    // for the actual reconnect delay.
+    const { fresh, expired } = prepareFlush(queueRef.current, Date.now());
+    if (expired.length > 0) {
+      console.error(
+        JSON.stringify({
+          action: 'ws:flush_expired_dropped',
+          expiredCount: expired.length,
+          freshCount: fresh.length,
+          types: expired.map((e) => e.msg.type),
+        }),
+      );
+    }
     queueRef.current = EMPTY_QUEUE;
     for (const entry of fresh) {
       ws.send(JSON.stringify(entry.msg));
@@ -118,12 +159,32 @@ export function useWebSocket({
       let parsed: unknown;
       try {
         parsed = JSON.parse(event.data);
-      } catch {
+      } catch (err) {
+        // C1 fix: empty catch is a project rule violation. Log structured
+        // so server protocol drift / proxy injection / encoding mismatches
+        // are visible in ops, then drop the malformed frame.
+        console.error(
+          JSON.stringify({
+            action: 'ws:invalid_json',
+            preview:
+              typeof event.data === 'string' ? event.data.slice(0, 80) : '(non-string)',
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
         return;
       }
 
-      // Type guard: server messages are always JSON objects with optional type field
-      if (typeof parsed !== 'object' || parsed === null) return;
+      // Type guard: server messages are always JSON objects with optional type field.
+      if (typeof parsed !== 'object' || parsed === null) {
+        console.error(
+          JSON.stringify({
+            action: 'ws:invalid_payload_shape',
+            preview:
+              typeof event.data === 'string' ? event.data.slice(0, 80) : '(non-string)',
+          }),
+        );
+        return;
+      }
       const msg = parsed as Record<string, unknown>;
 
       // Server sends nonce as first message — format: { type: "nonce", nonce: "..." }
@@ -230,7 +291,19 @@ export function useWebSocket({
       timerRef.current = setTimeout(() => connectRef.current(), delay);
     };
 
-    ws.onerror = () => ws.close();
+    ws.onerror = () => {
+      // H4 fix: `WebSocket.onerror` event is opaque per spec, but the
+      // readyState + URL at the time of the error are diagnostic — without
+      // them every TLS/DNS/proxy failure looks identical at the ops level.
+      console.error(
+        JSON.stringify({
+          action: 'ws:transport_error',
+          readyState: ws.readyState,
+          url,
+        }),
+      );
+      ws.close();
+    };
   }, [
     url,
     isConnected,

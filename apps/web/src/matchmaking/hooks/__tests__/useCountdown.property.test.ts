@@ -108,7 +108,7 @@ describe('useCountdown · property-based invariants', () => {
   it('INV-CountdownResetOnPropChange — value resets to new from when prop changes', () => {
     fc.assert(
       fc.property(arbFrom, arbFrom, (from1, from2) => {
-        fc.pre(from1 !== from2); // skip degenerate equal case
+        fc.pre(from1 !== from2); // skip degenerate equal case (~10% precondition filter)
         const onComplete = vi.fn();
         const { result, rerender, unmount } = renderHook(
           ({ from }) => useCountdown(true, from, onComplete),
@@ -125,7 +125,9 @@ describe('useCountdown · property-based invariants', () => {
           unmount();
         }
       }),
-      { numRuns: 15 },
+      // Bumped 15 → 25 (P4.4 R1): the `fc.pre(from1 !== from2)` precondition
+      // filters ~10% of attempts; 25 raw runs ≈ 22-23 effective runs.
+      { numRuns: 25 },
     );
   });
 });

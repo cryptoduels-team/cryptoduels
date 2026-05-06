@@ -28,7 +28,7 @@ import {
   gameReducer,
   INITIAL_GAME_STATE,
   type MatchPhase,
-} from '@/ws/WebSocketProvider';
+} from '@/ws/state/game-reducer';
 
 // ─── Arbitrary builders ──────────────────────────────────────────────────
 
@@ -56,6 +56,20 @@ const arbDuelId = fc.integer({ min: 1, max: 10_000 }).map((n) => String(n));
 const arbTier = fc.integer({ min: 1, max: 4 });
 const arbPosition = fc.integer({ min: 1, max: 100 });
 const arbSeed = fc.bigInt({ min: 0n, max: 1_000_000n }).map((n) => String(n));
+
+// L1 fix (P4.4 R1): include `error`, `duel:force_cancelled`, `chess:game_start`
+// so INV-MonotonicMatchPhase actually exercises every reachable action — the
+// reducer handles all three and INV-MonotonicMatchPhase claims to cover them.
+const arbErrorCode = fc.constantFrom(
+  'QUEUE_FULL' as const,
+  'ALREADY_IN_QUEUE' as const,
+  'ALREADY_IN_DUEL' as const,
+  'INVALID_TIER' as const,
+  'INSUFFICIENT_BALANCE' as const,
+  'RATE_LIMITED' as const,
+  'INTERNAL_ERROR' as const,
+);
+const arbForceCancelReason = fc.constantFrom('timeout' as const, 'emergency' as const);
 
 const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
   fc
@@ -93,6 +107,22 @@ const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
     correlationId: 'cid',
     payload: { duelId, reason: 'opponent_left' },
   })),
+  // L1 additions:
+  arbErrorCode.map<ServerMessage>((code) => ({
+    type: 'error',
+    payload: { code },
+  })),
+  fc.tuple(arbDuelId, arbForceCancelReason).map<ServerMessage>(([duelId, reason]) => ({
+    type: 'duel:force_cancelled',
+    payload: { duelId, reason },
+  })),
+  fc
+    .tuple(arbDuelId, arbAddress)
+    .map<ServerMessage>(([duelId, opponentAddress]) => ({
+      type: 'chess:game_start',
+      correlationId: 'cid',
+      payload: { duelId, color: 'white', opponentAddress, timeMs: 600000 },
+    })),
 );
 
 const arbAction: fc.Arbitrary<Action> = fc.oneof(
@@ -156,7 +186,11 @@ describe('gameReducer · property-based invariants', () => {
             case 'duel:resolving':
               return state.matchPhase !== 'matched';
             case 'duel:resolved':
-              return state.matchPhase === 'idle';
+              // Sonnet-F1 fix (P4.4 R1): only `matched` and `resolving` are
+              // legitimate transition sources. Pre-`matched` phases have no
+              // `activeDuelId` — accepting `resolved` there would set
+              // `duelResult` for an untracked duel (fund-display divergence).
+              return state.matchPhase !== 'matched' && state.matchPhase !== 'resolving';
             default:
               return false;
           }
@@ -181,6 +215,10 @@ describe('gameReducer · property-based invariants', () => {
   // every reachable predecessor that ACCEPTS the first message.
 
   it('INV-Idempotence — duplicate match:found / duel:resolved is a no-op on the second apply', () => {
+    // Sub-property A: match:found from a pre-match state (always transitions,
+    // never silently no-ops). Sonnet-F3 fix (P4.4 R1): without `fc.pre` this
+    // property degenerated whenever `arbReachableState` landed on `idle` —
+    // `match:found` was absorbed and the assertion never ran.
     fc.assert(
       fc.property(
         arbReachableState,
@@ -192,9 +230,56 @@ describe('gameReducer · property-based invariants', () => {
             payload: { duelId, opponent, gameType: gt, entryAmount: '5000000' },
           })),
         (state, msg) => {
+          // Force a state where match:found will actually transition.
+          fc.pre(
+            state.matchPhase === 'searching' ||
+              state.matchPhase === 'pending' ||
+              state.matchPhase === 'matched',
+          );
           const first = gameReducer(state, { type: 'WS_MESSAGE', payload: msg });
-          // Only test idempotence when the first apply actually transitioned.
+          // Skip the matched+sameDuelId idempotency case (the property still
+          // holds — second === first — but the SUT path is "first === state",
+          // not "first transitions then second is absorbed"; covered by the
+          // example test R.33).
           if (first === state) return;
+          const second = gameReducer(first, { type: 'WS_MESSAGE', payload: msg });
+          expect(second).toBe(first);
+        },
+      ),
+      { numRuns: 100 },
+    );
+
+    // Sub-property B: duplicate duel:resolved from a legitimate source.
+    // Sonnet-F2 fix (P4.4 R1): the previous test description claimed coverage
+    // of duel:resolved but the body only exercised match:found. Add explicit
+    // coverage for the resolved-with-same-duelId idempotency guard.
+    //
+    // Build the legitimate-source state DIRECTLY (instead of `fc.pre` over
+    // `arbReachableState`) — `matched`/`resolving` are reached only ~3% of
+    // the time via the random action sequence, which made `fc.pre` blow up
+    // the skip budget at ~10000 rejections / 100 runs.
+    fc.assert(
+      fc.property(
+        fc.constantFrom<MatchPhase>('matched', 'resolving'),
+        fc
+          .tuple(arbDuelId, arbSeed, arbAddress, arbGameType)
+          .map<ServerMessage>(([duelId, seed, winner, gt]) => ({
+            type: 'duel:resolved',
+            correlationId: 'cid',
+            payload: { duelId, seed, winner, gameType: gt },
+          })),
+        (phase, msg) => {
+          const state: GameState = {
+            ...INITIAL_GAME_STATE,
+            matchPhase: phase,
+            activeDuelId: msg.type === 'duel:resolved' ? msg.payload.duelId : '0',
+            opponent: '0x1111111111111111111111111111111111111111',
+          };
+          const first = gameReducer(state, { type: 'WS_MESSAGE', payload: msg });
+          // First apply MUST transition (legitimate source + accepting payload).
+          expect(first).not.toBe(state);
+          expect(first.matchPhase).toBe('resolved');
+          // Now in `resolved` with the same duelId — second apply MUST be a no-op.
           const second = gameReducer(first, { type: 'WS_MESSAGE', payload: msg });
           expect(second).toBe(first);
         },

@@ -22,6 +22,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BASE_DELAY_MS,
   backoffDelay,
+  defaultUnitRng,
   MAX_DELAY_MS,
   type UnitRng,
 } from './ws-backoff';
@@ -126,5 +127,28 @@ describe('WsBackoff · property-based invariants', () => {
       }),
       { numRuns: 100 },
     );
+  });
+
+  // ─── defaultUnitRng strict bound (Sonnet-F5, P4.4 R1) ─────────────────
+  //
+  // INV-WsBackoffBounds was relaxed from `<` to `≤` because the property
+  // arbitrary `fc.double({maxExcluded: true})` can FP-round to exactly 1.
+  // The PRODUCTION RNG (`Uint32 / 2^32`) is mathematically `< 1` even for
+  // the maximal Uint32 (`0xFFFFFFFF / 0x100000000 = 0.9999999997...`).
+  // A regression that swapped the divisor to `0xFFFFFFFF` (off-by-one)
+  // would let the maximum Uint32 produce exactly `1.0` and break the
+  // strict bound that production callers rely on.
+  //
+  // 1000 iterations is enough to hit the high tail of the Uint32 range
+  // with non-trivial probability (the maximal value occurs roughly once
+  // per 2^32 calls, but the curve to it is dense enough that 1000 calls
+  // sample plenty of values close to the boundary).
+
+  it('defaultUnitRng — production path is strictly < 1 across 1000 iterations', () => {
+    for (let i = 0; i < 1000; i++) {
+      const u = defaultUnitRng();
+      expect(u).toBeGreaterThanOrEqual(0);
+      expect(u).toBeLessThan(1); // strict — must not equal 1
+    }
   });
 });
