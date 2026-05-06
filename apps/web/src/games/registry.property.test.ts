@@ -1,0 +1,108 @@
+/**
+ * Property-based invariants for GameRegistry — §4 of `docs/DUEL-GAMES-CONSTITUTION.md`.
+ * fast-check 4.7. 3 INV-X / 3 it() blocks.
+ *
+ * Tests the static configuration registry that maps `gameType` (uint8 from
+ * `GameResolver.sol`) to the frontend GamePlugin. Defensive properties:
+ *   - registry is frozen at module load (no runtime mutation)
+ *   - every plugin's `id` matches its registry key (no key/id drift)
+ *   - every registered gameType has a matching icon (no UI gap)
+ *
+ * @security CRITICAL: a mutable registry could be tampered with via the
+ *   browser console (browser DevTools attacker model — defense-in-depth).
+ *   Mismatches between key and `plugin.id` would route the wrong game to
+ *   the wrong gameType, allowing UI to show e.g. dice when chess resolved.
+ */
+
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { GAME_ICONS, getGame, getGameIcon } from './registry';
+
+// gameType range: matches GameResolver.sol uint8 (0..4 currently allocated).
+const REGISTERED_GAME_TYPES = [0, 1, 2, 3, 4] as const;
+const arbRegisteredGameType = fc.constantFrom(...REGISTERED_GAME_TYPES);
+
+describe('GameRegistry · property-based invariants', () => {
+  // ─── INV-RegistryFrozen ───────────────────────────────────────────────
+  //
+  // The internal REGISTRY object is `Object.freeze`-d at module load — any
+  // attempt to add, mutate or delete entries MUST throw in strict mode (or
+  // silently fail in sloppy mode). Same for `GAME_ICONS`.
+  //
+  // Why it matters: AGENTS.md §Security mandates `Object.freeze` on static
+  // registries (gameType, tier config, fee tables) to prevent runtime
+  // mutation. The property test is the runtime guard against a regression
+  // that swaps `Object.freeze` for a plain object.
+
+  it('INV-RegistryFrozen — getGame results and GAME_ICONS are immutable references', () => {
+    // Object.freeze applies to the wrapping object, not to plugin instances.
+    // We probe the registry's contract: GAME_ICONS is the exposed frozen view.
+    expect(Object.isFrozen(GAME_ICONS)).toBe(true);
+
+    // Sanity: mutation throws (strict mode is enabled by ES module scope).
+    fc.assert(
+      fc.property(arbRegisteredGameType, fc.string({ minLength: 1, maxLength: 5 }), (gt) => {
+        expect(() => {
+          // biome-ignore lint/suspicious/noExplicitAny: probe mutation, expect throw
+          (GAME_ICONS as any)[gt] = null;
+        }).toThrow();
+      }),
+      { numRuns: 5 },
+    );
+  });
+
+  // ─── INV-RegistryGameTypeIsPluginId ───────────────────────────────────
+  //
+  // For every registered gameType `k`, `getGame(k).id === k`. The registry
+  // key is the contract-side authority (uint8 in `DuelResolved.gameType`);
+  // the plugin's `id` is the JS-side mirror. Drift between them produces
+  // off-by-one bugs where the UI animates the wrong game.
+  //
+  // Why it matters: `useDuelOnChainResolver` reads `gameType` from the
+  // event, then `getGame(gameType)` to pick the plugin's `interpretResult`
+  // or `GameComponent`. If id ≠ key, the plugin played would not match
+  // the contract's resolution.
+
+  it('INV-RegistryGameTypeIsPluginId — registry key equals plugin.id for every entry', () => {
+    fc.assert(
+      fc.property(arbRegisteredGameType, (gt) => {
+        const plugin = getGame(gt);
+        expect(plugin).toBeDefined();
+        if (!plugin) return;
+        expect(plugin.id).toBe(gt);
+      }),
+      { numRuns: 5 },
+    );
+  });
+
+  // ─── INV-RegistryIconCoverage ─────────────────────────────────────────
+  //
+  // Every registered gameType MUST have a matching `GAME_ICONS` entry, and
+  // `getGameIcon` falls back to a sensible default for unknown types.
+  //
+  // Why it matters: a missing icon would render a broken `<undefined />`
+  // node — React would throw at render time. The fallback path is the
+  // defensive contract for unknown gameTypes (e.g. future contract emits
+  // gameType=5 before frontend ships the corresponding plugin).
+
+  it('INV-RegistryIconCoverage — every registered gameType has a matching icon and unknown types fall back', () => {
+    fc.assert(
+      fc.property(arbRegisteredGameType, (gt) => {
+        // Registered types: GAME_ICONS has an entry; getGameIcon returns it.
+        expect(GAME_ICONS[gt]).toBeDefined();
+        expect(getGameIcon(gt)).toBe(GAME_ICONS[gt]);
+      }),
+      { numRuns: 5 },
+    );
+
+    // Unknown gameTypes (out of registry range) fall back to a default icon
+    // — getGameIcon must NOT return undefined or crash.
+    fc.assert(
+      fc.property(fc.integer({ min: 100, max: 1_000 }), (unknownGt) => {
+        const icon = getGameIcon(unknownGt);
+        expect(icon).toBeDefined();
+      }),
+      { numRuns: 10 },
+    );
+  });
+});

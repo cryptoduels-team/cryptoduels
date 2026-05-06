@@ -5,15 +5,13 @@ import { useState } from 'react';
 import { useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import {
+  type DuelResolvedLog,
+  extractAndVerifyDuelLog,
+  type VerifiedResult,
+} from '@/duels/lib/duel-log-verifier';
 
 export type VerificationState = 'pending' | 'optimistic' | 'verified' | 'mismatch';
-
-interface VerifiedResult {
-  winner: `0x${string}`;
-  prize: bigint;
-  seed: bigint;
-  gameType: number;
-}
 
 /**
  * Cross-validate WS duel result against on-chain DuelResolved event.
@@ -43,32 +41,21 @@ export function useDuelResultVerification(
     chainId: CHAIN_ID,
     enabled: !!VAULT_ADDRESS && !!duelId,
     onLogs: (logs) => {
-      for (const log of logs) {
-        if (log.args.duelId === duelId) {
-          const { winner, prize, seed, gameType } = log.args;
-          if (!winner || prize === undefined || seed === undefined || gameType === undefined) {
-            continue;
-          }
-          const result: VerifiedResult = { winner, prize, seed, gameType };
-          setVerifiedResult(result);
-
-          // Cross-validate against WS result
-          if (wsWinner && result.winner.toLowerCase() !== wsWinner.toLowerCase()) {
-            setState('mismatch');
-            Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
-              level: 'fatal',
-              tags: { security: 'result-mismatch' },
-              extra: {
-                wsWinner,
-                chainWinner: result.winner,
-                duelId: duelId?.toString(),
-              },
-            });
-          } else {
-            setState('verified');
-          }
-          break;
-        }
+      if (!duelId) return;
+      const outcome = extractAndVerifyDuelLog(logs as ReadonlyArray<DuelResolvedLog>, duelId, wsWinner);
+      if (!outcome) return;
+      setVerifiedResult(outcome.verifiedResult);
+      setState(outcome.state);
+      if (outcome.state === 'mismatch') {
+        Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
+          level: 'fatal',
+          tags: { security: 'result-mismatch' },
+          extra: {
+            wsWinner,
+            chainWinner: outcome.verifiedResult.winner,
+            duelId: duelId.toString(),
+          },
+        });
       }
     },
   });
