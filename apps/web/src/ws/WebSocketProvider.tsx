@@ -346,6 +346,12 @@ export function gameReducer(state: GameState, action: Action): GameState {
       if (state.matchPhase === 'idle') return state;
       // Idempotency: ignore duplicate match:found for same duel
       if (state.matchPhase === 'matched' && state.activeDuelId === msg.payload.duelId) return state;
+      // Stale match:found arriving after the duel already started resolving
+      // or finished resolving (e.g. WS reconnect replays the queue tail):
+      // absorb it — phase MUST NOT regress from resolving/resolved → matched.
+      // Mirrors the absorbing guards on match:pending and duel:resolving.
+      // Caught by INV-MonotonicMatchPhase property test (P4.4).
+      if (state.matchPhase === 'resolving' || state.matchPhase === 'resolved') return state;
       const opponentAddr = msg.payload.opponent;
       const isBot = BOT_ADDRESS !== '' && opponentAddr.toLowerCase() === BOT_ADDRESS;
       return {

@@ -5,6 +5,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SiweMessage } from 'siwe';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
+import { backoffDelay } from '@/ws/lib/ws-backoff';
+import {
+  EMPTY_QUEUE,
+  enqueue,
+  prepareFlush,
+  type WsMessageQueue,
+} from '@/ws/lib/ws-message-queue';
 
 const isBrowser = typeof window !== 'undefined';
 
@@ -62,13 +69,15 @@ export function useWebSocket({
   const attemptsRef = useRef(0);
   const authFailuresRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const queueRef = useRef<Array<{ msg: ClientMessage; expiresAt: number }>>([]);
+  const queueRef = useRef<WsMessageQueue>(EMPTY_QUEUE);
   const mountedRef = useRef(false);
 
   /** Max consecutive auth failures before giving up (wallet likely broken) */
   const MAX_AUTH_FAILURES = 3;
 
-  // Stable send — queues if not connected, respects backpressure
+  // Stable send — queues if not connected, respects backpressure.
+  // Pure queue logic lives in `ws-message-queue.ts`; the side effect
+  // (`ws.send`) stays here in the hook.
   const send = useCallback(
     (msg: ClientMessage) => {
       const ws = wsRef.current;
@@ -78,17 +87,17 @@ export function useWebSocket({
           return;
         }
         ws.send(JSON.stringify(msg));
-      } else if (queueRef.current.length < maxQueueSize) {
-        queueRef.current.push({ msg, expiresAt: Date.now() + messageTtlMs });
+        return;
       }
+      const result = enqueue(queueRef.current, msg, Date.now() + messageTtlMs, maxQueueSize);
+      queueRef.current = result.queue;
     },
     [maxQueueSize, messageTtlMs],
   );
 
   const flushQueue = useCallback((ws: WebSocket) => {
-    const now = Date.now();
-    const fresh = queueRef.current.filter((e) => e.expiresAt > now);
-    queueRef.current = [];
+    const { fresh } = prepareFlush(queueRef.current, Date.now());
+    queueRef.current = EMPTY_QUEUE;
     for (const entry of fresh) {
       ws.send(JSON.stringify(entry.msg));
     }
@@ -265,19 +274,4 @@ export function useWebSocket({
   }, []);
 
   return { state, send, disconnect };
-}
-
-/**
- * Exponential backoff with jitter: base * 2^attempt + random [0, base]
- * Capped at 30 seconds to avoid excessive wait times.
- */
-function backoffDelay(attempt: number): number {
-  const base = 1_000;
-  const max = 30_000;
-  const exp = Math.min(base * 2 ** attempt, max);
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
-  // biome-ignore lint/style/noNonNullAssertion: Uint32Array(1) always has index 0 populated
-  const jitter = (arr[0]! / 0x100000000) * base;
-  return exp + jitter;
 }
