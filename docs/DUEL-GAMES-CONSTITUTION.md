@@ -27,8 +27,10 @@ Version: 1.0  ·  Status: ACTIVE  ·  Owner: web/duel + web/games/* (P4.3 grade-
 | INV-13 | `INV-GameIconsFrozen` | GameRegistry | `GAME_ICONS` rejects mutation on registered AND novel keys (R1 F6 honest naming). |
 | INV-14 | `INV-RegistryGameTypeIsPluginId` | GameRegistry | Registry key matches `plugin.id` — no contract↔frontend drift. |
 | INV-15 | `INV-RegistryIconCoverage` | GameRegistry | Every registered gameType has an icon; unknown types fall back. |
+| INV-16 | `INV-CoinFlipChoiceRouting` | GameResolverDeterminism | Coin-flip JS resolver agrees with index-based contract under any choice permutation (R3-02 cross-model). |
+| INV-17 | `INV-ChessDrawShape` | GameResolverDeterminism | Chess `mapChessResult` draw branch emits `isTie:true` with empty winner/loser ids (R3-04 cross-model). |
 
-Total: 4 SUTs / 15 INV-X / 16 written it() blocks (22 runtime cases counting `it.each` expansion). Updated post R1+R2 enterprise-review hardening — added INV-VerifierWalksPastBadEntries, per-resolver `it.each` × 3, terminal-ref-guard refactor of the hook to comply with Rules of React under StrictMode, plus 5 new example tests (markOptimistic-monotonic, replay-no-downgrade, breadcrumb-on-partial, partial-then-valid, optimistic-permits-verified).
+Total: 4 SUTs / 17 INV-X / 18 written it() blocks (24 runtime cases counting `it.each` expansion). Updated post R1+R2+R3 enterprise-review hardening — added INV-VerifierWalksPastBadEntries, INV-CoinFlipChoiceRouting, INV-ChessDrawShape, per-resolver `it.each` × 3, terminal-ref-guard refactor of the hook to comply with Rules of React under StrictMode, plus 6 new example tests (markOptimistic-monotonic, replay-no-downgrade, breadcrumb-on-partial, partial-then-valid, optimistic-permits-verified, duelId-reset).
 
 ---
 
@@ -190,6 +192,8 @@ Those are unaffected by the extraction since the hook's surface is unchanged.
 | INV-GameIconsFrozen | GameRegistry | `registry.property.test.ts` | INV-GameIconsFrozen | `registry.ts` (`Object.freeze(GAME_ICONS)`) |
 | INV-RegistryGameTypeIsPluginId | GameRegistry | `registry.property.test.ts` | INV-RegistryGameTypeIsPluginId | `registry.ts` + `*/config.ts` |
 | INV-RegistryIconCoverage | GameRegistry | `registry.property.test.ts` | INV-RegistryIconCoverage | `registry.ts` (`getGameIcon` fallback) |
+| INV-CoinFlipChoiceRouting | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-CoinFlipChoiceRouting | `coin-flip/resolver.ts` (choice→winner mapping vs `_resolveCoinFlip(seed)` index-based contract) |
+| INV-ChessDrawShape | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ChessDrawShape | `chess/resolver.ts:33-50` (winner === null branch) |
 
 ---
 
@@ -242,6 +246,16 @@ Those are unaffected by the extraction since the hook's surface is unchanged.
 23. **R2 numRuns 25→50 on H1-flattened properties (FN-R2-05)** — pre-R1 nested `fc.assert(... { numRuns: 10 }, fc.assert(... { numRuns: 5 }))` ran 50 effective combinations. R1 H1 flattening preserved shrinking but silently halved coverage to 25. R2 bumps the 3 affected properties to `numRuns: 50` to keep the original coverage budget.
 
 24. **R2 test discriminator scenarios (FN-R2-02 + FN-R2-06)** — added `partial-then-valid` and `optimistic-permits-verified` example tests. The original `replay-no-downgrade` test could pass under a regression like "early-return on any non-pending state". The new tests probe forward progress (pending → optimistic → verified) and partial-decode-does-not-freeze independently. Breadcrumb test now asserts `toHaveBeenCalledTimes(1)` to catch StrictMode double-fire regressions.
+
+25. **R3 cross-model adversarial (Sonnet) — duelId reset (R3-01 HIGH)** — `terminalRef` was never reset when `duelId` changed. Sequential duels in one session would have the second+ duel's chain events silently blocked → UI freezes in stale terminal state. Fund-safety adjacent. Added `useEffect(() => { terminalRef.current = false; setState(PENDING); }, [duelId])` reset + dedicated example test. Cross-model finding the previous Opus rounds missed.
+
+26. **R3 cross-model adversarial (Sonnet) — coin-flip parity (R3-02 HIGH)** — original game-resolver properties always assigned `{players[0]: CARA, players[1]: CRUZ}`. The contract `_resolveCoinFlip(seed)` is INDEX-based (returns players[0] when seed%2==0); the JS resolver is CHOICE-based. The fixed assignment masked any parity divergence under choice permutation. Added `INV-CoinFlipChoiceRouting` that probes both permutations and asserts the JS winner matches the side-equals-seed%2 contract.
+
+27. **R3 cross-model adversarial (Sonnet) — feeBps cap drift (R3-03 MEDIUM)** — `prize-calculator.ts` accepted `feeBps ≤ 10_000` (100%); contract hard cap is `MAX_FEE_BPS = 1_000` (10%, `CryptoDuelsVault.sol#39`). Property arbitraries were exercising values the contract physically cannot emit — vacuous parity testing. Tightened JS guard to `≤ MAX_FEE_BPS = 1_000n`, exported the constant, mirrored in arbitraries. Existing example test bumped boundary cases.
+
+28. **R3 cross-model adversarial (Sonnet) — chess draw branch (R3-04 MEDIUM)** — `mapChessResult(winner=null, ..., 'draw'|'stalemate')` branch was uncovered by both the existing example tests AND the new property tests (decisive-only). Added `INV-ChessDrawShape` to pin the draw contract: `winnerId/loserId === ''`, `isTie === true`, display strings non-empty.
+
+29. **R3 simplifier — `makeChoices` helper** — extracted from 3 ternary blocks in `game-resolver.property.test.ts` (LOW finding from code-simplifier). Centralizes the `Record<\`0x${string}\`, string>` cast in one place. Verified non-regression — 10/10 it.each cases pass.
 
 ---
 

@@ -27,7 +27,9 @@ describe('calculateDuelPrize', () => {
     expect(() => calculateDuelPrize(-1n, 400n)).toThrow(RangeError);
   });
 
-  it('feeBps > 10000 throws RangeError', () => {
-    expect(() => calculateDuelPrize(5_000000n, 10_001n)).toThrow(RangeError);
+  it('feeBps > MAX_FEE_BPS (1000) throws RangeError', () => {
+    expect(() => calculateDuelPrize(5_000000n, 1_001n)).toThrow(RangeError);
+    // Boundary: exactly MAX_FEE_BPS is accepted
+    expect(() => calculateDuelPrize(5_000000n, 1_000n)).not.toThrow();
   });
 });

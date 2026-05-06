@@ -1,7 +1,7 @@
 'use client';
 
 import * as Sentry from '@sentry/nextjs';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
@@ -64,6 +64,17 @@ export function useDuelResultVerification(
   // Terminal-state guard outside React render — prevents StrictMode double-fire
   // of Sentry calls AND prevents late `onLogs` from regressing terminal state.
   const terminalRef = useRef(false);
+
+  // Reset state machine when `duelId` changes (R3-01 cross-model fix).
+  // Without this, terminalRef.current stays true across duels and the second
+  // duel's events get silently blocked — UI freezes in the previous duel's
+  // terminal state. Fund-safety adjacent: a sequential duel session would
+  // never see chain confirmation or mismatch alert for duel #2+.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
+  useEffect(() => {
+    terminalRef.current = false;
+    setState(PENDING);
+  }, [duelId]);
 
   useWatchContractEvent({
     address: VAULT_ADDRESS,

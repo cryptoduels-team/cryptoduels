@@ -279,4 +279,42 @@ describe('useDuelResultVerification', () => {
 
     expect(result.current.state.kind).toBe('verified');
   });
+
+  // R3-01 cross-model: changing `duelId` mid-session must reset the state
+  // machine. Without the useEffect reset, terminalRef stays true and the new
+  // duel's chain events are silently blocked → UI freezes in stale state.
+  it('changing duelId resets state machine (R3-01 fund-safety)', () => {
+    const FIRST_DUEL = 42n;
+    const SECOND_DUEL = 99n;
+
+    const { result, rerender } = renderHook(
+      ({ duelId }: { duelId: bigint }) => useDuelResultVerification(duelId, PLAYER_A),
+      { initialProps: { duelId: FIRST_DUEL } },
+    );
+
+    // First duel reaches verified terminal
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([makeDuelResolvedLog(FIRST_DUEL, PLAYER_A)]);
+    });
+    expect(result.current.state.kind).toBe('verified');
+
+    // Switch to second duel — state machine MUST reset
+    rerender({ duelId: SECOND_DUEL });
+    expect(result.current.state.kind).toBe('pending');
+
+    // Second duel must accept chain events normally. wsWinner is still
+    // PLAYER_A (from initial render) — feeding a chain log with winner
+    // PLAYER_B exercises the mismatch path (the real assertion: the new
+    // duel's events are PROCESSED rather than silently ignored by stale
+    // terminalRef).
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([makeDuelResolvedLog(SECOND_DUEL, PLAYER_B)]);
+    });
+    expect(result.current.state.kind).toBe('mismatch');
+    if (result.current.state.kind === 'mismatch') {
+      expect(result.current.state.verifiedResult.winner).toBe(PLAYER_B);
+    }
+  });
 });

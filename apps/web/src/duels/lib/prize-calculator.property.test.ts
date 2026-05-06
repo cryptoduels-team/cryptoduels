@@ -19,7 +19,9 @@ import { calculateDuelPrize } from './prize-calculator';
 // Max ~10M USDC entry => 10_000_000 * 1e6 = 1e13 wei units.
 // fast-check default bigint range is unbounded; clamp explicitly.
 const arbEntryAmount = fc.bigInt({ min: 0n, max: 10_000_000_000_000n });
-const arbFeeBps = fc.bigInt({ min: 0n, max: 10_000n });
+// R3 FN-R3-03 cross-model: contract MAX_FEE_BPS = 1000 (10% hard cap).
+// arbFeeBps clamped to [0, 1_000] — values above are unreachable on-chain.
+const arbFeeBps = fc.bigInt({ min: 0n, max: 1_000n });
 
 describe('DuelPrizeCalculator · property-based invariants', () => {
   // ─── INV-PrizePotEqualsTwiceEntry ─────────────────────────────────────
@@ -92,9 +94,9 @@ describe('DuelPrizeCalculator · property-based invariants', () => {
         fc.oneof(
           // Branch 1: negative entry
           fc.bigInt({ min: -10_000_000n, max: -1n }).map((entry) => ({ entry, bps: 100n })),
-          // Branch 2: bps above 10_000
+          // Branch 2: bps above MAX_FEE_BPS (1_000) — diverges from contract
           fc
-            .bigInt({ min: 10_001n, max: 1_000_000n })
+            .bigInt({ min: 1_001n, max: 1_000_000n })
             .map((bps) => ({ entry: 1_000_000n, bps })),
           // Branch 3: negative bps
           fc

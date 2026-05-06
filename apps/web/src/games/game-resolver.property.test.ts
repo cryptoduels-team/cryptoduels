@@ -61,6 +61,23 @@ const VRF_RESOLVERS: ReadonlyArray<VrfResolverEntry> = [
   { name: 'higher-lower', resolver: higherLowerResolver, usesChoices: false },
 ];
 
+/**
+ * Build the canonical CARA/CRUZ `choices` map for resolvers that consume it,
+ * or `undefined` for resolvers that ignore it. Centralizes the
+ * `Record<\`0x${string}\`, string>` cast — `arbAddressPair` widens to
+ * `[string, string]`, so resolvers receiving `choices` need a one-place cast.
+ */
+function makeChoices(
+  usesChoices: boolean,
+  players: [string, string],
+): Readonly<Record<`0x${string}`, string>> | undefined {
+  if (!usesChoices) return undefined;
+  return {
+    [players[0] as `0x${string}`]: 'CARA',
+    [players[1] as `0x${string}`]: 'CRUZ',
+  };
+}
+
 describe('GameResolverDeterminism · property-based invariants', () => {
   // ─── INV-ResolverDeterministic ────────────────────────────────────────
   //
@@ -81,12 +98,7 @@ describe('GameResolverDeterminism · property-based invariants', () => {
     ({ resolver, usesChoices }) => {
       fc.assert(
         fc.property(arbSeed, arbAddressPair, (seed, players) => {
-          const choices = usesChoices
-            ? ({
-                [players[0] as `0x${string}`]: 'CARA',
-                [players[1] as `0x${string}`]: 'CRUZ',
-              } as Record<`0x${string}`, string>)
-            : undefined;
+          const choices = makeChoices(usesChoices, players);
           const a = resolver(seed, players, choices);
           const b = resolver(seed, players, choices);
           expect(a).toEqual(b);
@@ -111,12 +123,7 @@ describe('GameResolverDeterminism · property-based invariants', () => {
     ({ resolver, usesChoices }) => {
       fc.assert(
         fc.property(arbSeed, arbAddressPair, (seed, players) => {
-          const choices = usesChoices
-            ? ({
-                [players[0] as `0x${string}`]: 'CARA',
-                [players[1] as `0x${string}`]: 'CRUZ',
-              } as Record<`0x${string}`, string>)
-            : undefined;
+          const choices = makeChoices(usesChoices, players);
           const result = resolver(seed, players, choices);
           expect([players[0], players[1]]).toContain(result.winnerId);
           expect([players[0], players[1]]).toContain(result.loserId);
@@ -141,12 +148,7 @@ describe('GameResolverDeterminism · property-based invariants', () => {
     ({ resolver, usesChoices }) => {
       fc.assert(
         fc.property(arbSeed, arbAddressPair, (seed, players) => {
-          const choices = usesChoices
-            ? ({
-                [players[0] as `0x${string}`]: 'CARA',
-                [players[1] as `0x${string}`]: 'CRUZ',
-              } as Record<`0x${string}`, string>)
-            : undefined;
+          const choices = makeChoices(usesChoices, players);
           const result = resolver(seed, players, choices);
           expect(typeof result.winnerDisplay).toBe('string');
           expect(typeof result.loserDisplay).toBe('string');
@@ -157,6 +159,55 @@ describe('GameResolverDeterminism · property-based invariants', () => {
       );
     },
   );
+
+  // ─── INV-CoinFlipChoiceRouting (R3-02 cross-model) ────────────────────
+  //
+  // Coin-flip's contract `_resolveCoinFlip(seed)` returns players[0] when
+  // `seed % 2 == 0`, players[1] otherwise — INDEX-BASED, ignoring choices.
+  // The JS resolver routes by who chose 'CARA' (CHOICE-BASED). The two MUST
+  // agree under EVERY choice permutation: the player whose chosen side
+  // matches `seed % 2` (CARA = even, CRUZ = odd) wins.
+  //
+  // Why it matters: the previous properties always assigned
+  // `{players[0]: 'CARA', players[1]: 'CRUZ'}`, so when seed%2==0 both
+  // sides agreed on players[0]. A swap (`players[0]: 'CRUZ'`) would not
+  // surface a parity divergence — but real users can pick either side.
+  //
+  // Invariant: regardless of choice assignment, the JS-side winner address
+  // matches the contract's index-based result, because the JS resolver
+  // routes via the OBJECT-keyed choices map (not positional players[0]).
+
+  it('INV-CoinFlipChoiceRouting — JS resolver agrees with index-based contract under any choice permutation', () => {
+    fc.assert(
+      fc.property(arbSeed, arbAddressPair, fc.boolean(), (seed, players, swapChoices) => {
+        // Two valid choice permutations:
+        //   swap=false → {players[0]: CARA, players[1]: CRUZ}
+        //   swap=true  → {players[0]: CRUZ, players[1]: CARA}
+        const choices: Record<`0x${string}`, string> = swapChoices
+          ? {
+              [players[0] as `0x${string}`]: 'CRUZ',
+              [players[1] as `0x${string}`]: 'CARA',
+            }
+          : {
+              [players[0] as `0x${string}`]: 'CARA',
+              [players[1] as `0x${string}`]: 'CRUZ',
+            };
+
+        const result = coinFlipResolver(seed, players, choices);
+
+        // Contract: winner is the player whose chosen side matches seed%2.
+        // CARA = even (seed%2==0), CRUZ = odd. Compute expected winner.
+        const isHeads = seed % 2n === 0n;
+        const winningSide = isHeads ? 'CARA' : 'CRUZ';
+        const expectedWinner = choices[players[0] as `0x${string}`] === winningSide
+          ? players[0]
+          : players[1];
+
+        expect(result.winnerId).toBe(expectedWinner);
+      }),
+      { numRuns: 50 },
+    );
+  });
 
   // ─── INV-ResolverWellFormedShape (skill-mode mappers) ─────────────────
   //
@@ -193,6 +244,41 @@ describe('GameResolverDeterminism · property-based invariants', () => {
         },
       ),
       { numRuns: 25 },
+    );
+  });
+
+  // ─── INV-ChessDrawShape (R3-04 cross-model) ───────────────────────────
+  //
+  // Chess `mapChessResult` has a draw branch (winner === null) returning
+  // `{winnerId: '', loserId: '', isTie: true}`. The decisive-outcome
+  // property above never reaches this branch because `winner === null`
+  // is filtered by `fc.constantFrom('checkmate', 'timeout', 'resign')`.
+  //
+  // Why it matters: a regression that emits `isTie: true` with non-empty
+  // `winnerId`, or that drops `winnerDisplay` for the draw case, would
+  // not be caught. UI components depend on `isTie` to render "Tablas"
+  // banner and skip the winner/loser perspective split.
+
+  it('INV-ChessDrawShape — draw / stalemate emit isTie:true with empty winner/loser ids', () => {
+    fc.assert(
+      fc.property(
+        arbAddressPair,
+        fc.constantFrom('draw', 'stalemate'),
+        (players, drawReason) => {
+          const chess = mapChessResult(
+            null,
+            players[1],
+            drawReason as 'draw' | 'stalemate',
+          );
+          expect(chess.winnerId).toBe('');
+          expect(chess.loserId).toBe('');
+          expect(chess.isTie).toBe(true);
+          // Display strings still non-empty — draws have a localized label.
+          expect(chess.winnerDisplay.length).toBeGreaterThan(0);
+          expect(chess.loserDisplay.length).toBeGreaterThan(0);
+        },
+      ),
+      { numRuns: 10 },
     );
   });
 });
