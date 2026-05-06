@@ -46,7 +46,15 @@ export function validateGameId(raw: string | null): number | null {
 /**
  * Validate a raw URL `duelId` param (must be a positive integer string).
  *
- * @returns The raw string if valid (positive integer), otherwise null.
+ * Returns the raw STRING (not number) because duelId reaches uint64 max
+ * (20 digits = 18_446_744_073_709_551_615), which exceeds
+ * `Number.MAX_SAFE_INTEGER` (16 digits = 9_007_199_254_740_991). Converting
+ * a 17+ digit duelId to `number` silently drops the trailing digits — a
+ * fund-relevant precision-loss that would make the duelId passed to contract
+ * calls disagree with the on-chain ID. The string round-trip preserves
+ * every digit.
+ *
+ * @returns The raw string if valid (positive integer ≤ 20 digits), otherwise null.
  */
 export function validateDuelId(raw: string | null): string | null {
   if (raw === null) return null;

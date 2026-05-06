@@ -61,35 +61,47 @@ describe('UrlParamValidators · property-based invariants', () => {
   // when new edge cases surface.
 
   it('INV-ValidatorsRejectNumericLooking — numeric-like strings → null for all three', () => {
+    // Threat catalogue grouped by bypass class. Adding entries: place into
+    // the matching group; if a new category emerges, create a new group.
+    // The grouping makes it easier to audit completeness — "do we cover
+    // every Number()-coercion bypass class?" — than a flat list does.
     const numericLooking = [
-      ' ', // whitespace only — Number(' ') === 0 BYPASSES naive validators (P5 R1 bug)
+      // Whitespace — Number(' ') === 0 bypasses naive validators (P5 R1 bug)
+      ' ',
       '  ',
       '\t',
       '\n',
-      ' 0 ', // padded zero — Number(' 0 ') === 0 → routes to game 0 (coin-flip) (P5 R1 bug)
+      // Padded integers — Number(' 0 ') === 0, Number(' 3 ') === 3 (P5 R1 bug)
+      ' 0 ',
       ' 3 ',
       ' 1 ',
-      '+3', // explicit-positive sign — Number('+3') === 3
-      '-1', // negative — should reject for game/tier/duel
-      '1e5', // scientific notation — Number('1e5') === 100000
+      // Explicit-sign prefix — Number('+3') === 3
+      '+3',
+      '-1',
+      // Scientific notation — Number('1e5') === 100000
+      '1e5',
       '1e2',
-      '1.5', // decimal — Number.isInteger(1.5) === false (already covered, defensive)
-      '1.0', // decimal-but-integer-value — Number.isInteger(1.0) === true; tier/game/duel must reject anyway
-      '01', // leading zero — Number('01') === 1, not canonical
+      // Decimal-with-fraction — Number.isInteger guards but defensive
+      '1.5',
+      '1.0',
+      // Leading zeros — Number('01') === 1, not canonical
+      '01',
       '007',
-      '0b101', // binary literal — Number('0b101') === 5
-      '0x5', // hex literal — Number('0x5') === 5
-      '1_000', // underscore-separated — Number('1_000') === NaN, but defensive
-      '', // empty (covered by null checks but defensive)
-      '1.2.3', // multi-dot
+      // Base prefixes — Number('0b101') === 5, Number('0x5') === 5
+      '0b101',
+      '0x5',
+      // Underscore separators — Number('1_000') === NaN, defensive
+      '1_000',
+      // Sentinels & special tokens
+      '',
+      '1.2.3',
       '∞',
       'NaN',
       'Infinity',
-      // R2 NF1 — length-cap threats (validateDuelId previously accepted these).
-      // Realistic on-chain IDs fit in uint64 (20 digits); 21+ rejected.
-      `1${'0'.repeat(20)}`, // 21 digits — exceeds cap
-      '9'.repeat(21), // 21 digits all-nine
-      '1'.repeat(50), // 50 digits — pathological
+      // Length-cap bypass (P5 R2 NF1) — uint64 max is 20 digits; 21+ rejected
+      `1${'0'.repeat(20)}`,
+      '9'.repeat(21),
+      '1'.repeat(50),
     ];
     for (const s of numericLooking) {
       expect(validateGameId(s)).toBeNull();
