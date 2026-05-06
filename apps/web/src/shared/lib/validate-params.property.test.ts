@@ -85,6 +85,11 @@ describe('UrlParamValidators · property-based invariants', () => {
       '∞',
       'NaN',
       'Infinity',
+      // R2 NF1 — length-cap threats (validateDuelId previously accepted these).
+      // Realistic on-chain IDs fit in uint64 (20 digits); 21+ rejected.
+      `1${'0'.repeat(20)}`, // 21 digits — exceeds cap
+      '9'.repeat(21), // 21 digits all-nine
+      '1'.repeat(50), // 50 digits — pathological
     ];
     for (const s of numericLooking) {
       expect(validateGameId(s)).toBeNull();

@@ -81,6 +81,14 @@ describe('USDCFormatters · property-based invariants', () => {
   // only n ≥ 0. A locale-aware regression that "rounds toward more negative"
   // for display purposes (showing the user a more pessimistic balance) would
   // pass the non-negative property but break the symmetric one.
+  //
+  // SCOPE DELEGATION (P5 R2 NF2): this property tests ABSOLUTE-MAGNITUDE
+  // truncation only — it does NOT verify the leading minus sign is present.
+  // A regression that drops the `-` prefix entirely (`-1.50` → `1.50`) would
+  // pass this property because the strip-and-reconstitute path is symmetric.
+  // Sign correctness is delegated to `format.test.ts` example tests
+  // (`expect(formatUSDC(-1_500_000n)).toBe('-1.50')`). The two layers compose:
+  // example tests fix the surface; property test fixes the magnitude algebra.
 
   it('INV-FormatUsdcNeverRoundsUpNegative — |reconstructed| === floor-truncate(|amount|) for n < 0', () => {
     const arbNegative = fc.bigInt({ min: -1_000_000_000_000n, max: -1n });
