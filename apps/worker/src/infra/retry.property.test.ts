@@ -15,6 +15,17 @@ vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
+// ─── Helpers ──────────────────────────────────────────────────────────────
+
+/**
+ * Worst-case ms per retry attempt under fake timers: maxDelayMs (1s) + safety
+ * margin for jitter variability and async-task ticks. Tighter than this risks
+ * timer-race silent failures (mode 5 in cross-grade-up audit).
+ */
+const TIMER_BUDGET_PER_RETRY_MS = 1_500;
+/** Extra retries-worth of headroom for the initial call + final reject flush. */
+const ASYNC_TICK_HEADROOM = 2;
+
 describe('withRetry · property-based invariants', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -58,8 +69,11 @@ describe('withRetry · property-based invariants', () => {
           const assertion = expect(promise).rejects.toThrow('always-fail');
 
           // Advance enough for all jittered delays (worst case: maxDelayMs * maxRetries).
-          // Add buffer for jitter variability and async-task ticks.
-          await vi.advanceTimersByTimeAsync((maxRetries + 2) * 1_500);
+          // Constants (TIMER_BUDGET_PER_RETRY_MS, ASYNC_TICK_HEADROOM) lift the
+          // rationale into named values; see helpers section above.
+          await vi.advanceTimersByTimeAsync(
+            (maxRetries + ASYNC_TICK_HEADROOM) * TIMER_BUDGET_PER_RETRY_MS,
+          );
 
           await assertion;
 

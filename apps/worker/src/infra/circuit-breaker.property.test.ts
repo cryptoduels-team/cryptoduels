@@ -18,6 +18,28 @@ const FAIL = async (): Promise<never> => {
   throw new Error('boom');
 };
 
+/**
+ * Trip the breaker → wait reset → assert HALF_OPEN. Shared setup for the two
+ * INV-CircuitHalfOpenProbeOutcome it() blocks (success + failure paths).
+ *
+ * The split into 2 it() is preserved (branch-coverage anti-pattern); only the
+ * setup is DRY'd here.
+ */
+async function tripToHalfOpen(threshold: number, resetMs: number): Promise<CircuitBreaker> {
+  const cb = new CircuitBreaker({
+    name: 'prop',
+    failureThreshold: threshold,
+    resetTimeoutMs: resetMs,
+  });
+  for (let i = 0; i < threshold; i++) {
+    await expect(cb.execute(FAIL)).rejects.toThrow();
+  }
+  expect(cb.currentState).toBe('OPEN');
+  vi.advanceTimersByTime(resetMs);
+  expect(cb.currentState).toBe('HALF_OPEN');
+  return cb;
+}
+
 describe('CircuitBreaker · property-based invariants', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -125,21 +147,7 @@ describe('CircuitBreaker · property-based invariants', () => {
         fc.integer({ min: 1, max: 5 }),
         fc.integer({ min: 1_000, max: 30_000 }),
         async (threshold, resetMs) => {
-          const cb = new CircuitBreaker({
-            name: 'prop',
-            failureThreshold: threshold,
-            resetTimeoutMs: resetMs,
-          });
-
-          // Trip → OPEN.
-          for (let i = 0; i < threshold; i++) {
-            await expect(cb.execute(FAIL)).rejects.toThrow();
-          }
-          expect(cb.currentState).toBe('OPEN');
-
-          // Advance past resetTimeoutMs → auto-transition to HALF_OPEN.
-          vi.advanceTimersByTime(resetMs);
-          expect(cb.currentState).toBe('HALF_OPEN');
+          const cb = await tripToHalfOpen(threshold, resetMs);
 
           // Successful probe: must transition to CLOSED.
           const result = await cb.execute(OK);
@@ -160,20 +168,7 @@ describe('CircuitBreaker · property-based invariants', () => {
         fc.integer({ min: 1, max: 5 }),
         fc.integer({ min: 1_000, max: 30_000 }),
         async (threshold, resetMs) => {
-          const cb = new CircuitBreaker({
-            name: 'prop',
-            failureThreshold: threshold,
-            resetTimeoutMs: resetMs,
-          });
-
-          for (let i = 0; i < threshold; i++) {
-            await expect(cb.execute(FAIL)).rejects.toThrow();
-          }
-          expect(cb.currentState).toBe('OPEN');
-
-          vi.advanceTimersByTime(resetMs);
-          // Sanity: HALF_OPEN reached.
-          expect(cb.currentState).toBe('HALF_OPEN');
+          const cb = await tripToHalfOpen(threshold, resetMs);
 
           // Failed probe: must transition back to OPEN immediately (without waiting threshold).
           await expect(cb.execute(FAIL)).rejects.toThrow('boom');
