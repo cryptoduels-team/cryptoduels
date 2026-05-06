@@ -10,6 +10,8 @@ import { createContext, useCallback, useContext, useEffect, useReducer, useRef }
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
+import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
+import { wsLog } from '@/ws/lib/ws-log';
 import {
   type Action,
   type DuelResolvedPayload,
@@ -21,7 +23,6 @@ import {
   type MatchPhase,
   type PendingGameStart,
 } from '@/ws/state/game-reducer';
-import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
 
 /** Subscriber callback for raw server messages. */
 export type WsMessageListener = (msg: ServerMessage) => void;
@@ -122,7 +123,10 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         try {
           listener(msg);
         } catch (err) {
-          console.error('[WS] Subscriber error:', err);
+          wsLog('ws:subscriber_error', {
+            error: err instanceof Error ? err.message : String(err),
+            msgType: msg.type,
+          });
         }
       }
 
