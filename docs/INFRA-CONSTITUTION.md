@@ -8,9 +8,9 @@
 
 | ID | SUT | Invariante | Por qué importa |
 |----|-----|------------|-----------------|
-| INV-MutexNXSemantics | PlayerMutex | Toda llamada a `acquire(addr)` invoca `redis.set` con flags `'NX'` + `'PX'` + `ttlMs` configurado, key `lock:player:{addr}` y token UUID generado | Sin NX, dos workers podrían sobreescribir el lock; sin PX/TTL, un crash deja el lock eterno |
+| INV-MutexNXSemantics | PlayerMutex | Toda llamada a `acquire(addr)` invoca `redis.set` con flags `'NX'` + `'PX'` + `ttlMs` configurado, key `lock:player:{addr}` y token UUIDv4 generado vía `randomUUID()` (`node:crypto`) | Sin NX, dos workers podrían sobreescribir el lock; sin PX/TTL, un crash deja el lock eterno |
 | INV-MutexNullOnNonOK | PlayerMutex | Cualquier respuesta `≠ 'OK'` de `redis.set` (`null`, `undefined`, `false`, otro string) → `acquire` retorna `null` y NO invoca `redis.eval` | Si una respuesta ambigua se interpretara como éxito, el lock sería ilusorio |
-| INV-MutexTokenIsolation | PlayerMutex | El token pasado a `redis.eval` durante `release()` es exactamente el generado en el `acquire` correspondiente (no un valor regenerado, no un valor de otro acquire) | Compare-and-delete depende de eso; un refactor que use `randomUUID()` dentro de release rompe la propiedad y deja DEL ejecutándose sobre locks de otros |
+| INV-MutexTokenIsolation | PlayerMutex | El token pasado a `redis.eval` durante `release()` es exactamente el generado en el `acquire` correspondiente (no un valor regenerado, no un valor de otro acquire) | Compare-and-delete depende de eso. Un refactor que use `randomUUID()` dentro de `release()` rompe la propiedad: el caso dominante es que `release()` se vuelve un no-op silencioso (lock leak hasta que TTL expira); en el caso patológico de colisión de UUIDs, DEL ejecuta sobre el lock de otro caller |
 | INV-CircuitClosedThresholdBound | CircuitBreaker | Para `failureThreshold = K` (random ∈ [1, 10]), tras `K-1` fallos consecutivos el state sigue `CLOSED`; en el K-ésimo fallo transiciona a `OPEN` exactamente | Off-by-one en threshold → breaker se abre antes (UX rota) o después (cascadas no contenidas) |
 | INV-CircuitOpenFailFast | CircuitBreaker | En state `OPEN` (con `nextAttemptAt > now`), `execute(fn)` NUNCA invoca `fn` y siempre throws `CircuitOpenError` | Esta es la razón de existir del breaker: cortar la ola de calls a un dependency caído. Si `fn` se ejecuta una sola vez en OPEN, el contrato se rompe |
 | INV-CircuitHalfOpenProbeOutcome | CircuitBreaker | En state `HALF_OPEN`, una probe exitosa transiciona a `CLOSED` y resetea `failures = 0`; una probe fallida transiciona de vuelta a `OPEN` | El probe es el único momento donde se decide la salud del dependency; un bug en este flujo deja el breaker oscilando o atrapado |
@@ -154,16 +154,18 @@ Total: 7 INV-X / 8 it() blocks.
 
 ### A. Properties → Tests
 
-| Propiedad | Archivo:línea (planificada) | Test |
-|-----------|----------------------------|------|
-| INV-MutexNXSemantics | `player-mutex.property.test.ts:~50` | `INV-MutexNXSemantics — acquire passes NX+PX+ttl` |
-| INV-MutexNullOnNonOK | `player-mutex.property.test.ts:~85` | `INV-MutexNullOnNonOK — non-OK response → null + no eval` |
-| INV-MutexTokenIsolation | `player-mutex.property.test.ts:~120` | `INV-MutexTokenIsolation — release uses same token as acquire` |
-| INV-CircuitClosedThresholdBound | `circuit-breaker.property.test.ts:~50` | `INV-CircuitClosedThresholdBound — K-1 fail stays CLOSED, K-th opens` |
-| INV-CircuitOpenFailFast | `circuit-breaker.property.test.ts:~95` | `INV-CircuitOpenFailFast — OPEN never invokes fn` |
-| INV-CircuitHalfOpenProbeOutcome (success) | `circuit-breaker.property.test.ts:~135` | `INV-CircuitHalfOpenProbeOutcome — probe success → CLOSED` |
-| INV-CircuitHalfOpenProbeOutcome (failure) | `circuit-breaker.property.test.ts:~170` | `INV-CircuitHalfOpenProbeOutcome — probe fail → OPEN` |
-| INV-RetryBoundedAttempts | `retry.property.test.ts:~50` | `INV-RetryBoundedAttempts — fn called exactly maxRetries+1 on always-fail` |
+> Anchored por **nombre del `it()` block** (no línea), drift-resistant — los nombres son estables y matchean 1:1 con `it(...)` titles.
+
+| Propiedad | Archivo | Anchor (`it()` title — match exacto en grep) |
+|-----------|---------|----------------------------------------------|
+| INV-MutexNXSemantics | `player-mutex.property.test.ts` | `INV-MutexNXSemantics — acquire pasa NX + PX + ttlMs + key + UUID token` |
+| INV-MutexNullOnNonOK | `player-mutex.property.test.ts` | `INV-MutexNullOnNonOK — respuesta ≠ "OK" → null + sin eval` |
+| INV-MutexTokenIsolation | `player-mutex.property.test.ts` | `INV-MutexTokenIsolation — release usa MISMO token que acquire generó` |
+| INV-CircuitClosedThresholdBound | `circuit-breaker.property.test.ts` | `INV-CircuitClosedThresholdBound — K-1 stays CLOSED, K-th opens` |
+| INV-CircuitOpenFailFast | `circuit-breaker.property.test.ts` | `INV-CircuitOpenFailFast — OPEN nunca invoca fn (any number of attempts)` |
+| INV-CircuitHalfOpenProbeOutcome (success) | `circuit-breaker.property.test.ts` | `INV-CircuitHalfOpenProbeOutcome — probe success → CLOSED` |
+| INV-CircuitHalfOpenProbeOutcome (failure) | `circuit-breaker.property.test.ts` | `INV-CircuitHalfOpenProbeOutcome — probe failure → OPEN` |
+| INV-RetryBoundedAttempts | `retry.property.test.ts` | `INV-RetryBoundedAttempts — fn invocada exactamente maxRetries+1 en always-fail` |
 
 ### B. Q1-Q9 senior questions → tests
 

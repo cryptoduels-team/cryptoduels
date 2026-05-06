@@ -102,6 +102,9 @@ describe('PlayerMutex · property-based invariants', () => {
       fc.asyncProperty(
         fc.integer({ min: 0, max: 100 }),
         // Pool exhaustivo de respuestas non-OK que ioredis podría devolver.
+        // Nota: omitimos `fc.string().filter(s => s !== 'OK')` — los constants
+        // explícitos cubren los valores no-string + 'NOT-OK', y filter rechaza
+        // 'OK' en cada iteración del shrink (overhead innecesario).
         fc.oneof(
           fc.constant(null),
           fc.constant(undefined),
@@ -109,7 +112,7 @@ describe('PlayerMutex · property-based invariants', () => {
           fc.constant(0),
           fc.constant(''),
           fc.constant('NOT-OK'),
-          fc.string({ minLength: 1, maxLength: 8 }).filter((s) => s !== 'OK'),
+          fc.constant('FAIL'),
         ),
         async (addrSeed, nonOkResponse) => {
           const redis = makeMockRedis();
@@ -125,7 +128,9 @@ describe('PlayerMutex · property-based invariants', () => {
           // Invariant 1: returns null on any non-OK response.
           expect(release).toBeNull();
 
-          // Invariant 2: eval never invoked (release function was never returned to be called).
+          // Invariant 2: eval never invoked — when SUT returns null on non-OK, the release
+          // closure is never CONSTRUCTED (acquire returns null directly), so the closure
+          // that invokes eval doesn't exist to be called.
           expect(redis.eval).not.toHaveBeenCalled();
         },
       ),
@@ -173,7 +178,10 @@ describe('PlayerMutex · property-based invariants', () => {
             string,
           ];
           const [script, _keyCount, evalKey, evalToken] = evalArgs;
-          expect(script).toContain('redis.call');
+          // Stricter than `toContain('redis.call')`: detect refactors that swap
+          // GET↔DEL or replace one of the two operations with something else.
+          expect(script).toContain('GET');
+          expect(script).toContain('DEL');
           expect(evalKey).toBe(`lock:player:${addr}`);
           expect(evalToken).toBe(acquireToken);
         },

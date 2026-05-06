@@ -38,7 +38,11 @@ describe('CircuitBreaker · property-based invariants', () => {
   it('INV-CircuitClosedThresholdBound — K-1 stays CLOSED, K-th opens', async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.integer({ min: 1, max: 10 }),
+        // min: 2 garantiza que el "K-1 stays CLOSED" loop body ejecuta ≥1 iteración
+        // en cada run (K=1 sería degenerado: 0 iter del loop, sólo el K-th fail).
+        // K=1 está implícitamente cubierto por INV-CircuitOpenFailFast (que trip-ea
+        // el breaker desde failureThreshold=1 antes de su propio assertion en OPEN).
+        fc.integer({ min: 2, max: 10 }),
         async (threshold) => {
           const cb = new CircuitBreaker({
             name: 'prop',
