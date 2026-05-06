@@ -46,15 +46,16 @@ vi.mock('@/shared/lib/toast', () => ({
 
 // ── Imports (after mocks) ───────────────────────────────────────────────
 
+import { WebSocketProvider, useWsContext } from './WebSocketProvider';
+// Internal reducer types live in `state/game-reducer` — the provider
+// re-exports only the small surface external consumers need
+// (`DuelResolvedPayload`, `MatchPhase`). Tests import from the source.
 import {
-  WebSocketProvider,
-  useWsContext,
   gameReducer,
   INITIAL_GAME_STATE,
   type GameState,
-
   type MatchPhase,
-} from './WebSocketProvider';
+} from './state/game-reducer';
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 

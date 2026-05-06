@@ -5,6 +5,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SiweMessage } from 'siwe';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
+import { backoffDelay } from '@/ws/lib/ws-backoff';
+import { wsLog } from '@/ws/lib/ws-log';
+import {
+  EMPTY_QUEUE,
+  enqueue,
+  evictExpired,
+  prepareFlush,
+  type WsMessageQueue,
+} from '@/ws/lib/ws-message-queue';
 
 const isBrowser = typeof window !== 'undefined';
 
@@ -62,33 +71,68 @@ export function useWebSocket({
   const attemptsRef = useRef(0);
   const authFailuresRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const queueRef = useRef<Array<{ msg: ClientMessage; expiresAt: number }>>([]);
+  const queueRef = useRef<WsMessageQueue>(EMPTY_QUEUE);
   const mountedRef = useRef(false);
 
   /** Max consecutive auth failures before giving up (wallet likely broken) */
   const MAX_AUTH_FAILURES = 3;
 
-  // Stable send — queues if not connected, respects backpressure
+  // Stable send — queues if not connected, respects backpressure.
+  // Pure queue logic lives in `ws-message-queue.ts`; the side effect
+  // (`ws.send`) stays here in the hook.
+  //
+  // Observability contract (P4.4 R1):
+  //   - `bufferedAmount > 64KB` drops are LOGGED structured (H3 fix).
+  //   - `enqueue` overflow (`accepted: false`) is LOGGED structured (H1 fix).
+  //   - Stale (expired) entries are evicted BEFORE checking capacity, so a
+  //     long disconnect cannot block fresh messages with dead ghosts (H2 fix).
   const send = useCallback(
     (msg: ClientMessage) => {
       const ws = wsRef.current;
       if (ws?.readyState === WebSocket.OPEN) {
-        // Backpressure check: skip non-critical messages if buffer is full
+        // Backpressure check: skip non-critical messages if buffer is full.
         if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
+          wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
           return;
         }
         ws.send(JSON.stringify(msg));
-      } else if (queueRef.current.length < maxQueueSize) {
-        queueRef.current.push({ msg, expiresAt: Date.now() + messageTtlMs });
+        return;
       }
+      // Evict expired entries first — otherwise a long disconnect's TTL'd
+      // ghosts would permanently block fresh messages with `accepted: false`.
+      // Single `now` snapshot guarantees monotonicity: `expiresAt = now + ttl`
+      // is strictly > the eviction boundary, so the message we just enqueued
+      // cannot be retroactively killed even under NTP backward correction.
+      // Caught by Sonnet adversarial R2 (P4.4 R2, Finding R2-6).
+      const now = Date.now();
+      const evicted = evictExpired(queueRef.current, now);
+      const result = enqueue(evicted, msg, now + messageTtlMs, maxQueueSize);
+      if (!result.accepted) {
+        wsLog('ws:queue_overflow', {
+          msgType: msg.type,
+          maxSize: maxQueueSize,
+          currentSize: evicted.length,
+        });
+      }
+      queueRef.current = result.queue;
     },
     [maxQueueSize, messageTtlMs],
   );
 
   const flushQueue = useCallback((ws: WebSocket) => {
-    const now = Date.now();
-    const fresh = queueRef.current.filter((e) => e.expiresAt > now);
-    queueRef.current = [];
+    // `prepareFlush` partitions into (fresh, expired). The hook owns the
+    // side effect (`ws.send`) plus the observability of dropped expired
+    // messages — operators need visibility into how often TTL is too short
+    // for the actual reconnect delay.
+    const { fresh, expired } = prepareFlush(queueRef.current, Date.now());
+    if (expired.length > 0) {
+      wsLog('ws:flush_expired_dropped', {
+        expiredCount: expired.length,
+        freshCount: fresh.length,
+        types: expired.map((e) => e.msg.type),
+      });
+    }
+    queueRef.current = EMPTY_QUEUE;
     for (const entry of fresh) {
       ws.send(JSON.stringify(entry.msg));
     }
@@ -109,12 +153,27 @@ export function useWebSocket({
       let parsed: unknown;
       try {
         parsed = JSON.parse(event.data);
-      } catch {
+      } catch (err) {
+        // C1 fix: empty catch is a project rule violation. Log structured
+        // so server protocol drift / proxy injection / encoding mismatches
+        // are visible in ops, then drop the malformed frame.
+        // No payload preview — WS payloads may carry nonces / partial SIWE
+        // signatures (project rule: "Never log WS payloads or auth tokens").
+        wsLog('ws:invalid_json', {
+          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
+          error: err instanceof Error ? err.message : String(err),
+        });
         return;
       }
 
-      // Type guard: server messages are always JSON objects with optional type field
-      if (typeof parsed !== 'object' || parsed === null) return;
+      // Type guard: server messages are always JSON objects with optional type field.
+      if (typeof parsed !== 'object' || parsed === null) {
+        wsLog('ws:invalid_payload_shape', {
+          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
+          actualType: typeof parsed,
+        });
+        return;
+      }
       const msg = parsed as Record<string, unknown>;
 
       // Server sends nonce as first message — format: { type: "nonce", nonce: "..." }
@@ -144,21 +203,23 @@ export function useWebSocket({
             }),
           );
         } catch (err) {
-          console.error(
-            JSON.stringify({
-              action: 'ws:siwe_auth_failed',
-              error: err instanceof Error ? err.message : String(err),
-              attempt: authFailuresRef.current + 1,
-            }),
-          );
+          wsLog('ws:siwe_auth_failed', {
+            error: err instanceof Error ? err.message : String(err),
+            attempt: authFailuresRef.current + 1,
+          });
           authFailuresRef.current += 1;
           ws.close(4001, 'auth_failed');
         }
         return;
       }
 
-      // Discriminated union check — route by type field
-      const serverMsg = parsed as ServerMessage; // safe: validated by type checks below
+      // Discriminated union erasure — `parsed` was validated as a non-null object
+      // above; the per-`type` branches that follow narrow it variant-by-variant.
+      // FOLLOW-UP (P5+): replace with Zod-based wire-boundary validation via
+      // `@cryptoduels/shared/src/types/message` schemas — would tighten the
+      // payload shape per variant instead of relying on caller-side narrowing.
+      // biome-ignore lint/suspicious/noExplicitAny: erased at the WS boundary; Zod migration pending.
+      const serverMsg = parsed as ServerMessage;
 
       if (serverMsg.type === 'auth:success') {
         attemptsRef.current = 0;
@@ -201,9 +262,7 @@ export function useWebSocket({
       // Auth failures (4001): retry up to MAX_AUTH_FAILURES, then stop
       if (event.code === 4001) {
         if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
-          console.error(
-            JSON.stringify({ action: 'ws:auth_exhausted', failures: authFailuresRef.current }),
-          );
+          wsLog('ws:auth_exhausted', { failures: authFailuresRef.current });
           setState('disconnected');
           return;
         }
@@ -221,7 +280,13 @@ export function useWebSocket({
       timerRef.current = setTimeout(() => connectRef.current(), delay);
     };
 
-    ws.onerror = () => ws.close();
+    ws.onerror = () => {
+      // H4 fix: `WebSocket.onerror` event is opaque per spec, but the
+      // readyState + URL at the time of the error are diagnostic — without
+      // them every TLS/DNS/proxy failure looks identical at the ops level.
+      wsLog('ws:transport_error', { readyState: ws.readyState, url });
+      ws.close();
+    };
   }, [
     url,
     isConnected,
@@ -233,8 +298,13 @@ export function useWebSocket({
     maxAttempts,
   ]);
 
-  // Keep ref in sync with latest connect callback
-  connectRef.current = connect;
+  // Keep ref in sync with latest connect callback. Wrapped in useEffect to
+  // avoid mutation during render (Rules of React — same lesson as P4.3 R2
+  // CRITICAL fix on `terminalRef`). React 19 + Next.js 16 StrictMode would
+  // double-fire any side-effectful render-time write.
+  useEffect(() => {
+    connectRef.current = connect;
+  });
 
   // Connect/disconnect reactively on wallet state change.
   // Must react to isConnected/address changes — useMountEffect (empty deps)
@@ -265,19 +335,4 @@ export function useWebSocket({
   }, []);
 
   return { state, send, disconnect };
-}
-
-/**
- * Exponential backoff with jitter: base * 2^attempt + random [0, base]
- * Capped at 30 seconds to avoid excessive wait times.
- */
-function backoffDelay(attempt: number): number {
-  const base = 1_000;
-  const max = 30_000;
-  const exp = Math.min(base * 2 ** attempt, max);
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
-  // biome-ignore lint/style/noNonNullAssertion: Uint32Array(1) always has index 0 populated
-  const jitter = (arr[0]! / 0x100000000) * base;
-  return exp + jitter;
 }

@@ -6,7 +6,7 @@ import {
   type GameState,
   gameReducer,
   INITIAL_GAME_STATE,
-} from '@/ws/WebSocketProvider';
+} from '@/ws/state/game-reducer';
 
 // ---------------------------------------------------------------------------
 // Helpers — build typed ServerMessage objects without boilerplate
@@ -601,9 +601,18 @@ describe('WS Game Reducer', () => {
   // chess:game_start buffering
   // -----------------------------------------------------------------------
   describe('chess:game_start buffering', () => {
-    it('sets pendingGameStart from chess:game_start', () => {
+    it('sets pendingGameStart from chess:game_start (matched phase + same duelId)', () => {
+      // P4.4 R2 (Sonnet R2-5): chess:game_start now requires matchPhase=matched
+      // AND activeDuelId === payload.duelId — anti-replay guard against stale
+      // chess:game_start polluting pendingGameStart for a different duel.
+      const matched: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '55',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      };
       const next = gameReducer(
-        INITIAL_GAME_STATE,
+        matched,
         wsMsg(
           chessGameStart({
             duelId: '55',
@@ -620,6 +629,25 @@ describe('WS Game Reducer', () => {
         opponentAddress: '0x3333333333333333333333333333333333333333',
         timeMs: 300000,
       });
+    });
+
+    it('R.43 — chess:game_start while idle: state unchanged (anti-replay)', () => {
+      const next = gameReducer(INITIAL_GAME_STATE, wsMsg(chessGameStart({ duelId: '55' })));
+      expect(next).toBe(INITIAL_GAME_STATE);
+      expect(next.pendingGameStart).toBeNull();
+    });
+
+    it('R.44 — chess:game_start while matched with DIFFERENT duelId: state unchanged', () => {
+      const matched: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '200',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      };
+      // Stale chess:game_start for previous duel 100 — must be absorbed.
+      const next = gameReducer(matched, wsMsg(chessGameStart({ duelId: '100' })));
+      expect(next).toBe(matched);
+      expect(next.pendingGameStart).toBeNull();
     });
 
     it('CLEAR_PENDING_GAME_START clears the buffer', () => {
@@ -711,6 +739,121 @@ describe('WS Game Reducer', () => {
       expect(next.matchPhase).toBe('resolving');
       expect(next.matchedGameType).toBe(GameType.DICE);
       expect(next.matchedTierId).toBe(2);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // P4.4: match:found stale absorption during resolving / resolved
+  //
+  // The bug pre-existed P4.4 and was caught by INV-MonotonicMatchPhase. These
+  // example tests document the fix's intent and aid debugging — a failing R.38
+  // / R.39 immediately points at the regression instead of requiring a reader
+  // to chase a fast-check shrunk counter-example.
+  // -----------------------------------------------------------------------
+  describe('P4.4: match:found stale guards (resolving/resolved)', () => {
+    it('R.38 — match:found while matchPhase=resolving: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolving',
+        activeDuelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+      const next = gameReducer(prev, wsMsg(matchFound({ duelId: '99', gameType: GameType.DICE })));
+
+      // DESIRED: stale match:found ignored — same reference returned, phase
+      // does NOT regress from resolving (4) to matched (3).
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('resolving');
+      expect(next.activeDuelId).toBe('42');
+      expect(next.matchedGameType).toBe(GameType.COIN_FLIP);
+    });
+
+    it('R.39 — match:found while matchPhase=resolved: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'resolved',
+        activeDuelId: '42',
+        opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        matchedGameType: GameType.COIN_FLIP,
+        duelResult: {
+          duelId: '42',
+          seed: '1',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: GameType.COIN_FLIP,
+        },
+      };
+      const next = gameReducer(prev, wsMsg(matchFound({ duelId: '99', gameType: GameType.DICE })));
+
+      // DESIRED: stale match:found ignored — same reference returned, phase
+      // does NOT regress from resolved (5) to matched (3).
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('resolved');
+      expect(next.activeDuelId).toBe('42');
+      expect(next.duelResult?.duelId).toBe('42');
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // P4.4 R1 (Sonnet-F1): duel:resolved stale absorption from pre-matched phases
+  //
+  // The original guard only blocked `idle`. Sonnet adversarial review caught
+  // that `searching` and `pending` were silently accepting `duel:resolved`,
+  // setting `duelResult` for a duel the client never tracked (fund-display
+  // divergence). The fix tightens the guard to only accept from `matched`
+  // or `resolving`.
+  // -----------------------------------------------------------------------
+  describe('P4.4 R1: duel:resolved stale guards (pre-matched phases)', () => {
+    it('R.40 — duel:resolved while matchPhase=searching: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'searching',
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+      const next = gameReducer(prev, wsMsg(duelResolved({ duelId: '99' })));
+
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('searching');
+      expect(next.duelResult).toBeNull();
+    });
+
+    it('R.41 — duel:resolved while matchPhase=pending: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'pending',
+        matchedGameType: GameType.HIGHER_LOWER,
+        matchedTierId: 2,
+      };
+      const next = gameReducer(prev, wsMsg(duelResolved({ duelId: '99' })));
+
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('pending');
+      expect(next.duelResult).toBeNull();
+    });
+
+    // R.42 — Sonnet R2-1: phase-pass + duelId-mismatch absorption.
+    // The R1 fix (Sonnet-F1) closed the phase dimension. Sonnet R2 caught the
+    // duelId dimension was still open: a stale `duel:resolved` for a previous
+    // duel arriving while the client is `matched` for a NEW duel would
+    // overwrite `duelResult` with the previous duel's data.
+    it('R.42 — duel:resolved while matched with DIFFERENT duelId: state unchanged', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'matched',
+        activeDuelId: '200',
+        opponent: '0x1111111111111111111111111111111111111111',
+        matchedGameType: GameType.COIN_FLIP,
+      };
+      // Stale duel:resolved for previous duel 100 — must be absorbed even
+      // though phase is `matched`.
+      const next = gameReducer(prev, wsMsg(duelResolved({ duelId: '100' })));
+
+      expect(next).toBe(prev);
+      expect(next.matchPhase).toBe('matched');
+      expect(next.activeDuelId).toBe('200');
+      expect(next.duelResult).toBeNull();
     });
   });
 

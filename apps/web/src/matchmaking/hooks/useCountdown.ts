@@ -8,6 +8,14 @@
  *
  * This hook returns a cleanup function via useEffect that always clears the
  * interval, preventing leaks regardless of unmount timing.
+ *
+ * @param shouldStart Whether the countdown is active.
+ * @param from Initial value, MUST be `>= 1`. Values `<= 0` are NOT supported —
+ *   the interval would tick to negative values and `onComplete` would never
+ *   fire (the termination predicate is `current <= 0`, hit immediately on
+ *   `from = 0`). Caller is responsible for upstream guard. Sonnet-F4 (P4.4 R1).
+ * @param onComplete Fires exactly once when the count hits zero.
+ * @returns Current countdown value.
  */
 
 import { useEffect, useRef, useState } from 'react';

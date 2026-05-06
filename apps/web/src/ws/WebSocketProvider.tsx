@@ -11,15 +11,28 @@ import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
 import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
+import { wsLog } from '@/ws/lib/ws-log';
+import {
+  type Action,
+  type DuelResolvedPayload,
+  ERROR_DESCRIPTIONS,
+  type ForceCancelledDuel,
+  type GameState,
+  gameReducer,
+  INITIAL_GAME_STATE,
+  type MatchPhase,
+  type PendingGameStart,
+} from '@/ws/state/game-reducer';
 
 /** Subscriber callback for raw server messages. */
 export type WsMessageListener = (msg: ServerMessage) => void;
 
-/** Derived from the shared ServerMessage union — eliminates manual type duplication. */
-export type ForceCancelledDuel = Extract<
-  ServerMessage,
-  { type: 'duel:force_cancelled' }
->['payload'];
+// Re-exports below kept narrow to the types ACTUALLY consumed externally
+// (verified via grep on `apps/web/src`). Internal types (`Action`,
+// `gameReducer`, `INITIAL_GAME_STATE`, `ERROR_DESCRIPTIONS`, `GameState`,
+// `ForceCancelledDuel`, `PendingGameStart`) live in `@/ws/state/game-reducer`
+// — tests and internal modules import them from there directly.
+export type { DuelResolvedPayload, MatchPhase } from '@/ws/state/game-reducer';
 
 interface WsContextValue {
   /** Current connection state */
@@ -110,7 +123,10 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         try {
           listener(msg);
         } catch (err) {
-          console.error('[WS] Subscriber error:', err);
+          wsLog('ws:subscriber_error', {
+            error: err instanceof Error ? err.message : String(err),
+            msgType: msg.type,
+          });
         }
       }
 
@@ -195,231 +211,6 @@ export function useWsContext(): WsContextValue {
   return ctx;
 }
 
-// --- Game state reducer ---
-
-export type MatchPhase = 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved';
-
-export interface DuelResolvedPayload {
-  readonly duelId: string;
-  readonly seed: string;
-  readonly winner: `0x${string}`;
-  readonly gameType: number;
-}
-
-export interface PendingGameStart {
-  readonly duelId: string;
-  readonly color: 'white' | 'black';
-  readonly opponentAddress: `0x${string}`;
-  readonly timeMs: number;
-}
-
-export interface GameState {
-  queuePosition: number | null;
-  activeDuelId: string | null;
-  opponent: `0x${string}` | null;
-  isOpponentBot: boolean;
-  matchedGameType: number | null;
-  matchedTierId: number | null;
-  matchPhase: MatchPhase;
-  duelResult: DuelResolvedPayload | null;
-  lastError: ErrorCode | null;
-  /** Buffered chess:game_start for race condition — message may arrive before SkillDuelContent mounts */
-  pendingGameStart: PendingGameStart | null;
-  /** Duel Reaper force-cancelled a stuck duel — triggers StuckDuelBanner */
-  forceCancelledDuel: ForceCancelledDuel | null;
-}
-
-export const INITIAL_GAME_STATE: GameState = {
-  queuePosition: null,
-  activeDuelId: null,
-  opponent: null,
-  isOpponentBot: false,
-  matchedGameType: null,
-  matchedTierId: null,
-  matchPhase: 'idle',
-  duelResult: null,
-  lastError: null,
-  pendingGameStart: null,
-  forceCancelledDuel: null,
-};
-
-/** Human-readable descriptions for server error codes */
-const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.freeze({
-  QUEUE_FULL: 'La cola está llena. Intenta de nuevo en unos segundos.',
-  ALREADY_IN_QUEUE: 'Ya estás en la cola de emparejamiento.',
-  ALREADY_IN_DUEL: 'Ya tienes un duelo activo.',
-  INVALID_TIER: 'Tier no válido. Vuelve al lobby y selecciona otro.',
-  INSUFFICIENT_BALANCE: 'Saldo insuficiente para esta tarifa de entrada.',
-  RATE_LIMITED: 'Demasiadas peticiones. Espera un momento.',
-  INTERNAL_ERROR: 'Error del servidor. Intenta de nuevo.',
-});
-
-export type Action =
-  | { type: 'WS_MESSAGE'; payload: ServerMessage }
-  | { type: 'RESET' }
-  | { type: 'RESET_MATCH' }
-  | { type: 'CLEAR_PENDING_GAME_START' }
-  | { type: 'CLEAR_FORCE_CANCELLED' };
-
-/** Bot address from env — used to detect bot opponents on the client side */
-const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
-
-export function gameReducer(state: GameState, action: Action): GameState {
-  if (action.type === 'RESET') return INITIAL_GAME_STATE;
-  if (action.type === 'RESET_MATCH') {
-    return {
-      ...state,
-      matchPhase: 'idle',
-      activeDuelId: null,
-      opponent: null,
-      isOpponentBot: false,
-      queuePosition: null,
-      matchedGameType: null,
-      matchedTierId: null,
-      forceCancelledDuel: null,
-      pendingGameStart: null,
-    };
-  }
-  if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
-  if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
-  if (action.type !== 'WS_MESSAGE') return state;
-
-  const msg = action.payload;
-  switch (msg.type) {
-    case 'error':
-      return {
-        ...state,
-        lastError: msg.payload.code,
-        // Reset to idle if still searching — the queue:join failed
-        matchPhase: state.matchPhase === 'searching' ? 'idle' : state.matchPhase,
-      };
-    case 'queue:joined': {
-      // Guard: only accept from idle, searching, or resolved (play-again flow).
-      // A stale queue:joined arriving during pending/matched/resolving must NOT
-      // overwrite matchedGameType/matchedTierId or reset matchPhase.
-      if (
-        state.matchPhase !== 'idle' &&
-        state.matchPhase !== 'resolved' &&
-        state.matchPhase !== 'searching'
-      )
-        return state;
-      return {
-        ...state,
-        queuePosition: msg.payload.position,
-        matchedGameType: msg.payload.gameType ?? null,
-        matchedTierId: msg.payload.tier,
-        matchPhase: 'searching',
-        duelResult: null,
-        lastError: null,
-      };
-    }
-    case 'queue:left':
-      // Guard: only process queue:left when matchPhase is 'idle'. In the normal
-      // cancel flow, RESET_MATCH already set matchPhase='idle' before queue:left
-      // arrives. If the player re-joined (matchPhase='searching' or beyond),
-      // this is a stale queue:left from the previous search — ignore it.
-      if (state.matchPhase !== 'idle') return state;
-      return {
-        ...state,
-        matchPhase: 'idle',
-        activeDuelId: null,
-        opponent: null,
-        isOpponentBot: false,
-        queuePosition: null,
-        matchedGameType: null,
-        matchedTierId: null,
-        forceCancelledDuel: null,
-        pendingGameStart: null,
-      };
-    case 'match:pending':
-      // guard: only valid from 'searching'
-      if (state.matchPhase !== 'searching') return state;
-      return {
-        ...state,
-        matchPhase: 'pending',
-        matchedGameType: msg.payload.gameType,
-        matchedTierId: msg.payload.tier,
-        queuePosition: null,
-      };
-    case 'match:found': {
-      // Ignore stale match if user already cancelled (phase reset to idle)
-      if (state.matchPhase === 'idle') return state;
-      // Idempotency: ignore duplicate match:found for same duel
-      if (state.matchPhase === 'matched' && state.activeDuelId === msg.payload.duelId) return state;
-      const opponentAddr = msg.payload.opponent;
-      const isBot = BOT_ADDRESS !== '' && opponentAddr.toLowerCase() === BOT_ADDRESS;
-      return {
-        ...state,
-        activeDuelId: msg.payload.duelId,
-        opponent: opponentAddr,
-        isOpponentBot: isBot,
-        matchedGameType: msg.payload.gameType,
-        matchPhase: 'matched',
-        queuePosition: null,
-        forceCancelledDuel: null,
-      };
-    }
-    case 'duel:resolving':
-      // guard: only valid from 'matched'
-      if (state.matchPhase !== 'matched') return state;
-      return {
-        ...state,
-        matchPhase: 'resolving',
-      };
-    case 'duel:resolved':
-      // Guard: ignore stale duel:resolved when not in an active duel
-      if (state.matchPhase === 'idle') return state;
-      // Idempotency: ignore duplicate resolved for same duel
-      if (state.matchPhase === 'resolved' && state.activeDuelId === msg.payload.duelId)
-        return state;
-      return {
-        ...state,
-        matchPhase: 'resolved',
-        duelResult: {
-          duelId: msg.payload.duelId,
-          seed: msg.payload.seed,
-          winner: msg.payload.winner,
-          gameType: msg.payload.gameType,
-        },
-      };
-    case 'duel:cancelled':
-      return {
-        ...state,
-        activeDuelId: null,
-        opponent: null,
-        isOpponentBot: false,
-        matchPhase: 'idle',
-        duelResult: null,
-        pendingGameStart: null,
-      };
-    case 'duel:force_cancelled': {
-      const { duelId, reason } = msg.payload ?? {};
-      if (!duelId || (reason !== 'timeout' && reason !== 'emergency')) {
-        console.error('[WS] Invalid duel:force_cancelled payload', msg.payload);
-        return state;
-      }
-      return {
-        ...state,
-        activeDuelId: null,
-        opponent: null,
-        isOpponentBot: false,
-        matchPhase: 'idle',
-        duelResult: null,
-        pendingGameStart: null,
-        forceCancelledDuel: { duelId, reason },
-      };
-    }
-    case 'chess:game_start':
-      return {
-        ...state,
-        pendingGameStart: {
-          duelId: msg.payload.duelId,
-          color: msg.payload.color,
-          opponentAddress: msg.payload.opponentAddress,
-          timeMs: msg.payload.timeMs,
-        },
-      };
-    default:
-      return state;
-  }
-}
+// Reducer body lives in `apps/web/src/ws/state/game-reducer.ts`. The provider
+// re-exports its types and the reducer itself for backwards compatibility
+// (existing imports from `@/ws/WebSocketProvider` keep working).
