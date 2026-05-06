@@ -48,7 +48,7 @@ describe('USDCFormatters · property-based invariants', () => {
   // path would let `1_005_000n → "1.01"` (decimals=2), and reconstituted
   // back to micro-USDC: `101 * 10^4 = 1_010_000n > 1_005_000n`. FAIL.
 
-  it('INV-FormatUsdcNeverRoundsUp — reconstructed micro-USDC ≤ input for n ≥ 0', () => {
+  it('INV-FormatUsdcNeverRoundsUp — reconstructed micro-USDC === floor-truncate(amount) for n ≥ 0', () => {
     fc.assert(
       fc.property(arbMicroUsdc, fc.constantFrom<2 | 6>(2, 6), (amount, decimals) => {
         const out = formatUSDC(amount, decimals);
@@ -57,10 +57,84 @@ describe('USDCFormatters · property-based invariants', () => {
         // Then scale up by 10^(6 - decimals) to get back to micro-USDC.
         const reconstituted = BigInt(whole + frac);
         const microEquiv = reconstituted * 10n ** BigInt(6 - decimals);
-        expect(microEquiv).toBeLessThanOrEqual(amount);
+        // P5 R1 cross-model tightening: the original `≤ amount` is a one-sided
+        // bound — a constant `return "0.00"` mutation satisfies `0n ≤ amount`
+        // for any non-negative input AND satisfies INV-FormatUsdcShape. To
+        // kill constant-return and off-by-one mutations, we assert the EXACT
+        // floor-truncation: `microEquiv === floor(amount / 10^k) * 10^k`.
+        const scale = 10n ** BigInt(6 - decimals);
+        const truncated = (amount / scale) * scale;
+        expect(microEquiv).toBe(truncated);
       }),
       { numRuns: 100 },
     );
+  });
+
+  // ─── INV-FormatUsdcNeverRoundsUpNegative ──────────────────────────────
+  //
+  // Production `formatUSDC` handles negative amounts by negating then
+  // prepending `'-'`. The truncation contract for n < 0 is symmetric:
+  // `|reconstructed| === floor(|amount| / 10^k) * 10^k` — i.e. the absolute
+  // value never gains magnitude, just like the non-negative case.
+  //
+  // Why it matters (P5 R1 cross-model fix): the original property covered
+  // only n ≥ 0. A locale-aware regression that "rounds toward more negative"
+  // for display purposes (showing the user a more pessimistic balance) would
+  // pass the non-negative property but break the symmetric one.
+
+  it('INV-FormatUsdcNeverRoundsUpNegative — |reconstructed| === floor-truncate(|amount|) for n < 0', () => {
+    const arbNegative = fc.bigInt({ min: -1_000_000_000_000n, max: -1n });
+    fc.assert(
+      fc.property(arbNegative, fc.constantFrom<2 | 6>(2, 6), (amount, decimals) => {
+        const out = formatUSDC(amount, decimals);
+        // Output is "-W.FFF...". Strip the leading '-' before reconstituting.
+        const stripped = out.startsWith('-') ? out.slice(1) : out;
+        const [whole = '0', frac = ''] = stripped.split('.');
+        const reconstituted = BigInt(whole + frac);
+        const scale = 10n ** BigInt(6 - decimals);
+        const microEquiv = reconstituted * scale;
+        const absAmount = -amount;
+        const truncated = (absAmount / scale) * scale;
+        expect(microEquiv).toBe(truncated);
+      }),
+      { numRuns: 100 },
+    );
+  });
+
+  // ─── INV-FormatUsdcSeams ──────────────────────────────────────────────
+  //
+  // Boundary-density supplement to INV-FormatUsdcNeverRoundsUp. With 100
+  // random runs over a 10^12 BigInt range, fast-check's boundary bias hits
+  // 0n / 1n / max but rarely lands within ±5 of internal precision seams
+  // (multiples of 10_000n for 2 decimals, of 1n for 6 decimals).
+  //
+  // Why it matters (P5 R1 cross-model fix): a regression that ONLY rounds
+  // up at exact 1-cent boundaries (e.g., `1_000_000n → "1.01"` instead of
+  // `"1.00"`) would have ~0.1% probability per run of being caught by
+  // INV-FormatUsdcNeverRoundsUp. This explicit table guarantees the seams
+  // are hit on every run.
+
+  it('INV-FormatUsdcSeams — exact precision-boundary values truncate correctly', () => {
+    const seams: Array<[bigint, 2 | 6]> = [
+      [9_999n, 2], // just-below 1-cent → "0.00"
+      [10_000n, 2], // exactly 1-cent → "0.01"
+      [10_001n, 2], // just-above 1-cent → "0.01"
+      [999_999n, 2], // just-below 1-USDC → "0.99"
+      [1_000_000n, 2], // exactly 1-USDC → "1.00"
+      [1_005_000n, 2], // documented half-cent example → "1.00" (truncates, NOT rounds)
+      [1_999_999n, 2], // just-below 2-USDC → "1.99"
+      [1n, 6], // smallest positive → "0.000001"
+      [999_999n, 6], // just-below 1-USDC at 6-dp → "0.999999"
+    ];
+    for (const [amount, decimals] of seams) {
+      const out = formatUSDC(amount, decimals);
+      const [whole = '0', frac = ''] = out.split('.');
+      const reconstituted = BigInt(whole + frac);
+      const scale = 10n ** BigInt(6 - decimals);
+      const microEquiv = reconstituted * scale;
+      const truncated = (amount / scale) * scale;
+      expect(microEquiv).toBe(truncated);
+    }
   });
 
   // ─── INV-FormatUsdcShape ───────────────────────────────────────────────

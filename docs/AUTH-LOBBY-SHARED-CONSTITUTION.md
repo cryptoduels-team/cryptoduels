@@ -64,11 +64,13 @@ Los 5 SUTs son **funciones/datos puros sin side effects** — la propiedad ideal
 
 ## §4 — Invariantes ejecutables
 
-### §4.1 — `USDCFormatters` (3 INV-X)
+### §4.1 — `USDCFormatters` (5 INV-X — incluye R1 hardening)
 
 | ID | Garantía | Por qué importa |
 |---|---|---|
-| **INV-FormatUsdcNeverRoundsUp** | Para `n ≥ 0n` y `decimals ∈ {2, 6}`: reconstituido `formatUSDC(n, decimals) * 10^(6-decimals) ≤ n`. | Truncation invariant — la UI nunca puede mostrar más USDC del que el usuario realmente tiene. Un round-up llevaría a que el usuario intente apostar exactamente lo que ve y obtenga revert. |
+| **INV-FormatUsdcNeverRoundsUp** | Para `n ≥ 0n` y `decimals ∈ {2, 6}`: `microEquiv === floor(n / scale) * scale` (igualdad estricta, no solo `≤`). | Truncation invariant — la UI nunca puede mostrar más USDC del que el usuario realmente tiene. La igualdad estricta (R1 fix) mata mutaciones constant-return que el `≤` permitía. |
+| **INV-FormatUsdcNeverRoundsUpNegative** | (R1 nueva) Para `n < 0n`: `\|microEquiv\| === floor(\|n\| / scale) * scale`. La magnitud nunca crece. | Cubre el path negativo de `formatUSDC` que el invariante original ignoraba; locale-aware "round-toward-more-negative" regression detectable. |
+| **INV-FormatUsdcSeams** | (R1 nueva) Para 9 valores en seams (10_000n, 1_000_000n, 1_005_000n, 999_999n, 1n, 999_999n@6dp): truncación exacta. | `numRuns: 100` sobre 10^12 BigInt range no exercise seams; tabla explícita garantiza cobertura proactiva de la regresión "round-up only at exact 1-cent boundaries". |
 | **INV-FormatUsdcShape** | Para todo amount signed y `decimals ∈ {2, 6}`: output cumple `/^-?\d+\.\d{N}$/`. | Downstream code parsea split('.'); shape regression rompe `formatUSDCIntl`, locale separators y badges UI. |
 | **INV-TruncateAddressStable** | Para toda dirección `0x` + 40 hex: `truncateAddress` retorna 13 chars con shape `/^0x[a-f0-9]{4}\.\.\.[a-f0-9]{4}$/` y los primeros 6 + últimos 4 chars copian del input. | Lobby cards y wallet headers asumen longitud fija para alineación visual. |
 
@@ -76,15 +78,16 @@ Los 5 SUTs son **funciones/datos puros sin side effects** — la propiedad ideal
 
 | ID | Garantía | Por qué importa |
 |---|---|---|
-| **INV-CompareTrichotomy** | `compareUSDC(a, b) ∈ {-1, 0, 1}`, antisimétrica `compare(a,b) === -compare(b,a)`, reflexiva `compare(a,a) === 0`. | Callers usan `compareUSDC(...) === 1` o `<= 0` directamente; valores fuera de {-1,0,1} silenciosamente rompen el gate del botón. |
-| **INV-IsPositiveAgreesCompare** | `isPositiveUSDC(s) ⇔ compareUSDC(s, '0') > 0` para todo string s. | Las dos funciones gate los mismos botones — divergencia produce UX inconsistente con on-chain reality. |
+| **INV-CompareTrichotomy** | `compareUSDC(a, b) ∈ {-1, 0, 1}`, antisimétrica `compare(a,b) + compare(b,a) === 0` (forma suma evita el trap `Object.is(0, -0) === false` cazado en R1), reflexiva `compare(a,a) === 0`. | Callers usan `compareUSDC(...) === 1` o `<= 0` directamente; valores fuera de {-1,0,1} silenciosamente rompen el gate del botón. |
+| **INV-IsPositiveAgreesCompare** | `isPositiveUSDC(s) ⇔ (independent BigInt normalization > 0n)` — la RHS NO usa `compareUSDC`, computa la normalización por separado. (R1 fix de tautología cazada por cross-model.) | La versión original `isPositiveUSDC(s) ⇔ compareUSDC(s, '0') > 0` era tautológica: ambos lados expandían a la misma expresión. Mutation kill: cero. La versión actual tiene normalización independiente y kill compareUSDC-constant-return. |
 | **INV-FormatDisplayShape** | `formatUSDCDisplay(s)` cumple `/^\d+\.\d{2}$/` para toda entrada sanitizable. | Display canónico raw — assertion-based UI tests dependen del shape exacto. |
 
-### §4.3 — `UrlParamValidators` (3 INV-X)
+### §4.3 — `UrlParamValidators` (4 INV-X — incluye R1 hardening)
 
 | ID | Garantía | Por qué importa |
 |---|---|---|
-| **INV-ValidatorsRejectNonNumeric** | Para todo string no numérico s: `validateGameId(s) === validateTierId(s) === validateDuelId(s) === null`. | Garbage URLs (`?game=abc&tier=xyz`) jamás llegan a `getGame(NaN)` con crash subsiguiente. |
+| **INV-ValidatorsRejectNonNumeric** | Para todo string letter-only `s` (no dígitos): `validateGameId(s) === validateTierId(s) === validateDuelId(s) === null`. | Garbage URLs (`?game=abc&tier=xyz`) jamás llegan a `getGame(NaN)` con crash subsiguiente. |
+| **INV-ValidatorsRejectNumericLooking** | (R1 nueva) Para 22 strings numérico-aparentes (`' '`, `' 0 '`, `'+3'`, `'1e5'`, `'1.0'`, `'01'`, `'0x5'`, `'0b101'`, `'NaN'`, etc.): los tres validadores retornan null. | El test cazó un **bug pre-existente en producción**: `Number(' ')` returns `0`, `Number(' 0 ')` returns `0`, `Number('+3')` returns `3` — todos bypaseaban los validadores naive. URL `?game=%20` rutaba silenciosamente a coin-flip. **Fix aplicado**: regex pattern check estricto antes de `Number()`. |
 | **INV-ValidateTierIdRange** | `validateTierId(String(n)) === n` ⇔ `n` integer en `[1, 6]`; null en otro caso. | Tiers 1-indexed por `docs/ECONOMY.md`; tier=0 o tier=7 silenciosamente roto. |
 | **INV-ValidateGameIdAgainstRegistry** | `validateGameId(String(n)) === n` ⇔ `n` integer registrado en `getGame()` (actualmente 0..4). | Plugin loader recibe ID válido o null — nunca `undefined` propagado a runtime crash. **Acoplamiento intencional**: añadir un plugin nuevo rompe el test y obliga a actualizar la constitución. |
 
@@ -124,12 +127,15 @@ Justificación: extraer por extraer es churn. Si una función pura ya tiene la f
 | INV-X | Source SUT | Test file | Example tests anchor |
 |---|---|---|---|
 | INV-FormatUsdcNeverRoundsUp | `formatUSDC` | `format.property.test.ts` | `format.test.ts` "1_005_000n → 1.00 (truncation)" |
+| INV-FormatUsdcNeverRoundsUpNegative | `formatUSDC` | `format.property.test.ts` | `format.test.ts` "negative amounts: -1_500_000n → -1.50" |
+| INV-FormatUsdcSeams | `formatUSDC` | `format.property.test.ts` | `format.test.ts` "1_005_000n → 1.00" + "1_999_999n → 1.99" |
 | INV-FormatUsdcShape | `formatUSDC` | `format.property.test.ts` | `format.test.ts` "1_999_999n → 1.99" |
 | INV-TruncateAddressStable | `truncateAddress` | `format.property.test.ts` | `format.test.ts` "standard address → 0x1234...5678" |
 | INV-CompareTrichotomy | `compareUSDC` | `usdc.property.test.ts` | `usdc.test.ts` U.1, U.2, U.3 |
 | INV-IsPositiveAgreesCompare | `isPositiveUSDC` | `usdc.property.test.ts` | `usdc.test.ts` U.4, U.5 |
 | INV-FormatDisplayShape | `formatUSDCDisplay` | `usdc.property.test.ts` | `usdc.test.ts` U.6 |
 | INV-ValidatorsRejectNonNumeric | `validate{Game,Tier,Duel}Id` | `validate-params.property.test.ts` | `validate-params.test.ts` "abc → null" tests |
+| INV-ValidatorsRejectNumericLooking | `validate{Game,Tier,Duel}Id` | `validate-params.property.test.ts` | (R1 nueva — gap-fill, no example anchor; cubre el bug pre-existente) |
 | INV-ValidateTierIdRange | `validateTierId` | `validate-params.property.test.ts` | `validate-params.test.ts` "0 → null", "7 → null" |
 | INV-ValidateGameIdAgainstRegistry | `validateGameId` | `validate-params.property.test.ts` | `validate-params.test.ts` "99 → null" |
 | INV-CryptoRandomIntInRange | `cryptoRandomInt` | `random.property.test.ts` | `random.test.ts` RN.3 |
@@ -138,7 +144,7 @@ Justificación: extraer por extraer es churn. Si una función pura ya tiene la f
 | INV-TierFeeFormulaBigInt | `MOCK_TIERS` | `lobby-types.property.test.ts` | `lobby-types.test.ts` "fee matches formula" (replaces parseFloat path) |
 | INV-TierIdsContiguousFrozen | `MOCK_TIERS`, `MOCK_GAMES` | `lobby-types.property.test.ts` | `lobby-types.test.ts` "covers every game" |
 
-**Total: 14 INV-X / 14 it() blocks distribuidos sobre 5 SUTs colaborativos.**
+**Total post-R1: 17 INV-X / 17 it() blocks distribuidos sobre 5 SUTs colaborativos** (baseline 14 + 3 hardening de R1: FormatUsdcNeverRoundsUpNegative, FormatUsdcSeams, ValidatorsRejectNumericLooking).
 
 ## §8 — Decision log
 
@@ -151,6 +157,11 @@ Justificación: extraer por extraer es churn. Si una función pura ya tiene la f
 7. **`INV-ValidateGameIdAgainstRegistry` acoplamiento intencional**: hardcoded `0..4` falla deliberadamente cuando se añade un nuevo plugin, forzando actualización de la constitución. Documentado en §4.3.
 8. **BigInt-precise tier accounting**: `lobby-types.test.ts` previo usa `parseFloat + toBeCloseTo(., 2)`; el property test cierra la ventana de tolerancia. Drift de 1e-15 USDC entre `19.30` (literal) y `19.299999999...` (parseFloat result) ahora detectable.
 9. **`web/auth/` skip**: documentado explícitamente en §1 — no es omisión, es decisión de scope. El SIWE auth real está cubierto por `worker/siwe` en nivel A (PR #261).
+10. **R1 cross-model — bug pre-existente cazado**: `validateGameId(' ')`, `validateGameId(' 0 ')`, `validateGameId('+3')` retornaban `0`, `0`, `3` respectivamente porque `Number()` strippea whitespace y acepta `+` prefix. URL `?game=%20` rutaba silenciosamente a coin-flip. Fix: regex strict pattern (`/^(0|[1-9]\d*)$/` para gameId, `/^[1-9]\d*$/` para tier+duel) antes de `Number()`. Test que cubre la regresión: `INV-ValidatorsRejectNumericLooking` con 22 entradas-amenaza explícitas.
+11. **R1 cross-model — INV-IsPositiveAgreesCompare tautología eliminada**: la versión original era `isPositiveUSDC(s) === compareUSDC(s, '0') > 0`, y `isPositiveUSDC` está implementado como exactamente esa expresión. Ambos lados expandían a la misma código path — mutation kill: cero. Fix: la RHS ahora computa una normalización BigInt INDEPENDIENTE (sanitize → split → pad) que no llama a `compareUSDC`. Cazado por code-reviewer (Sonnet, confianza 92%).
+12. **R1 cross-model — INV-FormatUsdcNeverRoundsUp tightened a igualdad**: el `≤` original permitía mutaciones constant-return (`return "0.00"` PASA porque `0n ≤ amount`). Fix: igualdad estricta `microEquiv === (amount / scale) * scale`. Mata constant-return + off-by-one rounding mutations. Cazado por pr-test-analyzer (Sonnet).
+13. **R1 — `MockTier`/`MockGame`/`MockStats` interfaces**: añadido `readonly` a todos los fields. `Object.freeze` es shallow — sin `readonly` en interface, `MOCK_TIERS[0].id = 999` succeeds en runtime y pasa TypeScript sin warning. Cazado por type-design-analyzer.
+14. **R1 — INV-CompareTrichotomy `-0` semantic latent**: `expect(ab).toBe(-ba)` falla bajo `Object.is(0, -0) === false` cuando `ab === ba === 0`. Fix preventivo: `expect(ab + ba).toBe(0)` en forma suma. Cazado por code-reviewer (Sonnet, latent 90%).
 
 ## §9 — Cómo evolucionar esta constitución
 

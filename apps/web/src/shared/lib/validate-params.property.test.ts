@@ -42,6 +42,57 @@ describe('UrlParamValidators · property-based invariants', () => {
     );
   });
 
+  // ─── INV-ValidatorsRejectNumericLooking ───────────────────────────────
+  //
+  // The marquee threat the validators must reject: strings that LOOK like
+  // numbers and are accepted by `Number()` but fall outside the canonical
+  // non-negative integer form. `Number(' 0 ') === 0`, `Number('1e5') === 100000`,
+  // `Number('+3') === 3`, `Number('1_000') === NaN`, `Number('1.0') === 1`.
+  //
+  // Why this exists as a separate `it()` block (P5 R1 cross-model fix): the
+  // `arbNonNumeric` arbitrary above is restricted to letter-and-punctuation
+  // strings so it cannot generate digits — by construction it cannot exercise
+  // the `Number()` coercion path that the production code's regression
+  // scenario calls out. Without this block, a fix that dropped the regex
+  // pattern check (or the `Number.isInteger` guard) would silently survive
+  // because the test arbitrary cannot generate a counterexample.
+  //
+  // The list below is the explicit threat catalogue. Adding entries is welcome
+  // when new edge cases surface.
+
+  it('INV-ValidatorsRejectNumericLooking — numeric-like strings → null for all three', () => {
+    const numericLooking = [
+      ' ', // whitespace only — Number(' ') === 0 BYPASSES naive validators (P5 R1 bug)
+      '  ',
+      '\t',
+      '\n',
+      ' 0 ', // padded zero — Number(' 0 ') === 0 → routes to game 0 (coin-flip) (P5 R1 bug)
+      ' 3 ',
+      ' 1 ',
+      '+3', // explicit-positive sign — Number('+3') === 3
+      '-1', // negative — should reject for game/tier/duel
+      '1e5', // scientific notation — Number('1e5') === 100000
+      '1e2',
+      '1.5', // decimal — Number.isInteger(1.5) === false (already covered, defensive)
+      '1.0', // decimal-but-integer-value — Number.isInteger(1.0) === true; tier/game/duel must reject anyway
+      '01', // leading zero — Number('01') === 1, not canonical
+      '007',
+      '0b101', // binary literal — Number('0b101') === 5
+      '0x5', // hex literal — Number('0x5') === 5
+      '1_000', // underscore-separated — Number('1_000') === NaN, but defensive
+      '', // empty (covered by null checks but defensive)
+      '1.2.3', // multi-dot
+      '∞',
+      'NaN',
+      'Infinity',
+    ];
+    for (const s of numericLooking) {
+      expect(validateGameId(s)).toBeNull();
+      expect(validateTierId(s)).toBeNull();
+      expect(validateDuelId(s)).toBeNull();
+    }
+  });
+
   // ─── INV-ValidateTierIdRange ──────────────────────────────────────────
   //
   // For every integer n ∈ [-50, 50], validateTierId(String(n)) returns:

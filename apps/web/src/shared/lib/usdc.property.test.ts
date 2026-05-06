@@ -40,21 +40,26 @@ describe('USDCStringMath · property-based invariants', () => {
   //
   // For every pair (a, b) of valid USDC strings:
   //   - compareUSDC(a, b) ∈ {-1, 0, 1}
-  //   - compareUSDC(a, b) === -compareUSDC(b, a)  (antisymmetric)
-  //   - compareUSDC(a, a) === 0                    (reflexive)
+  //   - compareUSDC(a, b) + compareUSDC(b, a) === 0  (antisymmetric — sum form
+  //     avoids the `-0` Object.is trap caught in P5 R1: `expect(0).toBe(-0)`
+  //     fails under vitest's strict toBe semantics)
+  //   - compareUSDC(a, a) === 0                       (reflexive)
   //
   // Why it matters: `AmountInput.tsx` uses `compareUSDC(amount, balance) <= 0`
   // to enable the deposit button. A regression that returned `2` instead of
   // `1` (e.g., a bare `BigInt subtraction` instead of normalized -1/0/1)
   // would silently break the comparison in any caller doing `=== 1`.
 
-  it('INV-CompareTrichotomy — ∈ {-1, 0, 1}, antisymmetric, reflexive', () => {
+  it('INV-CompareTrichotomy — ∈ {-1, 0, 1}, antisymmetric (sum=0), reflexive', () => {
     fc.assert(
       fc.property(arbUsdcString, arbUsdcString, (a, b) => {
         const ab = compareUSDC(a, b);
         const ba = compareUSDC(b, a);
         expect([-1, 0, 1]).toContain(ab);
-        expect(ab).toBe(-ba);
+        // Antisymmetry as a sum: `ab + ba === 0` for every valid result pair.
+        // `expect(ab).toBe(-ba)` would FAIL when ab === ba === 0 because
+        // `Object.is(0, -0) === false`. The sum form sidesteps it.
+        expect(ab + ba).toBe(0);
         expect(compareUSDC(a, a)).toBe(0);
       }),
       { numRuns: 100 },
@@ -63,18 +68,30 @@ describe('USDCStringMath · property-based invariants', () => {
 
   // ─── INV-IsPositiveAgreesCompare ──────────────────────────────────────
   //
-  // For every USDC string s: isPositiveUSDC(s) ⇔ compareUSDC(s, '0') > 0.
+  // For every USDC string s: isPositiveUSDC(s) ⇔ (independent normalization > 0n).
+  //
+  // The RHS uses an INDEPENDENT BigInt normalization (sanitize → split → pad),
+  // NOT `compareUSDC` itself. This is the P5 R1 cross-model fix: the previous
+  // assertion `isPositiveUSDC(s) === compareUSDC(s, '0') > 0` was tautological
+  // because `isPositiveUSDC` is implemented as exactly that expression — both
+  // sides expand to the same code path, killing zero mutations.
   //
   // Why it matters: the two functions are USED at the same call sites
-  // (gate the deposit button, gate the withdraw flow). If they ever
-  // diverged for some edge string ('00.000000' vs '0', leading zeros,
-  // empty-after-sanitize), the user could see a positive flag but a
-  // non-positive comparison — UX divergence with on-chain reality.
+  // (gate the deposit button, gate the withdraw flow). Divergence between
+  // them — e.g., a regression where `isPositiveUSDC` returns a constant
+  // `false` — is now caught because the RHS is computed independently.
 
-  it('INV-IsPositiveAgreesCompare — equivalent to compareUSDC(s, "0") > 0', () => {
+  it('INV-IsPositiveAgreesCompare — equivalent to (independent micro-USDC > 0n)', () => {
     fc.assert(
       fc.property(arbUsdcStringTruncated, (s) => {
-        expect(isPositiveUSDC(s)).toBe(compareUSDC(s, '0') > 0);
+        // Independent normalization — does NOT call compareUSDC.
+        // Mirrors the production sanitize+split+pad logic but is computed
+        // separately so a regression in compareUSDC cannot mask a regression
+        // in isPositiveUSDC (the original tautology had this property).
+        const safe = s.replace(/[^\d.]/g, '') || '0';
+        const [whole = '0', frac = ''] = safe.split('.');
+        const micro = BigInt(whole + frac.padEnd(6, '0').slice(0, 6));
+        expect(isPositiveUSDC(s)).toBe(micro > 0n);
       }),
       { numRuns: 100 },
     );

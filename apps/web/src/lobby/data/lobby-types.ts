@@ -9,28 +9,28 @@
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 
 export interface MockGame {
-  id: number;
-  name: string;
-  description: string;
-  iconName: string;
-  duration: string;
+  readonly id: number;
+  readonly name: string;
+  readonly description: string;
+  readonly iconName: string;
+  readonly duration: string;
 }
 
 export interface MockTier {
-  id: number;
-  amount: string;
-  prizePool: string;
-  fee: string;
-  feeLabel: string;
-  feeBps: number;
+  readonly id: number;
+  readonly amount: string;
+  readonly prizePool: string;
+  readonly fee: string;
+  readonly feeLabel: string;
+  readonly feeBps: number;
 }
 
 export interface MockStats {
-  wins: number;
-  losses: number;
-  earnings: string;
-  playersOnline: number;
-  avgWaitTime: string;
+  readonly wins: number;
+  readonly losses: number;
+  readonly earnings: string;
+  readonly playersOnline: number;
+  readonly avgWaitTime: string;
 }
 
 // Icon names are mock-specific (Phosphor icon strings for ICON_MAP in GameCard).
