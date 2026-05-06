@@ -1,7 +1,7 @@
 'use client';
 
 import * as Sentry from '@sentry/nextjs';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
@@ -19,8 +19,8 @@ import {
  * combinations unrepresentable: `'verified'` and `'mismatch'` ALWAYS carry
  * the chain-truth result; `'pending'` and `'optimistic'` never do. The
  * monotonic transitions (`pending → optimistic → verified|mismatch`) are
- * enforced by the reducer below — once a terminal state is reached, late
- * `onLogs` replays cannot downgrade it.
+ * enforced by the terminal-ref guard below — once a terminal state is
+ * reached, late `onLogs` replays cannot downgrade it.
  *
  * @security CRITICAL: terminal monotonicity prevents a `'mismatch'` →
  *   `'verified'` silent downgrade after a websocket reconnect or chain
@@ -46,6 +46,13 @@ const OPTIMISTIC: VerificationState = { kind: 'optimistic' };
  *   pending -> optimistic (WS result received) -> verified (chain confirms)
  *   pending -> optimistic (WS result received) -> mismatch (chain disagrees)
  *
+ * Side effects (Sentry breadcrumb on partial-decode, Sentry fatal on mismatch)
+ * are invoked OUTSIDE the React `setState` updater to comply with Rules of
+ * React (no impure work in render/setState). Under React StrictMode (Next.js
+ * 16 default), in-updater side effects would fire twice per dev render —
+ * doubling fatal alerts. The terminal guard uses a `useRef` so monotonicity
+ * survives even when StrictMode double-invokes the callback.
+ *
  * @param duelId - The active duel ID to watch. Pass undefined when no duel is active.
  * @param wsWinner - The winner address from the WS message (optimistic).
  */
@@ -54,6 +61,9 @@ export function useDuelResultVerification(
   wsWinner: `0x${string}` | undefined,
 ) {
   const [state, setState] = useState<VerificationState>(PENDING);
+  // Terminal-state guard outside React render — prevents StrictMode double-fire
+  // of Sentry calls AND prevents late `onLogs` from regressing terminal state.
+  const terminalRef = useRef(false);
 
   useWatchContractEvent({
     address: VAULT_ADDRESS,
@@ -63,44 +73,53 @@ export function useDuelResultVerification(
     enabled: !!VAULT_ADDRESS && !!duelId,
     onLogs: (logs) => {
       if (!duelId) return;
-      // Defensive against `useState` setter being called with a stale closure
-      // — read terminal status from the functional update.
-      setState((prev) => {
-        if (prev.kind === 'verified' || prev.kind === 'mismatch') return prev;
-        const outcome = extractAndVerifyDuelLog(
-          logs as ReadonlyArray<DuelResolvedLog>,
-          duelId,
-          wsWinner,
-          (skip) => {
-            // Sentry breadcrumb on partial-decode at watched duelId — invisible
-            // partial decodes were the silent failure F3 in R1.
-            if (skip.duelId !== duelId) return;
-            Sentry.addBreadcrumb({
-              category: 'duel-log-verifier',
-              level: 'warning',
-              message: `DuelResolved log skipped: ${skip.reason}`,
-              data: {
-                duelId: skip.duelId.toString(),
-                missing: [...skip.missing],
-              },
-            });
+      if (terminalRef.current) return;
+
+      // Collect skip events synchronously (pure) — Sentry side effect after.
+      const skips: SkipEvent[] = [];
+      const outcome = extractAndVerifyDuelLog(
+        logs as ReadonlyArray<DuelResolvedLog>,
+        duelId,
+        wsWinner,
+        (s) => {
+          if (s.duelId === duelId) skips.push(s);
+        },
+      );
+
+      // Sentry breadcrumb on partial-decode at watched duelId — observability
+      // for the silent failure mode F3/F4 in R1.
+      for (const skip of skips) {
+        Sentry.addBreadcrumb({
+          category: 'duel-log-verifier',
+          level: 'warning',
+          message: `DuelResolved log skipped: ${skip.reason}`,
+          data: {
+            duelId: skip.duelId.toString(),
+            missing: [...skip.missing],
           },
-        );
-        if (!outcome) return prev;
-        if (outcome.state === 'mismatch') {
-          Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
-            level: 'fatal',
-            tags: { security: 'result-mismatch' },
-            extra: {
-              wsWinner,
-              chainWinner: outcome.verifiedResult.winner,
-              duelId: duelId.toString(),
-            },
-          });
-          return { kind: 'mismatch', verifiedResult: outcome.verifiedResult };
-        }
-        return { kind: 'verified', verifiedResult: outcome.verifiedResult };
-      });
+        });
+      }
+
+      if (!outcome) return;
+
+      // Mark terminal BEFORE setState to make StrictMode-double-invoke a no-op
+      // on the second pass (terminalRef.current is already true).
+      terminalRef.current = true;
+
+      if (outcome.state === 'mismatch') {
+        Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
+          level: 'fatal',
+          tags: { security: 'result-mismatch' },
+          extra: {
+            wsWinner,
+            chainWinner: outcome.verifiedResult.winner,
+            duelId: duelId.toString(),
+          },
+        });
+        setState({ kind: 'mismatch', verifiedResult: outcome.verifiedResult });
+      } else {
+        setState({ kind: 'verified', verifiedResult: outcome.verifiedResult });
+      }
     },
   });
 
@@ -109,6 +128,7 @@ export function useDuelResultVerification(
     /**
      * Set state to optimistic when WS result arrives before chain event.
      * Monotonic: only effective from `pending` — terminal states are absorbing.
+     * Functional update is safe here because there are NO side effects inside.
      */
     markOptimistic: () =>
       setState((prev) => (prev.kind === 'pending' ? OPTIMISTIC : prev)),

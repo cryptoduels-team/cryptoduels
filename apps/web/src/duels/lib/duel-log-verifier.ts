@@ -53,7 +53,7 @@ export interface DuelResolvedLog {
  * documents: viem may return logs with some `args` `undefined` after partial
  * ABI match. We skip-not-throw, but the caller MUST be able to alert on it.
  */
-export type SkipReason = 'missing-args' | 'partial-decode';
+export type SkipReason = 'missing-args' | 'partial-decode' | 'unrelated-duel';
 
 export interface SkipEvent {
   reason: SkipReason;
@@ -73,10 +73,14 @@ export interface SkipEvent {
  * The matching log's `verifiedResult` is ALWAYS the chain truth — even on
  * mismatch the caller receives the on-chain winner, not the WS hint.
  *
- * Logs that are skipped (missing `args`, or partial decode AT THE WATCHED
- * `duelId`) emit a `SkipEvent` via `onSkip`. Logs for OTHER duelIds are
- * silently filtered — they are not anomalies. Callers should forward
- * `SkipEvent`s to Sentry as breadcrumbs (warning level).
+ * Skip semantics — `onSkip` is called when:
+ *   - `log.args` is missing entirely → `reason: 'missing-args'`, `duelId: <watched>`
+ *   - log args incomplete AT the watched duelId → `reason: 'partial-decode'`
+ *   - log args complete BUT `args.duelId !== watched duelId` → `reason: 'unrelated-duel'`
+ *
+ * `SkipEvent.duelId` carries the LOG'S duelId (or watched id when args is
+ * absent / no duelId in args). Callers can compare against the watched id
+ * to surface cross-duel leakage attempts. Forward to Sentry as breadcrumbs.
  */
 export function extractAndVerifyDuelLog(
   logs: ReadonlyArray<DuelResolvedLog>,
@@ -89,7 +93,15 @@ export function extractAndVerifyDuelLog(
       onSkip?.({ reason: 'missing-args', duelId, missing: ['args'] });
       continue;
     }
-    if (log.args.duelId !== duelId) continue;
+    if (log.args.duelId !== duelId) {
+      // Surface cross-duel logs for observability — caller can filter by id.
+      onSkip?.({
+        reason: 'unrelated-duel',
+        duelId: log.args.duelId ?? duelId,
+        missing: [],
+      });
+      continue;
+    }
     const { winner, prize, seed, gameType } = log.args;
     if (!winner || prize === undefined || seed === undefined || gameType === undefined) {
       const missing: Array<'winner' | 'prize' | 'seed' | 'gameType'> = [];

@@ -92,10 +92,11 @@ describe('DuelLogVerifier · property-based invariants', () => {
         arbGameType,
         (duelId, chainWinner, wsHintSource, prize, seed, gameType) => {
           // Force disagreement: derive the WS hint from a different address seed.
+          // The fallback address uses a seed OUTSIDE arbAddress's [1, 100_000]
+          // range so it cannot collide with `chainWinner` even on the boundary.
           const wsWinner: `0x${string}` =
             chainWinner.toLowerCase() === wsHintSource.toLowerCase()
-              ? // collision unlikely under arbAddress range, but guard anyway
-                addressFromSeed(99_999)
+              ? addressFromSeed(200_000)
               : wsHintSource;
           const log: DuelResolvedLog = {
             args: { duelId, winner: chainWinner, prize, seed, gameType },
@@ -108,7 +109,9 @@ describe('DuelLogVerifier · property-based invariants', () => {
           expect(outcome.verifiedResult.winner.toLowerCase()).not.toBe(wsWinner.toLowerCase());
         },
       ),
-      { numRuns: 25 },
+      // R2 FN-R2-05: bumped 25→50 to preserve coverage budget after H1 flattening
+      // (pre-R1 nested fc.assert ran 10×5=50 effective combinations).
+      { numRuns: 50 },
     );
   });
 
@@ -153,7 +156,8 @@ describe('DuelLogVerifier · property-based invariants', () => {
           expect(outcome.verifiedResult.winner).toBe(chainWinner);
         },
       ),
-      { numRuns: 25 },
+      // R2 FN-R2-05: bumped 25→50 to preserve coverage budget after H1 flattening.
+      { numRuns: 50 },
     );
   });
 
@@ -183,11 +187,13 @@ describe('DuelLogVerifier · property-based invariants', () => {
     // Branch 2: missing-args wrapper entirely (F4)
     fc.assert(
       fc.property(arbDuelId, arbAddress, (duelId, wsWinner) => {
-        const log: DuelResolvedLog = {} as DuelResolvedLog; // args undefined
+        // args is now optional in DuelResolvedLog (R1 F4) — plain {} works
+        // without a cast.
+        const log: DuelResolvedLog = {};
         const outcome = extractAndVerifyDuelLog([log], duelId, wsWinner);
         expect(outcome).toBeNull();
       }),
-      { numRuns: 10 },
+      { numRuns: 25 },
     );
   });
 
@@ -219,7 +225,8 @@ describe('DuelLogVerifier · property-based invariants', () => {
           expect(outcome).toBeNull();
         },
       ),
-      { numRuns: 25 },
+      // R2 FN-R2-05: bumped 25→50 to preserve coverage budget after H1 flattening.
+      { numRuns: 50 },
     );
   });
 
@@ -274,12 +281,19 @@ describe('DuelLogVerifier · property-based invariants', () => {
           expect(outcome.state).toBe('verified');
           expect(outcome.verifiedResult.winner).toBe(chainWinner);
 
-          // Stale (other duelId) is silently filtered — no skip emitted
-          // Partial AT watchedId emits a skip with reason 'partial-decode'
-          expect(skips).toHaveLength(1);
-          expect(skips[0]?.reason).toBe('partial-decode');
-          expect(skips[0]?.duelId).toBe(watchedId);
-          expect(skips[0]?.missing).toContain('winner');
+          // Two skips emitted (R2 FN-R2-07: unrelated-duel skip is now surfaced
+          // for cross-duel leakage observability):
+          //   - stale (other duelId) → reason 'unrelated-duel', skip.duelId = otherId
+          //   - partial AT watchedId → reason 'partial-decode', skip.duelId = watchedId
+          expect(skips).toHaveLength(2);
+          const unrelated = skips.find((s) => s.reason === 'unrelated-duel');
+          expect(unrelated).toBeDefined();
+          expect(unrelated?.duelId).toBe(otherId);
+
+          const partialSkip = skips.find((s) => s.reason === 'partial-decode');
+          expect(partialSkip).toBeDefined();
+          expect(partialSkip?.duelId).toBe(watchedId);
+          expect(partialSkip?.missing).toContain('winner');
         },
       ),
       { numRuns: 25 },

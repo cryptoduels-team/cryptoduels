@@ -209,6 +209,9 @@ describe('useDuelResultVerification', () => {
       ]);
     });
 
+    // R2 FN-R2-06: assert exact call count (1) — under StrictMode an unfixed
+    // in-updater side effect would fire twice; the ref-guard fix prevents it.
+    expect(Sentry.addBreadcrumb).toHaveBeenCalledTimes(1);
     expect(Sentry.addBreadcrumb).toHaveBeenCalledWith(
       expect.objectContaining({
         category: 'duel-log-verifier',
@@ -219,5 +222,61 @@ describe('useDuelResultVerification', () => {
         }),
       }),
     );
+  });
+
+  // R2 FN-R2-02: discriminator scenario — a regression like "early-return on
+  // any non-pending state" would pass replay-no-downgrade. This test feeds a
+  // partial decode FIRST (must NOT change state, must NOT increment Sentry),
+  // then a valid mismatch (must reach mismatch with Sentry fatal called once).
+  it('partial-decode does not freeze state machine — subsequent valid log still resolves', () => {
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+    // First: partial decode → no state change, breadcrumb only
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([
+        {
+          args: {
+            duelId: DUEL_ID,
+            // winner missing → partial decode
+            seed: 1n,
+            gameType: 1,
+            prize: 10n,
+          },
+        },
+      ]);
+    });
+
+    expect(result.current.state.kind).toBe('pending');
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+
+    // Second: valid mismatch → must reach mismatch
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+    });
+
+    expect(result.current.state.kind).toBe('mismatch');
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+  });
+
+  // R2 FN-R2-02 (paired): markOptimistic discriminator — the original
+  // monotonic test only proved markOptimistic does not regress FROM verified.
+  // This test proves the monotonic guard does not BLOCK forward progress
+  // pending → optimistic → verified.
+  it('markOptimistic permits subsequent verified transition', () => {
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+    act(() => {
+      result.current.markOptimistic();
+    });
+    expect(result.current.state.kind).toBe('optimistic');
+
+    act(() => {
+      // biome-ignore lint/style/noNonNullAssertion: test — capturedOnLogs set by mock in beforeEach
+      capturedOnLogs!([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+    });
+
+    expect(result.current.state.kind).toBe('verified');
   });
 });

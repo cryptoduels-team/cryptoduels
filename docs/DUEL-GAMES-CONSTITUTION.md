@@ -28,7 +28,7 @@ Version: 1.0  ·  Status: ACTIVE  ·  Owner: web/duel + web/games/* (P4.3 grade-
 | INV-14 | `INV-RegistryGameTypeIsPluginId` | GameRegistry | Registry key matches `plugin.id` — no contract↔frontend drift. |
 | INV-15 | `INV-RegistryIconCoverage` | GameRegistry | Every registered gameType has an icon; unknown types fall back. |
 
-Total: 4 SUTs / 15 INV-X / 17 it() blocks (after R1 enterprise-review hardening — added INV-VerifierWalksPastBadEntries, per-resolver `it.each` × 3, added markOptimistic-monotonic + replay-no-downgrade + breadcrumb example tests).
+Total: 4 SUTs / 15 INV-X / 16 written it() blocks (22 runtime cases counting `it.each` expansion). Updated post R1+R2 enterprise-review hardening — added INV-VerifierWalksPastBadEntries, per-resolver `it.each` × 3, terminal-ref-guard refactor of the hook to comply with Rules of React under StrictMode, plus 5 new example tests (markOptimistic-monotonic, replay-no-downgrade, breadcrumb-on-partial, partial-then-valid, optimistic-permits-verified).
 
 ---
 
@@ -174,21 +174,22 @@ Those are unaffected by the extraction since the hook's surface is unchanged.
 
 | INV-X | SUT | File | it() | Source |
 |-------|-----|------|------|--------|
-| INV-PrizePotEqualsTwiceEntry | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizePotEqualsTwiceEntry | `prize-calculator.ts:14` |
-| INV-PrizeFeeBoundedByPot | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizeFeeBoundedByPot | `prize-calculator.ts:15` |
-| INV-PrizeAccountingComplete | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizeAccountingComplete | `prize-calculator.ts:16` |
-| INV-PrizeRangeGuards | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizeRangeGuards | `prize-calculator.ts:13-14` |
-| INV-ResolverDeterministic | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ResolverDeterministic | 3× `interpretResult` files |
-| INV-ResolverWinnerInPlayers | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ResolverWinnerInPlayers | 3× `interpretResult` files |
-| INV-ResolverWellFormedShape (vrf) | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ResolverWellFormedShape (vrf) | 3× `interpretResult` files |
+| INV-PrizePotEqualsTwiceEntry | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizePotEqualsTwiceEntry | `prize-calculator.ts` (pot formula) |
+| INV-PrizeFeeBoundedByPot | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizeFeeBoundedByPot | `prize-calculator.ts` (fee formula) |
+| INV-PrizeAccountingComplete | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizeAccountingComplete | `prize-calculator.ts` (prize = pot - fee) |
+| INV-PrizeRangeGuards | DuelPrizeCalculator | `prize-calculator.property.test.ts` | INV-PrizeRangeGuards | `prize-calculator.ts` (RangeError throws) |
+| INV-ResolverDeterministic | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ResolverDeterministic (`it.each` × 3) | 3× `interpretResult` files |
+| INV-ResolverWinnerInPlayers | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ResolverWinnerInPlayers (`it.each` × 3) | 3× `interpretResult` files |
+| INV-ResolverWellFormedShape (vrf) | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ResolverWellFormedShape (`it.each` × 3) | 3× `interpretResult` files |
 | INV-ResolverWellFormedShape (skill) | GameResolverDeterminism | `game-resolver.property.test.ts` | INV-ResolverWellFormedShape (skill) | `chess/resolver.ts`, `pong/resolver.ts` |
-| INV-VerifierMismatchOnDifferentWinners | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierMismatchOnDifferentWinners | `duel-log-verifier.ts:60-66` |
-| INV-VerifierVerifiedOnSameWinnerCaseInsensitive | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierVerifiedOnSameWinnerCaseInsensitive | `duel-log-verifier.ts:60-66` |
-| INV-VerifierIgnoresIncompleteLogs | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierIgnoresIncompleteLogs | `duel-log-verifier.ts:55-58` |
-| INV-VerifierFiltersUnrelatedDuelIds | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierFiltersUnrelatedDuelIds | `duel-log-verifier.ts:54` |
-| INV-RegistryFrozen | GameRegistry | `registry.property.test.ts` | INV-RegistryFrozen | `registry.ts:22-28`, `:34-40` |
-| INV-RegistryGameTypeIsPluginId | GameRegistry | `registry.property.test.ts` | INV-RegistryGameTypeIsPluginId | `registry.ts:22-28`, `*/config.ts` |
-| INV-RegistryIconCoverage | GameRegistry | `registry.property.test.ts` | INV-RegistryIconCoverage | `registry.ts:34-44` |
+| INV-VerifierMismatchOnDifferentWinners | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierMismatchOnDifferentWinners | `duel-log-verifier.ts` (mismatch branch) |
+| INV-VerifierVerifiedOnSameWinnerCaseInsensitive | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierVerifiedOnSameWinnerCaseInsensitive | `duel-log-verifier.ts` (verified branch) |
+| INV-VerifierIgnoresIncompleteLogs | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierIgnoresIncompleteLogs | `duel-log-verifier.ts` (`!log.args` + partial-decode guards) |
+| INV-VerifierFiltersUnrelatedDuelIds | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierFiltersUnrelatedDuelIds | `duel-log-verifier.ts` (duelId filter) |
+| INV-VerifierWalksPastBadEntries | DuelLogVerifier | `duel-log-verifier.property.test.ts` | INV-VerifierWalksPastBadEntries | `duel-log-verifier.ts` (loop `continue` semantics + onSkip emission) |
+| INV-GameIconsFrozen | GameRegistry | `registry.property.test.ts` | INV-GameIconsFrozen | `registry.ts` (`Object.freeze(GAME_ICONS)`) |
+| INV-RegistryGameTypeIsPluginId | GameRegistry | `registry.property.test.ts` | INV-RegistryGameTypeIsPluginId | `registry.ts` + `*/config.ts` |
+| INV-RegistryIconCoverage | GameRegistry | `registry.property.test.ts` | INV-RegistryIconCoverage | `registry.ts` (`getGameIcon` fallback) |
 
 ---
 
@@ -233,6 +234,14 @@ Those are unaffected by the extraction since the hook's surface is unchanged.
 19. **R1 per-resolver `it.each` (M3)** — game-resolver INV-X switched from `fc.constantFrom(...VRF_RESOLVERS)` to `it.each(VRF_RESOLVERS)`. Failure isolation: a regression in `dice` fails only its case, not all three. Test count grew from 4 to 10 it() (3 INV × 3 resolvers + 1 skill-mappers branch).
 
 20. **R1 hex-body case mutation (L3)** — case-mutation in INV-VerifierVerifiedOnSameWinnerCaseInsensitive now uses `\`0x${chainWinner.slice(2).toUpperCase()}\`` (preserves `0x` prefix), matching real Wagmi/viem checksum output. Previous `chainWinner.toUpperCase()` produced `"0X..."` (uppercase prefix) which no real path emits.
+
+21. **R2 Rules-of-React refactor (FN-R2-01 CRITICAL)** — the R1 fix used functional `setState((prev) => ...)` with Sentry side effects INSIDE the updater. Under React 19 + Next.js 16 StrictMode (default), each non-terminal `onLogs` invocation would fire `Sentry.captureMessage(level: 'fatal')` TWICE per real mismatch — doubling the most security-critical telemetry. Refactored to: (a) `useRef` terminal-state guard outside React render, (b) decode + Sentry side effects OUTSIDE setState, (c) setState called non-functionally with the new state value. Functional update is retained ONLY in `markOptimistic` because it has no side effects.
+
+22. **R2 unrelated-duel observability (FN-R2-07)** — verifier now emits `SkipEvent` with `reason: 'unrelated-duel'` and the LOG'S `duelId` (not the watched id) for cross-duel logs. Previously these were silently filtered, leaving the hook's `skip.duelId !== duelId` guard unreachable. Now the guard is meaningful: callers can choose to surface cross-duel leakage attempts to Sentry as a stronger signal than the silent `continue`. INV-VerifierWalksPastBadEntries now asserts BOTH skip events (unrelated-duel + partial-decode) emit correctly.
+
+23. **R2 numRuns 25→50 on H1-flattened properties (FN-R2-05)** — pre-R1 nested `fc.assert(... { numRuns: 10 }, fc.assert(... { numRuns: 5 }))` ran 50 effective combinations. R1 H1 flattening preserved shrinking but silently halved coverage to 25. R2 bumps the 3 affected properties to `numRuns: 50` to keep the original coverage budget.
+
+24. **R2 test discriminator scenarios (FN-R2-02 + FN-R2-06)** — added `partial-then-valid` and `optimistic-permits-verified` example tests. The original `replay-no-downgrade` test could pass under a regression like "early-return on any non-pending state". The new tests probe forward progress (pending → optimistic → verified) and partial-decode-does-not-freeze independently. Breadcrumb test now asserts `toHaveBeenCalledTimes(1)` to catch StrictMode double-fire regressions.
 
 ---
 
