@@ -100,7 +100,8 @@ describe('ChessGameManager · property-based invariants', () => {
   // ─── INV-TurnEnforcement ────────────────────────────────────────────────
   //
   // En cualquier estado activo del juego, applyMove con la dirección del jugador que NO
-  // está en turno lanza 'chess:not_your_turn' antes de cualquier validación posterior.
+  // está en turno lanza 'chess:not_your_turn' antes de validación de UCI/legalidad y
+  // deducción de reloj (el guard `status === 'active'` se ejecuta antes y es ortogonal).
   //
   // Why it matters: anti-cheat #2 — sin esta cota, el jugador A podría mover por B (o
   // viceversa) usando el WS de B comprometido o un MITM, alterando la partida en favor

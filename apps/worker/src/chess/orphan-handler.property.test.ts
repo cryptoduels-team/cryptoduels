@@ -77,6 +77,11 @@ describe('OrphanHandler · property-based invariants', () => {
 
           handler.handleDisconnect(PLAYER_A);
 
+          // Sanity: el SUT realmente registró el disconnect — handleDisconnect llama
+          // a activeGameIds() para resolver el duelId del jugador. Sin esta assertion,
+          // un mock que retornara `[]` haría el test pass vacuously.
+          expect(manager.activeGameIds).toHaveBeenCalled();
+
           // Avanzar el reloj reconnectAfterMs (todavía dentro del grace).
           await vi.advanceTimersByTimeAsync(reconnectAfterMs);
 

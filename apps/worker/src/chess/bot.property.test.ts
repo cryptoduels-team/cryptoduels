@@ -10,6 +10,7 @@
 import { Chess } from 'chess.js';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BOT, PLAYER_A } from '../__tests__/factories/constants.js';
 import { ChessBot } from './bot.js';
 import type { ChessGameManager } from './game-manager.js';
 
@@ -19,8 +20,6 @@ vi.mock('../logger.js', () => ({
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-const BOT_ADDRESS = '0xb070000000000000000000000000000000000bad' as `0x${string}`;
-const HUMAN_ADDRESS = '0x1111111111111111111111111111111111111111' as `0x${string}`;
 const DUEL_ID = 1n;
 const BOT_DELAY_MIN = 1;
 const BOT_DELAY_MAX = 10;
@@ -39,8 +38,8 @@ function makeMockManager(chess: Chess): MockManager {
   const game = {
     duelId: DUEL_ID,
     chess,
-    whiteAddress: HUMAN_ADDRESS,
-    blackAddress: BOT_ADDRESS,
+    whiteAddress: PLAYER_A,
+    blackAddress: BOT,
     whiteTimeMs: 300_000,
     blackTimeMs: 300_000,
     lastMoveTimestamp: Date.now(),
@@ -112,7 +111,7 @@ describe('ChessBot · property-based invariants', () => {
           });
 
           // Schedule + flush timers para disparar executeMove.
-          bot.scheduleMove(DUEL_ID, BOT_ADDRESS);
+          bot.scheduleMove(DUEL_ID, BOT);
           await vi.advanceTimersByTimeAsync(BOT_DELAY_MAX + 1);
 
           // Sanity: applyMove se invocó exactamente UNA vez (rules out vacuous pass donde
@@ -128,7 +127,7 @@ describe('ChessBot · property-based invariants', () => {
 
           // Sanity: argumentos básicos correctos.
           expect(callDuelId).toBe(DUEL_ID);
-          expect(callAddress).toBe(BOT_ADDRESS);
+          expect(callAddress).toBe(BOT);
 
           // Invariant: el UCI elegido por el bot está en la lista de UCIs legales.
           // Construimos la lista IGUAL que lo hace el SUT (`from + to + (promotion ?? '')`)

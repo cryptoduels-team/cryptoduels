@@ -10,7 +10,7 @@
 | ID | SUT | Invariante | Por qué importa |
 |----|-----|------------|-----------------|
 | INV-MoveLegality | ChessGameManager | `applyMove` rechaza UCI mal formado (length, regex `[a-h][1-8]`, promotion ∈ `{q,r,b,n}`) y movimientos ilegales (chess.js@1.x throws nativo `Invalid move:`). El estado del juego no muta en rechazo | Anti-cheat #1 — el cliente NO decide la legalidad. Un refactor que afloje la validación o silencia el throw permitiría movimientos ilegales en partidas con USDC en juego |
-| INV-TurnEnforcement | ChessGameManager | Para cualquier estado activo, `applyMove` con la dirección que NO está en turno lanza `'chess:not_your_turn'` antes de cualquier validación posterior. Aplica en ambos turnos (blancas y negras alternando) | Anti-cheat #2 — sin esta cota, una WS comprometida del oponente o un MITM permitiría a un jugador mover por el otro. Es el segundo pilar tras MoveLegality |
+| INV-TurnEnforcement | ChessGameManager | Para cualquier estado activo, `applyMove` con la dirección que NO está en turno lanza `'chess:not_your_turn'` antes de validación de UCI/legalidad y deducción de reloj (el guard de `status === 'active'` se ejecuta antes y es ortogonal). Aplica en ambos turnos (blancas y negras alternando) | Anti-cheat #2 — sin esta cota, una WS comprometida del oponente o un MITM permitiría a un jugador mover por el otro. Es el segundo pilar tras MoveLegality |
 | INV-ClockDeductedOnMove | ChessGameManager | `applyMove` deduce del reloj del jugador en turno exactamente `elapsed = Date.now() - lastMoveTimestamp`. Dos branches: under-budget (`elapsed < clock`) → `clock - elapsed` exacto, sin timeout; over-budget (`elapsed >= clock`) → `clock = 0` + `endGameWin(opponent, 'timeout')` exactly once | Anti-cheat #3 — el reloj es server-authoritative. Off-by-one o silenciar la rama timeout permitiría ganar tiempo artificialmente o perder una partida en falso. Con dinero real, cualquier desvío del reloj rompe la fairness del duelo |
 | INV-BotLegalMoveOnly | ChessBot | El UCI que el bot pasa a `manager.applyMove(...)` SIEMPRE pertenece al conjunto `chess.moves({verbose:true}).map(m => m.from + m.to + (m.promotion ?? ''))`, independientemente de la posición y del índice random elegido | Anti-cheat por construcción — si el bot saltara la lista de chess.moves() y construyera UCIs ad hoc, podría hacer movimientos ilegales que el manager rechazaría, dejando partidas frozen sin progreso |
 | INV-OrphanGraceCancelOnReconnect | OrphanHandler | Si un jugador se reconecta ANTES de `graceMs`, el timer se cancela y `manager.handleResign` NUNCA se invoca. Tampoco `handleDrawOffer/Accept`. Idempotente bajo avance posterior del reloj | Fund safety — un jugador que sufre lag o refresh breve NO debe ser declarado en forfeit. Sin esta cota, jugadores legítimos podrían perder partidas (y dinero) por desconexiones cortas |
@@ -46,7 +46,7 @@
 
 **Responsabilidades**:
 - Programar movimientos del bot tras delay random ∈ `[chessBotDelayMinMs, chessBotDelayMaxMs]`.
-- Elegir movimiento con `crypto.getRandomValues` (uniform unbiased) entre los retornados por `chess.moves({verbose:true})`.
+- Elegir movimiento con `crypto.getRandomValues` entre los retornados por `chess.moves({verbose:true})` — distribución uniforme con sesgo modular `< 1e-8` a recuento de movimientos típico de ajedrez (~30 legales), aceptable para fairness del bot.
 - Pasar el UCI por `manager.applyMove` — mismo path que el humano, sin shortcuts.
 - Cancelar timers pendientes en game-end o shutdown.
 - Auto-aceptar draw offer del oponente tras 1s.
