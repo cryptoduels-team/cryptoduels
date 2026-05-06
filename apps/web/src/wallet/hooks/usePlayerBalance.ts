@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { formatUnits } from 'viem';
 import { useReadContract } from 'wagmi';
-import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
+import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 
 /**
@@ -16,6 +16,17 @@ import { vaultAbi } from '@/contracts/vault-abi';
  */
 export const PLAYER_BALANCE_QUERY_KEY_PREFIX = 'readContract' as const;
 
+/** Common shape check for Wagmi v2 readContract query keys. */
+function isReadContractParams(
+  queryKey: readonly unknown[],
+): { params: Record<string, unknown> } | null {
+  if (!Array.isArray(queryKey) || queryKey.length < 2) return null;
+  if (queryKey[0] !== 'readContract') return null;
+  const params = queryKey[1];
+  if (!params || typeof params !== 'object') return null;
+  return { params: params as Record<string, unknown> };
+}
+
 /**
  * Build a predicate that matches any Wagmi readContract query for the
  * vault `balances` function targeting a specific player address.
@@ -24,10 +35,9 @@ export function isPlayerBalanceQuery(
   queryKey: readonly unknown[],
   playerAddress: `0x${string}`,
 ): boolean {
-  // Wagmi v2 query keys: [scope, { address, functionName, args, chainId, ... }]
-  if (!Array.isArray(queryKey) || queryKey.length < 2) return false;
-  const params = queryKey[1] as Record<string, unknown> | undefined;
-  if (!params || typeof params !== 'object') return false;
+  const probe = isReadContractParams(queryKey);
+  if (!probe) return false;
+  const { params } = probe;
   return (
     params.functionName === 'balances' &&
     params.address === VAULT_ADDRESS &&
@@ -39,16 +49,21 @@ export function isPlayerBalanceQuery(
 /**
  * Build a predicate that matches any Wagmi readContract query for the
  * USDC `balanceOf` function targeting a specific wallet address.
+ *
+ * The `params.address === USDC_ADDRESS` axis prevents cross-contract pollution:
+ * any other ERC-20 cached against the same wallet (e.g. RON token reads) is
+ * isolated from USDC cache mutations.
  */
 export function isUsdcBalanceQuery(
   queryKey: readonly unknown[],
   walletAddress: `0x${string}`,
 ): boolean {
-  if (!Array.isArray(queryKey) || queryKey.length < 2) return false;
-  const params = queryKey[1] as Record<string, unknown> | undefined;
-  if (!params || typeof params !== 'object') return false;
+  const probe = isReadContractParams(queryKey);
+  if (!probe) return false;
+  const { params } = probe;
   return (
     params.functionName === 'balanceOf' &&
+    params.address === USDC_ADDRESS &&
     Array.isArray(params.args) &&
     (params.args as unknown[])[0] === walletAddress
   );
@@ -57,19 +72,24 @@ export function isUsdcBalanceQuery(
 /**
  * Build a predicate that matches any Wagmi readContract query for the
  * USDC `allowance` function targeting a specific owner.
+ *
+ * Three axes are enforced: the contract is USDC, args[0] is the owner under
+ * scope, and args[1] is the Vault as spender. Without the spender axis a
+ * future allowance query for a different protocol would be wrongly invalidated
+ * after a deposit on the Vault.
  */
 export function isAllowanceQuery(
   queryKey: readonly unknown[],
   ownerAddress: `0x${string}`,
 ): boolean {
-  if (!Array.isArray(queryKey) || queryKey.length < 2) return false;
-  const params = queryKey[1] as Record<string, unknown> | undefined;
-  if (!params || typeof params !== 'object') return false;
-  return (
-    params.functionName === 'allowance' &&
-    Array.isArray(params.args) &&
-    (params.args as unknown[])[0] === ownerAddress
-  );
+  const probe = isReadContractParams(queryKey);
+  if (!probe) return false;
+  const { params } = probe;
+  if (params.functionName !== 'allowance') return false;
+  if (params.address !== USDC_ADDRESS) return false;
+  if (!Array.isArray(params.args)) return false;
+  const args = params.args as unknown[];
+  return args[0] === ownerAddress && args[1] === VAULT_ADDRESS;
 }
 
 /**

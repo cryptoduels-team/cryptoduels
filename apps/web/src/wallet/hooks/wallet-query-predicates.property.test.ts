@@ -13,9 +13,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // ─── Module mocks ─────────────────────────────────────────────────────
 
 const VAULT_ADDR = '0x1234567890123456789012345678901234567890' as `0x${string}`;
+const USDC_ADDR = '0x2222222222222222222222222222222222222222' as `0x${string}`;
 
 vi.mock('@/contracts/addresses', () => ({
   VAULT_ADDRESS: VAULT_ADDR,
+  USDC_ADDRESS: USDC_ADDR,
   USDC_DECIMALS: 6,
   CHAIN_ID: 2020,
 }));
@@ -53,25 +55,32 @@ const OTHER = addressFromSeed(1);
 /** Arbitrary that produces queryKeys malformed in every documented way. */
 function arbitraryGarbageQueryKey() {
   return fc.oneof(
-    // (1) non-array — but the type already constrains to readonly unknown[]; we
-    //     emulate by returning a malformed array with arbitrary first element.
-    fc.constant(['notReadContract']),
-    // (2) length < 2 (only scope, no params).
+    // (1) Wrong scope — `simulateContract`, `useReadContracts`, etc. share the
+    //     params shape with `readContract`. The predicate must reject these.
+    fc.constant([
+      'simulateContract',
+      { address: VAULT_ADDR, functionName: 'balances', args: [PLAYER], chainId: 2020 },
+    ]),
+    fc.constant([
+      'readContracts',
+      { address: VAULT_ADDR, functionName: 'balances', args: [PLAYER], chainId: 2020 },
+    ]),
+    // (2) Length < 2 (only scope, no params).
     fc.constant(['readContract']),
     fc.constant([]),
-    // (3) params is null.
+    // (3) Params is null.
     fc.constant(['readContract', null]),
-    // (4) params is undefined.
+    // (4) Params is undefined.
     fc.constant(['readContract', undefined]),
-    // (5) params is not an object (string / number / boolean).
-    fc.tuple(fc.constantFrom('readContract'), fc.string()),
-    fc.tuple(fc.constantFrom('readContract'), fc.integer()),
-    fc.tuple(fc.constantFrom('readContract'), fc.boolean()),
-    // (6) params has no functionName.
+    // (5) Params is not an object (string / number / boolean).
+    fc.tuple(fc.constant('readContract'), fc.string()),
+    fc.tuple(fc.constant('readContract'), fc.integer()),
+    fc.tuple(fc.constant('readContract'), fc.boolean()),
+    // (6) Params has no functionName.
     fc.constant(['readContract', { address: VAULT_ADDR, args: [PLAYER], chainId: 2020 }]),
-    // (7) params has no args.
+    // (7) Params has no args.
     fc.constant(['readContract', { functionName: 'balances', chainId: 2020 }]),
-    // (8) params.args is not an array.
+    // (8) Params.args is not an array.
     fc.constant(['readContract', { functionName: 'balances', args: 'not-array', chainId: 2020 }]),
     fc.constant(['readContract', { functionName: 'balances', args: null, chainId: 2020 }]),
   );
@@ -169,18 +178,76 @@ describe('WalletQueryPredicates · property-based invariants', () => {
           // Sanity: la address generada es distinta de PLAYER (rules out vacuous pass).
           expect(otherOwner).not.toBe(PLAYER);
 
+          // queryKey canónico para la allowance del `otherOwner` hacia el Vault.
           const qkValid = [
             'readContract',
-            { functionName: 'allowance', args: [otherOwner], chainId: 2020 },
+            {
+              address: USDC_ADDR,
+              functionName: 'allowance',
+              args: [otherOwner, VAULT_ADDR],
+              chainId: 2020,
+            },
           ];
 
           // Invariant 1: el predicate rechaza el queryKey al pasar PLAYER como owner
-          // si args[0] ≠ PLAYER.
+          // si args[0] ≠ PLAYER (aislamiento entre cuentas).
           expect(isAllowanceQuery(qkValid as readonly unknown[], PLAYER)).toBe(false);
 
           // Invariant 2 (control): el mismo queryKey con el owner correcto matchea —
-          // confirma que el rechazo del paso 1 NO es por otro eje (functionName, shape).
+          // confirma que el rechazo del paso 1 NO es por otro eje (functionName, shape, address).
           expect(isAllowanceQuery(qkValid as readonly unknown[], otherOwner)).toBe(true);
+        },
+      ),
+      { numRuns: 25 },
+    );
+  });
+
+  // ─── INV-AllowancePredicateContractAndSpenderAuthority ───────────────
+  //
+  // Para que `isAllowanceQuery(qk, owner)` devuelva true, el queryKey debe cumplir
+  // SIMULTÁNEAMENTE: address === USDC_ADDRESS (eje contrato), args[0] === owner
+  // (eje propietario), args[1] === VAULT_ADDRESS (eje spender). Cualquier mismatch
+  // en los 3 ejes ⇒ false.
+  //
+  // Why it matters: sin la verificación del spender (`args[1]`), una invalidación
+  // tras deposit en el Vault matchearía allowance queries hacia OTROS spenders del
+  // mismo USDC owner (e.g., un router DEX). Eso refetchea contra Ronin RPC con
+  // ~3s de delay y reintroduce el bug original (Engram #397). Sin la verificación
+  // del contract-address (`USDC_ADDRESS`), una allowance hacia otro ERC-20 con la
+  // misma signatura matchearía y se sobrescribiría con `setQueriesData`.
+
+  it('INV-AllowancePredicateContractAndSpenderAuthority — true SI Y SOLO SI address=USDC Y args[0]=owner Y args[1]=VAULT', () => {
+    fc.assert(
+      fc.property(
+        // Eje contrato: USDC correcto o cualquier otra address.
+        fc.oneof(
+          fc.constant(USDC_ADDR),
+          fc.integer({ min: 100, max: 1000 }).map((n) => addressFromSeed(n)),
+        ),
+        // Eje spender: VAULT correcto o cualquier otra address.
+        fc.oneof(
+          fc.constant(VAULT_ADDR),
+          fc.integer({ min: 100, max: 1000 }).map((n) => addressFromSeed(n)),
+        ),
+        (contractAddr, spender) => {
+          const qk = [
+            'readContract',
+            {
+              address: contractAddr,
+              functionName: 'allowance',
+              args: [PLAYER, spender],
+              chainId: 2020,
+            },
+          ];
+
+          // Sanity: USDC_ADDR y VAULT_ADDR están definidos (rules out vacuous pass).
+          expect(USDC_ADDR).toBeDefined();
+          expect(VAULT_ADDR).toBeDefined();
+
+          const result = isAllowanceQuery(qk as readonly unknown[], PLAYER);
+          const expected = contractAddr === USDC_ADDR && spender === VAULT_ADDR;
+
+          expect(result).toBe(expected);
         },
       ),
       { numRuns: 25 },
