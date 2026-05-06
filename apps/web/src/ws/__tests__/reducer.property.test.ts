@@ -151,6 +151,20 @@ const PHASE_ORDER: Record<MatchPhase, number> = {
   resolved: 5,
 };
 
+/**
+ * Build a state in a "legitimate source phase" for `duel:resolved` (matched
+ * or resolving) with a known `activeDuelId`. Used by INV-Idempotence
+ * sub-properties B and C.
+ */
+function buildResolvedSourceState(phase: MatchPhase, activeDuelId: string): GameState {
+  return {
+    ...INITIAL_GAME_STATE,
+    matchPhase: phase,
+    activeDuelId,
+    opponent: '0x1111111111111111111111111111111111111111',
+  };
+}
+
 describe('gameReducer · property-based invariants', () => {
   // ─── INV-StaleAbsorbing ───────────────────────────────────────────────
   //
@@ -271,12 +285,7 @@ describe('gameReducer · property-based invariants', () => {
           fc.pre(
             msg.type === 'duel:resolved' && activeDuelId !== msg.payload.duelId,
           );
-          const state: GameState = {
-            ...INITIAL_GAME_STATE,
-            matchPhase: phase,
-            activeDuelId,
-            opponent: '0x1111111111111111111111111111111111111111',
-          };
+          const state = buildResolvedSourceState(phase, activeDuelId);
           // Different duelId during matched/resolving: the reducer MUST absorb
           // the message to prevent fund-display divergence (stale `winner`
           // overwriting `duelResult` for a duelId the user is no longer playing).
@@ -307,12 +316,8 @@ describe('gameReducer · property-based invariants', () => {
             payload: { duelId, seed, winner, gameType: gt },
           })),
         (phase, msg) => {
-          const state: GameState = {
-            ...INITIAL_GAME_STATE,
-            matchPhase: phase,
-            activeDuelId: msg.type === 'duel:resolved' ? msg.payload.duelId : '0',
-            opponent: '0x1111111111111111111111111111111111111111',
-          };
+          const activeDuelId = msg.type === 'duel:resolved' ? msg.payload.duelId : '0';
+          const state = buildResolvedSourceState(phase, activeDuelId);
           const first = gameReducer(state, { type: 'WS_MESSAGE', payload: msg });
           // First apply MUST transition (legitimate source + accepting payload).
           expect(first).not.toBe(state);

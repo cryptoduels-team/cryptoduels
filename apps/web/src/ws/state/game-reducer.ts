@@ -22,6 +22,7 @@
  */
 
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { wsLog } from '@/ws/lib/ws-log';
 
 /** Derived from the shared ServerMessage union — eliminates manual type duplication. */
 export type ForceCancelledDuel = Extract<
@@ -46,34 +47,39 @@ export interface PendingGameStart {
 }
 
 export interface GameState {
-  queuePosition: number | null;
-  activeDuelId: string | null;
-  opponent: `0x${string}` | null;
-  isOpponentBot: boolean;
-  matchedGameType: number | null;
-  matchedTierId: number | null;
-  matchPhase: MatchPhase;
-  duelResult: DuelResolvedPayload | null;
-  lastError: ErrorCode | null;
+  readonly queuePosition: number | null;
+  readonly activeDuelId: string | null;
+  readonly opponent: `0x${string}` | null;
+  readonly isOpponentBot: boolean;
+  readonly matchedGameType: number | null;
+  readonly matchedTierId: number | null;
+  readonly matchPhase: MatchPhase;
+  readonly duelResult: DuelResolvedPayload | null;
+  readonly lastError: ErrorCode | null;
   /** Buffered chess:game_start for race condition — message may arrive before SkillDuelContent mounts */
-  pendingGameStart: PendingGameStart | null;
+  readonly pendingGameStart: PendingGameStart | null;
   /** Duel Reaper force-cancelled a stuck duel — triggers StuckDuelBanner */
-  forceCancelledDuel: ForceCancelledDuel | null;
+  readonly forceCancelledDuel: ForceCancelledDuel | null;
 }
 
-export const INITIAL_GAME_STATE: GameState = {
+// `Object.freeze` mirrors the pattern used for `ERROR_DESCRIPTIONS` below —
+// callers spreading `INITIAL_GAME_STATE` to build new states still works
+// (spread reads the frozen source; the new object is fresh and mutable
+// at the runtime level, immutable at the type level via the `readonly`
+// fields above).
+export const INITIAL_GAME_STATE: GameState = Object.freeze({
   queuePosition: null,
   activeDuelId: null,
   opponent: null,
   isOpponentBot: false,
   matchedGameType: null,
   matchedTierId: null,
-  matchPhase: 'idle',
+  matchPhase: 'idle' as const,
   duelResult: null,
   lastError: null,
   pendingGameStart: null,
   forceCancelledDuel: null,
-};
+});
 
 /** Human-readable descriptions for server error codes. */
 export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.freeze({
@@ -245,13 +251,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
       if (!duelId || (reason !== 'timeout' && reason !== 'emergency')) {
         // Structured log — discrete fields only, no payload spread
         // (project rule: "Never log WS payloads or auth tokens").
-        console.error(
-          JSON.stringify({
-            action: 'ws:invalid_force_cancelled_payload',
-            duelIdPresent: Boolean(duelId),
-            reasonValid: reason === 'timeout' || reason === 'emergency',
-          }),
-        );
+        wsLog('ws:invalid_force_cancelled_payload', {
+          duelIdPresent: Boolean(duelId),
+          reasonValid: reason === 'timeout' || reason === 'emergency',
+        });
         return state;
       }
       return {

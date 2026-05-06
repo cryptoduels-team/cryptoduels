@@ -26,20 +26,12 @@ import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
 /** Subscriber callback for raw server messages. */
 export type WsMessageListener = (msg: ServerMessage) => void;
 
-/** Re-export reducer types so existing consumers keep their imports working. */
-export {
-  ERROR_DESCRIPTIONS,
-  gameReducer,
-  INITIAL_GAME_STATE,
-} from '@/ws/state/game-reducer';
-export type {
-  Action,
-  DuelResolvedPayload,
-  ForceCancelledDuel,
-  GameState,
-  MatchPhase,
-  PendingGameStart,
-} from '@/ws/state/game-reducer';
+// Re-exports below kept narrow to the types ACTUALLY consumed externally
+// (verified via grep on `apps/web/src`). Internal types (`Action`,
+// `gameReducer`, `INITIAL_GAME_STATE`, `ERROR_DESCRIPTIONS`, `GameState`,
+// `ForceCancelledDuel`, `PendingGameStart`) live in `@/ws/state/game-reducer`
+// — tests and internal modules import them from there directly.
+export type { DuelResolvedPayload, MatchPhase } from '@/ws/state/game-reducer';
 
 interface WsContextValue {
   /** Current connection state */

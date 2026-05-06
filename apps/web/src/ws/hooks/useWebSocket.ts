@@ -6,6 +6,7 @@ import { SiweMessage } from 'siwe';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { backoffDelay } from '@/ws/lib/ws-backoff';
+import { wsLog } from '@/ws/lib/ws-log';
 import {
   EMPTY_QUEUE,
   enqueue,
@@ -91,13 +92,7 @@ export function useWebSocket({
       if (ws?.readyState === WebSocket.OPEN) {
         // Backpressure check: skip non-critical messages if buffer is full.
         if (ws.bufferedAmount > 64 * 1024 && msg.type !== 'ack') {
-          console.error(
-            JSON.stringify({
-              action: 'ws:backpressure_drop',
-              msgType: msg.type,
-              buffered: ws.bufferedAmount,
-            }),
-          );
+          wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
           return;
         }
         ws.send(JSON.stringify(msg));
@@ -113,14 +108,11 @@ export function useWebSocket({
       const evicted = evictExpired(queueRef.current, now);
       const result = enqueue(evicted, msg, now + messageTtlMs, maxQueueSize);
       if (!result.accepted) {
-        console.error(
-          JSON.stringify({
-            action: 'ws:queue_overflow',
-            msgType: msg.type,
-            maxSize: maxQueueSize,
-            currentSize: evicted.length,
-          }),
-        );
+        wsLog('ws:queue_overflow', {
+          msgType: msg.type,
+          maxSize: maxQueueSize,
+          currentSize: evicted.length,
+        });
       }
       queueRef.current = result.queue;
     },
@@ -134,14 +126,11 @@ export function useWebSocket({
     // for the actual reconnect delay.
     const { fresh, expired } = prepareFlush(queueRef.current, Date.now());
     if (expired.length > 0) {
-      console.error(
-        JSON.stringify({
-          action: 'ws:flush_expired_dropped',
-          expiredCount: expired.length,
-          freshCount: fresh.length,
-          types: expired.map((e) => e.msg.type),
-        }),
-      );
+      wsLog('ws:flush_expired_dropped', {
+        expiredCount: expired.length,
+        freshCount: fresh.length,
+        types: expired.map((e) => e.msg.type),
+      });
     }
     queueRef.current = EMPTY_QUEUE;
     for (const entry of fresh) {
@@ -170,25 +159,19 @@ export function useWebSocket({
         // are visible in ops, then drop the malformed frame.
         // No payload preview — WS payloads may carry nonces / partial SIWE
         // signatures (project rule: "Never log WS payloads or auth tokens").
-        console.error(
-          JSON.stringify({
-            action: 'ws:invalid_json',
-            payloadLength: typeof event.data === 'string' ? event.data.length : -1,
-            error: err instanceof Error ? err.message : String(err),
-          }),
-        );
+        wsLog('ws:invalid_json', {
+          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
+          error: err instanceof Error ? err.message : String(err),
+        });
         return;
       }
 
       // Type guard: server messages are always JSON objects with optional type field.
       if (typeof parsed !== 'object' || parsed === null) {
-        console.error(
-          JSON.stringify({
-            action: 'ws:invalid_payload_shape',
-            payloadLength: typeof event.data === 'string' ? event.data.length : -1,
-            actualType: typeof parsed,
-          }),
-        );
+        wsLog('ws:invalid_payload_shape', {
+          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
+          actualType: typeof parsed,
+        });
         return;
       }
       const msg = parsed as Record<string, unknown>;
@@ -220,13 +203,10 @@ export function useWebSocket({
             }),
           );
         } catch (err) {
-          console.error(
-            JSON.stringify({
-              action: 'ws:siwe_auth_failed',
-              error: err instanceof Error ? err.message : String(err),
-              attempt: authFailuresRef.current + 1,
-            }),
-          );
+          wsLog('ws:siwe_auth_failed', {
+            error: err instanceof Error ? err.message : String(err),
+            attempt: authFailuresRef.current + 1,
+          });
           authFailuresRef.current += 1;
           ws.close(4001, 'auth_failed');
         }
@@ -282,9 +262,7 @@ export function useWebSocket({
       // Auth failures (4001): retry up to MAX_AUTH_FAILURES, then stop
       if (event.code === 4001) {
         if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
-          console.error(
-            JSON.stringify({ action: 'ws:auth_exhausted', failures: authFailuresRef.current }),
-          );
+          wsLog('ws:auth_exhausted', { failures: authFailuresRef.current });
           setState('disconnected');
           return;
         }
@@ -306,13 +284,7 @@ export function useWebSocket({
       // H4 fix: `WebSocket.onerror` event is opaque per spec, but the
       // readyState + URL at the time of the error are diagnostic — without
       // them every TLS/DNS/proxy failure looks identical at the ops level.
-      console.error(
-        JSON.stringify({
-          action: 'ws:transport_error',
-          readyState: ws.readyState,
-          url,
-        }),
-      );
+      wsLog('ws:transport_error', { readyState: ws.readyState, url });
       ws.close();
     };
   }, [
