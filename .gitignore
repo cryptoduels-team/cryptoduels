@@ -27,6 +27,10 @@ lcov-report/
 contracts/artifacts/
 contracts/cache/
 contracts/typechain-types/
+# Hardhat 3 / rocketh emit non-deterministic compile artifacts (function IDs, AST node ids)
+# that change with every dependency bump. ABIs under generated/abis/ stay tracked because
+# they're the stable public surface; full artifacts churn and should be regenerated locally.
+contracts/generated/artifacts/
 
 # OS Files
 .DS_Store
