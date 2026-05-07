@@ -54,7 +54,6 @@ export function HistoryContent() {
   }
 
   const filtered = applyFilter(duels, activeFilter);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice(
     pagination.pageIndex * PAGE_SIZE,
     (pagination.pageIndex + 1) * PAGE_SIZE,
@@ -104,7 +103,6 @@ export function HistoryContent() {
       {filtered.length > PAGE_SIZE && (
         <Pagination
           currentPage={currentPage}
-          totalPages={totalPages}
           totalItems={filtered.length}
           pageSize={PAGE_SIZE}
           onPageChange={handlePageChange}

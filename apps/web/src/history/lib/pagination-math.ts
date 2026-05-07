@@ -31,7 +31,12 @@ export interface PaginationDisplay {
 }
 
 export function computePaginationDisplay(input: PaginationDisplayInput): PaginationDisplay {
-  const { pageSize, totalItems } = input;
+  // Defensive: if any caller ever passes a non-positive `pageSize`, the
+  // division below would produce Infinity/NaN. Clamp at 1 so the math always
+  // yields a renderable window. Today the caller passes a constant `8`, so
+  // this is purely guard-rail.
+  const pageSize = Math.max(1, input.pageSize);
+  const totalItems = Math.max(0, input.totalItems);
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const currentPage = Math.min(Math.max(1, input.currentPage), totalPages);
 
