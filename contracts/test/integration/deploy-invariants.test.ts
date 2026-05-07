@@ -177,6 +177,8 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
       const s = ADDRESSES.saigon;
       assert.match(s.usdc, ADDRESS_RE, 'saigon.usdc shape');
       assert.match(s.vrf, ADDRESS_RE, 'saigon.vrf shape');
+      assert.ok(s.vault, 'saigon.vault must be deployed (not undefined)');
+      assert.ok(s.gameResolver, 'saigon.gameResolver must be deployed (not undefined)');
       assert.match(s.vault, ADDRESS_RE, 'saigon.vault shape (deployed)');
       assert.match(s.gameResolver, ADDRESS_RE, 'saigon.gameResolver shape (deployed)');
     });
@@ -185,13 +187,13 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
       const m = ADDRESSES.mainnet;
       assert.match(m.usdc, ADDRESS_RE, 'mainnet.usdc must be set ahead of vault deploy');
       assert.match(m.vrf, ADDRESS_RE, 'mainnet.vrf must be set ahead of vault deploy');
-      // vault and gameResolver may be empty until mainnet deploy — explicit allow.
-      // The shared addresses.ts coerces empty strings to `0x${string}` for ergonomics,
-      // so widen to `string` for the equality check that TS would otherwise reject.
-      const vaultOk = (m.vault as string) === '' || ADDRESS_RE.test(m.vault);
-      const resolverOk = (m.gameResolver as string) === '' || ADDRESS_RE.test(m.gameResolver);
-      assert.equal(vaultOk, true, 'mainnet.vault must be empty OR valid 0x-address');
-      assert.equal(resolverOk, true, 'mainnet.gameResolver must be empty OR valid 0x-address');
+      // Post-F2-P3.1: vault and gameResolver are `Address | undefined` — empty
+      // string is no longer a valid value (the cast `'' as 0x${string}` was the
+      // root smell that motivated the refactor).
+      const vaultOk = m.vault === undefined || ADDRESS_RE.test(m.vault);
+      const resolverOk = m.gameResolver === undefined || ADDRESS_RE.test(m.gameResolver);
+      assert.equal(vaultOk, true, 'mainnet.vault must be undefined OR valid 0x-address');
+      assert.equal(resolverOk, true, 'mainnet.gameResolver must be undefined OR valid 0x-address');
     });
 
     it('DRIFT-1: deployed Saigon Vault address matches the shared SSOT', () => {
@@ -200,11 +202,16 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
         // No artifact → nothing to drift against (fresh checkout). Skip silently.
         return;
       }
+      const canonical = ADDRESSES.saigon.vault;
+      assert.ok(
+        canonical,
+        'shared.saigon.vault is undefined despite a saigon deploy artifact existing — DRIFT',
+      );
       assert.equal(
         deployed,
-        ADDRESSES.saigon.vault.toLowerCase(),
+        canonical.toLowerCase(),
         `DRIFT: deployments/saigon/CryptoDuelsVault.json (${deployed}) ≠ ` +
-          `shared addresses (${ADDRESSES.saigon.vault.toLowerCase()}). ` +
+          `shared addresses (${canonical.toLowerCase()}). ` +
           `Update packages/shared/src/constants/addresses.ts to match the latest deploy.`,
       );
     });
@@ -212,36 +219,45 @@ describe('INT-A: F2-P1.3 — post-deploy invariants', () => {
     it('DRIFT-2: deployed Saigon GameResolver address matches the shared SSOT', () => {
       const deployed = readDeployedAddress('saigon', 'GameResolver');
       if (deployed === null) return;
+      const canonical = ADDRESSES.saigon.gameResolver;
+      assert.ok(
+        canonical,
+        'shared.saigon.gameResolver is undefined despite a saigon deploy artifact existing — DRIFT',
+      );
       assert.equal(
         deployed,
-        ADDRESSES.saigon.gameResolver.toLowerCase(),
+        canonical.toLowerCase(),
         `DRIFT: deployments/saigon/GameResolver.json ≠ shared addresses. ` +
           `Update packages/shared/src/constants/addresses.ts.`,
       );
     });
 
-    it('DRIFT-3: if mainnet deploy artifact exists, shared.mainnet.vault is non-empty and matches', () => {
+    it('DRIFT-3: if mainnet deploy artifact exists, shared.mainnet.vault is set and matches', () => {
       const deployed = readDeployedAddress('ronin', 'CryptoDuelsVault');
       if (deployed === null) return; // No mainnet deploy yet.
       assert.notEqual(
-        ADDRESSES.mainnet.vault as string,
-        '',
-        'Mainnet artifact exists but shared.mainnet.vault is empty — DRIFT, fund-loss risk',
-      );
-      assert.equal(deployed, ADDRESSES.mainnet.vault.toLowerCase(), 'mainnet vault drift');
-    });
-
-    it('DRIFT-4: if mainnet deploy artifact exists, shared.mainnet.gameResolver is non-empty and matches', () => {
-      const deployed = readDeployedAddress('ronin', 'GameResolver');
-      if (deployed === null) return;
-      assert.notEqual(
-        ADDRESSES.mainnet.gameResolver as string,
-        '',
-        'Mainnet artifact exists but shared.mainnet.gameResolver is empty — DRIFT',
+        ADDRESSES.mainnet.vault,
+        undefined,
+        'Mainnet artifact exists but shared.mainnet.vault is undefined — DRIFT, fund-loss risk',
       );
       assert.equal(
         deployed,
-        ADDRESSES.mainnet.gameResolver.toLowerCase(),
+        ADDRESSES.mainnet.vault?.toLowerCase(),
+        'mainnet vault drift',
+      );
+    });
+
+    it('DRIFT-4: if mainnet deploy artifact exists, shared.mainnet.gameResolver is set and matches', () => {
+      const deployed = readDeployedAddress('ronin', 'GameResolver');
+      if (deployed === null) return;
+      assert.notEqual(
+        ADDRESSES.mainnet.gameResolver,
+        undefined,
+        'Mainnet artifact exists but shared.mainnet.gameResolver is undefined — DRIFT',
+      );
+      assert.equal(
+        deployed,
+        ADDRESSES.mainnet.gameResolver?.toLowerCase(),
         'mainnet gameResolver drift',
       );
     });
