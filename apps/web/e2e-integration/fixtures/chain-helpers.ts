@@ -10,7 +10,25 @@
  *   this as the runtime verification of fund safety.
  */
 
-import { type Address, createPublicClient, formatUnits, http } from 'viem';
+import {
+  type Address,
+  createPublicClient,
+  createWalletClient,
+  formatUnits,
+  type Hex,
+  http,
+  keccak256,
+  parseEventLogs,
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { VRF_BOT_SALT } from '../../../../scripts/e2e-integration/lib/vrf-constants';
+import {
+  erc20Abi,
+  mockVrfAbi,
+  vaultBalancesAbi,
+  vaultDepositAbi,
+  vaultDuelAbi,
+} from './chain-abis';
 
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
 
@@ -43,45 +61,35 @@ export function getAddresses(): { vault: Address; usdc: Address; vrf: Address; r
   };
 }
 
-const erc20Abi = [
-  {
-    inputs: [{ name: 'account', type: 'address' }],
-    name: 'balanceOf',
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const;
+/**
+ * Returns the three fee receiver addresses written by globalSetup. Throws
+ * fail-loud if any is missing — silently filtering them out would weaken
+ * the fund-safety invariant by excluding fee balances from the LHS of
+ * `sum(balances) + escrows + fees == USDC.balanceOf(vault)`. A duel that
+ * routes fees to a missing-but-real address would pass an invariant that
+ * doesn't account for them.
+ */
+export function getFeeReceivers(): readonly Address[] {
+  const keys = ['FEE_RON_ADDRESS', 'FEE_TREASURY_ADDRESS', 'FEE_OPS_ADDRESS'] as const;
+  const out: Address[] = [];
+  for (const key of keys) {
+    const value = process.env[key];
+    if (!value) {
+      throw new Error(
+        `Missing ${key} — globalSetup must export it before tests assert vault invariant`,
+      );
+    }
+    out.push(value as Address);
+  }
+  return out;
+}
 
-const vaultAbi = [
-  {
-    inputs: [{ name: '', type: 'address' }],
-    name: 'balances',
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [],
-    name: 'totalEscrow',
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [{ name: '', type: 'address' }],
-    name: 'accumulatedFees',
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const;
 
 export async function getVaultBalance(player: Address): Promise<bigint> {
   const { vault } = getAddresses();
   return publicClient.readContract({
     address: vault,
-    abi: vaultAbi,
+    abi: vaultBalancesAbi,
     functionName: 'balances',
     args: [player],
   });
@@ -95,6 +103,205 @@ export async function getUsdcBalance(account: Address): Promise<bigint> {
     functionName: 'balanceOf',
     args: [account],
   });
+}
+
+/**
+ * Executes the on-chain `approve(vault, amount)` + `deposit(amount)` sequence
+ * for the given player, signed with their hardhat private key.
+ *
+ * Bypasses the UI deliberately (RED-2/3/4 verify on-chain effect, not the
+ * Next 16 + wagmi 2 + StrictMode connect cycle which has its own bug surface
+ * tracked separately). RED-1 covers the UI connect flow.
+ *
+ * Awaits BOTH receipts before returning, so callers can read updated state
+ * immediately. Returns the two transaction hashes for downstream assertions
+ * (e.g. `expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/)`).
+ */
+export async function depositAsPlayer(
+  privateKey: Hex,
+  amount: bigint,
+): Promise<{ approveTx: Hex; depositTx: Hex }> {
+  const { vault, usdc } = getAddresses();
+  const account = privateKeyToAccount(privateKey);
+  const walletClient = createWalletClient({
+    account,
+    chain: hardhatLocal,
+    transport: http(RPC_URL),
+  });
+
+  const approveTx = await walletClient.writeContract({
+    address: usdc,
+    abi: erc20Abi,
+    functionName: 'approve',
+    args: [vault, amount],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: approveTx });
+
+  const depositTx = await walletClient.writeContract({
+    address: vault,
+    abi: vaultDepositAbi,
+    functionName: 'deposit',
+    args: [amount],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: depositTx });
+
+  return { approveTx, depositTx };
+}
+
+/**
+ * Creates a duel between p1 and p2 signed by the operator wallet.
+ * Returns the duelId emitted by `DuelCreated` and the tx hash.
+ *
+ * @param gameType 0=CoinFlip, 1=Dice, 2=HigherLower (per packages/shared games)
+ * @param tierId   Active tier ID (deploy-stack configures tier 1 by default)
+ *
+ * @design Bypasses the worker's matchmaking layer to keep RED-4 deterministic.
+ *   Worker matchmaking is covered by 1006/1006 unit tests; F2-P0 RED-4 verifies
+ *   the on-chain side: VRF wiring, resolver outcome, prize/fee distribution,
+ *   and the fund-safety invariant after a fully-resolved duel.
+ *
+ * @security `msg.value` covers the VRF callback gas. We send 0.01 ETH, well
+ *   above the contract's `block.basefee * 2 + 20 gwei` requirement on hardhat.
+ */
+export async function createDuelAsOperator(args: {
+  p1: Address;
+  p2: Address;
+  gameType: number;
+  tierId: number;
+}): Promise<{ duelId: bigint; txHash: Hex }> {
+  const { vault } = getAddresses();
+  const operatorPk = process.env.OPERATOR_PRIVATE_KEY as Hex | undefined;
+  if (!operatorPk) {
+    throw new Error('OPERATOR_PRIVATE_KEY missing — globalSetup must export it');
+  }
+  const account = privateKeyToAccount(operatorPk);
+  const walletClient = createWalletClient({
+    account,
+    chain: hardhatLocal,
+    transport: http(RPC_URL),
+  });
+
+  const txHash = await walletClient.writeContract({
+    address: vault,
+    abi: vaultDuelAbi,
+    functionName: 'createDuel',
+    args: [args.p1, args.p2, args.gameType, args.tierId],
+    value: 10_000_000_000_000_000n, // 0.01 ETH for VRF callback gas
+  });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+
+  const events = parseEventLogs({
+    abi: vaultDuelAbi,
+    eventName: 'DuelCreated',
+    logs: receipt.logs,
+  });
+  const created = events.find(
+    (e) =>
+      e.address.toLowerCase() === vault.toLowerCase() &&
+      e.args.player1?.toLowerCase() === args.p1.toLowerCase() &&
+      e.args.player2?.toLowerCase() === args.p2.toLowerCase(),
+  );
+  if (!created?.args.duelId) {
+    throw new Error('DuelCreated event not found in createDuel receipt');
+  }
+  return { duelId: created.args.duelId, txHash };
+}
+
+/**
+ * Manually fulfills the VRF request for a duel from the test, bypassing the
+ * VRF bot sidecar. Uses the operator key (which has access to MockVRFCoordinator
+ * since the mock has no access control).
+ *
+ * Same deterministic seed formula as the bot: `keccak256(reqHash || SALT)`.
+ * The salt is shared via `scripts/e2e-integration/lib/vrf-constants.ts`
+ * so the bot and the fixture cannot drift out of sync.
+ * Idempotent across retries — same input → same seed → same outcome.
+ */
+export async function fulfillVrfForDuel(duelId: bigint): Promise<{ seed: bigint; txHash: Hex }> {
+  const { vault, vrf } = getAddresses();
+  const operatorPk = process.env.OPERATOR_PRIVATE_KEY as Hex | undefined;
+  if (!operatorPk) {
+    throw new Error('OPERATOR_PRIVATE_KEY missing — globalSetup must export it');
+  }
+
+  // Read the VRF request hash from the duel struct.
+  // viem v2 infers the return of `readContract` against a struct-returning
+  // public-mapping getter as a heterogeneous tuple. We destructure into the
+  // single field we need (`vrfRequestHash` at index 7 per Solidity field
+  // order) instead of casting the whole tuple. The `unknown[]` step keeps
+  // strict-mode happy without lying about the shape.
+  const duelTuple = (await publicClient.readContract({
+    address: vault,
+    abi: vaultDuelAbi,
+    functionName: 'duels',
+    args: [duelId],
+  })) as readonly unknown[];
+  const reqHash = duelTuple[7] as Hex;
+  if (reqHash === '0x0000000000000000000000000000000000000000000000000000000000000000') {
+    throw new Error(`Duel ${duelId} has no VRF request (skill game?)`);
+  }
+
+  // Deterministic seed — same formula as scripts/e2e-integration/vrf-bot.ts.
+  const combined = (reqHash + VRF_BOT_SALT.slice(2)) as Hex;
+  const seed = BigInt(keccak256(combined));
+
+  const account = privateKeyToAccount(operatorPk);
+  const walletClient = createWalletClient({
+    account,
+    chain: hardhatLocal,
+    transport: http(RPC_URL),
+  });
+  const txHash = await walletClient.writeContract({
+    address: vrf,
+    abi: mockVrfAbi,
+    functionName: 'fulfillRandomSeed',
+    args: [vault, reqHash, seed],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: txHash });
+  return { seed, txHash };
+}
+
+/**
+ * Polls the chain for a `DuelResolved` event matching the given duelId.
+ * Returns the event args when found, or throws on timeout.
+ *
+ * @param fromBlock Block number to start scanning from. Pass the block of the
+ *   `createDuel` tx (or earlier) — otherwise the event may already have been
+ *   emitted by the time this function runs and the scan misses it.
+ */
+export async function waitForDuelResolved(
+  duelId: bigint,
+  fromBlock: bigint,
+  timeoutMs = 15_000,
+): Promise<{ winner: Address; prize: bigint; fee: bigint; seed: bigint }> {
+  const { vault } = getAddresses();
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    const logs = await publicClient.getContractEvents({
+      address: vault,
+      abi: vaultDuelAbi,
+      eventName: 'DuelResolved',
+      fromBlock,
+      toBlock: 'latest',
+    });
+    const match = logs.find((l) => l.args.duelId === duelId);
+    if (
+      match?.args.winner &&
+      match.args.prize !== undefined &&
+      match.args.fee !== undefined &&
+      match.args.seed !== undefined
+    ) {
+      return {
+        winner: match.args.winner,
+        prize: match.args.prize,
+        fee: match.args.fee,
+        seed: match.args.seed,
+      };
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`DuelResolved for duelId=${duelId} not seen within ${timeoutMs}ms`);
 }
 
 /**
@@ -124,13 +331,13 @@ export async function assertVaultInvariant(
     }),
     publicClient.readContract({
       address: vault,
-      abi: vaultAbi,
+      abi: vaultBalancesAbi,
       functionName: 'totalEscrow',
     }),
     ...players.map((p) =>
       publicClient.readContract({
         address: vault,
-        abi: vaultAbi,
+        abi: vaultBalancesAbi,
         functionName: 'balances',
         args: [p],
       }),
@@ -138,7 +345,7 @@ export async function assertVaultInvariant(
     ...feeReceivers.map((f) =>
       publicClient.readContract({
         address: vault,
-        abi: vaultAbi,
+        abi: vaultBalancesAbi,
         functionName: 'accumulatedFees',
         args: [f],
       }),

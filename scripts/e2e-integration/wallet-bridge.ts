@@ -85,12 +85,21 @@ async function handleRpc(req: JsonRpcRequest): Promise<JsonRpcResponse> {
   }
 }
 
+// Tracks whether the user has "approved" wallet access via eth_requestAccounts.
+// Real wallets gate `eth_accounts` behind user consent: it returns `[]` until
+// the user clicks "Connect" (which triggers `eth_requestAccounts`). Returning
+// the address unconditionally caused wagmi to auto-detect a connected state
+// on mount, which then reconciled to disconnected (debugged 2026-05-07).
+let hasUserApproved = false;
+
 async function dispatch(method: string, params: unknown[]): Promise<unknown> {
   switch (method) {
     case 'eth_chainId':
       return `0x${CHAIN_ID.toString(16)}`;
     case 'eth_accounts':
+      return hasUserApproved ? [account.address.toLowerCase()] : [];
     case 'eth_requestAccounts':
+      hasUserApproved = true;
       return [account.address.toLowerCase()];
     case 'eth_blockNumber': {
       const bn = await publicClient.getBlockNumber();

@@ -1,0 +1,143 @@
+/**
+ * ABI fragments used by F2-P0 integration tests.
+ *
+ * Kept in a dedicated file so the chain-helpers logic stays under the
+ * 400-LoC ceiling from CLAUDE.md and so a future RED-5 (or skill-game
+ * variant) can reuse the same fragments without re-declaring them.
+ *
+ * @security Event signatures MUST match the contract source EXACTLY —
+ *   the order of fields determines the topic[0] hash, so a mismatched
+ *   ABI silently makes `getContractEvents` return no matches and any
+ *   on-chain assertion based on those events becomes vacuously true.
+ *   Validated against `contracts/contracts/CryptoDuelsVault.sol`.
+ */
+
+export const erc20Abi = [
+  {
+    inputs: [{ name: 'account', type: 'address' }],
+    name: 'balanceOf',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'value', type: 'uint256' },
+    ],
+    name: 'approve',
+    outputs: [{ name: '', type: 'bool' }],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
+
+export const vaultBalancesAbi = [
+  {
+    inputs: [{ name: '', type: 'address' }],
+    name: 'balances',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'totalEscrow',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: '', type: 'address' }],
+    name: 'accumulatedFees',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const;
+
+export const vaultDepositAbi = [
+  {
+    inputs: [{ name: 'amount', type: 'uint256' }],
+    name: 'deposit',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
+
+export const vaultDuelAbi = [
+  {
+    inputs: [
+      { name: 'p1', type: 'address' },
+      { name: 'p2', type: 'address' },
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tierId', type: 'uint8' },
+    ],
+    name: 'createDuel',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: '', type: 'uint256' }],
+    name: 'duels',
+    outputs: [
+      { name: 'player1', type: 'address' },
+      { name: 'player2', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tier', type: 'uint8' },
+      { name: 'status', type: 'uint8' },
+      { name: 'createdBlock', type: 'uint256' },
+      { name: 'vrfRequestHash', type: 'bytes32' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    // Contract uses `player1`/`player2` (not `p1`/`p2`).
+    // viem's parseEventLogs surfaces args by their declared name.
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: true, name: 'player1', type: 'address' },
+      { indexed: true, name: 'player2', type: 'address' },
+      { indexed: false, name: 'gameType', type: 'uint8' },
+      { indexed: false, name: 'tier', type: 'uint8' },
+      { indexed: false, name: 'amount', type: 'uint256' },
+    ],
+    name: 'DuelCreated',
+    type: 'event',
+  },
+  {
+    // CryptoDuelsVault.sol — order matters for topic[0] hash:
+    //   event DuelResolved(uint256 indexed duelId, address indexed winner,
+    //                      uint256 seed, uint8 gameType, uint256 prize, uint256 fee);
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: true, name: 'winner', type: 'address' },
+      { indexed: false, name: 'seed', type: 'uint256' },
+      { indexed: false, name: 'gameType', type: 'uint8' },
+      { indexed: false, name: 'prize', type: 'uint256' },
+      { indexed: false, name: 'fee', type: 'uint256' },
+    ],
+    name: 'DuelResolved',
+    type: 'event',
+  },
+] as const;
+
+export const mockVrfAbi = [
+  {
+    inputs: [
+      { name: 'consumer', type: 'address' },
+      { name: 'reqHash', type: 'bytes32' },
+      { name: 'randomSeed', type: 'uint256' },
+    ],
+    name: 'fulfillRandomSeed',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;

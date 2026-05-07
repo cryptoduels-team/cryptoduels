@@ -166,6 +166,17 @@ export async function deployStack(): Promise<DeployedAddresses> {
     console.log(`[deploy] minted 1000 USDC to player ${label} (${addr})`);
   }
 
+  // Configure tier 1: 5 USDC entry, 500 bps (5%) fee. Used by RED-4.
+  // The deployer holds DEFAULT_ADMIN_ROLE — only role authorized to set tiers.
+  const setTierHash = await walletClient.writeContract({
+    address: vaultAddr,
+    abi: vault.abi,
+    functionName: 'setTier',
+    args: [1, parseUnits('5', 6), 500, true],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: setTierHash });
+  console.log('[deploy] tier 1 set: 5 USDC entry, 5% fee, active');
+
   return {
     vault: vaultAddr,
     usdc,

@@ -22,13 +22,12 @@ import {
   http,
   keccak256,
   parseAbi,
-  parseAbiItem,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { VRF_BOT_SALT } from './lib/vrf-constants';
 
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
 const CHAIN_ID = 31337;
-const SALT = '0xcd00cd00cd00cd00cd00cd00cd00cd00cd00cd00cd00cd00cd00cd00cd00cd00' as Hex;
 const FULFILL_DELAY_MS = 200;
 
 const hardhatLocal = {
@@ -59,7 +58,7 @@ function parseArgs(): { vrf: Address; pk: Hex } {
 }
 
 function deterministicSeed(reqHash: Hex): bigint {
-  const combined = (reqHash + SALT.slice(2)) as Hex;
+  const combined = (reqHash + VRF_BOT_SALT.slice(2)) as Hex;
   return BigInt(keccak256(combined));
 }
 
