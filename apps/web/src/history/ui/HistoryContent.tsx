@@ -4,6 +4,7 @@ import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
 import type { PaginationState, SortingState } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
 import type { DuelRecord, FilterId, HistoryStats } from '@/history/data/types';
+import { applyFilter } from '@/history/lib/filters';
 import { duelColumns } from '@/history/ui/duel-columns';
 import { FilterBar } from '@/history/ui/FilterBar';
 import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
@@ -16,23 +17,6 @@ import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 const PAGE_SIZE = 8;
 
 const EMPTY_STATS: HistoryStats = { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' };
-
-function applyFilter(duels: DuelRecord[], filter: FilterId) {
-  switch (filter) {
-    case 'wins':
-      return duels.filter((d) => d.result === 'won');
-    case 'losses':
-      return duels.filter((d) => d.result === 'lost');
-    case 'coin-flip':
-      return duels.filter((d) => d.gameId === 'coin-flip');
-    case 'dice-roll':
-      return duels.filter((d) => d.gameId === 'dice-roll');
-    case 'higher-lower':
-      return duels.filter((d) => d.gameId === 'higher-lower');
-    default:
-      return duels;
-  }
-}
 
 export function HistoryContent() {
   const [duels, setDuels] = useState<DuelRecord[]>([]);

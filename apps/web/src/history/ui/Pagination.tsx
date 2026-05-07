@@ -1,6 +1,7 @@
 'use client';
 
 import { CaretLeft, CaretRight } from '@phosphor-icons/react/dist/ssr';
+import { computePaginationDisplay } from '@/history/lib/pagination-math';
 import { cn } from '@/shared/lib/cn';
 
 interface PaginationProps {
@@ -13,16 +14,15 @@ interface PaginationProps {
 
 export function Pagination({
   currentPage,
-  totalPages,
   totalItems,
   pageSize,
   onPageChange,
 }: PaginationProps) {
-  const start = (currentPage - 1) * pageSize + 1;
-  const end = Math.min(currentPage * pageSize, totalItems);
-
-  const canGoPrev = currentPage > 1;
-  const canGoNext = currentPage < totalPages;
+  const { start, end, canGoPrev, canGoNext } = computePaginationDisplay({
+    currentPage,
+    pageSize,
+    totalItems,
+  });
 
   return (
     <nav className="flex items-center justify-between" aria-label="Paginación">
