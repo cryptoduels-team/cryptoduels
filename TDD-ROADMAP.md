@@ -139,4 +139,86 @@ Para llevar un dominio de su nivel actual a A:
 
 **Estado fila P5 (cerrada — CIERRE DEL ROADMAP AL 100%)**: P5 completada en una sola entrega. `web/auth + web/lobby + web/shared/lib` en **A** (capa fundacional compartida — 5 SUTs colaborativos con 14 INV-X / 14 it(): USDCFormatters (3 INV-X — truncation invariant fund-display), USDCStringMath (3 INV-X — BigInt-string trichotomy + isPositive equivalence + display shape), UrlParamValidators (3 INV-X — boundary URL→app rejecting non-numeric, range gates, registry coupling), CryptoRandom (3 INV-X — bounded + bias-free rejection sampling + Uint32 strict bound at 0xFFFFFFFF), LobbyTierEconomics (2 INV-X — BigInt-precise fee/prize formula sin parseFloat, frozen+contiguous IDs). **10º REWRITE-mirror consecutivo. CIERRA TDD-ROADMAP 100%.** No-extraction policy: las 5 SUTs ya eran módulos puros; grade-up es spec-layer addition. `web/auth/` skip documentado (vacío en cliente, SIWE real en `worker/siwe` ya en A — PR #261).
 
-**Próximo paso propuesto:** **TDD-ROADMAP completo al 100%**. Pendientes residuales: `contracts/deploy` (cobertura por integration, no spec TDD por decisión consciente) y mutation testing del cliente web (Stryker, post-roadmap).
+**Próximo paso propuesto Fase 1:** **completo al 100%**. La **Fase 2** (sección siguiente) cataloga los pendientes que estaban deliberadamente fuera del scope original: E2E runtime, mutation testing del `.sol`, `contracts/deploy`, Stryker frontend y polish UX.
+
+---
+
+## Fase 2 — Cobertura más allá de módulos puros
+
+> El roadmap original cubrió **módulos puros + state machines** al 100%. La Fase 2 ataca lo que se quedó deliberadamente fuera: validación end-to-end del runtime, mutation testing donde las herramientas lo permiten, y polish de superficies de UX sin riesgo de fondos.
+>
+> **Fase 2 abierta:** 2026-05-06
+> **Filosofía:** mismo filtro senior — fondos primero, polish al final. Cada celda es una entrega independiente, igual que las filas P1..P5 de Fase 1.
+
+### Niveles de exigencia (Fase 2)
+
+| Nivel | Tiene |
+|---|---|
+| **E2E-A** | Flujo `connect → deposit → duel → withdraw` automatizado con dos clientes simultáneos + invariante on-chain `sum(balances) + sum(escrows) == USDC.balanceOf(contract)` verificada al cierre de cada flujo |
+| **MUT-A** | Mutation testing con score honesto documentado, techo establecido y survivors clasificados como funcionalmente equivalentes |
+| **INT-A** | Test de integración que despliega contratos en chain local, verifica invariantes post-deploy (storage layout, ownership, addresses) y hace smoke de un flujo crítico |
+
+### Inventario Fase 2
+
+| ✓ | Pendiente | Fila Fase 1 relacionada | Nivel objetivo | Por qué importa |
+|---|---|---|---|---|
+| ☐ | E2E `connect → deposit → duel → withdraw` | transversal | **E2E-A** | Único test que prueba el sistema completo. `CLAUDE.md` lo marca obligatorio como verificación de runtime. Property tests no lo sustituyen. |
+| ☐ | Solidity `.sol` mutation — vault | `contracts/vault` (A− → A) | **MUT-A** | Cierra el 5% restante de A−. Bloqueador actual: Vertigo-rs solo Foundry; Gambit sin runner. |
+| ☐ | Solidity `.sol` mutation — resolver | `contracts/resolver` (A → A++) | **MUT-A** | Mismo razonamiento que vault. |
+| ☐ | `contracts/deploy` — invariantes post-deploy | fila #17 P5 | **INT-A** | Mis-deploy mueve fondos al lugar equivocado. Test de integración, no spec TDD. |
+| ☐ | Stryker frontend — 5 grade-ups | P4.2 + P4.3 + P4.4 + P5 | **MUT-A** | Sabemos que los tests pasan; no sabemos cuánto matan. Métrica honesta sobre property tests del cliente. |
+| ☐ | `web/lib/` + `web/contracts/addresses.ts` — wagmi / query-keys / chain config | sin fila previa | **B+** | Typo en `addresses.ts` (mainnet vs Saigon) sí mueve fondos. Assertear chain ID + direcciones contra constantes esperadas. |
+| ☐ | `web/history/ui/` — FilterBar / Pagination / duel-columns | sin fila previa | **B** | Filtros mal hechos confunden el P&L del jugador. Riesgo bajo, valor decente. |
+| ⏭ | `web/landing/*` (12 componentes) | sin fila previa | **N/A** | Marketing puro. Sin caso TDD. Cubrir con `qa-visual` si emerge necesidad de regresión visual. |
+| ⏭ | `web/sw.ts` | sin fila previa | **N/A** | Service worker. Cobertura realista vive en E2E. Tests unitarios de SW son frágiles. |
+
+### Priorización (filtro senior — fondos primero)
+
+#### F2-P0 — Validación de runtime
+1. **E2E `connect → deposit → duel → withdraw`** contra Saigon o Anvil + worker local. Dos clientes simultáneos. Invariante on-chain verificada al cierre.
+
+#### F2-P1 — Cierre de A− y deploy safety
+2. **Solidity mutation — vault** — desbloquear vía Foundry runner aparte o orquestador Gambit custom.
+3. **Solidity mutation — resolver** — mismo desbloqueo.
+4. **`contracts/deploy` invariantes post-deploy** — storage layout + ownership + addresses correctos.
+
+#### F2-P2 — Mutation testing del cliente
+5. **Stryker frontend** sobre los 5 grade-ups (P4.2-P5). Score honesto + techo documentado.
+
+#### F2-P3 — Polish
+6. **`web/lib/` + `web/contracts/addresses.ts`** — chain ID + addresses + query keys.
+7. **`web/history/ui/`** — filtros, paginación, columnas.
+
+#### Skips conscientes
+- **`web/landing/*`** — `qa-visual` sí, TDD no.
+- **`web/sw.ts`** — cubrir en E2E (F2-P0), no test unitario propio.
+
+### Bloqueadores conocidos
+
+- **Vertigo-rs es Foundry-only.** La suite `contracts/` es Hardhat. Migrar implica reescribir setup deploy + fixtures + helpers. Tradeoff: dejar `.sol` mutation diferido y aceptar A− para vault, o invertir 1-2 sprints en migración. Decisión hasta ahora: **diferido conscientemente** (`VAULT-CONSTITUTION.md` §12, `RESOLVER-CONSTITUTION.md` §12).
+- **Gambit sin runner integrado.** El mutador existe; falta la orquestación que aplique mutaciones, corra tests, agregue resultados. Implementarlo son ~200-400 LoC de TypeScript que llaman al CLI de Gambit y comparan exit codes. Más realista que migrar a Foundry.
+- **E2E contra Saigon necesita infra**: fondos testnet, cuenta operator, contratos deployados, worker corriendo. **Anvil local** es más rápido para iteración pero pierde la integración con Ronin RPC real. Recomendación: ambos — Anvil para CI rápido, Saigon para gate pre-mainnet.
+
+### Patrón a replicar para Fase 2
+
+| Tipo | Patrón mínimo |
+|---|---|
+| **E2E-A** | Playwright (o `agent-browser` CDP) + chain Anvil/Saigon + dos contextos navegador simultáneos + invariante on-chain verificada al cierre + assertion del flujo de mensajes WS |
+| **MUT-A** | Config Stryker/Gambit + threshold honesto (no de complacencia) + survivors documentados como funcionalmente equivalentes en una sección §12 de la constitución del dominio |
+| **INT-A** | Test que deploya contratos en chain local + verifica storage layout + ownership + addresses canónicas + smoke de un flujo crítico |
+
+### Estado Fase 2
+
+| Fase | Dominio | Estado | Refs |
+|---|---|---|---|
+| ☐ F2-P0 | E2E runtime full-flow | Pendiente | — |
+| ☐ F2-P1.1 | Solidity mutation — vault | Pendiente (bloqueador tooling) | `VAULT-CONSTITUTION.md` §12 |
+| ☐ F2-P1.2 | Solidity mutation — resolver | Pendiente (bloqueador tooling) | `RESOLVER-CONSTITUTION.md` §12 |
+| ☐ F2-P1.3 | `contracts/deploy` post-deploy invariants | Pendiente | — |
+| ☐ F2-P2 | Stryker frontend | Pendiente | — |
+| ☐ F2-P3.1 | `web/lib/` + `web/contracts/addresses.ts` | Pendiente | — |
+| ☐ F2-P3.2 | `web/history/ui/` | Pendiente | — |
+| ⏭ skip | `web/landing/*` | Cubrir con `qa-visual` si emerge necesidad | — |
+| ⏭ skip | `web/sw.ts` | Cubrir en E2E (F2-P0) | — |
+
+**Próximo paso propuesto Fase 2:** elegir entre **F2-P0** (máximo valor — fund-safety end-to-end) o **F2-P2** (métrica honesta sobre los 10 grade-ups Fase 1). Recomendación senior: **F2-P0 primero** porque cierra el último gap de runtime obligatorio antes de mainnet — el resto puede esperar.

@@ -1,10 +1,10 @@
 'use client';
 
 import { darkTheme, TantoProvider, useTantoModal } from '@sky-mavis/tanto-widget';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useAccount, useConnect, useDisconnect, WagmiProvider } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
-import { getWagmiConfig } from '@/lib/wagmi';
+import { getWagmiConfig, IS_INTEGRATION } from '@/lib/wagmi';
 import { WalletContext } from '@/wallet/context/WalletContext';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 
@@ -32,6 +32,53 @@ interface Web3ProviderProps {
  * consume their hooks. Populates WalletContext.Provider so that consumer
  * components calling useWallet() work identically in mock and real mode.
  */
+/**
+ * Bridge variant that does NOT consume Tanto Widget hooks. Used in
+ * integration mode (chain 31337) where the test injects window.ethereum
+ * directly and the connect flow goes through wagmi `injected()`.
+ */
+function IntegrationWalletBridge({ children }: { children: ReactNode }) {
+  const { address, isConnected, isConnecting } = useAccount();
+  const { disconnect } = useDisconnect();
+  const { connectAsync, connectors } = useConnect();
+  const { formatted: balance } = usePlayerBalance(address);
+  const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
+
+  async function connect() {
+    setIsConnectModalOpen(true);
+    const connector = connectors[0];
+    if (!connector) {
+      setIsConnectModalOpen(false);
+      throw new Error('No injected connector available');
+    }
+    try {
+      await connectAsync({ connector });
+    } finally {
+      setIsConnectModalOpen(false);
+    }
+  }
+
+  return (
+    <WalletContext.Provider
+      value={{
+        address: address ?? null,
+        isConnected,
+        isConnecting,
+        balance: balance ?? '0',
+        escrowBalance: '0.00',
+        transactions: [],
+        connect,
+        disconnect,
+        openConnectModal: () => setIsConnectModalOpen(true),
+        closeConnectModal: () => setIsConnectModalOpen(false),
+        isConnectModalOpen,
+      }}
+    >
+      {children}
+    </WalletContext.Provider>
+  );
+}
+
 function Web3WalletBridge({ children }: { children: ReactNode }) {
   const { address, isConnected, isConnecting } = useAccount();
   const { disconnect } = useDisconnect();
@@ -98,6 +145,16 @@ function Web3WalletBridge({ children }: { children: ReactNode }) {
  */
 export function Web3Provider({ children }: Web3ProviderProps) {
   const config = getWagmiConfig();
+
+  // Integration mode: skip Tanto Widget. The test injects window.ethereum
+  // and wagmi's injected() connector handles the connect flow directly.
+  if (IS_INTEGRATION) {
+    return (
+      <WagmiProvider config={config}>
+        <IntegrationWalletBridge>{children}</IntegrationWalletBridge>
+      </WagmiProvider>
+    );
+  }
 
   return (
     <WagmiProvider config={config}>
