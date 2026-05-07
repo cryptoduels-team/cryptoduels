@@ -11,7 +11,7 @@
  * so it MUST NOT execute during SSR.
  */
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
-import { defineChain, http } from 'viem';
+import { defineChain, type EIP1193Provider, http } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { createConfig } from 'wagmi';
 import { injected } from 'wagmi/connectors';
@@ -77,10 +77,48 @@ export const IS_INTEGRATION =
     (window as { __CRYPTODUELS_INTEGRATION__?: boolean }).__CRYPTODUELS_INTEGRATION__ === true);
 
 function createIntegrationConfig() {
+  // Single-source provider mode for E2E integration tests.
+  //
+  // 1) `multiInjectedProviderDiscovery: false` — we don't need wagmi to scan
+  //    for EIP-6963 announced providers. The test injects exactly one provider
+  //    on `window.ethereum`; MIPD would otherwise create a duplicate connector
+  //    and trigger a disconnect cycle on reconciliation (debugged 2026-05-07).
+  //
+  // 2) `injected({ target: () => ({ ..., provider: window.ethereum }) })` —
+  //    explicitly point wagmi at the test provider. `target` returning an
+  //    object also sets a deterministic connector id, which the bridge uses
+  //    to call `connect({ connector: connectors[0] })`.
+  //
+  // 3) `shimDisconnect: false` — wagmi's default `true` keeps a storage flag
+  //    to fake `disconnect()` for providers that don't support it. In Playwright
+  //    contexts the storage write/read can race the React commit cycle, causing
+  //    `useAccount()` to flip `connected → disconnected` right after a successful
+  //    connect. Disabling the shim removes that whole code path; the test
+  //    provider supports `eth_accounts` deterministically so we don't need it.
   return createConfig({
     chains: [hardhatLocal],
-    connectors: [injected()],
+    connectors: [
+      injected({
+        shimDisconnect: false,
+        target: () => {
+          const provider = (window as { ethereum?: unknown }).ethereum as
+            | EIP1193Provider
+            | undefined;
+          if (!provider) {
+            throw new Error(
+              'Integration mode requires window.ethereum to be injected by the test fixture.',
+            );
+          }
+          return {
+            id: 'cryptoduelsTestProvider',
+            name: 'CryptoDuels Test',
+            provider,
+          };
+        },
+      }),
+    ],
     transports: { [hardhatLocal.id]: http() },
+    multiInjectedProviderDiscovery: false,
   });
 }
 

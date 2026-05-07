@@ -1,12 +1,16 @@
 /**
  * Wallet mock for F2-P0 integration tests.
  *
- * Approach (per advisor + memoria #465):
- * - Each browser context gets a `window.ethereum` mock injected via
- *   `addInitScript` BEFORE `page.goto` (Serwist precaches WS otherwise).
- * - The injected provider forwards every JSON-RPC call to a viem
- *   `WalletClient` running in Node, signed with a deterministic hardhat
- *   private key (#0 for player A, #1 for player B).
+ * Approach (post hypothesis #4 reconciled — 2026-05-07):
+ * - Each browser context gets a provider injected on `window.ethereum` via
+ *   `addInitScript` BEFORE `page.goto`. The wagmi config in integration
+ *   mode targets THIS object explicitly via `injected({ target: ... })`
+ *   with `multiInjectedProviderDiscovery: false`, so there is exactly one
+ *   provider source and one connector. No EIP-6963 announce — it created
+ *   duplicate registrations under MIPD that triggered a disconnect cycle.
+ * - The provider forwards every JSON-RPC call to a viem `WalletClient`
+ *   running in Node, signed with a deterministic hardhat private key
+ *   (#0 for player A, #1 for player B).
  * - UI executes the full `connect → approve → deposit → ...` flow; every
  *   `eth_sendTransaction` is signed with the test private key. We are NOT
  *   skipping the UI flow with direct viem calls — that defeats F2-P0.
@@ -40,9 +44,9 @@ export const PLAYER_B: TestPlayer = {
 };
 
 /**
- * Injects a `window.ethereum` provider into the page that proxies
- * JSON-RPC calls to a sidecar process listening on `WALLET_BRIDGE_PORT`.
- * The bridge holds the viem WalletClient and signs transactions.
+ * Injects a `window.ethereum` provider into the page that proxies JSON-RPC
+ * calls to a sidecar process listening on `WALLET_BRIDGE_PORT`. The bridge
+ * holds the viem WalletClient and signs transactions.
  *
  * MUST be called BEFORE `page.goto` — Serwist intercepts WS otherwise.
  */
@@ -57,24 +61,11 @@ export async function injectWallet(
       // `localhost` (not 127.0.0.1) because frontend CSP only allows
       // connect-src to localhost:*. Bridge listens on all interfaces so
       // Chromium IPv6 [::1] resolution works.
+      // Listener registry — kept so wagmi can call `on('accountsChanged', ...)`
+      // etc. without errors. We never `emit` from inside the mock; wagmi 2.x's
+      // `connect()` settles state via the request/response cycle, and adding
+      // proactive emits caused a disconnect cycle (debugged 2026-05-07).
       const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
-      const emit = (event: string, ...args: unknown[]) => {
-        const arr = listeners.get(event);
-        if (!arr) return;
-        for (const fn of arr) {
-          try {
-            fn(...args);
-          } catch (listenerErr) {
-            // Surface listener errors — silent swallow hides bugs in EIP-1193
-            // event handling that would otherwise look like missing events.
-            console.error(
-              '[wallet-mock] listener error for',
-              event,
-              listenerErr instanceof Error ? listenerErr.message : String(listenerErr),
-            );
-          }
-        }
-      };
       const provider = {
         isMetaMask: false,
         isCryptoDuelsTest: true,
@@ -89,14 +80,9 @@ export async function injectWallet(
           const json = (await res.json()) as { result?: unknown; error?: { message: string } };
           if (json.error) throw new Error(json.error.message);
 
-          // Fire EIP-1193 lifecycle events — wagmi waits for these to
-          // settle the connection state. Without `accountsChanged` after
-          // eth_requestAccounts, useAccount() never receives the address.
-          if (method === 'eth_requestAccounts' || method === 'eth_accounts') {
-            const accounts = json.result as string[];
-            queueMicrotask(() => emit('accountsChanged', accounts));
-            queueMicrotask(() => emit('connect', { chainId: '0x7a69' }));
-          }
+          // No manual EIP-1193 events — wagmi 2.x's connector.connect()
+          // settles state internally via the request/response. Adding emits
+          // here was causing a disconnect cycle (debugged 2026-05-07).
           return json.result;
         },
         on: (event: string, fn: (...args: unknown[]) => void) => {
@@ -110,27 +96,18 @@ export async function injectWallet(
         },
       };
 
-      // Legacy compat — wagmi falls back to window.ethereum if no EIP-6963
+      // Single-source mode (post hypothesis #4 reconciled).
+      // wagmi config in integration mode does:
+      //   - multiInjectedProviderDiscovery: false (no EIP-6963 scan)
+      //   - injected({ target: () => ({ id, name, provider: window.ethereum }) })
+      // So we only need `window.ethereum` to exist before the page hydrates.
+      // No EIP-6963 announce — it would have no effect since MIPD is off,
+      // and dispatching the event was creating a phantom registration in
+      // the previous attempt.
       Object.defineProperty(window, 'ethereum', { value: provider, writable: false });
-
-      // EIP-6963 — modern provider discovery used by wagmi 2.x `injected()`.
-      // Dispatch announce events when the page asks (via requestProvider) AND
-      // proactively at script start so listeners installed late still see us.
-      const info = {
-        uuid: `cryptoduels-test-${label}`,
-        name: `CryptoDuels Test ${label}`,
-        icon: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"/>',
-        rdns: `gg.cryptoduels.test.${label.toLowerCase()}`,
-      };
-      const announce = () => {
-        window.dispatchEvent(
-          new CustomEvent('eip6963:announceProvider', {
-            detail: Object.freeze({ info, provider }),
-          }),
-        );
-      };
-      window.addEventListener('eip6963:requestProvider', announce);
-      announce();
+      // Stamp the label on the provider so the bridge identifies the player
+      // in cross-context scenarios (RED-3+ multi-player). Read-only.
+      Object.defineProperty(provider, 'cryptoDuelsLabel', { value: label, writable: false });
     },
     { address: player.address, port: bridgePort, label: player.label },
   );
@@ -151,7 +128,7 @@ export async function injectWallet(
  * catch block surfaces page errors and a button list to aid debug.
  */
 export async function connectWalletUI(page: Page, player: TestPlayer): Promise<void> {
-  // Pre-flight — fail fast with a clear message if injection broke
+  // Pre-flight — verify the test provider was injected on window.ethereum.
   const ethCheck = await page.evaluate(() => ({
     hasEthereum: typeof (window as { ethereum?: unknown }).ethereum !== 'undefined',
     isCryptoDuelsTest: Boolean(
@@ -160,7 +137,7 @@ export async function connectWalletUI(page: Page, player: TestPlayer): Promise<v
   }));
   if (!ethCheck.hasEthereum || !ethCheck.isCryptoDuelsTest) {
     throw new Error(
-      `window.ethereum not properly injected: ${JSON.stringify(ethCheck)}. ` +
+      `Test provider not properly injected: ${JSON.stringify(ethCheck)}. ` +
         'Check addInitScript timing relative to page.goto.',
     );
   }
