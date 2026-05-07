@@ -1,11 +1,22 @@
 import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'hardhat/config';
 import HardhatDeploy from 'hardhat-deploy';
 import HardhatNodeTestRunner from '@nomicfoundation/hardhat-node-test-runner';
 import HardhatViem from '@nomicfoundation/hardhat-viem';
 
+// hardhat-deploy v2 (rocketh) resolves `destinations[].folder` against
+// process.cwd(), not Hardhat's paths.root. Pinning an absolute path keeps
+// the generated/ tree under contracts/ no matter where the command runs.
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+const generatedFolder = path.join(projectRoot, 'generated');
+
 export default defineConfig({
   plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem],
+  generateTypedArtifacts: {
+    destinations: [{ mode: 'javascript', folder: generatedFolder }],
+  },
   solidity: {
     version: '0.8.28',
     settings: {
