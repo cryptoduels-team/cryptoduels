@@ -1,0 +1,25 @@
+import type { DuelRecord, FilterId } from '@/history/data/types';
+
+/**
+ * Pure filter function for the duel history table. Mirrors the inline switch
+ * that previously lived in `HistoryContent.tsx`. Extracting it lets us cover
+ * each branch with a focused unit test instead of mounting the whole page.
+ *
+ * Order is preserved (stable filter): the surviving items appear in the same
+ * order they had in `duels`, which matters for the "most recent first" UX
+ * ordering set upstream.
+ */
+export function applyFilter(duels: readonly DuelRecord[], filter: FilterId): DuelRecord[] {
+  switch (filter) {
+    case 'all':
+      return [...duels];
+    case 'wins':
+      return duels.filter((d) => d.result === 'won');
+    case 'losses':
+      return duels.filter((d) => d.result === 'lost');
+    case 'coin-flip':
+    case 'dice-roll':
+    case 'higher-lower':
+      return duels.filter((d) => d.gameId === filter);
+  }
+}
