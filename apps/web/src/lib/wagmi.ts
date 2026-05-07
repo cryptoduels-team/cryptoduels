@@ -101,14 +101,16 @@ function createIntegrationConfig() {
       injected({
         shimDisconnect: false,
         target: () => {
+          // SSR-safe: return undefined when there is no window (server pass).
+          // The wagmi connector treats undefined as "no target available yet"
+          // and re-evaluates on the client. Throwing here would surface as a
+          // server-render error in Next dev mode even though the test only
+          // connects after hydration.
+          if (typeof window === 'undefined') return undefined;
           const provider = (window as { ethereum?: unknown }).ethereum as
             | EIP1193Provider
             | undefined;
-          if (!provider) {
-            throw new Error(
-              'Integration mode requires window.ethereum to be injected by the test fixture.',
-            );
-          }
+          if (!provider) return undefined;
           return {
             id: 'cryptoduelsTestProvider',
             name: 'CryptoDuels Test',

@@ -28,6 +28,7 @@ import {
   createDuelAsOperator,
   depositAsPlayer,
   fulfillVrfForDuel,
+  getFeeReceivers,
   getVaultBalance,
   publicClient,
   waitForDuelResolved,
@@ -103,14 +104,11 @@ test.describe('F2-P0 RED-4 · full duel lifecycle', () => {
     }
 
     // 7. Fund-safety invariant — must hold after the full lifecycle.
-    const feeReceivers = [
-      process.env.FEE_RON_ADDRESS as `0x${string}`,
-      process.env.FEE_TREASURY_ADDRESS as `0x${string}`,
-      process.env.FEE_OPS_ADDRESS as `0x${string}`,
-    ].filter(Boolean);
-    await assertVaultInvariant(
-      [PLAYER_A.address, PLAYER_B.address],
-      feeReceivers,
-    );
+    // `getFeeReceivers()` throws fail-loud if any FEE_* env var is missing;
+    // a silent `.filter(Boolean)` here would drop unaccounted-for fee balances
+    // from the invariant's LHS and let a fund-loss bug pass green.
+    const feeReceivers = getFeeReceivers();
+    expect(feeReceivers).toHaveLength(3);
+    await assertVaultInvariant([PLAYER_A.address, PLAYER_B.address], feeReceivers);
   });
 });
