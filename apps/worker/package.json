@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "dev:e2e": "tsx --env-file=../../.env.integration watch src/index.ts",
     "build": "tsup",
     "postbuild": "cp -r src/matchmaking/lua dist/lua",
     "start": "node dist/index.js",

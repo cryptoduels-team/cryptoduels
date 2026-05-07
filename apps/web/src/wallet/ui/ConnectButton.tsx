@@ -3,9 +3,11 @@
 import { CopySimple, SignOut, Wallet } from '@phosphor-icons/react';
 import { TantoConnectButton } from '@sky-mavis/tanto-widget';
 import { useAccount, useDisconnect } from 'wagmi';
+import { IS_INTEGRATION } from '@/lib/wagmi';
 import { copyToClipboard } from '@/shared/lib/clipboard';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
+import { useWallet } from '@/wallet/context/WalletContext';
 
 /**
  * Real wallet connect button using Tanto Widget.
@@ -18,8 +20,30 @@ import { truncateAddress } from '@/shared/lib/format';
 export function ConnectButton() {
   const { address, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
+  const { connect, isConnecting } = useWallet();
 
   if (!isConnected || !address) {
+    // Integration mode: skip Tanto Widget. Direct connect via wagmi injected().
+    if (IS_INTEGRATION) {
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            void connect();
+          }}
+          disabled={isConnecting}
+          className={cn(
+            'rounded-full px-5 py-2 font-body text-[13px] font-medium',
+            'bg-accent text-accent-foreground',
+            'transition-colors hover:bg-accent-hover',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+            isConnecting && 'opacity-50 pointer-events-none',
+          )}
+        >
+          {isConnecting ? 'Conectando…' : 'Conectar billetera'}
+        </button>
+      );
+    }
     return <TantoConnectButton label="Conectar billetera" />;
   }
 
@@ -38,7 +62,7 @@ export function ConnectButton() {
           type="button"
           onClick={() => copyToClipboard(address)}
           className="text-text-muted hover:text-foreground transition-colors"
-          aria-label="Copiar direccion"
+          aria-label="Copiar dirección"
         >
           <CopySimple size={14} weight="light" />
         </button>

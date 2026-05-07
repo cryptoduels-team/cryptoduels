@@ -11,8 +11,10 @@
  * so it MUST NOT execute during SSR.
  */
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
-import { defineChain } from 'viem';
+import { defineChain, http } from 'viem';
 import { ronin, saigon } from 'viem/chains';
+import { createConfig } from 'wagmi';
+import { injected } from 'wagmi/connectors';
 import { CHAIN_ID } from '@/contracts/addresses';
 
 /**
@@ -31,6 +33,22 @@ const saigonNoMulticall = defineChain({
   },
 });
 
+/**
+ * Hardhat local chain definition for F2-P0 integration tests.
+ * Activated when NEXT_PUBLIC_CHAIN_ID === '31337'. The injected wallet
+ * provider (window.ethereum mock) signs transactions; no Tanto Widget.
+ */
+const hardhatLocal = defineChain({
+  id: 31337,
+  name: 'Hardhat Local',
+  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+  rpcUrls: {
+    default: {
+      http: [process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545'],
+    },
+  },
+});
+
 const waypointClientId = process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID ?? '';
 const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? '';
 
@@ -42,9 +60,34 @@ const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? '';
  * WalletShell.tsx's dynamic import. This prevents breakage if the module
  * is accidentally imported outside the dynamic boundary.
  */
-let _config: ReturnType<typeof getDefaultConfig> | null = null;
+let _config: ReturnType<typeof getDefaultConfig> | ReturnType<typeof createConfig> | null = null;
+
+/**
+ * Discriminator for E2E integration mode. Activated by:
+ *   1. `NEXT_PUBLIC_CHAIN_ID === '31337'` (env-driven, primary), OR
+ *   2. `window.__CRYPTODUELS_INTEGRATION__ === true` (test-injected fallback,
+ *      used when env vars don't propagate cleanly through dev wrappers)
+ *
+ * Either signal triggers the wagmi `injected()` connector path that lets a
+ * test-supplied `window.ethereum` mock sign transactions.
+ */
+export const IS_INTEGRATION =
+  CHAIN_ID === 31337 ||
+  (typeof window !== 'undefined' &&
+    (window as { __CRYPTODUELS_INTEGRATION__?: boolean }).__CRYPTODUELS_INTEGRATION__ === true);
+
+function createIntegrationConfig() {
+  return createConfig({
+    chains: [hardhatLocal],
+    connectors: [injected()],
+    transports: { [hardhatLocal.id]: http() },
+  });
+}
 
 function createWagmiConfig() {
+  if (IS_INTEGRATION) {
+    return createIntegrationConfig();
+  }
   return getDefaultConfig({
     appMetadata: {
       appName: 'CryptoDuels',
