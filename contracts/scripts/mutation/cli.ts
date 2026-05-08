@@ -52,6 +52,9 @@ function parseArgs(argv: readonly string[]): CliArgs {
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i];
     const value = argv[i + 1];
+    if (typeof flag === 'string' && flag.startsWith('--') && typeof value !== 'string') {
+      throw new Error(`${flag} requires a value`);
+    }
     switch (flag) {
       case '--config':
         args.configPath = value;
@@ -74,7 +77,12 @@ function parseArgs(argv: readonly string[]): CliArgs {
         i++;
         break;
       case '--test-command':
-        args.testCommand = value.split(' ');
+        // Repeatable flag: accumulate one token per occurrence so the user can
+        // pass commands with spaces in arguments (e.g. paths containing
+        // "Program Files") without naive split(' ') tokenization breaking them.
+        // Usage: --test-command pnpm --test-command hardhat --test-command test
+        args.testCommand = args.testCommand ?? [];
+        args.testCommand.push(value);
         i++;
         break;
       case '--score-threshold':

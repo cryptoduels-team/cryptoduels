@@ -169,6 +169,16 @@ async function materializeMutant(
     entry.original,
   );
 
+  // Path-traversal defense: if `entry.original` contains `../../` or an
+  // absolute path, `path.resolve` will produce a path outside `workingDir`.
+  // The runner would then later overwrite that out-of-bounds path. We refuse
+  // to materialize such a mutant — an attacker who compromised Gambit output
+  // (or a misconfigured config) cannot escape the working directory.
+  const workingDirWithSep = workingDir.endsWith(path.sep) ? workingDir : workingDir + path.sep;
+  if (!originalAbsolutePath.startsWith(workingDirWithSep)) {
+    return null;
+  }
+
   let originalContent: string;
   let mutatedContent: string;
   try {

@@ -3,15 +3,27 @@
  *
  * Crash-safety guarantees:
  *   1. Original file is ALWAYS restored — `try { swap; test } finally { restore }`
- *   2. SIGINT/SIGTERM during a run restores the in-flight file before exiting
- *   3. Hard timeout per mutant kills the test child process and classifies INDETERMINATE
+ *   2. SIGINT/SIGTERM during a run restores the in-flight file BEFORE process
+ *      exit. The handler uses `writeFileSync` so the restore lands before
+ *      `process.exit()` returns (no race with libuv async work).
+ *   3. The runner tracks an explicit `state` flag; the signal handler restores
+ *      whenever state ∈ {swapping, testing} — covering the worst case where
+ *      the swap may have already touched disk before the signal arrived.
+ *   4. Hard timeout per mutant kills the test child process tree (taskkill
+ *      /T /F on Windows; SIGKILL elsewhere) and classifies INDETERMINATE.
+ *      Killing only the cmd.exe shim leaves grandchildren orphaned, which
+ *      then hold file locks and break restore with EBUSY.
+ *   5. Pre-flight check rejects a dirty working tree against any target file.
+ *      Without this, an in-progress edit could be silently overwritten by a
+ *      restore from the stale snapshot captured at L1 time.
  *
  * The runner is agnostic about how mutants are produced — it consumes Mutant[]
  * from any L1 (Gambit, Vertigo-rs, hand-crafted). This is the swap point.
  */
 
-import { spawn } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFile as writeFileAsync } from 'node:fs/promises';
 import { classifyExitCode } from './result-classifier.js';
 import {
   MutationRunnerError,
@@ -30,50 +42,72 @@ export interface RunMutationCampaignOptions {
   onProgress?: (index: number, total: number, outcome: MutantOutcome) => void;
 }
 
+/**
+ * State machine for the in-flight mutant. The signal handler reads this to
+ * decide whether the on-disk file may have been mutated and needs restoring.
+ */
+type RunnerState = 'idle' | 'swapping' | 'testing' | 'restoring';
+
 export async function runMutationCampaign(
   opts: RunMutationCampaignOptions,
 ): Promise<RunResult> {
+  // Pre-flight: refuse to run against a dirty working tree. Without this guard,
+  // a developer edit between L1 snapshot capture and L2 restore would be
+  // silently overwritten by the stale `originalContent` buffer.
+  assertCleanWorkingTree(opts.mutants);
+
   const startedAt = new Date();
   const outcomes: MutantOutcome[] = [];
 
-  // SIGINT/SIGTERM safety: track the in-flight mutant so we can restore it
-  // on Ctrl+C or kill. The handler is removed when the campaign finishes.
+  let state: RunnerState = 'idle';
   let inFlight: Mutant | null = null;
-  const restoreInFlightAndExit = async (signal: NodeJS.Signals) => {
-    if (inFlight !== null) {
+  let signalRestoreFired = false;
+
+  // Synchronous restore + log + exit. Sync write (not promise-based) so the
+  // restore is durable on disk before `process.exit()` returns. Re-entry
+  // protection prevents a second Ctrl+C from re-entering the handler mid-write.
+  const handleSignal = (signal: NodeJS.Signals) => {
+    if (signalRestoreFired) {
+      // Second signal arrived during the first handler — let Node's default
+      // behavior take over rather than fight it.
+      return;
+    }
+    signalRestoreFired = true;
+    if (inFlight !== null && (state === 'swapping' || state === 'testing')) {
       try {
-        await writeFile(inFlight.filePath, inFlight.originalContent, 'utf8');
-      } catch {
-        // Best effort — even if restore fails, we must exit.
+        writeFileSync(inFlight.filePath, inFlight.originalContent, 'utf8');
+      } catch (err) {
+        process.stderr.write(
+          `[mutation-runner] FATAL: failed to restore ${inFlight.filePath} on ${signal}: ${err instanceof Error ? err.message : String(err)}\n`,
+        );
       }
     }
     process.removeListener('SIGINT', sigintHandler);
     process.removeListener('SIGTERM', sigtermHandler);
     process.exit(128 + (signal === 'SIGINT' ? 2 : 15));
   };
-  const sigintHandler = () => {
-    void restoreInFlightAndExit('SIGINT');
-  };
-  const sigtermHandler = () => {
-    void restoreInFlightAndExit('SIGTERM');
-  };
-  process.once('SIGINT', sigintHandler);
-  process.once('SIGTERM', sigtermHandler);
+  const sigintHandler = () => handleSignal('SIGINT');
+  const sigtermHandler = () => handleSignal('SIGTERM');
+  process.on('SIGINT', sigintHandler);
+  process.on('SIGTERM', sigtermHandler);
 
   try {
     for (let i = 0; i < opts.mutants.length; i++) {
       const mutant = opts.mutants[i];
       inFlight = mutant;
-      const outcome = await runSingleMutant(mutant, opts.config);
+      const outcome = await runSingleMutant(mutant, opts.config, (s) => {
+        state = s;
+      });
+      state = 'idle';
       inFlight = null;
       outcomes.push(outcome);
       opts.onProgress?.(i, opts.mutants.length, outcome);
     }
   } finally {
     // Defense in depth: if the loop crashed mid-mutant, restore.
-    if (inFlight !== null) {
+    if (inFlight !== null && state !== 'idle') {
       try {
-        await writeFile(inFlight.filePath, inFlight.originalContent, 'utf8');
+        await writeFileAsync(inFlight.filePath, inFlight.originalContent, 'utf8');
       } catch (restoreErr) {
         throw new MutationRunnerError(
           'RESTORE_FAILED',
@@ -96,18 +130,57 @@ export async function runMutationCampaign(
   };
 }
 
+/**
+ * Verify each unique mutant target file is clean against git HEAD. Throws
+ * `WORKING_TREE_DIRTY` if any has uncommitted changes — the runner refuses
+ * to run because a stale `originalContent` snapshot would silently overwrite
+ * the developer's in-progress work.
+ *
+ * If `git` is not available or the file is not in a git repo, the check is
+ * skipped (best-effort) — the runner is still useful in non-git contexts.
+ */
+function assertCleanWorkingTree(mutants: readonly Mutant[]): void {
+  const uniquePaths = [...new Set(mutants.map((m) => m.filePath))];
+  for (const filePath of uniquePaths) {
+    const result = spawnSync('git', ['status', '--porcelain', filePath], {
+      encoding: 'utf8',
+      shell: false,
+    });
+    if (result.status !== 0) return; // git not available or not a repo — skip
+    if (result.stdout.trim().length > 0) {
+      throw new MutationRunnerError(
+        'WORKING_TREE_DIRTY',
+        `${filePath} has uncommitted changes. The mutation runner refuses to run because a crash mid-campaign could overwrite your in-progress edits with the stale snapshot. Commit or stash your changes first.`,
+      );
+    }
+    // Also re-read the file to verify it matches the snapshot — catches the
+    // case where the file changed between L1 snapshot and L2 start.
+    const onDisk = readFileSync(filePath, 'utf8');
+    const snapshot = mutants.find((m) => m.filePath === filePath)?.originalContent;
+    if (snapshot !== undefined && onDisk !== snapshot) {
+      throw new MutationRunnerError(
+        'WORKING_TREE_DIRTY',
+        `${filePath} on disk does not match the snapshot captured by the mutant generator. The file was modified between mutant generation and campaign start. Re-generate mutants.`,
+      );
+    }
+  }
+}
+
 async function runSingleMutant(
   mutant: Mutant,
   config: RunnerConfig,
+  setState: (s: RunnerState) => void,
 ): Promise<MutantOutcome> {
   const startedAt = Date.now();
 
   // Apply mutation. If the swap fails before the test runs, restore is a no-op
   // (no test executed) and we surface INDETERMINATE so the campaign continues
   // with a diagnosable signal instead of a silent skip.
+  setState('swapping');
   try {
-    await writeFile(mutant.filePath, mutant.mutatedContent, 'utf8');
+    await writeFileAsync(mutant.filePath, mutant.mutatedContent, 'utf8');
   } catch (swapErr) {
+    setState('idle');
     return {
       id: mutant.id,
       status: 'INDETERMINATE',
@@ -117,6 +190,7 @@ async function runSingleMutant(
     };
   }
 
+  setState('testing');
   let exitCode: number | null = null;
   let stdout = '';
   let timedOut = false;
@@ -128,8 +202,9 @@ async function runSingleMutant(
     timedOut = result.timedOut;
   } finally {
     // ALWAYS restore — even if runTestCommand throws unexpectedly.
+    setState('restoring');
     try {
-      await writeFile(mutant.filePath, mutant.originalContent, 'utf8');
+      await writeFileAsync(mutant.filePath, mutant.originalContent, 'utf8');
     } catch (restoreErr) {
       throw new MutationRunnerError(
         'RESTORE_FAILED',
@@ -169,10 +244,28 @@ function needsShell(cmd: string): boolean {
   return /^(pnpm|npm|yarn|npx)(\.(cmd|bat))?$/i.test(cmd);
 }
 
+/**
+ * Kill a child process AND its descendants. On POSIX `child.kill('SIGKILL')`
+ * is enough because we spawn with shell:false in most cases; for the shim
+ * shells we use `taskkill /T /F` on Windows because SIGKILL on cmd.exe leaves
+ * the actual hardhat/node grandchildren orphaned, holding file locks that
+ * break the next `restore` with EBUSY.
+ */
+function killProcessTree(child: ChildProcess): void {
+  if (process.platform === 'win32' && typeof child.pid === 'number') {
+    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+      stdio: 'ignore',
+      shell: false,
+    });
+    return;
+  }
+  child.kill('SIGKILL');
+}
+
 function runTestCommand(config: RunnerConfig): Promise<TestRunResult> {
   return new Promise<TestRunResult>((resolve, reject) => {
     const [cmd, ...args] = config.testCommand;
-    if (typeof cmd !== 'string') {
+    if (typeof cmd !== 'string' || cmd.length === 0) {
       reject(
         new MutationRunnerError(
           'TEST_COMMAND_NOT_FOUND',
@@ -208,7 +301,7 @@ function runTestCommand(config: RunnerConfig): Promise<TestRunResult> {
 
     const timeoutHandle = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGKILL');
+      killProcessTree(child);
     }, config.mutantTimeoutMs);
 
     child.on('error', (err: NodeJS.ErrnoException) => {
@@ -232,3 +325,4 @@ function runTestCommand(config: RunnerConfig): Promise<TestRunResult> {
     });
   });
 }
+
