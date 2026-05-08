@@ -182,6 +182,14 @@ function runTestCommand(config: RunnerConfig): Promise<TestRunResult> {
       return;
     }
 
+    // Semgrep `detect-child-process` is suppressed: this is local developer
+    // tooling. `config.testCommand` is a typed `RunnerConfig` field set by the
+    // CLI/test caller — not network or untrusted input. `needsShell()` only
+    // enables shell:true for known package-manager shims (pnpm/npm/yarn/npx)
+    // where Node 22 + CVE-2024-27980 require it; everything else uses
+    // shell:false + arg-array form, identical to running `pnpm hardhat test`
+    // directly.
+    // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
     const child = spawn(cmd, args, {
       cwd: config.testCwd,
       shell: needsShell(cmd),

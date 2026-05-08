@@ -64,6 +64,12 @@ export async function generateMutants(opts: GenerateMutantsOptions): Promise<Mut
 
 function runGambitMutate(binary: string, configPath: string, cwd: string): Promise<void> {
   return new Promise((resolve, reject) => {
+    // Semgrep `detect-child-process` is suppressed: this is local developer
+    // tooling invoked from a CLI by the engineer running the mutation campaign.
+    // `binary` originates from `GenerateMutantsOptions.binary` (typed CLI arg),
+    // not from network/user input. `shell: false` and arg-array form prevent
+    // shell interpretation. Same threat model as `pnpm hardhat test`.
+    // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
     const child = spawn(binary, ['mutate', '--json', configPath], {
       cwd,
       shell: false,
