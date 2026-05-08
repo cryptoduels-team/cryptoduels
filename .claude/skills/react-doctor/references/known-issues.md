@@ -2,17 +2,19 @@
 
 Issues upstream relevantes para CryptoDuels + workarounds + alternativas. Validado contra `millionco/react-doctor` issues a fecha 2026-05-08 (v0.1.2).
 
-## Issues abiertos upstream
+> Estados de issues verificados contra upstream `main` el 2026-05-08. Las fechas estampadas en cada subsección reflejan la última verificación.
 
-### #73 — Monorepo support (open)
+## Issues upstream relevantes
 
-`react-doctor` puede no reconocer el current folder como project en monorepos con **100+ workspace npm packages**. También: poner `react-doctor.config.json` en cada package es impráctico — la feature request es config global desde root.
+### #73 — Monorepo support (closed, completed) — verificado 2026-05-08
 
-**Impacto en CryptoDuels**: nulo. Tenemos 4 packages (`apps/web`, `apps/worker`, `contracts`, `packages/shared`), muy lejos del threshold. La estrategia actual de scope `apps/web` con `apps/web/react-doctor.config.json` funciona correctamente.
+`react-doctor` no reconocía el current folder como project en monorepos con **100+ workspace npm packages** y poner `react-doctor.config.json` en cada package era impráctico. **Resuelto en upstream**.
 
-**Si crece el monorepo en el futuro**: monitorear este issue. La feature pedida (config global en monorepo root) llegaría en una release futura.
+**Impacto en CryptoDuels**: nulo. Tenemos 4 packages (`apps/web`, `apps/worker`, `contracts`, `packages/shared`), muy lejos del threshold original. La estrategia actual de scope `apps/web` con `apps/web/react-doctor.config.json` sigue siendo el approach correcto independientemente del fix upstream.
 
-### #159 — Stacked disable-next-line comments shadow each other (open)
+**Si crece el monorepo significativamente en el futuro**: revalidar el comportamiento contra la versión actual en un scratch repo para confirmar que el fix upstream aplica a nuestro caso.
+
+### #159 — Stacked disable-next-line comments shadow each other (open) — verificado 2026-05-08
 
 ```typescript
 // react-doctor-disable-next-line rule-A
@@ -29,25 +31,25 @@ function foo() { ... }
 
 Comma-separated rules en un solo comentario funciona correctamente.
 
-### #160 — Per-file rule ignore en config (open, PARCIALMENTE soportado)
+### #160 — Per-file rule ignore en config (open, PARCIALMENTE soportado) — verificado 2026-05-08
 
 El issue pide formalizar la feature, pero el schema YA tiene `ignore.overrides[]` con `{ files, rules }`. CryptoDuels lo usa para suprimir el FP de Playwright en `e2e-integration/fixtures/two-players.ts` y funciona empíricamente. Probable que el issue tracking sea sobre documentar mejor la feature.
 
-### #161 — `--why <file:line>` (open feature request)
+### #161 — `--why <file:line>` (open feature request) — verificado 2026-05-08
 
 Existe `--explain <file:line>` que hace exactamente lo pedido. `--why` se discute como alias más memorable.
 
 ## Issues cerrados relevantes
 
-### #113 — oxlint config references rule that doesn't exist in bundled oxlint (closed)
+### #113 — oxlint config references `jsx-a11y/no-noninteractive-element-interactions` (closed) — verificado 2026-05-08
 
-Versión 0.0.26 fallaba con "Score not shown — some checks could not complete" por una regla hardcodeada que no existía en el oxlint bundleado. **Resuelto en versiones posteriores**. Si aparece error similar tras actualizar, repórtarlo upstream con la versión exacta.
+Versión 0.0.26 fallaba con "Score not shown — some checks could not complete" porque la regla hardcodeada `jsx-a11y/no-noninteractive-element-interactions` no existía en el oxlint bundleado. **Resuelto en versiones posteriores**. Si aparece error similar tras actualizar, repórtarlo upstream con la versión exacta y el rule name específico.
 
 ## Gotchas operacionales
 
 ### 1. Install no-interactivo desde Claude Code / Cursor / Codex
 
-`pnpm dlx react-doctor@latest install` v0.1.2 instala **silenciosamente para todos los agentes detectados** cuando se ejecuta desde sesiones agénticas. La razón está en `cli.ts:140-178` upstream:
+`pnpm dlx react-doctor@latest install` v0.1.2 instala **silenciosamente para todos los agentes detectados** cuando se ejecuta desde sesiones agénticas. La razón está en `cli.ts:128-146` upstream `main`@2026-05-08 (la lista NON_INTERACTIVE_ENVIRONMENT_VARIABLES):
 
 ```typescript
 const NON_INTERACTIVE_ENVIRONMENT_VARIABLES = [

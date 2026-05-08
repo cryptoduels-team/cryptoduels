@@ -94,7 +94,7 @@ react-doctor también respeta `// eslint-disable-*` y `// oxlint-disable-*` comm
 
 ## Variables de entorno
 
-react-doctor detecta el entorno y modifica behavior automáticamente. Listas extraídas de `cli.ts:140-178` upstream:
+react-doctor detecta el entorno y modifica behavior automáticamente. Listas extraídas de `cli.ts:128-146` (NON_INTERACTIVE_ENVIRONMENT_VARIABLES) y `cli.ts:154` (CI_ENVIRONMENT_VARIABLES, subset para auto-offline) upstream `main`@2026-05-08:
 
 ### Auto-skip-prompts (non-interactive)
 
