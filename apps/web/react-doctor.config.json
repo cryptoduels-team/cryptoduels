@@ -1,0 +1,11 @@
+{
+  "$schema": "https://www.react.doctor/schema.json",
+  "ignore": {
+    "overrides": [
+      {
+        "files": ["e2e-integration/fixtures/two-players.ts"],
+        "rules": ["react-hooks/rules-of-hooks"]
+      }
+    ]
+  }
+}
