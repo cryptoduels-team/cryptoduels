@@ -1,17 +1,17 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.1"
-upstream: millionco/react-doctor@1.0.0
+version: "1.0.0-cryptoduels.2"
+upstream: millionco/react-doctor@0.1.2
 ---
 
 # React Doctor (CryptoDuels)
 
-Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings.
+Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings. Active rule count: ~152 (Next.js + React 19.2 + TanStack Query + React Compiler).
 
 ## Source
 
-Base: [millionco/react-doctor@1.0.0](https://github.com/millionco/react-doctor) (MIT, by Aiden Bai). Adapted for CryptoDuels:
+Base: [millionco/react-doctor@0.1.2](https://github.com/millionco/react-doctor) (MIT, by Aiden Bai). Adapted for CryptoDuels:
 
 - `npx` → `pnpm dlx` (repo rule: pnpm only, no npm/yarn)
 - Target path scoped to `apps/web` (Turborepo monorepo — `apps/worker` and `contracts/` not React)
@@ -19,7 +19,7 @@ Base: [millionco/react-doctor@1.0.0](https://github.com/millionco/react-doctor) 
 - False-positive suppressions documented (Playwright `use` callback)
 - Cross-ref to `vercel-react-best-practices` skill for detailed rule explanations
 
-If upstream releases a new SKILL.md, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging.
+If upstream releases v0.2.x or v1.x, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes.
 
 ## When to run
 
@@ -27,8 +27,9 @@ If upstream releases a new SKILL.md, run `pnpm dlx react-doctor@latest install` 
 |---------|---------|
 | **After edits to `apps/web/**/*.{ts,tsx}`** (default) | `pnpm dlx react-doctor@latest apps/web --verbose --diff` |
 | **Full audit** (cleanup pass, baseline reset) | `pnpm dlx react-doctor@latest apps/web --verbose` |
-| **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@latest apps/web --staged --fail-on error` |
+| **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@latest apps/web --staged --fail-on error --offline` |
 | **Score-only check** (cheap signal) | `pnpm dlx react-doctor@latest apps/web --score` |
+| **Diagnose specific finding** | `pnpm dlx react-doctor@latest apps/web --explain <file:line>` |
 
 Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
 
@@ -36,7 +37,7 @@ Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
 
 **Baseline: 74/100** (established 2026-05-08 on branch `chore/install-react-doctor-skill` post FP suppression. Pre-config raw score on `main` HEAD `be5ab2f` was 72 — the +2 came from suppressing 2 false-positive Playwright `use` errors, not from fixing real issues).
 
-**The agent MUST abort and report regression if the score drops below 72** after edits. Do not commit code that lowers the score without explicit director sign-off and a memory entry documenting why the regression is acceptable (typically: false-positive surfaced by a new rule, suppression queued for the next pass).
+**The agent MUST abort and report regression if the score drops below 74** after edits. Do not commit code that lowers the score without explicit director sign-off and a memory entry documenting why the regression is acceptable (typically: false-positive surfaced by a new rule, suppression queued for the next pass).
 
 To reset the baseline (rare, only after fixing an entire batch of issues), update this number AND save a new memory entry under `topic_key: tooling/react-doctor-baseline` with the new score and the PR/SHA that established it.
 
@@ -55,17 +56,35 @@ react-doctor returns issues in 8 categories. Treat them by tier:
 
 ## Cross-references
 
-- **`vercel-react-best-practices`**: detailed explanations of ~70 Vercel-canonical rules with before/after code. react-doctor flags violations; `vercel-react-best-practices` explains why and how to fix. Most react-doctor rules map 1:1 to a Vercel rule (e.g., `effect-needs-cleanup` ↔ `cleanup pattern in useEffect`, `server-sequential-independent-await` ↔ `async-parallel`, `no-derived-state-effect` ↔ `rerender-derived-state-no-effect`). When fixing a finding, read the matching rule file under `.claude/skills/vercel-react-best-practices/rules/`.
-- **`next-best-practices`**: Next.js 16 conventions (Suspense around `useSearchParams()`, server-side `redirect()`, etc.).
+- **`vercel-react-best-practices`**: detailed explanations of ~70 Vercel-canonical rules with before/after code. **~35% of react-doctor rules have a 1:1 mapping**. When fixing a finding, read the matching rule file under `.claude/skills/vercel-react-best-practices/rules/`. Full mapping table: [`references/rule-mapping.md`](references/rule-mapping.md).
+- **`next-best-practices`**: Next.js 16 conventions (Suspense around `useSearchParams()`, server-side `redirect()`, error boundaries).
 - **`vercel-composition-patterns`**: React Compiler patterns (do NOT add manual `useMemo`/`useCallback`).
+- **`tanstack-query`**: 6 react-doctor rules (`query-*`) check TanStack Query patterns.
 
-## False positives
+## False positives & inline suppression
 
 CryptoDuels has known FPs suppressed in `apps/web/react-doctor.config.json`:
 
 - **`react-hooks/rules-of-hooks` in `e2e-integration/fixtures/two-players.ts`** — the `use` symbol there is the Playwright fixture callback (`async ({ page }, use) => { ... }`), not the React `use()` hook. The detector cannot distinguish them.
 
-When a new FP appears, prefer adding an entry to `react-doctor.config.json` over inline `// eslint-disable*` comments — keeps test/source code clean and centralises the rationale.
+For one-shot suppressions, prefer inline comment over config:
+
+```typescript
+// react-doctor-disable-next-line design-no-three-period-ellipsis
+<span>Loading...</span>
+```
+
+Forms supported: `// react-doctor-disable-line`, `// react-doctor-disable-next-line`, block comments `/* ... */`, and JSX-form `{/* react-doctor-disable-next-line ... */}` (since v0.1.2). When a FP appears repeatedly, escalate to config — keeps test/source code clean and centralises the rationale.
+
+Full schema, env var detection, CLI flags, and config examples: [`references/config-schema.md`](references/config-schema.md).
+
+## Critical gotcha: Claude Code = non-interactive install
+
+`pnpm dlx react-doctor@latest install` from a Claude Code session **installs silently for ALL detected agents** (Claude Code, Codex, Cursor, OpenCode, etc.). This is **intentional behavior**, not a bug — react-doctor detects `CLAUDECODE`/`CLAUDE_CODE` env vars and skips prompts to prevent agentic sessions from hanging on input.
+
+**If you only want Claude Code**: clean up afterwards with `rm -rf .agents .continue .factory .mcpjam .neovate .roo` (preserve only `.claude/skills/react-doctor/`).
+
+Detail: [`references/known-issues.md`](references/known-issues.md).
 
 ## Output contract
 
@@ -77,7 +96,15 @@ Full diagnostics dumped to a temp dir on every run (`react-doctor-<uuid>/`):
 
 When reporting findings to the director, lead with: total issues, score delta vs baseline, Tier 1 errors (file:line + verdict per item), and a one-line summary per Tier 2 cluster. Do NOT dump the full diagnostic — read the rule files only when fixing.
 
-## Flag reference (upstream)
+## ESLint plugin alternative (v0.1.0+)
+
+Since v0.1.0, react-doctor exposes its rules as a native ESLint plugin (`react-doctor/eslint-plugin`). For inline IDE feedback (red squiggles in VS Code/Cursor) without `dlx` overhead per run.
+
+**Tradeoff vs CLI**: gains DX, loses scoring + dead-code (knip). CryptoDuels currently has no ESLint config — adoption is a separate architectural decision. Detail: [`references/known-issues.md`](references/known-issues.md).
+
+## Flag reference (essentials)
+
+Full table including `--full`, `--why`, `--no-lint`, `--respect-inline-disables`, etc.: [`references/config-schema.md`](references/config-schema.md). Quick subset:
 
 | Flag | Purpose |
 |------|---------|
@@ -86,10 +113,16 @@ When reporting findings to the director, lead with: total issues, score delta vs
 | `--diff [base]` | Only scan files changed vs base branch (default: `main`) |
 | `--staged` | Only scan staged files (pre-commit hooks) |
 | `--score` | Output only the numeric score |
-| `--json` | Single structured JSON report |
 | `--fail-on <level>` | Exit non-zero on `error` / `warning` / `none` |
 | `--explain <file:line>` | Diagnose why a specific rule fired |
-| `--offline` | Skip telemetry |
-| `--annotations` | GitHub Actions annotation format |
+| `--offline` | Skip telemetry / share URL upload |
 
-Full upstream README: https://github.com/millionco/react-doctor
+Full upstream docs: https://github.com/millionco/react-doctor
+
+## References
+
+| File | Use when |
+|------|----------|
+| [`references/rule-mapping.md`](references/rule-mapping.md) | Mapping a finding to `vercel-react-best-practices` rule for detailed fix |
+| [`references/config-schema.md`](references/config-schema.md) | Writing/updating `react-doctor.config.json`, env vars, CLI flags |
+| [`references/known-issues.md`](references/known-issues.md) | Hitting a gotcha (monorepo, Windows paths, telemetry, ESLint plugin migration) |
