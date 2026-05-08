@@ -18,6 +18,11 @@ out/
 coverage/
 lcov-report/
 .nyc_output/
+# Next.js auto-generates next-env.d.ts on every dev/build/typegen with double quotes,
+# while biome reformats to single quotes on commit — endless churn. Per Next.js 16 docs
+# (https://nextjs.org/docs/app/api-reference/config/typescript), gitignore the file and
+# regenerate locally via `next typegen` (wired into the type-check script).
+apps/web/next-env.d.ts
 
 # Stryker mutation testing
 **/.stryker-tmp/
