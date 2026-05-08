@@ -11,7 +11,20 @@ Diagnoses React codebases for security, performance, correctness, accessibility,
 
 ## Source
 
-Base: [millionco/react-doctor@0.1.2](https://github.com/millionco/react-doctor) (MIT, by Aiden Bai). Adapted for CryptoDuels:
+Base: [millionco/react-doctor](https://github.com/millionco/react-doctor) (MIT, by Aiden Bai).
+
+### Two version numbers — they mean different things
+
+Upstream tracks two independent versions:
+
+| Field | Current | What it tracks |
+|-------|---------|----------------|
+| `upstream: millionco/react-doctor@0.1.2` | **0.1.2** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Pre-1.0, iterating fast — the CHANGELOG shows breaking changes between minor versions (e.g. v0.1.0 added the ESLint plugin export, removed the browser CLI). |
+| `version: "1.0.0-cryptoduels.2"` | **1.0.0-cryptoduels.2** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+
+The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
+
+### Adaptations vs upstream
 
 - `npx` → `pnpm dlx` (repo rule: pnpm only, no npm/yarn)
 - Target path scoped to `apps/web` (Turborepo monorepo — `apps/worker` and `contracts/` not React)
@@ -19,7 +32,7 @@ Base: [millionco/react-doctor@0.1.2](https://github.com/millionco/react-doctor) 
 - False-positive suppressions documented (Playwright `use` callback)
 - Cross-ref to `vercel-react-best-practices` skill for detailed rule explanations
 
-If upstream releases v0.2.x or v1.x, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes.
+If upstream releases v0.2.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
 
 ## When to run
 
