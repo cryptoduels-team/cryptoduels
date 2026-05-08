@@ -28,6 +28,15 @@ apps/web/next-env.d.ts
 **/.stryker-tmp/
 **/reports/mutation/
 
+# Gambit mutation testing (Solidity .sol mutation runner)
+# Each gambit run regenerates `gambit_out/` with mutated Solidity files,
+# diffs, and a summary JSON. Reports are written to `mutation-report*.md`
+# at the consumer's choice. The `.tmp-mutation-tests/` dir is the runner's
+# scratch space for unit tests that exercise file swap/restore safety.
+contracts/gambit_out/
+contracts/.tmp-mutation-tests/
+contracts/mutation-report*.md
+
 # Hardhat / Solidity
 contracts/artifacts/
 contracts/cache/

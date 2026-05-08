@@ -1,0 +1,15 @@
+[
+  {
+    "filename": "test/Calculator.sol",
+    "num_mutants": 10,
+    "solc": "C:/Users/chris/AppData/Local/hardhat-nodejs/Cache/compilers-v3/windows-amd64/solc-windows-amd64-v0.8.28+commit.7893614a.exe",
+    "mutations": [
+      "binary-op-mutation",
+      "unary-operator-mutation",
+      "require-mutation",
+      "assignment-mutation",
+      "if-statement-mutation",
+      "swap-arguments-operator-mutation"
+    ]
+  }
+]
