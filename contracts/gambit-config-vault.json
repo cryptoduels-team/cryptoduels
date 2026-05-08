@@ -1,0 +1,16 @@
+[
+  {
+    "filename": "contracts/CryptoDuelsVault.sol",
+    "num_mutants": 3,
+    "solc": "C:/Users/chris/AppData/Local/hardhat-nodejs/Cache/compilers-v3/windows-amd64/solc-windows-amd64-v0.8.28+commit.7893614a.exe",
+    "solc_remappings": [
+      "@openzeppelin/=node_modules/@openzeppelin/"
+    ],
+    "mutations": [
+      "binary-op-mutation",
+      "require-mutation",
+      "if-statement-mutation"
+    ],
+    "comment": "Smoke config — num_mutants=3 limits campaign for fast verification. For full pre-audit gate, raise to 50-100 and remove operator filter."
+  }
+]

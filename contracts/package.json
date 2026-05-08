@@ -8,7 +8,10 @@
     "test": "hardhat test",
     "type-check": "tsc --noEmit",
     "storage:check": "node --import tsx scripts/storage-layout/cli.ts --check",
-    "storage:update": "node --import tsx scripts/storage-layout/cli.ts --update"
+    "storage:update": "node --import tsx scripts/storage-layout/cli.ts --update",
+    "mutation:fixture": "node --import tsx scripts/mutation/cli.ts --config gambit-config-fixture.json --target test/Calculator.sol --output mutation-report-fixture.md --test-command \"pnpm hardhat test test/Calculator.test.ts\"",
+    "mutation:vault": "node --import tsx scripts/mutation/cli.ts --config gambit-config-vault.json --target contracts/CryptoDuelsVault.sol --output mutation-report-vault.md --timeout-ms 180000",
+    "mutation:runner-tests": "node --import tsx --test test/scripts/mutation/classifier.test.ts test/scripts/mutation/reporter.test.ts test/scripts/mutation/runner.test.ts"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-node-test-runner": "^3.0.14",
