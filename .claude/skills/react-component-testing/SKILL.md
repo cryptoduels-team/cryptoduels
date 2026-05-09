@@ -1,6 +1,9 @@
 ---
 name: react-component-testing
 description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, Framer Motion mocking. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock framer-motion, DataTable test.
+scope: frontend
+auto_invoke:
+  - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router"
 ---
 
 # React Component Testing — CryptoDuels

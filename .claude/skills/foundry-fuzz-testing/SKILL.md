@@ -16,6 +16,9 @@ verified: 2026-05-02
 foundry_version: "1.7.0"
 forge_std_version: "1.10.0"
 hardhat_version: "3.x"
+scope: contracts
+auto_invoke:
+  - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
 ---
 
 # Foundry Fuzz & Invariant Testing

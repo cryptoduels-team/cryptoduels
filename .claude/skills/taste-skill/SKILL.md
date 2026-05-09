@@ -1,6 +1,9 @@
 ---
 name: design-taste-frontend
 description: Senior UI/UX Engineer. Architect digital interfaces overriding default LLM biases. Enforces metric-based rules, strict component architecture, CSS hardware acceleration, and balanced design engineering.
+scope: frontend
+auto_invoke:
+  - "Use when relevant: Senior UI/UX Engineer"
 ---
 
 > Verificado: 2026-05-01. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern).

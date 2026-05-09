@@ -13,6 +13,9 @@ triggers:
   - architecture analysis
   - evaluate library
 verified: 2026-03-26
+scope: root
+auto_invoke:
+  - "Use when cloning a new repo, onboarding, or evaluating third-party libraries"
 ---
 
 # Analyze New Repo

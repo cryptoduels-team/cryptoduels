@@ -1,6 +1,9 @@
 ---
 name: agentation
 description: Add Agentation visual feedback toolbar to a Next.js project
+scope: root
+auto_invoke:
+  - "Use when relevant: Add Agentation visual feedback toolbar to a Next.js project"
 ---
 
 # Agentation Setup

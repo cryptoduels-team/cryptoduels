@@ -16,6 +16,9 @@ metadata:
   tailwind: '4.2.2'
   ui: 'shadcn/ui'
   last-verified: '2026-05-01'
+scope: frontend
+auto_invoke:
+  - "Use when relevant: Patrones de composicion React que escalan"
 ---
 
 # Patrones de composicion React

@@ -1,6 +1,9 @@
 ---
 name: redesign-existing-projects
 description: Upgrades existing websites and apps to premium quality. Audits current design, identifies generic AI patterns, and applies high-end design standards without breaking functionality. Works with any CSS framework or vanilla CSS.
+scope: frontend
+auto_invoke:
+  - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
 > Verificado: 2026-05-02. Principios de redesign evergreen. Vigente.

@@ -1,6 +1,9 @@
 ---
 name: full-output-enforcement
 description: Overrides default LLM truncation behavior. Enforces complete code generation, bans placeholder patterns, and handles token-limit splits cleanly. Apply to any task requiring exhaustive, unabridged output.
+scope: root
+auto_invoke:
+  - "Use when relevant: Overrides default LLM truncation behavior"
 ---
 
 # Full-Output Enforcement

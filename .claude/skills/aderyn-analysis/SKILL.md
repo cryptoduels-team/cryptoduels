@@ -13,6 +13,9 @@ triggers:
   - aderyn mcp
 verified: 2026-05-02
 version_tracked: "0.6.8"
+scope: contracts
+auto_invoke:
+  - "Use when relevant: Run Cyfrin Aderyn static analysis as a second opinion to Slither"
 ---
 
 # Aderyn Analysis

@@ -7,6 +7,9 @@ metadata:
   version: "2.1"
   updated: "2026-05-02"
   stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14"
+scope: frontend
+auto_invoke:
+  - "Use when asked to \"improve SEO\", \"optimize for search\", \"fix meta tags\", \"add structured data\", \"sitemap\", or \"search engine optimization\""
 ---
 
 # SEO optimization — CryptoDuels
