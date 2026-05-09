@@ -65,8 +65,19 @@ export function LiveMatchmaking() {
 
   // Elapsed timer ticks while we are searching. Stops on match-found or
   // on ALREADY_IN_DUEL error. The hook owns its own setInterval cleanup.
-  const elapsedTimerActive =
-    ws.state === 'connected' && phase === 'searching' && ws.matchPhase !== 'matched';
+  //
+  // Derivation rationale:
+  //   - `phase === 'searching'` — local state. Becomes `'error'` on
+  //     ALREADY_IN_DUEL, `'found'` on match. Both stop the timer.
+  //   - `ws.matchPhase === 'searching'` — server-confirmed phase. Becomes
+  //     `'matched'` / `'resolving'` / `'resolved'` once the server progresses
+  //     the duel; positive matching ensures we stop on every non-search
+  //     phase, not just `'matched'`.
+  //   - We INTENTIONALLY do NOT include `ws.state === 'connected'`. WS
+  //     hiccups (`'reconnecting'` / `'connecting'`) must NOT reset the
+  //     visible elapsed time — `matchPhase` survives reconnects and is
+  //     the authoritative "are we still searching" signal.
+  const elapsedTimerActive = phase === 'searching' && ws.matchPhase === 'searching';
   const elapsedMs = useElapsedTimer(elapsedTimerActive);
 
   // Join the queue on mount
