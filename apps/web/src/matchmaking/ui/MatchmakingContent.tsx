@@ -8,7 +8,7 @@ import {
 } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
@@ -29,12 +29,27 @@ const MOCK_SEARCH_DURATION_MS = 5000;
 
 type Phase = 'searching' | 'found';
 
-/** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/matchmaking/page.tsx`. */
+function MatchmakingFallback() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
+      <p className="font-display text-[16px] text-text-secondary">Cargando matchmaking…</p>
+    </div>
+  );
+}
+
+/**
+ * Wraps the inner matchmaking content in a `<Suspense>` boundary so that
+ * `useSearchParams()` (called inside `MockMatchmakingContent`) does not force
+ * a full client-side bailout (Next.js 16 App Router requirement). The
+ * page-level `<Suspense>` in `app/(matchmaking)/matchmaking/page.tsx` remains
+ * for defense-in-depth.
+ */
 export function MatchmakingContent() {
-  if (IS_MOCK_MODE) {
-    return <MockMatchmakingContent />;
-  }
-  return <LiveMatchmakingContent />;
+  return (
+    <Suspense fallback={<MatchmakingFallback />}>
+      {IS_MOCK_MODE ? <MockMatchmakingContent /> : <LiveMatchmakingContent />}
+    </Suspense>
+  );
 }
 
 // ─── Live mode: real WebSocket matchmaking ──────────────────────────────

@@ -5,7 +5,7 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel';
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
@@ -22,11 +22,21 @@ import { useWsContext } from '@/ws/WebSocketProvider';
 
 type Phase = 'searching' | 'found' | 'error';
 
+function LiveMatchmakingFallback() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
+      <p className="font-display text-[16px] text-text-secondary">Conectando…</p>
+    </div>
+  );
+}
+
 /**
  * Live matchmaking — connects to the worker via WebSocket.
  *
- * Requires `<Suspense>` boundary in parent for `useSearchParams()`.
- * Provided by `app/(matchmaking)/matchmaking/page.tsx`.
+ * Wraps `LiveMatchmakingInner` in a `<Suspense>` boundary so that
+ * `useSearchParams()` does not force a full client-side bailout (Next.js 16
+ * App Router requirement). The page-level `<Suspense>` in
+ * `app/(matchmaking)/matchmaking/page.tsx` remains for defense-in-depth.
  *
  * Flow:
  *   1. Sends `queue:join` with tier (and gameType for skill games)
@@ -36,6 +46,14 @@ type Phase = 'searching' | 'found' | 'error';
  * The bot is transparent — if opponent is the bot address, UI shows "Bot".
  */
 export function LiveMatchmaking() {
+  return (
+    <Suspense fallback={<LiveMatchmakingFallback />}>
+      <LiveMatchmakingInner />
+    </Suspense>
+  );
+}
+
+function LiveMatchmakingInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { address, balance } = useWallet();

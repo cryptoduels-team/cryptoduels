@@ -3,7 +3,7 @@
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import {
   MOCK_OPPONENT_ADDRESS,
   MOCK_PLAYER_ADDRESS,
@@ -47,12 +47,27 @@ function buildMockChoices(
   };
 }
 
-/** Requires `<Suspense>` boundary in parent — provided by `app/(matchmaking)/duel/page.tsx`. */
+function DuelFallback() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
+      <p className="font-display text-[16px] text-text-secondary">Cargando duelo…</p>
+    </div>
+  );
+}
+
+/**
+ * Wraps the inner duel content in a `<Suspense>` boundary so that
+ * `useSearchParams()` (called inside `MockDuelContent`) does not force a full
+ * client-side bailout (Next.js 16 App Router requirement). The page-level
+ * `<Suspense>` in `app/(matchmaking)/duel/page.tsx` remains for
+ * defense-in-depth.
+ */
 export function DuelContent() {
-  if (IS_MOCK_MODE) {
-    return <MockDuelContent />;
-  }
-  return <LiveDuelContentLoader />;
+  return (
+    <Suspense fallback={<DuelFallback />}>
+      {IS_MOCK_MODE ? <MockDuelContent /> : <LiveDuelContentLoader />}
+    </Suspense>
+  );
 }
 
 /** Dynamic loader for LiveDuelContent — avoids pulling WS code into mock builds */

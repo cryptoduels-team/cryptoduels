@@ -19,10 +19,9 @@ import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { usePublicClient } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
-import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelPhase, DuelResult } from '@/duels/types';
@@ -49,7 +48,29 @@ function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
 }
 
+function LiveDuelFallback() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
+      <p className="font-display text-[16px] text-text-secondary">Cargando duelo…</p>
+    </div>
+  );
+}
+
+/**
+ * Wraps `LiveDuelContentInner` in a `<Suspense>` boundary so that
+ * `useSearchParams()` does not force a full client-side bailout (Next.js 16
+ * App Router requirement). The page-level `<Suspense>` in
+ * `app/(matchmaking)/duel/page.tsx` remains for defense-in-depth.
+ */
 export function LiveDuelContent() {
+  return (
+    <Suspense fallback={<LiveDuelFallback />}>
+      <LiveDuelContentInner />
+    </Suspense>
+  );
+}
+
+function LiveDuelContentInner() {
   const router = useRouter();
   const params = useSearchParams();
   const { address, balance } = useWallet();
@@ -63,7 +84,10 @@ export function LiveDuelContent() {
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const tierConfig = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
   const GameIcon = getGameIcon(gameId ?? 0);
-  const playerAddress: `0x${string}` = (address as `0x${string}` | null) ?? MOCK_PLAYER_ADDRESS;
+  // address is guaranteed non-null after the early return below (!address check).
+  // In live mode there is NO mock fallback — the duel is real and the player
+  // wallet must come from useAccount(). Same pattern as LiveMatchmakingInner.
+  const playerAddress = (address ?? '0x0') as `0x${string}`;
   const opponentAddress: `0x${string}` =
     ws.opponent ?? '0x0000000000000000000000000000000000000000';
 
@@ -156,6 +180,25 @@ export function LiveDuelContent() {
   }
 
   if (gameId === null || tierId === null) return null;
+
+  // Block render until the wallet is connected. In live mode the player
+  // address is authoritative — there is no mock fallback.
+  if (!address) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
+        <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
+        <motion.button
+          type="button"
+          onClick={() => router.push('/lobby')}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
+        >
+          Volver al lobby
+        </motion.button>
+      </div>
+    );
+  }
 
   // Skill games
   if (gamePlugin && 'GameComponent' in gamePlugin) {
