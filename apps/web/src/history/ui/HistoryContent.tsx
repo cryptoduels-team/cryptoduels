@@ -1,10 +1,16 @@
 'use client';
 
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
-import type { PaginationState, SortingState } from '@tanstack/react-table';
-import { useEffect, useState } from 'react';
-import type { DuelRecord, FilterId, HistoryStats } from '@/history/data/types';
+import { useEffect, useReducer } from 'react';
+import type { FilterId } from '@/history/data/types';
 import { applyFilter } from '@/history/lib/filters';
+import {
+  EMPTY_DATA_STATE,
+  EMPTY_TABLE_STATE,
+  PAGE_SIZE,
+  dataReducer,
+  tableReducer,
+} from '@/history/lib/history-reducers';
 import { duelColumns } from '@/history/ui/duel-columns';
 import { FilterBar } from '@/history/ui/FilterBar';
 import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
@@ -14,60 +20,47 @@ import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
-const PAGE_SIZE = 8;
-
-const EMPTY_STATS: HistoryStats = { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' };
-
 export function HistoryContent() {
-  const [duels, setDuels] = useState<DuelRecord[]>([]);
-  const [stats, setStats] = useState<HistoryStats>(EMPTY_STATS);
-  const [loaded, setLoaded] = useState(!IS_MOCK_MODE);
-
-  const [activeFilter, setActiveFilter] = useState<FilterId>('all');
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [pagination, setPagination] = useState<PaginationState>({
-    pageIndex: 0,
-    pageSize: PAGE_SIZE,
+  const [data, dispatchData] = useReducer(dataReducer, {
+    ...EMPTY_DATA_STATE,
+    loaded: !IS_MOCK_MODE,
   });
+  const [table, dispatchTable] = useReducer(tableReducer, EMPTY_TABLE_STATE);
 
-  // Dynamic import of mock data — only in mock mode, avoids assertMockMode crash
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
     import('@/history/data/mock-duels').then((mod) => {
-      setDuels(mod.MOCK_DUELS);
-      setStats(mod.MOCK_HISTORY_STATS);
-      setLoaded(true);
+      dispatchData({ type: 'LOADED', duels: mod.MOCK_DUELS, stats: mod.MOCK_HISTORY_STATS });
     });
   }, []);
 
-  if (!loaded) {
-    return null; // Brief flash while mock data loads
+  if (!data.loaded) {
+    return null;
   }
 
-  if (duels.length === 0) {
+  if (data.duels.length === 0) {
     return <HistoryEmptyState />;
   }
 
-  function handleFilterChange(filter: FilterId) {
-    setActiveFilter(filter);
-    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-  }
-
-  const filtered = applyFilter(duels, activeFilter);
+  const filtered = applyFilter(data.duels, table.activeFilter);
   const paginated = filtered.slice(
-    pagination.pageIndex * PAGE_SIZE,
-    (pagination.pageIndex + 1) * PAGE_SIZE,
+    table.pagination.pageIndex * PAGE_SIZE,
+    (table.pagination.pageIndex + 1) * PAGE_SIZE,
   );
 
-  // Bridge TanStack PaginationState (0-indexed) to existing Pagination component (1-indexed)
-  const currentPage = pagination.pageIndex + 1;
+  function handleFilterChange(filter: FilterId) {
+    dispatchTable({ type: 'SET_FILTER', filter });
+  }
+
   function handlePageChange(page: number) {
-    setPagination((prev) => ({ ...prev, pageIndex: page - 1 }));
+    dispatchTable({
+      type: 'SET_PAGINATION',
+      updater: (prev) => ({ ...prev, pageIndex: page - 1 }),
+    });
   }
 
   return (
     <div className="flex flex-col gap-8 px-8 pb-16 pt-8">
-      {/* Page header */}
       <div className="flex flex-col items-center gap-1.5 pb-2 text-center">
         <EyebrowBadge>Tu historial</EyebrowBadge>
         <h1 className="font-display text-[32px] font-bold tracking-[-0.05rem] text-foreground">
@@ -79,30 +72,26 @@ export function HistoryContent() {
         </div>
       </div>
 
-      {/* Stats row */}
       <div className="flex justify-center">
-        <StatsRow stats={stats} />
+        <StatsRow stats={data.stats} />
       </div>
 
-      {/* Filter bar */}
-      <FilterBar activeFilter={activeFilter} onFilterChange={handleFilterChange} />
+      <FilterBar activeFilter={table.activeFilter} onFilterChange={handleFilterChange} />
 
-      {/* Data table */}
       <DataTable
         columns={duelColumns}
         data={paginated}
         rowCount={filtered.length}
-        sorting={sorting}
-        onSortingChange={setSorting}
-        pagination={pagination}
-        onPaginationChange={setPagination}
+        sorting={table.sorting}
+        onSortingChange={(updater) => dispatchTable({ type: 'SET_SORTING', updater })}
+        pagination={table.pagination}
+        onPaginationChange={(updater) => dispatchTable({ type: 'SET_PAGINATION', updater })}
         emptyMessage="Sin resultados para este filtro."
       />
 
-      {/* Pagination — only show when there are results */}
       {filtered.length > PAGE_SIZE && (
         <Pagination
-          currentPage={currentPage}
+          currentPage={table.pagination.pageIndex + 1}
           totalItems={filtered.length}
           pageSize={PAGE_SIZE}
           onPageChange={handlePageChange}
