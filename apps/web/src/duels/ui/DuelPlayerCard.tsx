@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 import { spring } from '@/shared/lib/motion';
@@ -155,7 +155,7 @@ export function DuelPlayerCard({
         {/* Resolving ↔ Result: AnimatePresence for smooth variant transitions */}
         <AnimatePresence mode="wait">
           {isResolving ? (
-            <motion.div
+            <m.div
               key="resolving"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -163,9 +163,9 @@ export function DuelPlayerCard({
               transition={spring.smooth}
             >
               <ResolvingPlaceholder />
-            </motion.div>
+            </m.div>
           ) : resultText ? (
-            <motion.div
+            <m.div
               key="result"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -189,7 +189,7 @@ export function DuelPlayerCard({
               >
                 {resultText}
               </span>
-            </motion.div>
+            </m.div>
           ) : null}
         </AnimatePresence>
 

@@ -2,7 +2,7 @@
 
 import type { Icon } from '@phosphor-icons/react';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 
@@ -25,7 +25,7 @@ export function GameCard({
   isComingSoon = false,
   onClick,
 }: GameCardProps) {
-  const Tag = onClick && !isComingSoon ? motion.button : motion.div;
+  const Tag = onClick && !isComingSoon ? m.button : m.div;
 
   return (
     <Tag

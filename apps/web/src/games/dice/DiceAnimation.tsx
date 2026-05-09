@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useState } from 'react';
 import { DiceVisual } from '@/games/dice/DiceVisual';
 import type { GameAnimationProps } from '@/games/types';
@@ -12,7 +12,7 @@ import { spring } from '@/shared/lib/motion';
  *
  * Architecture (mirrors CoinFlipAnimation):
  * - Each die in its OWN perspective container (NOT shared)
- * - No motion.div wrapping 3D elements (opacity ancestor flattens preserve-3d)
+ * - No m.div wrapping 3D elements (opacity ancestor flattens preserve-3d)
  * - Tumble spin: CSS @keyframe class toggle on the die body
  * - Reveal: CSS transition on transform via FACE_ROTATIONS
  * - Framer Motion: ONLY text, glow, pulse ring (non-3D elements)
@@ -164,7 +164,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
         {/* Pulse ring — Framer Motion OK (sibling, not ancestor of 3D) */}
         <AnimatePresence>
           {isSuspense && (
-            <motion.div
+            <m.div
               key="pulse-ring"
               className="absolute rounded-full"
               style={{
@@ -182,7 +182,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
 
         {/* Winner glow — sibling, not ancestor */}
         {showFeedback && (
-          <motion.div
+          <m.div
             className="absolute rounded-full pointer-events-none"
             style={{
               width: 260,
@@ -208,14 +208,14 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
         </div>
 
         {/* VS divider */}
-        <motion.span
+        <m.span
           className="text-lg font-bold text-text-dimmed select-none"
           style={{ fontFamily: 'var(--font-display)' }}
           animate={{ opacity: isSuspense || isRerollTumble ? 0.5 : 1 }}
           transition={{ duration: 0.3 }}
         >
           vs
-        </motion.span>
+        </m.span>
 
         {/* Opponent die (right) */}
         <div
@@ -239,7 +239,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
       <div className="h-16 flex items-center justify-center">
         <AnimatePresence mode="wait">
           {phase === 'suspense' && (
-            <motion.p
+            <m.p
               key="suspense"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -248,11 +248,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               className="text-sm text-text-muted"
             >
               Lanzando los dados...
-            </motion.p>
+            </m.p>
           )}
 
           {phase === 'rolling' && (
-            <motion.p
+            <m.p
               key="rolling"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -261,11 +261,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               className="text-sm text-text-muted"
             >
               Resolviendo...
-            </motion.p>
+            </m.p>
           )}
 
           {phase === 'tied-reveal' && (
-            <motion.div
+            <m.div
               key="tied-reveal"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -282,11 +282,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               >
                 {tiedValue} vs {tiedValue}
               </span>
-            </motion.div>
+            </m.div>
           )}
 
           {phase === 'tie-text' && (
-            <motion.p
+            <m.p
               key="tie-text"
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -296,11 +296,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
             >
               ¡Empate! Tirando de nuevo...
-            </motion.p>
+            </m.p>
           )}
 
           {phase === 'reroll-tumble' && (
-            <motion.p
+            <m.p
               key="reroll-tumble"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -309,11 +309,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               className="text-sm text-text-muted"
             >
               Desempate...
-            </motion.p>
+            </m.p>
           )}
 
           {(phase === 'reroll-reveal' || phase === 'reveal') && (
-            <motion.div
+            <m.div
               key="reveal"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -330,11 +330,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               >
                 {displayMy} vs {displayOpponent}
               </span>
-            </motion.div>
+            </m.div>
           )}
 
           {phase === 'feedback' && (
-            <motion.div
+            <m.div
               key="feedback"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -351,15 +351,15 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               >
                 {displayMy} vs {displayOpponent}
               </span>
-              <motion.span
+              <m.span
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1, duration: 0.25 }}
                 className="text-xs text-text-muted tracking-widest uppercase"
               >
                 gana el duelo
-              </motion.span>
-            </motion.div>
+              </m.span>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

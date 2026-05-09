@@ -1,7 +1,7 @@
 'use client';
 
 import { WarningCircle, X } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useEffect } from 'react';
 
 const AUTO_DISMISS_MS = 10_000;
@@ -36,7 +36,7 @@ export function StuckDuelBanner({ duelId, reason, onDismiss }: StuckDuelBannerPr
       : 'Tu duelo fue cancelado por una intervención de emergencia. Fondos devueltos a tu balance.';
 
   return (
-    <motion.div
+    <m.div
       role="alert"
       initial={{ opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
@@ -63,7 +63,7 @@ export function StuckDuelBanner({ duelId, reason, onDismiss }: StuckDuelBannerPr
       >
         <X weight="light" className="size-4" />
       </button>
-    </motion.div>
+    </m.div>
   );
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useState } from 'react';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
 import type { GameAnimationProps } from '@/games/types';
@@ -13,7 +13,7 @@ type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
  *
  * Architecture (proven working pattern):
  * - Single perspective container here (NOT in CoinVisual)
- * - No motion.div or opacity wrapper around the 3D coin
+ * - No m.div or opacity wrapper around the 3D coin
  *   (opacity on ancestor forces transform-style: flat per CSS spec)
  * - Suspense spin: CSS @keyframe class toggle on the coin body
  * - Flip: CSS transition on rotateY prop
@@ -99,7 +99,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
         {/* Suspense pulse ring — Framer Motion OK (not an ancestor of the 3D coin) */}
         <AnimatePresence>
           {isSuspense && (
-            <motion.div
+            <m.div
               key="pulse-ring"
               className="absolute rounded-full"
               style={{
@@ -117,7 +117,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
         {/* Feedback glow — sibling of coin scene, not an ancestor */}
         {showFeedback && (
-          <motion.div
+          <m.div
             className="absolute rounded-full pointer-events-none"
             style={{
               width: 200,
@@ -132,7 +132,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
         {/*
           SINGLE perspective container.
-          No motion.div here — opacity:0 on any ancestor flattens preserve-3d per CSS spec.
+          No m.div here — opacity:0 on any ancestor flattens preserve-3d per CSS spec.
           Feedback scale bump is applied via CSS transform directly on this wrapper div.
         */}
         <div
@@ -147,7 +147,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
             - className="animate-coin-spin" during suspense (CSS keyframe, infinite)
             - rotateY=1800+face + CSS transition during flipping
             - static rotateY after flip
-            No motion.div wrapper — preserves transform-style: preserve-3d
+            No m.div wrapper — preserves transform-style: preserve-3d
           */}
           <CoinVisual
             rotateY={isSuspense ? 0 : rotateY}
@@ -162,7 +162,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       <div className="h-16 flex items-center justify-center">
         <AnimatePresence mode="wait">
           {isSuspense && (
-            <motion.p
+            <m.p
               key="waiting"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -171,11 +171,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               className="text-sm text-text-muted"
             >
               Resolviendo en cadena...
-            </motion.p>
+            </m.p>
           )}
 
           {isFlipping && (
-            <motion.p
+            <m.p
               key="flipping"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -184,11 +184,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               className="text-sm text-text-muted"
             >
               Lanzando la moneda...
-            </motion.p>
+            </m.p>
           )}
 
           {showResult && (
-            <motion.div
+            <m.div
               key="result-text"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -207,16 +207,16 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               </span>
 
               {showFeedback && (
-                <motion.span
+                <m.span
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1, duration: 0.25 }}
                   className="text-xs text-text-muted tracking-widest uppercase"
                 >
                   gana el duelo
-                </motion.span>
+                </m.span>
               )}
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

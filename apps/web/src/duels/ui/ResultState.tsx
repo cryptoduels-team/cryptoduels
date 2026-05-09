@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowLeft, ArrowSquareOut, ArrowsClockwise } from '@phosphor-icons/react/dist/ssr';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import Link from 'next/link';
 import type { DuelResult } from '@/duels/types';
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
@@ -30,7 +30,7 @@ export function ResultState({
   return (
     <div className="flex w-full flex-col items-center gap-8">
       {/* Heading */}
-      <motion.h1
+      <m.h1
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={isWin ? spring.bouncy : spring.smooth}
@@ -41,7 +41,7 @@ export function ResultState({
         )}
       >
         {isWin ? '¡Ganaste!' : isDraw ? 'Tablas' : 'Perdiste'}
-      </motion.h1>
+      </m.h1>
 
       {/* Cards row */}
       <section className="flex items-center gap-8" aria-label="Resultado del duelo">
@@ -74,7 +74,7 @@ export function ResultState({
       <section className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
         {isWin ? (
           <>
-            <motion.p
+            <m.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...spring.snappy, delay: 0.15 }}
@@ -82,7 +82,7 @@ export function ResultState({
               aria-label={`Ganaste ${result.prizeAmount} USDC`}
             >
               +{result.prizeAmount} USDC
-            </motion.p>
+            </m.p>
             <p className="font-body text-[14px] text-text-muted">Añadido a tu balance</p>
             <p className="font-body text-[12px] text-text-dimmed">
               Comisión: {result.feeAmount} USDC
@@ -90,7 +90,7 @@ export function ResultState({
           </>
         ) : isDraw ? (
           <>
-            <motion.p
+            <m.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...spring.smooth, delay: 0.15 }}
@@ -98,12 +98,12 @@ export function ResultState({
               aria-label="Fondos devueltos"
             >
               +0.00 USDC
-            </motion.p>
+            </m.p>
             <p className="font-body text-[14px] text-text-muted">Fondos devueltos a tu balance</p>
           </>
         ) : (
           <>
-            <motion.p
+            <m.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...spring.smooth, delay: 0.15 }}
@@ -111,7 +111,7 @@ export function ResultState({
               aria-label={`Perdiste ${result.entryAmount} USDC`}
             >
               -{result.entryAmount} USDC
-            </motion.p>
+            </m.p>
             <p className="font-body text-[14px] text-text-muted">Deducido de tu balance</p>
           </>
         )}
@@ -125,7 +125,7 @@ export function ResultState({
         aria-label="Acciones"
       >
         {/* Primary: play again */}
-        <motion.button
+        <m.button
           type="button"
           onClick={onPlayAgain}
           whileHover={{ scale: 1.02 }}
@@ -142,7 +142,7 @@ export function ResultState({
         >
           <ArrowsClockwise size={16} weight="light" aria-hidden="true" />
           {isWin || isDraw ? 'Jugar de nuevo' : 'Intentar de nuevo'}
-        </motion.button>
+        </m.button>
 
         {/* Secondary: view on-chain — only rendered when txHash is a valid hex */}
         {/^0x[\da-fA-F]{64}$/.test(result.txHash ?? '') && (

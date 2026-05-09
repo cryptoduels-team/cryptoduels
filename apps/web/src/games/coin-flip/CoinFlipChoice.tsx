@@ -2,7 +2,7 @@
 
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { CoinVertical } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 
@@ -67,56 +67,56 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
   return (
     <AnimatePresence mode="wait">
       {stateKey === 'non-chooser' && (
-        <motion.div
+        <m.div
           key="non-chooser"
           {...enterAnim}
           transition={spring.smooth}
           className="flex flex-col items-center gap-5 py-12"
         >
-          <motion.div
+          <m.div
             animate={{ rotateY: 360 }}
             transition={{ duration: 3, repeat: Infinity, ease: [0.45, 0.05, 0.55, 0.95] }}
             style={{ transformStyle: 'preserve-3d' }}
           >
             <CoinVertical size={48} weight="light" className="text-accent" />
-          </motion.div>
-          <motion.p
+          </m.div>
+          <m.p
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={spring.snappy}
             className="font-display text-lg text-text-secondary"
           >
             Tu oponente está eligiendo lado...
-          </motion.p>
+          </m.p>
           <div className="flex items-center gap-2">
-            <motion.div className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-elevated">
-              <motion.div
+            <m.div className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-elevated">
+              <m.div
                 className="h-full origin-left rounded-full bg-accent"
                 style={{ scaleX: progress }}
                 transition={{ duration: 0.1, ease: 'linear' }}
               />
-            </motion.div>
+            </m.div>
             <p className="font-mono text-sm text-text-dimmed">{secondsLeft}s</p>
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {stateKey === 'post-choice' && (
-        <motion.div
+        <m.div
           key="post-choice"
           {...enterAnim}
           transition={spring.playful}
           className="flex flex-col items-center gap-5 py-12"
           aria-live="assertive"
         >
-          <motion.div
+          <m.div
             initial={{ scale: 0.8 }}
             animate={{ scale: 1.05 }}
             transition={spring.bouncy}
             className="relative"
           >
             {/* Glow behind chosen icon */}
-            <motion.div
+            <m.div
               className="absolute inset-0 rounded-full blur-xl"
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.4 }}
@@ -130,8 +130,8 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               weight={chosen === 'CARA' ? 'fill' : 'light'}
               className={chosen === 'CARA' ? 'text-accent relative' : 'text-foreground relative'}
             />
-          </motion.div>
-          <motion.p
+          </m.div>
+          <m.p
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...spring.playful, delay: 0.1 }}
@@ -139,20 +139,20 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
           >
             Has elegido{' '}
             <span className="font-bold text-accent">{chosen === 'CARA' ? 'Cara' : 'Cruz'}</span>
-          </motion.p>
-          <motion.p
+          </m.p>
+          <m.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.3 }}
             className="font-display text-sm text-text-secondary"
           >
             Esperando al lanzamiento...
-          </motion.p>
-        </motion.div>
+          </m.p>
+        </m.div>
       )}
 
       {stateKey === 'chooser' && (
-        <motion.div
+        <m.div
           key="chooser"
           {...enterAnim}
           transition={spring.smooth}
@@ -161,7 +161,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
           aria-label="Elige un lado de la moneda"
         >
           {/* Ambient glow */}
-          <motion.div
+          <m.div
             className="pointer-events-none absolute inset-0 flex items-center justify-center"
             animate={{
               opacity: isUrgent ? [0.15, 0.35] : [0.05, 0.15],
@@ -176,10 +176,10 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               className="h-48 w-48 rounded-full blur-3xl"
               style={{ background: isUrgent ? 'var(--color-warning)' : 'var(--color-accent)' }}
             />
-          </motion.div>
+          </m.div>
 
           {/* Spinning coin icon */}
-          <motion.div
+          <m.div
             animate={{ rotateY: 360 }}
             transition={{
               duration: isUrgent ? 1 : 2.5,
@@ -189,21 +189,21 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             style={{ transformStyle: 'preserve-3d' }}
           >
             <CoinVertical size={40} weight="duotone" className="text-accent" />
-          </motion.div>
+          </m.div>
 
           {/* Heading */}
-          <motion.h2
+          <m.h2
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={spring.bouncy}
             className="font-display text-2xl font-bold tracking-tight text-foreground md:text-3xl"
           >
             {isUrgent ? '¡Decide ya!' : '¡Te toca elegir!'}
-          </motion.h2>
+          </m.h2>
 
           {/* Choice buttons */}
           <div className="flex gap-6">
-            <motion.button
+            <m.button
               type="button"
               onClick={() => handleChoice('CARA')}
               initial={{ opacity: 0, y: 20 }}
@@ -215,9 +215,9 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             >
               <CoinVertical size={44} weight="fill" className="text-accent" />
               <span className="font-display text-lg font-semibold text-foreground">Cara</span>
-            </motion.button>
+            </m.button>
 
-            <motion.button
+            <m.button
               type="button"
               onClick={() => handleChoice('CRUZ')}
               initial={{ opacity: 0, y: 20 }}
@@ -229,13 +229,13 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             >
               <CoinVertical size={44} weight="light" className="text-foreground/70" />
               <span className="font-display text-lg font-semibold text-foreground">Cruz</span>
-            </motion.button>
+            </m.button>
           </div>
 
           {/* Countdown bar */}
           <div className="w-full max-w-xs">
             <div className="h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
-              <motion.div
+              <m.div
                 className="h-full origin-left rounded-full"
                 style={{
                   scaleX: progress,
@@ -253,7 +253,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               {secondsLeft}s para elegir
             </p>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

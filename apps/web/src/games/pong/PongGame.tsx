@@ -1,7 +1,7 @@
 'use client';
 
 import { Flag } from '@phosphor-icons/react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import type { PongState } from '@/games/pong/PongPhysics';
 import {
@@ -402,7 +402,7 @@ export function PongGame({
 
   return (
     <section className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
-      <motion.canvas
+      <m.canvas
         ref={canvasRef}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -414,7 +414,7 @@ export function PongGame({
 
       <AnimatePresence mode="wait">
         {gameOver ? (
-          <motion.p
+          <m.p
             key="result"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -423,9 +423,9 @@ export function PongGame({
             className="font-display text-lg font-bold text-accent"
           >
             {pendingResult?.winnerId === playerAddress ? '¡Victoria!' : 'Derrota'}
-          </motion.p>
+          </m.p>
         ) : (
-          <motion.button
+          <m.button
             key="forfeit"
             type="button"
             onClick={handleForfeit}
@@ -439,7 +439,7 @@ export function PongGame({
           >
             <Flag size={16} weight="light" />
             {confirmForfeit ? '¿Seguro?' : 'Rendirse'}
-          </motion.button>
+          </m.button>
         )}
       </AnimatePresence>
     </section>

@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 
@@ -99,7 +99,7 @@ function ClockFace({
   const borderClass = isActive ? 'border-accent' : 'border-border-default opacity-50';
 
   return (
-    <motion.div
+    <m.div
       animate={{ scale: isActive ? 1.02 : 1 }}
       transition={spring.interactive}
       className={`flex-1 rounded-lg border-2 px-3 py-2 text-center transition-all duration-200 ${borderClass}`}
@@ -107,14 +107,14 @@ function ClockFace({
       aria-live={isActive ? 'polite' : 'off'}
     >
       <span className="text-[10px] uppercase tracking-widest text-text-dimmed">{label}</span>
-      <motion.p
+      <m.p
         animate={isDanger && isActive ? { opacity: [1, 0.5, 1] } : { opacity: 1 }}
         transition={isDanger && isActive ? { duration: 1, repeat: Infinity } : { duration: 0.2 }}
         className={`font-mono text-2xl font-bold tabular-nums ${colorClass}`}
       >
         {formatTime(timeMs)}
-      </motion.p>
-    </motion.div>
+      </m.p>
+    </m.div>
   );
 }
 

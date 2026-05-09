@@ -1,7 +1,7 @@
 'use client';
 
 import { SignOut } from '@phosphor-icons/react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/shared/lib/cn';
@@ -61,7 +61,7 @@ export function FloatingNav({
           return (
             <li key={href} className="relative">
               {isActive && (
-                <motion.span
+                <m.span
                   layoutId="nav-indicator"
                   className="absolute inset-0 rounded-full bg-accent/10"
                   transition={spring.snappy}
@@ -102,7 +102,7 @@ export function FloatingNav({
           </div>
 
           {onDisconnectClick && (
-            <motion.button
+            <m.button
               type="button"
               onClick={onDisconnectClick}
               whileHover={{ scale: 1.05 }}
@@ -117,11 +117,11 @@ export function FloatingNav({
               title="Desconectar"
             >
               <SignOut size={16} weight="light" />
-            </motion.button>
+            </m.button>
           )}
         </div>
       ) : (
-        <motion.button
+        <m.button
           type="button"
           onClick={onConnectClick}
           whileHover={{ scale: 1.03 }}
@@ -135,7 +135,7 @@ export function FloatingNav({
           )}
         >
           Conectar billetera
-        </motion.button>
+        </m.button>
       )}
     </nav>
   );

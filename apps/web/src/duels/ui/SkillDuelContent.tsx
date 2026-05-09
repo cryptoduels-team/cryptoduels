@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
@@ -188,7 +188,7 @@ export function SkillDuelContent({
       >
         <AnimatePresence mode="wait">
           {phase === 'waiting' && (
-            <motion.div
+            <m.div
               key="waiting"
               variants={phaseVariants}
               initial="initial"
@@ -197,18 +197,18 @@ export function SkillDuelContent({
               transition={{ duration: 0.3 }}
               className="flex w-full flex-col items-center gap-4"
             >
-              <motion.p
+              <m.p
                 animate={{ opacity: [0.5, 1, 0.5] }}
                 transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
                 className="text-sm text-text-muted"
               >
                 Esperando al oponente...
-              </motion.p>
-            </motion.div>
+              </m.p>
+            </m.div>
           )}
 
           {phase === 'playing' && (
-            <motion.div
+            <m.div
               key="playing"
               variants={phaseVariants}
               initial="initial"
@@ -226,11 +226,11 @@ export function SkillDuelContent({
                   onGameOver={handleGameOver}
                 />
               </ErrorBoundary>
-            </motion.div>
+            </m.div>
           )}
 
           {phase === 'result' && duelResult && (
-            <motion.div
+            <m.div
               key="result"
               variants={phaseVariants}
               initial="initial"
@@ -245,7 +245,7 @@ export function SkillDuelContent({
                 opponentAddress={opponentAddr}
                 onPlayAgain={handlePlayAgain}
               />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import type { PieceDropHandlerArgs, PieceHandlerArgs } from 'react-chessboard';
 import { Chessboard } from 'react-chessboard';
@@ -200,7 +200,7 @@ export function ChessBoard({
   }
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
@@ -231,6 +231,6 @@ export function ChessBoard({
           },
         }}
       />
-    </motion.div>
+    </m.div>
   );
 }

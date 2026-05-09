@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 import { cryptoRandomInt } from '@/shared/lib/random';
@@ -61,7 +61,7 @@ export function NumberVisual({
   const formatted = String(displayValue).padStart(2, '\u2007');
 
   return (
-    <motion.div
+    <m.div
       aria-hidden="true"
       className="relative flex items-center justify-center rounded-2xl select-none"
       style={{
@@ -80,7 +80,7 @@ export function NumberVisual({
       transition={spring.bouncy}
     >
       {/* Number text */}
-      <motion.span
+      <m.span
         className="text-5xl md:text-6xl font-bold font-mono"
         style={{
           color: isWinner ? 'var(--accent)' : 'var(--foreground)',
@@ -92,11 +92,11 @@ export function NumberVisual({
         transition={isRevealed ? spring.bouncy : { duration: 0 }}
       >
         {formatted}
-      </motion.span>
+      </m.span>
 
       {/* Subtle scramble indicator when not revealed */}
       {!isRevealed && (
-        <motion.div
+        <m.div
           className="absolute inset-0 rounded-2xl pointer-events-none"
           style={{
             border: '1px solid var(--accent-border-translucent)',
@@ -105,6 +105,6 @@ export function NumberVisual({
           transition={{ duration: 1.2, repeat: Infinity }}
         />
       )}
-    </motion.div>
+    </m.div>
   );
 }
