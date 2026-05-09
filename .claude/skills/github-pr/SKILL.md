@@ -8,6 +8,9 @@ metadata:
   version: "1.1"
   verified: 2026-05-01
   gh_cli: ">=2.89.0"
+scope: root
+auto_invoke:
+  - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
 ---
 
 ## When to Use

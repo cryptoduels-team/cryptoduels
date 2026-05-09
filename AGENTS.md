@@ -131,238 +131,145 @@ Skills ubicadas en `.claude/skills/`. Para otros agentes, ejecutar `./skills/set
 
 ### Meta-skills (orquestacion)
 
-| Skill | Descripcion | Triggers |
-|-------|-------------|----------|
-| `agent-browser` | Browser automation CLI for AI agents via Chrome CDP | agent-browser, screenshot, visual QA, smoke test, responsive testing |
-| `agentation-self-driving` | Autonomous design critique with Agentation annotation toolbar | critique this page, add design annotations, self-driving mode, auto-annotate |
-| `agentation` | Add Agentation visual feedback toolbar to a Next.js project | instalar o configurar toolbar de feedback visual Agentation |
-| `skill-creator` | Create new AI agent skills following CryptoDuels standard | crear skill nueva, documentar patron para IA, agregar instrucciones de agente |
-| `skill-sync` | Sync skill metadata to AGENTS.md and audit groups.yaml | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills |
-| `update-skills` | Update existing skills with new info from Context7 and web | actualizar skills existentes con informacion nueva |
-| `learn` | Research a new topic and create a production skill | investigar tema nuevo y crear skill |
-| `analyze-new-repo` | Analyze unfamiliar repos (architecture, execution model, risks) | analyze repo, new repo, onboard, repo walkthrough, evaluate library |
-| `enforce-skills` | Pipeline: load relevant skills + TDD + SDD before implementing | iniciar tarea multi-archivo, cargar skills antes de implementar |
-| `enterprise-review` | Review PR enterprise-grade in 3 automatic rounds | review PR enterprise, validacion production-ready |
-| `github-pr` | Create Pull Requests with conventional commits | crear PRs, escribir descripciones, gh CLI para pull requests |
-| `ship` | Automated shipping pipeline — merge, test, push, create PR | ship, publicar rama, crear PR, publicar cambios |
-| `deploy-to-vercel` | Deploy applications to Vercel | deploy a Vercel, preview deployments, URL publica |
-| `railway-general-knowledge` | Railway platform — setup, WebSocket workers, CLI | deploy a Railway, configurar worker backend |
-| `turborepo-monorepo` | Turborepo monorepo configuration | turbo.json, monorepo, workspaces |
-| `subgraph-indexing` | The Graph subgraph development for Ronin | indexacion de eventos, leaderboards |
-| `output-skill` | Override LLM truncation for exhaustive output | output completo sin truncar, codigo exhaustivo |
-| `sprint-journal` | Generate sprint journal entry after significant work | despues de merge PR, enterprise review, completar feature |
-| `self-security-audit` | Enterprise-grade auto-security audit (6 phases, 12 attack vectors) | audit, security audit, auto-audit, penetration test |
-| `next-upgrade` | Upgrade Next.js following official migration guides | actualizar Next.js, migracion, codemods |
-| `sdd-init` | SDD: Initialize project context | sdd init, iniciar sdd, openspec init |
-| `sdd-explore` | SDD: Explore and investigate ideas | explorar tema o feature |
-| `sdd-propose` | SDD: Create change proposal | crear proposal para un change |
-| `sdd-spec` | SDD: Write specifications (delta specs) | escribir specs para un change |
-| `sdd-design` | SDD: Create technical design document | diseño tecnico para un change |
-| `sdd-tasks` | SDD: Break down change into task checklist | task breakdown para un change |
-| `sdd-apply` | SDD: Implement tasks from change | implementar tareas |
-| `sdd-verify` | SDD: Verify implementation matches specs | verificar un change |
-| `sdd-archive` | SDD: Archive completed change | archivar change completado |
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| agregar nuevo juego P2P | `add-game` | cuando agregues un juego nuevo, modifiques GameResolver, o extiendas tipos de... |
+| Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing | `agent-browser` |  |
+| Use when the user asks to \"critique this page,\" \"add design annotations,\" \"review the UI,\" \"self-driving mode,\" \"auto-annotate,\" or wants an AI agent to autonomously add design feedback annotations to a web page via the browser | `agentation-self-driving` |  |
+| Use when relevant: Add Agentation visual feedback toolbar to a Next.js project | `agentation` |  |
+| Use when cloning a new repo, onboarding, or evaluating third-party libraries | `analyze-new-repo` |  |
+| implementar juego con elección del jugador | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para ... |
+| Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\" | `deploy-to-vercel` |  |
+| iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de imp... |
+| review PR enterprise | `enterprise-review` | cuando hagas review de PR enterprise o necesites validacion production-ready |
+| Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests | `github-pr` |  |
+| investigar tema nuevo | `learn` | cuando investigues un tema nuevo y necesites crear una skill |
+| Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels | `next-upgrade` |  |
+| Use when relevant: Overrides default LLM truncation behavior | `full-output-enforcement` |  |
+| Deploying apps/worker/ to Railway | `railway-general-knowledge` | cuando se deploya a Railway o se configura el worker backend |
+| Run comprehensive security audit before mainnet deploy or after significant contract changes | `self-security-audit` |  |
+| crear nueva skill | `skill-creator` | crear skill nueva, documentar patron para IA, agregar instrucciones de agente |
+| despues de crear o modificar una skill | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills, au... |
+| Generate sprint journal after PR merge, enterprise review, or significant feature completion | `sprint-journal` |  |
+| Setting up a subgraph for Ronin contracts | `subgraph-indexing` | cuando se implementa indexación de eventos o leaderboards |
+| Setting up or modifying turbo.json | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
+| actualizar skill existente | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
 
-### Contratos (scope: contracts)
+### Contratos (scope: contracts, vault, resolver)
 
-| Skill | Descripcion | Triggers |
-|-------|-------------|----------|
-| `solidity-ronin` | Solidity 0.8.28 on Ronin — UUPS, VRF, hardhat-deploy, OZ v5 | Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy |
-| `solidity-testing` | Hardhat testing — loadFixture, assertions, coverage, gas reports | tests de Hardhat, coverage, gas reports, tests de upgrades |
-| `deploy-ronin` | Deployment ops for Ronin — Saigon, Sourcify, ownership, L2 prep | deploy contratos, .env, Sourcify, migration L2 |
-| `foundry-fuzz-testing` | Fuzz and invariant testing with Foundry forge | fuzz, invariant test, forge test, foundry |
-| `defi-security` | DeFi security patterns, attack vectors, audit tooling and prep | seguridad, vulnerabilidades, auditorias, endurecer contratos |
-| `blockchain-game-security` | Full-stack security review (Next.js + WebSocket + Solidity) | PRs con seguridad, auth/session, rutas adyacentes a fondos |
-| `contract-invariant-testing` | Property-based and invariant testing for smart contracts | invariant tests, property-based tests |
-| `slither-analysis` | Slither 0.11.x static analysis on Solidity contracts | slither, static analysis, security scan solidity |
-| `aderyn-analysis` | Cyfrin Aderyn static analysis as second opinion | aderyn, cyfrin, centralization risk |
-| `gnosis-safe-multisig` | Gnosis Safe multisig on Ronin — deploy, propose, execute | multisig, ownership, upgrades via Safe |
-| `uups-proxy-patterns` | UUPS proxy deployment and upgrade patterns | contratos upgradeables, ejecutar upgrades |
-| `add-game` | End-to-end guide for adding a new instant game (4 layers) | agregar juego nuevo, GameResolver, extender tipos de duelo |
-| `commit-reveal-games` | Commit-reveal pattern for P2P games with player choice | juegos con eleccion del jugador, commit-reveal, RPS |
-| `operator-wallet-management` | Operator hot wallet — nonce queue, gas, stuck tx recovery | operator wallet, transacciones del backend, tx atascadas |
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| Use when relevant: Run Cyfrin Aderyn static analysis as a second opinion to Slither | `aderyn-analysis` |  |
+| Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity) | `blockchain-game-security` |  |
+| Writing invariant or property-based tests | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
+| revisar seguridad de contratos | `contract-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, end... |
+| deploy en Saigon/mainnet | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares... |
+| Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge | `foundry-fuzz-testing` |  |
+| Deploying or configuring Gnosis Safe on Ronin | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
+| run slither on contracts | `slither-analysis` |  |
+| escribir contratos Solidity | `solidity-ronin` | cuando trabajes con Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy |
+| escribir tests de contratos | `solidity-testing` | cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades |
+| Writing UUPS upgradeable contracts | `uups-proxy-patterns` | cuando se implementan contratos upgradeables o se ejecutan upgrades |
 
-### Backend (scope: backend, worker, ws)
+### Backend (scope: worker, ws)
 
-| Skill | Descripcion | Triggers |
-|-------|-------------|----------|
-| `ws-protocol` | WebSocket server — ws library, SIWE auth, heartbeat, rate limiting | WebSocket, ws, SIWE auth, heartbeat, matchmaking, backend worker |
-| `siwe-authentication` | SIWE (EIP-4361) auth — nonce, JWT, WS auth, Waypoint JWKS | autenticacion SIWE, sesiones de usuario |
-| `matchmaking-engine` | Matchmaking queue — Redis sorted sets, FIFO, atomic pairing | matchmaking, colas de duelos, pairing |
-| `caching-strategies` | Redis caching — cache-aside, TTL, event-driven invalidation | caching, optimizar queries repetitivas |
-| `concurrency-patterns` | Per-player mutex, distributed locks, atomic Redis ops | operaciones concurrentes, race conditions |
-| `dependency-injection-node` | DI patterns — constructor injection, composition root | estructura worker con dependencias inyectables |
-| `duel-state-recovery` | Worker state recovery on restart — checkpoints, event replay | worker reinicia, crashea, reconstruir estado |
-| `event-driven-architecture` | Internal event bus, domain events, CQRS lite | flujo de eventos interno del worker |
-| `on-chain-event-listener` | On-chain event subscription via viem on Ronin | escucha de eventos on-chain en el worker |
-| `redis-patterns` | Redis data structures, pub/sub, rate limiting, leaderboards | Redis como data store del worker |
-| `resilience-patterns` | Circuit breaker, retry, graceful shutdown, health checks | tolerancia a fallos, graceful shutdown, drenado de conexiones |
-| `vitest-worker-testing` | Vitest 4.1+ patterns for Node.js worker testing | tests del worker Node.js con Vitest |
-| `saga-orchestration` | Saga pattern for multi-step duel flows with compensation | flujos multi-paso con compensacion |
-| `chess-anti-cheat` | Chess cheating detection — engine detection, timing analysis | chess, anti-cheat, cheating, Stockfish, fair play |
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| Implementing Redis caching for the worker | `caching-strategies` | cuando se implementa caching o se optimizan queries repetitivas |
+| Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management | `chess-anti-cheat` |  |
+| Implementing per-player mutex or locks | `concurrency-patterns` | cuando se manejan operaciones concurrentes o se previenen race conditions |
+| Structuring worker services with dependency injection | `dependency-injection-node` | cuando se estructura el worker con dependencias inyectables |
+| Implementing worker startup and state recovery after crash or deploy | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
+| Designing internal event flow in the worker | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
+| Implementing or modifying matchmaking queue logic | `matchmaking-engine` | cuando se implementa o modifica el motor de matchmaking o colas de duelos |
+| Subscribing to contract events on Ronin | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
+| Implementing operator transaction sending | `operator-wallet-management` | cuando se implementa el operator wallet, se gestionan transacciones del backe... |
+| Working with Redis data structures | `redis-patterns` | cuando se trabaja con Redis como data store del worker |
+| Implementing circuit breaker for RPC calls | `worker-resilience` | cuando se implementa tolerancia a fallos, graceful shutdown, inicialización ... |
+| Implementing multi-step duel creation flow | `saga-orchestration` | cuando se implementan flujos multi-paso con compensación |
+| Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
+| Writing or debugging worker tests with Vitest | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
+| configurar servidor WebSocket | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backe... |
 
 ### Frontend (scope: frontend, lobby, games, wallet)
 
-| Skill | Descripcion | Triggers |
-|-------|-------------|----------|
-| `frontend-web3` | Full Web3 frontend — wallet, USDC, games, Wagmi v2 | wallet, Tanto Widget, Wagmi, USDC deposit/withdraw, juegos frontend |
-| `game-result-verification` | On-chain game result verification (DuelResolved event) | verificacion resultado on-chain, watch DuelResolved, resultados de duelos |
-| `next-best-practices` | Next.js App Router — RSC, data patterns, metadata, optimization | Next.js App Router, RSC, data fetching, metadata, route handlers |
-| `nextjs16-skills` | Next.js 16 specifics — proxy.ts, Turbopack, breaking changes | Next.js 16, proxy.ts, Turbopack, cambios breaking de v16 |
-| `next-cache-components` | Next.js 16 Cache Components — PPR, use cache, cacheLife | PPR, use cache directive, cacheLife, cacheTag, updateTag |
-| `nextjs-rate-limiting-protection` | Next.js 16+ API rate limiting and DDoS protection | rate limiting API, DDoS, throttling por usuario/IP |
-| `tanstack-query` | TanStack Query v5 — queries, mutations, cache invalidation | useQuery, useMutation, queryClient, cache invalidation |
-| `tanstack-table` | TanStack Table v8 — headless data table, sorting, pagination | useReactTable, DataTable, sorting, filtering, paginacion |
-| `shadcn-ui` | shadcn/ui components, theming, Radix/Base UI integration | componentes shadcn/ui, personalizar temas, Radix vs Base UI |
-| `tailwind-v4-shadcn` | Tailwind v4 + shadcn/ui — @theme inline, CSS variables | Tailwind CSS v4, tokens @theme, integracion shadcn en v4 |
-| `framer-motion-game-animations` | Framer Motion game animations — coin flip, dice, springs | animaciones de juego, transiciones de resultado |
-| `gsap-react` | GSAP + React/Next.js integration — useGSAP, contextSafe | integrar GSAP con React o Next.js, animaciones GSAP en componentes |
-| `gsap-core` | GSAP core — tweens, timelines, easing, stagger, SSR safety | GSAP tweens, timelines, animaciones scroll landing page |
-| `gsap-performance` | GSAP performance — transforms, will-change, quickTo, batching | rendimiento animaciones GSAP, jank/fps |
-| `gsap-plugins` | GSAP plugins — SplitText, Flip, ScrambleText, Draggable | plugins de GSAP, SplitText, Flip, ScrambleText, Draggable |
-| `gsap-scrolltrigger` | GSAP ScrollTrigger — scroll-linked animations, pin, scrub | animaciones scroll con ScrollTrigger, landing page |
-| `gsap-utils` | GSAP utility functions — clamp, mapRange, snap, distribute | utilidades matematicas de GSAP, calcular valores de animacion |
-| `landing-page-patterns` | Landing page conversion patterns for Web3 gaming | landing pages, paginas de marketing, optimizar conversion |
-| `web-design-guidelines` | Web Interface Guidelines compliance and accessibility review | revisar UI, accesibilidad, UX, compliance web guidelines |
-| `apple-experience` | Apple-quality UI — physics, motion, micro-interactions | UI premium, animaciones con peso fisico, experiencia tipo Apple |
-| `soft-skill` | Premium agency-style UI design ($150k+ level) | estilo agencia premium, fuentes, sombras, cards, animaciones |
-| `taste-skill` | Senior UI/UX engineering — metric-based rules, hardware accel | interfaces con reglas metricas, aceleracion hardware |
-| `redesign-skill` | Redesign existing UI to premium quality | mejorar diseno existente, eliminar patrones genericos IA |
-| `brutalist-skill` | Brutalist / Swiss typographic mechanical interface | interfaces mecanicas, cuadriculas rigidas, estetica terminal militar |
-| `core-web-vitals` | Core Web Vitals diagnostics (LCP, INP, CLS) | diagnosticar LCP, INP, CLS, optimizar Core Web Vitals |
-| `pwa-mobile-optimization` | PWA setup for mobile — Serwist, manifest, offline | optimizar para mobile, configurar PWA |
-| `qa-visual` | Visual QA testing using agent-browser | QA visual, smoke testing, verificacion de UI antes de ship |
-| `rns-integration` | Ronin Name Service — display .ron names | mostrar address de jugador en la UI |
-| `ronin-waypoint-integration` | Ronin Waypoint keyless wallet — Gas Sponsoring, fiat on-ramp | integrar Ronin Waypoint, Gas Sponsoring |
-| `sileo-toast-notifications` | Sileo toast library — physics-based, promise toasts | notificaciones toast al usuario |
-| `usdc-erc20-approval-flows` | ERC-20 USDC approval — exact approval, 2-step flow | aprobacion USDC, deposit flow, allowance, approve+transferFrom |
-| `websocket-client-react` | React WebSocket client hook — auto-reconnect, SIWE, typed msgs | WebSocket client React, useWebSocket hook, reconexion automatica |
-| `accessibility` | WCAG 2.2 audit and accessibility improvements | a11y audit, WCAG compliance, screen reader, keyboard navigation |
-| `seo` | SEO optimization — metadata API, structured data, sitemap | improve SEO, optimize for search, meta tags, structured data |
-| `vercel-composition-patterns` | React composition patterns — compound components, render props | compound components, render props, context providers |
-| `vercel-react-best-practices` | React 19.2 + Next.js 16.2 performance optimization (Vercel) | rendimiento React, optimizacion bundle, refactorizar componentes |
-| `react-component-testing` | React component testing with Vitest + RTL | test component, render, screen, userEvent, hook test |
-| `playwright-best-practices` | Playwright E2E patterns — SIWE auth, wallet mocking, Web3 UI | Playwright, E2E, autenticacion SIWE, wallet mocking |
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens | `accessibility` |  |
+| diseño premium o tipo Apple | `apple-experience-design` | cuando diseñes UI premium, animaciones con peso físico, experiencia tipo Ap... |
+| Use when relevant: Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics | `industrial-brutalist-ui` |  |
+| diagnosticar Core Web Vitals | `core-web-vitals` | cuando diagnostiques LCP, INP, CLS, o optimices Core Web Vitals |
+| Implementing game animations (coin flip, dice, higher/lower) | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
+| conectar wallet con Tanto/Wagmi | `frontend-web3` | cuando trabajes con wallet, Tanto Widget, Wagmi, USDC deposit/withdraw, o jue... |
+| verificar resultado de duelo contra blockchain | `game-result-verification` | cuando implementes verificación de resultado on-chain, watch de evento DuelR... |
+| animar con GSAP | `gsap-core` | cuando uses GSAP tweens, timelines, o animaciones scroll en la landing page |
+| optimizar animación GSAP | `gsap-performance` | cuando optimices rendimiento de animaciones GSAP o investigues jank/fps |
+| SplitText GSAP | `gsap-plugins` | cuando uses plugins de GSAP como SplitText, Flip, ScrambleText, Draggable |
+| integrar GSAP con React | `gsap-react` | cuando integres GSAP con React o Next.js, o configures animaciones GSAP en co... |
+| ScrollTrigger | `gsap-scrolltrigger` | cuando implementes animaciones scroll con GSAP ScrollTrigger en la landing page |
+| gsap.utils | `gsap-utils` | cuando uses utilidades matemáticas de GSAP para calcular valores de animación |
+| construir landing page | `landing-page-patterns` | cuando construyas landing pages, paginas de marketing, o optimices conversion |
+| crear paginas/layouts Next.js | `next-best-practices` | cuando trabajes con Next.js App Router, RSC, data fetching, metadata, o route... |
+| Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag | `next-cache-components` |  |
+| implementar rate limiting API | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
+| migrar a Next.js 16 | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
+| Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI | `playwright-best-practices` |  |
+| Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
+| verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, o verificacion de UI antes de ship |
+| Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.2 App Router | `react-component-testing` |  |
+| Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 74/100 baseline | `react-doctor` |  |
+| Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
+| Displaying player addresses in lobby or duel screens | `rns-integration` | cuando se muestra un address de jugador en la UI |
+| Integrating Ronin Waypoint keyless wallet | `ronin-waypoint-integration` | cuando se integra Ronin Waypoint o se configura Gas Sponsoring |
+| Use when asked to \"improve SEO\", \"optimize for search\", \"fix meta tags\", \"add structured data\", \"sitemap\", or \"search engine optimization\" | `seo` |  |
+| instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
+| Showing toast notifications to users | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
+| Use when relevant: Teaches the AI to design like a high-end agency | `high-end-visual-design` |  |
+| inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
+| Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
+| Use when relevant: TanStack Table v8 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
+| Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
+| implementar approve USDC | `usdc-erc20-approval-flows` | cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transf... |
+| Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
+| Use when relevant: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
+| revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
+| crear o modificar useWebSocket hook | `websocket-client-react` | cuando trabajes con WebSocket client React, useWebSocket hook, reconexión au... |
 
-### Shared (scope: shared, all)
+### Shared (scope: shared)
 
-| Skill | Descripcion | Triggers |
-|-------|-------------|----------|
-| `data-validation-patterns` | Data validation with Zod — WS schemas, boundary validation | Zod, schema, validate, message type, input validation |
-| `message-protocol-design` | WebSocket message protocol — envelope, correlation, versioning | message protocol, correlationId, message type, WS message |
-| `observability-sli-slo` | SLI/SLO framework — indicators, targets, error budgets | SLI, SLO, error budget, metric, alert, dashboard |
-| `security-hardening-app` | App-level security — CSP, CORS, rate limiting, OWASP 2025 | CSP, CORS, security headers, rate limit, sanitize, XSS |
-| `api-patterns` | API design — REST vs GraphQL vs tRPC, versioning, pagination | disenar APIs, REST/GraphQL/tRPC, versionado, paginacion |
-| `state-machine-patterns` | State machines — transition maps, guards, side effects | state machines, transition maps, guards, lifecycle management |
-| `error-handling-patterns` | Error handling — Result types, propagation, graceful degradation | error handling, Result types, degradacion graceful |
-| `idempotency-patterns` | Idempotency for on-chain ops, VRF callbacks, WS handlers | idempotencia, deduplicacion, retry-safe, exactly-once |
-| `money-decimal-handling` | USDC BigInt precision — parseUnits/formatUnits, fee math | USDC, BigInt, fees, precision decimal, formatUnits/parseUnits |
-| `logging-best-practices` | Structured logging — wide events, canonical log lines | logging, wide events, canonical log lines, structured logging |
-| `monitoring-observability` | Monitoring — Sentry, Vercel Analytics, alerting, dashboards | monitoring, observabilidad, alertas, dashboards de produccion |
-| `sentry` | Sentry for Next.js 16 — error tracking, Session Replay, crons | Sentry, captureException, structured logs, cron monitors |
-| `performance-load-testing` | Performance testing — k6, Lighthouse CI, bundle analysis | load tests, performance budgets, bundle analysis, Lighthouse CI |
-| `deployment-strategies` | Deploy strategies — canary, blue-green, rollback, progressive | deploys, canary, blue-green, rollback, progressive rollout |
-| `github-actions-templates` | GitHub Actions CI/CD workflows | CI/CD con GitHub Actions, automatizar workflows |
-| `secrets-management` | Secure secrets management — Vault, GitHub Secrets, scanning | secrets, variables de entorno seguras, Vault, secret scanning |
-| `vulnerability-scanner` | Vulnerability analysis — OWASP 2025, supply chain, SBOM/SLSA | vulnerabilidades, OWASP, supply chain security, superficie de ataque |
-| `typescript-advanced-types` | Advanced TS types — conditional, mapped, template literals | tipos avanzados, conditional/mapped types, APIs type-safe |
-| `typescript-expert` | TypeScript expert — migration, build perf, type gymnastics | TypeScript avanzado, migracion TS, build performance |
-| `test-driven-development` | TDD — fail first, then fix | features o bugfixes ANTES de escribir codigo |
-| `testing-patterns` | Testing patterns — unit, integration, mocking strategies | tests unitarios, integracion, estrategias de mocking |
-| `e2e-testing-patterns` | E2E testing with Playwright | tests E2E Playwright, tests flaky, testing standards |
-| `expect-cli` | Adversarial browser testing via Expect CLI | expect, adversarial test, browser test, QA, break it |
-| `systematic-debugging` | Systematic debugging before proposing fixes | bugs, test failures, comportamiento inesperado, ANTES de proponer fixes |
-| `verification-before-completion` | Verify completion before claiming done | afirmar que el trabajo esta completo, ANTES de commit o PR |
-| `zod-4` | Zod 4 schema validation (breaking changes from v3) | Zod para validacion, cambios breaking desde v3 |
-| `clean-architecture` | SOLID, hexagonal architecture, ports/adapters, DDD | SOLID, arquitectura hexagonal, ports/adapters, DDD |
-| `clean-code` | Code quality, readability, refactoring for clarity | codigo nuevo, revisar calidad, refactorizar para claridad |
-| `verify-skills` | Verify skill content against actual project code | verificar compliance, auditar implementacion, check patterns |
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| disenar API REST/GraphQL/tRPC | `api-patterns` | cuando disenes APIs, elijas entre REST/GraphQL/tRPC, o configures versionado/... |
+| implementar clean architecture | `clean-architecture` | cuando implementes SOLID, arquitectura hexagonal, ports/adapters, o DDD |
+| escribir codigo limpio | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
+| Defining WebSocket message schemas | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
+| planificar estrategia de deploy | `deployment-strategies` | cuando planifiques deploys, canary, blue-green, rollback, o progressive rollout |
+| implementar tests E2E Playwright | `e2e-testing-patterns` | cuando implementes tests E2E con Playwright, debuggees tests flaky, o estable... |
+| implementar error handling | `error-handling-patterns` | cuando implementes error handling, Result types, o degradacion graceful |
+| Use when relevant: Run adversarial browser tests against code changes | `expect` |  |
+| crear workflows GitHub Actions | `github-actions-templates` | cuando configures CI/CD con GitHub Actions, automatices workflows, o crees te... |
+| implementar idempotencia | `idempotency-patterns` | cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once se... |
+| implementar structured logging | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured lo... |
+| Designing WebSocket message format | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
+| manejar USDC/precision decimal | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
+| configurar error tracking | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
+| Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
+| configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, o stress tests |
+| gestionar secrets CI/CD | `secrets-management` | cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning |
+| Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
+| configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o... |
+| implementar state machine | `state-machine-patterns` | cuando implementes state machines, transition maps, guards, o lifecycle manag... |
+| debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
+| implementar feature nueva | `test-driven-development` | cuando implementes features o bugfixes, ANTES de escribir codigo |
+| escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |
+| crear tipos condicionales/mapped | `typescript-advanced-types` | cuando implementes tipos avanzados, conditional/mapped types, o APIs type-safe |
+| resolver issues complejos de TypeScript | `typescript-expert` | cuando trabajes con TypeScript avanzado, migracion TS, build performance, o t... |
+| verificar antes de commit | `verification-before-completion` | cuando vayas a afirmar que el trabajo esta completo, ANTES de commit o PR |
+| analizar vulnerabilidades OWASP | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, SBOM, SLSA, S... |
+| Trigger: When using Zod for validation - breaking changes from v3 | `zod-4` |  |
 
----
+### Other (all)
 
-## Post-training Skills
-
-Skills cuyo conocimiento es **posterior al cutoff de entrenamiento del modelo** (Enero 2026) o que documentan APIs/versiones con cambios importantes que el modelo no domina por defecto. El comando `enforce-skills` las prioriza en el tier **Core** (Paso 3) — siempre lectura completa antes de tocar codigo de su scope.
-
-Criterio de inclusion: la skill cubre una libreria/herramienta/version cuya documentacion estable salio en 2025-2026, o tiene breaking changes vs la version anterior, o es una herramienta de nicho que el modelo no conoce. Si la skill cubre conceptos genericos estables (clean code, SOLID, error handling), NO va aqui.
-
-### Frameworks y libs con cambios recientes
-
-- `nextjs16-skills` — Next.js 16 (release Q4 2025)
-- `next-cache-components` — Cache Components solo desde N16
-- `next-best-practices` — incluye App Router + RSC + N16
-- `next-upgrade` — codemods y migracion N16
-- `nextjs-rate-limiting-protection` — N16+ APIs
-- `core-web-vitals` — INP en lugar de FID, thresholds 2025
-- `vercel-react-best-practices` — React 19.2 + N16.2
-- `vercel-composition-patterns` — React 19 APIs + React Compiler (verified 2026-05-01)
-- `tailwind-v4-shadcn` — Tailwind v4 (`@theme inline`, breaking vs v3)
-- `shadcn-ui` — CLI v4.0+ (mar 2026), `shadcn apply` (abr 2026), Radix/Base UI
-- `tanstack-query` — v5 (cambios fuertes en API)
-- `tanstack-table` — v8 headless
-- `zod-4` — Zod 4 (breaking changes desde v3)
-- `vitest-worker-testing` — Vitest 4.1+ (`pool: 'forks'`)
-- `react-component-testing` — Vitest + RTL para React 19
-- `accessibility` — ISO/IEC 40500:2025 + N16.2 + Tailwind v4 + Framer Motion 12
-- `pwa-mobile-optimization` — N16.2 App Router + Serwist
-- `seo` — N16.2 metadata API + AI Overviews 2026 + GSAP 3.14
-
-### Web3 / blockchain
-
-- `frontend-web3` — Wagmi v2 + viem 2.x
-- `usdc-erc20-approval-flows` — Wagmi v2 hooks (`useSimulateContract`)
-- `solidity-ronin` — Hardhat 3, OpenZeppelin v5, Solidity 0.8.28
-- `uups-proxy-patterns` — OZ v5 UUPSUpgradeable
-- `defi-security` — OWASP SC Top 10 2026
-- `blockchain-game-security` — OWASP SC Top 10 2026 + CVEs 2026 + N16 + WS
-- `slither-analysis` — Slither 0.11.x
-- `aderyn-analysis` — Cyfrin Aderyn
-- `foundry-fuzz-testing` — forge invariant 2026
-- `contract-invariant-testing` — Foundry stateful + Echidna 2026
-- `subgraph-indexing` — graph-cli reciente
-- `ronin-waypoint-integration` — SDK actual
-- `rns-integration` — Ronin Name Service SDK
-- `gnosis-safe-multisig` — Safe v1.3.0 + protocol-kit
-- `add-game` — end-to-end con stack 2026 (interna del proyecto)
-- `commit-reveal-games` — OZ v5 + viem (interna del proyecto, post-MVP)
-- `deploy-ronin` — Ronin Saigon/mainnet + Sourcify
-- `duel-state-recovery` — viem `getLogs` + Ronin 200-block chunking
-- `game-result-verification` — viem 2.47.12 + Wagmi v2 + Ronin L2 hardfork 2026-05-12
-- `matchmaking-engine` — viem + Redis Lua atomic pairing (interna del proyecto)
-- `money-decimal-handling` — viem `parseUnits`/`formatUnits` + BigInt
-- `on-chain-event-listener` — viem `watchContractEvent` + Ronin chunking
-- `operator-wallet-management` — viem `nonceManager` + Redis INCR
-- `ws-protocol` — ws lib + SIWE + Ronin (interna del proyecto)
-- `siwe-authentication` — EIP-4361 + viem/siwe + Redis GETDEL
-- `chess-anti-cheat` — Stockfish 18 (ene 2026) + Maia-2 + frameworks 2026
-
-### Tooling y herramientas de nicho
-
-- `agent-browser` — herramienta interna del proyecto
-- `agentation` — herramienta interna del proyecto
-- `agentation-self-driving` — herramienta interna del proyecto
-- `expect-cli` — herramienta interna del proyecto
-- `qa-visual` — usa agent-browser (interno)
-- `sileo-toast-notifications` — libreria de nicho
-- `gsap-react` — `useGSAP` hook (introducido v3.12)
-- `gsap-core` — v3.12+ (todos plugins free desde v3.12)
-- `gsap-scrolltrigger` — v3.12+
-- `gsap-plugins` — v3.12+ (catalogo completo free)
-- `gsap-utils` — v3.12+ utilidades matematicas
-- `gsap-performance` — patrones modernos (transforms, will-change, quickTo)
-- `framer-motion-game-animations` — Framer Motion v12
-- `playwright-best-practices` — Playwright 1.59+ (SIWE, wallet mocking)
-- `e2e-testing-patterns` — Playwright 1.59.1 + agentic workflows 2026
-- `websocket-client-react` — React 19.2+ `useEffectEvent` + `useSyncExternalStore`
-- `sentry` — Sentry para Next.js 16
-- `state-machine-patterns` — XState v5.31.0
-- `railway-general-knowledge` — plataforma con cambios frecuentes (CLI, Turborepo workers)
-- `performance-load-testing` — k6 1.7.1 + lighthouse 12.6.1 + web-vitals 5.2.0 (verified 2026-05-01)
-
-### Seguridad y observabilidad recientes
-
-- `vulnerability-scanner` — OWASP 2025, SBOM/SLSA
-- `security-hardening-app` — CSP nonce N16, CSWSH
-- `nextjs-rate-limiting-protection` — N16+ patterns
-- `data-validation-patterns` — Zod 4 en boundaries
-- `monitoring-observability` — Vercel Analytics + Sentry actual
+| Accion | Skill | Trigger |
+|--------|-------|---------|
+| Verifying skill compliance against codebase | `verify-skills` | cuando se quiere verificar que el proyecto cumple lo documentado en las skills |

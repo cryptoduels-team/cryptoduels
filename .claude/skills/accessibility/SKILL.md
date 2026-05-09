@@ -9,6 +9,9 @@ metadata:
   updated: "2026-05-02"
   wcag_baseline: "WCAG 2.2 (Dec 2024 update) — ISO/IEC 40500:2025"
   aria_watch: "WAI-ARIA 1.3 First Public Working Draft (2024-01, evolving)"
+scope: frontend
+auto_invoke:
+  - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
 ---
 
 # Accessibility (a11y) — CryptoDuels

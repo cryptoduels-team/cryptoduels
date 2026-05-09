@@ -2,6 +2,9 @@
 name: next-upgrade
 description: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels
 argument-hint: "[version-destino]"
+scope: root
+auto_invoke:
+  - "Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels"
 ---
 
 # Actualizar Next.js (CryptoDuels)

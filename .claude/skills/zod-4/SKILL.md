@@ -8,6 +8,9 @@ metadata:
   author: gentleman-programming
   version: "1.1"
   lastVerified: "2026-05-01"
+scope: shared
+auto_invoke:
+  - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
 > Verificado: 2026-05-01. **Zod 4.4.1 stable** (canary 4.5.0) — sin Zod 5 anunciado. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns` — no se contradicen, se complementan.

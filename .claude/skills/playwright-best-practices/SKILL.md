@@ -12,6 +12,9 @@ metadata:
     - agent-browser
     - frontend-web3
     - siwe-authentication
+scope: frontend
+auto_invoke:
+  - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
 > Verificado: 2026-05-01. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows). 1.59 (Apr 1, 2026): Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots. 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). **Breaking 1.59**: dropped macOS 14 WebKit, removed `@playwright/experimental-ct-svelte`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.

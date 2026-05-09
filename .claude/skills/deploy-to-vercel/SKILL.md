@@ -4,6 +4,9 @@ description: Deploy applications and websites to Vercel. Use when the user reque
 metadata:
   author: vercel (adapted for CryptoDuels)
   version: "4.1.0"
+scope: root
+auto_invoke:
+  - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
 ---
 
 # Deploy to Vercel — CryptoDuels

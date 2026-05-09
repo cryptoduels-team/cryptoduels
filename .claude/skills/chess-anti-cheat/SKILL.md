@@ -2,6 +2,9 @@
 name: chess-anti-cheat
 description: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management
 triggers: chess, anti-cheat, cheating, engine detection, Stockfish, ACPL, timing analysis, fair play, centipawn loss, engine correlation
+scope: backend
+auto_invoke:
+  - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
 > Verificado: 2026-05-02. chess.js 1.4 + react-chessboard 5.10 vigentes. Stockfish 18 (ene 2026, SFNNv10, +46 Elo vs SF17). Patrones anti-cheat evergreen + deltas 2026 (Sᵢ metric, Maia-2, hybrid frameworks).

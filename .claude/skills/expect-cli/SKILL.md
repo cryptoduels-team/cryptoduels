@@ -8,6 +8,9 @@ metadata:
   verified: "2026-05-01"
   upstream: "https://github.com/millionco/expect"
   upstream_version: "0.0.0-canary-20260405094851"
+scope: shared
+auto_invoke:
+  - "Use when relevant: Run adversarial browser tests against code changes"
 ---
 
 # Expect

@@ -1,6 +1,9 @@
 ---
 name: high-end-visual-design
 description: Teaches the AI to design like a high-end agency. Defines the exact fonts, spacing, shadows, card structures, and animations that make a website feel expensive. Blocks all the common defaults that make AI designs look cheap or generic.
+scope: frontend
+auto_invoke:
+  - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
 > Verificado: 2026-05-01. Principios de diseno evergreen — sin dependencias versionadas. Vigente. Refresh menor: OKLCH como sistema de color preferido, Liquid Glass como evolucion de glass, "Barely There UI" como contra-trend a AI defaults.

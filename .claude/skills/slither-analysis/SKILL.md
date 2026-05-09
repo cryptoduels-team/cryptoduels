@@ -19,6 +19,7 @@ auto_invoke:
   - "triage slither findings"
   - "slither mcp analysis"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+scope: contracts
 ---
 
 # Slither Analysis for CryptoDuels

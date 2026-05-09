@@ -56,8 +56,10 @@ fi
 extract_field() {
   local file="$1"
   local field="$2"
-  # Read between --- markers, find the field line
+  # Read between --- markers, find the field line.
+  # `sub(/\r$/, "")` strips trailing CR so CRLF files (Windows) match correctly.
   awk '
+    { sub(/\r$/, "") }
     /^---$/ { block++; next }
     block == 1 && /^'"$field"':/ {
       sub(/^'"$field"':[ ]*/, "")
@@ -76,6 +78,8 @@ extract_auto_invoke() {
   local items=""
 
   while IFS= read -r line; do
+    # Strip trailing carriage return — handle CRLF files (Windows)
+    line="${line%$'\r'}"
     # Track frontmatter boundaries
     if [[ "$line" == "---" ]]; then
       in_frontmatter=$((in_frontmatter + 1))
@@ -163,14 +167,35 @@ for skill_file in "$SKILLS_DIR"/*/SKILL.md; do
   TOTAL_SKILLS=$((TOTAL_SKILLS + 1))
 
   skill_dir="$(basename "$(dirname "$skill_file")")"
+
+  # Skip MERGED placeholders — skills whose SKILL.md only points to another skill.
+  # Per skill-sync.md docs: "Excluir skills MERGED: skills cuyo SKILL.md contenga
+  # 'MERGED into' en las primeras 5 líneas".
+  if head -n 5 "$skill_file" | grep -q "MERGED into"; then
+    continue
+  fi
+
   name="$(extract_field "$skill_file" "name")"
   scope="$(extract_field "$skill_file" "scope")"
   trigger="$(extract_field "$skill_file" "trigger")"
   auto_invoke_raw="$(extract_auto_invoke "$skill_file")"
+  auto_invoke_inline="$(extract_field "$skill_file" "auto_invoke")"
 
-  # Validate required fields
-  if [[ -z "$name" || -z "$scope" ]]; then
-    MISSING_METADATA+=("$skill_dir (missing: ${name:+}${name:-name }${scope:+}${scope:-scope})")
+  # Validate required fields. Fix the missing-field message to include a space.
+  if [[ -z "$name" ]]; then
+    MISSING_METADATA+=("$skill_dir (missing: name)")
+    continue
+  fi
+  if [[ -z "$scope" ]]; then
+    MISSING_METADATA+=("$skill_dir (missing: scope)")
+    continue
+  fi
+
+  # auto_invoke can be either:
+  #   - a YAML list (extract_auto_invoke returns piped items)
+  #   - the literal scalar `false` (means "manual only, never auto-invoke")
+  # Both are valid. Skip skills that opt out of auto-invocation.
+  if [[ "$auto_invoke_inline" == "false" ]]; then
     continue
   fi
 
@@ -276,6 +301,8 @@ else
   line_num=0
   while IFS= read -r line; do
     line_num=$((line_num + 1))
+    # Strip trailing CR — handle CRLF AGENTS.md (Windows)
+    line="${line%$'\r'}"
     if [[ "$line" == "## Skills — Auto-invocacion" || "$line" == "## Skills — Auto-invocación" ]]; then
       section_start=$line_num
       break

@@ -13,6 +13,9 @@ metadata:
     tailwind: "4.2.4"
     ui: "shadcn/ui"
     animations: "Framer Motion 12 (game UI) + GSAP 3.15 (landing/scroll)"
+scope: frontend
+auto_invoke:
+  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 basada en las directrices de Vercel Engineering"
 ---
 
 # Vercel React Best Practices (CryptoDuels)

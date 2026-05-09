@@ -13,6 +13,9 @@ description: >
   (worst month since Feb 2025: $606M / 12 incidents), CVE-2026-27979 (Next.js PPR DoS),
   CVE-2026-23864 (RSC DoS), CVE-2025-55182/66478 (React RCE), CVE-2026-32302 (CSWSH origin
   bypass), CVE-2026-1526 (undici WS decompression bomb DoS, March 2026).
+scope: contracts
+auto_invoke:
+  - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
 ---
 
 # Blockchain Game Security — CryptoDuels GGA Rules
