@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
+import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
@@ -51,7 +52,6 @@ export function LiveMatchmaking() {
   const playerAddress = address ?? '0x0';
 
   const [phase, setPhase] = useState<Phase>('searching');
-  const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
 
   // Game type is assigned by server for instant games, or pre-selected for skill
@@ -60,9 +60,14 @@ export function LiveMatchmaking() {
     assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
-  const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const joinedRef = useRef(false);
+
+  // Elapsed timer ticks while we are searching. Stops on match-found or
+  // on ALREADY_IN_DUEL error. The hook owns its own setInterval cleanup.
+  const elapsedTimerActive =
+    ws.state === 'connected' && phase === 'searching' && ws.matchPhase !== 'matched';
+  const elapsedMs = useElapsedTimer(elapsedTimerActive);
 
   // Join the queue on mount
   useMountEffect(() => {
@@ -74,7 +79,6 @@ export function LiveMatchmaking() {
     // Wait for WS to be connected before sending queue:join
     // The effect will re-check when ws.state changes
     return () => {
-      if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
       if (countdownRef.current) clearInterval(countdownRef.current);
 
       // Send queue:leave on unmount if the player joined but did NOT
@@ -87,7 +91,8 @@ export function LiveMatchmaking() {
     };
   });
 
-  // Send queue:join when connected
+  // Send queue:join when connected. Elapsed timer is handled separately
+  // by useElapsedTimer above — this effect only fires the join message.
   useEffect(() => {
     if (tierId === null || joinedRef.current) return;
     if (ws.state !== 'connected') return;
@@ -102,23 +107,12 @@ export function LiveMatchmaking() {
           : {}),
       },
     });
-
-    // Start elapsed timer
-    elapsedTimerRef.current = setInterval(() => {
-      setElapsedMs((ms) => ms + 1000);
-    }, 1000);
   }, [ws.state, tierId, isSkillGame, preselectedGameId, ws.send]);
 
-  // React to matchPhase changes from WebSocket reducer
+  // React to matchPhase changes from WebSocket reducer.
+  // Elapsed timer stops automatically via useElapsedTimer (matchPhase
+  // dependency in `elapsedTimerActive`).
   useEffect(() => {
-    if (ws.matchPhase === 'matched') {
-      // Stop elapsed timer only when opponent is confirmed
-      if (elapsedTimerRef.current) {
-        clearInterval(elapsedTimerRef.current);
-        elapsedTimerRef.current = null;
-      }
-    }
-
     if (ws.matchPhase === 'matched' && ws.activeDuelId && phase !== 'found') {
       setPhase('found');
 
@@ -151,14 +145,11 @@ export function LiveMatchmaking() {
     };
   }, [ws.matchPhase, ws.activeDuelId, ws.matchedGameType, tierId, router, phase]);
 
-  // Handle ALREADY_IN_DUEL error — stop searching and show error state
+  // Handle ALREADY_IN_DUEL error — stop searching and show error state.
+  // Elapsed timer stops automatically via useElapsedTimer (phase
+  // dependency in `elapsedTimerActive`).
   useEffect(() => {
     if (ws.lastError === 'ALREADY_IN_DUEL' && phase === 'searching') {
-      // Stop the elapsed timer
-      if (elapsedTimerRef.current) {
-        clearInterval(elapsedTimerRef.current);
-        elapsedTimerRef.current = null;
-      }
       setPhase('error');
     }
   }, [ws.lastError, phase]);
