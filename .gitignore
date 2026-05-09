@@ -28,6 +28,10 @@ apps/web/next-env.d.ts
 **/.stryker-tmp/
 **/reports/mutation/
 
+# Python bytecode (one-shot scripts in skills/)
+__pycache__/
+*.pyc
+
 # Gambit mutation testing (Solidity .sol mutation runner)
 # Each gambit run regenerates `gambit_out/` with mutated Solidity files,
 # diffs, and a summary JSON. Reports are written to `mutation-report*.md`
