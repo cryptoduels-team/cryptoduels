@@ -24,8 +24,18 @@ import type { GamePlugin, GameResult } from '@/games/types';
 import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';
 
 interface ResolveCallbackData {
-  playerAddr: `0x${string}`;
-  opponentAddr: `0x${string}`;
+  /**
+   * Player wallet address. May be `null` while wagmi hydrates on cold reload.
+   * Both effects below early-return when null so the resolver never fires
+   * with a placeholder address (would silently lock in `isWin = false`).
+   */
+  playerAddr: `0x${string}` | null;
+  /**
+   * Opponent wallet address. May be `null` until the WS server emits the
+   * `match:found` payload. Resolving with a zero placeholder produces
+   * incoherent `DuelResult` (winnerDisplay/loserDisplay swap).
+   */
+  opponentAddr: `0x${string}` | null;
   choice: CoinSide | null;
   plugin: GamePlugin | undefined;
   tierCfg: TierConfig | undefined;
@@ -43,8 +53,18 @@ interface UseDuelOnChainResolverParams {
   wsMatchPhase: MatchPhase;
   wsDuelResult: DuelResolvedPayload | null;
   publicClient: PublicClient | undefined;
-  playerAddress: `0x${string}`;
-  opponentAddress: `0x${string}`;
+  /**
+   * Player wallet address. Pass `null` until the connected wallet is known
+   * (wagmi `useAccount()` hydration). The hook gates both effects on a
+   * non-null value to avoid resolving against a placeholder address.
+   */
+  playerAddress: `0x${string}` | null;
+  /**
+   * Opponent wallet address. Pass `null` until the WS server emits the
+   * `match:found` payload. The hook gates both effects on a non-null value
+   * to avoid building incoherent results against a zero placeholder.
+   */
+  opponentAddress: `0x${string}` | null;
   playerChoice: CoinSide | null;
   gamePlugin: GamePlugin | undefined;
   tierConfig: TierConfig | undefined;
@@ -103,122 +123,149 @@ export function useDuelOnChainResolver({
     onResolvedRef.current = onResolved;
   }, [onResolved]);
 
-  // FIX 3 & 5: Store publicClient in a ref so effects don't re-run when it
-  // transitions from undefined -> defined (SSR/hydration). Effects read
-  // publicClientRef.current at call time instead.
+  // Store publicClient in a ref so the effects below don't re-run when it
+  // transitions from undefined -> defined during hydration. The ref is
+  // updated inside `useEffect` so the assignment happens after commit
+  // (Rules of React forbid ref mutation during render). Effects below also
+  // run after commit, so they observe the latest value.
   const publicClientRef = useRef(publicClient);
-  publicClientRef.current = publicClient;
+  useEffect(() => {
+    publicClientRef.current = publicClient;
+  });
 
-  // FIX 1: Store fetchAndResolveDuel in a ref so it's stable across renders.
-  // A plain function at hook scope is recreated every render and is NOT safe
-  // to reference from useEffect without being in deps. With React Compiler
-  // active, this would be a Rules of React violation.
+  // Resolver function defined ONCE on first render via the documented
+  // "lazy ref initialization" pattern (the only place `ref.current` may be
+  // written during render). The function body reads from already-stable
+  // refs only — never from render-scope values — so it's correct under
+  // React Compiler.
   const fetchAndResolveDuelRef = useRef<
     ((client: PublicClient, duelIdBn: bigint, fromBlock: bigint) => Promise<boolean>) | null
   >(null);
+  if (fetchAndResolveDuelRef.current === null) {
+    fetchAndResolveDuelRef.current = async (
+      client: PublicClient,
+      duelIdBn: bigint,
+      fromBlock: bigint,
+    ): Promise<boolean> => {
+      if (resolvedRef.current) return false;
 
-  fetchAndResolveDuelRef.current = async (
-    client: PublicClient,
-    duelIdBn: bigint,
-    fromBlock: bigint,
-  ): Promise<boolean> => {
-    if (resolvedRef.current) return false;
+      const {
+        playerAddr,
+        opponentAddr,
+        choice,
+        plugin,
+        tierCfg,
+        tierAmount: amount,
+      } = callbackDataRef.current;
 
-    const logs = await client.getContractEvents({
-      address: VAULT_ADDRESS,
-      abi: vaultAbi,
-      eventName: 'DuelResolved',
-      args: { duelId: duelIdBn },
-      fromBlock,
-      toBlock: 'latest',
-    });
+      // Defense-in-depth: callers gate on playerAddress/opponentAddress before
+      // reaching here, but this guard avoids any reliance on call-site
+      // discipline. Resolving with `null` for either side would silently lock
+      // the user into a wrong or incoherent outcome.
+      if (playerAddr === null || opponentAddr === null) return false;
 
-    if (logs.length === 0) return false;
+      const logs = await client.getContractEvents({
+        address: VAULT_ADDRESS,
+        abi: vaultAbi,
+        eventName: 'DuelResolved',
+        args: { duelId: duelIdBn },
+        fromBlock,
+        toBlock: 'latest',
+      });
 
-    const {
-      playerAddr,
-      opponentAddr,
-      choice,
-      plugin,
-      tierCfg,
-      tierAmount: amount,
-    } = callbackDataRef.current;
+      if (logs.length === 0) return false;
 
-    const event = logs[0];
+      const event = logs[0];
 
-    // FIX 4: Guard against undefined args — if viem decode fails partially,
-    // the non-null assertions would throw a TypeError silently caught by
-    // try-catch, causing fetchAndResolveDuel to return false and the UI to
-    // stay stuck in 'resolving' forever.
-    // viem getContractEvents returns args with optional fields for indexed params
-    const winner = event.args?.winner as `0x${string}` | undefined;
-    const seed = event.args?.seed;
-    if (!winner || seed === undefined || seed === null) {
-      console.error(
-        JSON.stringify({
-          action: 'fetch_resolve_duel',
-          error: 'missing_winner_or_seed_in_DuelResolved_event',
-          duelId: duelIdBn.toString(),
-          hasWinner: !!winner,
-          hasSeed: seed !== undefined && seed !== null,
-          timestamp: Date.now(),
-        }),
-      );
-      return false;
-    }
+      // viem `getContractEvents` returns args with optional fields for indexed
+      // params. If the decode fails partially (RPC weirdness, ABI drift), a
+      // non-null assertion would throw silently inside the try/catch in the
+      // calling effect — the UI would stay stuck in 'resolving' forever.
+      // Validate both fields explicitly: `winner` must look like a hex address,
+      // `seed` must be a bigint (the on-chain VRF output type).
+      const winnerRaw = event.args?.winner;
+      const seedRaw = event.args?.seed;
+      const isHexAddress = (v: unknown): v is `0x${string}` =>
+        typeof v === 'string' && v.startsWith('0x');
+      if (!isHexAddress(winnerRaw) || typeof seedRaw !== 'bigint') {
+        console.error(
+          JSON.stringify({
+            action: 'fetch_resolve_duel',
+            error: 'invalid_winner_or_seed_in_DuelResolved_event',
+            duelId: duelIdBn.toString(),
+            winnerType: typeof winnerRaw,
+            seedType: typeof seedRaw,
+            timestamp: Date.now(),
+          }),
+        );
+        return false;
+      }
+      const winner = winnerRaw;
+      const seed = seedRaw;
 
-    const isWin = winner.toLowerCase() === playerAddr.toLowerCase();
+      const isWin = winner.toLowerCase() === playerAddr.toLowerCase();
 
-    resolvedRef.current = true;
+      resolvedRef.current = true;
 
-    // @security Compute game result from verified on-chain seed
-    const opposite: CoinSide = choice === 'CARA' ? 'CRUZ' : 'CARA';
-    const choices = choice ? { [playerAddr]: choice, [opponentAddr]: opposite } : undefined;
+      // @security Compute game result from verified on-chain seed
+      const opposite: CoinSide = choice === 'CARA' ? 'CRUZ' : 'CARA';
+      const choices = choice ? { [playerAddr]: choice, [opponentAddr]: opposite } : undefined;
 
-    const resolved =
-      plugin && plugin.resolutionMode === 'vrf'
-        ? plugin.interpretResult(seed, [playerAddr, opponentAddr], choices)
-        : null;
+      const resolved =
+        plugin && plugin.resolutionMode === 'vrf'
+          ? plugin.interpretResult(seed, [playerAddr, opponentAddr], choices)
+          : null;
 
-    // @security Prize calculation uses tier config from shared constants, not WS data
-    const { pot: _pot, fee, prize } = tierCfg
-      ? calculateDuelPrize(tierCfg.entryAmount, BigInt(tierCfg.feeBps))
-      : { pot: 0n, fee: 0n, prize: 0n };
+      // @security Prize calculation uses tier config from shared constants, not WS data
+      const {
+        pot: _pot,
+        fee,
+        prize,
+      } = tierCfg
+        ? calculateDuelPrize(tierCfg.entryAmount, BigInt(tierCfg.feeBps))
+        : { pot: 0n, fee: 0n, prize: 0n };
 
-    const isPlayerWinner = resolved
-      ? resolved.winnerId.toLowerCase() === playerAddr.toLowerCase()
-      : isWin;
+      const isPlayerWinner = resolved
+        ? resolved.winnerId.toLowerCase() === playerAddr.toLowerCase()
+        : isWin;
 
-    const duelResult: DuelResult = {
-      outcome: isWin ? 'win' : 'lose',
-      playerResult: resolved
-        ? isPlayerWinner
-          ? resolved.winnerDisplay
-          : resolved.loserDisplay
-        : '?',
-      opponentResult: resolved
-        ? isPlayerWinner
-          ? resolved.loserDisplay
-          : resolved.winnerDisplay
-        : '?',
-      prizeAmount: isWin ? formatUnits(prize, 6) : formatUnits(tierCfg?.entryAmount ?? 0n, 6),
-      entryAmount: amount,
-      feeAmount: formatUnits(fee, 6),
-      txHash: event.transactionHash ?? '',
+      const duelResult: DuelResult = {
+        outcome: isWin ? 'win' : 'lose',
+        playerResult: resolved
+          ? isPlayerWinner
+            ? resolved.winnerDisplay
+            : resolved.loserDisplay
+          : '?',
+        opponentResult: resolved
+          ? isPlayerWinner
+            ? resolved.loserDisplay
+            : resolved.winnerDisplay
+          : '?',
+        prizeAmount: isWin ? formatUnits(prize, 6) : formatUnits(tierCfg?.entryAmount ?? 0n, 6),
+        entryAmount: amount,
+        feeAmount: formatUnits(fee, 6),
+        txHash: event.transactionHash ?? '',
+      };
+
+      onResolvedRef.current({ result: duelResult, gameResult: resolved });
+      return true;
     };
-
-    onResolvedRef.current({ result: duelResult, gameResult: resolved });
-    return true;
-  };
+  }
 
   // --- WS verification effect ---
   // Listen for duel:resolved from WebSocket, then verify on-chain.
-  // FIX 5: publicClient removed from deps — read from publicClientRef.current.
-  // FIX 2: cancelled flag checked AFTER fetchAndResolveDuel returns.
+  // publicClient is read from `publicClientRef.current` so deps don't fire
+  // when it transitions undefined -> defined during SSR/hydration.
+  // The `cancelled` flag is re-checked AFTER each await so a stale resolve
+  // doesn't call onResolved on an unmounted component.
+  // Gates: WS must signal resolved AND wagmi must have hydrated the player
+  // wallet AND the WS payload must have an opponent — otherwise we'd compare
+  // the on-chain winner against a placeholder and lock in the wrong outcome.
   useEffect(() => {
     if (resolvedRef.current) return;
     if (wsMatchPhase !== 'resolved' || !wsDuelResult) return;
     if (duelId && wsDuelResult.duelId !== duelId) return;
+    if (playerAddress === null || opponentAddress === null) return;
 
     const duelIdBn = BigInt(wsDuelResult.duelId);
     let cancelled = false;
@@ -239,7 +286,7 @@ export function useDuelOnChainResolver({
         // viem readContract returns untyped tuple for struct getters
         const createdBlock = duel[6] as bigint;
         await fetchAndResolveDuelRef.current?.(client, duelIdBn, createdBlock);
-        if (cancelled) return; // FIX 2: check again after async work
+        if (cancelled) return;
       } catch (err) {
         if (cancelled) return;
         console.error(
@@ -256,17 +303,20 @@ export function useDuelOnChainResolver({
     return () => {
       cancelled = true;
     };
-  }, [wsMatchPhase, wsDuelResult, duelId]); // FIX 5: no publicClient in deps
+  }, [wsMatchPhase, wsDuelResult, duelId, playerAddress, opponentAddress]);
 
   // --- Polling fallback effect ---
   // If WS doesn't deliver duel:resolved within 10s, poll the contract directly.
   // Handles WS reconnects, missed messages during page navigation
   // (matchmaking -> duel), and fast VRF resolution on testnet.
-  // FIX 3: publicClient removed from deps — read from publicClientRef.current
-  // inside the interval callback. This prevents the 10s timer from resetting
-  // when publicClient transitions from undefined -> defined during hydration.
+  // publicClient is read from `publicClientRef.current` inside the interval
+  // callback so the 10 s timer isn't reset when it transitions
+  // undefined -> defined during hydration.
+  // Gates: same nullable-address checks as the WS effect; bailing early also
+  // skips the 10 s setTimeout, avoiding wasted work.
   useEffect(() => {
     if (phase !== 'resolving' || resolvedRef.current || !duelId || !VAULT_ADDRESS) return;
+    if (playerAddress === null || opponentAddress === null) return;
 
     const INITIAL_DELAY_MS = 10_000;
     const POLL_INTERVAL_MS = 3_000;
@@ -281,9 +331,9 @@ export function useDuelOnChainResolver({
           return;
         }
 
-        // FIX 3: Read client from ref at call time — may not be ready yet
+        // Read client from ref at call time — may not be ready yet on cold load.
         const client = publicClientRef.current;
-        if (!client) return; // not ready yet, skip this tick
+        if (!client) return;
 
         try {
           const duel = await client.readContract({
@@ -319,5 +369,5 @@ export function useDuelOnChainResolver({
       clearTimeout(timerId);
       if (pollId) clearInterval(pollId);
     };
-  }, [phase, duelId]); // FIX 3: no publicClient in deps
+  }, [phase, duelId, playerAddress, opponentAddress]);
 }

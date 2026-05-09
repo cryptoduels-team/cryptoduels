@@ -3,8 +3,9 @@
 /**
  * Live duel content — receives real on-chain results via WebSocket.
  *
- * Used when not in mock mode. Gets the duelId from URL params and
- * listens for duel:resolved messages from the WS reducer.
+ * Reads `duelId`, `game` and `tier` from the URL, listens for
+ * `duel:resolved` from the WS reducer, then verifies on-chain via
+ * `useDuelOnChainResolver` (WS is a hint; on-chain is authoritative).
  *
  * Flow:
  *   1. Read duelId, gameId, tierId from URL params
@@ -16,7 +17,7 @@
  */
 
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -83,16 +84,16 @@ function LiveDuelContentInner() {
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const tierConfig = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
-  const GameIcon = getGameIcon(gameId ?? 0);
-  // Placeholder address used until the !address guard fires below. The
-  // `useDuelOnChainResolver` hook does not act on this value before the
-  // guard returns (it gates on wsMatchPhase + an initial 10 s polling delay).
-  // In live mode there is NO mock fallback — the wallet must come from useAccount().
-  const playerAddress: `0x${string}` = address ?? '0x0';
-  const opponentAddress: `0x${string}` =
-    ws.opponent ?? '0x0000000000000000000000000000000000000000';
+  // In live mode there is NO mock fallback — both wallet addresses must come
+  // from authoritative sources (`useAccount()` for player, WS server for
+  // opponent). The resolver hook below accepts nullable addresses and gates
+  // its effects internally; JSX consumers below the wallet/opponent guards
+  // see the narrowed non-null values directly.
+  const opponentAddress = ws.opponent ?? null;
 
-  const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
+  const [phase, setPhase] = useState<DuelPhase>(() =>
+    gameId === GameType.COIN_FLIP ? 'choosing' : 'resolving',
+  );
   const [result, setResult] = useState<DuelResult | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
@@ -118,7 +119,7 @@ function LiveDuelContentInner() {
     wsMatchPhase: ws.matchPhase,
     wsDuelResult: ws.duelResult,
     publicClient,
-    playerAddress,
+    playerAddress: address,
     opponentAddress,
     playerChoice,
     gamePlugin,
@@ -137,7 +138,7 @@ function LiveDuelContentInner() {
 
   // For non-chooser CoinFlip, skip straight to resolving
   useMountEffect(() => {
-    if (gameId !== 0) return;
+    if (gameId !== GameType.COIN_FLIP) return;
     if (!isChooser) {
       const assignedChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
       setPlayerChoice(assignedChoice);
@@ -202,7 +203,9 @@ function LiveDuelContentInner() {
   }
 
   // Skill games. Narrowing via the discriminant tag (`resolutionMode`) is the
-  // canonical TS pattern — no cast.
+  // canonical TS pattern — no cast. Skill components handle the nullable
+  // opponent themselves (the lobby UI inside renders without it until WS
+  // delivers it).
   if (gamePlugin?.resolutionMode === 'skill') {
     return (
       <SkillDuelContent
@@ -215,6 +218,18 @@ function LiveDuelContentInner() {
     );
   }
 
+  // VRF (instant) games render the opponent address in `ResolvingState` and
+  // `ResultState`. Block render until the WS server has emitted the opponent —
+  // showing the zero placeholder would produce incoherent results because the
+  // resolver mixes choices keyed by address with the on-chain seed mapping.
+  if (opponentAddress === null) {
+    return <LiveDuelFallback />;
+  }
+
+  // Derive icon AFTER the gameId/tierId guard so we don't briefly compute
+  // the icon for game 0 when params are invalid (would flash before the
+  // mount-effect redirect).
+  const GameIcon = getGameIcon(gameId);
   const isWin = result?.outcome === 'win';
   const glowColor = getGlowColor(phase, isWin);
 
@@ -299,7 +314,7 @@ function LiveDuelContentInner() {
               transition={{ duration: 0.3 }}
               className="flex w-full flex-col items-center"
             >
-              <ResolvingState playerAddress={playerAddress} opponentAddress={opponentAddress} />
+              <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
             </motion.div>
           )}
 
@@ -315,7 +330,7 @@ function LiveDuelContentInner() {
             >
               <ResultState
                 result={result}
-                playerAddress={playerAddress}
+                playerAddress={address}
                 opponentAddress={opponentAddress}
                 onPlayAgain={handlePlayAgain}
               />
@@ -334,7 +349,7 @@ function LiveDuelContentInner() {
               <div className="flex w-full flex-col items-center">
                 <gamePlugin.Animation
                   result={gameResult}
-                  playerAddress={playerAddress}
+                  playerAddress={address}
                   onComplete={handleAnimationComplete}
                 />
               </div>

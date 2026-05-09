@@ -269,7 +269,7 @@ describe('useDuelOnChainResolver', () => {
     expect(onResolved).not.toHaveBeenCalled();
     expect(consoleErrorSpy).toHaveBeenCalled();
     const loggedMsg = consoleErrorSpy.mock.calls[0][0];
-    expect(loggedMsg).toContain('missing_winner_or_seed');
+    expect(loggedMsg).toContain('invalid_winner_or_seed');
   });
 
   // 5. WS verification: publicClient undefined — no crash
