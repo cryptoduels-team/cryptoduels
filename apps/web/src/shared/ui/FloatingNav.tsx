@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 import { spring } from '@/shared/lib/motion';
+import { smoothScrollToTop } from '@/shared/lib/smooth-scroll';
 
 interface FloatingNavProps {
   variant?: 'public' | 'authenticated';
@@ -41,32 +42,19 @@ export function FloatingNav({
       )}
       aria-label="Navegación principal"
     >
-      {/* Logo — scrolls to top if already on landing, navigates otherwise */}
       <Link
         href="/"
         className="font-display text-[18px] font-bold tracking-[-0.3px] text-foreground hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onClick={(e) => {
           if (pathname === '/') {
             e.preventDefault();
-            const start = window.scrollY;
-            if (start === 0) return;
-            const startTime = performance.now();
-            const duration = 600;
-            // Apple-style ease: slow start, smooth acceleration, soft landing
-            const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-            const step = (now: number) => {
-              const progress = Math.min((now - startTime) / duration, 1);
-              window.scrollTo(0, start * (1 - ease(progress)));
-              if (progress < 1) requestAnimationFrame(step);
-            };
-            requestAnimationFrame(step);
+            smoothScrollToTop();
           }
         }}
       >
         CryptoDuels
       </Link>
 
-      {/* Nav links */}
       <ul className="flex items-center gap-1 list-none m-0 p-0">
         {NAV_LINKS.map(({ label, href }) => {
           const isActive = pathname === href || pathname.startsWith(`${href}/`);
@@ -95,20 +83,17 @@ export function FloatingNav({
         })}
       </ul>
 
-      {/* Right section */}
       {variant === 'authenticated' && balance !== undefined && address !== undefined ? (
         <div className="flex items-center gap-3">
-          {/* Balance pill */}
           <div className="flex items-baseline gap-1 rounded-full bg-background-elevated px-3 py-1.5">
             <span className="font-mono text-[13px] font-semibold text-foreground">{balance}</span>
             <span className="font-mono text-[11px] font-medium text-usdc">USDC</span>
           </div>
 
-          {/* Address pill */}
           <div
             role="status"
             className="flex items-center gap-1.5 rounded-full bg-background-elevated px-3 py-1.5"
-            aria-label={`Wallet conectada: ${address}`}
+            aria-label={`Billetera conectada: ${truncateAddress(address)}`}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
             <span className="font-mono text-[12px] font-normal text-text-secondary">
@@ -116,7 +101,6 @@ export function FloatingNav({
             </span>
           </div>
 
-          {/* Disconnect button */}
           {onDisconnectClick && (
             <motion.button
               type="button"
