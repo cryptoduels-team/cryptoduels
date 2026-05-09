@@ -1,8 +1,11 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.2"
+version: "1.0.0-cryptoduels.3"
 upstream: millionco/react-doctor@0.1.2
+scope: frontend
+auto_invoke:
+  - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 74/100 baseline"
 ---
 
 # React Doctor (CryptoDuels)

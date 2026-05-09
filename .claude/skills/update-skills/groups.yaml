@@ -19,8 +19,15 @@ groups:
       - vercel-react-best-practices
       - vercel-composition-patterns
       - react-component-testing
+      - react-doctor
       - next-upgrade
       - sileo-toast-notifications
+      - gsap-core
+      - gsap-react
+      - gsap-scrolltrigger
+      - gsap-plugins
+      - gsap-performance
+      - gsap-utils
 
   web3:
     description: "Wallet, on-chain frontend, USDC flows"
@@ -144,5 +151,6 @@ groups:
       - caching-strategies
       - systematic-debugging
       - typescript-expert
+      - typescript-advanced-types
       - zod-4
       - verification-before-completion
