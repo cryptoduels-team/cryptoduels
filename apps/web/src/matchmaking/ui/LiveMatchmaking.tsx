@@ -66,8 +66,11 @@ function LiveMatchmakingInner() {
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  // address is guaranteed non-null after the early return below (!address check)
-  const playerAddress = address ?? '0x0';
+  // Placeholder address used until the !address guard fires below. The value
+  // is never reached by the render output (the guard returns earlier in the
+  // commit phase). In live mode the wallet must come from useAccount() —
+  // there is no mock fallback.
+  const playerAddress: `0x${string}` = address ?? '0x0';
 
   const [phase, setPhase] = useState<Phase>('searching');
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
@@ -163,9 +166,10 @@ function LiveMatchmakingInner() {
       }, 1000);
       countdownRef.current = interval;
     }
-    // Cleanup: clear countdown interval if component unmounts during 'found' phase.
-    // Without this, an interval created between setInterval() and the ref assignment
-    // could leak if unmount fires in that one-tick gap.
+    // Cleanup: clear countdown interval on unmount OR when the effect re-runs.
+    // If matchPhase later transitions away from 'matched' (e.g. server reset),
+    // the next effect invocation must not stack a new interval on top of the
+    // previous one. Same guard for unmount during the 'found' phase.
     return () => {
       if (countdownRef.current) {
         clearInterval(countdownRef.current);

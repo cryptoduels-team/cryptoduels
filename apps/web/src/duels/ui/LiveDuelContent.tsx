@@ -84,10 +84,11 @@ function LiveDuelContentInner() {
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const tierConfig = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
   const GameIcon = getGameIcon(gameId ?? 0);
-  // address is guaranteed non-null after the early return below (!address check).
-  // In live mode there is NO mock fallback — the duel is real and the player
-  // wallet must come from useAccount(). Same pattern as LiveMatchmakingInner.
-  const playerAddress = (address ?? '0x0') as `0x${string}`;
+  // Placeholder address used until the !address guard fires below. The
+  // `useDuelOnChainResolver` hook does not act on this value before the
+  // guard returns (it gates on wsMatchPhase + an initial 10 s polling delay).
+  // In live mode there is NO mock fallback — the wallet must come from useAccount().
+  const playerAddress: `0x${string}` = address ?? '0x0';
   const opponentAddress: `0x${string}` =
     ws.opponent ?? '0x0000000000000000000000000000000000000000';
 
@@ -200,11 +201,12 @@ function LiveDuelContentInner() {
     );
   }
 
-  // Skill games
-  if (gamePlugin && 'GameComponent' in gamePlugin) {
+  // Skill games. Narrowing via the discriminant tag (`resolutionMode`) is the
+  // canonical TS pattern — no cast.
+  if (gamePlugin?.resolutionMode === 'skill') {
     return (
       <SkillDuelContent
-        gamePlugin={gamePlugin as import('@/games/types').GamePlugin & { resolutionMode: 'skill' }}
+        gamePlugin={gamePlugin}
         gameId={gameId}
         tierId={tierId}
         wsDuelId={duelId ?? ws.activeDuelId ?? undefined}

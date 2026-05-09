@@ -7,8 +7,9 @@ import {
   SKILL_GAME_TYPES,
 } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, motion } from 'framer-motion';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
@@ -54,26 +55,22 @@ export function MatchmakingContent() {
 
 // ─── Live mode: real WebSocket matchmaking ──────────────────────────────
 
-function LiveMatchmakingContent() {
-  // Dynamic import to avoid pulling WS code into mock builds
-  const [WsMatchmaking, setWsMatchmaking] = useState<React.ComponentType | null>(null);
-
-  useEffect(() => {
-    import('@/matchmaking/ui/LiveMatchmaking').then((mod) => {
-      setWsMatchmaking(() => mod.LiveMatchmaking);
-    });
-  }, []);
-
-  if (!WsMatchmaking) {
-    return (
+/**
+ * Dynamic loader for `LiveMatchmaking` — avoids pulling WS code into mock builds.
+ * Uses `next/dynamic` (canonical Next.js code-splitting) instead of a manual
+ * `useEffect` + `import()` recipe.
+ */
+const LiveMatchmakingContent = dynamic(
+  () => import('@/matchmaking/ui/LiveMatchmaking').then((mod) => mod.LiveMatchmaking),
+  {
+    ssr: false,
+    loading: () => (
       <div className="flex min-h-[100dvh] items-center justify-center bg-background">
-        <p className="font-display text-[16px] text-text-secondary">Conectando...</p>
+        <p className="font-display text-[16px] text-text-secondary">Conectando…</p>
       </div>
-    );
-  }
-
-  return <WsMatchmaking />;
-}
+    ),
+  },
+);
 
 // ─── Mock mode: client-side timers (unchanged from original) ────────────
 

@@ -13,12 +13,12 @@ import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
 // can keep its existing import path.
 export { useWallet } from '@/wallet/context/WalletContext';
 
-const MOCK_ADDRESS = '0x7a3Fc5D8bF91e22849FF7E8B5cDE18A31F4c8b12';
+const MOCK_ADDRESS: `0x${string}` = '0x7a3Fc5D8bF91e22849FF7E8B5cDE18A31F4c8b12';
 const MOCK_BALANCE = '250.00';
 const MOCK_ESCROW = '0.00';
 
 export function MockWalletProvider({ children }: { children: ReactNode }) {
-  const [address, setAddress] = useState<string | null>(null);
+  const [address, setAddress] = useState<`0x${string}` | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);

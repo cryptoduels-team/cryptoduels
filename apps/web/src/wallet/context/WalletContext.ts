@@ -11,7 +11,7 @@ import { createContext, useContext } from 'react';
  * triggering assertMockMode guards.
  */
 export interface WalletContextValue {
-  address: string | null;
+  address: `0x${string}` | null;
   isConnected: boolean;
   balance: string;
   escrowBalance: string;

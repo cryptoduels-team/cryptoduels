@@ -2,8 +2,9 @@
 
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, motion } from 'framer-motion';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import {
   MOCK_OPPONENT_ADDRESS,
   MOCK_PLAYER_ADDRESS,
@@ -70,26 +71,18 @@ export function DuelContent() {
   );
 }
 
-/** Dynamic loader for LiveDuelContent — avoids pulling WS code into mock builds */
-function LiveDuelContentLoader() {
-  const [LiveComponent, setLiveComponent] = useState<React.ComponentType | null>(null);
-
-  useEffect(() => {
-    import('@/duels/ui/LiveDuelContent').then((mod) => {
-      setLiveComponent(() => mod.LiveDuelContent);
-    });
-  }, []);
-
-  if (!LiveComponent) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background">
-        <p className="font-display text-[16px] text-text-secondary">Cargando duelo...</p>
-      </div>
-    );
-  }
-
-  return <LiveComponent />;
-}
+/**
+ * Dynamic loader for `LiveDuelContent` — avoids pulling WS code into mock builds.
+ *
+ * `next/dynamic` is the canonical Next.js pattern for client-only code-splitting:
+ * it returns a stable component, handles the loading boundary internally, and
+ * skips SSR (`ssr: false`). Replaces the manual `useEffect` + `import()` +
+ * `setState` recipe — fewer renders, no race window, no extra effect.
+ */
+const LiveDuelContentLoader = dynamic(
+  () => import('@/duels/ui/LiveDuelContent').then((mod) => mod.LiveDuelContent),
+  { ssr: false, loading: () => <DuelFallback /> },
+);
 
 /** Mock mode duel content — uses client-side RNG and timers */
 function MockDuelContent() {
@@ -104,13 +97,14 @@ function MockDuelContent() {
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const GameIcon = getGameIcon(gameId ?? 0);
-  // Safe cast: useWallet().address is always 0x-prefixed hex or null (Wagmi v2 contract)
-  const playerAddress: `0x${string}` = (address as `0x${string}` | null) ?? MOCK_PLAYER_ADDRESS;
+  // Mock-mode placeholder: when no wallet is connected we still render the
+  // duel UI with a dummy address. The whole component is gated behind
+  // `IS_MOCK_MODE` so this never reaches production.
+  const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
 
   const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
   const [result, setResult] = useState<DuelResult | null>(null);
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
-  const [_playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
   // @security RECONNECT: If WS disconnects during 'choosing' phase, the server-side
   // 10s timeout (docs/GAMES.md §v2 step 4) is the safety net. On reconnect, the client
   // should query current duel state. If choice window expired, server already assigned
@@ -208,7 +202,7 @@ function MockDuelContent() {
     }
 
     // Skill games are handled by SkillDuelContent — no VRF timer needed
-    if (gamePlugin && 'GameComponent' in gamePlugin) return;
+    if (gamePlugin?.resolutionMode === 'skill') return;
 
     // Coin Flip: chooser sees choice UI, non-chooser skips to resolving with random side.
     if (gameId === 0) {
@@ -216,7 +210,6 @@ function MockDuelContent() {
         // Non-chooser: simulate opponent making a choice after a brief delay
         const opponentChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
         const assignedChoice: CoinSide = opponentChoice === 'CARA' ? 'CRUZ' : 'CARA';
-        setPlayerChoice(assignedChoice);
         setPhase('resolving');
         scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, assignedChoice));
       }
@@ -228,7 +221,6 @@ function MockDuelContent() {
   });
 
   function handleChoice(choice: CoinSide) {
-    setPlayerChoice(choice);
     setPhase('resolving');
 
     // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
@@ -240,7 +232,6 @@ function MockDuelContent() {
   function handleChoiceTimeout() {
     // Server would assign randomly — for mock, use crypto RNG
     const randomChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-    setPlayerChoice(randomChoice);
     setPhase('resolving');
 
     // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
@@ -268,17 +259,10 @@ function MockDuelContent() {
     return null;
   }
 
-  // Skill games (chess, pong) have their own component
-  if (gamePlugin && 'GameComponent' in gamePlugin) {
-    return (
-      <SkillDuelContent
-        // Cast justified: 'GameComponent' in gamePlugin narrows at runtime but TS
-        // cannot narrow a discriminated union via an `in` guard on the component key.
-        gamePlugin={gamePlugin as import('@/games/types').GamePlugin & { resolutionMode: 'skill' }}
-        gameId={gameId}
-        tierId={tierId}
-      />
-    );
+  // Skill games (chess, pong) have their own component. Narrowing via the
+  // discriminant tag (`resolutionMode`) is the canonical TS pattern — no cast.
+  if (gamePlugin?.resolutionMode === 'skill') {
+    return <SkillDuelContent gamePlugin={gamePlugin} gameId={gameId} tierId={tierId} />;
   }
 
   const isWin = result?.outcome === 'win';
