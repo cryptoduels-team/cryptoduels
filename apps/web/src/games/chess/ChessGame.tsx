@@ -47,7 +47,7 @@ export function ChessGame({
 
   // Core game state
   const gameRef = useRef(new Chess());
-  const [fen, setFen] = useState(gameRef.current.fen());
+  const [fen, setFen] = useState(() => gameRef.current.fen());
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
 
   // Game flow state
@@ -62,10 +62,6 @@ export function ChessGame({
   // For production mode: store last FEN before optimistic move for rollback
   const preMoveFenRef = useRef<string | null>(null);
 
-  // Board locked by client-side timer reaching 0 (before server confirmation)
-  const [boardLocked, _setBoardLocked] = useState(false);
-
-  // Timer refs
   const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Anti-cheat: move log
@@ -232,7 +228,7 @@ export function ChessGame({
   /* ----------------------------- Player move ------------------------------ */
 
   function handlePieceDrop(sourceSquare: string, targetSquare: string): boolean {
-    if (gameOver || boardLocked || !isPlayerTurn) return false;
+    if (gameOver || !isPlayerTurn) return false;
 
     const previousFen = game.fen();
     const legalMovesBeforeMove = game.moves().length;
@@ -346,7 +342,7 @@ export function ChessGame({
         position={fen}
         onPieceDrop={handlePieceDrop}
         boardOrientation={playerColor}
-        disabled={gameOver || boardLocked || !isPlayerTurn}
+        disabled={gameOver || !isPlayerTurn}
         lastMove={lastMove}
         getLegalMoves={(square) => {
           const moves = game.moves({ square: square as Square, verbose: true });
@@ -377,6 +373,8 @@ export function ChessGame({
         {gameOver ? (
           <m.div
             key="game-over"
+            role="status"
+            aria-live="polite"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -387,7 +385,7 @@ export function ChessGame({
               <p className="text-sm font-bold text-accent">
                 {gameOverReason === 'checkmate' && 'Jaque mate'}
                 {gameOverReason === 'timeout' && 'Tiempo agotado'}
-                {gameOverReason === 'resign' && 'Rendicion'}
+                {gameOverReason === 'resign' && 'Rendición'}
                 {gameOverReason === 'draw' && 'Tablas'}
                 {gameOverReason === 'stalemate' && 'Ahogado — tablas'}
               </p>
@@ -411,7 +409,7 @@ export function ChessGame({
                   ? 'border-danger bg-danger/10 text-danger'
                   : 'border-border-default text-text-muted hover:text-text-primary hover:border-border-hover'
               }`}
-              aria-label={confirmResign ? 'Confirmar rendicion' : 'Rendirse'}
+              aria-label={confirmResign ? 'Confirmar rendición' : 'Rendirse'}
             >
               <Flag size={16} weight="light" />
               {confirmResign ? 'Confirmar' : 'Rendirse'}
