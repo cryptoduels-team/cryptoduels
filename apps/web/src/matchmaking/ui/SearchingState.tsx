@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from '@phosphor-icons/react/dist/ssr';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
 import { cn } from '@/shared/lib/cn';
@@ -47,7 +47,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       </div>
 
       {/* Cancel button */}
-      <motion.button
+      <m.button
         type="button"
         onClick={onCancel}
         whileTap={{ scale: 0.97 }}
@@ -63,7 +63,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       >
         <X size={16} weight="light" aria-hidden="true" />
         Cancelar
-      </motion.button>
+      </m.button>
 
       {/* Bottom info */}
       <p className="font-body text-[12px] font-normal text-text-muted text-center max-w-xs mt-2">

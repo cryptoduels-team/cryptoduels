@@ -1,7 +1,7 @@
 'use client';
 
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState } from 'react';
@@ -318,7 +318,7 @@ function MockDuelContent() {
         */}
         <AnimatePresence mode="wait">
           {phase === 'choosing' && (
-            <motion.div
+            <m.div
               key="choosing"
               variants={phaseVariants}
               initial="initial"
@@ -332,11 +332,11 @@ function MockDuelContent() {
                 onChoice={handleChoice}
                 onTimeout={handleChoiceTimeout}
               />
-            </motion.div>
+            </m.div>
           )}
 
           {phase === 'resolving' && (
-            <motion.div
+            <m.div
               key="resolving"
               variants={phaseVariants}
               initial="initial"
@@ -349,11 +349,11 @@ function MockDuelContent() {
                 playerAddress={playerAddress}
                 opponentAddress={MOCK_OPPONENT_ADDRESS}
               />
-            </motion.div>
+            </m.div>
           )}
 
           {phase === 'result' && result && (
-            <motion.div
+            <m.div
               key="result"
               variants={phaseVariants}
               initial="initial"
@@ -368,11 +368,11 @@ function MockDuelContent() {
                 opponentAddress={MOCK_OPPONENT_ADDRESS}
                 onPlayAgain={handlePlayAgain}
               />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 
-        {/* Game animation — NO AnimatePresence, NO motion.div opacity wrapper.
+        {/* Game animation — NO AnimatePresence, NO m.div opacity wrapper.
             Mounts immediately when phase='animating' so the coin 3D context
             is fully established before any CSS animation fires. */}
         {phase === 'animating' &&

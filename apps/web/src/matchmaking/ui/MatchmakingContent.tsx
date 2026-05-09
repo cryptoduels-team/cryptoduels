@@ -6,7 +6,7 @@ import {
   INSTANT_GAME_TYPES,
   SKILL_GAME_TYPES,
 } from '@cryptoduels/shared/src/types/duel';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState } from 'react';
@@ -218,23 +218,23 @@ function MockMatchmakingContent() {
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {isFound ? (
-            <motion.div
+            <m.div
               key="found"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
               <FoundState countdown={countdown} gameName={assignedGameName} />
-            </motion.div>
+            </m.div>
           ) : (
-            <motion.div
+            <m.div
               key="searching"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
               <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

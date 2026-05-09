@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { spring } from '@/shared/lib/motion';
 
 /**
@@ -34,7 +34,7 @@ export function ClockRow({
       : `${minutes}:${String(seconds).padStart(2, '0')}`;
 
   return (
-    <motion.div
+    <m.div
       animate={{ scale: isActive ? 1.02 : 1 }}
       transition={spring.gentle}
       className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-all duration-200 ${borderClass}`}
@@ -44,13 +44,13 @@ export function ClockRow({
       {/* Intentional tween (not spring): spring with repeatType:"mirror" produces
          irregular timing on infinite loops, which is undesirable for a steady
          clock warning blink. Tween guarantees uniform 1s cadence. */}
-      <motion.span
+      <m.span
         animate={isDanger && isActive ? { opacity: [1, 0.5, 1] } : { opacity: 1 }}
         transition={isDanger && isActive ? { duration: 1, repeat: Infinity } : spring.gentle}
         className={`font-mono text-lg font-bold tabular-nums ${colorClass}`}
       >
         {display}
-      </motion.span>
-    </motion.div>
+      </m.span>
+    </m.div>
   );
 }

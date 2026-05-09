@@ -4,7 +4,7 @@ import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
 import { Flag, Handshake } from '@phosphor-icons/react';
 import type { Square } from 'chess.js';
 import { Chess } from 'chess.js';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { analyzeTimingAnomaly } from '@/games/chess/anticheat';
 import { ChessBoard } from '@/games/chess/ChessBoard';
@@ -375,7 +375,7 @@ export function ChessGame({
 
       <AnimatePresence mode="wait">
         {gameOver ? (
-          <motion.div
+          <m.div
             key="game-over"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -392,16 +392,16 @@ export function ChessGame({
                 {gameOverReason === 'stalemate' && 'Ahogado — tablas'}
               </p>
             )}
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div
+          <m.div
             key="controls"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="flex items-center gap-3 w-full max-w-[440px]"
           >
-            <motion.button
+            <m.button
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               transition={spring.press}
@@ -415,10 +415,10 @@ export function ChessGame({
             >
               <Flag size={16} weight="light" />
               {confirmResign ? 'Confirmar' : 'Rendirse'}
-            </motion.button>
+            </m.button>
 
             {opponentOfferedDraw && !IS_MOCK_MODE ? (
-              <motion.button
+              <m.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 transition={spring.press}
@@ -428,9 +428,9 @@ export function ChessGame({
               >
                 <Handshake size={16} weight="light" />
                 Aceptar tablas
-              </motion.button>
+              </m.button>
             ) : (
-              <motion.button
+              <m.button
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
                 transition={spring.press}
@@ -445,9 +445,9 @@ export function ChessGame({
               >
                 <Handshake size={16} weight="light" />
                 {drawOffered ? 'Tablas ofrecidas...' : 'Ofrecer tablas'}
-              </motion.button>
+              </m.button>
             )}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </section>

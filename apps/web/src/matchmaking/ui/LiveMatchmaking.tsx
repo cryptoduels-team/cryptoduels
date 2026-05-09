@@ -3,7 +3,7 @@
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import type { GameType } from '@cryptoduels/shared/src/types/duel';
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { getGameIcon } from '@/games/registry';
@@ -194,7 +194,7 @@ function LiveMatchmakingInner() {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
         <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <motion.button
+        <m.button
           type="button"
           onClick={() => router.push('/lobby')}
           whileHover={{ scale: 1.03 }}
@@ -202,7 +202,7 @@ function LiveMatchmakingInner() {
           className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
         >
           Volver al lobby
-        </motion.button>
+        </m.button>
       </div>
     );
   }
@@ -302,7 +302,7 @@ function LiveMatchmakingInner() {
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {isError ? (
-            <motion.div
+            <m.div
               key="error"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -312,7 +312,7 @@ function LiveMatchmakingInner() {
               <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
                 Tienes un duelo pendiente. Vuelve al lobby para continuar.
               </p>
-              <motion.button
+              <m.button
                 type="button"
                 onClick={() => router.push('/lobby')}
                 whileHover={{ scale: 1.03 }}
@@ -320,10 +320,10 @@ function LiveMatchmakingInner() {
                 className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
               >
                 Volver al lobby
-              </motion.button>
-            </motion.div>
+              </m.button>
+            </m.div>
           ) : isFound ? (
-            <motion.div
+            <m.div
               key="found"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -334,16 +334,16 @@ function LiveMatchmakingInner() {
                 gameName={assignedGameName}
                 isBot={ws.isOpponentBot}
               />
-            </motion.div>
+            </m.div>
           ) : (
-            <motion.div
+            <m.div
               key="searching"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
               <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>

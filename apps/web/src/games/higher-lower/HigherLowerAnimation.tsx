@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useState } from 'react';
 import { NumberVisual } from '@/games/higher-lower/NumberVisual';
 import type { GameAnimationProps } from '@/games/types';
@@ -56,7 +56,7 @@ function StatusText({
     <div className="h-16 flex items-center justify-center">
       <AnimatePresence mode="wait">
         {phase === 'suspense' && (
-          <motion.p
+          <m.p
             key="suspense"
             {...slideIn}
             transition={{ duration: 0.25 }}
@@ -64,10 +64,10 @@ function StatusText({
             style={{ color: 'var(--text-muted)' }}
           >
             Resolviendo en cadena...
-          </motion.p>
+          </m.p>
         )}
         {phase === 'reveal-player' && (
-          <motion.p
+          <m.p
             key="reveal-player"
             {...slideIn}
             transition={{ duration: 0.2 }}
@@ -75,10 +75,10 @@ function StatusText({
             style={{ color: 'var(--text-muted)' }}
           >
             Tu número...
-          </motion.p>
+          </m.p>
         )}
         {phase === 'reveal-opponent' && (
-          <motion.p
+          <m.p
             key="reveal-opponent"
             {...slideIn}
             transition={{ duration: 0.2 }}
@@ -86,10 +86,10 @@ function StatusText({
             style={{ color: 'var(--text-muted)' }}
           >
             Número del oponente...
-          </motion.p>
+          </m.p>
         )}
         {phase === 'tied-reveal' && (
-          <motion.div
+          <m.div
             key="tied-reveal"
             {...scaleIn}
             transition={spring.playful}
@@ -101,10 +101,10 @@ function StatusText({
             >
               {tiedValue} vs {tiedValue}
             </span>
-          </motion.div>
+          </m.div>
         )}
         {phase === 'tie-text' && (
-          <motion.p
+          <m.p
             key="tie-text"
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -114,10 +114,10 @@ function StatusText({
             style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
           >
             ¡Empate! Sacando de nuevo...
-          </motion.p>
+          </m.p>
         )}
         {phase === 'reroll-scramble' && (
-          <motion.p
+          <m.p
             key="reroll-scramble"
             {...slideIn}
             transition={{ duration: 0.2 }}
@@ -125,10 +125,10 @@ function StatusText({
             style={{ color: 'var(--text-muted)' }}
           >
             Desempate...
-          </motion.p>
+          </m.p>
         )}
         {(phase === 'reroll-reveal' || phase === 'comparison') && (
-          <motion.div
+          <m.div
             key="reveal-final"
             {...scaleIn}
             transition={spring.playful}
@@ -140,10 +140,10 @@ function StatusText({
             >
               {myDisplay} vs {opponentDisplay}
             </span>
-          </motion.div>
+          </m.div>
         )}
         {phase === 'feedback' && (
-          <motion.div
+          <m.div
             key="feedback"
             initial={{ opacity: 0, scale: 0.6 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -159,7 +159,7 @@ function StatusText({
             >
               {myDisplay} vs {opponentDisplay}
             </span>
-            <motion.span
+            <m.span
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1, duration: 0.25 }}
@@ -167,8 +167,8 @@ function StatusText({
               style={{ color: 'var(--text-muted)' }}
             >
               {isPlayerWinner ? '¡Has ganado el duelo!' : 'Has perdido el duelo'}
-            </motion.span>
-          </motion.div>
+            </m.span>
+          </m.div>
         )}
       </AnimatePresence>
     </div>
@@ -338,7 +338,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
         {/* Pulse ring during suspense */}
         <AnimatePresence>
           {phase === 'suspense' && (
-            <motion.div
+            <m.div
               key="pulse-ring"
               className="absolute rounded-full"
               style={{
@@ -356,7 +356,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
 
         {/* Winner glow in feedback */}
         {showFeedback && (
-          <motion.div
+          <m.div
             className="absolute rounded-full pointer-events-none"
             style={{
               width: 340,
@@ -390,7 +390,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
         </div>
 
         {/* VS divider */}
-        <motion.span
+        <m.span
           className="text-lg font-bold select-none"
           style={{
             fontFamily: 'var(--font-display)',
@@ -402,7 +402,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
           transition={{ duration: 0.3 }}
         >
           vs
-        </motion.span>
+        </m.span>
 
         {/* Opponent number (right) */}
         <div className="flex flex-col items-center gap-2">

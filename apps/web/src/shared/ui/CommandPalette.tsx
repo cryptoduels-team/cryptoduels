@@ -8,7 +8,7 @@ import {
   Wallet,
 } from '@phosphor-icons/react/dist/ssr';
 import { Command } from 'cmdk';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
@@ -74,7 +74,7 @@ export function CommandPalette() {
       {open && (
         <>
           {/* Backdrop */}
-          <motion.div
+          <m.div
             className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -83,7 +83,7 @@ export function CommandPalette() {
           />
 
           {/* Dialog */}
-          <motion.div
+          <m.div
             className="fixed left-1/2 top-[20%] z-50 w-full max-w-[520px] -translate-x-1/2 px-4"
             initial={{ opacity: 0, scale: 0.95, y: -10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -129,7 +129,7 @@ export function CommandPalette() {
                 </Command.Group>
               </Command.List>
             </Command>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

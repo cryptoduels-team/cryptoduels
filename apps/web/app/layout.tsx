@@ -5,6 +5,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
+import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
@@ -66,12 +67,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             suppressHydrationWarning
           />
         )}
-        <QueryProvider>
-          <WalletShell>
-            <WsShell>{children}</WsShell>
-          </WalletShell>
-        </QueryProvider>
-        <CommandPalette />
+        <MotionFeaturesProvider>
+          <QueryProvider>
+            <WalletShell>
+              <WsShell>{children}</WsShell>
+            </WalletShell>
+          </QueryProvider>
+          <CommandPalette />
+        </MotionFeaturesProvider>
         {process.env.NODE_ENV === 'development' && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
         )}

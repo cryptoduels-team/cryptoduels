@@ -1,6 +1,6 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import type { MockTier } from '@/lobby/data/lobby-types';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
@@ -13,7 +13,7 @@ interface TierCardProps {
 
 export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
   return (
-    <motion.button
+    <m.button
       type="button"
       role="radio"
       aria-checked={isSelected}
@@ -51,6 +51,6 @@ export function TierCard({ tier, isSelected, onClick }: TierCardProps) {
       <div className="mt-0.5 font-mono text-[10px] font-normal text-text-dimmed">
         {tier.feeLabel}
       </div>
-    </motion.button>
+    </m.button>
   );
 }

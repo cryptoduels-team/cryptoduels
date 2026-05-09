@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { spring } from '@/shared/lib/motion';
 
 interface FoundStateProps {
@@ -14,7 +14,7 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
   return (
     <div className="flex flex-col items-center gap-4" role="status" aria-live="assertive">
       {/* Match found heading */}
-      <motion.h2
+      <m.h2
         initial={{ opacity: 0, scale: 0.85, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={spring.bouncy}
@@ -22,18 +22,18 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
         style={{ textShadow: '0 0 32px var(--accent-text-glow)' }}
       >
         {isBot ? '¡Bot encontrado!' : '¡Oponente encontrado!'}
-      </motion.h2>
+      </m.h2>
 
       {/* Game reveal */}
       {gameName && (
-        <motion.p
+        <m.p
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...spring.snappy, delay: 0.15 }}
           className="font-display text-[20px] font-semibold text-accent text-center"
         >
           {gameName}
-        </motion.p>
+        </m.p>
       )}
 
       {/* Countdown */}
@@ -44,7 +44,7 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
       >
         Duelo comienza en{' '}
         <AnimatePresence mode="popLayout">
-          <motion.span
+          <m.span
             key={countdown}
             initial={{ opacity: 0, scale: 1.4, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -53,7 +53,7 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
             className="inline-block text-accent font-semibold"
           >
             {countdown}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
         ...
       </div>

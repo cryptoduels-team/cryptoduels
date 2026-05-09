@@ -18,7 +18,7 @@
 
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { usePublicClient } from 'wagmi';
@@ -189,7 +189,7 @@ function LiveDuelContentInner() {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
         <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <motion.button
+        <m.button
           type="button"
           onClick={() => router.push('/lobby')}
           whileHover={{ scale: 1.03 }}
@@ -197,7 +197,7 @@ function LiveDuelContentInner() {
           className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
         >
           Volver al lobby
-        </motion.button>
+        </m.button>
       </div>
     );
   }
@@ -287,7 +287,7 @@ function LiveDuelContentInner() {
       >
         <AnimatePresence mode="wait">
           {phase === 'choosing' && (
-            <motion.div
+            <m.div
               key="choosing"
               variants={phaseVariants}
               initial="initial"
@@ -301,11 +301,11 @@ function LiveDuelContentInner() {
                 onChoice={handleChoice}
                 onTimeout={handleChoiceTimeout}
               />
-            </motion.div>
+            </m.div>
           )}
 
           {phase === 'resolving' && (
-            <motion.div
+            <m.div
               key="resolving"
               variants={phaseVariants}
               initial="initial"
@@ -315,11 +315,11 @@ function LiveDuelContentInner() {
               className="flex w-full flex-col items-center"
             >
               <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
-            </motion.div>
+            </m.div>
           )}
 
           {phase === 'result' && result && (
-            <motion.div
+            <m.div
               key="result"
               variants={phaseVariants}
               initial="initial"
@@ -334,11 +334,11 @@ function LiveDuelContentInner() {
                 opponentAddress={opponentAddress}
                 onPlayAgain={handlePlayAgain}
               />
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 
-        {/* Game animation — NO AnimatePresence, NO motion.div opacity wrapper.
+        {/* Game animation — NO AnimatePresence, NO m.div opacity wrapper.
             Mounts immediately when phase='animating' so the coin 3D context
             is fully established before any CSS animation fires. */}
         {phase === 'animating' &&
