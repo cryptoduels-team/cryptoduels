@@ -47,11 +47,15 @@ export function useChessTimer({
       const delta = now - lastTickRef.current;
       lastTickRef.current = now;
 
+      // Snapshot board state at dispatch time. The reducer is queued and may
+      // run after a board mutation (opponent move, rollback) — capturing here
+      // prevents a TOCTOU race that could swing the timeout result.
       dispatch({
         type: 'TICK',
         delta,
         active: activeColor,
-        hasMatingMaterial: (color) => hasMatingMaterial(game, color),
+        whiteHasMatingMaterial: hasMatingMaterial(game, 'w'),
+        blackHasMatingMaterial: hasMatingMaterial(game, 'b'),
       });
     }, CLOCK_TICK_MS);
 
