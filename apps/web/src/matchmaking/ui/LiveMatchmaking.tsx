@@ -12,6 +12,7 @@ import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
+import { ERROR_DESCRIPTIONS } from '@/ws/state/game-reducer';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
@@ -75,15 +76,15 @@ function LiveMatchmakingInner() {
   const playerAddress: `0x${string}` = address ?? '0x0';
 
   // Phase is fully derived from external state (WebSocket reducer + ws.lastError)
-  // — no useEffect-driven sync. Order matters: 'error' wins over 'found' so a
-  // server error shown after a match-found does not get visually overridden
-  // (defensive, even though server contract makes that combination unlikely).
-  const phase: Phase =
-    ws.lastError === 'ALREADY_IN_DUEL'
-      ? 'error'
-      : ws.matchPhase === 'matched' && ws.activeDuelId !== null
-        ? 'found'
-        : 'searching';
+  // — no useEffect-driven sync. Any server error maps to 'error' (not just
+  // ALREADY_IN_DUEL) so the user always sees a recovery surface instead of a
+  // frozen 'searching' spinner. Error wins over found defensively.
+  function derivePhase(): Phase {
+    if (ws.lastError !== null) return 'error';
+    if (ws.matchPhase === 'matched' && ws.activeDuelId !== null) return 'found';
+    return 'searching';
+  }
+  const phase: Phase = derivePhase();
 
   // Game type is assigned by server for instant games, or pre-selected for skill
   const assignedGameId = ws.matchedGameType ?? preselectedGameId;
@@ -98,16 +99,35 @@ function LiveMatchmakingInner() {
   // `nextjs-no-client-side-redirect` without resorting to suppression directives.
   const isMatchFound = phase === 'found';
   const countdown = useCountdown(isMatchFound, COUNTDOWN_SECONDS, () => {
-    const gameId = ws.matchedGameType ?? 0;
+    // Single fallback chain: assignedGameId already encodes the priority
+    // (server-confirmed gameType OR pre-selected for skill games). Falling
+    // straight to 0 is a server contract violation worth logging.
+    const resolvedGameId = assignedGameId ?? 0;
     const targetTier = tierId ?? 0;
     const duelId = ws.activeDuelId;
-    if (!duelId) return; // server contract: should not happen while isMatchFound is true
-    push(buildDuelUrl({
-      gameId,
-      tierId: targetTier,
-      duelId,
-      randomKeyHex: generateRandomKeyHex(),
-    }));
+    if (!duelId || assignedGameId === null) {
+      console.error(
+        JSON.stringify({
+          action: 'matchmaking:countdown_no_target',
+          activeDuelId: duelId,
+          matchedGameType: ws.matchedGameType,
+          preselectedGameId,
+          matchPhase: ws.matchPhase,
+        }),
+      );
+      // Race: duel cancelled / RESET_MATCH absorbed mid-countdown. Sending the
+      // user back to the lobby beats freezing the FoundState UI on "0".
+      push('/lobby');
+      return;
+    }
+    push(
+      buildDuelUrl({
+        gameId: resolvedGameId as GameType,
+        tierId: targetTier,
+        duelId,
+        randomKeyHex: generateRandomKeyHex(),
+      }),
+    );
   });
 
   // Elapsed timer ticks while we are searching. Stops on match-found or
@@ -292,7 +312,8 @@ function LiveMatchmakingInner() {
               className="flex flex-col items-center gap-4"
             >
               <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
-                Tienes un duelo pendiente. Vuelve al lobby para continuar.
+                {(ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
+                  'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'}
               </p>
               <m.button
                 type="button"

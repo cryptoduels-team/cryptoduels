@@ -39,6 +39,7 @@ export function ChessControls({
       className="flex items-center gap-3 w-full max-w-[440px]"
     >
       <m.button
+        type="button"
         whileHover={{ scale: 1.03 }}
         whileTap={{ scale: 0.97 }}
         transition={spring.press}

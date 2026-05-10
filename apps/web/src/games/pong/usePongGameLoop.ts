@@ -26,6 +26,10 @@ const KEYBOARD_PADDLE_SPEED = 500;
 /** Lazily-loaded mock bot function — only imported when IS_MOCK_MODE is true. */
 type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
 
+// Paddles are derived from `playerSide` inside the hook — that way the two
+// keys CANNOT collide (which would silently overwrite the player paddle on the
+// bot's tick). Forcing the caller to pass the source-of-truth instead of two
+// loose `'p1Y' | 'p2Y'` props closes the bug class at compile time.
 interface UsePongGameLoopProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   stateRef: MutableRefObject<PongState>;
@@ -34,8 +38,8 @@ interface UsePongGameLoopProps {
   serveTimerRef: MutableRefObject<number>;
   gameOverRef: MutableRefObject<boolean>;
   botFnRef: MutableRefObject<BotTargetFn | null>;
-  playerPaddle: 'p1Y' | 'p2Y';
-  botPaddle: 'p1Y' | 'p2Y';
+  /** 'first' = left paddle (p1Y), 'second' = right paddle (p2Y) */
+  playerSide: 'first' | 'second';
   drawFrame: (
     ctx: CanvasRenderingContext2D,
     width: number,
@@ -62,11 +66,15 @@ export function usePongGameLoop({
   serveTimerRef,
   gameOverRef,
   botFnRef,
-  playerPaddle,
-  botPaddle,
+  playerSide,
   drawFrame,
   endGame,
 }: UsePongGameLoopProps) {
+  // Derive paddle keys from playerSide — guarantees they differ (compile-time
+  // closed: there is no way for the loop to address the same paddle twice).
+  const playerPaddle = playerSide === 'first' ? 'p1Y' : 'p2Y';
+  const botPaddle = playerSide === 'first' ? 'p2Y' : 'p1Y';
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: endGame closes over refs and is stable across renders — adding it would restart the rAF loop on every render
   useEffect(() => {
     if (gameOverRef.current) return;
@@ -169,13 +177,31 @@ export function usePongGameLoop({
         drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
         animId = requestAnimationFrame(loop);
       } catch (err) {
+        // Log the full crash context — score, ball, paddles, dt — so a recurring
+        // physics bug is debuggable. The single-line `error.message` payload
+        // would hide everything that triggered the crash.
         console.error(
           JSON.stringify({
             action: 'pong:loop_crash',
             error: err instanceof Error ? err.message : String(err),
+            stack: err instanceof Error ? err.stack : undefined,
+            score: { p1: s.score.p1, p2: s.score.p2 },
+            ball: { x: s.ball.x, y: s.ball.y, vx: s.ball.vx, vy: s.ball.vy },
+            paddles: { p1Y: s.p1Y, p2Y: s.p2Y },
+            timeRemainingMs: s.timeRemainingMs,
+            playerPaddle,
+            botPaddle,
+            timestamp: now,
           }),
         );
-        // @security End game as forfeit to prevent stuck duel
+        // @security Forfeit-to-opponent is acceptable in MOCK mode (the "opponent"
+        // is a local bot; a crash mid-duel ending in opponent-wins is not a fund
+        // event). In PRODUCTION the server is the source of truth: ending the
+        // duel client-side risks two clients reporting different winners on
+        // independent crashes. Pong production wiring (IS_MOCK_MODE branch +
+        // server ack handshake) is tracked separately in engram tech-debt
+        // (`tech-debt/pong-production-crash-handling`) and must land before
+        // pong is enabled in live mode.
         const botWinner = botPaddle === 'p2Y' ? 'p2' : 'p1';
         endGame(botWinner);
         return;

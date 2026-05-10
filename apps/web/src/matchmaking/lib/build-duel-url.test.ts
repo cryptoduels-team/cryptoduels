@@ -15,14 +15,14 @@ describe('buildDuelUrl', () => {
 
   it('encodes special characters in duelId so the query string stays valid', () => {
     const url = buildDuelUrl({
-      gameId: 5,
+      gameId: 4, // PONG — last value in the GameType union
       tierId: 2,
       duelId: 'duel id with spaces&extra',
       randomKeyHex: 'feedbeefcafe0042',
     });
 
     expect(url).toBe(
-      '/duel?game=5&tier=2&duelId=duel+id+with+spaces%26extra&k=feedbeefcafe0042',
+      '/duel?game=4&tier=2&duelId=duel+id+with+spaces%26extra&k=feedbeefcafe0042',
     );
   });
 

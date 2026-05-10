@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type ChessGameState,
   chessGameReducer,
@@ -43,6 +43,28 @@ describe('chessGameReducer', () => {
 
     expect(next.fen).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
     expect(next.lastMove).toEqual({ from: 'e2', to: 'e4' });
+    expect(next.confirmResign).toBe(false);
+    expect(next.drawOffered).toBe(false);
+    expect(next.opponentOfferedDraw).toBe(false);
+  });
+
+  it('FEN_RESYNCED updates fen + clears UX flags but preserves lastMove', () => {
+    const seeded: ChessGameState = {
+      ...initialChessGameState,
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      lastMove: { from: 'e2', to: 'e4' },
+      confirmResign: true,
+      drawOffered: true,
+      opponentOfferedDraw: true,
+    };
+
+    const next = chessGameReducer(seeded, {
+      type: 'FEN_RESYNCED',
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    });
+
+    expect(next.fen).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+    expect(next.lastMove).toEqual({ from: 'e2', to: 'e4' }); // preserved
     expect(next.confirmResign).toBe(false);
     expect(next.drawOffered).toBe(false);
     expect(next.opponentOfferedDraw).toBe(false);
@@ -124,17 +146,34 @@ describe('chessGameReducer', () => {
 });
 
 describe('parseChessGameOverReason', () => {
-  it('passes through every canonical reason verbatim', () => {
+  let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('passes through every canonical reason verbatim — no drift log', () => {
     expect(parseChessGameOverReason('checkmate')).toBe('checkmate');
     expect(parseChessGameOverReason('timeout')).toBe('timeout');
     expect(parseChessGameOverReason('resign')).toBe('resign');
     expect(parseChessGameOverReason('draw')).toBe('draw');
     expect(parseChessGameOverReason('stalemate')).toBe('stalemate');
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
-  it('falls back to draw on any non-canonical input (defends against server contract drift)', () => {
+  it('falls back to draw on any non-canonical input AND emits a contract-drift log', () => {
     expect(parseChessGameOverReason('ABANDONED')).toBe('draw');
     expect(parseChessGameOverReason('')).toBe('draw');
     expect(parseChessGameOverReason('Checkmate')).toBe('draw'); // case-sensitive
+
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(3);
+    const firstCall = consoleErrorSpy.mock.calls[0]?.[0];
+    expect(firstCall).toContain('chess:contract_drift');
+    expect(firstCall).toContain('"received":"ABANDONED"');
+    expect(firstCall).toContain('"fallback":"draw"');
   });
 });

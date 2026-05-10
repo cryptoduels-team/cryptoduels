@@ -12,12 +12,16 @@
  * back-navigation arriving at the same URL after the duel resolved.
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel';
+
 const RANDOM_KEY_HEX_LENGTH = 16; // 8 bytes -> 16 hex chars
 
 const HEX_KEY_PATTERN = new RegExp(`^[0-9a-f]{${RANDOM_KEY_HEX_LENGTH}}$`);
 
 export interface BuildDuelUrlInput {
-  gameId: number;
+  /** Constrained to the canonical GameType union — prevents callers from
+   * building a duel URL with arbitrary numeric gameIds outside the registry. */
+  gameId: GameType;
   tierId: number;
   duelId: string;
   randomKeyHex: string;

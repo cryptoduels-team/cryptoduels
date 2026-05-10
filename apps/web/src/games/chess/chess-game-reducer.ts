@@ -30,9 +30,25 @@ const CHESS_GAME_OVER_REASONS: ReadonlySet<string> = new Set<ChessGameOverReason
  * outside the contract — that way the UI never shows a misleading label,
  * the duel still ends, and the GameResult payload still controls the
  * winner determination.
+ *
+ * Server contract drift IS reported via structured log so engineering can
+ * notice when the worker emits a new reason variant the frontend hasn't
+ * been updated for. Without the log, drift is invisible (every unknown
+ * reason silently maps to "Tablas").
  */
 export function parseChessGameOverReason(input: string): ChessGameOverReason {
-  return CHESS_GAME_OVER_REASONS.has(input) ? (input as ChessGameOverReason) : 'draw';
+  if (CHESS_GAME_OVER_REASONS.has(input)) {
+    return input as ChessGameOverReason;
+  }
+  console.error(
+    JSON.stringify({
+      action: 'chess:contract_drift',
+      field: 'reason',
+      received: input,
+      fallback: 'draw',
+    }),
+  );
+  return 'draw';
 }
 
 export interface ChessGameState {
@@ -67,6 +83,7 @@ export const initialChessGameState: ChessGameState = {
 
 export type ChessGameAction =
   | { type: 'MOVE_APPLIED'; fen: string; lastMove: { from: string; to: string } }
+  | { type: 'FEN_RESYNCED'; fen: string }
   | { type: 'GAME_OVER'; reason: ChessGameOverReason; result: GameResult }
   | { type: 'CONFIRM_RESIGN_TOGGLE' }
   | { type: 'DRAW_OFFERED' }
@@ -81,6 +98,18 @@ export function chessGameReducer(state: ChessGameState, action: ChessGameAction)
         ...state,
         fen: action.fen,
         lastMove: action.lastMove,
+        confirmResign: false,
+        drawOffered: false,
+        opponentOfferedDraw: false,
+      };
+    case 'FEN_RESYNCED':
+      // Server forced a position resync (illegal-move rejection / desync recovery).
+      // lastMove is intentionally NOT cleared here — the previously highlighted
+      // move on the board may still be the last legitimate move. Same UX flag
+      // reset as MOVE_APPLIED because the board state is back at a checkpoint.
+      return {
+        ...state,
+        fen: action.fen,
         confirmResign: false,
         drawOffered: false,
         opponentOfferedDraw: false,

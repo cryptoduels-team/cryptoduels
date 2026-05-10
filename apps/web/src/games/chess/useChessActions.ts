@@ -77,7 +77,19 @@ export function useChessActions({
   onGameOver,
 }: UseChessActionsProps): ChessActions {
   function fireOnGameOver(result: GameResult) {
-    if (resultSentRef.current) return;
+    if (resultSentRef.current) {
+      // Two pathways raced to end the duel (e.g. mock checkmate + WS game-over).
+      // The first call wins; this second call would normally be silent. Log it
+      // so divergent winners between local detection and server adjudication
+      // surface in telemetry instead of being silently absorbed.
+      console.error(
+        JSON.stringify({
+          action: 'chess:game_over_double_fire',
+          absorbed: result,
+        }),
+      );
+      return;
+    }
     resultSentRef.current = true;
     onGameOver(result);
   }
@@ -194,11 +206,13 @@ export function useChessActions({
   function handleDrawOffer() {
     if (state.gameOver || state.drawOffered) return;
 
+    // Common state mutation hoisted out of the branches — the only difference
+    // between mock and production is the side effect afterward.
+    dispatch({ type: 'DRAW_OFFERED' });
+
     if (!IS_MOCK_MODE) {
       sendDrawOffer();
-      dispatch({ type: 'DRAW_OFFERED' });
     } else {
-      dispatch({ type: 'DRAW_OFFERED' });
       // MOCK: bot auto-accepts after 1 second
       drawTimerRef.current = setTimeout(() => {
         if (!gameOverRef.current) endGame(null, 'draw');

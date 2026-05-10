@@ -136,13 +136,18 @@ export function PongGame({
   const forfeitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const botFnRef = useRef<BotTargetFn | null>(null);
 
-  // Stable refs for props used inside closures (endGame, game loop)
+  // Stable refs for props used inside closures (endGame, game loop). Updated
+  // in a useEffect so we don't mutate during render (Rules of React + React
+  // Compiler purity). The rAF loop reads `<ref>.current` after each commit, so
+  // the post-commit timing is exactly what we need.
   const playerSideRef = useRef(playerSide);
   const playerAddressRef = useRef(playerAddress);
   const opponentAddressRef = useRef(opponentAddress);
-  playerSideRef.current = playerSide;
-  playerAddressRef.current = playerAddress;
-  opponentAddressRef.current = opponentAddress;
+  useEffect(() => {
+    playerSideRef.current = playerSide;
+    playerAddressRef.current = playerAddress;
+    opponentAddressRef.current = opponentAddress;
+  }, [playerSide, playerAddress, opponentAddress]);
 
   const [gameOver, setGameOver] = useState(false);
   // Kept in state purely so the result UI can read winner/loser fields after
@@ -151,8 +156,17 @@ export function PongGame({
   const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
   const [confirmForfeit, setConfirmForfeit] = useState(false);
 
-  const playerPaddle = playerSide === 'first' ? 'p1Y' : 'p2Y';
-  const botPaddle = playerSide === 'first' ? 'p2Y' : 'p1Y';
+  // Snapshot of game state for screen readers. Polled at 1 Hz from the rAF-driven
+  // stateRef so we never re-render the canvas-bearing component on every frame.
+  // Mirrors the on-screen score, time remaining, and sudden-death flag in an
+  // aria-live region — WCAG 2.2 SC 1.3.1 + 4.1.3 (canvas pixels are invisible
+  // to assistive tech otherwise).
+  const [a11ySnapshot, setA11ySnapshot] = useState({
+    p1: 0,
+    p2: 0,
+    secondsLeft: 0,
+    suddenDeath: false,
+  });
 
   // Clean up forfeit confirmation timeout on unmount
   useMountEffect(() => {
@@ -161,12 +175,37 @@ export function PongGame({
     };
   });
 
+  // 1 Hz a11y poll — read stateRef and republish a snapshot for screen readers.
+  // Throttled to once per second to avoid speech-synthesis spam and re-renders.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const s = stateRef.current;
+      if (gameOverRef.current) return;
+      const secondsLeft = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
+      const suddenDeath = secondsLeft === 0 && s.score.p1 === s.score.p2;
+      setA11ySnapshot({ p1: s.score.p1, p2: s.score.p2, secondsLeft, suddenDeath });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
   // Lazily load mock bot in mock mode only — avoids assertMockMode() crash in production
   useEffect(() => {
     if (!IS_MOCK_MODE || botFnRef.current) return;
-    import('@/games/pong/MockPongBot').then((mod) => {
-      botFnRef.current = mod.getBotTargetY;
-    });
+    import('@/games/pong/MockPongBot')
+      .then((mod) => {
+        botFnRef.current = mod.getBotTargetY;
+      })
+      .catch((err) => {
+        // Without this catch the bot module silently never loads and the loop
+        // falls back to perfect ball-tracking — the player can never score.
+        // Log so a broken chunk / CSP / network issue is visible.
+        console.error(
+          JSON.stringify({
+            action: 'pong:mock_bot_load_failed',
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      });
   }, []);
 
   function endGame(winner: 'p1' | 'p2') {
@@ -209,8 +248,7 @@ export function PongGame({
     serveTimerRef,
     gameOverRef,
     botFnRef,
-    playerPaddle,
-    botPaddle,
+    playerSide,
     drawFrame,
     endGame,
   });
@@ -231,6 +269,20 @@ export function PongGame({
   return (
     <section className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
       <PongCanvas canvasRef={canvasRef} />
+
+      {/* Visually-hidden live region — mirrors score/timer for screen readers. */}
+      <div
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {gameOver
+          ? null
+          : a11ySnapshot.suddenDeath
+            ? `Muerte súbita. Marcador ${a11ySnapshot.p1} a ${a11ySnapshot.p2}.`
+            : `Marcador ${a11ySnapshot.p1} a ${a11ySnapshot.p2}. ${a11ySnapshot.secondsLeft} segundos.`}
+      </div>
 
       <AnimatePresence mode="wait">
         {gameOver ? (

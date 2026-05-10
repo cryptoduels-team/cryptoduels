@@ -88,8 +88,19 @@ export function ChessGame({
       if (currentFen !== serverFen) {
         try {
           game.move({ from, to, promotion });
-        } catch {
-          // If the move can't be applied locally, force-sync from server FEN
+        } catch (err) {
+          // chess.js rejected the move on top of our local position. Server is
+          // authoritative, so we force-sync from serverFen — but the divergence
+          // itself is an anti-cheat / desync signal worth logging.
+          console.error(
+            JSON.stringify({
+              action: 'chess:fen_drift',
+              attemptedMove: move,
+              clientFen: currentFen,
+              serverFen,
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          );
           game.load(serverFen);
         }
         dispatch({ type: 'MOVE_APPLIED', fen: game.fen(), lastMove: { from, to } });
@@ -105,14 +116,21 @@ export function ChessGame({
       }
     },
     onIllegalMoveRejected: () => {
-      // Revert optimistic move — restore the FEN before the rejected move
+      // Server rejected the optimistic move. The rejection itself IS the alert —
+      // either the client/server engines disagree, the user attempted an illegal
+      // move, or there was a TOCTOU race. Log structured so the divergence
+      // surfaces in telemetry; revert via FEN_RESYNCED (preserves the previous
+      // legitimate lastMove highlight instead of using an empty-string sentinel).
       if (preMoveFenRef.current) {
+        console.error(
+          JSON.stringify({
+            action: 'chess:illegal_move_rejected',
+            preMoveFen: preMoveFenRef.current,
+            currentFen: game.fen(),
+          }),
+        );
         game.load(preMoveFenRef.current);
-        dispatch({
-          type: 'MOVE_APPLIED',
-          fen: game.fen(),
-          lastMove: state.lastMove ?? { from: '', to: '' },
-        });
+        dispatch({ type: 'FEN_RESYNCED', fen: game.fen() });
         preMoveFenRef.current = null;
       }
     },
@@ -148,10 +166,18 @@ export function ChessGame({
     gameOver: state.gameOver,
     onTimeout: IS_MOCK_MODE
       ? (winner) => actions.endGame(winner, winner ? 'timeout' : 'draw')
-      : () => {
-          // In production mode, timeouts are server-authoritative.
-          // The board locks when chess:game_over arrives — the server's clock
-          // is the single source of truth for who timed out.
+      : (winner) => {
+          // Production: server-authoritative — we do NOT end the duel client-side.
+          // But log when the local clock hits 0 so we can detect the case where
+          // chess:game_over never arrives (worker crash, dropped WS message, etc.).
+          // Without this log, the user just sees a frozen board with no signal.
+          console.error(
+            JSON.stringify({
+              action: 'chess:client_clock_zero',
+              winnerByLocalClock: winner,
+              playerAddress,
+            }),
+          );
         },
   });
 

@@ -13,6 +13,7 @@ import { Suspense, useRef, useState } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
+import { generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
@@ -133,10 +134,7 @@ function MockMatchmakingContent() {
         if (count <= 0) {
           clearInterval(interval);
           countdownRef.current = null;
-          const bytes = new Uint8Array(8);
-          crypto.getRandomValues(bytes);
-          const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-          push(`/duel?game=${chosenGame}&tier=${tierId}&k=${key}`);
+          push(`/duel?game=${chosenGame}&tier=${tierId}&k=${generateRandomKeyHex()}`);
           return;
         }
         setCountdown(count);
