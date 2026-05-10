@@ -1,17 +1,13 @@
 import type { Chess } from 'chess.js';
-import { useEffect, useRef, useState } from 'react';
-import { hasMatingMaterial } from './mating-material';
+import { useEffect, useReducer, useRef } from 'react';
+import { INITIAL_TIMER_STATE, timerReducer } from '@/games/chess/chess-timer-reducer';
+import { hasMatingMaterial } from '@/games/chess/mating-material';
 
-/** Starting time per player in milliseconds (1 minute bullet) */
-const INITIAL_TIME_MS = 60_000;
-
-/** Clock tick interval in milliseconds */
 const CLOCK_TICK_MS = 100;
 
 interface UseChessTimerResult {
   whiteTimeMs: number;
   blackTimeMs: number;
-  /** Sync clocks from server-authoritative timestamps (production mode). */
   syncTime: (whiteMs: number, blackMs: number) => void;
 }
 
@@ -22,27 +18,27 @@ interface UseChessTimerOptions {
   onTimeout: (winner: 'white' | 'black' | null) => void;
 }
 
-/**
- * Manages chess clocks for both players with FIDE timeout rules.
- */
 export function useChessTimer({
   game,
   activeColor,
   gameOver,
   onTimeout,
 }: UseChessTimerOptions): UseChessTimerResult {
-  const [whiteTimeMs, setWhiteTimeMs] = useState(INITIAL_TIME_MS);
-  const [blackTimeMs, setBlackTimeMs] = useState(INITIAL_TIME_MS);
+  const [state, dispatch] = useReducer(timerReducer, INITIAL_TIMER_STATE);
   const lastTickRef = useRef<number>(Date.now());
+  const onTimeoutRef = useRef(onTimeout);
 
-  // Local flag to freeze BOTH clocks the instant either hits 0.
-  // In production mode, gameOver stays false until the server confirms
-  // (chess:game_over), but we must stop both timers immediately.
-  const [timedOut, setTimedOut] = useState(false);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: game is a mutable chess.js instance used only for hasMatingMaterial check at timeout — adding it would restart the timer on every move. onTimeout is a render-scoped callback; adding it would reset the clock interval unnecessarily.
   useEffect(() => {
-    if (gameOver || timedOut || activeColor === null) return;
+    onTimeoutRef.current = onTimeout;
+  }, [onTimeout]);
+
+  useEffect(() => {
+    if (state.timedOut) onTimeoutRef.current(state.winner);
+  }, [state.timedOut, state.winner]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: game is a mutable chess.js instance read inside the tick (hasMatingMaterial check); listing it would restart the interval on every move.
+  useEffect(() => {
+    if (gameOver || state.timedOut || activeColor === null) return;
 
     lastTickRef.current = Date.now();
 
@@ -51,38 +47,24 @@ export function useChessTimer({
       const delta = now - lastTickRef.current;
       lastTickRef.current = now;
 
-      if (activeColor === 'white') {
-        setWhiteTimeMs((prev) => {
-          const next = prev - delta;
-          if (next <= 0) {
-            const winner = hasMatingMaterial(game, 'b') ? 'black' : null;
-            setTimedOut(true);
-            onTimeout(winner);
-            return 0;
-          }
-          return next;
-        });
-      } else {
-        setBlackTimeMs((prev) => {
-          const next = prev - delta;
-          if (next <= 0) {
-            const winner = hasMatingMaterial(game, 'w') ? 'white' : null;
-            setTimedOut(true);
-            onTimeout(winner);
-            return 0;
-          }
-          return next;
-        });
-      }
+      // Snapshot board state at dispatch time. The reducer is queued and may
+      // run after a board mutation (opponent move, rollback) — capturing here
+      // prevents a TOCTOU race that could swing the timeout result.
+      dispatch({
+        type: 'TICK',
+        delta,
+        active: activeColor,
+        whiteHasMatingMaterial: hasMatingMaterial(game, 'w'),
+        blackHasMatingMaterial: hasMatingMaterial(game, 'b'),
+      });
     }, CLOCK_TICK_MS);
 
     return () => clearInterval(interval);
-  }, [activeColor, gameOver, timedOut]);
+  }, [activeColor, gameOver, state.timedOut]);
 
   function syncTime(whiteMs: number, blackMs: number) {
-    setWhiteTimeMs(whiteMs);
-    setBlackTimeMs(blackMs);
+    dispatch({ type: 'SYNC', whiteMs, blackMs });
   }
 
-  return { whiteTimeMs, blackTimeMs, syncTime };
+  return { whiteTimeMs: state.whiteMs, blackTimeMs: state.blackMs, syncTime };
 }

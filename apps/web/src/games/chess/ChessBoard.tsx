@@ -1,7 +1,7 @@
 'use client';
 
 import { m } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PieceDropHandlerArgs, PieceHandlerArgs } from 'react-chessboard';
 import { Chessboard } from 'react-chessboard';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
@@ -73,13 +73,17 @@ export function ChessBoard({
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [legalTargets, setLegalTargets] = useState<LegalMove[]>([]);
 
-  // Clear move indicators when the board position changes (e.g. opponent moved).
-  // Without this, stale indicators from the previous position linger on the board.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: position is the intentional trigger — the effect body only calls state setters (stable) to reset indicators when the board changes
-  useEffect(() => {
+  // Reset move indicators when position changes externally (opponent moved).
+  // Pattern: "store information from previous renders" — React canonical, no
+  // commit happens unless the comparison fails. Replaces a useEffect+setState
+  // dance which caused two renders per opponent move.
+  // https://react.dev/reference/react/useState#storing-information-from-previous-renders
+  const [prevPosition, setPrevPosition] = useState(position);
+  if (position !== prevPosition) {
+    setPrevPosition(position);
     setSelectedSquare(null);
     setLegalTargets([]);
-  }, [position]);
+  }
 
   // Read design tokens once on mount — react-chessboard needs inline hex/rgb values.
   const tokensRef = useRef<CanvasTokens | null>(null);
@@ -88,16 +92,15 @@ export function ChessBoard({
   });
   const tokens = tokensRef.current;
 
-  // Track container width for any external consumers; the board itself
-  // fills its container via CSS, but we keep this for potential future use.
+  // Clamp board width to [280, 440] — react-chessboard needs a numeric maxWidth
+  // and the container's responsive max may exceed 440 on wide viewports.
   useMountEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const width = entry.contentRect.width;
-        setContainerWidth(Math.min(440, Math.max(280, width)));
+        setContainerWidth(Math.min(440, Math.max(280, entry.contentRect.width)));
       }
     });
 
