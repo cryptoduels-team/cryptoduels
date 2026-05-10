@@ -393,6 +393,23 @@ describe('gameReducer · property-based invariants', () => {
   // duelId/opponent. INV-StaleAbsorbing covers that specific case; this
   // property certifies the global ordering invariant across every action.
 
+  it('RESET_MATCH clears lastError so a stale error does not leak into the next attempt', () => {
+    // Regression test for R2 finding HIGH-1: derivePhase() in LiveMatchmaking
+    // maps any non-null lastError to 'error'. If RESET_MATCH did not clear it,
+    // re-entering matchmaking after a transient error (RATE_LIMITED, QUEUE_FULL,
+    // etc.) would freeze the user on the previous attempt's error UI.
+    const stateWithError: GameState = {
+      ...INITIAL_GAME_STATE,
+      matchPhase: 'searching',
+      lastError: 'RATE_LIMITED',
+    };
+
+    const next = gameReducer(stateWithError, { type: 'RESET_MATCH' });
+
+    expect(next.lastError).toBeNull();
+    expect(next.matchPhase).toBe('idle');
+  });
+
   it('INV-MonotonicMatchPhase — phase only regresses through explicit reset or play-again paths', () => {
     fc.assert(
       fc.property(arbReachableState, arbAction, (state, action) => {

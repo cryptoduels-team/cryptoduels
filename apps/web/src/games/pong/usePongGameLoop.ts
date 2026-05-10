@@ -178,17 +178,25 @@ export function usePongGameLoop({
         animId = requestAnimationFrame(loop);
       } catch (err) {
         // Log the full crash context — score, ball, paddles, dt — so a recurring
-        // physics bug is debuggable. The single-line `error.message` payload
-        // would hide everything that triggered the crash.
+        // physics bug is debuggable. JSON.stringify silently coerces NaN/Infinity
+        // to null, which would erase the exact symptoms of a NaN-propagation
+        // crash. safeNum stringifies non-finite numbers so the log captures
+        // them verbatim.
+        const safeNum = (n: number) => (Number.isFinite(n) ? n : String(n));
         console.error(
           JSON.stringify({
             action: 'pong:loop_crash',
             error: err instanceof Error ? err.message : String(err),
-            stack: err instanceof Error ? err.stack : undefined,
+            stack: err instanceof Error ? (err.stack ?? 'no_stack') : undefined,
             score: { p1: s.score.p1, p2: s.score.p2 },
-            ball: { x: s.ball.x, y: s.ball.y, vx: s.ball.vx, vy: s.ball.vy },
-            paddles: { p1Y: s.p1Y, p2Y: s.p2Y },
-            timeRemainingMs: s.timeRemainingMs,
+            ball: {
+              x: safeNum(s.ball.x),
+              y: safeNum(s.ball.y),
+              vx: safeNum(s.ball.vx),
+              vy: safeNum(s.ball.vy),
+            },
+            paddles: { p1Y: safeNum(s.p1Y), p2Y: safeNum(s.p2Y) },
+            timeRemainingMs: safeNum(s.timeRemainingMs),
             playerPaddle,
             botPaddle,
             timestamp: now,

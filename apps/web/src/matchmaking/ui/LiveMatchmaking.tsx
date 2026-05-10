@@ -1,7 +1,9 @@
 'use client';
 
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import type { GameType } from '@cryptoduels/shared/src/types/duel';
+// `type GameType` import is intentionally absent: assignedGameId is already
+// narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
+// cast appears below.
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -64,6 +66,8 @@ function LiveMatchmakingInner() {
 
   const tierId = validateTierId(getSearchParam('tier'));
   const preselectedGameId = validateGameId(getSearchParam('game'));
+  // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widen to readonly
+  // number[] so `.includes()` accepts the broader GameType union.
   const isSkillGame =
     preselectedGameId !== null &&
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
@@ -89,7 +93,7 @@ function LiveMatchmakingInner() {
   // Game type is assigned by server for instant games, or pre-selected for skill
   const assignedGameId = ws.matchedGameType ?? preselectedGameId;
   const assignedGameName =
-    assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
+    assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   const joinedRef = useRef(false);
@@ -99,13 +103,13 @@ function LiveMatchmakingInner() {
   // `nextjs-no-client-side-redirect` without resorting to suppression directives.
   const isMatchFound = phase === 'found';
   const countdown = useCountdown(isMatchFound, COUNTDOWN_SECONDS, () => {
-    // Single fallback chain: assignedGameId already encodes the priority
-    // (server-confirmed gameType OR pre-selected for skill games). Falling
-    // straight to 0 is a server contract violation worth logging.
-    const resolvedGameId = assignedGameId ?? 0;
     const targetTier = tierId ?? 0;
     const duelId = ws.activeDuelId;
     if (!duelId || assignedGameId === null) {
+      // Race: duel cancelled / RESET_MATCH absorbed mid-countdown, or the
+      // server skipped sending matchedGameType. Logging makes this visible
+      // instead of silently navigating; redirect to /lobby beats freezing
+      // the FoundState UI on "0".
       console.error(
         JSON.stringify({
           action: 'matchmaking:countdown_no_target',
@@ -115,14 +119,14 @@ function LiveMatchmakingInner() {
           matchPhase: ws.matchPhase,
         }),
       );
-      // Race: duel cancelled / RESET_MATCH absorbed mid-countdown. Sending the
-      // user back to the lobby beats freezing the FoundState UI on "0".
       push('/lobby');
       return;
     }
+    // assignedGameId is GameType — narrowed by validateGameId and
+    // GameState.matchedGameType. No cast required.
     push(
       buildDuelUrl({
-        gameId: resolvedGameId as GameType,
+        gameId: assignedGameId,
         tierId: targetTier,
         duelId,
         randomKeyHex: generateRandomKeyHex(),
@@ -181,7 +185,7 @@ function LiveMatchmakingInner() {
       payload: {
         tier: tierId,
         ...(isSkillGame && preselectedGameId !== null
-          ? { gameType: preselectedGameId as GameType }
+          ? { gameType: preselectedGameId }
           : {}),
       },
     });

@@ -2,7 +2,7 @@
 
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import {
-  type GameType,
+  GameType,
   INSTANT_GAME_TYPES,
   SKILL_GAME_TYPES,
 } from '@cryptoduels/shared/src/types/duel';
@@ -82,6 +82,10 @@ function MockMatchmakingContent() {
 
   const tierId = validateTierId(getSearchParam('tier'));
   const preselectedGameId = validateGameId(getSearchParam('game'));
+  // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widening to
+  // `readonly number[]` lets `.includes()` accept the broader GameType union
+  // returned by validateGameId. The membership check is the only logic that
+  // needs the cast — assignedGameId stays narrowly typed below.
   const isSkillGame =
     preselectedGameId !== null &&
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
@@ -92,7 +96,7 @@ function MockMatchmakingContent() {
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
-  const [assignedGameId, setAssignedGameId] = useState<number | null>(
+  const [assignedGameId, setAssignedGameId] = useState<GameType | null>(
     isSkillGame ? preselectedGameId : null,
   );
 
@@ -100,7 +104,7 @@ function MockMatchmakingContent() {
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const assignedGameName =
-    assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
+    assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   useMountEffect(() => {
@@ -116,14 +120,16 @@ function MockMatchmakingContent() {
     const phaseTimer = setTimeout(() => {
       if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
 
-      let chosenGame: number;
+      // chosenGame is a registered GameType: either preselected (validated)
+      // or a random pick from INSTANT_GAME_TYPES (also registered).
+      let chosenGame: GameType;
       if (isSkillGame && preselectedGameId !== null) {
         chosenGame = preselectedGameId;
       } else {
         chosenGame =
           INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)] ??
           INSTANT_GAME_TYPES[0] ??
-          0;
+          GameType.COIN_FLIP;
       }
       setAssignedGameId(chosenGame);
       setPhase('found');

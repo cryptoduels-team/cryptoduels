@@ -1,5 +1,6 @@
 'use client';
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel';
 import type {
   ClientMessage,
   ErrorCode,
@@ -55,8 +56,10 @@ interface WsContextValue {
   opponent: `0x${string}` | null;
   /** Whether the bot address is the opponent */
   isOpponentBot: boolean;
-  /** Assigned game type after match, null if not matched */
-  matchedGameType: number | null;
+  /** Assigned game type after match, null if not matched. Narrowed to GameType
+   * so consumers can use the value directly in URL builders, indexers, and
+   * navigation without `as GameType` casts at every call site. */
+  matchedGameType: GameType | null;
   /** Tier ID for the active duel */
   matchedTierId: number | null;
   /** Match phase: 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved' */

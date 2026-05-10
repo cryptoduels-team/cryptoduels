@@ -19,7 +19,7 @@ import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 import { usePongInput } from '@/games/pong/usePongInput';
-import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
+import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 import type { GameResult } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
