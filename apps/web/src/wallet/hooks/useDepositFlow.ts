@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { decodeEventLog, erc20Abi, type Hash, parseUnits, type TransactionReceipt } from 'viem';
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
@@ -11,6 +11,7 @@ import {
   isPlayerBalanceQuery,
   isUsdcBalanceQuery,
 } from '@/wallet/hooks/usePlayerBalance';
+import { useErrorLogger } from '@/wallet/lib/error-logger';
 import { parseWriteError } from '@/wallet/lib/parse-errors';
 
 /** Delay before invalidating queries to allow Ronin RPC read cache to expire. */
@@ -123,81 +124,59 @@ export function useDepositFlow() {
     query: { enabled: !!USDC_ADDRESS && !!address },
   });
 
-  // Surface contract read errors — guarded by useEffect to avoid firing every render
-  useEffect(() => {
-    if (allowanceError) {
-      console.error('[useDepositFlow] allowance read failed:', allowanceError.message);
-    }
-  }, [allowanceError]);
-  useEffect(() => {
-    if (usdcBalanceError) {
-      console.error('[useDepositFlow] USDC balanceOf read failed:', usdcBalanceError.message);
-    }
-  }, [usdcBalanceError]);
+  useErrorLogger(allowanceError, '[useDepositFlow] allowance read failed:');
+  useErrorLogger(usdcBalanceError, '[useDepositFlow] USDC balanceOf read failed:');
 
   /**
    * Schedule a delayed invalidation for all balance/allowance queries.
    * Ronin public RPC has ~3s read-after-write lag; we wait 4s to be safe.
    */
-  const scheduleDelayedInvalidation = useCallback(
-    (playerAddress: `0x${string}`) => {
-      const timer = setTimeout(() => {
-        // Invalidate vault balance
-        queryClient.invalidateQueries({
-          predicate: (query) => isPlayerBalanceQuery(query.queryKey, playerAddress),
-        });
-        // Invalidate USDC wallet balance
-        queryClient.invalidateQueries({
-          predicate: (query) => isUsdcBalanceQuery(query.queryKey, playerAddress),
-        });
-        // Invalidate allowance
-        queryClient.invalidateQueries({
-          predicate: (query) => isAllowanceQuery(query.queryKey, playerAddress),
-        });
-      }, RPC_CACHE_DELAY_MS);
-      pendingTimers.current.push(timer);
-    },
-    [queryClient],
-  );
+  function scheduleDelayedInvalidation(playerAddress: `0x${string}`) {
+    const timer = setTimeout(() => {
+      queryClient.invalidateQueries({
+        predicate: (query) => isPlayerBalanceQuery(query.queryKey, playerAddress),
+      });
+      queryClient.invalidateQueries({
+        predicate: (query) => isUsdcBalanceQuery(query.queryKey, playerAddress),
+      });
+      queryClient.invalidateQueries({
+        predicate: (query) => isAllowanceQuery(query.queryKey, playerAddress),
+      });
+    }, RPC_CACHE_DELAY_MS);
+    pendingTimers.current.push(timer);
+  }
 
   /**
    * Apply optimistic cache updates using the confirmed event amount.
    * Vault balance increases, USDC wallet balance decreases.
    */
-  const applyOptimisticUpdate = useCallback(
-    (playerAddress: `0x${string}`, depositedAmount: bigint) => {
-      // Optimistic: vault balance += depositedAmount
-      queryClient.setQueriesData<bigint>(
-        {
-          predicate: (query) => isPlayerBalanceQuery(query.queryKey, playerAddress),
-        },
-        (old) => (old ?? 0n) + depositedAmount,
-      );
+  function applyOptimisticUpdate(playerAddress: `0x${string}`, depositedAmount: bigint) {
+    queryClient.setQueriesData<bigint>(
+      {
+        predicate: (query) => isPlayerBalanceQuery(query.queryKey, playerAddress),
+      },
+      (old) => (old ?? 0n) + depositedAmount,
+    );
 
-      // Optimistic: USDC wallet balance -= depositedAmount
-      queryClient.setQueriesData<bigint>(
-        {
-          predicate: (query) => isUsdcBalanceQuery(query.queryKey, playerAddress),
-        },
-        (old) => {
-          if (old === undefined) return old;
-          return old > depositedAmount ? old - depositedAmount : 0n;
-        },
-      );
+    queryClient.setQueriesData<bigint>(
+      {
+        predicate: (query) => isUsdcBalanceQuery(query.queryKey, playerAddress),
+      },
+      (old) => {
+        if (old === undefined) return old;
+        return old > depositedAmount ? old - depositedAmount : 0n;
+      },
+    );
 
-      // Optimistic: allowance = 0 (exact approval consumed)
-      queryClient.setQueriesData<bigint>(
-        {
-          predicate: (query) => isAllowanceQuery(query.queryKey, playerAddress),
-        },
-        () => 0n,
-      );
-    },
-    [queryClient],
-  );
+    queryClient.setQueriesData<bigint>(
+      {
+        predicate: (query) => isAllowanceQuery(query.queryKey, playerAddress),
+      },
+      () => 0n,
+    );
+  }
 
-  const deposit = useCallback(
-    async (amountStr: string) => {
+  async function deposit(amountStr: string) {
       if (!address) {
         console.error('[useDepositFlow] No wallet address — is the wallet connected?');
         setState((s) => ({ ...s, step: 'error', error: 'Wallet no conectada' }));
@@ -211,7 +190,7 @@ export function useDepositFlow() {
         setState((s) => ({
           ...s,
           step: 'error',
-          error: 'Error de conexion con la red. Recarga la pagina e intenta de nuevo.',
+          error: 'Error de conexión con la red. Recarga la página e intenta de nuevo.',
         }));
         return;
       }
@@ -222,7 +201,7 @@ export function useDepositFlow() {
         setState((s) => ({
           ...s,
           step: 'error',
-          error: 'Configuracion incompleta: direccion USDC no configurada',
+          error: 'Configuración incompleta: dirección USDC no configurada',
         }));
         return;
       }
@@ -233,7 +212,7 @@ export function useDepositFlow() {
         setState((s) => ({
           ...s,
           step: 'error',
-          error: 'Configuracion incompleta: direccion Vault no configurada',
+          error: 'Configuración incompleta: dirección Vault no configurada',
         }));
         return;
       }
@@ -337,22 +316,9 @@ export function useDepositFlow() {
         const msg = parseWriteError(err);
         setState((s) => ({ ...s, step: 'error', error: msg }));
       }
-    },
-    [
-      address,
-      publicClient,
-      usdcBalance,
-      refetchAllowance,
-      writeApprove,
-      writeDeposit,
-      queryClient,
-      applyOptimisticUpdate,
-      scheduleDelayedInvalidation,
-    ],
-  );
+    }
 
-  const reset = useCallback(() => {
-    // Clear any pending delayed invalidation timers
+  function reset() {
     for (const timer of pendingTimers.current) {
       clearTimeout(timer);
     }
@@ -364,7 +330,7 @@ export function useDepositFlow() {
       depositTxHash: undefined,
       confirmedAmount: undefined,
     });
-  }, []);
+  }
 
   return {
     ...state,

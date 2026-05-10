@@ -1,11 +1,11 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { formatUnits } from 'viem';
 import { useReadContract } from 'wagmi';
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { useDisabledQueryWarning, useErrorLogger } from '@/wallet/lib/error-logger';
 
 /**
  * Stable query key prefix for the player vault balance.
@@ -121,22 +121,12 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
     },
   });
 
-  // Log why the query is disabled — helps diagnose "0 USDC" navbar issues
-  useEffect(() => {
-    if (!VAULT_ADDRESS && address) {
-      console.warn(
-        '[usePlayerBalance] Query DISABLED: VAULT_ADDRESS is empty. ' +
-          'Set NEXT_PUBLIC_VAULT_ADDRESS in env vars.',
-      );
-    }
-  }, [address]);
-
-  // Surface RPC errors to console — guarded by useEffect to avoid per-render spam
-  useEffect(() => {
-    if (error) {
-      console.error('[usePlayerBalance] vault balances() read failed:', error.message);
-    }
-  }, [error]);
+  useDisabledQueryWarning(
+    !VAULT_ADDRESS && !!address,
+    '[usePlayerBalance]',
+    'VAULT_ADDRESS is empty. Set NEXT_PUBLIC_VAULT_ADDRESS in env vars.',
+  );
+  useErrorLogger(error, '[usePlayerBalance] vault balances() read failed:');
 
   const balance = data as bigint | undefined;
 

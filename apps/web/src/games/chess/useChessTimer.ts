@@ -32,6 +32,10 @@ export function useChessTimer({
     onTimeoutRef.current = onTimeout;
   }, [onTimeout]);
 
+  // The reducer drives state.timedOut; this effect is the canonical bridge
+  // from "reducer-state transition" to "fire prop callback". It is NOT a
+  // simulated event handler — there is no element to attach the listener to.
+  // react-doctor-disable-next-line no-effect-event-handler, react-doctor/no-effect-event-handler
   useEffect(() => {
     if (state.timedOut) onTimeoutRef.current(state.winner);
   }, [state.timedOut, state.winner]);

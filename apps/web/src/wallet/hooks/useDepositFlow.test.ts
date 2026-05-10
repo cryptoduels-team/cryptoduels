@@ -285,8 +285,37 @@ describe('useDepositFlow', () => {
 
     expect(result.current.step).toBe('error');
     expect(result.current.error).toBe(
-      'Error de conexion con la red. Recarga la pagina e intenta de nuevo.',
+      'Error de conexión con la red. Recarga la página e intenta de nuevo.',
     );
+  });
+
+  it('error: USDC_ADDRESS empty', async () => {
+    setupDefaultMocks();
+
+    const addressesMock = await import('@/contracts/addresses');
+    const origUsdc = addressesMock.USDC_ADDRESS;
+    Object.defineProperty(addressesMock, 'USDC_ADDRESS', {
+      value: '' as `0x${string}`,
+      writable: true,
+      configurable: true,
+    });
+
+    try {
+      const { result } = renderHook(() => useDepositFlow());
+
+      await act(async () => {
+        await result.current.deposit('10');
+      });
+
+      expect(result.current.step).toBe('error');
+      expect(result.current.error).toBe('Configuración incompleta: dirección USDC no configurada');
+    } finally {
+      Object.defineProperty(addressesMock, 'USDC_ADDRESS', {
+        value: origUsdc,
+        writable: true,
+        configurable: true,
+      });
+    }
   });
 
   it('error: VAULT_ADDRESS empty', async () => {
@@ -309,7 +338,7 @@ describe('useDepositFlow', () => {
       });
 
       expect(result.current.step).toBe('error');
-      expect(result.current.error).toBe('Configuracion incompleta: direccion Vault no configurada');
+      expect(result.current.error).toBe('Configuración incompleta: dirección Vault no configurada');
     } finally {
       Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {
         value: origVault,
