@@ -72,14 +72,14 @@ export function LiveDuelContent() {
 }
 
 function LiveDuelContentInner() {
-  const router = useRouter();
-  const params = useSearchParams();
+  const { push, replace } = useRouter();
+  const { get: getSearchParam } = useSearchParams();
   const { address, balance } = useWallet();
   const ws = useWsContext();
 
-  const gameId = validateGameId(params.get('game'));
-  const tierId = validateTierId(params.get('tier'));
-  const duelId = validateDuelId(params.get('duelId'));
+  const gameId = validateGameId(getSearchParam('game'));
+  const tierId = validateTierId(getSearchParam('tier'));
+  const duelId = validateDuelId(getSearchParam('duelId'));
 
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
@@ -104,7 +104,7 @@ function LiveDuelContentInner() {
 
   useMountEffect(() => {
     if (gameId === null || tierId === null) {
-      router.replace('/lobby');
+      replace('/lobby');
       return;
     }
   });
@@ -178,7 +178,7 @@ function LiveDuelContentInner() {
     if (gameId === null || tierId === null) return;
     ws.dispatch({ type: 'RESET_MATCH' });
     ws.send({ type: 'queue:leave' });
-    router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
+    push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
   if (gameId === null || tierId === null) return null;
@@ -191,7 +191,7 @@ function LiveDuelContentInner() {
         <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
         <m.button
           type="button"
-          onClick={() => router.push('/lobby')}
+          onClick={() => push('/lobby')}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
           className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"

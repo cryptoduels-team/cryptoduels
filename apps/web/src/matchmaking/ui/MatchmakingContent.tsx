@@ -75,12 +75,12 @@ const LiveMatchmakingContent = dynamic(
 // ─── Mock mode: client-side timers (unchanged from original) ────────────
 
 function MockMatchmakingContent() {
-  const router = useRouter();
-  const params = useSearchParams();
+  const { push, replace } = useRouter();
+  const { get: getSearchParam } = useSearchParams();
   const { address, balance } = useWallet();
 
-  const tierId = validateTierId(params.get('tier'));
-  const preselectedGameId = validateGameId(params.get('game'));
+  const tierId = validateTierId(getSearchParam('tier'));
+  const preselectedGameId = validateGameId(getSearchParam('game'));
   const isSkillGame =
     preselectedGameId !== null &&
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
@@ -104,7 +104,7 @@ function MockMatchmakingContent() {
 
   useMountEffect(() => {
     if (tierId === null) {
-      router.replace('/lobby');
+      replace('/lobby');
       return;
     }
 
@@ -136,7 +136,7 @@ function MockMatchmakingContent() {
           const bytes = new Uint8Array(8);
           crypto.getRandomValues(bytes);
           const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-          router.push(`/duel?game=${chosenGame}&tier=${tierId}&k=${key}`);
+          push(`/duel?game=${chosenGame}&tier=${tierId}&k=${key}`);
           return;
         }
         setCountdown(count);
@@ -154,7 +154,7 @@ function MockMatchmakingContent() {
   if (tierId === null) return null;
 
   function handleCancel() {
-    router.push('/lobby');
+    push('/lobby');
   }
 
   const isFound = phase === 'found';
