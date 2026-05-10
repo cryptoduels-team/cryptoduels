@@ -116,3 +116,39 @@ Without request IDs propagated across services, you cannot trace a request's jou
 
 // Query: WHERE request_id = 'req_abc' shows the full flow
 ```
+
+### Pitfall 4: Raw `console.error(JSON.stringify(...))` scattered across the codebase (CryptoDuels — added 2026-05-10)
+
+When every callsite assembles its own structured payload inline, the log shape drifts. Detected in PR-5d / R3 of `enterprise-review` on `refactor/pong-matchmaking-effects`: 9+ inline `console.error(JSON.stringify({ action: '<scope>:<event>', ...fields }))` callsites across `chess`, `pong`, `matchmaking`. Each one independently decides whether to coerce non-finite numbers, whether to include a stack, whether to flatten BigInt — and they end up inconsistent.
+
+**Why it bites in CryptoDuels specifically:**
+
+- The project rule says `BigInt → string` in JSON serialization (USDC amounts, on-chain ids). A free-form `JSON.stringify({ amount: someBigInt })` throws — silently broken telemetry the day a numeric field is widened to bigint.
+- `JSON.stringify` coerces `NaN` and `Infinity` to `null`. Physics/timer crashes log non-finite values and the resulting payload erases exactly the symptom that triggered the crash.
+- Without a central helper there is no single place to add timestamp injection, log-level routing, or the eventual Sentry / observability hook.
+
+**Incorrect (current pattern in the codebase):**
+
+```ts
+console.error(
+  JSON.stringify({
+    action: 'pong:loop_crash',
+    error: err instanceof Error ? err.message : String(err),
+    score: { p1: s.score.p1, p2: s.score.p2 },
+    ball: { x: s.ball.x, y: s.ball.y },          // NaN → null silently
+    amount: someBigIntField,                      // throws on serialize
+  }),
+);
+```
+
+**Correct (target pattern — promote to a helper per domain):**
+
+```ts
+import { chessLog, pongLog, matchmakingLog } from '@/shared/lib/domain-log';
+
+// safeNum, BigInt replacer, timestamp, severity all owned by the helper:
+pongLog.error('loop_crash', { error: err, score: s.score, ball: s.ball });
+chessLog.error('contract_drift', { field: 'reason', received: input });
+```
+
+**Rule of thumb**: structured wide events go through `wsLog` / a domain logger, never raw `console.error(JSON.stringify(...))`. The existing `wsLog` (in `apps/web/src/ws/lib/ws-log.ts`) is the precedent — the next refactor should generalize to per-domain wrappers and migrate the 9+ callsites surfaced in PR-5d.

@@ -22,6 +22,10 @@ export interface BuildDuelUrlInput {
   /** Constrained to the canonical GameType union — prevents callers from
    * building a duel URL with arbitrary numeric gameIds outside the registry. */
   gameId: GameType;
+  /** Tier ID — caller MUST have validated against `validateTierId` first
+   * (range [1, 6] today). This builder only String-coerces, no runtime
+   * range check; relying on the upstream validation keeps the boundary
+   * single-sourced. */
   tierId: number;
   duelId: string;
   randomKeyHex: string;

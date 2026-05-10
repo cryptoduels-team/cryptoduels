@@ -220,5 +220,3 @@ export function usePongGameLoop({
     return () => cancelAnimationFrame(animId);
   }, [playerPaddle, botPaddle]);
 }
-
-export { CANVAS_WIDTH, CANVAS_HEIGHT };

@@ -87,7 +87,7 @@ export type ChessGameAction =
   | { type: 'GAME_OVER'; reason: ChessGameOverReason; result: GameResult }
   | { type: 'CONFIRM_RESIGN_TOGGLE' }
   | { type: 'DRAW_OFFERED' }
-  | { type: 'OPPONENT_OFFERED_DRAW'; offered: boolean };
+  | { type: 'OPPONENT_OFFERED_DRAW' };
 
 export function chessGameReducer(state: ChessGameState, action: ChessGameAction): ChessGameState {
   switch (action.type) {
@@ -131,7 +131,10 @@ export function chessGameReducer(state: ChessGameState, action: ChessGameAction)
     case 'DRAW_OFFERED':
       return { ...state, drawOffered: true };
     case 'OPPONENT_OFFERED_DRAW':
-      return { ...state, opponentOfferedDraw: action.offered };
+      // Always sets to true. The flag is cleared implicitly by MOVE_APPLIED
+      // and FEN_RESYNCED — no producer ever needs to dispatch a "clear"
+      // explicitly, so the action carries no payload.
+      return { ...state, opponentOfferedDraw: true };
     default:
       return state;
   }

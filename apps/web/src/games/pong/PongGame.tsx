@@ -27,6 +27,10 @@ import { IS_MOCK_MODE } from '@/shared/lib/env';
 /** Lazily-loaded mock bot function — only imported when IS_MOCK_MODE is true. */
 type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
 
+/** 1 Hz throttle for screen-reader updates — fast enough to feel responsive,
+ * slow enough to avoid speech-synthesis spam during continuous play. */
+const A11Y_POLL_INTERVAL_MS = 1000;
+
 /* ---------------------------------------------------------------------------
  * Pong — real-time Canvas game with mock bot opponent.
  *
@@ -184,7 +188,7 @@ export function PongGame({
       const secondsLeft = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
       const suddenDeath = secondsLeft === 0 && s.score.p1 === s.score.p2;
       setA11ySnapshot({ p1: s.score.p1, p2: s.score.p2, secondsLeft, suddenDeath });
-    }, 1000);
+    }, A11Y_POLL_INTERVAL_MS);
     return () => clearInterval(interval);
   }, []);
 

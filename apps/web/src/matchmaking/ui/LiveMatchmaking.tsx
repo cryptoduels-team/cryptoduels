@@ -14,7 +14,6 @@ import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
-import { ERROR_DESCRIPTIONS } from '@/ws/state/game-reducer';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
@@ -23,6 +22,7 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
+import { ERROR_DESCRIPTIONS } from '@/ws/state/game-reducer';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
 type Phase = 'searching' | 'found' | 'error';

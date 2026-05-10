@@ -112,7 +112,7 @@ export function ChessGame({
     onGameOver: (result, reason) => actions.endGameFromServer(result, reason),
     onDrawOffered: (by) => {
       if (by !== playerAddress) {
-        dispatch({ type: 'OPPONENT_OFFERED_DRAW', offered: true });
+        dispatch({ type: 'OPPONENT_OFFERED_DRAW' });
       }
     },
     onIllegalMoveRejected: () => {

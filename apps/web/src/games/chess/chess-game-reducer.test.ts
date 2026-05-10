@@ -111,16 +111,17 @@ describe('chessGameReducer', () => {
     expect(after.drawOffered).toBe(true);
   });
 
-  it('OPPONENT_OFFERED_DRAW flips the opponentOfferedDraw flag', () => {
+  it('OPPONENT_OFFERED_DRAW sets the flag to true (clearing is implicit via MOVE_APPLIED / FEN_RESYNCED)', () => {
     const after = chessGameReducer(initialChessGameState, {
       type: 'OPPONENT_OFFERED_DRAW',
-      offered: true,
     });
     expect(after.opponentOfferedDraw).toBe(true);
 
+    // Clearing happens through other actions, not by re-dispatching with false.
     const cleared = chessGameReducer(after, {
-      type: 'OPPONENT_OFFERED_DRAW',
-      offered: false,
+      type: 'MOVE_APPLIED',
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      lastMove: { from: 'e2', to: 'e4' },
     });
     expect(cleared.opponentOfferedDraw).toBe(false);
   });

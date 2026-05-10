@@ -62,8 +62,6 @@ export function useChessActions({
   isPlayerTurn,
   opponentColor,
   playerAddress,
-  // playerColor removed — addressForColor() encapsulates the mapping; the
-  // hook itself never needs to know the local player's color directly.
   addressForColor,
   gameOverRef,
   resultSentRef,
