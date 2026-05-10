@@ -3,6 +3,7 @@ import {
   type ChessGameState,
   chessGameReducer,
   initialChessGameState,
+  parseChessGameOverReason,
 } from '@/games/chess/chess-game-reducer';
 import type { GameResult } from '@/games/types';
 
@@ -119,5 +120,21 @@ describe('chessGameReducer', () => {
       type: 'UNKNOWN_ACTION',
     });
     expect(result).toBe(initialChessGameState);
+  });
+});
+
+describe('parseChessGameOverReason', () => {
+  it('passes through every canonical reason verbatim', () => {
+    expect(parseChessGameOverReason('checkmate')).toBe('checkmate');
+    expect(parseChessGameOverReason('timeout')).toBe('timeout');
+    expect(parseChessGameOverReason('resign')).toBe('resign');
+    expect(parseChessGameOverReason('draw')).toBe('draw');
+    expect(parseChessGameOverReason('stalemate')).toBe('stalemate');
+  });
+
+  it('falls back to draw on any non-canonical input (defends against server contract drift)', () => {
+    expect(parseChessGameOverReason('ABANDONED')).toBe('draw');
+    expect(parseChessGameOverReason('')).toBe('draw');
+    expect(parseChessGameOverReason('Checkmate')).toBe('draw'); // case-sensitive
   });
 });

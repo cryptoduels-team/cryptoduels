@@ -14,6 +14,27 @@ import type { GameResult } from '@/games/types';
 
 export type ChessGameOverReason = 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate';
 
+const CHESS_GAME_OVER_REASONS: readonly ChessGameOverReason[] = [
+  'checkmate',
+  'timeout',
+  'resign',
+  'draw',
+  'stalemate',
+];
+
+/**
+ * Validate a server-provided reason string against the canonical union.
+ * Falls back to 'draw' (neutral, non-claiming) if the server sends a value
+ * outside the contract — that way the UI never shows a misleading label,
+ * the duel still ends, and the GameResult payload still controls the
+ * winner determination.
+ */
+export function parseChessGameOverReason(input: string): ChessGameOverReason {
+  return (CHESS_GAME_OVER_REASONS as readonly string[]).includes(input)
+    ? (input as ChessGameOverReason)
+    : 'draw';
+}
+
 export interface ChessGameState {
   /** Latest FEN that drives ChessBoard rendering. */
   fen: string;

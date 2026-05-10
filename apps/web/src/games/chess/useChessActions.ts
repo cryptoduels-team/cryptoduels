@@ -8,6 +8,7 @@ import {
   type ChessGameAction,
   type ChessGameOverReason,
   type ChessGameState,
+  parseChessGameOverReason,
 } from '@/games/chess/chess-game-reducer';
 import { mapChessResult } from '@/games/chess/resolver';
 import type { GameResult } from '@/games/types';
@@ -108,7 +109,10 @@ export function useChessActions({
   function endGameFromServer(result: GameResult, reason: string) {
     if (gameOverRef.current) return;
     gameOverRef.current = true;
-    dispatch({ type: 'GAME_OVER', reason: reason as ChessGameOverReason, result });
+    // Validate against the canonical union — any unknown reason from the
+    // server normalises to 'draw' so the UI never shows a misleading label.
+    // The actual winner still comes from the GameResult payload.
+    dispatch({ type: 'GAME_OVER', reason: parseChessGameOverReason(reason), result });
     fireOnGameOver(result);
   }
 
