@@ -128,21 +128,26 @@ Por defecto se imprimen solo los `[MATCH]`. Para listar TODOS los skills evaluad
 
 ---
 
-## Fuentes externas (web + Context7) — capacidad transversal
+## Fuentes externas (Context7 prioritario, web complementaria, estandares 2026)
 
-Las skills cargadas son la fuente primaria, pero el cutoff de entrenamiento del modelo y el drift de versiones obligan a complementar con fuentes oficiales actualizadas en momentos concretos.
+Las skills cargadas son la fuente primaria, pero el cutoff de entrenamiento del modelo y el drift de versiones obligan a complementar con fuentes oficiales actualizadas. **Orden de prelacion**:
+
+1. **Context7 PRIMERO** — siempre que la duda toque una libreria, framework, SDK, API o CLI (React, Next.js, Wagmi, Viem, Tailwind, Hardhat, etc.). Es la doc oficial actualizada, anterior a cualquier blog post o issue.
+2. **Web SEGUNDO** — solo cuando Context7 no aporta o el problema es un bug concreto buscable por mensaje de error (GitHub issues del repo upstream, Stack Overflow, blog posts de mantenedores).
+3. **Mejores practicas 2026** — al sintetizar info, priorizar siempre la version mas reciente del estandar/patron. Si una skill o un blog post cita una practica de 2024 y Context7 confirma cambio en 2025-2026, gana lo nuevo.
 
 ### Cuando consultar
 
-| Situacion | Fuente preferida |
-|-----------|------------------|
-| Skill marcada como **post-training** en `AGENTS.md § Post-training Skills` | Context7 (verificar version actual de la libreria) |
-| Skill con `Verificado: <fecha>` y la fecha es vieja (heuristica: > 3 meses) | Context7 + web |
-| Bug con mensaje de error exacto buscable | Web (GitHub issues, Stack Overflow) |
-| Test RED falla por razon distinta a la esperada (Paso 7.3) | Web + Context7 |
-| Patron `[RECALL]` no cubierto por skills cargadas (Paso 9) | Context7 si es libreria/framework, web si es patron general |
-| Bug en libreria upstream (ejemplo: `@rocketh/proxy`, issue #246) | Web (GitHub issues del repo upstream) — ANTES de implementar workaround |
-| Skill con gap detectado `[EVOLVE]` (Paso 9 Fase 4) | Context7 + web → alimentan `update-skills` o `learn` |
+| Situacion | Fuente principal | Fuente secundaria |
+|-----------|------------------|-------------------|
+| Skill marcada como **post-training** en `AGENTS.md § Post-training Skills` | Context7 — verificar version actual y deltas | Web si Context7 no responde |
+| Skill con `Verificado: <fecha>` vieja (> 3 meses) | Context7 — refrescar reglas | Web — confirmar con changelog upstream |
+| Patron `[RECALL]` de libreria/framework (Paso 9) | Context7 — doc oficial | Web — complementar |
+| Patron `[RECALL]` generico (no atado a libreria) | Web — patron de la industria | — |
+| Test RED falla por razon distinta a la esperada (Paso 7.3) | Context7 — verificar API correcta | Web — buscar el mensaje exacto |
+| Bug en libreria upstream con mensaje de error exacto | Web — GitHub issues del repo upstream | Context7 — confirmar API estable |
+| Skill con gap detectado `[EVOLVE]` (Paso 9 Fase 4) | Context7 + web — alimentar `update-skills` o `learn` | — |
+| Duda sobre "¿es esto la mejor practica HOY (2026)?" | Context7 — version actual de la libreria | Web — RFC, changelog, blog del mantenedor |
 
 ### Cuando NO consultar
 
@@ -512,12 +517,24 @@ Ver `test-driven-development/references/mutation-testing.md` para config y targe
 ### Filtro senior (gate obligatorio antes de cerrar el refactor)
 
 ```
-[SENIOR] Revisando el codigo final: ¿un ingeniero de Apple/Microsoft/Google validaria este resultado?
+[SENIOR] Revisando el codigo final: ¿un ingeniero de Apple/Microsoft/Google validaria este resultado HOY (estandar 2026)?
   - Cumple convenciones de CLAUDE.md (tamaño archivo, naming, screaming arch): ✓
   - Sin atajos que silencian errores (`as any`, `@ts-ignore`, etc.): ✓
   - Manejo explicito de edge cases: ✓
+  - Patrones segun ultimas mejores practicas (verificadas via Context7 si aplica): ✓
+  - Issues pre-existentes detectados durante el trabajo → ¿resueltos en este pase, no diferidos?: ✓
   - Si algun punto falla → corregir ANTES de avanzar al siguiente paso
 ```
+
+### Regla anti-aplazamiento (NO diferir pre-existing)
+
+Si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, error, anti-patron o code smell en un archivo que estas tocando:
+
+- **NO** lo etiquetes "pre-existente" para diferir.
+- **NO** lo etiquetes "fuera del scope del fix" para ignorar.
+- **NO** lo etiquetes "no lo introduje yo" para esquivar responsabilidad.
+
+Si el problema esta en el camino de tu trabajo, **resuelvelo en este pase**. El filtro senior aplica unconditional sobre todo el codebase tocado, no solo sobre las lineas del diff original. Cualquier excepcion (problema demasiado grande para esta tarea) requiere ASK explicito al director — y debe quedar registrado en Engram con un topic_key como `tech-debt/{modulo}/{slug}` para no perderse.
 
 ## Paso 11: Verificar (solo SUSTANCIAL)
 
@@ -618,9 +635,10 @@ produces better results than fixing at review time.
 11. **REFACTOR sin romper** — en Paso 10, cada cambio de refactor debe mantener tests verdes. Si un test falla, revertir.
 12. **SDD artifacts se reusan** — si ya existen, no regenerar (salvo obsoletos).
 13. **Engram en pasos intermedios** — buscar contexto en Paso 4 (generico de la tarea), Paso 7.1 (especifico del modulo bajo test) y Paso 9 Deep-read (especifico del modulo bajo edicion). Guardar aprendizajes con `mem_save` en Paso 13 (NO `mem_session_summary` — ese es de cierre de sesion, vive aparte y `/enforce-skills` se invoca varias veces por sesion).
-14. **Fuentes externas cuando aporta valor** — Context7 para doc oficial de libs, web para bugs/issues upstream. Activar segun la tabla de criterios de la seccion `Fuentes externas`. NO activar en TRIVIAL ni cuando la skill cubre el tema y esta fresca. Citar la fuente en el desglose del Paso 12.
-15. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
-16. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
+14. **Context7 prioritario, web complementaria, estandares 2026** — orden de prelacion: Context7 PRIMERO para libs/frameworks/SDK/API/CLI; web SEGUNDA solo cuando Context7 no aporta o cuando hay un mensaje de error buscable concreto. Al sintetizar, priorizar siempre la version mas reciente del estandar (2026 > 2024). NO activar en TRIVIAL ni cuando la skill cubre el tema y esta fresca. Citar la fuente en el desglose del Paso 12.
+15. **NO diferir pre-existing** — si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, anti-patron o code smell en un archivo que estas tocando, RESUELVELO en este pase. Prohibido etiquetar "pre-existente", "fuera del scope" o "no lo introduje yo" para esquivar. El filtro senior aplica unconditional sobre todo el codebase tocado. Excepcion solo via ASK explicito al director + registro en Engram (`tech-debt/{modulo}/{slug}`).
+16. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
+17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
 
 ---
 
