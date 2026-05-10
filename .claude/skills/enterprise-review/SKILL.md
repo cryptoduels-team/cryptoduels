@@ -28,9 +28,41 @@ cross-references:
 
 ## Mandato Enterprise
 
-> CryptoDuels mueve USDC real. Estándares Google/Microsoft/Apple: sin parches, root-cause siempre, production-ready después de cada ronda, escalable a 10x, mantenible.
+> CryptoDuels mueve USDC real. Estándares Google/Microsoft/Apple **al día de 2026**: sin parches, root-cause siempre, production-ready después de cada ronda, escalable a 10x, mantenible.
 
 **Si un fix es parche en lugar de solución correcta, revertir y aplicar la correcta** (ver `references/rollback-protocol.md`).
+
+## Tres principios transversales (aplican a TODAS las rondas)
+
+### 1. Filtro senior continuo — no esperar a R3
+
+El filtro senior **NO** es un gate exclusivo de R3. Es una lente activa en R0, R1, R2 y R3. Pregunta operativa en cada ronda, sobre cada archivo del diff y sobre cada archivo tocado por los fixes:
+
+> "¿Un ingeniero senior de Apple/Microsoft/Google validaría esto **HOY (estándar 2026)**?"
+
+Si la respuesta es no en cualquier ronda → finding clasificado por severidad y **resuelto en la ronda actual**, no diferido. R3 mantiene el gate de cierre formal con las 7 preguntas, pero el espíritu se aplica desde R0.
+
+### 2. NO diferir issues pre-existentes ni "out of scope"
+
+Si en cualquier ronda detectas un bug, error, anti-patrón, validación faltante, error handling silencioso o cualquier defecto de calidad en un archivo tocado por el diff o por los fixes que aplicas durante el review:
+
+- **NO** lo etiquetes "pre-existente" para diferir a otro PR.
+- **NO** lo etiquetes "fuera del scope del diff" para ignorar.
+- **NO** lo etiquetes "no introducido por este batch" para esquivar.
+
+**Lo resuelves en la ronda actual.** El review no es un filtro de "¿el diff introduce regresiones?", es un gate de "¿el código tocado está al estándar enterprise 2026?". Cualquier excepción (problema demasiado grande para esta ronda) requiere ASK explícito al director y queda registrada en Engram con `tech-debt/{módulo}/{slug}` antes de avanzar.
+
+Esto también aplica a la tabla de severidad: aunque MEDIUM diga "fix en ronda siguiente", si bloquea el flujo del review o se cruza con tests/refactor en curso, **se resuelve YA**.
+
+### 3. Context7 prioritario, web complementaria, estándares 2026
+
+Al verificar reglas, APIs, patrones o decisiones de diseño durante el review:
+
+1. **Context7 PRIMERO** — siempre que toque librería, framework, SDK, API o CLI (React 19, Next.js 16, Wagmi v2, Viem, Hardhat, Foundry, Tailwind v4, etc.). Es la doc oficial actualizada.
+2. **Web SEGUNDA** — solo cuando Context7 no aporta o el problema es un bug concreto buscable por mensaje de error (issue tracker upstream, Stack Overflow).
+3. **Mejores prácticas 2026** — al sintetizar, priorizar siempre la versión más reciente del estándar. Una skill o blog de 2024 contradicha por Context7 actual pierde.
+
+Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding del agente, contrastar contra Context7 si toca una API de librería. Marcar en el dashboard con `[CTX7]` cuando una decisión venga reforzada por doc oficial.
 
 ## Pre-requisitos
 
@@ -56,8 +88,10 @@ cross-references:
 |-----------|----------|--------|
 | **CRITICAL** | Seguridad, fund loss, reentrancy, auth bypass, regresión introducida por ronda anterior | Fix inmediato O rollback |
 | **HIGH** | Lógica incorrecta, arquitectura rota, invariante violada | Fix en la ronda actual |
-| **MEDIUM** | Code smell, validación no-crítica faltante | Fix en ronda siguiente |
-| **LOW** | Estilo, simplificación, mejora menor | Fix en última ronda (Polish) |
+| **MEDIUM** | Code smell, validación no-crítica faltante | Fix en ronda siguiente — **PERO si bloquea el flujo del review o se cruza con tests/refactor en curso, RESOLVER YA en la ronda actual. Nunca diferir por ser pre-existente.** |
+| **LOW** | Estilo, simplificación, mejora menor | Fix en última ronda (Polish) — mismo principio: si está en el camino, resolver ya |
+
+> Aclaración: la columna "Acción" describe el momento ideal en un flujo limpio. El principio anti-aplazamiento (sección 2 arriba) **siempre prevalece**: si un MEDIUM o LOW está en el camino del trabajo, se resuelve en la ronda actual.
 
 ## Adaptive round loop
 
@@ -154,9 +188,13 @@ Invocar `/pr-review-toolkit:review-pr` con scope = diff incremental (`git diff {
 3. Leer skills Core. Conflict precedent en `.claude/conflict-precedents.md` si 2+ skills concurren.
 4. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
 
-### Paso 1.3: Clasificar hallazgos
+### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 
 Aplicar tabla de severidad + tabla AUTO-FIX-SAFE/REVIEW/ASK (`references/auto-fix-policy.md`).
+
+**Lente senior R1** (no esperar a R3): para cada archivo del diff, pasar las 7 preguntas del Senior Gate (Paso 3.3) en modo rapido. Cualquier respuesta "no" se registra como finding propio de R1 con severidad MEDIUM minimo (HIGH si toca seguridad, fondos o invariantes). NO etiquetar "pre-existente" ni "fuera del scope" para diferir — si esta en el archivo tocado, entra en el batch de R1.
+
+**Verificacion via Context7** (cuando toque libreria): si un finding cuestiona el uso de una API de libreria (React, Next.js, Wagmi, Viem, etc.), contrastar contra Context7 ANTES de aplicar fix. Marcar el finding con `[CTX7]` en el dashboard cuando la decision venga reforzada por doc oficial 2026.
 
 ### Paso 1.4: Aplicar AUTO-FIX-SAFE (sin checkpoint)
 
@@ -228,9 +266,13 @@ Para cada fix de R1:
 
 Si cualquiera falla → activar **rollback selectivo** (`references/rollback-protocol.md`).
 
-### Paso 2.3: Aplicar fixes MEDIUM + nuevos
+### Paso 2.3: Aplicar fixes MEDIUM + nuevos + lente senior
 
 Misma metodología que R1: leer, fix root-cause, verificar. Modo autónomo (`references/auto-fix-policy.md`) — sólo ASK-CRITICAL/HIGH pausan; el resto se aplica con sanity check + audit trail.
+
+**Lente senior R2**: re-pasar las 7 preguntas del Senior Gate sobre los archivos modificados por R1 (efecto del fix) y sobre los archivos del diff todavía no tocados. Findings nuevos detectados por la lente entran en la ronda actual; **prohibido diferir por ser "pre-existente" o "out of scope"**. La excepción documentada en Engram (`tech-debt/{módulo}/{slug}`) requiere ASK al director.
+
+**Verificación via Context7**: para cada fix MEDIUM que toque una API de librería, validar contra Context7 (estándar 2026) antes de aceptarlo como bueno.
 
 ### Paso 2.4: Gate R2
 
@@ -258,11 +300,11 @@ Invocar `/pr-review-toolkit:review-pr` con foco en code-simplifier + type-design
 
 Modo autónomo: aplicar con sanity check, registrar en Engram + dashboard final. Sin bloqueo (los LOW no requieren decisión humana sincrónica).
 
-### Paso 3.3: Senior gate
+### Paso 3.3: Senior gate (cierre formal)
 
-> "¿Un ingeniero senior de Apple, Microsoft o Google validaría este código?"
+> "¿Un ingeniero senior de Apple, Microsoft o Google validaría este código **HOY (estándar 2026)**?"
 
-Para CADA archivo del diff aplicar las preguntas:
+Este es el **cierre formal** del filtro senior, que ya se ha aplicado como lente continua en R0/R1/R2. Para CADA archivo del diff aplicar las 7 preguntas:
 
 1. ¿La lógica es la **mínima** necesaria, o hay over-engineering?
 2. ¿Los nombres comunican intent o son genéricos (`data`, `result`, `temp`)?
@@ -272,7 +314,11 @@ Para CADA archivo del diff aplicar las preguntas:
 6. ¿Hay rollback/recovery path en operaciones que mueven dinero o estado?
 7. ¿La complejidad es justificada por el dominio o autoinflingida?
 
-Si CUALQUIERA falla → MEDIUM o HIGH finding según gravedad. Volver a Paso 3.1 hasta pasar el gate.
+**Pregunta 8 (transversal)**: ¿Quedó algún issue pre-existente detectado durante R0-R3 sin resolver, etiquetado "out of scope" o "no introducido por este batch"? Si sí → **gate FAIL**, volver a la ronda donde se detectó y resolverlo. La única excepción admitida es un ASK explícito al director ya registrado en Engram con `tech-debt/{módulo}/{slug}`.
+
+**Pregunta 9 (estándar 2026)**: para cada uso de librería/framework cuestionable, ¿está validado contra Context7 como práctica vigente en 2026? Si una API o patrón parece de 2024 y nadie lo ha verificado → marcar como MEDIUM, validar con Context7, fix si procede.
+
+Si CUALQUIERA de las 9 preguntas falla → MEDIUM o HIGH finding según gravedad. Volver a Paso 3.1 hasta pasar el gate.
 
 ### Paso 3.4: Anotar anti-patrones (max 3)
 
@@ -363,6 +409,9 @@ Si el usuario acepta `/ship`, **invalidar la cache de review** si pasaron > 30 m
 ## Reglas duras
 
 - **Adaptive loop, no contador fijo**: salir por exit_condition, no por número de rondas.
+- **Filtro senior continuo**: la lente senior se aplica desde R0, no espera a R3. R3 es el cierre formal con las 9 preguntas, pero los findings de calidad detectados por la lente entran en la ronda donde se descubrieron.
+- **NO diferir pre-existing**: prohibido etiquetar findings "pre-existente", "out of scope" o "no introducido por este batch" para diferir. Si está en el código tocado, se resuelve en la ronda actual. Excepción solo via ASK explícito al director + registro en Engram (`tech-debt/{módulo}/{slug}`).
+- **Context7 prioritario, web complementaria, estándares 2026**: al verificar APIs de librería/framework, Context7 PRIMERO. Web SEGUNDA solo cuando Context7 no aporta o el bug es buscable por mensaje exacto. Marcar findings reforzados con `[CTX7]` en el dashboard.
 - **Gate obligatorio**: tests + quality gates + Semgrep deben pasar antes de cada commit. Sin excepciones.
 - **Un commit por ronda**: audit trail.
 - **Root cause siempre**: si un fix es parche → rollback (`references/rollback-protocol.md`).
