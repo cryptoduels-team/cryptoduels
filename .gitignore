@@ -75,6 +75,9 @@ lerna-debug.log*
 .claude/evidence.json
 .claude/*.local.md
 .claude/hooks/hook-errors.log
+.claude/scheduled_tasks.lock
+**/.claude/evidence.json
+**/.claude/scheduled_tasks.lock
 CLAUDE.local.md
 .superpowers/
 .playwright-mcp/

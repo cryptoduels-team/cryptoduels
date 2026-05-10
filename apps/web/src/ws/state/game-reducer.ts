@@ -21,6 +21,7 @@
  *   without an on-chain anchor — fund-display divergence.
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { wsLog } from '@/ws/lib/ws-log';
 
@@ -51,7 +52,10 @@ export interface GameState {
   readonly activeDuelId: string | null;
   readonly opponent: `0x${string}` | null;
   readonly isOpponentBot: boolean;
-  readonly matchedGameType: number | null;
+  /** Server-confirmed game type, narrowed to the registered union so
+   * downstream consumers (URL builders, navigation) need no `as GameType`
+   * cast. The server contract guarantees a registered value when set. */
+  readonly matchedGameType: GameType | null;
   readonly matchedTierId: number | null;
   readonly matchPhase: MatchPhase;
   readonly duelResult: DuelResolvedPayload | null;
@@ -116,6 +120,12 @@ export function gameReducer(state: GameState, action: Action): GameState {
       matchedTierId: null,
       forceCancelledDuel: null,
       pendingGameStart: null,
+      // Clear lastError too: derivePhase() in LiveMatchmaking maps ANY non-null
+      // lastError to 'error', so leaving a stale error here would freeze a
+      // re-entered matchmaking flow on the previous attempt's failure UI before
+      // queue:join even fires. RESET_MATCH represents an explicit "start over"
+      // — no previous error should leak into the new attempt.
+      lastError: null,
     };
   }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };

@@ -69,12 +69,12 @@ const MODE_COPY: Record<GameMode, { eyebrow: string; title: string; description:
 };
 
 function LobbyContentInner() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const { push } = useRouter();
+  const { get: getSearchParam } = useSearchParams();
   const { isConnected, openConnectModal } = useWallet();
 
   const [selectedTierId, setSelectedTierId] = useState<number | null>(() =>
-    resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
+    resolveTierParam(getSearchParam('tier'), MOCK_TIERS),
   );
   const [selectedMode, setSelectedMode] = useState<GameMode>('instant');
   const [mockStats, setMockStats] = useState<MockStats | null>(null);
@@ -91,11 +91,11 @@ function LobbyContentInner() {
     }
     if (selectedTierId === null) return;
     if (selectedMode === 'chess') {
-      router.push(`/matchmaking?game=3&tier=${selectedTierId}`);
+      push(`/matchmaking?game=3&tier=${selectedTierId}`);
     } else if (selectedMode === 'pong') {
-      router.push(`/matchmaking?game=4&tier=${selectedTierId}`);
+      push(`/matchmaking?game=4&tier=${selectedTierId}`);
     } else {
-      router.push(`/matchmaking?tier=${selectedTierId}`);
+      push(`/matchmaking?tier=${selectedTierId}`);
     }
   }
 

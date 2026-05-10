@@ -86,13 +86,13 @@ const LiveDuelContentLoader = dynamic(
 
 /** Mock mode duel content — uses client-side RNG and timers */
 function MockDuelContent() {
-  const router = useRouter();
-  const params = useSearchParams();
+  const { push, replace } = useRouter();
+  const { get: getSearchParam } = useSearchParams();
   const { address, balance } = useWallet();
 
   // Validate URL params — redirect to lobby on any invalid/missing value.
-  const gameId = validateGameId(params.get('game'));
-  const tierId = validateTierId(params.get('tier'));
+  const gameId = validateGameId(getSearchParam('game'));
+  const tierId = validateTierId(getSearchParam('tier'));
 
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;
@@ -197,7 +197,7 @@ function MockDuelContent() {
   // Redirect to lobby if params are invalid. Runs on mount before any timer fires.
   useMountEffect(() => {
     if (gameId === null || tierId === null) {
-      router.replace('/lobby');
+      replace('/lobby');
       return;
     }
 
@@ -251,7 +251,7 @@ function MockDuelContent() {
 
   function handlePlayAgain() {
     if (gameId === null || tierId === null) return;
-    router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
+    push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
   // Return null while redirect is in-flight (gameId/tierId null branch).

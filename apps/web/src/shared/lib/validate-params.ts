@@ -1,3 +1,4 @@
+import type { GameType } from '@cryptoduels/shared/src/types/duel';
 import { getGame } from '@/games/registry';
 
 /** Minimum valid tier ID (tiers are 1-indexed, matching packages/shared/src/constants/tiers.ts). */
@@ -33,14 +34,22 @@ const CANONICAL_POSITIVE_INT = /^[1-9]\d{0,19}$/;
 /**
  * Validate a raw URL `game` param against the plugin registry.
  *
- * @returns The parsed integer gameId if valid and registered, otherwise null.
+ * The narrow `GameType` return type lets the validation propagate outward —
+ * downstream consumers (URL builders, navigation, components) receive a value
+ * that the compiler knows is a registered game id, eliminating the need for
+ * `as GameType` casts at every call site.
+ *
+ * @returns The parsed `GameType` if valid and registered, otherwise null.
  */
-export function validateGameId(raw: string | null): number | null {
+export function validateGameId(raw: string | null): GameType | null {
   if (raw === null || raw === '') return null;
   if (!CANONICAL_NON_NEGATIVE_INT.test(raw)) return null;
   const id = Number(raw);
   if (!getGame(id)) return null;
-  return id;
+  // Single, validated cast at the boundary: `getGame(id)` confirmed `id`
+  // is a registered game type. Callers receive a narrowed type, no further
+  // casts needed.
+  return id as GameType;
 }
 
 /**

@@ -54,7 +54,7 @@ export function SkillDuelContent({
   wsDuelId,
   wsOpponent,
 }: SkillDuelContentProps) {
-  const router = useRouter();
+  const { push } = useRouter();
   const { address, balance } = useWallet();
 
   const tier = getTierById(tierId);
@@ -139,7 +139,7 @@ export function SkillDuelContent({
   function handlePlayAgain() {
     ws.dispatch({ type: 'RESET_MATCH' });
     ws.send({ type: 'queue:leave' });
-    router.push(`/matchmaking?game=${gameId}&tier=${tierId}`);
+    push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
   const glowColor = getGlowColor(phase, duelResult?.outcome);

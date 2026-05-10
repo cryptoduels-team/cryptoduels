@@ -2,7 +2,7 @@
 
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import {
-  type GameType,
+  GameType,
   INSTANT_GAME_TYPES,
   SKILL_GAME_TYPES,
 } from '@cryptoduels/shared/src/types/duel';
@@ -13,6 +13,7 @@ import { Suspense, useRef, useState } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
+import { generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
@@ -75,12 +76,16 @@ const LiveMatchmakingContent = dynamic(
 // ─── Mock mode: client-side timers (unchanged from original) ────────────
 
 function MockMatchmakingContent() {
-  const router = useRouter();
-  const params = useSearchParams();
+  const { push, replace } = useRouter();
+  const { get: getSearchParam } = useSearchParams();
   const { address, balance } = useWallet();
 
-  const tierId = validateTierId(params.get('tier'));
-  const preselectedGameId = validateGameId(params.get('game'));
+  const tierId = validateTierId(getSearchParam('tier'));
+  const preselectedGameId = validateGameId(getSearchParam('game'));
+  // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widening to
+  // `readonly number[]` lets `.includes()` accept the broader GameType union
+  // returned by validateGameId. The membership check is the only logic that
+  // needs the cast — assignedGameId stays narrowly typed below.
   const isSkillGame =
     preselectedGameId !== null &&
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
@@ -91,7 +96,7 @@ function MockMatchmakingContent() {
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
-  const [assignedGameId, setAssignedGameId] = useState<number | null>(
+  const [assignedGameId, setAssignedGameId] = useState<GameType | null>(
     isSkillGame ? preselectedGameId : null,
   );
 
@@ -99,12 +104,12 @@ function MockMatchmakingContent() {
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const assignedGameName =
-    assignedGameId !== null ? GAME_META[assignedGameId as GameType]?.name : undefined;
+    assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   useMountEffect(() => {
     if (tierId === null) {
-      router.replace('/lobby');
+      replace('/lobby');
       return;
     }
 
@@ -115,14 +120,16 @@ function MockMatchmakingContent() {
     const phaseTimer = setTimeout(() => {
       if (elapsedTimerRef.current) clearInterval(elapsedTimerRef.current);
 
-      let chosenGame: number;
+      // chosenGame is a registered GameType: either preselected (validated)
+      // or a random pick from INSTANT_GAME_TYPES (also registered).
+      let chosenGame: GameType;
       if (isSkillGame && preselectedGameId !== null) {
         chosenGame = preselectedGameId;
       } else {
         chosenGame =
           INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)] ??
           INSTANT_GAME_TYPES[0] ??
-          0;
+          GameType.COIN_FLIP;
       }
       setAssignedGameId(chosenGame);
       setPhase('found');
@@ -133,10 +140,7 @@ function MockMatchmakingContent() {
         if (count <= 0) {
           clearInterval(interval);
           countdownRef.current = null;
-          const bytes = new Uint8Array(8);
-          crypto.getRandomValues(bytes);
-          const key = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-          router.push(`/duel?game=${chosenGame}&tier=${tierId}&k=${key}`);
+          push(`/duel?game=${chosenGame}&tier=${tierId}&k=${generateRandomKeyHex()}`);
           return;
         }
         setCountdown(count);
@@ -154,7 +158,7 @@ function MockMatchmakingContent() {
   if (tierId === null) return null;
 
   function handleCancel() {
-    router.push('/lobby');
+    push('/lobby');
   }
 
   const isFound = phase === 'found';

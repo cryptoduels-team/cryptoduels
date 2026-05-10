@@ -51,7 +51,7 @@ const ITEMS: PaletteItem[] = [
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
+  const { push } = useRouter();
 
   useMountEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -65,7 +65,7 @@ export function CommandPalette() {
   });
 
   const go = (path: string) => {
-    router.push(path);
+    push(path);
     setOpen(false);
   };
 

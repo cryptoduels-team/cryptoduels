@@ -20,7 +20,7 @@
  *   via NEXT_PUBLIC_* env vars in .env.local (dev) and Vercel (prod).
  */
 
-import { ADDRESSES } from '@cryptoduels/shared/src/constants/addresses.js';
+import { ADDRESSES } from '@cryptoduels/shared/src/constants/addresses';
 
 export const USDC_ADDRESS = (process.env.NEXT_PUBLIC_USDC_ADDRESS ?? '') as `0x${string}`;
 export const VAULT_ADDRESS = (process.env.NEXT_PUBLIC_VAULT_ADDRESS ?? '') as `0x${string}`;

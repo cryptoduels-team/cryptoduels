@@ -1,0 +1,222 @@
+'use client';
+
+import { useEffect, type MutableRefObject, type RefObject } from 'react';
+import {
+  checkPaddleCollision,
+  checkScore,
+  clampPaddleY,
+  FIELD_HEIGHT,
+  POINTS_TO_WIN,
+  resetBall,
+  SERVE_PAUSE_MS,
+  SUDDEN_DEATH_MAX_MS,
+  updateBall,
+  type PongState,
+} from '@/games/pong/PongPhysics';
+import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
+import { cryptoRandomByte } from '@/shared/lib/random';
+
+/** Logical (CSS) dimensions — independent of devicePixelRatio. */
+const CANVAS_WIDTH = 800;
+const CANVAS_HEIGHT = 500;
+
+/** Keyboard paddle speed in game units per second (frame-rate independent). */
+const KEYBOARD_PADDLE_SPEED = 500;
+
+/** Lazily-loaded mock bot function — only imported when IS_MOCK_MODE is true. */
+type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
+
+// Paddles are derived from `playerSide` inside the hook — that way the two
+// keys CANNOT collide (which would silently overwrite the player paddle on the
+// bot's tick). Forcing the caller to pass the source-of-truth instead of two
+// loose `'p1Y' | 'p2Y'` props closes the bug class at compile time.
+interface UsePongGameLoopProps {
+  canvasRef: RefObject<HTMLCanvasElement | null>;
+  stateRef: MutableRefObject<PongState>;
+  mouseYRef: MutableRefObject<number>;
+  keysDownRef: MutableRefObject<Set<string>>;
+  serveTimerRef: MutableRefObject<number>;
+  gameOverRef: MutableRefObject<boolean>;
+  botFnRef: MutableRefObject<BotTargetFn | null>;
+  /** 'first' = left paddle (p1Y), 'second' = right paddle (p2Y) */
+  playerSide: 'first' | 'second';
+  drawFrame: (
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    s: PongState,
+    tokens: CanvasTokens,
+  ) => void;
+  endGame: (winner: 'p1' | 'p2') => void;
+}
+
+/**
+ * Encapsulates the rAF game loop: HiDPI canvas setup, physics tick, paddle
+ * input application, scoring, timer, sudden-death cap, and crash recovery.
+ *
+ * Extracted from PongGame so the host component stays under the
+ * `no-giant-component` threshold and the loop is easier to reason about
+ * in isolation.
+ */
+export function usePongGameLoop({
+  canvasRef,
+  stateRef,
+  mouseYRef,
+  keysDownRef,
+  serveTimerRef,
+  gameOverRef,
+  botFnRef,
+  playerSide,
+  drawFrame,
+  endGame,
+}: UsePongGameLoopProps) {
+  // Derive paddle keys from playerSide — guarantees they differ (compile-time
+  // closed: there is no way for the loop to address the same paddle twice).
+  const playerPaddle = playerSide === 'first' ? 'p1Y' : 'p2Y';
+  const botPaddle = playerSide === 'first' ? 'p2Y' : 'p1Y';
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: endGame closes over refs and is stable across renders — adding it would restart the rAF loop on every render
+  useEffect(() => {
+    if (gameOverRef.current) return;
+    const maybeCanvas = canvasRef.current;
+    if (!maybeCanvas) return;
+    const maybeCtx = maybeCanvas.getContext('2d');
+    if (!maybeCtx) {
+      console.error(JSON.stringify({ action: 'pong:init', error: 'no_2d_context' }));
+      return;
+    }
+    // Rebind so TypeScript narrows the types inside the closure
+    const canvas: HTMLCanvasElement = maybeCanvas;
+    const ctx: CanvasRenderingContext2D = maybeCtx;
+
+    // HiDPI / Retina scaling — physical resolution × dpr, logical stays 800x500
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = CANVAS_WIDTH * dpr;
+    canvas.height = CANVAS_HEIGHT * dpr;
+    ctx.scale(dpr, dpr);
+
+    const s = stateRef.current;
+    const tokens = getCanvasTokens();
+    let lastTime = performance.now();
+    let animId: number;
+
+    let needsServe = true;
+
+    function loop(now: number) {
+      try {
+        const dt = Math.min(now - lastTime, 50);
+        lastTime = now;
+
+        if (s.serving) {
+          serveTimerRef.current -= dt;
+          if (serveTimerRef.current <= 0) {
+            s.serving = false;
+            serveTimerRef.current = SERVE_PAUSE_MS;
+            if (needsServe) {
+              s.ball = resetBall('right');
+              needsServe = false;
+            }
+          }
+        } else {
+          // Apply keyboard input (continuous key-state → smooth dt-scaled movement)
+          const keys = keysDownRef.current;
+          if (keys.has('arrowup') || keys.has('w')) {
+            mouseYRef.current -= KEYBOARD_PADDLE_SPEED * (dt / 1000);
+          }
+          if (keys.has('arrowdown') || keys.has('s')) {
+            mouseYRef.current += KEYBOARD_PADDLE_SPEED * (dt / 1000);
+          }
+          mouseYRef.current = Math.max(0, Math.min(FIELD_HEIGHT, mouseYRef.current));
+
+          // Update paddles
+          s[playerPaddle] = clampPaddleY(mouseYRef.current);
+          s[botPaddle] = botFnRef.current
+            ? botFnRef.current(s.ball.y, s[botPaddle], dt)
+            : clampPaddleY(s.ball.y); // Fallback: track ball exactly until bot loads
+
+          // Physics
+          s.ball = updateBall(s.ball, dt);
+
+          // Paddle collisions
+          const leftHit = checkPaddleCollision(s.ball, s.p1Y, 'left');
+          if (leftHit) s.ball = leftHit;
+          const rightHit = checkPaddleCollision(s.ball, s.p2Y, 'right');
+          if (rightHit) s.ball = rightHit;
+
+          // Scoring
+          const scorer = checkScore(s.ball);
+          if (scorer) {
+            s.score[scorer]++;
+            if (s.score[scorer] >= POINTS_TO_WIN) {
+              endGame(scorer);
+              drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+              return;
+            }
+            s.ball = resetBall(scorer === 'p1' ? 'left' : 'right');
+            s.serving = true;
+          }
+
+          // Timer
+          s.timeRemainingMs -= dt;
+          if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
+            const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
+            endGame(winner);
+            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+            return;
+          }
+          // If tied at timeout → sudden death (game continues)
+          if (s.timeRemainingMs <= -SUDDEN_DEATH_MAX_MS) {
+            // Sudden death cap: random winner if still tied after 30s
+            const winner = cryptoRandomByte() < 128 ? 'p1' : 'p2';
+            endGame(winner);
+            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+            return;
+          }
+        }
+
+        drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+        animId = requestAnimationFrame(loop);
+      } catch (err) {
+        // Log the full crash context — score, ball, paddles, dt — so a recurring
+        // physics bug is debuggable. JSON.stringify silently coerces NaN/Infinity
+        // to null, which would erase the exact symptoms of a NaN-propagation
+        // crash. safeNum stringifies non-finite numbers so the log captures
+        // them verbatim.
+        const safeNum = (n: number) => (Number.isFinite(n) ? n : String(n));
+        console.error(
+          JSON.stringify({
+            action: 'pong:loop_crash',
+            error: err instanceof Error ? err.message : String(err),
+            stack: err instanceof Error ? (err.stack ?? 'no_stack') : undefined,
+            score: { p1: s.score.p1, p2: s.score.p2 },
+            ball: {
+              x: safeNum(s.ball.x),
+              y: safeNum(s.ball.y),
+              vx: safeNum(s.ball.vx),
+              vy: safeNum(s.ball.vy),
+            },
+            paddles: { p1Y: safeNum(s.p1Y), p2Y: safeNum(s.p2Y) },
+            timeRemainingMs: safeNum(s.timeRemainingMs),
+            playerPaddle,
+            botPaddle,
+            timestamp: now,
+          }),
+        );
+        // @security Forfeit-to-opponent is acceptable in MOCK mode (the "opponent"
+        // is a local bot; a crash mid-duel ending in opponent-wins is not a fund
+        // event). In PRODUCTION the server is the source of truth: ending the
+        // duel client-side risks two clients reporting different winners on
+        // independent crashes. Pong production wiring (IS_MOCK_MODE branch +
+        // server ack handshake) is tracked separately in engram tech-debt
+        // (`tech-debt/pong-production-crash-handling`) and must land before
+        // pong is enabled in live mode.
+        const botWinner = botPaddle === 'p2Y' ? 'p2' : 'p1';
+        endGame(botWinner);
+        return;
+      }
+    }
+
+    animId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(animId);
+  }, [playerPaddle, botPaddle]);
+}

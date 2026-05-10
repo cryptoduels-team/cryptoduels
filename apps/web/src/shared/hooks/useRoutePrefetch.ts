@@ -8,33 +8,33 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
  * Runs once on mount — no useEffect dependency watching.
  */
 export function useRoutePrefetch() {
-  const router = useRouter();
+  const { prefetch } = useRouter();
   const pathname = usePathname();
 
   useMountEffect(() => {
     switch (pathname) {
       case '/':
         // Landing → user likely goes to lobby
-        router.prefetch('/lobby');
+        prefetch('/lobby');
         break;
       case '/lobby':
         // Lobby → user selects game → goes to matchmaking
-        router.prefetch('/matchmaking');
-        router.prefetch('/wallet');
+        prefetch('/matchmaking');
+        prefetch('/wallet');
         break;
       case '/matchmaking':
         // Matchmaking → found → duel
-        router.prefetch('/duel');
+        prefetch('/duel');
         break;
       case '/duel':
         // Duel → back to lobby or history
-        router.prefetch('/lobby');
-        router.prefetch('/history');
+        prefetch('/lobby');
+        prefetch('/history');
         break;
       case '/wallet':
         // Wallet → deposit or withdraw
-        router.prefetch('/wallet/deposit');
-        router.prefetch('/wallet/withdraw');
+        prefetch('/wallet/deposit');
+        prefetch('/wallet/withdraw');
         break;
     }
   });
