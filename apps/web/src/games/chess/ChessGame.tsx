@@ -120,7 +120,10 @@ export function ChessGame({
     setPendingResult(result);
   }
 
-  // Notify parent when a result is ready
+  // Reducer-driven state transition (pendingResult: null → result) fires the
+  // parent's onGameOver callback. NOT a simulated event handler — no element
+  // to attach a listener to.
+  // react-doctor-disable-next-line no-effect-event-handler, react-doctor/no-effect-event-handler
   useEffect(() => {
     if (pendingResult) {
       onGameOver(pendingResult);

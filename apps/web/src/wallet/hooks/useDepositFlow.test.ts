@@ -285,7 +285,7 @@ describe('useDepositFlow', () => {
 
     expect(result.current.step).toBe('error');
     expect(result.current.error).toBe(
-      'Error de conexion con la red. Recarga la pagina e intenta de nuevo.',
+      'Error de conexión con la red. Recarga la página e intenta de nuevo.',
     );
   });
 
@@ -309,7 +309,7 @@ describe('useDepositFlow', () => {
       });
 
       expect(result.current.step).toBe('error');
-      expect(result.current.error).toBe('Configuracion incompleta: direccion Vault no configurada');
+      expect(result.current.error).toBe('Configuración incompleta: dirección Vault no configurada');
     } finally {
       Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {
         value: origVault,

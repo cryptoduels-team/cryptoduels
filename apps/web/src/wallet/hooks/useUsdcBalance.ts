@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect } from 'react';
 import { erc20Abi, formatUnits } from 'viem';
 import { useReadContract } from 'wagmi';
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS } from '@/contracts/addresses';
+import { useDisabledQueryWarning, useErrorLogger } from '@/wallet/lib/error-logger';
 
 /**
  * Read the player's USDC balance in their connected wallet (NOT the vault).
@@ -28,22 +28,12 @@ export function useUsdcBalance(address: `0x${string}` | undefined) {
     },
   });
 
-  // Log why the query is disabled — guarded by useEffect to avoid per-render spam
-  useEffect(() => {
-    if (!USDC_ADDRESS && address) {
-      console.warn(
-        '[useUsdcBalance] Query DISABLED: USDC_ADDRESS is empty. ' +
-          'Set NEXT_PUBLIC_USDC_ADDRESS in env vars.',
-      );
-    }
-  }, [address]);
-
-  // Surface RPC errors to console
-  useEffect(() => {
-    if (error) {
-      console.error('[useUsdcBalance] USDC balanceOf() read failed:', error.message);
-    }
-  }, [error]);
+  useDisabledQueryWarning(
+    !USDC_ADDRESS && !!address,
+    '[useUsdcBalance]',
+    'USDC_ADDRESS is empty. Set NEXT_PUBLIC_USDC_ADDRESS in env vars.',
+  );
+  useErrorLogger(error, '[useUsdcBalance] USDC balanceOf() read failed:');
 
   const balance = data as bigint | undefined;
 
