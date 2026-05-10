@@ -14,13 +14,15 @@ import type { GameResult } from '@/games/types';
 
 export type ChessGameOverReason = 'checkmate' | 'timeout' | 'resign' | 'draw' | 'stalemate';
 
-const CHESS_GAME_OVER_REASONS: readonly ChessGameOverReason[] = [
+// Set<string> instead of readonly array — Set.has() takes a plain `string`,
+// avoiding the `as readonly string[]` cast that .includes() would force.
+const CHESS_GAME_OVER_REASONS: ReadonlySet<string> = new Set<ChessGameOverReason>([
   'checkmate',
   'timeout',
   'resign',
   'draw',
   'stalemate',
-];
+]);
 
 /**
  * Validate a server-provided reason string against the canonical union.
@@ -30,9 +32,7 @@ const CHESS_GAME_OVER_REASONS: readonly ChessGameOverReason[] = [
  * winner determination.
  */
 export function parseChessGameOverReason(input: string): ChessGameOverReason {
-  return (CHESS_GAME_OVER_REASONS as readonly string[]).includes(input)
-    ? (input as ChessGameOverReason)
-    : 'draw';
+  return CHESS_GAME_OVER_REASONS.has(input) ? (input as ChessGameOverReason) : 'draw';
 }
 
 export interface ChessGameState {

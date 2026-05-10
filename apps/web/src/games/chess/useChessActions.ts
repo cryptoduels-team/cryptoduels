@@ -19,7 +19,6 @@ interface UseChessActionsProps {
   state: ChessGameState;
   dispatch: Dispatch<ChessGameAction>;
   isPlayerTurn: boolean;
-  playerColor: 'white' | 'black';
   opponentColor: 'white' | 'black';
   playerAddress: string;
   addressForColor: (color: 'white' | 'black') => string;
@@ -63,6 +62,8 @@ export function useChessActions({
   isPlayerTurn,
   opponentColor,
   playerAddress,
+  // playerColor removed — addressForColor() encapsulates the mapping; the
+  // hook itself never needs to know the local player's color directly.
   addressForColor,
   gameOverRef,
   resultSentRef,

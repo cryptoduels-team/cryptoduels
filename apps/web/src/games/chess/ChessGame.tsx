@@ -125,7 +125,6 @@ export function ChessGame({
     state,
     dispatch,
     isPlayerTurn,
-    playerColor,
     opponentColor,
     playerAddress,
     addressForColor,
