@@ -51,8 +51,6 @@ describe('initialSkillDuelState', () => {
   it('PROD with wsOpponent + wsDuelId: starts in waiting with provided values', () => {
     const state = initialSkillDuelState({
       isMockMode: false,
-      gameId: 5,
-      tierId: 2,
       wsDuelId: 'duel-abc',
       wsOpponent: WS_OPPONENT,
       prodSentinel: PROD_SENTINEL,
@@ -68,8 +66,6 @@ describe('initialSkillDuelState', () => {
   it('PROD without WS payload: falls back to sentinel + empty duelId (chess:game_start will fill)', () => {
     const state = initialSkillDuelState({
       isMockMode: false,
-      gameId: 5,
-      tierId: 2,
       prodSentinel: PROD_SENTINEL,
     });
 
@@ -83,8 +79,6 @@ describe('skillDuelReducer', () => {
   it('GAME_STARTED transitions waiting → playing and stores duelId/side/opponent', () => {
     const before = initialSkillDuelState({
       isMockMode: false,
-      gameId: 5,
-      tierId: 2,
       prodSentinel: PROD_SENTINEL,
     });
 
@@ -104,8 +98,6 @@ describe('skillDuelReducer', () => {
   it('GAME_STARTED maps "white" → "first" and "black" → "second"', () => {
     const before = initialSkillDuelState({
       isMockMode: false,
-      gameId: 5,
-      tierId: 2,
       prodSentinel: PROD_SENTINEL,
     });
 
@@ -150,8 +142,6 @@ describe('skillDuelReducer', () => {
   it('does not mutate the input state', () => {
     const before = initialSkillDuelState({
       isMockMode: false,
-      gameId: 5,
-      tierId: 2,
       prodSentinel: PROD_SENTINEL,
     });
     const snapshot = JSON.stringify(before);
@@ -170,8 +160,6 @@ describe('skillDuelReducer', () => {
   it('unknown action returns current state by reference (default branch)', () => {
     const before = initialSkillDuelState({
       isMockMode: false,
-      gameId: 5,
-      tierId: 2,
       prodSentinel: PROD_SENTINEL,
     });
     const after = skillDuelReducer(before, {

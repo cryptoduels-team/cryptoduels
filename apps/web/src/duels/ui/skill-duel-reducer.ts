@@ -32,8 +32,6 @@ interface MockInit {
 
 interface ProdInit {
   isMockMode: false;
-  gameId: number;
-  tierId: number;
   wsDuelId?: string;
   wsOpponent?: `0x${string}`;
   prodSentinel: `0x${string}`;

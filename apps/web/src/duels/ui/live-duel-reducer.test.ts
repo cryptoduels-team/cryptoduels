@@ -86,6 +86,23 @@ describe('liveDuelReducer', () => {
     expect(after.gameResult).toBeNull();
   });
 
+  it('RESOLVED_NO_ANIMATION clears any pre-existing gameResult (defends against retry races)', () => {
+    const stale: LiveDuelState = {
+      phase: 'animating',
+      result: SAMPLE_DUEL_RESULT,
+      gameResult: SAMPLE_GAME_RESULT,
+      playerChoice: null,
+    };
+    const after = liveDuelReducer(stale, {
+      type: 'RESOLVED_NO_ANIMATION',
+      result: SAMPLE_DUEL_RESULT,
+    });
+
+    expect(after.phase).toBe('result');
+    expect(after.result).toEqual(SAMPLE_DUEL_RESULT);
+    expect(after.gameResult).toBeNull();
+  });
+
   it('ANIMATION_COMPLETED transitions from animating to result', () => {
     const animating: LiveDuelState = {
       phase: 'animating',

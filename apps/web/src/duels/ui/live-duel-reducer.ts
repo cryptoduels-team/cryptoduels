@@ -47,7 +47,11 @@ export function liveDuelReducer(state: LiveDuelState, action: LiveDuelAction): L
         gameResult: action.gameResult,
       };
     case 'RESOLVED_NO_ANIMATION':
-      return { ...state, phase: 'result', result: action.result };
+      // Explicit `gameResult: null` defends against latent races: if a future
+      // retry-after-error path dispatches RESOLVED_WITH_ANIMATION then this
+      // action on the same instance, stale gameResult must not leak into
+      // the result view.
+      return { ...state, phase: 'result', result: action.result, gameResult: null };
     case 'ANIMATION_COMPLETED':
       return { ...state, phase: 'result' };
     default:

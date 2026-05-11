@@ -88,8 +88,6 @@ export function SkillDuelContent({
         } as const)
       : ({
           isMockMode: false,
-          gameId,
-          tierId,
           wsDuelId,
           wsOpponent,
           prodSentinel: PROD_ADDRESS_SENTINEL,
