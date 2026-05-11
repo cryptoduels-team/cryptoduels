@@ -20,20 +20,20 @@ import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useReducer, useState } from 'react';
 import { usePublicClient } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
 import { phaseVariants } from '@/duels/lib/phase-variants';
-import type { DuelPhase, DuelResult } from '@/duels/types';
+import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
+import { initialLiveDuelState, liveDuelReducer } from '@/duels/ui/live-duel-reducer';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
 import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 import { getGame, getGameIcon } from '@/games/registry';
-import type { GameResult } from '@/games/types';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
@@ -91,12 +91,8 @@ function LiveDuelContentInner() {
   // see the narrowed non-null values directly.
   const opponentAddress = ws.opponent ?? null;
 
-  const [phase, setPhase] = useState<DuelPhase>(() =>
-    gameId === GameType.COIN_FLIP ? 'choosing' : 'resolving',
-  );
-  const [result, setResult] = useState<DuelResult | null>(null);
-  const [gameResult, setGameResult] = useState<GameResult | null>(null);
-  const [playerChoice, setPlayerChoice] = useState<CoinSide | null>(null);
+  const [state, dispatch] = useReducer(liveDuelReducer, { gameId }, initialLiveDuelState);
+  const { phase, result, gameResult, playerChoice } = state;
 
   const [isChooser] = useState(() => cryptoRandomByte() % 2 === 0);
 
@@ -126,12 +122,10 @@ function LiveDuelContentInner() {
     tierConfig,
     tierAmount: tier?.amount ?? '0.00',
     onResolved: ({ result: duelResult, gameResult: resolved }) => {
-      setResult(duelResult);
       if (resolved !== null) {
-        setGameResult(resolved);
-        setPhase('animating');
+        dispatch({ type: 'RESOLVED_WITH_ANIMATION', result: duelResult, gameResult: resolved });
       } else {
-        setPhase('result');
+        dispatch({ type: 'RESOLVED_NO_ANIMATION', result: duelResult });
       }
     },
   });
@@ -141,14 +135,12 @@ function LiveDuelContentInner() {
     if (gameId !== GameType.COIN_FLIP) return;
     if (!isChooser) {
       const assignedChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-      setPlayerChoice(assignedChoice);
-      setPhase('resolving');
+      dispatch({ type: 'CHOICE_MADE', choice: assignedChoice });
     }
   });
 
   function handleChoice(choice: CoinSide) {
-    setPlayerChoice(choice);
-    setPhase('resolving');
+    dispatch({ type: 'CHOICE_MADE', choice });
 
     // Send choice to server (cosmetic for CoinFlip — VRF determines outcome)
     if (duelId) {
@@ -166,12 +158,11 @@ function LiveDuelContentInner() {
 
   function handleChoiceTimeout() {
     const randomChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-    setPlayerChoice(randomChoice);
-    setPhase('resolving');
+    dispatch({ type: 'CHOICE_MADE', choice: randomChoice });
   }
 
   function handleAnimationComplete() {
-    setPhase('result');
+    dispatch({ type: 'ANIMATION_COMPLETED' });
   }
 
   function handlePlayAgain() {

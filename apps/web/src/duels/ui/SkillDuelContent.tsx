@@ -2,13 +2,18 @@
 
 import { AnimatePresence, m } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelOutcome, DuelResult } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResultState } from '@/duels/ui/ResultState';
+import {
+  initialSkillDuelState,
+  type SkillPhase,
+  skillDuelReducer,
+} from '@/duels/ui/skill-duel-reducer';
 import { getGameIcon } from '@/games/registry';
 import type { GamePlugin, GameResult } from '@/games/types';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
@@ -21,7 +26,7 @@ import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
-type SkillPhase = 'waiting' | 'playing' | 'result';
+const PROD_ADDRESS_SENTINEL = '0x0000000000000000000000000000000000000000' as const;
 
 function getGlowColor(phase: SkillPhase, outcome?: DuelOutcome): string {
   if (phase === 'waiting' || phase === 'playing') return 'var(--matchmaking-glow-searching)';
@@ -65,27 +70,33 @@ export function SkillDuelContent({
   // `address` here is a precondition violation and we fall to the zero-address
   // sentinel (visible to QA) rather than mock data to avoid mock-leak in prod paths.
   // @security mock fallback ONLY when IS_MOCK_MODE is true.
-  const PROD_ADDRESS_SENTINEL = '0x0000000000000000000000000000000000000000' as const;
   const playerAddress: `0x${string}` =
     address ?? (IS_MOCK_MODE ? MOCK_PLAYER_ADDRESS : PROD_ADDRESS_SENTINEL);
-
-  // In mock mode, start playing immediately. In production, wait for chess:game_start.
-  const [phase, setPhase] = useState<SkillPhase>(IS_MOCK_MODE ? 'playing' : 'waiting');
-  const [duelResult, setDuelResult] = useState<DuelResult | null>(null);
 
   // Side and opponent — set from WS in production, random in mock.
   // @security opponent fallback in production is the zero-address sentinel, NOT
   // mock data. chess:game_start will overwrite it within milliseconds of mount.
-  const [playerSide, setPlayerSide] = useState<'first' | 'second'>(() => {
-    if (IS_MOCK_MODE) return cryptoRandomByte() % 2 === 0 ? 'first' : 'second';
-    return 'first'; // will be overwritten by chess:game_start
-  });
-  const [opponentAddr, setOpponentAddr] = useState<`0x${string}`>(
-    IS_MOCK_MODE ? MOCK_OPPONENT_ADDRESS : (wsOpponent ?? PROD_ADDRESS_SENTINEL),
+  const [state, dispatch] = useReducer(
+    skillDuelReducer,
+    IS_MOCK_MODE
+      ? ({
+          isMockMode: true,
+          gameId,
+          tierId,
+          mockOpponentAddress: MOCK_OPPONENT_ADDRESS,
+          mockPlayerSide: cryptoRandomByte() % 2 === 0 ? 'first' : 'second',
+        } as const)
+      : ({
+          isMockMode: false,
+          gameId,
+          tierId,
+          wsDuelId,
+          wsOpponent,
+          prodSentinel: PROD_ADDRESS_SENTINEL,
+        } as const),
+    initialSkillDuelState,
   );
-  const [activeDuelId, setActiveDuelId] = useState(
-    IS_MOCK_MODE ? `mock-${gameId}-${tierId}` : (wsDuelId ?? ''),
-  );
+  const { phase, duelResult, playerSide, opponentAddr, activeDuelId } = state;
 
   useWakeLock(phase !== 'result');
 
@@ -98,10 +109,12 @@ export function SkillDuelContent({
     if (ws.pendingGameStart) {
       consumedPendingRef.current = true;
       const pg = ws.pendingGameStart;
-      setActiveDuelId(pg.duelId);
-      setPlayerSide(pg.color === 'white' ? 'first' : 'second');
-      setOpponentAddr(pg.opponentAddress);
-      setPhase('playing');
+      dispatch({
+        type: 'GAME_STARTED',
+        duelId: pg.duelId,
+        color: pg.color,
+        opponentAddress: pg.opponentAddress,
+      });
       ws.dispatch({ type: 'CLEAR_PENDING_GAME_START' });
     }
   });
@@ -155,8 +168,7 @@ export function SkillDuelContent({
       txHash: '', // no real tx yet — on-chain confirmation comes later
     };
 
-    setDuelResult(builtResult);
-    setPhase('result');
+    dispatch({ type: 'GAME_FINISHED', duelResult: builtResult });
   }
 
   function handlePlayAgain() {
@@ -277,10 +289,12 @@ export function SkillDuelContent({
       {!IS_MOCK_MODE && phase === 'waiting' && (
         <ChessGameStartListener
           onGameStart={(dId, color, opponent) => {
-            setActiveDuelId(dId);
-            setPlayerSide(color === 'white' ? 'first' : 'second');
-            setOpponentAddr(opponent);
-            setPhase('playing');
+            dispatch({
+              type: 'GAME_STARTED',
+              duelId: dId,
+              color,
+              opponentAddress: opponent,
+            });
           }}
         />
       )}
