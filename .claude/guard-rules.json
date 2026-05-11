@@ -97,6 +97,41 @@
         "alternative": "git restore archivo-especifico"
       },
       {
+        "id": "gh-repo-delete",
+        "pattern": "gh\\s+repo\\s+delete",
+        "category": "history-destruction",
+        "reason": "Elimina el repositorio completo en GitHub (irreversible)",
+        "alternative": "gh repo archive (archivar en vez de borrar)"
+      },
+      {
+        "id": "gh-release-delete",
+        "pattern": "gh\\s+release\\s+delete\\b",
+        "category": "history-destruction",
+        "reason": "Elimina release publicado y su tag asociado",
+        "alternative": "gh release edit --draft (despublicar manteniendo el tag)"
+      },
+      {
+        "id": "gh-workflow-disable",
+        "pattern": "gh\\s+workflow\\s+(disable|delete)",
+        "category": "security-degradation",
+        "reason": "Desactiva o elimina workflows de CI — puede degradar gates de seguridad",
+        "alternative": "Editar el workflow YAML directamente y commitear con review"
+      },
+      {
+        "id": "gh-pr-close-no-merge",
+        "pattern": "gh\\s+pr\\s+close\\s+.*--delete-branch",
+        "category": "history-destruction",
+        "reason": "Cierra PR sin mergear Y borra la rama — pierde trabajo",
+        "alternative": "gh pr close (sin --delete-branch) si quieres descartar pero conservar branch"
+      },
+      {
+        "id": "gh-auth-logout",
+        "pattern": "gh\\s+auth\\s+logout",
+        "category": "security-degradation",
+        "reason": "Cierra sesión de gh CLI — rompe pipelines en curso (ship, enterprise-review)",
+        "alternative": "No hacer logout durante una sesión activa"
+      },
+      {
         "id": "drop-database",
         "pattern": "DROP\\s+(DATABASE|SCHEMA)",
         "category": "database-destruction",
