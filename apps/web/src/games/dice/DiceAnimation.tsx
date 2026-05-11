@@ -247,7 +247,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               transition={{ duration: 0.25 }}
               className="text-sm text-text-muted"
             >
-              Lanzando los dados...
+              Lanzando los dados…
             </m.p>
           )}
 
@@ -260,7 +260,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               transition={{ duration: 0.2 }}
               className="text-sm text-text-muted"
             >
-              Resolviendo...
+              Resolviendo…
             </m.p>
           )}
 
@@ -295,7 +295,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               className="text-sm font-bold"
               style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
             >
-              ¡Empate! Tirando de nuevo...
+              ¡Empate! Tirando de nuevo…
             </m.p>
           )}
 
@@ -308,7 +308,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
               transition={{ duration: 0.2 }}
               className="text-sm text-text-muted"
             >
-              Desempate...
+              Desempate…
             </m.p>
           )}
 

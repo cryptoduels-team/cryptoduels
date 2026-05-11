@@ -5,96 +5,112 @@
  */
 'use client';
 
+import { m } from 'framer-motion';
 import { notFound } from 'next/navigation';
 import { toast } from '@/shared/lib/toast';
+
+interface DemoButtonProps {
+  onClick: () => void;
+  variant: 'accent' | 'danger' | 'warning' | 'usdc' | 'neutral';
+  children: React.ReactNode;
+}
+
+const VARIANT_CLASSES: Readonly<Record<DemoButtonProps['variant'], string>> = Object.freeze({
+  accent: 'bg-accent/20 text-accent hover:bg-accent/30',
+  danger: 'bg-danger/20 text-danger hover:bg-danger/30',
+  warning: 'bg-warning/20 text-warning hover:bg-warning/30',
+  usdc: 'bg-usdc/20 text-usdc hover:bg-usdc/30',
+  neutral: 'bg-background-elevated text-text-secondary hover:bg-border-bright',
+});
+
+function DemoButton({ onClick, variant, children }: DemoButtonProps) {
+  return (
+    <m.button
+      type="button"
+      onClick={onClick}
+      whileHover={{ scale: 1.03 }}
+      whileTap={{ scale: 0.96 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+      className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${VARIANT_CLASSES[variant]}`}
+    >
+      {children}
+    </m.button>
+  );
+}
 
 export default function ToastDemoPage() {
   if (process.env.NODE_ENV !== 'development') notFound();
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-background p-8">
-      <h1 className="font-display text-2xl font-bold text-foreground">Toast demo</h1>
+      <h1 className="font-display text-2xl font-semibold text-foreground">Toast demo</h1>
       <p className="text-text-secondary">Prueba las notificaciones de Sileo</p>
 
       <div className="flex flex-wrap justify-center gap-3">
-        <button
-          type="button"
+        <DemoButton
+          variant="accent"
           onClick={() => toast.success('Victoria', '¡Has ganado el duelo!')}
-          className="rounded-lg bg-accent/20 px-4 py-2 text-sm font-medium text-accent transition-colors hover:bg-accent/30"
         >
-          Success
-        </button>
+          Éxito
+        </DemoButton>
 
-        <button
-          type="button"
+        <DemoButton
+          variant="danger"
           onClick={() => toast.error('Error', 'Saldo USDC insuficiente')}
-          className="rounded-lg bg-danger/20 px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger/30"
         >
           Error
-        </button>
+        </DemoButton>
 
-        <button
-          type="button"
+        <DemoButton
+          variant="warning"
           onClick={() => toast.warning('Aviso', 'Tu saldo es bajo')}
-          className="rounded-lg bg-warning/20 px-4 py-2 text-sm font-medium text-warning transition-colors hover:bg-warning/30"
         >
-          Warning
-        </button>
+          Aviso
+        </DemoButton>
 
-        <button
-          type="button"
-          onClick={() => toast.info('Info', 'Buscando oponente...')}
-          className="rounded-lg bg-usdc/20 px-4 py-2 text-sm font-medium text-usdc transition-colors hover:bg-usdc/30"
-        >
+        <DemoButton variant="usdc" onClick={() => toast.info('Info', 'Buscando oponente…')}>
           Info
-        </button>
+        </DemoButton>
 
-        <button
-          type="button"
+        <DemoButton
+          variant="accent"
           onClick={() =>
             toast.action(
               'Depósito confirmado',
               'Ver en explorer',
-              () => window.open('https://app.roninchain.com', '_blank'),
+              () => window.open('https://app.roninchain.com', '_blank', 'noopener,noreferrer'),
               '0,50 USDC depositados',
             )
           }
-          className="rounded-lg bg-accent/20 px-4 py-2 text-sm font-medium text-accent transition-colors hover:bg-accent/30"
         >
-          Action
-        </button>
+          Acción
+        </DemoButton>
 
-        <button
-          type="button"
+        <DemoButton
+          variant="warning"
           onClick={() => {
-            const id = toast.sticky('Conexión perdida', 'Reconectando...');
+            const id = toast.sticky('Conexión perdida', 'Reconectando…');
             setTimeout(() => {
               toast.dismiss(id);
               toast.success('Reconectado', 'Conexión restaurada');
             }, 3000);
           }}
-          className="rounded-lg bg-warning/20 px-4 py-2 text-sm font-medium text-warning transition-colors hover:bg-warning/30"
         >
           Sticky (3 s)
-        </button>
+        </DemoButton>
 
-        <button
-          type="button"
+        <DemoButton
+          variant="usdc"
           onClick={() => {
             const fakePromise = new Promise<void>((resolve) => setTimeout(resolve, 2000));
-            toast.txPending(fakePromise, 'Depositando USDC...');
+            toast.txPending(fakePromise, 'Depositando USDC…');
           }}
-          className="rounded-lg bg-usdc/20 px-4 py-2 text-sm font-medium text-usdc transition-colors hover:bg-usdc/30"
         >
           Promise (2 s)
-        </button>
+        </DemoButton>
 
-        <button
-          type="button"
-          onClick={() => toast.clear()}
-          className="rounded-lg bg-background-elevated px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-border-bright"
-        >
+        <DemoButton variant="neutral" onClick={() => toast.clear()}>
           Borrar todo
-        </button>
+        </DemoButton>
       </div>
     </div>
   );

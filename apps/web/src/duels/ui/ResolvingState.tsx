@@ -10,7 +10,7 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
   return (
     <div className="flex w-full flex-col items-center gap-8">
       {/* Heading */}
-      <h1 className="font-display text-[36px] font-bold text-foreground">Resolviendo...</h1>
+      <h1 className="font-display text-[36px] font-semibold text-foreground">Resolviendo…</h1>
 
       {/* Cards row */}
       {/* biome-ignore lint/a11y/useSemanticElements: flex container grouping related cards, not a fieldset */}
@@ -37,7 +37,7 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
       {/* VRF status */}
       <div className="flex flex-col items-center gap-2" aria-live="polite" aria-atomic="true">
         <p className="font-display text-[18px] font-medium text-foreground">
-          Resolviendo on-chain...
+          Resolviendo on-chain…
         </p>
         <p className="font-body text-[12px] text-text-dimmed">VRF callback pendiente</p>
       </div>

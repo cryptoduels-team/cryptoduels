@@ -8,14 +8,14 @@ export function HeroSection() {
     <section className="relative overflow-hidden pt-28 pb-36" aria-labelledby="hero-heading">
       {/* Background glows */}
       <div
-        className="pointer-events-none absolute right-[10%] top-[-100px] h-[800px] w-[800px] rounded-full"
+        className="pointer-events-none absolute right-[10%] top-[-100px] size-[800px] rounded-full"
         style={{
           background: 'radial-gradient(circle, var(--accent-glow-medium) 0%, transparent 70%)',
         }}
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute left-[-150px] top-[200px] h-[500px] w-[500px] rounded-full"
+        className="pointer-events-none absolute left-[-150px] top-[200px] size-[500px] rounded-full"
         style={{
           background: 'radial-gradient(circle, var(--accent-glow-soft) 0%, transparent 70%)',
         }}
@@ -31,7 +31,7 @@ export function HeroSection() {
             <div className="hero-headline flex flex-col gap-0.5">
               <h1
                 id="hero-heading"
-                className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-bold leading-none tracking-[-0.03em] text-foreground"
+                className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-semibold leading-none tracking-[-0.03em] text-foreground"
               >
                 Duelos por USDC.
               </h1>
@@ -54,7 +54,7 @@ export function HeroSection() {
               >
                 Empezar a jugar
                 <span
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-hover/80 transition-transform duration-200 group-hover:translate-x-0.5"
+                  className="flex size-10 items-center justify-center rounded-full bg-accent-hover/80 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"
                 >
                   <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -87,7 +87,7 @@ export function HeroSection() {
                   className="text-text-dimmed"
                   aria-hidden="true"
                 />
-                VRF Verificado
+                VRF verificado
               </span>
               <span className="text-xs text-text-dimmed" aria-hidden="true">
                 ·
@@ -131,7 +131,7 @@ export function HeroSection() {
             <div className="relative flex items-center gap-4">
               {/* Player A */}
               <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
-                <div className="h-14 w-14 rounded-full border-2 border-accent/30 bg-background-elevated" />
+                <div className="size-14 rounded-full border-2 border-accent/30 bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x4f2a…</span>
                 <span className="font-display text-[15px] font-semibold text-foreground">
                   5.00 USDC
@@ -139,13 +139,13 @@ export function HeroSection() {
               </div>
 
               {/* VS circle */}
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-accent/40 bg-accent">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-accent/40 bg-accent">
                 <span className="font-display text-[13px] font-bold text-white">VS</span>
               </div>
 
               {/* Player B */}
               <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
-                <div className="h-14 w-14 rounded-full border-2 border-border-bright bg-background-elevated" />
+                <div className="size-14 rounded-full border-2 border-border-bright bg-background-elevated" />
                 <span className="font-mono text-[11px] text-text-muted">0x8b1c…</span>
                 <span className="font-display text-[15px] font-semibold text-foreground">
                   5.00 USDC

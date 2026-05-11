@@ -63,7 +63,7 @@ function StatusText({
             className="text-sm"
             style={{ color: 'var(--text-muted)' }}
           >
-            Resolviendo en cadena...
+            Resolviendo en cadena…
           </m.p>
         )}
         {phase === 'reveal-player' && (
@@ -74,7 +74,7 @@ function StatusText({
             className="text-sm"
             style={{ color: 'var(--text-muted)' }}
           >
-            Tu número...
+            Tu número…
           </m.p>
         )}
         {phase === 'reveal-opponent' && (
@@ -85,7 +85,7 @@ function StatusText({
             className="text-sm"
             style={{ color: 'var(--text-muted)' }}
           >
-            Número del oponente...
+            Número del oponente…
           </m.p>
         )}
         {phase === 'tied-reveal' && (
@@ -113,7 +113,7 @@ function StatusText({
             className="text-sm font-bold"
             style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
           >
-            ¡Empate! Sacando de nuevo...
+            ¡Empate! Sacando de nuevo…
           </m.p>
         )}
         {phase === 'reroll-scramble' && (
@@ -124,7 +124,7 @@ function StatusText({
             className="text-sm"
             style={{ color: 'var(--text-muted)' }}
           >
-            Desempate...
+            Desempate…
           </m.p>
         )}
         {(phase === 'reroll-reveal' || phase === 'comparison') && (

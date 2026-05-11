@@ -45,7 +45,7 @@ export function WithdrawPage() {
   function getButtonLabel(): string {
     if (step === 'done') return 'Retirado';
     if (step === 'error') return 'Reintentar';
-    if (step === 'withdrawing') return 'Confirma en wallet...';
+    if (step === 'withdrawing') return 'Confirma en billetera…';
     if (step === 'confirming') return 'Confirmando retiro...';
     if (exceedsBalance) return 'Saldo insuficiente';
     return hasAmount ? `Retirar ${formatUSDCDisplay(amount)} USDC` : 'Retirar USDC';
@@ -55,7 +55,7 @@ export function WithdrawPage() {
     <div className="flex min-h-[100dvh] flex-col bg-background">
       {/* Page header */}
       <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center gap-1.5 px-6 pb-2 pt-[108px]">
-        <h1 className="font-display text-[36px] font-bold tracking-[-0.8px] text-foreground text-center">
+        <h1 className="font-display text-[36px] font-semibold tracking-[-0.8px] text-foreground text-center">
           Retirar USDC
         </h1>
         <p className="font-body text-[15px] text-text-secondary text-center">
@@ -84,7 +84,7 @@ export function WithdrawPage() {
         </Link>
 
         <div className="rounded-[24px] border border-border-subtle bg-background-subtle p-1.5">
-          <div className="flex flex-col gap-5 rounded-[20px] bg-background-surface px-7 py-7">
+          <div className="flex flex-col gap-5 rounded-[20px] bg-background-surface p-7">
             {/* Available row */}
             <div className="flex items-end justify-between">
               <div className="flex flex-col gap-0.5">
@@ -108,7 +108,7 @@ export function WithdrawPage() {
                   'transition-all hover:bg-accent/[0.14] active:scale-[0.95]',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 )}
-                aria-label="Seleccionar monto maximo disponible"
+                aria-label="Seleccionar monto máximo disponible"
               >
                 Max
               </button>
@@ -134,7 +134,7 @@ export function WithdrawPage() {
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+                  <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
                   <span className="font-mono text-[13px] font-medium text-foreground/90">
                     {address ? truncateAddress(address) : '0x0000...0000'}
                   </span>
@@ -187,7 +187,7 @@ export function WithdrawPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Los retiros se procesan on-chain -- una sola transaccion
+                  Los retiros se procesan on-chain — una sola transacción
                 </span>
               </div>
               <div className="flex items-center gap-1.5">

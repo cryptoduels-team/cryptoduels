@@ -23,8 +23,8 @@ test.describe('Wallet overview page', () => {
 
     // Balance card: "Disponible" label
     await expect(page.getByText('Disponible')).toBeVisible();
-    // Escrow card: "En Escrow" label
-    await expect(page.getByText('En Escrow')).toBeVisible();
+    // Escrow card: "En escrow" label
+    await expect(page.getByText('En escrow')).toBeVisible();
   });
 
   test('transaction list shows 8 mock transactions when connected', async ({ page }) => {
@@ -133,7 +133,7 @@ test.describe('Wallet deposit page', () => {
   test('back link navigates to /wallet', async ({ page }) => {
     await page.goto('/wallet/deposit');
 
-    await page.getByRole('link', { name: 'Volver a wallet' }).click();
+    await page.getByRole('link', { name: 'Volver a billetera' }).click();
     await page.waitForURL('**/wallet');
   });
 });

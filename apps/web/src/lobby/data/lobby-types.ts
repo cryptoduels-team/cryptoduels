@@ -53,23 +53,23 @@ export const MOCK_GAMES: readonly MockGame[] = Object.freeze(
 
 // Amounts and prizes match docs/ECONOMY.md exactly. IDs are 1-indexed to match packages/shared/src/constants/tiers.ts
 export const MOCK_TIERS: readonly MockTier[] = Object.freeze([
-  { id: 1, amount: '1.00', prizePool: '1.90', fee: '0.10', feeLabel: '5% comision', feeBps: 500 },
-  { id: 2, amount: '5.00', prizePool: '9.60', fee: '0.40', feeLabel: '4% comision', feeBps: 400 },
+  { id: 1, amount: '1.00', prizePool: '1.90', fee: '0.10', feeLabel: '5% comisión', feeBps: 500 },
+  { id: 2, amount: '5.00', prizePool: '9.60', fee: '0.40', feeLabel: '4% comisión', feeBps: 400 },
   {
     id: 3,
     amount: '10.00',
     prizePool: '19.30',
     fee: '0.70',
-    feeLabel: '3.5% comision',
+    feeLabel: '3.5% comisión',
     feeBps: 350,
   },
-  { id: 4, amount: '25.00', prizePool: '48.50', fee: '1.50', feeLabel: '3% comision', feeBps: 300 },
+  { id: 4, amount: '25.00', prizePool: '48.50', fee: '1.50', feeLabel: '3% comisión', feeBps: 300 },
   {
     id: 5,
     amount: '50.00',
     prizePool: '97.50',
     fee: '2.50',
-    feeLabel: '2.5% comision',
+    feeLabel: '2.5% comisión',
     feeBps: 250,
   },
   {
@@ -77,7 +77,7 @@ export const MOCK_TIERS: readonly MockTier[] = Object.freeze([
     amount: '100.00',
     prizePool: '196.00',
     fee: '4.00',
-    feeLabel: '2% comision',
+    feeLabel: '2% comisión',
     feeBps: 200,
   },
 ]);

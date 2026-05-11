@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { m } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
@@ -26,10 +27,13 @@ export function WalletOption({
   onClick,
 }: WalletOptionProps) {
   return (
-    <button
+    <m.button
       type="button"
       disabled={disabled}
       onClick={onClick}
+      whileHover={disabled ? undefined : { scale: 1.01 }}
+      whileTap={disabled ? undefined : { scale: 0.98 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
       className={cn(
         'group w-full rounded-2xl border text-left transition-all duration-200',
         'flex flex-col gap-1.5 px-4 pt-4 pb-3',
@@ -52,7 +56,7 @@ export function WalletOption({
         <div className="flex items-center gap-3">
           {/* Icon container */}
           <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
+            className="flex size-10 shrink-0 items-center justify-center rounded-[10px]"
             style={{ backgroundColor: iconBg }}
           >
             {icon}
@@ -96,6 +100,6 @@ export function WalletOption({
 
       {/* Description */}
       <p className="font-body text-[12px] text-text-muted pl-[52px]">{description}</p>
-    </button>
+    </m.button>
   );
 }

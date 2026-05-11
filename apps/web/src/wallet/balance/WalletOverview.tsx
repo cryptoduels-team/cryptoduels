@@ -32,7 +32,7 @@ export function WalletOverview() {
         <div className="flex flex-col gap-6 lg:w-[756px] lg:shrink-0">
           <div className="flex flex-col gap-3">
             <EyebrowBadge>Tu Billetera</EyebrowBadge>
-            <h1 className="font-display text-[32px] font-bold tracking-[-0.5px] text-foreground">
+            <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
               Balance
             </h1>
           </div>

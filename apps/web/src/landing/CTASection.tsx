@@ -5,7 +5,7 @@ export function CTASection() {
     <section className="relative overflow-hidden py-32" aria-labelledby="cta-heading">
       {/* Background glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-[-100px] h-[700px] w-[700px] -translate-x-1/2 rounded-full"
+        className="pointer-events-none absolute left-1/2 top-[-100px] size-[700px] -translate-x-1/2 rounded-full"
         style={{
           background: 'radial-gradient(circle, var(--accent-glow-strong) 0%, transparent 70%)',
         }}
@@ -16,13 +16,13 @@ export function CTASection() {
         <div className="flex flex-col items-center gap-7 text-center">
           <h2
             id="cta-heading"
-            className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-bold leading-tight tracking-[-0.04em] text-foreground"
+            className="font-display text-[clamp(2rem,4.5vw,3.5rem)] font-semibold leading-tight tracking-[-0.04em] text-foreground"
           >
             ¿Listo para competir?
           </h2>
 
           <p className="max-w-md text-lg text-text-muted">
-            Conecta tu wallet y juega en menos de 60 segundos.
+            Conecta tu billetera y juega en menos de 60 segundos.
           </p>
 
           <Link
@@ -34,7 +34,7 @@ export function CTASection() {
           </Link>
 
           <p className="text-sm text-text-dimmed">
-            Construido en Ronin · VRF Verificado · Código abierto
+            Construido en Ronin · VRF verificado · Código abierto
           </p>
         </div>
       </div>

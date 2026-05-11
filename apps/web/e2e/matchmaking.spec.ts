@@ -5,7 +5,7 @@ test.describe('Matchmaking page', () => {
   test('loads and shows searching state', async ({ page }) => {
     await page.goto('/matchmaking?tier=1');
 
-    await expect(page.getByText('Buscando oponente...')).toBeVisible();
+    await expect(page.getByText('Buscando oponente…')).toBeVisible();
     await expect(page.getByRole('button', { name: /cancelar/i })).toBeVisible();
   });
 
@@ -15,7 +15,7 @@ test.describe('Matchmaking page', () => {
     // Player circle with "Tú" label
     await expect(page.getByText('Tú')).toBeVisible();
     // Opponent searching placeholder
-    await expect(page.getByText('Buscando...')).toBeVisible();
+    await expect(page.getByText('Buscando…')).toBeVisible();
     // VS separator
     await expect(page.getByText('VS')).toBeVisible();
   });
@@ -67,7 +67,7 @@ test.describe('Matchmaking page', () => {
     await startDuel(page, 'instant', 0);
 
     // Should be on matchmaking page
-    await expect(page.getByText('Buscando oponente...')).toBeVisible();
+    await expect(page.getByText('Buscando oponente…')).toBeVisible();
 
     // Wait for duel page
     await waitForDuel(page);

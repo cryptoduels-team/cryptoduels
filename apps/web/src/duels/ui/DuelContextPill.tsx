@@ -54,7 +54,7 @@ export function DuelContextPill({
       </div>
 
       {/* Dot separator */}
-      <div className="h-1 w-1 rounded-full bg-border-bright" aria-hidden="true" />
+      <div className="size-1 rounded-full bg-border-bright" aria-hidden="true" />
 
       {/* Amount section — phase-dependent */}
       {phase !== 'result' ? (
@@ -86,7 +86,7 @@ export function DuelContextPill({
       )}
 
       {/* Dot separator */}
-      <div className="h-1 w-1 rounded-full bg-border-bright" aria-hidden="true" />
+      <div className="size-1 rounded-full bg-border-bright" aria-hidden="true" />
 
       {/* Tier badge */}
       <span

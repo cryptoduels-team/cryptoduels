@@ -59,20 +59,29 @@ export function SkillDuelContent({
 
   const tier = getTierById(tierId);
   const GameIcon = getGameIcon(gameId);
-  const playerAddress: `0x${string}` = (address as `0x${string}` | null) ?? MOCK_PLAYER_ADDRESS;
+
+  // Address resolution: in MOCK mode use bench MOCK_PLAYER_ADDRESS; in production
+  // require a connected wallet — the parent route already gates this, so a missing
+  // `address` here is a precondition violation and we fall to the zero-address
+  // sentinel (visible to QA) rather than mock data to avoid mock-leak in prod paths.
+  // @security mock fallback ONLY when IS_MOCK_MODE is true.
+  const PROD_ADDRESS_SENTINEL = '0x0000000000000000000000000000000000000000' as const;
+  const playerAddress: `0x${string}` =
+    address ?? (IS_MOCK_MODE ? MOCK_PLAYER_ADDRESS : PROD_ADDRESS_SENTINEL);
 
   // In mock mode, start playing immediately. In production, wait for chess:game_start.
   const [phase, setPhase] = useState<SkillPhase>(IS_MOCK_MODE ? 'playing' : 'waiting');
-  const [_gameResult, setGameResult] = useState<GameResult | null>(null);
   const [duelResult, setDuelResult] = useState<DuelResult | null>(null);
 
-  // Side and opponent — set from WS in production, random in mock
+  // Side and opponent — set from WS in production, random in mock.
+  // @security opponent fallback in production is the zero-address sentinel, NOT
+  // mock data. chess:game_start will overwrite it within milliseconds of mount.
   const [playerSide, setPlayerSide] = useState<'first' | 'second'>(() => {
     if (IS_MOCK_MODE) return cryptoRandomByte() % 2 === 0 ? 'first' : 'second';
     return 'first'; // will be overwritten by chess:game_start
   });
   const [opponentAddr, setOpponentAddr] = useState<`0x${string}`>(
-    IS_MOCK_MODE ? MOCK_OPPONENT_ADDRESS : (wsOpponent ?? MOCK_OPPONENT_ADDRESS),
+    IS_MOCK_MODE ? MOCK_OPPONENT_ADDRESS : (wsOpponent ?? PROD_ADDRESS_SENTINEL),
   );
   const [activeDuelId, setActiveDuelId] = useState(
     IS_MOCK_MODE ? `mock-${gameId}-${tierId}` : (wsDuelId ?? ''),
@@ -99,8 +108,22 @@ export function SkillDuelContent({
 
   // @security MOCK ONLY: In production, DuelResult comes from the on-chain
   // resolveSkillDuel event, not from client-side construction.
+  // @security Sentinel guard (R1 cross-model finding #1): if playerAddress is
+  // the PROD_ADDRESS_SENTINEL (precondition violation: address null in prod),
+  // a result.winnerId === SENTINEL would render a fake "win" client-side. Refuse
+  // to compute outcome — the on-chain resolver remains authoritative regardless.
   function handleGameOver(result: GameResult) {
-    setGameResult(result);
+    if (playerAddress === PROD_ADDRESS_SENTINEL) {
+      console.error(
+        JSON.stringify({
+          action: 'skill_duel:sentinel_outcome_skipped',
+          reason: 'playerAddress_is_sentinel_precondition_violation',
+          gameId,
+          tierId,
+        }),
+      );
+      return;
+    }
 
     // Build DuelResult from GameResult
     const outcome: DuelOutcome = result.isTie
@@ -173,7 +196,7 @@ export function SkillDuelContent({
         <DuelContextPill
           gameName={gamePlugin.name}
           GameIcon={GameIcon}
-          phase={phase === 'playing' ? 'resolving' : phase === 'waiting' ? 'resolving' : 'result'}
+          phase={phase === 'result' ? 'result' : 'resolving'}
           outcome={duelResult?.outcome}
           entryAmount={tier?.amount ?? '0.00'}
           prizeAmount={duelResult?.prizeAmount}
@@ -202,7 +225,7 @@ export function SkillDuelContent({
                 transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
                 className="text-sm text-text-muted"
               >
-                Esperando al oponente...
+                Esperando al oponente…
               </m.p>
             </m.div>
           )}

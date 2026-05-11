@@ -8,7 +8,7 @@ export function HistoryEmptyState() {
       {/* Page header */}
       <div className="mb-10 flex flex-col items-center gap-1.5">
         <EyebrowBadge>Tu historial</EyebrowBadge>
-        <h1 className="font-display text-[32px] font-bold tracking-[-0.05rem] text-foreground">
+        <h1 className="font-display text-[32px] font-semibold tracking-[-0.05rem] text-foreground">
           Historial de duelos
         </h1>
       </div>
@@ -22,7 +22,7 @@ export function HistoryEmptyState() {
         <div className="flex flex-col items-center gap-5 rounded-[calc(1.5rem-8px)] bg-background-surface px-8 py-10 shadow-[var(--shadow-inner)]">
           {/* Icon */}
           <div
-            className="flex h-[72px] w-[72px] items-center justify-center rounded-[20px] border border-border-bright bg-background-elevated"
+            className="flex size-[72px] items-center justify-center rounded-[20px] border border-border-bright bg-background-elevated"
             aria-hidden="true"
           >
             <Sword size={36} weight="light" className="text-text-muted" />
@@ -30,7 +30,7 @@ export function HistoryEmptyState() {
 
           {/* Text */}
           <div className="flex flex-col items-center gap-2 text-center">
-            <h2 className="font-display text-[22px] font-bold tracking-[-0.02em] text-foreground">
+            <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-foreground">
               Sin duelos todavía
             </h2>
             <p className="max-w-[320px] font-body text-[14px] leading-relaxed text-text-muted">
@@ -43,7 +43,7 @@ export function HistoryEmptyState() {
             href="/lobby"
             className="flex items-center justify-center rounded-full bg-accent px-8 py-[14px] font-display text-[15px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            Ir al Lobby
+            Ir al lobby
           </Link>
 
           {/* Divider */}

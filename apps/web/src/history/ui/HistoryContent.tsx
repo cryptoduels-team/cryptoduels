@@ -63,7 +63,7 @@ export function HistoryContent() {
     <div className="flex flex-col gap-8 px-8 pb-16 pt-8">
       <div className="flex flex-col items-center gap-1.5 pb-2 text-center">
         <EyebrowBadge>Tu historial</EyebrowBadge>
-        <h1 className="font-display text-[32px] font-bold tracking-[-0.05rem] text-foreground">
+        <h1 className="font-display text-[32px] font-semibold tracking-[-0.05rem] text-foreground">
           Historial de duelos
         </h1>
         <div className="flex items-center gap-1.5 text-text-muted" aria-hidden="true">

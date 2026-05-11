@@ -18,7 +18,7 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
         initial={{ opacity: 0, scale: 0.85, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={spring.bouncy}
-        className="font-display text-[36px] font-bold tracking-[-0.02em] text-accent text-center"
+        className="font-display text-[36px] font-semibold tracking-[-0.02em] text-accent text-center"
         style={{ textShadow: '0 0 32px var(--accent-text-glow)' }}
       >
         {isBot ? '¡Bot encontrado!' : '¡Oponente encontrado!'}
@@ -62,11 +62,11 @@ export function FoundState({ countdown, gameName, isBot }: FoundStateProps) {
       <div className="flex items-center gap-2 mt-2">
         {/* Spinner */}
         <span
-          className="inline-block h-3 w-3 rounded-full border-[1.5px] border-[var(--accent-border-translucent)] border-t-accent animate-spin"
+          className="inline-block size-3 rounded-full border-[1.5px] border-[var(--accent-border-translucent)] border-t-accent animate-spin"
           aria-hidden="true"
         />
         <span className="font-body text-[12px] font-normal text-text-muted">
-          VRF generando resultado on-chain...
+          VRF generando resultado on-chain…
         </span>
       </div>
     </div>

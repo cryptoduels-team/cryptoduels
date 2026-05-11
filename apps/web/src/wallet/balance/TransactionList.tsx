@@ -41,7 +41,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
           <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
             Actividad reciente
           </span>
-          <h2 className="font-display text-[26px] font-bold tracking-[-0.3px] text-foreground">
+          <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
             Transacciones
           </h2>
         </div>

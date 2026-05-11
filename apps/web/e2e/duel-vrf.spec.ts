@@ -27,7 +27,7 @@ test.describe('VRF duel flow', () => {
     await page.goto('/duel?game=1&tier=1&k=test-key');
 
     // Should show the resolving heading initially
-    await expect(page.getByText('Resolviendo...')).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText('Resolviendo…')).toBeVisible({ timeout: 5_000 });
   });
 
   test('result phase shows outcome (victoria or derrota)', async ({ page }) => {
@@ -76,7 +76,7 @@ test.describe('VRF duel flow', () => {
 
     // Wait for either the choice buttons OR the non-chooser message
     const caraButton = page.getByRole('button', { name: 'Cara' });
-    const opponentChoosingText = page.getByText('Tu oponente está eligiendo lado...');
+    const opponentChoosingText = page.getByText('Tu oponente está eligiendo lado…');
 
     await expect(caraButton.or(opponentChoosingText)).toBeVisible({ timeout: 5_000 });
 

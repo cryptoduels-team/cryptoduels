@@ -27,7 +27,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
     <div className="flex flex-col items-center gap-4" role="status" aria-live="polite">
       {/* Status text */}
       <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-foreground text-center">
-        Buscando oponente...
+        Buscando oponente…
       </h2>
 
       {/* Timer + queue */}
@@ -35,7 +35,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
         <span
           role="timer"
           className="font-mono text-[24px] font-normal text-text-dimmed tabular-nums"
-          aria-label={`Tiempo de busqueda: ${formatElapsedTime(elapsedMs)}`}
+          aria-label={`Tiempo de búsqueda: ${formatElapsedTime(elapsedMs)}`}
         >
           {formatElapsedTime(elapsedMs)}
         </span>
@@ -50,6 +50,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
       <m.button
         type="button"
         onClick={onCancel}
+        whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.97 }}
         transition={spring.press}
         className={cn(
@@ -59,7 +60,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
           'hover:bg-danger/5 transition-colors',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         )}
-        aria-label="Cancelar busqueda y volver al lobby"
+        aria-label="Cancelar búsqueda y volver al lobby"
       >
         <X size={16} weight="light" aria-hidden="true" />
         Cancelar

@@ -88,7 +88,7 @@ function ResolvingPlaceholder() {
   return (
     <div
       role="status"
-      className="flex h-[72px] w-[72px] items-center justify-center rounded-full border border-[var(--duel-card-border-neutral)]"
+      className="flex size-[72px] items-center justify-center rounded-full border border-[var(--duel-card-border-neutral)]"
       aria-label="Esperando resultado"
     >
       <span
@@ -204,7 +204,7 @@ export function DuelPlayerCard({
         {/* Resolving status line */}
         {isResolving && (
           <span className="font-body text-[12px] text-text-dimmed text-center">
-            Esperando VRF...
+            Esperando VRF…
           </span>
         )}
       </div>
