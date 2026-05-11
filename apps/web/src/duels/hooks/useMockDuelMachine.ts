@@ -148,6 +148,11 @@ export function useMockDuelMachine({
   useMountEffect(() => {
     isMountedRef.current = true;
 
+    const cleanup = () => {
+      isMountedRef.current = false;
+      if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
+    };
+
     if (gameId === COIN_FLIP_GAME_ID) {
       if (!isChooser) {
         // Non-chooser: simulate opponent making a choice after a brief delay
@@ -161,11 +166,6 @@ export function useMockDuelMachine({
 
     resolveTimerRef.current = setTimeout(() => resolveDuel(), RESOLVE_DURATION_MS);
     return cleanup;
-
-    function cleanup() {
-      isMountedRef.current = false;
-      if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
-    }
   });
 
   function handleChoice(choice: CoinSide) {

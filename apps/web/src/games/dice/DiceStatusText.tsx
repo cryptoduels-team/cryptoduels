@@ -117,15 +117,11 @@ export function DiceStatusText({
             transition={spring.playful}
             className="flex flex-col items-center gap-1"
           >
-            <span
-              className="text-3xl font-bold tracking-wider"
-              style={{
-                fontFamily: 'var(--font-display)',
-                color: 'var(--accent)',
-              }}
-            >
-              {displayMy} vs {displayOpponent}
-            </span>
+            <ResultScoreSpan
+              displayMy={displayMy}
+              displayOpponent={displayOpponent}
+              withGlow={false}
+            />
           </m.div>
         )}
 
@@ -137,16 +133,7 @@ export function DiceStatusText({
             transition={{ duration: 0.35, ease: 'easeOut' }}
             className="flex flex-col items-center gap-1"
           >
-            <span
-              className="text-3xl font-bold tracking-wider"
-              style={{
-                fontFamily: 'var(--font-display)',
-                color: 'var(--accent)',
-                textShadow: `0 0 24px var(--dice-glow-win)`,
-              }}
-            >
-              {displayMy} vs {displayOpponent}
-            </span>
+            <ResultScoreSpan displayMy={displayMy} displayOpponent={displayOpponent} withGlow />
             <m.span
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
@@ -159,5 +146,28 @@ export function DiceStatusText({
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+interface ResultScoreSpanProps {
+  displayMy: DieFace;
+  displayOpponent: DieFace;
+  withGlow: boolean;
+}
+
+/** Shared score readout for `reveal` and `feedback` phases — the only visual
+ *  difference is the winner-glow textShadow, which `withGlow` toggles. */
+function ResultScoreSpan({ displayMy, displayOpponent, withGlow }: ResultScoreSpanProps) {
+  return (
+    <span
+      className="text-3xl font-bold tracking-wider"
+      style={{
+        fontFamily: 'var(--font-display)',
+        color: 'var(--accent)',
+        textShadow: withGlow ? '0 0 24px var(--dice-glow-win)' : undefined,
+      }}
+    >
+      {displayMy} vs {displayOpponent}
+    </span>
   );
 }

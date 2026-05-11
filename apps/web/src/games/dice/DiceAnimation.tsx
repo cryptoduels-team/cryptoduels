@@ -39,7 +39,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
   const myRoll = isPlayerWinner ? winnerRoll : loserRoll;
   const opponentRoll = isPlayerWinner ? loserRoll : winnerRoll;
   const isTie = result.isTie;
-  const tiedValue: DieFace = isTie ? winnerRoll : 1;
+  // tiedValue is only read by consumers when phase ∈ {tied-reveal, tie-text}.
+  // When isTie=false those phases never fire, so the fallback is unreachable —
+  // we reuse winnerRoll so the value carries semantic meaning instead of a
+  // magic placeholder.
+  const tiedValue: DieFace = winnerRoll;
 
   // Game animations ALWAYS play — they are core gameplay, not decorative.
   const forceSkip =
