@@ -23,7 +23,7 @@ Sin TDD, se implementa a ciegas y los bugs se descubren en produccion.
 Sin SDD, se implementa sin plan. Este comando fuerza los tres en un pipeline
 unico y reporta cada paso al usuario.
 
-## Pipeline completo (13 pasos)
+## Pipeline completo (15 pasos — pasos 14-15 OBLIGATORIOS al cierre)
 
 ```
 [0]  Verificar rama git (CLAUDE.md prohíbe trabajar en main)
@@ -40,7 +40,17 @@ unico y reporta cada paso al usuario.
 [11] SDD: verificar                                     ← solo SUSTANCIAL
 [12] Desglose final en lenguaje simple                  ← MODERADO+, opcional TRIVIAL
 [13] Guardar aprendizajes en Engram (mem_save)
+[14] Enterprise-review automático (3 rondas obligatorias: R0 + R1 + R3, R2 si MEDIUM/Semgrep)  ← OBLIGATORIO
+[15] Ship automático (V1-V5 post-merge verification)                                            ← OBLIGATORIO
 ```
+
+**Secuencia automática OBLIGATORIA al cierre**: tras el Paso 13 (`mem_save`), el pipeline continúa **sin pedir confirmación** con `enterprise-review` (Paso 14) y `ship` (Paso 15). NO son opcionales. NO requieren invocación manual. NO se saltan por inercia, prisa, ni porque "el cambio parezca pequeño". La única manera de inhibirlos es con flag explícito (`--no-review` / `--no-ship` / `--commit-only`) y el agente DEBE imprimir la razón del salto. Cualquier intento de saltar 14 o 15 sin flag explícito es violación de pipeline.
+
+Bloqueo único síncrono dentro de la secuencia automática:
+- ASK-CRITICAL/HIGH en `enterprise-review` (security, fund-loss, arquitectura, eliminación de API).
+- Verdict ≠ CLEARED tras las 3 rondas formales (más extensiones R4/R5 si exit_condition no se cumple).
+- Conflictos de merge no auto-resolubles, tests fallando, vulns sin auto-fix en `ship`.
+- V1+V2+V4+V5 no todas verdes en post-merge verification.
 
 ## Filosofia TDD-first
 
@@ -584,7 +594,7 @@ Si la tarea no produjo ninguno de estos, no guardar nada. La tarea TRIVIAL puede
 ### Formato
 
 ```
-━━━ Paso 13/13: Guardar aprendizajes Engram ━━━
+━━━ Paso 13/15: Guardar aprendizajes Engram ━━━
 
 [ENGRAM] mem_save:
   title: "Verbo + que (corto, buscable)"
@@ -605,6 +615,57 @@ Si la siguiente invocacion del pipeline toca ESE topico, el Paso 4 (busqueda Eng
 - Resumen de sesion completo → eso es `mem_session_summary`, lo gestionas fuera del comando.
 - Cosas obvias del codebase (las recuperas leyendo).
 - Detalles efimeros de la tarea (estado en progreso, contexto temporal).
+
+## Paso 14: Enterprise-review automático (3 rondas OBLIGATORIAS)
+
+**Ejecutar SIEMPRE tras Paso 13** salvo flag `--no-review` o tarea explícitamente fuera del scope de `enterprise-review` (PR de 1-3 archivos triviales, typos, docs, configs, draft WIP — ver "Cuándo NO usar este skill" en `enterprise-review/SKILL.md`).
+
+```
+━━━ Paso 14/15: Enterprise-review automático ━━━
+
+[ENTERPRISE] Invocando enterprise-review sobre commits creados en Pasos 9-10...
+  R0 Pre-flight   → Semgrep Pro + pnpm audit moderate + Slither si contracts/. OBLIGATORIO.
+  R1 Discovery    → pr-review-toolkit + skills inline + lente senior 9Q ligero. OBLIGATORIO.
+  R2 Hardening    → root-cause de R1, resolver MEDIUM, nuevos hallazgos. Condicional: si R1 dejó MEDIUM o Semgrep flagueó algo.
+  R3 Polish + Senior Gate → simplificación + filtro senior 9Q formal + anti-patrones. OBLIGATORIO.
+
+  Cross-model adversarial OBLIGATORIO si diff toca:
+    - contracts/**
+    - apps/worker/src/**/auth/**, apps/worker/src/**/session/**
+    - apps/web/src/wallet/**
+    - **/operator**
+
+  Audit trail en Engram: review/{branch}/{HEAD-SHA-7}/state
+```
+
+**Enterprise-review con 3 rondas obligatorias** (R0 pre-flight + R1 discovery + R2 hardening + R3 polish & senior gate). El loop adaptativo sigue pudiendo escalar a R4/R5 SOLO si `exit_condition` no se cumple tras R3, pero por defecto el pipeline ejecuta exactamente las 3 rondas formales (R0, R1, R3 — más R2 si MEDIUM/Semgrep abrió ronda intermedia) antes de declarar CLEARED. NO ejecutar menos de R0+R1+R3 nunca.
+
+**Punto de bloqueo único síncrono**: ASK-CRITICAL/HIGH dentro de cada ronda (security, fund-loss, arquitectura, eliminación de API). Todo lo demás se resuelve en modo autónomo con audit trail.
+
+**Si verdict ≠ CLEARED tras las 3 rondas (más extensiones R4/R5 si aplican; tope duro 5)** → BLOQUEO + escalación al director. El pipeline NO avanza a Paso 15.
+
+## Paso 15: Ship automático (V1-V5 OBLIGATORIO)
+
+**Ejecutar SIEMPRE tras Paso 14 CLEARED** salvo flag `--no-ship` o si Paso 14 escaló al director sin resolución.
+
+```
+━━━ Paso 15/15: Ship automático ━━━
+
+[SHIP] Invocando ship pipeline sobre HEAD verificado en Paso 14...
+  Step 1: Pre-flight (branch ≠ main, remote esperado, base branch)
+  Step 2: Merge base (origin/{base})
+  Step 3: Tests + audit moderate por paquete afectado
+  Step 4: Review gate (consulta review/{branch}/{HEAD-SHA-7}/state desde Engram — debe estar CLEARED por Paso 14)
+  Step 5: Push (force-with-lease permitido sobre rama propia)
+  Step 6: Crear PR si no existe (plantilla enterprise con plan de rollback)
+  Step 7: Triage autonomous PRs hermanos
+  Step 8: Post-merge verification V1-V5 OBLIGATORIA
+  Step 9: Resumen final narrativo + Engram ship/{branch}/{HEAD-SHA-7}
+```
+
+**Único punto de bloqueo síncrono**: conflictos de merge no auto-resolubles, tests fallando, vulns sin auto-fix, PR hermano que escala según `triage-policies.md`. Path feliz ejecuta sin preguntar.
+
+**Si V1+V2+V4+V5 no todas verdes** → ship FAILED + reportar al director. El pipeline NO declara éxito sin la post-merge verification verde.
 
 ---
 
@@ -639,6 +700,8 @@ produces better results than fixing at review time.
 15. **NO diferir pre-existing** — si durante Deep-read (Paso 9) o REFACTOR (Paso 10) detectas un bug, anti-patron o code smell en un archivo que estas tocando, RESUELVELO en este pase. Prohibido etiquetar "pre-existente", "fuera del scope" o "no lo introduje yo" para esquivar. El filtro senior aplica unconditional sobre todo el codebase tocado. Excepcion solo via ASK explicito al director + registro en Engram (`tech-debt/{modulo}/{slug}`).
 16. **Desglose final en lenguaje simple** — Paso 12 obligatorio en MODERADO+, opcional TRIVIAL. Estructura fija: Que pasaba / Como se abordo / Como se cerro / Resumen + fuentes consultadas. Cualquier termino de dominio se define entre parentesis la primera vez. Va ANTES de `mem_save` (Paso 13) para que el director pueda pedir ajustes antes de cerrar.
 17. **No sobre-ingenieria** — TDD para un typo es over-engineering. Clasificar complejidad primero.
+18. **Secuencia automática OBLIGATORIA al cierre (Pasos 14-15)** — tras `mem_save` (Paso 13), el pipeline continúa SIN pedir confirmación con `enterprise-review` (Paso 14, 3 rondas obligatorias R0+R1+R3, más R2 si MEDIUM) y `ship` (Paso 15, V1-V5 verification). El director NO necesita invocarlos manualmente; son la continuación natural y NO opcional del workflow. Cualquier intento de saltar 14 o 15 sin flag explícito es violación de pipeline. Bloqueo únicamente por: ASK-CRITICAL/HIGH en enterprise-review, verdict ≠ CLEARED tras 3 rondas formales (más extensiones R4/R5), conflictos de merge no auto-resolubles, tests fallando en ship, V1-V5 verification FAIL.
+19. **Flags de salida temprana** — `--no-review` salta Paso 14 y por tanto también Paso 15 (ship sin review previo está mal). `--no-ship` salta Paso 15 (review completo pero merge manual). `--commit-only` salta 14 y 15 (terminar tras Paso 13). El agente DEBE imprimir la razón del salto en el output del paso correspondiente. Usar solo cuando la situación lo requiera (PR de 1-3 archivos triviales, draft WIP, debugging exploratorio).
 
 ---
 
