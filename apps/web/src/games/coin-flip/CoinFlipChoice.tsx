@@ -31,11 +31,23 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
   // never showed any new UI (the `Has elegido…` view depends on `chosen`, not
   // on `timedOut`). Refs avoid that wasted commit and satisfy
   // react-doctor/rerender-state-only-in-handlers + no-cascading-set-state.
+  //
+  // `chosenRef` is also updated SYNCHRONOUSLY inside `handleChoice` to close a
+  // race window: if a click lands between the last interval tick and React's
+  // commit, the tick callback would still read `chosenRef.current === null`
+  // (state not committed yet) and fire `onTimeout` despite the choice being
+  // already made.
   const timedOutRef = useRef(false);
   const chosenRef = useRef<CoinSide | null>(null);
   const onTimeoutRef = useRef(onTimeout);
-  chosenRef.current = chosen;
-  onTimeoutRef.current = onTimeout;
+
+  // Align with useChessTimer's convention: sync prop-mirroring refs via an
+  // effect rather than during render. Idempotent assignment in render is
+  // permitted by React 19 but the effect form is the codebase's evolving
+  // standard (post-React-Compiler).
+  useEffect(() => {
+    onTimeoutRef.current = onTimeout;
+  }, [onTimeout]);
 
   useEffect(() => {
     if (chosen !== null || timedOutRef.current) return;
@@ -44,8 +56,10 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
         const next = Math.max(0, prev - TICK_INTERVAL_MS);
         if (next <= 0 && !timedOutRef.current && chosenRef.current === null) {
           timedOutRef.current = true;
-          // Defensive: stop ticking immediately — the effect won't re-run
-          // because no state dep changed (timedOut left useState behind).
+          // Defensive: the effect WILL re-run when `chosen` changes (cleanup
+          // clears this interval), but a race-free path needs explicit
+          // clearInterval here too — between this tick and the next React
+          // commit, another tick could be queued by the runtime.
           clearInterval(interval);
           onTimeoutRef.current();
         }
@@ -56,7 +70,9 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
   }, [chosen]);
 
   const handleChoice = (side: CoinSide) => {
-    if (chosen !== null) return;
+    // Read the ref, not the state — closes the race window described above.
+    if (chosenRef.current !== null) return;
+    chosenRef.current = side;
     setChosen(side);
     onChoice(side);
   };
