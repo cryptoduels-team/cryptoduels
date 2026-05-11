@@ -18,6 +18,7 @@ import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 // would crash when NEXT_PUBLIC_MOCK_MODE=false.
 import { getGame, getGameIcon } from '@/games/registry';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
@@ -77,9 +78,16 @@ function MockDuelContent() {
   const gameId = validateGameId(getSearchParam('game'));
   const tierId = validateTierId(getSearchParam('tier'));
 
-  // Redirect early; render nothing while the redirect is in flight.
+  // Redirect runs in an effect, NOT during render. Calling router.replace
+  // from the render body fires on every commit (React 19 strict-mode renders
+  // twice; concurrent renders can be discarded and re-attempted) — that yields
+  // duplicate navigations and history races. The render-time `return null` is
+  // still the visual guard until the effect fires on the first commit.
+  useMountEffect(() => {
+    if (gameId === null || tierId === null) replace('/lobby');
+  });
+
   if (gameId === null || tierId === null) {
-    replace('/lobby');
     return null;
   }
 
