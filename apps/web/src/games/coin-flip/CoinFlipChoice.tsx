@@ -116,7 +116,9 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
                 transition={{ duration: 0.1, ease: 'linear' }}
               />
             </m.div>
-            <p className="font-mono text-sm text-text-dimmed">{secondsLeft}s</p>
+            <p className="font-mono text-sm text-text-dimmed" aria-live="polite">
+              {secondsLeft}s
+            </p>
           </div>
         </m.div>
       )}
