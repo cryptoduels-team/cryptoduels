@@ -1,17 +1,13 @@
 'use client';
 
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'framer-motion';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useRef, useState } from 'react';
-import {
-  MOCK_OPPONENT_ADDRESS,
-  MOCK_PLAYER_ADDRESS,
-  RESOLVE_DURATION_MS,
-} from '@/duels/data/duel-constants';
+import { Suspense } from 'react';
+import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
+import { useMockDuelMachine } from '@/duels/hooks/useMockDuelMachine';
 import { phaseVariants } from '@/duels/lib/phase-variants';
-import type { DuelPhase, DuelResult } from '@/duels/types';
+import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
@@ -21,13 +17,10 @@ import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 // Dynamic import: mock-duel.ts has assertMockMode() at module scope — static import
 // would crash when NEXT_PUBLIC_MOCK_MODE=false.
 import { getGame, getGameIcon } from '@/games/registry';
-import type { GameResult } from '@/games/types';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { cryptoRandomByte } from '@/shared/lib/random';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -35,17 +28,6 @@ import { useWallet } from '@/wallet/context/WalletContext';
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
-}
-
-function buildMockChoices(
-  playerAddr: `0x${string}`,
-  opponentAddr: `0x${string}`,
-  playerChoice: CoinSide,
-): Record<string, CoinSide> {
-  return {
-    [playerAddr]: playerChoice,
-    [opponentAddr]: playerChoice === 'CARA' ? 'CRUZ' : 'CARA',
-  };
 }
 
 function DuelFallback() {
@@ -84,7 +66,8 @@ const LiveDuelContentLoader = dynamic(
   { ssr: false, loading: () => <DuelFallback /> },
 );
 
-/** Mock mode duel content — uses client-side RNG and timers */
+/** Mock mode duel content — orchestrates routing, wallet, wake lock and delegates
+ *  duel state to `useMockDuelMachine`. */
 function MockDuelContent() {
   const { push, replace } = useRouter();
   const { get: getSearchParam } = useSearchParams();
@@ -94,176 +77,82 @@ function MockDuelContent() {
   const gameId = validateGameId(getSearchParam('game'));
   const tierId = validateTierId(getSearchParam('tier'));
 
-  const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
-  const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const GameIcon = getGameIcon(gameId ?? 0);
+  // Redirect early; render nothing while the redirect is in flight.
+  if (gameId === null || tierId === null) {
+    replace('/lobby');
+    return null;
+  }
+
+  const gamePlugin = getGame(gameId);
+  const tier = getTierById(tierId);
   // Mock-mode placeholder: when no wallet is connected we still render the
   // duel UI with a dummy address. The whole component is gated behind
   // `IS_MOCK_MODE` so this never reaches production.
   const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
-
-  const [phase, setPhase] = useState<DuelPhase>(() => (gameId === 0 ? 'choosing' : 'resolving'));
-  const [result, setResult] = useState<DuelResult | null>(null);
-  const [gameResult, setGameResult] = useState<GameResult | null>(null);
-  // @security RECONNECT: If WS disconnects during 'choosing' phase, the server-side
-  // 10s timeout (docs/GAMES.md §v2 step 4) is the safety net. On reconnect, the client
-  // should query current duel state. If choice window expired, server already assigned
-  // a random side and proceeded to VRF. Client transitions to 'resolving' on reconnect.
-
-  // @security MOCK ONLY: In production, the SERVER decides who chooses via
-  // duel:choice_required message. Client-side randomness is for mock mode only.
-  const [isChooser] = useState(() => {
-    return cryptoRandomByte() % 2 === 0;
-  });
-
-  useWakeLock(phase !== 'result'); // Keep screen awake during choosing/resolving/animating
-
-  // Timer ref for cleanup — prevents orphaned setTimeout on unmount
-  const resolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useMountEffect(() => {
-    return () => {
-      if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
-    };
-  });
-
-  function scheduleResolve(choices: Record<string, CoinSide>) {
-    resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
-  }
-
-  // Resolve the duel: generate mock seed, compute result, transition to animation/result.
-  // @security In production, replace with an on-chain event listener for `DuelResolved`.
-  // The seed MUST come from the blockchain — never client-generated.
-  async function resolveDuel(choices?: Readonly<Record<`0x${string}`, string>>) {
-    if (gameId === null || tierId === null) {
-      console.error(
-        JSON.stringify({ action: 'resolveDuel', error: 'missing_params', gameId, tierId }),
-      );
-      return;
-    }
-
-    try {
-      // Dynamic import: mock-duel.ts has assertMockMode() — only loaded in mock mode.
-      const { generateMockSeed, generateMockResultFromSeed } = await import(
-        '@/duels/data/mock-duel'
-      );
-      const mockSeed = generateMockSeed();
-
-      const resolved =
-        gamePlugin && gamePlugin.resolutionMode === 'vrf'
-          ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
-          : null;
-
-      const mockResult = generateMockResultFromSeed(
-        mockSeed,
-        resolved,
-        gameId,
-        tierId,
-        playerAddress,
-      );
-
-      setResult(mockResult);
-
-      if (resolved !== null) {
-        setGameResult(resolved);
-        setPhase('animating');
-      } else {
-        console.error(JSON.stringify({ action: 'resolveDuel', error: 'no_plugin', gameId }));
-        setPhase('result');
-      }
-    } catch (err) {
-      console.error(
-        JSON.stringify({
-          action: 'resolveDuel',
-          error: 'interpretResult_failed',
-          gameId,
-          message: err instanceof Error ? err.message : String(err),
-        }),
-      );
-      // Fallback result so UI is not blank
-      setResult({
-        outcome: 'lose',
-        playerResult: '?',
-        opponentResult: '?',
-        prizeAmount: '0.00',
-        entryAmount: tier?.amount ?? '0.00',
-        feeAmount: '0.00',
-        txHash: '',
-      });
-      setPhase('result');
-    }
-  }
-
-  // Redirect to lobby if params are invalid. Runs on mount before any timer fires.
-  useMountEffect(() => {
-    if (gameId === null || tierId === null) {
-      replace('/lobby');
-      return;
-    }
-
-    // Skill games are handled by SkillDuelContent — no VRF timer needed
-    if (gamePlugin?.resolutionMode === 'skill') return;
-
-    // Coin Flip: chooser sees choice UI, non-chooser skips to resolving with random side.
-    if (gameId === 0) {
-      if (!isChooser) {
-        // Non-chooser: simulate opponent making a choice after a brief delay
-        const opponentChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-        const assignedChoice: CoinSide = opponentChoice === 'CARA' ? 'CRUZ' : 'CARA';
-        setPhase('resolving');
-        scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, assignedChoice));
-      }
-      return;
-    }
-
-    const timer = setTimeout(() => resolveDuel(), RESOLVE_DURATION_MS);
-    return () => clearTimeout(timer);
-  });
-
-  function handleChoice(choice: CoinSide) {
-    setPhase('resolving');
-
-    // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
-    // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
-    // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
-    scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, choice));
-  }
-
-  function handleChoiceTimeout() {
-    // Server would assign randomly — for mock, use crypto RNG
-    const randomChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-    setPhase('resolving');
-
-    // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
-    // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
-    // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
-    scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, randomChoice));
-  }
-
-  // @note Page Visibility: browser may throttle timers in background tabs.
-  // Animation onComplete may be delayed but will still fire. No action needed
-  // unless animation uses requestAnimationFrame (which IS throttled to 0fps).
-  // CoinFlipAnimation uses setTimeout chains, which are throttled to 1/sec in background.
-  // Worst case: animation takes longer in background, but result is correct.
-  function handleAnimationComplete() {
-    setPhase('result');
-  }
-
-  function handlePlayAgain() {
-    if (gameId === null || tierId === null) return;
-    push(`/matchmaking?game=${gameId}&tier=${tierId}`);
-  }
-
-  // Return null while redirect is in-flight (gameId/tierId null branch).
-  if (gameId === null || tierId === null) {
-    return null;
-  }
 
   // Skill games (chess, pong) have their own component. Narrowing via the
   // discriminant tag (`resolutionMode`) is the canonical TS pattern — no cast.
   if (gamePlugin?.resolutionMode === 'skill') {
     return <SkillDuelContent gamePlugin={gamePlugin} gameId={gameId} tierId={tierId} />;
   }
+
+  return (
+    <MockVrfDuel
+      gameId={gameId}
+      tierId={tierId}
+      gamePlugin={gamePlugin}
+      tier={tier}
+      playerAddress={playerAddress}
+      balance={balance}
+      onPlayAgain={() => push(`/matchmaking?game=${gameId}&tier=${tierId}`)}
+    />
+  );
+}
+
+interface MockVrfDuelProps {
+  gameId: number;
+  tierId: number;
+  gamePlugin: ReturnType<typeof getGame>;
+  tier: ReturnType<typeof getTierById>;
+  playerAddress: `0x${string}`;
+  balance: string;
+  onPlayAgain: () => void;
+}
+
+/**
+ * Renders the VRF mock duel UI. Split from `MockDuelContent` so the parent
+ * stays small and the hook only runs when we've actually committed to a VRF
+ * flow (skill duels short-circuit above).
+ */
+function MockVrfDuel({
+  gameId,
+  tierId,
+  gamePlugin,
+  tier,
+  playerAddress,
+  balance,
+  onPlayAgain,
+}: MockVrfDuelProps) {
+  const GameIcon = getGameIcon(gameId);
+  const tierAmount = tier?.amount ?? '0.00';
+
+  const {
+    phase,
+    result,
+    gameResult,
+    isChooser,
+    handleChoice,
+    handleChoiceTimeout,
+    handleAnimationComplete,
+  } = useMockDuelMachine({
+    gameId,
+    tierId,
+    playerAddress,
+    gamePlugin,
+    tierAmount,
+  });
+
+  useWakeLock(phase !== 'result'); // Keep screen awake during choosing/resolving/animating
 
   const isWin = result?.outcome === 'win';
   const glowColor = getGlowColor(phase, isWin);
@@ -299,7 +188,7 @@ function MockDuelContent() {
           GameIcon={GameIcon}
           phase={phase}
           outcome={result?.outcome}
-          entryAmount={tier?.amount ?? '0.00'}
+          entryAmount={tierAmount}
           prizeAmount={result?.prizeAmount}
           tierLabel={`Tier ${tierId}`}
         />
@@ -366,7 +255,7 @@ function MockDuelContent() {
                 result={result}
                 playerAddress={playerAddress}
                 opponentAddress={MOCK_OPPONENT_ADDRESS}
-                onPlayAgain={handlePlayAgain}
+                onPlayAgain={onPlayAgain}
               />
             </m.div>
           )}
