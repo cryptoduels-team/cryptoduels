@@ -10,7 +10,25 @@ HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 HOOK_LOG="$HOOK_DIR/hook-errors.log"
 # shellcheck source=lib/emit.sh
 source "$HOOK_DIR/lib/emit.sh"
-trap 'ERR_MSG="[$(date +%H:%M:%S)] $HOOK_NAME:$LINENO — $BASH_COMMAND"; echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null; hook_emit_warning "[HOOK ERROR] Check .claude/hooks/hook-errors.log — $HOOK_NAME failed"; exit 0' ERR
+# FAIL-CLOSED trap: if the guard crashes (jq missing, corrupted JSON, regex
+# error, log permission denied, etc.) BLOCK the command by default instead
+# of silently allowing it. Without this, a broken hook = zero protection.
+#
+# Escape hatch for genuine recovery scenarios (e.g. debugging a hook bug
+# while still needing to run commands): set CLAUDE_HOOK_BYPASS=1 in the
+# shell. The bypass is logged so it never goes silently.
+trap '
+  ERR_LINE=$LINENO
+  ERR_CMD="$BASH_COMMAND"
+  ERR_MSG="[$(date +%Y-%m-%d %H:%M:%S)] $HOOK_NAME:$ERR_LINE crashed — $ERR_CMD"
+  echo "$ERR_MSG" >> "$HOOK_LOG" 2>/dev/null
+  if [ "${CLAUDE_HOOK_BYPASS:-0}" = "1" ]; then
+    hook_emit_warning "[HOOK BYPASS] $HOOK_NAME failed at line $ERR_LINE but CLAUDE_HOOK_BYPASS=1 — allowing command. Reason: caller authorised. Logged to .claude/hooks/hook-errors.log."
+    exit 0
+  fi
+  hook_emit_deny "FAIL-CLOSED: $HOOK_NAME crashed at line $ERR_LINE ($ERR_CMD). Command blocked for safety. Check .claude/hooks/hook-errors.log for details. To override for one shell: export CLAUDE_HOOK_BYPASS=1 then retry, then unset it."
+  exit 0
+' ERR
 set -eE
 
 export PATH="/c/ProgramData/chocolatey/bin:$PATH"
