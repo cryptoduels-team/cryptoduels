@@ -170,7 +170,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               transition={{ duration: 0.25 }}
               className="text-sm text-text-muted"
             >
-              Resolviendo en cadena...
+              Resolviendo en cadena…
             </m.p>
           )}
 
@@ -183,7 +183,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               transition={{ duration: 0.2 }}
               className="text-sm text-text-muted"
             >
-              Lanzando la moneda...
+              Lanzando la moneda…
             </m.p>
           )}
 

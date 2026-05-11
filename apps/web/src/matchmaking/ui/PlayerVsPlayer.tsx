@@ -41,7 +41,7 @@ function PlayerCircleXl({ address }: { address: string }) {
           </span>
           {/* green dot */}
           <div className="mt-1 flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
             <span className="font-display text-[11px] font-medium text-accent">Tú</span>
           </div>
         </div>
@@ -68,7 +68,7 @@ function OpponentCircleSearching() {
       >
         <span className="font-display text-[52px] font-bold text-accent select-none">?</span>
       </div>
-      <CircleLabel>Buscando...</CircleLabel>
+      <CircleLabel>Buscando…</CircleLabel>
     </div>
   );
 }
@@ -105,7 +105,7 @@ function OpponentCircleFound({ address, isBot }: { address: string; isBot?: bool
             </>
           )}
           <div className="mt-1 flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
+            <span className="size-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
             <span className="font-display text-[11px] font-medium text-opponent-blue">{label}</span>
           </div>
         </div>

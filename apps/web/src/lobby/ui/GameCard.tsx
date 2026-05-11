@@ -85,7 +85,7 @@ export function GameCard({
 
           {/* Arrow badge */}
           <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-background-elevated"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background-elevated"
             aria-hidden="true"
           >
             <ArrowRight size={16} weight="light" className="text-text-secondary" />

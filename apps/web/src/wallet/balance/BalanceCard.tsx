@@ -38,7 +38,7 @@ export function BalanceCard({ balance, className }: BalanceCardProps) {
             )}
             aria-label="Ir a depositar USDC"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
+            <span className="flex size-7 items-center justify-center rounded-full bg-white/20">
               <ArrowCircleDown size={16} weight="fill" className="text-white" />
             </span>
             Depositar
@@ -56,7 +56,7 @@ export function BalanceCard({ balance, className }: BalanceCardProps) {
             )}
             aria-label="Ir a retirar USDC"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/5">
+            <span className="flex size-7 items-center justify-center rounded-full bg-white/5">
               <ArrowCircleUp size={16} weight="light" className="text-text-secondary" />
             </span>
             Retirar

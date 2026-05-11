@@ -18,10 +18,10 @@ import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 const STEP_LABELS: Record<DepositStep, string> = {
   idle: 'Aprobar USDC',
   checking: 'Verificando...',
-  approving: 'Confirma en wallet...',
-  'approve-confirming': 'Confirmando aprobacion...',
-  depositing: 'Confirma deposito...',
-  'deposit-confirming': 'Confirmando deposito...',
+  approving: 'Confirma en billetera…',
+  'approve-confirming': 'Confirmando aprobación…',
+  depositing: 'Confirma depósito…',
+  'deposit-confirming': 'Confirmando depósito…',
   done: 'Depositado',
   error: 'Reintentar',
 };
@@ -66,7 +66,7 @@ export function DepositPage() {
     <div className="flex min-h-[100dvh] flex-col bg-background">
       {/* Page header */}
       <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center gap-1.5 px-6 pb-2 pt-[108px]">
-        <h1 className="font-display text-[36px] font-bold tracking-[-0.8px] text-foreground text-center">
+        <h1 className="font-display text-[36px] font-semibold tracking-[-0.8px] text-foreground text-center">
           Depositar USDC
         </h1>
         <p className="font-body text-[15px] text-text-secondary text-center">
@@ -90,19 +90,19 @@ export function DepositPage() {
             'transition-colors hover:text-text-secondary',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
           )}
-          aria-label="Volver a wallet"
+          aria-label="Volver a billetera"
         >
           <ArrowLeft size={14} weight="light" aria-hidden="true" />
           Volver
         </Link>
 
         <div className="rounded-[24px] border border-border-subtle bg-background-subtle p-1.5">
-          <div className="flex flex-col gap-5 rounded-[20px] bg-background-surface px-7 py-7">
+          <div className="flex flex-col gap-5 rounded-[20px] bg-background-surface p-7">
             <AmountInput
               value={amount}
               onChange={setAmount}
               label="Cantidad"
-              sublabel={`Balance wallet: ${walletBalanceDisplay}`}
+              sublabel={`Balance billetera: ${walletBalanceDisplay}`}
             />
 
             <QuickAmountPills
@@ -135,7 +135,7 @@ export function DepositPage() {
                 aria-hidden="true"
               />
               <span className="font-body text-[13px] font-medium text-accent">
-                Sin comision de deposito
+                Sin comisión de depósito
               </span>
             </div>
 
@@ -148,7 +148,7 @@ export function DepositPage() {
                 aria-hidden="true"
               />
               <span className="font-body text-[11px] text-text-dimmed">
-                Aprobacion exacta -- nunca pedimos acceso ilimitado a tu USDC
+                Aprobación exacta — nunca pedimos acceso ilimitado a tu USDC
               </span>
             </div>
 
@@ -189,7 +189,7 @@ export function DepositPage() {
             {/* Notes */}
             <div className="flex flex-col gap-2">
               <p className="font-body text-[11px] text-text-dimmed">
-                Paso 1 de 2: Aprueba tu wallet para transferir USDC
+                Paso 1 de 2: Aprueba tu billetera para transferir USDC
               </p>
               <div className="flex items-center gap-1.5">
                 <ShieldCheck
@@ -199,7 +199,7 @@ export function DepositPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Solo aprobacion exacta -- revocada tras el deposito
+                  Solo aprobación exacta — revocada tras el depósito
                 </span>
               </div>
             </div>

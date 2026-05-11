@@ -32,7 +32,7 @@ export function EmptyState({
     >
       {/* Icon */}
       <div
-        className="flex h-16 w-16 items-center justify-center rounded-2xl border border-border bg-background-surface"
+        className="flex size-16 items-center justify-center rounded-2xl border border-border bg-background-surface"
         aria-hidden="true"
       >
         <IconComponent size={28} weight="light" className="text-text-muted" />

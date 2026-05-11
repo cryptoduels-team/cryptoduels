@@ -108,7 +108,7 @@ function LobbyContentInner() {
         <div className="flex w-full flex-col gap-7 lg:w-[760px] lg:shrink-0">
           <div className="flex flex-col gap-3">
             <EyebrowBadge>{MODE_COPY[selectedMode].eyebrow}</EyebrowBadge>
-            <h1 className="font-display text-[40px] font-bold leading-none tracking-[-0.025em] text-foreground">
+            <h1 className="font-display text-[40px] font-semibold leading-none tracking-[-0.025em] text-foreground">
               {MODE_COPY[selectedMode].title}
             </h1>
             <p className="text-[16px] text-text-secondary">{MODE_COPY[selectedMode].description}</p>
@@ -151,7 +151,7 @@ function LobbyContentInner() {
         <div className="flex flex-1 flex-col gap-6">
           <div className="flex flex-col gap-3">
             <EyebrowBadge>TARIFA DE ENTRADA</EyebrowBadge>
-            <h2 className="font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-foreground">
+            <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.02em] text-foreground">
               Tarifa de entrada
             </h2>
           </div>

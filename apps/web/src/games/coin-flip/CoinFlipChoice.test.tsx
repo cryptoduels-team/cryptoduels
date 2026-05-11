@@ -212,9 +212,9 @@ describe('CoinFlipChoice', () => {
   });
 
   describe('non-chooser view (isChooser=false)', () => {
-    it('renders "Tu oponente está eligiendo lado..." text', () => {
+    it('renders "Tu oponente está eligiendo lado…" text', () => {
       render(<CoinFlipChoice isChooser={false} onChoice={onChoice} onTimeout={onTimeout} />);
-      expect(screen.getByText('Tu oponente está eligiendo lado...')).toBeInTheDocument();
+      expect(screen.getByText('Tu oponente está eligiendo lado…')).toBeInTheDocument();
     });
 
     it('does NOT render choice buttons', () => {

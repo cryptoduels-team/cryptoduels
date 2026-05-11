@@ -11,7 +11,7 @@ function DuelFallback() {
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background">
       <p className="font-display text-[22px] font-semibold text-text-secondary">
-        Cargando duelo...
+        Cargando duelo…
       </p>
     </div>
   );

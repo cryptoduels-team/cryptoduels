@@ -1,6 +1,7 @@
 'use client';
 
 import { Moon, Sun } from '@phosphor-icons/react/dist/ssr';
+import { m } from 'framer-motion';
 import { useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
@@ -36,10 +37,13 @@ export function ThemeToggle() {
   }
 
   return (
-    <button
+    <m.button
       type="button"
       onClick={toggle}
-      className="relative flex h-7 w-7 items-center justify-center rounded-full bg-background-surface border border-border transition-colors hover:border-border-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background before:absolute before:inset-[-8px] before:content-['']"
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.92 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+      className="relative flex size-7 items-center justify-center rounded-full bg-background-surface border border-border transition-colors hover:border-border-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background before:absolute before:inset-[-8px] before:content-['']"
       aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
     >
       {theme === 'dark' ? (
@@ -47,6 +51,6 @@ export function ThemeToggle() {
       ) : (
         <Moon size={14} weight="light" className="text-text-muted" />
       )}
-    </button>
+    </m.button>
   );
 }

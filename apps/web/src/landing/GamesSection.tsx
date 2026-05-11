@@ -50,7 +50,7 @@ function GameCard({
 
           <div className="flex items-start gap-5">
             {/* Icon wrap */}
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent">
+            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent">
               {icon}
             </div>
 
@@ -105,7 +105,7 @@ export function GamesSection() {
           <EyebrowBadge>Juegos instantáneos</EyebrowBadge>
           <h2
             id="games-heading"
-            className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-bold tracking-[-0.025em] text-foreground"
+            className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-semibold tracking-[-0.025em] text-foreground"
           >
             ¿A qué puedo jugar?
           </h2>

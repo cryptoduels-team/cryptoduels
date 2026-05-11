@@ -261,7 +261,7 @@ function LiveDuelContentInner() {
       {ws.isOpponentBot && (
         <div className="relative z-10 mt-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-elevated px-3 py-1 font-display text-[11px] font-medium text-text-secondary">
-            <span className="h-1.5 w-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
+            <span className="size-1.5 rounded-full bg-opponent-blue" aria-hidden="true" />
             Jugando contra Bot
           </span>
         </div>

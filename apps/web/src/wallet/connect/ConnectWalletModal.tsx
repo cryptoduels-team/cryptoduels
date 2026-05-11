@@ -1,6 +1,7 @@
 'use client';
 
 import { Key, Link as LinkIcon, Question, ShieldCheck, X } from '@phosphor-icons/react/dist/ssr';
+import { m } from 'framer-motion';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useState } from 'react';
@@ -86,12 +87,15 @@ export function ConnectWalletModal({
             >
               {/* Header row: close button */}
               <div className="flex items-center justify-end">
-                <button
+                <m.button
                   type="button"
                   onClick={() => onOpenChange(false)}
                   disabled={isConnecting}
+                  whileHover={isConnecting ? undefined : { scale: 1.05 }}
+                  whileTap={isConnecting ? undefined : { scale: 0.92 }}
+                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
                   className={cn(
-                    'flex h-8 w-8 items-center justify-center rounded-full',
+                    'flex size-8 items-center justify-center rounded-full',
                     'bg-[var(--background-elevated)] text-text-muted',
                     'hover:text-foreground transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
@@ -100,7 +104,7 @@ export function ConnectWalletModal({
                   aria-label="Cerrar"
                 >
                   <X size={14} weight="light" aria-hidden="true" />
-                </button>
+                </m.button>
               </div>
 
               {/* Logo + heading */}
@@ -108,7 +112,7 @@ export function ConnectWalletModal({
                 {/* CryptoDuels logo mark */}
                 <div className="flex items-center gap-2">
                   <div
-                    className="h-[22px] w-[22px] rounded-[6px]"
+                    className="size-[22px] rounded-[6px]"
                     style={{
                       background:
                         'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
@@ -122,7 +126,7 @@ export function ConnectWalletModal({
 
                 <div className="flex flex-col gap-1.5">
                   <DialogTitle className="font-display text-[24px] font-bold text-foreground tracking-[-0.5px]">
-                    Conectar Billetera
+                    Conectar billetera
                   </DialogTitle>
                   <DialogDescription className="font-body text-[14px] text-text-muted">
                     Elige cómo conectarte
@@ -133,7 +137,7 @@ export function ConnectWalletModal({
               {/* Wallet options */}
               <fieldset
                 className="flex flex-col gap-3 border-0 p-0 m-0"
-                aria-label="Opciones de wallet"
+                aria-label="Opciones de billetera"
               >
                 <WalletOption
                   name="Ronin Wallet"
@@ -183,7 +187,7 @@ export function ConnectWalletModal({
                     href="/terms"
                     className="text-text-muted underline-offset-2 hover:text-foreground hover:underline transition-colors"
                   >
-                    Términos de Servicio
+                    Términos de servicio
                   </Link>
                 </p>
                 <Link
@@ -191,7 +195,7 @@ export function ConnectWalletModal({
                   className="inline-flex items-center gap-1 font-body text-[12px] text-accent hover:text-accent-hover transition-colors"
                 >
                   <Question size={14} weight="light" aria-hidden="true" />
-                  ¿Qué es una wallet?
+                  ¿Qué es una billetera?
                 </Link>
               </div>
             </div>

@@ -11,16 +11,18 @@ import type { Transaction, TransactionType } from '@/wallet/data/transaction-typ
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
-const typeConfig: Record<
-  TransactionType,
-  {
-    icon: React.ElementType;
-    iconColor: string;
-    bgColor: string;
-    amountColor: string;
-    sign: '+' | '-';
-  }
-> = {
+const typeConfig: Readonly<
+  Record<
+    TransactionType,
+    {
+      icon: React.ElementType;
+      iconColor: string;
+      bgColor: string;
+      amountColor: string;
+      sign: '+' | '-';
+    }
+  >
+> = Object.freeze({
   deposit: {
     icon: ArrowCircleDown,
     iconColor: 'text-tx-deposit',
@@ -49,7 +51,7 @@ const typeConfig: Record<
     amountColor: 'text-danger',
     sign: '-',
   },
-};
+});
 
 const col = createColumnHelper<Transaction>();
 
@@ -103,7 +105,7 @@ export const transactionColumns = [
               Pendiente
             </span>
           ) : (
-            <span className="h-2 w-2 rounded-full bg-accent" role="img" aria-label="Confirmado" />
+            <span className="size-2 rounded-full bg-accent" role="img" aria-label="Confirmado" />
           )}
         </div>
       );

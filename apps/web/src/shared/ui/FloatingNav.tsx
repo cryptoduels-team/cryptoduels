@@ -95,7 +95,7 @@ export function FloatingNav({
             className="flex items-center gap-1.5 rounded-full bg-background-elevated px-3 py-1.5"
             aria-label={`Billetera conectada: ${truncateAddress(address)}`}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+            <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
             <span className="font-mono text-[12px] font-normal text-text-secondary">
               {truncateAddress(address)}
             </span>

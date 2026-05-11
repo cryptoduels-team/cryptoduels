@@ -29,7 +29,7 @@ export function DuelNav({ balance, hideBalance = false }: DuelNavProps) {
         aria-label="CryptoDuels — inicio"
       >
         <span
-          className="flex h-7 w-7 items-center justify-center rounded-lg"
+          className="flex size-7 items-center justify-center rounded-lg"
           style={{
             background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%)',
           }}
@@ -51,7 +51,7 @@ export function DuelNav({ balance, hideBalance = false }: DuelNavProps) {
         aria-label={hideBalance ? 'Balance oculto durante el duelo' : `Balance: ${balance} USDC`}
       >
         {hideBalance ? (
-          <span className="font-body text-[12px] font-medium text-text-muted">En juego...</span>
+          <span className="font-body text-[12px] font-medium text-text-muted">En juego…</span>
         ) : (
           <>
             <span className="font-body text-[12px] font-medium text-text-muted">Balance</span>

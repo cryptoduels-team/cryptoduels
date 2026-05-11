@@ -86,7 +86,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             transition={spring.snappy}
             className="font-display text-lg text-text-secondary"
           >
-            Tu oponente está eligiendo lado...
+            Tu oponente está eligiendo lado…
           </m.p>
           <div className="flex items-center gap-2">
             <m.div className="h-1.5 w-32 overflow-hidden rounded-full bg-surface-elevated">
@@ -146,7 +146,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             transition={{ delay: 0.3 }}
             className="font-display text-sm text-text-secondary"
           >
-            Esperando al lanzamiento...
+            Esperando al lanzamiento…
           </m.p>
         </m.div>
       )}
@@ -173,7 +173,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             }}
           >
             <div
-              className="h-48 w-48 rounded-full blur-3xl"
+              className="size-48 rounded-full blur-3xl"
               style={{ background: isUrgent ? 'var(--color-warning)' : 'var(--color-accent)' }}
             />
           </m.div>
@@ -196,7 +196,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={spring.bouncy}
-            className="font-display text-2xl font-bold tracking-tight text-foreground md:text-3xl"
+            className="font-display text-2xl font-semibold tracking-tight text-foreground md:text-3xl"
           >
             {isUrgent ? '¡Decide ya!' : '¡Te toca elegir!'}
           </m.h2>

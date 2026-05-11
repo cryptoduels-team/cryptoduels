@@ -26,7 +26,7 @@ export function SearchButton({ disabled, onClick, label = 'Buscar oponente' }: S
       <m.div
         whileHover={{ x: 3 }}
         transition={spring.snappy}
-        className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-accent-foreground/20"
+        className="flex size-[30px] items-center justify-center rounded-full bg-accent-foreground/20"
         aria-hidden="true"
       >
         <ArrowRight size={14} weight="bold" className="text-accent-foreground" />
