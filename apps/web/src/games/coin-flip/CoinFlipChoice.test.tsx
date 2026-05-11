@@ -47,7 +47,15 @@ vi.mock('@/shared/lib/motion', () => ({
 
 // Mock Phosphor icon
 vi.mock('@phosphor-icons/react', () => ({
-  CoinVertical: ({ size, weight, className }: { size?: number; weight?: string; className?: string }) =>
+  CoinVertical: ({
+    size,
+    weight,
+    className,
+  }: {
+    size?: number;
+    weight?: string;
+    className?: string;
+  }) =>
     React.createElement('svg', {
       'data-testid': 'coin-icon',
       'data-size': size,
@@ -208,6 +216,25 @@ describe('CoinFlipChoice', () => {
 
       // Should only fire once due to timedOut state guard
       expect(onTimeout).toHaveBeenCalledOnce();
+    });
+
+    it('click landing inside the same tick as timeout does NOT trigger onTimeout', () => {
+      // Race: the player clicks during the same React batch as the interval
+      // tick that would have fired the timeout. `chosenRef.current` must be
+      // updated synchronously inside handleChoice so the tick's null-check
+      // sees the choice and bails. With ref-via-state alone (pre-PR-10 R1),
+      // the tick would have fired both onChoice AND onTimeout.
+      render(<CoinFlipChoice isChooser={true} onChoice={onChoice} onTimeout={onTimeout} />);
+
+      act(() => {
+        vi.advanceTimersByTime(9_900); // just before timeout
+        fireEvent.click(screen.getByText('Cara'));
+        vi.advanceTimersByTime(200); // crosses 10_000 — would-be timeout tick
+      });
+
+      expect(onChoice).toHaveBeenCalledTimes(1);
+      expect(onChoice).toHaveBeenCalledWith('CARA');
+      expect(onTimeout).not.toHaveBeenCalled();
     });
   });
 

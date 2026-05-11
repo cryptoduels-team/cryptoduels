@@ -25,34 +25,54 @@ const enterAnim = {
 export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoiceProps) {
   const [timeLeft, setTimeLeft] = useState(CHOICE_TIMEOUT_MS);
   const [chosen, setChosen] = useState<CoinSide | null>(null);
-  const [timedOut, setTimedOut] = useState(false);
 
-  // Stable refs for values used inside the interval closure to avoid stale captures
+  // `timedOut` is gate-only state — read inside the interval callback, never
+  // in render. Keeping it as `useState` triggered a re-render at timeout that
+  // never showed any new UI (the `Has elegido…` view depends on `chosen`, not
+  // on `timedOut`). Refs avoid that wasted commit and satisfy
+  // react-doctor/rerender-state-only-in-handlers + no-cascading-set-state.
+  //
+  // `chosenRef` is also updated SYNCHRONOUSLY inside `handleChoice` to close a
+  // race window: if a click lands between the last interval tick and React's
+  // commit, the tick callback would still read `chosenRef.current === null`
+  // (state not committed yet) and fire `onTimeout` despite the choice being
+  // already made.
   const timedOutRef = useRef(false);
   const chosenRef = useRef<CoinSide | null>(null);
   const onTimeoutRef = useRef(onTimeout);
-  timedOutRef.current = timedOut;
-  chosenRef.current = chosen;
-  onTimeoutRef.current = onTimeout;
+
+  // Align with useChessTimer's convention: sync prop-mirroring refs via an
+  // effect rather than during render. Idempotent assignment in render is
+  // permitted by React 19 but the effect form is the codebase's evolving
+  // standard (post-React-Compiler).
+  useEffect(() => {
+    onTimeoutRef.current = onTimeout;
+  }, [onTimeout]);
 
   useEffect(() => {
-    if (chosen !== null || timedOut) return;
+    if (chosen !== null || timedOutRef.current) return;
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         const next = Math.max(0, prev - TICK_INTERVAL_MS);
         if (next <= 0 && !timedOutRef.current && chosenRef.current === null) {
           timedOutRef.current = true;
-          setTimedOut(true);
+          // Defensive: the effect WILL re-run when `chosen` changes (cleanup
+          // clears this interval), but a race-free path needs explicit
+          // clearInterval here too — between this tick and the next React
+          // commit, another tick could be queued by the runtime.
+          clearInterval(interval);
           onTimeoutRef.current();
         }
         return next;
       });
     }, TICK_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [chosen, timedOut]);
+  }, [chosen]);
 
   const handleChoice = (side: CoinSide) => {
-    if (chosen !== null) return;
+    // Read the ref, not the state — closes the race window described above.
+    if (chosenRef.current !== null) return;
+    chosenRef.current = side;
     setChosen(side);
     onChoice(side);
   };
@@ -96,7 +116,9 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
                 transition={{ duration: 0.1, ease: 'linear' }}
               />
             </m.div>
-            <p className="font-mono text-sm text-text-dimmed">{secondsLeft}s</p>
+            <p className="font-mono text-sm text-text-dimmed" aria-live="polite">
+              {secondsLeft}s
+            </p>
           </div>
         </m.div>
       )}
