@@ -48,6 +48,13 @@ export function resolveDiceFaces({
   const isTiedDisplay = phase === 'tied-reveal' || phase === 'tie-text';
   const isReroll = phase === 'reroll-reveal';
 
+  const rawFaces: DiceFacesOutput = {
+    myFace: myRoll,
+    opponentFace: opponentRoll,
+    displayMy: myRoll,
+    displayOpponent: opponentRoll,
+  };
+
   if (isTiedDisplay) {
     return {
       myFace: tiedValue,
@@ -58,14 +65,7 @@ export function resolveDiceFaces({
   }
 
   if (isReroll || showFinalResult) {
-    if (!isTie) {
-      return {
-        myFace: myRoll,
-        opponentFace: opponentRoll,
-        displayMy: myRoll,
-        displayOpponent: opponentRoll,
-      };
-    }
+    if (!isTie) return rawFaces;
 
     const myReroll = isPlayerWinner ? REROLL_WINNER_FACE : REROLL_LOSER_FACE;
     const opponentReroll = isPlayerWinner ? REROLL_LOSER_FACE : REROLL_WINNER_FACE;
@@ -77,10 +77,5 @@ export function resolveDiceFaces({
     };
   }
 
-  return {
-    myFace: myRoll,
-    opponentFace: opponentRoll,
-    displayMy: myRoll,
-    displayOpponent: opponentRoll,
-  };
+  return rawFaces;
 }

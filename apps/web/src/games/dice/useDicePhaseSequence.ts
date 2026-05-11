@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 export type DicePhase =
@@ -58,11 +58,20 @@ export function useDicePhaseSequence({
 }: UseDicePhaseSequenceArgs): DicePhase {
   const [phase, setPhase] = useState<DicePhase>(forceSkip ? 'feedback' : 'suspense');
 
+  // Stable callback indirection — the mount effect captures `onCompleteRef`
+  // (which is stable) and reads `.current` at firing time. This decouples the
+  // timer chain from the onComplete identity, so a parent re-render with a new
+  // callback reference (the host’s `handleAnimationComplete` recreated each
+  // render under React Compiler) doesn't fire a stale closure.
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
   useMountEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
+    const fireComplete = () => onCompleteRef.current();
 
     if (forceSkip) {
-      timers.push(setTimeout(onComplete, 500));
+      timers.push(setTimeout(fireComplete, 500));
       return () => timers.forEach(clearTimeout);
     }
 
@@ -72,7 +81,7 @@ export function useDicePhaseSequence({
       elapsed += step.delay;
       const action = step.phase;
       if (action === null) {
-        timers.push(setTimeout(onComplete, elapsed));
+        timers.push(setTimeout(fireComplete, elapsed));
       } else {
         timers.push(setTimeout(() => setPhase(action), elapsed));
       }

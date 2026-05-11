@@ -148,6 +148,35 @@ describe('useDicePhaseSequence', () => {
     });
   });
 
+  describe('callback stability (onComplete via ref)', () => {
+    it('fires the LATEST onComplete reference, not the one captured at mount', () => {
+      const firstCb = vi.fn();
+      const secondCb = vi.fn();
+
+      const { rerender } = renderHook(
+        ({ onComplete }) => useDicePhaseSequence({ isTie: false, forceSkip: false, onComplete }),
+        { initialProps: { onComplete: firstCb } },
+      );
+
+      // Move past 'rolling' but before 'feedback' / onComplete window.
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+
+      // Parent re-renders with a new callback identity (e.g. React Compiler
+      // failed to memoize the upstream handler).
+      rerender({ onComplete: secondCb });
+
+      // Advance to onComplete firing.
+      act(() => {
+        vi.advanceTimersByTime(3800);
+      });
+
+      expect(firstCb).not.toHaveBeenCalled();
+      expect(secondCb).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('lifetime safety', () => {
     it('unmount cancels every pending timer (no onComplete after unmount)', () => {
       const onComplete = vi.fn();

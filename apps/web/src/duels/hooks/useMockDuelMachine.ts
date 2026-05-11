@@ -70,37 +70,65 @@ export function useMockDuelMachine({
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
 
   const resolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isMountedRef = useRef(true);
+  // Generation counter — superior to a boolean isMountedRef for guarding async
+  // chains across StrictMode double-mount cycles. The dynamic import in
+  // resolveDuel can resolve AFTER unmount + remount; a boolean ref would have
+  // been flipped back to `true` by the second mount, letting the first mount's
+  // promise apply state to the second mount's machine. Each mount captures its
+  // own generation and bails on mismatch.
+  const generationRef = useRef(0);
 
-  function safeSetPhase(next: DuelPhase) {
-    if (isMountedRef.current) setPhase(next);
+  function isAliveGeneration(gen: number) {
+    return generationRef.current === gen;
   }
 
-  function safeSetResult(next: DuelResult) {
-    if (isMountedRef.current) setResult(next);
+  function safeSetPhase(gen: number, next: DuelPhase) {
+    if (isAliveGeneration(gen)) setPhase(next);
   }
 
-  function safeSetGameResult(next: GameResult) {
-    if (isMountedRef.current) setGameResult(next);
+  function safeSetResult(gen: number, next: DuelResult) {
+    if (isAliveGeneration(gen)) setResult(next);
+  }
+
+  function safeSetGameResult(gen: number, next: GameResult) {
+    if (isAliveGeneration(gen)) setGameResult(next);
   }
 
   // Resolve the duel: generate mock seed, compute result, transition to animation/result.
   // @security In production, replace with an on-chain event listener for `DuelResolved`.
   // The seed MUST come from the blockchain — never client-generated.
-  async function resolveDuel(choices?: AddressedChoices) {
+  //
+  // Three error classes are distinguished so observability can pinpoint root cause:
+  //  - `mock_module_load_failed`  → chunk load error / assertMockMode mismatch
+  //  - `no_plugin`                → registry/validation regression (programmer error)
+  //  - `interpretResult_failed`   → plugin threw during resolution
+  // Each surfaces a fallback DuelResult so the UI is never blank.
+  async function resolveDuel(gen: number, choices?: AddressedChoices) {
+    let mockDuel: typeof import('@/duels/data/mock-duel');
     try {
       // Dynamic import: mock-duel.ts has assertMockMode() — only loaded in mock mode.
-      const { generateMockSeed, generateMockResultFromSeed } = await import(
-        '@/duels/data/mock-duel'
+      mockDuel = await import('@/duels/data/mock-duel');
+    } catch (err) {
+      reportResolveFailure(gen, 'mock_module_load_failed', err);
+      return;
+    }
+
+    if (!gamePlugin || gamePlugin.resolutionMode !== 'vrf') {
+      // Reaching here means the registry advertised a gameId we cannot resolve
+      // (validateGameId + getGame upstream should have prevented it). Treat as
+      // a programmer-visible error, not a fabricated outcome.
+      reportResolveFailure(gen, 'no_plugin', new Error(`No VRF plugin for gameId=${gameId}`));
+      return;
+    }
+
+    try {
+      const mockSeed = mockDuel.generateMockSeed();
+      const resolved = gamePlugin.interpretResult(
+        mockSeed,
+        [playerAddress, MOCK_OPPONENT_ADDRESS],
+        choices,
       );
-      const mockSeed = generateMockSeed();
-
-      const resolved =
-        gamePlugin && gamePlugin.resolutionMode === 'vrf'
-          ? gamePlugin.interpretResult(mockSeed, [playerAddress, MOCK_OPPONENT_ADDRESS], choices)
-          : null;
-
-      const mockResult = generateMockResultFromSeed(
+      const mockResult = mockDuel.generateMockResultFromSeed(
         mockSeed,
         resolved,
         gameId,
@@ -108,45 +136,56 @@ export function useMockDuelMachine({
         playerAddress,
       );
 
-      safeSetResult(mockResult);
-
-      if (resolved !== null) {
-        safeSetGameResult(resolved);
-        safeSetPhase('animating');
-      } else {
-        console.error(JSON.stringify({ action: 'resolveDuel', error: 'no_plugin', gameId }));
-        safeSetPhase('result');
-      }
+      safeSetResult(gen, mockResult);
+      safeSetGameResult(gen, resolved);
+      safeSetPhase(gen, 'animating');
     } catch (err) {
-      console.error(
-        JSON.stringify({
-          action: 'resolveDuel',
-          error: 'interpretResult_failed',
-          gameId,
-          message: err instanceof Error ? err.message : String(err),
-        }),
-      );
-      // Fallback result so UI is not blank
-      safeSetResult({
-        outcome: 'lose',
-        playerResult: '?',
-        opponentResult: '?',
-        prizeAmount: '0.00',
-        entryAmount: tierAmount,
-        feeAmount: '0.00',
-        txHash: '',
-      });
-      safeSetPhase('result');
+      reportResolveFailure(gen, 'interpretResult_failed', err);
     }
   }
 
-  function scheduleResolve(choices: AddressedChoices) {
-    resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
+  function reportResolveFailure(
+    gen: number,
+    error: 'mock_module_load_failed' | 'no_plugin' | 'interpretResult_failed',
+    err: unknown,
+  ) {
+    console.error(
+      JSON.stringify({
+        action: 'resolveDuel',
+        error,
+        gameId,
+        errorName: err instanceof Error ? err.name : 'unknown',
+        message: err instanceof Error ? err.message : String(err),
+      }),
+    );
+    safeSetResult(gen, {
+      outcome: 'lose',
+      playerResult: '?',
+      opponentResult: '?',
+      prizeAmount: '0.00',
+      entryAmount: tierAmount,
+      feeAmount: '0.00',
+      txHash: '',
+    });
+    safeSetPhase(gen, 'result');
   }
 
-  // Initial mount: schedule resolution depending on game type.
+  function scheduleResolve(gen: number, choices: AddressedChoices) {
+    resolveTimerRef.current = setTimeout(() => resolveDuel(gen, choices), RESOLVE_DURATION_MS);
+  }
+
+  // Initial mount: schedule resolution depending on game type. Each mount
+  // captures its own generation token; cleanup bumps the counter so any
+  // pending async work from this mount is silently discarded by safeSet*.
   useMountEffect(() => {
-    isMountedRef.current = true;
+    generationRef.current += 1;
+    const gen = generationRef.current;
+
+    const cleanup = () => {
+      // Bump generation so any awaited promise from this mount becomes stale.
+      generationRef.current += 1;
+      if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
+    };
 
     if (gameId === COIN_FLIP_GAME_ID) {
       if (!isChooser) {
@@ -154,41 +193,41 @@ export function useMockDuelMachine({
         const opponentChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
         const assignedChoice: CoinSide = opponentChoice === 'CARA' ? 'CRUZ' : 'CARA';
         setPhase('resolving');
-        scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, assignedChoice));
+        scheduleResolve(
+          gen,
+          buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, assignedChoice),
+        );
       }
       return cleanup;
     }
 
-    resolveTimerRef.current = setTimeout(() => resolveDuel(), RESOLVE_DURATION_MS);
+    resolveTimerRef.current = setTimeout(() => resolveDuel(gen), RESOLVE_DURATION_MS);
     return cleanup;
-
-    function cleanup() {
-      isMountedRef.current = false;
-      if (resolveTimerRef.current) clearTimeout(resolveTimerRef.current);
-    }
   });
 
   function handleChoice(choice: CoinSide) {
-    safeSetPhase('resolving');
+    const gen = generationRef.current;
+    safeSetPhase(gen, 'resolving');
 
     // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
     // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
     // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
-    scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, choice));
+    scheduleResolve(gen, buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, choice));
   }
 
   function handleChoiceTimeout() {
-    // Server would assign randomly — for mock, use crypto RNG
+    const gen = generationRef.current;
+    // @security MOCK ONLY: Server would assign randomly — for mock, use crypto RNG.
     const randomChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-    safeSetPhase('resolving');
-    scheduleResolve(buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, randomChoice));
+    safeSetPhase(gen, 'resolving');
+    scheduleResolve(gen, buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, randomChoice));
   }
 
   // @note Page Visibility: browser may throttle timers in background tabs.
   // Animation onComplete may be delayed but will still fire. No action needed
   // unless animation uses requestAnimationFrame (which IS throttled to 0fps).
   function handleAnimationComplete() {
-    safeSetPhase('result');
+    safeSetPhase(generationRef.current, 'result');
   }
 
   return {
