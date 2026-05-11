@@ -25,31 +25,35 @@ const enterAnim = {
 export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoiceProps) {
   const [timeLeft, setTimeLeft] = useState(CHOICE_TIMEOUT_MS);
   const [chosen, setChosen] = useState<CoinSide | null>(null);
-  const [timedOut, setTimedOut] = useState(false);
 
-  // Stable refs for values used inside the interval closure to avoid stale captures
+  // `timedOut` is gate-only state — read inside the interval callback, never
+  // in render. Keeping it as `useState` triggered a re-render at timeout that
+  // never showed any new UI (the `Has elegido…` view depends on `chosen`, not
+  // on `timedOut`). Refs avoid that wasted commit and satisfy
+  // react-doctor/rerender-state-only-in-handlers + no-cascading-set-state.
   const timedOutRef = useRef(false);
   const chosenRef = useRef<CoinSide | null>(null);
   const onTimeoutRef = useRef(onTimeout);
-  timedOutRef.current = timedOut;
   chosenRef.current = chosen;
   onTimeoutRef.current = onTimeout;
 
   useEffect(() => {
-    if (chosen !== null || timedOut) return;
+    if (chosen !== null || timedOutRef.current) return;
     const interval = setInterval(() => {
       setTimeLeft((prev) => {
         const next = Math.max(0, prev - TICK_INTERVAL_MS);
         if (next <= 0 && !timedOutRef.current && chosenRef.current === null) {
           timedOutRef.current = true;
-          setTimedOut(true);
+          // Defensive: stop ticking immediately — the effect won't re-run
+          // because no state dep changed (timedOut left useState behind).
+          clearInterval(interval);
           onTimeoutRef.current();
         }
         return next;
       });
     }, TICK_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [chosen, timedOut]);
+  }, [chosen]);
 
   const handleChoice = (side: CoinSide) => {
     if (chosen !== null) return;
