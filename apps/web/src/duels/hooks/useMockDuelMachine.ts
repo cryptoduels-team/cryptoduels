@@ -28,11 +28,13 @@ export interface MockDuelMachineState {
 
 const COIN_FLIP_GAME_ID = 0;
 
+type AddressedChoices = Readonly<Record<`0x${string}`, CoinSide>>;
+
 function buildMockChoices(
   playerAddr: `0x${string}`,
   opponentAddr: `0x${string}`,
   playerChoice: CoinSide,
-): Record<string, CoinSide> {
+): AddressedChoices {
   return {
     [playerAddr]: playerChoice,
     [opponentAddr]: playerChoice === 'CARA' ? 'CRUZ' : 'CARA',
@@ -85,7 +87,7 @@ export function useMockDuelMachine({
   // Resolve the duel: generate mock seed, compute result, transition to animation/result.
   // @security In production, replace with an on-chain event listener for `DuelResolved`.
   // The seed MUST come from the blockchain — never client-generated.
-  async function resolveDuel(choices?: Readonly<Record<`0x${string}`, string>>) {
+  async function resolveDuel(choices?: AddressedChoices) {
     try {
       // Dynamic import: mock-duel.ts has assertMockMode() — only loaded in mock mode.
       const { generateMockSeed, generateMockResultFromSeed } = await import(
@@ -138,7 +140,7 @@ export function useMockDuelMachine({
     }
   }
 
-  function scheduleResolve(choices: Record<string, CoinSide>) {
+  function scheduleResolve(choices: AddressedChoices) {
     resolveTimerRef.current = setTimeout(() => resolveDuel(choices), RESOLVE_DURATION_MS);
   }
 

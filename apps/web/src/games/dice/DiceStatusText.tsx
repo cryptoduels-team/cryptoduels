@@ -1,10 +1,9 @@
 'use client';
 
 import { AnimatePresence, m } from 'framer-motion';
+import type { DieFace } from '@/games/dice/dice-faces';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
 import { spring } from '@/shared/lib/motion';
-
-type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
 
 interface DiceStatusTextProps {
   phase: DicePhase;
@@ -19,6 +18,12 @@ interface DiceStatusTextProps {
  * AnimatePresence cross-fades messages; the reveal and feedback phases share a
  * spring-based scale-in so the final result lands with the same playful timing
  * the original implementation used.
+ *
+ * Accessibility note: the host (`DiceAnimation`) wraps this component in a
+ * container with `aria-live="assertive"` and a dynamic `aria-label`. We do NOT
+ * declare a live region here — duplicating it would cause double announcements.
+ * If you reuse `DiceStatusText` outside `DiceAnimation`, wrap it in your own
+ * live region.
  */
 export function DiceStatusText({
   phase,

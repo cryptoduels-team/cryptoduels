@@ -2,9 +2,8 @@
 
 import { AnimatePresence, m } from 'framer-motion';
 import { DiceVisual } from '@/games/dice/DiceVisual';
+import type { DieFace } from '@/games/dice/dice-faces';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
-
-type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
 
 interface DiceFieldProps {
   phase: DicePhase;
