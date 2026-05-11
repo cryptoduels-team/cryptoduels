@@ -77,13 +77,63 @@ if echo "$CMD" | grep -qEi 'gh\s+pr\s+merge'; then
   fi
 fi
 
+# === OVERRIDE — caller-authorised destructive command ===
+# When the user genuinely needs to execute a single destructive command
+# (e.g. removing a file that legitimately must go), set
+# CLAUDE_ALLOW_NEXT_DESTRUCTIVE=true in the shell BEFORE invoking the tool.
+# Scope:
+#   - Bypasses guard-rules.json block patterns (this hook only).
+#   - Does NOT bypass the Claude Code `permissions.deny` list (those are
+#     evaluated by Claude Code core before any hook runs — true floor).
+#   - Logs every use so it is never silent. Callers should `unset` the
+#     variable after the command runs to avoid blanket auth for the
+#     remainder of the session.
+if [ "${CLAUDE_ALLOW_NEXT_DESTRUCTIVE:-false}" = "true" ]; then
+  echo "[$(date +%Y-%m-%d\ %H:%M:%S)] CLAUDE_ALLOW_NEXT_DESTRUCTIVE active for: $CMD" >> "$HOOK_LOG" 2>/dev/null
+  hook_emit_warning "[OVERRIDE] CLAUDE_ALLOW_NEXT_DESTRUCTIVE=true — guard rules bypassed for this command. Caller responsibility. Logged."
+  exit 0
+fi
+
 # === GUARD RULES FROM guard-rules.json ===
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RULES_FILE="$SCRIPT_DIR/../guard-rules.json"
 
-# Strip heredoc/commit message content to avoid false positives on git commands
-STRIPPED=$(echo "$CMD" | sed 's/\$(cat <<.*EOF.*//g; s/git commit -m "[^"]*"//g; s/git commit -m '\''[^'\'']*'\''//g')
+# Strip heredoc and quoted-message content from the command before pattern
+# matching, so guard rules don't fire on dangerous literals quoted inside
+# commit messages or PR descriptions. Uses perl (always available in git-bash)
+# with multi-line slurp; falls back to legacy sed for environments without perl.
+strip_quoted_content() {
+  local input="$1"
+  if command -v perl &>/dev/null; then
+    echo "$input" | perl -0777 -pe '
+      # git commit -m "..." or -m '\''...'\''
+      s/git\s+commit\s+-m\s+"[^"]*"//g;
+      s/git\s+commit\s+-m\s+'\''[^'\'']*'\''//g;
+      # git commit --message="..." or --message='\''...'\''
+      s/git\s+commit\s+--message=\s*"[^"]*"//g;
+      s/git\s+commit\s+--message=\s*'\''[^'\'']*'\''//g;
+      # git commit -F - <<EOF ... EOF — strip the entire heredoc body
+      # (the multi-line message goes via stdin; we keep only the harness)
+      s/-F\s+-\s*<<\s*'\''?(\w+)'\''?.*?\n\1\s*$//gms;
+      # gh pr/issue create --title "..." / --body "..."
+      s/--title\s+"[^"]*"//g;
+      s/--title\s+'\''[^'\'']*'\''//g;
+      s/--body\s+"[^"]*"//g;
+      s/--body\s+'\''[^'\'']*'\''//g;
+      # --body-file PATH (body content lives in a file, not the command)
+      s/--body-file\s+\S+//g;
+      # Legacy: $(cat <<...EOF) inline heredoc capture
+      s/\$\(cat <<.*EOF.*//gs;
+    '
+  else
+    # Fallback for environments without perl — limited to the line-oriented
+    # patterns the original implementation covered. The override env var still
+    # works regardless.
+    echo "$input" | sed 's/\$(cat <<.*EOF.*//g; s/git commit -m "[^"]*"//g; s/git commit -m '\''[^'\'']*'\''//g'
+  fi
+}
+STRIPPED=$(strip_quoted_content "$CMD")
 
 check_rules_with_jq() {
   # Process ALL block rules in a single jq call
@@ -104,7 +154,12 @@ check_rules_with_jq() {
     if [ "$case_sensitive" = "true" ]; then
       grep_flags='-qE'
     fi
-    if echo "$CMD" | grep $grep_flags "$pattern" 2>/dev/null || echo "$STRIPPED" | grep $grep_flags "$pattern" 2>/dev/null; then
+    # Match against STRIPPED (commit messages / PR bodies / heredocs removed)
+    # — these are the bytes the shell will actually execute, modulo content
+    # that the user explicitly quoted as data. Matching against $CMD raw
+    # produces false positives whenever the literal appears inside a quoted
+    # message body, which is the original bug PR #303/#304 hit.
+    if echo "$STRIPPED" | grep $grep_flags "$pattern" 2>/dev/null; then
       if [ "$rule_id" = "direct-push-main" ]; then
         hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
       else
@@ -124,7 +179,7 @@ check_rules_with_jq() {
     if [ "$case_sensitive" = "true" ]; then
       grep_flags='-qE'
     fi
-    if echo "$CMD" | grep $grep_flags "$pattern" 2>/dev/null || echo "$STRIPPED" | grep $grep_flags "$pattern" 2>/dev/null; then
+    if echo "$STRIPPED" | grep $grep_flags "$pattern" 2>/dev/null; then
       hook_emit_warning "WARNING: $reason. Suggested: $alternative"
       return 0
     fi
@@ -191,7 +246,7 @@ check_rules_with_grep() {
           grep_flags='-qE'
         fi
 
-        if echo "$CMD" | grep $grep_flags "$grep_pattern" 2>/dev/null || echo "$STRIPPED" | grep $grep_flags "$grep_pattern" 2>/dev/null; then
+        if echo "$STRIPPED" | grep $grep_flags "$grep_pattern" 2>/dev/null; then
           if [ "$rule_type" = "block" ]; then
             if [ "$current_id" = "direct-push-main" ]; then
               hook_emit_deny "$(printf 'BLOCKED: Push directo a main — crear rama y PR con review.\n  1. git checkout -b fix/nombre && git push -u origin fix/nombre\n  2. gh pr create\n  3. /enterprise-review (recomendado para cambios significativos)\n  4. gh pr merge --squash --delete-branch')"
