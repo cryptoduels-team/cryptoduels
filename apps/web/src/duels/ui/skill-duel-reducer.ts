@@ -70,6 +70,12 @@ export type SkillDuelAction =
 export function skillDuelReducer(state: SkillDuelState, action: SkillDuelAction): SkillDuelState {
   switch (action.type) {
     case 'GAME_STARTED':
+      // Phase guard: only the `waiting` phase accepts `GAME_STARTED`. A late
+      // `chess:game_start` after the game is already playing or finished must
+      // not regress phase nor overwrite duelId/side/opponent. UI gates the
+      // listener mount and `consumedPendingRef` blocks double-consumption,
+      // but a microtask race during unmount could still flush a stale event.
+      if (state.phase !== 'waiting') return state;
       return {
         ...state,
         phase: 'playing',

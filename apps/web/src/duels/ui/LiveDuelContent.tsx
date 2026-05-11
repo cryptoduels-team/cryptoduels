@@ -91,10 +91,26 @@ function LiveDuelContentInner() {
   // see the narrowed non-null values directly.
   const opponentAddress = ws.opponent ?? null;
 
-  const [state, dispatch] = useReducer(liveDuelReducer, { gameId }, initialLiveDuelState);
-  const { phase, result, gameResult, playerChoice } = state;
-
   const [isChooser] = useState(() => cryptoRandomByte() % 2 === 0);
+
+  // `useReducer(reducer, initArg, init)` runs `init` ONCE on mount, so the
+  // `cryptoRandomByte()` call for the non-chooser CoinFlip path is invoked
+  // exactly once — no per-render randomness, no mount-effect dispatch, no
+  // 1-frame flash of the `choosing` UI before the assigned choice lands.
+  const [state, dispatch] = useReducer(
+    liveDuelReducer,
+    { gameId, isChooser },
+    ({ gameId: id, isChooser: chooser }) => {
+      if (id === GameType.COIN_FLIP && !chooser) {
+        return initialLiveDuelState({
+          gameId: id,
+          nonChooserCoinFlipChoice: cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ',
+        });
+      }
+      return initialLiveDuelState({ gameId: id });
+    },
+  );
+  const { phase, result, gameResult, playerChoice } = state;
 
   useWakeLock(phase !== 'result');
 
@@ -128,15 +144,6 @@ function LiveDuelContentInner() {
         dispatch({ type: 'RESOLVED_NO_ANIMATION', result: duelResult });
       }
     },
-  });
-
-  // For non-chooser CoinFlip, skip straight to resolving
-  useMountEffect(() => {
-    if (gameId !== GameType.COIN_FLIP) return;
-    if (!isChooser) {
-      const assignedChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-      dispatch({ type: 'CHOICE_MADE', choice: assignedChoice });
-    }
   });
 
   function handleChoice(choice: CoinSide) {

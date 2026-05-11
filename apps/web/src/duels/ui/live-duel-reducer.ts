@@ -20,12 +20,29 @@ export interface LiveDuelState {
   playerChoice: CoinSide | null;
 }
 
-export function initialLiveDuelState({ gameId }: { gameId: number | null }): LiveDuelState {
+export interface InitialLiveDuelInput {
+  gameId: number | null;
+  /**
+   * For non-chooser CoinFlip duels: pre-computed random choice + phase=resolving.
+   * Bundling this into the initial state avoids a mount-effect dispatch (which
+   * was triggering react-doctor `no-set-state-in-effect` + a 1-frame flash of
+   * the choosing UI before the dispatch landed).
+   */
+  nonChooserCoinFlipChoice?: CoinSide;
+}
+
+export function initialLiveDuelState(input: InitialLiveDuelInput): LiveDuelState {
+  const initialPhase =
+    input.gameId === GameType.COIN_FLIP
+      ? input.nonChooserCoinFlipChoice !== undefined
+        ? 'resolving'
+        : 'choosing'
+      : 'resolving';
   return {
-    phase: gameId === GameType.COIN_FLIP ? 'choosing' : 'resolving',
+    phase: initialPhase,
     result: null,
     gameResult: null,
-    playerChoice: null,
+    playerChoice: input.nonChooserCoinFlipChoice ?? null,
   };
 }
 
@@ -38,6 +55,11 @@ export type LiveDuelAction =
 export function liveDuelReducer(state: LiveDuelState, action: LiveDuelAction): LiveDuelState {
   switch (action.type) {
     case 'CHOICE_MADE':
+      // Phase guard: a late dispatch after the duel has already advanced
+      // (resolving/animating/result) must not regress phase or overwrite a
+      // recorded choice. UI gates the CoinFlipChoice component to `choosing`
+      // already; this is defense-in-depth in case the gate ever fails.
+      if (state.phase !== 'choosing') return state;
       return { ...state, phase: 'resolving', playerChoice: action.choice };
     case 'RESOLVED_WITH_ANIMATION':
       return {

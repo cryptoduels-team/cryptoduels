@@ -118,6 +118,23 @@ describe('skillDuelReducer', () => {
     expect(blackResult.playerSide).toBe('second');
   });
 
+  it('GAME_STARTED is a no-op outside the waiting phase (defense-in-depth)', () => {
+    const playing: SkillDuelState = {
+      phase: 'playing',
+      duelResult: null,
+      playerSide: 'first',
+      opponentAddr: WS_OPPONENT,
+      activeDuelId: 'duel-already-running',
+    };
+    const after = skillDuelReducer(playing, {
+      type: 'GAME_STARTED',
+      duelId: 'stale-duelId',
+      color: 'black',
+      opponentAddress: WS_OPPONENT,
+    });
+    expect(after).toBe(playing);
+  });
+
   it('GAME_FINISHED transitions to result and stores the duel result', () => {
     const playing: SkillDuelState = {
       phase: 'playing',

@@ -76,23 +76,27 @@ export function SkillDuelContent({
   // Side and opponent — set from WS in production, random in mock.
   // @security opponent fallback in production is the zero-address sentinel, NOT
   // mock data. chess:game_start will overwrite it within milliseconds of mount.
+  // `useReducer(reducer, initArg, init)` runs `init` ONCE on mount. This
+  // confines the `cryptoRandomByte()` call (mock mode only) to a single
+  // execution instead of evaluating it on every render via an inline ternary.
   const [state, dispatch] = useReducer(
     skillDuelReducer,
-    IS_MOCK_MODE
-      ? ({
-          isMockMode: true,
-          gameId,
-          tierId,
-          mockOpponentAddress: MOCK_OPPONENT_ADDRESS,
-          mockPlayerSide: cryptoRandomByte() % 2 === 0 ? 'first' : 'second',
-        } as const)
-      : ({
-          isMockMode: false,
-          wsDuelId,
-          wsOpponent,
-          prodSentinel: PROD_ADDRESS_SENTINEL,
-        } as const),
-    initialSkillDuelState,
+    { gameId, tierId, wsDuelId, wsOpponent },
+    ({ gameId: gid, tierId: tid, wsDuelId: wd, wsOpponent: wo }) =>
+      IS_MOCK_MODE
+        ? initialSkillDuelState({
+            isMockMode: true,
+            gameId: gid,
+            tierId: tid,
+            mockOpponentAddress: MOCK_OPPONENT_ADDRESS,
+            mockPlayerSide: cryptoRandomByte() % 2 === 0 ? 'first' : 'second',
+          })
+        : initialSkillDuelState({
+            isMockMode: false,
+            wsDuelId: wd,
+            wsOpponent: wo,
+            prodSentinel: PROD_ADDRESS_SENTINEL,
+          }),
   );
   const { phase, duelResult, playerSide, opponentAddr, activeDuelId } = state;
 
