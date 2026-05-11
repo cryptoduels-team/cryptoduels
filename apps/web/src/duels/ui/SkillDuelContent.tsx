@@ -109,8 +109,24 @@ export function SkillDuelContent({
 
   // @security MOCK ONLY: In production, DuelResult comes from the on-chain
   // resolveSkillDuel event, not from client-side construction.
+  // @security Sentinel guard (R1 cross-model finding #1): if playerAddress is
+  // the PROD_ADDRESS_SENTINEL (precondition violation: address null in prod),
+  // a result.winnerId === SENTINEL would render a fake "win" client-side. Refuse
+  // to compute outcome — the on-chain resolver remains authoritative regardless.
   function handleGameOver(result: GameResult) {
     setGameResult(result);
+
+    if (playerAddress === PROD_ADDRESS_SENTINEL) {
+      console.error(
+        JSON.stringify({
+          action: 'skill_duel:sentinel_outcome_skipped',
+          reason: 'playerAddress_is_sentinel_precondition_violation',
+          gameId,
+          tierId,
+        }),
+      );
+      return;
+    }
 
     // Build DuelResult from GameResult
     const outcome: DuelOutcome = result.isTie
