@@ -8,14 +8,7 @@
       "Grep",
       "WebFetch",
       "WebSearch",
-      "Bash(git status:*)",
-      "Bash(git diff:*)",
-      "Bash(git log:*)",
-      "Bash(git branch:*)",
-      "Bash(git add:*)",
-      "Bash(git checkout:*)",
-      "Bash(git stash:*)",
-      "Bash(git fetch:*)",
+      "Bash(git:*)",
       "Bash(npm:*)",
       "Bash(npx:*)",
       "Bash(turbo:*)",
@@ -48,13 +41,7 @@
       "mcp__plugin_engram_engram__mem_suggest_topic_key",
       "mcp__plugin_engram_engram__mem_capture_passive"
     ],
-    "deny": ["Bash(rm -rf /:*)", "Bash(sudo rm -rf:*)"],
-    "ask": [
-      "Bash(git commit:*)",
-      "Bash(git push:*)",
-      "Bash(git rebase:*)",
-      "Bash(git reset --hard:*)"
-    ]
+    "deny": ["Bash(rm -rf /:*)", "Bash(sudo rm -rf:*)"]
   },
   "hooks": {
     "UserPromptSubmit": [
