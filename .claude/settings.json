@@ -41,7 +41,27 @@
       "mcp__plugin_engram_engram__mem_suggest_topic_key",
       "mcp__plugin_engram_engram__mem_capture_passive"
     ],
-    "deny": ["Bash(rm -rf /:*)", "Bash(sudo rm -rf:*)"]
+    "deny": [
+      "Bash(rm -rf /:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(rm -rf .git:*)",
+      "Bash(rm -rf .git/:*)",
+      "Bash(rm -rf node_modules:*)",
+      "Bash(sudo rm:*)",
+      "Bash(sudo:*)",
+      "Bash(npm publish:*)",
+      "Bash(pnpm publish:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git update-ref -d:*)",
+      "Bash(git push --mirror:*)",
+      "Bash(gh auth logout:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(gh release delete:*)",
+      "Bash(gh secret set:*)",
+      "Bash(gh secret delete:*)",
+      "Bash(gh workflow disable:*)",
+      "Bash(gh workflow delete:*)"
+    ]
   },
   "hooks": {
     "UserPromptSubmit": [
@@ -64,6 +84,11 @@
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/bash-pretool-guard.sh\"",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/inline-eval-guard.sh\"",
+            "timeout": 3
           }
         ]
       },
