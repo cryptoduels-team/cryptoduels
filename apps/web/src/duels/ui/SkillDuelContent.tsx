@@ -71,7 +71,6 @@ export function SkillDuelContent({
 
   // In mock mode, start playing immediately. In production, wait for chess:game_start.
   const [phase, setPhase] = useState<SkillPhase>(IS_MOCK_MODE ? 'playing' : 'waiting');
-  const [_gameResult, setGameResult] = useState<GameResult | null>(null);
   const [duelResult, setDuelResult] = useState<DuelResult | null>(null);
 
   // Side and opponent — set from WS in production, random in mock.
@@ -114,8 +113,6 @@ export function SkillDuelContent({
   // a result.winnerId === SENTINEL would render a fake "win" client-side. Refuse
   // to compute outcome — the on-chain resolver remains authoritative regardless.
   function handleGameOver(result: GameResult) {
-    setGameResult(result);
-
     if (playerAddress === PROD_ADDRESS_SENTINEL) {
       console.error(
         JSON.stringify({
@@ -199,7 +196,7 @@ export function SkillDuelContent({
         <DuelContextPill
           gameName={gamePlugin.name}
           GameIcon={GameIcon}
-          phase={phase === 'playing' ? 'resolving' : phase === 'waiting' ? 'resolving' : 'result'}
+          phase={phase === 'result' ? 'result' : 'resolving'}
           outcome={duelResult?.outcome}
           entryAmount={tier?.amount ?? '0.00'}
           prizeAmount={duelResult?.prizeAmount}
