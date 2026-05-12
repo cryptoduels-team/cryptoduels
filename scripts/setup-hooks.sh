@@ -4,7 +4,7 @@
 
 HOOKS_DIR="$(git rev-parse --git-dir)/hooks"
 
-# Pre-commit chain: skip/todo policy → Solhint → GGA
+# Pre-commit chain: skip/todo policy → storage drift gate → Solhint → GGA
 cat > "$HOOKS_DIR/pre-commit" << 'HOOK'
 #!/usr/bin/env bash
 
@@ -15,6 +15,17 @@ cat > "$HOOKS_DIR/pre-commit" << 'HOOK'
 node scripts/check-skip-todo-markers.mjs
 if [ $? -ne 0 ]; then
   echo "Skip/todo policy violations. Fix before committing (see AGENTS.md)."
+  exit 1
+fi
+
+# === Storage layout drift gate (F3-G6) ===
+# If the commit bumps an @openzeppelin/* dep (package.json or pnpm-lock.yaml),
+# run `pnpm --filter contracts storage:check` to catch AST drift before the
+# baseline goes stale. Engram #1113 documented the pattern; PR #333 was the
+# manual hotfix. This gate moves the catch to pre-commit.
+node scripts/check-storage-on-dep-bump.mjs
+if [ $? -ne 0 ]; then
+  echo "Storage drift gate blocked the commit. Resolve as instructed above."
   exit 1
 fi
 
@@ -67,4 +78,4 @@ echo "Semgrep: no security issues found."
 HOOK
 
 chmod +x "$HOOKS_DIR/pre-commit" "$HOOKS_DIR/pre-push"
-echo "Git hooks installed: pre-commit (skip-policy + Solhint + GGA) + pre-push (Semgrep)"
+echo "Git hooks installed: pre-commit (skip-policy + storage-drift + Solhint + GGA) + pre-push (Semgrep)"

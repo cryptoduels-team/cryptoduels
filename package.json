@@ -21,7 +21,9 @@
     "security:all": "pnpm security:audit && pnpm security:solhint",
     "check:skip-policy": "node scripts/check-skip-todo-markers.mjs",
     "check:skip-policy:all": "git ls-files '*.test.ts' '*.test.tsx' '*.spec.ts' '*.spec.tsx' '*.test.mjs' '*.test.js' '*.spec.js' | xargs node scripts/check-skip-todo-markers.mjs",
-    "test:skip-policy": "node --test scripts/check-skip-todo-markers.test.mjs"
+    "test:skip-policy": "node --test scripts/check-skip-todo-markers.test.mjs",
+    "check:storage-drift": "node scripts/check-storage-on-dep-bump.mjs",
+    "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs"
   },
   "pnpm": {
     "overrides": {
