@@ -70,7 +70,11 @@ export function ChessBoard({
 }: ChessBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(400);
+  // FP: read in getSquareStyles() then passed to <Chessboard squareStyles>. useRef would freeze the highlight.
+  // react-doctor-disable-next-line rerender-state-only-in-handlers
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+  // FP: read in getSquareStyles() — drives legal-move dot/ring overlays in JSX. useRef breaks indicators.
+  // react-doctor-disable-next-line rerender-state-only-in-handlers
   const [legalTargets, setLegalTargets] = useState<LegalMove[]>([]);
 
   // Reset move indicators when position changes externally (opponent moved).
@@ -78,6 +82,8 @@ export function ChessBoard({
   // commit happens unless the comparison fails. Replaces a useEffect+setState
   // dance which caused two renders per opponent move.
   // https://react.dev/reference/react/useState#storing-information-from-previous-renders
+  // FP: canonical previous-render pattern requires useState (ref/derived both break the comparison cycle).
+  // react-doctor-disable-next-line rerender-state-only-in-handlers,no-derived-useState
   const [prevPosition, setPrevPosition] = useState(position);
   if (position !== prevPosition) {
     setPrevPosition(position);
@@ -119,14 +125,32 @@ export function ChessBoard({
     return pieceColor === boardOrientation;
   }
 
+  function clearSelection() {
+    if (selectedSquare !== null) setSelectedSquare(null);
+    if (legalTargets.length > 0) setLegalTargets([]);
+  }
+
   /**
    * Show legal move indicators when a piece is clicked or dragged.
    * v5 API: onPieceClick (click), onPieceDrag (during drag), onSquareClick (deselect).
+   *
+   * Early returns clear any previous selection to avoid "ghost" highlights
+   * lingering on squares no longer relevant to the current piece — e.g.
+   * clicking an enemy piece after having a friendly piece selected. The
+   * react-chessboard v5 event chain (`onPieceClick` → `onSquareClick`) used
+   * to rescue these cases implicitly; explicit cleanup hardens against
+   * future event-ordering changes in the library.
    */
   function handlePieceClick({ piece, square }: PieceHandlerArgs) {
-    if (!getLegalMoves || disabled || !square) return;
+    if (!getLegalMoves || disabled || !square) {
+      clearSelection();
+      return;
+    }
     const pieceColor = piece.pieceType[0] === 'w' ? 'white' : 'black';
-    if (pieceColor !== boardOrientation) return;
+    if (pieceColor !== boardOrientation) {
+      clearSelection();
+      return;
+    }
 
     // Toggle: clicking same piece deselects, different piece selects
     if (selectedSquare === square) {

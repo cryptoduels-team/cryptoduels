@@ -375,8 +375,9 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
           <NumberVisual
             value={myDisplay}
             isRevealed={isRerollScramble ? false : isMyRevealed}
-            isWinner={showComparison && isPlayerWinner}
-            isDimmed={showComparison && !isPlayerWinner}
+            comparison={
+              showComparison ? (isPlayerWinner ? 'winner' : 'dimmed') : 'idle'
+            }
           />
           <span
             className="text-sm select-none"
@@ -409,8 +410,9 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
           <NumberVisual
             value={opponentDisplay}
             isRevealed={isRerollScramble ? false : isOpponentRevealed}
-            isWinner={showComparison && !isPlayerWinner}
-            isDimmed={showComparison && isPlayerWinner}
+            comparison={
+              showComparison ? (isPlayerWinner ? 'dimmed' : 'winner') : 'idle'
+            }
           />
           <span
             className="text-sm select-none"

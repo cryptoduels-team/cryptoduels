@@ -1,20 +1,30 @@
 'use client';
 
 import { m } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 import { cryptoRandomInt } from '@/shared/lib/random';
+
+/**
+ * Tri-state for post-reveal comparison rendering. Replaces the previous
+ * `{ isWinner: bool, isDimmed: bool }` flag pair which let `{true,true}` be
+ * representable (illegal state) and produced colliding animations (winner
+ * glow on a 50%-opacity surface). Callers in `HigherLowerAnimation` always
+ * derived these from the same gate + a boolean and its negation; this type
+ * collapses that invariant into the surface API.
+ */
+export type ComparisonState = 'idle' | 'winner' | 'dimmed';
 
 interface NumberVisualProps {
   /** Number to display (1-100). */
   value: number;
   /** false = scrambling "??", true = spring-reveal final value. */
   isRevealed: boolean;
-  /** Winner highlight: scale up + accent glow. */
-  isWinner?: boolean;
-  /** Loser dim: opacity 0.5. */
-  isDimmed?: boolean;
+  /** Comparison state when results are revealed. Defaults to `'idle'`. */
+  comparison?: ComparisonState;
 }
+
+const SCRAMBLE_INTERVAL_MS = 50;
 
 /**
  * Slot-machine number display with scramble → reveal transition.
@@ -22,43 +32,40 @@ interface NumberVisualProps {
  * When NOT revealed, rapidly cycles random 1-100 numbers (50ms interval).
  * On reveal, springs to the final value with a bouncy scale-in.
  *
+ * `displayValue` is derived during render: revealed branch reads `value`
+ * directly (no cascading setState in effect); scramble branch reads the
+ * internal `scrambledValue` driven by the 50ms interval. The effect only
+ * manages the interval lifecycle.
+ *
  * Platform tokens only — zero hex literals.
  */
 export function NumberVisual({
   value,
   isRevealed,
-  isWinner = false,
-  isDimmed = false,
+  comparison = 'idle',
 }: NumberVisualProps) {
-  const [displayValue, setDisplayValue] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isWinner = comparison === 'winner';
+  const isDimmed = comparison === 'dimmed';
+  const [scrambledValue, setScrambledValue] = useState(0);
 
   useEffect(() => {
-    // Always clear existing interval first (prevents leak on rapid re-renders)
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    if (isRevealed) return;
 
-    if (!isRevealed) {
-      // Scramble: cosmetic display — crypto-safe random per project convention
-      intervalRef.current = setInterval(() => {
-        setDisplayValue(cryptoRandomInt(100) + 1);
-      }, 50);
-    } else {
-      setDisplayValue(value);
-    }
+    // Scramble: cosmetic display — crypto-safe random per project convention
+    const interval = setInterval(() => {
+      setScrambledValue(cryptoRandomInt(100) + 1);
+    }, SCRAMBLE_INTERVAL_MS);
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      clearInterval(interval);
     };
-  }, [isRevealed, value]);
+  }, [isRevealed]);
+
+  // Derived during render — revealed branch never enters effect setState path
+  const displayValue = isRevealed ? value : scrambledValue;
 
   // Format: always 2 chars wide for visual stability
-  const formatted = String(displayValue).padStart(2, '\u2007');
+  const formatted = String(displayValue).padStart(2, ' ');
 
   return (
     <m.div
