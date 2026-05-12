@@ -1,18 +1,18 @@
 # CryptoDuels — Fases de Implementación
 
 ## Fase 1: Smart Contracts
-- [ ] Setup Hardhat project con Solidity 0.8.28
-- [ ] CryptoDuelsVault.sol (deposit, withdraw, createDuel, VRF, fees)
-  - [ ] UUPS Proxy pattern con `initialize()` (no constructor)
-  - [ ] Mapping `vrfRequestToDuelId` para routear callbacks VRF
-  - [ ] Balance re-check atómico dentro de `createDuel()`
-  - [ ] `setGameResolver(address)` para actualizar resolver sin UUPS upgrade
-  - [ ] `pause()` / `unpause()` — solo pausa `createDuel()` y `deposit()`, NUNCA `withdraw()`
-  - [ ] Manejo de VRF callback tardío (verificar `duel.status == ACTIVE`)
-- [ ] GameResolver.sol (CoinFlip, Dice, HigherLower)
-- [ ] Tests unitarios exhaustivos
+- [x] Setup Hardhat project con Solidity 0.8.28
+- [x] CryptoDuelsVault.sol (deposit, withdraw, createDuel, VRF, fees)
+  - [x] UUPS Proxy pattern con `initialize()` (no constructor)
+  - [x] Mapping `vrfRequestToDuelId` para routear callbacks VRF
+  - [x] Balance re-check atómico dentro de `createDuel()`
+  - [x] `setGameResolver(address)` para actualizar resolver sin UUPS upgrade
+  - [x] `pause()` / `unpause()` — solo pausa `createDuel()` y `deposit()`, NUNCA `withdraw()`
+  - [x] Manejo de VRF callback tardío (verificar `duel.status == ACTIVE`)
+- [x] GameResolver.sol (CoinFlip, Dice, HigherLower)
+- [x] Tests unitarios exhaustivos (Hardhat + 7 invariants property tests + storage layout sentinel — ver `contracts/test/invariants/README.md`)
 - [ ] Fondear contrato con RON para VRF requests en Saigon testnet
-- [ ] Deploy en Saigon testnet (Proxy + Implementation + initialize)
+- [x] Deploy en Saigon testnet (Proxy + Implementation + initialize)
 - [ ] Configurar Gnosis Safe como owner del contrato
 - [ ] Verificación Sourcify
 
