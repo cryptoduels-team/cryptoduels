@@ -301,6 +301,12 @@ export async function waitForDuelResolved(
       fromBlock,
       toBlock: 'latest',
     });
+    // Each poll iteration fetches a small `logs` array (typically 1-3 entries)
+    // from the chain. `js-index-maps` flags this as O(n*m), but here `m` (the
+    // inner array per iteration) is bounded by the time slice between polls,
+    // and `n` is the bounded retry count. Building a Map per iteration would
+    // cost O(m) construction for a single O(m) lookup — net loss.
+    // react-doctor-disable-next-line react-doctor/js-index-maps
     const match = logs.find((l) => l.args.duelId === duelId);
     if (
       match?.args.winner &&

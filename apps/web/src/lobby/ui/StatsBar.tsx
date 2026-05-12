@@ -18,9 +18,8 @@ export function StatsBar() {
 
   return (
     <footer
-      role="contentinfo"
       className="hidden lg:flex h-[52px] w-full items-center border-t border-t-stats-bar-border bg-stats-bar-bg px-4 sm:px-8 lg:px-[60px]"
-      aria-label="Estadisticas del jugador (demo)"
+      aria-label="Estadísticas del jugador (demo)"
     >
       {/* Record */}
       <div className="flex items-center gap-1.5">
@@ -46,7 +45,7 @@ export function StatsBar() {
       <span
         role="status"
         className="mr-6 font-display text-[10px] font-normal uppercase tracking-widest text-text-dimmed opacity-50"
-        aria-label="Datos de demostracion"
+        aria-label="Datos de demostración"
       >
         demo
       </span>
