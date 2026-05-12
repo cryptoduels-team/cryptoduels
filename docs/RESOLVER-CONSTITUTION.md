@@ -6,7 +6,7 @@
 > **SÍ es** la base que cualquier upgrade o nuevo gameType debe respetar y por la cual se le valida.
 >
 > **Dónde empezar a leer si llegas nuevo**: §0 (qué es) → §13 (vocabulario) → §1 (las 7 propiedades) → §9 (cómo se verifican).
-> **Trabajo enmarcado** en `TDD-ROADMAP.md` (raíz del repo): este doc cierra **P1.2** (anchor + property tests + traceability) y eleva `contracts/resolver` de C → A. Mutation testing del `.sol` queda diferido conscientemente — ver §12.
+> **Trabajo enmarcado** en `TDD-ROADMAP.md` (raíz del repo): este doc cierra **P1.2** (anchor + property tests + traceability) y eleva `contracts/resolver` de C → A. Mutation testing del `.sol` **smoke baseline 100% 2026-05-12** via Gambit + runner custom — ver §12.
 
 ## 0. Identidad
 
@@ -139,7 +139,7 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 | **Tests example-based** | `contracts/test/GameResolver.test.ts` (existente, renombrado a `*(example-based)`) | Seeds concretos (max uint, 0, valores algebraicos para tiebreaker) — paridad con vault P1.1.b |
 | **Storage layout sentinel** | `contracts/test/scripts/storage-layout.sentinel.test.ts` (existente, P1.1.c) | Verifica que `GameResolver` sigue siendo stateless: `{storage:[],types:{}}` baseline. Cualquier introducción de storage = drift detectado |
 
-**Mutation testing del `.sol`** queda diferido (decisión consciente §12 — mismo razonamiento que vault: Vertigo-rs solo Foundry, Gambit requiere wrapper custom).
+**Mutation testing del `.sol`** activo via `pnpm mutation:resolver` (engram #1125 wrapper custom over Gambit). Smoke baseline 2026-05-12: 3/3 KILLED, 100% score, 0 survivors. Detalle en §12.
 
 **Regla de oro**: cualquier nuevo gameType o cambio de lógica futuro se rechaza si rompe alguna de las 7 propiedades de §1, o si no añade un property test específico cubriendo su modulo bias. Sin excepciones.
 
@@ -165,7 +165,7 @@ La constitución se traduce a tests en **cuatro capas**, cada una con un propós
 | **Property tests ejecutables** (P1.2) | `contracts/test/invariants/resolver.property.test.ts` | inputs aleatorios sobre `resolve` con `fast-check` | Las 4 propiedades testeables de §1: Domain (1000 runs), Symmetry (4000 samples), Tiebreaker (algebraicamente forzado), DomainGuard (200 runs) |
 | **Tests example-based** | `contracts/test/GameResolver.test.ts` | seeds y gameTypes concretos | Casos extremos: `seed=0`, `seed=2^256-1`, ties construidos algebraicamente, `gameType=3` y `gameType=255` |
 | **Storage layout sentinel** (P1.1.c) | `contracts/test/scripts/storage-layout.sentinel.test.ts` | extracción del layout via build-info Hardhat 3 + diff vs baseline JSON | El resolver permanece **stateless**: cualquier introducción de storage rompe el sentinel y bloquea el merge |
-| **Mutation testing del `.sol`** (diferido) | — | — | Vertigo-rs solo Foundry; Gambit sin runner. Coste/beneficio negativo dado que las property tests P1.2 cubren ~80% del valor (cada property × 200-4000 runs mata mutaciones naturalmente). Revisitar si una vulnerabilidad emerge. Mismo razonamiento que vault — ver `VAULT-CONSTITUTION.md` §12. |
+| **Mutation testing del `.sol`** ✅ smoke 2026-05-12 | `pnpm mutation:resolver` (Gambit + runner custom PR #284) | `gambit-config-resolver.json` smoke num_mutants=3, operators binary-op + require + if-statement | **3/3 KILLED · 100% score · 0 survivors · 35s** (engram smoke baseline). Suite existente mata las mutaciones generadas. Pre-mainnet gate: num_mutants 50-100 con operator filter completo. Detalle en §12. |
 
 ## 10. Properties FUERA DE SCOPE en la capa resolver (rechazos conscientes)
 
@@ -226,7 +226,7 @@ Las decisiones arquitecturales del resolver no son obvias. Documentadas aquí pa
 | **Tiebreaker bit 16 (no bit 17 ni hash adicional)** | `keccak256(seed) % 2` para el tiebreaker | Bit 16 está disponible y es independiente de bits 0-15 cuando el seed es uniforme. Hashing añade gas sin entropía adicional. |
 | **Modulo bias aceptado conscientemente** | Rejection sampling (re-llamar VRF si seed cae en zona de bias) | Para `N < 10^6` y seed de 256 bits, el bias es `N / 2^256 < 10^-70` — indistinguible de cero. Rejection sampling añadiría latencia (segunda VRF callback) y gas, sin beneficio mensurable. CoinFlip (`% 2`) tiene **bias exactamente cero** porque `2 \| 2^256`. |
 | **Empates resueltos por seed (no "true draw")** | Devolver `winner = 0` y splittear el prize | True draw introduce un branch de payout (split prize) que el vault tendría que manejar. Mantener `winner ∈ {1, 2}` simplifica el vault (un único path de payout). True draws solo aplican a games de habilidad — anclado en §10. |
-| **Mutation testing del `.sol` diferido** | Stryker / SuMo / Vertigo-rs / Gambit | Mismo razonamiento que el vault (`VAULT-CONSTITUTION.md` §12): Stryker es JS/TS only, SuMo abandonware, Vertigo-rs solo Foundry, Gambit sin runner. Las property tests P1.2 entregan ~80% del valor (cada property × 200-4000 runs mata mutaciones naturalmente). Revisitar si Vertigo-rs añade Hardhat o si emerge un bug de precisión en la lógica de juego. |
+| **Mutation testing del `.sol` ✅ via Gambit + custom runner** | Stryker / SuMo / Vertigo-rs / Gambit nativo | Mismo trayecto que vault (`VAULT-CONSTITUTION.md` §12). Runner custom construido en PR #284 (engram #1125, ~700 LoC en `contracts/scripts/mutation/`). **Smoke baseline 2026-05-12**: `pnpm mutation:resolver` (num_mutants=3, operators `binary-op-mutation` + `require-mutation` + `if-statement-mutation`) sobre `GameResolver.sol` → **3/3 KILLED · 100% mutation score · 0 survivors · 35s** (1× `IfStatementMutation` + 2× `BinaryOpMutation`). Suite existente (property tests P1.2 + Hardhat tests) mata las mutaciones generadas. **Pre-mainnet gate**: subir `num_mutants` a 50-100 con operator filter completo, esperar mutation score honesto, clasificar survivors como equivalent (documentar aquí) o blind spot (escribir test que mate). Smoke confirma camino feliz; full campaign queda como trabajo pre-mainnet adicional. Config reusa pattern + bug fixes documentados en `VAULT-CONSTITUTION.md` §12 (sin field `"comment"`, remapping `../node_modules/@openzeppelin/`). |
 | **Sample size INV-Symmetry = 4000 samples por gameType** | 100, 1000, 10000 | 4000 da banda Wald 99% (z=2.576) de ±0.0204. Tolerance ±0.04 → P(false negative bajo H0=0.5) << 1%. 1000 daría ±0.04 sin margen, 10000 sería over-engineering (cada call es un eth_call de ~5-15ms). |
 | **`crypto.getRandomValues` en INV-Symmetry, NO `Math.random`** | `Math.random` con seed pinned | `Math.random` no es uniforme bit-a-bit y puede sesgar el test. `crypto.getRandomValues` es CSPRNG y se aproxima a la fuente real (VRF). Trade-off: tests no son reproducibles bit-a-bit, pero la propiedad asintótica sí lo es. Si una corrida falla, replay con seed pinned vía fast-check para shrinkear. |
 
