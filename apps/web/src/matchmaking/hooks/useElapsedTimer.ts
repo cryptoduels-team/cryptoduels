@@ -33,12 +33,16 @@ export function useElapsedTimer(active: boolean): number {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [prevActive, setPrevActive] = useState(active);
 
-  // Reset on active transition during render — no cascading setState in effect.
-  if (active !== prevActive) {
-    setPrevActive(active);
-    if (!active) {
-      setElapsedMs(0);
-    }
+  // Reset on the falling edge only (true → false). The rising edge (false → true)
+  // needs no work: `elapsedMs` is already 0 from initial mount or the previous
+  // reset. Skipping `setPrevActive` on the rising edge avoids an extra render
+  // — the change is committed in the next render cycle when the effect's tick
+  // mutates `elapsedMs` anyway.
+  if (prevActive && !active) {
+    setPrevActive(false);
+    setElapsedMs(0);
+  } else if (!prevActive && active) {
+    setPrevActive(true);
   }
 
   useEffect(() => {

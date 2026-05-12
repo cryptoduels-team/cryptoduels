@@ -125,14 +125,32 @@ export function ChessBoard({
     return pieceColor === boardOrientation;
   }
 
+  function clearSelection() {
+    if (selectedSquare !== null) setSelectedSquare(null);
+    if (legalTargets.length > 0) setLegalTargets([]);
+  }
+
   /**
    * Show legal move indicators when a piece is clicked or dragged.
    * v5 API: onPieceClick (click), onPieceDrag (during drag), onSquareClick (deselect).
+   *
+   * Early returns clear any previous selection to avoid "ghost" highlights
+   * lingering on squares no longer relevant to the current piece — e.g.
+   * clicking an enemy piece after having a friendly piece selected. The
+   * react-chessboard v5 event chain (`onPieceClick` → `onSquareClick`) used
+   * to rescue these cases implicitly; explicit cleanup hardens against
+   * future event-ordering changes in the library.
    */
   function handlePieceClick({ piece, square }: PieceHandlerArgs) {
-    if (!getLegalMoves || disabled || !square) return;
+    if (!getLegalMoves || disabled || !square) {
+      clearSelection();
+      return;
+    }
     const pieceColor = piece.pieceType[0] === 'w' ? 'white' : 'black';
-    if (pieceColor !== boardOrientation) return;
+    if (pieceColor !== boardOrientation) {
+      clearSelection();
+      return;
+    }
 
     // Toggle: clicking same piece deselects, different piece selects
     if (selectedSquare === square) {

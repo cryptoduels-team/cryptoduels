@@ -17,10 +17,12 @@
  * value before the effect flushed.
  *
  * @param shouldStart Whether the countdown is active.
- * @param from Initial value, MUST be `>= 1`. Values `<= 0` are NOT supported —
- *   the interval would tick to negative values and `onComplete` would never
- *   fire (the termination predicate is `current <= 0`, hit immediately on
- *   `from = 0`). Caller is responsible for upstream guard. Sonnet-F4 (P4.4 R1).
+ * @param from Initial value, MUST be a finite integer `>= 1`. Invalid values
+ *   are guarded at runtime (logs to console.error) but the hook still runs
+ *   with the bad input. Specifically: `from = 0` fires `onComplete` after 1s
+ *   (predicate `-1 <= 0` is true); `from < 0` fires after 1s; `from = NaN`
+ *   loops forever silently (NaN arithmetic never satisfies `<= 0`). The
+ *   guard exists so production logs surface upstream bugs.
  * @param onComplete Fires exactly once when the count hits zero. Latest
  *   reference is read at fire time via an internal ref — callers can pass
  *   a different callback between mount and completion without restarting.
@@ -30,15 +32,37 @@
 import { useEffect, useRef, useState } from 'react';
 
 export function useCountdown(shouldStart: boolean, from: number, onComplete: () => void): number {
+  // Invariant: from must be a finite integer >= 1. Caller is responsible
+  // for upstream guards (matchmaking validates the static MATCH_FOUND_COUNTDOWN_FROM
+  // constant at module scope). Runtime check is defensive — silent NaN
+  // would loop forever because `NaN - 1 === NaN` and `NaN <= 0 === false`.
+  if (!Number.isFinite(from) || from < 1) {
+    console.error('[useCountdown] invalid `from`', { from });
+  }
+
   const [count, setCount] = useState(from);
   const [prevFrom, setPrevFrom] = useState(from);
+  const [prevShouldStart, setPrevShouldStart] = useState(shouldStart);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  // Reset on `from` change during render — no cascading setState in effect.
-  if (from !== prevFrom) {
+  // Reset during render — no cascading setState in effect.
+  // Two reset triggers:
+  //   (a) `from` changed externally — countdown follows the new target.
+  //   (b) `shouldStart` rising edge (false → true) — re-activation must
+  //       start at `from` again, otherwise a previously-decremented count
+  //       would linger until the first tick (visible 1s glitch).
+  // `Object.is` over `!==` so NaN inputs don't trigger an infinite reset
+  // loop (NaN !== NaN is always true; Object.is(NaN, NaN) is true).
+  if (!Object.is(from, prevFrom)) {
     setPrevFrom(from);
     setCount(from);
+  }
+  if (shouldStart !== prevShouldStart) {
+    setPrevShouldStart(shouldStart);
+    if (shouldStart) {
+      setCount(from);
+    }
   }
 
   useEffect(() => {

@@ -5,15 +5,23 @@ import { useEffect, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 import { cryptoRandomInt } from '@/shared/lib/random';
 
+/**
+ * Tri-state for post-reveal comparison rendering. Replaces the previous
+ * `{ isWinner: bool, isDimmed: bool }` flag pair which let `{true,true}` be
+ * representable (illegal state) and produced colliding animations (winner
+ * glow on a 50%-opacity surface). Callers in `HigherLowerAnimation` always
+ * derived these from the same gate + a boolean and its negation; this type
+ * collapses that invariant into the surface API.
+ */
+export type ComparisonState = 'idle' | 'winner' | 'dimmed';
+
 interface NumberVisualProps {
   /** Number to display (1-100). */
   value: number;
   /** false = scrambling "??", true = spring-reveal final value. */
   isRevealed: boolean;
-  /** Winner highlight: scale up + accent glow. */
-  isWinner?: boolean;
-  /** Loser dim: opacity 0.5. */
-  isDimmed?: boolean;
+  /** Comparison state when results are revealed. Defaults to `'idle'`. */
+  comparison?: ComparisonState;
 }
 
 const SCRAMBLE_INTERVAL_MS = 50;
@@ -34,9 +42,10 @@ const SCRAMBLE_INTERVAL_MS = 50;
 export function NumberVisual({
   value,
   isRevealed,
-  isWinner = false,
-  isDimmed = false,
+  comparison = 'idle',
 }: NumberVisualProps) {
+  const isWinner = comparison === 'winner';
+  const isDimmed = comparison === 'dimmed';
   const [scrambledValue, setScrambledValue] = useState(0);
 
   useEffect(() => {

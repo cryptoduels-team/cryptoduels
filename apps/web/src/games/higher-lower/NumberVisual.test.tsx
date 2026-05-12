@@ -169,4 +169,45 @@ describe('NumberVisual', () => {
     expect(getDisplayedNumber(container)).toBe(String(99).padStart(2, FIGURE_SPACE));
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('accepts comparison="winner" without throwing (R2 T1)', () => {
+    const { container } = render(
+      <NumberVisual value={42} isRevealed={true} comparison="winner" />,
+    );
+    expect(getDisplayedNumber(container)).toBe(String(42).padStart(2, FIGURE_SPACE));
+  });
+
+  it('accepts comparison="dimmed" without throwing (R2 T1)', () => {
+    const { container } = render(
+      <NumberVisual value={42} isRevealed={true} comparison="dimmed" />,
+    );
+    expect(getDisplayedNumber(container)).toBe(String(42).padStart(2, FIGURE_SPACE));
+  });
+
+  it('comparison defaults to "idle" when omitted (R2 T1)', () => {
+    const { container } = render(
+      <NumberVisual value={42} isRevealed={true} />,
+    );
+    expect(getDisplayedNumber(container)).toBe(String(42).padStart(2, FIGURE_SPACE));
+  });
+
+  it('survives unmount mid-scramble without state-update-on-unmounted warnings (R2 M1)', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { unmount } = render(<NumberVisual value={42} isRevealed={false} />);
+
+    act(() => {
+      vi.advanceTimersByTime(SCRAMBLE_MS - 1);
+    });
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(SCRAMBLE_MS * 10);
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
+    const warnings = errorSpy.mock.calls.filter((args) =>
+      String(args[0]).includes('unmounted component'),
+    );
+    expect(warnings).toHaveLength(0);
+    errorSpy.mockRestore();
+  });
 });

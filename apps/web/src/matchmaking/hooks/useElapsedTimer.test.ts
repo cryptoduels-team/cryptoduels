@@ -100,6 +100,27 @@ describe('useElapsedTimer', () => {
     expect(result.current).toBe(TICK_MS * 3);
   });
 
+  it('survives unmount mid-tick without state-update-on-unmounted warnings (R2 M1)', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { unmount } = renderHook(() => useElapsedTimer(true));
+
+    // Unmount partway through a tick window
+    act(() => {
+      vi.advanceTimersByTime(TICK_MS - 1);
+    });
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(TICK_MS * 3);
+    });
+
+    expect(vi.getTimerCount()).toBe(0);
+    const reactWarnings = errorSpy.mock.calls.filter((args) =>
+      String(args[0]).includes('unmounted component'),
+    );
+    expect(reactWarnings).toHaveLength(0);
+    errorSpy.mockRestore();
+  });
+
   it('clears interval on unmount (no leaked ticks after unmount)', () => {
     const { result, unmount } = renderHook(() => useElapsedTimer(true));
 
