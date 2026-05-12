@@ -122,9 +122,9 @@ export function useWithdrawFlow() {
       if (!address) {
         console.error(
           JSON.stringify({
-            scope: 'useWithdrawFlow',
+            action: 'withdraw:no_wallet_address',
             error: 'no-wallet-address',
-            hint: 'wallet not connected',
+            reason: 'wallet not connected',
           }),
         );
         setState({
@@ -138,9 +138,9 @@ export function useWithdrawFlow() {
       if (!publicClient) {
         console.error(
           JSON.stringify({
-            scope: 'useWithdrawFlow',
+            action: 'withdraw:public_client_undefined',
             error: 'public-client-undefined',
-            hint: 'Wagmi provider not ready (often Tanto Widget getProvider failure)',
+            reason: 'Wagmi provider not ready (often Tanto Widget getProvider failure)',
           }),
         );
         setState({
@@ -154,9 +154,9 @@ export function useWithdrawFlow() {
       if (!VAULT_ADDRESS) {
         console.error(
           JSON.stringify({
-            scope: 'useWithdrawFlow',
+            action: 'withdraw:vault_address_empty',
             error: 'vault-address-empty',
-            hint: 'env var NEXT_PUBLIC_VAULT_ADDRESS not set',
+            reason: 'env var NEXT_PUBLIC_VAULT_ADDRESS not set',
           }),
         );
         setState({
