@@ -121,13 +121,21 @@ describe('GameResolver — properties', () => {
      *
      * Despejamos primero `highByte` desde p2, luego `lowByte` desde p1.
      */
-    function buildTieSeed(modulus: number, tieValue: number, tiebreaker: 0 | 1): bigint {
+    function buildTieSeed(modulus: number, tieValue: number, highBits: number): bigint {
+      // `highBits` replaces the previous `tiebreaker: 0 | 1` parameter. The
+      // contract's tiebreaker reads `(seed >> 16) % 2` — i.e. bit 16 only —
+      // but the upper bits of `seed >> 16` are reachable from a real VRF
+      // seed, so a faulty mutation like `% 2` → `* 2` (survivor #91 of the
+      // pre-mainnet campaign 2026-05-12) goes undetected if all test seeds
+      // have `seed >> 16 ∈ {0, 1}`. The parameter is now arbitrary so the
+      // suite can probe `seed >> 16 ∈ {2, 3, 4, 5, ...}` and force the
+      // mutant to diverge from the original.
       const k = 256 % modulus;
       const k2 = 65536 % modulus;
       const mod = (n: number) => ((n % modulus) + modulus) % modulus;
-      const highByte = mod(tieValue - k * tiebreaker);
-      const lowByte = mod(tieValue - k * highByte - k2 * tiebreaker);
-      return BigInt(lowByte) | (BigInt(highByte) << 8n) | (BigInt(tiebreaker) << 16n);
+      const highByte = mod(tieValue - k * highBits);
+      const lowByte = mod(tieValue - k * highByte - k2 * highBits);
+      return BigInt(lowByte) | (BigInt(highByte) << 8n) | (BigInt(highBits) << 16n);
     }
 
     /**
@@ -196,6 +204,56 @@ describe('GameResolver — properties', () => {
 
     it('HigherLower tie: bit 16 controla winner (0→P1, 1→P2) ∀ tieValue ∈ [0,99]', async () => {
       await runExhaustiveTiebreakerTest(GameType.HigherLower, 100);
+    });
+
+    // INV-Tiebreaker — high bits robustness. The exhaustive test above uses
+    // `seed >> 16 ∈ {0, 1}` for the tiebreaker, which leaves a hole: a mutation
+    // that replaces `% 2` with `* 2` (survivor #91 of pre-mainnet campaign
+    // 2026-05-12) coincidentally produces the same {0, ≠0} discrimination on
+    // those small values. Real VRF seeds have `seed >> 16` ∈ [0, 2^240), so
+    // the tiebreaker MUST depend on bit 16 only — bits 17+ must NOT affect
+    // the outcome. These cases force divergence:
+    //   - highBits=2 (binary 10): bit 16=0, original returns P1, mutant '* 2' returns 4≠0 → P2 (diverges)
+    //   - highBits=4 (binary 100): bit 16=0, original P1, mutant 8≠0 → P2 (diverges)
+    //   - highBits=3 (binary 11): bit 16=1, original P2, mutant 6≠0 → P2 (matches by coincidence)
+    //   - highBits=5 (binary 101): bit 16=1, original P2, mutant 10≠0 → P2 (matches by coincidence)
+    // Original: `(seed >> 16) % 2 == 0` depends ONLY on bit 16.
+    it('Dice tie: bits 17+ do NOT affect tiebreaker (kills mutant #91)', async () => {
+      const cases: { highBits: number; expectedWinner: 1 | 2 }[] = [
+        { highBits: 2, expectedWinner: 1 },
+        { highBits: 4, expectedWinner: 1 },
+        { highBits: 3, expectedWinner: 2 },
+        { highBits: 5, expectedWinner: 2 },
+      ];
+      for (const { highBits, expectedWinner } of cases) {
+        const seed = buildTieSeed(6, 0, highBits);
+        assertSeedForcesTie(seed, 6, 0, `Dice highBits=${highBits}`);
+        const winner = await resolver.read.resolve([GameType.Dice, seed]);
+        assert.equal(
+          winner,
+          expectedWinner,
+          `Dice tie highBits=${highBits}: bit 16=${highBits & 1}, expected winner=${expectedWinner}, got ${winner}`,
+        );
+      }
+    });
+
+    it('HigherLower tie: bits 17+ do NOT affect tiebreaker (kills mutant #91)', async () => {
+      const cases: { highBits: number; expectedWinner: 1 | 2 }[] = [
+        { highBits: 2, expectedWinner: 1 },
+        { highBits: 4, expectedWinner: 1 },
+        { highBits: 3, expectedWinner: 2 },
+        { highBits: 5, expectedWinner: 2 },
+      ];
+      for (const { highBits, expectedWinner } of cases) {
+        const seed = buildTieSeed(100, 0, highBits);
+        assertSeedForcesTie(seed, 100, 0, `HigherLower highBits=${highBits}`);
+        const winner = await resolver.read.resolve([GameType.HigherLower, seed]);
+        assert.equal(
+          winner,
+          expectedWinner,
+          `HigherLower tie highBits=${highBits}: bit 16=${highBits & 1}, expected winner=${expectedWinner}, got ${winner}`,
+        );
+      }
     });
   });
 

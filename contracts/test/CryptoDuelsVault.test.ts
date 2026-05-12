@@ -304,6 +304,63 @@ describe('CryptoDuelsVault', () => {
       );
     });
 
+    // VM-1 / VM-2: discrimina QUÉ player falla. El test general (arriba) usa
+    // ambos players con balance 0 — la mutación que elimina sólo el check
+    // de p1 sobrevive porque el check de p2 sigue capturando. Estos dos
+    // tests verifican que CADA check (p1 y p2) bloquea individualmente.
+    // Mata mutant survivor #34 (PR pre-mainnet campaign 2026-05-12).
+    it('reverts with p1 InsufficientBalance when ONLY p1 is underfunded', async () => {
+      const { vault, usdc, player1, player2, operator } = await deployFixture();
+      // Only p2 deposits; p1 has zero balance in the vault.
+      await usdc.write.approve([vault.address, parseUnits('100', 6)], {
+        account: player2.account,
+      });
+      await vault.write.deposit([parseUnits('10', 6)], { account: player2.account });
+
+      await assert.rejects(
+        vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+          account: operator.account,
+          value: parseUnits('0.02', 18),
+        }),
+        (err: unknown) => {
+          const msg = (err as Error).message;
+          assert.ok(msg.includes('InsufficientBalance'), `Expected InsufficientBalance, got: ${msg}`);
+          // The revert encoding includes the player address as the first arg.
+          // Verify it is p1, not p2 — confirms the p1 check is intact.
+          assert.ok(
+            msg.toLowerCase().includes(player1.account.address.toLowerCase()),
+            `Expected revert to mention p1=${player1.account.address}, got: ${msg}`,
+          );
+          return true;
+        },
+      );
+    });
+
+    it('reverts with p2 InsufficientBalance when ONLY p2 is underfunded', async () => {
+      const { vault, usdc, player1, player2, operator } = await deployFixture();
+      // Only p1 deposits; p2 has zero balance in the vault.
+      await usdc.write.approve([vault.address, parseUnits('100', 6)], {
+        account: player1.account,
+      });
+      await vault.write.deposit([parseUnits('10', 6)], { account: player1.account });
+
+      await assert.rejects(
+        vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+          account: operator.account,
+          value: parseUnits('0.02', 18),
+        }),
+        (err: unknown) => {
+          const msg = (err as Error).message;
+          assert.ok(msg.includes('InsufficientBalance'), `Expected InsufficientBalance, got: ${msg}`);
+          assert.ok(
+            msg.toLowerCase().includes(player2.account.address.toLowerCase()),
+            `Expected revert to mention p2=${player2.account.address}, got: ${msg}`,
+          );
+          return true;
+        },
+      );
+    });
+
     it('reverts when paused', async () => {
       const { vault, owner, player1, player2, operator } = await withDepositsFixture();
       await vault.write.pause({ account: owner.account });
@@ -731,6 +788,23 @@ describe('CryptoDuelsVault', () => {
       assert.equal(
         (await vault.read.feeReceiverOps()).toLowerCase(),
         outsider.account.address.toLowerCase(),
+      );
+    });
+
+    // VM-3: address(0) check on setFeeReceiverOps prevents burning future fees.
+    // Without this check, admin could (accidentally or maliciously) set ops to
+    // 0x0 and every subsequent fee payment would be lost. Mata mutant survivor
+    // #83 (PR pre-mainnet campaign 2026-05-12).
+    it('setFeeReceiverOps: reverts when given zero address', async () => {
+      const { vault } = await deployFixture();
+      const zeroAddress = '0x0000000000000000000000000000000000000000' as const;
+      await assert.rejects(
+        vault.write.setFeeReceiverOps([zeroAddress]),
+        (err: unknown) => {
+          const msg = (err as Error).message;
+          assert.ok(msg.includes('ZeroAddress'), `Expected ZeroAddress revert, got: ${msg}`);
+          return true;
+        },
       );
     });
 
