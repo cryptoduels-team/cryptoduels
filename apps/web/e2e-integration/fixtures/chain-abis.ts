@@ -66,6 +66,26 @@ export const vaultDepositAbi = [
   },
 ] as const;
 
+export const vaultWithdrawAbi = [
+  {
+    inputs: [{ name: 'amount', type: 'uint256' }],
+    name: 'withdraw',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    // CryptoDuelsVault.sol — event Withdrawn(address indexed player, uint256 amount)
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'player', type: 'address' },
+      { indexed: false, name: 'amount', type: 'uint256' },
+    ],
+    name: 'Withdrawn',
+    type: 'event',
+  },
+] as const;
+
 export const vaultDuelAbi = [
   {
     inputs: [
