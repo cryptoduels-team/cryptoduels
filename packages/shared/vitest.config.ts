@@ -1,19 +1,25 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
+ * Coverage thresholds — F3-G1/F3-G3 GATE-A (TDD-ROADMAP).
  *
- * Baseline measured 2026-05-12 (with types/* and index.ts excluded):
- *   statements 9.09% / branches n/a / functions 25% / lines 9.09%
+ * Baseline measured 2026-05-12 post F3-G3 (with types/* and index.ts excluded):
+ *   statements 100% / branches 100% / functions 100% / lines 100%
  *
- * The baseline IS the problem here, not the threshold. F3-G3 will land tests
- * for `constants/tiers.ts` (USDC tier math BigInt-exact) and
- * `constants/games.ts` (frozen registry validation) which will pull the
- * baseline to 80%+ in one PR. Until then the threshold floor is set just
- * below the current state so a NEW file with zero tests cannot land without
- * dragging the package average below this line.
+ * F3-G3 landed property tests for `constants/tiers.ts` (USDC tier math
+ * BigInt-exact, 4 INV-X), example tests for `constants/games.ts` (frozen
+ * registry + slug/name uniqueness + GAME_LABELS/DURATIONS consistency), and
+ * `constants/addresses.ts` (chainId mapping + USDC/VRF gate + freeze deep),
+ * plus the pre-existing `validation/normalize-address.{test,property.test}.ts`.
+ * That pulled the baseline from 9.09% lines to 100% lines in one PR.
  *
- * Plan to GATE-A 90%: F3-G3 (next Phase 3 item) — see TDD-ROADMAP.md.
+ * Threshold floor set to 90 / 90 / 90 / 90 — well above the realistic regression
+ * line: a NEW file landing without tests would drop us below 90% the moment it
+ * has more than ~1 LoC. Branches is now a real metric (no longer 0/0=100%).
+ *
+ * Plan GATE-A++: keep 100% live as long as `constants/` and `validation/` stay
+ * pure. If `shared` ever takes a runtime dependency the threshold must be
+ * re-baselined — see TDD-ROADMAP.md Phase 3 evolution rules.
  */
 export default defineConfig({
   test: {
@@ -36,10 +42,10 @@ export default defineConfig({
         'src/testing/**',
       ],
       thresholds: {
-        statements: 5,
-        branches: 100,
-        functions: 20,
-        lines: 5,
+        statements: 90,
+        branches: 90,
+        functions: 90,
+        lines: 90,
       },
     },
   },
