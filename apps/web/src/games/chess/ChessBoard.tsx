@@ -70,7 +70,11 @@ export function ChessBoard({
 }: ChessBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(400);
+  // FP: read in getSquareStyles() then passed to <Chessboard squareStyles>. useRef would freeze the highlight.
+  // react-doctor-disable-next-line rerender-state-only-in-handlers
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+  // FP: read in getSquareStyles() — drives legal-move dot/ring overlays in JSX. useRef breaks indicators.
+  // react-doctor-disable-next-line rerender-state-only-in-handlers
   const [legalTargets, setLegalTargets] = useState<LegalMove[]>([]);
 
   // Reset move indicators when position changes externally (opponent moved).
@@ -78,6 +82,8 @@ export function ChessBoard({
   // commit happens unless the comparison fails. Replaces a useEffect+setState
   // dance which caused two renders per opponent move.
   // https://react.dev/reference/react/useState#storing-information-from-previous-renders
+  // FP: canonical previous-render pattern requires useState (ref/derived both break the comparison cycle).
+  // react-doctor-disable-next-line rerender-state-only-in-handlers,no-derived-useState
   const [prevPosition, setPrevPosition] = useState(position);
   if (position !== prevPosition) {
     setPrevPosition(position);

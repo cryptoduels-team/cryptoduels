@@ -12,6 +12,13 @@
  * the interval, preventing leaks regardless of unmount timing or future
  * refactors of the consuming component.
  *
+ * Reset semantics use the "store information from previous renders"
+ * pattern (https://react.dev/reference/react/useState#storing-information-from-previous-renders).
+ * When `active` transitions true → false, the reset to 0 happens during
+ * render via `setElapsedMs(0)`. This avoids a cascading setState inside
+ * useEffect (react-doctor: no-cascading-set-state) which would force an
+ * extra render to flush the reset.
+ *
  * @param active Whether the timer is running. Transitions reset elapsed
  *   to zero — the matchmaking UI only reads elapsed while searching.
  * @returns Milliseconds elapsed since the most recent `active=true`
@@ -24,12 +31,18 @@ const TICK_INTERVAL_MS = 1000;
 
 export function useElapsedTimer(active: boolean): number {
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [prevActive, setPrevActive] = useState(active);
 
-  useEffect(() => {
+  // Reset on active transition during render — no cascading setState in effect.
+  if (active !== prevActive) {
+    setPrevActive(active);
     if (!active) {
       setElapsedMs(0);
-      return;
     }
+  }
+
+  useEffect(() => {
+    if (!active) return;
 
     const interval = setInterval(() => {
       setElapsedMs((ms) => ms + TICK_INTERVAL_MS);

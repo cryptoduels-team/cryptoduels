@@ -1,7 +1,7 @@
 'use client';
 
 import { m } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 import { cryptoRandomInt } from '@/shared/lib/random';
 
@@ -16,11 +16,18 @@ interface NumberVisualProps {
   isDimmed?: boolean;
 }
 
+const SCRAMBLE_INTERVAL_MS = 50;
+
 /**
  * Slot-machine number display with scramble → reveal transition.
  *
  * When NOT revealed, rapidly cycles random 1-100 numbers (50ms interval).
  * On reveal, springs to the final value with a bouncy scale-in.
+ *
+ * `displayValue` is derived during render: revealed branch reads `value`
+ * directly (no cascading setState in effect); scramble branch reads the
+ * internal `scrambledValue` driven by the 50ms interval. The effect only
+ * manages the interval lifecycle.
  *
  * Platform tokens only — zero hex literals.
  */
@@ -30,35 +37,26 @@ export function NumberVisual({
   isWinner = false,
   isDimmed = false,
 }: NumberVisualProps) {
-  const [displayValue, setDisplayValue] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [scrambledValue, setScrambledValue] = useState(0);
 
   useEffect(() => {
-    // Always clear existing interval first (prevents leak on rapid re-renders)
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
+    if (isRevealed) return;
 
-    if (!isRevealed) {
-      // Scramble: cosmetic display — crypto-safe random per project convention
-      intervalRef.current = setInterval(() => {
-        setDisplayValue(cryptoRandomInt(100) + 1);
-      }, 50);
-    } else {
-      setDisplayValue(value);
-    }
+    // Scramble: cosmetic display — crypto-safe random per project convention
+    const interval = setInterval(() => {
+      setScrambledValue(cryptoRandomInt(100) + 1);
+    }, SCRAMBLE_INTERVAL_MS);
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      clearInterval(interval);
     };
-  }, [isRevealed, value]);
+  }, [isRevealed]);
+
+  // Derived during render — revealed branch never enters effect setState path
+  const displayValue = isRevealed ? value : scrambledValue;
 
   // Format: always 2 chars wide for visual stability
-  const formatted = String(displayValue).padStart(2, '\u2007');
+  const formatted = String(displayValue).padStart(2, ' ');
 
   return (
     <m.div
