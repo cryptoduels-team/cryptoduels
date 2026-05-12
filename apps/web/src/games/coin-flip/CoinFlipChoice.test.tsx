@@ -2,36 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Mock framer-motion to render plain HTML elements
-vi.mock('framer-motion', () => ({
-  m: new Proxy(
-    {},
-    {
-      get: (_target, prop) => {
-        if (typeof prop === 'string') {
-          // biome-ignore lint/suspicious/noExplicitAny: mock framer-motion components — props/ref are untyped stubs
-          return React.forwardRef(({ children, ...props }: any, ref: any) => {
-            // Strip motion-specific props to avoid React DOM warnings
-            const {
-              initial,
-              animate,
-              exit,
-              transition,
-              whileHover,
-              whileTap,
-              variants,
-              style,
-              ...domProps
-            } = props;
-            const Tag = prop as keyof React.JSX.IntrinsicElements;
-            return React.createElement(Tag, { ...domProps, style, ref }, children);
-          });
-        }
-      },
-    },
-  ),
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => children,
-}));
+// framer-motion is auto-mocked globally via `resolve.alias` in vitest.config.ts.
+// See `src/test/__mocks__/framer-motion.tsx` for the contract.
 
 // Mock the motion spring presets
 vi.mock('@/shared/lib/motion', () => ({
