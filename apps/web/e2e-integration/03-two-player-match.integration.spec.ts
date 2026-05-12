@@ -19,12 +19,22 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: engram-#1099 (wagmi v2 + Next 16 dev disconnect cycle).
-  //             Alt coverage: 03-two-deposits.integration.spec.ts (on-chain side).
-  //             Lift this skip when the upstream wagmi/Next disconnect cycle is fixed.
+  // BLOCKED-BY: deposit UI post-connect bug (engram-#1099 superseded by Path B
+  //             closure analysis 2026-05-12). The original wagmi v2 + Next 16
+  //             connect cycle was resolved via single-source provider mode
+  //             (no EIP-6963 + multiInjectedProviderDiscovery: false + shimDisconnect:
+  //             false). RED-1 connectWalletUI now passes. The residual blocker
+  //             is downstream: after connect, the deposit page does not render
+  //             the "Aprobar 10.00 USDC" button — the wagmi/useDepositFlow read
+  //             chain (useAccount → useReadContract(allowance) → enable-approve)
+  //             does not settle to the "ready to approve" state in the test
+  //             browser. Alt coverage: 03-two-deposits.integration.spec.ts +
+  //             05-withdraw.integration.spec.ts (on-chain side via bypass UI).
+  //             Lift this skip when the deposit UI flow can drive the approve
+  //             button through to click in the integration browser.
   test.skip(
     true,
-    'Blocked by wagmi v2 + Next 16 dev disconnect cycle (engram #1099). ' +
+    'Blocked by deposit UI post-connect (engram-#1099 superseded — see comment above). ' +
       'On-chain side covered by 03-two-deposits.integration.spec.ts.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
