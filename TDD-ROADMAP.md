@@ -288,7 +288,7 @@ Para llevar un dominio de su nivel actual a A:
 |---|---|---|---|
 | ✅ F3-G5 | Root `test:coverage` orchestrator | **GATE-B** — `turbo run test:coverage` task con `outputs: ["coverage/**"]`, root script `pnpm test:coverage`, 3 packages alineados | PR #TBD |
 | ✅ F3-G1 | Coverage thresholds en vitest configs | **GATE-B observatorio** — baselines medidos y fijados en los 3 vitest.configs (baseline − 2pp tolerance). Plan GATE-A documentado abajo | PR #TBD |
-| ☐ F3-G2 | Cleanup `.skip` / `it.todo` committed tests | Pendiente | AGENTS.md "No .only or .skip" |
+| ✅ F3-G2 | Cleanup `.skip` / `it.todo` committed tests | **GATE-A doc-policy** — AGENTS.md taxonomy 5-niveles publicada (PROHIBITED unconditional + PROHIBITED doc-disguised + PERMITTED runtime conditional + PERMITTED `it.todo` con `// TODO-SPEC:` + PERMITTED `test.skip(true, ...)` con `// BLOCKED-BY:`). Audit final: 1 `describe.skip` eliminado (bot-saga OVERLAP.1), 5 `it.todo` anotados (INV-Consent ×4 + QT.H3 ×1), 2 `test.skip(true, ...)` anotados (engram-#1099 ×2), 2 conditional skips ya conformes (duel-vrf chooser + describeIfRedis). | PR #TBD |
 | ☐ F3-G3 | `packages/shared` cobertura (tiers + games + validation) | Pendiente | — |
 | ☐ F3-G4 | Documentation drift fix (README invariants + PHASES.md) | Pendiente | — |
 
@@ -321,5 +321,5 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 
 ### Bloqueadores conocidos Fase 3
 
-- **F3-G2 zona gris justificada**: hay 6 `it.todo` en `matchmaking-invariants.property.test.ts:822-839` que LOCKEAN specs antes de implementar (patrón TDD válido). AGENTS.md no distingue — los marca BLOCKER absoluto. Resolución pendiente: actualizar AGENTS.md para distinguir `it.todo` (spec lock — permitido con comentario `// TODO-SPEC: <issue-id>`) vs `it.skip` / `describe.skip` (BLOCKER hard) — o convertir los 6 en specs reales antes de cerrar F3-G2.
+- **F3-G2 zona gris resuelta**: AGENTS.md `Testing` ahora define una taxonomía de 5 niveles (3 PROHIBITED + 4 PERMITTED) que separa `it.only` permanente (BLOCKER), `describe.skip` documental disfrazado (BLOCKER), unconditional skip sin marker (BLOCKER), de los patrones legítimos: `test.skip(condition, reason)` runtime, `describeIfX = X ? describe : describe.skip` service gate, `it.todo` con `// TODO-SPEC:` (spec lock), y `test.skip(true, ...)` con `// BLOCKED-BY:` (upstream-blocked con cobertura alternativa). El enforce automático del policy (hook pre-commit que grep markers) queda como F3-G2b, separado de F3-G2 para mantener PR atómico — la policy documentada y aplicada manualmente es ya GATE-A a nivel de revisión humana.
 - **F3-G1 frontend baseline bajo**: `apps/web` ratio test/source 39% es honesto pero por debajo de threshold 80%. Subir a 60% inicial; programar plan de crecimiento hacia 80% por trimestre tras coverage observatory funcional (F3-G1 a nivel **GATE-B** primero, **GATE-A** después de 1-2 sprints).

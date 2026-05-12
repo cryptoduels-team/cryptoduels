@@ -233,20 +233,22 @@ describe('queue-timeout', () => {
       expect(mockCancelBotMatch).not.toHaveBeenCalled();
     });
 
+    // TODO-SPEC: QT.H3 hasPendingTimeout(address) inspection API.
+    //            Spec lock per AGENTS.md `.only/.skip/.todo policy`.
+    //            Contract: callers (matcher, tests) need to verify whether a
+    //            player still has a pending queue timeout. Today pendingTimeouts
+    //            is a module-private Map with no inspection API. The matcher
+    //            (bot.ts) should call cancelQueueTimeout on successful match;
+    //            tests should be able to assert that the cancel actually took
+    //            effect without importing the private Map.
+    //
+    //            Required API shape:
+    //              export function hasPendingTimeout(address: Address): boolean;
+    //
+    //            Once implemented, write a real test that starts a timeout,
+    //            cancels it, and asserts hasPendingTimeout returns false.
     it.todo(
       'QT.H3: queue-timeout exposes hasPendingTimeout(address) inspection API — pending implementation',
-      // Contract: callers (matcher, tests) need to verify whether a
-      // player still has a pending queue timeout. Today pendingTimeouts
-      // is a module-private Map with no inspection API. The matcher
-      // (bot.ts) should call cancelQueueTimeout on successful match;
-      // tests should be able to assert that the cancel actually took
-      // effect without importing the private Map.
-      //
-      // Required API shape:
-      //   export function hasPendingTimeout(address: Address): boolean;
-      //
-      // Once implemented, write a real test that starts a timeout,
-      // cancels it, and asserts hasPendingTimeout returns false.
     );
   });
 

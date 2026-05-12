@@ -19,6 +19,9 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
+  // BLOCKED-BY: engram-#1099 (wagmi v2 + Next 16 dev disconnect cycle).
+  //             Alt coverage: 03-two-deposits.integration.spec.ts (on-chain side).
+  //             Lift this skip when the upstream wagmi/Next disconnect cycle is fixed.
   test.skip(
     true,
     'Blocked by wagmi v2 + Next 16 dev disconnect cycle (engram #1099). ' +

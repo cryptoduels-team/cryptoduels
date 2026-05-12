@@ -310,14 +310,8 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
 //           These are sequential in time: saga compensation happens FIRST (immediate),
 //           recovery kicks in LATER (periodic scan detects stuck duel).
 //           No test scenario appears in both files.
+//
+// If you add a test to either file, verify it doesn't duplicate the other's
+// scenarios. Per AGENTS.md `.only/.skip/.todo policy`, this contract lives in
+// comments — not in a `describe.skip` documentation block.
 // ══════════════════════════════════════════════════════════════════════
-
-describe.skip('OVERLAP.1: Coverage boundary documentation', () => {
-  // This block exists solely to document the coverage boundaries.
-  // No executable tests — the comments above define the contract.
-  //
-  // bot-saga.test.ts: createDuel failure → saga compensation → re-queue → reschedule
-  // bot-recovery-e2e.test.ts: stuck on-chain duel → periodic scan → cancel tx → clear state
-  //
-  // If you add a test to either file, verify it doesn't duplicate the other's scenarios.
-});
