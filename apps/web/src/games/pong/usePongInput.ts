@@ -59,7 +59,12 @@ export function usePongInput({ canvasRef, mouseYRef, keysDownRef }: UsePongInput
     canvas.addEventListener('mousemove', onMove);
     // passive: false REQUIRED — onTouchMove calls preventDefault() to suppress
     // page scroll. A passive listener would silently ignore preventDefault.
+    // react-doctor's `client-passive-event-listeners` rule only inspects the
+    // listener name, not the options object, so it flags the explicit
+    // `{ passive: false }` opt-out as if it were missing. FP suppression.
+    // react-doctor-disable-next-line react-doctor/client-passive-event-listeners
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    // react-doctor-disable-next-line react-doctor/client-passive-event-listeners
     canvas.addEventListener('touchstart', onTouchMove, { passive: false });
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);

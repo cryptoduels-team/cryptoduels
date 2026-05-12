@@ -47,6 +47,10 @@ function arbWellFormedLog(
  * Arbitrary partial log: at least one of (winner, prize, seed, gameType) is
  * missing. Used to assert `INV-VerifierIgnoresIncompleteLogs`.
  */
+// `.filter().map()` here are methods on `fc.Arbitrary` (fast-check's fluent
+// builder API), NOT on Array. react-doctor's `js-combine-iterations` rule
+// matches the syntactic pattern without checking the receiver's type. FP.
+// react-doctor-disable-next-line react-doctor/js-combine-iterations
 const arbIncompleteLog: fc.Arbitrary<DuelResolvedLog> = fc
   .tuple(
     arbDuelId,
