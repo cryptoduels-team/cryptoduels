@@ -286,11 +286,36 @@ Para llevar un dominio de su nivel actual a A:
 
 | Fase | Dominio | Estado | Refs |
 |---|---|---|---|
-| ☐ F3-G5 | Root `test:coverage` orchestrator | Pendiente | — |
-| ☐ F3-G1 | Coverage thresholds en vitest configs | Pendiente (depende F3-G5) | — |
+| ✅ F3-G5 | Root `test:coverage` orchestrator | **GATE-B** — `turbo run test:coverage` task con `outputs: ["coverage/**"]`, root script `pnpm test:coverage`, 3 packages alineados | PR #TBD |
+| ✅ F3-G1 | Coverage thresholds en vitest configs | **GATE-B observatorio** — baselines medidos y fijados en los 3 vitest.configs (baseline − 2pp tolerance). Plan GATE-A documentado abajo | PR #TBD |
 | ☐ F3-G2 | Cleanup `.skip` / `it.todo` committed tests | Pendiente | AGENTS.md "No .only or .skip" |
 | ☐ F3-G3 | `packages/shared` cobertura (tiers + games + validation) | Pendiente | — |
 | ☐ F3-G4 | Documentation drift fix (README invariants + PHASES.md) | Pendiente | — |
+
+### Coverage baseline 2026-05-12 (post F3-G5+G1)
+
+Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property.test, types.ts, src/test/**, tests duplicados). Valores reales tras corregir el inflate que existía cuando los tests contaban como cubiertos.
+
+| Package | Statements | Branches | Functions | Lines | Threshold floor (baseline − 2pp) |
+|---|---|---|---|---|---|
+| `apps/worker` | 85.31% | 74.88% | 86.58% | 86.07% | 83 / 72 / 84 / 84 |
+| `apps/web` | 45.69% | 34.48% | 35.32% | 45.92% | 43 / 32 / 33 / 44 |
+| `packages/shared` | 9.09% | n/a | 25% | 9.09% | 5 / 100 / 20 / 5 |
+
+### Plan crecimiento GATE-A (post-F3-G1)
+
+| Package | Target GATE-A | Estrategia | Próximo paso |
+|---|---|---|---|
+| `apps/worker` | lines 90% | Cubrir error paths en `ws/server.ts` (60% actual) y `ws/commands/chess-{draw,resign}.ts` (~60% actual). Test/source ratio 141% deja margen sin escribir suite nueva — basta tests focales en las branches faltantes. | Sprint dedicado tras F3-G3 |
+| `apps/web` | lines 80% | Property tests para `wallet/hooks/useWithdrawFlow.ts` (94% — casi listo), tests para `wallet/providers/Web3Provider.tsx` (0%), `wallet/ui/{AmountInput,QuickAmountPills}.tsx` (0%), `ws/WsShell.tsx` (0%). E2E Playwright NO contribuyen aquí — son métrica aparte. | Por dominio, 1-2 trimestres |
+| `packages/shared` | lines 90% | Cubre F3-G3 — property tests BigInt-exact para `constants/tiers.ts` + Object.freeze assertion para `constants/games.ts` + `validation/index.ts` happy/error paths. Salta el baseline a 80%+ en un solo PR. | F3-G3 |
+
+### Reglas de evolución de thresholds
+
+1. **Sólo se SUBE el threshold por PR dedicado**. NO se baja para que un PR pase.
+2. **El PR que sube el threshold debe re-medir el baseline** y actualizar el comentario del docstring en el vitest.config con la nueva fecha.
+3. **Si un PR baja la cobertura por debajo del threshold**, opciones: (a) añadir tests para los archivos afectados (preferido), (b) excluir archivos genuinamente no-testeables vía `coverage.exclude` con razón documentada, (c) escalar ASK al director con propuesta explícita de rebajar el threshold + razón estructural.
+4. **Branches threshold de `packages/shared` queda en 100%** porque no hay branches contadas (numerador 0 / denominador 0). Es el comportamiento correcto de v8 — irá cayendo a un número real cuando F3-G3 añada tests con condicionales.
 
 **Próximo paso propuesto Fase 3:** **F3-G5 + F3-G1** en un solo PR (XS effort, ~1h). Cierra el observatorio de coverage y prepara terreno para enforce progresivo. Sin esto, las Fases 1+2 son menos defendibles ante un reviewer externo que pregunte "¿y cómo evitas que un PR borre 30% de tests sin que CI lo note?".
 
