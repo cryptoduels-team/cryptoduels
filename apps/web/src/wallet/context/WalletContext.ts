@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext } from 'react';
+import { createContext, use } from 'react';
 
 /**
  * Unified wallet context — shared between mock and real providers.
@@ -27,7 +27,7 @@ export interface WalletContextValue {
 export const WalletContext = createContext<WalletContextValue | null>(null);
 
 export function useWallet(): WalletContextValue {
-  const ctx = useContext(WalletContext);
+  const ctx = use(WalletContext);
   if (!ctx) {
     throw new Error(
       'useWallet must be used inside WalletShell (MockWalletProvider or Web3Provider)',
