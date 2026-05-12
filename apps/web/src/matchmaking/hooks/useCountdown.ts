@@ -1,31 +1,19 @@
 /**
- * Countdown hook — starts counting down from `from` when `shouldStart` is true.
+ * Countdown hook — starts at `from` and ticks down once per second while
+ * `shouldStart` is true. Fires `onComplete` once when the count reaches zero.
  *
- * Extracted from LiveMatchmaking to enable isolated testing of cleanup behavior.
- * The original inline setInterval had a timer leak: if the component unmounted
- * during the one-tick gap between setInterval() creation and ref assignment,
- * the interval would never be cleared (S12 bug).
- *
- * This hook returns a cleanup function via useEffect that always clears the
- * interval, preventing leaks regardless of unmount timing.
- *
- * Reset semantics use the "store information from previous renders" pattern
- * (https://react.dev/reference/react/useState#storing-information-from-previous-renders).
- * When `from` changes externally, the reset happens during render via
- * `setCount(from)`. This avoids a cascading setState inside useEffect
- * (react-doctor: no-cascading-set-state) which would render once at the old
- * value before the effect flushed.
+ * Reset happens during render via the "store information from previous renders"
+ * pattern (https://react.dev/reference/react/useState#storing-information-from-previous-renders)
+ * on either: (a) `from` change, or (b) `shouldStart` rising edge. This avoids
+ * cascading setState inside useEffect and keeps the activation glitch-free.
  *
  * @param shouldStart Whether the countdown is active.
- * @param from Initial value, MUST be a finite integer `>= 1`. Invalid values
- *   are guarded at runtime (logs to console.error) but the hook still runs
- *   with the bad input. Specifically: `from = 0` fires `onComplete` after 1s
- *   (predicate `-1 <= 0` is true); `from < 0` fires after 1s; `from = NaN`
- *   loops forever silently (NaN arithmetic never satisfies `<= 0`). The
- *   guard exists so production logs surface upstream bugs.
- * @param onComplete Fires exactly once when the count hits zero. Latest
- *   reference is read at fire time via an internal ref — callers can pass
- *   a different callback between mount and completion without restarting.
+ * @param from Initial value, MUST be a finite integer `>= 1`. Invalid inputs
+ *   are logged via `console.error` but the hook keeps running. Behavior with
+ *   invalid `from`: `0` or negative → `onComplete` fires after 1s; `NaN` →
+ *   silent infinite loop. The guard surfaces upstream bugs in production logs.
+ * @param onComplete Latest reference is read at fire time via internal ref —
+ *   callers may swap the callback between mount and completion.
  * @returns Current countdown value.
  */
 

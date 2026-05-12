@@ -1,28 +1,14 @@
 /**
- * Elapsed timer hook — tracks milliseconds elapsed while `active` is true.
+ * Elapsed timer hook — counts milliseconds while `active` is true and resets
+ * to zero on the falling edge (true → false) via the "store information from
+ * previous renders" pattern
+ * (https://react.dev/reference/react/useState#storing-information-from-previous-renders).
  *
- * Extracted from LiveMatchmaking to enable isolated testing of cleanup
- * behavior. The original inline `setInterval` had no explicit cleanup in
- * the effect that created it; cleanup lived in three other places
- * (`useMountEffect` unmount, `matchPhase=matched` effect, `ALREADY_IN_DUEL`
- * effect). That worked but violated Rules of React (each effect must
- * clean up what it creates) and was fragile against future changes.
+ * Reset happens during render, not inside the effect — avoids a cascading
+ * setState and the extra render it would force.
  *
- * This hook returns a cleanup function via useEffect that always clears
- * the interval, preventing leaks regardless of unmount timing or future
- * refactors of the consuming component.
- *
- * Reset semantics use the "store information from previous renders"
- * pattern (https://react.dev/reference/react/useState#storing-information-from-previous-renders).
- * When `active` transitions true → false, the reset to 0 happens during
- * render via `setElapsedMs(0)`. This avoids a cascading setState inside
- * useEffect (react-doctor: no-cascading-set-state) which would force an
- * extra render to flush the reset.
- *
- * @param active Whether the timer is running. Transitions reset elapsed
- *   to zero — the matchmaking UI only reads elapsed while searching.
- * @returns Milliseconds elapsed since the most recent `active=true`
- *   transition.
+ * @param active Whether the timer is running.
+ * @returns Milliseconds elapsed since the most recent `active=true` transition.
  */
 
 import { useEffect, useState } from 'react';
