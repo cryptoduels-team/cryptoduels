@@ -47,7 +47,12 @@ test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
     const feeReceivers = getFeeReceivers();
 
     await test.step('Both deposit + match + resolve (preconditions)', async () => {
+      // Players must be set up sequentially: each SIWE handshake takes the
+      // shared wagmi/StrictMode connect lock, and parallel deposits would
+      // collide on the deploy-stack nonce sequence. The per-iteration awaits
+      // walk a single player's UI through a strict state machine.
       for (const { page, player } of [playerA, playerB]) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await page.goto('/wallet/deposit');
         await connectWalletUI(page, player);
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
@@ -87,7 +92,13 @@ test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
 
     await test.step('Winner withdraws full vault balance to wallet', async () => {
       const winner = (await getVaultBalance(playerA.player.address)) > 0n ? playerA : playerB;
+      // Snapshot USDC + vault balances BEFORE the withdraw click. They must
+      // be read in chain order against the withdraw tx (not in parallel) so
+      // the post-withdraw deltas below are computed against a consistent
+      // pre-state snapshot. Applies to the matching `usdcAfter` / `vaultAfter`
+      // reads below.
       const usdcBefore = await getUsdcBalance(winner.player.address);
+      // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
       const vaultBalance = await getVaultBalance(winner.player.address);
 
       await winner.page.goto('/wallet/withdraw');
@@ -99,8 +110,9 @@ test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
         timeout: 30_000,
       });
 
-      // Verify on-chain effect
+      // Verify on-chain effect — same sequential rationale as the pre-snapshot above.
       const usdcAfter = await getUsdcBalance(winner.player.address);
+      // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
       const vaultAfter = await getVaultBalance(winner.player.address);
       expect(usdcAfter - usdcBefore).toBe(vaultBalance);
       expect(vaultAfter).toBe(0n);

@@ -56,7 +56,12 @@ test.describe('F2-P0 RED-4 · full duel lifecycle', () => {
     await depositAsPlayer(playerA.player.privateKey, DEPOSIT_PER_PLAYER);
     await depositAsPlayer(playerB.player.privateKey, DEPOSIT_PER_PLAYER);
 
+    // Balance reads are deliberately sequential — same rationale as
+    // 03-two-deposits: paralleling would race the RPC calls against the chain
+    // state and the `balanceXAfter - balanceXBefore` asserts become flaky.
+    // Applies to both this pair and the matching pair at the end of the test.
     const balanceABefore = await getVaultBalance(PLAYER_A.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceBBefore = await getVaultBalance(PLAYER_B.address);
     expect(balanceABefore).toBeGreaterThanOrEqual(TIER_AMOUNT);
     expect(balanceBBefore).toBeGreaterThanOrEqual(TIER_AMOUNT);
@@ -65,6 +70,10 @@ test.describe('F2-P0 RED-4 · full duel lifecycle', () => {
     // Capture fromBlock BEFORE creating the duel so the event scan in step 4
     // covers the block range that includes the resolution.
     const fromBlock = await publicClient.getBlockNumber();
+    // State dependency: `fromBlock` MUST be captured before `createDuelAsOperator`
+    // touches the chain, otherwise the later `waitForDuelResolved` event scan
+    // could miss the resolution block. Parallelising loses this ordering.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const { duelId } = await createDuelAsOperator({
       p1: PLAYER_A.address,
       p2: PLAYER_B.address,
@@ -91,7 +100,9 @@ test.describe('F2-P0 RED-4 · full duel lifecycle', () => {
     expect(resolved.prize).toBe(expectedPrize);
 
     // 6. Verify balance deltas — winner gets prize, loser absorbs entry only.
+    // Same sequential rationale as the balance reads above.
     const balanceAAfter = await getVaultBalance(PLAYER_A.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceBAfter = await getVaultBalance(PLAYER_B.address);
 
     if (resolved.winner === PLAYER_A.address) {

@@ -40,7 +40,12 @@ test.describe('Lobby page', () => {
 
     // Verify each tier amount is visible — use exact match to avoid
     // substring collisions (e.g. "5.00" matching inside "50.00")
+    // Playwright `expect(...).toBeVisible()` is a polling assertion: parallelising
+    // these checks would launch six concurrent retry loops against the same DOM
+    // tree, multiplying lookups for no real wall-clock gain (each tier is
+    // already on the page by the time the previous assertion resolves).
     for (const amount of ['1.00', '5.00', '10.00', '25.00', '50.00', '100.00']) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await expect(tierGrid.getByText(amount, { exact: true }).first()).toBeVisible();
     }
   });

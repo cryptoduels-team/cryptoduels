@@ -16,8 +16,13 @@ export async function startDuel(
   }
   // instant is default, no click needed
 
-  // Select first tier
+  // Select first tier.
+  // The `goto → click game mode → click tier → click search → waitForURL`
+  // chain walks the UI through an ordered state machine; each click depends
+  // on the previous interaction having fully rendered. async-parallel would
+  // race the clicks against the DOM and the navigation flow breaks.
   const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
+  // react-doctor-disable-next-line react-doctor/async-parallel
   await tierGrid.getByRole('button').nth(tierIndex).click();
 
   // Click search
@@ -47,6 +52,10 @@ export async function connectWallet(page: Page): Promise<void> {
   // Click connect button in nav — opens the ConnectWalletModal
   const connectBtn = page.getByRole('button', { name: /conectar billetera/i });
   if (await connectBtn.isVisible()) {
+    // Mock-wallet connect flow: each click drives the modal one step further
+    // (open → pick provider → wait for fake handshake). The awaits cannot be
+    // parallelised — `Ronin Wallet` only renders after the modal opens.
+    // react-doctor-disable-next-line react-doctor/async-parallel
     await connectBtn.click();
 
     // Click "Ronin Wallet" option inside the modal to trigger mock connection

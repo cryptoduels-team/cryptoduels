@@ -28,7 +28,13 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
 
     await test.step('Both connect + deposit 10 USDC', async () => {
+      // Players must connect + deposit sequentially: each SIWE handshake locks
+      // wagmi's StrictMode connect cycle, and parallel approvals/deposits would
+      // collide on the shared deploy-stack nonce sequence. The per-iteration
+      // awaits within this for-of are not "independent calls" — they walk a
+      // single player's UI through a strict UI state machine.
       for (const { page, player } of [playerA, playerB]) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await page.goto('/wallet/deposit');
         await connectWalletUI(page, player);
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
@@ -39,7 +45,10 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
     });
 
     await test.step('Both navigate to lobby and join queue (Cara o cruz, tier 1 USDC)', async () => {
+      // Same rationale as the previous loop: lobby/matchmaking flow walks the
+      // UI state machine per player and the awaits cannot be parallelized.
       for (const { page } of [playerA, playerB]) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await page.goto('/lobby');
         // 'Cara o cruz' is the default game (game=0). Tier 1 USDC = first tier.
         const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
@@ -66,8 +75,12 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
     });
 
     await test.step('VRF resolves and exactly one player wins', async () => {
-      // MockVRF bot fulfills within ~1s (no real VRF delay)
+      // MockVRF bot fulfills within ~1s (no real VRF delay).
+      // The two awaits inside the .map callback are NOT independent — the
+      // `textContent` read depends on the result element already being visible.
+      // The outer .map IS parallelised across pages via Promise.all below.
       const resultsP = [playerA.page, playerB.page].map(async (page) => {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({
           timeout: 20_000,
         });

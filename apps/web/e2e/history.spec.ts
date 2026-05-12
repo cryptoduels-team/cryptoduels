@@ -132,7 +132,11 @@ test.describe('History page', () => {
   }) => {
     const tableRegion = page.getByRole('region', { name: 'Tabla de datos' });
 
+    // Sequential visibility polls against the same table region. Parallelising
+    // launches six retry loops at once and inflates DOM lookups without any
+    // wall-clock win (headers render together in a single commit).
     for (const header of ['Juego', 'Oponente', 'Importe', 'Resultado', 'Fecha', 'Verificar']) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await expect(tableRegion.getByRole('columnheader', { name: header })).toBeVisible();
     }
   });
