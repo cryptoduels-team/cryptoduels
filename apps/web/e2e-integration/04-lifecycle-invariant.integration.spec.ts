@@ -33,6 +33,9 @@ function getFeeReceivers(): readonly Address[] {
 }
 
 test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
+  // BLOCKED-BY: engram-#1099 (wagmi v2 + Next 16 dev disconnect cycle).
+  //             Alt coverage: 04-full-duel.integration.spec.ts (on-chain side).
+  //             Lift this skip when the upstream wagmi/Next disconnect cycle is fixed.
   test.skip(
     true,
     'Blocked by wagmi v2 + Next 16 dev disconnect cycle (engram #1099). ' +

@@ -117,7 +117,14 @@ These rules apply to `.tsx` files in `apps/web/src/` that render visible UI (not
 - Bug fix: test that fails FIRST, then fix.
 - Tests must hit real database/blockchain, not mocks (for integration tests).
 - `loadFixture` for Hardhat test setup.
-- No `.only` or `.skip` in committed tests — blocks CI and hides failures. (BLOCKER)
+- `.only` / `.skip` / `.todo` policy — taxonomy (BLOCKER scope below):
+  - **PROHIBITED**: `it.only` / `describe.only` / `test.only` in committed tests — runs only that test in CI, hides all others. Always BLOCKER.
+  - **PROHIBITED**: Unconditional `it.skip` / `describe.skip` / `test.skip` — silently disables a test forever. BLOCKER unless one of the allowed forms below.
+  - **PROHIBITED**: `describe.skip` blocks used as documentation containers (no executable tests inside). Move the content to a comment or a `.md` file. BLOCKER.
+  - **ALLOWED**: `test.skip(condition, "reason")` (Playwright runtime conditional) — skips when an environment / fixture precondition is false. Must have an explicit reason string.
+  - **ALLOWED**: `const describeIfX = X_AVAILABLE ? describe : describe.skip` for external-service-dependent suites (Redis, RPC, network) — must be a boolean gate, not a permanent disable.
+  - **ALLOWED**: `it.todo("<spec name>")` to lock a contract before implementation lands (TDD spec-lock). MUST be preceded by a comment line starting with `// TODO-SPEC:` that names the issue / constitution section / context. The TODO-SPEC marker is the audit trail — without it, the `.todo` is treated as a stale placeholder and rejected.
+  - **ALLOWED**: `test.skip(true, "BLOCKED-BY: <upstream-issue|engram-#> — alt coverage: <path>")` when an upstream library bug or environment mismatch makes a test unrunnable AND a documented alternative test covers the same path. MUST be preceded by a comment line starting with `// BLOCKED-BY:` naming the blocking issue and the alternative coverage. The skip lifts when the upstream fix lands — without the marker, the skip is treated as a permanent disable and rejected.
 
 ## Git
 

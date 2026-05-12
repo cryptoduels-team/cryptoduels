@@ -824,6 +824,8 @@ describe('INV-Consent — humano nunca emparejado con bot sin consentimiento exp
    * real tests that fail if the auto-injection path is restored.
    */
 
+  // TODO-SPEC: INV-Consent — MATCHMAKING-CONSTITUTION.md Property #8 (consent flow pre-impl).
+  //            These `it.todo` entries are an audited spec lock per AGENTS.md `.only/.skip/.todo policy`.
   it.todo(
     'queue:bot_offered is sent to player on timeout, NOT match:found directly',
   );
