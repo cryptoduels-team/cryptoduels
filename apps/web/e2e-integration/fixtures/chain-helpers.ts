@@ -129,6 +129,17 @@ export async function depositAsPlayer(
     transport: http(RPC_URL),
   });
 
+  // The 4 awaits below are NOT independent — they form the canonical
+  // approve→wait→deposit→wait pipeline on an ERC-20 + vault contract:
+  //   1. write approve tx        → returns hash
+  //   2. wait for receipt        → depends on (1), the allowance must be MINED
+  //                                before the deposit, otherwise the vault
+  //                                rejects with AllowanceExceeded.
+  //   3. write deposit tx        → depends on (2), needs the live allowance.
+  //   4. wait for receipt        → depends on (3) for the hash to wait on.
+  // react-doctor sees four sequential awaits without lexical data flow but the
+  // chain-state dependency is implicit. Parallelising breaks the contract.
+  // react-doctor-disable-next-line react-doctor/async-parallel
   const approveTx = await walletClient.writeContract({
     address: usdc,
     abi: erc20Abi,
@@ -277,7 +288,12 @@ export async function waitForDuelResolved(
   const { vault } = getAddresses();
   const deadline = Date.now() + timeoutMs;
 
+  // Polling loop: each iteration scans the chain for the resolution event and
+  // bails out as soon as a matching log appears. Parallelising every poll
+  // up-front defeats the point — we want one query, one short sleep, repeat
+  // until the event arrives or the deadline expires.
   while (Date.now() < deadline) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const logs = await publicClient.getContractEvents({
       address: vault,
       abi: vaultDuelAbi,

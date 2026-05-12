@@ -224,6 +224,11 @@ describe('useWebSocket', () => {
   });
 
   it('stops reconnecting on code 4002/4003/4008', async () => {
+    // Each iteration simulates a fresh WS close and asserts the resulting
+    // state immediately afterwards. The awaits inside the loop body are NOT
+    // independent — they walk the hook through `connected → close → disconnected`
+    // for one code at a time. Parallelising would observe all three closes
+    // against a single hook instance and the state-machine asserts collapse.
     for (const code of [4002, 4003, 4008]) {
       MockWebSocket.reset();
       setWalletConnected(true);
@@ -232,6 +237,7 @@ describe('useWebSocket', () => {
       const ws = MockWebSocket.lastInstance();
       const countBefore = MockWebSocket.instances.length;
 
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await act(async () => {
         ws.simulateClose(code);
       });
@@ -251,9 +257,12 @@ describe('useWebSocket', () => {
     setWalletConnected(true);
     const { result } = renderWsHook({ maxAttempts: 2 });
 
-    // Close twice to exhaust attempts
+    // Close twice to exhaust attempts. Same rationale as the `for (const code…)`
+    // loop above — the awaits walk the reconnection state machine one tick at
+    // a time and cannot be parallelised.
     for (let i = 0; i < 2; i++) {
       const ws = MockWebSocket.lastInstance();
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await act(async () => {
         ws.simulateClose(1006);
       });

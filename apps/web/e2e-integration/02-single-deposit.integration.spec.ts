@@ -31,6 +31,11 @@ test.describe('F2-P0 RED-2 · single-player deposit', () => {
 
     const balanceBefore = await getVaultBalance(player.address);
 
+    // State dependency: `balanceBefore` MUST be read before `depositAsPlayer`
+    // touches the chain. Parallelizing would race the read against the deposit
+    // tx confirmation and the `balanceAfter - balanceBefore == DEPOSIT` assert
+    // would intermittently fail.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const { approveTx, depositTx } = await depositAsPlayer(player.privateKey, DEPOSIT);
     expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
     expect(depositTx).toMatch(/^0x[0-9a-fA-F]{64}$/);

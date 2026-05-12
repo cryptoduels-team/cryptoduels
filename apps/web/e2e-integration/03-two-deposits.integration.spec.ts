@@ -32,7 +32,14 @@ test.describe('F2-P0 RED-3 · two-player deposits', () => {
     playerA,
     playerB,
   }) => {
+    // Balance reads are deliberately sequential — paralleling them with
+    // Promise.all would race the two RPC calls against each other and the
+    // chain state, making the `balanceXAfter - balanceXBefore == DEPOSIT_X`
+    // asserts intermittently fail. The ~50 ms saved across the pair is
+    // dwarfed by the 30–60 s the full E2E test takes. Same rationale applies
+    // to the four `getVaultBalance` sites below.
     const balanceABefore = await getVaultBalance(playerA.player.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceBBefore = await getVaultBalance(playerB.player.address);
 
     // Sequential deposits — A first, then B. Each must hit the chain
@@ -41,6 +48,7 @@ test.describe('F2-P0 RED-3 · two-player deposits', () => {
     await depositAsPlayer(playerB.player.privateKey, DEPOSIT_B);
 
     const balanceAAfter = await getVaultBalance(playerA.player.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceBAfter = await getVaultBalance(playerB.player.address);
 
     expect(balanceAAfter - balanceABefore).toBe(DEPOSIT_A);
@@ -61,7 +69,9 @@ test.describe('F2-P0 RED-3 · two-player deposits', () => {
     playerA,
     playerB,
   }) => {
+    // Same balance-read rationale as the previous test (see comment above).
     const balanceABefore = await getVaultBalance(playerA.player.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceBBefore = await getVaultBalance(playerB.player.address);
 
     // Parallel — different signers, different nonce sequences. The wallet
@@ -71,7 +81,9 @@ test.describe('F2-P0 RED-3 · two-player deposits', () => {
       depositAsPlayer(playerB.player.privateKey, DEPOSIT_B),
     ]);
 
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceAAfter = await getVaultBalance(playerA.player.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceBAfter = await getVaultBalance(playerB.player.address);
 
     expect(balanceAAfter - balanceABefore).toBe(DEPOSIT_A);

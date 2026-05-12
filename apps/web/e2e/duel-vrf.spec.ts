@@ -90,7 +90,12 @@ test.describe('VRF duel flow', () => {
     // We need the chooser path. Try up to 5 times since it's 50/50 random.
     let foundChooser = false;
 
+    // Retry loop: each iteration is a fresh duel attempt because the 50/50
+    // randomness might not surface the chooser path. Iterations MUST be
+    // sequential — they share the same `page` and each `goto` resets the
+    // browser state; parallelising would tear down state mid-test.
     for (let i = 0; i < 5; i++) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       await page.goto(`/duel?game=0&tier=1&k=test-choice-${i}`);
       const caraButton = page.getByRole('button', { name: 'Cara' });
 
