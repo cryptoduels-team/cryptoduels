@@ -58,8 +58,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
         {/* @security DEV ONLY: react-scan loaded from CDN without SRI.
-            Never enable in production/preview. Acceptable risk for local dev. */}
+            Never enable in production/preview. Acceptable risk for local dev.
+            FP for next/script: react-scan is a dev-only debugging overlay
+            gated by `NODE_ENV === 'development'` — it never ships to prod
+            and never participates in user-facing loading strategy. Native
+            `<script>` keeps the dev bundle minimal and avoids next/script's
+            runtime overhead in dev paint. */}
         {process.env.NODE_ENV === 'development' && (
+          // react-doctor-disable-next-line react-doctor/nextjs-no-native-script,react-doctor/rendering-script-defer-async,react-doctor/no-undeferred-third-party
           <script
             src="https://unpkg.com/react-scan/dist/auto.global.js"
             crossOrigin="anonymous"

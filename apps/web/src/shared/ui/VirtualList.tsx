@@ -48,6 +48,11 @@ export function VirtualList<T>({
               transform: `translateY(${virtualItem.start}px)`,
             }}
           >
+            {/* FP: `renderItem` is a callback prop supplied by the caller, not an */}
+            {/* inline component definition. The anti-pattern targets `const Foo = ...` */}
+            {/* declared inside the parent's render — here we invoke a stable function */}
+            {/* reference whose identity is the caller's responsibility. */}
+            {/* react-doctor-disable-next-line react-doctor/no-render-in-render */}
             {renderItem(items[virtualItem.index], virtualItem.index)}
           </div>
         ))}

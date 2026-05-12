@@ -22,6 +22,13 @@ export function AmountInput({
   placeholder = '0.00',
   className,
 }: AmountInputProps) {
+  // FP: `handleChange` is the canonical React idiom for `onChange` handlers.
+  // The rule wants action-named handlers (`saveProfile`, `toggleSidebar`) but
+  // here the handler IS the change event boundary — it validates raw input
+  // and delegates the domain action via the `onChange` prop. Renaming it
+  // (e.g. `validateAndPropagateAmount`) shifts the meaning to the action
+  // taken by the parent, breaking the locality of the validator.
+  // react-doctor-disable-next-line react-doctor/no-generic-handler-names
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const raw = e.target.value;
     if (isValidAmountInput(raw)) {
@@ -56,6 +63,7 @@ export function AmountInput({
           type="text"
           inputMode="decimal"
           value={value}
+          // react-doctor-disable-next-line react-doctor/no-generic-handler-names
           onChange={handleChange}
           placeholder={placeholder}
           className={cn(

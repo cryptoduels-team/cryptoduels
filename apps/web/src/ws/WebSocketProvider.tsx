@@ -7,7 +7,7 @@ import type {
   ServerMessage,
 } from '@cryptoduels/shared/src/types/message';
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useReducer, useRef } from 'react';
+import { createContext, use, useCallback, useEffect, useReducer, useRef } from 'react';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { queryKeys } from '@/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
@@ -207,7 +207,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
  * Access WebSocket context. Must be used inside WebSocketProvider.
  */
 export function useWsContext(): WsContextValue {
-  const ctx = useContext(WsContext);
+  const ctx = use(WsContext);
   if (!ctx) {
     throw new Error('useWsContext must be used inside WebSocketProvider');
   }
