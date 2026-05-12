@@ -4,7 +4,6 @@ import { ArrowLeft, Lock, ShieldCheck, SpinnerGap } from '@phosphor-icons/react'
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatUnits } from 'viem';
-import { useAccount } from 'wagmi';
 import { USDC_DECIMALS } from '@/contracts/addresses';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
@@ -28,7 +27,6 @@ const STEP_LABELS: Record<DepositStep, string> = {
 
 export function DepositPage() {
   const [amount, setAmount] = useState('50.00');
-  const { address: _address } = useAccount();
   const depositFlow = useDepositFlow();
   const { step, error: depositError, isBusy, deposit, reset, usdcBalance } = depositFlow;
 
@@ -166,7 +164,7 @@ export function DepositPage() {
                 hasAmount && !isBusy
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
-                step === 'done' && 'bg-green-600 hover:bg-green-700',
+                step === 'done' && 'bg-accent-dark hover:bg-accent',
               )}
               aria-busy={isBusy}
               aria-disabled={!hasAmount || isBusy}
@@ -179,7 +177,7 @@ export function DepositPage() {
 
             {/* Error */}
             {depositError && (
-              <p role="alert" className="text-center font-body text-[13px] text-red-400">
+              <p role="alert" className="text-center font-body text-[13px] text-danger-hover">
                 {depositError}
               </p>
             )}
@@ -199,7 +197,7 @@ export function DepositPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Solo aprobación exacta, revocada tras el depósito
+                  Solo aprobación exacta: se revoca tras el depósito
                 </span>
               </div>
             </div>
@@ -212,7 +210,7 @@ export function DepositPage() {
 
 function StepBadge({ active, done, label }: { active: boolean; done: boolean; label: string }) {
   const cls = done
-    ? 'text-green-400 font-medium'
+    ? 'text-text-accent font-medium'
     : active
       ? 'text-accent font-medium'
       : 'text-text-dimmed';

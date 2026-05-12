@@ -178,6 +178,8 @@
   /* === Dice (game-specific, not in platform palette) === */
   --dice-glow-win: rgba(16, 185, 129, 0.55);
   --dice-glow-lose: rgba(244, 63, 94, 0.4);
+  --dice-face-highlight: rgba(255, 255, 255, 0.06);
+  --dice-dot-shadow: rgba(0, 0, 0, 0.15);
 
   /* Shadows — Apple dark mode layered approach (multiple layers, no pure black) */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.18);

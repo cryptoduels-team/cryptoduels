@@ -8,6 +8,13 @@
  * 0° shows HEADS (emerald), 180° shows TAILS (blue).
  * Uses only CSS transforms + tokens — no images, no hex literals.
  *
+ * @note D1 exception: No framer-motion import. This is intentional because
+ * `motion.div` enters with `opacity: 0` and toggles `will-change`, which on
+ * some engines produces a new stacking context that collapses the parent's
+ * `transform-style: preserve-3d` into a flat layer, breaking the 3D coin.
+ * Same pattern as `DiceVisual`. The coin's flip animation is driven by the
+ * parent via `rotateY` + `transition` props.
+ *
  * Visual-static properties live in Tailwind utility classes so the inline
  * `style` block only carries values that depend on runtime props (size,
  * rotateY, transition) or that mix dynamic computation with CSS variables
@@ -89,7 +96,7 @@ export function CoinVisual({
             textTransform: 'uppercase',
           }}
         >
-          CARA
+          Cara
         </span>
       </div>
 
@@ -125,7 +132,7 @@ export function CoinVisual({
             textTransform: 'uppercase',
           }}
         >
-          CRUZ
+          Cruz
         </span>
       </div>
     </div>
