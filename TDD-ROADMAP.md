@@ -289,7 +289,7 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ F3-G5 | Root `test:coverage` orchestrator | **GATE-B** — `turbo run test:coverage` task con `outputs: ["coverage/**"]`, root script `pnpm test:coverage`, 3 packages alineados | PR #TBD |
 | ✅ F3-G1 | Coverage thresholds en vitest configs | **GATE-B observatorio** — baselines medidos y fijados en los 3 vitest.configs (baseline − 2pp tolerance). Plan GATE-A documentado abajo | PR #TBD |
 | ✅ F3-G2 | Cleanup `.skip` / `it.todo` committed tests | **GATE-A doc-policy** — AGENTS.md taxonomy 5-niveles publicada (PROHIBITED unconditional + PROHIBITED doc-disguised + PERMITTED runtime conditional + PERMITTED `it.todo` con `// TODO-SPEC:` + PERMITTED `test.skip(true, ...)` con `// BLOCKED-BY:`). Audit final: 1 `describe.skip` eliminado (bot-saga OVERLAP.1), 5 `it.todo` anotados (INV-Consent ×4 + QT.H3 ×1), 2 `test.skip(true, ...)` anotados (engram-#1099 ×2), 2 conditional skips ya conformes (duel-vrf chooser + describeIfRedis). | PR #TBD |
-| ☐ F3-G3 | `packages/shared` cobertura (tiers + games + validation) | Pendiente | — |
+| ✅ F3-G3 | `packages/shared` cobertura (tiers + games + addresses + validation) | **GATE-A** — 4 INV-X property tests sobre `calculatePrize` BigInt-exact + 9 example tests Object.freeze/invariants sobre `TIERS` + 12 tests Object.freeze + slug/name uniqueness + GAME_LABELS/DURATIONS consistency sobre `GAME_META` + 13 tests Object.freeze deep + chainId mapping + USDC/VRF gate + shape contract sobre `ADDRESSES`. Coverage 9.09% → **100% / 100% / 100% / 100%**. Threshold floor bumped 5/100/20/5 → 90/90/90/90 (real branches ahora medibles). `validation/index.ts` skipped — está vacío deliberadamente (schemas viven en worker). | PR #TBD |
 | ☐ F3-G4 | Documentation drift fix (README invariants + PHASES.md) | Pendiente | — |
 
 ### Coverage baseline 2026-05-12 (post F3-G5+G1)
@@ -300,7 +300,7 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 |---|---|---|---|---|---|
 | `apps/worker` | 85.31% | 74.88% | 86.58% | 86.07% | 83 / 72 / 84 / 84 |
 | `apps/web` | 45.69% | 34.48% | 35.32% | 45.92% | 43 / 32 / 33 / 44 |
-| `packages/shared` | 9.09% | n/a | 25% | 9.09% | 5 / 100 / 20 / 5 |
+| `packages/shared` | 100% | 100% | 100% | 100% | 90 / 90 / 90 / 90 (post F3-G3) |
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 
@@ -308,14 +308,14 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 |---|---|---|---|
 | `apps/worker` | lines 90% | Cubrir error paths en `ws/server.ts` (60% actual) y `ws/commands/chess-{draw,resign}.ts` (~60% actual). Test/source ratio 141% deja margen sin escribir suite nueva — basta tests focales en las branches faltantes. | Sprint dedicado tras F3-G3 |
 | `apps/web` | lines 80% | Property tests para `wallet/hooks/useWithdrawFlow.ts` (94% — casi listo), tests para `wallet/providers/Web3Provider.tsx` (0%), `wallet/ui/{AmountInput,QuickAmountPills}.tsx` (0%), `ws/WsShell.tsx` (0%). E2E Playwright NO contribuyen aquí — son métrica aparte. | Por dominio, 1-2 trimestres |
-| `packages/shared` | lines 90% | Cubre F3-G3 — property tests BigInt-exact para `constants/tiers.ts` + Object.freeze assertion para `constants/games.ts` + `validation/index.ts` happy/error paths. Salta el baseline a 80%+ en un solo PR. | F3-G3 |
+| `packages/shared` | lines 90% — **cumplido (100%)** | F3-G3 entregó property tests BigInt-exact para `constants/tiers.ts` + Object.freeze assertion para `constants/{games,addresses}.ts` + reuse de `validation/normalize-address.{test,property.test}.ts`. `validation/index.ts` se saltó deliberadamente (placeholder vacío — schemas viven en worker). Threshold floor 90/90/90/90 actúa como GATE-A. | ✅ F3-G3 (PR #TBD) |
 
 ### Reglas de evolución de thresholds
 
 1. **Sólo se SUBE el threshold por PR dedicado**. NO se baja para que un PR pase.
 2. **El PR que sube el threshold debe re-medir el baseline** y actualizar el comentario del docstring en el vitest.config con la nueva fecha.
 3. **Si un PR baja la cobertura por debajo del threshold**, opciones: (a) añadir tests para los archivos afectados (preferido), (b) excluir archivos genuinamente no-testeables vía `coverage.exclude` con razón documentada, (c) escalar ASK al director con propuesta explícita de rebajar el threshold + razón estructural.
-4. **Branches threshold de `packages/shared` queda en 100%** porque no hay branches contadas (numerador 0 / denominador 0). Es el comportamiento correcto de v8 — irá cayendo a un número real cuando F3-G3 añada tests con condicionales.
+4. **Branches threshold de `packages/shared`** ya es métrica real (post F3-G3): los tests de `addresses.ts` con `if (chain.vault !== undefined)` introducen branches contadas. Threshold floor 90% aplica de forma uniforme con statements/functions/lines.
 
 **Próximo paso propuesto Fase 3:** **F3-G5 + F3-G1** en un solo PR (XS effort, ~1h). Cierra el observatorio de coverage y prepara terreno para enforce progresivo. Sin esto, las Fases 1+2 son menos defendibles ante un reviewer externo que pregunte "¿y cómo evitas que un PR borre 30% de tests sin que CI lo note?".
 
