@@ -1,9 +1,17 @@
+import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import tsconfigPaths from 'vite-tsconfig-paths';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react(), tsconfigPaths()],
+  resolve: {
+    alias: {
+      // Single source of truth for framer-motion mocking. See the mock file
+      // for the design contract and which symbols are stubbed.
+      'framer-motion': path.resolve(__dirname, 'src/test/__mocks__/framer-motion.tsx'),
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,

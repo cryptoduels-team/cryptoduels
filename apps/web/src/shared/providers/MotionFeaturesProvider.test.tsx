@@ -1,37 +1,11 @@
 import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';
 
-vi.mock('framer-motion', () => ({
-  LazyMotion: ({
-    children,
-    features,
-    strict,
-  }: {
-    children: React.ReactNode;
-    features: unknown;
-    strict?: boolean;
-  }) => (
-    <div
-      data-testid="lazy-motion"
-      data-strict={String(strict ?? false)}
-      data-features-kind={typeof features}
-    >
-      {children}
-    </div>
-  ),
-  MotionConfig: ({
-    children,
-    reducedMotion,
-  }: {
-    children: React.ReactNode;
-    reducedMotion?: string;
-  }) => (
-    <div data-testid="motion-config" data-reduced-motion={reducedMotion}>
-      {children}
-    </div>
-  ),
-}));
+// framer-motion is auto-mocked globally via `resolve.alias` in vitest.config.ts.
+// The mock exposes `data-testid="lazy-motion"`, `data-strict`,
+// `data-features-kind`, `data-testid="motion-config"`, and `data-reduced-motion`
+// — the contract these tests assert against.
 
 describe('MotionFeaturesProvider', () => {
   it('renders children', () => {
