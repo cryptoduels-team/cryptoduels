@@ -157,7 +157,7 @@ export function WithdrawPage() {
                 hasAmount && !exceedsBalance && !isBusy
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
-                step === 'done' && 'bg-green-600 hover:bg-green-700',
+                step === 'done' && 'bg-accent-dark hover:bg-accent',
               )}
               aria-busy={isBusy}
               aria-disabled={!hasAmount || exceedsBalance || isBusy}
@@ -170,7 +170,7 @@ export function WithdrawPage() {
 
             {/* Error */}
             {withdrawError && (
-              <p role="alert" className="text-center font-body text-[13px] text-red-400">
+              <p role="alert" className="text-center font-body text-[13px] text-danger-hover">
                 {withdrawError}
               </p>
             )}
@@ -187,7 +187,7 @@ export function WithdrawPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Los retiros se procesan on-chain — una sola transacción
+                  Los retiros se procesan on-chain: una sola transacción
                 </span>
               </div>
               <div className="flex items-center gap-1.5">

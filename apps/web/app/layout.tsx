@@ -12,6 +12,7 @@ import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { WalletShell } from '@/wallet/WalletShell';
 import { WsShell } from '@/ws/WsShell';
 import 'sileo/styles.css';
+import { BRAND_DARK } from './_constants/branding';
 import './globals.css';
 
 /** SVG paint attributes don't support CSS var() — token: --background-surface */
@@ -44,7 +45,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#0a0a0a',
+  // `themeColor` ships in the rendered HTML <meta> tag, where CSS custom
+  // properties like `var(--background)` don't resolve. Sourced from
+  // `_constants/branding.ts` to mirror `--background` in `tokens/base.css`.
+  themeColor: BRAND_DARK,
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
