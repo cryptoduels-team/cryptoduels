@@ -162,7 +162,12 @@ export async function connectWalletUI(page: Page, player: TestPlayer): Promise<v
         errors.join('\n'),
       );
     }
+    // Cold-path debug dump on E2E connect failure: enumerate ALL buttons on
+    // the page (≤ ~50) so the test log shows what the wallet UI rendered.
+    // The `.map().filter()` double-pass is intentional and negligible — fusing
+    // them into `for-of` here would obscure the dump shape for marginal gain.
     const buttons = await page.evaluate(() =>
+      // react-doctor-disable-next-line react-doctor/js-combine-iterations
       Array.from(document.querySelectorAll('button'))
         .map((b) => ({
           text: (b.textContent?.slice(0, 50) ?? '').trim(),
