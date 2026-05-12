@@ -28,6 +28,7 @@ import {
   vaultBalancesAbi,
   vaultDepositAbi,
   vaultDuelAbi,
+  vaultWithdrawAbi,
 } from './chain-abis';
 
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
@@ -157,6 +158,43 @@ export async function depositAsPlayer(
   await publicClient.waitForTransactionReceipt({ hash: depositTx });
 
   return { approveTx, depositTx };
+}
+
+/**
+ * Executes the on-chain `withdraw(amount)` for the given player. Mirrors
+ * `depositAsPlayer` — bypasses the UI deliberately so RED-5 verifies the
+ * on-chain effect (balance debit, USDC transferOut, fund-safety invariant)
+ * independent of the wagmi/Next 16 UI cycle tracked in engram-#1099.
+ *
+ * @security `withdraw()` is NEVER paused (CLAUDE.md / AGENTS.md). Tests that
+ * exercise this path are the runtime proof that the contract honours that
+ * contract — invariant verification at the close is what catches a regression
+ * where withdraw silently double-debits or skips the safeTransfer.
+ */
+export async function withdrawAsPlayer(
+  privateKey: Hex,
+  amount: bigint,
+): Promise<{ withdrawTx: Hex }> {
+  const { vault } = getAddresses();
+  const account = privateKeyToAccount(privateKey);
+  const walletClient = createWalletClient({
+    account,
+    chain: hardhatLocal,
+    transport: http(RPC_URL),
+  });
+
+  // Two awaits in sequence: write the withdraw tx, then wait for the receipt
+  // before returning. Callers expect the on-chain state to be observable
+  // immediately after the call resolves, which requires the mined receipt.
+  // react-doctor-disable-next-line react-doctor/async-parallel
+  const withdrawTx = await walletClient.writeContract({
+    address: vault,
+    abi: vaultWithdrawAbi,
+    functionName: 'withdraw',
+    args: [amount],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: withdrawTx });
+  return { withdrawTx };
 }
 
 /**

@@ -211,7 +211,7 @@ Para llevar un dominio de su nivel actual a A:
 
 | Fase | Dominio | Estado | Refs |
 |---|---|---|---|
-| ☐ F2-P0 | E2E runtime full-flow | Pendiente | — |
+| ✅* | F2-P0 | E2E runtime full-flow | **E2E-A on-chain side** — stack orchestration (Anvil + worker + frontend, fixtures `chain-helpers` + `wallet-mock` + `two-players` + `ws-interceptor`, MockVRF deterministic bot) + 5 specs: RED-1 stack-up (UI base), RED-2 single deposit, RED-3 two deposits, RED-4 full duel lifecycle + on-chain invariant, **RED-5 withdraw** (NEW: partial + post-duel winner withdraws prize). Todos vía bypass UI. **UI flow connect→deposit→duel bloqueado upstream por engram-#1099** (wagmi v2 + Next 16 dev StrictMode disconnect cycle, 5 hipótesis probadas sin éxito) — specs `03-two-player-match` + `04-lifecycle-invariant` `test.skip(true, ...)` con marker `// BLOCKED-BY: engram-#1099`. Variant Saigon pendiente. | PR #275 (stack), PR #TBD (RED-5) |
 | ☐ F2-P1.1 | Solidity mutation — vault | Pendiente (bloqueador tooling) | `VAULT-CONSTITUTION.md` §12 |
 | ☐ F2-P1.2 | Solidity mutation — resolver | Pendiente (bloqueador tooling) | `RESOLVER-CONSTITUTION.md` §12 |
 | ☐ F2-P1.3 | `contracts/deploy` post-deploy invariants | Pendiente | — |
@@ -221,7 +221,7 @@ Para llevar un dominio de su nivel actual a A:
 | ⏭ skip | `web/landing/*` | Cubrir con `qa-visual` si emerge necesidad | — |
 | ⏭ skip | `web/sw.ts` | Cubrir en E2E (F2-P0) | — |
 
-**Próximo paso propuesto Fase 2:** elegir entre **F2-P0** (máximo valor — fund-safety end-to-end) o **F2-P2** (métrica honesta sobre los 10 grade-ups Fase 1). Recomendación senior: **F2-P0 primero** porque cierra el último gap de runtime obligatorio antes de mainnet — el resto puede esperar.
+**Próximo paso propuesto Fase 2:** F2-P0 ✅* cerrado (on-chain side completo via bypass UI; UI flow upstream-blocked con BLOCKED-BY documentado). Próximos candidatos: **F2-P1.3** (`contracts/deploy` post-deploy invariants — XS, no blocker), **F2-P2** (Stryker frontend — métrica honesta sobre 5 grade-ups), o **F2-P3.1** (`web/lib/` chain config — fund-loss risk si typo). Recomendación senior: **F2-P1.3 primero** porque mis-deploy mueve fondos al lugar equivocado (CLAUDE.md fund-loss warning).
 
 ---
 
