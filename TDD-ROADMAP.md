@@ -222,3 +222,79 @@ Para llevar un dominio de su nivel actual a A:
 | ⏭ skip | `web/sw.ts` | Cubrir en E2E (F2-P0) | — |
 
 **Próximo paso propuesto Fase 2:** elegir entre **F2-P0** (máximo valor — fund-safety end-to-end) o **F2-P2** (métrica honesta sobre los 10 grade-ups Fase 1). Recomendación senior: **F2-P0 primero** porque cierra el último gap de runtime obligatorio antes de mainnet — el resto puede esperar.
+
+---
+
+## Fase 3 — Gates de calidad transversales y policy enforcement
+
+> La Fase 1 entregó nivel A por dominio. La Fase 2 ataca cobertura faltante (E2E + mutation .sol + frontend + libs aux). La **Fase 3** ataca un eje ortogonal: **policy enforcement** — que el sistema de calidad sea **gateable en CI** y **resistente al drift** documental, no solo "los tests existen".
+>
+> **Fase 3 abierta:** 2026-05-12 (post-react-doctor cleanup tour, auditoría TDD del proyecto)
+> **Filosofía:** la calidad que no es enforceable es opcional. Los gates de Fase 3 convierten convenciones documentales en bloqueos automatizados.
+
+### Niveles de exigencia (Fase 3)
+
+| Nivel | Tiene |
+|---|---|
+| **GATE-A** | Threshold/regla enforced en CI o pre-commit. Falla bloquea merge. Cero ruido base. |
+| **GATE-B** | Threshold configurado pero no enforced (warning only). Útil como observatorio antes de subir el listón. |
+| **GATE-C** | Sin gate. Convención solo documental. |
+
+### Inventario Fase 3
+
+| ✓ | Pendiente | Severidad AGENTS.md | Nivel actual | Nivel objetivo | Por qué importa |
+|---|---|---|---|---|---|
+| ☐ | F3-G1: `coverage.thresholds` en los 3 `vitest.config.ts` | HIGH | **C** (script `test:coverage` existe sin thresholds) | **GATE-A** | Sin enforce, las regresiones de coverage pasan en CI silenciosamente. El proyecto tiene 215 test files + 43 property tests; merece un gate que proteja la inversión. Sin esto, un PR puede borrar tests sin que el sistema lo note. |
+| ☐ | F3-G2: cleanup `.skip` / `it.todo` en committed tests | BLOCKER (AGENTS.md "No .only or .skip in committed tests") | **C** (10+ occurrences) | **GATE-A** | AGENTS.md marca BLOCKER absoluto. Hay zona gris justificada (conditional `test.skip(notReady, reason)`, `describeIfRedis`, `it.todo` que LOCKEAN specs pre-impl según `matchmaking-invariants.property.test.ts:822-839`), pero el policy es taxativo. Auditar caso por caso → convertir o documentar excepción explícita. |
+| ☐ | F3-G3: `packages/shared` subcoverage (3 tests / 11 source files = 27%) | MEDIUM | **C** | **B+** | Sin tests: `constants/tiers.ts` (USDC tier math — lógica de fondos), `constants/games.ts` (game registry), `validation/index.ts`. Algunos son types puros (no testables), pero el resto sí. **Importante**: `tiers.ts` define las economics de cada tier; un fix mal hecho mueve fees mal calculados. Property test BigInt-exact obligatorio. |
+| ☐ | F3-G4: documentation drift — `contracts/test/invariants/README.md` + `docs/PHASES.md` | LOW | drift confirmado | **GATE-A** | `invariants/README.md` línea 6 dice "tests to implement when contracts are written" — pero los 7 invariant tests YA están escritos (PR #252-#255). `docs/PHASES.md` todavía marca "Tests unitarios exhaustivos" como ☐, debería ✓. Drift documental = falsa señal a contributors/reviewers. |
+| ☐ | F3-G5: root `test:coverage` orchestrator | LOW | **C** (root solo tiene `test`, no `test:coverage`) | **GATE-B** | `pnpm test:coverage` debería invocar `turbo run test:coverage` para agregar reports de los 4 packages. Sin esto, cada paquete corre coverage aislado y no hay vista global. Pre-requisito para F3-G1 enforce en CI. |
+
+### Priorización Fase 3 (filtro senior — enforce primero)
+
+#### F3-Q0 — Pre-requisito de enforce
+
+1. **F3-G5 (root orchestrator)** — sin esto, F3-G1 no puede aplicarse uniformemente. ~30 min.
+
+#### F3-Q1 — Enforce gates
+
+2. **F3-G1 (coverage thresholds)** — el de mayor ROI. Threshold inicial sugerido por package:
+   - `apps/worker`: 80% (140%+ test/source ratio actual — soporta umbral alto).
+   - `apps/web`: 60% (39% test/source ratio — empezar bajo, subir progresivamente).
+   - `packages/shared`: 70% (post F3-G3).
+   - `contracts/`: N/A (Hardhat usa coverage de Solidity con `solidity-coverage` aparte, no vitest).
+3. **F3-G2 (skip/todo cleanup)** — auditar caso por caso. Si justificado runtime-condition → ok con comentario explícito. Si `it.todo` → mover a issue tracker o `*.future.md` o convertir.
+
+#### F3-Q2 — Cobertura pendiente
+
+4. **F3-G3 (`packages/shared`)** — property tests BigInt-exact para `tiers.ts` + Object.freeze assertion para `games.ts`.
+
+#### F3-Q3 — Drift cleanup
+
+5. **F3-G4 (README + PHASES)** — quick edits.
+
+### Patrón a replicar para Fase 3
+
+| Gate | Patrón mínimo |
+|---|---|
+| **GATE-A coverage thresholds** | `coverage: { provider: 'v8', thresholds: { lines: N, functions: N, branches: N, statements: N } }` en `vitest.config.ts`. Falla `pnpm test:coverage` → falla CI. |
+| **GATE-A skip/todo enforcement** | Hook pre-commit (extensión de GGA) que grep `\.(only\|skip\|todo)\b` en `**/*.test.*` y falla si encuentra match sin comentario `// SKIP: <reason>` en línea anterior. |
+| **GATE-A docs drift** | Cualquier doc que liste estado (PHASES.md, README invariants) debe tener un test que falle si el doc miente — o convención de PR template "actualizar PHASES.md si tu cambio cierra una fase". |
+| **GATE-B coverage observatory** | Threshold configurado más bajo del actual (e.g. -5%) para que NO bloquee pero alerte si baja. |
+
+### Estado Fase 3
+
+| Fase | Dominio | Estado | Refs |
+|---|---|---|---|
+| ☐ F3-G5 | Root `test:coverage` orchestrator | Pendiente | — |
+| ☐ F3-G1 | Coverage thresholds en vitest configs | Pendiente (depende F3-G5) | — |
+| ☐ F3-G2 | Cleanup `.skip` / `it.todo` committed tests | Pendiente | AGENTS.md "No .only or .skip" |
+| ☐ F3-G3 | `packages/shared` cobertura (tiers + games + validation) | Pendiente | — |
+| ☐ F3-G4 | Documentation drift fix (README invariants + PHASES.md) | Pendiente | — |
+
+**Próximo paso propuesto Fase 3:** **F3-G5 + F3-G1** en un solo PR (XS effort, ~1h). Cierra el observatorio de coverage y prepara terreno para enforce progresivo. Sin esto, las Fases 1+2 son menos defendibles ante un reviewer externo que pregunte "¿y cómo evitas que un PR borre 30% de tests sin que CI lo note?".
+
+### Bloqueadores conocidos Fase 3
+
+- **F3-G2 zona gris justificada**: hay 6 `it.todo` en `matchmaking-invariants.property.test.ts:822-839` que LOCKEAN specs antes de implementar (patrón TDD válido). AGENTS.md no distingue — los marca BLOCKER absoluto. Resolución pendiente: actualizar AGENTS.md para distinguir `it.todo` (spec lock — permitido con comentario `// TODO-SPEC: <issue-id>`) vs `it.skip` / `describe.skip` (BLOCKER hard) — o convertir los 6 en specs reales antes de cerrar F3-G2.
+- **F3-G1 frontend baseline bajo**: `apps/web` ratio test/source 39% es honesto pero por debajo de threshold 80%. Subir a 60% inicial; programar plan de crecimiento hacia 80% por trimestre tras coverage observatory funcional (F3-G1 a nivel **GATE-B** primero, **GATE-A** después de 1-2 sprints).
