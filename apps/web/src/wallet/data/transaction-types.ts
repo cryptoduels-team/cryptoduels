@@ -6,7 +6,7 @@
  */
 
 export type TransactionType = 'deposit' | 'withdraw' | 'win' | 'loss';
-export type TransactionStatus = 'confirmed' | 'pending';
+type TransactionStatus = 'confirmed' | 'pending';
 
 export interface Transaction {
   id: string;

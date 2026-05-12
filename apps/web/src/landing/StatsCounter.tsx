@@ -7,7 +7,7 @@ import { useRef } from 'react';
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-export interface StatItem {
+interface StatItem {
   label: string;
   value: number;
   prefix?: string;

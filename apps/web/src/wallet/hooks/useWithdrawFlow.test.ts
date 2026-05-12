@@ -195,7 +195,7 @@ describe('useWithdrawFlow', () => {
     });
 
     expect(result.current.step).toBe('error');
-    expect(result.current.error).toBe('Wallet no conectada');
+    expect(result.current.error).toBe('Billetera no conectada');
     expect(mockWriteContractAsync).not.toHaveBeenCalled();
   });
 
@@ -214,7 +214,7 @@ describe('useWithdrawFlow', () => {
     });
 
     expect(result.current.step).toBe('error');
-    expect(result.current.error).toContain('Error de conexion con la red');
+    expect(result.current.error).toContain('Error de conexión con la red');
     expect(mockWriteContractAsync).not.toHaveBeenCalled();
   });
 
@@ -241,7 +241,7 @@ describe('useWithdrawFlow', () => {
       });
 
       expect(result.current.step).toBe('error');
-      expect(result.current.error).toContain('Configuracion incompleta');
+      expect(result.current.error).toContain('Configuración incompleta');
       expect(mockWriteContractAsync).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(addressesMod, 'VAULT_ADDRESS', {

@@ -53,7 +53,7 @@ export interface DuelResolvedLog {
  * documents: viem may return logs with some `args` `undefined` after partial
  * ABI match. We skip-not-throw, but the caller MUST be able to alert on it.
  */
-export type SkipReason = 'missing-args' | 'partial-decode' | 'unrelated-duel';
+type SkipReason = 'missing-args' | 'partial-decode' | 'unrelated-duel';
 
 export interface SkipEvent {
   reason: SkipReason;

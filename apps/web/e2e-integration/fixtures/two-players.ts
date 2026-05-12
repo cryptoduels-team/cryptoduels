@@ -15,7 +15,7 @@ import { test as base, type BrowserContext, type Page } from '@playwright/test';
 import { injectWallet, PLAYER_A, PLAYER_B, type TestPlayer } from './wallet-mock';
 import { interceptWebSocket } from './ws-interceptor';
 
-export type PlayerHandle = {
+type PlayerHandle = {
   readonly context: BrowserContext;
   readonly page: Page;
   readonly player: TestPlayer;

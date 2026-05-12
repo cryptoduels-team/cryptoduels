@@ -17,7 +17,7 @@ const RPC_CACHE_DELAY_MS = 4_000;
  * idle -> withdrawing -> confirming -> done
  *                                    -> error (from any step)
  */
-export type WithdrawStep = 'idle' | 'withdrawing' | 'confirming' | 'done' | 'error';
+type WithdrawStep = 'idle' | 'withdrawing' | 'confirming' | 'done' | 'error';
 
 export interface WithdrawFlowState {
   step: WithdrawStep;
@@ -120,10 +120,16 @@ export function useWithdrawFlow() {
   const withdraw = useCallback(
     async (amountStr: string) => {
       if (!address) {
-        console.error('[useWithdrawFlow] No wallet address — is the wallet connected?');
+        console.error(
+          JSON.stringify({
+            scope: 'useWithdrawFlow',
+            error: 'no-wallet-address',
+            hint: 'wallet not connected',
+          }),
+        );
         setState({
           step: 'error',
-          error: 'Wallet no conectada',
+          error: 'Billetera no conectada',
           txHash: undefined,
           confirmedAmount: undefined,
         });
@@ -131,12 +137,15 @@ export function useWithdrawFlow() {
       }
       if (!publicClient) {
         console.error(
-          '[useWithdrawFlow] publicClient is undefined — Wagmi provider may not be ready. ' +
-            'This often happens when Tanto Widget getProvider fails.',
+          JSON.stringify({
+            scope: 'useWithdrawFlow',
+            error: 'public-client-undefined',
+            hint: 'Wagmi provider not ready (often Tanto Widget getProvider failure)',
+          }),
         );
         setState({
           step: 'error',
-          error: 'Error de conexion con la red. Recarga la pagina e intenta de nuevo.',
+          error: 'Error de conexión con la red. Recarga la página e intenta de nuevo.',
           txHash: undefined,
           confirmedAmount: undefined,
         });
@@ -144,11 +153,15 @@ export function useWithdrawFlow() {
       }
       if (!VAULT_ADDRESS) {
         console.error(
-          '[useWithdrawFlow] VAULT_ADDRESS is empty — env var NEXT_PUBLIC_VAULT_ADDRESS not set',
+          JSON.stringify({
+            scope: 'useWithdrawFlow',
+            error: 'vault-address-empty',
+            hint: 'env var NEXT_PUBLIC_VAULT_ADDRESS not set',
+          }),
         );
         setState({
           step: 'error',
-          error: 'Configuracion incompleta: direccion Vault no configurada',
+          error: 'Configuración incompleta: dirección Vault no configurada',
           txHash: undefined,
           confirmedAmount: undefined,
         });
@@ -182,6 +195,7 @@ export function useWithdrawFlow() {
             });
             // decodeEventLog with vaultAbi returns a union; narrow via eventName
             if (event.eventName === 'Withdrawn' && 'amount' in event.args) {
+              // safe: vaultAbi.Withdrawn declares `amount: uint256` → bigint at runtime
               confirmedAmount = event.args.amount as bigint;
               break;
             }
