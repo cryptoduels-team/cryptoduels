@@ -16,9 +16,9 @@ export const PADDLE_HEIGHT = 80;
 export const PADDLE_MARGIN = 24;
 export const BALL_SIZE = 10;
 export const INITIAL_BALL_SPEED = 300; // game units per second
-export const MAX_BALL_SPEED = 700;
+const MAX_BALL_SPEED = 700;
 export const SPEED_INCREMENT = 1.06; // +6% per paddle hit
-export const MAX_BOUNCE_ANGLE = Math.PI / 3; // 60 degrees
+const MAX_BOUNCE_ANGLE = Math.PI / 3; // 60 degrees
 export const MAX_PADDLE_SPEED = 600; // game units per second
 export const POINTS_TO_WIN = 5;
 export const GAME_DURATION_MS = 60_000;
@@ -68,7 +68,8 @@ export function clampPaddleY(y: number): number {
 
 export function updateBall(ball: BallState, dtMs: number): BallState {
   const dt = dtMs / 1000;
-  let { x, y, vx, vy, speed } = ball;
+  const { vx, speed } = ball;
+  let { x, y, vy } = ball;
   x += vx * dt;
   y += vy * dt;
 

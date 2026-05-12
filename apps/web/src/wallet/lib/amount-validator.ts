@@ -16,8 +16,8 @@
  * That second-level validation happens at submit time.
  */
 
-/** Regex literal used by the input component. Kept as a constant so the property tests can probe its shape. */
-export const USDC_AMOUNT_INPUT_REGEX = /^\d*\.?\d{0,2}$/;
+/** Regex literal used by `isValidAmountInput`. Kept as a named constant so the contract is grep-able. */
+const USDC_AMOUNT_INPUT_REGEX = /^\d*\.?\d{0,2}$/;
 
 /**
  * Returns `true` iff `raw` would be accepted as the next value of the USDC

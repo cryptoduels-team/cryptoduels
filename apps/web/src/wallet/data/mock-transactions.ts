@@ -1,13 +1,6 @@
 import { assertMockMode } from '@/shared/lib/env';
 import type { Transaction } from '@/wallet/data/transaction-types';
 
-// Re-export types so existing `import type` consumers don't break.
-export type {
-  Transaction,
-  TransactionStatus,
-  TransactionType,
-} from '@/wallet/data/transaction-types';
-
 // @security Mock data must never execute in production.
 assertMockMode('mock-transactions');
 
@@ -15,7 +8,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-1',
     type: 'deposit',
-    description: 'Deposito',
+    description: 'Depósito',
     amount: '50.00',
     relativeTime: 'Hace 2 horas',
     status: 'confirmed',
@@ -42,9 +35,9 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-4',
     type: 'win',
-    description: 'Victoria: Higher/Lower',
+    description: 'Victoria: Mayor o menor',
     amount: '19.30',
-    relativeTime: 'Hace 1 dia',
+    relativeTime: 'Hace 1 día',
     status: 'confirmed',
     txHash: '0xdef456017890def456017890def456017890def456017890def456017890def4',
   },
@@ -53,16 +46,16 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
     type: 'withdraw',
     description: 'Retiro',
     amount: '25.00',
-    relativeTime: 'Hace 2 dias',
+    relativeTime: 'Hace 2 días',
     status: 'confirmed',
     txHash: '0xef56701289abef56701289abef56701289abef56701289abef56701289abef56',
   },
   {
     id: 'tx-6',
     type: 'deposit',
-    description: 'Deposito',
+    description: 'Depósito',
     amount: '100.00',
-    relativeTime: 'Hace 3 dias',
+    relativeTime: 'Hace 3 días',
     status: 'confirmed',
     txHash: '0xf0678123bcdef0678123bcdef0678123bcdef0678123bcdef0678123bcdef067',
   },
@@ -71,16 +64,16 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
     type: 'win',
     description: 'Victoria: Dados',
     amount: '48.50',
-    relativeTime: 'Hace 4 dias',
+    relativeTime: 'Hace 4 días',
     status: 'confirmed',
     txHash: '0x0789234cdef0789234cdef0789234cdef0789234cdef0789234cdef0789234cd',
   },
   {
     id: 'tx-8',
     type: 'deposit',
-    description: 'Deposito',
+    description: 'Depósito',
     amount: '50.00',
-    relativeTime: 'Hace 5 dias',
+    relativeTime: 'Hace 5 días',
     status: 'pending',
     txHash: '0x189a345def01189a345def01189a345def01189a345def01189a345def01189a',
   },

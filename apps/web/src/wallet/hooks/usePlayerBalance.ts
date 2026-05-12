@@ -14,9 +14,18 @@ import { useDisabledQueryWarning, useErrorLogger } from '@/wallet/lib/error-logg
  * invalidation via `predicate` in the flow hooks, but this constant is useful
  * for targeted `setQueryData` optimistic updates.
  */
-export const PLAYER_BALANCE_QUERY_KEY_PREFIX = 'readContract' as const;
+const PLAYER_BALANCE_QUERY_KEY_PREFIX = 'readContract' as const;
 
-/** Common shape check for Wagmi v2 readContract query keys. */
+/**
+ * Common shape check for Wagmi v2 readContract query keys.
+ *
+ * Wagmi v2 emits opaque query keys of the form `['readContract', { address,
+ * abi, functionName, args, chainId }]`. The shape is internal to Wagmi and
+ * not exposed as a typed contract, so the `as Record<string, unknown>` cast
+ * here trades a tiny soundness gap for the ability to write predicates over
+ * the params object. The first guard (`typeof params === 'object'`) keeps
+ * the runtime safe; the cast just hands the compiler structural access.
+ */
 function isReadContractParams(
   queryKey: readonly unknown[],
 ): { params: Record<string, unknown> } | null {
@@ -128,6 +137,7 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
   );
   useErrorLogger(error, '[usePlayerBalance] vault balances() read failed:');
 
+  // safe: vaultAbi.balances returns uint256 → bigint at runtime (or undefined while loading)
   const balance = data as bigint | undefined;
 
   return {

@@ -16,7 +16,7 @@ export interface GameAnimationProps {
   onComplete: () => void;
 }
 
-export interface SkillGameProps {
+interface SkillGameProps {
   duelId: string;
   playerAddress: string;
   opponentAddress: string;

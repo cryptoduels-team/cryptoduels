@@ -13,7 +13,7 @@ import { cryptoRandomInt } from '@/shared/lib/random';
  * derived these from the same gate + a boolean and its negation; this type
  * collapses that invariant into the surface API.
  */
-export type ComparisonState = 'idle' | 'winner' | 'dimmed';
+type ComparisonState = 'idle' | 'winner' | 'dimmed';
 
 interface NumberVisualProps {
   /** Number to display (1-100). */

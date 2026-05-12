@@ -145,5 +145,3 @@ export function useDuelResultVerification(
       setState((prev) => (prev.kind === 'pending' ? OPTIMISTIC : prev)),
   };
 }
-
-export type { SkipEvent, VerifiedResult };
