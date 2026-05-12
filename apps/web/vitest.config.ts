@@ -22,5 +22,45 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_MOCK_MODE: 'true',
     },
+    /**
+     * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
+     *
+     * Baseline measured 2026-05-12 (with property.test.tsx + types.ts +
+     * src/test/** correctly excluded — earlier raw scans were inflated
+     * because the test files were counted as cover):
+     *   statements 45.69% / branches 34.48% / functions 35.32% / lines 45.92%
+     *
+     * Threshold strategy: baseline - 2pp tolerance. Lower than worker because
+     * frontend has more UI-only surface (icons, animations, layout shells)
+     * that are inherently low-test-density, plus all the e2e flows that
+     * Playwright covers but don't show up here. The grow path to GATE-A 80%
+     * lines is documented in TDD-ROADMAP Phase 3.
+     *
+     * The PR that bumps the floor must update both numbers AND baseline date.
+     * Crossing DOWNWARD fails CI (the regression you want to catch); crossing
+     * UPWARD is the natural state — tighten via dedicated PR.
+     */
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json', 'html'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'node_modules/',
+        'dist/',
+        '.next/',
+        '**/*.test.{ts,tsx}',
+        '**/*.spec.{ts,tsx}',
+        '**/*.property.test.{ts,tsx}',
+        '**/types.ts',
+        'src/test/**',
+        'src/**/*.d.ts',
+      ],
+      thresholds: {
+        statements: 43,
+        branches: 32,
+        functions: 33,
+        lines: 44,
+      },
+    },
   },
 });

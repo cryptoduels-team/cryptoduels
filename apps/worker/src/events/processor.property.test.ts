@@ -356,8 +356,11 @@ describe('INV-CleanupBound — dedup set bounded, oldest evicted on overflow', (
     );
   });
 
-  it('above MAX: cleanup evicts oldest, retains newest — re-process behavior', async () => {
+  it('above MAX: cleanup evicts oldest, retains newest — re-process behavior', { timeout: 30_000 }, async () => {
     // Deterministic (numRuns=1 implicit): 10100-log shape varies cheaply.
+    // Timeout bumped from default 5s to 30s because v8 coverage instrumentation
+    // adds enough overhead per processed log (10100 total) to occasionally
+    // breach 5s on cold CI runners. Behavior unchanged.
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     try {
       const { processor } = makeProcessor();
