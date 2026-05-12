@@ -4,9 +4,19 @@
 
 HOOKS_DIR="$(git rev-parse --git-dir)/hooks"
 
-# Solhint pre-commit (chained before GGA)
+# Pre-commit chain: skip/todo policy → Solhint → GGA
 cat > "$HOOKS_DIR/pre-commit" << 'HOOK'
 #!/usr/bin/env bash
+
+# === .only / .skip / .todo policy enforce (F3-G2 / F3-G2b) ===
+# Verifies AGENTS.md `.only/.skip/.todo policy` taxonomy on staged test files.
+# Detects: .only (always BLOCKER), it.todo without // TODO-SPEC: marker,
+# test.skip(true,...) without // BLOCKED-BY: marker, standalone describe.skip.
+node scripts/check-skip-todo-markers.mjs
+if [ $? -ne 0 ]; then
+  echo "Skip/todo policy violations. Fix before committing (see AGENTS.md)."
+  exit 1
+fi
 
 # === Solhint: check staged .sol files ===
 SOL_FILES=$(git diff --cached --name-only --diff-filter=ACM -- '*.sol')
@@ -57,4 +67,4 @@ echo "Semgrep: no security issues found."
 HOOK
 
 chmod +x "$HOOKS_DIR/pre-commit" "$HOOKS_DIR/pre-push"
-echo "Git hooks installed: pre-commit (Solhint + GGA) + pre-push (Semgrep)"
+echo "Git hooks installed: pre-commit (skip-policy + Solhint + GGA) + pre-push (Semgrep)"
