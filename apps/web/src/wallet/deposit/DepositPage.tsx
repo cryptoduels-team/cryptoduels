@@ -148,7 +148,7 @@ export function DepositPage() {
                 aria-hidden="true"
               />
               <span className="font-body text-[11px] text-text-dimmed">
-                Aprobación exacta — nunca pedimos acceso ilimitado a tu USDC
+                Aprobación exacta: nunca pedimos acceso ilimitado a tu USDC
               </span>
             </div>
 
@@ -199,7 +199,7 @@ export function DepositPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Solo aprobación exacta — revocada tras el depósito
+                  Solo aprobación exacta, revocada tras el depósito
                 </span>
               </div>
             </div>

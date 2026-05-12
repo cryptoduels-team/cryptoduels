@@ -12,6 +12,11 @@
  *
  * Visual language: premium frosted-surface die using platform tokens.
  * No custom dice colors — uses --background-elevated, --border-subtle, --foreground.
+ *
+ * Static visual properties live in Tailwind utility classes so each inline
+ * `style` block only carries values that depend on runtime props (size, dot
+ * positions) or that mix dynamic values with CSS variables. Keeps every
+ * block below react-doctor's `no-inline-exhaustive-style` threshold.
  */
 
 interface DiceVisualProps {
@@ -26,6 +31,15 @@ interface DiceVisualProps {
   /** Extra className on the cube body. */
   className?: string;
 }
+
+const CUBE_BODY_CLASS = 'relative [transform-style:preserve-3d]';
+
+const CUBE_FACE_WRAPPER_CLASS = 'absolute [transform-style:preserve-3d]';
+
+const DICE_FACE_SURFACE_CLASS =
+  'absolute [backface-visibility:hidden] [-webkit-backface-visibility:hidden]';
+
+const DICE_DOT_CLASS = 'absolute rounded-full';
 
 /** Rotation to orient the given face toward the viewer. */
 const FACE_ROTATIONS: Record<number, string> = {
@@ -95,8 +109,8 @@ function DiceFace({ value, size }: { value: number; size: number }) {
 
   return (
     <div
+      className={DICE_FACE_SURFACE_CLASS}
       style={{
-        position: 'absolute',
         width: size,
         height: size,
         borderRadius: radius,
@@ -106,18 +120,15 @@ function DiceFace({ value, size }: { value: number; size: number }) {
           inset 0 1px 0 rgba(255, 255, 255, 0.06),
           var(--shadow-md)
         `.trim(),
-        backfaceVisibility: 'hidden',
-        WebkitBackfaceVisibility: 'hidden',
       }}
     >
       {DOT_LAYOUTS[value]?.map(([row, col]) => (
         <div
           key={`${row}-${col}`}
+          className={DICE_DOT_CLASS}
           style={{
-            position: 'absolute',
             width: dotSize,
             height: dotSize,
-            borderRadius: '50%',
             background: 'var(--text-primary)',
             boxShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.15)',
             top: padding + row * cellSize - dotSize / 2,
@@ -151,12 +162,16 @@ export function DiceVisual({
   return (
     <div
       aria-hidden="true"
-      className={[isRolling ? 'animate-dice-tumble' : '', className].filter(Boolean).join(' ')}
+      className={[
+        CUBE_BODY_CLASS,
+        isRolling ? 'animate-dice-tumble' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{
         width: size,
         height: size,
-        position: 'relative',
-        transformStyle: 'preserve-3d',
         transform: isRolling ? undefined : FACE_ROTATIONS[safeFace],
         transition: isRolling ? 'none' : 'transform 0.8s var(--ease-premium)',
         opacity: isDimmed ? 0.5 : 1,
@@ -165,11 +180,10 @@ export function DiceVisual({
       {([1, 2, 3, 4, 5, 6] as const).map((faceValue) => (
         <div
           key={faceValue}
+          className={CUBE_FACE_WRAPPER_CLASS}
           style={{
-            position: 'absolute',
             width: size,
             height: size,
-            transformStyle: 'preserve-3d',
             transform: faceTransforms[faceValue],
           }}
         >

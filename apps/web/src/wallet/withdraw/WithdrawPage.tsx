@@ -187,7 +187,7 @@ export function WithdrawPage() {
                   aria-hidden="true"
                 />
                 <span className="font-body text-[11px] text-text-dimmed">
-                  Los retiros se procesan on-chain — una sola transacción
+                  Los retiros se procesan on-chain: una sola transacción
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
