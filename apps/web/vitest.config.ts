@@ -25,7 +25,16 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/lobby-aux-coverage]
+     * Baseline measured 2026-05-13 [PR feature/lobby-content-coverage]
+     * (post LobbyContent.tsx 90/95.5/78.6 — 20 tests LC.1-LC.20 covering
+     * resolveTierParam pure fn via URL load + initial render + game mode
+     * switching + handleSearch routing + IS_MOCK_MODE gate. Skeleton
+     * (LobbyContentSkeleton) deferred as tech-debt — vi.doMock + Suspense
+     * fallback has weak isolation in vitest 4.1, engram #1276 honest-coverage
+     * disqualifies inflating via brittle test setup):
+     *   statements 53.80% / branches 45.53% / functions 47.78% / lines 54.00%
+     *
+     * Previous baseline 2026-05-13 [PR feature/lobby-aux-coverage]
      * (post lobby/ AUX coverage — 6 archivos al 100%: SearchButton + StatsBar
      * + TierCard + TierGrid + GameCard + mock-lobby. 36 nuevos tests covering
      * SB.1-SB.5 + SBR.1-SBR.6 + TC.1-TC.5 + TG.1-TG.4 + GC.1-GC.8 + ML.1-ML.2.
@@ -116,10 +125,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 50.65,
-        branches: 42.67,
-        functions: 44.21,
-        lines: 50.90,
+        statements: 51.80,
+        branches: 43.53,
+        functions: 45.78,
+        lines: 52.00,
       },
     },
   },
