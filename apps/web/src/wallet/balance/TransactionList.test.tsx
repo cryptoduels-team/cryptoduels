@@ -85,14 +85,17 @@ describe('TransactionList — txHash routing (valid vs invalid)', () => {
     expect(row).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('TL.7 — invalid txHash → row rendered as <section> (NO link, NO explorer URL)', () => {
+  it('TL.7 — invalid txHash → row rendered as <div> (no link, semantic-neutral container)', () => {
+    // Closes R3 cross-model HIGH (85%): the previous `<section>` was HTML5-wrong
+    // (section requires thematic heading + standalone content; a row is neither).
+    // Fixed root-cause to <div> — the <li> parent already provides list semantics.
     const fixture: Transaction[] = [
       makeTx({ id: 'tx-1', txHash: INVALID_TX_HASH, description: 'Depósito' }),
     ];
     render(<TransactionList transactions={fixture} />);
 
     const row = screen.getByLabelText(/Depósito — 10\.00 USDC/);
-    expect(row.tagName).toBe('SECTION');
+    expect(row.tagName).toBe('DIV');
     // No href attribute → not a link
     expect(row).not.toHaveAttribute('href');
   });
