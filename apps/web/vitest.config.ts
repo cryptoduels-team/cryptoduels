@@ -25,7 +25,28 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/landing-cov-backfill]
+     * Baseline measured 2026-05-13 [PR feature/games-anim-cov-backfill]
+     * (PR A del EPIC games/animations — 6 archivos dice/+coin-flip/ al 99-100%:
+     * DiceVisual (7 tests DV.1-7 incluye dot count + invalid face guard),
+     * DiceField (5 tests DF.1-5 sobre 5 phase × isPlayerWinner branches),
+     * DiceStatusText (8 tests DST.1-8 cubre 7 phases + score variants),
+     * DiceAnimation (7 tests DA.1-7 con phaseRef mutable + clampFace boundary),
+     * CoinVisual (7 tests CV.1-7 con float-precision tolerant assertion),
+     * CoinFlipAnimation (8 tests CFA.1-8 con vi.useFakeTimers + state machine
+     * + forceSkip data-reduce-motion + unmount cleanup). 38 tests añadidos.
+     *
+     * dice/ 65.38 → 98.07% statements. coin-flip 59.61 → 99.03% statements.
+     * RÉCORD de sesión: +5.85pp branches, +6.26pp functions en un solo PR.
+     *
+     * Restante del EPIC games/animations (engram #1313 — sub-PRs B, C, D):
+     *   B. higher-lower/HigherLowerAnimation 4.34% (439 LoC monolítico)
+     *   C. chess/ UI: ChessBoard, ChessGame, ClockRow, ChessControls,
+     *      MockChessBot, useChessActions (~750 LoC)
+     *   D. pong/ canvas + game-loop: PongCanvas, PongGame, MockPongBot,
+     *      usePongInput, usePongGameLoop (~600 LoC, canvas mock requerido):
+     *   statements 69.78% / branches 63.31% / functions 71.12% / lines 70.75%
+     *
+     * Previous baseline 2026-05-13 [PR feature/landing-cov-backfill]
      * (post landing/ DOMAIN CLOSED — 12 archivos cubiertos al 100% en 50 tests:
      * CTASection (4 tests CTA.1-4), Footer (5 tests FT.1-5 con ThemeToggle +
      * LanguageSwitcher stubs), HowItWorksSection (6 tests HIW.1-6 con 4 steps
@@ -258,10 +279,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 65.31,
-        branches: 56.43,
-        functions: 66.42,
-        lines: 66.08,
+        statements: 67.78,
+        branches: 61.31,
+        functions: 69.12,
+        lines: 68.75,
       },
     },
   },
