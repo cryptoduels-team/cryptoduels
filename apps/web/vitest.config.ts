@@ -25,7 +25,28 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/chess-ui-cov]
+     * Baseline measured 2026-05-13 [PR feature/pong-canvas-cov]
+     * (EPIC PR D + CIERRE del EPIC games/animations — pong/ canvas + game-loop
+     * 7 archivos cubiertos en 42 tests: PongCanvas (3 tests PC.1-3 ref forward),
+     * PongForfeitButton (3 tests PFB.1-3 two-step confirm), PongResultBadge
+     * (4 tests PRB.1-4 winnerId equality + aria-live), MockPongBot (5 tests
+     * MPB.1-5 con crypto-random imprecision + paddle bounds clamp + maxDelta),
+     * usePongInput (8 tests UPI.1-8 mouse/keyboard/touch + GAME_KEYS filter
+     * + blur clears + unmount cleanup), usePongGameLoop (9 tests UGL.1-9 con
+     * rAF stub + synthetic perfNow clock + scoring + timer expiry + sudden
+     * death + crash recovery + paddle assignment per playerSide), PongGame
+     * (10 tests PG.1-10 composition root con gameLoopCfgRef + forfeit two-click
+     * timeout + a11y snapshot poll). pong/ subdir 19.73 → 80.59% statements
+     * +60.86pp. APPS/WEB CRUZA 80% LINES Y 82% FUNCTIONS):
+     *   statements 83.67% / branches 76.86% / functions 82.78% / lines 84.57%
+     *
+     * EPIC games/animations CERRADO (engram #1313):
+     *   - dice/ + coin-flip/ ✅ PR A #365
+     *   - higher-lower/ ✅ PR B #366
+     *   - chess/ UI ✅ PR C #367
+     *   - pong/ canvas + game-loop ✅ PR D (este)
+     *
+     * Previous baseline 2026-05-13 [PR feature/chess-ui-cov]
      * (EPIC PR C — chess/ UI 6 archivos cubiertos: MockChessBot (6 tests
      * MCB.1-6 con crypto-random spies), ClockRow (10 tests CR.1-10 con
      * fractional-second formato + 3 color states + active border), ChessControls
@@ -302,10 +323,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 75.74,
-        branches: 71.15,
-        functions: 76.66,
-        lines: 76.42,
+        statements: 81.67,
+        branches: 74.86,
+        functions: 80.78,
+        lines: 82.57,
       },
     },
   },
