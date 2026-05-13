@@ -25,7 +25,16 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/shared-ui-rich-shells-coverage]
+     * Baseline measured 2026-05-13 [PR feature/shared-ui-dialog-coverage]
+     * (post shared/ui/dialog.tsx 54.54 → 100/100/100 — 15 tests DG.1-15 covering
+     * 10 sub-components data-slot wiring + showCloseButton true/false en
+     * DialogContent + showCloseButton true/false en DialogFooter + className
+     * passthrough en Overlay/Content/Title/Description/Header/Footer + DialogClose
+     * standalone. Radix Dialog Portal pattern — usa document.body queries via
+     * RTL screen, no requiere portal wrapper):
+     *   statements 63.54% / branches 55.56% / functions 62.48% / lines 64.16%
+     *
+     * Previous baseline 2026-05-13 [PR feature/shared-ui-rich-shells-coverage]
      * (post shared/ui/ rich shells — 6 archivos cubiertos: ThemeToggle (100/100/100,
      * 7 tests TT.1-7 con matchMedia + localStorage), CommandPalette (100/88.88/100,
      * 11 tests CP.1-11 con cmdk + keydown + pressKey helper — branch 122
@@ -186,10 +195,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 61.38,
-        branches: 53.27,
-        functions: 59.76,
-        lines: 61.98,
+        statements: 61.54,
+        branches: 53.56,
+        functions: 60.48,
+        lines: 62.16,
       },
     },
   },
