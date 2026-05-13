@@ -25,7 +25,16 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/lm-coverage]
+     * Baseline measured 2026-05-13 [PR feature/shared-ui-shells-coverage]
+     * (post shared/ui/ atomic shadcn — 8 archivos al 100%: AppShell + badge +
+     * card + input + separator + skeleton + button + USDCAmount. 62 tests
+     * AS.1-2 + B.1-4 + C.1-4 + I.1-5 + S.1-5 + SK.1-3 + BT.1-7 + UA.1-8.
+     * Patterns reaffirmed: data-variant/data-size attrs over className matching,
+     * asChild Slot.Root pass-through assertion via getByRole('link'). Functions
+     * delta record-of-PR: +1.85pp por surface count en primitives):
+     *   statements 61.20% / branches 52.87% / functions 58.34% / lines 61.66%
+     *
+     * Previous baseline 2026-05-13 [PR feature/lm-coverage]
      * (post LiveMatchmaking.tsx 87.3/89.6/81.8 — 13 tests LM.1-LM.13 covering
      * tierId replace + address guard + ws.state warnings + queue:join send
      * (instant + skill game) + phase derivation (searching/found/error) +
@@ -155,10 +164,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 58.46,
-        branches: 50.22,
-        functions: 54.49,
-        lines: 58.91,
+        statements: 59.20,
+        branches: 50.87,
+        functions: 56.34,
+        lines: 59.66,
       },
     },
   },
