@@ -32,9 +32,13 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
         </span>
       </li>
 
-      {/* Connector line */}
+      {/* Connector line — data-testid gives tests a stable hook decoupled
+          from DOM-order querying (R3 cross-model MEDIUM PR feature/
+          deposit-page-coverage). */}
       <li aria-hidden="true">
         <div
+          data-testid="step-connector"
+          data-state={step2Active ? 'active' : 'inactive'}
           className={cn(
             'mx-3 h-0.5 w-12 rounded-full',
             step2Active ? 'bg-wallet-step-line-active' : 'bg-wallet-step-line-inactive',

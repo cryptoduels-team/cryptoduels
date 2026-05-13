@@ -26,12 +26,15 @@ export default defineConfig({
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
      * Baseline measured 2026-05-13 [PR feature/deposit-page-coverage] (post
-     * deposit/ DOMAIN CLOSED at 100% — DepositPage.tsx + StepIndicator.tsx, 32
-     * tests DP.1-DP.26 + SI.1-SI.6 covering 8-step approve+deposit state
-     * machine + visualStep mapping + inline StepBadge progress + IS_MOCK_MODE
-     * guard + StepIndicator ARIA semantics + dead-code removal of type-
-     * unreachable defensive ternaries in step 1):
-     *   statements 50.51% / branches 42.47% / functions 42.65% / lines 50.81%
+     * deposit/ DOMAIN CLOSED at 100% — DepositPage.tsx + StepIndicator.tsx, 35
+     * tests covering 8-step approve+deposit state machine + visualStep mapping
+     * + inline StepBadge progress (data-state) + IS_MOCK_MODE guard +
+     * StepIndicator ARIA semantics + dead-code removal of type-unreachable
+     * defensive ternaries in step 1 + R3 cross-model fixes: AmountInput
+     * `disabled` prop propagation (busy = locked), real sub-components
+     * rendered (a11y integration), zero+dust balance edge cases,
+     * data-state attributes on StepBadge + connector):
+     *   statements 50.53% / branches 42.68% / functions 42.65% / lines 50.83%
      *
      * Previous baseline 2026-05-13 [PR feature/withdraw-page-coverage] (post
      * WithdrawPage.tsx 100/100/100 — 22 tests WP.1-WP.19 covering render contract
@@ -91,10 +94,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 48.51,
-        branches: 40.47,
+        statements: 48.53,
+        branches: 40.68,
         functions: 40.65,
-        lines: 48.81,
+        lines: 48.83,
       },
     },
   },

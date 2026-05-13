@@ -41,7 +41,13 @@ export interface DepositFlowState {
   confirmedAmount: bigint | undefined;
 }
 
-const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
+/**
+ * Steps during which the hook is mid-transaction. Exported so test factories
+ * can mirror the production isBusy derivation without manual duplication
+ * (R3 cross-model MEDIUM on PR feature/deposit-page-coverage — drift risk
+ * when adding new busy states).
+ */
+export const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
   'checking',
   'approving',
   'approve-confirming',

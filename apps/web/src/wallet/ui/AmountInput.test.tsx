@@ -167,4 +167,31 @@ describe('AmountInput', () => {
     });
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('AI.15 — disabled=true: input has native `disabled` attribute (browser blocks edits)', async () => {
+    // R3 cross-model HIGH on DepositPage (PR feature/deposit-page-coverage):
+    // mid-2-step transactions need to lock the amount input so the displayed
+    // value cannot desync from the on-chain approval/deposit commitment. The
+    // page passes `disabled={isBusy}` — here we verify the prop reaches the
+    // native input attribute. Real browsers (and userEvent) respect `disabled`
+    // and refuse to dispatch keystroke events — but jsdom's `fireEvent.change`
+    // is a lower-level synthetic dispatch that ignores `disabled`. So we
+    // assert the ATTRIBUTE (the contract surface) + use userEvent (which
+    // honors it) for the no-edit guarantee.
+    const userEvent = await import('@testing-library/user-event');
+    const user = userEvent.default.setup();
+    const onChange = vi.fn();
+    render(<AmountInput value="50.00" onChange={onChange} disabled />);
+    const input = screen.getByLabelText('Monto en USDC');
+    expect(input).toBeDisabled();
+    // userEvent honors `disabled` — no event dispatched, no onChange fire.
+    await user.type(input, '9');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('AI.16 — disabled defaults to false (omitted prop: input is editable)', () => {
+    const onChange = vi.fn();
+    render(<AmountInput value="50.00" onChange={onChange} />);
+    expect(screen.getByLabelText('Monto en USDC')).not.toBeDisabled();
+  });
 });

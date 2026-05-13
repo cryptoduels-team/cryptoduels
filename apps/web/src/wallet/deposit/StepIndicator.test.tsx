@@ -65,13 +65,14 @@ describe('StepIndicator — visual state per step', () => {
 });
 
 describe('StepIndicator — connector line', () => {
-  it('SI.6 — connector line uses active background only when currentStep=2', () => {
-    const { container: c1 } = render(<StepIndicator currentStep={1} />);
-    const connector1 = c1.querySelector('[aria-hidden="true"] > div');
-    expect(connector1?.className).toContain('bg-wallet-step-line-inactive');
+  it('SI.6 — connector data-state="inactive" when currentStep=1, "active" when currentStep=2', () => {
+    // R3 cross-model MEDIUM: query the data-testid hook + data-state attribute
+    // instead of fragile DOM-order [aria-hidden="true"] > div selectors.
+    // Future refactors that add other aria-hidden wrappers no longer break this.
+    const { rerender } = render(<StepIndicator currentStep={1} />);
+    expect(screen.getByTestId('step-connector')).toHaveAttribute('data-state', 'inactive');
 
-    const { container: c2 } = render(<StepIndicator currentStep={2} />);
-    const connector2 = c2.querySelector('[aria-hidden="true"] > div');
-    expect(connector2?.className).toContain('bg-wallet-step-line-active');
+    rerender(<StepIndicator currentStep={2} />);
+    expect(screen.getByTestId('step-connector')).toHaveAttribute('data-state', 'active');
   });
 });

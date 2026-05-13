@@ -19,6 +19,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DepositPage } from '@/wallet/deposit/DepositPage';
+import { BUSY_STEPS } from '@/wallet/hooks/useDepositFlow';
 
 // === Mocks ===
 
@@ -40,50 +41,15 @@ vi.mock('@/shared/lib/env', () => ({
   },
 }));
 
-// AmountInput + QuickAmountPills are tested at 100% in their own files; mock
-// them as observable stubs to isolate page logic from sub-component DOM.
-// Integration covered by Playwright E2E (connect → deposit → duel → withdraw).
-vi.mock('@/wallet/ui/AmountInput', () => ({
-  AmountInput: ({
-    value,
-    onChange,
-    label,
-    sublabel,
-  }: {
-    value: string;
-    onChange: (v: string) => void;
-    label?: string;
-    sublabel?: string;
-  }) => (
-    <div data-testid="amount-input-wrapper">
-      <span data-testid="amount-label">{label}</span>
-      <span data-testid="amount-sublabel">{sublabel}</span>
-      <input
-        data-testid="amount-input"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </div>
-  ),
-}));
-
-vi.mock('@/wallet/ui/QuickAmountPills', () => ({
-  QuickAmountPills: ({
-    amounts,
-    onSelect,
-  }: {
-    amounts: readonly string[];
-    onSelect: (v: string) => void;
-  }) => (
-    <div data-testid="quick-pills">
-      {amounts.map((a) => (
-        <button key={a} type="button" onClick={() => onSelect(a)}>
-          pill-{a}
-        </button>
-      ))}
-    </div>
-  ),
-}));
+// R3 cross-model HIGH (H3): NO sub-component stubs. AmountInput and
+// QuickAmountPills are pure presentational components (no hooks, no IO, no
+// async) tested at 100% in their own files. Rendering them for real in the
+// page test gives us:
+//   - the real <label htmlFor> / <input id> a11y association
+//   - the real aria-label="Monto en USDC" on the input
+//   - the real `disabled` propagation when isBusy
+// This closes the integration-contract gap the stubs were hiding (WCAG 2.2
+// integration, not just leaf compliance).
 
 // === Factories ===
 
@@ -109,14 +75,6 @@ interface FlowState {
   currentAllowance: bigint | undefined;
   usdcBalance: bigint | undefined;
 }
-
-const BUSY_STEPS = new Set<DepositStep>([
-  'checking',
-  'approving',
-  'approve-confirming',
-  'depositing',
-  'deposit-confirming',
-]);
 
 function makeFlow(overrides: Partial<FlowState> = {}): FlowState {
   const step = overrides.step ?? 'idle';
@@ -163,14 +121,20 @@ describe('DepositPage — render contract', () => {
     );
   });
 
-  it('DP.3 — initial amount "50.00" passed into AmountInput', () => {
+  it('DP.3 — initial amount "50.00" rendered in the real AmountInput (aria-label="Monto en USDC")', () => {
     render(<DepositPage />);
-    expect(screen.getByTestId('amount-input')).toHaveValue('50.00');
+    expect(screen.getByLabelText('Monto en USDC')).toHaveValue('50.00');
   });
 
-  it('DP.4 — AmountInput receives label "Cantidad"', () => {
+  it('DP.4 — AmountInput renders label "Cantidad" with htmlFor association to the input', () => {
     render(<DepositPage />);
-    expect(screen.getByTestId('amount-label')).toHaveTextContent('Cantidad');
+    // The real AmountInput uses <label htmlFor="amount-input"> + <input id="amount-input">.
+    // Asserting via byText AND via the labelable association catches a future
+    // regression that drops either side of the wiring.
+    expect(screen.getByText('Cantidad')).toBeInTheDocument();
+    // The id="amount-input" is the default in AmountInput.
+    const label = screen.getByText('Cantidad') as HTMLLabelElement;
+    expect(label.htmlFor).toBe('amount-input');
   });
 });
 
@@ -181,13 +145,25 @@ describe('DepositPage — walletBalanceDisplay', () => {
     // 100 USDC = 100_000_000n with 6 decimals
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 100_000_000n }));
     render(<DepositPage />);
-    expect(screen.getByTestId('amount-sublabel')).toHaveTextContent('Balance billetera: 100 USDC');
+    expect(screen.getByText('Balance billetera: 100 USDC')).toBeInTheDocument();
   });
 
   it('DP.6 — usdcBalance undefined → sublabel shows "--" fallback', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: undefined }));
     render(<DepositPage />);
-    expect(screen.getByTestId('amount-sublabel')).toHaveTextContent('Balance billetera: --');
+    expect(screen.getByText('Balance billetera: --')).toBeInTheDocument();
+  });
+
+  it('DP.6b — usdcBalance=0n (no funds) → sublabel "0 USDC" (R3 cross-model MEDIUM: zero-balance state)', () => {
+    mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 0n }));
+    render(<DepositPage />);
+    expect(screen.getByText('Balance billetera: 0 USDC')).toBeInTheDocument();
+  });
+
+  it('DP.6c — usdcBalance=1n (1 micro-USDC dust) → sublabel "0.000001 USDC"', () => {
+    mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 1n }));
+    render(<DepositPage />);
+    expect(screen.getByText('Balance billetera: 0.000001 USDC')).toBeInTheDocument();
   });
 });
 
@@ -246,12 +222,19 @@ describe('DepositPage — inline progress badges', () => {
     expect(status).toHaveTextContent('2. Depositar');
   });
 
-  it('DP.13 — step=depositing: "1. Aprobar" rendered with check prefix (done)', () => {
+  it('DP.13 — step=depositing: badge 1 has data-state="done", badge 2 has data-state="active"', () => {
+    // R3 cross-model MEDIUM: query the semantic data-state attribute on the
+    // StepBadge spans inside the inline progress (role=status), NOT the
+    // StepIndicator connector which also exposes a data-state.
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'depositing' }));
     render(<DepositPage />);
     const status = screen.getByRole('status');
-    // The Check character is prefixed for done steps.
-    expect(status.textContent).toMatch(/✓\s*1\. Aprobar/);
+    const badges = status.querySelectorAll('[data-state]');
+    expect(badges).toHaveLength(2);
+    expect(badges[0]).toHaveAttribute('data-state', 'done');
+    expect(badges[0]).toHaveTextContent('1. Aprobar');
+    expect(badges[1]).toHaveAttribute('data-state', 'active');
+    expect(badges[1]).toHaveTextContent('2. Depositar');
   });
 });
 
@@ -266,9 +249,23 @@ describe('DepositPage — getButtonLabel state machine', () => {
   it('DP.15 — empty amount: label "Aprobar USDC" + CTA disabled', async () => {
     const user = userEvent.setup();
     render(<DepositPage />);
-    await user.clear(screen.getByTestId('amount-input'));
+    await user.clear(screen.getByLabelText('Monto en USDC'));
     const cta = screen.getByRole('button', { name: 'Aprobar USDC' });
     expect(cta).toBeDisabled();
+  });
+
+  it('DP.15b — step=approving (busy) + cleared amount: label still STEP_LABELS.approving, amount input DISABLED (no desync)', async () => {
+    // R3 cross-model HIGH (H2): during busy the displayed amount MUST NOT
+    // diverge from the on-chain commitment. AmountInput is now passed
+    // `disabled={isBusy}` so the user cannot edit mid-flow. Label still
+    // shows the busy step copy regardless of `amount` state because the
+    // ternary chain checks isBusy BEFORE hasAmount.
+    mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
+    render(<DepositPage />);
+    const input = screen.getByLabelText('Monto en USDC');
+    expect(input).toBeDisabled();
+    // CTA label is from STEP_LABELS, independent of amount.
+    expect(screen.getByRole('button', { name: /Confirma en billetera/ })).toBeInTheDocument();
   });
 
   it('DP.16 — step=approving (busy): label STEP_LABELS.approving "Confirma en billetera…"', () => {
@@ -302,22 +299,35 @@ describe('DepositPage — getButtonLabel state machine', () => {
     expect(screen.getByRole('button', { name: /Verificando/ })).toBeInTheDocument();
   });
 
-  it('DP.21 — step=done: label "Depositado", CTA click invokes reset()', async () => {
+  it('DP.21 — step=done: CTA "Depositado" is NOT disabled + aria-busy=false; click invokes reset()', async () => {
+    // R3 cross-model HIGH (H1): the disable gate carves out done/error
+    // explicitly so the user can dismiss. Assert the carve-out DIRECTLY,
+    // not just transitively via the reset() side effect — otherwise a future
+    // refactor that drops the carve-out (`disabled = !hasAmount || isBusy`)
+    // could pass via implementation-detail luck of userEvent.click on a
+    // disabled button being a no-op.
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'done' });
     mockUseDepositFlow.mockReturnValue(flow);
     render(<DepositPage />);
-    await user.click(screen.getByRole('button', { name: 'Depositado' }));
+    const cta = screen.getByRole('button', { name: 'Depositado' });
+    expect(cta).not.toBeDisabled();
+    expect(cta).toHaveAttribute('aria-busy', 'false');
+    await user.click(cta);
     expect(flow.reset).toHaveBeenCalledTimes(1);
     expect(flow.deposit).not.toHaveBeenCalled();
   });
 
-  it('DP.22 — step=error: label "Reintentar", CTA click invokes reset()', async () => {
+  it('DP.22 — step=error: CTA "Reintentar" is NOT disabled + aria-busy=false; click invokes reset()', async () => {
+    // R3 cross-model HIGH (H1): same carve-out as DP.21 for the error path.
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'error', error: 'rpc failed' });
     mockUseDepositFlow.mockReturnValue(flow);
     render(<DepositPage />);
-    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    const cta = screen.getByRole('button', { name: 'Reintentar' });
+    expect(cta).not.toBeDisabled();
+    expect(cta).toHaveAttribute('aria-busy', 'false');
+    await user.click(cta);
     expect(flow.reset).toHaveBeenCalledTimes(1);
     expect(flow.deposit).not.toHaveBeenCalled();
   });
