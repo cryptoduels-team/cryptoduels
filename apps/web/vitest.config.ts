@@ -25,7 +25,15 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/matchmaking-aux-coverage]
+     * Baseline measured 2026-05-13 [PR feature/mm-content-coverage]
+     * (post MatchmakingContent.tsx 91.7/85.1/69.2 — 12 tests MMC.1-MMC.11b
+     * covering tierId replace branch + IS_MOCK_MODE fork + searching/found
+     * phase transition + countdown push to /duel + skill-game preselection +
+     * address fallback + cancel button. Uncovered: inner timer setInterval
+     * callbacks + MatchmakingFallback Suspense; LobbyContent-pattern tech-debt):
+     *   statements 58.69% / branches 49.77% / functions 55.20% / lines 59.13%
+     *
+     * Previous baseline 2026-05-13 [PR feature/matchmaking-aux-coverage]
      * (post matchmaking/ AUX — 6 archivos al 100%: ContextPill + FoundState +
      * MatchmakingNav + PlayerVsPlayer + SearchingState + mock-matchmaking.
      * 30 tests CP.1-3 + FS.1-7 + MN.1-5 + PVP.1-6 + SS.1-6 + MM.1-2.
@@ -139,10 +147,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 54.92,
-        branches: 46.14,
-        functions: 51.92,
-        lines: 55.35,
+        statements: 56.69,
+        branches: 47.77,
+        functions: 53.20,
+        lines: 57.13,
       },
     },
   },
