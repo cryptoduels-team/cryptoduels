@@ -316,7 +316,8 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 > Historial:
 > - 45.92 → 46.63% lines (PR #340) — useWithdrawFlow.ts + UW.10
 > - 46.63 → 46.63% lines (PR #341) — useDepositFlow.ts + UD.10/11/12 (sin cambio global porque file ya estaba 82%)
-> - 46.63 → **47.06%** lines (PR #TBD) — wallet/ui RTL tests (sin inflar via exclusiones)
+> - 46.63 → **47.06%** lines (PR #342) — wallet/ui RTL tests (sin inflar via exclusiones)
+> - 47.06 → **47.20%** lines (PR #TBD) — wallet/data invariants (transaction-types frozen + mock-transactions shape + assertMockMode guard regression)
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 
