@@ -328,7 +328,8 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 > - 52.04 → **52.90%** lines (PR #351) — lobby/ AUX coverage (6 archivos al 100%: SearchButton + StatsBar + TierCard + TierGrid + GameCard + mock-lobby, 36 nuevos tests). LobbyContent.tsx pendiente para próximo PR. **Domain shift: primer PR fuera de wallet/**
 > - 52.90 → **54.00%** lines (PR #352) — lobby/ui/LobbyContent 0 → 90/95.5/78.6 (20 tests LC.1-LC.20: resolveTierParam pure fn + initial render + mode switching + handleSearch routing + IS_MOCK_MODE gate). **Cruza 54% lines**. LobbyContentSkeleton deferred como tech-debt
 > - 54.00 → **56.46%** lines (PR #353) — history/ui/ 6 archivos cubiertos (HistoryEmptyState/StatsRow/FilterBar/Pagination 100/100/100 + duel-columns 100/92.9/100 + HistoryContent 90/100/75, 33 tests). **RÉCORD sesión: +2.46pp lines, +4.43pp functions, cruza 56% lines**
-> - 56.46 → **57.35%** lines (PR #TBD) — matchmaking/ AUX 6 archivos al 100% (ContextPill + FoundState + MatchmakingNav + PlayerVsPlayer + SearchingState + mock-matchmaking, 30 tests). LiveMatchmaking + MatchmakingContent pendientes para próximo PR
+> - 56.46 → **57.35%** lines (PR #354) — matchmaking/ AUX 6 archivos al 100% (ContextPill + FoundState + MatchmakingNav + PlayerVsPlayer + SearchingState + mock-matchmaking, 30 tests). LiveMatchmaking + MatchmakingContent pendientes para próximo PR
+> - 57.35 → **59.13%** lines (PR #TBD) — matchmaking/ui/MatchmakingContent 0 → 91.7/85.1/69.2 (12 tests MMC.1-MMC.11b cubren tierId replace branch + IS_MOCK_MODE fork + searching/found phase transition + countdown push to /duel + skill-game preselection + cancel button). LiveMatchmaking pendiente para próximo PR
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 
