@@ -15,7 +15,11 @@ function smoothScrollTo(targetId: string, duration = 600) {
   }
 
   function step(timestamp: number) {
-    if (!startTime) startTime = timestamp;
+    // Use explicit null check: timestamp can legitimately be 0 on the first
+    // frame in test environments (and in spec-compliant runtimes that haven't
+    // started the document timeline yet). `!startTime` would treat 0 as "not
+    // set" and reassign each frame, freezing the animation at the origin.
+    if (startTime === null) startTime = timestamp;
     const elapsed = timestamp - startTime;
     const progress = Math.min(elapsed / duration, 1);
     const eased = easeInOutCubic(progress);

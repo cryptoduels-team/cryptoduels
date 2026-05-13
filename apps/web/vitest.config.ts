@@ -25,7 +25,36 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/duels-games-coverage-audit]
+     * Baseline measured 2026-05-13 [PR feature/landing-cov-backfill]
+     * (post landing/ DOMAIN CLOSED — 12 archivos cubiertos al 100% en 50 tests:
+     * CTASection (4 tests CTA.1-4), Footer (5 tests FT.1-5 con ThemeToggle +
+     * LanguageSwitcher stubs), HowItWorksSection (6 tests HIW.1-6 con 4 steps
+     * + dividers), GamesSection (5 tests GS.1-5 con 3 cards + comingSoon +
+     * MiniGameBadges), HeroSection (6 tests HS.1-6 con dual CTA + trust badges),
+     * StatsSection (3 tests SS.1-3 con 3 demo stats), LandingNav (1 test LN.1
+     * delegation), LandingAnimations (3 tests LA.1-3 re-export identity),
+     * HeroReveal (3 tests HR.1-3 con useGSAP timeline + 6 fromTo segments),
+     * ScrollReveal (5 tests SR.1-5 single + stagger mode con vi.hoisted +
+     * useEffect-deferred useGSAP mock), StatsCounter (5 tests SC.1-5 con
+     * data-stat indexes + GSAP wiring), ScrollToButton (4 tests STB.1-4 con
+     * rAF stub + cubic ease + missing-target branch).
+     *
+     * BUG FIX EN-PR: ScrollToButton.tsx tenía `!startTime` evaluando 0 como
+     * falsy → animation freeze on origin cuando timestamp inicial es 0.
+     * Cambio a `startTime === null` (filtro senior anti-aplazamiento). Sin
+     * este fix, STB.3+STB.4 fallaban con [0, 0] en lugar del eased offset.
+     *
+     * Patrón nuevo establecido — GSAP mock con useEffect-deferred callback:
+     *   vi.mock('@gsap/react', async () => {
+     *     const React = await vi.importActual<typeof import('react')>('react');
+     *     return { useGSAP: (fn) => React.useEffect(() => { fn(); }, []) };
+     *   });
+     * Razón: useGSAP del paquete real corre post-mount (useLayoutEffect). Si
+     * el mock invoca el callback durante render, containerRef.current = null
+     * y los early-returns disparan, evitando que el código bajo test corra):
+     *   statements 67.31% / branches 58.43% / functions 68.42% / lines 68.08%
+     *
+     * Previous baseline 2026-05-13 [PR feature/duels-games-coverage-audit]
      * (post duels/+games/ quick wins — 5 archivos atomic cubiertos: DuelNav
      * 0→100/100/100, DuelContextPill 0→100/100/100 con buildContextLabel 4
      * branches phase×outcome, ResolvingState 0→100/100/100, ChessGameOverBadge
@@ -229,10 +258,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 63.16,
-        branches: 55.46,
-        functions: 62.86,
-        lines: 63.81,
+        statements: 65.31,
+        branches: 56.43,
+        functions: 66.42,
+        lines: 66.08,
       },
     },
   },
