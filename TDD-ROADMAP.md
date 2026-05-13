@@ -297,24 +297,33 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ F3-G6 | Storage layout drift gate (hook pre-commit) | **GATE-A** — `scripts/check-storage-on-dep-bump.mjs` (Node ESM, sin deps nuevas) + 17 tests `node:test`. Detecta bumps de `@openzeppelin/contracts` y `@openzeppelin/contracts-upgradeable` en `package.json` (root o `contracts/`) o `pnpm-lock.yaml` (formato v6 `/dep@version:` y v9 `'dep@version':`). Si match → spawn `pnpm --filter contracts storage:check`; si exit ≠ 0 → bloquea commit con mensaje actionable apuntando a `pnpm --filter contracts storage:update` (TTY-gated). Integrado en pre-commit chain: skip-policy → **storage-drift** → Solhint → GGA. Scripts root: `pnpm check:storage-drift`, `pnpm test:storage-drift`. Mueve la detección del drift de "PR #333 V1 verification post-merge" (engrams #1113, #1238) a pre-commit del PR causal. | PR #TBD |
 | ✅ F3-G7 | `apps/worker` GATE-A lines 90% reached | **GATE-A** — combo 2026-05-13: 5 tests focales `chess-commands.test.ts` (DA.1-DA.3 drawAccept + DR.1-DR.2 resign) → `chess-resign.ts` 100% lines, `chess-draw.ts` +14.29pp; 5 tests `nonce.test.ts` lifecycle (start/stop con timer + cleanExpired interval GC) → start()/stop()/cleanExpired() paths cubiertos; exclusion audit legítimo (`src/__tests__/**` test factories + `src/index.ts` composition root). Resultado: lines 86.07 → **90.36%** (+4.29pp). Threshold floor bumped 84 → **88 lines** (baseline − 2pp tolerance). Filtro senior aplicado: rechazadas pruebas para `ws/server.ts` `.catch()` asincrónicos (anti-pattern testing-for-coverage). Esos catches quedan como tech-debt visible en branches 77.94% — superficie real, no inflada. | PR #TBD |
 
-### Coverage baseline 2026-05-13 (post worker GATE-A reached + useDepositFlow grade-up)
+### Coverage baseline 2026-05-13 (post wallet/ui grade-up — Web3Provider NOT excluded)
 
-Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property.test, types.ts, src/test/**, tests duplicados, src/__tests__/** factories, src/index.ts composition root). Valores reales tras corregir el inflate que existía cuando los tests contaban como cubiertos.
+Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property.test, types.ts, src/test/**, tests duplicados, src/__tests__/** factories, src/index.ts composition root). **Web3Provider.tsx NO excluido** — la R3 cross-model adversarial HIGH flagged the original exclusion como deshonesta (file has 2 bridges con lógica observable). Web3Provider queda al 0% visible como tech-debt honesto.
 
 | Package | Statements | Branches | Functions | Lines | Threshold floor (baseline − 2pp) |
 |---|---|---|---|---|---|
 | `apps/worker` | 89.56% | 77.94% | 89.44% | **90.36%** ✅ | 87 / 75 / 87 / 88 |
-| `apps/web` | 46.33% | 34.76% | 37.60% | **46.63%** | 44 / 32 / 35 / 44 |
+| `apps/web` | 46.75% | 35.46% | 38.46% | **47.06%** | 44 / 33 / 36 / 45 |
 | `packages/shared` | 100% | 100% | 100% | 100% | 90 / 90 / 90 / 90 (post F3-G3) |
 
-> `apps/web` baseline subió 45.92 → 46.63% lines (+0.71pp) tras llevar `useDepositFlow.ts` 82.97 → 100/100/100/100 (predicate-invoking mocks pattern engram #1249 + UD.10 decoded-non-Deposited skip + UD.11 reset cleanup). Mismo shape que `useWithdrawFlow.ts` cerrado en PR #340. 2 hooks de fondos críticos quedan al 100% — `useDeposit` + `useWithdraw` cubren approve/deposit + withdraw flows con `setQueriesData`/`invalidateQueries` predicates ejecutados, `decodeEventLog` non-vault-event skip path probado, y `reset()` + cleanup-on-unmount probados.
+> `apps/web` baseline subió 46.63 → **47.06%** lines (+0.43pp) por **tests RTL nuevos** sobre `AmountInput.tsx` (14 tests AI.1-AI.14) y `QuickAmountPills.tsx` (10 tests QP.1-QP.10) — ambos archivos 100/100/100/100.
+>
+> `Web3Provider.tsx` queda al 0% como tech-debt visible. Engram tech-debt/web3-provider-bridges documenta el plan: extracción futura de `IntegrationWalletBridge` + `Web3WalletBridge` a sus propios archivos (opción D refactor) — entonces solo el top-level `Web3Provider` (15 LoC composition) sería excluible honestamente.
+>
+> `WsShell.tsx` **diferido** como tech-debt (engram #1255): solo 1 rama testeable (passthrough), la otra requiere mock de `next/dynamic`. Decisión: split coverage (50%) sería peor que visible 0% — diferido a refactor futuro consistente con Web3Provider plan.
+>
+> Historial:
+> - 45.92 → 46.63% lines (PR #340) — useWithdrawFlow.ts + UW.10
+> - 46.63 → 46.63% lines (PR #341) — useDepositFlow.ts + UD.10/11/12 (sin cambio global porque file ya estaba 82%)
+> - 46.63 → **47.06%** lines (PR #TBD) — wallet/ui RTL tests (sin inflar via exclusiones)
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 
 | Package | Target GATE-A | Estrategia | Próximo paso |
 |---|---|---|---|
 | `apps/worker` | lines 90% — **cumplido (90.36%)** | F3-G1/G5 baseline observatorio (2026-05-12) → GATE-A reached 2026-05-13 vía: (a) tests focales `chess-draw.ts` drawAccept error paths + `chess-resign.ts` `chessManager`-missing + unhandled-error paths (5 tests `chess-commands.test.ts`) → `chess-resign.ts` 66.66 → 100% lines, `chess-draw.ts` 62.85 → 77.14% lines; (b) `nonce.ts` lifecycle suite cubriendo `start()` / `stop()` con timer activo / `cleanExpired()` periodic GC (5 tests `nonce.test.ts`) → +`start()`/`stop()` paths previamente uncovered; (c) exclusion audit (legítimo): `src/__tests__/**` test factories + `src/index.ts` composition root removidos del denominator (convención Node estándar para entry points wired vía integration). Threshold floor 87 / 75 / 87 / 88 aplica como GATE-A. | ✅ PR #TBD |
-| `apps/web` | lines 80% | **Hooks de fondos críticos cubiertos al 100%**: `useWithdrawFlow.ts` (PR #340) + `useDepositFlow.ts` (PR #TBD) vía predicate-invoking mocks pattern (engram #1249) + decoded-non-Vault-event skip path + reset/unmount cleanup tests. Próximos candidatos por dominio: `wallet/providers/Web3Provider.tsx` (0%), `wallet/ui/{AmountInput,QuickAmountPills}.tsx` (0%), `ws/WsShell.tsx` (0%). E2E Playwright NO contribuyen aquí — son métrica aparte. | Por dominio, 1-2 trimestres |
+| `apps/web` | lines 80% | **Hooks de fondos críticos cubiertos al 100%**: `useWithdrawFlow.ts` (PR #340) + `useDepositFlow.ts` (PR #341) vía predicate-invoking mocks pattern (engram #1249) + decoded-non-Vault-event skip path + reset/unmount cleanup tests. **UI wallet cubierta al 100%**: `AmountInput.tsx` + `QuickAmountPills.tsx` (PR #TBD) vía RTL — handleChange gate + isSelected dual-format + onSelect contract. `Web3Provider.tsx` excluido como composition root (cobertura real vía Playwright integration). `WsShell.tsx` diferido (engram #1255). Próximos candidatos: hooks `usePlayerBalance.ts` (0%) + `useUsdcBalance.ts` (0%) + `useWallet.ts` (0%) + `parse-errors.ts` (0%) — todos shape testeable. E2E Playwright NO contribuyen aquí — son métrica aparte. | Por dominio, 1-2 trimestres |
 | `packages/shared` | lines 90% — **cumplido (100%)** | F3-G3 entregó property tests BigInt-exact para `constants/tiers.ts` + Object.freeze assertion para `constants/{games,addresses}.ts` + reuse de `validation/normalize-address.{test,property.test}.ts`. `validation/index.ts` se saltó deliberadamente (placeholder vacío — schemas viven en worker). Threshold floor 90/90/90/90 actúa como GATE-A. | ✅ F3-G3 (PR #TBD) |
 
 ### Reglas de evolución de thresholds

@@ -25,10 +25,16 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
+     * Baseline measured 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100,
+     * NO exclusions added — Web3Provider remains at 0% visible as tech-debt per
+     * R3 cross-model HIGH finding: the file has 2 bridges with observable logic
+     * that excluding the whole file would bury. See engram tech-debt/web3-provider-bridges):
+     *   statements 46.75% / branches 35.46% / functions 38.46% / lines 47.06%
+     *
+     * Previous baseline 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
      *   statements 46.33% / branches 34.76% / functions 37.6% / lines 46.63%
      *
-     * Previous baseline 2026-05-12 (post useWithdrawFlow.ts → 100/100/100/100):
+     * Earlier baseline 2026-05-12 (post useWithdrawFlow.ts → 100/100/100/100):
      *   statements 45.69% / branches 34.48% / functions 35.32% / lines 45.92%
      *
      * Threshold strategy: baseline - 2pp tolerance. Lower than worker because
@@ -58,9 +64,9 @@ export default defineConfig({
       ],
       thresholds: {
         statements: 44,
-        branches: 32,
-        functions: 35,
-        lines: 44,
+        branches: 33,
+        functions: 36,
+        lines: 45,
       },
     },
   },
