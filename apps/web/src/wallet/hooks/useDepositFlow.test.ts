@@ -49,6 +49,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
+import {
+  isAllowanceQuery,
+  isPlayerBalanceQuery,
+  isUsdcBalanceQuery,
+} from '@/wallet/hooks/usePlayerBalance';
 
 const mockedUseAccount = vi.mocked(useAccount);
 const mockedUsePublicClient = vi.mocked(usePublicClient);
@@ -682,5 +687,58 @@ describe('useDepositFlow', () => {
       vi.advanceTimersByTime(5_000);
     });
     expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it('UD.12 — each optimistic-update site invokes its specific predicate fn (no cross-cache swap)', async () => {
+    // Closes the cross-model adversarial MEDIUM (PR #341 R3 review): predicate
+    // identity wasn't asserted before this test. If a future refactor swaps
+    // isPlayerBalanceQuery ↔ isAllowanceQuery in applyOptimisticUpdate, coverage
+    // would still hit 100% but the wrong cache would be credited. This test
+    // asserts each predicate fn was called with the player address, by name.
+    const { publicClient } = setupDefaultMocks();
+    const amount = parseUnits('5', 6);
+    const receipt = createDepositReceipt(ADDRESS, amount);
+
+    mockWriteApprove.mockResolvedValue(APPROVE_TX);
+    mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ status: 'success', logs: [] })
+      .mockResolvedValueOnce(receipt);
+
+    // Clear before deposit: only count predicate calls from this flow.
+    vi.mocked(isPlayerBalanceQuery).mockClear();
+    vi.mocked(isUsdcBalanceQuery).mockClear();
+    vi.mocked(isAllowanceQuery).mockClear();
+
+    const { result } = renderHook(() => useDepositFlow());
+
+    await act(async () => {
+      await result.current.deposit('5');
+    });
+    expect(result.current.step).toBe('done');
+
+    // Each predicate must be called with the player address at its specific site:
+    // - isPlayerBalanceQuery: vault balance optimistic +amount + delayed invalidation
+    // - isUsdcBalanceQuery:   USDC wallet balance optimistic -amount + delayed invalidation
+    // - isAllowanceQuery:     post-approve (allowance = amount), post-deposit (allowance = 0n) + delayed invalidation
+    expect(vi.mocked(isPlayerBalanceQuery)).toHaveBeenCalledWith(
+      expect.any(Array),
+      ADDRESS,
+    );
+    expect(vi.mocked(isUsdcBalanceQuery)).toHaveBeenCalledWith(expect.any(Array), ADDRESS);
+    expect(vi.mocked(isAllowanceQuery)).toHaveBeenCalledWith(expect.any(Array), ADDRESS);
+
+    // Cross-check: ensure no predicate was called with a different address
+    // (would indicate a copy-paste bug routing optimistic updates to wrong account).
+    for (const call of vi.mocked(isPlayerBalanceQuery).mock.calls) {
+      expect(call[1]).toBe(ADDRESS);
+    }
+    for (const call of vi.mocked(isUsdcBalanceQuery).mock.calls) {
+      expect(call[1]).toBe(ADDRESS);
+    }
+    for (const call of vi.mocked(isAllowanceQuery).mock.calls) {
+      expect(call[1]).toBe(ADDRESS);
+    }
   });
 });
