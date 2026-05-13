@@ -26,7 +26,12 @@ import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
 
 const VALID_TYPES = new Set(['deposit', 'withdraw', 'win', 'loss']);
 const VALID_STATUSES = new Set(['confirmed', 'pending']);
+// Ethereum tx hash shape (viem-compatible, case-insensitive hex)
 const TX_HASH_REGEX = /^0x[0-9a-fA-F]{64}$/;
+// Display format ONLY (2 decimals for UI). On-chain USDC uses 6 decimals (BigInt
+// from useReadContract). DO NOT confuse: this fixture is rendered in the mock
+// TransactionList, NOT consumed by useDepositFlow/useWithdrawFlow which use
+// parseUnits(amount, USDC_DECIMALS=6) → BigInt for contract calls.
 const AMOUNT_REGEX = /^\d+\.\d{2}$/;
 
 describe('MOCK_TRANSACTIONS — module load guard', () => {

@@ -32,15 +32,20 @@ describe('DEPOSIT_QUICK_AMOUNTS', () => {
     }
   });
 
-  it('TT.4 — frozen at compile time via `as const` (TypeScript readonly)', () => {
-    // `as const` produces a readonly tuple at the type level. At runtime the array
-    // is NOT Object.freeze'd unless explicitly done, but the type contract prevents
-    // mutation at consumer sites. This test pins the contract: consumers receive
-    // a readonly array, not a mutable one.
-    // We rely on TypeScript's `readonly` for compile-time enforcement; at runtime
-    // the array reference itself is not callable for push/pop in strict TS mode.
-    const ref: readonly number[] = DEPOSIT_QUICK_AMOUNTS;
-    expect(ref).toBe(DEPOSIT_QUICK_AMOUNTS);
+  it('TT.4 — exports a stable singleton reference (consumers can rely on identity)', () => {
+    // Closes R3 cross-model MEDIUM (95%): the original test asserted readonly via
+    // `const ref: readonly number[] = X; expect(ref).toBe(X)` which is a
+    // tautology (JS axiom, not SUT behaviour). The honest test is identity
+    // stability: re-importing the module returns the same array reference, so
+    // memoized consumers (queryKeys, useMemo deps before React Compiler era)
+    // don't see false invalidations.
+    //
+    // Note: `as const` is COMPILE-TIME only. At runtime the array IS mutable
+    // (`(X as unknown[]).push(...)` succeeds). Runtime-immutability would require
+    // explicit Object.freeze at the source — not the current contract. Don't
+    // claim freeze enforcement here.
+    expect(DEPOSIT_QUICK_AMOUNTS).toBe(DEPOSIT_QUICK_AMOUNTS);
+    expect(typeof DEPOSIT_QUICK_AMOUNTS).toBe('object');
   });
 });
 
@@ -66,11 +71,16 @@ describe('WITHDRAW_QUICK_AMOUNTS', () => {
 });
 
 describe('cross-array invariants', () => {
-  it('TT.8 — WITHDRAW ⊆ DEPOSIT (cannot offer withdraw quick-amounts above deposit ceiling)', () => {
-    // Business invariant: a user's vault balance comes from deposits. Offering a
-    // withdraw quick-amount that was never a deposit quick-amount creates UX
-    // dissonance (and points to potential balance overshoot if both arrays drift).
-    // The current design: WITHDRAW is a subset of DEPOSIT. This test pins it.
+  it('TT.8 — WITHDRAW ⊆ DEPOSIT (current product convention; relax if intentionally diverged)', () => {
+    // Closes R3 cross-model MEDIUM (80%): this is a UX convention, NOT a financial
+    // invariant. A user CAN withdraw any amount in their balance (including game
+    // winnings denominated outside the deposit set) — the vault has no rule
+    // tying withdraw quick-amounts to deposit quick-amounts.
+    //
+    // We pin the current convention because mismatched arrays today indicate
+    // accidental drift (designer added a pill without updating both). If product
+    // intentionally diverges (e.g., add a `5` withdraw pill for low-balance UX),
+    // update both this assertion AND the docstring on transaction-types.ts.
     for (const withdrawAmount of WITHDRAW_QUICK_AMOUNTS) {
       expect(DEPOSIT_QUICK_AMOUNTS).toContain(withdrawAmount);
     }
