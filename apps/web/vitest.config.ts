@@ -25,7 +25,19 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR refactor/web3-provider-bridges]
+     * Baseline measured 2026-05-13 [PR feature/shared-ui-micro-coverage]
+     * (post shared/ui/ micro-mejoras de branches — 3 archivos con dedicated tests:
+     * table.tsx 75/100/75 → 100/100/100 (15 tests TBL.1-6 con it.each por
+     * sub-component data-slot + className), DataTable.tsx 100/61.53/100 →
+     * 100/84.61/100 (9 tests DT.1-9 con empty state + ariaLabel default +
+     * sorting/pagination controlled state + isPlaceholder grouped column;
+     * row.getIsSelected() true branch deferida honest tech-debt #1276 —
+     * production no enable rowSelection), DoubleBezelCard.tsx 100/66.66/100 →
+     * 100/100/100 (9 tests DBC.1-9 con 3 variants + className passthrough).
+     * 36 tests añadidos en total):
+     *   statements 64.68% / branches 56.60% / functions 63.86% / lines 65.42%
+     *
+     * Previous baseline 2026-05-13 [PR refactor/web3-provider-bridges]
      * (post Web3Provider opción D split — extract IntegrationWalletBridge +
      * Web3WalletBridge a archivos separados, Web3Provider queda composition root
      * 51 LoC. 24 tests IWB.1-10 + W3B.1-14 cubren ambos bridges. Cross-model
@@ -206,10 +218,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 62.62,
-        branches: 54.36,
-        functions: 61.58,
-        lines: 63.35,
+        statements: 62.68,
+        branches: 54.60,
+        functions: 61.86,
+        lines: 63.42,
       },
     },
   },
