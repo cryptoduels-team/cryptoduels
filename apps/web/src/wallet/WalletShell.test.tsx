@@ -43,9 +43,19 @@ vi.mock('next/dynamic', () => ({
   // biome-ignore lint/suspicious/noExplicitAny: dynamic loader API is intrinsically polymorphic and the test stub only re-passes props.
   default: (loader: () => Promise<any>): React.ComponentType<{ children?: ReactNode }> => {
     let resolved: React.ComponentType<{ children?: ReactNode }> | null = null;
-    void loader().then((c: React.ComponentType<{ children?: ReactNode }>) => {
-      resolved = c;
-    });
+    // R3 cross-model MEDIUM: surface loader rejections instead of silently
+    // returning null. Without `.catch`, a typo in the import string or a
+    // future vi.mock factory that throws on evaluation would manifest as a
+    // generic 4500ms timeout on findBy* with no actionable diagnostic.
+    void loader()
+      .then((c: React.ComponentType<{ children?: ReactNode }>) => {
+        resolved = c;
+      })
+      .catch((err) => {
+        // biome-ignore lint/suspicious/noConsole: test infra diagnostic.
+        console.error('[next/dynamic test stub] loader rejected:', err);
+        throw err;
+      });
     return function DynamicStub(props: { children?: ReactNode }) {
       if (!resolved) return null;
       const Resolved = resolved;
@@ -88,9 +98,11 @@ describe('WalletShell — IS_MOCK_MODE branch', () => {
       </WalletShell>,
     );
     // Wait a microtask for the dynamic loader stub to resolve.
-    await Promise.resolve();
-    await Promise.resolve();
-    const mockBranch = await screen.findByTestId('mock-branch');
+    // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
+    // retries up to 4500ms. The previous manual `await Promise.resolve()`
+    // ceremony was cargo-cult; the find* retry loop drains the microtask
+    // queue naturally.
+const mockBranch = await screen.findByTestId('mock-branch');
     expect(mockBranch).toBeInTheDocument();
     expect(screen.getByTestId('child')).toHaveTextContent('app');
     // Web3 branch must NOT render in mock mode.
@@ -104,9 +116,11 @@ describe('WalletShell — IS_MOCK_MODE branch', () => {
         <span data-testid="child">app</span>
       </WalletShell>,
     );
-    await Promise.resolve();
-    await Promise.resolve();
-    const web3Branch = await screen.findByTestId('web3-branch');
+    // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
+    // retries up to 4500ms. The previous manual `await Promise.resolve()`
+    // ceremony was cargo-cult; the find* retry loop drains the microtask
+    // queue naturally.
+const web3Branch = await screen.findByTestId('web3-branch');
     expect(web3Branch).toBeInTheDocument();
     expect(screen.getByTestId('child')).toHaveTextContent('app');
     // Mock branch must NOT render in real mode.
@@ -116,6 +130,8 @@ describe('WalletShell — IS_MOCK_MODE branch', () => {
 
 describe('WalletShell — children pass-through identity', () => {
   it('WS.3 — multiple children rendered intact in mock branch', async () => {
+    // Explicit precondition — matches WS.1/WS.2/WS.4 pattern (R3 cross-model
+    // LOW: don't rely on beforeEach default implicitly).
     mockEnv.IS_MOCK_MODE = true;
     render(
       <WalletShell>
@@ -123,9 +139,11 @@ describe('WalletShell — children pass-through identity', () => {
         <span data-testid="two">2</span>
       </WalletShell>,
     );
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(await screen.findByTestId('mock-branch')).toBeInTheDocument();
+    // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
+    // retries up to 4500ms. The previous manual `await Promise.resolve()`
+    // ceremony was cargo-cult; the find* retry loop drains the microtask
+    // queue naturally.
+expect(await screen.findByTestId('mock-branch')).toBeInTheDocument();
     expect(screen.getByTestId('one')).toHaveTextContent('1');
     expect(screen.getByTestId('two')).toHaveTextContent('2');
   });
@@ -138,9 +156,11 @@ describe('WalletShell — children pass-through identity', () => {
         <span data-testid="two">2</span>
       </WalletShell>,
     );
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(await screen.findByTestId('web3-branch')).toBeInTheDocument();
+    // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
+    // retries up to 4500ms. The previous manual `await Promise.resolve()`
+    // ceremony was cargo-cult; the find* retry loop drains the microtask
+    // queue naturally.
+expect(await screen.findByTestId('web3-branch')).toBeInTheDocument();
     expect(screen.getByTestId('one')).toHaveTextContent('1');
     expect(screen.getByTestId('two')).toHaveTextContent('2');
   });
