@@ -329,7 +329,8 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 > - 52.90 → **54.00%** lines (PR #352) — lobby/ui/LobbyContent 0 → 90/95.5/78.6 (20 tests LC.1-LC.20: resolveTierParam pure fn + initial render + mode switching + handleSearch routing + IS_MOCK_MODE gate). **Cruza 54% lines**. LobbyContentSkeleton deferred como tech-debt
 > - 54.00 → **56.46%** lines (PR #353) — history/ui/ 6 archivos cubiertos (HistoryEmptyState/StatsRow/FilterBar/Pagination 100/100/100 + duel-columns 100/92.9/100 + HistoryContent 90/100/75, 33 tests). **RÉCORD sesión: +2.46pp lines, +4.43pp functions, cruza 56% lines**
 > - 56.46 → **57.35%** lines (PR #354) — matchmaking/ AUX 6 archivos al 100% (ContextPill + FoundState + MatchmakingNav + PlayerVsPlayer + SearchingState + mock-matchmaking, 30 tests). LiveMatchmaking + MatchmakingContent pendientes para próximo PR
-> - 57.35 → **59.13%** lines (PR #TBD) — matchmaking/ui/MatchmakingContent 0 → 91.7/85.1/69.2 (12 tests MMC.1-MMC.11b cubren tierId replace branch + IS_MOCK_MODE fork + searching/found phase transition + countdown push to /duel + skill-game preselection + cancel button). LiveMatchmaking pendiente para próximo PR
+> - 57.35 → **59.13%** lines (PR #355) — matchmaking/ui/MatchmakingContent 0 → 91.7/85.1/69.2 (12 tests MMC.1-MMC.11b cubren tierId replace branch + IS_MOCK_MODE fork + searching/found phase transition + countdown push to /duel + skill-game preselection + cancel button). LiveMatchmaking pendiente para próximo PR
+> - 59.13 → **60.91%** lines (PR #TBD) — matchmaking/ui/LiveMatchmaking 0 → 87.3/89.6/81.8 (13 tests LM.1-LM.13 cubren WS lifecycle: tierId replace + address guard + ws.state warning + queue:join send + phase derivation searching/found/error + ERROR_DESCRIPTIONS + handleCancel + unmount cleanup). **Cruza 60% lines threshold + matchmaking/ DOMAIN CLOSED**
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 

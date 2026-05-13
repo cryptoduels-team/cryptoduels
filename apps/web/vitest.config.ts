@@ -25,7 +25,15 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/mm-content-coverage]
+     * Baseline measured 2026-05-13 [PR feature/lm-coverage]
+     * (post LiveMatchmaking.tsx 87.3/89.6/81.8 — 13 tests LM.1-LM.13 covering
+     * tierId replace + address guard + ws.state warnings + queue:join send
+     * (instant + skill game) + phase derivation (searching/found/error) +
+     * ERROR_DESCRIPTIONS lookup + handleCancel + unmount cleanup queue:leave.
+     * matchmaking/ domain CLOSED. apps/web cruza 60% lines threshold):
+     *   statements 60.46% / branches 52.22% / functions 56.49% / lines 60.91%
+     *
+     * Previous baseline 2026-05-13 [PR feature/mm-content-coverage]
      * (post MatchmakingContent.tsx 91.7/85.1/69.2 — 12 tests MMC.1-MMC.11b
      * covering tierId replace branch + IS_MOCK_MODE fork + searching/found
      * phase transition + countdown push to /duel + skill-game preselection +
@@ -147,10 +155,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 56.69,
-        branches: 47.77,
-        functions: 53.20,
-        lines: 57.13,
+        statements: 58.46,
+        branches: 50.22,
+        functions: 54.49,
+        lines: 58.91,
       },
     },
   },

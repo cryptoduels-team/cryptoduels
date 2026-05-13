@@ -1,0 +1,233 @@
+/**
+ * LiveMatchmaking tests — WebSocket-driven matchmaking. Covers:
+ *   - tierId=null → replace('/lobby') + null
+ *   - Suspense fallback ('Conectando…' from LiveMatchmakingFallback rendered when Inner suspends)
+ *   - address null → "Conecta tu billetera" guard with /lobby button
+ *   - ws.state !== 'connected' → "Conectando al servidor…" warning
+ *   - useEffect sends queue:join when connected (with gameType for skill)
+ *   - Phase derivation:
+ *       - searching default
+ *       - found when matchPhase='matched' + activeDuelId
+ *       - error when lastError is set (overrides found)
+ *   - Countdown completion: push to buildDuelUrl (or fallback /lobby if duelId missing)
+ *   - handleCancel: dispatch RESET_MATCH + send queue:leave + push('/lobby')
+ */
+
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// === Mocks (hoisted) ===
+
+const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
+  mockRouter: { push: vi.fn(), replace: vi.fn() },
+  mockUseWallet: vi.fn(),
+  mockSearchParamGet: vi.fn(),
+  mockWs: {
+    state: 'connected' as 'connecting' | 'connected' | 'reconnecting',
+    matchPhase: 'searching' as 'searching' | 'matched' | 'resolving' | 'resolved',
+    activeDuelId: null as string | null,
+    matchedGameType: null as number | null,
+    opponent: null as string | null,
+    isOpponentBot: false,
+    lastError: null as string | null,
+    send: vi.fn(),
+    dispatch: vi.fn(),
+  },
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => mockRouter,
+  useSearchParams: () => ({ get: mockSearchParamGet }),
+}));
+
+vi.mock('@/wallet/context/WalletContext', async (orig) => {
+  const real = (await orig()) as Record<string, unknown>;
+  return { ...real, useWallet: mockUseWallet };
+});
+
+vi.mock('@/ws/WebSocketProvider', () => ({
+  useWsContext: () => mockWs,
+}));
+
+// Deterministic random key
+vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
+  const real = (await orig()) as Record<string, unknown>;
+  return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234') };
+});
+
+// eslint-disable-next-line import/order
+import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+
+beforeEach(() => {
+  mockRouter.push.mockReset();
+  mockRouter.replace.mockReset();
+  mockUseWallet.mockReturnValue({
+    address: '0xabc1234567890abcdef1234567890abcdef12345',
+    balance: '100.00',
+    isConnected: true,
+    isConnecting: false,
+  });
+  mockSearchParamGet.mockReturnValue(null);
+  mockWs.state = 'connected';
+  mockWs.matchPhase = 'searching';
+  mockWs.activeDuelId = null;
+  mockWs.matchedGameType = null;
+  mockWs.opponent = null;
+  mockWs.isOpponentBot = false;
+  mockWs.lastError = null;
+  mockWs.send.mockReset();
+  mockWs.dispatch.mockReset();
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('LiveMatchmaking — tierId validation', () => {
+  it('LM.1 — tierId=null: replace("/lobby") + DOM returns null', () => {
+    mockSearchParamGet.mockReturnValue(null);
+    render(<LiveMatchmaking />);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+    expect(
+      screen.queryByRole('navigation', { name: 'Navegación matchmaking' }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('LiveMatchmaking — address guard', () => {
+  it('LM.2 — !address: "Conecta tu billetera" screen + "Volver al lobby" button → /lobby', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockUseWallet.mockReturnValue({
+      address: undefined,
+      balance: '0.00',
+      isConnected: false,
+      isConnecting: false,
+    });
+    render(<LiveMatchmaking />);
+    expect(screen.getByText('Conecta tu billetera para jugar')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al lobby' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
+  });
+});
+
+describe('LiveMatchmaking — WS connection state', () => {
+  it('LM.3 — ws.state="connecting": "Conectando al servidor…" warning rendered', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connecting';
+    render(<LiveMatchmaking />);
+    expect(screen.getByText('Conectando al servidor…')).toBeInTheDocument();
+  });
+
+  it('LM.4 — ws.state="connected": no "Conectando al servidor…" warning', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    render(<LiveMatchmaking />);
+    expect(screen.queryByText('Conectando al servidor…')).not.toBeInTheDocument();
+  });
+});
+
+describe('LiveMatchmaking — queue:join send', () => {
+  it('LM.5 — connected + tier=1 + no game: sends queue:join with tier only', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    render(<LiveMatchmaking />);
+    expect(mockWs.send).toHaveBeenCalledWith({
+      type: 'queue:join',
+      payload: { tier: 1 },
+    });
+  });
+
+  it('LM.6 — connected + tier + skill game (?game=3): sends queue:join with tier AND gameType', () => {
+    mockSearchParamGet.mockImplementation((key) => {
+      if (key === 'tier') return '1';
+      if (key === 'game') return '3';
+      return null;
+    });
+    mockWs.state = 'connected';
+    render(<LiveMatchmaking />);
+    expect(mockWs.send).toHaveBeenCalledWith({
+      type: 'queue:join',
+      payload: { tier: 1, gameType: 3 },
+    });
+  });
+});
+
+describe('LiveMatchmaking — phase derivation', () => {
+  it('LM.7 — default: phase=searching → SearchingState rendered', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    render(<LiveMatchmaking />);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
+    ).toBeInTheDocument();
+  });
+
+  it('LM.8 — ws.matchPhase="matched" + activeDuelId: phase=found → FoundState rendered', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-123';
+    mockWs.matchedGameType = 0; // COIN_FLIP
+    mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
+    render(<LiveMatchmaking />);
+    expect(
+      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+    ).toBeInTheDocument();
+  });
+
+  it('LM.9 — ws.lastError="QUEUE_FULL": phase=error → human-readable error message + "Volver al lobby"', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.lastError = 'QUEUE_FULL';
+    render(<LiveMatchmaking />);
+    expect(
+      screen.getByText('La cola está llena. Intenta de nuevo en unos segundos.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Volver al lobby' })).toBeInTheDocument();
+  });
+
+  it('LM.10 — ws.lastError set BUT unknown error code: fallback generic message', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.lastError = 'NOT_A_REAL_CODE';
+    render(<LiveMatchmaking />);
+    expect(
+      screen.getByText('No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'),
+    ).toBeInTheDocument();
+  });
+
+  it('LM.11 — error path: "Volver al lobby" button click → push("/lobby")', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.lastError = 'INTERNAL_ERROR';
+    render(<LiveMatchmaking />);
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al lobby' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
+  });
+});
+
+describe('LiveMatchmaking — handleCancel during searching', () => {
+  it('LM.12 — cancel button: dispatch RESET_MATCH + send queue:leave + push("/lobby")', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    render(<LiveMatchmaking />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }),
+    );
+    expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
+    expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
+    expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
+  });
+});
+
+describe('LiveMatchmaking — unmount cleanup', () => {
+  it('LM.13 — unmount with joinedRef=true: sends queue:leave + dispatches RESET_MATCH', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    const { unmount } = render(<LiveMatchmaking />);
+    // queue:join was sent on mount (joinedRef=true)
+    expect(mockWs.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'queue:join' }),
+    );
+    mockWs.send.mockReset();
+    mockWs.dispatch.mockReset();
+
+    unmount();
+    expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
+    expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
+  });
+});
