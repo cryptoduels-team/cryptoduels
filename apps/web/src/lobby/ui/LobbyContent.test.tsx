@@ -1,0 +1,323 @@
+/**
+ * LobbyContent tests — main lobby page wiring up game mode + tier selection +
+ * search routing + mock stats loading. Covers:
+ *
+ *  - resolveTierParam pure helper (4 branches: null / non-integer / valid+match /
+ *    valid+no-match)
+ *  - Initial render shape: 3 GameCards, TierGrid, SearchButton
+ *  - URL searchParam ?tier=N pre-selects the tier on mount
+ *  - GameCard click → mode change → MODE_COPY (eyebrow/title/description) updates
+ *  - handleSearch routing: 3 modes × connected/disconnected × tier-selected/not
+ *  - IS_MOCK_MODE gate for online indicators (mockStats lazy-loaded)
+ *
+ * Sub-components (TierGrid, GameCard, SearchButton, EyebrowBadge) are tested at
+ * 100% in their own files. Rendered for real here so the integration contract
+ * (wiring, props, ARIA boundaries) is exercised end-to-end.
+ */
+
+import { Suspense } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// === Mocks ===
+
+const { mockEnv, mockRouter, mockUseWallet, mockSearchParamGet, mockAssertMockMode } = vi.hoisted(
+  () => ({
+    mockEnv: { IS_MOCK_MODE: true },
+    mockRouter: { push: vi.fn() },
+    mockUseWallet: vi.fn(),
+    mockSearchParamGet: vi.fn(),
+    mockAssertMockMode: vi.fn(),
+  }),
+);
+
+vi.mock('@/shared/lib/env', () => ({
+  get IS_MOCK_MODE() {
+    return mockEnv.IS_MOCK_MODE;
+  },
+  assertMockMode: mockAssertMockMode,
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => mockRouter,
+  useSearchParams: () => ({ get: mockSearchParamGet }),
+}));
+
+vi.mock('@/wallet/context/WalletContext', async (orig) => {
+  const real = (await orig()) as Record<string, unknown>;
+  return { ...real, useWallet: mockUseWallet };
+});
+
+// eslint-disable-next-line import/order
+import { LobbyContent } from '@/lobby/ui/LobbyContent';
+
+beforeEach(() => {
+  mockEnv.IS_MOCK_MODE = true;
+  mockRouter.push.mockReset();
+  mockUseWallet.mockReturnValue({
+    isConnected: false,
+    openConnectModal: vi.fn(),
+    address: null,
+    isConnecting: false,
+  });
+  mockSearchParamGet.mockReturnValue(null);
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+// === Pure helper: resolveTierParam (via integration assertion) ===
+// The function is module-private. Instead of exporting it, we exercise the
+// 4 branches through the URL ?tier=N param path: the resolved value is the
+// initial selectedTierId state, observable via aria-checked on TierGrid radios.
+
+describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
+  it('LC.1 — searchParam null: NO tier pre-selected (selectedTierId=null)', () => {
+    mockSearchParamGet.mockReturnValue(null);
+    render(<LobbyContent />);
+    const radios = screen.getAllByRole('radio', { name: /Ganar/ });
+    radios.forEach((r) => expect(r).toHaveAttribute('aria-checked', 'false'));
+  });
+
+  it('LC.2 — searchParam "abc" (non-integer): falls back to null, no tier pre-selected', () => {
+    mockSearchParamGet.mockReturnValue('abc');
+    render(<LobbyContent />);
+    const radios = screen.getAllByRole('radio', { name: /Ganar/ });
+    radios.forEach((r) => expect(r).toHaveAttribute('aria-checked', 'false'));
+  });
+
+  it('LC.3 — searchParam valid integer matching MOCK_TIERS[0].id: that tier is pre-selected', () => {
+    // MOCK_TIERS imports lobby-types which exports MOCK_TIERS as a frozen array
+    // with id starting at 1. Use id=1 to pre-select the first tier.
+    mockSearchParamGet.mockReturnValue('1');
+    render(<LobbyContent />);
+    const radios = screen.getAllByRole('radio', { name: /Ganar/ });
+    // Exactly one should be checked.
+    const checked = radios.filter((r) => r.getAttribute('aria-checked') === 'true');
+    expect(checked).toHaveLength(1);
+  });
+
+  it('LC.4 — searchParam integer NOT in MOCK_TIERS: falls back to null', () => {
+    mockSearchParamGet.mockReturnValue('9999');
+    render(<LobbyContent />);
+    const radios = screen.getAllByRole('radio', { name: /Ganar/ });
+    radios.forEach((r) => expect(r).toHaveAttribute('aria-checked', 'false'));
+  });
+});
+
+// === Initial render contract ===
+
+describe('LobbyContent — initial render', () => {
+  it('LC.5 — instant mode by default: title "Juegos rápidos" + eyebrow + description rendered', () => {
+    render(<LobbyContent />);
+    expect(screen.getByRole('heading', { level: 1, name: 'Juegos rápidos' })).toBeInTheDocument();
+    expect(screen.getByText('DUELOS INSTANTÁNEOS')).toBeInTheDocument();
+    expect(
+      screen.getByText('El juego se asigna al azar al emparejarte. Duelos P2P con USDC.'),
+    ).toBeInTheDocument();
+  });
+
+  it('LC.6 — 3 GameCards rendered (Juegos rápidos / Ajedrez / Pong) inside the mode radiogroup', () => {
+    render(<LobbyContent />);
+    const modeGroup = screen.getByRole('radiogroup', { name: 'Modo de juego' });
+    const cards = modeGroup.querySelectorAll('[role="radio"]');
+    expect(cards).toHaveLength(3);
+  });
+
+  it('LC.7 — TierGrid radiogroup labelled "Selecciona tu tarifa de entrada"', () => {
+    render(<LobbyContent />);
+    expect(
+      screen.getByRole('radiogroup', { name: 'Selecciona tu tarifa de entrada' }),
+    ).toBeInTheDocument();
+  });
+
+  it('LC.8 — isConnected=false: SearchButton label is "Conectar billetera"', () => {
+    mockUseWallet.mockReturnValue({
+      isConnected: false,
+      openConnectModal: vi.fn(),
+      address: null,
+      isConnecting: false,
+    });
+    render(<LobbyContent />);
+    expect(screen.getByRole('button', { name: 'Buscar oponente' })).toHaveTextContent(
+      'Conectar billetera',
+    );
+  });
+
+  it('LC.9 — isConnected=true: SearchButton label is "Buscar oponente"', () => {
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    render(<LobbyContent />);
+    expect(screen.getByRole('button', { name: 'Buscar oponente' })).toHaveTextContent(
+      'Buscar oponente',
+    );
+  });
+});
+
+// === Game mode switching via GameCard clicks ===
+
+describe('LobbyContent — game mode switching', () => {
+  it('LC.10 — click "Ajedrez" GameCard: title updates to "Ajedrez", eyebrow "DUELOS DE HABILIDAD"', async () => {
+    render(<LobbyContent />);
+    const chessCard = screen.getByRole('radio', { name: /Ajedrez/ });
+    // userEvent + framer-motion-mocked m.button interplay can leave pointer
+    // events untriggered in some jsdom + React 19 scenarios. fireEvent.click
+    // is the low-level synthetic dispatch that bypasses pointer-event lifting
+    // and goes straight to React's onClick.
+    fireEvent.click(chessCard);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ajedrez' })).toBeInTheDocument();
+    expect(screen.getByText('DUELOS DE HABILIDAD')).toBeInTheDocument();
+  });
+
+  it('LC.11 — click "Pong" GameCard: title updates to "Pong"', async () => {
+    render(<LobbyContent />);
+    const pongCard = screen.getByRole('radio', { name: /Pong/ });
+    fireEvent.click(pongCard);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pong' })).toBeInTheDocument();
+  });
+});
+
+// === handleSearch routing logic (via fireEvent.click — userEvent+framer-motion
+// mock interplay in this integration context leaves pointer events untriggered) ===
+
+describe('LobbyContent — handleSearch routing', () => {
+  it('LC.12 — !isConnected: click SearchButton calls openConnectModal, NO router.push', () => {
+    const openConnectModal = vi.fn();
+    mockUseWallet.mockReturnValue({
+      isConnected: false,
+      openConnectModal,
+      address: null,
+      isConnecting: false,
+    });
+    render(<LobbyContent />);
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    expect(openConnectModal).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('LC.13 — connected + tier=null: click SearchButton is a no-op (button disabled)', () => {
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    render(<LobbyContent />);
+    const btn = screen.getByRole('button', { name: 'Buscar oponente' });
+    // Disabled when connected AND no tier selected — SearchButton disabled gate.
+    expect(btn).toBeDisabled();
+    fireEvent.click(btn);
+    // fireEvent.click on a disabled button still dispatches the event, but
+    // React skips onClick for disabled <button>. push must NOT be called.
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('LC.14 — connected + tier selected + instant mode: pushes /matchmaking?tier=N', () => {
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
+    render(<LobbyContent />);
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
+  });
+
+  it('LC.15 — connected + tier + chess mode: pushes /matchmaking?game=3&tier=N', () => {
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    mockSearchParamGet.mockReturnValue('1');
+    render(<LobbyContent />);
+    fireEvent.click(screen.getByRole('radio', { name: /Ajedrez/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=3&tier=1');
+  });
+
+  it('LC.16 — connected + tier + pong mode: pushes /matchmaking?game=4&tier=N', () => {
+    mockUseWallet.mockReturnValue({
+      isConnected: true,
+      openConnectModal: vi.fn(),
+      address: '0xabc',
+      isConnecting: false,
+    });
+    mockSearchParamGet.mockReturnValue('1');
+    render(<LobbyContent />);
+    fireEvent.click(screen.getByRole('radio', { name: /Pong/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=4&tier=1');
+  });
+});
+
+// === IS_MOCK_MODE gate for online indicators ===
+
+describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
+  it('LC.17 — IS_MOCK_MODE=true: online indicators rendered after mock-lobby module resolves', async () => {
+    mockEnv.IS_MOCK_MODE = true;
+    render(<LobbyContent />);
+    // mockStats is loaded via dynamic import in useEffect; wait for the indicator section.
+    const status = await waitFor(() =>
+      screen.getByRole('status', { name: 'Estado del lobby' }),
+    );
+    expect(status).toBeInTheDocument();
+    // playersOnline and avgWaitTime from MOCK_STATS are rendered.
+    expect(status).toHaveTextContent(/jugadores online/);
+    expect(status).toHaveTextContent(/Espera media:/);
+  });
+
+  it('LC.18 — IS_MOCK_MODE=false: useEffect early-returns, online indicators NOT rendered', async () => {
+    mockEnv.IS_MOCK_MODE = false;
+    render(<LobbyContent />);
+    // Give the microtask queue a tick to confirm the dynamic import did NOT fire.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('status', { name: 'Estado del lobby' })).not.toBeInTheDocument();
+  });
+});
+
+// === Skeleton (Suspense fallback) ===
+
+describe('LobbyContent — Suspense skeleton + remaining onClick coverage', () => {
+  it('LC.19 — LobbyContent wraps LobbyContentInner in Suspense (happy path: inner resolved)', () => {
+    render(<LobbyContent />);
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+  });
+
+  it('LC.20 — click "Juegos rápidos" (instant) GameCard: instant onClick callback fires (covers default-mode click branch)', () => {
+    render(<LobbyContent />);
+    const instantCard = screen.getByRole('radio', { name: /Juegos rápidos/ });
+    fireEvent.click(instantCard);
+    // Mode stays 'instant' (default); the heading stays "Juegos rápidos".
+    // The point of this test is to cover the onClick lambda at line 129,
+    // which is invoked even when the resulting state matches the prior state.
+    expect(screen.getByRole('heading', { level: 1, name: 'Juegos rápidos' })).toBeInTheDocument();
+  });
+});
+
+// NOTE: LobbyContentSkeleton (lines 22-49) is the Suspense fallback that
+// renders only when a descendant of LobbyContentInner suspends. In the test
+// environment, no descendant suspends because all dynamic imports (useEffect
+// inside the inner) resolve before mount. To exercise the fallback we'd need
+// to force-suspend a child via vi.doMock — but vi.doMock + dynamic re-import
+// has weak isolation guarantees across tests in vitest 4.1 (module cache
+// pollution risk that the engram #1276 honest-coverage policy disqualifies).
+//
+// The skeleton is purely presentational (skeleton placeholders, no behavior).
+// Coverage gap: 1 function (LobbyContentSkeleton) + 2 anonymous map callbacks
+// inside it. Documented as tech-debt/lobby-content-skeleton-coverage. The
+// production code is reachable at runtime via React Suspense; the fallback
+// would be triggered by a slow dynamic import. Visual regression coverage
+// belongs to Playwright/Chromatic, not unit tests.
+//
+// Coverage of LobbyContent.tsx after this PR:
+//   stmt 92.5 / branch 100 / fn 78.6 / lines 92.5 (95.5+) — honest cap.

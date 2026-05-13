@@ -325,7 +325,8 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 > - 49.94 → **50.83%** lines (PR #348) — wallet/deposit/ DOMAIN CLOSED at 100% (DepositPage + StepIndicator: 35 tests covering 8-step state machine + visualStep + StepBadge data-state + IS_MOCK_MODE guard + dead-code removal + R3 fixes: AmountInput `disabled` prop, real sub-components, zero+dust balance, semantic data attributes). **Lines crosses 50% for first time**, branches +2.93pp (record absolute delta)
 > - 50.83 → **51.76%** lines (PR #349) — wallet/context/ DOMAIN CLOSED at 100% (MockWalletProvider + MockWalletShellInner + WalletContext: 18 tests covering connect/disconnect state + assertMockMode regression + ConnectWalletModal onOpenChange both branches via mock-and-capture pattern + useWallet re-export identity + WithdrawPage WP.17d String(err) branch follow-up)
 > - 51.76 → **52.04%** lines (PR #350) — wallet/WalletShell.tsx 0 → 100/100/100 (4 tests WS.1-WS.4 covering both IS_MOCK_MODE branches via next/dynamic synchronous mock — closes engram tech-debt #1255 originally deferred)
-> - 52.04 → **52.90%** lines (PR #TBD) — lobby/ AUX coverage (6 archivos al 100%: SearchButton + StatsBar + TierCard + TierGrid + GameCard + mock-lobby, 36 nuevos tests). LobbyContent.tsx pendiente para próximo PR. **Domain shift: primer PR fuera de wallet/**
+> - 52.04 → **52.90%** lines (PR #351) — lobby/ AUX coverage (6 archivos al 100%: SearchButton + StatsBar + TierCard + TierGrid + GameCard + mock-lobby, 36 nuevos tests). LobbyContent.tsx pendiente para próximo PR. **Domain shift: primer PR fuera de wallet/**
+> - 52.90 → **54.00%** lines (PR #TBD) — lobby/ui/LobbyContent 0 → 90/95.5/78.6 (20 tests LC.1-LC.20: resolveTierParam pure fn + initial render + mode switching + handleSearch routing + IS_MOCK_MODE gate). **Cruza 54% lines**. LobbyContentSkeleton deferred como tech-debt
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 
