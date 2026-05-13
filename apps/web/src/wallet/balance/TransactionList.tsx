@@ -75,6 +75,10 @@ export function TransactionList({ transactions, className }: TransactionListProp
               </>
             );
 
+            // Sync the aria-label between <a> and <div> paths via a single
+            // expression so renames in one don't drift from the other (cross-model
+            // MEDIUM PR #345 — DRY between render branches).
+            const rowAriaLabel = `${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`;
             return (
               <li key={row.id} className="list-none">
                 {index > 0 && <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />}
@@ -88,17 +92,21 @@ export function TransactionList({ transactions, className }: TransactionListProp
                       'transition-colors hover:bg-foreground/[0.02]',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
                     )}
-                    aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
+                    aria-label={rowAriaLabel}
                   >
                     {rowContent}
                   </a>
                 ) : (
-                  <section
+                  // HTML5: <section> requires a thematic heading; a tx row is
+                  // neither thematic nor standalone, just a row inside <ul>/<li>.
+                  // <div> is the correct semantic-neutral container; <li> parent
+                  // already provides list semantics. (Cross-model HIGH PR #345.)
+                  <div
                     className="flex w-full items-center gap-3 px-5 py-4"
-                    aria-label={`${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`}
+                    aria-label={rowAriaLabel}
                   >
                     {rowContent}
-                  </section>
+                  </div>
                 )}
               </li>
             );

@@ -1,15 +1,12 @@
 import {
   ArrowCircleDown,
   ArrowCircleUp,
-  ArrowSquareOut,
   Trophy,
   XCircle,
 } from '@phosphor-icons/react/dist/ssr';
 import { createColumnHelper } from '@tanstack/react-table';
 import { cn } from '@/shared/lib/cn';
 import type { Transaction, TransactionType } from '@/wallet/data/transaction-types';
-
-const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
 const typeConfig: Readonly<
   Record<
@@ -108,32 +105,6 @@ export const transactionColumns = [
             <span className="size-2 rounded-full bg-accent" role="img" aria-label="Confirmado" />
           )}
         </div>
-      );
-    },
-  }),
-
-  col.display({
-    id: 'tx',
-    header: '',
-    cell: ({ row }) => {
-      const { txHash, description, relativeTime } = row.original;
-      const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(txHash ?? '');
-      if (!isValidTxHash) return null;
-      const explorerUrl = `${RONIN_EXPLORER_BASE}/${txHash}`;
-      return (
-        <a
-          href={explorerUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(
-            'flex h-full w-full items-center justify-center',
-            'text-text-dimmed transition-colors hover:text-text-secondary',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:rounded-sm',
-          )}
-          aria-label={`Ver transacción en explorador — ${description} ${relativeTime}`}
-        >
-          <ArrowSquareOut size={16} weight="light" aria-hidden="true" />
-        </a>
       );
     },
   }),
