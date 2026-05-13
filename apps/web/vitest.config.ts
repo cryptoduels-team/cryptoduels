@@ -25,7 +25,13 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/mock-wallet-context-coverage]
+     * Baseline measured 2026-05-13 [PR feature/wallet-shell-coverage]
+     * (post WalletShell.tsx 100/100/100 — 4 tests WS.1-WS.4 covering both
+     * IS_MOCK_MODE branches via next/dynamic synchronous mock, closes engram
+     * tech-debt #1255 originally deferred for needing dynamic-import mock):
+     *   statements 51.75% / branches 43.04% / functions 44.65% / lines 52.04%
+     *
+     * Previous baseline 2026-05-13 [PR feature/mock-wallet-context-coverage]
      * (post context/ DOMAIN CLOSED at 100% — MockWalletProvider +
      * MockWalletShellInner, 18 tests covering connect/disconnect state machine
      * + assertMockMode production-leak guard + ConnectWalletModal onOpenChange
@@ -103,10 +109,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 49.43,
-        branches: 40.96,
-        functions: 41.93,
-        lines: 49.76,
+        statements: 49.75,
+        branches: 41.04,
+        functions: 42.65,
+        lines: 50.04,
       },
     },
   },
