@@ -6,7 +6,12 @@ interface StepIndicatorProps {
 }
 
 export function StepIndicator({ currentStep }: StepIndicatorProps) {
-  const step1Done = currentStep >= 1;
+  // currentStep: 1 | 2 → step 1 is ALWAYS done by type-system guarantee
+  // (no `0` state exists). The previous `step1Done = currentStep >= 1` ternary
+  // chain was dead-defensive code (engram testing/withdraw-page-coverage
+  // CRITICAL — inflated coverage via type-unreachable branches). If the page
+  // adds a "pre-step" state in the future, widen the type to `0 | 1 | 2` and
+  // restore the conditional THEN, with the corresponding test.
   const step2Active = currentStep === 2;
 
   return (
@@ -14,29 +19,15 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
       className="flex items-center justify-center gap-0 list-none m-0 p-0"
       aria-label="Pasos del depósito"
     >
-      {/* Step 1 */}
+      {/* Step 1 — always rendered as done given the current type contract. */}
       <li className="flex items-center gap-2" aria-current={currentStep === 1 ? 'step' : undefined}>
         <span
-          className={cn(
-            'flex h-8 w-8 items-center justify-center rounded-full',
-            step1Done
-              ? 'bg-wallet-step-active'
-              : 'border border-wallet-step-inactive-border bg-wallet-step-inactive',
-          )}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-wallet-step-active"
           aria-hidden="true"
         >
-          {step1Done ? (
-            <Check size={16} weight="bold" className="text-white" />
-          ) : (
-            <span className="font-mono text-[14px] font-semibold text-text-dimmed">1</span>
-          )}
+          <Check size={16} weight="bold" className="text-white" />
         </span>
-        <span
-          className={cn(
-            'font-body text-[13px] font-semibold',
-            step1Done ? 'text-wallet-step-text-active' : 'text-wallet-step-text-inactive',
-          )}
-        >
+        <span className="font-body text-[13px] font-semibold text-wallet-step-text-active">
           Aprobar
         </span>
       </li>

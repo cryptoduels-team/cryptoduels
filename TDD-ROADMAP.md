@@ -321,7 +321,8 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 > - 47.20 → **47.59%** lines (PR #344) — wallet/balance UI render shape (BalanceCard + EscrowCard hasEscrow + WalletOverview IS_MOCK_MODE)
 > - 47.59 → **48.43%** lines (PR #345) — wallet/balance/TransactionList + transaction-columns 100% + dead code removed (4th 'tx' column never rendered)
 > - 48.43 → **49.14%** lines (PR #346) — wallet/connect/ DOMAIN CLOSED at 100% (WalletOption + ConnectWalletModal: 26 tests WO.1-WO.12 + CWM.1-CWM.14 covering happy path + error path + isConnecting lock + non-Error fallback)
-> - 49.14 → **49.94%** lines (PR #TBD) — wallet/withdraw/WithdrawPage 0 → 100/100/100 (22 tests WP.1-WP.19 + 8b/17b/17c R3 fixes covering state machine + Max button + IS_MOCK_MODE guard + double-submit handler defense + magic-string fallback fix + handler-level try/catch defense-in-depth)
+> - 49.14 → **49.94%** lines (PR #347) — wallet/withdraw/WithdrawPage 0 → 100/100/100 (22 tests WP.1-WP.19 + 8b/17b/17c R3 fixes covering state machine + Max button + IS_MOCK_MODE guard + double-submit handler defense + magic-string fallback fix + handler-level try/catch defense-in-depth)
+> - 49.94 → **50.81%** lines (PR #TBD) — wallet/deposit/ DOMAIN CLOSED at 100% (DepositPage + StepIndicator: 32 tests DP.1-DP.26 + SI.1-SI.6 covering 8-step approve+deposit state machine + visualStep mapping + StepBadge progress + IS_MOCK_MODE guard + dead-code removal of type-unreachable step 1 defensive ternaries). **Lines crosses 50% for first time**, branches +2.72pp (record absolute delta)
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 
