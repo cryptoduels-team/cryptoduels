@@ -11,6 +11,14 @@ interface AmountInputProps {
   sublabel?: string;
   placeholder?: string;
   className?: string;
+  /**
+   * Locks the input so the user cannot edit the value mid-flow. Closes an
+   * R3 cross-model HIGH on DepositPage: editing during a 2-step approve+
+   * deposit transaction desyncs the displayed amount from the on-chain
+   * commitment (the approval is for X but the UI now reads Y). Defaults
+   * to false; pages opt-in by passing `disabled={isBusy}`.
+   */
+  disabled?: boolean;
 }
 
 export function AmountInput({
@@ -21,6 +29,7 @@ export function AmountInput({
   sublabel,
   placeholder = '0.00',
   className,
+  disabled = false,
 }: AmountInputProps) {
   // FP: `handleChange` is the canonical React idiom for `onChange` handlers.
   // The rule wants action-named handlers (`saveProfile`, `toggleSidebar`) but
@@ -66,11 +75,13 @@ export function AmountInput({
           // react-doctor-disable-next-line react-doctor/no-generic-handler-names
           onChange={handleChange}
           placeholder={placeholder}
+          disabled={disabled}
           className={cn(
             'min-w-0 flex-1 bg-transparent',
             'font-mono text-[36px] font-semibold leading-none text-foreground',
             'placeholder:text-text-dimmed',
             'focus:outline-none',
+            disabled && 'cursor-not-allowed opacity-60',
           )}
           aria-label="Monto en USDC"
         />

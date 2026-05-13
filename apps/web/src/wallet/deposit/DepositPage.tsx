@@ -96,11 +96,16 @@ export function DepositPage() {
 
         <div className="rounded-[24px] border border-border-subtle bg-background-subtle p-1.5">
           <div className="flex flex-col gap-5 rounded-[20px] bg-background-surface p-7">
+            {/* AmountInput is locked while busy so the user cannot edit the
+                value mid-2-step flow — prevents UI/on-chain desync where the
+                approval signs amount X but the displayed amount is later Y
+                (R3 cross-model HIGH). */}
             <AmountInput
               value={amount}
               onChange={setAmount}
               label="Cantidad"
               sublabel={`Balance billetera: ${walletBalanceDisplay}`}
+              disabled={isBusy}
             />
 
             <QuickAmountPills
@@ -209,13 +214,18 @@ export function DepositPage() {
 }
 
 function StepBadge({ active, done, label }: { active: boolean; done: boolean; label: string }) {
-  const cls = done
-    ? 'text-text-accent font-medium'
-    : active
-      ? 'text-accent font-medium'
-      : 'text-text-dimmed';
+  // `data-state` provides a semantic hook for tests so they don't query the
+  // implementation-coupled className (R3 cross-model MEDIUM \u2014 engram #1264).
+  // The visual classes follow the state; tests assert state directly.
+  const state: 'done' | 'active' | 'inactive' = done ? 'done' : active ? 'active' : 'inactive';
+  const cls =
+    state === 'done'
+      ? 'text-text-accent font-medium'
+      : state === 'active'
+        ? 'text-accent font-medium'
+        : 'text-text-dimmed';
   return (
-    <span className={cn('font-body text-[13px]', cls)}>
+    <span data-state={state} className={cn('font-body text-[13px]', cls)}>
       {done ? '\u2713 ' : ''}
       {label}
     </span>
