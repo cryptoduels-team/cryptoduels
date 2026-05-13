@@ -297,26 +297,26 @@ Para llevar un dominio de su nivel actual a A:
 | ✅ F3-G6 | Storage layout drift gate (hook pre-commit) | **GATE-A** — `scripts/check-storage-on-dep-bump.mjs` (Node ESM, sin deps nuevas) + 17 tests `node:test`. Detecta bumps de `@openzeppelin/contracts` y `@openzeppelin/contracts-upgradeable` en `package.json` (root o `contracts/`) o `pnpm-lock.yaml` (formato v6 `/dep@version:` y v9 `'dep@version':`). Si match → spawn `pnpm --filter contracts storage:check`; si exit ≠ 0 → bloquea commit con mensaje actionable apuntando a `pnpm --filter contracts storage:update` (TTY-gated). Integrado en pre-commit chain: skip-policy → **storage-drift** → Solhint → GGA. Scripts root: `pnpm check:storage-drift`, `pnpm test:storage-drift`. Mueve la detección del drift de "PR #333 V1 verification post-merge" (engrams #1113, #1238) a pre-commit del PR causal. | PR #TBD |
 | ✅ F3-G7 | `apps/worker` GATE-A lines 90% reached | **GATE-A** — combo 2026-05-13: 5 tests focales `chess-commands.test.ts` (DA.1-DA.3 drawAccept + DR.1-DR.2 resign) → `chess-resign.ts` 100% lines, `chess-draw.ts` +14.29pp; 5 tests `nonce.test.ts` lifecycle (start/stop con timer + cleanExpired interval GC) → start()/stop()/cleanExpired() paths cubiertos; exclusion audit legítimo (`src/__tests__/**` test factories + `src/index.ts` composition root). Resultado: lines 86.07 → **90.36%** (+4.29pp). Threshold floor bumped 84 → **88 lines** (baseline − 2pp tolerance). Filtro senior aplicado: rechazadas pruebas para `ws/server.ts` `.catch()` asincrónicos (anti-pattern testing-for-coverage). Esos catches quedan como tech-debt visible en branches 77.94% — superficie real, no inflada. | PR #TBD |
 
-### Coverage baseline 2026-05-13 (post wallet/ui grade-up + Web3Provider exclusion)
+### Coverage baseline 2026-05-13 (post wallet/ui grade-up — Web3Provider NOT excluded)
 
-Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property.test, types.ts, src/test/**, tests duplicados, src/__tests__/** factories, src/index.ts composition root, **Web3Provider.tsx composition root**). Valores reales tras corregir el inflate que existía cuando los tests contaban como cubiertos.
+Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property.test, types.ts, src/test/**, tests duplicados, src/__tests__/** factories, src/index.ts composition root). **Web3Provider.tsx NO excluido** — la R3 cross-model adversarial HIGH flagged the original exclusion como deshonesta (file has 2 bridges con lógica observable). Web3Provider queda al 0% visible como tech-debt honesto.
 
 | Package | Statements | Branches | Functions | Lines | Threshold floor (baseline − 2pp) |
 |---|---|---|---|---|---|
 | `apps/worker` | 89.56% | 77.94% | 89.44% | **90.36%** ✅ | 87 / 75 / 87 / 88 |
-| `apps/web` | 47.33% | 35.78% | 38.90% | **47.70%** | 44 / 33 / 36 / 45 |
+| `apps/web` | 46.75% | 35.46% | 38.46% | **47.06%** | 44 / 33 / 36 / 45 |
 | `packages/shared` | 100% | 100% | 100% | 100% | 90 / 90 / 90 / 90 (post F3-G3) |
 
-> `apps/web` baseline subió 46.63 → **47.70%** lines (+1.07pp) por dos efectos combinados:
-> 1. **Tests RTL nuevos** sobre `AmountInput.tsx` (13 tests AI.1-AI.13) y `QuickAmountPills.tsx` (10 tests QP.1-QP.10) — ambos archivos 100/100/100/100. Aporta ~0.43pp.
-> 2. **Web3Provider.tsx excluido** como composition root (90% config-passing a WagmiProvider + TantoProvider; testing requiere mockear externos = testing-for-coverage senior-rejected). Aporta ~0.64pp por reducción de denominator (2809 → 2771 lines). Cobertura real de Web3Provider vive en Playwright integration (chain 31337 injected window.ethereum).
+> `apps/web` baseline subió 46.63 → **47.06%** lines (+0.43pp) por **tests RTL nuevos** sobre `AmountInput.tsx` (14 tests AI.1-AI.14) y `QuickAmountPills.tsx` (10 tests QP.1-QP.10) — ambos archivos 100/100/100/100.
 >
-> WsShell.tsx **diferido** como tech-debt (engram #1255): solo 1 rama testeable (passthrough), la otra requiere mock de `next/dynamic`. Decisión pendiente: excluir (Opción A, recomendada) vs 1 test mínimo passthrough (Opción B) vs refactor (Opción C).
+> `Web3Provider.tsx` queda al 0% como tech-debt visible. Engram tech-debt/web3-provider-bridges documenta el plan: extracción futura de `IntegrationWalletBridge` + `Web3WalletBridge` a sus propios archivos (opción D refactor) — entonces solo el top-level `Web3Provider` (15 LoC composition) sería excluible honestamente.
+>
+> `WsShell.tsx` **diferido** como tech-debt (engram #1255): solo 1 rama testeable (passthrough), la otra requiere mock de `next/dynamic`. Decisión: split coverage (50%) sería peor que visible 0% — diferido a refactor futuro consistente con Web3Provider plan.
 >
 > Historial:
 > - 45.92 → 46.63% lines (PR #340) — useWithdrawFlow.ts + UW.10
 > - 46.63 → 46.63% lines (PR #341) — useDepositFlow.ts + UD.10/11/12 (sin cambio global porque file ya estaba 82%)
-> - 46.63 → **47.70%** lines (PR #TBD) — wallet/ui + Web3Provider exclusion
+> - 46.63 → **47.06%** lines (PR #TBD) — wallet/ui RTL tests (sin inflar via exclusiones)
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 

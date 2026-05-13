@@ -25,8 +25,10 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100
-     * AND Web3Provider.tsx excluded as composition root):
+     * Baseline measured 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100,
+     * NO exclusions added — Web3Provider remains at 0% visible as tech-debt per
+     * R3 cross-model HIGH finding: the file has 2 bridges with observable logic
+     * that excluding the whole file would bury. See engram tech-debt/web3-provider-bridges):
      *   statements 46.75% / branches 35.46% / functions 38.46% / lines 47.06%
      *
      * Previous baseline 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
@@ -59,14 +61,6 @@ export default defineConfig({
         '**/types.ts',
         'src/test/**',
         'src/**/*.d.ts',
-        // Composition root: WagmiProvider + TantoProvider + WalletContext bridge.
-        // 90% of the file is config wiring to third-party providers (wagmi v2 +
-        // @sky-mavis/tanto-widget). Testing the remaining 10% (Tanto fallback
-        // connector path) requires mocking wagmi + tanto + WalletContext — that
-        // is testing-for-coverage, rejected per senior filter. Real coverage of
-        // this component lives in Playwright integration tests (chain 31337
-        // injected window.ethereum path) which run outside vitest.
-        'src/wallet/providers/Web3Provider.tsx',
       ],
       thresholds: {
         statements: 44,

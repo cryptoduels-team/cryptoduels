@@ -32,21 +32,32 @@ describe('AmountInput', () => {
     expect(screen.getByText('Cantidad')).toBeInTheDocument();
   });
 
-  it('AI.3 — does NOT render label container when label is explicitly empty AND no sublabel', () => {
+  it('AI.3 — does NOT render header wrapper div when label is empty AND no sublabel', () => {
     const { container } = render(<AmountInput value="" onChange={() => {}} label="" />);
 
     // The label/sublabel header block conditionally renders only when label || sublabel
-    // is truthy. With both falsy, the flex header div is absent.
-    const labels = container.querySelectorAll('label');
-    expect(labels.length).toBe(0);
+    // is truthy. Closes R3 cross-model MEDIUM: assert the WRAPPER DIV absence,
+    // not just <label> elements — a regression that removed the conditional but kept
+    // inner {label && ...} guards would still produce 0 <label>s but leave an orphan
+    // wrapper div. Asserting the wrapper itself catches that mutation.
+    const headerWrapper = container.querySelector('.flex.items-center.justify-between');
+    expect(headerWrapper).toBeNull();
+    // Also assert no <label> renders (belt + suspenders).
+    expect(container.querySelectorAll('label').length).toBe(0);
   });
 
-  it('AI.4 — renders only sublabel when label is empty but sublabel is set', () => {
-    render(<AmountInput value="" onChange={() => {}} label="" sublabel="Sub only" />);
+  it('AI.4 — renders header wrapper with only sublabel when label is empty but sublabel is set', () => {
+    const { container } = render(
+      <AmountInput value="" onChange={() => {}} label="" sublabel="Sub only" />,
+    );
 
+    // Header wrapper MUST exist (the conditional triggers on label || sublabel).
+    const headerWrapper = container.querySelector('.flex.items-center.justify-between');
+    expect(headerWrapper).not.toBeNull();
+
+    // Sublabel must be inside the wrapper, label must NOT render.
     expect(screen.getByText('Sub only')).toBeInTheDocument();
-    // Label element must not be rendered when label prop is empty.
-    expect(screen.queryByLabelText('Cantidad')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('label').length).toBe(0);
   });
 
   it('AI.5 — handleChange propagates valid digit-only input via onChange', () => {
@@ -129,5 +140,31 @@ describe('AmountInput', () => {
 
     const input = screen.getByLabelText('Monto en USDC') as HTMLInputElement;
     expect(input.inputMode).toBe('decimal');
+  });
+
+  it('AI.14 — value prop bypasses isValidAmountInput by design (controlled input contract)', () => {
+    // Closes R3 cross-model MEDIUM #5: documents that the value prop is rendered
+    // as-is without re-validation. React controlled input convention — parent owns
+    // the state, so parent is responsible for feeding validator-clean values.
+    // Defense in depth: useDepositFlow/useWithdrawFlow re-validate before submit,
+    // and the on-chain layer (USDC.approve, vault.deposit) re-validates at the
+    // contract boundary. The input is the FIRST gate via handleChange (AI.5-AI.9),
+    // not the only one.
+    render(<AmountInput value="garbage-not-decimal" onChange={() => {}} />);
+    const input = screen.getByLabelText('Monto en USDC') as HTMLInputElement;
+    expect(input.value).toBe('garbage-not-decimal');
+
+    // The on-typing gate (handleChange) DOES validate — keystroke "x" while
+    // value="garbage" attempts to set "garbagex" which fails the regex →
+    // onChange is NOT called, so the parent's state stays unchanged (parent
+    // remains responsible for cleaning the initial state). This test pins the
+    // intentional separation: render trusts parent, type-events validate.
+    const onChange = vi.fn();
+    const { rerender } = render(<AmountInput value="100" onChange={onChange} />);
+    rerender(<AmountInput value="100" onChange={onChange} />);
+    fireEvent.change(screen.getAllByLabelText('Monto en USDC')[1], {
+      target: { value: '100x' },
+    });
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
