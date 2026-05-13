@@ -16,18 +16,22 @@ import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 
 export function WithdrawPage() {
   const { address } = useAccount();
-  const { formatted: balance } = usePlayerBalance(address);
+  // usePlayerBalance.formatted is guaranteed string (hook contract). No defensive
+  // `?? '0'` needed — that branch is unreachable and the fallback already lives
+  // inside the hook itself (engram testing/withdraw-page-coverage CRITICAL).
+  const { formatted: displayBalance } = usePlayerBalance(address);
   const { step, error: withdrawError, isBusy, withdraw, reset } = useWithdrawFlow();
   const [amount, setAmount] = useState('50.00');
-
-  // Use vault balance (on-chain read) for available amount
-  const displayBalance = balance ?? '0';
 
   const hasAmount = amount !== '' && isPositiveUSDC(amount);
   const exceedsBalance = hasAmount && compareUSDC(amount, displayBalance) > 0;
 
   function handleMax() {
     setAmount(displayBalance);
+    // R3 cross-model MEDIUM: clear stale error state when user changes the
+    // amount via Max — otherwise the alert + "Reintentar" label persist while
+    // the user is typing a new attempt, which is confusing UX.
+    if (step === 'error') reset();
   }
 
   // @security Withdraw flow: sends USDC from vault to connected wallet.
@@ -38,8 +42,27 @@ export function WithdrawPage() {
       reset();
       return;
     }
+    // R3 cross-model HIGH: defense-in-depth against double-submit. The CTA
+    // is also disabled when isBusy, but a future refactor (or a stray pointer
+    // event during the transition window) could still fire onClick. Block
+    // here at the handler level so the contract is enforced in TWO places.
+    if (isBusy) return;
     if (IS_MOCK_MODE) return;
-    await withdraw(amount);
+    try {
+      await withdraw(amount);
+    } catch (err) {
+      // R3 cross-model LOW: useWithdrawFlow contract says errors surface via
+      // state (step: 'error'), never via promise rejection. Defense-in-depth
+      // catch here ensures a future hook refactor that violates the contract
+      // doesn't trigger an unhandled rejection from this onClick handler.
+      console.error(
+        JSON.stringify({
+          action: 'withdraw_page_handler_caught',
+          error: err instanceof Error ? err.message : String(err),
+          timestamp: Date.now(),
+        }),
+      );
+    }
   }
 
   function getButtonLabel(): string {
@@ -134,19 +157,30 @@ export function WithdrawPage() {
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                  <span
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      address ? 'bg-accent' : 'bg-text-dimmed',
+                    )}
+                    aria-hidden="true"
+                  />
                   <span className="font-mono text-[13px] font-medium text-foreground/90">
-                    {address ? truncateAddress(address) : '0x0000...0000'}
+                    {address ? truncateAddress(address) : 'Sin billetera conectada'}
                   </span>
                 </div>
-                <span className="font-body text-[11px] text-text-dimmed">Billetera conectada</span>
+                <span className="font-body text-[11px] text-text-dimmed">
+                  {address ? 'Billetera conectada' : 'Conecta tu billetera para retirar'}
+                </span>
               </div>
             </div>
 
-            {/* CTA */}
+            {/* CTA — disabled when no address (no destination), no amount,
+                excess balance, or hook is busy. !address gate prevents a
+                disconnected user from attempting withdraw (R3 cross-model
+                HIGH magic-string fallback). */}
             <button
               type="button"
-              disabled={!hasAmount || exceedsBalance || isBusy}
+              disabled={!address || !hasAmount || exceedsBalance || isBusy}
               onClick={handleWithdraw}
               className={cn(
                 'flex w-full items-center justify-center gap-2 rounded-full py-4',
@@ -154,13 +188,13 @@ export function WithdrawPage() {
                 'transition-all active:scale-[0.97] focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
-                hasAmount && !exceedsBalance && !isBusy
+                address && hasAmount && !exceedsBalance && !isBusy
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
                 step === 'done' && 'bg-accent-dark hover:bg-accent',
               )}
               aria-busy={isBusy}
-              aria-disabled={!hasAmount || exceedsBalance || isBusy}
+              aria-disabled={!address || !hasAmount || exceedsBalance || isBusy}
             >
               {isBusy && (
                 <SpinnerGap size={16} weight="bold" className="animate-spin" aria-hidden="true" />
