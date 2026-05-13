@@ -25,7 +25,18 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/shared-ui-micro-coverage]
+     * Baseline measured 2026-05-13 [PR feature/duels-games-coverage-audit]
+     * (post duels/+games/ quick wins — 5 archivos atomic cubiertos: DuelNav
+     * 0→100/100/100, DuelContextPill 0→100/100/100 con buildContextLabel 4
+     * branches phase×outcome, ResolvingState 0→100/100/100, ChessGameOverBadge
+     * 66.66→100/100/100 con 5 REASON_LABEL enum + null branch, canvas-tokens
+     * 0→100/100/100 con getComputedStyle stub. 30 tests DN.1-4 + DCP.1-7 +
+     * RS.1-5 + CGOB.1-3 + CT.1-5. Resto de duels/+games/ (canvas/animation/
+     * game-loop/bot-AI) documentado como future epic en engram, NO incluido
+     * en este PR scope):
+     *   statements 65.16% / branches 57.46% / functions 64.86% / lines 65.81%
+     *
+     * Previous baseline 2026-05-13 [PR feature/shared-ui-micro-coverage]
      * (post shared/ui/ micro-mejoras de branches — 3 archivos con dedicated tests:
      * table.tsx 75/100/75 → 100/100/100 (15 tests TBL.1-6 con it.each por
      * sub-component data-slot + className), DataTable.tsx 100/61.53/100 →
@@ -218,10 +229,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 62.68,
-        branches: 54.60,
-        functions: 61.86,
-        lines: 63.42,
+        statements: 63.16,
+        branches: 55.46,
+        functions: 62.86,
+        lines: 63.81,
       },
     },
   },
