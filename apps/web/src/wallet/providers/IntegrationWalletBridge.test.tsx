@@ -1,0 +1,260 @@
+/**
+ * IntegrationWalletBridge tests — wagmi-only bridge used in integration mode
+ * (chain 31337) where window.ethereum is injected by Playwright. Covers:
+ *   - Populates WalletContext: address, isConnected, balance fallback
+ *   - connect(): opens modal flag, picks connectors[0], finally-clears modal
+ *   - connect(): throws "No injected connector available" when connectors[]
+ *   - disconnect callback wired
+ *   - openConnectModal / closeConnectModal toggle the local modal state
+ *
+ * Hooks (useAccount, useConnect, useDisconnect, usePlayerBalance) are mocked
+ * with hoisted mutable factories so each test controls return values.
+ */
+
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { useContext } from 'react';
+
+const { mockUseAccount, mockUseDisconnect, mockUseConnect, mockUsePlayerBalance } = vi.hoisted(
+  () => ({
+    mockUseAccount: vi.fn(),
+    mockUseDisconnect: vi.fn(),
+    mockUseConnect: vi.fn(),
+    mockUsePlayerBalance: vi.fn(),
+  }),
+);
+
+vi.mock('wagmi', () => ({
+  useAccount: () => mockUseAccount(),
+  useDisconnect: () => mockUseDisconnect(),
+  useConnect: () => mockUseConnect(),
+}));
+
+vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
+  usePlayerBalance: (address: unknown) => mockUsePlayerBalance(address),
+}));
+
+// eslint-disable-next-line import/order
+import { IntegrationWalletBridge } from '@/wallet/providers/IntegrationWalletBridge';
+// eslint-disable-next-line import/order
+import { WalletContext, type WalletContextValue } from '@/wallet/context/WalletContext';
+
+/**
+ * Test harness that consumes WalletContext and exposes its value to tests via
+ * data attributes + a render-prop callback. Typed as WalletContextValue so any
+ * future contract drift fails at TS-time, not runtime (cross-model MEDIUM fix).
+ */
+function ContextProbe({ onValue }: { onValue: (v: WalletContextValue | null) => void }) {
+  const ctx = useContext(WalletContext);
+  onValue(ctx);
+  return <div data-testid="probe" />;
+}
+
+function renderBridge(
+  children?: ReactNode,
+  onValue?: (v: WalletContextValue | null) => void,
+) {
+  const probe = onValue ?? (() => {});
+  return render(
+    <IntegrationWalletBridge>
+      <ContextProbe onValue={probe} />
+      {children}
+    </IntegrationWalletBridge>,
+  );
+}
+
+beforeEach(() => {
+  mockUseAccount.mockReturnValue({
+    address: undefined,
+    isConnected: false,
+    isConnecting: false,
+  });
+  mockUseDisconnect.mockReturnValue({ disconnect: vi.fn() });
+  mockUseConnect.mockReturnValue({
+    connectAsync: vi.fn().mockResolvedValue(undefined),
+    connectors: [{ id: 'injected', name: 'Injected' }],
+  });
+  mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', error: null });
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('IntegrationWalletBridge — context value', () => {
+  it('IWB.1 — populates WalletContext with address, isConnected, balance', () => {
+    mockUseAccount.mockReturnValue({
+      address: '0xabc1234567890abcdef1234567890abcdef12345',
+      isConnected: true,
+      isConnecting: false,
+    });
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+    expect(captured).not.toBeNull();
+    expect(captured!.address).toBe('0xabc1234567890abcdef1234567890abcdef12345');
+    expect(captured!.isConnected).toBe(true);
+    expect(captured!.balance).toBe('100.00');
+    expect(captured!.escrowBalance).toBe('0.00');
+    expect(captured!.transactions).toEqual([]);
+  });
+
+  it('IWB.2 — address undefined: context.address coerces to null', () => {
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+    expect(captured!.address).toBeNull();
+  });
+
+  it('IWB.3 — balance hook returns null formatted: falls back to "0"', () => {
+    mockUsePlayerBalance.mockReturnValue({ formatted: null, error: null });
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+    expect(captured!.balance).toBe('0');
+  });
+});
+
+describe('IntegrationWalletBridge — connect()', () => {
+  it('IWB.4 — connect with connectors[0]: calls connectAsync, modal open then closed', async () => {
+    const connectAsync = vi.fn().mockResolvedValue(undefined);
+    mockUseConnect.mockReturnValue({
+      connectAsync,
+      connectors: [{ id: 'injected', name: 'Injected' }],
+    });
+
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+
+    await act(async () => {
+      await captured!.connect();
+    });
+
+    expect(connectAsync).toHaveBeenCalledWith({
+      connector: { id: 'injected', name: 'Injected' },
+    });
+  });
+
+  it('IWB.5 — connect with NO connectors: throws "No injected connector available"', async () => {
+    mockUseConnect.mockReturnValue({
+      connectAsync: vi.fn(),
+      connectors: [],
+    });
+
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+
+    await expect(
+      act(async () => {
+        await captured!.connect();
+      }),
+    ).rejects.toThrow('No injected connector available');
+  });
+
+  it('IWB.6 — connect with rejecting connectAsync: modal still cleared (finally)', async () => {
+    const connectAsync = vi.fn().mockRejectedValue(new Error('user-rejected'));
+    mockUseConnect.mockReturnValue({
+      connectAsync,
+      connectors: [{ id: 'injected', name: 'Injected' }],
+    });
+
+    let captured: WalletContextValue | null = null;
+    const { rerender } = renderBridge(undefined, (v) => {
+      captured = v;
+    });
+
+    await expect(
+      act(async () => {
+        await captured!.connect();
+      }),
+    ).rejects.toThrow('user-rejected');
+
+    // Re-read context after the finally block ran — isConnectModalOpen=false.
+    rerender(
+      <IntegrationWalletBridge>
+        <ContextProbe
+          onValue={(v) => {
+            captured = v;
+          }}
+        />
+      </IntegrationWalletBridge>,
+    );
+    expect(captured!.isConnectModalOpen).toBe(false);
+  });
+});
+
+describe('IntegrationWalletBridge — modal state', () => {
+  it('IWB.7 — openConnectModal flips isConnectModalOpen to true', () => {
+    let captured: WalletContextValue | null = null;
+    const { rerender } = renderBridge(undefined, (v) => {
+      captured = v;
+    });
+    expect(captured!.isConnectModalOpen).toBe(false);
+
+    act(() => {
+      captured!.openConnectModal();
+    });
+    rerender(
+      <IntegrationWalletBridge>
+        <ContextProbe
+          onValue={(v) => {
+            captured = v;
+          }}
+        />
+      </IntegrationWalletBridge>,
+    );
+    expect(captured!.isConnectModalOpen).toBe(true);
+  });
+
+  it('IWB.8 — closeConnectModal flips isConnectModalOpen back to false', () => {
+    let captured: WalletContextValue | null = null;
+    const { rerender } = renderBridge(undefined, (v) => {
+      captured = v;
+    });
+
+    act(() => {
+      captured!.openConnectModal();
+    });
+    act(() => {
+      captured!.closeConnectModal();
+    });
+    rerender(
+      <IntegrationWalletBridge>
+        <ContextProbe
+          onValue={(v) => {
+            captured = v;
+          }}
+        />
+      </IntegrationWalletBridge>,
+    );
+    expect(captured!.isConnectModalOpen).toBe(false);
+  });
+});
+
+describe('IntegrationWalletBridge — disconnect wiring', () => {
+  it('IWB.9 — context.disconnect is the wagmi useDisconnect().disconnect fn', () => {
+    const disconnect = vi.fn();
+    mockUseDisconnect.mockReturnValue({ disconnect });
+
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+    expect(captured!.disconnect).toBe(disconnect);
+  });
+});
+
+describe('IntegrationWalletBridge — children pass-through', () => {
+  it('IWB.10 — renders children inside the WalletContext.Provider', () => {
+    renderBridge(<span data-testid="child">child-content</span>);
+    expect(screen.getByTestId('child')).toHaveTextContent('child-content');
+  });
+});

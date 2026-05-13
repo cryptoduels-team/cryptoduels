@@ -25,7 +25,18 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/shared-ui-dialog-coverage]
+     * Baseline measured 2026-05-13 [PR refactor/web3-provider-bridges]
+     * (post Web3Provider opción D split — extract IntegrationWalletBridge +
+     * Web3WalletBridge a archivos separados, Web3Provider queda composition root
+     * 51 LoC. 24 tests IWB.1-10 + W3B.1-14 cubren ambos bridges. Cross-model
+     * adversarial encontró 2 HIGH + 3 MEDIUM pre-existing, todos resueltos en
+     * este PR: modal contract safety (show/hide safe defaults + diagnostic),
+     * structured log shape Sentry-ready, throw symmetric en empty connectors,
+     * typed test captured con WalletContextValue. Web3Provider.tsx queda 0%
+     * honest tech-debt 51 LoC composition root, NO excluido. apps/web 65.35%):
+     *   statements 64.62% / branches 56.36% / functions 63.58% / lines 65.35%
+     *
+     * Previous baseline 2026-05-13 [PR feature/shared-ui-dialog-coverage]
      * (post shared/ui/dialog.tsx 54.54 → 100/100/100 — 15 tests DG.1-15 covering
      * 10 sub-components data-slot wiring + showCloseButton true/false en
      * DialogContent + showCloseButton true/false en DialogFooter + className
@@ -195,10 +206,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 61.54,
-        branches: 53.56,
-        functions: 60.48,
-        lines: 62.16,
+        statements: 62.62,
+        branches: 54.36,
+        functions: 61.58,
+        lines: 63.35,
       },
     },
   },
