@@ -1,0 +1,160 @@
+/**
+ * CoinFlipAnimation tests — orchestrates a 4-phase animation:
+ *   suspense (2s) → flipping (1.5s) → reveal (0.5s) → feedback (0.8s) → onComplete
+ *
+ * We stub CoinVisual to observe rotateY/className/transition props, then drive
+ * the state machine with vi.useFakeTimers + act(advanceTimersByTime).
+ *
+ * The forceSkip branch (data-reduce-motion="true") jumps straight to reveal
+ * → feedback → onComplete, skipping all spin/flip choreography.
+ */
+
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/games/coin-flip/CoinVisual', () => ({
+  CoinVisual: ({
+    rotateY,
+    className,
+    transition,
+  }: {
+    rotateY: number;
+    className?: string;
+    transition?: string;
+  }) => (
+    <div
+      data-testid="coin-visual-stub"
+      data-rotate-y={rotateY}
+      data-class={className ?? ''}
+      data-transition={transition ?? ''}
+    />
+  ),
+}));
+
+// eslint-disable-next-line import/order
+import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
+
+const result = (winnerDisplay: 'CARA' | 'CRUZ') => ({
+  winnerId: '0xwinner',
+  loserId: '0xloser',
+  winnerDisplay,
+  loserDisplay: winnerDisplay === 'CARA' ? 'CRUZ' : 'CARA',
+  isTie: false,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  document.documentElement.dataset.reduceMotion = 'false';
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  delete document.documentElement.dataset.reduceMotion;
+});
+
+describe('CoinFlipAnimation — initial suspense phase', () => {
+  it('CFA.1 — renders role="img" + aria-live + "Resolviendo en cadena…" while spinning', () => {
+    render(<CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={vi.fn()} />);
+    const root = screen.getByRole('img');
+    expect(root).toHaveAttribute('aria-live', 'assertive');
+    expect(root).toHaveAttribute('aria-label', 'Resolviendo duelo...');
+    expect(screen.getByText('Resolviendo en cadena…')).toBeInTheDocument();
+    // Suspense → CoinVisual spinning class + rotateY=0
+    const coin = screen.getByTestId('coin-visual-stub');
+    expect(coin).toHaveAttribute('data-class', 'animate-coin-spin');
+    expect(coin).toHaveAttribute('data-rotate-y', '0');
+  });
+});
+
+describe('CoinFlipAnimation — full happy path (CARA winner)', () => {
+  it('CFA.2 — after 2s, transitions to flipping with rotateY = 1800 (5 turns + 0°)', () => {
+    render(<CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={vi.fn()} />);
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByText('Lanzando la moneda…')).toBeInTheDocument();
+    const coin = screen.getByTestId('coin-visual-stub');
+    expect(coin).toHaveAttribute('data-rotate-y', '1800');
+    expect(coin).toHaveAttribute('data-transition', 'transform 1.5s cubic-bezier(0.22, 1, 0.36, 1)');
+  });
+
+  it('CFA.3 — after 3.5s, reveal phase shows winnerDisplay text', () => {
+    render(<CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={vi.fn()} />);
+    act(() => {
+      vi.advanceTimersByTime(3500);
+    });
+    expect(screen.getByText('CARA')).toBeInTheDocument();
+  });
+
+  it('CFA.4 — after 4s, feedback phase reveals "gana el duelo"', () => {
+    render(<CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={vi.fn()} />);
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(screen.getByText('gana el duelo')).toBeInTheDocument();
+  });
+
+  it('CFA.5 — onComplete fires after the full ~4.8s sequence', () => {
+    const onComplete = vi.fn();
+    render(<CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />);
+    expect(onComplete).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(4800);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CoinFlipAnimation — CRUZ winner lands on 180°', () => {
+  it('CFA.6 — final rotateY after the flip is 1800 + 180 = 1980', () => {
+    render(<CoinFlipAnimation result={result('CRUZ')} playerAddress="0x0" onComplete={vi.fn()} />);
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    const coin = screen.getByTestId('coin-visual-stub');
+    expect(coin).toHaveAttribute('data-rotate-y', '1980');
+  });
+});
+
+describe('CoinFlipAnimation — forceSkip via data-reduce-motion', () => {
+  it('CFA.7 — data-reduce-motion="true": jumps to reveal then feedback then onComplete', () => {
+    document.documentElement.dataset.reduceMotion = 'true';
+    const onComplete = vi.fn();
+    render(
+      <CoinFlipAnimation
+        result={result('CRUZ')}
+        playerAddress="0x0"
+        onComplete={onComplete}
+      />,
+    );
+    // Initial render: rotateY snapped to faceAngle (180 for CRUZ) — bypasses the
+    // suspense spin entirely (no 1800 offset, no flipping transition).
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '180');
+    // Skip path uses 300ms → feedback, then 500ms → onComplete.
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.getByText('gana el duelo')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CoinFlipAnimation — cleanup', () => {
+  it('CFA.8 — unmount before completion clears pending timers (no onComplete leak)', () => {
+    const onComplete = vi.fn();
+    const { unmount } = render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});
