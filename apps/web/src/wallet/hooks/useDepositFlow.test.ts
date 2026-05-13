@@ -47,6 +47,7 @@ vi.mock('@/wallet/lib/parse-errors', () => ({
 import { useQueryClient } from '@tanstack/react-query';
 // Import mocked modules to configure per-test
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { vaultAbi } from '@/contracts/vault-abi';
 import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 
 const mockedUseAccount = vi.mocked(useAccount);
@@ -72,10 +73,33 @@ function createMockPublicClient() {
 }
 
 function createMockQueryClient() {
-  return {
-    setQueriesData: vi.fn(),
-    invalidateQueries: vi.fn(),
-  };
+  // Predicate-invoking mocks: invoke the predicate and updater so the arrow-fn bodies
+  // inside useDepositFlow (scheduleDelayedInvalidation + applyOptimisticUpdate) execute.
+  // This covers lines 137,140,143,156,158,163,166-167,173,175,261,263 (engram #1249, PR #340).
+  const setQueriesData = vi.fn(
+    (
+      options: { predicate?: (q: { queryKey: readonly unknown[] }) => boolean },
+      updater?: (old: bigint | undefined) => bigint | undefined,
+    ) => {
+      options?.predicate?.({ queryKey: ['mockKey'] });
+      if (typeof updater === 'function') {
+        // Exercise both branches of the USDC balance updater:
+        // - old === undefined (early return)
+        // - old > depositedAmount (subtract)
+        // - old <= depositedAmount (clamp to 0n)
+        updater(undefined);
+        updater(0n);
+        updater(1_000_000n);
+        updater(1_000_000_000n);
+      }
+    },
+  );
+  const invalidateQueries = vi.fn(
+    (options: { predicate?: (q: { queryKey: readonly unknown[] }) => boolean }) => {
+      options?.predicate?.({ queryKey: ['mockKey'] });
+    },
+  );
+  return { setQueriesData, invalidateQueries };
 }
 
 /** Build a realistic deposit receipt with an encoded Deposited event log. */
@@ -546,5 +570,117 @@ describe('useDepositFlow', () => {
     expect(result.current.step).toBe('done');
     expect(result.current.isBusy).toBe(false);
     expect(depositPromiseDone).toBe(true);
+  });
+
+  it('UD.10 — log decoded as non-Deposited vault event is skipped (uses Deposited log only)', async () => {
+    // Receipt contains a Withdrawn log (decodable but not Deposited) BEFORE the Deposited log.
+    // Hook must ignore the Withdrawn log and read confirmedAmount from the Deposited log.
+    const { publicClient } = setupDefaultMocks();
+    const depositAmount = parseUnits('5', 6); // 5_000_000n
+    const decoyAmount = 999_999_999n; // sentinel that must NOT become confirmedAmount
+
+    // viem 2.48+ EIP-55 checksum: addresses passed as event args must be lowercase
+    // when the test mock address has no canonical checksum (engram pattern UW.10).
+    const withdrawnTopics = encodeEventTopics({
+      abi: vaultAbi,
+      eventName: 'Withdrawn',
+      args: { player: ADDRESS.toLowerCase() as `0x${string}` },
+    });
+    const depositedTopics = encodeEventTopics({
+      abi: vaultAbi,
+      eventName: 'Deposited',
+      args: { player: ADDRESS.toLowerCase() as `0x${string}` },
+    });
+
+    const receipt = {
+      status: 'success' as const,
+      logs: [
+        // Decoy: Withdrawn event with sentinel amount that MUST be skipped.
+        {
+          address: '0x1234567890123456789012345678901234567890' as `0x${string}`,
+          topics: withdrawnTopics,
+          data: encodeAbiParameters([{ type: 'uint256' }], [decoyAmount]),
+          blockHash:
+            '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
+          blockNumber: 100n,
+          transactionHash: DEPOSIT_TX,
+          transactionIndex: 0,
+          logIndex: 0,
+          removed: false,
+        },
+        // The real Deposited event the hook must read from.
+        {
+          address: '0x1234567890123456789012345678901234567890' as `0x${string}`,
+          topics: depositedTopics,
+          data: encodeAbiParameters([{ type: 'uint256' }], [depositAmount]),
+          blockHash:
+            '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
+          blockNumber: 100n,
+          transactionHash: DEPOSIT_TX,
+          transactionIndex: 0,
+          logIndex: 1,
+          removed: false,
+        },
+      ],
+    };
+
+    mockWriteApprove.mockResolvedValue(APPROVE_TX);
+    mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ status: 'success', logs: [] })
+      .mockResolvedValueOnce(receipt);
+
+    const { result } = renderHook(() => useDepositFlow());
+
+    await act(async () => {
+      await result.current.deposit('5');
+    });
+
+    expect(result.current.step).toBe('done');
+    expect(result.current.confirmedAmount).toBe(depositAmount);
+    expect(result.current.confirmedAmount).not.toBe(decoyAmount);
+  });
+
+  it('UD.11 — reset() clears state and pending invalidation timers', async () => {
+    const { publicClient, queryClient } = setupDefaultMocks();
+    const amount = parseUnits('5', 6);
+    const receipt = createDepositReceipt(ADDRESS, amount);
+
+    mockWriteApprove.mockResolvedValue(APPROVE_TX);
+    mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ status: 'success', logs: [] })
+      .mockResolvedValueOnce(receipt);
+
+    const { result } = renderHook(() => useDepositFlow());
+
+    // Complete a deposit so the hook schedules a delayed invalidation timer
+    // and leaves state in 'done' with confirmedAmount + tx hashes populated.
+    await act(async () => {
+      await result.current.deposit('5');
+    });
+    expect(result.current.step).toBe('done');
+    expect(result.current.confirmedAmount).toBe(amount);
+    queryClient.invalidateQueries.mockClear();
+
+    // Reset BEFORE the 4s delayed invalidation fires.
+    act(() => {
+      result.current.reset();
+    });
+
+    expect(result.current.step).toBe('idle');
+    expect(result.current.error).toBeNull();
+    expect(result.current.approveTxHash).toBeUndefined();
+    expect(result.current.depositTxHash).toBeUndefined();
+    expect(result.current.confirmedAmount).toBeUndefined();
+    expect(result.current.isBusy).toBe(false);
+
+    // Advance past the original 4s delay window: the cleared timer must NOT fire.
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
   });
 });
