@@ -309,37 +309,20 @@ describe('WithdrawPage — error banner', () => {
 
 // === Double-submit guard (handler-level defense-in-depth) ===
 
-describe('WithdrawPage — double-submit guard', () => {
-  it('WP.17b — isBusy=true (forced, CTA enabled via flow override): handler short-circuits, withdraw NOT called', async () => {
-    // R3 cross-model HIGH (double-submit gap): the CTA disabled gate is the
-    // primary defense, but a future refactor or a stray pointer event during
-    // the transition window could fire onClick. The handler now also
-    // short-circuits when isBusy — defense-in-depth. To exercise the handler
-    // path explicitly we force isBusy=true while keeping step='idle' so the
-    // done/error branch doesn't shortcut first; the disabled gate kicks in
-    // naturally but we still confirm the handler contract.
-    const user = userEvent.setup();
-    const flow = makeFlow({ step: 'idle', isBusy: true });
-    mockUseWithdrawFlow.mockReturnValue(flow);
-    render(<WithdrawPage />);
-    // CTA falls back to "Retirar 50.00 USDC" because step is idle, but it
-    // IS disabled because isBusy=true. user.click on a disabled button is a
-    // no-op, so we use fireEvent to bypass — that exercises the handler
-    // pathway specifically (the bug we're locking out).
-    const cta = screen.getByRole('button', { name: /Retirar 50\.00 USDC/ });
-    // userEvent respects pointer-events; use click directly to simulate the
-    // race-condition pointer event scenario where the disabled gate has not
-    // yet rendered.
-    cta.removeAttribute('disabled');
-    await user.click(cta);
-    expect(flow.withdraw).not.toHaveBeenCalled();
-  });
-});
+// NOTE: the handler-level `if (isBusy) return;` guard (PR #347 R3 cross-model
+// HIGH H2) is test-unreachable from a React user-event simulation: React
+// honors the `disabled` DOM attribute in both userEvent AND fireEvent.click
+// synthetic dispatch, so the handler never fires when isBusy=true (CTA always
+// disabled in that state). The guard remains as defense-in-depth against a
+// future refactor that drops the DOM disabled gate, but its branch coverage
+// remains uncovered honestly. Documented in engram tech-debt/withdraw-isbusy-
+// handler-guard-unreachable. Honest coverage policy: NEVER inflate via stubs
+// (engram #1276 — same pattern that caused the CRITICAL on PR #347 WP.6).
 
 // === Error-throw contract (low-severity defensive boundary) ===
 
 describe('WithdrawPage — error-throw contract', () => {
-  it('WP.17c — withdraw() rejects: page does NOT crash; heading still rendered', async () => {
+  it('WP.17c — withdraw() rejects with Error: page does NOT crash; structured log uses err.message (unwrapped)', async () => {
     // R3 cross-model LOW: lock the contract that errors are surfaced via
     // state (step: 'error'), never via promise rejection from withdraw().
     // If a future hook refactor changes this, the test catches the page-
@@ -359,7 +342,30 @@ describe('WithdrawPage — error-throw contract', () => {
     // Defense-in-depth catch emitted a structured log line (engram pattern).
     const logged = errorSpy.mock.calls[0]?.[0] as string;
     expect(logged).toContain('"action":"withdraw_page_handler_caught"');
+    // err.message branch (instanceof Error → true): 'hook should not throw', NO 'Error:' prefix.
     expect(logged).toContain('"error":"hook should not throw"');
+    expect(logged).not.toContain('"error":"Error: hook should not throw"');
+    errorSpy.mockRestore();
+  });
+
+  it('WP.17d — withdraw() rejects with NON-Error: structured log uses String(err) fallback branch', async () => {
+    // R3 follow-up (engram tech-debt closed during PR feature/mock-wallet-
+    // context-coverage): WP.17c only covered the `err instanceof Error` true
+    // branch. This test rejects with a plain string to exercise the falsy
+    // branch (String(err) fallback) so the ternary is fully covered.
+    const user = userEvent.setup();
+    const flow = makeFlow({
+      withdraw: vi.fn().mockRejectedValue('plain-string-error'),
+    });
+    mockUseWithdrawFlow.mockReturnValue(flow);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<WithdrawPage />);
+    await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
+    const logged = errorSpy.mock.calls[0]?.[0] as string;
+    expect(logged).toContain('"action":"withdraw_page_handler_caught"');
+    // String('plain-string-error') === 'plain-string-error' (no 'Error:' prefix);
+    // distinguishes the falsy branch from the Error-instance branch.
+    expect(logged).toContain('"error":"plain-string-error"');
     errorSpy.mockRestore();
   });
 });
