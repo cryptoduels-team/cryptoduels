@@ -25,9 +25,10 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-12 (with property.test.tsx + types.ts +
-     * src/test/** correctly excluded — earlier raw scans were inflated
-     * because the test files were counted as cover):
+     * Baseline measured 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
+     *   statements 46.33% / branches 34.76% / functions 37.6% / lines 46.63%
+     *
+     * Previous baseline 2026-05-12 (post useWithdrawFlow.ts → 100/100/100/100):
      *   statements 45.69% / branches 34.48% / functions 35.32% / lines 45.92%
      *
      * Threshold strategy: baseline - 2pp tolerance. Lower than worker because
@@ -56,9 +57,9 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 43,
+        statements: 44,
         branches: 32,
-        functions: 33,
+        functions: 35,
         lines: 44,
       },
     },
