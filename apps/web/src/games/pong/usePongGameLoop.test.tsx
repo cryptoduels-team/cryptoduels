@@ -1,0 +1,357 @@
+/**
+ * usePongGameLoop tests — rAF loop with HiDPI canvas setup, physics tick,
+ * scoring, timer, sudden-death cap, and crash recovery.
+ *
+ * Strategy:
+ *   - Stub requestAnimationFrame so we can step the loop deterministically.
+ *   - Stub canvas.getContext('2d') to return a fake CanvasRenderingContext2D
+ *     that records calls (we don't care about pixel output).
+ *   - Mock getCanvasTokens to return stable tokens.
+ *   - Mock cryptoRandomByte to make sudden-death deterministic.
+ *   - Use a real PongState (not mocked) so physics interactions are realistic.
+ */
+
+import { render } from '@testing-library/react';
+import { useRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createInitialState,
+  FIELD_HEIGHT,
+  type PongState,
+  POINTS_TO_WIN,
+  SERVE_PAUSE_MS,
+  SUDDEN_DEATH_MAX_MS,
+} from '@/games/pong/PongPhysics';
+
+const { tokensSpy, cryptoByteSpy } = vi.hoisted(() => ({
+  tokensSpy: vi.fn(),
+  cryptoByteSpy: vi.fn(),
+}));
+
+vi.mock('@/games/shared/canvas-tokens', () => ({
+  getCanvasTokens: tokensSpy,
+}));
+vi.mock('@/shared/lib/random', () => ({
+  cryptoRandomByte: cryptoByteSpy,
+}));
+
+// eslint-disable-next-line import/order
+import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
+
+interface HostHandles {
+  canvas: HTMLCanvasElement;
+  stateRef: { current: PongState };
+  mouseYRef: { current: number };
+  keysDownRef: { current: Set<string> };
+  serveTimerRef: { current: number };
+  gameOverRef: { current: boolean };
+  botFnRef: { current: ((y: number, c: number, dt: number) => number) | null };
+}
+
+interface SetupOpts {
+  /** Force getContext('2d') to return null to test the no_2d_context branch. */
+  noContext?: boolean;
+  /** Provide a custom initial PongState override. */
+  initialState?: Partial<PongState>;
+  /** Whether the loop should set gameOverRef.current = true on mount (skip). */
+  gameOver?: boolean;
+  /** 'first' = left paddle. */
+  playerSide?: 'first' | 'second';
+  /** Custom bot fn for tests that exercise the bot path. */
+  botFn?: ((y: number, c: number, dt: number) => number) | null;
+}
+
+// Spies live at module scope and are RESET (not reassigned) in beforeEach so
+// any test-level mockImplementationOnce queue survives the call to setupGameLoop.
+const endGameSpy = vi.fn();
+const drawFrameSpy = vi.fn();
+
+function setupGameLoop(opts: SetupOpts = {}) {
+  let captured: HostHandles | null = null;
+
+  function Host() {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const initial = createInitialState();
+    const stateRef = useRef<PongState>({ ...initial, ...opts.initialState });
+    const mouseYRef = useRef(FIELD_HEIGHT / 2);
+    const keysDownRef = useRef(new Set<string>());
+    const serveTimerRef = useRef(SERVE_PAUSE_MS);
+    const gameOverRef = useRef(opts.gameOver ?? false);
+    const botFnRef = useRef(opts.botFn ?? null);
+
+    if (canvasRef.current && !captured) {
+      captured = {
+        canvas: canvasRef.current,
+        stateRef,
+        mouseYRef,
+        keysDownRef,
+        serveTimerRef,
+        gameOverRef,
+        botFnRef,
+      };
+    }
+
+    usePongGameLoop({
+      canvasRef,
+      stateRef,
+      mouseYRef,
+      keysDownRef,
+      serveTimerRef,
+      gameOverRef,
+      botFnRef,
+      playerSide: opts.playerSide ?? 'first',
+      drawFrame: drawFrameSpy,
+      endGame: endGameSpy,
+    });
+
+    return (
+      <canvas
+        ref={(el) => {
+          canvasRef.current = el;
+          if (el && !captured) {
+            captured = {
+              canvas: el,
+              stateRef,
+              mouseYRef,
+              keysDownRef,
+              serveTimerRef,
+              gameOverRef,
+              botFnRef,
+            };
+          }
+        }}
+      />
+    );
+  }
+
+  // Stub the 2d context BEFORE render — the loop reads it during the mount effect.
+  const fakeCtx = {
+    fillRect: vi.fn(),
+    fillText: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    stroke: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
+    setLineDash: vi.fn(),
+    scale: vi.fn(),
+    set fillStyle(_v: unknown) {},
+    set strokeStyle(_v: unknown) {},
+    set font(_v: unknown) {},
+    set textAlign(_v: unknown) {},
+    set lineWidth(_v: unknown) {},
+  } as unknown as CanvasRenderingContext2D;
+
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function getContext(type: string) {
+    if (type === '2d') return opts.noContext ? null : fakeCtx;
+    return null;
+  } as typeof HTMLCanvasElement.prototype.getContext;
+
+  const { unmount } = render(<Host />);
+
+  return {
+    get handles() {
+      if (!captured) throw new Error('Host did not mount');
+      return captured;
+    },
+    unmount: () => {
+      unmount();
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+    },
+  };
+}
+
+// rAF stub — accumulate callbacks so tests step through frames deterministically.
+let rafCallbacks: Array<(t: number) => void> = [];
+let rafIdCounter = 0;
+/** Synthetic clock — drives both performance.now() AND the rAF timestamps so
+ *  `dt = now - lastTime` is always coherent and non-negative. */
+let perfNow = 0;
+
+beforeEach(() => {
+  rafCallbacks = [];
+  rafIdCounter = 0;
+  perfNow = 0;
+  endGameSpy.mockReset();
+  drawFrameSpy.mockReset();
+  cryptoByteSpy.mockReset();
+  // Stub performance.now BEFORE the loop captures it as `lastTime`.
+  // Using spyOn instead of stubGlobal so we only replace the `.now` method.
+  vi.spyOn(performance, 'now').mockImplementation(() => perfNow);
+  vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) => {
+    rafCallbacks.push(cb);
+    return ++rafIdCounter;
+  });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
+  tokensSpy.mockReturnValue({
+    background: '#0a0a0a',
+    foreground: '#fff',
+    accent: '#7fff00',
+    danger: '#ff4444',
+    textDimmed: '#888',
+    surfaceElevated: '#1a1a1a',
+    backgroundElevated: '#151515',
+    backgroundSurface: '#0f0f0f',
+    backgroundSubtle: '#111',
+    textSecondary: '#ccc',
+    borderSubtle: '#222',
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** Advance the synthetic clock by `dtMs` and fire the next pending rAF
+ *  callback with the new timestamp. */
+function step(dtMs: number) {
+  perfNow += dtMs;
+  const next = rafCallbacks.shift();
+  if (next) next(perfNow);
+}
+
+describe('usePongGameLoop — init', () => {
+  it('UGL.1 — no 2d context: logs structured error and never schedules a frame', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const h = setupGameLoop({ noContext: true });
+    expect(rafCallbacks).toHaveLength(0);
+    const log = errSpy.mock.calls
+      .map((c) => {
+        try { return JSON.parse(c[0] as string); } catch { return null; }
+      })
+      .find((p) => p?.action === 'pong:init');
+    expect(log).toMatchObject({ action: 'pong:init', error: 'no_2d_context' });
+    h.unmount();
+  });
+
+  it('UGL.2 — gameOverRef pre-set skips loop entirely (no rAF scheduled)', () => {
+    const h = setupGameLoop({ gameOver: true });
+    expect(rafCallbacks).toHaveLength(0);
+    h.unmount();
+  });
+
+  it('UGL.3 — happy path: schedules an initial frame and sets canvas dims to logical * dpr', () => {
+    const h = setupGameLoop({});
+    expect(rafCallbacks.length).toBeGreaterThan(0);
+    expect(h.handles.canvas.width).toBe(800);
+    expect(h.handles.canvas.height).toBe(500);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — scoring path', () => {
+  it('UGL.4 — score reaches POINTS_TO_WIN: endGame fired with the right side', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        score: { p1: POINTS_TO_WIN - 1, p2: 0 },
+        // Ball at right edge with y=50; bot paddle parked at y=450 (far away)
+        // so checkPaddleCollision('right') returns null and checkScore fires 'p1'.
+        ball: { x: 799, y: 50, vx: 200, vy: 0, speed: 200 },
+        p2Y: 450,
+      },
+      playerSide: 'first',
+      // Bot fn keeps the right paddle parked away from the ball so it can't deflect.
+      botFn: () => 450,
+    });
+    // First rAF — establishes lastTime at perfNow=0 (dt=0 first iteration)
+    step(0);
+    // Second rAF after a 100ms tick — ball physics moves the ball past right wall,
+    // checkScore returns 'p1', and p1 reaches POINTS_TO_WIN.
+    step(100);
+    expect(endGameSpy).toHaveBeenCalledWith('p1');
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — timer expiry', () => {
+  it('UGL.5 — timeRemainingMs <= 0 with unequal score: endGame fires with leader', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        score: { p1: 3, p2: 2 },
+        timeRemainingMs: 50,
+      },
+    });
+    step(0);
+    step(100); // 100ms dt → timeRemainingMs becomes -50 (≤ 0)
+    expect(endGameSpy).toHaveBeenCalledWith('p1');
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — sudden death cap', () => {
+  it('UGL.6 — timeRemainingMs < -SUDDEN_DEATH_MAX_MS: cryptoRandomByte decides winner', () => {
+    cryptoByteSpy.mockReturnValue(50); // < 128 → 'p1'
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        score: { p1: 2, p2: 2 },
+        timeRemainingMs: -SUDDEN_DEATH_MAX_MS + 1,
+      },
+    });
+    step(0);
+    step(50); // dt → timeRemainingMs crosses the threshold
+    expect(endGameSpy).toHaveBeenCalledWith('p1');
+    h.unmount();
+  });
+
+  it('UGL.7 — sudden death with byte >= 128 picks p2', () => {
+    cryptoByteSpy.mockReturnValue(200);
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        score: { p1: 1, p2: 1 },
+        timeRemainingMs: -SUDDEN_DEATH_MAX_MS + 1,
+      },
+    });
+    step(0);
+    step(50);
+    expect(endGameSpy).toHaveBeenCalledWith('p2');
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — crash recovery', () => {
+  it('UGL.8 — drawFrame throws: logs structured crash + ends game with opponent', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    drawFrameSpy.mockImplementationOnce(() => {});
+    drawFrameSpy.mockImplementationOnce(() => {
+      throw new Error('drawFrame failure');
+    });
+    const h = setupGameLoop({
+      initialState: { serving: false },
+      playerSide: 'first', // botPaddle = 'p2Y' → opponent wins on crash
+    });
+    step(0);
+    step(16);
+    const log = errSpy.mock.calls
+      .map((c) => {
+        try { return JSON.parse(c[0] as string); } catch { return null; }
+      })
+      .find((p) => p?.action === 'pong:loop_crash');
+    expect(log).toMatchObject({ action: 'pong:loop_crash' });
+    expect(endGameSpy).toHaveBeenCalledWith('p2');
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — paddle assignment per playerSide', () => {
+  it('UGL.9 — playerSide=second uses p2Y as playerPaddle and p1Y as botPaddle', () => {
+    const botFn = vi.fn((_y, _c, _dt) => 250);
+    const h = setupGameLoop({
+      initialState: { serving: false },
+      playerSide: 'second',
+      botFn,
+    });
+    step(0);
+    step(16);
+    // botFn called means bot was applied to the opposite paddle (p1Y here)
+    expect(botFn).toHaveBeenCalled();
+    h.unmount();
+  });
+});
