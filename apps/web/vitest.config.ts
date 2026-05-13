@@ -25,7 +25,14 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/lobby-content-coverage]
+     * Baseline measured 2026-05-13 [PR feature/history-ui-coverage]
+     * (post history/ui/ DOMAIN — 6 archivos cubiertos: HistoryEmptyState +
+     * StatsRow + FilterBar + Pagination at 100/100/100; duel-columns 100/92.9/100;
+     * HistoryContent 90/100/75. 33 tests HES.1-4 + SR.1-3 + FB.1-4 + PG.1-5 +
+     * DC.1-10 + HC.1-7. Record-of-session functions delta +4.43pp + lines +2.46pp):
+     *   statements 56.09% / branches 46.96% / functions 52.21% / lines 56.46%
+     *
+     * Previous baseline 2026-05-13 [PR feature/lobby-content-coverage]
      * (post LobbyContent.tsx 90/95.5/78.6 — 20 tests LC.1-LC.20 covering
      * resolveTierParam pure fn via URL load + initial render + game mode
      * switching + handleSearch routing + IS_MOCK_MODE gate. Skeleton
@@ -125,10 +132,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 51.80,
-        branches: 43.53,
-        functions: 45.78,
-        lines: 52.00,
+        statements: 54.09,
+        branches: 44.96,
+        functions: 50.21,
+        lines: 54.46,
       },
     },
   },
