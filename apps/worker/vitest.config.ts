@@ -1,23 +1,23 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
+ * Coverage thresholds — F3-G1 GATE-A (TDD-ROADMAP).
  *
- * Baseline measured 2026-05-12 (post-react-doctor cleanup tour, with
- * property.test.ts + types.ts + src/test/** correctly excluded — earlier
- * raw scans were inflated because property tests counted as cover):
- *   statements 85.31% / branches 74.88% / functions 86.58% / lines 86.07%
+ * Baseline measured 2026-05-13 (post chess-draw/chess-resign/nonce lifecycle
+ * tests + exclusion audit: `src/__tests__/**` test factories and `src/index.ts`
+ * composition root removed from denominator as standard convention):
+ *   statements 89.56% / branches 77.94% / functions 89.44% / lines 90.36%
  *
  * Threshold strategy: baseline - 2pp tolerance. The PR that bumps the floor
  * must update both the numbers AND the baseline date. Crossing the threshold
  * DOWNWARD fails CI (the regression you wanted to catch). Crossing UPWARD is
  * the natural state — periodically tighten thresholds via PR.
  *
- * Plan to GATE-A 90%+ lines: 1-2 sprints of organic growth (the test/source
- * ratio is already 141%, so there is room above the floor without new tests
- * — current uncovered is mostly error paths in `ws/server.ts` and
- * `ws/commands/chess-{draw,resign}.ts`), then bump in one dedicated PR with
- * the baseline measurement as evidence.
+ * GATE-A 90%+ lines: REACHED 2026-05-13 (PR #TBD). Next step is consolidating
+ * branches above 80% — currently 77.94%, target 80%+ via additional focal
+ * tests on `ws/server.ts` upgrade/connection branches (37 uncovered) and
+ * `chess-draw.ts` drawOffer error paths. Avoid testing-for-coverage smells:
+ * any new test must be a behavior spec, not a coverage probe.
  */
 export default defineConfig({
   test: {
@@ -39,12 +39,20 @@ export default defineConfig({
         '**/*.wire.test.ts',
         '**/types.ts',
         'src/test/**',
+        // Test factories (live under src/__tests__/ but are test infra, not production)
+        'src/__tests__/**',
+        // Composition root — orchestrates wiring of Redis/RPC/HTTP/WS. Its
+        // value is integration, not unit-level: covering it would require
+        // booting the full server. We keep it lean (delegations only) and
+        // verify via E2E (F2-P0). Equivalent to standard Node.js convention
+        // of excluding `index.ts` from coverage thresholds.
+        'src/index.ts',
       ],
       thresholds: {
-        statements: 83,
-        branches: 72,
-        functions: 84,
-        lines: 84,
+        statements: 87,
+        branches: 75,
+        functions: 87,
+        lines: 88,
       },
     },
   },
