@@ -320,7 +320,8 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 > - 47.06 → **47.20%** lines (PR #343) — wallet/data invariants (transaction-types frozen + mock-transactions shape + assertMockMode guard regression)
 > - 47.20 → **47.59%** lines (PR #344) — wallet/balance UI render shape (BalanceCard + EscrowCard hasEscrow + WalletOverview IS_MOCK_MODE)
 > - 47.59 → **48.43%** lines (PR #345) — wallet/balance/TransactionList + transaction-columns 100% + dead code removed (4th 'tx' column never rendered)
-> - 48.43 → **49.14%** lines (PR #TBD) — wallet/connect/ DOMAIN CLOSED at 100% (WalletOption + ConnectWalletModal: 26 tests WO.1-WO.12 + CWM.1-CWM.14 covering happy path + error path + isConnecting lock + non-Error fallback)
+> - 48.43 → **49.14%** lines (PR #346) — wallet/connect/ DOMAIN CLOSED at 100% (WalletOption + ConnectWalletModal: 26 tests WO.1-WO.12 + CWM.1-CWM.14 covering happy path + error path + isConnecting lock + non-Error fallback)
+> - 49.14 → **49.89%** lines (PR #TBD) — wallet/withdraw/WithdrawPage 0 → 100/100/100 (19 tests WP.1-WP.19 covering state machine idle→withdrawing→confirming→done|error + Max button + IS_MOCK_MODE production-leak guard + truncated address fallback)
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 

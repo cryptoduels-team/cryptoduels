@@ -25,11 +25,15 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 (post connect/ domain CLOSED at 100% — WalletOption +
+     * Baseline measured 2026-05-13 (post WithdrawPage.tsx 100/100/100 — 19 tests
+     * WP.1-WP.19 covering render contract + state machine + IS_MOCK_MODE guard):
+     *   statements 49.54% / branches 39.56% / functions 41.94% / lines 49.89%
+     *
+     * Previous baseline 2026-05-13 (post connect/ domain CLOSED at 100% — WalletOption +
      * ConnectWalletModal each at 100/100/100):
      *   statements 48.67% / branches 37.75% / functions 41.36% / lines 49.14%
      *
-     * Previous baseline 2026-05-13 (post balance/ domain CLOSED, 5 files at 100%):
+     * Earlier baseline 2026-05-13 (post balance/ domain CLOSED, 5 files at 100%):
      *   statements 48.00% / branches 36.60% / functions 40.08% / lines 48.43%
      *
      * Earlier baseline 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100,
@@ -75,10 +79,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 46.67,
-        branches: 35.75,
-        functions: 39.36,
-        lines: 47.14,
+        statements: 47.54,
+        branches: 37.56,
+        functions: 39.94,
+        lines: 47.89,
       },
     },
   },
