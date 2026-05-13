@@ -25,7 +25,14 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/wallet-shell-coverage]
+     * Baseline measured 2026-05-13 [PR feature/lobby-aux-coverage]
+     * (post lobby/ AUX coverage — 6 archivos al 100%: SearchButton + StatsBar
+     * + TierCard + TierGrid + GameCard + mock-lobby. 36 nuevos tests covering
+     * SB.1-SB.5 + SBR.1-SBR.6 + TC.1-TC.5 + TG.1-TG.4 + GC.1-GC.8 + ML.1-ML.2.
+     * LobbyContent.tsx restante pendiente):
+     *   statements 52.65% / branches 44.67% / functions 46.21% / lines 52.90%
+     *
+     * Previous baseline 2026-05-13 [PR feature/wallet-shell-coverage]
      * (post WalletShell.tsx 100/100/100 — 4 tests WS.1-WS.4 covering both
      * IS_MOCK_MODE branches via next/dynamic synchronous mock, closes engram
      * tech-debt #1255 originally deferred for needing dynamic-import mock):
@@ -109,10 +116,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 49.75,
-        branches: 41.04,
-        functions: 42.65,
-        lines: 50.04,
+        statements: 50.65,
+        branches: 42.67,
+        functions: 44.21,
+        lines: 50.90,
       },
     },
   },
