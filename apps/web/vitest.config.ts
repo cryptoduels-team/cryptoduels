@@ -25,7 +25,14 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/history-ui-coverage]
+     * Baseline measured 2026-05-13 [PR feature/matchmaking-aux-coverage]
+     * (post matchmaking/ AUX — 6 archivos al 100%: ContextPill + FoundState +
+     * MatchmakingNav + PlayerVsPlayer + SearchingState + mock-matchmaking.
+     * 30 tests CP.1-3 + FS.1-7 + MN.1-5 + PVP.1-6 + SS.1-6 + MM.1-2.
+     * LiveMatchmaking + MatchmakingContent (60+63 stmts) restantes para PR siguiente):
+     *   statements 56.92% / branches 48.14% / functions 53.92% / lines 57.35%
+     *
+     * Previous baseline 2026-05-13 [PR feature/history-ui-coverage]
      * (post history/ui/ DOMAIN — 6 archivos cubiertos: HistoryEmptyState +
      * StatsRow + FilterBar + Pagination at 100/100/100; duel-columns 100/92.9/100;
      * HistoryContent 90/100/75. 33 tests HES.1-4 + SR.1-3 + FB.1-4 + PG.1-5 +
@@ -132,10 +139,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 54.09,
-        branches: 44.96,
-        functions: 50.21,
-        lines: 54.46,
+        statements: 54.92,
+        branches: 46.14,
+        functions: 51.92,
+        lines: 55.35,
       },
     },
   },
