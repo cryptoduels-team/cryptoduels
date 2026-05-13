@@ -25,7 +25,21 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/ws-shell-coverage]
+     * Baseline measured 2026-05-13 [PR feature/shared-ui-rich-shells-coverage]
+     * (post shared/ui/ rich shells — 6 archivos cubiertos: ThemeToggle (100/100/100,
+     * 7 tests TT.1-7 con matchMedia + localStorage), CommandPalette (100/88.88/100,
+     * 11 tests CP.1-11 con cmdk + keydown + pressKey helper — branch 122
+     * item.shortcut unreachable, future-extensibility code per interface),
+     * FloatingNav (100/100/100, 13 tests FN.1-13 con usePathname + variant),
+     * LanguageSwitcher (100/100/100, 4 tests LS.1-4 radio toggle), StickyFloatingNav
+     * (100/100/100, 4 tests SFN.1-4 con mock-and-capture props), RouteError
+     * (100/100/100, 4 tests RE.1-4 con error.digest branch). 43 tests total.
+     * RÉCORD de sesión: +2.99pp functions, +2.16pp branches, +2.07pp lines.
+     * shared/ui/ pasa de 43.33 → 93.33% statements. ErrorBoundary deferida
+     * (next/error unstable_catchError API experimental sin patrón establecido)):
+     *   statements 63.38% / branches 55.27% / functions 61.76% / lines 63.98%
+     *
+     * Previous baseline 2026-05-13 [PR feature/ws-shell-coverage]
      * (post ws/WsShell.tsx 0 → 100/100/100 — 6 tests WSH.1-WSH.5 covering
      * all 3 branches: IS_MOCK_MODE=true passthrough + wsUrl empty passthrough
      * + wsUrl undefined fallback + real-mode provider wrap. Reuses next/dynamic
@@ -172,10 +186,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 59.45,
-        branches: 51.11,
-        functions: 56.77,
-        lines: 59.91,
+        statements: 61.38,
+        branches: 53.27,
+        functions: 59.76,
+        lines: 61.98,
       },
     },
   },
