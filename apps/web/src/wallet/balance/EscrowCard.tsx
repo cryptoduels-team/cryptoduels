@@ -19,7 +19,11 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
     >
       <div className="flex items-center justify-between rounded-[12px] bg-background-subtle px-5 py-4 shadow-[var(--shadow-inner)]">
         <div className="flex items-center gap-3">
-          <span className="flex size-8 items-center justify-center rounded-full bg-border">
+          <span
+            className="flex size-8 items-center justify-center rounded-full bg-border"
+            data-testid="escrow-lock-state"
+            data-state={hasEscrow ? 'active' : 'inactive'}
+          >
             <LockSimple
               size={14}
               weight="bold"

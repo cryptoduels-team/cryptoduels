@@ -30,21 +30,22 @@ describe('EscrowCard', () => {
     expect(screen.getByText('USDC')).toBeInTheDocument();
   });
 
-  it('EC.4 — hasEscrow=false for "0.00" → lock icon uses muted color (current contract)', () => {
-    const { container } = render(<EscrowCard escrowBalance="0.00" />);
-    // No svg in the document should carry the `text-warning` class when balance is
-    // "0.00" — only the lock icon's color varies; the Info icon is always muted.
-    expect(container.querySelector('svg.text-warning')).toBeNull();
+  it('EC.4 — hasEscrow=false for "0.00" → lock state is inactive (current contract)', () => {
+    // Closes R3 cross-model MEDIUM (75%): query via semantic data-state attribute
+    // instead of Tailwind className (which couples tests to design tokens). The
+    // EscrowCard exposes data-state on the lock wrapper for stable test targeting.
+    const { getByTestId } = render(<EscrowCard escrowBalance="0.00" />);
+    const lockState = getByTestId('escrow-lock-state');
+    expect(lockState).toHaveAttribute('data-state', 'inactive');
   });
 
-  it('EC.5 — hasEscrow=true for "5.00" → lock icon switches to warning color (future state)', () => {
+  it('EC.5 — hasEscrow=true for "5.00" → lock state switches to active (future state)', () => {
     // Future state contract: when escrow is implemented on-chain and a non-zero
-    // amount is locked, the LOCK icon switches to warning color. The Info icon
-    // (decorative trailing element) is always muted, so we assert the warning
-    // class APPEARS exactly once (the lock), not that muted vanishes.
-    const { container } = render(<EscrowCard escrowBalance="5.00" />);
-    const warningIcons = container.querySelectorAll('svg.text-warning');
-    expect(warningIcons.length).toBe(1);
+    // amount is locked, the lock state switches to 'active' (visually rendered
+    // as warning color, but the contract is the semantic state, not the styling).
+    const { getByTestId } = render(<EscrowCard escrowBalance="5.00" />);
+    const lockState = getByTestId('escrow-lock-state');
+    expect(lockState).toHaveAttribute('data-state', 'active');
   });
 
   it('EC.6 — Info icon is aria-hidden (decorative, not screen-reader content)', () => {
