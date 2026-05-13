@@ -25,7 +25,15 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/shared-ui-shells-coverage]
+     * Baseline measured 2026-05-13 [PR feature/ws-shell-coverage]
+     * (post ws/WsShell.tsx 0 → 100/100/100 — 6 tests WSH.1-WSH.5 covering
+     * all 3 branches: IS_MOCK_MODE=true passthrough + wsUrl empty passthrough
+     * + wsUrl undefined fallback + real-mode provider wrap. Reuses next/dynamic
+     * synchronous mock pattern established in WalletShell test (engram #1284).
+     * ws/ DOMAIN CLOSED — WebSocketProvider + useWebSocket already covered):
+     *   statements 61.45% / branches 53.11% / functions 58.77% / lines 61.91%
+     *
+     * Previous baseline 2026-05-13 [PR feature/shared-ui-shells-coverage]
      * (post shared/ui/ atomic shadcn — 8 archivos al 100%: AppShell + badge +
      * card + input + separator + skeleton + button + USDCAmount. 62 tests
      * AS.1-2 + B.1-4 + C.1-4 + I.1-5 + S.1-5 + SK.1-3 + BT.1-7 + UA.1-8.
@@ -164,10 +172,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 59.20,
-        branches: 50.87,
-        functions: 56.34,
-        lines: 59.66,
+        statements: 59.45,
+        branches: 51.11,
+        functions: 56.77,
+        lines: 59.91,
       },
     },
   },
