@@ -25,10 +25,14 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
+     * Baseline measured 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100
+     * AND Web3Provider.tsx excluded as composition root):
+     *   statements 46.75% / branches 35.46% / functions 38.46% / lines 47.06%
+     *
+     * Previous baseline 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
      *   statements 46.33% / branches 34.76% / functions 37.6% / lines 46.63%
      *
-     * Previous baseline 2026-05-12 (post useWithdrawFlow.ts → 100/100/100/100):
+     * Earlier baseline 2026-05-12 (post useWithdrawFlow.ts → 100/100/100/100):
      *   statements 45.69% / branches 34.48% / functions 35.32% / lines 45.92%
      *
      * Threshold strategy: baseline - 2pp tolerance. Lower than worker because
@@ -55,12 +59,20 @@ export default defineConfig({
         '**/types.ts',
         'src/test/**',
         'src/**/*.d.ts',
+        // Composition root: WagmiProvider + TantoProvider + WalletContext bridge.
+        // 90% of the file is config wiring to third-party providers (wagmi v2 +
+        // @sky-mavis/tanto-widget). Testing the remaining 10% (Tanto fallback
+        // connector path) requires mocking wagmi + tanto + WalletContext — that
+        // is testing-for-coverage, rejected per senior filter. Real coverage of
+        // this component lives in Playwright integration tests (chain 31337
+        // injected window.ethereum path) which run outside vitest.
+        'src/wallet/providers/Web3Provider.tsx',
       ],
       thresholds: {
         statements: 44,
-        branches: 32,
-        functions: 35,
-        lines: 44,
+        branches: 33,
+        functions: 36,
+        lines: 45,
       },
     },
   },
