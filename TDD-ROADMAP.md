@@ -327,7 +327,8 @@ Medido con `coverage.include: src/**/*.{ts,tsx}` y `exclude` apropiado (property
 > - 51.76 → **52.04%** lines (PR #350) — wallet/WalletShell.tsx 0 → 100/100/100 (4 tests WS.1-WS.4 covering both IS_MOCK_MODE branches via next/dynamic synchronous mock — closes engram tech-debt #1255 originally deferred)
 > - 52.04 → **52.90%** lines (PR #351) — lobby/ AUX coverage (6 archivos al 100%: SearchButton + StatsBar + TierCard + TierGrid + GameCard + mock-lobby, 36 nuevos tests). LobbyContent.tsx pendiente para próximo PR. **Domain shift: primer PR fuera de wallet/**
 > - 52.90 → **54.00%** lines (PR #352) — lobby/ui/LobbyContent 0 → 90/95.5/78.6 (20 tests LC.1-LC.20: resolveTierParam pure fn + initial render + mode switching + handleSearch routing + IS_MOCK_MODE gate). **Cruza 54% lines**. LobbyContentSkeleton deferred como tech-debt
-> - 54.00 → **56.46%** lines (PR #TBD) — history/ui/ 6 archivos cubiertos (HistoryEmptyState/StatsRow/FilterBar/Pagination 100/100/100 + duel-columns 100/92.9/100 + HistoryContent 90/100/75, 33 tests). **RÉCORD sesión: +2.46pp lines, +4.43pp functions, cruza 56% lines**
+> - 54.00 → **56.46%** lines (PR #353) — history/ui/ 6 archivos cubiertos (HistoryEmptyState/StatsRow/FilterBar/Pagination 100/100/100 + duel-columns 100/92.9/100 + HistoryContent 90/100/75, 33 tests). **RÉCORD sesión: +2.46pp lines, +4.43pp functions, cruza 56% lines**
+> - 56.46 → **57.35%** lines (PR #TBD) — matchmaking/ AUX 6 archivos al 100% (ContextPill + FoundState + MatchmakingNav + PlayerVsPlayer + SearchingState + mock-matchmaking, 30 tests). LiveMatchmaking + MatchmakingContent pendientes para próximo PR
 
 ### Plan crecimiento GATE-A (post-F3-G1)
 
