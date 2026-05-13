@@ -25,23 +25,35 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100,
+     * Baseline measured 2026-05-13 (post connect/ domain CLOSED at 100% — WalletOption +
+     * ConnectWalletModal each at 100/100/100):
+     *   statements 48.67% / branches 37.75% / functions 41.36% / lines 49.14%
+     *
+     * Previous baseline 2026-05-13 (post balance/ domain CLOSED, 5 files at 100%):
+     *   statements 48.00% / branches 36.60% / functions 40.08% / lines 48.43%
+     *
+     * Earlier baseline 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100,
      * NO exclusions added — Web3Provider remains at 0% visible as tech-debt per
      * R3 cross-model HIGH finding: the file has 2 bridges with observable logic
      * that excluding the whole file would bury. See engram tech-debt/web3-provider-bridges):
      *   statements 46.75% / branches 35.46% / functions 38.46% / lines 47.06%
      *
-     * Previous baseline 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
+     * Earlier baseline 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
      *   statements 46.33% / branches 34.76% / functions 37.6% / lines 46.63%
      *
-     * Earlier baseline 2026-05-12 (post useWithdrawFlow.ts → 100/100/100/100):
-     *   statements 45.69% / branches 34.48% / functions 35.32% / lines 45.92%
+     * Threshold strategy: floor = baseline − 2pp tolerance, NOT rounded to
+     * integer. Integer rounding silently inflates the tolerance up to ~0.75pp
+     * (e.g., 48.67% baseline rounded to 46% floor = 2.67pp drift, which
+     * accumulates across PRs). Lower than worker because frontend has more
+     * UI-only surface (icons, animations, layout shells) that are inherently
+     * low-test-density, plus all the e2e flows that Playwright covers but
+     * don't show up here. The grow path to GATE-A 80% lines is documented
+     * in TDD-ROADMAP Phase 3.
      *
-     * Threshold strategy: baseline - 2pp tolerance. Lower than worker because
-     * frontend has more UI-only surface (icons, animations, layout shells)
-     * that are inherently low-test-density, plus all the e2e flows that
-     * Playwright covers but don't show up here. The grow path to GATE-A 80%
-     * lines is documented in TDD-ROADMAP Phase 3.
+     * R3 cross-model HIGH (PR feature/connect-domain-coverage): the prior
+     * integer floors (44/33/36/45) violated the 2pp policy by up to 0.75pp
+     * per metric. Tightened to honor the stated rule. Future PRs must keep
+     * floor = baseline − 2.0 (precise, not vibes-based).
      *
      * The PR that bumps the floor must update both numbers AND baseline date.
      * Crossing DOWNWARD fails CI (the regression you want to catch); crossing
@@ -63,10 +75,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 44,
-        branches: 33,
-        functions: 36,
-        lines: 45,
+        statements: 46.67,
+        branches: 35.75,
+        functions: 39.36,
+        lines: 47.14,
       },
     },
   },
