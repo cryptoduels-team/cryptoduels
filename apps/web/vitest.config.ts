@@ -25,7 +25,22 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/higher-lower-anim-cov]
+     * Baseline measured 2026-05-13 [PR feature/chess-ui-cov]
+     * (EPIC PR C — chess/ UI 6 archivos cubiertos: MockChessBot (6 tests
+     * MCB.1-6 con crypto-random spies), ClockRow (10 tests CR.1-10 con
+     * fractional-second formato + 3 color states + active border), ChessControls
+     * (7 tests CC.1-7 con 3 button states + mock vs production accept-draw
+     * branch), useChessActions (24 tests UCA.1-24 sobre endGame/anticheat/
+     * endGameFromServer/double-fire/checkGameState/handlePieceDrop mock+prod/
+     * handleResign 2-click/handleDrawOffer mock auto-accept 1s/handleDrawAccept
+     * — todos envueltos en act() + findStructuredLog helper para filtrar React
+     * warnings del JSON parsing), ChessBoard (12 tests CB.1-12 con react-chessboard
+     * mocked + capturedOptions ref bridge para invocar callbacks de selección),
+     * ChessGame (9 tests CG.1-9 composition root con wsHandlersRef + actionsSpy
+     * + sub-hooks stubbed). 68 tests añadidos. chess/ pasó 48.72 → 85.84% statements):
+     *   statements 77.74% / branches 73.15% / functions 78.66% / lines 78.42%
+     *
+     * Previous baseline 2026-05-13 [PR feature/higher-lower-anim-cov]
      * (EPIC PR B — HigherLowerAnimation 439 LoC monolítico al 100/98.64/100/100
      * en 18 tests HLA.1-18: cubre 9-phase state machine + tie flow + normal
      * flow + reroll-scramble + REROLL_WINNER/LOSER mapping + invalid display
@@ -287,10 +302,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 70.61,
-        branches: 65.75,
-        functions: 72.39,
-        lines: 71.13,
+        statements: 75.74,
+        branches: 71.15,
+        functions: 76.66,
+        lines: 76.42,
       },
     },
   },
