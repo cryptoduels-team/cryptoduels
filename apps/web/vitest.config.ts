@@ -25,7 +25,16 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/deposit-page-coverage] (post
+     * Baseline measured 2026-05-13 [PR feature/mock-wallet-context-coverage]
+     * (post context/ DOMAIN CLOSED at 100% — MockWalletProvider +
+     * MockWalletShellInner, 18 tests covering connect/disconnect state machine
+     * + assertMockMode production-leak guard + ConnectWalletModal onOpenChange
+     * defensive guard branches (mock-and-capture pattern) + useWallet re-export
+     * identity contract + WithdrawPage WP.17d non-Error rejection coverage
+     * follow-up from PR #347):
+     *   statements 51.43% / branches 42.96% / functions 43.93% / lines 51.76%
+     *
+     * Previous baseline 2026-05-13 [PR feature/deposit-page-coverage] (post
      * deposit/ DOMAIN CLOSED at 100% — DepositPage.tsx + StepIndicator.tsx, 35
      * tests covering 8-step approve+deposit state machine + visualStep mapping
      * + inline StepBadge progress (data-state) + IS_MOCK_MODE guard +
@@ -94,10 +103,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 48.53,
-        branches: 40.68,
-        functions: 40.65,
-        lines: 48.83,
+        statements: 49.43,
+        branches: 40.96,
+        functions: 41.93,
+        lines: 49.76,
       },
     },
   },
