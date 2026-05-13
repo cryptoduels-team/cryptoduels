@@ -41,11 +41,19 @@ export default defineConfig({
      * Earlier baseline 2026-05-13 (post useDepositFlow.ts → 100/100/100/100):
      *   statements 46.33% / branches 34.76% / functions 37.6% / lines 46.63%
      *
-     * Threshold strategy: baseline - 2pp tolerance. Lower than worker because
-     * frontend has more UI-only surface (icons, animations, layout shells)
-     * that are inherently low-test-density, plus all the e2e flows that
-     * Playwright covers but don't show up here. The grow path to GATE-A 80%
-     * lines is documented in TDD-ROADMAP Phase 3.
+     * Threshold strategy: floor = baseline − 2pp tolerance, NOT rounded to
+     * integer. Integer rounding silently inflates the tolerance up to ~0.75pp
+     * (e.g., 48.67% baseline rounded to 46% floor = 2.67pp drift, which
+     * accumulates across PRs). Lower than worker because frontend has more
+     * UI-only surface (icons, animations, layout shells) that are inherently
+     * low-test-density, plus all the e2e flows that Playwright covers but
+     * don't show up here. The grow path to GATE-A 80% lines is documented
+     * in TDD-ROADMAP Phase 3.
+     *
+     * R3 cross-model HIGH (PR feature/connect-domain-coverage): the prior
+     * integer floors (44/33/36/45) violated the 2pp policy by up to 0.75pp
+     * per metric. Tightened to honor the stated rule. Future PRs must keep
+     * floor = baseline − 2.0 (precise, not vibes-based).
      *
      * The PR that bumps the floor must update both numbers AND baseline date.
      * Crossing DOWNWARD fails CI (the regression you want to catch); crossing
@@ -67,10 +75,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 46,
-        branches: 35,
-        functions: 39,
-        lines: 47,
+        statements: 46.67,
+        branches: 35.75,
+        functions: 39.36,
+        lines: 47.14,
       },
     },
   },

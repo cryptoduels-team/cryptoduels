@@ -128,7 +128,7 @@ describe('ConnectWalletModal — connect happy path', () => {
 });
 
 describe('ConnectWalletModal — connect error path', () => {
-  it('CWM.11 — onConnect rejects: error banner (role=alert) appears with user-facing copy', async () => {
+  it('CWM.11 — onConnect rejects with Error: alert renders + structured log uses err.message (unwrapped, no "Error:" prefix)', async () => {
     const user = userEvent.setup();
     const onConnect = vi.fn().mockRejectedValue(new Error('user rejected request'));
     // Silence the expected console.error from the catch block — it's part of
@@ -141,26 +141,36 @@ describe('ConnectWalletModal — connect error path', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('No se pudo conectar la wallet. Por favor intenta de nuevo.');
 
+    // R3 cross-model HIGH (H1): pin the `err instanceof Error ? err.message`
+    // branch. String(new Error('x')) yields 'Error: x' — asserting that the
+    // log contains the unwrapped message (without the 'Error:' prefix)
+    // distinguishes the Error-branch from a buggy implementation that always
+    // calls String(err). CWM.13 covers the String(err) fallback branch.
+    const logged = errorSpy.mock.calls[0]?.[0] as string;
+    expect(logged).toContain('"error":"user rejected request"');
+    expect(logged).not.toContain('"error":"Error: user rejected request"');
+
     errorSpy.mockRestore();
   });
 
-  it('CWM.12 — onConnect rejects: onOpenChange(false) is NOT called (modal stays open)', async () => {
+  it('CWM.12 — onConnect rejects: modal stays open (title + alert both visible)', async () => {
     const user = userEvent.setup();
     const onConnect = vi.fn().mockRejectedValue(new Error('user rejected'));
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const { onOpenChange } = renderModal({ onConnect });
+    renderModal({ onConnect });
     await user.click(screen.getByRole('button', { name: 'Conectar con Ronin Wallet' }));
 
-    // Wait for the error path to settle (alert appears).
-    await screen.findByRole('alert');
-    // Radix Dialog may invoke onOpenChange via pointer-down-outside or escape
-    // during the test (jsdom focus management). What matters is that the
-    // failure path did NOT close the modal, so onOpenChange(false) must NOT
-    // come from the handleWalletClick happy branch. The cheap, robust check
-    // is: only the close-via-error path should leave the modal open, so the
-    // alert is still visible.
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    // R3 cross-model MEDIUM (M3): the user-observable definition of "modal
+    // stays open" is the title being present AND the alert visible. Asserting
+    // `onOpenChange` was NOT called with `false` is fragile because Radix may
+    // emit pointer-down-outside / escape via jsdom focus management on future
+    // versions, even when the handler did not request a close. Positive
+    // assertion on the rendered DOM is the root-cause check the user cares
+    // about and survives any internal Radix event reshuffling.
+    const alert = await screen.findByRole('alert');
+    expect(alert).toBeInTheDocument();
+    expect(screen.getByText('Conectar billetera')).toBeInTheDocument();
     // Sanity: the error log was emitted (covers the structured logging line).
     expect(errorSpy).toHaveBeenCalled();
 
@@ -186,12 +196,23 @@ describe('ConnectWalletModal — connect error path', () => {
     errorSpy.mockRestore();
   });
 
-  it('CWM.14 — clicking again after a failed attempt resets the error before retrying', async () => {
+  it('CWM.14 — second click resets alert BEFORE await onConnect resolves (temporal ordering)', async () => {
+    // R3 cross-model HIGH (H2): the previous version asserted only the final
+    // state (modal closes, onConnect called twice), which passes even if
+    // `setConnectError(null)` ran AFTER `await onConnect()`. The user-visible
+    // bug we want to lock out: stale alert flashing during the awaited
+    // promise. We pin temporal ordering by pausing inside the second
+    // onConnect via a deferred promise and asserting the alert is gone
+    // BEFORE we resolve.
     const user = userEvent.setup();
+    let deferredResolve: (() => void) | undefined;
     let call = 0;
     const onConnect = vi.fn().mockImplementation(() => {
       call += 1;
-      return call === 1 ? Promise.reject(new Error('first fail')) : Promise.resolve();
+      if (call === 1) return Promise.reject(new Error('first fail'));
+      return new Promise<void>((resolve) => {
+        deferredResolve = resolve;
+      });
     });
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -201,12 +222,20 @@ describe('ConnectWalletModal — connect error path', () => {
     await user.click(screen.getByRole('button', { name: 'Conectar con Ronin Wallet' }));
     await screen.findByRole('alert');
 
-    // Second click — must clear the alert synchronously (setConnectError(null))
-    // BEFORE the new onConnect promise resolves. By the time onConnect
-    // resolves, the modal closes (onOpenChange(false)). Window between reset
-    // and resolve is what we'd otherwise lose without this test.
+    // Second click — onConnect now blocks on the deferred promise. By the
+    // time React flushes the click handler, setConnectError(null) MUST have
+    // run synchronously (it's the first statement of handleWalletClick).
     await user.click(screen.getByRole('button', { name: 'Conectar con Ronin Wallet' }));
 
+    // Critical assertion: alert is gone WHILE the second onConnect is still
+    // pending. If reset moved AFTER await, this would fail (alert persists).
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+    expect(onOpenChange).not.toHaveBeenCalledWith(false); // still pending
+
+    // Now resolve the deferred promise — modal should close cleanly.
+    deferredResolve?.();
     await waitFor(() => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });

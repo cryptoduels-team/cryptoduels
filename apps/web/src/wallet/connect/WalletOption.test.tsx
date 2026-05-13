@@ -74,9 +74,15 @@ describe('WalletOption — onClick wiring', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('WO.7 — disabled button has the disabled DOM attribute', () => {
+  it('WO.7 — disabled button has the native `disabled` DOM attribute (not class-only)', () => {
+    // R3 cross-model MEDIUM (M2): css: false in vitest hides Tailwind
+    // pointer-events-none enforcement; toBeDisabled() also accepts
+    // aria-disabled. Pin the NATIVE attribute explicitly so a future
+    // refactor that drops `disabled={disabled}` and relies on the class
+    // alone breaks this test (screen-reader contract for WCAG 2.2).
     renderOption({ disabled: true });
     const btn = screen.getByRole('button', { name: 'Conectar con Ronin Wallet' });
+    expect(btn).toHaveAttribute('disabled');
     expect(btn).toBeDisabled();
   });
 
@@ -97,29 +103,25 @@ describe('WalletOption — onClick wiring', () => {
 });
 
 describe('WalletOption — muted vs default variant', () => {
-  it('WO.10 — muted=false (default): name uses text-foreground class', () => {
+  it('WO.10 — muted=false (default): root button has data-variant="default"', () => {
+    // R3 cross-model MEDIUM (M1) + engram #1264: query the semantic data
+    // attribute instead of locking implementation classNames. The variant
+    // choice is observable via `data-variant` on the root button; renaming
+    // a color token in the design system no longer breaks this test.
     renderOption({ muted: false });
-    // The variant choice is exposed via classNames on the name span (no
-    // data-state on this component — would require productive change). We
-    // assert the discriminator className to lock in the conditional branch.
-    const nameSpan = screen.getByText('Ronin Wallet');
-    expect(nameSpan.className).toContain('text-foreground');
-    expect(nameSpan.className).not.toContain('text-text-secondary');
+    const btn = screen.getByRole('button', { name: 'Conectar con Ronin Wallet' });
+    expect(btn).toHaveAttribute('data-variant', 'default');
   });
 
-  it('WO.11 — muted=true: name uses text-text-secondary class', () => {
+  it('WO.11 — muted=true: root button has data-variant="muted"', () => {
     renderOption({ muted: true });
-    const nameSpan = screen.getByText('Ronin Wallet');
-    expect(nameSpan.className).toContain('text-text-secondary');
-    expect(nameSpan.className).not.toContain('text-foreground');
+    const btn = screen.getByRole('button', { name: 'Conectar con Ronin Wallet' });
+    expect(btn).toHaveAttribute('data-variant', 'muted');
   });
 
-  it('WO.12 — muted=true: arrow icon uses text-text-dimmed class', () => {
-    const { container } = renderOption({ muted: true });
-    // The arrow is the only Phosphor svg in the rendered output (icon prop is
-    // a plain <span data-testid> in the test). Query through the svg.
-    const arrows = container.querySelectorAll('svg');
-    expect(arrows.length).toBe(1);
-    expect(arrows[0].getAttribute('class')).toContain('text-text-dimmed');
+  it('WO.12 — muted defaults to false when prop is omitted', () => {
+    renderOption({}); // muted not passed
+    const btn = screen.getByRole('button', { name: 'Conectar con Ronin Wallet' });
+    expect(btn).toHaveAttribute('data-variant', 'default');
   });
 });

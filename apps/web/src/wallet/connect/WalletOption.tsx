@@ -31,6 +31,7 @@ export function WalletOption({
       type="button"
       disabled={disabled}
       onClick={onClick}
+      data-variant={muted ? 'muted' : 'default'}
       whileHover={disabled ? undefined : { scale: 1.01 }}
       whileTap={disabled ? undefined : { scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 400, damping: 28 }}
