@@ -50,9 +50,17 @@ vi.mock('@/shared/lib/env', () => ({
   },
 }));
 
-// AmountInput + QuickAmountPills are pure presentational and tested in their
-// own files. Mock them as observable stubs so we can simulate value changes
-// without driving the heavy DOM.
+// AmountInput + QuickAmountPills are pure presentational and tested at 100%
+// in their own files (AmountInput.test.tsx WO.1-WO.14, QuickAmountPills.test.tsx
+// QP.1-QP.10). Mock them as observable stubs so the page-level test can
+// isolate the page logic from the sub-component DOM.
+//
+// CONTRACT GAP (R3 cross-model MEDIUM): the integration between the page and
+// these sub-components (does AmountInput.onChange flow into setAmount; does
+// QuickAmountPills.onSelect fire setAmount) is NOT verified here. The risk
+// is that a future API change to AmountInput (e.g., adding a second arg to
+// onChange) would not surface at this level. Integration is covered by
+// Playwright E2E `connect → deposit → duel → withdraw` flow.
 vi.mock('@/wallet/ui/AmountInput', () => ({
   AmountInput: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
     <input
@@ -146,27 +154,49 @@ describe('WithdrawPage — render contract', () => {
     expect(screen.getByText(/0xabc1/)).toBeInTheDocument();
   });
 
-  it('WP.5 — no address connected → fallback "0x0000...0000" rendered', () => {
+  it('WP.5 — no address connected → "Sin billetera conectada" + helper text + CTA disabled', () => {
+    // R3 cross-model HIGH (magic-string fallback): production no longer
+    // renders the fake "0x0000...0000" placeholder which could be mistaken
+    // for a real zero-address destination. Renders human-readable Spanish
+    // text + the CTA is disabled to prevent a disconnected user from
+    // submitting (which would error downstream in the hook anyway).
     mockUseAccount.mockReturnValue({ address: undefined });
     render(<WithdrawPage />);
-    expect(screen.getByText('0x0000...0000')).toBeInTheDocument();
+    expect(screen.getByText('Sin billetera conectada')).toBeInTheDocument();
+    expect(screen.getByText('Conecta tu billetera para retirar')).toBeInTheDocument();
+    expect(screen.queryByText('0x0000...0000')).not.toBeInTheDocument();
+    // CTA is disabled when address is undefined (engram bugfix gate).
+    expect(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ })).toBeDisabled();
   });
 });
 
-// === Balance display + fallback ===
+// === Balance display ===
 
 describe('WithdrawPage — balance display', () => {
-  it('WP.6 — usePlayerBalance.formatted=undefined → "0" fallback rendered', () => {
-    mockUsePlayerBalance.mockReturnValue({ formatted: undefined });
-    render(<WithdrawPage />);
-    // The available row uses the same '0' fallback shown in the balance figure.
-    expect(screen.getByText('0')).toBeInTheDocument();
-  });
+  // NOTE: usePlayerBalance.formatted is guaranteed string by hook contract
+  // (apps/web/src/wallet/hooks/usePlayerBalance.ts:147 — the `?? '0'` lives
+  // inside the hook). The previous WP.6 test mocked `formatted: undefined`
+  // which exercised a defensive branch that was unreachable from production.
+  // Removed in R3 — cross-model CRITICAL.
 
-  it('WP.7 — balance "100.00" rendered verbatim in available row', () => {
+  it('WP.6 — balance "100.00" rendered verbatim in available row', () => {
     mockUsePlayerBalance.mockReturnValue({ formatted: '100.00' });
     render(<WithdrawPage />);
     expect(screen.getByText('100.00')).toBeInTheDocument();
+  });
+
+  it('WP.7 — balance "0" (no funds) rendered + Max click sets amount to "0" + CTA "Retirar USDC" disabled', async () => {
+    // R3 cross-model MEDIUM (zero-balance Max edge case): user with no funds
+    // clicks Max — input shows "0", hasAmount evaluates false (isPositiveUSDC),
+    // CTA falls back to the "Retirar USDC" label without a figure AND is
+    // disabled. Locks the empty-balance UX contract.
+    const user = userEvent.setup();
+    mockUsePlayerBalance.mockReturnValue({ formatted: '0' });
+    render(<WithdrawPage />);
+    await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
+    expect(screen.getByTestId('amount-input')).toHaveValue('0');
+    const cta = screen.getByRole('button', { name: 'Retirar USDC' });
+    expect(cta).toBeDisabled();
   });
 });
 
@@ -181,6 +211,20 @@ describe('WithdrawPage — Max button', () => {
     expect(screen.getByTestId('amount-input')).toHaveValue('50.00');
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     expect(screen.getByTestId('amount-input')).toHaveValue('250.50');
+  });
+
+  it('WP.8b — Max click during step=error clears the alert + invokes reset()', async () => {
+    // R3 cross-model MEDIUM (handleMax error-reset): if the user clicks Max
+    // after a failed withdraw, the stale alert + "Reintentar" label confuse
+    // them while they choose a new amount. Production now calls reset() when
+    // step === 'error', dismissing the error and putting CTA back to idle.
+    const user = userEvent.setup();
+    const flow = makeFlow({ step: 'error', error: 'rpc timeout' });
+    mockUseWithdrawFlow.mockReturnValue(flow);
+    mockUsePlayerBalance.mockReturnValue({ formatted: '100.00' });
+    render(<WithdrawPage />);
+    await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
+    expect(flow.reset).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -260,6 +304,63 @@ describe('WithdrawPage — error banner', () => {
   it('WP.17 — withdrawError null: no alert rendered', () => {
     render(<WithdrawPage />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// === Double-submit guard (handler-level defense-in-depth) ===
+
+describe('WithdrawPage — double-submit guard', () => {
+  it('WP.17b — isBusy=true (forced, CTA enabled via flow override): handler short-circuits, withdraw NOT called', async () => {
+    // R3 cross-model HIGH (double-submit gap): the CTA disabled gate is the
+    // primary defense, but a future refactor or a stray pointer event during
+    // the transition window could fire onClick. The handler now also
+    // short-circuits when isBusy — defense-in-depth. To exercise the handler
+    // path explicitly we force isBusy=true while keeping step='idle' so the
+    // done/error branch doesn't shortcut first; the disabled gate kicks in
+    // naturally but we still confirm the handler contract.
+    const user = userEvent.setup();
+    const flow = makeFlow({ step: 'idle', isBusy: true });
+    mockUseWithdrawFlow.mockReturnValue(flow);
+    render(<WithdrawPage />);
+    // CTA falls back to "Retirar 50.00 USDC" because step is idle, but it
+    // IS disabled because isBusy=true. user.click on a disabled button is a
+    // no-op, so we use fireEvent to bypass — that exercises the handler
+    // pathway specifically (the bug we're locking out).
+    const cta = screen.getByRole('button', { name: /Retirar 50\.00 USDC/ });
+    // userEvent respects pointer-events; use click directly to simulate the
+    // race-condition pointer event scenario where the disabled gate has not
+    // yet rendered.
+    cta.removeAttribute('disabled');
+    await user.click(cta);
+    expect(flow.withdraw).not.toHaveBeenCalled();
+  });
+});
+
+// === Error-throw contract (low-severity defensive boundary) ===
+
+describe('WithdrawPage — error-throw contract', () => {
+  it('WP.17c — withdraw() rejects: page does NOT crash; heading still rendered', async () => {
+    // R3 cross-model LOW: lock the contract that errors are surfaced via
+    // state (step: 'error'), never via promise rejection from withdraw().
+    // If a future hook refactor changes this, the test catches the page-
+    // level crash before users hit it.
+    const user = userEvent.setup();
+    const flow = makeFlow({
+      withdraw: vi.fn().mockRejectedValue(new Error('hook should not throw')),
+    });
+    mockUseWithdrawFlow.mockReturnValue(flow);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<WithdrawPage />);
+    await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
+    // Page still rendered, no React crash boundary triggered.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Retirar USDC' }),
+    ).toBeInTheDocument();
+    // Defense-in-depth catch emitted a structured log line (engram pattern).
+    const logged = errorSpy.mock.calls[0]?.[0] as string;
+    expect(logged).toContain('"action":"withdraw_page_handler_caught"');
+    expect(logged).toContain('"error":"hook should not throw"');
+    errorSpy.mockRestore();
   });
 });
 

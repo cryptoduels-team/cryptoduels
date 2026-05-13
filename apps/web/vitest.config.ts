@@ -25,15 +25,19 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 (post WithdrawPage.tsx 100/100/100 — 19 tests
-     * WP.1-WP.19 covering render contract + state machine + IS_MOCK_MODE guard):
-     *   statements 49.54% / branches 39.56% / functions 41.94% / lines 49.89%
+     * Baseline measured 2026-05-13 [PR feature/withdraw-page-coverage] (post
+     * WithdrawPage.tsx 100/100/100 — 22 tests WP.1-WP.19 covering render contract
+     * + state machine + IS_MOCK_MODE guard + double-submit gate + magic-string
+     * fallback fix + handler-level error catch defense-in-depth):
+     *   statements 49.59% / branches 39.75% / functions 41.94% / lines 49.94%
      *
-     * Previous baseline 2026-05-13 (post connect/ domain CLOSED at 100% — WalletOption +
-     * ConnectWalletModal each at 100/100/100):
+     * Previous baseline 2026-05-13 [PR #346 feature/connect-coverage-100] (post
+     * connect/ domain CLOSED at 100% — WalletOption + ConnectWalletModal each
+     * at 100/100/100):
      *   statements 48.67% / branches 37.75% / functions 41.36% / lines 49.14%
      *
-     * Earlier baseline 2026-05-13 (post balance/ domain CLOSED, 5 files at 100%):
+     * Earlier baseline 2026-05-13 [PR #345 feature/balance-transaction-list-coverage]
+     * (post balance/ domain CLOSED, 5 files at 100%):
      *   statements 48.00% / branches 36.60% / functions 40.08% / lines 48.43%
      *
      * Earlier baseline 2026-05-13 (post AmountInput + QuickAmountPills → 100/100/100/100,
@@ -79,10 +83,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 47.54,
-        branches: 37.56,
+        statements: 47.59,
+        branches: 37.75,
         functions: 39.94,
-        lines: 47.89,
+        lines: 47.94,
       },
     },
   },
