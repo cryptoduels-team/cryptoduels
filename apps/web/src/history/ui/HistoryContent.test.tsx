@@ -1,0 +1,108 @@
+/**
+ * HistoryContent tests — top-level history page integrating filter, pagination,
+ * data table, stats. Covers IS_MOCK_MODE branches, empty-state path, and the
+ * filter/page state machine via fireEvent (integration pattern, engram #1290).
+ */
+
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { mockEnv } = vi.hoisted(() => ({ mockEnv: { IS_MOCK_MODE: true } }));
+
+vi.mock('@/shared/lib/env', () => ({
+  get IS_MOCK_MODE() {
+    return mockEnv.IS_MOCK_MODE;
+  },
+  assertMockMode: vi.fn(),
+}));
+
+// eslint-disable-next-line import/order
+import { HistoryContent } from '@/history/ui/HistoryContent';
+
+beforeEach(() => {
+  mockEnv.IS_MOCK_MODE = true;
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('HistoryContent — IS_MOCK_MODE branch', () => {
+  it('HC.1 — IS_MOCK_MODE=false: initial data.loaded=true (from initializer), returns null when duels is empty array', () => {
+    // !IS_MOCK_MODE → loaded=true at initial state, duels=[] → HistoryEmptyState
+    mockEnv.IS_MOCK_MODE = false;
+    render(<HistoryContent />);
+    // Empty state renders heading "Historial de duelos".
+    expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Sin duelos todavía' })).toBeInTheDocument();
+  });
+
+  it('HC.2 — IS_MOCK_MODE=true: dynamic import of mock-duels resolves, table renders', async () => {
+    mockEnv.IS_MOCK_MODE = true;
+    render(<HistoryContent />);
+    // Wait for the dynamic import to resolve. The data-table renders the
+    // verified-on-chain caption once duels are loaded.
+    await waitFor(() => {
+      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+    });
+  });
+});
+
+describe('HistoryContent — integration with FilterBar', () => {
+  it('HC.3 — filter "Victorias": only winning duels remain in the visible rows', async () => {
+    render(<HistoryContent />);
+    await waitFor(() => {
+      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Victorias' }));
+    // Result cells with "Derrota" should NOT exist after the wins filter.
+    expect(screen.queryByText('Derrota')).not.toBeInTheDocument();
+  });
+
+  it('HC.4 — filter "Derrotas": only losing duels remain', async () => {
+    render(<HistoryContent />);
+    await waitFor(() => {
+      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Derrotas' }));
+    expect(screen.queryByText('Victoria')).not.toBeInTheDocument();
+  });
+});
+
+describe('HistoryContent — Pagination integration', () => {
+  it('HC.5 — Pagination nav renders when filtered.length > PAGE_SIZE', async () => {
+    render(<HistoryContent />);
+    await waitFor(() => {
+      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+    });
+    // MOCK_DUELS has > PAGE_SIZE (10) entries for the "all" filter; pagination
+    // nav should render.
+    expect(screen.getByRole('navigation', { name: 'Paginación' })).toBeInTheDocument();
+  });
+
+  it('HC.6 — clicking "Página siguiente" updates the displayed range', async () => {
+    render(<HistoryContent />);
+    await waitFor(() => {
+      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+    });
+    const initialLabel = screen.getByText(/Mostrando 1–/);
+    expect(initialLabel).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    // After click, the label updates to a new range starting > 1.
+    await waitFor(() => {
+      const updatedLabel = screen.queryByText(/Mostrando 1–/);
+      expect(updatedLabel).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('HistoryContent — heading + stats', () => {
+  it('HC.7 — heading and stats region render once duels load', async () => {
+    render(<HistoryContent />);
+    await waitFor(() => {
+      expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'Historial de duelos' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Estadísticas de duelos' })).toBeInTheDocument();
+  });
+});
