@@ -216,6 +216,30 @@ describe('Chess command handlers', () => {
       const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
     });
+
+    // DR.1: No chessManager on resign — INTERNAL_ERROR
+    it('DR.1 — resign without chessManager sends INTERNAL_ERROR', () => {
+      const ws = makeWs(PLAYER_A);
+      const depsNoChess = makeHandlerDeps({ chessManager: undefined });
+
+      handleChessResign(ws, { duelId: DUEL_ID }, depsNoChess);
+
+      const err = findMessageOrFail(sentMessages(ws), 'error');
+      expect(err.payload.code).toBe('INTERNAL_ERROR');
+    });
+
+    // DR.2: Unhandled error on resign — INTERNAL_ERROR (logger.warn path)
+    it('DR.2 — resign unhandled error sends INTERNAL_ERROR', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.handleResign.mockImplementation(() => {
+        throw new Error('unexpected internal state');
+      });
+
+      handleChessResign(ws, { duelId: DUEL_ID }, deps);
+
+      const err = findMessageOrFail(sentMessages(ws), 'error');
+      expect(err.payload.code).toBe('INTERNAL_ERROR');
+    });
   });
 
   // ── handleChessDrawOffer ─────────────────────────────────────────────
@@ -272,6 +296,43 @@ describe('Chess command handlers', () => {
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
       expect(err.payload.code).toBe('ILLEGAL_MOVE');
+    });
+
+    // DA.1: No chessManager on drawAccept — INTERNAL_ERROR
+    it('DA.1 — drawAccept without chessManager sends INTERNAL_ERROR', () => {
+      const ws = makeWs(PLAYER_A);
+      const depsNoChess = makeHandlerDeps({ chessManager: undefined });
+
+      handleChessDrawAccept(ws, { duelId: DUEL_ID }, depsNoChess);
+
+      const err = findMessageOrFail(sentMessages(ws), 'error');
+      expect(err.payload.code).toBe('INTERNAL_ERROR');
+    });
+
+    // DA.2: Game not found on drawAccept — CHESS_GAME_NOT_FOUND
+    it('DA.2 — drawAccept game not found sends CHESS_GAME_NOT_FOUND', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.handleDrawAccept.mockImplementation(() => {
+        throw new Error('game_not_found');
+      });
+
+      handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
+
+      const err = findMessageOrFail(sentMessages(ws), 'error');
+      expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+    });
+
+    // DA.3: Unhandled error on drawAccept — INTERNAL_ERROR (logger.warn path)
+    it('DA.3 — drawAccept unhandled error sends INTERNAL_ERROR', () => {
+      const ws = makeWs(PLAYER_A);
+      chess.chessManager.handleDrawAccept.mockImplementation(() => {
+        throw new Error('unexpected internal state');
+      });
+
+      handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
+
+      const err = findMessageOrFail(sentMessages(ws), 'error');
+      expect(err.payload.code).toBe('INTERNAL_ERROR');
     });
   });
 }); // Chess command handlers
