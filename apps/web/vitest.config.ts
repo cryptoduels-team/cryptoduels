@@ -25,7 +25,15 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
      *
-     * Baseline measured 2026-05-13 [PR feature/games-anim-cov-backfill]
+     * Baseline measured 2026-05-13 [PR feature/higher-lower-anim-cov]
+     * (EPIC PR B — HigherLowerAnimation 439 LoC monolítico al 100/98.64/100/100
+     * en 18 tests HLA.1-18: cubre 9-phase state machine + tie flow + normal
+     * flow + reroll-scramble + REROLL_WINNER/LOSER mapping + invalid display
+     * structured logs + forceSkip + unmount cleanup. higher-lower/ subdir
+     * pasó de 29.03 → 100% statements):
+     *   statements 72.61% / branches 67.75% / functions 74.39% / lines 73.13%
+     *
+     * Previous baseline 2026-05-13 [PR feature/games-anim-cov-backfill]
      * (PR A del EPIC games/animations — 6 archivos dice/+coin-flip/ al 99-100%:
      * DiceVisual (7 tests DV.1-7 incluye dot count + invalid face guard),
      * DiceField (5 tests DF.1-5 sobre 5 phase × isPlayerWinner branches),
@@ -279,10 +287,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 67.78,
-        branches: 61.31,
-        functions: 69.12,
-        lines: 68.75,
+        statements: 70.61,
+        branches: 65.75,
+        functions: 72.39,
+        lines: 71.13,
       },
     },
   },
