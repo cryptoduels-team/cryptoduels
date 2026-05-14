@@ -16,27 +16,36 @@
 
 import { createServer, type Server as HttpServer } from 'node:http';
 import { vi } from 'vitest';
-import WebSocketClient from 'ws';
+import WebSocketClient, { type WebSocket as WebSocketServerInstance } from 'ws';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { WsServer, type WsServerDeps } from '../../ws/server.js';
+import { SessionManager } from '../../ws/sessions.js';
+import type { AuthenticatedWebSocket } from '../../ws/types.js';
 
 export const ALLOWED_ORIGIN = 'http://allowed.test';
 
 /**
  * Override hook for individual deps. Each field is optional; unspecified
  * fields fall back to the default stub.
+ *
+ * For tests that exercise the close handler's session/queue cleanup paths,
+ * pass `sessions` and `matchmaking` as real instances (SessionManager,
+ * MatchmakingQueue) — the close handler does `sessions.get(addr) === ws`
+ * identity checks and `matchmaking.getPlayerQueueInfo()` lookups that a
+ * naive stub can't model faithfully.
  */
 export interface WsHarnessDepsOverrides {
   isAllowedOrigin?: (origin: string) => boolean;
   generateNonce?: () => string;
-  sessionsGet?: (address: `0x${string}`) => unknown;
-  sessionsRegister?: (...args: unknown[]) => void;
-  sessionsRemove?: (address: `0x${string}`) => void;
-  getPlayerQueueInfo?: (address: `0x${string}`) => Promise<{ tierId: number; gameType: number } | null>;
-  removePlayer?: (address: `0x${string}`, gracePeriod: boolean) => Promise<boolean>;
+  sessions?: SessionManager;
+  matchmaking?: MatchmakingQueue;
 }
 
 /** Default deps for tests that only need the upgrade-handler paths. */
 export function buildHarnessDeps(overrides: WsHarnessDepsOverrides = {}): WsServerDeps {
+  const sessions = overrides.sessions ?? new SessionManager();
+  const matchmaking = overrides.matchmaking ?? new MatchmakingQueue();
+
   return {
     config: {
       allowedOrigins: {
@@ -47,15 +56,8 @@ export function buildHarnessDeps(overrides: WsHarnessDepsOverrides = {}): WsServ
       generate: vi.fn(overrides.generateNonce ?? (() => 'test-nonce')),
       consume: vi.fn(),
     },
-    sessions: {
-      get: vi.fn(overrides.sessionsGet ?? (() => undefined)),
-      register: vi.fn(overrides.sessionsRegister ?? (() => undefined)),
-      remove: vi.fn(overrides.sessionsRemove ?? (() => undefined)),
-    },
-    matchmaking: {
-      getPlayerQueueInfo: vi.fn(overrides.getPlayerQueueInfo ?? (async () => null)),
-      removePlayer: vi.fn(overrides.removePlayer ?? (async () => false)),
-    },
+    sessions,
+    matchmaking,
     siweVerifier: { verify: vi.fn() },
     duelCreator: {},
     duelState: {},
@@ -162,6 +164,73 @@ export async function openClient(
   return client;
 }
 
+/**
+ * Open a client AND capture the server-side `WebSocket` instance that
+ * represents it. The server-side instance is required for tests that need
+ * to drive the close handler (`server.ts`) directly — its `'close'` listener
+ * is what runs the cleanup path.
+ *
+ * `WsServer` is built with `clientTracking: false`, so `wss.clients` stays
+ * empty. We capture the server-side `ws` via a one-shot `'connection'`
+ * listener registered BEFORE the client opens.
+ */
+export async function openClientWithServerSide(
+  harness: WsHarness,
+  origin: string = ALLOWED_ORIGIN,
+  timeoutMs = 3_000,
+): Promise<{ client: WebSocketClient; serverSide: AuthenticatedWebSocket }> {
+  const serverSidePromise = new Promise<WebSocketServerInstance>((resolve) => {
+    harness.wsServer.wss.once('connection', (ws) => resolve(ws));
+  });
+
+  const client = new WebSocketClient(`ws://127.0.0.1:${harness.port}`, { origin });
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('client open timeout')), timeoutMs);
+    client.once('open', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    client.once('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+
+  const serverSide = (await serverSidePromise) as AuthenticatedWebSocket;
+  return { client, serverSide };
+}
+
+/**
+ * Open a client, capture its server-side `WebSocket`, and bypass SIWE auth
+ * by stamping the server-side instance directly: set `address`, mark
+ * `authenticated`, clear the auth timeout, and register the session.
+ *
+ * This lets tests drive the close handler (which gates on `ws.address` and
+ * `sessions.get(addr) === ws`) without simulating the full SIWE flow.
+ *
+ * The default `harness.deps.sessions` is a real `SessionManager` so this
+ * registration is observable by the production close handler.
+ */
+export async function connectAndAuth(
+  harness: WsHarness,
+  address: `0x${string}`,
+  origin: string = ALLOWED_ORIGIN,
+): Promise<{ client: WebSocketClient; serverSide: AuthenticatedWebSocket }> {
+  const { client, serverSide } = await openClientWithServerSide(harness, origin);
+
+  serverSide.address = address;
+  serverSide.authenticated = true;
+  if (serverSide.authTimeout) {
+    clearTimeout(serverSide.authTimeout);
+    serverSide.authTimeout = undefined;
+  }
+
+  const sessions = harness.deps.sessions as unknown as SessionManager;
+  sessions.register(address, serverSide);
+
+  return { client, serverSide };
+}
+
 /** Close a client and wait for the `close` event. */
 export async function closeClient(client: WebSocketClient): Promise<void> {
   if (client.readyState === WebSocketClient.CLOSED) return;
@@ -169,6 +238,33 @@ export async function closeClient(client: WebSocketClient): Promise<void> {
     client.once('close', () => resolve());
     client.close();
   });
+}
+
+/**
+ * Close the client AND wait until the server-side close handler has finished
+ * its async cleanup chain. Required for any test that asserts cleanup
+ * side-effects (cancelQueueTimeout, removePlayer, cancelBotMatch), because
+ * the `server.ts` close listener resolves them through a chain of `.then(...)`
+ * callbacks that need extra microtask ticks after the WS 'close' event.
+ */
+export async function closeAndAwaitServerSide(
+  client: WebSocketClient,
+  serverSide: AuthenticatedWebSocket,
+): Promise<void> {
+  const serverClosed = new Promise<void>((resolve) => {
+    type ClosableState = { readyState: number };
+    const STATE_CLOSED = 3; // WebSocket.CLOSED — avoids importing the static
+    if ((serverSide as unknown as ClosableState).readyState === STATE_CLOSED) {
+      resolve();
+      return;
+    }
+    serverSide.once('close', () => resolve());
+  });
+  await closeClient(client);
+  await serverClosed;
+  // Flush the close-handler's nested .then chains
+  await new Promise<void>((r) => setImmediate(r));
+  await new Promise<void>((r) => setImmediate(r));
 }
 
 /**
