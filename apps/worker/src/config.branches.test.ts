@@ -1,0 +1,228 @@
+/**
+ * Branch-coverage tests for config.ts — env loading and validation.
+ *
+ * config.ts evaluates at import time and calls process.exit(1) on missing
+ * or invalid env vars. We use vi.spyOn(process, 'exit') with a throw to
+ * convert the exit into a catchable error, and vi.resetModules() + dynamic
+ * import() per test to re-evaluate the module with different env per case.
+ *
+ * Setup is intentionally INDEPENDENT from config.test.ts (which uses a
+ * shared beforeAll env). This file owns its own env per test via beforeEach
+ * wipe+restore.
+ *
+ * Pattern reference: engram #1360 — closure singleton reset via resetModules.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('./logger.js', () => ({
+  logger: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    fatal: vi.fn(),
+  },
+}));
+
+const VALID_PK = `0x${'a'.repeat(64)}` as const;
+const VALID_ADDR_A = `0x${'a'.repeat(40)}` as const;
+const VALID_ADDR_B = `0x${'b'.repeat(40)}` as const;
+const VALID_ADDR_C = `0x${'c'.repeat(40)}` as const;
+
+function setValidEnv(): void {
+  process.env.RONIN_RPC_URL = 'https://test.rpc';
+  process.env.OPERATOR_PRIVATE_KEY = VALID_PK;
+  process.env.VAULT_ADDRESS = VALID_ADDR_A;
+  process.env.USDC_ADDRESS = VALID_ADDR_B;
+  process.env.VRF_ADDRESS = VALID_ADDR_C;
+}
+
+describe('config.ts — env loading and validation', () => {
+  let originalEnv: NodeJS.ProcessEnv;
+  let processExitSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    originalEnv = { ...process.env };
+    for (const key of Object.keys(process.env)) {
+      delete process.env[key];
+    }
+    processExitSpy = vi.spyOn(process, 'exit').mockImplementation(((): never => {
+      throw new Error('PROCESS_EXIT');
+    }) as never);
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    for (const key of Object.keys(process.env)) {
+      delete process.env[key];
+    }
+    Object.assign(process.env, originalEnv);
+    processExitSpy.mockRestore();
+  });
+
+  describe('happy path', () => {
+    it('CFG-01 loads with all required env vars present and defaults applied', async () => {
+      setValidEnv();
+
+      const { config } = await import('./config.js');
+
+      expect(config.port).toBe(8080);
+      expect(config.chainId).toBe(202601);
+      expect(config.roninRpcUrl).toBe('https://test.rpc');
+      expect(config.vaultAddress).toBe(VALID_ADDR_A);
+      expect(config.usdcAddress).toBe(VALID_ADDR_B);
+      expect(config.vrfAddress).toBe(VALID_ADDR_C);
+      expect(config.nodeEnv).toBe('development');
+      expect(config.drainingSeconds).toBe(30);
+      expect(config.botEnabled).toBe(false);
+      expect(config.botPrivateKey).toBe('');
+      expect(config.botAddress).toBe('');
+    });
+  });
+
+  describe('required() — missing var triggers process.exit', () => {
+    it('CFG-02 exits if RONIN_RPC_URL is missing', async () => {
+      setValidEnv();
+      delete process.env.RONIN_RPC_URL;
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+      expect(processExitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it('CFG-02b exits if OPERATOR_PRIVATE_KEY is missing', async () => {
+      setValidEnv();
+      delete process.env.OPERATOR_PRIVATE_KEY;
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
+  });
+
+  describe('required() / optional() — whitespace and quote stripping', () => {
+    it('CFG-03 strips surrounding quotes and whitespace from required values', async () => {
+      setValidEnv();
+      process.env.RONIN_RPC_URL = '  "https://stripped.rpc"  ';
+
+      const { config } = await import('./config.js');
+
+      expect(config.roninRpcUrl).toBe('https://stripped.rpc');
+    });
+
+    it('CFG-04 strips quotes from optional values', async () => {
+      setValidEnv();
+      process.env.NODE_ENV = "'production'";
+
+      const { config } = await import('./config.js');
+
+      expect(config.nodeEnv).toBe('production');
+    });
+
+    it('CFG-05 uses fallback when optional var is undefined', async () => {
+      setValidEnv();
+      // NODE_ENV intentionally not set
+
+      const { config } = await import('./config.js');
+
+      expect(config.nodeEnv).toBe('development');
+    });
+  });
+
+  describe('validatePrivateKey() — format enforcement', () => {
+    it('CFG-06 exits when OPERATOR_PRIVATE_KEY is not 0x + 64 hex chars', async () => {
+      setValidEnv();
+      process.env.OPERATOR_PRIVATE_KEY = '0xdeadbeef';
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
+
+    it('CFG-06b exits when OPERATOR_PRIVATE_KEY lacks 0x prefix', async () => {
+      setValidEnv();
+      process.env.OPERATOR_PRIVATE_KEY = 'a'.repeat(64);
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
+  });
+
+  describe('validateAddress() — format enforcement', () => {
+    it('CFG-07 exits when VAULT_ADDRESS is not 0x + 40 hex chars', async () => {
+      setValidEnv();
+      process.env.VAULT_ADDRESS = '0xnotanaddress';
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
+  });
+
+  describe('optionalInt() — parsing and validation', () => {
+    it('CFG-08 exits when PORT is set but not a valid number', async () => {
+      setValidEnv();
+      process.env.PORT = 'not-a-number';
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
+
+    it('CFG-09 uses fallback when PORT is undefined', async () => {
+      setValidEnv();
+
+      const { config } = await import('./config.js');
+
+      expect(config.port).toBe(8080);
+    });
+
+    it('CFG-10 parses valid PORT value as a number', async () => {
+      setValidEnv();
+      process.env.PORT = '3000';
+
+      const { config } = await import('./config.js');
+
+      expect(config.port).toBe(3000);
+    });
+
+    it('CFG-10b strips quotes around an integer before parsing', async () => {
+      setValidEnv();
+      process.env.PORT = '"4000"';
+
+      const { config } = await import('./config.js');
+
+      expect(config.port).toBe(4000);
+    });
+  });
+
+  describe('bot configuration — IIFE branches', () => {
+    it('CFG-11 BOT_PRIVATE_KEY empty preserves empty string literal', async () => {
+      setValidEnv();
+
+      const { config } = await import('./config.js');
+
+      expect(config.botPrivateKey).toBe('');
+      expect(config.botAddress).toBe('');
+    });
+
+    it('CFG-12 BOT_PRIVATE_KEY set validates and casts as 0x-prefixed string', async () => {
+      setValidEnv();
+      const BOT_PK = `0x${'b'.repeat(64)}`;
+      process.env.BOT_PRIVATE_KEY = BOT_PK;
+
+      const { config } = await import('./config.js');
+
+      expect(config.botPrivateKey).toBe(BOT_PK);
+    });
+
+    it('CFG-13 botEnabled coerces "true" string to boolean true', async () => {
+      setValidEnv();
+      process.env.BOT_ENABLED = 'true';
+
+      const { config } = await import('./config.js');
+
+      expect(config.botEnabled).toBe(true);
+    });
+
+    it('CFG-13b botEnabled stays false for any non-"true" value', async () => {
+      setValidEnv();
+      process.env.BOT_ENABLED = 'yes';
+
+      const { config } = await import('./config.js');
+
+      expect(config.botEnabled).toBe(false);
+    });
+  });
+});
