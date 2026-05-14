@@ -22,7 +22,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
       {/* Step 1 — always rendered as done given the current type contract. */}
       <li className="flex items-center gap-2" aria-current={currentStep === 1 ? 'step' : undefined}>
         <span
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-wallet-step-active"
+          className="flex size-8 items-center justify-center rounded-full bg-wallet-step-active"
           aria-hidden="true"
         >
           <Check size={16} weight="bold" className="text-white" />
@@ -50,7 +50,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
       <li className="flex items-center gap-2" aria-current={currentStep === 2 ? 'step' : undefined}>
         <span
           className={cn(
-            'flex h-8 w-8 items-center justify-center rounded-full',
+            'flex size-8 items-center justify-center rounded-full',
             step2Active
               ? 'bg-wallet-step-active'
               : 'border border-wallet-step-inactive-border bg-wallet-step-inactive',
