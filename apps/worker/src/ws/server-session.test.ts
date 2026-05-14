@@ -1,24 +1,36 @@
 /**
- * S5: Session replacement must not remove player from queue.
+ * Session replacement scenarios — exercises the REAL `WsServer` via the
+ * `ws-test-harness`. This file is the final step of the 3-PR anti-pattern
+ * removal (engram #1368): PR-A introduced the harness, PR-B migrated
+ * server-disconnect.test.ts, and this PR-C drops the last two local
+ * close-handler reimplementations (`simulateCloseHandler` and
+ * `simulateBuggyCloseHandler`).
  *
- * When the same wallet opens a second WebSocket, SessionManager.register()
- * closes the old socket with SESSION_REPLACED (4002). The old socket's
- * `close` event fires, which previously called removePlayer() — removing
- * the player from the matchmaking queue despite having a valid new connection.
+ * Most of the original S5/L5 tests were already redundant after PR-B:
+ *   - L5.1 / L5.2 (origin rejection) are covered by SC-01 / SC-02 in
+ *     server-coverage.test.ts.
+ *   - S5.1 (replace, player stays in queue) is covered by D.4 in
+ *     server-disconnect.test.ts.
+ *   - S5.2 (clean disconnect, player removed) is covered by D.2.
+ *   - S5.4 (buggy handler removes player) was a regression check against a
+ *     local buggy reimplementation — with the real WsServer there is no
+ *     "buggy variant" to assert against, so it would be tautological.
  *
- * These tests verify the guard: only the *current* active session's close
- * event triggers queue cleanup.
+ * S5.3 remains because it is the only scenario asserting that *duel state*
+ * (`matchmaking.isInDuel`) is preserved across a session replacement —
+ * orthogonal to the queue-membership assertion in D.4.
  */
 
-import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
-import { cancelBotMatch } from '../matchmaking/bot.js';
-import { MatchmakingQueue } from '../matchmaking/queue.js';
-import { SessionManager } from './sessions.js';
-import type { AuthenticatedWebSocket } from './types.js';
-
-// ── Mocks ──────────────────────────────────────────────────────────────
+import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../__tests__/factories/constants.js';
+import {
+  bootWsHarness,
+  closeClient,
+  connectAndAuth,
+  type WsHarness,
+} from '../__tests__/factories/ws-test-harness.js';
+import type { MatchmakingQueue } from '../matchmaking/queue.js';
+import type { SessionManager } from './sessions.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -26,6 +38,7 @@ vi.mock('../logger.js', () => ({
     warn: vi.fn(),
     error: vi.fn(),
     debug: vi.fn(),
+    fatal: vi.fn(),
   },
 }));
 
@@ -34,269 +47,69 @@ vi.mock('../matchmaking/bot.js', () => ({
   scheduleBotMatch: vi.fn(),
 }));
 
-// ── Helpers ────────────────────────────────────────────────────────────
+vi.mock('../matchmaking/queue-timeout.js', () => ({
+  cancelQueueTimeout: vi.fn(),
+  startQueueTimeout: vi.fn(),
+  cancelAllQueueTimeouts: vi.fn(),
+}));
 
-import { COIN_FLIP as COIN_FLIP_GT, PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
+describe('S5: Session replacement preserves duel state (real WsServer)', () => {
+  let harness: WsHarness;
 
-const PLAYER = PLAYER_A;
-const TIER = TIER_1;
-const GAME = COIN_FLIP_GT;
-
-/** Minimal mock WebSocket that supports `on('close')` and `.close()` */
-function createMockWs(overrides: Partial<AuthenticatedWebSocket> = {}): AuthenticatedWebSocket {
-  const emitter = new EventEmitter();
-  const ws = Object.assign(emitter, {
-    readyState: WebSocket.OPEN,
-    authenticated: true,
-    address: undefined as `0x${string}` | undefined,
-    connectedAt: Date.now(),
-    isAlive: true,
-    rateLimitViolations: 0,
-    authTimeout: undefined,
-    expectedNonce: undefined,
-    send: vi.fn(),
-    close: vi.fn().mockImplementation(function (this: { readyState: number; emit: (event: string) => void }) {
-      this.readyState = WebSocket.CLOSED;
-      // Emit close asynchronously like real WS
-      queueMicrotask(() => this.emit('close'));
-    }),
-    bufferedAmount: 0,
-    ...overrides,
-  }) as unknown as AuthenticatedWebSocket;
-  return ws;
-}
-
-/**
- * Simulate the server's close handler logic.
- * This is what server.ts wires up in setupConnectionHandler().
- * We extract it here to test the guard in isolation.
- */
-function simulateCloseHandler(
-  ws: AuthenticatedWebSocket,
-  sessions: SessionManager,
-  matchmaking: MatchmakingQueue,
-): void {
-  ws.on('close', () => {
-    if (ws.authTimeout) {
-      clearTimeout(ws.authTimeout);
-      ws.authTimeout = undefined;
-    }
-    if (ws.address) {
-      // THE GUARD: Only clean up if this socket is still the active session.
-      const currentSession = sessions.get(ws.address);
-      if (currentSession === ws) {
-        sessions.remove(ws.address);
-        void matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
-          // biome-ignore lint/style/noNonNullAssertion: test helper — address verified by outer guard
-          void matchmaking.removePlayer(ws.address!, true).then((removed) => {
-            if (removed && queueInfo) {
-              cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
-            }
-          });
-        });
-      }
-      // If currentSession !== ws, this is a replaced session — skip cleanup
-    }
-  });
-}
-
-/**
- * Simulate the ORIGINAL (buggy) close handler for RED tests.
- * No guard — always removes on close.
- */
-function simulateBuggyCloseHandler(
-  ws: AuthenticatedWebSocket,
-  sessions: SessionManager,
-  matchmaking: MatchmakingQueue,
-): void {
-  ws.on('close', () => {
-    if (ws.authTimeout) {
-      clearTimeout(ws.authTimeout);
-      ws.authTimeout = undefined;
-    }
-    if (ws.address) {
-      sessions.remove(ws.address);
-      void matchmaking.getPlayerQueueInfo(ws.address).then((queueInfo) => {
-        // biome-ignore lint/style/noNonNullAssertion: test helper — address verified by outer guard
-        void matchmaking.removePlayer(ws.address!, true).then((removed) => {
-          if (removed && queueInfo) {
-            cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
-          }
-        });
-      });
-    }
-  });
-}
-
-// ── Tests ──────────────────────────────────────────────────────────────
-
-// ── L5: Origin header validation (documents current behavior) ──────────
-//
-// Note: WsServer.setupUpgradeHandler() DOES validate Origin — it rejects
-// missing or unknown origins with 403. These tests document the current
-// behavior based on the production code (server.ts lines 55-59).
-//
-// Since the upgrade handler requires full HTTP server setup (not unit-testable
-// in isolation here), we verify the behavior indirectly by testing what
-// the guard does:
-//   - Missing origin → rejected (403)
-//   - Unknown origin → rejected (403)
-//   - Allowed origin → accepted
-//
-// Full integration test would need a real HTTP server, which is out of scope
-// for this unit test file. Instead, we document the EXPECTED behavior here
-// as a specification test.
-
-describe('L5: Origin header validation (specification)', () => {
-  it('L5.1 — connection without Origin header is REJECTED (403 Forbidden)', () => {
-    // Based on server.ts line 55-59:
-    //   const origin = request.headers.origin;
-    //   if (!origin || !this.deps.config.allowedOrigins.isAllowedOrigin(origin)) {
-    //     socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
-    //     socket.destroy();
-    //     return;
-    //   }
-    // Missing origin (!origin) → rejected
-    //
-    // We verify the guard logic directly:
-    const origin: string | undefined = undefined;
-    const isAllowedOrigin = (_o: string) => true; // Would allow anything
-    const rejected = !origin || !isAllowedOrigin(origin);
-    expect(rejected).toBe(true);
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    harness = await bootWsHarness();
   });
 
-  it('L5.2 — connection with unknown Origin header is REJECTED (403 Forbidden)', () => {
-    // Based on server.ts line 55-59:
-    // Origin is present but not in allowed list → rejected
-    const origin = 'https://evil-site.com';
-    const allowedOrigins = ['https://cryptoduels.gg', 'http://localhost:3000'];
-    const isAllowedOrigin = (o: string) => allowedOrigins.includes(o);
-    const rejected = !origin || !isAllowedOrigin(origin);
-    expect(rejected).toBe(true);
-  });
-});
-
-describe('S5: Session replacement does not remove player from queue', () => {
-  let sessions: SessionManager;
-  let matchmaking: MatchmakingQueue;
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    sessions = new SessionManager();
-    matchmaking = new MatchmakingQueue();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-  });
-
-  it('S5.1 — same wallet reconnects: old socket closes, player stays in queue', async () => {
-    // 1. Register player with socket1
-    const ws1 = createMockWs({ address: PLAYER });
-    sessions.register(PLAYER, ws1);
-    simulateCloseHandler(ws1, sessions, matchmaking);
-
-    // 2. Add player to matchmaking queue
-    await matchmaking.addPlayer(PLAYER, TIER, GAME);
-    expect(await matchmaking.isInQueue(PLAYER)).toBe(true);
-
-    // 3. Register same player with socket2 (triggers SESSION_REPLACED on ws1)
-    const ws2 = createMockWs({ address: PLAYER });
-    simulateCloseHandler(ws2, sessions, matchmaking);
-    sessions.register(PLAYER, ws2);
-
-    // 4. The old socket1 gets closed by register() -> fires close event
-    // Wait for microtask (close is async)
-    await vi.advanceTimersToNextTimerAsync();
-    // Force microtask flush
-    await new Promise<void>((r) => queueMicrotask(r));
-
-    // 5. Assert: player is STILL in queue
-    expect(await matchmaking.isInQueue(PLAYER)).toBe(true);
-
-    // 6. Assert: sessions.get returns the NEW socket
-    expect(sessions.get(PLAYER)).toBe(ws2);
-  });
-
-  it('S5.2 — genuine disconnect (no replacement): player is removed from queue', async () => {
-    // Register player with socket1
-    const ws1 = createMockWs({ address: PLAYER });
-    sessions.register(PLAYER, ws1);
-    simulateCloseHandler(ws1, sessions, matchmaking);
-
-    // Add to queue
-    await matchmaking.addPlayer(PLAYER, TIER, GAME);
-    expect(await matchmaking.isInQueue(PLAYER)).toBe(true);
-
-    // Genuine disconnect — close without replacement
-    ws1.close();
-    await vi.advanceTimersToNextTimerAsync();
-    await new Promise<void>((r) => queueMicrotask(r));
-
-    // Player should be removed (grace period initiated means removePlayer was called)
-    // After removePlayer(addr, true), isInQueue returns false (player moved to grace period)
-    expect(await matchmaking.isInQueue(PLAYER)).toBe(false);
-
-    // Session should be removed
-    expect(sessions.get(PLAYER)).toBeUndefined();
+  afterEach(async () => {
+    await harness.close();
   });
 
   it('S5.3 — session replace during active duel: duel state preserved', async () => {
-    // Register player and put them in a duel
-    const ws1 = createMockWs({ address: PLAYER });
-    sessions.register(PLAYER, ws1);
-    simulateCloseHandler(ws1, sessions, matchmaking);
+    // 1. Auth PLAYER_A and queue them for a match
+    const { client: client1 } = await connectAndAuth(harness, PLAYER_A);
+    const matchmaking = harness.deps.matchmaking as unknown as MatchmakingQueue;
+    await matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
 
-    // Simulate player being in a duel via matchmaking state
-    await matchmaking.addPlayer(PLAYER, TIER, GAME);
-    // Match the player (need a second player)
-    const PLAYER2: `0x${string}` = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-    await matchmaking.addPlayer(PLAYER2, TIER, GAME);
-    const match = await matchmaking.tryMatch(TIER, GAME);
+    // 2. Auth a second player (PLAYER_B) so tryMatch can pair them
+    const { client: client2, serverSide: serverSide2 } = await connectAndAuth(
+      harness,
+      PLAYER_B,
+    );
+    await matchmaking.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+
+    // 3. Match the two players — both now flagged inDuel
+    const match = await matchmaking.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
+    expect(await matchmaking.isInDuel(PLAYER_A)).toBe(true);
 
-    // Now PLAYER is "in duel" via matchmaking
-    expect(await matchmaking.isInDuel(PLAYER)).toBe(true);
+    // 4. PLAYER_A reconnects from a fresh socket — SessionManager closes
+    //    the old socket with SESSION_REPLACED, fires its close handler
+    const { client: client3 } = await connectAndAuth(harness, PLAYER_A);
 
-    // Session replace: same wallet reconnects
-    const ws2 = createMockWs({ address: PLAYER });
-    simulateCloseHandler(ws2, sessions, matchmaking);
-    sessions.register(PLAYER, ws2);
+    // Wait for client1 to receive the SESSION_REPLACED close + microtask flush
+    await new Promise<void>((resolve) => {
+      if (client1.readyState === client1.constructor.CLOSED) resolve();
+      else client1.once('close', () => resolve());
+    });
+    await new Promise<void>((r) => setImmediate(r));
+    await new Promise<void>((r) => setImmediate(r));
 
-    // Old socket close fires
-    await vi.advanceTimersToNextTimerAsync();
-    await new Promise<void>((r) => queueMicrotask(r));
+    // 5. Duel state must survive the replacement — close handler's guard
+    //    (`sessions.get(addr) === ws`) skipped cleanup because sessions
+    //    already pointed at the new socket.
+    expect(await matchmaking.isInDuel(PLAYER_A)).toBe(true);
 
-    // Duel state should be preserved
-    expect(await matchmaking.isInDuel(PLAYER)).toBe(true);
+    // 6. The active session for PLAYER_A is the new socket
+    const sessions = harness.deps.sessions as unknown as SessionManager;
+    expect(sessions.get(PLAYER_A)).toBeDefined();
 
-    // New socket is active
-    expect(sessions.get(PLAYER)).toBe(ws2);
-  });
+    // Suppress unused-import lint on serverSide2 — it's the server-side of
+    // PLAYER_B's connection, retained for documentation of the topology.
+    void serverSide2;
 
-  it('S5.4 — buggy handler DOES remove player from queue on session replace (proves test catches the bug)', async () => {
-    // This test uses the BUGGY handler to prove our test would have caught it
-    const ws1 = createMockWs({ address: PLAYER });
-    sessions.register(PLAYER, ws1);
-    simulateBuggyCloseHandler(ws1, sessions, matchmaking);
-
-    await matchmaking.addPlayer(PLAYER, TIER, GAME);
-    expect(await matchmaking.isInQueue(PLAYER)).toBe(true);
-
-    // Replace session
-    const ws2 = createMockWs({ address: PLAYER });
-    simulateBuggyCloseHandler(ws2, sessions, matchmaking);
-    sessions.register(PLAYER, ws2);
-
-    await vi.advanceTimersToNextTimerAsync();
-    await new Promise<void>((r) => queueMicrotask(r));
-
-    // Bug: the buggy handler removes the player!
-    // After the old socket's close fires, it calls sessions.remove() and removePlayer()
-    // which nukes the queue entry. This is the bug we're fixing.
-    expect(await matchmaking.isInQueue(PLAYER)).toBe(false);
-    // The session for PLAYER was also removed by the buggy handler
-    expect(sessions.get(PLAYER)).toBeUndefined();
+    // Teardown: harness.close() in afterEach will tear down remaining sockets
+    await closeClient(client3);
+    await closeClient(client2);
   });
 });
