@@ -1,23 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Coverage thresholds — F3-G1 GATE-A (TDD-ROADMAP).
- *
- * Baseline measured 2026-05-13 (post chess-draw/chess-resign/nonce lifecycle
- * tests + exclusion audit: `src/__tests__/**` test factories and `src/index.ts`
- * composition root removed from denominator as standard convention):
- *   statements 89.56% / branches 77.94% / functions 89.44% / lines 90.36%
- *
- * Threshold strategy: baseline - 2pp tolerance. The PR that bumps the floor
- * must update both the numbers AND the baseline date. Crossing the threshold
- * DOWNWARD fails CI (the regression you wanted to catch). Crossing UPWARD is
- * the natural state — periodically tighten thresholds via PR.
- *
- * GATE-A 90%+ lines: REACHED 2026-05-13 (PR #TBD). Next step is consolidating
- * branches above 80% — currently 77.94%, target 80%+ via additional focal
- * tests on `ws/server.ts` upgrade/connection branches (37 uncovered) and
- * `chess-draw.ts` drawOffer error paths. Avoid testing-for-coverage smells:
- * any new test must be a behavior spec, not a coverage probe.
+ * Coverage thresholds — baseline−2pp, integer rounded.
+ * Baseline 2026-05-14: statements 92 / branches 81 / functions 93 / lines 93.
+ * History: see `git log apps/worker/vitest.config.ts` + engram `coverage/*`.
  */
 export default defineConfig({
   test: {
@@ -49,10 +35,10 @@ export default defineConfig({
         'src/index.ts',
       ],
       thresholds: {
-        statements: 87,
-        branches: 75,
-        functions: 87,
-        lines: 88,
+        statements: 90,
+        branches: 79,
+        functions: 91,
+        lines: 91,
       },
     },
   },

@@ -149,4 +149,43 @@ describe('ChessBot', () => {
     // Should not throw — error is caught internally
     expect(onBotMoved).not.toHaveBeenCalled();
   });
+
+  // ── Branch coverage (BC) ────────────────────────────────────────────
+
+  it('BC-19 executeMove no-ops when chess.moves returns empty (stalemate / terminal position)', async () => {
+    // Stalemate: black Kf8 has e7/f7/g7 all attacked by Kf6 + pawn f7, not in check on f8.
+    manager.chess.load('5k2/5P2/5K2/8/8/8/8/8 b - - 0 1');
+
+    bot.scheduleMove(DUEL_ID, BOT_ADDRESS);
+    await vi.advanceTimersByTimeAsync(2_100);
+
+    expect(manager.applyMove).not.toHaveBeenCalled();
+    expect(onBotMoved).not.toHaveBeenCalled();
+  });
+
+  it('BC-20 scheduleDrawAccept swallows handleDrawAccept errors and stays alive', async () => {
+    manager.handleDrawAccept.mockImplementation(() => {
+      throw new Error('chess:no_draw_offer_to_accept');
+    });
+
+    expect(() => bot.scheduleDrawAccept(DUEL_ID, BOT_ADDRESS)).not.toThrow();
+    await vi.advanceTimersByTimeAsync(1_100);
+
+    expect(manager.handleDrawAccept).toHaveBeenCalledTimes(1);
+  });
+
+  it('BC-21 executeMove builds UCI with promotion piece when pawn promotes', async () => {
+    // White Ka1 fully blocked (a2 attacked by Nb4, b1 attacked by Na3, b2 attacked by Nd3).
+    // King not in check. Black king on c8 (not on e8) → pawn e7→e8 promotion legal.
+    // Only legal white moves are e7e8{q,r,b,n}.
+    manager.chess.load('2k5/4P3/8/8/1n6/n2n4/8/K7 w - - 0 1');
+
+    bot.scheduleMove(DUEL_ID, BOT_ADDRESS);
+    await vi.advanceTimersByTimeAsync(2_100);
+
+    expect(manager.applyMove).toHaveBeenCalledTimes(1);
+    // biome-ignore lint/style/noNonNullAssertion: asserted called above
+    const uci = manager.applyMove.mock.calls[0]![2] as string;
+    expect(uci).toMatch(/^e7e8[qrbn]$/);
+  });
 });
