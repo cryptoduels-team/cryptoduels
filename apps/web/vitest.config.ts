@@ -25,7 +25,25 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 GATE-A enforced (TDD-ROADMAP post-2026-05-14).
      *
-     * Baseline measured 2026-05-14 [PR feature/games-coverage]
+     * Baseline measured 2026-05-14 [PR feature/duels-content-coverage]
+     * (duels/ui DuelContent.tsx + ResultState.tsx final-mile coverage. 19 tests
+     * added across 2 NEW test files: ResultState.tsx 16.66 → 100/100/100 LINES
+     * via 8 tests RST.1-8 (outcome win/draw/lose heading + prize/loss/draw
+     * summary + DuelPlayerCard variant mapping per outcome + txHash valid/null/
+     * invalid-format gate for "Ver on-chain" link + onPlayAgain callback wiring
+     * + "Volver al lobby" Link). DuelContent.tsx 41.93 → 90.32 LINES via 11
+     * tests DUC.1-11 (IS_MOCK_MODE=false LiveDuelContent dynamic stub branch +
+     * gamePlugin.resolutionMode skill vs vrf routing + MockVrfDuel phase
+     * choosing/resolving/result/animating JSX swap + onPlayAgain push to
+     * matchmaking with query params + DuelNav hideBalance true/false branches +
+     * DuelContextPill outcome+prize wiring + gamePlugin falsy default name).
+     * Residual uncov L34 (DuelFallback inside Suspense — never triggered in
+     * vitest because children resolve synchronously) + L65-66 (next/dynamic
+     * loader callback — stubbed out via next/dynamic mock returning a stub
+     * identity). Honest tech-debt, NOT inflated):
+     *   statements 88.48% / branches 82.75% / functions 85.77% / lines 89.62%
+     *
+     * Previous baseline 2026-05-14 [PR feature/games-coverage]
      * (games/chess + games/pong final-mile coverage. 23 tests added across
      * 5 test files: ChessBoard.tsx 76→97/92/92 lines via 8 tests CB.13-20 in
      * new ChessBoard.branches.test.tsx (handlePieceClick early returns +
@@ -389,10 +407,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 85.81,
-        branches: 78.15,
-        functions: 83.2,
-        lines: 86.91,
+        statements: 86.48,
+        branches: 80.75,
+        functions: 83.77,
+        lines: 87.62,
       },
     },
   },

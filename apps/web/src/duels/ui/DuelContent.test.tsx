@@ -1,0 +1,358 @@
+/**
+ * DuelContent — composition root. Covers the IS_MOCK_MODE branch, the
+ * SkillDuelContent vs MockVrfDuel routing, the phase-based JSX swap inside
+ * MockVrfDuel (choosing / resolving / result / animating) and the action
+ * wiring (onPlayAgain → router.push).
+ *
+ * The redirect regression path is covered separately in
+ * DuelContent.redirect.test.tsx. This file focuses on the happy paths.
+ */
+
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const {
+  machineRef,
+  isMockModeRef,
+  gamePluginRef,
+  tierRef,
+  pushMock,
+  replaceMock,
+  validateGameIdMock,
+  validateTierIdMock,
+} = vi.hoisted(() => ({
+  machineRef: {
+    current: {
+      phase: 'choosing' as
+        | 'choosing'
+        | 'resolving'
+        | 'animating'
+        | 'result',
+      result: null as null | {
+        outcome: 'win' | 'draw' | 'lose';
+        prizeAmount: string;
+        feeAmount: string;
+        entryAmount: string;
+        playerResult: string;
+        opponentResult: string;
+        txHash: string | null;
+      },
+      gameResult: null as null | {
+        winnerId: string;
+        loserId: string;
+        winnerDisplay: string;
+        loserDisplay: string;
+        isTie: boolean;
+      },
+      isChooser: true,
+      handleChoice: vi.fn(),
+      handleChoiceTimeout: vi.fn(),
+      handleAnimationComplete: vi.fn(),
+    },
+  },
+  isMockModeRef: { value: true },
+  // biome-ignore lint/suspicious/noExplicitAny: GamePlugin captured for test
+  gamePluginRef: { current: null as any },
+  // biome-ignore lint/suspicious/noExplicitAny: Tier captured for test
+  tierRef: { current: null as any },
+  pushMock: vi.fn(),
+  replaceMock: vi.fn(),
+  validateGameIdMock: vi.fn(() => 0),
+  validateTierIdMock: vi.fn(() => 1),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
+  useSearchParams: () => ({
+    get: (k: string) => (k === 'game' ? '0' : '1'),
+  }),
+}));
+
+// next/dynamic returns its loaded component synchronously in vitest — emulate by
+// returning a stub that signals which component would have been mounted in prod.
+vi.mock('next/dynamic', () => ({
+  default: () => () => <div data-testid="live-duel-content-stub" />,
+}));
+
+vi.mock('@/shared/lib/env', () => ({
+  get IS_MOCK_MODE() {
+    return isMockModeRef.value;
+  },
+  assertMockMode: () => undefined,
+}));
+
+vi.mock('@/wallet/context/WalletContext', () => ({
+  useWallet: () => ({ address: '0xwalletffffffffffffffffffffffffffffffffff', balance: '50.00' }),
+}));
+
+vi.mock('@/shared/hooks/useWakeLock', () => ({
+  useWakeLock: vi.fn(),
+}));
+
+vi.mock('@/shared/lib/validate-params', () => ({
+  validateGameId: (raw: string | null) => validateGameIdMock(raw),
+  validateTierId: (raw: string | null) => validateTierIdMock(raw),
+}));
+
+vi.mock('@/games/registry', () => ({
+  getGame: () => gamePluginRef.current,
+  getGameIcon: () => () => <span data-testid="game-icon-stub" />,
+}));
+
+vi.mock('@/matchmaking/data/matchmaking-data', () => ({
+  getTierById: () => tierRef.current,
+}));
+
+vi.mock('@/duels/hooks/useMockDuelMachine', () => ({
+  useMockDuelMachine: () => machineRef.current,
+}));
+
+vi.mock('@/duels/ui/DuelNav', () => ({
+  DuelNav: ({ balance, hideBalance }: { balance: string; hideBalance: boolean }) => (
+    <nav
+      data-testid="duel-nav-stub"
+      data-balance={balance}
+      data-hide-balance={hideBalance ? 'true' : 'false'}
+    />
+  ),
+}));
+
+vi.mock('@/duels/ui/DuelContextPill', () => ({
+  DuelContextPill: ({
+    gameName,
+    phase,
+    outcome,
+    entryAmount,
+    prizeAmount,
+  }: {
+    gameName: string;
+    phase: string;
+    outcome?: string;
+    entryAmount: string;
+    prizeAmount?: string;
+  }) => (
+    <div
+      data-testid="context-pill-stub"
+      data-game-name={gameName}
+      data-phase={phase}
+      data-outcome={outcome ?? ''}
+      data-entry={entryAmount}
+      data-prize={prizeAmount ?? ''}
+    />
+  ),
+}));
+
+vi.mock('@/duels/ui/ResolvingState', () => ({
+  ResolvingState: () => <div data-testid="resolving-state-stub" />,
+}));
+
+vi.mock('@/duels/ui/ResultState', () => ({
+  ResultState: ({ onPlayAgain }: { onPlayAgain: () => void }) => (
+    <button
+      type="button"
+      data-testid="result-state-stub"
+      onClick={onPlayAgain}
+    >
+      result
+    </button>
+  ),
+}));
+
+vi.mock('@/duels/ui/SkillDuelContent', () => ({
+  SkillDuelContent: ({ gameId, tierId }: { gameId: number; tierId: number }) => (
+    <div data-testid="skill-duel-stub" data-game-id={gameId} data-tier-id={tierId} />
+  ),
+}));
+
+vi.mock('@/games/coin-flip/CoinFlipChoice', () => ({
+  CoinFlipChoice: () => <div data-testid="coin-flip-choice-stub" />,
+}));
+
+vi.mock('@/shared/ui/ErrorBoundary', () => ({
+  default: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="error-boundary-stub">{children}</div>
+  ),
+}));
+
+// eslint-disable-next-line import/order
+import { DuelContent } from '@/duels/ui/DuelContent';
+
+function buildVrfPlugin() {
+  return {
+    name: 'Coin Flip',
+    resolutionMode: 'vrf' as const,
+    Animation: ({ result }: { result: unknown }) => (
+      <div
+        data-testid="game-animation-stub"
+        data-winner={(result as { winnerId: string }).winnerId}
+      />
+    ),
+  };
+}
+
+function buildSkillPlugin() {
+  return {
+    name: 'Chess',
+    resolutionMode: 'skill' as const,
+  };
+}
+
+beforeEach(() => {
+  isMockModeRef.value = true;
+  machineRef.current = {
+    phase: 'choosing',
+    result: null,
+    gameResult: null,
+    isChooser: true,
+    handleChoice: vi.fn(),
+    handleChoiceTimeout: vi.fn(),
+    handleAnimationComplete: vi.fn(),
+  };
+  gamePluginRef.current = buildVrfPlugin();
+  tierRef.current = { id: '1', amount: '1.00', prizePool: '1.94' };
+  validateGameIdMock.mockReturnValue(0);
+  validateTierIdMock.mockReturnValue(1);
+  pushMock.mockReset();
+  replaceMock.mockReset();
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe('DuelContent — IS_MOCK_MODE branch', () => {
+  it('DUC.1 — IS_MOCK_MODE=false renders LiveDuelContent dynamic stub (no MockDuelContent)', () => {
+    isMockModeRef.value = false;
+    render(<DuelContent />);
+    expect(screen.getByTestId('live-duel-content-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
+  });
+});
+
+describe('DuelContent — game routing (skill vs vrf)', () => {
+  it('DUC.2 — gamePlugin.resolutionMode="skill" renders SkillDuelContent (no MockVrfDuel)', () => {
+    gamePluginRef.current = buildSkillPlugin();
+    render(<DuelContent />);
+    expect(screen.getByTestId('skill-duel-stub')).toBeInTheDocument();
+    expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-game-id', '0');
+    expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-tier-id', '1');
+    expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
+  });
+
+  it('DUC.3 — gamePlugin.resolutionMode="vrf" renders MockVrfDuel (DuelNav + ContextPill)', () => {
+    render(<DuelContent />);
+    expect(screen.getByTestId('duel-nav-stub')).toBeInTheDocument();
+    expect(screen.getByTestId('context-pill-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('skill-duel-stub')).not.toBeInTheDocument();
+  });
+});
+
+describe('DuelContent — phase rendering branches', () => {
+  it('DUC.4 — phase="choosing" renders CoinFlipChoice (resolving/result hidden)', () => {
+    machineRef.current.phase = 'choosing';
+    render(<DuelContent />);
+    expect(screen.getByTestId('coin-flip-choice-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('resolving-state-stub')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('result-state-stub')).not.toBeInTheDocument();
+  });
+
+  it('DUC.5 — phase="resolving" renders ResolvingState (choosing/result hidden)', () => {
+    machineRef.current.phase = 'resolving';
+    render(<DuelContent />);
+    expect(screen.getByTestId('resolving-state-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('coin-flip-choice-stub')).not.toBeInTheDocument();
+  });
+
+  it('DUC.6 — phase="result" + result renders ResultState; onPlayAgain pushes to /matchmaking', async () => {
+    machineRef.current.phase = 'result';
+    machineRef.current.result = {
+      outcome: 'win',
+      prizeAmount: '1.94',
+      feeAmount: '0.06',
+      entryAmount: '1.00',
+      playerResult: 'CARA',
+      opponentResult: 'CRUZ',
+      txHash: null,
+    };
+    const user = userEvent.setup();
+    render(<DuelContent />);
+    const resultBtn = screen.getByTestId('result-state-stub');
+    expect(resultBtn).toBeInTheDocument();
+    await user.click(resultBtn);
+    expect(pushMock).toHaveBeenCalledWith('/matchmaking?game=0&tier=1');
+  });
+
+  it('DUC.7 — phase="animating" + gameResult renders gamePlugin.Animation inside ErrorBoundary', () => {
+    machineRef.current.phase = 'animating';
+    machineRef.current.gameResult = {
+      winnerId: '0xwinner',
+      loserId: '0xloser',
+      winnerDisplay: 'CARA',
+      loserDisplay: 'CRUZ',
+      isTie: false,
+    };
+    render(<DuelContent />);
+    expect(screen.getByTestId('error-boundary-stub')).toBeInTheDocument();
+    expect(screen.getByTestId('game-animation-stub')).toHaveAttribute(
+      'data-winner',
+      '0xwinner',
+    );
+  });
+});
+
+describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
+  it('DUC.8 — phase !== "result" sets DuelNav hideBalance=true', () => {
+    machineRef.current.phase = 'choosing';
+    render(<DuelContent />);
+    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute(
+      'data-hide-balance',
+      'true',
+    );
+  });
+
+  it('DUC.9 — phase === "result" sets DuelNav hideBalance=false', () => {
+    machineRef.current.phase = 'result';
+    machineRef.current.result = {
+      outcome: 'win',
+      prizeAmount: '1.94',
+      feeAmount: '0.06',
+      entryAmount: '1.00',
+      playerResult: 'CARA',
+      opponentResult: 'CRUZ',
+      txHash: null,
+    };
+    render(<DuelContent />);
+    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute(
+      'data-hide-balance',
+      'false',
+    );
+  });
+
+  it('DUC.10 — DuelContextPill receives outcome + prizeAmount when result is win', () => {
+    machineRef.current.phase = 'result';
+    machineRef.current.result = {
+      outcome: 'win',
+      prizeAmount: '1.94',
+      feeAmount: '0.06',
+      entryAmount: '1.00',
+      playerResult: 'CARA',
+      opponentResult: 'CRUZ',
+      txHash: null,
+    };
+    render(<DuelContent />);
+    const pill = screen.getByTestId('context-pill-stub');
+    expect(pill).toHaveAttribute('data-outcome', 'win');
+    expect(pill).toHaveAttribute('data-prize', '1.94');
+    expect(pill).toHaveAttribute('data-entry', '1.00');
+  });
+
+  it('DUC.11 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
+    gamePluginRef.current = undefined;
+    render(<DuelContent />);
+    expect(screen.getByTestId('context-pill-stub')).toHaveAttribute(
+      'data-game-name',
+      'Coin Flip',
+    );
+  });
+});
