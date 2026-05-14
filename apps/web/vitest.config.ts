@@ -23,9 +23,19 @@ export default defineConfig({
       NEXT_PUBLIC_MOCK_MODE: 'true',
     },
     /**
-     * Coverage thresholds — F3-G1 observatorio GATE-B (TDD-ROADMAP).
+     * Coverage thresholds — F3-G1 GATE-A enforced (TDD-ROADMAP post-2026-05-14).
      *
-     * Baseline measured 2026-05-13 [PR feature/pong-canvas-cov]
+     * Baseline measured 2026-05-14 [PR feature/web3-provider-coverage]
+     * (Web3Provider.tsx 51 LoC composition root 0 → 100/100/100/100 in 5
+     * tests WP.1-5 covering both IS_INTEGRATION branches + WagmiProvider
+     * config injection + TantoProvider theme/clientId/CHAIN_ID wiring with
+     * vi.hoisted mutable ref + getter for IS_INTEGRATION top-level const.
+     * Pre-existing branch on Web3WalletBridge.tsx:36 `address ?? null`
+     * race-window covered in W3B.9b (regla #15 NO diferir pre-existing).
+     * wallet/providers/ subdir reaches 100/100/100/100):
+     *   statements 83.89% / branches 77.06% / functions 82.93% / lines 84.82%
+     *
+     * Previous baseline 2026-05-13 [PR feature/pong-canvas-cov]
      * (EPIC PR D + CIERRE del EPIC games/animations — pong/ canvas + game-loop
      * 7 archivos cubiertos en 42 tests: PongCanvas (3 tests PC.1-3 ref forward),
      * PongForfeitButton (3 tests PFB.1-3 two-step confirm), PongResultBadge
@@ -323,10 +333,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 81.67,
-        branches: 74.86,
-        functions: 80.78,
-        lines: 82.57,
+        statements: 81.89,
+        branches: 75.06,
+        functions: 80.93,
+        lines: 82.82,
       },
     },
   },
