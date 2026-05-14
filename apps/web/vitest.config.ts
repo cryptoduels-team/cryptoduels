@@ -25,7 +25,18 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 GATE-A enforced (TDD-ROADMAP post-2026-05-14).
      *
-     * Baseline measured 2026-05-14 [PR feature/use-websocket-coverage]
+     * Baseline measured 2026-05-14 [PR feature/game-reducer-coverage]
+     * (game-reducer.ts 94.23/91.54/100/95 → 98.07/97.18/100/100 LINES via 4
+     * tests IFC.1-4 in new file reducer.invalid-payload.test.ts covering the
+     * duel:force_cancelled invalid-payload guard log path. ws/state subdir
+     * reaches 100% LINES. 2 statements residual at L133 + L204 are defensive
+     * guards: unreachable type-narrow (`action.type !== 'WS_MESSAGE'` after
+     * all other discriminants returned early) and short-circuit `&&` left-
+     * falsy when `BOT_ADDRESS===''` in test env. Honest tech-debt, NOT
+     * inflated):
+     *   statements 85.31% / branches 78.69% / functions 83.78% / lines 86.24%
+     *
+     * Previous baseline 2026-05-14 [PR feature/use-websocket-coverage]
      * (useWebSocket.ts 84.38/69.44/78.57 → 99.22/90.28/92.86 via 11 tests
      * UW.E1-E9 + E5b + E8b in sibling file useWebSocket.error-paths.test.ts
      * — split for CLAUDE.md 400-LoC compliance. Covers: backpressure_drop,
@@ -359,10 +370,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 83.24,
-        branches: 76.52,
+        statements: 83.31,
+        branches: 76.69,
         functions: 81.78,
-        lines: 84.17,
+        lines: 84.24,
       },
     },
   },
