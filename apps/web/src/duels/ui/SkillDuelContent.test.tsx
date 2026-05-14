@@ -1,0 +1,376 @@
+/**
+ * SkillDuelContent — composition root for skill games (chess).
+ *
+ * Two modes:
+ * - MOCK: starts immediately in 'playing' with random side via cryptoRandomByte.
+ * - PRODUCTION: starts in 'waiting' until chess:game_start arrives via WS.
+ *
+ * Real reducer (skill-duel-reducer) is NOT mocked — it's the spec under test.
+ * Sub-hooks/components stubbed for isolation.
+ */
+
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const {
+  pushMock,
+  isMockModeRef,
+  walletAddressRef,
+  cryptoRandomByteMock,
+  wsContextRef,
+  gameOverHandlerRef,
+} = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  isMockModeRef: { value: true },
+  // biome-ignore lint/suspicious/noExplicitAny: test capture ref
+  walletAddressRef: { current: '0xplayer000000000000000000000000000000000a' as any },
+  cryptoRandomByteMock: vi.fn(() => 0), // even → 'first' (white) by default
+  wsContextRef: {
+    current: {
+      pendingGameStart: null as null | {
+        duelId: string;
+        color: 'white' | 'black';
+        opponentAddress: `0x${string}`;
+      },
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+    },
+  },
+  // biome-ignore lint/suspicious/noExplicitAny: GameOver handler captured by stub
+  gameOverHandlerRef: { current: null as any },
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock }),
+}));
+
+vi.mock('@/shared/lib/env', () => ({
+  get IS_MOCK_MODE() {
+    return isMockModeRef.value;
+  },
+  assertMockMode: () => undefined,
+}));
+
+vi.mock('@/wallet/context/WalletContext', () => ({
+  useWallet: () => ({ address: walletAddressRef.current, balance: '50.00' }),
+}));
+
+vi.mock('@/shared/lib/random', () => ({
+  cryptoRandomByte: () => cryptoRandomByteMock(),
+}));
+
+vi.mock('@/shared/hooks/useWakeLock', () => ({ useWakeLock: vi.fn() }));
+
+vi.mock('@/games/registry', () => ({
+  getGameIcon: () => () => <span data-testid="game-icon-stub" />,
+}));
+
+vi.mock('@/matchmaking/data/matchmaking-data', () => ({
+  getTierById: () => ({ id: '1', amount: '1.00', prizePool: '1.94', fee: '0.06' }),
+}));
+
+vi.mock('@/duels/ui/DuelNav', () => ({
+  DuelNav: ({ hideBalance }: { hideBalance: boolean }) => (
+    <nav data-testid="duel-nav-stub" data-hide-balance={hideBalance ? 'true' : 'false'} />
+  ),
+}));
+
+vi.mock('@/duels/ui/DuelContextPill', () => ({
+  DuelContextPill: ({ phase, outcome }: { phase: string; outcome?: string }) => (
+    <div data-testid="context-pill-stub" data-phase={phase} data-outcome={outcome ?? ''} />
+  ),
+}));
+
+vi.mock('@/duels/ui/ResultState', () => ({
+  ResultState: ({
+    result,
+    onPlayAgain,
+  }: {
+    result: { outcome: string };
+    onPlayAgain: () => void;
+  }) => (
+    <button
+      type="button"
+      data-testid="result-state-stub"
+      data-outcome={result.outcome}
+      onClick={onPlayAgain}
+    >
+      result
+    </button>
+  ),
+}));
+
+vi.mock('@/shared/ui/ErrorBoundary', () => ({
+  default: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="error-boundary-stub">{children}</div>
+  ),
+}));
+
+vi.mock('@/ws/WebSocketProvider', () => ({
+  useWsContext: () => wsContextRef.current,
+}));
+
+// eslint-disable-next-line import/order
+import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
+
+const ChessGameStub = ({
+  onGameOver,
+  playerSide,
+  duelId,
+}: {
+  duelId: string;
+  playerAddress: string;
+  opponentAddress: string;
+  playerSide: 'first' | 'second';
+  onGameOver: (result: {
+    winnerId: string;
+    loserId: string;
+    winnerDisplay: string;
+    loserDisplay: string;
+    isTie: boolean;
+  }) => void;
+}) => {
+  gameOverHandlerRef.current = onGameOver;
+  return (
+    <div
+      data-testid="chess-game-stub"
+      data-side={playerSide}
+      data-duel-id={duelId}
+    />
+  );
+};
+
+const gamePlugin = {
+  name: 'Chess',
+  resolutionMode: 'skill' as const,
+  GameComponent: ChessGameStub,
+};
+
+const baseProps = {
+  // biome-ignore lint/suspicious/noExplicitAny: GamePlugin shape for test
+  gamePlugin: gamePlugin as any,
+  gameId: 4,
+  tierId: 1,
+};
+
+beforeEach(() => {
+  isMockModeRef.value = true;
+  walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+  cryptoRandomByteMock.mockReset();
+  cryptoRandomByteMock.mockReturnValue(0);
+  pushMock.mockReset();
+  gameOverHandlerRef.current = null;
+  wsContextRef.current = {
+    pendingGameStart: null,
+    dispatch: vi.fn(),
+    send: vi.fn(),
+    subscribe: vi.fn(() => () => {}),
+  };
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+function findStructuredLog(spy: ReturnType<typeof vi.spyOn>, action: string) {
+  for (const call of spy.mock.calls) {
+    try {
+      const p = JSON.parse(call[0] as string);
+      if (p?.action === action) return p;
+    } catch {
+      /* skip */
+    }
+  }
+  return null;
+}
+
+describe('SkillDuelContent — MOCK mode bootstrap', () => {
+  it('SDC.1 — MOCK mode renders ChessGame immediately at phase=playing', () => {
+    isMockModeRef.value = true;
+    cryptoRandomByteMock.mockReturnValue(0); // even → 'first' (white)
+    render(<SkillDuelContent {...baseProps} />);
+    const stub = screen.getByTestId('chess-game-stub');
+    expect(stub).toHaveAttribute('data-side', 'first');
+    expect(stub).toHaveAttribute('data-duel-id', 'mock-4-1');
+  });
+
+  it('SDC.2 — handleGameOver(winnerId=player) maps to outcome=win in ResultState', () => {
+    render(<SkillDuelContent {...baseProps} />);
+    act(() => {
+      gameOverHandlerRef.current({
+        winnerId: walletAddressRef.current,
+        loserId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        winnerDisplay: 'Jaque mate',
+        loserDisplay: 'Derrota',
+        isTie: false,
+      });
+    });
+    expect(screen.getByTestId('result-state-stub')).toHaveAttribute('data-outcome', 'win');
+  });
+
+  it('SDC.3 — handleGameOver(isTie=true) maps to outcome=draw', () => {
+    render(<SkillDuelContent {...baseProps} />);
+    act(() => {
+      gameOverHandlerRef.current({
+        winnerId: walletAddressRef.current,
+        loserId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        winnerDisplay: 'Tablas',
+        loserDisplay: 'Tablas',
+        isTie: true,
+      });
+    });
+    expect(screen.getByTestId('result-state-stub')).toHaveAttribute('data-outcome', 'draw');
+  });
+
+  it('SDC.4 — handleGameOver(winnerId != player) maps to outcome=lose', () => {
+    render(<SkillDuelContent {...baseProps} />);
+    act(() => {
+      gameOverHandlerRef.current({
+        winnerId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        loserId: walletAddressRef.current,
+        winnerDisplay: 'Jaque mate',
+        loserDisplay: 'Derrota',
+        isTie: false,
+      });
+    });
+    expect(screen.getByTestId('result-state-stub')).toHaveAttribute('data-outcome', 'lose');
+  });
+});
+
+describe('SkillDuelContent — Production mode + sentinel guard', () => {
+  it('SDC.5 — PROD mode + wallet address null renders sentinel placeholder (waiting phase)', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = undefined;
+    render(<SkillDuelContent {...baseProps} />);
+    // phase=waiting → ChessGame NOT rendered; status text present
+    expect(screen.queryByTestId('chess-game-stub')).not.toBeInTheDocument();
+    expect(screen.getByText(/Esperando al oponente/i)).toBeInTheDocument();
+  });
+
+  it('SDC.6 — PROD mode + sentinel address: handleGameOver logs sentinel_outcome_skipped, NO dispatch', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = undefined; // → PROD_ADDRESS_SENTINEL
+    // Pre-seed pendingGameStart so the component transitions to playing
+    wsContextRef.current = {
+      pendingGameStart: {
+        duelId: 'duel-prod-1',
+        color: 'white',
+        opponentAddress: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`,
+      },
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+    };
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<SkillDuelContent {...baseProps} />);
+    // Now in playing phase — invoke handleGameOver
+    act(() => {
+      gameOverHandlerRef.current?.({
+        winnerId: '0xanyone',
+        loserId: '0xother',
+        winnerDisplay: '',
+        loserDisplay: '',
+        isTie: false,
+      });
+    });
+    const log = findStructuredLog(errSpy, 'skill_duel:sentinel_outcome_skipped');
+    expect(log).toBeTruthy();
+    // ResultState should NOT render because GAME_FINISHED was not dispatched
+    expect(screen.queryByTestId('result-state-stub')).not.toBeInTheDocument();
+    errSpy.mockRestore();
+  });
+
+  it('SDC.7 — PROD mode + pendingGameStart preset → consumed on mount + CLEAR_PENDING dispatched', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    const dispatchSpy = vi.fn();
+    wsContextRef.current = {
+      pendingGameStart: {
+        duelId: 'duel-buffered',
+        color: 'black',
+        opponentAddress: '0xopponentcccccccccccccccccccccccccccccccc' as `0x${string}`,
+      },
+      dispatch: dispatchSpy,
+      send: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+    };
+    render(<SkillDuelContent {...baseProps} />);
+    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-side', 'second');
+    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute(
+      'data-duel-id',
+      'duel-buffered',
+    );
+    expect(dispatchSpy).toHaveBeenCalledWith({ type: 'CLEAR_PENDING_GAME_START' });
+  });
+
+  it('SDC.8 — PROD mode waiting phase: ChessGameStartListener subscribes to WS', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    const subscribeSpy = vi.fn(() => () => {});
+    wsContextRef.current = {
+      pendingGameStart: null,
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: subscribeSpy,
+    };
+    render(<SkillDuelContent {...baseProps} />);
+    expect(subscribeSpy).toHaveBeenCalled();
+  });
+});
+
+describe('SkillDuelContent — handlePlayAgain wiring', () => {
+  it('SDC.9 — onPlayAgain dispatches RESET_MATCH + queue:leave + push to /matchmaking', async () => {
+    const user = userEvent.setup();
+    const dispatchSpy = vi.fn();
+    const sendSpy = vi.fn();
+    wsContextRef.current = {
+      pendingGameStart: null,
+      dispatch: dispatchSpy,
+      send: sendSpy,
+      subscribe: vi.fn(() => () => {}),
+    };
+    render(<SkillDuelContent {...baseProps} />);
+    // Drive to result phase via handleGameOver
+    act(() => {
+      gameOverHandlerRef.current({
+        winnerId: walletAddressRef.current,
+        loserId: '0xother',
+        winnerDisplay: 'win',
+        loserDisplay: 'lose',
+        isTie: false,
+      });
+    });
+    await user.click(screen.getByTestId('result-state-stub'));
+    expect(dispatchSpy).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
+    expect(sendSpy).toHaveBeenCalledWith({ type: 'queue:leave' });
+    expect(pushMock).toHaveBeenCalledWith('/matchmaking?game=4&tier=1');
+  });
+});
+
+describe('SkillDuelContent — DuelNav + DuelContextPill wiring', () => {
+  it('SDC.10 — phase=playing sets DuelNav hideBalance=true', () => {
+    render(<SkillDuelContent {...baseProps} />);
+    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute(
+      'data-hide-balance',
+      'true',
+    );
+  });
+
+  it('SDC.11 — DuelContextPill receives phase=result + outcome when result is ready', () => {
+    render(<SkillDuelContent {...baseProps} />);
+    act(() => {
+      gameOverHandlerRef.current({
+        winnerId: walletAddressRef.current,
+        loserId: '0xother',
+        winnerDisplay: 'win',
+        loserDisplay: 'lose',
+        isTie: false,
+      });
+    });
+    const pill = screen.getByTestId('context-pill-stub');
+    expect(pill).toHaveAttribute('data-phase', 'result');
+    expect(pill).toHaveAttribute('data-outcome', 'win');
+  });
+});
