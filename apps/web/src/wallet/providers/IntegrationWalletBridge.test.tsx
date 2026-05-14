@@ -14,7 +14,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { useContext } from 'react';
+import { use } from 'react';
 
 const { mockUseAccount, mockUseDisconnect, mockUseConnect, mockUsePlayerBalance } = vi.hoisted(
   () => ({
@@ -46,7 +46,7 @@ import { WalletContext, type WalletContextValue } from '@/wallet/context/WalletC
  * future contract drift fails at TS-time, not runtime (cross-model MEDIUM fix).
  */
 function ContextProbe({ onValue }: { onValue: (v: WalletContextValue | null) => void }) {
-  const ctx = useContext(WalletContext);
+  const ctx = use(WalletContext);
   onValue(ctx);
   return <div data-testid="probe" />;
 }
