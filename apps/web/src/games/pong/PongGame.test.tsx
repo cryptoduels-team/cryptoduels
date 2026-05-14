@@ -12,6 +12,15 @@ const { gameLoopCfgRef, isMockModeRef } = vi.hoisted(() => ({
     current: null as null | {
       endGame: (winner: 'p1' | 'p2') => void;
       playerSide: 'first' | 'second';
+      drawFrame: (
+        ctx: CanvasRenderingContext2D,
+        width: number,
+        height: number,
+        // biome-ignore lint/suspicious/noExplicitAny: PongState shape captured at runtime
+        state: any,
+        // biome-ignore lint/suspicious/noExplicitAny: CanvasTokens shape captured at runtime
+        tokens: any,
+      ) => void;
     },
   },
   isMockModeRef: { value: true },
@@ -196,5 +205,140 @@ describe('PongGame — a11y snapshot poll', () => {
     });
     const live = document.querySelector('[role="status"][aria-live="polite"]');
     expect(live?.textContent ?? '').toMatch(/Marcador 0 a 0/);
+  });
+});
+
+/* ----------------------------- drawFrame branches ------------------------ */
+
+function makeFakeCtx() {
+  return {
+    fillRect: vi.fn(),
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    setLineDash: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    stroke: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
+    font: '',
+    textAlign: 'left' as CanvasTextAlign,
+    fillText: vi.fn(),
+  } as unknown as CanvasRenderingContext2D & {
+    fillText: ReturnType<typeof vi.fn>;
+    fillRect: ReturnType<typeof vi.fn>;
+  };
+}
+
+const fakeTokens = {
+  background: '#000',
+  surfaceElevated: '#222',
+  foreground: '#fff',
+  accent: '#a78bfa',
+  danger: '#ef4444',
+  textDimmed: '#666',
+  backgroundElevated: '#27272a',
+  backgroundSurface: '#18181b',
+};
+
+function makeFakeState(overrides: Record<string, unknown> = {}) {
+  return {
+    ball: { x: 400, y: 250, vx: 0, vy: 0, speed: 300 },
+    p1Y: 250,
+    p2Y: 250,
+    score: { p1: 0, p2: 0 },
+    serving: false,
+    timeRemainingMs: 60_000,
+    ...overrides,
+  };
+}
+
+describe('PongGame — drawFrame (canvas branches)', () => {
+  it('PG.11 — basic frame: background + center line + paddles + ball + score', () => {
+    render(<PongGame {...baseProps} playerSide="first" />);
+    const drawFrame = gameLoopCfgRef.current?.drawFrame;
+    expect(drawFrame).toBeTypeOf('function');
+    const ctx = makeFakeCtx();
+    drawFrame?.(ctx, 800, 500, makeFakeState(), fakeTokens);
+    // Background fillRect (full canvas) + 2 paddles (3 fillRect total)
+    expect(ctx.fillRect).toHaveBeenCalledTimes(3);
+    // Two score numbers + one timer text
+    const allTextCalls = (ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map(
+      (c) => c[0],
+    );
+    expect(allTextCalls).toContain('0'); // both score sides
+    expect(allTextCalls.some((t) => /^\d+s$/.test(String(t)))).toBe(true);
+  });
+
+  it('PG.12 — timer ≤ 10s: timer text drawn (danger color path entered)', () => {
+    render(<PongGame {...baseProps} playerSide="first" />);
+    const drawFrame = gameLoopCfgRef.current?.drawFrame;
+    const ctx = makeFakeCtx();
+    drawFrame?.(ctx, 800, 500, makeFakeState({ timeRemainingMs: 8_000 }), fakeTokens);
+    const calls = (ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(calls).toContain('8s');
+  });
+
+  it('PG.13 — secs=0 + tied score: sudden-death text rendered', () => {
+    render(<PongGame {...baseProps} playerSide="first" />);
+    const drawFrame = gameLoopCfgRef.current?.drawFrame;
+    const ctx = makeFakeCtx();
+    drawFrame?.(
+      ctx,
+      800,
+      500,
+      makeFakeState({ timeRemainingMs: 0, score: { p1: 2, p2: 2 } }),
+      fakeTokens,
+    );
+    const calls = (ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(calls).toContain('MUERTE SÚBITA');
+  });
+
+  it('PG.14 — serving=true: "Sirviendo..." overlay rendered', () => {
+    render(<PongGame {...baseProps} playerSide="first" />);
+    const drawFrame = gameLoopCfgRef.current?.drawFrame;
+    const ctx = makeFakeCtx();
+    drawFrame?.(ctx, 800, 500, makeFakeState({ serving: true }), fakeTokens);
+    const calls = (ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
+    expect(calls).toContain('Sirviendo...');
+  });
+});
+
+describe('PongGame — mock bot dynamic import failure', () => {
+  it('PG.15 — MockPongBot import rejection logs pong:mock_bot_load_failed', async () => {
+    vi.resetModules();
+    vi.doMock('@/games/pong/MockPongBot', () => {
+      throw new Error('chunk_load_failed');
+    });
+    // Re-import PongGame with the failing bot module. Real timers — we need
+    // the microtask queue for the dynamic import's catch to run.
+    vi.useRealTimers();
+    const { PongGame: PongGameWithFailingBot } = await import('@/games/pong/PongGame');
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await act(async () => {
+      render(<PongGameWithFailingBot {...baseProps} playerSide="first" />);
+      // Flush the dynamic import promise + its .catch
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const log = errSpy.mock.calls
+      .map((c) => {
+        try {
+          return JSON.parse(c[0] as string);
+        } catch {
+          return null;
+        }
+      })
+      .find((p) => p?.action === 'pong:mock_bot_load_failed');
+    expect(log).toBeTruthy();
+    // Vitest wraps factory throws in its own error message; we only assert that
+    // SOME error string was captured — the catch path itself is what we exercise.
+    expect(typeof log?.error).toBe('string');
+    expect(log?.error.length ?? 0).toBeGreaterThan(0);
+    errSpy.mockRestore();
+    vi.doUnmock('@/games/pong/MockPongBot');
+    vi.useFakeTimers(); // restore for any subsequent tests
   });
 });
