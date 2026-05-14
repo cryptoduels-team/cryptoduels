@@ -10,8 +10,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { useGSAPSpy, fromToSpy, toArraySpy } = vi.hoisted(() => ({
-  useGSAPSpy: vi.fn(),
+const { gsapHookSpy, fromToSpy, toArraySpy } = vi.hoisted(() => ({
+  gsapHookSpy: vi.fn(),
   fromToSpy: vi.fn(),
   toArraySpy: vi.fn(),
 }));
@@ -24,7 +24,7 @@ vi.mock('@gsap/react', async () => {
   return {
     useGSAP: (fn: () => void) => {
       React.useEffect(() => {
-        useGSAPSpy(fn);
+        gsapHookSpy(fn);
         fn();
       }, []);
     },
