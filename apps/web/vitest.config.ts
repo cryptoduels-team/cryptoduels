@@ -25,7 +25,21 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 GATE-A enforced (TDD-ROADMAP post-2026-05-14).
      *
-     * Baseline measured 2026-05-14 [PR feature/ws-coverage]
+     * Baseline measured 2026-05-14 [PR feature/use-websocket-coverage]
+     * (useWebSocket.ts 84.38/69.44/78.57 → 99.22/90.28/92.86 via 11 tests
+     * UW.E1-E9 + E5b + E8b in sibling file useWebSocket.error-paths.test.ts
+     * — split for CLAUDE.md 400-LoC compliance. Covers: backpressure_drop,
+     * invalid_json, invalid_payload_shape, top-level nonce, SIWE Error +
+     * non-Error throw, flush_expired_dropped log, transport_error onerror,
+     * auth_exhausted after MAX_AUTH_FAILURES, onclose post-unmount early
+     * return, disconnect clears reconnect timer. 1 stmt + 7 branches + 1 fn
+     * remain uncovered as honest tech-debt: defensive guards for non-string
+     * event.data (Buffer/binary frames not used in protocol), `!isBrowser`
+     * (SSR guard), `!isConnected || !address` partial-OR, and the initial
+     * `useRef(() => {})` placeholder never invoked):
+     *   statements 85.24% / branches 78.52% / functions 83.78% / lines 86.17%
+     *
+     * Previous baseline 2026-05-14 [PR feature/ws-coverage]
      * (WebSocketProvider.tsx 52→100/100/100/100 via 12 tests WP.8-15 covering
      * handleMessage flow: subscribe lifecycle + subscriber-throw error path
      * (Error + non-Error variants) + toast on server error with description
@@ -345,10 +359,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 82.63,
-        branches: 75.91,
-        functions: 81.49,
-        lines: 83.57,
+        statements: 83.24,
+        branches: 76.52,
+        functions: 81.78,
+        lines: 84.17,
       },
     },
   },
