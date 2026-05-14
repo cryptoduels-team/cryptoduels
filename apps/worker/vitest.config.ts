@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 /**
  * Coverage thresholds — baseline−2pp, integer rounded.
- * Baseline 2026-05-14: statements 93 / branches 82 / functions 94 / lines 94.
+ * Baseline 2026-05-14: statements 93 / branches 83 / functions 94 / lines 94.
  * History: see `git log apps/worker/vitest.config.ts` + engram `coverage/*`.
  */
 export default defineConfig({
@@ -36,7 +36,7 @@ export default defineConfig({
       ],
       thresholds: {
         statements: 91,
-        branches: 80,
+        branches: 81,
         functions: 92,
         lines: 92,
       },
