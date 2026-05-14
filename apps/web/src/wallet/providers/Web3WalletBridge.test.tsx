@@ -241,6 +241,32 @@ describe('Web3WalletBridge — balanceError diagnostic logger', () => {
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
+
+  it('W3B.9b — isConnected=true + balanceError + address=undefined: log uses null fallback (race window)', () => {
+    // wagmi can briefly report isConnected=true before address is hydrated.
+    // The diagnostic log must coerce undefined → null so Sentry sees the gap.
+    mockUseAccount.mockReturnValue({
+      address: undefined,
+      isConnected: true,
+      isConnecting: false,
+    });
+    mockUsePlayerBalance.mockReturnValue({
+      formatted: null,
+      error: new Error('rpc-down'),
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderBridge();
+    expect(consoleError).toHaveBeenCalledWith(
+      '[Web3WalletBridge] balance-read-failed',
+      expect.objectContaining({
+        component: 'Web3WalletBridge',
+        address: null,
+        isConnected: true,
+        message: 'rpc-down',
+      }),
+    );
+    consoleError.mockRestore();
+  });
 });
 
 describe('Web3WalletBridge — modal API wiring', () => {
