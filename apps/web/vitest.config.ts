@@ -25,8 +25,8 @@ export default defineConfig({
     /**
      * Coverage thresholds — GATE-A enforced.
      *
-     * Vigent baseline: 2026-05-14 (PR feature/toast-coverage)
-     *   statements 93.32% / branches 89.26% / functions 91.89% / lines 94.49%
+     * Vigent baseline: 2026-05-14 (PR feature/query-infra-coverage)
+     *   statements 93.90% / branches 89.42% / functions 93.59% / lines 95.09%
      *
      * Floor = baseline − 2pp exact (no integer rounding). PRs that bump
      * coverage REPLACE the baseline here — they do not stack. Historical
@@ -50,10 +50,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 91.32,
-        branches: 87.26,
-        functions: 89.89,
-        lines: 92.49,
+        statements: 91.9,
+        branches: 87.42,
+        functions: 91.59,
+        lines: 93.09,
       },
     },
   },
