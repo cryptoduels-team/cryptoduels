@@ -8,8 +8,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const { useGSAPSpy, fromSpy, toArraySpy } = vi.hoisted(() => ({
-  useGSAPSpy: vi.fn(),
+const { gsapHookSpy, fromSpy, toArraySpy } = vi.hoisted(() => ({
+  gsapHookSpy: vi.fn(),
   fromSpy: vi.fn(),
   toArraySpy: vi.fn(() => []),
 }));
@@ -21,7 +21,7 @@ vi.mock('@gsap/react', async () => {
   return {
     useGSAP: (fn: () => void) => {
       React.useEffect(() => {
-        useGSAPSpy(fn);
+        gsapHookSpy(fn);
         fn();
       }, []);
     },
@@ -70,9 +70,9 @@ describe('StatsCounter — structure', () => {
 
 describe('StatsCounter — GSAP wiring', () => {
   it('SC.4 — useGSAP fires once on mount', () => {
-    useGSAPSpy.mockClear();
+    gsapHookSpy.mockClear();
     render(<StatsCounter stats={STATS} />);
-    expect(useGSAPSpy).toHaveBeenCalledTimes(1);
+    expect(gsapHookSpy).toHaveBeenCalledTimes(1);
   });
 
   it('SC.5 — empty stats array does not call gsap.from', () => {
