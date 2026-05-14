@@ -71,9 +71,11 @@ describe('Button — interaction', () => {
 });
 
 describe('Button — asChild Slot branch', () => {
+  // Raw <a> in BT.7 is intentional: this test exercises the asChild Slot.Root contract on a generic anchor primitive, NOT Next.js routing. Suppression below keeps the linter from misreading test intent as a missing <Link>.
   it('BT.7 — asChild=true with <a> child: renders <a> with button data-slot', () => {
     render(
       <Button asChild>
+        {/* react-doctor-disable-next-line react-doctor/nextjs-no-a-element */}
         <a href="/somewhere">link-btn</a>
       </Button>,
     );

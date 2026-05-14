@@ -15,7 +15,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { useContext } from 'react';
+import { use } from 'react';
 
 const {
   mockUseAccount,
@@ -51,7 +51,7 @@ import { Web3WalletBridge } from '@/wallet/providers/Web3WalletBridge';
 import { WalletContext, type WalletContextValue } from '@/wallet/context/WalletContext';
 
 function ContextProbe({ onValue }: { onValue: (v: WalletContextValue | null) => void }) {
-  const ctx = useContext(WalletContext);
+  const ctx = use(WalletContext);
   onValue(ctx);
   return <div data-testid="probe" />;
 }
