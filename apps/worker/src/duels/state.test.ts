@@ -140,5 +140,85 @@ describe('DuelStateManager', () => {
       manager.cleanup(0); // Even with 0 max age
       expect(manager.trackedCount).toBe(1);
     });
+
+    it('S.1 — GCs VRF tracking entries pointing to duels no longer in the map', () => {
+      // Add a duel, track 2 VRF requests, resolve+age past cutoff so cleanup
+      // removes the duel; the orphan VRF entries must be GC'd in the same pass.
+      manager.addDuel(
+        makeDuel({
+          duelId: 1n,
+          status: WorkerDuelStatus.RESOLVED,
+          winner: '0xaaa' as `0x${string}`,
+          seed: 1n,
+          resolvedAt: Date.now() - 60_000,
+        }),
+      );
+      manager.trackVrfRequest('0xreq-a', '1');
+      manager.trackVrfRequest('0xreq-b', '1');
+      // Sanity: VRF tracked before cleanup
+      expect(manager.pendingVrfCount).toBe(2);
+
+      manager.cleanup(30_000); // 30s cutoff → duel evicted, orphans GC'd
+      expect(manager.trackedCount).toBe(0);
+      expect(manager.pendingVrfCount).toBe(0);
+    });
+  });
+
+  describe('cancelDuel — unknown id', () => {
+    it('S.2 — cancelDuel on a never-tracked id is a no-op (only warns)', () => {
+      // Should NOT throw; trackedCount stays 0
+      manager.cancelDuel('999');
+      expect(manager.trackedCount).toBe(0);
+    });
+  });
+
+  describe('getVrfRequestsForDuel', () => {
+    it('S.3 — returns [] when no VRF requests reference the duelId', () => {
+      manager.trackVrfRequest('0xreq-1', 'other-duel');
+      expect(manager.getVrfRequestsForDuel('1')).toEqual([]);
+    });
+
+    it('S.4 — returns all request IDs registered against the same duelId', () => {
+      manager.trackVrfRequest('0xreq-1', '1');
+      manager.trackVrfRequest('0xreq-2', '1');
+      manager.trackVrfRequest('0xreq-other', 'other');
+      const requests = manager.getVrfRequestsForDuel('1').sort();
+      expect(requests).toEqual(['0xreq-1', '0xreq-2']);
+    });
+  });
+
+  describe('clearPlayerDuels', () => {
+    const player = '0xPLAYER000000000000000000000000000000000a' as `0x${string}`;
+    const opponent = '0xopp000000000000000000000000000000000000b' as `0x${string}`;
+
+    it('S.5 — removes ACTIVE duels involving the player (case-insensitive)', () => {
+      manager.addDuel(makeDuel({ duelId: 1n, player1: player, player2: opponent }));
+      manager.addDuel(makeDuel({ duelId: 2n, player1: opponent, player2: player }));
+      // Pass address in different case than stored — must still match
+      manager.clearPlayerDuels(player.toLowerCase() as `0x${string}`);
+      expect(manager.trackedCount).toBe(0);
+    });
+
+    it('S.6 — does NOT remove duels that don\'t involve the player', () => {
+      manager.addDuel(
+        makeDuel({
+          duelId: 3n,
+          player1: opponent,
+          player2: '0xthird0000000000000000000000000000000000c' as `0x${string}`,
+        }),
+      );
+      manager.clearPlayerDuels(player);
+      expect(manager.trackedCount).toBe(1);
+    });
+
+    it('S.7 — keeps RESOLVED/CANCELLED duels even if player is involved (only ACTIVE evicted)', () => {
+      manager.addDuel(makeDuel({ duelId: 4n, player1: player, player2: opponent }));
+      manager.resolveDuel('4', player, 7n);
+      manager.clearPlayerDuels(player);
+      // Resolved duel preserved — only ACTIVE entries are stale-eligible
+      expect(manager.trackedCount).toBe(1);
+      // biome-ignore lint/style/noNonNullAssertion: test — duel verified to exist above
+      expect(manager.getDuel('4')!.status).toBe(WorkerDuelStatus.RESOLVED);
+    });
   });
 });
