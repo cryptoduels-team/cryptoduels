@@ -25,7 +25,19 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 GATE-A enforced (TDD-ROADMAP post-2026-05-14).
      *
-     * Baseline measured 2026-05-14 [PR feature/web3-provider-coverage]
+     * Baseline measured 2026-05-14 [PR feature/ws-coverage]
+     * (WebSocketProvider.tsx 52→100/100/100/100 via 12 tests WP.8-15 covering
+     * handleMessage flow: subscribe lifecycle + subscriber-throw error path
+     * (Error + non-Error variants) + toast on server error with description
+     * lookup + ERROR_DESCRIPTIONS fallback to raw code +
+     * CHESS_GAME_NOT_FOUND silence + duel:resolved invalidate predicate
+     * (4 mismatch shapes including null/non-object params) + duels.all
+     * invalidate + match:found invalidate + chess:game_start ack drain via
+     * deps-less useEffect after walking state machine to `matched` +
+     * clearForceCancelled. ws/ subdir 95.83% → 100% on the provider):
+     *   statements 84.63% / branches 77.91% / functions 83.49% / lines 85.57%
+     *
+     * Previous baseline 2026-05-14 [PR feature/web3-provider-coverage]
      * (Web3Provider.tsx 51 LoC composition root 0 → 100/100/100/100 in 5
      * tests WP.1-5 covering both IS_INTEGRATION branches + WagmiProvider
      * config injection + TantoProvider theme/clientId/CHAIN_ID wiring with
@@ -333,10 +345,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 81.89,
-        branches: 75.06,
-        functions: 80.93,
-        lines: 82.82,
+        statements: 82.63,
+        branches: 75.91,
+        functions: 81.49,
+        lines: 83.57,
       },
     },
   },
