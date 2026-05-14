@@ -13,27 +13,29 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { wsHandlersRef, actionsSpy, isMockModeRef, capturedActions } = vi.hoisted(() => ({
-  wsHandlersRef: {
-    current: null as null | {
-      onMoveMade: (move: string, fen: string, w: number, b: number) => void;
-      onGameOver: (result: unknown, reason: string) => void;
-      onDrawOffered: (by: string) => void;
-      onIllegalMoveRejected: () => void;
+const { wsHandlersRef, actionsSpy, isMockModeRef, capturedActions } = vi.hoisted(
+  () => ({
+    wsHandlersRef: {
+      current: null as null | {
+        onMoveMade: (move: string, fen: string, w: number, b: number) => void;
+        onGameOver: (result: unknown, reason: string) => void;
+        onDrawOffered: (by: string) => void;
+        onIllegalMoveRejected: () => void;
+      },
     },
-  },
-  actionsSpy: vi.fn(),
-  isMockModeRef: { value: true },
-  capturedActions: {
-    handlePieceDrop: vi.fn(),
-    handleResign: vi.fn(),
-    handleDrawOffer: vi.fn(),
-    handleDrawAccept: vi.fn(),
-    endGame: vi.fn(),
-    endGameFromServer: vi.fn(),
-    checkGameState: vi.fn(),
-  },
-}));
+    actionsSpy: vi.fn(),
+    isMockModeRef: { value: true },
+    capturedActions: {
+      handlePieceDrop: vi.fn(),
+      handleResign: vi.fn(),
+      handleDrawOffer: vi.fn(),
+      handleDrawAccept: vi.fn(),
+      endGame: vi.fn(),
+      endGameFromServer: vi.fn(),
+      checkGameState: vi.fn(),
+    },
+  }),
+);
 
 vi.mock('@/shared/lib/env', () => ({
   get IS_MOCK_MODE() {
@@ -211,3 +213,7 @@ describe('ChessGame — WebSocket onDrawOffered routing', () => {
     expect(() => handlers?.onDrawOffered(baseProps.playerAddress)).not.toThrow();
   });
 });
+
+// CG.10-19 (WS onMoveMade/onGameOver/onIllegalMoveRejected, useChessTimer
+// onTimeout, useChessBot onMoveApplied) live in ChessGame.handlers.test.tsx.
+// Split was preventive: combined file was 403 LoC > CLAUDE.md 400 LoC limit.

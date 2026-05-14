@@ -202,3 +202,7 @@ describe('ChessBoard — last move highlight', () => {
     expect(styles.e4).toBeTruthy();
   });
 });
+
+// CB.13-20 branch tests (handlePieceClick early returns, handlePieceDrag,
+// handleSquareClick, prevPosition diff) live in ChessBoard.branches.test.tsx.
+// Split was preventive: combined file was 410 LoC > CLAUDE.md 400 LoC limit.

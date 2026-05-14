@@ -25,7 +25,26 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 GATE-A enforced (TDD-ROADMAP post-2026-05-14).
      *
-     * Baseline measured 2026-05-14 [PR feature/game-reducer-coverage]
+     * Baseline measured 2026-05-14 [PR feature/games-coverage]
+     * (games/chess + games/pong final-mile coverage. 23 tests added across
+     * 5 test files: ChessBoard.tsx 76→97/92/92 lines via 8 tests CB.13-20 in
+     * new ChessBoard.branches.test.tsx (handlePieceClick early returns +
+     * handlePieceDrag own/opponent + handleSquareClick non-target/rejected +
+     * prevPosition diff). ChessGame.tsx 51→95/80/84 lines via 10 tests CG.10-19
+     * in new ChessGame.handlers.test.tsx (WS onMoveMade legal/illegal/idempotent
+     * + onGameOver routing + onIllegalMoveRejected with/without preMoveFenRef +
+     * useChessTimer onTimeout mock vs prod + useChessBot onMoveApplied real
+     * chess.js move + structured log helpers via findStructuredLog). PongGame.tsx
+     * 62→100/78/100 lines via 5 tests PG.11-15 (drawFrame branches captured
+     * from usePongGameLoop cfg ref bridge: basic frame + timer ≤10s + sudden
+     * death + serving overlay; mock bot module load failure via vi.doMock +
+     * dynamic re-import + real timers for microtask flush). Both ChessBoard.test
+     * and ChessGame.test split preventively into *.branches/*.handlers siblings
+     * to stay under CLAUDE.md 400-LoC limit. APPS/WEB CRUZA 80% BRANCHES Y 88%
+     * LINES por primera vez):
+     *   statements 87.81% / branches 80.15% / functions 85.20% / lines 88.91%
+     *
+     * Previous baseline 2026-05-14 [PR feature/game-reducer-coverage]
      * (game-reducer.ts 94.23/91.54/100/95 → 98.07/97.18/100/100 LINES via 4
      * tests IFC.1-4 in new file reducer.invalid-payload.test.ts covering the
      * duel:force_cancelled invalid-payload guard log path. ws/state subdir
@@ -370,10 +389,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 83.31,
-        branches: 76.69,
-        functions: 81.78,
-        lines: 84.24,
+        statements: 85.81,
+        branches: 78.15,
+        functions: 83.2,
+        lines: 86.91,
       },
     },
   },
