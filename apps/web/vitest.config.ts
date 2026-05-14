@@ -25,7 +25,23 @@ export default defineConfig({
     /**
      * Coverage thresholds — F3-G1 GATE-A enforced (TDD-ROADMAP post-2026-05-14).
      *
-     * Baseline measured 2026-05-14 [PR feature/duels-content-coverage]
+     * Baseline measured 2026-05-14 [PR feature/duels-aux-coverage]
+     * (duels/ui aux coverage — DuelPlayerCard + SkillDuelContent. 19 tests
+     * added across 2 NEW test files: DuelPlayerCard.tsx 5.88 → 100/97.61/100/100
+     * LINES via 8 tests DPC.1-8 (variant winner/loser/draw/resolving branches +
+     * resultText ≤3 vs >3 chars sizing + isYou bg-accent vs bg-opponent-blue
+     * dot/label palette). SkillDuelContent.tsx 4.16 → 88.67/83.33/80/89.58 LINES
+     * via 11 tests SDC.1-11 (MOCK mode bootstrap to playing + handleGameOver
+     * outcome mapping win/draw/lose + PROD mode sentinel guard with
+     * skill_duel:sentinel_outcome_skipped structured log + PROD pendingGameStart
+     * consume-on-mount with CLEAR_PENDING_GAME_START dispatch + waiting phase
+     * ChessGameStartListener WS subscribe + handlePlayAgain RESET_MATCH+queue
+     * leave+router push + DuelNav hideBalance true in playing + DuelContextPill
+     * outcome propagation). Real skill-duel-reducer used (NOT mocked). APPS/WEB
+     * CRUZA 90% LINES Y 86% BRANCHES por primera vez):
+     *   statements 90.44% / branches 86.45% / functions 87.48% / lines 91.64%
+     *
+     * Previous baseline 2026-05-14 [PR feature/duels-content-coverage]
      * (duels/ui DuelContent.tsx + ResultState.tsx final-mile coverage. 19 tests
      * added across 2 NEW test files: ResultState.tsx 16.66 → 100/100/100 LINES
      * via 8 tests RST.1-8 (outcome win/draw/lose heading + prize/loss/draw
@@ -407,10 +423,10 @@ export default defineConfig({
         'src/**/*.d.ts',
       ],
       thresholds: {
-        statements: 86.48,
-        branches: 80.75,
-        functions: 83.77,
-        lines: 87.62,
+        statements: 88.44,
+        branches: 84.45,
+        functions: 85.48,
+        lines: 89.64,
       },
     },
   },
