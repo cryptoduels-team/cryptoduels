@@ -42,7 +42,8 @@ metadata:
 >
 > Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
-> Verificado: 2026-05-01. Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> Verificado: 2026-05-15 (Q2 refresh — deep). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> **Q2 2026 stack**: Next.js 16.2.6 + React 19.2.6 + Wagmi v2 + viem 2.49.0 + Tailwind v4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.31 + Hardhat 3. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q2: `state-machine-patterns`, `apple-experience`, `accessibility`.
 
 # Add Game — End-to-End Guide
 
@@ -127,7 +128,8 @@ Plus: test seed derivation helper y parity test template.
 
 ## 5. Animation Rules (VRF games — MANDATORY)
 
-> Cross-ref: `framer-motion-game-animations` §9 y §11 (3D + CSS specificity).
+> Cross-ref: `framer-motion-game-animations` §9 y §11 (3D + CSS specificity). Cross-ref: `apple-experience` (motion physics, spring config Q2).
+> **Q2 2026 — `motion/react` rebrand**: import desde `motion/react`, NO desde `framer-motion`. La API es idéntica; solo cambia el punto de entrada. `import { motion, AnimatePresence } from 'motion/react'`.
 
 Reglas confirmadas en debugging real. Violar cualquiera = fallos visuales silenciosos que Playwright NO reproduce.
 
@@ -155,6 +157,7 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 - [ ] Parity test 100+ seeds passing
 - [ ] `choices` param: lanza si mapping incompleto/inválido (worker corrupto defense)
 - [ ] VRF callback: verificar `duel.status == ACTIVE` (late callbacks pueden llegar tras cancel)
+- [ ] Escuchar evento `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — **NO** `RandomSeedFulfilled` (nombre antiguo incorrecto, fix PR #401). El worker y el frontend listener DEBEN usar el nombre correcto o el callback nunca dispara.
 
 ### Skill games
 
@@ -184,6 +187,10 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 | 9 | Skill game encolado en queue unificado | No machea (queue separada) | Añadir a `SKILL_GAME_TYPES`, NO a `INSTANT_GAME_TYPES` |
 | 10 | Hardcodear `gas` en deploy para Ronin | Tx revertida (post-12-mayo L2 hardfork) | Confiar en EIP-1559, mínimo 21 gwei VRF (cross-ref deploy-ronin) |
 | 11 | Renombrar `name`/`description` en plugin sin tocar `GAME_META` | Drift visible en UI | Plugin lee de `GAME_META[GameType.X]` — modificar shared, no plugin |
+| 12 | **Game logic en frontend** (ej: calcular ganador en `interpretResult` de forma distinta al contrato) | Fairness rota — cliente y cadena divergen | `interpretResult` DEBE ser mirror exacto de `GameResolver.sol`. Verificar con parity test (Step 11). Nunca lógica de negocio exclusiva en frontend |
+| 13 | **Animations sin `prefers-reduced-motion` respect** | Accesibilidad WCAG 2.2 rota, posibles síntomas físicos en usuarios | Nunca saltarse §11 checklist. Usar `document.documentElement.dataset.reduceMotion` (NO media query directa). Cross-ref `accessibility` skill |
+| 14 | **`import { motion } from 'framer-motion'`** post-Q2 | Bundler warning / eventual break | Usar `import { motion, AnimatePresence } from 'motion/react'` — rebrand definitivo Q2 2026 (cross-ref `apple-experience`) |
+| 15 | **`RandomSeedFulfilled`** en listener VRF | Event nunca dispara — duelo se queda bloqueado | Usar `RandomnessFulfilled` (PR #401). Verificar en ABI de VRF contract en Saigon antes de deploy |
 
 ---
 
@@ -213,9 +220,12 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 | `solidity-testing` skill | loadFixture, fuzz, time helpers | Writing tests |
 | `frontend-web3` skill §8 | GamePlugin interface, on-chain verify | Frontend plugin |
 | `ws-protocol` skill | Server setup, SIWE, queue lifecycle | Backend handler |
-| `data-validation-patterns` skill | Zod boundary validation | WS schema |
-| `message-protocol-design` skill | Envelope (type/version/timestamp/correlationId) | Skill game messages |
+| `data-validation-patterns` skill | Zod boundary validation, brand types DuelId | WS schema |
+| `message-protocol-design` skill | Envelope (type/version/timestamp/correlationId), Zod safeParse boundary | Skill game messages |
+| `state-machine-patterns` skill | Duel lifecycle 9 stages + game state machine | Modelar estados de duelo/game |
 | `framer-motion-game-animations` | 3D rules, Page Visibility, error boundary | Animation |
+| `apple-experience` skill | Motion physics, spring config, `motion/react` rebrand Q2 | Animation premium |
+| `accessibility` skill | WCAG 2.2, reduced motion in games, focus management | Todos los juegos |
 | `chess-anti-cheat` skill | Engine detection, timing analysis | Chess-like skill games |
 | `blockchain-game-security` §6 | Hybrid resolution model | Skill game security |
 | `deploy-ronin` skill | Pre-deploy, ≥21 gwei VRF, 12-mayo hardfork | Deploy step |
