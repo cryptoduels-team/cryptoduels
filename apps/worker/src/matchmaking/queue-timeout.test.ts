@@ -9,6 +9,7 @@ import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import {
   cancelAllQueueTimeouts,
   cancelQueueTimeout,
+  hasPendingTimeout,
   MAX_REARM_RETRIES,
   setExhaustionHandler,
   startQueueTimeout,
@@ -233,23 +234,35 @@ describe('queue-timeout', () => {
       expect(mockCancelBotMatch).not.toHaveBeenCalled();
     });
 
-    // TODO-SPEC: QT.H3 hasPendingTimeout(address) inspection API.
-    //            Spec lock per AGENTS.md `.only/.skip/.todo policy`.
-    //            Contract: callers (matcher, tests) need to verify whether a
-    //            player still has a pending queue timeout. Today pendingTimeouts
-    //            is a module-private Map with no inspection API. The matcher
-    //            (bot.ts) should call cancelQueueTimeout on successful match;
-    //            tests should be able to assert that the cancel actually took
-    //            effect without importing the private Map.
-    //
-    //            Required API shape:
-    //              export function hasPendingTimeout(address: Address): boolean;
-    //
-    //            Once implemented, write a real test that starts a timeout,
-    //            cancels it, and asserts hasPendingTimeout returns false.
-    it.todo(
-      'QT.H3: queue-timeout exposes hasPendingTimeout(address) inspection API — pending implementation',
-    );
+    // QT.H3: hasPendingTimeout(address) inspection API.
+    //         Contract: callers (matcher, tests) verify whether a player
+    //         still has a pending queue timeout without importing the
+    //         private pendingTimeouts Map. Used by bot.test.ts (EXHAUST.1,
+    //         EXHAUST.2) to assert cancelQueueTimeout side-effects.
+    it('QT.H3.1: hasPendingTimeout returns false for an address that never started a timeout', () => {
+      expect(hasPendingTimeout(PLAYER_A)).toBe(false);
+    });
+
+    it('QT.H3.2: hasPendingTimeout returns true after startQueueTimeout', () => {
+      const onTimeout = vi.fn().mockResolvedValue(undefined);
+
+      startQueueTimeout(PLAYER_A, onTimeout, 5_000);
+
+      expect(hasPendingTimeout(PLAYER_A)).toBe(true);
+      // Other players unaffected
+      expect(hasPendingTimeout(PLAYER_B)).toBe(false);
+    });
+
+    it('QT.H3.3: hasPendingTimeout returns false after cancelQueueTimeout', () => {
+      const onTimeout = vi.fn().mockResolvedValue(undefined);
+
+      startQueueTimeout(PLAYER_A, onTimeout, 5_000);
+      expect(hasPendingTimeout(PLAYER_A)).toBe(true);
+
+      cancelQueueTimeout(PLAYER_A);
+
+      expect(hasPendingTimeout(PLAYER_A)).toBe(false);
+    });
   });
 
   // ══════════════════════════════════════════════════════════════════════
