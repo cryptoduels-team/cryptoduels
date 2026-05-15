@@ -1,11 +1,11 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.3"
+version: "1.0.0-cryptoduels.4"
 upstream: millionco/react-doctor@0.1.2
 scope: frontend
 auto_invoke:
-  - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 74/100 baseline"
+  - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
 ---
 
 # React Doctor (CryptoDuels)
@@ -23,7 +23,7 @@ Upstream tracks two independent versions:
 | Field | Current | What it tracks |
 |-------|---------|----------------|
 | `upstream: millionco/react-doctor@0.1.2` | **0.1.2** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Pre-1.0, iterating fast — the CHANGELOG shows breaking changes between minor versions (e.g. v0.1.0 added the ESLint plugin export, removed the browser CLI). |
-| `version: "1.0.0-cryptoduels.2"` | **1.0.0-cryptoduels.2** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+| `version: "1.0.0-cryptoduels.4"` | **1.0.0-cryptoduels.4** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
 
 The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
 
@@ -51,11 +51,15 @@ Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
 
 ## Score floor
 
-**Baseline: 74/100** (established 2026-05-08 on branch `chore/install-react-doctor-skill` post FP suppression. Pre-config raw score on `main` HEAD `be5ab2f` was 72 — the +2 came from suppressing 2 false-positive Playwright `use` errors, not from fixing real issues).
+**Current high-water mark: 100/100** (achieved 2026-05-15 on `main` at commit `897ff1f` after PR #394 cleared the last 5 residual findings — 2 `nextjs-no-a-element` FPs in `asChild` Slot tests, 2 `useContext → use()` migrations, 1 unused `badgeVariants` export).
 
-**The agent MUST abort and report regression if the score drops below 74** after edits. Do not commit code that lowers the score without explicit director sign-off and a memory entry documenting why the regression is acceptable (typically: false-positive surfaced by a new rule, suppression queued for the next pass).
+**Abort floor: 95/100.** The agent MUST abort and report regression if the score drops below 95 after edits. The floor sits below the high-water mark to tolerate transient Tier 4 (cosmetic / idiom) findings introduced during normal feature work without blocking every PR; significant regressions still trip the gate.
 
-To reset the baseline (rare, only after fixing an entire batch of issues), update this number AND save a new memory entry under `topic_key: tooling/react-doctor-baseline` with the new score and the PR/SHA that established it.
+**Baseline history**:
+- `74/100` — established 2026-05-08 on `chore/install-react-doctor-skill` (post FP suppression). Pre-config raw on `main` HEAD `be5ab2f` was 72; +2 from suppressing 2 Playwright `use` FPs.
+- `100/100` — established 2026-05-15 on `main` HEAD `897ff1f` after PRs #392 + #393 + #394.
+
+To reset the floor (rare, only after fixing an entire batch of issues), update this section AND upsert the memory entry under `topic_key: tooling/react-doctor-baseline` with the new score, the date, the branch/PR, and the commit SHA that established it. Do not commit code that lowers the score below the floor without explicit director sign-off and a memory entry documenting why the regression is acceptable.
 
 ## Tier triage matrix
 
@@ -86,11 +90,13 @@ CryptoDuels has known FPs suppressed in `apps/web/react-doctor.config.json`:
 For one-shot suppressions, prefer inline comment over config:
 
 ```typescript
-// react-doctor-disable-next-line design-no-three-period-ellipsis
+// react-doctor-disable-next-line react-doctor/design-no-three-period-ellipsis
 <span>Loading...</span>
 ```
 
-Forms supported: `// react-doctor-disable-line`, `// react-doctor-disable-next-line`, block comments `/* ... */`, and JSX-form `{/* react-doctor-disable-next-line ... */}` (since v0.1.2). When a FP appears repeatedly, escalate to config — keeps test/source code clean and centralises the rationale.
+**Always use the fully-qualified rule ID** (`react-doctor/<rule>`, `react-hooks/<rule>`, `knip/<rule>`, etc.). The short form silently fails — react-doctor will emit a helpful hint when it detects an adjacent directive that doesn't match the offending rule (engram `tooling/react-doctor-inline-suppression-syntax`, discovered 2026-05-14 via v0.1.6).
+
+Forms supported: `// react-doctor-disable-line`, `// react-doctor-disable-next-line`, block comments `/* ... */`, and JSX-form `{/* react-doctor-disable-next-line ... */}` (since v0.1.2). The directive must be on the line **immediately preceding** the offending code — multi-line block comments only count when the directive is in the last line of the block. When a FP appears repeatedly, escalate to config — keeps test/source code clean and centralises the rationale.
 
 Full schema, env var detection, CLI flags, and config examples: [`references/config-schema.md`](references/config-schema.md).
 
