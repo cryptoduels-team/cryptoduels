@@ -130,8 +130,8 @@ contract MockVRFCoordinator {
     bytes32 public lastRequestId;
     address public lastConsumer;
 
-    event RandomSeedRequested(bytes32 indexed reqId, address consumer);
-    event RandomSeedFulfilled(bytes32 indexed reqId, uint256 seed);
+    event RandomnessRequested(bytes32 indexed reqHash, address indexed consumer);
+    event RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed);
 
     constructor(uint256 _seed) {
         deterministicSeed = _seed;
@@ -141,20 +141,20 @@ contract MockVRFCoordinator {
     function requestRandomSeed(
         address callbackContract,
         uint256 /* callbackGas */
-    ) external payable returns (bytes32 reqId) {
-        reqId = keccak256(abi.encodePacked(block.number, msg.sender, deterministicSeed));
-        lastRequestId = reqId;
+    ) external payable returns (bytes32 reqHash) {
+        reqHash = keccak256(abi.encodePacked(block.number, msg.sender, deterministicSeed));
+        lastRequestId = reqHash;
         lastRequestBlock = block.number;
         lastConsumer = callbackContract;
 
-        emit RandomSeedRequested(reqId, callbackContract);
+        emit RandomnessRequested(reqHash, callbackContract);
 
         // Immediate fulfillment — no delay
-        uint256 randomSeed = uint256(keccak256(abi.encodePacked(reqId, deterministicSeed)));
-        IVRFConsumer(callbackContract)._fulfillRandomSeed(reqId, randomSeed);
+        uint256 randomSeed = uint256(keccak256(abi.encodePacked(reqHash, deterministicSeed)));
+        IVRFConsumer(callbackContract)._fulfillRandomSeed(reqHash, randomSeed);
 
-        emit RandomSeedFulfilled(reqId, randomSeed);
-        return reqId;
+        emit RandomnessFulfilled(reqHash, randomSeed);
+        return reqHash;
     }
 
     /// @notice Update seed for different test scenarios
