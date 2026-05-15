@@ -49,7 +49,7 @@ Reglas: shared SOLO contiene tipos/constantes/validación transversal. Cero depe
 
 ## Layer 1B: VRF Contract (`GameResolver.sol`)
 
-> Cross-ref: `solidity-ronin` (UUPS, hardhat-deploy v2, Solidity 0.8.28); `solidity-testing` (loadFixture, fuzz); `defi-security` §Threat Model.
+> Cross-ref: `solidity-ronin` (UUPS, hardhat-deploy v2, Solidity 0.8.31 Q2); `solidity-testing` (loadFixture, fuzz); `defi-security` §Threat Model.
 
 ### Pattern: helper interno + case en `resolve()`
 

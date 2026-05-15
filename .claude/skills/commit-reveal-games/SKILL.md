@@ -31,10 +31,10 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
-> Verificado: 2026-05-01. Patron commit-reveal evergreen (Solidity 0.8.28, OZ v5). Post-MVP feature.
-> **Delta 2026-05**: incluir `msg.sender` en commitment hash (anti-replay), recalibrar windows
-> a block time post-L2 Ronin (100-200ms, NO 3s), `block.prevrandao` > `blockhash` para tie-break,
-> aviso explicito sobre time separation commit↔reveal, y nota sobre Commit-Reveal²/Flashblocks.
+> Verificado: 2026-05-15. Patron commit-reveal evergreen (Solidity 0.8.31, OZ v5). Post-MVP feature.
+> **Delta 2026-05 (Q2 refresh)**: incluir `msg.sender` en commitment hash (anti-replay), recalibrar
+> windows a block time post-L2 Ronin (100-200ms, NO 3s), `block.prevrandao` > `blockhash` para
+> tie-break, aviso time separation commit↔reveal, nota ERC-5732 compat futura, ref OWASP SC Top 10.
 
 # Commit-Reveal Games — End-to-End Guide
 
@@ -247,6 +247,7 @@ Vault NO llama VRF — el resolver llama `vault.resolveDuel(duelId, winner)` dir
 | Gas segundo revealer | Documentar en UX; considerar Ronin Gas Sponsoring |
 | Tie-break manipulable (blockhash expira) | `block.prevrandao` (EIP-4399) en lugar de `blockhash` para post-L2 con bloques cortos |
 | Metadata leakage (byte-size analysis) | Padding de transacciones cuando privacidad importa. P2P duels low-stake: aceptable |
+| DoS/Griefing (OWASP SC Top 10 2026, #4) | Timeouts en AMBAS fases (commit y reveal) evitan lock de fondos. Sin timeout = griefing trivial |
 
 **Fórmula canónica (2026 — incluye `msg.sender`):**
 ```solidity
@@ -469,8 +470,7 @@ ofrece variantes y alternativas relevantes:
 |--------|------------------------------|----------------------------|
 | **Commit-Reveal² (arxiv 2504.03936)** | NO para CryptoDuels: pensado para randomness beacons distribuidos con N validators, no para 2 jugadores | Mitiga last-revealer attack via reveal-order randomization — overkill para P2P 1v1 |
 | **Encrypted mempools (Shutter Network)** | NO disponible en Ronin todavia. Uso futuro si Ronin integra threshold encryption | Elimina front-running sin gas duplicado. Requiere infra de keypers |
-| **Flashbots Protect / private orderflow** | NO aplicable: Ronin no tiene mercado de block builders maduro | Gratis para usuario, pero centraliza orderflow |
-| **Batch auctions (CoW Protocol style)** | NO aplicable: duels son 1v1 instantaneos, no swaps agregables | Elimina MEV pero requiere off-chain solvers |
+| **MEV mitigations off-chain (Flashbots/CoW)** | NO aplicables a Ronin 2026: sin block builder market maduro ni batch auction infra | Útiles en Ethereum mainnet, irrelevantes para Ronin L2 |
 | **VRF directo (skip player choice)** | SI, para juegos donde la eleccion no aporta gameplay (CoinFlip, Dice) | Es el patron del MVP — usar `add-game` skill, NO esta |
 | **ZK proofs de la eleccion** | NO para CryptoDuels: complejidad y gas no justifican | Privacidad cripto-grade pero verificacion ~300k gas + circuit work |
 
@@ -479,6 +479,7 @@ con las mitigaciones de este doc es la opcion correcta. Considerar alternativas 
 - Stakes superan $10k por duel → considerar VRF tie-break + auditoria adicional
 - Ronin integra encrypted mempools nativos → reevaluar
 - Aparecen juegos N>2 jugadores → re-disenar con commit-reveal² o threshold
+- Tooling de terceros requiere interop → evaluar ERC-5732 (`commit(bytes32)` estándar; hoy incompatible con nuestra firma `commitChoice(duelId, hash)`)
 
 > **Nota EIP-7702**: Ronin sigue en hardfork **Cancun** a fecha de mayo 2026 — Prague (que incluye 7702)
 > aun no esta deployado. Esto significa que NO podemos asumir delegated transactions para que el
