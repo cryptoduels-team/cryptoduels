@@ -148,12 +148,128 @@ setInterval(() => {
 
 → Por eso para CryptoDuels (web + worker + Ronin) **OTel es necesario** mas alla de Vercel Analytics.
 
+## Pino + OTel Bridge (trace-correlation automatica)
+
+Dos opciones para inyectar `trace_id`/`span_id` en cada log Pino:
+
+### Opcion A: `@opentelemetry/instrumentation-pino` (recomendada — main thread)
+
+```bash
+pnpm add @opentelemetry/instrumentation-pino
+```
+
+```typescript
+// instrumentation.ts — agregar al array de instrumentations
+import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino'
+
+const sdk = new NodeSDK({
+  // ...
+  instrumentations: [
+    getNodeAutoInstrumentations({ '@opentelemetry/instrumentation-fs': { enabled: false } }),
+    new PinoInstrumentation(),  // inyecta trace_id + span_id automaticamente en cada log
+  ],
+})
+```
+
+Con esto, cada `logger.info(...)` emitido dentro de un span activo incluye automaticamente `trace_id`, `span_id` y `trace_flags` — sin cambiar ningun sitio de llamada.
+
+### Opcion B: child logger manual (compatible si no se usa OTel SDK)
+
+```typescript
+// Ver SKILL.md seccion trace-connected logging — patron basico con trace.getSpan()
+```
+
+Ambas opciones son compatibles con el patron de wide events: el `trace_id` llega como un campo mas del evento amplio.
+
+---
+
+## Sampling Strategy
+
+### Head-based (MVP — recomendado para CryptoDuels)
+
+Decision de sampling al inicio de la request/trace. Simple, sin infraestructura extra, determinista por `traceId`:
+
+```typescript
+// En NodeSDK (worker) o registerOTel (web):
+tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
+// Errors: Sentry captura 100% independientemente del OTel sample rate
+```
+
+Limitacion: no puedes "guardar siempre los errores" a nivel OTel puro sin tail sampling. Solucion CryptoDuels: Sentry cubre 100% de errores; OTel head-based cubre el 10% de traces normales.
+
+### Tail-based (post-MVP — requiere OTel Collector)
+
+Decision de sampling DESPUES de que toda la traza esta disponible — permite guardar siempre errores y trazas lentas:
+
+```yaml
+# otel-collector-config.yaml (si se usa OTel Collector)
+processors:
+  tail_sampling:
+    decision_wait: 10s
+    policies:
+      - name: errors-policy
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: slow-traces
+        type: latency
+        latency: { threshold_ms: 5000 }
+      - name: probabilistic-rest
+        type: probabilistic
+        probabilistic: { sampling_percentage: 10 }
+```
+
+Para CryptoDuels MVP: head-based (10% prod) es suficiente. Escalar a tail-based si se necesita 100% de errores sin depender de Sentry.
+
+---
+
+## WS Trace Context Propagation
+
+WebSocket no tiene headers por mensaje (solo en el handshake inicial HTTP). Para propagar `trace_id` entre web y worker por mensajes WS, embeber el contexto W3C en el envelope del mensaje:
+
+```typescript
+// Formato del envelope (cross-ref message-protocol-design)
+interface WSMessage<T> {
+  type: string
+  payload: T
+  traceparent?: string   // "00-{traceId}-{spanId}-01" — W3C Trace Context
+  tracestate?: string    // vendor-specific, opcional
+  requestId: string      // correlacion de session (siempre presente)
+}
+
+// Worker — extraer contexto al recibir mensaje
+import { propagation, context } from '@opentelemetry/api'
+
+function handleWSMessage(raw: WSMessage<unknown>) {
+  const carrier = { traceparent: raw.traceparent, tracestate: raw.tracestate }
+  const ctx = propagation.extract(context.active(), carrier)
+  context.with(ctx, () => {
+    // Todo lo que se ejecute aqui tiene el trace_id del cliente
+    processMessage(raw)
+  })
+}
+
+// Web — inyectar contexto al enviar mensaje
+import { propagation, context } from '@opentelemetry/api'
+
+function sendWSMessage<T>(ws: WebSocket, type: string, payload: T, requestId: string) {
+  const carrier: Record<string, string> = {}
+  propagation.inject(context.active(), carrier)
+  ws.send(JSON.stringify({ type, payload, requestId, ...carrier }))
+}
+```
+
+Overhead: ~80 bytes por mensaje (55 bytes `traceparent` + 25 bytes `tracestate`). Para juegos con mensajes frecuentes (> 10/s por cliente), omitir `traceparent` en updates de estado y solo incluirlo en acciones de negocio (join queue, resolve duel, etc.).
+
+---
+
 ## Backends compatibles
 
 OTLP (estandar) → cualquiera de:
-- **Sentry** (acepta OTLP, integra con su error tracking)
+- **Sentry** (acepta OTLP, integra con su error tracking) — MVP
+- **Axiom** (free tier generoso: 500GB/mes — recomendado si se quiere vendor-agnostic barato)
+- **Honeycomb** (free tier: 20M events/mes — ideal para wide events + tail sampling)
 - **SigNoz** (open-source, self-hosted)
-- **Datadog**, **New Relic**, **Honeycomb** (commercial)
+- **Datadog**, **New Relic** (commercial, caros)
 - **Grafana Tempo** + **Loki** + **Mimir** (self-hosted)
 
-Para MVP de CryptoDuels: **Sentry como exporter OTLP** centraliza todo. Migrar a SigNoz/Grafana cuando volumen lo justifique.
+Para MVP de CryptoDuels: **Sentry como exporter OTLP** centraliza todo. Si se quiere vendor-agnostic desde el inicio: **Axiom** (precio) o **Honeycomb** (wide events nativos) con tiers gratuitos generosos.

@@ -37,11 +37,11 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Proyecto en **Turborepo `^2.9.6`** (root `package.json`). Latest stable: **2.9.7**. Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7 — relevante para `apps/worker` en Railway).
+> Verificado: 2026-05-15. Proyecto en **Turborepo `^2.9.14`** (root `package.json`). Latest stable: **2.9.14**. Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — actualizar a `^2.9.14` asap si estás en versión anterior.
 >
-> **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded).
+> **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded). **`turbo prune` deprecó `--scope`** → usar argumento posicional `turbo prune web`. Nueva `pruneIncludesGlobalFiles` future flag copia `globalDependencies` al output pruned.
 >
-> **Schema URL canonica**: `https://turborepo.com/schema.json` (la `.dev` sigue funcionando pero `.com` es la oficial actual).
+> **Schema URL real del repo**: `https://turbo.build/schema.json` (la `.dev` y `.com` redirigen, pero el turbo.json actual usa `.build`).
 >
 > Upgrade: `npx @turbo/codemod migrate`.
 
@@ -110,14 +110,17 @@ Full CryptoDuels `turbo.json`:
 
 ```json
 {
-  "$schema": "https://turborepo.dev/schema.json",
+  "$schema": "https://turbo.build/schema.json",
   "globalEnv": ["NODE_ENV", "CI"],
-  "globalDependencies": ["tsconfig.json"],
   "tasks": {
     "compile": {
-      "dependsOn": [],
-      "outputs": ["artifacts/**", "typechain-types/**"],
-      "inputs": ["contracts/**/*.sol", "hardhat.config.ts"]
+      "dependsOn": ["^compile"],
+      "outputs": [
+        "artifacts/**",
+        "typechain-types/**",
+        "generated/abis/**",
+        "generated/artifacts/**"
+      ]
     },
     "build": {
       "dependsOn": ["^build"],
@@ -131,19 +134,20 @@ Full CryptoDuels `turbo.json`:
         "NEXT_PUBLIC_CHAIN_ID",
         "NEXT_PUBLIC_USDC_ADDRESS",
         "NEXT_PUBLIC_VAULT_ADDRESS",
-        "SENTRY_DSN"
+        "SENTRY_DSN",
+        "RONIN_RPC_URL",
+        "VAULT_ADDRESS"
       ]
     },
     "test": {
-      "dependsOn": ["compile"],
-      "outputs": ["coverage/**"],
-      "inputs": ["src/**/*.ts", "test/**/*.ts", "contracts/**/*.sol"],
-      "cache": true
-    },
-    "lint": {
-      "dependsOn": [],
+      "dependsOn": ["^build"],
       "outputs": []
     },
+    "test:coverage": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "lint": {},
     "dev": {
       "cache": false,
       "persistent": true
@@ -155,6 +159,8 @@ Full CryptoDuels `turbo.json`:
   }
 }
 ```
+
+> **Nota sobre el turbo.json real del repo**: El `turbo.json` en produccion no usa `globalDependencies` (lo gestiona por `inputs` en tasks concretas via `$TURBO_ROOT$`). El schema real es `turbo.build/schema.json`. El `compile` usa `"dependsOn": ["^compile"]` en lugar de `[]` para respetar el orden topologico en los workspaces de contratos.
 
 ## 4. Task Dependencies
 
@@ -190,7 +196,19 @@ apps/web:build  apps/worker:build
 
 **`.turbo/` directory**: local cache store. Add to `.gitignore`. Never commit.
 
-**Remote caching** (optional): `npx turbo login && npx turbo link` — stores cache on Vercel. Requires `TURBO_TOKEN` + `TURBO_TEAM` in CI.
+**Remote caching** — dos opciones:
+
+| Opción | Costo | Setup |
+|--------|-------|-------|
+| Vercel Remote Cache | **Gratis** para cualquier cuenta Vercel (sin plan de pago requerido) | `turbo login && turbo link` — zero config en Vercel builds |
+| Self-hosted ([ducktors/turborepo-remote-cache](https://github.com/ducktors/turborepo-remote-cache)) | Open source | Requiere infra propia; soporta S3, R2, GCS |
+
+En Vercel builds, Remote Cache se activa automáticamente — no hace falta `TURBO_TOKEN` ni config extra. Para CI externo (Railway build sidecar, GitHub Actions con Vercel Remote):
+```bash
+# Variables de entorno necesarias para CI con Vercel Remote Cache
+TURBO_TOKEN=<token from vercel>
+TURBO_TEAM=<team slug>
+```
 
 **Disable cache for dev tasks**:
 ```json
@@ -304,9 +322,9 @@ For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1
 
 Exporting raw `.ts` (not compiled `dist/`) keeps things simple for a private monorepo. Next.js uses `transpilePackages`, worker uses `ts-node` or builds via Turborepo.
 
-**NO barrel imports** — import from source file directly:
+**NO barrel imports** — import from source file directly. Ver también regla en `clean-architecture` (Q2 2026) y CLAUDE.md §convenciones:
 ```typescript
-// WRONG — barrel import
+// WRONG — barrel import (fuerza carga de todo el paquete)
 import { DuelStatus } from "@cryptoduels/shared"
 
 // CORRECT — explicit source import
@@ -366,14 +384,20 @@ restartPolicyType = "on_failure"
 
 ## 11. CI Pipeline
 
+> **CI POSTPONED** — GitHub Actions CI está desactivado indefinidamente en CryptoDuels (free tier limitado, pre-revenue). El workflow `.github/workflows/type-check.yml` está renombrado a `.disabled`. Ver Engram `#792` para contexto completo. Este bloque es **referencia para cuando se active**, no configuracion activa.
+
 ```yaml
-# .github/workflows/ci.yml
+# .github/workflows/ci.yml (REFERENCIA — actualmente desactivado)
 name: CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ci:
@@ -385,7 +409,7 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 9.15.0
 
       - uses: actions/setup-node@v4
         with:
@@ -394,13 +418,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Cache turbo
-        uses: actions/cache@v4
-        with:
-          path: .turbo
-          key: ${{ runner.os }}-turbo-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-turbo-
 
       - name: Build (affected only)
         run: pnpm turbo run build --affected
@@ -414,6 +431,8 @@ jobs:
 
 **Why `fetch-depth: 0`**: `--affected` needs full git history to compare branches. Shallow clones break change detection.
 
+**Cuando se reactive CI**: verificar primero que `.github/workflows/type-check.yml.disabled` existe y renombrarlo, o crear nuevo workflow desde este template.
+
 ## 12. Novedades 2.9 aplicables a CryptoDuels
 
 > **Lazy-load**: para ejemplos completos lee `references/turbo-2-9-features.md`. Aqui solo enumeracion para decidir cuando es relevante.
@@ -426,8 +445,9 @@ jobs:
 | 12.4 | `turbo query affected` (estable) | Debugging cuando `--affected` no detecta los paquetes esperados en CI |
 | 12.5 | Graceful Shutdown (2.9.7) | Confirma que `apps/worker` en Railway recibe SIGTERM y ejecuta `drainingSeconds=30` |
 | 12.6 | TypeScript Project References | **NO usar** — Turborepo lo desaconseja oficialmente. CryptoDuels ya esta alineado con `transpilePackages` |
-| 12.7 | `futureFlags` (prep 3.0) | Ignorar por ahora; revisar antes del 3.0 release |
-| 12.8 | Schema URL `.com` vs `.dev` | Cosmetico, ambos funcionan. Actualizar si tocas el archivo |
+| 12.7 | `futureFlags` (prep 3.0) | Ignorar por ahora; revisar antes del 3.0 release. Flag nuevo: `--filter` task-level resolution (git-range contra `inputs` por task, no por paquete) |
+| 12.8 | Schema URL real | `turbo.build/schema.json` — el repo ya usa esta URL. No `.dev` ni `.com` |
+| 12.9 | `turbo prune` para Docker | Crea sub-monorepo con lockfile filtrado. `--scope` deprecado → usar posicional `turbo prune worker`. Nuevo: `pruneIncludesGlobalFiles` future flag. Ver `references/turbo-prune-deployment.md` |
 
 **Highlight Batch 2026**: Turbo 2.0+ ya incluye TS flags en el cache key (68-74% reduccion en builds incrementales) — esto NO requiere config nueva, viene activo por defecto.
 
@@ -457,4 +477,5 @@ jobs:
 | Deploy strategies (Vercel/Railway split) | `.claude/skills/deployment-strategies` |
 | Full config examples | `references/turbo-config-examples.md` |
 | Novedades 2.9 (microsyntax, query, etc.) | `references/turbo-2-9-features.md` |
-| Turborepo official docs | https://turborepo.com/docs |
+| `turbo prune` + Docker deploy | `references/turbo-prune-deployment.md` |
+| Turborepo official docs | https://turbo.build/repo/docs |

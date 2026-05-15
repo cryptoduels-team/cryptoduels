@@ -8,17 +8,16 @@ Complete, copy-paste-ready files for the CryptoDuels monorepo.
 
 ```json
 {
-  "$schema": "https://turborepo.dev/schema.json",
+  "$schema": "https://turbo.build/schema.json",
   "globalEnv": ["NODE_ENV", "CI"],
-  "globalDependencies": ["tsconfig.json", "pnpm-lock.yaml"],
   "tasks": {
     "compile": {
-      "dependsOn": [],
-      "outputs": ["artifacts/**", "typechain-types/**", "cache/**"],
-      "inputs": [
-        "contracts/**/*.sol",
-        "hardhat.config.ts",
-        "package.json"
+      "dependsOn": ["^compile"],
+      "outputs": [
+        "artifacts/**",
+        "typechain-types/**",
+        "generated/abis/**",
+        "generated/artifacts/**"
       ]
     },
     "build": {
@@ -40,18 +39,14 @@ Complete, copy-paste-ready files for the CryptoDuels monorepo.
       ]
     },
     "test": {
-      "dependsOn": ["compile", "^build"],
-      "outputs": ["coverage/**"],
-      "inputs": [
-        "src/**/*.ts",
-        "test/**/*.ts",
-        "contracts/**/*.sol"
-      ]
-    },
-    "lint": {
-      "dependsOn": [],
+      "dependsOn": ["^build"],
       "outputs": []
     },
+    "test:coverage": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "lint": {},
     "type-check": {
       "dependsOn": ["^build"],
       "outputs": []
@@ -63,6 +58,8 @@ Complete, copy-paste-ready files for the CryptoDuels monorepo.
   }
 }
 ```
+
+> **Nota**: este ejemplo refleja el turbo.json real del repo (verificado 2026-05-15). Schema `turbo.build/schema.json`. Sin `globalDependencies` — las tasks usan `inputs` selectivos con `$TURBO_ROOT$` cuando aplica.
 
 ---
 
@@ -98,7 +95,7 @@ packages:
     "clean": "turbo run clean && rm -rf node_modules"
   },
   "devDependencies": {
-    "turbo": "^2.5.0",
+    "turbo": "^2.9.14",
     "typescript": "^5.7.0"
   }
 }

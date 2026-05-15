@@ -223,40 +223,66 @@ export interface SLODefinition {
 }
 
 export const SLOs: Record<string, SLODefinition> = {
-  duelResolutionP95: {
-    name: 'Duel Resolution Latency p95',
-    description: 'p95 of duel resolution time must be under 10s',
-    metric: 'cryptoduels_duel_resolution_duration_seconds',
-    target: 0.95,       // 95% of duels resolve within threshold
+  // ─── NEVER-PAUSE: depends on Ronin chain uptime, not worker ─────────────────
+  withdrawCancelAvailability: {
+    name: 'Withdraw / cancelDuel Availability',
+    description: '99.95% availability — depends on Ronin chain. Measurable but uncontrollable by worker. NEVER freeze deploys based on this SLO.',
+    metric: 'cryptoduels_withdraw_availability',
+    target: 0.9995,
     windowDays: 30,
-    errorBudget: 0.05,  // 5% of duels may exceed threshold
+    errorBudget: 0.0005, // ~21.6 minutes/month
+    // NOTE: duration-based SLI. Do not trigger deploy freezes on budget exhaustion.
+  },
+
+  // ─── Controllable SLOs ──────────────────────────────────────────────────────
+  depositCompletionP99: {
+    name: 'Deposit Completion p99',
+    description: 'p99 of full deposit funnel (approve → transferFrom → event observed) must be under 30s',
+    metric: 'cryptoduels_deposit_completion_seconds',
+    target: 0.99,       // 99% of deposits complete within threshold
+    windowDays: 30,
+    errorBudget: 0.01,  // 1% of deposits may exceed 30s
     unit: 'second',
-    threshold: 10,
-    percentile: 0.95,
+    threshold: 30,
+    percentile: 0.99,
+    // SLI: Strict AND — only emitted when all 3 steps complete. Per-step metrics available for debug.
   },
 
   duelResolutionP99: {
     name: 'Duel Resolution Latency p99',
-    description: 'p99 of duel resolution time must be under 20s',
+    description: 'p99 of duel resolution (matchmaking + VRF + resolve tx + confirmed) must be under 6s',
     metric: 'cryptoduels_duel_resolution_duration_seconds',
     target: 0.99,
     windowDays: 30,
     errorBudget: 0.01,
     unit: 'second',
-    threshold: 20,
+    threshold: 6,
+    percentile: 0.99,
+    // Cross-ref: matchmaking-engine skill for internal latency budget breakdown
+  },
+
+  matchmakingWaitP99: {
+    name: 'Matchmaking Wait p99',
+    description: 'p99 of matchmaking wait time (queue join → match found) must be under 6s',
+    metric: 'cryptoduels_matchmaking_wait_seconds',
+    target: 0.99,
+    windowDays: 30,
+    errorBudget: 0.01,
+    unit: 'second',
+    threshold: 6,
     percentile: 0.99,
   },
 
-  matchmakingWaitP95: {
-    name: 'Matchmaking Wait p95',
-    description: 'p95 of matchmaking wait time must be under 30s',
-    metric: 'cryptoduels_matchmaking_wait_seconds',
-    target: 0.95,
+  wsMessageLatencyP99: {
+    name: 'WebSocket Message Latency p99',
+    description: 'p99 of WS message round-trip (client send → server ACK) must be under 200ms',
+    metric: 'cryptoduels_ws_message_latency_ms',
+    target: 0.99,
     windowDays: 30,
-    errorBudget: 0.05,
-    unit: 'second',
-    threshold: 30,
-    percentile: 0.95,
+    errorBudget: 0.01,
+    unit: 'millisecond',
+    threshold: 200,
+    percentile: 0.99,
   },
 
   wsUptime: {
@@ -265,7 +291,7 @@ export const SLOs: Record<string, SLODefinition> = {
     metric: 'cryptoduels_ws_connection_uptime',
     target: 0.995,
     windowDays: 30,
-    errorBudget: 0.005, // ~3.6 hours/month
+    errorBudget: 0.005, // ~3.6 hours/month (~216 minutes)
   },
 
   vrfCallbackP95: {
@@ -297,41 +323,91 @@ export const SLOs: Record<string, SLODefinition> = {
     windowDays: 30,
     errorBudget: 0.01,
   },
+
+  // ─── Legacy p95 targets (kept for alerting reference, not primary SLO) ──────
+  duelResolutionP95: {
+    name: 'Duel Resolution Latency p95 (legacy reference)',
+    description: 'p95 reference — primary SLO is now p99 ≤ 6s',
+    metric: 'cryptoduels_duel_resolution_duration_seconds',
+    target: 0.95,
+    windowDays: 30,
+    errorBudget: 0.05,
+    unit: 'second',
+    threshold: 10,
+    percentile: 0.95,
+  },
 };
 
 /**
  * Burn rate thresholds for multi-window alerting.
- * Based on Google SRE Workbook recommendations for 30-day SLO windows.
+ * Source: Google SRE Workbook "Alerting on SLOs" (validated 2026-05).
  *
- * Both long and short windows must exceed threshold to fire.
- * Short window = long window / 12 (prevents stale long-window re-alerting).
+ * Formula: burnRate = errorRate / (1 - SLO)
+ * A burnRate of 1 = budget exhausted exactly at end of 30d window.
+ * A burnRate of 14.4 = budget exhausted in ~2 days.
+ *
+ * Rule: BOTH long and short windows must exceed threshold to fire.
+ * Short window = long window / 12 — prevents stale long-window re-alerting.
+ *
+ * CryptoDuels (low-traffic MVP caveat):
+ * At < 50 duels/hour, a single failed tx can spike burn rate artificially.
+ * Add minimum request volume condition before activating fast-burn alerts in staging.
+ * Tune after 30 days of production data.
  */
 export const BURN_RATE_ALERTS = [
   {
     severity: 'critical',
     action: 'page_oncall',
+    description: 'Fast burn — 2% budget in 1h',
     longWindow: '1h',
     shortWindow: '5min',
     burnRate: 14.4,
-    budgetConsumed: '~2%',
+    budgetConsumed: '~2% in 1h',
+    applies_to: ['duelResolutionP99', 'depositCompletionP99', 'matchmakingWaitP99', 'wsMessageLatencyP99'],
   },
   {
     severity: 'high',
     action: 'notify_oncall',
+    description: 'Medium burn — 5% budget in 6h',
     longWindow: '6h',
     shortWindow: '30min',
     burnRate: 6,
-    budgetConsumed: '~5%',
+    budgetConsumed: '~5% in 6h',
+    applies_to: ['operatorTxSuccessRate', 'wsUptime', 'vrfCallbackP95'],
+  },
+  {
+    severity: 'warning',
+    action: 'notify_channel',
+    description: 'Slow burn — 10% budget in 1d',
+    longWindow: '1d',
+    shortWindow: '2h',
+    burnRate: 3,
+    budgetConsumed: '~10% in 1d',
+    applies_to: 'all',
   },
   {
     severity: 'ticket',
     action: 'create_issue',
+    description: 'Very slow burn — 10% budget in 3d',
     longWindow: '3d',
     shortWindow: '6h',
     burnRate: 1,
-    budgetConsumed: '~10%',
+    budgetConsumed: '~10% in 3d',
+    applies_to: 'all',
   },
 ] as const;
+
+/**
+ * Error budget reference table (30-day window = 43,200 minutes).
+ * Use for quick budget calculations and deploy-freeze decisions.
+ */
+export const ERROR_BUDGET_REFERENCE = {
+  '99.99%': { budget: 0.0001, minutesPerMonth: 4.32 },
+  '99.95%': { budget: 0.0005, minutesPerMonth: 21.6, note: 'withdraw/cancelDuel NEVER-PAUSE' },
+  '99.9%':  { budget: 0.001,  minutesPerMonth: 43.2, note: 'deploy freeze threshold at <10% = 4.3 min remaining' },
+  '99.5%':  { budget: 0.005,  minutesPerMonth: 216 },
+  '99%':    { budget: 0.01,   minutesPerMonth: 432 },
+} as const;
 
 /** Minimum operator RON balance before paging (not SLO, but critical operational signal) */
 export const OPERATOR_RON_BALANCE_CRITICAL_RON = 0.5;

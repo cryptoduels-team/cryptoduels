@@ -2,12 +2,12 @@
 name: observability-sli-slo
 description: >-
   SLI/SLO observability framework for CryptoDuels. Service Level
-  Indicators (duel resolution latency, matchmaking wait, WS uptime,
-  VRF callback time, operator tx success rate), SLO targets and error
-  budgets, custom metrics (counters, histograms, gauges), alerting
-  thresholds, burn rate alerts, and dashboard design.
+  Indicators (duel resolution latency, matchmaking wait, deposit completion,
+  withdraw availability, WS latency, VRF callback time, operator tx success rate),
+  SLO targets and error budgets, custom metrics (counters, histograms, gauges),
+  alerting thresholds, burn rate alerts, multi-step SLI composition, and dashboard design.
   Triggers on SLI, SLO, SLA, error budget, metric, counter, histogram,
-  gauge, alert, threshold, latency, availability, uptime, dashboard.
+  gauge, alert, threshold, latency, availability, uptime, dashboard, deposit, withdraw.
 trigger: "cuando se definen objetivos de servicio o métricas custom"
 scope: shared
 auto_invoke:
@@ -15,6 +15,7 @@ auto_invoke:
   - "Implementing custom metrics for the worker"
   - "Setting up alerting thresholds"
   - "Designing observability dashboards"
+  - "Deposit completion or withdraw availability monitoring"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -33,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Sentry v10.47 (OTel v2, FID→INP). Railway: DB metrics + network flows (Jan 2026). SLI/SLO core framework vigente. Updates 2026-05: tiered error budget policy (50%/80%), 4-tier MWMBR alerts (Google SRE Workbook), AI SRE patterns (advisory), Ronin L2 latency-target trigger.
+> Verificado: 2026-05-15. Sentry v10.47 (OTel v2). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -63,47 +64,83 @@ metadata:
 | Type | Measures | Example |
 |------|---------|---------|
 | **Availability** | % successful requests | Operator tx success rate |
-| **Latency** | Time to complete | Duel resolution p95 |
+| **Latency** | Time to complete | Duel resolution p99 |
 | **Correctness** | Output matches expected | VRF result applied correctly |
 | **Freshness** | How recent is the data | Time since last on-chain event synced |
 | **Saturation** | Capacity headroom | Nonce queue depth < threshold |
+
+### Request-based vs Duration-based SLIs
+
+Hay dos formas de medir una SLI; la elección afecta cómo se gasta el error budget:
+
+| Enfoque | Unidad | Fórmula | Cuándo usarlo |
+|---------|--------|---------|---------------|
+| **Request-based (event)** | Cada evento/petición | `good_events / total_events` | Servicios de alto tráfico; el budget se quema por volumen de fallos |
+| **Duration-based (window)** | Intervalos de tiempo | `good_windows / total_windows` | Servicios de bajo tráfico o uptime puro; insensible al volumen |
+
+> **CryptoDuels (MVP pre-launch)**: usar **request-based** para latencias (duel resolve, matchmaking, deposit), porque el número de duelos/hora será bajo pero cada evento tiene impacto real en fondos. Usar **duration-based** para WS uptime, donde lo que importa es el tiempo de sesión conectado.
+
+### SLI Composition (multi-step funnel)
+
+Para flujos que requieren N pasos encadenados, el SLI compuesto puede definirse de dos formas:
+
+| Estrategia | Definición | CryptoDuels |
+|------------|-----------|-------------|
+| **Strict AND** | Evento "good" solo si TODOS los pasos completan correctamente | Deposit completion = approve OK AND transferFrom OK AND event observed |
+| **Partial success** | Registrar fallo en el paso que falla; SLI por etapa | Útil para debug; monitorizar `deposit_step` label |
+
+**Recomendado CryptoDuels**: Strict AND para el SLO de alto nivel (`deposit_completion_p99`), más métricas granulares por etapa para diagnóstico.
 
 ## 4. CryptoDuels SLIs
 
 | SLI | Description | Measurement | Unit |
 |-----|------------|-------------|------|
+| `withdraw_cancel_availability` | % del tiempo que withdraw/cancelDuel están disponibles on-chain | ratio (duration-based) | % |
+| `deposit_completion_latency` | USDC approve → transferFrom → DepositCompleted event observed | p99 | seconds |
 | `duel_resolution_latency` | `createDuel` tx confirmed → `DuelResolved` event | p50, p95, p99 | seconds |
-| `matchmaking_wait` | Player joins queue → matched with opponent | p50, p95 | seconds |
-| `ws_connection_uptime` | % of session time with WS connected | ratio | % |
+| `matchmaking_wait` | Player joins queue → matched with opponent | p50, p95, p99 | seconds |
+| `ws_connection_uptime` | % of session time with WS connected | ratio (duration-based) | % |
 | `vrf_callback_latency` | VRF request submitted → `_fulfillRandomSeed` callback | p50, p95 | seconds |
 | `operator_tx_success_rate` | Successful txs / total tx attempts | ratio | % |
 | `api_error_rate` | HTTP 5xx / total HTTP responses | ratio | % |
-| `ws_message_latency` | Server sends event → client receives ACK | p95 | milliseconds |
+| `ws_message_latency` | Server sends event → client receives ACK | p99 | milliseconds |
 
 ## 5. CryptoDuels SLOs
 
-| SLI | SLO Target | Window | Rationale |
-|-----|-----------|--------|-----------|
-| Duel resolution p95 | < 10s | 30 days | VRF ~3-5s + tx ~3s + buffer. Players waiting real USDC outcomes |
-| Duel resolution p99 | < 20s | 30 days | Handles Ronin congestion spikes |
-| Matchmaking wait p95 | < 30s | 30 days | Player pool dependent; 30s is acceptable pre-MVP |
-| WS connection uptime | ≥ 99.5% | 30 days | ~3.6h allowable downtime/month |
-| VRF callback p95 | < 8s | 30 days | VRF target is 3-5s; buffer for network conditions |
-| Operator tx success rate | ≥ 99% | 30 days | 1 failed tx per 100 is hard limit before player funds at risk |
-| API error rate | < 1% | 30 days | 1xx–4xx are not errors; only 5xx counts |
+Tabla de SLOs oficiales CryptoDuels (Q2 2026 — revisión trimestral). Los targets MVP son conservadores; ajustar con datos reales de producción tras 30 días.
 
-> Start conservative. Tighten SLOs once you have 30 days of production data.
+| SLI | SLO Target | Window | Error Budget | Tipo control | Rationale |
+|-----|-----------|--------|-------------|-------------|-----------|
+| **Withdraw / cancelDuel availability** | ≥ 99.95% | 30 days | ~21.6 min/mes | NEVER-PAUSE (uncontrollable) | Depende del uptime de Ronin chain; el worker no controla esto. Medir para visibilidad, no para deploy freeze |
+| **Deposit completion p99** | ≤ 30s | 30 days | 1% de depósitos | Controllable | approve → transferFrom → event observed (funnel completo) |
+| **Duel resolve p99** | ≤ 6s | 30 days | 1% de duelos | Controllable | matchmaking + VRF request + fulfilled + resolve tx + confirmed. VRF tarda ~3-5s; margen de 1s |
+| **Matchmaking p99** | ≤ 6s | 30 days | 1% de matches | Controllable | queue join → match found. Dependiente del player pool; pre-launch es conservador |
+| **WS msg latency p99** | ≤ 200ms | 30 days | 1% de mensajes | Controllable | client send → server ACK |
+| WS connection uptime | ≥ 99.5% | 30 days | ~3.6h/mes | Controllable | ~3.6h allowable downtime/month |
+| VRF callback p95 | < 8s | 30 days | 5% de VRFs | Controllable | VRF target es 3-5s; buffer para network conditions |
+| Operator tx success rate | ≥ 99% | 30 days | 1 de 100 txs | Controllable | Hard limit antes de que fondos del jugador estén en riesgo |
+| API error rate | < 1% | 30 days | 1% de requests | Controllable | Solo 5xx cuenta; 1xx–4xx no son errores |
+
+> **Nota NEVER-PAUSE — withdraw/cancelDuel**: Estos endpoints llaman directamente al smart contract on-chain; el worker no intermedia. Si Ronin chain está disponible, el jugador SIEMPRE puede recuperar sus fondos. El SLO es 99.95% porque así es el uptime típico de Ronin, pero si falla es un problema de la chain, no del worker. **No congelar deploys del worker por este SLO**.
+
+> Start conservative. Tighten SLOs once you have 30 days of production data. Cross-ref `matchmaking-engine` skill para budget de latencia interno del motor de emparejamiento.
 
 ## 6. Error Budgets
 
 **Formula:** `error_budget = (1 - SLO) × period`
 
-| SLO | Error Budget (30 days) | In hours |
-|-----|----------------------|---------|
-| 99.5% WS uptime | 0.5% of 30d | ~3.6h |
-| 99% operator tx success | 1% of tx | 1 in 100 |
-| < 1% API error rate | 1% of requests | — |
-| Duel resolution p95 < 10s | 5% of duels may exceed 10s | — |
+Error budget en minutos/mes para SLOs de disponibilidad (30 días = 43.200 minutos):
+
+| SLO | Error Budget (30 days) | En minutos/mes | Nota |
+|-----|----------------------|----------------|------|
+| 99.95% withdraw availability | 0.05% of 30d | ~21.6 min | NEVER-PAUSE — ver nota §5 |
+| 99.9% (referencia) | 0.1% of 30d | **43.2 min** | Punto de decisión común: deploy freeze si <10% = 4.3 min restantes |
+| 99.5% WS uptime | 0.5% of 30d | ~216 min (~3.6h) | — |
+| 99% operator tx success | 1% of tx | 1 de 100 txs | — |
+| Duel resolve p99 ≤ 6s | 1% de duelos | 1 de 100 duelos | — |
+| Deposit completion p99 ≤ 30s | 1% de depósitos | 1 de 100 depósitos | — |
+
+> **Referencia rápida**: Un SLO de 99.9% da **43.2 minutos/mes** de budget. Si consumes 43 minutos de downtime en un solo incidente, el budget del mes está agotado.
 
 **Tiered policy (2026 SRE practice — graduated, not binary):**
 
@@ -112,13 +149,16 @@ metadata:
 | < 50% | Normal | Proceed normally — deploys + features |
 | 50%–80% | Warning | Proceed with caution; prioritize reliability fixes; require sign-off for risky deploys |
 | > 80% | Critical | **Freeze non-critical deploys**; assign on-call to reliability work; only P0 / security fixes allowed |
+| < 10% remaining | **Deploy freeze** | No deploys hasta siguiente ventana de 30 días, excepto hotfix P0/security |
 | Exhausted | Hard freeze | Post-mortem required before resuming feature work |
 
 **Special trigger — single-incident postmortem:**
 If a single incident consumes > 20% of the 30d budget, postmortem is mandatory and must include at least one P0 action item targeting root cause.
 
-**CryptoDuels-specific override:**
-If `operator_tx_success_rate` drops below 99% — halt duel creation, investigate nonce/RPC. Player funds at risk overrides normal policy gradient.
+**CryptoDuels-specific overrides:**
+- If `operator_tx_success_rate` drops below 99% — halt duel creation, investigate nonce/RPC. Player funds at risk overrides normal policy gradient.
+- If `deposit_completion_p99` exceeds 30s for >5% of deposits — pause deposit UI, escalate to P0. Users with funds in flight must not be left in limbo.
+- Withdraw / cancelDuel budget exhaustion → notificar pero NO freeze deploys del worker (NEVER-PAUSE).
 
 ## 7. Metric Types
 
@@ -138,6 +178,7 @@ If `operator_tx_success_rate` drops below 99% — halt duel creation, investigat
 | `cryptoduels_matchmaking_wait_seconds` | Histogram | `game`, `tier` | Time from queue join → matched |
 | `cryptoduels_ws_connections_active` | Gauge | — | Current active WS connections |
 | `cryptoduels_ws_disconnects_total` | Counter | `reason` | WS disconnections by reason |
+| `cryptoduels_ws_message_latency_ms` | Histogram | — | Server send event → client ACK (milliseconds) |
 | `cryptoduels_operator_tx_total` | Counter | `status` (`success`\|`failed`\|`timeout`\|`replaced`) | Operator transaction outcomes |
 | `cryptoduels_operator_nonce_queue_depth` | Gauge | — | Pending txs in nonce queue |
 | `cryptoduels_operator_ron_balance` | Gauge | — | Operator wallet RON balance (wei) |
@@ -145,8 +186,13 @@ If `operator_tx_success_rate` drops below 99% — halt duel creation, investigat
 | `cryptoduels_vrf_requests_total` | Counter | `status` (`fulfilled`\|`timeout`) | VRF request outcomes |
 | `cryptoduels_matchmaking_queue_depth` | Gauge | `game`, `tier` | Players currently in queue |
 | `cryptoduels_api_requests_total` | Counter | `method`, `path`, `status_code` | HTTP request volume |
+| `cryptoduels_deposit_completion_seconds` | Histogram | `step` (`approve`\|`transfer`\|`event_observed`\|`complete`) | Deposit funnel duration per step (Strict AND: `complete` = todos OK) |
+| `cryptoduels_deposit_total` | Counter | `status` (`success`\|`failed`\|`timeout`) | Deposit attempts por resultado |
+| `cryptoduels_withdraw_availability` | Gauge | — | 1.0 = on-chain withdraw disponible, 0 = chain unreachable (proxy Ronin uptime) |
 
-> **Cardinality warning:** Do NOT use `player_address` or `duel_id` as metric labels — cardinality explodes. Use `game` and `tier` (bounded sets) only.
+> **Cardinality warning:** Do NOT use `player_address` o `duel_id` como metric labels — cardinality explota. Usar `game` y `tier` (bounded sets). Para deposits, `step` tiene solo 4 valores posibles.
+
+> **Deposit funnel SLI**: La métrica `deposit_completion_seconds{step="complete"}` implementa la SLI Strict AND — solo se emite cuando los 3 pasos completan. Las métricas por `step` son para diagnóstico, no para el SLO de alto nivel.
 
 ## 9. Instrumentation
 
@@ -222,16 +268,22 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 
 ### CryptoDuels Alert Rules
 
-| Alert | Condition | Severity |
-|-------|-----------|----------|
-| Operator tx failure spike | `operator_tx_total{status="failed"}` burn rate > 6 (6h/30min) | Page |
-| Duel resolution p95 > 10s | 5% of duel resolutions exceed 10s over 1h | Page |
-| VRF callback timeout | `vrf_requests_total{status="timeout"}` > 0 in 15min | Page |
-| Operator RON balance low | `operator_ron_balance` < 0.5 RON | Ticket |
-| WS disconnect spike | `ws_disconnects_total{reason!="normal"}` burn rate > 6 | Ticket |
-| Nonce queue depth | `operator_nonce_queue_depth` > 10 for 5min | Ticket |
+| Alert | Condition | Severity | Cross-ref |
+|-------|-----------|----------|-----------|
+| Operator tx failure spike | `operator_tx_total{status="failed"}` burn rate > 6 (6h/30min) | **Page** | `operator-wallet-management` |
+| Duel resolve p99 > 6s | 1% of duel resolutions exceed 6s over 1h burn rate > 14.4 | **Page** | `matchmaking-engine` latency budget |
+| Deposit completion p99 > 30s | 1% of deposits exceed 30s over 1h burn rate > 14.4 | **Page** | `usdc-erc20-approval-flows` |
+| VRF callback timeout | `vrf_requests_total{status="timeout"}` > 0 in 15min | **Page** | — |
+| WS message latency p99 > 200ms | burn rate > 6 (6h/30min) over WS latency SLO | **Page** | `ws-protocol` |
+| Matchmaking p99 > 6s | 1% of matches exceed 6s over 1h burn rate > 14.4 | Notify | `matchmaking-engine` |
+| Operator RON balance low | `operator_ron_balance` < 0.5 RON | Ticket | `operator-wallet-management` |
+| WS disconnect spike | `ws_disconnects_total{reason!="normal"}` burn rate > 6 | Ticket | `resilience-patterns` circuit breaker |
+| Nonce queue depth | `operator_nonce_queue_depth` > 10 for 5min | Ticket | — |
+| Error budget < 10% remaining | Cualquier SLO controllable consume >90% budget | **Deploy freeze** | Ver §6 política |
 
-> **Low-traffic caveat:** CryptoDuels is early-stage. At < 50 duels/hour, a single failed tx can spike burn rate artificially. Tune thresholds after 30 days of production data.
+> **Low-traffic caveat (MVP pre-launch):** A < 50 duels/hour, un único tx fallido puede disparar burn rate artificialmente. Ajustar umbrales con datos reales tras 30 días de producción. Para las 1h fast-burn alerts, considerar minimum request volume antes de activar en staging.
+
+> **Burn rate 2% en 1h = page inmediato** (burn rate 14.4x). **Burn rate 5% en 6h = notificar on-call** (burn rate 6x). Ambas ventanas deben dispararse simultáneamente — previene re-alertas por datos históricos del long window.
 
 ## 11. Dashboard Design
 
@@ -303,9 +355,13 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 | Topic | Skill / File |
 |-------|-------------|
 | Sentry error tracking + performance | `sentry` skill |
-| General monitoring patterns | `monitoring-observability` skill |
+| General monitoring patterns | `monitoring-observability` skill (cross-ref Q2 2026) |
 | Core Web Vitals (frontend) | `core-web-vitals` skill |
-| Retry/circuit breaker patterns | `resilience-patterns` skill |
+| Retry/circuit breaker patterns (input a saturación SLI) | `resilience-patterns` skill (cross-ref Q2 2026) |
+| Matchmaking latency budget (duel resolve p99 ≤ 6s) | `matchmaking-engine` skill |
+| Deposit USDC approval flow (deposit completion p99 ≤ 30s) | `usdc-erc20-approval-flows` skill |
+| Operator wallet / nonce queue (operator tx SLO) | `operator-wallet-management` skill |
+| WS message latency (WS p99 ≤ 200ms) | `ws-protocol` skill |
 | Full metrics code examples | `references/sli-slo-examples.md` |
 | SLO targets defined as code | `references/sli-slo-examples.md` → `slo-config.ts` |
 | Worker instrumentation points | `references/sli-slo-examples.md` → `instrumentation-points.ts` |

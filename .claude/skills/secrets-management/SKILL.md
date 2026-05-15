@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-05-02. Refresh devops mensual. Vercel: team-wide Sensitive policy (owner role) confirmada (docs Feb 27, 2026). Railway: workaround oficial del support team para sealed + reference vars (sellar solo el secreto, mantener URL como reference unsealed). Secret scanning: TruffleHog ya en 800+ verifiers (antes 700+); aparece **Betterleaks** (nuevo scanner del creador de Gitleaks, sponsor Aikido, AI-agent-ready) — competidor emergente, no reemplazo. Vercel April 2026 security incident (Context.ai breach, Lumma Stealer): Sensitive env vars NO comprometidas, las normales SI. GitHub Actions OIDC: immutable subject claims (Apr 23, 2026, auto rollout Jun 18) y repository custom properties claims (Mar 12, 2026). Verificacion previa 2026-04-02.
+> Verificado: 2026-05-15. Refresh devops trimestral Q2. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown activo: 14 dias sin reintroducir Actions deshabilitadas** (cross-ref `github-actions-templates`). Verificacion previa 2026-05-02: Vercel Sensitive policy + incidente Apr 2026, Railway sealed workaround, OIDC immutable claims (Apr 23), Betterleaks emergente.
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -107,7 +107,7 @@ Los **usuarios con rol owner** pueden activar una politica a nivel team que hace
 | `RONIN_WSS_API_KEY` (WebSocket) | Suscripciones de eventos, abuso = downtime |
 | `JWT_SECRET` / `SIWE_SESSION_SECRET` | Falsificacion de sesiones autenticadas |
 | `REDIS_URL` (con auth) | Acceso a estado de matchmaking + sesiones |
-| `SENTRY_DSN` (worker) | Inyectar eventos falsos en monitoring |
+| `SENTRY_DSN` (worker) | Write-only — riesgo real: flood/DoS al proyecto Sentry, injection de eventos falsos. Sensibilidad BAJA, pero sellar evita el abuso. |
 | `WEBHOOK_SIGNING_SECRET` (si aplica) | Falsificar callbacks |
 
 > NO marcar como Sensitive: `NEXT_PUBLIC_*` (ya son publicas), `NEXT_PUBLIC_VAULT_ADDRESS` (on-chain publico), feature flags publicos.
@@ -178,6 +178,21 @@ Asi la reference resuelve sin caer en el bug de sealed-reference, y el secreto v
 - `JWT_SECRET` / `SIWE_SESSION_SECRET`
 - `REDIS_URL` (con auth string)
 - `SENTRY_DSN`
+
+### OPERATOR_PRIVATE_KEY — Máxima sensibilidad (CryptoDuels)
+
+La clave privada del operador firma TODAS las transacciones del protocolo. Su compromiso equivale al compromiso total del juego.
+
+**Reglas absolutas:**
+- Solo en **Railway env sealed** del worker. **NUNCA en GitHub Secrets** — el worker no interviene en CI, no necesita estar disponible en pipelines.
+- **NUNCA en Vercel** (frontend no firma transacciones on-chain).
+- **NUNCA en `.env.local`** de ningún dev — usar wallet de desarrollo separada para local testing.
+- Rotar cada **90 días** (ver tabla de rotación más abajo).
+- Backup obligatorio en **multi-sig Gnosis Safe** — si la clave se pierde, el acceso al wallet operador no desaparece. Ver `gnosis-safe-multisig` para la estructura recomendada.
+- Log estructurado CRÍTICO en cada uso (JSON): `{ action, playerId, amount, txHash, timestamp }`. Requerido por `CLAUDE.md`.
+- Auditar logs del wallet operador ante cualquier rotación o sospecha de exposición.
+
+> El worker solo tiene acceso a `OPERATOR_PRIVATE_KEY` — el frontend nunca la toca. Si en algún momento el frontend la necesita (por la razón que sea), eso es un **error de diseño**, no de configuración.
 
 ### Alternativa: Infisical / Doppler (si crece el equipo)
 
@@ -259,6 +274,19 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 > **Windows:** Los hooks de git (pre-commit, commit-msg) deben usar `.mjs` (Node.js) para compatibilidad cross-platform. Ejemplo: `node .husky/pre-commit.mjs` en vez de shell scripts.
 
 ## Secret Rotation
+
+### Política de rotación por secreto (CryptoDuels)
+
+| Secreto | Plataforma | Cadencia | Razón |
+|---|---|---|---|
+| `OPERATOR_PRIVATE_KEY` | Railway (worker) | **90 días** | Máxima sensibilidad — firma todas las tx |
+| `SIWE_JWT_SECRET` / `JWT_SECRET` | Railway (worker) | **30 días** | Tokens de sesión falsificables si se filtra |
+| `RONIN_RPC_URL` (API key) | Railway (worker) | **180 días** | API key de proveedor externo (Alchemy/Chainstack) |
+| `REDIS_URL` / `REDIS_PASSWORD` | Railway (worker) | **90 días** | Acceso a estado del matchmaking |
+| `SENTRY_DSN` | Vercel + Railway | **Solo si expuesta** | Write-only, bajo riesgo, no rotar en ciclo |
+| `NEXT_PUBLIC_*` | Vercel | Nunca | Público por diseño |
+
+> **Regla crítica**: ante cualquier exposición sospechosa (leak en log, acceso no autorizado, supply chain incident), rotar **inmediatamente** — no esperar al ciclo.
 
 ### Manual Rotation Process
 
@@ -362,6 +390,69 @@ jobs:
 
 > `--only-verified` evita ruido — solo reporta secrets que el verifier confirmo activos contra el provider.
 
+## Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)
+
+### Cadena de ataque (nuevo vector — OIDC extraction)
+
+El ataque de TeamPCP del 11 de mayo de 2026 es cualitativamente diferente de las oleadas anteriores. **No robó credenciales npm** — las usó sin necesidad.
+
+1. **Pwn Request vía `pull_request_target`**: el atacante abrió un PR desde un fork. El workflow `pull_request_target` ejecutó código del fork (error de configuración clásico). Ese código **envenenó la caché de GitHub Actions** con un pnpm store malicioso.
+2. **Cache poisoning cross-boundary**: cuando maintainers legítimos hicieron merge a `main`, el workflow de release **restauró la caché envenenada**.
+3. **OIDC token extraction desde memoria del runner**: los binarios controlados por el atacante leyeron `/proc/<pid>/mem` del proceso Actions y extrajeron el token OIDC **de la RAM del runner en ejecución**. Con ese token publicaron directamente los paquetes maliciosos usando la identidad OIDC legítima de TanStack.
+
+> **El dato que lo cambia todo**: los 84 paquetes maliciosos tienen **SLSA Build Level 3 provenance VÁLIDO**. `npm audit signatures` pasa. La provenance sola ya NO es señal de confianza.
+
+### Impacto en CryptoDuels
+
+CryptoDuels usa `@tanstack/react-query` (frontend). Revisar versiones instaladas el 2026-05-11 — si el lock file tiene versiones afectadas (cualquier `@tanstack/*` publicada entre 19:20–19:26 UTC ese día), tratar la máquina de desarrollo como potencialmente comprometida.
+
+### Hardening `pull_request_target` (obligatorio)
+
+```yaml
+# NUNCA hacer esto:
+on:
+  pull_request_target:
+jobs:
+  build:
+    steps:
+      - uses: actions/checkout@v4  # ← ejecuta código del fork con permisos del repo base
+```
+
+```yaml
+# Correcto — separar lectura de ejecución:
+on:
+  pull_request_target:
+jobs:
+  build:
+    permissions:
+      contents: read
+      # NUNCA: id-token: write en workflows que ejecutan código de forks
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      # Nunca ejecutar scripts del PR sin review previo
+```
+
+> Regla simple: si el workflow usa `pull_request_target` Y hace checkout del código del fork Y tiene `id-token: write` — es vulnerable.
+
+### Cooldown post-Wave 4 (obligatorio)
+
+**14 días** (hasta 2026-05-25) sin reintroducir GitHub Actions que estuvieran deshabilitadas durante el incidente. Cross-ref `github-actions-templates` para el estado de cada workflow.
+
+### Anti-patterns — Secrets Management
+
+| Anti-pattern | Consecuencia | Corrección |
+|---|---|---|
+| Commitear `.env` (con valores reales) | Secret en git history para siempre | `.gitignore` con `**/.env*` + pre-commit gitleaks |
+| Reusar mismo secreto entre entornos (dev/staging/prod) | Compromiso de un env expone todos | Secret distinto por entorno, siempre |
+| No rotar después de exposición conocida | Ventana de ataque indefinida | Rotación inmediata — no esperar el ciclo |
+| `OPERATOR_PRIVATE_KEY` en GitHub Secrets | Expuesto en CI innecesariamente | Solo Railway, nunca CI |
+| Confiar en SLSA provenance post-Wave 4 | Malware con provenance válida | SLSA + hash pin + audit manual |
+| `pull_request_target` + `id-token: write` + checkout fork | OIDC token extraction desde memoria | Separar trust boundary — ver hardening arriba |
+| Unlimited approval sin multi-sig backup | Pérdida irreversible si se rota sin backup | Multi-sig Gnosis Safe como fallback (`gnosis-safe-multisig`) |
+
 ## Related Skills
 
 | Necesidad | Skill |
@@ -373,4 +464,4 @@ jobs:
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-05-02 — Fuentes: vercel.com/docs/environment-variables/sensitive-environment-variables (team-wide policy, docs Feb 27, 2026), docs.railway.com/variables + station.railway.com (workaround oficial sealed-reference May 2026), github.com/trufflesecurity/trufflehog (800+ verifiers), thenewstack.io/betterleaks-open-source-secret-scanner (Aikido sponsor, AI-agent-ready), gitleaks.io, cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html. Verificacion previa 2026-04-02 (Vercel April 2026 security incident, immutable subject claims Apr 23, custom property claims Mar 12).
+> Verificado: 2026-05-15 — Fuentes: thehackernews.com/2026/05/mini-shai-hulud-worm-compromises.html, advisories.gitlab.com/npm/@tanstack/history/CVE-2026-45321, stepsecurity.io/blog/mini-shai-hulud-is-back, wiz.io/blog/mini-shai-hulud-strikes-again (Wave 4 — OIDC extraction, cache poisoning), appsecsanta.com/sast-tools/gitleaks-vs-trufflehog (Gitleaks vs TruffleHog 2026 benchmarks), infisical.com/blog/best-secret-management-tools (Infisical vs Doppler 2026), pkgpulse.com/blog/infisical-vs-doppler-vs-hashicorp-vault-secrets-management-2026. Verificacion previa 2026-05-02 (Vercel Sensitive policy Feb 27, Railway sealed workaround, OIDC immutable claims Apr 23, Betterleaks emergente).

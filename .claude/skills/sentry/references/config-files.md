@@ -204,3 +204,46 @@ export const GET = Sentry.wrapApiHandlerWithSentry(
   '/api/health'
 )
 ```
+
+## React 19 — `reactErrorHandler` + Custom Boundary
+
+### Root-level hooks (`createRoot`)
+
+Solo necesario si tienes islas de hidratación custom fuera del árbol Next.js. App Router no requiere esto — usa `src/app/error.tsx`.
+
+```tsx
+import { createRoot } from 'react-dom/client'
+import * as Sentry from '@sentry/nextjs'
+
+const root = createRoot(container, {
+  onUncaughtError: Sentry.reactErrorHandler((error, errorInfo) => {
+    console.warn('Uncaught error', error, errorInfo.componentStack)
+  }),
+  // onCaughtError puede duplicar — preferir solo uncaught
+  onRecoverableError: Sentry.reactErrorHandler(),
+})
+```
+
+**Advertencia**: en dev, React duplica los callbacks al handler global. Verificar siempre con build de producción.
+
+### Custom Boundary con `captureReactException` (SDK ≥ 9.8.0)
+
+Para aislar `<DuelArena>` sin crash de toda la app:
+
+```tsx
+import * as Sentry from '@sentry/nextjs'
+
+class DuelArenaBoundary extends React.Component {
+  state = { hasError: false }
+  static getDerivedStateFromError() { return { hasError: true } }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    Sentry.captureReactException(error, info, {
+      tags: { module: 'games', boundary: 'duel-arena' },
+    })
+  }
+  render() {
+    if (this.state.hasError) return <DuelFallback />
+    return this.props.children
+  }
+}
+```

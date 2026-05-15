@@ -9,8 +9,8 @@ description: >-
   hermanos con default policies autonomous (no fricción humana en path feliz).
   Sólo escala al usuario en casos genuinamente ambiguos.
   Usar como /ship [--skip-review] [--draft] [--no-push] [--triage-policy=auto].
-version: 3.0.0
-verified: 2026-05-05
+version: 3.1.0
+verified: 2026-05-15
 trigger: "cuando hagas ship, publiques rama, crees PR, o quieras publicar cambios"
 scope: all
 auto_invoke: false
@@ -23,7 +23,10 @@ allowed-tools:
   - TodoWrite
 cross-references:
   - enterprise-review
+  - github-pr
   - qa-visual
+  - secrets-management
+  - deployment-strategies
   - skills/ship/references/triage-policies
   - skills/ship/references/post-merge-verification
   - skills/ship/references/supply-chain-tiers
@@ -46,6 +49,8 @@ Pipeline de shipping autónomo con verificación post-merge y triage de PRs herm
 - PRs hermanos con identidad sospechosa, bump major sin migration guide, workflow CI sin SHA-pinning, o casos no cubiertos por las default policies (`references/triage-policies.md`).
 
 Path feliz (mergeable, CI verde, cooldown OK, no impersonation) ejecuta sin preguntar.
+
+**NEVER-PAUSE en producción.** El ship nunca bloquea operaciones activas de `withdraw` o `cancelDuel` del usuario. Si detecta que hay una operación de fondos en curso (estado en Engram `ship/production-block`), pospone el merge y notifica en lugar de competir con la transacción.
 
 ## Flags
 
@@ -305,6 +310,40 @@ En prosa (no tabla):
 - Verificación post-merge **obligatoria** — el ship no declara éxito sin V1+V2+V4+V5.
 - **Auto-merge breaking change 2026-03-25**: `gh pr merge --auto` falla con HTTP 422 hasta que todos los requisitos del branch protection se cumplan. Secuencia: create → checks → approval (si aplica) → `gh pr merge {N} --squash --delete-branch` síncrono. Para repos sin CI, ir directo al merge síncrono.
 - **gh CLI v2.89+ gotcha**: tras auto-merge en branch protection permisiva, el PR puede aparecer "open" hasta el siguiente refresh (`cli/cli#3367`). Verificar con V1 (`state,mergedAt`) antes de declarar éxito.
+
+## Commit mechanics (GGA hook v2.8.1+)
+
+El GGA hook valida los mensajes de commit antes de que lleguen a `git push`. Reglas operativas que el ship debe cumplir:
+
+### Scope con comas — PROHIBIDO
+
+El hook rechaza `fix(skills,docs): mensaje` con error de validación. Un commit → un scope. Si el cambio toca varios dominios, priorizar el scope principal o hacer commits separados.
+
+```bash
+# CORRECTO
+git commit -m "fix(skills): update ship pipeline"
+git commit -m "fix(docs): update references"
+
+# RECHAZADO por GGA hook
+git commit -m "fix(skills,docs): update ship and docs"
+```
+
+### HEREDOC en Windows — usar múltiples `-m`
+
+En Git Bash sobre Windows 11, los HEREDOC (`<<'EOF'`) dentro de `git commit` son frágiles. Usar múltiples flags `-m` en su lugar:
+
+```bash
+git commit \
+  -m "feat(worker): add graceful shutdown" \
+  -m "Implements SIGTERM handler with 30s draining period." \
+  -m "Closes #42."
+```
+
+Cada `-m` se convierte en un párrafo del mensaje. El primero es el subject; los siguientes son el body.
+
+### Supply-chain Wave 4 (mayo 2026)
+
+`npm audit signatures` no garantiza integridad tras el compromiso CVE-2026-45321 (mayo 2026). Paquetes firmados pueden seguir siendo maliciosos si el signing key fue comprometido a nivel de registry. Cross-referenciar con `secrets-management` Q2 para la guía completa. En la práctica: el threshold `moderate` del audit sigue siendo correcto, pero no confiar en `signatures` como señal única de confianza.
 
 ## Cuándo NO usar este skill
 
