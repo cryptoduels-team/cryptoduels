@@ -279,13 +279,6 @@
         "alternative": "Usar patron pause/upgrade en su lugar"
       },
       {
-        "id": "create2-blacklisted",
-        "pattern": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
-        "category": "cryptoduels-specific",
-        "reason": "Factory CREATE2 blacklisted en Ronin",
-        "alternative": "Usar 0x47211... (factory permitida)"
-      },
-      {
         "id": "require-string",
         "pattern": "require\\s*\\([^,]+,\\s*[\"']",
         "category": "cryptoduels-specific",
