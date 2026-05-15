@@ -135,3 +135,167 @@ const { endpoint } = await browser.bind('cryptoduels-debug-session', {
 ## AI-powered failure classification (direccion 2026)
 
 Plataformas tipo Momentic, Endform, etc. agrupan trazas por root cause (selector breakage vs flaky timing vs bug real). No es necesario adoptar todavia, pero el HTML report v1.58+ ya incluye Timeline/Speedboard que permite hacer esta clasificacion manualmente. Para CryptoDuels (1 dev) basta con `trace: 'on-all-retries'` + revision manual del Speedboard tab.
+
+## v1.60 — HAR como tracing API (Mayo 2026)
+
+`tracing.startHar()` / `tracing.stopHar()` exponen HAR recording como parte del tracing API con las mismas opciones que `recordHar` (`content`, `mode`, `urlFilter`). El retorno `Disposable` permite scope automatico con `await using`:
+
+```typescript
+// v1.60+ — scope HAR a un test step con await using
+await test.step('Grabar trafico duel', async () => {
+  await using _har = await context.tracing.startHar('./recordings/duel-flow.har');
+  // ... acciones del duelo
+}); // HAR se finaliza automaticamente al salir del scope
+```
+
+Util para grabar el flujo `connect → deposit → duel → withdraw` una vez contra Saigon real y luego reproducirlo en CI sin red (`context.routeFromHAR`).
+
+---
+
+## Wallet E2E — Tanto Widget y EVM providers
+
+### Por que Synpress NO aplica a CryptoDuels
+
+Synpress v4.1.1 soporta MetaMask y wallets que exponen extensiones de Chrome. **Tanto Widget (Sky Mavis)** es un embedded wallet que NO instala extension de browser — se renderiza como iframe/overlay dentro de la dApp. Synpress no puede controlarlo.
+
+| Opcion | Soporta Tanto | Ronin chain | Sin extension | Veredicto |
+|--------|--------------|-------------|---------------|-----------|
+| Synpress v4 | No | Parcial | No | No aplica |
+| `wallet-mock` (EIP-6963) | No — Tanto usa provider propio | Si (config) | Si | No aplica directamente |
+| `headless-web3-provider` | Parcial | Si (custom RPC) | Si | Complejo |
+| **Custom `page.addInitScript`** | **Si** | **Si** | **Si** | **Recomendado** |
+
+### Patron recomendado: inyectar provider mock via `page.addInitScript()`
+
+Tanto Widget detecta `window.ronin.provider` o `window.ethereum` al montar. Inyectar un mock antes de que la pagina cargue intercepta la deteccion:
+
+```typescript
+// tests/e2e/fixtures/tanto-provider-mock.ts
+import { test as base, type BrowserContext } from '@playwright/test';
+import { E2E_CONFIG } from '../env';
+
+/**
+ * Inyecta un provider EVM mock compatible con Tanto Widget.
+ * DEBE llamarse ANTES de page.goto().
+ *
+ * El mock implementa el subconjunto de EIP-1193 que CryptoDuels usa:
+ * eth_accounts, eth_requestAccounts, eth_chainId, personal_sign,
+ * eth_sendTransaction (retorna txHash prefijado 0xe2e...).
+ */
+export async function injectTantoMock(
+  context: BrowserContext,
+  opts: { address: string; privateKey: string; chainId: number },
+): Promise<void> {
+  await context.addInitScript(
+    ({ address, chainId }: { address: string; chainId: number }) => {
+      const mockProvider = {
+        isRonin: true,
+        selectedAddress: address,
+        chainId: `0x${chainId.toString(16)}`,
+        request: async ({ method, params }: { method: string; params?: unknown[] }) => {
+          switch (method) {
+            case 'eth_accounts':
+            case 'eth_requestAccounts':
+              return [address];
+            case 'eth_chainId':
+              return `0x${chainId.toString(16)}`;
+            case 'personal_sign':
+              // Firma determinista para tests — NO usar en produccion
+              return '0x' + '1'.repeat(130);
+            case 'eth_sendTransaction':
+              // Retorna txHash falso — el frontend debe esperar confirmacion on-chain
+              return '0xe2e' + Math.random().toString(16).slice(2).padEnd(61, '0');
+            default:
+              throw new Error(`[TantoMock] Metodo no implementado: ${method}`);
+          }
+        },
+        on: () => {},
+        removeListener: () => {},
+      };
+
+      // Tanto Widget busca window.ronin.provider (EIP-1193 en Ronin)
+      (window as any).ronin = { provider: mockProvider };
+      // Wagmi v2 / viem detectan window.ethereum como fallback
+      (window as any).ethereum = mockProvider;
+    },
+    { address: opts.address, chainId: opts.chainId },
+  );
+}
+
+export const test = base.extend({
+  page: async ({ browser }, use) => {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await injectTantoMock(context, {
+      address: E2E_CONFIG.PLAYER_A_KEY.slice(0, 42), // derivar en produccion via viem
+      privateKey: E2E_CONFIG.PLAYER_A_KEY,
+      chainId: 2021, // Saigon testnet
+    });
+    await use(page);
+    await context.close();
+  },
+});
+```
+
+**Limitaciones del mock**: no valida firmas reales ni ejecuta txs — solo simula el handshake de conexion. Para tests del flujo `deposit` completo, combinar con `MockVRFCoordinator` + viem RPC mock.
+
+---
+
+## Accesibilidad E2E — Patrones CryptoDuels (WCAG 2.2)
+
+### Reduced motion: emulateMedia
+
+Tests de animaciones (resultado del duelo, transiciones de lobby) deben verificar comportamiento con `prefers-reduced-motion: reduce`. WCAG 2.2 criterio 2.3.3 (AAA) pero recomendado para todos los flujos con animacion:
+
+```typescript
+// tests/e2e/accessibility.spec.ts
+test('resultado del duelo con reduced motion', async ({ page }) => {
+  // Emular preferencia del sistema ANTES de navegar
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/duelo');
+
+  // La animacion de resultado debe ser instantanea o sustituida por texto estatico
+  await expect(page.getByTestId('duel-result-animation')).toBeVisible({ timeout: 5_000 });
+  // Sin motion: el resultado aparece inmediatamente, no esperar 20s de animacion
+  await expect(page.getByTestId('duel-result')).toBeVisible({ timeout: 2_000 });
+});
+
+// Cross-ref: accessibility skill Q2 — mismo patron para onboarding y modales
+```
+
+**IMPORTANTE**: el test `duel-lifecycle.spec.ts` NO debe usar `emulateMedia({ reducedMotion: 'reduce' })` — la animacion de resultado es parte del flujo completo y su ausencia podria enmascarar bugs de timing VRF. Solo usar en tests de accesibilidad dedicados.
+
+### iOS Safari fix verification — min-h-[100dvh]
+
+CryptoDuels usa `min-h-[100dvh]` en lugar de `h-screen` para evitar el bug de Safari iOS con la barra de URL (viewport height incorrect). Verificar en webkit local o BrowserStack:
+
+```typescript
+// tests/e2e/ios-safari.spec.ts
+import { test, expect, devices } from '@playwright/test';
+
+// Playwright incluye webkit — valida el fix de viewport sin BrowserStack
+test.use({ ...devices['iPhone 15 Pro'] });
+
+test('viewport height fix — min-h-[100dvh] en iOS Safari', async ({ page }) => {
+  await page.goto('/');
+
+  const appShell = page.getByTestId('app-shell');
+  const boundingBox = await appShell.boundingBox();
+  const viewportSize = page.viewportSize();
+
+  expect(boundingBox).not.toBeNull();
+  // El shell debe cubrir al menos el 95% del viewport (tolerancia para barras del OS)
+  expect(boundingBox!.height).toBeGreaterThanOrEqual(viewportSize!.height * 0.95);
+});
+```
+
+```typescript
+// playwright.config.ts — proyecto separado para webkit
+{
+  name: 'webkit-ios',
+  use: { ...devices['iPhone 15 Pro'] },
+  testMatch: '**/ios-safari.spec.ts',
+}
+```
+
+Para BrowserStack (dispositivo real, opcional): usar `@playwright/test` con `browserstack` provider — mas fiel pero mas lento y requiere cuenta.

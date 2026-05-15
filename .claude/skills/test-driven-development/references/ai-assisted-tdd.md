@@ -1,6 +1,6 @@
 # AI-Assisted TDD (Vibe Coding Guardrails)
 
-> Verificado: 2026-05-01
+> Verificado: 2026-05-15
 > Crítico para CryptoDuels: 100% del código es AI-driven (vibe coding). TDD es el guardrail principal contra hallucinations.
 
 ## Por qué importa en CryptoDuels
@@ -111,10 +111,22 @@ Coverage 100% no significa nada cuando el LLM genera tests. Stryker mide si los 
 
 Ver `references/mutation-testing.md`.
 
+## Multi-Agent TDD (2026 — patrón emergente)
+
+La tendencia en agentic engineering 2026 es usar **dos agentes separados** en el ciclo RED-GREEN:
+- **Agente escritor de tests**: solo escribe specs y tests (no implementa). Context limpio.
+- **Agente implementador**: recibe los tests como contexto, implementa minimal code para pasar.
+
+Esto elimina el "context pollution" natural del agente único que escribe tests y código en el mismo contexto.
+
+**Para CryptoDuels**: el patrón ya existe vía SDD. `sdd-apply` recibe las specs + tests como input y solo implementa. El director escribe o revisa los tests primero, `sdd-apply` implementa. NO usar un único LLM para ambas fases en el mismo contexto.
+
+Fuentes: [Simon Willison — Agentic Engineering Patterns: Red/Green TDD](https://simonwillison.net/guides/agentic-engineering-patterns/red-green-tdd/), [alexop.dev — Forcing Claude Code to TDD](https://alexop.dev/posts/custom-tdd-workflow-claude-code-vue/)
+
 ## Cross-References
 
 - `references/property-based-testing.md` — fast-check 4.7+ para invariantes
 - `references/mutation-testing.md` — Stryker 9.6+ para validar test quality
 - `testing-anti-patterns.md` — qué NO hacer al revisar tests generados por LLM
 - Skill `systematic-debugging` — root cause antes de pedir el fix al LLM
-- Skill `verification-before-completion` — verificar antes de declarar "done"
+- Skill `verification-before-completion` — **Failing Tests Policy** (§ "No `.skip` sin issue") — verificar antes de declarar "done"

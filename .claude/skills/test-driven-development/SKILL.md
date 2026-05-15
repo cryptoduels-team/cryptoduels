@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01 (TDD principles evergreen — fast-check 4.7.0, Stryker 9.6.1, hallazgos AI-TDD 2026)
+> Verificado: 2026-05-15 (TDD principles evergreen — fast-check 4.7.0 latest, Stryker 9.6.1 latest, hallazgos AI-TDD 2026 Q2)
 
 # Test-Driven Development (TDD)
 
@@ -252,6 +252,8 @@ CryptoDuels application:
 - Smart contracts → Chicago (real EVM via Hardhat EDR)
 - React reducer → Chicago (pure function)
 
+**Chicago preferida en el worker** — evidencia del Q2: PR-A/B/C (#388/389/390) migró los tests WS a un real WS harness (`ws-test-harness.ts`) usando `SessionManager` y `MatchmakingQueue` reales, con mock solo en I/O externo (`duelCreator`, `publicClient`). Cross-ref: `vitest-worker-testing` §4.1 Harness compartido.
+
 Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strategies, Walking Skeleton: ver `references/tdd-per-layer.md`.
 
 ## TDD by Stack Layer
@@ -298,7 +300,19 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `fast-check` **4.7.0** (2026-04-18) + `@fast-check/vitest`. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
+**Stack actual**: `fast-check` **4.7.0** (2026-04-18, latest) + `@fast-check/vitest`. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
+
+**Arbitraries CryptoDuels más usados**:
+```typescript
+// Amounts USDC (6 decimals, max 1M USDC)
+fc.bigInt({ min: 0n, max: 1_000_000n * 10n ** 6n })
+
+// Ethereum address (40 hex chars lowercase, sin checksum)
+fc.hexaString({ minLength: 40, maxLength: 40 }).map(s => `0x${s}`)
+
+// VRF seed (256-bit unsigned)
+fc.bigUintN(256)
+```
 
 **Targets de alto valor**: game resolvers (winner ∈ players), fee math (≤ pot), MatchmakingQueue (no self-match), VRF determinismo, parseUnits/formatUnits roundtrip.
 
@@ -378,14 +392,14 @@ No exceptions without your human partner's permission.
 | Skill | Relación | Cuándo leer |
 |---|---|---|
 | `testing-patterns` | AAA pattern, mocking strategies, test pyramid | Estructurar tests TDD |
-| `solidity-testing` | TDD con Hardhat 3 + node:test para contratos | Bugs en contratos |
+| `solidity-testing` | TDD con Hardhat 3 + node:test para contratos (viem typed, HH3 EDR) | Bugs en contratos |
 | `contract-invariant-testing` | Property-based TDD para invariantes del vault | Tests de contratos críticos |
 | `foundry-fuzz-testing` | Fuzz/invariant en Foundry para Solidity | Alternativa robusta a Hardhat |
 | `e2e-testing-patterns` | TDD de flujos completos connect→deposit→duel | Features full-platform |
-| `vitest-worker-testing` | Vitest 4.1 setup específico worker | Tests del worker |
-| `react-component-testing` | Vitest + RTL para componentes Next.js 16 | Component tests frontend |
+| `vitest-worker-testing` | Vitest 4.1 setup worker, **shared WS harness** (PR-A/B/C), Chicago mock policy | Tests del worker WS |
+| `react-component-testing` | Vitest + RTL React 19 para componentes Next.js 16 | Component tests frontend |
 | `systematic-debugging` | Root cause antes de escribir test de regresión | Al corregir un bug |
-| `verification-before-completion` | Verificar todos los tests pasan antes de cerrar | Pre-commit/PR |
+| `verification-before-completion` | **Failing Tests Policy** (§ "No `.skip` sin issue"), verificar antes de cerrar | Pre-commit/PR |
 | `enforce-skills` | Pipeline TDD + SDD para tareas grandes | Features con múltiples archivos |
 
 ## Mapa de Contenido

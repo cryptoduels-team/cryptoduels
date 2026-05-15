@@ -1,6 +1,6 @@
 # Playwright 1.59+ — Features avanzadas y Web3 (CryptoDuels)
 
-> Verificado: 2026-05-01. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows).
+> Verificado: 2026-05-15. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows).
 
 Cubre las novedades v1.59 (Apr 2026), Synpress para wallets reales, best practices de `storageState` para SIWE, y accesibilidad con axe-core. Para patterns generales y decision agent-browser vs Playwright, ver `../SKILL.md`.
 
@@ -107,6 +107,12 @@ setup('authenticate SIWE', async ({ page }) => {
   });
 });
 ```
+
+## storageState IndexedDB — bug conocido v1.51.1
+
+Si `storageState({ indexedDB: true })` lanza `Error: Unable to serialize IndexedDB: Failed to execute 'transaction' on 'IDBDatabase': The storeNames parameter was empty`, es un bug de v1.51.1 cuando la DB de auth tiene stores vacíos (ej: autenticación con Firebase o wallet no inicializada). Workaround: asegurarse de que el flujo SIWE se complete al 100% (incluyendo la primera transacción que inicializa el store) ANTES de llamar `storageState()`. Si el problema persiste, envolver en try/catch y hacer fallback a storageState sin `indexedDB`.
+
+---
 
 ## failOnFlakyTests (v1.58)
 

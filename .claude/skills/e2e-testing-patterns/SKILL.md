@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-05-02. Ultima estable: **v1.59.1** (2026-04-01). v1.60 aun no released. **v1.59 highlights**: `page.screencast` API (overlays + frame streaming para video receipts agenticos), `browser.bind()` + `playwright-cli` dashboard, `--debug=cli` agentic debugging, `npx playwright init-agents` (VS Code / Claude Code / opencode), html reporter `mergeFiles` + `disableCopyPrompt`. v1.58: Timeline/Speedboard, `isLocal` CDP. v1.57: Chrome for Testing, `webServer.wait` regex. v1.56: Test Agents (planner/generator/healer). Direccion 2026: agentic workflows + AI-powered failure classification.
+> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-05-15. Ultima estable: **v1.60.0** (2026-05-11). **v1.60 highlights**: `tracing.startHar()`/`stopHar()` HAR como tracing API de primer nivel con `await using`; `locator.drop()` drag-and-drop externo; `test.abort()` desde fixture/hook/route; ARIA `boxes` option para coordenadas AI-consumibles; `--test-list`/`--test-list-invert`. v1.59: `page.screencast`, `browser.bind()`, `--debug=cli`, `init-agents`. v1.58: Timeline/Speedboard. v1.57: Chrome for Testing. v1.56: Test Agents (planner/generator/healer). Direccion 2026: agentic workflows + AI-powered failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -266,16 +266,14 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 
 ## Best Practices Checklist
 
-1. **Use semantic locators** -- `getByRole`, `getByLabel`, `getByText` over CSS selectors
-2. **Use web-first assertions** -- they auto-retry and reduce flakiness
-3. **Use Page Object Model** -- encapsulate page logic, keep tests readable
-4. **Keep tests independent** -- each test runs in isolation, no shared state
-5. **Clean up test data** -- create and destroy test data within each test or fixture
-6. **Avoid fixed timeouts** -- use `expect()` assertions or `waitForResponse` instead
-7. **Test user behavior** -- click, fill, see -- not internal implementation
-8. **Use `test.step`** -- organize complex flows for better reporting
-9. **Mock external services** -- use `page.route()` for third-party APIs
-10. **Run in CI with retries** -- set `retries: 2` in CI to handle transient failures
+- Semantic locators: `getByRole` > `getByLabel` > `getByText` > `getByTestId` — nunca CSS crudo
+- Web-first assertions (`expect(locator).toBeVisible()`) — auto-retry, eliminan flakiness
+- Page Object Model: cada página como clase; los tests solo llaman métodos de alto nivel
+- Tests independientes: no shared state; cada fixture crea y destruye sus propios datos
+- Sin `waitForTimeout()` fijo: usar `expect()` con timeout o `waitForResponse`
+- `test.step()` en flujos multi-paso: mejor output en HTML report y mejor localización de fallos
+- `page.route()` para APIs externas y RPC on-chain — **siempre fallback `route.continue()`**
+- CI: `retries: 2`, `test.slow()` en lifecycle tests (30-60s legítimos), `forbidOnly: true`
 
 ## Changelog por Version (v1.49–v1.59)
 
@@ -288,6 +286,7 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 | v1.57 | Dic 2025 | Chrome for Testing, `webServer.wait` regex. **`page.accessibility` ELIMINADO** — usar axe |
 | v1.58 | Ene 2026 | `playwright-cli` mode (token-efficient), Playwright Agents (planner/generator/healer) |
 | v1.59 | Abr 2026 | `page.screencast` (overlays + streaming), `browser.bind()`, `--debug=cli`, `init-agents`, html `mergeFiles`. v1.59.1 fixea regresion Windows (codegen/--ui/show) |
+| v1.60 | May 2026 | `tracing.startHar()`/`stopHar()` (HAR como tracing API + `await using`), `locator.drop()`, `test.abort()`, ARIA `boxes` para AI, `--test-list`/`--test-list-invert` |
 
 ```typescript
 // v1.54+ — page.route() glob breaking change
@@ -458,21 +457,15 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 | Asserting exact balance amounts | Fee calculation may change | `toBeCloseTo()` with tolerance, or check relative change |
 | Intercepting WS after page load | Misses the initial connection messages | `interceptWebSocket(page)` BEFORE `page.goto()` |
 
-## Common Pitfalls
 
-| Pitfall | Solution |
-|---------|----------|
-| Flaky tests | Replace `waitForTimeout` with web-first assertions |
-| Slow tests | Mock external APIs with `page.route()`, run in parallel |
-| Brittle selectors | Use `getByRole`, `getByLabel`, `getByTestId` |
-| Coupled tests | Each test must work independently |
-| No cleanup | Use fixtures with teardown or create unique test data |
-| Testing implementation | Assert on visible UI behavior, not DOM structure |
-| Over-testing with E2E | Move edge cases to unit/integration tests |
+## Wallet E2E & Accesibilidad (CryptoDuels)
+
+> Patrones de wallet mock (Tanto Widget custom provider via `page.addInitScript`, Synpress vs wallet-mock tabla, iOS Safari `min-h-[100dvh]` webkit check, reduced motion `page.emulateMedia`): `references/anti-flaky-patterns-2026.md § Wallet E2E`
+> **NOTA FP**: El callback `use` de Playwright fixtures NO es el hook `use()` de React 19 — son conceptos distintos. Ver `react-doctor` skill si hay confusión.
 
 ## Anti-Flaky Patterns 2026 (resumen)
 
-> Detalle completo + ejemplos de CryptoDuels (mock RPC viem, screencast con overlays, browser.bind, HAR): `references/anti-flaky-patterns-2026.md`
+> Detalle completo + ejemplos de CryptoDuels (mock RPC viem, screencast con overlays, browser.bind, HAR, wallet mocks, iOS Safari): `references/anti-flaky-patterns-2026.md`
 
 | Patron 2026 | Por que importa | One-liner |
 |-------------|-----------------|-----------|

@@ -4,7 +4,7 @@ description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion S
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.1"
+  version: "2.2"
   stack: "Next.js 16.2, React 19, pnpm, Vitest (unit), Playwright (E2E)"
   related_skills:
     - e2e-testing-patterns
@@ -17,7 +17,7 @@ auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-05-01. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows). 1.59 (Apr 1, 2026): Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots. 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). **Breaking 1.59**: dropped macOS 14 WebKit, removed `@playwright/experimental-ct-svelte`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-05-15. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows). 1.59 (Apr 1, 2026): Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas Playwright-CLI/MCP, CLI debugger (`--debug=cli`), CLI trace analysis (`npx playwright trace`), async disposables (`await using`), `browserContext.setStorageState()`, AI-optimized accessibility snapshots. 1.58: Timeline/Speedboard en HTML report, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing, removed `_react`/`_vue`/`:light` selectors. 1.56: Test Agents (planner/generator/healer). **v1.50–1.52 (feb–abr 2025)**: `toContainClass`, `testProject.workers`, `failOnFlakyTests` config, `testResult.annotations` por retry, `maxRedirects` en API requests, aria snapshot `/children`+`/url`. **Deprecados**: `page.type()`, `locator.type()` → usar `locator.fill()`. **Breaking 1.59**: dropped macOS 14 WebKit, removed `@playwright/experimental-ct-svelte`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -55,6 +55,94 @@ CryptoDuels es una plataforma de duelos P2P en Ronin. El frontend es Next.js 16.
 | Tests con MetaMask real (no mock) | Playwright + Synpress | Caching de wallet, popups reales |
 
 **Regla general**: agent-browser para exploracion y QA visual ad-hoc (DEFAULT). Playwright SOLO para tests que deben ser reproducibles y automatizados en CI.
+
+---
+
+## Principios generales Playwright
+
+### Jerarquía de locators (prioridad obligatoria)
+
+Elegir siempre el locator más alto posible en esta jerarquía. Los de más arriba son resilientes a refactors de DOM; los de más abajo se rompen con cualquier cambio de estructura.
+
+| Prioridad | Locator | Cuándo usarlo |
+|-----------|---------|---------------|
+| 1 | `getByRole('button', { name: /buscar duelo/i })` | Elementos interactivos — botones, links, inputs |
+| 2 | `getByLabel(/cantidad usdc/i)` | Campos de formulario con `<label>` |
+| 3 | `getByText(/duelo confirmado/i)` | Contenido estático y aserciones de resultado |
+| 4 | `getByTestId('vault-balance')` | Elementos sin role/label semánticos |
+| 5 | CSS / XPath | Solo DOM legacy o último recurso — justificar en comentario |
+
+```typescript
+// CORRECTO — resiliente a cambios CSS
+await page.getByRole('button', { name: /conectar billetera/i }).click();
+
+// INCORRECTO — se rompe si cambia clase o estructura
+await page.locator('.btn-primary.wallet-connect').click();
+```
+
+> Los nombres accesibles deben coincidir con el idioma de la UI: español de España. Usar `name: /conectar/i`, no `name: /connect/i`.
+
+### Web-first assertions (evitan waitForTimeout)
+
+Las aserciones `expect(locator).to*()` tienen auto-retry incorporado. **Nunca usar `waitForTimeout`** — es una señal de test frágil.
+
+```typescript
+// CORRECTO — auto-retry hasta timeout de la config
+await expect(page.getByText(/balance actualizado/i)).toBeVisible();
+await expect(page.getByTestId('vault-balance')).toContainText('10.00');
+
+// INCORRECTO — wait fijo que causa flakiness
+await page.waitForTimeout(2000);
+expect(await page.textContent('[data-testid="vault-balance"]')).toBe('10.00');
+```
+
+### Trace viewer en CI (obligatorio)
+
+```typescript
+// playwright.config.ts
+export default defineConfig({
+  retries: process.env.CI ? 1 : 0,
+  use: {
+    trace: process.env.CI ? 'on-first-retry' : 'off',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+});
+```
+
+`on-first-retry`: los tests que pasan no generan artefactos (barato). Los que fallan y reintentan capturan trace completo (útil). Sin retries habilitados, usar `retain-on-failure` en su lugar.
+
+### page.route vs MSW — cuándo usar cada uno
+
+| Criterio | `page.route()` | MSW (`@msw/playwright`) |
+|----------|---------------|------------------------|
+| Browser traffic (XHR/fetch) | ✅ nativo | ✅ vía Service Worker |
+| Tráfico Node.js / SSR Next.js | ❌ | ✅ |
+| WebSocket mocking | ✅ | limitado |
+| GraphQL first-class | ❌ | ✅ |
+| Reusar mocks entre unit y E2E | ❌ | ✅ |
+| Simplicidad para E2E puro | ✅ | más setup |
+
+**Regla CryptoDuels**: usar `page.route()` para mockear RPC calls, API REST, y flujos USDC en E2E. Si en el futuro se necesita reusar mocks entre Vitest (unit) y Playwright, evaluar `@msw/playwright`.
+
+### Anti-patrones — no hacer esto
+
+```typescript
+// ❌ CSS brittle — se rompe en refactor de estilos
+page.locator('.btn-primary')
+
+// ❌ Wait fijo — origen de flakiness
+await page.waitForTimeout(3000)
+
+// ❌ Tests interdependientes — el test B depende del estado del test A
+// Cada test debe ser autocontenido con su propio contexto y auth
+
+// ❌ Barrel imports de fixtures
+// import { test } from '../../fixtures'  → especificar la ruta completa
+
+// ❌ Compartir un solo browser context entre tests paralelos
+// Cada test debe tener su propio context (default con fullyParallel: true)
+```
 
 ---
 

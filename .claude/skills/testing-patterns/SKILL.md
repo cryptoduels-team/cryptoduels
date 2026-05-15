@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01 (refresh mensual — Pyramid/Trophy/Contract testing son patrones evergreen, sin shifts disruptivos en 2026)
+> Verificado: 2026-05-15 (refresh trimestral Q2 — AAA explícito, factories CryptoDuels, Vitest test.extend, fake timers, cross-refs Q2)
 
 # Testing Patterns
 
@@ -54,8 +54,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | **Static (linter, types)** | Implicito | Explicito como base |
 | **Mejor para** | Backend stateful, dominios con logica densa | Frontend SPA, BFF/API gateway, codebases JS/TS |
 | **Riesgo** | Sobre-testar funciones triviales, holes en colaboracion | Tests integration mas lentos en CI |
+| **Diamond** | Balanceado (unit ≈ integration, pocos E2E) — bueno para equipos full-stack. Evita sobre-refactoring de unit tests al hacer cambios de dominio | |
 
-**CryptoDuels** mezcla ambos por dominio:
+**CryptoDuels** mezcla modelos por dominio (Diamond funciona bien aquí):
 - `apps/web/` → Trophy (componentes + hooks + Wagmi son colaboraciones, no logica pura)
 - `apps/worker/` → Pyramid hibrido (logica de matchmaking/saga es densa, merece unit puro)
 - `contracts/` → Pyramid estricto (Solidity unit + invariant + fuzz, ver `solidity-testing` y `contract-invariant-testing`)
@@ -66,9 +67,28 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 | Step | Purpose |
 |------|---------|
-| **Arrange** | Set up test data |
-| **Act** | Execute code under test |
-| **Assert** | Verify outcome |
+| **Arrange** | Set up test data y dependencias |
+| **Act** | Ejecutar el código bajo test (exactamente una acción) |
+| **Assert** | Verificar el resultado esperado |
+
+**Regla**: cada sección con su comentario explícito. No combinar Act + Assert en una línea.
+
+```typescript
+it('resolves a duel and transfers prize to winner', async () => {
+  // Arrange
+  const duel = createDuelFixture({ state: 'matched', prizePool: 2_000_000n })
+  const winner = createPlayerFixture({ address: '0xABCD' })
+
+  // Act
+  const result = await resolveDuel(duel, winner)
+
+  // Assert
+  expect(result.state).toBe('resolved')
+  expect(result.winner).toBe(winner.address)
+})
+```
+
+> Un test mal estructurado mezcla Act y Assert: `expect(await resolveDuel(...)).toBe(...)`. Correcto pero ilegible. El comentario AAA es documentación para quien lo lea en 6 meses.
 
 ## 3. Test Type Selection
 
@@ -110,14 +130,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | Services | Business logic with deps |
 | Auth | Session, RBAC policies |
 
-### Setup/Teardown
-
-| Phase | Action |
-|-------|--------|
-| Before All | Connect resources |
-| Before Each | Reset state, clear mocks |
-| After Each | Clean up |
-| After All | Disconnect |
+> Setup/teardown de recursos con ciclo de vida → usar Vitest `test.extend` (sec. 8b) en lugar de `beforeAll`/`afterAll`.
 
 ## 6. Mocking Principles
 
@@ -225,23 +238,118 @@ describe('EstudioService', () => {
 | `beforeEach` | Common setup |
 | `test.step` | Multi-step flows (E2E) |
 
+### Table-driven tests (`test.each`)
+
+Para parametrizar un mismo comportamiento con múltiples entradas. Evita `it.only` + copiar fixtures:
+
+```typescript
+test.each([
+  { state: 'created', canMatch: false },
+  { state: 'matched', canMatch: false },
+  { state: 'resolved', canMatch: false },
+  { state: 'open', canMatch: true },
+])('duel en estado "$state" → canMatch=$canMatch', ({ state, canMatch }) => {
+  const duel = createDuelFixture({ state })
+  expect(isMatchable(duel)).toBe(canMatch)
+})
+```
+
 ## 8. Test Data
 
 ### Strategies
 
 | Approach | Use |
 |----------|-----|
-| Factories | Generate test data with defaults |
-| Fixtures | Predefined datasets |
-| Builders | Fluent object creation |
-| Unique IDs | `Date.now()` suffix for E2E |
+| **Factory** | Función que genera datos con defaults + override por test. Preferida para unit/integration. |
+| **Object Mother** | Factory nombrada con variantes predefinidas: `PlayerMother.banned()`, `DuelMother.resolved()` |
+| **Builder fluido** | `new DuelBuilder().withPrize(2_000_000n).matched().build()` — para objetos con muchas transiciones |
+| **Vitest fixtures** | `test.extend` con `use()` — setup/teardown por test. Ver sección 8b. |
+| **Static fixtures (JSON)** | Solo para E2E o seed de estado de red. Evitar en unit tests — se acoplan al schema. |
+| **Unique IDs** | `Date.now()` suffix para E2E paralelo |
 
-### Principles
+### Factory CryptoDuels (override pattern)
 
-- Use realistic data
-- Randomize non-essential values
-- Share common fixtures via setup files
-- Keep data minimal — solo lo necesario para el test
+```typescript
+// tests/factories/duel.factory.ts
+export function createDuelFixture(overrides: Partial<Duel> = {}): Duel {
+  return {
+    id: crypto.randomUUID(),
+    state: 'open',
+    player1: '0x1111111111111111111111111111111111111111',
+    player2: null,
+    prizePool: 1_000_000n,   // 1 USDC en unidades mínimas
+    createdAt: Date.now(),
+    ...overrides,
+  }
+}
+
+// Uso: solo declarar lo que importa al test
+const duel = createDuelFixture({ state: 'matched', prizePool: 2_000_000n })
+```
+
+### Builder para estados encadenados
+
+```typescript
+// Para duelos con N transiciones de estado:
+const resolvedDuel = new DuelBuilder()
+  .created()    // state = 'open'
+  .matched()    // state = 'matched', player2 asignado
+  .resolved()   // state = 'resolved', winner asignado
+  .build()
+```
+
+### Principios
+
+- Mínimo necesario: solo los campos relevantes al test con override
+- Defaults realistas pero sintéticos (sin PII ni datos de producción)
+- Una factory por entidad de dominio en `tests/factories/`
+
+## 8b. Vitest Fixtures (`test.extend`)
+
+Alternativa superior a `beforeEach`/`afterEach` para recursos con ciclo de vida (conexiones, servidores, WS). El fixture solo se inicializa si el test lo usa (lazy).
+
+```typescript
+// tests/fixtures/duel.fixture.ts
+export const test = base.extend<{ wsServer: WsTestServer; duel: Duel }>({
+  wsServer: async ({}, use) => {
+    const server = await createWsServer()
+    await use(server)          // test se ejecuta aquí
+    await server.close()       // teardown automático
+  },
+  duel: async ({ wsServer }, use) => {   // fixtures pueden depender entre sí (lazy)
+    await use(await wsServer.createDuel())
+  },
+})
+
+test('worker envía duel.resolved al cerrar partida', async ({ wsServer, duel }) => {
+  expect((await wsServer.nextMessage()).type).toBe('duel.resolved')
+})
+```
+
+> Para tests del worker ver `vitest-worker-testing` (real WS instances + ws-test-harness PR-A/B/C).
+
+## 8c. Tiempo determinista (`vi.useFakeTimers`)
+
+Esencial para heartbeat (30 s), VRF timeout, y cualquier lógica basada en `Date.now()` o `setTimeout`.
+
+```typescript
+describe('heartbeat disconnect', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-01-01T00:00:00Z')) })
+  afterEach(() => vi.useRealTimers())
+
+  it('desconecta al cliente si no responde en 30s', async () => {
+    // Arrange
+    const client = createMockClient()
+    startHeartbeat(client)
+    // Act — avanzar el reloj sin esperar realmente 30 s
+    await vi.advanceTimersByTimeAsync(31_000)
+    // Assert
+    expect(client.isConnected()).toBe(false)
+  })
+})
+```
+
+**Regla**: `beforeEach → vi.useFakeTimers()` + `afterEach → vi.useRealTimers()`. No mezclar timers reales y falsos en el mismo suite.
 
 ## 9. Best Practices
 
@@ -270,6 +378,13 @@ describe('EstudioService', () => {
 | `await GET(req)` without capturing response | `const res = await GET(req); expect(res.status).toBe(200)` — discarding the response means a 500 error passes silently |
 | `{ user } as unknown as Session` | Use session factories from `tests/mocks/sessions` — type-safe, DRY, self-documenting |
 | `mockValue as never` on mock returns | Use domain entity factories: `buildDuel()`, `buildPlayer()`, etc. from `tests/factories` — proper types, sensible defaults, overrideable |
+| Archivo de test > 400 LoC | Dividir por comportamiento o extraer factories/fixtures compartidas |
+| Estado mutable compartido entre tests (variable `let` en `describe` sin reset) | Inicializar en `beforeEach` o usar Vitest fixtures (`test.extend`) que garantizan aislamiento |
+| `setTimeout(() => ..., 30_000)` real en tests | `vi.useFakeTimers()` + `vi.advanceTimersByTimeAsync(30_000)` — orden de magnitud más rápido y determinista |
+| `vi.mock()` factory con campos inventados | `vi.mock()` bypasses TS: el test pasa pero valida datos falsos. Verificar campos contra la interfaz real antes de mockear |
+| Reimplementar lógica de producción en `vi.fn()` | Usar `vi.fn()` simple + assertar argumentos; testear la función real en su propio test unitario |
+
+> **Recuerda:** los tests son documentación. Si alguien no entiende qué hace el código leyendo los tests, reescríbelos.
 
 ## 11. Contract Testing (CDC — Consumer-Driven Contracts)
 
@@ -327,52 +442,15 @@ it('client handler accepts every shape allowed by the contract', () => {
 })
 ```
 
-### Patron Pact (cuando justificarlo)
+**Para CryptoDuels (monorepo + 1 consumer + 1 provider) → schema-first con Zod compartido es suficiente.** Pact sería over-engineering (requiere broker + can-i-deploy, justificado solo en repos separados con múltiples consumers).
 
-Pact tiene mas overhead (broker, can-i-deploy en CI). Solo justifica si:
-- Worker y frontend evolucionan en repos separados (NO es nuestro caso — monorepo)
-- Hay multiples consumers del mismo provider
-- Necesitas verificacion bidireccional con un OAS
-
-**Para CryptoDuels (monorepo + 1 consumer + 1 provider) → schema-first con Zod compartido es suficiente.** Pact seria over-engineering.
-
-### Best practices
-
-| Do | Don't |
-|----|-------|
-| Schemas compartidos en `packages/shared` | Duplicar tipos en frontend y worker |
-| Matchers tolerantes (no over-asserting) | Asertar campos que el consumer no usa |
-| Testear ambos lados con la MISMA fuente | Mockear el contract — pierde sentido |
-| Versionar el schema (semver minor para nuevos campos opcionales) | Romper consumers con breaking changes silenciosos |
-
-> **Cross-references:** `data-validation-patterns` (Zod schemas), `message-protocol-design` (envelope WS), `ws-protocol` (worker side), `websocket-client-react` (frontend side).
+> **Cross-references:** `data-validation-patterns` (Zod schemas), `message-protocol-design` (envelope WS), `ws-protocol` (worker), `websocket-client-react` (frontend).
 
 ## 12. AI-assisted test generation (con caveats)
 
-Herramientas LLM (Copilot, Cursor, Claude Code) pueden generar tests boilerplate rapido. **Sirven**, pero con limites claros:
+LLM como **acelerador del primer draft**, NUNCA como autor final. Sirve para boilerplate de factories, enumerar edge cases en pure functions, y convertir tests entre frameworks. NO confiar para: mocks de módulos completos (`vi.mock` inventa shapes), lógica de negocio compleja (invariantes de USDC/VRF/mutex), tests de seguridad, o snapshots auto-generados (captura el bug, no el comportamiento).
 
-### Cuando ayuda
-
-| Caso | Por que |
-|------|---------|
-| Boilerplate de fixtures/factories | Repetitivo, patron conocido, baja entropia |
-| Edge cases en pure functions | El LLM enumera variantes que se nos escapan |
-| Conversion de un test existente a otro framework | Traduccion mecanica |
-
-### Cuando NO confiar
-
-| Caso | Riesgo |
-|------|--------|
-| Mocks de modulos completos (vi.mock factory) | LLM inventa shapes que no coinciden con el tipo real — test pasa, pero valida datos falsos (ver Anti-patron #1, sec. 15) |
-| Tests de logica de negocio compleja | LLM no entiende invariantes del dominio (USDC accounting, VRF callback, mutex). Tests "verdes" que no protegen nada |
-| Tests de seguridad / contratos | Falsos positivos disfrazados de cobertura |
-| Snapshot tests "auto-generados" | Snapshot del bug, no del comportamiento esperado |
-
-### Regla de oro
-
-LLM como **acelerador del primer draft**, NUNCA como autor final. El test debe ser revisado linea por linea por un humano que entienda el dominio. Si el dev no sabe que esta testando, el LLM tampoco — solo automatiza la ignorancia.
-
-> **Investigacion 2026:** estudios reportan 70-95% de proyectos AI-testing fracasan al pasar de pilot a produccion por flakiness y false positives. La promesa de "AI escribe tests" sigue siendo PARCIAL en 2026. Trata cada test generado como codigo de un junior — necesita review.
+> **2026:** estudios reportan 70-95% de fracaso al escalar AI-testing a producción por flakiness y false positives. Trata cada test generado como código de un junior — necesita review.
 
 ## 13. Vitest V4 Config (pin: `vitest@^4.1.0`)
 
@@ -386,28 +464,22 @@ Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]
 
 ## 14. Resources
 
-- [Vitest Docs](https://vitest.dev) — skill `vitest` para detalle completo
-- [Playwright Docs](https://playwright.dev) — skill `e2e-testing-patterns` para E2E
-- [Projects Guide](https://vitest.dev/guide/projects)
-- [Migration v3 to v4](https://vitest.dev/guide/migration.html)
-- [Vitest 4.0 Blog](https://vitest.dev/blog/vitest-4)
-- [Vitest 4.1 Blog](https://vitest.dev/blog/vitest-4-1)
+- [Vitest Docs](https://vitest.dev) + [`references/vitest-v4-config.md`](references/vitest-v4-config.md) para breaking changes V4/V4.1
+- [Vitest Test Context / `test.extend`](https://vitest.dev/guide/test-context)
+- [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices`
 
-## 15. Anti-patrones
+## Cross-References por capa
 
-- **NO usar vi.mock() factory con campos inventados** — `vi.mock()` bypasses TypeScript, permitiendo retornar shapes que no coinciden con el tipo real. El test pasa pero valida datos falsos. Fix: verificar los campos contra la interfaz/tipo del port antes de mockear.
-- **NO reimplementar lógica de producción en mocks** — Copiar la implementación de una función en un `vi.fn()` acopla el test a la implementación. Si la producción cambia, el mock diverge silenciosamente. Fix: usar `vi.fn()` simple y assertar argumentos de llamada; testear la función real en su propio test unitario.
-
-> **Remember:** Tests are documentation. If someone can't understand what the code does from the tests, rewrite them.
-
-## Cross-References
-
-| Skill | Relacion | Cuando leer |
-|-------|----------|-------------|
-| `solidity-testing` | Hardhat + Chai/Mocha, loadFixture, coverage para contratos | Tests de contratos Solidity |
-| `contract-invariant-testing` | Invariant testing, property-based testing para contratos | Verificar invariantes del vault |
-| `e2e-testing-patterns` | Playwright, flujos completos connect→deposit→duel | Tests E2E de la plataforma |
-| `test-driven-development` | Ciclo red-green-refactor, Iron Law TDD | Proceso de escritura de tests |
-| `data-validation-patterns` | Validacion de inputs USDC, BigInt, direcciones | Tests de validacion de datos |
-| `concurrency-patterns` | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |
-| `dependency-injection-node` | Inyeccion de dependencias para facilitar testeo con DI | Container swap en tests de servicios |
+| Skill | Capa | Relacion | Cuando leer |
+|-------|------|----------|-------------|
+| `vitest-worker-testing` | Worker | Real WS instances + ws-test-harness PR-A/B/C, `--pool=forks` | Tests de integración del worker (Q2) |
+| `solidity-testing` | Contratos | Hardhat 3 + node:assert/strict, loadFixture, coverage | Tests Solidity (Q2) |
+| `contract-invariant-testing` | Contratos | Invariant testing, property-based para el vault | Verificar `sum(balances)+sum(escrows)==USDC.balanceOf` |
+| `react-component-testing` | Frontend | RTL React 19, userEvent, render Server Components | Tests de componentes (Q2) |
+| `e2e-testing-patterns` | E2E | Flujos completos connect→deposit→duel→withdraw en Saigon | Tests E2E (Q2) |
+| `playwright-best-practices` | E2E | Config, fixtures Playwright, parallelism, traces | Setup E2E (Q2) |
+| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.7.0, mutation testing | TDD y propiedades (Q2) |
+| `verification-before-completion` | Proceso | Tests != runtime. Checklist pre-merge con Saigon | Antes de mergear cualquier cambio |
+| `data-validation-patterns` | Shared | Validacion de inputs USDC, BigInt, direcciones Ronin | Tests de validacion de datos |
+| `concurrency-patterns` | Worker | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |
+| `dependency-injection-node` | Worker/Web | Container swap en tests de servicios | Inyeccion de dependencias para testeo |
