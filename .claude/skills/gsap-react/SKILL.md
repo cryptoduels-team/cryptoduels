@@ -33,9 +33,10 @@ metadata:
 pnpm add gsap @gsap/react
 ```
 
-- All plugins free since GSAP 3.12+ (Webflow acquisition, April 2025)
+- All plugins free since GSAP 3.12+ (Webflow acquisition, April 2025) — project uses **gsap 3.15.0 + @gsap/react 2.1.2**
 - No Club GSAP subscription needed — SplitText, MorphSVG, ScrollSmoother all included
-- Compatible with React 19, Next.js 16.2, Turbopack
+- Compatible with React 19.2, Next.js 16.2, Turbopack
+- **React Compiler active in CryptoDuels** — see §3 for compat notes
 
 ## 2. CryptoDuels Animation Boundary (CRITICAL)
 
@@ -97,6 +98,25 @@ useGSAP(() => {
 - `revertOnUpdate: true`: use when animation responds to state changes
 - Cleanup is automatic — no manual `ctx.revert()` needed
 
+### React Compiler compatibility (CryptoDuels)
+
+CryptoDuels has **React Compiler active** (`babel-plugin-react-compiler`). Key rules:
+
+- `useGSAP` itself is compatible — it behaves like `useEffect` from the Compiler's perspective
+- **DO NOT** add `contextSafe`-wrapped functions to React dependency arrays — the Compiler may re-memoize them and break context tracking
+- **DO NOT** use `useCallback`/`useMemo` to wrap GSAP refs or timelines — Compiler handles that; manual memoization conflicts
+- Store timeline refs in `useRef`, not state — Compiler sees `useRef` as stable identity
+- `contextSafe` functions returned from `useGSAP` are stable across renders; safe to pass as event handler props without wrapping
+
+```tsx
+// ✅ Safe with React Compiler
+const { contextSafe } = useGSAP({ scope: containerRef });
+const handleClick = contextSafe(() => { /* tween */ }); // stable ref, no useCallback needed
+
+// ❌ Dangerous with React Compiler
+const handleClick = useCallback(contextSafe(() => { /* tween */ }), []); // double-wrap breaks context
+```
+
 ## 4. `contextSafe()` for Event Handlers (CRITICAL)
 
 Tweens created inside `useGSAP` are tracked by the context. Tweens created
@@ -156,6 +176,57 @@ useGSAP((context, contextSafe) => {
 
 Rule: **any tween triggered by user interaction or async callback MUST use `contextSafe`**.
 
+### Pattern C — Timeline in useRef with contextSafe (interactive animations)
+
+Store the timeline in a ref so event handlers can control it. This is the recommended pattern for play/pause/reverse controls:
+
+```tsx
+'use client';
+import { useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+
+gsap.registerPlugin(useGSAP);
+
+export function DuelResultPanel() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
+
+  const { contextSafe } = useGSAP(() => {
+    tlRef.current = gsap.timeline({ paused: true })
+      .from('.result-card', { y: 60, autoAlpha: 0, duration: 0.5, ease: 'power3.out' })
+      .from('.result-amount', { scale: 0.8, autoAlpha: 0, duration: 0.3 }, '-=0.2');
+  }, { scope: containerRef });
+
+  const handleShow   = contextSafe(() => tlRef.current?.play());
+  const handleHide   = contextSafe(() => tlRef.current?.reverse());
+
+  return (
+    <div ref={containerRef}>
+      <div className="result-card">...</div>
+      <span className="result-amount">...</span>
+      <button onClick={handleShow}>Show</button>
+      <button onClick={handleHide}>Hide</button>
+    </div>
+  );
+}
+```
+
+### Pattern D — contextSafe for onComplete / async callbacks
+
+`onComplete`, `onUpdate`, `setTimeout` callbacks execute AFTER `useGSAP` runs — wrap them:
+
+```tsx
+const { contextSafe } = useGSAP({ scope: containerRef });
+
+// ❌ setState after unmount warning
+gsap.to('.el', { opacity: 0, onComplete: () => setVisible(false) });
+
+// ✅ contextSafe wraps → no-ops if component is unmounted
+const safeComplete = contextSafe(() => setVisible(false));
+gsap.to('.el', { opacity: 0, onComplete: safeComplete });
+```
+
 ## 5. Plugin Registration Pattern
 
 ```tsx
@@ -194,6 +265,7 @@ const LandingAnimations = dynamic(
 
 - `useGSAP` implements `useIsomorphicLayoutEffect` internally — safe to import in
   SSR environments as long as the component carries `'use client'`
+- When using `dynamic({ ssr: false })`, the React Compiler still processes the component — GSAP rules apply normally inside it
 
 ## 7. State-Driven Animations
 
@@ -230,7 +302,7 @@ Prefer `useGSAP` — it handles StrictMode, deps, and revertOnUpdate that
 
 | Anti-pattern | Why it fails | Fix |
 |---|---|---|
-| `gsap.from()` for SSR content | Sets `opacity:0` on hydration — if animation races with React, elements stay invisible | **ALWAYS `gsap.fromTo()`** — defines both initial AND final state. Guarantees visibility even if animation is interrupted. Confirmed bug in CryptoDuels landing. |
+| `gsap.from()` for SSR content | Sets `opacity:0` on hydration — if animation races with React, elements stay invisible | **ALWAYS `gsap.fromTo()` OR use `autoAlpha`** — `autoAlpha` manages both `opacity` and `visibility` together, preventing the invisible-element race. `gsap.from('.hero', { autoAlpha: 0 })` is safer than `opacity: 0` alone. Confirmed bug in CryptoDuels landing. |
 | `ssr: false` dynamic import on wrapper components | Children don't render on server NOR client until import resolves — blank sections | Re-export normally, let GSAP init client-side as progressive enhancement |
 | `gsap.to()` in `useEffect` without context | Memory leak on unmount | Use `useGSAP` or `gsap.context()` |
 | `registerPlugin` inside a hook | Re-registers every render | Move to module scope |

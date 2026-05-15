@@ -32,7 +32,7 @@ Apply when writing or reviewing code that uses **gsap.utils** for math, array/co
 
 ## Overview
 
-**gsap.utils** provides pure helpers; no need to register. Use in tween vars (e.g. function-based values), in ScrollTrigger or Observer callbacks, or in any JS that drives GSAP. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`).
+**gsap.utils** provides pure helpers; no need to register. Use in tween vars (e.g. function-based values), in ScrollTrigger or Observer callbacks, or in any JS that drives GSAP. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.0**.
 
 **Omitting the value: function form.** Many utils accept the value to transform as the **last** argument. If you omit that argument, the util returns a **function** that accepts the value later. Use the function form when you need to clamp, map, normalize, or snap many values with the same config (e.g. in a mousemove handler or tween callback). **Exception: random()** — pass **true** as the last argument to get a reusable function (do not omit the value); see [random()](https://gsap.com/docs/v3/GSAP/UtilityMethods/random()).
 
@@ -218,6 +218,16 @@ gsap.utils.unitize(100, "px");  // "100px"
 gsap.utils.unitize("2rem", "px"); // "2rem" (unchanged)
 ```
 
+### checkPrefix(property)
+
+Returns a vendor-prefixed CSS property name if needed by the current browser, or the property as-is if no prefix is required. Returns `null` if the property is not supported at all. Use when feature-detecting or applying low-level CSS transforms.
+
+```javascript
+gsap.utils.checkPrefix("transform");   // "transform" (no prefix needed in modern browsers)
+gsap.utils.checkPrefix("perspective"); // "perspective" or vendor-prefixed equivalent
+gsap.utils.checkPrefix("unsupported"); // null
+```
+
 ### splitColor(color, returnHSL?)
 
 Converts a color string into an array: **[red, green, blue]** (0–255), or **[red, green, blue, alpha]** (4 elements for RGBA when alpha is present or required). Pass **true** as the second argument (**returnHSL**) to get **[hue, saturation, lightness]** or **[hue, saturation, lightness, alpha]** (HSL/HSLA) instead. Works with `"rgb()"`, `"rgba()"`, `"hsl()"`, `"hsla()"`, hex, and named colors (e.g. `"red"`). Use when animating color components or building gradients. See [splitColor()](https://gsap.com/docs/v3/GSAP/UtilityMethods/splitColor/).
@@ -263,6 +273,44 @@ const fn = gsap.utils.pipe(
 fn(50); // normalized then snapped
 ```
 
+**Classic three-stage pipeline** (clamp → map to screen → snap to grid):
+
+```javascript
+const transformer = gsap.utils.pipe(
+  gsap.utils.clamp(0, 100),
+  gsap.utils.mapRange(0, 100, 0, window.innerWidth),
+  gsap.utils.snap(20)
+);
+transformer(25.874); // clamped, mapped, snapped in one call
+```
+
+**Color mapping pipeline** (clamp → normalize → interpolate color):
+
+```javascript
+const colorizer = gsap.utils.pipe(
+  gsap.utils.clamp(0, 100),
+  gsap.utils.normalize(0, 100),
+  gsap.utils.interpolate("red", "blue")
+);
+colorizer(25.874); // e.g. "rgba(191,0,64,1)"
+```
+
+**Advanced: `weightedRandom` helper using `pipe`** — picks a random element from an array weighted by an ease curve:
+
+```javascript
+function weightedRandom(collection, ease) {
+  return gsap.utils.pipe(
+    Math.random,                                                    // 0–1
+    gsap.parseEase(ease),                                           // apply ease curve
+    gsap.utils.mapRange(0, 1, -0.5, collection.length - 0.5),      // map to index range
+    gsap.utils.snap(1),                                             // round to integer
+    (i) => collection[i]                                            // pick element
+  );
+}
+const getRandom = weightedRandom([0, 100, 200, 300], "power4");
+getRandom(); // heavily weighted toward higher values
+```
+
 ### wrap(min, max, value?)
 
 Wraps a value into the range min–max (inclusive min, exclusive max). Use for infinite scroll or cyclic values. Omit **value** to get a function: `wrap(min, max)(value)`.
@@ -284,6 +332,42 @@ gsap.utils.wrapYoyo(0, 100, 150); // 50 (bounces back)
 
 let wrapY = gsap.utils.wrapYoyo(0, 100);
 wrapY(150); // 50
+```
+
+## CryptoDuels patterns
+
+### VRF seed → coin rotation
+
+Map the VRF-derived result (a large uint, normalized 0–1 off-chain) to a visual spin angle. Uses `mapRange` function form so the same mapper is reused per frame.
+
+```javascript
+// vrfProgress: number 0–1 derived from uint256 seed
+const mapToSpin = gsap.utils.mapRange(0, 1, 0, 1800); // 5 full rotations max
+gsap.to(".coin", { rotation: mapToSpin(vrfProgress), duration: 2, ease: "power2.out" });
+```
+
+### Snap to USDC tier amounts
+
+Snap a raw input value to the nearest valid duel amount (e.g. 1, 5, 10, 25, 50 USDC).
+
+```javascript
+const TIERS = [1, 5, 10, 25, 50];
+const snapTier = gsap.utils.snap(TIERS);
+snapTier(7); // 5
+snapTier(18); // 10
+```
+
+### Distribute stagger for duel result cards
+
+Spread scale or opacity across multiple result cards from the center outward.
+
+```javascript
+gsap.to(".result-card", {
+  scale: gsap.utils.distribute({ base: 0.8, amount: 0.4, from: "center", ease: "power1.inOut" }),
+  opacity: gsap.utils.distribute({ base: 0.5, amount: 0.5, from: "center" }),
+  duration: 0.6,
+  stagger: { amount: 0.3, from: "center" }
+});
 ```
 
 ## Best practices

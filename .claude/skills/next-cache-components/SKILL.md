@@ -8,7 +8,7 @@ auto_invoke:
 
 # Cache Components (Next.js 16.2+)
 
-> Verificado: 2026-05-01 contra Next.js 16.2.x
+> Verificado: 2026-05-15 contra Next.js 16.2.6
 
 Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content in a single route. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, and `updateTag` are no longer prefixed with `unstable_`. `cacheComponents` replaces both `experimental.ppr` and `experimental.dynamicIO`.
 
@@ -188,13 +188,17 @@ Result is stored ONLY in the browser's memory — never on the server, never sha
 ### Built-in Profiles
 
 ```tsx
-cacheLife('default')   // 5m stale, 15m revalidate
-cacheLife('minutes')
-cacheLife('hours')
-cacheLife('days')
-cacheLife('weeks')
-cacheLife('max')       // effectively permanent until next deploy
+cacheLife('seconds')  // ⚠️ Short-lived — becomes a DYNAMIC HOLE (excluded from prerender)
+cacheLife('minutes')  // stale: 1m, revalidate: 1m, expire: 5m
+cacheLife('hours')    // stale: 1h, revalidate: 1h, expire: 1d
+cacheLife('days')     // stale: 1d, revalidate: 1d, expire: 2w
+cacheLife('weeks')    // stale: 1w, revalidate: 1w, expire: 30d
+cacheLife('max')      // effectively permanent until next deploy
 ```
+
+> **Critical trap**: A cache is "short-lived" when it uses `'seconds'`, `revalidate: 0`, or `expire < 5 minutes`.
+> Short-lived caches are **automatically excluded from prerender** and become dynamic holes.
+> Use `'minutes'` or higher if you want PPR to include the content in the static shell.
 
 ### Inline Configuration
 
@@ -204,6 +208,48 @@ cacheLife({
   revalidate: 7200,  // background revalidation interval (2h)
   expire: 86400,     // hard expiration (1 day)
 })
+```
+
+Omitted fields inherit from the `'default'` profile.
+
+### Custom Profiles (next.config.ts)
+
+Define project-wide named profiles; use the name just like a built-in:
+
+```ts
+// next.config.ts
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  cacheLife: {
+    editorial: { stale: 600, revalidate: 3600, expire: 86400 },
+    marketing: { stale: 300, revalidate: 1800, expire: 43200 },
+  },
+}
+```
+
+```tsx
+async function EditorialSection() {
+  'use cache'
+  cacheLife('editorial')   // named custom profile
+  return fetchContent()
+}
+```
+
+Custom profile names are also valid as the second arg to `revalidateTag`:
+`revalidateTag('editorial-content', 'editorial')`
+
+### Dynamic cacheLife from data
+
+Pass a partial object — only set what you need; the rest inherits from `'default'`:
+
+```tsx
+async function getPost(slug: string) {
+  'use cache'
+  const post = await fetchPost(slug)
+  cacheTag(`post-${slug}`)
+  cacheLife({ revalidate: post.revalidateSeconds ?? 3600 })  // CMS-driven TTL
+  return post.data
+}
 ```
 
 ---
@@ -245,6 +291,8 @@ export async function updateTierConfig(data: FormData) {
 
 Calling `updateTag` from a Route Handler or Client Component throws. For those contexts use `revalidateTag` with `{ expire: 0 }`.
 
+**Client cache side effect**: calling `updateTag`, `revalidateTag`, `revalidatePath`, or `router.refresh()` from a Server Action **immediately clears the entire client-side router cache** — not just the tagged entries. This is intentional (user sees their own write at once), but be aware it causes a full client re-fetch on the next navigation.
+
 ### `revalidateTag()` — background revalidation (16.0+ requires profile)
 
 ```tsx
@@ -259,6 +307,36 @@ revalidateTag('webhook-trigger', { expire: 0 })  // immediate, for webhooks
 > **Deprecation**: the single-argument form `revalidateTag('tag')` is deprecated in 16. Always pass a profile or `{ expire }` as second arg.
 
 **Trap**: with `profile="max"`, tagged data is marked stale but only refetched when a page using that tag is next visited — calling `revalidateTag` does NOT immediately trigger N revalidations across all consumers.
+
+---
+
+## Nested `use cache` Behavior
+
+When a cached component or function calls another cached function:
+
+- The **outer cache's lifetime always wins** — regardless of what the inner cache declares.
+- When the outer cache hits, it returns the complete output including all nested results.
+- Each level maintains its own tag set; invalidating an inner tag does not invalidate the outer.
+
+```tsx
+async function OuterSection() {
+  'use cache'
+  cacheLife('hours')      // outer: 1h — this wins for the whole subtree
+  return (
+    <div>
+      <InnerWidget />     {/* inner may declare 'minutes', but outer's 1h takes precedence */}
+    </div>
+  )
+}
+
+async function InnerWidget() {
+  'use cache'
+  cacheLife('minutes')   // only matters when InnerWidget is accessed standalone
+  return fetchWidgetData()
+}
+```
+
+**Implication for CryptoDuels**: if you ever nest a `cacheLife('days')` tier config inside a `cacheLife('max')` game-meta wrapper, the tier config effectively becomes `'max'` — plan tag invalidation accordingly.
 
 ---
 
@@ -342,6 +420,7 @@ These ride along with `cacheComponents: true`:
 - `Math.random()` / `Date.now()` inside `use cache` execute once at build time
 - The `dynamic` route segment config is incompatible with `cacheComponents`
 - `unstable_cache` is the legacy API — replace with `use cache` directive
+- **Testing**: caching behavior in `next dev` differs from production. Always test with `next build && next start` to see real cache hits and dynamic holes.
 
 For request-time non-determinism outside a cached function:
 ```tsx

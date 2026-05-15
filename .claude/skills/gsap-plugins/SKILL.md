@@ -2,7 +2,7 @@
 name: gsap-plugins
 description: >-
   GSAP plugin catalog — ScrollToPlugin, Flip, SplitText, ScrambleText, Draggable, Observer,
-  MorphSVG, DrawSVG, MotionPath, physics plugins. All plugins free since v3.12.
+  MorphSVG, DrawSVG, MotionPath, physics plugins. All plugins MIT-free since v3.12 (Webflow acquisition).
   CryptoDuels: ScrambleText for wallet addresses, Flip for state transitions, SplitText for headlines.
   Triggers: gsap plugin, SplitText, ScrambleText, Flip, Draggable, Observer, MorphSVG, DrawSVG.
 trigger: "cuando uses plugins de GSAP como SplitText, Flip, ScrambleText, Draggable"
@@ -14,6 +14,8 @@ auto_invoke:
   - "Draggable GSAP"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
+  version: "3.15.0"
+  lastRefresh: "2026-05-15"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -28,11 +30,12 @@ metadata:
 
 # GSAP Plugins Reference
 
-## All Plugins Now Free (v3.12+)
+## All Plugins MIT-Free (v3.12+)
 
-Since v3.12 (Webflow acquisition), ALL GSAP plugins are free — no Club GSAP subscription needed.
+Since v3.12 (Webflow acquisition 2024-10-15), ALL GSAP plugins are MIT-licensed — no Club GSAP / "bonus member" subscription needed.
+Private npm registry retired 2025-06-01. Everything ships in the public `gsap` npm package.
 
-- Install: `pnpm add gsap` includes everything
+- Install: `pnpm add gsap` — includes all plugins
 - Import individually: `import { SplitText } from 'gsap/SplitText'`
 - Register once at module scope: `gsap.registerPlugin(SplitText)`
 
@@ -44,7 +47,7 @@ Since v3.12 (Webflow acquisition), ALL GSAP plugins are free — no Club GSAP su
 |--------|----------------|-------|
 | ScrambleText | Wallet address reveals, tx hash display | Landing hero, duel results |
 | SplitText | Headline animations on landing page | Landing hero, CTA |
-| Flip | State transitions (e.g., matchmaking found → duel) | Lobby → matchmaking flow |
+| Flip | State transitions (matchmaking found → duel) | Lobby → matchmaking flow |
 | Observer | Swipe detection for mobile game interactions | Game screens (future) |
 | ScrollToPlugin | Smooth scroll to sections on landing | Landing nav links |
 
@@ -77,45 +80,106 @@ gsap.to(container, { duration: 1, scrollTo: { x: "max" } });
 
 | Option | Description |
 |--------|-------------|
-| `x`, `y` | Target position (number) or `"max"` |
+| `x`, `y` | Target position (number), selector, or `"max"` |
 | `element` | Selector/element to scroll into view |
 | `offsetX/Y` | Pixel offset from target |
 
 ### ScrollSmoother
-Momentum-style smooth scroll. Requires ScrollTrigger and this DOM layout:
+Momentum-style smooth scroll built on ScrollTrigger. Uses native scrolling — no fake scrollbars.
+
+Requires ScrollTrigger and this DOM structure:
 
 ```html
 <div id="smooth-wrapper">
-  <div id="smooth-content"><!-- content --></div>
+  <div id="smooth-content"><!-- all page content --></div>
 </div>
 ```
+
+```javascript
+import { ScrollSmoother } from "gsap/ScrollSmoother";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
+
+const smoother = ScrollSmoother.create({
+  smooth: 1.5,          // seconds to "catch up" to native scroll (default 0.8)
+  effects: true,        // enables data-speed / data-lag parallax on elements
+  normalizeScroll: true // prevents mobile address bar resize; syncs to JS thread
+});
+```
+
+Parallax via `data-speed`:
+
+```html
+<!-- Scrolls at half speed -->
+<img data-speed="0.5" src="hero.webp" />
+
+<!-- Auto-calculate parallax within overflow:hidden container -->
+<div style="overflow:hidden">
+  <img data-speed="auto" src="bg.webp" />
+</div>
+```
+
+Programmatic parallax: `smoother.effects(".box", { lag: 0.5, speed: 1 })`
+
+Pausing for modals: `smoother.paused(true)` — halts all scroll until `paused(false)`.
+
+> Note: `normalizeScroll: true` cannot prevent iOS Safari address bar hide/show in portrait — Apple blocks that.
+
+> ScrollTrigger has its own skill (`gsap-scrolltrigger`). Do not duplicate ScrollTrigger content here.
 
 ---
 
 ## DOM / UI Plugins
 
 ### Flip
-Captures layout state, applies DOM changes, then animates between states.
+Captures layout state, applies DOM changes, then animates the difference (FLIP technique).
 
 ```javascript
 gsap.registerPlugin(Flip);
 const state = Flip.getState(".item");
-// make DOM changes...
+// make DOM changes (reorder, add/remove, class toggle)...
 Flip.from(state, { duration: 0.5, ease: "power2.inOut" });
+```
+
+Key `Flip.from()` options:
+
+| Option | Description |
+|--------|-------------|
+| `absolute` | `true` or selector — sets targets to `position:absolute` during flip. Solves flex/grid layout issues |
+| `absoluteOnLeave` | Sets leaving elements to `position:absolute` so they can animate out before `display:none` |
+| `nested` | Prevents compounding offsets when container AND children are both flipped |
+| `stagger` | Staggers each target's animation; non-animating elements can be pruned via `pruneToFit` |
+| `onEnter(els)` | Called with elements not present in the captured state (new items) |
+| `onLeave(els)` | Called with elements that will be hidden (`display:none`) in the new state |
+| `pruneToFit` | Removes unchanged targets from animation to improve stagger intuitiveness and performance |
+
+**`onEnter` / `onLeave` pattern:**
+
+```javascript
+Flip.from(state, {
+  duration: 0.5,
+  ease: "power1.inOut",
+  absolute: true,
+  nested: true,
+  stagger: 0.1,
+  absoluteOnLeave: true,
+  onEnter: (els) => gsap.fromTo(els, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.4 }),
+  onLeave: (els) => gsap.to(els, { opacity: 0, scale: 0.8, duration: 0.3 })
+});
 ```
 
 ### Flip for React State Transitions
 
 ```tsx
-// Capture state before React update
+// Capture before React update
 const state = Flip.getState('.card');
-// React state change happens (re-render)
-// After render:
+// React state change triggers re-render...
+// After render — run inside useGSAP or useLayoutEffect:
 Flip.from(state, { duration: 0.6, ease: 'power2.inOut', stagger: 0.05 });
 ```
 
-- MUST use with `useGSAP` or `gsap.context()` for cleanup
-- `Flip.from()` does NOT auto-revert — handle cleanup in `useGSAP` return or `context.revert()`
+- Must use `useGSAP` or `gsap.context()` for cleanup
+- `Flip.from()` does NOT auto-revert — kill tweens in `context.revert()` or `useGSAP` return
 
 ### Draggable
 Makes elements draggable, spinnable, or throwable.
@@ -157,8 +221,8 @@ Observer.create({
 
 ## Text Plugins
 
-### SplitText
-Splits text into chars, words, or lines for per-unit animation.
+### SplitText (completely rewritten in v3.13)
+Splits text into chars, words, or lines for per-unit animation. Rewrite in 3.13 is **half the size** and adds 14+ new features. `SplitText.create()` is the recommended API (vs `new SplitText()`).
 
 ```javascript
 gsap.registerPlugin(SplitText);
@@ -166,14 +230,15 @@ const split = SplitText.create(".heading", { type: "words, chars" });
 gsap.from(split.chars, { opacity: 0, y: 20, stagger: 0.03, duration: 0.4 });
 ```
 
-With `autoSplit` for responsive re-splitting:
+**Mask reveal** (overflow clip wrapper — no extra CSS needed):
 
 ```javascript
-SplitText.create(".split", {
+SplitText.create(".heading", {
   type: "lines",
+  mask: "lines",           // wraps each line with overflow:clip
   autoSplit: true,
   onSplit(self) {
-    return gsap.from(self.lines, { y: 100, opacity: 0, stagger: 0.05 });
+    return gsap.from(self.lines, { y: "110%", autoAlpha: 0, stagger: 0.07, duration: 0.6, ease: "power3.out" });
   }
 });
 ```
@@ -183,13 +248,18 @@ Key options:
 | Option | Description |
 |--------|-------------|
 | `type` | `"chars"`, `"words"`, `"lines"` (comma-separated) |
-| `mask` | `"lines"`, `"words"`, or `"chars"` — adds overflow-clip wrappers |
-| `autoSplit` | Re-splits on font load or container resize |
-| `onSplit(self)` | Callback; return animation for auto-cleanup on re-split |
-| `aria` | `"auto"` (default), `"hidden"`, or `"none"` |
-| `smartWrap` | Prevents mid-word breaks when splitting chars only |
+| `mask` | `"lines"`, `"words"`, or `"chars"` — overflow:clip wrappers for mask reveals |
+| `autoSplit` | Re-splits on font load or container resize (debounced 200ms). Animations MUST be in `onSplit()` |
+| `onSplit(self)` | Called on each split/re-split. Return animation for auto-cleanup on re-split |
+| `aria` | `"auto"` (default — adds aria-label + aria-hidden), `"hidden"`, or `"none"` |
+| `deepSlice` | Handles nested elements spanning multiple lines (default `true`). Set `false` if CSS selectors break |
+| `smartWrap` | Prevents mid-word line breaks when splitting chars only |
+| `ignore` | Selector/element(s) to skip splitting |
+| `propIndex` | Adds CSS `--index` variable to each split element for CSS-driven stagger |
 
-> **Tip:** Split only what you animate. For custom fonts, either wait for `document.fonts.ready` or use `autoSplit: true`.
+> **Breaking change (3.13):** `position: "absolute"` removed. Class increment resets per-element, not globally across all targets.
+
+> **Custom fonts:** use `autoSplit: true` or wait for `document.fonts.ready` before splitting.
 
 ### ScrambleText
 Reveals text with a glitch/scramble effect.
@@ -206,7 +276,7 @@ gsap.to(".text", {
 Hex characters make ScrambleText ideal for wallet address and tx hash reveals:
 
 ```tsx
-// Wallet address reveal effect
+// Wallet address reveal
 gsap.to('.wallet-address', {
   duration: 1.5,
   scrambleText: {
@@ -232,7 +302,7 @@ gsap.to('.tx-hash', {
 ## SVG Plugins
 
 ### DrawSVGPlugin
-Reveals/hides SVG strokes by animating dash offset. The value describes the **visible segment**, not motion direction.
+Reveals/hides SVG strokes by animating dash offset. Value describes the **visible segment**.
 
 ```javascript
 gsap.registerPlugin(DrawSVGPlugin);
@@ -253,12 +323,27 @@ gsap.to("#diamond", {
 });
 ```
 
+**`smooth` option (added in v3.14):** Redistributes anchor points evenly for cleaner morphs when original artwork has awkward point placement.
+
+```javascript
+gsap.to("#shape", {
+  morphSVG: {
+    shape: "#target",
+    smooth: "auto"  // auto-calculates point count from surface area
+    // or smooth: 80 — redraws using exactly 80 evenly-spaced points
+  }
+});
+```
+
+> `smooth` redraws (traces) the path, so it loses some fidelity to the original anchor positions. Use `curveMode: true` for smoother bezier handle interpolation (experiment — can worsen some morphs).
+
 | Option | Description |
 |--------|-------------|
 | `shape` | Target: selector, element, or path string |
 | `type` | `"linear"` or `"rotational"` |
 | `shapeIndex` | Offsets point mapping; use `"log"` to find best value |
-| `smooth` | Adds smoothing points (`"auto"`, number, or object) |
+| `smooth` | `"auto"`, a number, or object — redistributes anchor points for cleaner morphs (3.14+) |
+| `curveMode` | Interpolates bezier handle angles instead of raw x/y to reduce kinks |
 
 ### MotionPathPlugin
 Moves elements along an SVG path.
@@ -318,23 +403,23 @@ GSDevTools.create({ animation: tl });
 
 ---
 
-## React Cleanup Notes for Plugins
+## React Cleanup
 
-All plugin instances must be cleaned up on unmount to prevent memory leaks and DOM corruption:
+All plugin instances must be cleaned up on unmount:
 
-- **SplitText**: call `split.revert()` on unmount to restore original DOM
-- **Flip**: tweens created by `Flip.from()` must be killed on unmount
-- **Observer**: call `.kill()` on unmount
-- **Draggable**: call `.kill()` on the instance array on unmount
+- **SplitText**: `split.revert()` restores original DOM
+- **Flip**: kill tweens from `Flip.from()` on unmount
+- **Observer**: `.kill()` on unmount
+- **Draggable**: `.kill()` on instance array on unmount
 
-Pattern — all plugin cleanup goes in `useGSAP` return or `context.revert()`:
+Pattern — all cleanup inside `useGSAP` return:
 
 ```tsx
 useGSAP(() => {
   const split = SplitText.create('.heading', { type: 'chars' });
   gsap.from(split.chars, { opacity: 0, stagger: 0.03 });
 
-  return () => split.revert(); // cleanup on unmount
+  return () => split.revert();
 }, []);
 ```
 
@@ -343,8 +428,11 @@ useGSAP(() => {
 ## Key Rules
 
 - Register every plugin with `gsap.registerPlugin()` before first use
-- Revert SplitText instances (`split.revert()`) on unmount
+- `SplitText.create()` is the preferred API since v3.13 (vs `new SplitText()`)
+- Revert SplitText on unmount — `split.revert()`
+- With `autoSplit: true`, animations MUST be created inside `onSplit()` callback
+- `Flip.from()` does not auto-revert — handle cleanup manually
 - Pair Draggable with InertiaPlugin for throw/momentum behavior
 - Kill Observer instances on unmount
-- Never use a plugin in a tween without registering it first
 - Never ship GSDevTools to production
+- No "Club GSAP" / "bonus member" restrictions — all plugins MIT-free since v3.12

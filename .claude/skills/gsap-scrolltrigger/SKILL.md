@@ -25,6 +25,12 @@ metadata:
 
 # GSAP ScrollTrigger
 
+## Version
+
+Current stable: **GSAP 3.15.0** (May 2026). GSAP is fully free for commercial use since the Webflow acquisition (2024).
+
+**Breaking change (3.12.7 → 3.13.0):** ScrollTriggers that fire when the bottom of the page reaches the bottom of the viewport may fire earlier than expected — test after upgrading.
+
 ## Setup
 
 Register once at module level (never inside a component):
@@ -116,14 +122,30 @@ useGSAP(() => {
         stagger: 0.15,
         duration: 0.8,
         ease: 'power2.out',
+        overwrite: true,
       }),
     start: 'top 85%',
     once: true,
+    interval: 0.1,  // collect elements that enter within 100ms window
+    batchMax: 3,    // max elements per batch callback
   });
 }, { scope: sectionRef });
 ```
 
 `batch` fires one callback per viewport-pass for all matching elements — more efficient than individual triggers.
+
+For **responsive** `batchMax` (e.g. 3 per row on desktop, 1 on mobile):
+
+```tsx
+ScrollTrigger.batch('.feature-card', {
+  batchMax: () => {
+    // re-evaluates on every ScrollTrigger.refresh() (resize, tab focus, etc.)
+    return window.innerWidth >= 1024 ? 3 : 1;
+  },
+  onEnter: (elements) => gsap.from(elements, { y: 40, opacity: 0, stagger: 0.12 }),
+  once: true,
+});
+```
 
 ### 3. Stats Counter Animation
 
@@ -188,9 +210,11 @@ useGSAP(() => {
       end: '+=2000',
       pin: true,
       scrub: 1,
+      anticipatePin: 1, // prevents visual delay on fast scroll
     },
   });
 
+  // Animate elements INSIDE the pinned wrapper, never the wrapper itself
   tl.to('.step-1', { opacity: 1, y: 0 })
     .to('.step-1', { opacity: 0 })
     .to('.step-2', { opacity: 1, y: 0 });
@@ -198,6 +222,9 @@ useGSAP(() => {
 ```
 
 Put `scrollTrigger` on the **timeline**, never on child tweens.
+
+> **Pin rule**: never animate the pinned element itself — it throws off measurements.
+> Animate only children nested inside the pinned wrapper.
 
 ## Scrub
 
@@ -249,19 +276,46 @@ ScrollSmoother is a Club GSAP plugin. Only use on the landing page — not insid
 
 ## Mobile Considerations
 
+**Use `gsap.matchMedia()` — `ScrollTrigger.matchMedia()` is deprecated since 3.11.**
+
 ```typescript
-// Reduced motion — respect user preference
-ScrollTrigger.matchMedia({
-  '(prefers-reduced-motion: no-preference)': () => {
-    // full animations
-    gsap.from('.feature-card', { y: 60, opacity: 0, stagger: 0.15,
-      scrollTrigger: { trigger: '.features', start: 'top 80%' } });
-  },
-  '(prefers-reduced-motion: reduce)': () => {
-    // fade only, no movement
-    gsap.from('.feature-card', { opacity: 0, duration: 0.4,
-      scrollTrigger: { trigger: '.features', start: 'top 85%' } });
-  },
+// Reduced motion — respect user preference (gsap.matchMedia, NOT ScrollTrigger.matchMedia)
+const mm = gsap.matchMedia();
+
+mm.add('(prefers-reduced-motion: no-preference)', () => {
+  // full animations
+  gsap.from('.feature-card', {
+    y: 60,
+    opacity: 0,
+    stagger: 0.15,
+    scrollTrigger: { trigger: '.features', start: 'top 80%' },
+  });
+  return () => {}; // cleanup on media query change
+});
+
+mm.add('(prefers-reduced-motion: reduce)', () => {
+  // fade only, no movement
+  gsap.from('.feature-card', {
+    opacity: 0,
+    duration: 0.4,
+    scrollTrigger: { trigger: '.features', start: 'top 85%' },
+  });
+});
+```
+
+`gsap.matchMedia()` can also combine viewport size + motion preference in the same `add()` call:
+
+```typescript
+mm.add({
+  isDesktop: '(min-width: 1024px)',
+  reduceMotion: '(prefers-reduced-motion: reduce)',
+}, (context) => {
+  const { isDesktop, reduceMotion } = context.conditions!;
+  gsap.from('.hero-title', {
+    y: isDesktop && !reduceMotion ? 80 : 0,
+    opacity: 0,
+    duration: 0.9,
+  });
 });
 ```
 
@@ -286,6 +340,9 @@ Call after route transitions or when content dimensions change (e.g. images load
 - `invalidateOnRefresh: true` for any animation with pixel values that depend on layout
 - `once: true` on entrance animations — no need to replay on scroll-back
 - Never combine `scrub` + `toggleActions` — scrub wins, toggleActions is ignored
+- `anticipatePin: 1` on any pinned section to prevent visual delay on fast scroll
+- `pinnedContainer` required when a pinned element is nested inside another pinned element
+- **`gsap.matchMedia()` only** — `ScrollTrigger.matchMedia()` is deprecated (removed in 3.11+)
 
 ## Anti-Patterns
 
@@ -294,6 +351,9 @@ Call after route transitions or when content dimensions change (e.g. images load
 - NEVER use ScrollTrigger for in-game/lobby animations — use Framer Motion there
 - NEVER use `getAll().forEach(t => t.kill())` globally — kills unrelated triggers; use `scope` instead
 - NEVER hardcode pixel offsets without `invalidateOnRefresh: true` — breaks on resize
+- NEVER animate the pinned element itself — animate children inside the wrapper instead
+- NEVER use `ScrollTrigger.matchMedia()` — deprecated; use `gsap.matchMedia()` instead
+- NEVER use `pinReparent: true` unless truly unavoidable — expensive; fix the ancestor transform instead
 
 ## Manual Cleanup (when useGSAP is not available)
 

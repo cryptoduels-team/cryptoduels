@@ -152,6 +152,40 @@ serwist.addEventListeners()
 
 Create `app/offline/page.tsx` — shown when navigation fails with no cache. Keep it static, no wallet connection required. **CryptoDuels-specific**: offline page should explain "Conexión perdida — tu duelo activo está protegido on-chain" with a link to retry. Never imply funds are at risk.
 
+### Configurator Mode (preferred for Turbopack + prerendering)
+
+Serwist also ships an alternative integration via `serwist.config.js`. Unlike `withSerwistInit` (which hooks into the webpack lifecycle and runs before prerendering finishes), configurator mode runs **after** Next.js has finished prerendering — so all SSG routes are correctly captured in the precache manifest. It is also bundler-agnostic (works with both webpack and Turbopack without any flags).
+
+```js
+// serwist.config.js — placed at project root alongside next.config.ts
+// @ts-check
+import { spawnSync } from 'node:child_process'
+import { serwist } from '@serwist/next/config'
+
+// Revision pins the offline fallback page in the precache. Use git SHA
+// or a content hash. crypto.randomUUID() as fallback (no-git environments).
+const revision =
+  spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf-8' }).stdout?.trim() ??
+  crypto.randomUUID()
+
+export default serwist({
+  swSrc: 'app/sw.ts',
+  swDest: 'public/sw.js',
+  additionalPrecacheEntries: [{ url: '/offline', revision }],
+})
+```
+
+When using configurator mode, `next.config.ts` no longer needs `withSerwistInit` — remove it to avoid double-processing:
+
+```ts
+// next.config.ts — plain config, no Serwist wrapper
+import type { NextConfig } from 'next'
+const nextConfig: NextConfig = { reactStrictMode: true }
+export default nextConfig
+```
+
+> **Which to use?** `withSerwistInit` is simpler for existing setups and remains fully supported. Configurator mode is preferred when you want full Turbopack support, accurate SSG precaching, or plan to move the SW build step to CI. CryptoDuels is currently on `withSerwistInit` — no migration needed until you hit a precaching gap.
+
 ### Optional: Client-side update UX (`@serwist/window`)
 
 For a "new version available" prompt when SW updates land (useful for live tournaments where players keep tabs open for hours):
@@ -198,6 +232,12 @@ body { overscroll-behavior: none; }        /* prevent pull-to-refresh */
 ```
 
 > **CryptoDuels convention**: use Tailwind `min-h-[100dvh]` (dynamic viewport height) — NEVER `h-screen` or `min-h-screen`. iOS Safari address-bar collapse breaks `100vh` mid-duel and pushes the result reveal off-screen. `100dvh` accounts for the live viewport. This is enforced project-wide (see CLAUDE.md frontend conventions).
+>
+> **svh/dvh nuance (Baseline 2026, 95% browser coverage)**: `dvh` recalculates on every toolbar expand/collapse — correct for live containers (game board, overlay) but adds layout jitter on static hero sections. For those, `svh` (small viewport = toolbars visible) is safer. CryptoDuels rule: **`dvh` for interactive game containers**, **`svh` for static landing/hero sections**. Always provide a `vh` fallback for the 5% tail:
+> ```css
+> .hero { min-height: 100vh; min-height: 100svh; }   /* static */
+> .game-board { min-height: 100dvh; }                 /* live container */
+> ```
 
 ## 6. Mobile Game UX
 
@@ -345,4 +385,4 @@ self.addEventListener("notificationclick", (event) => {
 
 ---
 
-> Verificado: 2026-05-01 — Serwist 9.x compatible con Turbopack, API class-based (`new Serwist().addEventListeners()`), iOS 26 default web app mode, Safari 18.4 Declarative Web Push.
+> Verificado: 2026-05-15 — Serwist 9.5.11, API class-based (`new Serwist().addEventListeners()`), Configurator Mode (`serwist.config.js`) bundler-agnostic post-prerender, svh/dvh Baseline Widely Available (Jun 2025), iOS 26 default web app mode, Safari 18.4 Declarative Web Push + Screen Wake Lock.

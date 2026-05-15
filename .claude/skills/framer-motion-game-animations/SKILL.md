@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-05-01 — Motion 12.38.0, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-05-15 — Motion 12.38.0, React 19, React Compiler 1.0 (CryptoDuels)
 
 
 ## Context Economy
@@ -170,6 +170,8 @@ const item = { hidden: { y: 20, opacity: 0 }, show: { y: 0, opacity: 1 } };
 
 ### Imperative timeline with `useAnimate`
 
+`useAnimate` respects `MotionConfig reducedMotion` — sequences run instantly when reduced motion is on.
+
 `animate(selector, keyframes, options)` returns a Promise. `await` chains steps.
 
 | `at` option | Behavior |
@@ -228,6 +230,12 @@ const handleResult = useCallback(async (result: DuelResult) => { // WS delivers 
 
 ## 8. AnimatePresence — Phase Transitions
 
+| Mode | Behavior | CryptoDuels use |
+|------|----------|-----------------|
+| `"wait"` | Exit completes before next enters | Game phase transitions (suspense→result→feedback) |
+| `"sync"` | Enter/exit simultaneously | Parallel overlapping reveals |
+| `"popLayout"` | Exiting element popped from flow immediately; siblings reflow | Toast/notification stacks — NOT game phases (breaks 3D context) |
+
 ```tsx
 <AnimatePresence mode="wait">  {/* exit completes before next child enters */}
   <motion.div key={gamePhase} initial={{ opacity: 0, y: 20 }}
@@ -239,12 +247,11 @@ const handleResult = useCallback(async (result: DuelResult) => { // WS delivers 
 </AnimatePresence>
 ```
 
-**Custom exit with `usePresence`** — async exit control: call `safeToRemove()` when done.
+**Custom exit with `usePresence`** — async exit control: call `safeToRemove()` when done. `useEffect(() => { if (!isPresent) playExitSequence().then(safeToRemove); }, [isPresent]);`
 
-```tsx
-const [isPresent, safeToRemove] = usePresence();
-useEffect(() => { if (!isPresent) playExitSequence().then(safeToRemove); }, [isPresent]);
-```
+**`useIsPresent`** — lock interactions while component is exiting (prevents double-tap on winner screen): `const isPresent = useIsPresent(); <button disabled={!isPresent}>Play again</button>`
+
+**`propagate`** on nested `AnimatePresence` — child exits also fire when parent `AnimatePresence` exits. Set on the inner `<AnimatePresence propagate>` when a modal wraps animated game content.
 
 ---
 
@@ -377,7 +384,7 @@ Motion 12 is **fully compatible** with React 19 concurrent rendering AND React C
 - Per CryptoDuels convention (React Compiler active): NEVER manually `useMemo`/`useCallback` for motion values — the compiler handles ordinary deps and motion values are already opt-out of re-render.
 - Minimum React: **18.2+**. React 19 fully supported since Motion 12.0.
 
-### Motion 12.36–12.38 highlights (relevant for CryptoDuels games)
+### Motion 12.36–12.38+ highlights (relevant for CryptoDuels games)
 
 - **Modern color animations**: `oklch`, `oklab`, `lab`, `lch`, `color-mix(...)` animate directly. Use these for tier-based glow (Bronze/Silver/Gold) — Tailwind v4 already exposes `oklch` design tokens.
 - **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount (useful for dice that must NOT spin until VRF arrives)
@@ -387,6 +394,11 @@ Motion 12 is **fully compatible** with React 19 concurrent rendering AND React C
 - **`framer-motion-3d` REMOVED** — CryptoDuels does NOT use 3D scenes; coin flip is CSS `rotateY` + `perspective`, no R3F needed
 - **Mini `animate` is 2.3kb** — viable for utility animations outside React
 - **`view` renamed to `animateView`** with new `interrupt: "wait"` default
+- **`useSpring` framerate fix**: spring timing no longer affected by monitor refresh rate (144Hz vs 60Hz)
+- **Firefox flash fix**: final WAAPI styles committed synchronously on animation end — no flash of incorrect styles
+- **`ViewTimeline` support** added to `scroll` / `useScroll` for native scroll-driven animations
+- **React 19 strict mode**: `AnimatePresence` bug (double-mount in dev) fixed; types updated for React 19
+- **`AnimatePresence` `mode` prop** can now change dynamically at runtime
 - **No breaking changes** in Motion 12 for React
 
 ---

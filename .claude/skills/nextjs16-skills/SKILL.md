@@ -1,6 +1,6 @@
 ---
 name: nextjs16-skills
-description: Key facts and links for Next.js 16 (v16.2.4). Use for planning, writing, and troubleshooting Next.js 16 changes.
+description: Key facts and links for Next.js 16 (v16.2.6). Use for planning, writing, and troubleshooting Next.js 16 changes.
 trigger: "cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16"
 scope: frontend
 auto_invoke:
@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01. Proyecto CryptoDuels usa `next@16.2.4`, `react@^19.2.4`. Ultimo estable: **16.2.4** (backport de seguridad/bug fixes, ~15 dias). 16.3 en canary.
+> Verificado: 2026-05-15. Proyecto CryptoDuels usa `next@16.2.6`, `react@^19.2.4`. Ultimo estable: **16.2.6** (coordinated security release Mayo 2026 — 13 advisories). 16.3 en canary.
 
 ## Context Economy
 
@@ -25,7 +25,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current version reference: v16.2.4 (CryptoDuels: `next@16.2.4`, alineado en commit 2e96a83)
+- Current version reference: v16.2.6 (CryptoDuels: `next@16.2.6`, bumped 2026-05-15)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -51,7 +51,7 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 
 ## What's New (v16.2 — 2026-03-18) y patches 16.2.1–16.2.4
 
-> Upgrade: `pnpm add next@latest react@latest react-dom@latest` (CryptoDuels usa pnpm — NO `npm install`)
+> Upgrade: `pnpm add next@16.2.6 react@latest react-dom@latest react-server-dom-turbopack@19.2.6` (CryptoDuels usa pnpm — NO `npm install`)
 
 ### Features 16.2 (release minor)
 
@@ -81,9 +81,11 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 - **Inline Loader Configuration** y **Log Filtering**.
 - **Web worker origin fix** (transitive, ahora estable).
 
-### Patches 16.2.1 → 16.2.4 (Marzo–Abril 2026)
+### Patches 16.2.1 → 16.2.6 (Marzo–Mayo 2026)
 
-`16.2.4` es backport de seguridad y bug fixes. Highlights:
+#### 16.2.1 → 16.2.4 (Marzo–Abril 2026)
+
+`16.2.4` era backport de seguridad y bug fixes:
 
 - **Fix HMR roto por `manifest.ts`** en 16.2 (#91981, propagado hasta #92273).
 - **Fix race condition en `styled-jsx`**: estilos perdidos por concurrent rendering (#92459).
@@ -91,7 +93,17 @@ TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 - **Asset deduplication on emit**: detecta conflictos de contenido al escribir (#92292).
 - **`turbo-tasks-backend`**: estabilidad en task cancellation y error handling (#92254).
 - **Security backport**: `http-proxy` patch (CVE-2026-29057) y `maxPostponedStateSize` enforcement (CVE-2026-27979).
-- **CVE-2026-23869** disclosed y parcheado en línea 16.2.x (ver "Security Fixes" abajo).
+
+#### 16.2.5 (Mayo 2026 — pre-release de seguridad)
+
+- Mismos bug fixes que 16.2.4 (los cherry-picks anteriores).
+- **CVE-2026-27978**: disallows Server Action submissions desde privacy-sensitive contexts by default.
+- **CVE-2026-29057**: `http-proxy` patch backport confirmado.
+- Preparación para el coordinated security release del 6–7 de mayo.
+
+#### 16.2.6 (7 Mayo 2026 — coordinated security release)
+
+**13 advisories** (12 en Next.js + 1 en React). Solo parchea 16.2.6 y 15.5.18 — versiones anteriores de 15.x y 16.x no recibirán parches. Ver sección "Security Fixes → Línea 16.2.5/16.2.6" abajo.
 
 ### browserToTerminal Config (16.2)
 
@@ -205,9 +217,9 @@ async function getPostContent(slug: string) {
 - TypeScript: 5.1+
 - Browsers: Chrome/Edge/Firefox 111+, Safari 16.4+
 
-## Security Fixes (acumulado 16.1.7 → 16.2.4)
+## Security Fixes (acumulado 16.1.7 → 16.2.6)
 
-Upgrade a 16.2.4 recomendado. CVEs relevantes:
+**Upgrade a 16.2.6 URGENTE.** Coordinated release mayo 2026 — 13 advisories. CVEs relevantes:
 
 ### Línea 16.1.7 (2026-03-16)
 
@@ -219,8 +231,32 @@ Upgrade a 16.2.4 recomendado. CVEs relevantes:
 
 ### Línea 16.2.x (Marzo–Abril 2026)
 
-- **CVE-2026-23869**: disclosed y parcheado en backport 16.2.x (detalles bajo embargo en advisory oficial; aplicar `pnpm add next@16.2.4`).
-- **CVE-2025-55184** (high, RSC DoS) y **CVE-2025-55183** (medium, Source Code Exposure): identificados en React Server Components afectando 13.x, 14.x, 15.x y 16.x. Upgrade urgente recomendado por el equipo Next.js.
+- **CVE-2026-23869**: parcheado en backport 16.2.x. Detalles públicos en https://vercel.com/changelog/summary-of-cve-2026-23869.
+- **CVE-2025-55184** (high, RSC DoS) y **CVE-2025-55183** (medium, Source Code Exposure): CVEs anteriores en React Server Components afectando 13.x–16.x. Los WAF rules de Cloudflare que los cubren también aplican a los nuevos DoS de mayo 2026.
+
+### Línea 16.2.5 / 16.2.6 — Coordinated Release Mayo 2026 (13 advisories)
+
+Parcheado en **16.2.6** y **15.5.18**. Versiones anteriores de 15.x y 16.x NO recibirán parche. Vercel NO desplegó WAF rules (no mitigables en capa WAF); Cloudflare Managed Ruleset sí activo por defecto.
+
+| CVE | GHSA | Severidad | Descripción |
+|-----|------|-----------|-------------|
+| CVE-2026-23870 | GHSA-8h8q-6873-q5fj | High | RSC stream DoS (React — actualizar `react-server-dom-*` a 19.2.6) |
+| CVE-2026-44575 | GHSA-267c-6grr-h53f | High | App Router segment-prefetch → middleware/proxy bypass |
+| CVE-2026-44576 | GHSA-26hh-7cqf-hhc6 | High | Bypass incompleto (follow-up fix) |
+| CVE-2026-44579 | GHSA-mg66-mrh9-m8jx | High | `next-resume` connection exhaustion DoS (Cache Components) |
+| CVE-2026-44574 | GHSA-492v-c6pp-mqqv | High | Dynamic-route parameter injection → middleware bypass |
+| CVE-2026-44578 | GHSA-c4j6-fc7j-m34r | High | WebSocket upgrade SSRF (**solo self-hosted**; Vercel no afectado) |
+| CVE-2026-44573 | GHSA-36qx-fr4f-26g5 | High | Pages Router i18n default-locale path → proxy bypass |
+| CVE-2026-44580 | GHSA-ffhc-5mcf-pf4q | Moderate | XSS en App Router con CSP nonces |
+| CVE-2026-44577 | GHSA-gx5p-jg67-6x7h | Moderate | XSS en `beforeInteractive` scripts con input sin sanitizar |
+| CVE-2026-44581 | GHSA-h64f-5h5j-jqjh | Moderate | DoS en Image Optimization API |
+| CVE-2026-44582 | GHSA-wfc6-r584-vfw7 | Moderate | Cache poisoning en RSC responses |
+| CVE-2026-44572 | GHSA-vfv6-92ff-j949 | Low | Cache poisoning vía middleware/proxy redirects (colisión RSC cache-busting) |
+| CVE-2026-44576 | GHSA-3g8h-86w9-wvmq | Low | Cache poisoning en RSC (variante) |
+
+> **CryptoDuels — nota específica**: CVE-2026-44578 (WebSocket SSRF) aplica a self-hosted únicamente. El frontend en Vercel NO está afectado, pero el worker en Railway SÍ es superficie de riesgo (expone WS upgrade). Mitigación operacional, análisis y matriz Vercel-vs-self-hosted: ver skill `blockchain-game-security`.
+>
+> Aplicar: `pnpm add next@16.2.6` y redeploy. También actualizar `react-server-dom-webpack`/`react-server-dom-turbopack` a `19.2.6`.
 
 ### New config: Image LRU Disk Cache (16.1.7+)
 

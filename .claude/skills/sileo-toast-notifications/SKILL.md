@@ -25,14 +25,14 @@ metadata:
 
 # sileo-toast-notifications
 
-> Verificado: 2026-05-01 — versión actual `sileo@0.1.5` (publicada 22 feb 2026). Sin nuevas releases en las últimas 10 semanas. Ver §13 Maintenance Status.
+> Verificado: 2026-05-15 — versión actual `sileo@0.1.5` (publicada 22 feb 2026). Sin nuevas releases en las últimas ~12 semanas. Ver §13 Maintenance Status.
 
-Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18 (compatible React 19). Runtime dep: `motion ^12`.
+Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18 (compatible React 19). Runtime dep: `motion ^12.34.0`.
 
 ## 1. Setup
 
 ```bash
-npm install sileo
+pnpm add sileo
 ```
 
 Import the CSS in your root layout (required — Sileo ships its own styles):
@@ -89,6 +89,22 @@ sileo.promise(approveUSDC(amount), {
   success: (tx) => ({ title: "Approved", description: `Tx: ${tx.hash.slice(0, 10)}...` }),
   error:   (err) => ({ title: "Approval failed", description: (err as Error).message }),
 });
+
+// First arg can also be a FUNCTION returning a Promise (new)
+sileo.promise(
+  () => submitEntry(duelId),
+  {
+    position: "bottom-right",        // pin all three states to one position
+    loading: { title: "Entering duel..." },
+    success: (res) => ({ title: "Entry confirmed", description: `Duel #${res.id}` }),
+    error:   (err) => ({ title: "Entry failed", description: (err as Error).message }),
+    action:  (res) => ({             // optional: upgrade success to action toast
+      title: "Duel ready",
+      description: `#${res.id}`,
+      button: { title: "Watch", onClick: () => openDuel(res.id) },
+    }),
+  },
+);
 ```
 
 `sileo.promise()` returns the original promise — chain `.then()` / `.catch()` normally.
@@ -147,23 +163,27 @@ sileo.success({ title: "Reconnected" });
 | `sileo.dismiss(id)` | `void` | Dismiss by ID |
 | `sileo.clear(position?)` | `void` | Clear all or by position |
 
-### `SileoOptions`
+### `ToastOptions` (was `SileoOptions`)
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `title` | `string` | — | Toast heading (required) |
 | `description` | `ReactNode \| string` | — | Body text, supports JSX |
+| `type` | `SileoState` | — | Semantic state; used with `sileo.show()` (`"success"`, `"error"`, `"warning"`, `"info"`, `"action"`, `"loading"`) |
 | `position` | `SileoPosition` | Toaster default | Per-toast position override |
 | `duration` | `number \| null` | `6000` | Auto-dismiss ms; `null` = sticky |
-| `icon` | `ReactNode \| null` | State icon | Custom badge icon |
-| `fill` | `string` | `"#FFFFFF"` | SVG background fill color |
-| `styles` | `SileoStyles` | — | Class overrides per sub-element |
-| `roundness` | `number` | `16` | Border radius in px |
-| `button` | `SileoButton` | — | Action button (action toasts) |
+| `icon` | `ReactNode \| null` | State icon | Custom badge icon; `null` hides it |
+| `fill` | `string` | — | SVG background fill; `"black"` activates full dark-mode styling |
+| `styles` | `ToastStyles` | — | Class overrides per sub-element (`title`, `description`, `badge`, `button`) |
+| `roundness` | `number` | `18` | Border radius in px (updated default: 18, not 16) |
+| `autopilot` | `boolean \| object` | `true` | Auto-expand then auto-collapse before dismiss |
+| `button` | `ToastButton` | — | Action button (action toasts) |
 
 ### TypeScript exports
 
-`SileoOptions`, `SileoPosition`, `SileoState`, `SileoStyles`, `SileoButton`, `SileoPromiseOptions<T>`
+`ToastOptions`, `SileoPosition`, `SileoState`, `ToastStyles`, `ToastButton`, `ToastPromiseOptions<T>`
+
+> Note: `SileoOptions`, `SileoStyles`, `SileoButton`, `SileoPromiseOptions` are the legacy names still re-exported for backwards compat. Prefer `ToastOptions` et al. going forward.
 
 ## 7. Positioning
 
@@ -176,8 +196,20 @@ Set globally on `<Toaster position="bottom-right" />`. Override per-toast via `p
 ## 8. Customization
 
 ```tsx
-// Dark fill for dark UI backgrounds
+// Dark fill for dark UI backgrounds (hex)
 sileo.success({ title: "Done", fill: "#1a1a2e" });
+
+// Dark mode shorthand — "black" triggers full dark styling (white text + translucent badge/button)
+sileo.success({
+  title: "Duel won",
+  fill: "black",
+  styles: {
+    title:       "text-white!",
+    description: "text-white/75!",
+    badge:       "bg-white/20!",
+    button:      "bg-white/10!",
+  },
+});
 
 // Sticky toast (no auto-dismiss)
 sileo.warning({ title: "Maintenance", duration: null });
@@ -185,17 +217,25 @@ sileo.warning({ title: "Maintenance", duration: null });
 // Custom icon
 sileo.info({ title: "VRF pending", icon: <SpinnerIcon /> });
 
+// Disable autopilot (toast stays expanded until dismissed)
+sileo.info({ title: "Matchmaking active", duration: null, autopilot: false });
+
+// Generic toast with explicit type field
+sileo.show({ title: "Loading VRF proof", type: "loading" });
+
 // Clear all toasts at a position
 sileo.clear("bottom-right");
 ```
 
 ## 9. Accessibility
 
-Sileo does not currently document explicit `role="status"` / `aria-live` support. If WCAG compliance is required:
+Sileo does not document explicit `role="status"` / `aria-live` support. Apply WCAG 2.2 defensively:
 
-1. Verify rendered DOM includes `role="status"` and `aria-live="polite"` by inspecting the mounted `<Toaster>` node.
-2. If absent, wrap the notification intent in your own `aria-live` region for critical state changes (duel result, tx confirmation).
-3. Never rely solely on toast for critical actions — always reflect state in persistent UI (balance display, duel status panel).
+1. **Inspect at runtime:** mount `<Toaster>` and verify the rendered DOM container includes `role="status"` and `aria-live="polite"`. If absent, add a parallel `aria-live` region.
+2. **Sensitivity model (Radix reference):** toasts triggered by user actions → `aria-live="assertive"` (foreground); background events → `aria-live="polite"` (background). Sileo uses a single container — consider splitting if you need both.
+3. **Never sole UI:** toast is ephemeral. Duel result, tx status, and balance changes MUST persist in the panel UI — toast is a supplement, not the source of truth.
+4. **Close button labels:** if you render a dismiss button, include `aria-label="Close"` with `<span aria-hidden>×</span>` inside.
+5. **2-line cap:** WCAG 1.4.4 — cap descriptions to ~2 lines. If more content is needed, use an inline error state, not a toast.
 
 ## 10. Anti-Patterns
 
@@ -228,19 +268,22 @@ Sileo does not currently document explicit `role="status"` / `aria-live` support
 - Official docs: https://sileo.aaryan.design/docs/api
 - GitHub: https://github.com/hiaaryan/sileo
 
-## 13. Maintenance Status (verificado 2026-05-01)
+## 13. Maintenance Status (verificado 2026-05-15)
 
 **Estado: DUDOSO — usar con abstracción wrapper (ver §14).**
 
 | Señal | Valor | Lectura |
 |-------|-------|---------|
-| Última release | v0.1.5 (22 feb 2026) | ~10 semanas sin nuevas releases |
+| Última release | v0.1.5 (22 feb 2026) | ~12 semanas sin nuevas releases |
 | Versión | 0.1.x (pre-1.0) | Sin estabilidad garantizada de API |
 | Maintainers activos | 1 (`hiaaryan`) | Bus factor = 1 |
 | Issues abiertos | 15 | Sin patrón visible de respuesta |
 | PRs sin merge | 7 | Comunidad contribuyendo, maintainer ausente |
-| Stars | ~1.3k | Tracción inicial (lanzamiento midudev tweet) |
+| Stars | ~1.2k | Tracción inicial estabilizada |
 | Burst de releases | 10 versiones en 7 días (15-22 feb) | Burst inicial seguido de silencio |
+| React 19 compat | peerDep `>=18` | Confirmado compatible (no hay lock en 18) |
+| motion compat | dep `^12.34.0` | Compatible con `framer-motion@^12.38.0` instalado |
+| Ports activos | solid-sileo, sileo-vanilla, sileo-vue | Señal de que la comunidad valora la lib |
 
 **No es "abandonada"** (umbral ~6 meses), pero el patrón "burst → silencio" en una librería pre-1.0 con un único maintainer es una **señal amarilla** para CryptoDuels — la app maneja flujos USDC reales y el toast es la UI de confirmación de tx. Si Sileo se abandona y aparece un bug con React 19.x o Next 16.x, no hay garantía de fix.
 
@@ -248,10 +291,10 @@ Sileo does not currently document explicit `role="status"` / `aria-live` support
 
 **Cuándo reevaluar:**
 - Antes de cada deploy a mainnet
-- Si aparece v0.2.0 o el repo cumple 6 meses de inactividad
+- Si aparece v0.2.0 o el repo cumple 6 meses de inactividad (agosto 2026)
 - Si Next.js 17 se anuncia y Sileo sigue sin actualizar peer deps
 
-**Alternativa preferente si abandonado:** [Sonner](https://sonner.emilkowal.ski/) — integración oficial shadcn/ui, mantenida activamente, API muy similar (`toast.success`, `toast.error`, `toast.promise`).
+**Alternativa preferente si abandonado:** [Sonner](https://sonner.emilkowal.ski/) — integración oficial shadcn/ui, mantenida activamente, API muy similar (`toast.success`, `toast.error`, `toast.promise`). Sonner es el estándar de facto en 2026 para React 19 + shadcn.
 
 ## 14. Wrapper de abstracción (recomendado para CryptoDuels)
 
@@ -260,17 +303,23 @@ Aísla la dependencia para permitir swap rápido:
 ```ts
 // apps/web/lib/notify.ts
 import { sileo } from "sileo";
+import type { ToastOptions } from "sileo";
 
-type NotifyOpts = { title: string; description?: string; durationMs?: number | null };
+type N = { title: string; description?: string; duration?: number | null };
+type NBtn = N & { button: { title: string; onClick: () => void } };
 
 export const notify = {
-  success: (o: NotifyOpts) => sileo.success({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
-  error:   (o: NotifyOpts) => sileo.error({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
-  warning: (o: NotifyOpts) => sileo.warning({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
-  info:    (o: NotifyOpts) => sileo.info({ title: o.title, description: o.description, duration: o.durationMs ?? undefined }),
+  success: (o: N) => sileo.success({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
+  error:   (o: N) => sileo.error({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
+  warning: (o: N) => sileo.warning({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
+  info:    (o: N) => sileo.info({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
+  action:  (o: NBtn) => sileo.action({ title: o.title, description: o.description, duration: o.duration ?? undefined, button: o.button }),
   dismiss: (id: string) => sileo.dismiss(id),
-  promise: <T,>(p: Promise<T>, msgs: { loading: NotifyOpts; success: NotifyOpts | ((v: T) => NotifyOpts); error: NotifyOpts | ((e: unknown) => NotifyOpts) }) =>
-    sileo.promise(p, msgs as never),
+  clear:   (position?: string) => sileo.clear(position as never),
+  promise: <T,>(
+    p: Promise<T> | (() => Promise<T>),
+    msgs: { loading: N; success: N | ((v: T) => N); error: N | ((e: unknown) => N) },
+  ) => sileo.promise(p as Promise<T>, msgs as never),
 };
 ```
 

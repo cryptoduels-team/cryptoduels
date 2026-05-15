@@ -16,9 +16,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # shadcn/ui Component Integration
 
-Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible with React 19 y Tailwind CSS v4. CLI v4.0+ (March 2026), `shadcn apply` (Apr 2026).
+Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible with React 19 y Tailwind CSS v4. CLI v4.7.0 (May 2026), `shadcn apply` (Apr 2026), package imports + target aliases (May 2026).
 
-> Verificado: 2026-05-01 (ventana 2026-04-01 → 2026-05-01).
+> Verificado: 2026-05-15 (ventana 2026-05-01 → 2026-05-15).
 
 ## Core Principles
 
@@ -66,6 +66,47 @@ The CLI:
 - `npx shadcn docs <component>` — get docs, code, and examples for any component from CLI.
 - `npx shadcn add --dry-run <component>` — preview what will be added without writing files.
 - `npx shadcn add --diff <component>` — review payload diff before applying.
+
+### Package Imports & Target Aliases (`shadcn@4.7.0`, May 2026)
+
+El CLI ahora soporta `package.json#imports` como alternativa a `tsconfig.json` `compilerOptions.paths`. Útil en monorepos donde los archivos de la app usan package imports y los componentes compartidos vienen de workspace packages.
+
+**`package.json`:**
+```json
+{
+  "imports": {
+    "#components/*": "./src/components/*.tsx",
+    "#lib/*":        "./src/lib/*.ts",
+    "#hooks/*":      "./src/hooks/*.ts"
+  }
+}
+```
+
+**`components.json` con alias `#`:**
+```json
+{
+  "aliases": {
+    "components": "#components",
+    "ui":         "#components/ui",
+    "lib":        "#lib",
+    "hooks":      "#hooks",
+    "utils":      "#lib/utils"
+  }
+}
+```
+
+**Target aliases en registry items** — instalar en subdirectorio configurado (`ui/ai/`):
+```json
+{
+  "files": [
+    {
+      "path":   "registry/default/ai/prompt-input.tsx",
+      "type":   "registry:ui",
+      "target": "@ui/ai/prompt-input.tsx"
+    }
+  ]
+}
+```
 
 ## Project Setup
 
@@ -264,6 +305,28 @@ Blocks are organized by category:
 - **sidebar**: Navigation sidebars
 - **products**: E-commerce components
 
+## Radix UI vs Base UI (2026)
+
+shadcn/ui soporta ambas primitivas desde enero 2026. Elegir durante `init --base radix|base-ui`.
+
+| Criterio | Radix UI | Base UI |
+|---|---|---|
+| Madurez | Battle-tested, 130M+ descargas/mes | v1.0 stable (Dic 2025) |
+| Mantenimiento | Más lento post-adquisición WorkOS | Activo — MUI-backed, full-time |
+| Cobertura | ~28 componentes | Más amplia (multi-select, combobox, autocomplete) |
+| API de composición | `asChild` | Render prop `render={...}` |
+| Bundle | Por paquete `@radix-ui/react-*` o unificado `radix-ui` | Un solo paquete `@base-ui-components/react`, tree-shakable |
+| Mejor para | Proyectos existentes, Tailwind stacks | Proyectos nuevos, sistemas de diseño complejos |
+
+**Diferencias clave Radix → Base UI:**
+- `asChild` → `render` prop: más explícito, evita bugs de Slot
+- Base UI usa `@floating-ui/react` para popovers (en vez del sistema interno de Radix)
+- `checked` estricto en checkbox: requiere boolean; nuevo param `indeterminate`
+- `Select.Content` + `Select.Viewport` → `Select.Content` + `Select.Popup` (no mapean 1:1)
+- Bonus Base UI: `<Select multiple>`, Combobox no-dialog, Autocomplete
+
+**Veredicto para CryptoDuels**: seguir con Radix UI (ya integrado). Base UI solo si se necesita multi-select o autocomplete que Radix no ofrece.
+
 ## Accessibility
 
 All shadcn/ui components are built on accessible primitives (Radix UI or Base UI, depending on your project configuration), ensuring:
@@ -396,6 +459,7 @@ Before committing components:
 Ver detalles completos en [`references/novedades-2026.md`](references/novedades-2026.md). Cargar al configurar proyectos nuevos o migrar.
 
 Resumen de cambios clave:
+- **Package imports + target aliases (`shadcn@4.7.0`, May 2026)**: CLI soporta `package.json#imports` para alias privados `#...` como alternativa a `tsconfig.json` paths. Target aliases en `files[].target` de registry items para instalar en subdirectorios configurados (`@ui/ai/prompt-input.tsx`). Funciona en monorepos con workspace exports
 - **`shadcn apply` (Apr 2026)**: nuevo comando para aplicar preset a proyecto existente sin re-init. Soporta `--only theme`, `--only font`, `--only theme,font` (partial preset apply). Mantiene `base` y `rtl` actuales aunque el preset URL traiga otros valores
 - **Sera style (Apr 2026)**: typography-first, basado en print design, con underline controls y uppercase headings
 - **Luma style (Mar 2026)**: rounded geometry, soft elevation, breathable layouts (inspired macOS Tahoe sin glass). Disponible en `shadcn/create` para Radix y Base UI

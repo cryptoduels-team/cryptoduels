@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01. Proyecto CryptoDuels usa `next@16.2.4` (commit `2e96a83`), `react@^19.2.4`. Ultimo estable: 16.2.4 (release 2026-04-16). Turbopack default en dev+build. No 16.3 aun.
+> Verificado: 2026-05-15. Proyecto CryptoDuels usa `next@16.2.6` (PR #395), `react@^19.2.6`. Ultimo estable: 16.2.6. Turbopack default en dev+build. No 16.3 aun.
 
 ## Context Economy
 
@@ -192,6 +192,7 @@ export async function generateMetadata({ params }) {
 - Remote images: configurar `images.remotePatterns` (no `images.domains` — deprecated)
 - `priority` en LCP images (hero, above-the-fold)
 - `images.maximumDiskCacheSize` (v16.1.7): LRU disk cache para `next/image` — limita uso de disco en produccion
+- `ImageResponse` (v16.2): 2x más rápido para imágenes básicas, hasta 20x para imágenes complejas. Default font cambiado de Noto Sans a Geist Sans.
 - `next/font`: self-hosted, zero layout shift. Configurar `subsets: ['latin']`
 
 ## Bundling
@@ -341,6 +342,40 @@ const nextConfig: NextConfig = {
 ### Production debugger (16.2)
 
 `next start --inspect` engancha el Node.js debugger al servidor de produccion (antes solo `next dev --inspect` en 16.1). Util para profiling CPU/memoria en CryptoDuels Vercel preview o staging — NO en produccion publica.
+
+### Server Function Logging (16.2)
+
+En dev, las Server Functions se loguean automáticamente en terminal: nombre de función, argumentos, tiempo de ejecución, y archivo fuente. No requiere config — activo por defecto.
+
+### Hydration Diff Indicator (16.2)
+
+El overlay de errores ahora muestra un diff `+ Client` / `- Server` en mismatches de hidratación, haciendo inmediatamente obvio qué divergió entre server render y client render.
+
+### Experimental: prefetchInlining (16.2)
+
+Agrupa todos los segmentos de una ruta en una sola respuesta de prefetch en lugar de peticiones individuales por segmento. Reduce el número de requests a uno por `<Link>`, pero duplica datos de layout entre rutas.
+
+```typescript
+// next.config.ts
+const nextConfig = {
+  experimental: {
+    prefetchInlining: true,  // default: false — tradeoff: menos requests vs mayor payload
+  },
+}
+```
+
+### Experimental: cachedNavigations (16.2)
+
+Cachea datos de Server Components de navegaciones y cargas iniciales para visitas repetidas instantáneas. Requiere `cacheComponents: true`.
+
+```typescript
+const nextConfig = {
+  cacheComponents: true,
+  experimental: {
+    cachedNavigations: true,
+  },
+}
+```
 
 ### transitionTypes en Link (16.2)
 

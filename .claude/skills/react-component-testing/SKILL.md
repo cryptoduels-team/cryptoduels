@@ -8,11 +8,11 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-05-01
+> Verificado: 2026-05-15
 
 ## Stack
-- Vitest 4.1.5 (`pool: 'forks'`), `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`
-- Environment: `jsdom`, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
+- Vitest **4.1.6** (`pool: 'forks'`), `@testing-library/react` **v16**, `@testing-library/user-event` **v14**, `@testing-library/jest-dom` **v6.9+**
+- Environment: `jsdom` **29**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
 - React 19.2 + **React Compiler 1.0 stable (Oct 2025)** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 - 70+ components across: `landing/`, `lobby/`, `matchmaking/`, `duels/`, `wallet/`, `history/`, `shared/`
 
@@ -20,13 +20,13 @@ auto_invoke:
 >
 > **Debugging perf in tests**: With Compiler 1.0, you cannot audit memoization by reading code (no manual `useMemo` calls). Use React DevTools Profiler in dev to validate render behavior — tests should assert *behavior*, never re-render counts.
 
-> **`act` import (React 19)**: Import `act` from `@testing-library/react` (re-exported) or directly from `react` — NOT from `react-dom/test-utils` (deprecated in React 19, removed in future). Do NOT use `react-test-renderer` — deprecated, prints a warning, recommends migration to RTL.
+> **`act` in React 19**: Import from `@testing-library/react` (re-exported) or directly from `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — you only need explicit `act()` for imperative state updates inside `renderHook`. Always `await act(async () => {...})` for async work. Do NOT use `react-test-renderer` — deprecated.
 
 ## 1. Setup
 
 ### Install
 ```bash
-npm install --save-dev vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @vitejs/plugin-react
+pnpm add -D vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @vitejs/plugin-react
 ```
 
 ### `apps/web/vitest.config.ts`
@@ -45,6 +45,8 @@ export default defineConfig({
     clearMocks: true,
     restoreMocks: true,
     include: ['src/**/*.test.{ts,tsx}'],
+    // Enable in CI to catch leaked timers/handles (adds overhead — debug-only)
+    // detectAsyncLeaks: true,
   },
 });
 ```
@@ -357,6 +359,7 @@ expect(element).toBeVisible();
 expect(element).toHaveAccessibleName('Depositar');
 expect(element).toHaveFocus();
 expect(element).toBeDisabled();
+expect(element).toHaveRole('button');           // v6.6+ — explicit or implicit ARIA role
 
 // Keyboard navigation
 const user = userEvent.setup();
@@ -406,7 +409,14 @@ aroundEach(async (runTest) => {
 ```
 
 ### `--detect-async-leaks` (Vitest 4.1)
-Run with `vitest --detect-async-leaks` in CI to catch promises that resolve after the test ends — common with WS/timer code in matchmaking and duel flows.
+Run with `vitest --detect-async-leaks` in CI or enable `detectAsyncLeaks: true` in `vitest.config.ts` to catch promises/timers that resolve after the test ends — common with WS/timer code in matchmaking and duel flows.
+
+### `onCaughtError` — suppress React 19 error boundary warnings (RTL v16.2+)
+React 19 downgrades boundary-caught errors from `console.error` → `console.warn`. Suppress in tests that intentionally throw:
+```ts
+render(<BoundaryWrapper />, { onCaughtError: () => {} });
+```
+> Full `act` behavior table → `references/react-19-patterns.md`
 
 ## 12. CryptoDuels — Domain testing notes
 
@@ -446,12 +456,31 @@ vi.mock('next/navigation', () => ({
 }));
 ```
 
-## 14. Decision Tree
+## 14. Testing the React 19 `use()` Hook
+
+React 19's `use(promise)` suspends a component until the promise resolves. Always wrap in `<Suspense>` and use `findBy*` / `waitFor` — RTL must settle the suspension inside `act`.
+
+```tsx
+it('renders resolved value from use()', async () => {
+  render(
+    <Suspense fallback={<span>Loading…</span>}>
+      <UserName userPromise={Promise.resolve({ name: 'Alice' })} />
+    </Suspense>
+  );
+  expect(await screen.findByText('Alice')).toBeInTheDocument();
+});
+```
+
+> Full patterns + `onCaughtError` + `act` behavior table → `references/react-19-patterns.md`
+
+## 15. Decision Tree
 
 ```
 Need to test a component?
 ├── Is it an async Server Component?
 │   └── YES → Playwright E2E. Don't use RTL.
+├── Does it use React 19 use(promise)?
+│   └── YES → Wrap in <Suspense> + use findByText / waitFor
 ├── Does it use TanStack Query hooks?
 │   └── YES → renderWithQuery() from render-utils
 ├── Does it use Framer Motion?

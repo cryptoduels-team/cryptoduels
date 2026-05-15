@@ -18,10 +18,10 @@ npx shadcn@latest add table
 
 Use **v8 stable** API throughout. Do NOT use v9/alpha API (`useTable`, `tableFeatures`, `createCoreRowModel`).
 
-> **Estado de v9 (verificado 2026-05-01):** v9 sigue en alpha (`9.0.0-alpha.29`), sin fecha de release. Cambios planificados (informativos, NO migrar todavía):
+> **Estado de v9 (verificado 2026-05-15):** v9 sigue en alpha (`9.0.0-alpha.45`, última: 8 mayo 2026), sin fecha estable. Sin timeline oficial; Tanner Linsley lo reconoció en X ("going to be a challenge to ship in 2026"). Cambios planificados (informativos, NO migrar todavía):
 > - Rename `useReactTable` → `useTable`
-> - Bundle size 4–6 kB (vs ~16 kB de v8) con tree-shaking real
-> - Opciones de import-time renombradas con prefijo `_features` y `_rowModels`
+> - Bundle size ~4–7 kB (vs ~16 kB de v8) — features son opt-in via `_features`
+> - `useLegacyTable` disponible como bridge temporal (acepta API v8, usa v9 internamente; marcado deprecated)
 > - Compatibilidad oficial con React Compiler
 > - Plugin system público
 >
@@ -220,30 +220,7 @@ const gameFilter = columnFilters.find((f) => f.id === 'game')?.value as string |
 const resultFilter = columnFilters.find((f) => f.id === 'result')?.value as string | undefined
 ```
 
-Toolbar example con Phosphor icons:
-
-```tsx
-// duels/components/duel-table/duel-table-toolbar.tsx
-import { FunnelSimple } from '@phosphor-icons/react'
-
-export function DuelTableToolbar({ columnFilters, onColumnFiltersChange }: {
-  columnFilters: ColumnFiltersState; onColumnFiltersChange: (f: ColumnFiltersState) => void
-}) {
-  const setFilter = (id: string, value: string | undefined) => {
-    onColumnFiltersChange(
-      value ? [...columnFilters.filter((f) => f.id !== id), { id, value }]
-            : columnFilters.filter((f) => f.id !== id)
-    )
-  }
-  return (
-    <div className="flex items-center gap-2 mb-4">
-      <FunnelSimple className="text-foreground-muted" weight="light" />
-      <GameFilterSelect onChange={(v) => setFilter('game', v)} />
-      <ResultFilterSelect onChange={(v) => setFilter('result', v)} />
-    </div>
-  )
-}
-```
+Toolbar (`duel-table-toolbar.tsx`) con `FunnelSimple` de `@phosphor-icons/react` (weight="light"). El helper `setFilter(id, value)` añade o elimina el filtro del array `columnFilters` y propaga vía `onColumnFiltersChange`. Renderiza `<GameFilterSelect>` y `<ResultFilterSelect>` como selects externos — no inputs en celdas.
 
 ---
 
@@ -304,6 +281,8 @@ TanStack Table NO trae virtualización built-in. Para listas largas usa `@tansta
 | `LeaderboardTable` (top 100 con scroll infinito > 200 filas en DOM) | SÍ |
 | `LobbyPlayerList` (jugadores online > 500) | SÍ |
 
+### Patrón base — altura fija (recomendado para CryptoDuels)
+
 ```tsx
 // lobby/components/lobby-player-table.tsx
 const parentRef = useRef<HTMLDivElement>(null)
@@ -318,7 +297,9 @@ const rowVirtualizer = useVirtualizer({
 })
 
 return (
-  <div ref={parentRef} className="h-[600px] overflow-auto">
+  // contain: strict y overflowAnchor: none son OBLIGATORIOS (v3.13+)
+  <div ref={parentRef} className="h-[600px] overflow-auto"
+       style={{ contain: 'strict', overflowAnchor: 'none' }}>
     <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
       {rowVirtualizer.getVirtualItems().map((vRow) => {
         const row = rows[vRow.index]
@@ -338,7 +319,65 @@ return (
 )
 ```
 
-**Reglas:** altura FIJA (no variable, evita re-medición y jitter). `<div>` con flex en lugar de `<table>` (`position: absolute` rompe layout nativo de `<tr>/<td>`). El row model de TanStack sigue funcionando — virtualizas sobre `rows` ya sorteado/filtrado. NO mezclar virtualización + paginación: una u otra.
+### Patrón dinámico — altura variable (v3.13+)
+
+Para filas con altura variable, usa `measureElement` + `data-index` en cada fila. Ver implementación completa en `references/advanced-patterns.md`.
+
+Claves:
+- `estimateSize` debe devolver el tamaño MÁXIMO esperado
+- `ref={rowVirtualizer.measureElement}` directo (no callback) + `data-index={vRow.index}` obligatorio en el nodo
+- `contain: 'strict'` y `overflowAnchor: 'none'` en el contenedor scroll
+
+> **v3.13.13 fix:** `getTotalSize()` ahora se actualiza automáticamente cuando cambia `count` — crítico al resetear filtros.
+> **Regresión v3.13.8:** `scrollToIndex` con altura dinámica puede fallar. Usar v3.13.13+.
+
+**Reglas:** `<div>` con flex en lugar de `<table>` (`position: absolute` rompe layout nativo de `<tr>/<td>`). El row model de TanStack sigue funcionando — virtualizas sobre `rows` ya sorteado/filtrado. NO mezclar virtualización + paginación: una u otra.
+
+---
+
+## Características avanzadas (v8.14+)
+
+### Custom Features (`_features`)
+
+Desde v8.14, puedes extender el table instance con features propias usando la opción `_features`. La feature objeto define `getInitialState`, `createTable` y declara sus tipos vía module augmentation. Ver ejemplo type-safe completo en `references/advanced-patterns.md`.
+
+```ts
+const table = useReactTable({
+  _features: [DensityFeature],
+  columns,
+  data,
+  // ...
+})
+```
+
+Útil para encapsular comportamiento repetido (ej: row density, row highlighting). Los tipos se extienden via module augmentation sobre `@tanstack/react-table`.
+
+### Column Pinning (sticky)
+
+```typescript
+const table = useReactTable({
+  enableColumnPinning: true,
+  initialState: { columnPinning: { left: ['game'], right: ['tx'] } },
+  // ...
+})
+```
+
+Aplicar en cada `<th>` y `<td>` un helper `getCommonPinningStyles(column)` que calcula `position: sticky`, `left`/`right` con `getStart`/`getAfter`, `zIndex`, y sombras en los bordes izquierdo/derecho del grupo. Ver implementación completa en `references/advanced-patterns.md`.
+
+> En CryptoDuels: considerar pin de `game` (izquierda) y `tx` (derecha) en tablas con muchas columnas en mobile landscape. Requiere `border-collapse: separate`.
+
+### Column Resizing — patrón performant
+
+`column.getSize()` en cada celda causa lag en tablas grandes. Patrón oficial:
+
+1. **`useMemo`** sobre `columnSizingInfo` + `columnSizing` → genera CSS vars `--header-{id}-size` y `--col-{id}-size`
+2. Inyectar las vars en el wrapper con `style={{ ...columnSizeVars }}`
+3. Cada celda usa `width: calc(var(--col-{id}-size) * 1px)` — sin llamar `getSize()`
+4. `MemoizedTableBody` con comparación por `data` referencia — evita re-render de filas durante drag
+
+Ver implementación completa en `references/advanced-patterns.md`.
+
+Usar `columnResizeMode: 'onEnd'` (default); `'onChange'` solo con el patrón CSS vars activo.
 
 ---
 
@@ -348,9 +387,6 @@ Table state drives query keys. When state changes, React Query refetches automat
 
 ```typescript
 // duels/components/duel-table/use-duel-table-query.ts
-import { useQuery } from '@tanstack/react-query'
-import type { SortingState, ColumnFiltersState, PaginationState } from '@tanstack/react-table'
-
 export function useDuelTableQuery(
   sorting: SortingState,
   columnFilters: ColumnFiltersState,
@@ -358,60 +394,23 @@ export function useDuelTableQuery(
 ) {
   const gameFilter = columnFilters.find((f) => f.id === 'game')?.value as string | undefined
   const resultFilter = columnFilters.find((f) => f.id === 'result')?.value as string | undefined
-  const sortParam = sorting[0]
-    ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}`
-    : '-resolvedAt'
+  const sortParam = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : '-resolvedAt'
 
   return useQuery({
     queryKey: [
-      'duels',
-      'history',
+      'duels', 'history',
       { sort: sortParam, game: gameFilter, result: resultFilter },
       { page: pagination.pageIndex, pageSize: pagination.pageSize },
     ],
-    queryFn: () =>
-      fetchDuelHistory({
-        sort: sortParam,
-        game: gameFilter,
-        result: resultFilter,
-        page: pagination.pageIndex,
-        pageSize: pagination.pageSize,
-      }),
+    queryFn: () => fetchDuelHistory({ sort: sortParam, game: gameFilter, result: resultFilter,
+      page: pagination.pageIndex, pageSize: pagination.pageSize }),
     placeholderData: (prev) => prev,   // keep stale data while loading
     staleTime: 30_000,
   })
 }
 ```
 
-Compose in the page:
-
-```tsx
-// duels/components/duel-table/duel-history-table.tsx
-'use client'
-export function DuelHistoryTable() {
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'resolvedAt', desc: true }])
-  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
-  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
-
-  // Reset page 0 al cambiar sorting/filters
-  const handleSortingChange = (s: SortingState) => { setSorting(s); setPagination((p) => ({ ...p, pageIndex: 0 })) }
-  const handleFiltersChange = (f: ColumnFiltersState) => { setColumnFilters(f); setPagination((p) => ({ ...p, pageIndex: 0 })) }
-
-  const { data, isPending } = useDuelTableQuery(sorting, columnFilters, pagination)
-
-  return (
-    <div>
-      <DuelTableToolbar columnFilters={columnFilters} onColumnFiltersChange={handleFiltersChange} />
-      {isPending
-        ? <TableSkeleton rows={pagination.pageSize} cols={duelColumns.length} />
-        : <DataTable columns={duelColumns} data={data?.items ?? []} rowCount={data?.total ?? 0}
-            sorting={sorting} onSortingChange={handleSortingChange}
-            columnFilters={columnFilters} onColumnFiltersChange={handleFiltersChange}
-            pagination={pagination} onPaginationChange={setPagination} />}
-    </div>
-  )
-}
-```
+The composed `DuelHistoryTable` component (`duel-history-table.tsx`) owns all state, resets `pageIndex: 0` en los handlers de sorting y filters, llama `useDuelTableQuery`, y renderiza `<TableSkeleton>` durante `isPending` y `<DataTable>` cuando hay datos. Los handlers de sorting y filter siempre resetean `pagination.pageIndex` a 0 antes de propagar el cambio al query key.
 
 ---
 
@@ -440,31 +439,9 @@ File structure: `wallet/components/transaction-table/`
 
 Simpler — no filtering needed. Sorting by date only.
 
-```typescript
-const col = createColumnHelper<Transaction>()
+Columns: `type` | `description` | `amount` (signed, alphanumeric sort) | `timestamp` (datetime sort) | `status`
 
-export const transactionColumns = col.columns([
-  col.accessor('type', {
-    header: 'Tipo',
-    cell: (info) => <TransactionTypeBadge type={info.getValue()} />,
-  }),
-  col.accessor('description', { header: 'Descripción' }),
-  col.accessor('amount', {
-    header: 'Monto',
-    cell: (info) => <UsdcAmount value={info.getValue()} signed />,
-    sortingFn: 'alphanumeric',
-  }),
-  col.accessor('timestamp', {
-    header: 'Tiempo',
-    cell: (info) => <RelativeTime timestamp={info.getValue()} />,
-    sortingFn: 'datetime',
-  }),
-  col.accessor('status', {
-    header: 'Estado',
-    cell: (info) => <TxStatusBadge status={info.getValue()} />,
-  }),
-])
-```
+Features: sorting (date) only. No filtering, no pagination (short list). Mismo patrón genérico `<DataTable>` que DuelTable, columnas concretas en `columns.tsx`.
 
 ---
 
@@ -500,3 +477,7 @@ export const transactionColumns = col.columns([
 | Column defs en el mismo archivo del componente tabla | Separar en `columns.tsx` — las defs no son JSX puro y crecen |
 | `enableSorting: true` sin `onSortingChange` | Siempre pasar `onSortingChange` cuando sorting está habilitado |
 | Hex literals en celdas (`className="text-[#999]"`) | Token: `className="text-foreground-muted"` |
+| `column.getSize()` en cada celda durante resize | CSS vars + `useMemo` sobre `columnSizingInfo` — ver sección Características avanzadas |
+| Virtualización sin `contain: 'strict'` en el scroll container | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` — previene layout thrash |
+| `ref={el => el && rowVirtualizer.measureElement(el)}` sin `data-index` | Siempre añadir `data-index={vRow.index}` — sin él, `measureElement` no puede asociar la medición |
+| Mezclar virtualización + `scrollToIndex` en v3.13.8 con altura dinámica | Usar v3.13.13+ — tiene fix para `getTotalSize()` desincronizado al cambiar `count` |

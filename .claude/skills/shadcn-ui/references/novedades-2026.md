@@ -2,7 +2,63 @@
 
 Full details for CLI v4, new primitives, and ecosystem updates. Load when setting up new projects or migrating.
 
-> Verificado: 2026-05-01.
+> Verificado: 2026-05-15.
+
+## Package Imports & Target Aliases (`shadcn@4.7.0`, May 2026)
+
+Nueva integración entre CLI y el sistema de módulos de Node.js. Elimina la dependencia exclusiva de `tsconfig.json` paths, útil especialmente en monorepos.
+
+### Package Imports (`package.json#imports`)
+
+El CLI ahora entiende el campo `imports` de `package.json` para:
+- Instalar componentes usando alias privados `#...`
+- Reescribir imports en tiempo de `add`
+- Resolver registros de terceros
+
+```json
+{
+  "imports": {
+    "#components/*": "./src/components/*.tsx",
+    "#lib/*":        "./src/lib/*.ts",
+    "#hooks/*":      "./src/hooks/*.ts"
+  }
+}
+```
+
+Configurar en `components.json`:
+```json
+{
+  "aliases": {
+    "components": "#components",
+    "ui":         "#components/ui",
+    "lib":        "#lib",
+    "hooks":      "#hooks",
+    "utils":      "#lib/utils"
+  }
+}
+```
+
+Funciona en monorepos donde app-local usa package imports y UI compartida viene de workspace exports.
+
+### Target Aliases en Registry Items
+
+Los items del registry pueden usar aliases `@ui/...` en `files[].target` para instalar en subdirectorios configurados del usuario:
+
+```json
+{
+  "files": [
+    {
+      "path":   "registry/default/ai/prompt-input.tsx",
+      "type":   "registry:ui",
+      "target": "@ui/ai/prompt-input.tsx"
+    }
+  ]
+}
+```
+
+Esto instala `prompt-input.tsx` bajo el directorio `ui/ai/` configurado en el proyecto, no en `components/ui/` por defecto.
+
+---
 
 ## `shadcn apply` (Apr 2026) — Aplicar presets a proyecto existente
 

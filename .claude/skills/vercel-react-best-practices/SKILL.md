@@ -4,11 +4,11 @@ description: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.1.0"
-  updated: "2026-05-01"
+  version: "2.2.0"
+  updated: "2026-05-15"
   stack:
-    react: "19.2"
-    nextjs: "16.2.4"
+    react: "19.2.6"
+    nextjs: "16.2.6"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
@@ -22,12 +22,12 @@ auto_invoke:
 
 Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por Vercel y adaptada al stack de CryptoDuels. Contiene 69 reglas en 8 categorias, priorizadas por impacto para guiar refactoring automatizado y generacion de codigo.
 
-> **Refresh 2026-05-01**: alineado con `vercel-labs/agent-skills` (70 reglas oficiales). Anadida `bundle-analyzable-paths`. Notas nuevas para Next.js 16.2 (`unstable_catchError`, prefetch inlining, cached navigations) y React 19.2 estable (Activity, View Transitions, RSC payload deserialization 3.5x).
+> **Refresh 2026-05-15**: versiones bumped a React 19.2.6 + Next.js 16.2.6. Anadido `use()` API (gap critico — permite leer Promises/Context condicionalmente). Actualizada seccion de seguridad: CVE-2025-55182 fix en 19.2.1 (no 19.2.3+) y nuevo CVE-2026-23870 (RSC DoS, May 2026). ESLint: `eslint-plugin-react-compiler` deprecado, reglas migradas a `eslint-plugin-react-hooks@latest`. Combinacion `<Activity>` + `<ViewTransition>` documentada. Directive `"use no memo"` documentada como escape hatch del compiler.
 
 ## Stack de CryptoDuels
 
-- **React 19.2** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.2** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **React 19.2.6** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
+- **Next.js 16.2.6** App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.2** (pinned, sin `^`) + **shadcn/ui** customizado
 - **Framer Motion 12** para game UI (coin flip, dice, reveals)
 - **GSAP 3.14** para landing page y scroll animations (useGSAP hook)
@@ -164,7 +164,17 @@ El React Compiler (`babel-plugin-react-compiler` 1.0) esta activo en CryptoDuels
 - El compiler estabiliza referencias de objetos automaticamente
 - Seguir las Rules of React estrictamente: no mutacion de estado, no efectos en render
 - El compiler genera memoizacion granular (por expresion, no por componente)
-- ESLint `eslint-plugin-react-hooks` con diagnosticos del compiler activos
+- **ESLint**: `eslint-plugin-react-compiler` esta **deprecado** — todas las reglas del compiler han sido migradas a `eslint-plugin-react-hooks@latest`. Usar solo `eslint-plugin-react-hooks@latest`.
+- **Escape hatch**: usar la directiva `"use no memo"` al inicio de un componente para excluirlo del compiler temporalmente (fix el problema subyacente y elimina la directiva despues):
+
+```tsx
+function BuggyComponent() {
+  'use no memo' // temporal — fix Rules of React violation first
+  // ...
+}
+```
+
+- Pinear version exacta en CI: `--save-exact babel-plugin-react-compiler@1.0.0` si la cobertura de tests es baja
 
 ### useEffectEvent (React 19.2)
 
@@ -188,6 +198,53 @@ useEffect(() => {
 - Solo usar para logica "tipo evento" dentro de effects
 - NO pasar useEffectEvent como props — rompe garantias
 - NO usarlo para evitar dependencias que SI deberian re-ejecutar el effect
+- El React Compiler excluye automaticamente funciones `useEffectEvent` de los dependency arrays
+
+### use() API (React 19)
+
+`use()` es una API (no un hook) que permite leer Promises y Context condicionalmente. A diferencia de todos los hooks, **puede llamarse dentro de condicionales y loops**.
+
+```tsx
+import { use } from 'react'
+
+// Leer context condicionalmente
+function ThemeButton({ showLabel }: { showLabel: boolean }) {
+  if (showLabel) {
+    const theme = use(ThemeContext) // permitido en condicional
+    return <button className={theme.buttonClass}>Accion</button>
+  }
+  return <button>X</button>
+}
+
+// Leer Promise — suspende hasta que resuelve
+function DuelResult({ resultPromise }: { resultPromise: Promise<Result> }) {
+  const result = use(resultPromise) // suspende — Suspense muestra fallback
+  return <ResultCard result={result} />
+}
+```
+
+**Reglas criticas**:
+- **Preferir `use(Context)` sobre `useContext`** — misma funcionalidad, mas flexible
+- **Las Promises deben crearse fuera del render** — crear en Server Component o cacheadas en modulo
+- **Siempre envolver con `<Suspense>` + ErrorBoundary** (ErrorBoundary envuelve Suspense)
+- **NO llamar dentro de `try/catch`** — usar ErrorBoundary para errores de Promise
+- **En Server Components**, preferir `async/await` sobre `use()` — `use()` es para Client Components con Promises del servidor
+- **En CryptoDuels**: para datos de duelo, usar TanStack Query v5 (gestiona cache). `use()` es util para datos one-shot pasados de Server → Client Components
+
+```tsx
+// Server Component pasa Promise al Client — patron correcto
+// server.tsx
+export default function DuelPage({ params }) {
+  const resultPromise = fetchDuelResult(params.id) // no await
+  return (
+    <ErrorBoundary fallback={<DuelError />}>
+      <Suspense fallback={<ResultSkeleton />}>
+        <DuelResult resultPromise={resultPromise} />
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
+```
 
 ### Activity (React 19.2)
 
@@ -219,6 +276,29 @@ import { unstable_ViewTransition as ViewTransition } from 'react'
 ```
 
 Combinar con Framer Motion solo cuando necesitas physics (spring, drag). Para transiciones de ruta/layout, View Transitions es mas barato y trabaja con SSR.
+
+**Combo `<Activity>` + `<ViewTransition>` + `startTransition`** — patron oficial React para show/hide con animacion y preservacion de estado:
+
+```tsx
+import { Activity, ViewTransition, startTransition } from 'react'
+
+function DuelSection({ isVisible, setIsVisible }) {
+  return (
+    <>
+      <button onClick={() => startTransition(() => setIsVisible(v => !v))}>
+        {isVisible ? 'Ocultar' : 'Mostrar'}
+      </button>
+      <Activity mode={isVisible ? 'visible' : 'hidden'}>
+        <ViewTransition enter="auto" exit="auto" default="none">
+          <GameBoard /> {/* Estado preservado + animado al mostrar/ocultar */}
+        </ViewTransition>
+      </Activity>
+    </>
+  )
+}
+```
+
+Nota: `startTransition` es obligatorio para que `<ViewTransition>` capture el cambio de visibilidad correctamente.
 
 ### Mejoras de rendimiento React 19.2 (no son reglas, son contexto)
 
@@ -294,9 +374,18 @@ Ventajas vs `<ErrorBoundary>` clasico:
 | Wallet (Tanto Widget + Wagmi) | `next/dynamic` con SSR off |
 | Chart/leaderboard components | `next/dynamic` con loading skeleton |
 
-### Seguridad: React 19.2.3
+### Seguridad: CVEs activos en React / Next.js
 
-CVE-2025-55182 (RCE en React Server Components) afecta React 19.0.0-19.2.2. CryptoDuels debe usar **React 19.2.3+** y rotar secrets si se usaron versiones anteriores en produccion.
+**CVE-2025-55182 "React2Shell" — RCE critico (CVSS 10.0)**
+- Deserealizacion insegura en el protocolo Flight de React Server Components
+- Afecta React 19.0.0–19.2.0. Fix en **19.0.1 / 19.1.2 / 19.2.1**
+- CryptoDuels usa **React 19.2.6** — protegido. Si se usaron versiones anteriores en produccion, rotar secrets
+- Explotacion activa documentada (diciembre 2025): tunnelers, backdoors, crypto miners
+
+**CVE-2026-23870 — RSC DoS (mayo 2026)**
+- Atacantes no autenticados envian requests HTTP especialmente crafteados que causan CPU exhaustion durante deserializacion de Server Functions
+- Afecta Next.js App Router con Server Functions expuestos
+- Mitigacion: upgrade a Next.js 16.2.6+ (protegido) + WAF rules (Cloudflare Managed Ruleset activo por defecto)
 
 ## Como usar
 

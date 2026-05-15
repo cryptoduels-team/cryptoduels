@@ -6,13 +6,15 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Verificado: 2026-05-01. Proyecto usa `@tanstack/react-query@^5` (latest: **v5.100.6**, release 2026-04-28, 12M+ weekly downloads). Next.js 16.2 App Router, Wagmi v2 (TanStack Query es peer dependency obligatoria).
+> Verificado: 2026-05-15. Proyecto usa `@tanstack/react-query@^5.100.10` (latest: **v5.100.10**, release 2026-05-12, 12M+ weekly downloads). Next.js 16.2 App Router, Wagmi v2 (TanStack Query es peer dependency obligatoria).
 >
 > **No hay v6 para React** — confirmado May 2026. La "v6" que circula es sólo `@tanstack/svelte-query` (adapter para Svelte 5) corriendo sobre el mismo core v5. La línea v5 sigue activa y estable; no planificar migración.
 >
 > **v5.96 (Mar 2026)**: `@tanstack/eslint-plugin-query` añade regla `prefer-query-options` — fuerza el uso de `queryOptions()` para definiciones tipadas compartidas. Considerar añadir a Biome/ESLint config.
 >
-> **v5.100 (Abr 2026)**: parches de TS y mejoras en `useSuspenseQuery`. Sin breaking changes desde v5.96.
+> **v5.100.0 (Abr 2026)**: `retryOnMount` ahora acepta un callback `(query) => boolean` además de `boolean` — permite lógica condicional por query (ej: no reintentar si ya hay datos en caché). Parches de TS y mejoras en `useSuspenseQuery` (v5.100.3: fix `combine` cuando queries suspenden).
+>
+> **v5.100 — Cambio de firma en callbacks de mutación**: `onMutate` recibe `(variables, context)`, y `onError`/`onSuccess`/`onSettled` reciben `(data/error, variables, onMutateResult, context)` — donde `context.client` expone el `QueryClient`. Los snippets inline y `references/optimistic-updates.md` usan la firma anterior (3 args, sin `context.client`): ambas funcionan en la práctica actual pero actualizar a la nueva firma mejora type safety. Ver [references/optimistic-updates.md](references/optimistic-updates.md).
 
 ## Context Economy
 
@@ -242,6 +244,8 @@ export function useDeposit(address: string) {
 
 Ver patrón completo con rollback en `references/optimistic-updates.md`.
 
+> **Cuándo usar caché vs. UI-level**: Si el dato optimista se muestra en un solo lugar, usar `mutation.variables` + `mutation.isPending` directamente en el componente — sin `setQueryData`, sin rollback manual. Si se muestra en múltiples lugares (header balance + modal + historial), usar `onMutate` + `setQueryData`. CryptoDuels: los balances de wallet se muestran en múltiples puntos → siempre cache-level.
+
 Estructura clave:
 1. `onMutate`: `cancelQueries` → snapshot `getQueryData` → `setQueryData` optimista → `return { previousEscrow }`
 2. `onError`: `setQueryData(context.previousEscrow)` para rollback
@@ -346,6 +350,8 @@ Para que funcione, `useDeposit` debe declarar `mutationKey: ["deposit", address]
 Wagmi v2 declara `@tanstack/react-query` como **peer dependency obligatoria** (no bundleada). La versión instalada localmente es la única — Wagmi delega cache/lifecycle a tu `QueryClientProvider`. Por eso bumping de Wagmi puede arrastrar bumping de TanStack Query: revisa el peer range del Wagmi instalado antes de pinear versiones.
 
 > **CryptoDuels:** un único `QueryClient` para todo (Wagmi + queries propias). NO crear un client separado dentro de `WagmiProvider` — comparten cache.
+>
+> **BigInt + structuralSharing (wevm/wagmi #4233)**: Wagmi activa `structuralSharing` por defecto, que requiere datos JSON-serializables. Si cualquier `queryFn` retorna `BigInt`, todas las queries pueden romperse en dev. Fix: añadir `structuralSharing: false` al `QueryClient` default o asegurarse de que todos los `queryFn` retornan `string` (no `BigInt` raw). CryptoDuels ya usa `string` para USDC — esta convención evita el bug.
 
 Wagmi v2 usa TanStack Query internamente. **No duplicar** lo que Wagmi ya provee.
 
@@ -462,6 +468,8 @@ queryOptions({
 | `useSuspenseQuery` sin Suspense boundary | Envolver en `<Suspense>` arriba del componente |
 | `useSuspenseQuery` con `enabled: false` | Usar `useQuery` cuando el dato puede no existir |
 | `QueryClient` separado dentro de `WagmiProvider` | Un único client compartido para Wagmi + queries propias |
+| Cache-level optimistic cuando dato se muestra en 1 lugar | Usar `mutation.variables` + `isPending` directamente |
+| `BigInt` raw en `queryFn` con Wagmi | Retornar `string` siempre — `structuralSharing` requiere JSON-serializable |
 
 ---
 
