@@ -1,6 +1,6 @@
 # Mutation Testing con Stryker
 
-> Verificado: 2026-05-01 (Stryker 9.6.1 — 2026-04-10)
+> Verificado: 2026-05-15 (Stryker 9.6.1 — 2026-04-10, latest)
 > Stack CryptoDuels: Vitest 4.1.5 (worker + frontend), Hardhat 3 + node:test (contratos)
 
 ## Overview
@@ -24,6 +24,7 @@
 ### Cambios recientes (2026)
 
 - **Mutation switching** mejora performance 20-70% vs implementación previa
+- **Fix Vitest 4.1** (`9.6.1`): `vitest-runner: fix vitest runner mutant hitcount and coverage for v4.1` — crítico para CryptoDuels worker con Vitest 4.1.5
 - Soporte para extensiones `.mts` y `.cts`
 - Ignora por defecto `.next/`, `.nuxt/`, `.svelte-kit/`
 - Nuevo paquete `create-stryker` para init scaffold (`npm create stryker`)

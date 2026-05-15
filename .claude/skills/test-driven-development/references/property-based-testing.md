@@ -1,6 +1,6 @@
 # Property-Based Testing con fast-check
 
-> Verificado: 2026-05-01 (fast-check 4.7.0 — 2026-04-18)
+> Verificado: 2026-05-15 (fast-check 4.7.0 — 2026-04-18, latest)
 > Stack CryptoDuels: Vitest 4.1.5 + `@fast-check/vitest`
 
 ## Overview
@@ -48,6 +48,31 @@ test.prop([fc.bigUintN(256)])('seed siempre produce ganador válido', (seed) => 
   expect(players).toContain(winner);
 });
 ```
+
+## Arbitraries canónicos CryptoDuels
+
+```typescript
+// USDC amount: 6 decimals, min 0, max 1M USDC
+// fc.bigInt acepta {min, max} — ambos inclusive, signed pero min 0n = efectivamente unsigned
+const usdcAmount = fc.bigInt({ min: 0n, max: 1_000_000n * 10n ** 6n });
+
+// Ethereum address — hexaString genera sin prefijo, map añade "0x"
+const ethAddress = fc.hexaString({ minLength: 40, maxLength: 40 })
+  .map(s => `0x${s}` as `0x${string}`);
+
+// VRF seed — 256-bit unsigned, sin signo
+const vrfSeed = fc.bigUintN(256);
+
+// Entry fee dentro de los tiers (1-100 USDC)
+const entryFee = fc.bigInt({ min: 1_000_000n, max: 100_000_000n });
+```
+
+**Por qué estas y no otras:**
+- `fc.bigInt({min, max})` para amounts: shrinking funciona mejor que `fc.bigUintN` cuando falla porque usa bounds relativos, no amplitud de bits.
+- `fc.hexaString` sin `fc.string`: los caracteres hex son el invariante de una address, no la longitud de un string arbitrario.
+- `fc.bigUintN(256)` para seeds: las seeds VRF son exactamente 256 bits, no bounded por valor sino por amplitud.
+
+**No usar `fc.nat()` para amounts USDC**: `fc.nat()` es JS `number` (max 2^31), no BigInt — las cantidades USDC con 6 decimals pueden superar Number.MAX_SAFE_INTEGER para valores de alta precisión.
 
 ## When Property > Example
 

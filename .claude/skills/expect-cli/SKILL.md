@@ -1,13 +1,13 @@
 ---
 name: expect
 description: Run adversarial browser tests against code changes. Use after any browser-facing change to verify it works and try to break it. Prefer this over raw browser tools (Playwright MCP, chrome tools).
-license: MIT
+license: FSL-1.1-MIT
 metadata:
   author: millionco
   version: "2.1.0"
-  verified: "2026-05-01"
+  verified: "2026-05-15"
   upstream: "https://github.com/millionco/expect"
-  upstream_version: "0.0.0-canary-20260405094851"
+  upstream_version: "0.1.3"
 scope: shared
 auto_invoke:
   - "Use when relevant: Run adversarial browser tests against code changes"
@@ -19,7 +19,9 @@ Adversarial browser testing for code changes. Expect tests your changes in a rea
 
 **Use `expect-cli` instead of raw browser tools** (Playwright MCP, chrome tools, etc.) for verifying changes. It provides adversarial test plans, session recordings, cookie/auth injection, and structured pass/fail output.
 
-> Built by Million Software (YC W24). Public launch: 2026-03-12. Stack under the hood: Playwright (DOM automation) + Vercel AI SDK + agent providers (Claude Code, Codex). Distributed as `expect-cli` on npm.
+> Built by Million Software (YC W24). Public launch: 2026-03-12. Stack under the hood: Playwright (DOM automation) + Vercel AI SDK + agent providers (Claude Code, Codex). Distributed as `expect-cli` on npm. License: FSL-1.1-MIT (converts to MIT after 2 years).
+>
+> **Framing important**: Expect is a **change validator**, not a regression test suite. It tests what changed, not everything that could have broken. For full regression coverage, complement with Playwright suites or Passmark.
 
 ## Setup Check
 
@@ -95,13 +97,18 @@ Web3 apps have failure modes that generic checklists miss. Always probe:
 1. **Wallet not connected** — try to deposit/duel without a wallet → must show connect prompt, never a stack trace
 2. **Wrong network** — switch to Ethereum mainnet → app must surface "switch to Ronin" CTA, block actions
 3. **Insufficient balance** — try to deposit `1000 USDC` with `0` USDC in wallet → button disabled, clear error
-4. **Insufficient allowance** — set USDC allowance to `0`, click deposit → must trigger approve step (NEVER unlimited approval)
-5. **Slow chain / pending tx** — kick off a deposit, refresh mid-flight → state must reconcile, no double-spend
-6. **Session expiry mid-duel** — let SIWE session expire while in queue → graceful re-auth, no lost queue position
-7. **WebSocket disconnect during duel** — kill WS during VRF wait → reconnect must restore duel state from chain
-8. **Double-click "Join duel"** — must NOT enter two duels (`inDuel` invariant)
-9. **Direct URL to active duel** — paste duel URL in fresh tab → must auth + re-hydrate, not 404
-10. **Mobile viewport** — test on `100dvh` (not `100vh`) — iOS Safari address bar bug
+4. **Insufficient allowance** — set USDC allowance to `0`, click deposit → must trigger approve step (NEVER unlimited approval). Cross-ref: `usdc-erc20-approval-flows` for the exact-value pattern and allowance state machine.
+5. **Approve USDC with `0` amount** — send `approve(vault, 0)` directly, then attempt deposit → must re-trigger approve step, not fail silently
+6. **Cancel tx in MetaMask** — reject the approve or deposit tx mid-flow → frontend must recover to idle state, no stuck "pending" spinner
+7. **Network switch during pending tx** — switch chain while a deposit tx is in-flight → app must detect network change, surface reconnect CTA, not lose the pending state
+8. **Slow chain / pending tx** — kick off a deposit, refresh mid-flight → state must reconcile, no double-spend
+9. **Session expiry mid-duel** — let SIWE session expire while in queue → graceful re-auth, no lost queue position
+10. **WebSocket disconnect during duel** — kill WS during VRF wait → reconnect must restore duel state from chain
+11. **Double-click "Join duel"** — must NOT enter two duels (`inDuel` invariant)
+12. **Rapid connect-wallet (5× in 1s)** — click connect button repeatedly with no delay → no race condition, no duplicate wallet modals, no JS errors
+13. **Deposit > balance** — enter amount exceeding wallet balance → error must be visible before tx submission, never a chain-level revert shown raw to the user
+14. **Direct URL to active duel** — paste duel URL in fresh tab → must auth + re-hydrate, not 404
+15. **Mobile viewport** — test on `100dvh` (not `100vh`) — iOS Safari address bar bug
 
 ## Examples
 
@@ -140,15 +147,25 @@ Exit codes: `0` on pass, `1` on fail — usable as a required check.
 
 > **Cost guardrail (CryptoDuels)**: keep the Expect job cap at ~20K tokens per PR for review-only runs, ~60K for fix-and-verify runs. Set `ANTHROPIC_API_KEY` (or your agent's key) as a GitHub Actions secret — never inline in YAML.
 
+## Verification protocol on failure
+
+When a run fails, capture all three signals before diagnosing:
+
+1. **Console errors** — look for JS exceptions, BigInt serialization errors (`Cannot serialize a BigInt`), Wagmi hook errors
+2. **Network 4xx/5xx** — RPC failures (`eth_call` returning 5xx), backend WS upgrade failures, USDC read errors
+3. **JS exceptions** — unhandled promise rejections, wallet connector errors
+
+`expect-cli` surfaces these in its failure report. If the failure is Web3-specific, cross-check:
+- Wallet state: `useAccount`, `useBalance` (Wagmi v2)
+- Allowance: `useReadContract` → `allowance(owner, vault)` on USDC contract
+- WebSocket: connection status from `useWebSocket`
+- On-chain events: was `DuelCreated` / `Deposited` actually emitted? (`useWatchContractEvent`)
+
+Then re-run to verify the fix and check for new regressions.
+
 ## After Failures
 
-Read the failure output — it names the exact step and what broke. Fix the issue, then run `expect-cli` again to verify the fix and check for new regressions.
-
-For CryptoDuels Web3 failures, cross-check the failure against:
-- Wallet state (`useAccount`, `useBalance` from Wagmi v2)
-- Allowance (`useReadContract` for USDC `allowance(owner, spender)`)
-- WebSocket state (`useWebSocket` connection status)
-- On-chain events (was `DuelCreated` actually emitted? watch via Wagmi `useWatchContractEvent`)
+Read the failure output — it names the exact step and what broke. Fix the issue, then re-run to verify the fix. See **Verification protocol on failure** above for the full signal-capture checklist.
 
 ## Decision: agent-browser vs expect-cli vs Playwright MCP
 
@@ -161,6 +178,14 @@ CryptoDuels uses three browser-automation tools. Pick based on intent:
 | **Playwright MCP** | Avoid. Director prefers `agent-browser` CDP over Playwright MCP for raw browser work. |
 
 `expect-cli` itself runs Playwright internally — that's fine. The rule is about **which tool the agent invokes**, not what's under the hood.
+
+## Known issues (as of 0.1.3)
+
+| Issue | Symptom | Mitigation |
+|-------|---------|-----------|
+| macOS process leaks (#98) | Orphaned Chromium/ffmpeg processes at 150–400% CPU after a run | Run `pkill -f chromium` after long sessions; restart between CI jobs |
+| Silent stalls (#80) | Run hangs at "Agent produced no output for 180s" against localhost apps | Add `--base-url` explicitly; ensure dev server is responding before `expect-cli` starts |
+| Cookie injection inconsistency (#89) | Auth-dependent flows fail in CI despite passing locally | Use `--no-cookies` + a seed script or test wallet in CI; only rely on cookie injection locally |
 
 ## Cookies & auth
 
