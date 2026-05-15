@@ -105,13 +105,28 @@ jobs:
 
 Patrón ya aplicado en el workflow `.disabled` del proyecto.
 
-## `pull_request_target` — peligro extremo
+## `pull_request_target` — peligro extremo (Vector Mini Shai-Hulud Wave 4)
 
-NUNCA uses `pull_request_target` con `ref: ${{ github.event.pull_request.head.sha }}` — checkout de código de fork no confiable corriendo CON SECRETOS = vulnerabilidad crítica.
+NUNCA uses `pull_request_target` con `ref: ${{ github.event.pull_request.head.sha }}` — checkout de código de fork no confiable corriendo CON SECRETOS = vulnerabilidad crítica conocida como "Pwn Request".
 
-Si necesitas `pull_request_target`, úsalo solo para labelling/commenting en el código del base branch (NO checkout del PR head).
+**La cadena real de ataque de TanStack (CVE-2026-45321, mayo 2026)**:
 
-Para CryptoDuels: como el repo es privado y el equipo es 1-dev + AI, no necesitamos forks externos. NO usar `pull_request_target` nunca.
+1. **Stage 1 — Pwn Request**: payload malicioso en orphaned commit de fork, disparado via `pull_request_target` que hace checkout del head no confiable
+2. **Stage 2 — Cache poisoning**: el payload envenena el caché de Actions del runner (`actions/cache` key predecible)
+3. **Stage 3 — OIDC token extraction**: el código malicioso extrae el OIDC token de la memoria del proceso del runner
+4. **Stage 4 — SLSA bypass**: usa el OIDC robado para publicar paquetes con SLSA Build Level 3 válido vía Sigstore
+
+**Resultado**: `npm audit signatures` retorna válido. Provenance attestation = válida. El paquete es malicioso.
+
+**Implicación de seguridad profunda**: SHA pinning de actions protege la action misma. No protege si tu workflow usa `pull_request_target` incorrectamente y el código que ejecutas en ese runner puede exfiltrar el OIDC token. Las dos defensas son ortogonales.
+
+**Defensas complementarias** (ninguna es suficiente por sí sola):
+- No usar `pull_request_target` → elimina el vector de entrada
+- Keys de caché no predecibles (incluir `github.run_id` o hash de contenido)
+- Version cooldown 14 días → captura la ventana de detección del worm (< 7 días típicamente)
+- `egress firewall` (en roadmap H2 2026) → bloquea C2 channel (Wave 4 usó Session protocol)
+
+Para CryptoDuels: repo privado, 1-dev + AI. NO usar `pull_request_target` nunca — el riesgo es asimétrico y el caso de uso no existe en este proyecto.
 
 ## Static analysis tooling
 
@@ -151,8 +166,11 @@ Antes de hacer `git mv type-check.yml.disabled type-check.yml`:
 - [ ] `permissions:` declarado a nivel job (default `contents: read`)
 - [ ] `concurrency:` con `cancel-in-progress: true` para PRs
 - [ ] `timeout-minutes:` en cada job (≤ 10 para type-check, ≤ 15 para tests)
-- [ ] Dependabot configurado para `github-actions` ecosystem
-- [ ] Sin `pull_request_target` (no necesario, repo privado)
+- [ ] Dependabot configurado para `github-actions` ecosystem (ver bloque en SKILL.md)
+- [ ] Sin `pull_request_target` (vector CVE-2026-45321 — no usar nunca)
 - [ ] Sin secretos hardcodeados, todos via `${{ secrets.NAME }}`
 - [ ] Si usa OIDC: `id-token: write` solo en jobs que lo necesitan
 - [ ] Workflow pasa `zizmor` antes de merge
+- [ ] **Post-Wave 4**: cooldown Dependabot actions bumps = 14 días (subir de 7)
+- [ ] **Post-Wave 4**: cache keys incluyen hash no predecible (no solo `hashFiles`)
+- [ ] `npm audit signatures` en pipeline — pero recordar: necesario, NO suficiente (ver `references/supply-chain-2026.md`)

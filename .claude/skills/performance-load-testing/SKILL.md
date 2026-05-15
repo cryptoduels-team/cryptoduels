@@ -1,15 +1,17 @@
 ---
 name: performance-load-testing
-description: Performance y load testing con k6 para API, Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users.
-verified: 2026-05-01
-versions: { k6: "1.7.1", "@lhci/cli": "0.15.1", "lighthouse": "12.6.1", "web-vitals": "5.2.0" }
-trigger: "cuando hagas load testing, performance budgets, bundle analysis, o stress tests"
+description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load.
+verified: 2026-05-15
+versions: { k6: "2.0.0", "@lhci/cli": "0.15.1", "lighthouse": "12.6.1", "web-vitals": "5.2.0", "k6-operator": "1.0.0" }
+trigger: "cuando hagas load testing, performance budgets, bundle analysis, stress tests, o WS load testing del worker"
 scope: shared
 auto_invoke:
   - "configurar load tests k6"
   - "establecer performance budgets"
   - "analizar bundle size"
   - "medir latencia/throughput"
+  - "load test WebSocket worker"
+  - "test matchmaking bajo carga"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
@@ -22,7 +24,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-05-01. k6 1.7.1 estable (auto-extension-resolution default desde v1.7), `k6/websockets` ahora estable y reemplaza `k6/experimental/websockets`. v2.0.0-rc1 disponible (breaking: import path Go a `go.k6.io/k6/v2`, removidos `k6 login/pause/resume/scale/status` y executor `externally-controlled`). Lighthouse CI sigue en 0.15.1 (Lighthouse 13 requiere Node 22.19+, no soportado aún). Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo (alternativa a `@next/bundle-analyzer`).
+> Verificado: 2026-05-15. **k6 2.0.0 lanzado** (estable): import path cambió a `go.k6.io/k6/v2` (solo afecta a autores de extensiones), HTTP API server ya no arranca por defecto (pasar `--address`), easyjson reemplazado por stdlib `encoding/json`, executor `externally-controlled` eliminado. Scripts de usuario (JS/TS) y thresholds sin cambios. `k6/websockets` sigue siendo el módulo estable. **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh gratuitos. Lighthouse CI sigue en 0.15.1 (Lighthouse 13 requiere Node 22.19+, no soportado aún). Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo.
 
 ## Contexto CryptoDuels
 
@@ -142,59 +144,88 @@ Cache-Control: public, s-maxage=60, stale-while-revalidate=300
 - **Third-party scripts**: patron facade (placeholder estatico, carga real on-click/intersection)
 - **`requestAnimationFrame`** para animaciones — sincronizado con display refresh
 
-## Capa 1: k6 v1.7.1 — Load Testing de API y WebSocket
+## Capa 1: k6 v2.0 — Load Testing de API y WebSocket
 
 ### Setup
 
 ```bash
-# Instalar k6 v1.7+ (no es npm — es binario Go)
+# Instalar k6 v2.0 (binario Go — no es npm)
 # Windows: winget install k6 | choco install k6
 # Mac: brew install k6
 # Linux: sudo apt install k6 (o snap)
+k6 version  # verificar >= 2.0.0
 ```
 
-**Cambios v1.x relevantes para CryptoDuels:**
-- TypeScript de primera clase (sin transpile manual) — escribir tests `.ts` directo
-- Auto-extension-resolution **default** desde v1.7 — solo `import` la extensión y k6 resuelve binarios
-- `k6/websockets` ahora estable. **Migrar de `k6/ws` y `k6/experimental/websockets` → `k6/websockets`** (mismo API, global event loop, soporta close codes/reasons)
-- v2.0.0-rc1: si actualizas, eliminar `executor: externally-controlled`, `--no-summary`, comandos `k6 login/pause/resume/scale/status`
+**Notas migración k6 v2.0 (scripts de usuario sin cambios, solo afecta extensiones):**
+- Scripts JS/TS, thresholds, scenarios: sin breaking changes para usuarios
+- HTTP API server ya no arranca por defecto — pasar `--address` si se usaba
+- Executor `externally-controlled` eliminado (era legacy de k6 Cloud v1)
+- `k6/websockets` sigue siendo el módulo estable (global event loop)
+- Auto-extension-resolution activo desde v1.7 — solo importar y k6 resuelve binarios
+- **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. Alternativa a cloud runners para staging Railway
 
 ### Scripts de Test
 
-Tres tipos de test disponibles — scripts completos en `references/k6-test-examples.md`:
+Scripts completos en `references/k6-test-examples.md`:
 
 | Script | Proposito | VUs | Threshold clave |
 |--------|-----------|-----|-----------------|
-| `api-average.js` | Carga sostenida normal | 50 (2min) | p95 < 500ms, p99 < 1s, errors < 1% |
-| `api-spike.js` | Pico repentino 10x | 100 (30s) | p95 < 2s, errors < 5% |
-| `api-breakpoint.js` | Encontrar limite | 50→200 ramp | p99 < 1s, `abortOnFail: true` |
-| `ws-matchmaking.js` | WS concurrent connect + duel loop | 100 (5min) | connect p95 < 500ms, msg latency p99 < 200ms |
+| `api-average.ts` | Carga sostenida normal | 50 (2min) | p95 < 500ms, p99 < 1s, errors < 1% |
+| `api-spike.ts` | Pico repentino 10x | 100 (30s) | p95 < 2s, errors < 5% |
+| `api-breakpoint.ts` | Encontrar limite | 50→200 ramp | p99 < 1s, `abortOnFail: true` |
+| `ws-concurrent.ts` | WS connect + auth + heartbeat × N | 100/500/1000 | connect p95 < 500ms, msg p99 < 200ms |
+| `ws-matchmaking.ts` | N players join queue → pair time | 100 (5min) | matchmaking p99 < 6s |
+| `ws-message-flood.ts` | Burst `duel.action.*` messages | 50 (2min) | msg p99 < 200ms, errors < 1% |
+| `ws-reconnect-storm.ts` | Kill connections, medir recovery | 100 | reconect p95 < 2s |
 
-Patron comun API: `setup()` autentica una vez (SIWE), `default()` ejecuta requests con `sleep(1)`.
-
-Patron WS (CryptoDuels worker): conectar via `k6/websockets`, autenticar primer mensaje (SIWE), enqueue matchmaking, esperar `duel_matched`/`duel_resolved`, medir latencia con `Date.now()` round-trip. Ver `references/k6-test-examples.md` para script completo.
+Patrón común API: `setup()` autentica una vez (SIWE), `default()` ejecuta requests con `sleep(1)`.
 
 ```bash
-# Ejecutar
-k6 run tests/load/api-average.js --env BASE_URL=http://localhost:3000
-k6 run tests/load/api-average.js --out json=results.json  # output para CI
+# Ejecutar localmente
+k6 run tests/load/api-average.ts --env BASE_URL=http://localhost:3000
+k6 run tests/load/api-average.ts --out json=results.json  # output para CI
 
 # WS contra worker (Railway staging)
+k6 run tests/load/ws-concurrent.ts --env WS_URL=wss://worker-staging.cryptoduels.com/ws
 k6 run tests/load/ws-matchmaking.ts --env WS_URL=wss://worker-staging.cryptoduels.com/ws
+
+# Distributed (k6 Operator en Kubernetes — alternativa a k6 Cloud)
+# Ver referencias/k6-test-examples.md sección "Distributed"
 ```
 
-### Thresholds recomendados CryptoDuels
+### Thresholds CryptoDuels (cross-ref: observability-sli-slo)
 
 | Endpoint / Hot path | p95 | p99 | Error rate |
-|----------|-----|-----|------------|
+|---------------------|-----|-----|------------|
 | WS connect | 500ms | 1000ms | < 1% |
-| WS matchmaking enqueue→matched | 500ms | 1000ms | < 1% |
+| WS message latency (round-trip) | 100ms | **200ms** | < 0.5% |
+| WS matchmaking enqueue→matched | 3s | **6s** | < 1% |
 | WS duel_resolved (post-VRF) | 5s | 8s | < 2% |
 | WS heartbeat round-trip | 50ms | 150ms | < 0.5% |
+| WS reconnect tras corte | 1s | 2s | < 2% |
 | POST /api/auth/siwe | 200ms | 500ms | < 1% |
 | GET /api/duels | 300ms | 800ms | < 1% |
 | GET /api/lobby | 200ms | 500ms | < 1% |
 | POST /api/withdraw (encola op tx) | 500ms | 1500ms | < 1% |
+
+### Escenarios de carga CryptoDuels (Worker WS)
+
+Los 4 escenarios críticos contra staging Railway. Scripts completos en `references/k6-test-examples.md`.
+
+| Escenario | Archivo | Qué mide | Threshold clave |
+|-----------|---------|----------|-----------------|
+| WS Concurrent (100/500/1000 VUs) | `ws-concurrent.ts` | connection time, heartbeat latency | heartbeat p99 < 200ms |
+| Matchmaking Queue | `ws-matchmaking.ts` | `enqueue → duel_matched` time | p99 < 6s |
+| Message Flood (10 msg/s × VU) | `ws-message-flood.ts` | backpressure, latencia bajo burst | action p99 < 200ms |
+| Reconnect Storm | `ws-reconnect-storm.ts` | re-auth + re-enqueue tras corte | p95 < 2s |
+
+### Lo que NO se load-testea en la app
+
+**Deposit / Withdraw on-chain**: el bottleneck es externo (RPC Alchemy/Chainstack, gas limit de Ronin). La app solo encola la operación en el worker. Testear el encolado sí (POST /api/withdraw latencia), pero NO simular el flujo on-chain completo bajo carga — gastaría gas real y no mide nada de la app.
+
+### k6 Cloud free tier (500 VUh)
+
+Grafana Cloud k6 ofrece 500 Virtual User Hours gratuitos — suficiente para smoke tests desde CI sin infraestructura propia. Para tests completos (1000 VUs × 30 min = 500 VUh), usar k6 OSS local o k6 Operator en Kubernetes.
 
 ## Capa 2: Lighthouse CI (lhci 0.15.1, Lighthouse 12.6.1) — Core Web Vitals
 
@@ -216,35 +247,23 @@ module.exports = {
       startServerCommand: 'pnpm --filter web start',
       startServerReadyPattern: 'Ready',
       startServerReadyTimeout: 30000,
-      url: [
-        'http://localhost:3000/',         // landing (GSAP scrolltelling)
-        'http://localhost:3000/lobby',    // lobby (WS activo)
-      ],
-      numberOfRuns: 3, // 3 runs por URL, toma mediana
-      settings: {
-        preset: 'desktop',
-      },
+      url: ['http://localhost:3000/', 'http://localhost:3000/lobby'],
+      numberOfRuns: 3,  // toma mediana, reduce varianza
+      settings: { preset: 'desktop' },
     },
     assert: {
       assertions: {
-        // Core Web Vitals (INP en lab via Total Blocking Time)
-        'largest-contentful-paint': ['error', { maxNumericValue: 2500 }],
-        'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
-        'total-blocking-time': ['error', { maxNumericValue: 200 }], // proxy lab para INP
-        'interactive': ['error', { maxNumericValue: 3800 }],
-
-        // Performance score global
-        'categories:performance': ['error', { minScore: 0.9 }],
-        'categories:accessibility': ['warn', { minScore: 0.9 }],
-
-        // Bundle budgets
-        'resource-summary:script:size': ['error', { maxNumericValue: 500000 }], // 500KB JS
-        'resource-summary:total:size': ['error', { maxNumericValue: 2000000 }], // 2MB total
+        'largest-contentful-paint':       ['error', { maxNumericValue: 2500 }],
+        'cumulative-layout-shift':        ['error', { maxNumericValue: 0.1 }],
+        'total-blocking-time':            ['error', { maxNumericValue: 200 }],  // proxy lab para INP
+        'interactive':                    ['error', { maxNumericValue: 3800 }],
+        'categories:performance':         ['error', { minScore: 0.9 }],
+        'categories:accessibility':       ['warn',  { minScore: 0.9 }],
+        'resource-summary:script:size':   ['error', { maxNumericValue: 500000 }],
+        'resource-summary:total:size':    ['error', { maxNumericValue: 2000000 }],
       },
     },
-    upload: {
-      target: 'temporary-public-storage', // O usar Lhci server propio
-    },
+    upload: { target: 'temporary-public-storage' },
   },
 }
 ```
@@ -308,10 +327,10 @@ import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const BUDGETS = {
-  'app/page': 200_000,        // landing (GSAP scrolltelling)
-  'app/lobby/page': 250_000,  // lobby (WS + tanstack-query + tanto-widget)
-  'app/duel/[id]/page': 300_000, // duelo (chess.js + framer-motion)
-  '_app': 150_000,            // shared chunks (React 19, viem)
+  'app/page':          200_000,  // landing (GSAP scrolltelling)
+  'app/lobby/page':    250_000,  // lobby (WS + tanstack-query)
+  'app/duel/[id]/page':300_000,  // duelo (chess.js + framer-motion)
+  '_app':              150_000,  // shared chunks (React 19, viem)
 }
 
 const manifest = JSON.parse(readFileSync('apps/web/.next/build-manifest.json', 'utf8'))
@@ -319,40 +338,28 @@ let violations = 0
 
 for (const [route, maxSize] of Object.entries(BUDGETS)) {
   const files = manifest.pages[`/${route}`] || []
-  const totalSize = files.reduce((sum, file) => {
-    try { return sum + statSync(join('apps/web/.next', file)).size } catch { return sum }
+  const totalSize = files.reduce((sum, f) => {
+    try { return sum + statSync(join('apps/web/.next', f)).size } catch { return sum }
   }, 0)
-
   if (totalSize > maxSize) {
-    console.error(`BUDGET EXCEEDED: ${route} = ${(totalSize/1024).toFixed(0)}KB (max ${(maxSize/1024).toFixed(0)}KB)`)
+    console.error(`BUDGET: ${route} = ${(totalSize/1024).toFixed(0)}KB > ${(maxSize/1024).toFixed(0)}KB`)
     violations++
   }
 }
-
 process.exit(violations > 0 ? 1 : 0)
 ```
 
 ## Capa 4: Playwright — Web Vitals en E2E
 
-Medir Core Web Vitals durante tests E2E existentes. Recomendado: `web-vitals` v5 inyectado via `addInitScript` (más fiable que `PerformanceObserver` raw para INP).
+Medir Core Web Vitals durante E2E existentes. `web-vitals` v5 via `addInitScript` (más fiable que `PerformanceObserver` raw para INP).
 
 ```typescript
 // tests/e2e/helpers/web-vitals.ts
 import type { Page } from '@playwright/test'
+type WebVitals = { lcp: number|null; cls: number|null; inp: number|null; ttfb: number|null }
 
-interface WebVitals {
-  lcp: number | null
-  cls: number | null
-  inp: number | null
-  ttfb: number | null
-}
-
-// Inyectar web-vitals v5 en la pagina antes del navigate
-export async function attachWebVitals(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    (window as any).__vitals = { lcp: null, cls: null, inp: null, ttfb: null }
-  })
-  // web-vitals UMD desde unpkg (o servir local en CI)
+export async function attachWebVitals(page: Page) {
+  await page.addInitScript(() => { (window as any).__vitals = { lcp:null, cls:null, inp:null, ttfb:null } })
   await page.addInitScript({ url: 'https://unpkg.com/web-vitals@5/dist/web-vitals.iife.js' })
   await page.addInitScript(() => {
     const w = (window as any).webVitals
@@ -364,91 +371,99 @@ export async function attachWebVitals(page: Page): Promise<void> {
 }
 
 export async function readWebVitals(page: Page): Promise<WebVitals> {
-  // INP solo se reporta tras interaccion + visibilitychange. Forzar:
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   return page.evaluate(() => (window as any).__vitals)
 }
 
-// Uso en test E2E
-test('lobby cumple Core Web Vitals', async ({ page }) => {
+// En test E2E
+test('lobby — Core Web Vitals', async ({ page }) => {
   await attachWebVitals(page)
   await page.goto('/lobby')
   await page.waitForLoadState('networkidle')
-
-  // Disparar interaccion para que INP tenga datos
-  await page.click('[data-testid="join-queue"]')
-
-  const vitals = await readWebVitals(page)
-  expect(vitals.lcp).toBeLessThan(2500)
-  expect(vitals.cls).toBeLessThan(0.1)
-  expect(vitals.inp ?? 0).toBeLessThan(200)
+  await page.click('[data-testid="join-queue"]')  // trigger INP
+  const v = await readWebVitals(page)
+  expect(v.lcp).toBeLessThan(2500)
+  expect(v.cls).toBeLessThan(0.1)
+  expect(v.inp ?? 0).toBeLessThan(200)
 })
 ```
 
-**Caveats v5 / lab:**
-- `onINP` requiere interacción + `visibilitychange` para reportar (forzarlo en lab)
-- `durationThreshold: 40ms` post-init; primer input siempre se observa
-- Llamar `onLCP/onCLS/onINP` UNA vez por página — repetidas llamadas leak memoria
-- Lab vs field: usar Lighthouse CI (TBT como proxy de INP) + Vercel Speed Insights (campo real)
+**Caveats v5 / lab:** `onINP` requiere interacción + `visibilitychange` (forzarlo en lab). Llamar `onLCP/onCLS/onINP` UNA vez por página (repetidas → leak). Lab vs field: Lighthouse CI (TBT ≈ INP proxy) + Vercel Speed Insights (campo real).
 
 ## CI Integration (GitHub Actions)
 
+### Estrategia por entorno
+
+| Entorno | Tests | Trigger |
+|---------|-------|---------|
+| PR / preview | Lighthouse + bundle check + k6 smoke (10 VUs × 30s) | pull_request |
+| Staging Railway | k6 full WS concurrent (100→1000 VUs) | nightly cron 03:00 UTC |
+| Producción | Vercel Speed Insights (campo real) + Sentry | continuo |
+
+**k6 smoke** en preview: baja carga, solo valida que el worker acepta conexiones y responde. No ejecutar full load test contra preview (Railway starter puede no aguantar 500 VUs).
+
 ```yaml
-# .github/workflows/performance.yml — pnpm + Turborepo
-name: Performance Tests
+# .github/workflows/performance.yml (estructura resumida)
 on:
-  pull_request:
-    branches: [main]
+  pull_request: { branches: [main] }
+  schedule: [{ cron: '0 3 * * *' }]  # nightly
 
 jobs:
+  # PR: Lighthouse + bundle check (jobs separados, mismo patrón: checkout → pnpm setup → build)
   lighthouse:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 9.15.0 }
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter web build
-      - run: pnpm --filter web exec lhci autorun
-        env:
-          LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+    if: github.event_name == 'pull_request'
+    # ... pnpm install → pnpm --filter web build → lhci autorun
+    # env: LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
 
   bundle-check:
-    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    # ... pnpm install → pnpm --filter web build → node apps/web/scripts/check-bundle-size.mjs
+
+  k6-smoke:
+    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 9.15.0 }
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter web build
-      - run: node apps/web/scripts/check-bundle-size.mjs
+      - uses: grafana/setup-k6-action@v1   # instala k6 v2.x
+      - run: k6 run tests/load/ws-concurrent.ts
+               --env WS_URL=${{ secrets.STAGING_WS_URL }} --env SMOKE=true
+               # SMOKE=true activa ramp reducido: 10 VUs × 30s
+
+  k6-nightly:
+    if: github.event_name == 'schedule'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: grafana/setup-k6-action@v1
+      - run: |
+          k6 run tests/load/ws-concurrent.ts      --env WS_URL=${{ secrets.STAGING_WS_URL }}
+          k6 run tests/load/ws-matchmaking.ts     --env WS_URL=${{ secrets.STAGING_WS_URL }}
+          k6 run tests/load/ws-message-flood.ts   --env WS_URL=${{ secrets.STAGING_WS_URL }}
+          k6 run tests/load/ws-reconnect-storm.ts --env WS_URL=${{ secrets.STAGING_WS_URL }}
 ```
 
-> Nota CI: workflow de type-check actualmente en pausa por límites del free tier (ver `chore(ci): disable type-check workflow`). Activar performance jobs en branch dedicada si supera límites.
-
-k6 load tests se ejecutan contra staging (Railway worker + Vercel preview) — no en CI por defecto, requiere app corriendo.
+> Nota CI: type-check workflow en pausa por límites del free tier. k6 smoke en PR requiere worker staging activo (Railway preview URL).
 
 ## Anti-Patrones
 
 ```typescript
 // MAL: Tests de carga contra produccion sin aviso
-k6 run --env BASE_URL=https://cryptoduels.com ...
-// BIEN: Contra staging o local. Produccion solo con rate limiting y horario off-peak
+k6 run --env WS_URL=wss://worker.cryptoduels.com ...
+// BIEN: Contra staging Railway. Produccion solo smoke off-peak con aviso
+
+// MAL: Load test del flujo deposit/withdraw on-chain
+// El bottleneck es Alchemy RPC + gas de Ronin — externo a la app.
+// Gastar gas real, contaminar datos on-chain, y no mides nada tuyo.
+// BIEN: Testear solo el encolado de la operación en el worker (POST /api/withdraw)
+
+// MAL: Load test sin SLO thresholds (sin pass/fail criteria)
+k6 run test.ts  // Sin opciones.thresholds → no hay criterio de fallo
+// BIEN: Siempre definir thresholds con p99 y error_rate. Sin threshold no hay prueba, hay ruido.
 
 // MAL: Sin sleep entre requests (bombardear)
 export default function() { http.get(url) } // Sin sleep = DDoS
 // BIEN: sleep(1) minimo para simular usuarios reales
 
 // MAL: Threshold solo en promedio
-http_req_duration: ['avg<500'] // El promedio oculta outliers
+http_req_duration: ['avg<500'] // El promedio oculta outliers (tail latency)
 // BIEN: Percentiles p95 y p99
 http_req_duration: ['p(95)<500', 'p(99)<1000']
 
@@ -460,15 +475,15 @@ numberOfRuns: 1 // Varianza alta
 // BIEN: numberOfRuns: 3+ para obtener mediana estable
 
 // MAL: Medir rendimiento sin build optimizado
-npm run dev // Dev server no representa produccion
-// BIEN: npm run build && npm run start para medir realista
+pnpm dev // Dev server no representa produccion (no hay minificacion ni optimizacion)
+// BIEN: pnpm build && pnpm start para medir realista
 ```
 
 ## Mapa de Contenido
 
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
-| `references/k6-test-examples.md` | Scripts k6 completos | Implementar load tests (average, spike, breakpoint) |
+| `references/k6-test-examples.md` | Scripts k6 completos: average, spike, breakpoint, WS concurrent, matchmaking, message flood, reconnect storm | Implementar cualquier load test |
 
 ## Related Skills
 
@@ -481,4 +496,4 @@ npm run dev // Dev server no representa produccion
 | Concurrencia en worker bajo carga (mutex, queue) | `concurrency-patterns` |
 | Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
 
-Verificado: 2026-05-01
+Verificado: 2026-05-15

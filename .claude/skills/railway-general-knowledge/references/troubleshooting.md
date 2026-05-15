@@ -2,11 +2,45 @@
 
 > Referencia situacional. Consultar cuando algo falla en deploy, build, runtime o networking. Para flujo principal y CryptoDuels gotchas, ver `SKILL.md`.
 
+## ioredis + Private Networking — Snippet Obligatorio
+
+Worker a Redis via `redis.railway.internal` REQUIERE `family: 0`. Sin esto, falla en legacy envs (IPv6-only) y puede fallar en nuevos (dual-stack). Ademas, el DNS privado tarda ~3s al arrancar — usar `retryStrategy` para absorber ese delay.
+
+```typescript
+// apps/worker/src/redis.ts — CryptoDuels
+import Redis from 'ioredis';
+
+export const redis = new Redis(process.env.REDIS_URL!, {
+  family: 0,              // OBLIGATORIO: resuelve IPv4 e IPv6 (Railway private network)
+  maxRetriesPerRequest: null,
+  enableOfflineQueue: true,
+  retryStrategy: (times) => {
+    // DNS resolver privado tarda ~3s al arrancar — absorber con backoff
+    if (times > 10) return null; // abandona despues de 10 intentos
+    return Math.min(times * 300, 3000);
+  },
+});
+```
+
+**Env var**: `REDIS_URL` = `redis://default:<password>@redis.railway.internal:6379` (URL de Railway dashboard → service → Connect).
+
+## Redis Template Version
+
+| Template | Version | Comando Railway |
+|----------|---------|----------------|
+| Official (desactualizado) | Redis 7.x | `railway deploy --template redis` |
+| Community-maintained | Redis 8.6.1 | Buscar "redis-maintained" en Railway templates |
+| Redis Stack | Redis 8.2.1 + RedisInsight | Buscar "redis-stack" en Railway templates |
+
+**Para CryptoDuels**: usar community-maintained (8.6.1) — necesario si `redis-patterns` Q2 usa HGETEX (requiere Redis 8+). El template oficial está varias versiones atras.
+
 ## Troubleshooting
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Build fails: "command not found: turbo" | `turbo` not in PATH during build | Add `npx` prefix: `npx turbo run build` |
+| Build fails: "command not found: turbo" | `turbo` not in PATH during build | Add `pnpm` prefix: `pnpm turbo build --filter=worker` |
+| ioredis reconnecting / FATAL Redis connect | `family` not set; IPv6-only private network | `new Redis(url, { family: 0 })` — ver snippet arriba |
+| DNS privado no resuelve al arrancar | Railway DNS resolver tarda ~3s | `retryStrategy` con backoff (ver snippet); no usar `lazyConnect` sin retry |
 | Health check timeout | Slow startup or wrong port | Ensure `process.env.PORT` used; increase `healthcheckTimeout` |
 | WS connections drop on deploy | No drain period | Add `drainingSeconds = 30` in `railway.toml` |
 | Env vars not visible in turbo tasks | Turbo strict env mode | Add `--env-mode=loose` to build command |

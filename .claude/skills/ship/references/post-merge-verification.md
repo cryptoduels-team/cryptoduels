@@ -57,12 +57,15 @@ Si hay un workflow con `conclusion: "failure"` cuyo commit es el squash recién 
 ### V5: Local main sincronizado
 
 ```bash
+git fetch origin main
 git checkout main
-git pull origin main
+git pull --ff-only origin main
 git rev-parse HEAD  # debe matchear EXPECTED_SHA
 ```
 
-Si tras `git pull` el HEAD local no matchea `EXPECTED_SHA`, hubo merges adicionales — informar al usuario que main avanzó más allá del PR recién mergeado.
+`--ff-only` es obligatorio: si hay commits locales sobre `main` (lo cual viola CLAUDE.md), el pull falla en lugar de hacer merge silencioso. Esa detección temprana es intencional.
+
+Si tras `git pull --ff-only` el HEAD local no matchea `EXPECTED_SHA`, hubo merges adicionales — informar al usuario que main avanzó más allá del PR recién mergeado.
 
 ## Procedimiento en caso de fallo
 

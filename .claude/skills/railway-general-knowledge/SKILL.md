@@ -30,16 +30,13 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-01. **Delta abril 2026** (changelogs #0284–#0287):
-> - **#0284 Skip Rebuilds (3-abr)** — `watchPatterns` ahora skipan deploy completo cuando ningun path coincide; Focused PR Envs solo deploya servicios afectados.
-> - **#0286 Remote MCP + Agent CLI (17-abr)** — `mcp.railway.com` (servidor MCP remoto, OAuth, sin tokens en disco) + comando `railway agent` (interactivo o `-p "prompt"` single-shot) que delega investigacion multi-step a Railway internamente.
-> - **#0287 Railway Agent + IPv6 (24-abr)** — Outbound IPv6 opt-in por servicio (Settings -> Networking -> Enable Outbound IPv6). Private networking dual-stack IPv4+IPv6 en envs creados tras 16-oct-2025; legacy = IPv6-only. **Recomendacion**: bind a `::` (todas las interfaces).
+> Verificado: 2026-05-15. CLI v4.26.0. **Delta mayo 2026** (refresh trimestral deep):
+> - **ioredis `family: 0` OBLIGATORIO** — sin este flag el worker no conecta a Redis via `redis.railway.internal`. DNS privado tarda ~3s al arrancar: retry/backoff en startup. Ver Gotchas + `references/troubleshooting.md`.
+> - **Redis template oficial desactualizado** — Railway official Redis = v7.x. Para Redis 8 + HGETEX (cross-ref `redis-patterns` Q2): usar community-maintained (8.6.1) o Redis Stack (8.2.1).
+> - **`rootDirectory` rompe pnpm** — Railway cae a npm si rootDirectory apunta a subdirectorio (lock file esta en raiz). NUNCA en shared monorepo.
+> - **Build/start commands** corregidos a `pnpm turbo build` / `pnpm --filter worker start`. **Region** = Pro-only; Hobby = US West.
 >
-> Q1 2026 ya integrado: $100M Series B (Jan 23), Architecture View, magic domains, deploy-less horizontal scaling, DB metrics, network flows, zero-downtime volume resizing, new dashboard layout (Mar 20), smart diagnosis, DNS management, 2FA enforcement, Railpack default.
->
-> **Confirmado oficial**: Railway NO tiene log drain nativo. Solucion: deployar **Locomotive** (template oficial, env-var driven, integra Axiom/Sentry/SigNoz/OTel HTTP) o forwarder propio (Vector / Fluent Bit). Locomotive debe ir en el mismo proyecto que el servicio cuyos logs ship.
->
-> **Riesgo reliability documentado** (Mar 2026): incident 20-nov-2025 retraso deploys por queue, restringido por plan tier. Para CryptoDuels WS critico = mitigacion = `restartPolicyType = "ALWAYS"` + Sentry alerting + on-chain state recovery (worker reconstruye desde Ronin events, no depende de Railway uptime para correctness).
+> Delta abril 2026 integrado: #0284 Skip Rebuilds, #0286 Remote MCP+Agent CLI, #0287 IPv6 outbound; Q1 2026: Series B, Railpack default, Locomotive log drain, dashboard nuevo. Riesgo reliability: incident 20-nov-2025 — worker idempotente + on-chain recovery.
 
 # Railway General Knowledge
 
@@ -162,18 +159,18 @@ Or create `.nvmrc`:
 
 ## 5. Monorepo Config (CryptoDuels-specific)
 
-**Strategy:** Keep a single Railway project linked to the monorepo root. Each Railway service declares its own `buildCommand` and `startCommand`. Do NOT set `rootDirectory` — Turborepo needs the full repo context.
+**Strategy:** Keep a single Railway project linked to the monorepo root. Each Railway service declares its own `buildCommand` and `startCommand`. **NEVER set `rootDirectory`** in a shared monorepo — Railway falls back to npm (abandona pnpm) porque el lock file esta en la raiz, no en el subdirectorio.
 
 ### Example `railway.toml` for `apps/worker/` (Railpack)
 
 ```toml
 [build]
 builder = "RAILPACK"
-buildCommand = "npx turbo run build --filter=worker --env-mode=loose"
+buildCommand = "pnpm turbo build --filter=worker --env-mode=loose"
 watchPatterns = ["apps/worker/**", "packages/shared/**"]
 
 [deploy]
-startCommand = "node apps/worker/dist/index.js"
+startCommand = "pnpm --filter worker start"
 healthcheckPath = "/health"
 healthcheckTimeout = 60
 restartPolicyType = "ALWAYS"
@@ -187,11 +184,11 @@ Or as `railway.json`:
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
     "builder": "RAILPACK",
-    "buildCommand": "npx turbo run build --filter=worker --env-mode=loose",
+    "buildCommand": "pnpm turbo build --filter=worker --env-mode=loose",
     "watchPatterns": ["apps/worker/**", "packages/shared/**"]
   },
   "deploy": {
-    "startCommand": "node apps/worker/dist/index.js",
+    "startCommand": "pnpm --filter worker start",
     "healthcheckPath": "/health",
     "healthcheckTimeout": 60,
     "restartPolicyType": "ALWAYS",
@@ -206,7 +203,7 @@ Or as `railway.json`:
 |-------|-----|
 | Railway env vars not visible to turbo tasks | Add `--env-mode=loose` to turbo build command |
 | Cross-service rebuilds (web triggers worker rebuild) | Set `watchPatterns` to limit scope |
-| `pnpm` not found during build | Railpack auto-detects; ensure `packageManager` in `package.json` is set |
+| `pnpm` not found / cae a npm | NO setear `rootDirectory` en monorepo compartido — Railway busca lock file en raiz; si rootDirectory apunta a subdirectorio, no encuentra pnpm-lock y cae a npm |
 | Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
 | Railpack Node version | Defaults to Node 22. Pin via `engines.node` in `package.json` or `.nvmrc` |
 
@@ -382,7 +379,7 @@ railway volume add --mount /data      # Specify mount path
 |---------|--------|
 | Auto-scaling | Enabled by default; no config needed |
 | Manual replicas | `numReplicas` in `railway.toml` or `railway scale --replicas N` |
-| Multi-region | `multiRegionConfig` in `railway.toml`; specify region + replica count |
+| Multi-region | `multiRegionConfig` in `railway.toml`; specify region + replica count. Region selection = **Pro-only**; Hobby = US West por defecto. Elegir region cerca del RPC provider (Alchemy US East, Chainstack global) para minimizar latencia Ronin. |
 | Scale-to-zero | `sleepApplication = true`; sleeps after ~10 min idle — **NOT for WS workers** |
 | Max resources (Pro) | 24 vCPU / 24 GB RAM per replica |
 | Resource limits | Set in dashboard per service (CPU/RAM hard limits) |
@@ -469,9 +466,11 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | WS + HTTP same port | Railway routes HTTP Upgrade on the single PORT; no extra config |
 | `restartPolicyType = "ALWAYS"` | Required for persistent WS worker; paid plan feature |
 | No scale-to-zero | `sleepApplication = false` — WS connections must stay alive |
-| Ronin RPC as env var | `RONIN_RPC_URL` env var per environment (mainnet vs Saigon testnet) |
+| Ronin RPC as env var | `RONIN_RPC_URL` env var per environment (mainnet vs Saigon). Post-Skynet sunset: usar Alchemy / Chainstack / dRPC — NO endpoints Sky Mavis directos |
 | Contract addresses as env vars | `USDC_ADDRESS`, `VRF_ADDRESS`, `VAULT_ADDRESS` — set per Railway environment |
-| Private networking for DB | Worker → DB via `<db-service>.railway.internal`, not public URL |
+| ioredis `family: 0` OBLIGATORIO | `new Redis(url, { family: 0 })` — sin esto, worker no conecta a Redis via private network (IPv6-only legacy / dual-stack nuevo). Ver `references/troubleshooting.md` |
+| Private networking for DB | Worker → DB via `<db-service>.railway.internal`, no public URL. DNS privado tarda ~3s al arrancar: implementar retry/backoff en conexion Redis al startup |
+| Redis template oficial desactualizado | Official Railway Redis template = v7.x. Para Redis 8 (HGETEX, cross-ref `redis-patterns` Q2): usar community-maintained template (8.6.1) o Redis Stack (8.2.1) |
 | Turbo env-mode | `--env-mode=loose` so `RONIN_RPC_URL` etc. pass through to turbo tasks |
 | Graceful WS disconnect | `drainingSeconds = 30` — allows in-flight duels to complete before shutdown |
 | SIWE nonce state | Store nonces in Redis/DB, not in-memory — restarts wipe memory |

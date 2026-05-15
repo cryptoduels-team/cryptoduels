@@ -20,29 +20,40 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. `@sentry/nextjs` v**10.50.0** (proyecto declara 10.46 en CLAUDE.md — bump menor recomendado). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`). Nuevo: `tunnelRoute: "/monitoring"` para bypass ad-blockers, Turbopack support para `thirdPartyErrorFilterIntegration` y component name annotation (`data-sentry-component`). Migracion v9→v10: 8 breaking changes menores. Si `sendDefaultPii` no esta seteado, Sentry NO recolecta IP — comportamiento nuevo desde v10.4.
+> Verificado: 2026-05-15. `@sentry/nextjs` v**10.53.1** (última release: 2026-05-12). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`). Nuevo: `tunnelRoute: "/monitoring"` para bypass ad-blockers, Turbopack support para `thirdPartyErrorFilterIntegration` y component name annotation (`data-sentry-component`). Migracion v9→v10: 8 breaking changes menores. Si `sendDefaultPii` no esta seteado, Sentry NO recolecta IP — comportamiento nuevo desde v10.4.
 >
-> **Deltas v10.47 → v10.50** (refresh 2026-05-01):
-> - Span streaming: filter unwanted segments cuando `spanStreaming` está habilitado
-> - Server + Edge event processors migrados a span-first APIs (mejor compatibilidad OTel v2)
-> - Turbopack: global attribute `runtime.bundler` automatico — útil para filtrar issues por bundler
-> - App Router: bugfix en normalizacion de trailing slashes (parametrizacion correcta de transactions)
-> - SSR: `lastEventId` correcto para paginas SSR (antes devolvía null en algunos casos)
-> - `skipOpenTelemetrySetup`: ya no setea atributo `sentry.drop_transaction` en spans
-> - CVEs parchados: `devalue` 5.6.4 (CVE-2026-30226), `flatted` 3.4.2 (CVE-2026-32141), `next` 16.1.7 (CVE-2026-1525, CVE-2026-33036). **Bump obligatorio para parchar Next 16.2.4.**
+> **Deltas v10.50 → v10.53.1** (refresh 2026-05-15):
+> - 10.51: Turbopack `thirdPartyErrorFilterIntegration` GA, App Router trailing slash bugfix, `skipOpenTelemetrySetup` ya no setea `sentry.drop_transaction`
+> - 10.52: **`sendDefaultPii` ahora gatekeepa PII inference en logs** (IP, browser, OS) — antes se infería siempre. Sin `sendDefaultPii: true` los logs NO incluyen estos datos. Ioredis/redis instrumentation vendorizada en `@sentry/node` (sin config extra)
+> - 10.53: top-level `applicationKey` en `withSentryConfig`, `streamGenAiSpans` para gen_ai spans, `OTEL_SERVICE_NAME` y `OTEL_RESOURCE_ATTRIBUTES` respetados
+> - CVEs: `fast-xml-parser` 4.5.4 (CVE-2026-25896), rollup deps parchados (CVE-2026-27606)
 
 # Sentry — Next.js 16
 
 ## Contexto CryptoDuels
 
 ```
-SDK: @sentry/nextjs ^10.50.0 (v10 usa OpenTelemetry v2 internamente)
-Verificado: 2026-05-01 (actualizado: 10.47→10.50)
-Stack: Next.js 16.2.4 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
+SDK: @sentry/nextjs ^10.53.1 / @sentry/node ^10.53.1 (v10 usa OpenTelemetry v2 internamente)
+Verificado: 2026-05-15 (actualizado: 10.50→10.53.1)
+Stack: Next.js 16.2.6 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
 Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII)
 Budget: Free tier (5K errors/mes, 50 replays) | Team $26/mes (50K errors, 5M spans, 50 replays) | Business $80/mes
+```
+
+### Tags estándar de CryptoDuels
+
+Tags compartidos en toda la app (setear en `Sentry.init` o en el isolation scope de cada request):
+
+```typescript
+// NUNCA full address — truncar a prefijo EIP-55 (privacidad + trazabilidad)
+const addressTag = address ? `${address.slice(0, 6)}…${address.slice(-4)}` : 'anon'
+Sentry.getIsolationScope().setTags({
+  player_address: addressTag,   // e.g. "0xAbCd…1234" — identificable, no PII completo
+  version: process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev',
+  environment: process.env.SENTRY_ENVIRONMENT ?? process.env.NODE_ENV,
+})
 ```
 
 ### Errores específicos de CryptoDuels (tags + contexto)
@@ -78,25 +89,60 @@ Sentry.init({
 })
 ```
 
+## beforeSend — Filtros CryptoDuels
+
+`beforeSend` corre último, antes de enviar. Dos responsabilidades: (1) redactar claves/firmas, (2) serializar BigInt — Sentry usa `JSON.stringify` internamente y BigInt lanza `TypeError`.
+
+```typescript
+// sentry.server.config.ts — mismo bloque en instrumentation-client.ts (frontend)
+const SENSITIVE = ['OPERATOR_PRIVATE_KEY', 'privateKey', 'signature', 'signedMessage']
+
+function sanitize(obj: unknown): unknown {
+  if (typeof obj === 'bigint') return obj.toString()
+  if (!obj || typeof obj !== 'object') return obj
+  if (Array.isArray(obj)) return obj.map(sanitize)
+  return Object.fromEntries(
+    Object.entries(obj as Record<string, unknown>).map(([k, v]) => [
+      k,
+      SENSITIVE.some(s => k.toLowerCase().includes(s.toLowerCase())) ? '[REDACTED]' : sanitize(v),
+    ])
+  )
+}
+
+Sentry.init({
+  beforeSend(event) {
+    if (event.extra) event.extra = sanitize(event.extra) as typeof event.extra
+    if (event.contexts) event.contexts = sanitize(event.contexts) as typeof event.contexts
+    return event
+  },
+})
+```
+
+## Releases — Vercel + Railway
+
+Sentry asocia errores a releases para regressions y commit blame. El SDK autodetecta la release desde el commit SHA si no la defines explícitamente.
+
+```typescript
+// Estrategia recomendada: dejar autodetectar en Vercel (VERCEL_GIT_COMMIT_SHA)
+// y pasar explícitamente en Railway
+Sentry.init({
+  release: process.env.SENTRY_RELEASE
+    ?? process.env.VERCEL_GIT_COMMIT_SHA
+    ?? process.env.RAILWAY_GIT_COMMIT_SHA,
+})
+```
+
+**⚠️ Trampa Vercel + SemVer** ([Issue #65412](https://github.com/getsentry/sentry/issues/65412)): `SENTRY_RELEASE=cryptoduels@1.2.3` crea la release bien nombrada **pero sin commits asociados**. Usar SHA puro (`VERCEL_GIT_COMMIT_SHA`) o `cryptoduels@1.2.3+abc1234`. En Railway: `SENTRY_RELEASE=${RAILWAY_GIT_COMMIT_SHA}`.
+
+Source maps: **NO commitear `*.map`** — el build plugin los sube y los elimina con `sourcemaps.filesToDeleteAfterUpload`. Añadir a `.gitignore`: `**/.next/static/**/*.map`.
+
 ## Setup Rapido
 
 ```bash
 npx @sentry/wizard@latest -i nextjs
 ```
 
-El wizard crea 5 archivos automaticamente. Verificar que todos existan:
-
-| Archivo | Runtime | Que hace |
-|---------|---------|----------|
-| `instrumentation-client.ts` | Browser | Error tracking + replay + vitals (reemplaza `sentry.client.config.ts`) |
-| `sentry.server.config.ts` | Node.js | API routes + services |
-| `sentry.edge.config.ts` | Edge | proxy.ts + edge functions |
-| `instrumentation.ts` | Server | Register hook + onRequestError |
-| `next.config.ts` | Build | Source maps + build options |
-
-## Archivos de Configuracion
-
-El wizard genera 5 archivos. Ver [`references/config-files.md`](references/config-files.md) para el contenido completo de cada uno. Cargar al configurar Sentry desde cero.
+El wizard genera 5 archivos. Ver [`references/config-files.md`](references/config-files.md) para el contenido completo. Cargar al configurar Sentry desde cero.
 
 | Archivo | Runtime | Que hace |
 |---------|---------|----------|
@@ -174,49 +220,11 @@ export default function Error({ error, reset }: {
 }
 ```
 
-### React 19 — `reactErrorHandler` (root-level hooks)
+### React 19 — `reactErrorHandler` + Custom Boundary
 
-React 19 expone tres hooks de error en `createRoot` y `hydrateRoot` que **complementan** los Error Boundaries. Sentry los integra con `reactErrorHandler` (requiere SDK ≥ v8.6.0; CryptoDuels usa 10.50.x ✓). Next.js App Router instancia el root internamente, pero si tienes islas de hidratación custom (provider tree con `createRoot` propio) o un widget montado fuera del árbol Next, configúralo así:
+Ver [`references/config-files.md`](references/config-files.md) para ejemplos completos de `reactErrorHandler` (root-level hooks `onUncaughtError`/`onRecoverableError`) y `captureReactException` (Custom Error Boundary con `DuelArenaBoundary`).
 
-```tsx
-import { createRoot } from 'react-dom/client'
-import * as Sentry from '@sentry/nextjs'
-
-const root = createRoot(container, {
-  // Errores no atrapados por ningún ErrorBoundary
-  onUncaughtError: Sentry.reactErrorHandler((error, errorInfo) => {
-    console.warn('Uncaught error', error, errorInfo.componentStack)
-  }),
-  // Errores capturados por un ErrorBoundary (puede duplicar — preferir solo uncaught)
-  onCaughtError: Sentry.reactErrorHandler(),
-  // Recuperaciones automáticas (concurrent mode)
-  onRecoverableError: Sentry.reactErrorHandler(),
-})
-```
-
-**Recomendación senior**: solo `onUncaughtError` + `onRecoverableError`. Para errores cubiertos por boundary usa el componente. En dev, React duplica el callback al global handler — verificar siempre con build de producción.
-
-#### Custom Error Boundary con `captureReactException` (SDK ≥ 9.8.0)
-
-Cuando `src/app/error.tsx` no es suficiente y necesitas un boundary custom (ej. para aislar el `<DuelArena>` sin crash de toda la app), usa la clase + `captureReactException` para preservar el componentStack:
-
-```tsx
-import * as Sentry from '@sentry/nextjs'
-
-class DuelArenaBoundary extends React.Component {
-  state = { hasError: false }
-  static getDerivedStateFromError() { return { hasError: true } }
-  componentDidCatch(error: Error, info: React.ErrorInfo) {
-    Sentry.captureReactException(error, info, {
-      tags: { module: 'games', boundary: 'duel-arena' },
-    })
-  }
-  render() {
-    if (this.state.hasError) return <DuelFallback />
-    return this.props.children
-  }
-}
-```
+**Regla clave**: usar solo `onUncaughtError` + `onRecoverableError` en `createRoot`; `onCaughtError` puede duplicar eventos si también usas `error.tsx`. Verificar siempre con build de producción — dev duplica callbacks al global handler.
 
 ## Sentry.logger — Structured Logging
 
@@ -254,9 +262,10 @@ Sentry.getGlobalScope().setAttributes({
   version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7),
 })
 
-// Isolation: unico por request
+// Isolation: unico por request — truncar address (privacidad)
+const addr = session.user.address
 Sentry.getIsolationScope().setAttributes({
-  walletAddress: session.user.address,
+  player_address: `${addr.slice(0, 6)}…${addr.slice(-4)}`,
   playerStatus: session.user.status,
 })
 
@@ -459,6 +468,9 @@ Dashboard: Sentry UI → Insights → AI → Agents (executions, model cost, too
 | `sendDefaultPii: true` en client | Omitir — v10+ no incluye IP por defecto (privacidad) |
 | `console.error` en código GDPR-crítico | `reportClientError/reportClientWarning` con domain+action tags — descubierto enterprise-review 2026-02-27 |
 | `connection()` / auth DENTRO de `withMonitor` callback | `await connection()` + auth ANTES de `withMonitor()` — Sentry marca check-in `in_progress` antes de ejecutar el callback, causando falsos positivos — descubierto enterprise-review 2026-03-01 |
+| `sendDefaultPii: true` en logs (v10.52+) | Omitir o mantener `false` — desde 10.52, `sendDefaultPii` gatekeepa IP/browser/OS inference en eventos de log. Activar con cuidado: incluye fingerprint de usuario en cada log line |
+| `SENTRY_RELEASE` con SemVer puro en Vercel | Usar SHA (`VERCEL_GIT_COMMIT_SHA`) o `app@semver+sha7` — SemVer puro rompe commit association (Issue #65412) |
+| Full wallet address en tags/extra (`0xAbCdEf…`) | Truncar: `${addr.slice(0,6)}…${addr.slice(-4)}` — suficiente para correlacionar, no expone PII |
 
 ## Arbol de Decision
 

@@ -37,24 +37,32 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-05-01):** `@sentry/nextjs` ^10.46, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, dos entry points: stable + `/incubating`).
+> **Versiones actuales (2026-05-15):** `@sentry/nextjs` ^10.46, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, dos entry points: stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
 >
 > **Vercel Agent (Public Beta)**: puede instalar Analytics + Speed Insights automaticamente abriendo un PR. Util para bootstrap inicial — el codigo manual abajo sigue siendo valido.
+
+## Wide Events (Canonical Log Lines) — Patron Principal
+
+> **Observability 2.0**: los 3 pilares (logs/metrics/traces) son *como almacenas* datos. Los wide events son *como los emites*. Un wide event = un log por request/accion con TODOS los atributos relevantes en una sola fila. A partir de esa fila, puedes derivar metricas y traces.
+
+Patron originado en Stripe/Honeycomb: al terminar cada request o accion significativa, emitir **un solo evento** con business context + execution context + correlation IDs. Ejemplo para `duel.resolved`: `{ action, trace_id, requestId, duelId, gameType, tierId, winner, prizeAmount, resolutionMs, vrfRequestId, operatorNonce, retries }` — todo en una fila, sin logs separados.
+
+Anti-patron: logs separados sin correlacion (`logger.info('VRF received')`, luego `logger.info('winner set')` — sin trace_id ni duelId comun). Ver `logging-best-practices` para formato y convenciones completas.
 
 ## Los 3 Pilares de Observabilidad
 
 **Logs** (que paso), **Metricas** (tendencias), **Traces** (el camino completo de una request). Para entender el **por que**, necesitas los 3.
 
-- **Logs**: Structured JSON (ver skill `logging-best-practices`). NEVER `console.log("error en algo")`.
-- **Metricas**: Agregaciones — latencia p99, error rate, RPM. Sentry Performance + Vercel Speed Insights.
-- **Traces**: Request path con tiempos. Sentry Performance con `tracesSampleRate`.
+- **Logs**: Wide events estructurados (ver patron arriba + skill `logging-best-practices`). NEVER `console.log("error en algo")`.
+- **Metricas**: Agregaciones — latencia p99, error rate, RPM. RED method para servicios (Rate/Errors/Duration), USE para infraestructura (Utilization/Saturation/Errors).
+- **Traces**: Request path con tiempos. Sentry Performance con `tracesSampleRate` + OTel para cross-service.
 - **OTel**: Estandar abierto — instrumentar con OpenTelemetry permite cambiar proveedor sin cambiar codigo.
 
 | Pilar | Herramienta | Estado |
 |---|---|---|
-| Logs | Logger estructurado con requestId | Implementado |
-| Metricas | Vercel Speed Insights + Analytics | Setup basico |
-| Traces | Sentry Performance (tracesSampleRate) | Pendiente config |
+| Logs | Wide events Pino JSON → Railway stdout | Implementado |
+| Metricas | Vercel Speed Insights + Analytics + Sentry metrics | Setup basico |
+| Traces | Sentry Performance + OTel cross-service | Pendiente config |
 
 ---
 
@@ -417,7 +425,7 @@ Stack: `performance.mark/measure` + `PerformanceObserver({ buffered: true })` �
 
 Para correlacionar el flujo completo `web → worker → Ronin RPC → callback VRF` con un solo `trace_id`, se usa **OpenTelemetry** complementariamente a Sentry. Es el estandar 2026 vendor-neutral.
 
-> **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.41 `ATTR_*` naming, trace-connected logs, Node event-loop metrics): ver `references/opentelemetry-nextjs.md`.
+> **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.41 `ATTR_*` naming, trace-connected logs, Node event-loop metrics, sampling strategies, Pino bridge, WS envelope): ver `references/opentelemetry-nextjs.md`.
 
 Quick facts:
 - Next.js 16 trae **instrumentation hook** built-in (`instrumentation.ts` en root con `register()`)
@@ -426,6 +434,20 @@ Quick facts:
 - Importar **solo** desde el entry point estable. `@opentelemetry/semantic-conventions/incubating` puede romper en minor releases
 - Trace-connected logs: inyectar `trace_id` y `span_id` del span activo en cada log line — permite correlacionar logs cross-service
 - Sentry acepta exportar OTLP, asi que OTel + Sentry coexisten sin doble instrumentacion
+- **Sampling CryptoDuels**: prod `tracesSampleRate: 0.1` (10%), dev `1.0` (100%), errors siempre 100% — head-based es suficiente para MVP (ver referencia para tail-based cuando el volumen crezca)
+- **WS trace propagation**: embed `traceparent` como campo en el envelope de cada mensaje WS (WebSocket no tiene headers por mensaje). Cross-ref `message-protocol-design` para schema del envelope.
+
+### Metricas criticas CryptoDuels
+
+| Metrica | Metodo | Alert threshold |
+|---------|--------|-----------------|
+| Deposit rate (USDC/hora) | Counter | Caida > 50% vs p1h anterior |
+| Withdraw success rate | Counter + error rate | < 99% en ventana 5m |
+| Duel completion rate | Counter | < 98% en ventana 15m |
+| VRF callback latency p50/p95/p99 | Histogram | p95 > 15s |
+| Operator nonce queue depth | Gauge | > 10 pendientes |
+| WS connections activas | Gauge | > 500 (escalar), < 1 (down) |
+| Accounting invariant delta | Gauge | != 0 → P0 inmediato |
 
 ---
 
@@ -439,9 +461,12 @@ Quick facts:
 - [ ] `INVARIANT_VIOLATION` Sentry alert configured as P0/fatal
 - [ ] Game analytics events emitting (game_selected, queue_joined, duel_resolved)
 - [ ] Win rate anomaly detection active (3-sigma threshold, 20+ duel minimum)
+- [ ] Wide events emitidos con `trace_id` + `requestId` en TODAS las acciones criticas (deposit/withdraw/duel.resolved/vrf.callback)
 - [ ] OpenTelemetry instrumentado en web + worker (si se quiere trace cross-service)
 - [ ] Logger inyecta `trace_id`/`span_id` del contexto OTel activo (trace-connected logging)
+- [ ] WS message envelope incluye campo `traceparent` (cross-ref `message-protocol-design`)
 - [ ] Worker emite `nodejs.eventloop.delay.p99` cada 30s — alerta si > 100ms
+- [ ] Sampling configurado: prod 10%, dev 100%, errors 100%
 
 ## Mapa de Contenido
 
@@ -449,13 +474,13 @@ Quick facts:
 |---------|-------------|-------------|
 | `references/alerting-strategy.md` | Estrategia de alertas por severidad (P0-P3), canales, anti-fatigue | Configurar alertas en Sentry |
 | `references/custom-performance-metrics.md` | Performance API custom marks/measures, LoAF, sendBeacon, Speed Insights config | Instrumentar timings frontend (VRF wait, WS latency) |
-| `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.41 ATTR_*, trace-connected logs, Node event-loop metrics | Configurar tracing cross-service o migrar de SEMATTRS_* |
+| `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.41 ATTR_*, trace-connected logs, Node event-loop metrics, sampling head/tail, Pino bridge, WS envelope traceparent | Configurar tracing cross-service, WS propagation, sampling, o migrar de SEMATTRS_* |
 
 ## Related Skills
 
 | Necesidad | Skill |
 |---|---|
-| Logs estructurados (canonical log lines, wide events) | `logging-best-practices` |
+| Logs estructurados (wide events, AsyncLocalStorage, redact) | `logging-best-practices` |
 | Performance testing (k6, Lighthouse CI) | `performance-load-testing` |
 | Core Web Vitals — diagnóstico profundo | `core-web-vitals` |
 | Deploy seguro con rollback | `deployment-strategies` |
@@ -464,3 +489,6 @@ Quick facts:
 | Autenticación SIWE — errores de sesión a monitorear | `siwe-authentication` |
 | Operator wallet — monitorear nonce queue y txs | `operator-wallet-management` |
 | On-chain events — monitorear VRF callbacks | `on-chain-event-listener` |
+| Sentry — error tracking, Session Replay, crons, GDPR | `sentry` |
+| Circuit breaker metrics, retry budget tracking | `resilience-patterns` |
+| WS message envelope con campo `traceparent` | `message-protocol-design` |

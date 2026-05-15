@@ -10,8 +10,20 @@ Datos históricos (2026):
 - Axios marzo 2026: 5 minutos entre publish malicioso y primer Dependabot PR.
 - Trivy marzo 2026: force-push a 75 tags de una acción.
 - LiteLLM, Checkmarx abril 2026: cadenas similares.
+- **Mini Shai-Hulud Wave 4 (CVE-2026-45321, mayo 2026)**: paquetes npm con provenance comprometida publicados con signing key válido. `npm audit signatures` devuelve OK aunque el paquete sea malicioso — la firma es legítima, el contenido no. Lección: signatures no equivale a trust. Ver `secrets-management` Q2.
 
 48h cubre la mayoría de casos donde la comunidad detecta el compromise. Pero para paquetes críticos, queremos margen extra.
+
+### GitHub Actions deshabilitadas — cooldown 14 días
+
+Tras Wave 4, cualquier GitHub Action que haya sido deshabilitada y luego re-habilitada debe pasar un cooldown de 14 días antes de que el ship la acepte como "confiable". El vector: un repositorio de una Action puede ser comprometido mientras el workflow está pausado (sin CI que lo detecte). Cooldown aplica también si el owner del repo cambió de mano.
+
+```bash
+# Verificar si un workflow tiene historial de disable/enable reciente
+gh run list --workflow {workflow.yml} --limit 20 --json createdAt,status
+```
+
+Si hay un gap > 3 días sin runs seguido de re-activación → forzar cooldown 14d o ESCALAR (R9 aplica).
 
 ## Tiers
 

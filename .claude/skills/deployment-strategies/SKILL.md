@@ -1,21 +1,52 @@
 ---
 name: deployment-strategies
-description: Estrategias de deploy para produccion en Vercel. Canary, blue-green, rolling, preview deployments, feature flags, rollback instantaneo, y progressive rollout con observabilidad. Use when planning deploys, reducing deployment risk, setting up preview environments, or implementing progressive rollout. Triggers on canary-deploy, blue-green, rolling-deployment, preview-deployment, rollback, progressive-rollout, deploy-strategy, zero-downtime-deploy, deploy-risk.
-trigger: "cuando planifiques deploys, canary, blue-green, rollback, o progressive rollout"
+description: Estrategias de deploy para produccion en CryptoDuels. Canary, blue-green, rolling, preview deployments, feature flags, rollback instantaneo, progressive rollout con observabilidad, UUPS contract upgrades, y TVL cap soft launch. Use when planning deploys, reducing deployment risk, setting up preview environments, implementing progressive rollout, or upgrading on-chain contracts. Triggers on canary-deploy, blue-green, rolling-deployment, preview-deployment, rollback, progressive-rollout, deploy-strategy, zero-downtime-deploy, deploy-risk, contract-upgrade, UUPS-upgrade, TVL-cap, soft-launch.
+trigger: "cuando planifiques deploys, canary, blue-green, rollback, progressive rollout, o upgrades de contrato"
 scope: shared
 auto_invoke:
   - "planificar estrategia de deploy"
   - "configurar canary/blue-green"
   - "implementar rollback instantaneo"
   - "progressive rollout con observabilidad"
+  - "upgrade de contrato UUPS"
+  - "soft launch con TVL cap"
+  - "deploy del worker en Railway"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
 # Deployment Strategies
 
-> Verificado: 2026-05-01. Vercel Rolling Releases nativo (CLI `vercel rolling-release`), Skew Protection GA (Pro 12h / Enterprise 7d, prebuilt deployments soportado desde Jan 2026), Flags SDK adapters para GrowthBook/LaunchDarkly via Edge Config. CryptoDuels: Vercel (frontend) + Railway (worker), sin CI activo en GitHub Actions.
+> Verificado: 2026-05-15. Añadido: Worker Railway blue-green, UUPS contract upgrade flow, TVL cap soft launch, Rollout Rings (alineado con redesign-skill Q2 2026), NEVER-PAUSE invariant. Frontend (Vercel Rolling Releases + Skew Protection) sin cambios — sigue vigente desde 2026-05-01.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
+
+## NEVER-PAUSE Invariant (obligatorio leer primero)
+
+Ninguna estrategia de rollout puede pausar `withdraw` ni `cancelDuel` para el usuario. Esto aplica a los tres layers:
+
+| Layer | Restriccion |
+|---|---|
+| **Frontend** | Feature flags NO pueden bloquear la UI de withdrawal ni cancelacion |
+| **Worker** | Blue-green switch: el service standby debe estar warm antes del flip; no gap de WS |
+| **Contrato** | Upgrade UUPS: `withdraw` y `cancelDuel` no pueden modificarse sin timelock completo |
+
+> Cross-ref: `resilience-patterns` — circuit breaker no puede aplicarse a withdrawal paths.
+
+---
+
+## Rollout Rings (CryptoDuels)
+
+Terminologia unificada con `redesign-skill` Q2 2026:
+
+| Ring | Descripcion | Criterio de avance |
+|---|---|---|
+| **Ring 0** | Saigon testnet — flujo completo deposit → duel → resolve → withdraw | Sin errores en flujo completo; invariante on-chain verificada |
+| **Ring 1** | Mainnet, wallets en allowlist (equipo + testers) | Metricas baseline estables 24h; 0 errores criticos |
+| **Ring 2** | GA — apertura publica | SLO cumplidos en Ring 1; TVL cap activo como red de seguridad |
+
+Los Rollout Rings aplican tanto a deploys de frontend como a upgrades de contrato. Para el worker, el ring es mas simple: staging Railway → production Railway.
+
+---
 
 ## Arbol de Decision
 
@@ -23,20 +54,23 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ¿Que tipo de cambio vas a deployar?
 
 ├── Cambio visual o de UI
-│   └── Preview deployment + revision manual
-│       (Vercel genera URL por cada PR)
+│   └── Preview deployment + revision manual → Ring 0/1 con feature flag
 │
-├── Feature nueva grande
-│   └── Feature flag (deploy desactivado, activar gradualmente)
-│       → Monitorear metricas tras activar
+├── Feature nueva (frontend)
+│   └── Feature flag desactivado → deploy → activar por rings
+│
+├── Cambio de worker (logica de duelo, WS, operator)
+│   └── Blue-green Railway: standby warm → healthcheck → flip → drain activo
+│
+├── Upgrade de contrato UUPS
+│   └── Ring 0 (Saigon full flow) → Ring 1 (multi-sig timelock mainnet) → Ring 2
+│       → TVL cap activo durante todo Ring 1
 │
 ├── Cambio de infraestructura (DB, env vars, config)
 │   └── Expand-contract: agregar primero, migrar, limpiar despues
-│       → Rollback seguro en cada paso
 │
 ├── Hotfix critico
-│   └── Deploy directo + monitoreo inmediato
-│       → Tener rollback listo (Vercel: un click)
+│   └── Deploy directo + monitoreo inmediato + rollback listo
 │
 └── Cambio de bajo riesgo (copy, config, style)
     └── Deploy normal + verificacion basica
@@ -44,217 +78,270 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 ---
 
-## Estrategias de Deploy
+## Estrategias por Layer
 
-### Tabla Comparativa
+### Layer 1 — Frontend (Vercel)
 
-| Estrategia | Como funciona | Riesgo | Rollback | Complejidad | Costo |
-|---|---|---|---|---|---|
-| **Canary (Rolling Releases)** | Progresivo: 10% → 50% → 100% via `vercel rolling-release` | Bajo | `abort` o instant rollback | Baja (CLI nativa) | Pro/Enterprise |
-| **Blue-Green** | 2 entornos, switch trafico (Rolling Releases con stages 50/50) | Bajo | Switch de vuelta | Baja (Vercel nativo) | Pro/Enterprise |
-| **Skew Protection** | Rutea cliente al deployment que sirvio el HTML | N/A (mitigador) | Auto | Nula (Pro defaults) | Pro/Enterprise |
-| **Feature Flags** | Codigo deployado pero desactivado | Muy bajo | Desactivar flag | Baja | Bajo |
-| **Preview** | URL por branch/PR | Nulo | No aplica | Nula (Vercel) | Gratis |
+#### Vercel Rolling Releases (nativo, GA 2026)
 
----
+La forma recomendada de hacer canary en Vercel sin middleware custom. Divide el trafico a nivel de plataforma. Disponible en Pro y Enterprise.
 
-### Vercel Rolling Releases (nativo, GA 2026)
-
-**La forma recomendada de hacer canary/blue-green en Vercel** — sin middleware custom, sin Edge Config para routing, sin GitHub Actions. Vercel divide el trafico a nivel de plataforma.
-
-**Disponibilidad:** Pro y Enterprise.
-
-**Dos modos:**
-
-1. **Automatic** — stages con duraciones predefinidas, Vercel avanza solo:
-
-```bash
-vercel rolling-release configure --cfg '{
-  "enabled": true,
-  "advancementType": "automatic",
-  "stages": [
-    {"targetPercentage": 10, "duration": 5},
-    {"targetPercentage": 50, "duration": 10},
-    {"targetPercentage": 100}
-  ]
-}'
-```
-
-2. **Manual** — vos aprobas cada stage tras revisar metricas (ideal para CryptoDuels: el director valida).
-
-**Workflow CLI completo:**
+**Modo Manual** (recomendado para CryptoDuels — el director valida antes de avanzar):
 
 ```bash
 vercel deploy --prod                              # crea release candidate
 vercel rolling-release start --dpl <url>          # arranca el rollout
 vercel rolling-release fetch                      # check status + metricas
-vercel rolling-release approve --dpl <url>        # avanza al siguiente stage (manual)
+vercel rolling-release approve --dpl <url>        # avanza al siguiente stage
 vercel rolling-release complete --dpl <url>       # promociona a 100%
 vercel rolling-release abort --dpl <url>          # corta y vuelve a la base
 ```
 
-**Por que importa para CryptoDuels:** sin CI/CD activo, el rollout manual desde CLI es la opcion natural. Decis cuando avanzar mirando Sentry + Speed Insights, sin esperar a configurar GitHub Actions.
+**Config ejemplo (stages manuales):**
 
-**Recomendacion oficial Vercel:** activar **siempre** Skew Protection junto a Rolling Releases (ver siguiente seccion).
+```bash
+vercel rolling-release configure --cfg '{
+  "enabled": true,
+  "advancementType": "manual",
+  "stages": [
+    {"targetPercentage": 10},
+    {"targetPercentage": 50},
+    {"targetPercentage": 100}
+  ]
+}'
+```
 
----
+**Siempre activar Skew Protection junto a Rolling Releases** — sin esto, un usuario puede cargar HTML de v1 y golpear una API de v2, rompiendo Server Actions.
 
-### Skew Protection (GA 2026)
+#### Preview Deployments
 
-**Que problema resuelve:** durante un rolling release, un usuario carga el HTML del deployment v1 pero su JS hace fetch a una API que ya esta en v2 — los formatos no coinciden y rompe la app. Esto es **version skew**.
-
-**Como funciona:** Vercel encoda el `deploymentId` en el HTML servido. Las llamadas posteriores (Server Actions, API routes, RSC payloads) se rutean automaticamente al deployment que sirvio la pagina, **sin cambios de codigo**.
-
-**Defaults (proyectos creados despues del 19-nov-2024):**
-- Pro: 12 horas de proteccion
-- Enterprise: hasta 7 dias
-- Habilitado por defecto en Next.js 14.1.4+ y SvelteKit 5.2+
-
-**Soporte prebuilt deployments (Jan 2026):** funciona con `vercel deploy --prebuilt` si configuras `deploymentId` custom en `next.config.js` (git SHA o timestamp).
-
-**Limites:**
-- Si un cliente solicita un deployment > maximum age o ya purgado: 404
-- Hard navigation (refresh, URL bar, link nuevo) sirve siempre el deployment mas reciente y dispara reload del cliente — el SPA stale se actualiza limpio
-- Solo aplica a same-origin (mitigacion de downgrade attacks)
-
-**Para CryptoDuels:** activar en Vercel Dashboard → Settings → Advanced. Cero codigo. Combinado con Rolling Releases es el setup minimo seguro.
-
----
-
-### Preview Deployments (Vercel)
-
-La herramienta mas subestimada. Cada push genera una URL con la app funcionando:
+Cada push genera una URL con la app funcionando. La herramienta mas subestimada del stack:
 
 ```
 Push a branch → Vercel auto-deploya → URL unica
-PR abierto → URL visible en el PR → Equipo revisa
-Merge a main → Deploy a produccion automatico
+PR abierto    → URL visible en el PR → revision visual
+Merge a main  → Deploy a produccion automatico
 ```
 
-**Beneficios:**
-- Testear antes de mergear en un entorno real
-- Compartir URL con stakeholders para feedback visual
-- QA corre contra version real sin tocar produccion
-- Detectar bugs de integracion que no aparecen en local
+**Workflow para CryptoDuels:**
+1. Desarrollar en branch de feature
+2. PR abierto → review en preview URL (Ring 0 manual)
+3. Aprobacion → merge → deploy produccion (Ring 2 si pasa feature flag check)
 
-**Config en Vercel:**
-- Automatico para todas las branches por defecto
-- Se puede restringir a branches especificas en Settings → Git
-- Variables de entorno separadas para preview vs production
+#### Skew Protection
+
+Codifica el `deploymentId` en el HTML. Las llamadas posteriores (Server Actions, RSC payloads) se rutean al deployment que sirvio la pagina. Cero codigo, activar en Settings → Advanced.
+
+- Pro: 12 horas de proteccion
+- Hard navigation actualiza al deployment mas reciente (limpia clientes stale)
 
 ---
 
-### Feature Flags como Estrategia de Deploy
+### Layer 2 — Worker (Railway)
 
-El patron mas seguro para features nuevas:
+Railway no tiene canary nativo. La estrategia es **blue-green manual con dos services**.
+
+#### Blue-Green en Railway
 
 ```
-1. Desarrollar feature con flag desactivado
-2. Deployar a produccion (codigo nuevo pero inactivo)
-3. Activar flag para equipo interno (dogfooding)
-4. Activar para 10% de usuarios (canary via flag)
-5. Monitorear metricas y errores
-6. Activar para 100% si todo OK
-7. Limpiar flag y codigo condicional
+[service: worker-active]  ← recibe trafico real (WS + HTTP)
+[service: worker-standby] ← nueva version deployada aqui primero
 ```
 
-**Integracion con Vercel Flags SDK:**
+**Flujo de upgrade:**
+
+```
+1. Deployar nueva version en worker-standby
+2. Esperar healthcheck OK en worker-standby
+   (configurar HEALTHCHECK_PATH=/health en Railway)
+3. Verificar: conectar 2 clientes WS al standby y ejecutar duel flow
+4. Flip: redirigir trafico a standby (update env WORKER_URL en frontend/Vercel)
+5. Drain: worker-active recibe SIGTERM, espera RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30
+6. worker-active pasa a standby (version anterior, lista para rollback)
+```
+
+**Variables Railway criticas:**
+
+```
+RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30   # graceful shutdown
+RAILWAY_DEPLOYMENT_OVERLAP_SECONDS=10   # overlap minimo para zero-downtime
+```
+
+**Rollback:**
+
+Si el nuevo worker falla, el flip es simplemente actualizar `WORKER_URL` de vuelta al service anterior. El service anterior sigue warm.
+
+**Limitacion Railway con volumenes:** cuando hay un volumen montado, Railway previene multiples deployments activos simultaneos — habra downtime breve. Para el worker sin estado persistente en volumen esto no aplica.
+
+**NEVER-PAUSE check pre-flip:** antes de redirigir trafico, verificar que el standby responde a `/health` Y que `/withdraw` endpoint es alcanzable (smoke test).
+
+---
+
+### Layer 3 — Contratos UUPS (Ronin)
+
+Los contratos son inmutables una vez deployados salvo el upgrade UUPS. Esto exige el proceso mas conservador de los tres layers.
+
+#### Flujo de Upgrade UUPS
+
+```
+Ring 0: Saigon (testnet)
+  1. Deploy nueva implementacion en Saigon
+  2. upgradeToAndCall(newImpl, initData) via proxy
+  3. Ejecutar flujo completo: deposit → duel → resolve → withdraw
+  4. Verificar invariante: sum(balances) + sum(escrows) == USDC.balanceOf(contract)
+  5. Si todo OK → pasar a Ring 1
+
+Ring 1: Mainnet (multi-sig + timelock)
+  6. Proponer upgrade en Gnosis Safe → timelock mínimo 24-48h
+     (cross-ref: gnosis-safe-multisig)
+  7. Durante timelock: comunicar a usuarios (transparencia)
+  8. Confirmar firmas necesarias → ejecutar upgrade
+  9. Smoke tests inmediatos en mainnet (read-only first)
+  10. TVL cap activo durante todo Ring 1
+
+Ring 2: GA
+  11. Incrementar TVL cap via setTier() gradualmente
+  12. Monitorizar invariante on-chain post-upgrade
+```
+
+**Riesgos criticos UUPS:**
+
+| Riesgo | Descripcion | Mitigacion |
+|---|---|---|
+| **Silent death (bricking)** | Nueva impl sin `upgradeTo` → proxy inmutable para siempre | Verificar `proxiableUUID` antes de deploy; test en fork mainnet |
+| **Storage corruption** | Reordenar variables de estado → corrupcion silenciosa | Append-only: nunca reordenar, solo anadir al final; usar `__gap` |
+| **Initializer sin deshabilitar** | Llamar `initialize()` dos veces | `_disableInitializers()` en constructor de la impl |
+| **Admin key unico** | Un privkey controla `upgradeTo` | Multi-sig obligatorio en mainnet (cross-ref: gnosis-safe-multisig) |
+
+**Nunca** hacer upgrade en mainnet sin haber ejecutado el flujo completo en Saigon primero.
+
+> Cross-ref: `uups-proxy-patterns`, `deploy-ronin`, `gnosis-safe-multisig`
+
+---
+
+#### TVL Cap — Soft Launch Progresivo
+
+El TVL cap (`setTier(amount)`) es el equivalente a un feature flag para contratos. Limita la exposicion economica durante las primeras semanas en mainnet.
+
+**Por que importa (contexto 2026):** el hack de KelpDAO en abril 2026 ($290M) y los exploits de Drift reforzaron que un TVL cap salva el proyecto si hay un bug post-deploy. Con el cap activo, el blast radius esta acotado aunque el contrato sea vulnerable.
+
+**Escalado progresivo recomendado:**
+
+```
+Semana 1 (Ring 1 — wallets allowlisted): cap = $1,000 USDC
+Semana 2 (Ring 1 ampliado): cap = $10,000 USDC
+Semana 3 (Ring 2 — GA): cap = $50,000 USDC
+Mes 2: revisar y subir segun metricas de seguridad
+```
+
+**El cap no toca `withdraw` ni `cancelDuel`** — esas funciones siempre disponibles (NEVER-PAUSE invariant).
+
+> Cross-ref: `deploy-ronin` para `setTier()` API y tier activation
+
+---
+
+## Feature Flags — Recomendaciones
+
+Para CryptoDuels (1 dev, sin lock-in):
+
+**Opcion recomendada: GrowthBook self-hosted**
+- Open-source, gratis, integra con Vercel Edge Config via `@flags-sdk/growthbook`
+- Lectura en <5ms p99 desde Edge, sin network call al provider en cada request
+- Sin vendor lock-in; compatible con OpenFeature (CNCF standard)
+
+**Alternativa si crece el equipo: Statsig**
+- Free tier OK para escala actual, AI-powered rollback automatico
+- Si el presupuesto lo permite y se necesita A/B testing serio
+
+**Anti-patron:** LaunchDarkly — solo justificado si el equipo crece a 5+ devs o se necesita enterprise compliance.
+
+**Workflow con feature flags (Rollout Rings via flag):**
 
 ```typescript
 import { flag } from '@vercel/flags/next'
 
-const newPipelineFlag = flag({
-  key: 'new-pipeline-ui',
-  decide: async () => false, // Default: desactivado
+const newFeature = flag({
+  key: 'new-duel-ui',
+  decide: async (params) => {
+    // Ring 0: solo devtools / wallets de test
+    // Ring 1: allowlist de wallets
+    // Ring 2: 100%
+    return false // desactivado por defecto
+  },
 })
-
-// En el componente
-const showNewPipeline = await newPipelineFlag()
 ```
 
-**Provider externo via Edge Config (recomendado para escala):**
-
-Vercel sincroniza los flags de tu provider hacia Edge Config — lecturas en **<5ms p99** desde la region mas cercana, sin network call al provider en cada request:
-
-| Provider | Adapter | Plan necesario |
-|---|---|---|
-| GrowthBook (open-source) | `@flags-sdk/growthbook` | Gratis / self-hosted |
-| LaunchDarkly | `@flags-sdk/launchdarkly` | LaunchDarkly Enterprise |
-| Statsig | `@flags-sdk/statsig` | Free tier OK |
-
-El sync es bidireccional: cambias el flag en el dashboard → Edge Config se actualiza → tu app lo ve sin redeploy.
-
-**Para CryptoDuels:** GrowthBook self-hosted es la opcion de menor friccion (gratis, sin lock-in, integra con Edge Config). LaunchDarkly solo tiene sentido si crece el equipo o necesitas A/B testing serio.
-
-> Ver skill `feature-flags` para implementacion completa.
+**Ciclo de vida obligatorio:**
+1. Crear flag → crear ticket de limpieza simultaneamente (mismo sprint o el siguiente)
+2. Ring 0 → Ring 1 → Ring 2 con metricas en cada gate
+3. Alcanzado 100%: eliminar codigo condicional y el flag en la siguiente iteracion
 
 ---
 
-### Rollback Instantaneo
+## Tabla Comparativa de Estrategias
 
-En Vercel, cada deploy es **inmutable** — se guarda como una version independiente:
-
-```
-Deploy v1 → Deploy v2 (bug!) → Rollback a v1 (instantaneo)
-```
-
-**Formas de rollback:**
-1. **Dashboard:** Vercel → Deployments → seleccionar deploy anterior → "Promote to Production"
-2. **CLI:** `vercel rollback`
-3. **GitHub:** revert del PR y auto-deploy
-
-**Principio:** disenar para rollback rapido es tan importante como disenar para no fallar. Si el rollback tarda minutos, cada deploy es estresante. Si tarda segundos, podes deployar con confianza.
-
----
-
-### Progressive Rollout con Observabilidad
-
-Un progressive rollout solo funciona si puedes **medir el impacto** en cada fase:
-
-```
-10% trafico → ¿Suben errores? ¿Sube latencia?
-  ├── NO → Subir a 50%
-  │         ├── NO problemas → 100%
-  │         └── SI problemas → Rollback
-  └── SI → Rollback inmediato
-```
-
-**Metricas a vigilar en cada fase:**
-
-| Metrica | Fuente | Umbral de alarma |
-|---|---|---|
-| Tasa de errores 5xx | Sentry | > 1% del baseline |
-| Latencia p95 | Vercel Speed Insights | > 2x del baseline |
-| Errores JS client | Sentry (client) | Nuevos error types |
-| Core Web Vitals | Speed Insights | Degradacion vs baseline |
-
----
-
-## Estrategia por Tipo de Cambio
-
-| Tipo de cambio | Estrategia recomendada | Por que |
-|---|---|---|
-| Bug fix critico | Deploy directo + monitoring | Velocidad importa mas que gradualidad |
-| Feature UI nueva | Preview → Feature flag → Progressive | Bajo riesgo, feedback temprano |
-| Migracion de DB | Expand-contract (ver `database-migration`) | Zero-downtime, rollback seguro |
-| Cambio de API publica | API versioning + deprecation headers | Backward compatibility |
-| Cambio de config/env | Deploy normal | Riesgo bajo, rollback instantaneo |
-| Refactor grande | Feature flag (old path vs new path) | Poder comparar comportamiento |
+| Estrategia | Layer | Rollback | Complejidad | NEVER-PAUSE safe |
+|---|---|---|---|---|
+| Rolling Releases (Vercel) | Frontend | `abort` instantaneo | Baja (CLI nativa) | Si — flags no bloquean withdraw |
+| Preview Deploy | Frontend | No aplica | Nula | Si |
+| Blue-Green manual | Worker | Flip WORKER_URL | Baja-media | Si — smoke test pre-flip |
+| Feature flag | Frontend/Worker | Desactivar flag | Baja | Si — no bloquear paths criticos |
+| UUPS upgrade | Contrato | No hay rollback — timelock es la proteccion | Alta | Si — timelock + TVL cap |
+| TVL cap progresivo | Contrato | `setTier(0)` pausa deposits | Nula | Si — withdraw siempre activo |
 
 ---
 
 ## Checklist Pre-Deploy
 
-- [ ] Tests pasan en CI (unit + integration)
-- [ ] Preview deployment verificado manualmente
-- [ ] Variables de entorno configuradas en Vercel
-- [ ] Migraciones de DB ya ejecutadas (expand phase)
-- [ ] Feature flags configurados si aplica
-- [ ] **Skew Protection activo** (Settings → Advanced) — sin esto, los rollouts pueden romper sesiones activas
-- [ ] **Rolling Release configurado** para cambios de riesgo medio/alto (`vercel rolling-release configure`)
+### Frontend (Vercel)
+- [ ] Preview deployment verificado manualmente (Ring 0)
+- [ ] Skew Protection activo (Settings → Advanced)
+- [ ] Rolling Releases configurado para cambios de riesgo medio/alto
+- [ ] Feature flags configurados si aplica (path critico: withdraw/cancel NO bloqueados)
 - [ ] Alertas de Sentry activas
-- [ ] Plan de rollback definido (quien, cuando, como)
-- [ ] Equipo notificado del deploy
+- [ ] Rollback plan: `vercel rollback` o Deployments → Promote to Production
+
+### Worker (Railway)
+- [ ] worker-standby deployado y healthcheck OK (`/health` → HTTP 200)
+- [ ] Smoke test: 2 clientes WS conectados, duel flow completo
+- [ ] NEVER-PAUSE smoke: `/withdraw` endpoint alcanzable en standby
+- [ ] `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30` configurado
+- [ ] Rollback plan: revertir `WORKER_URL` a worker-active (sigue warm)
+
+### Contrato UUPS (mainnet)
+- [ ] Ring 0 completo en Saigon (deposit → duel → resolve → withdraw)
+- [ ] Invariante on-chain verificada en Saigon
+- [ ] `proxiableUUID` consistente entre versiones
+- [ ] Storage layout append-only (sin reordenamiento de variables)
+- [ ] Multi-sig propuesto en Gnosis Safe con timelock ≥ 24h
+- [ ] TVL cap activo al arrancar Ring 1
+- [ ] Comunicacion a usuarios durante timelock
+
+---
+
+## Rollback Plan Obligatorio
+
+Todo deploy debe tener un rollback plan definido ANTES de ejecutar. Formato minimo:
+
+```
+Deploy: [descripcion breve]
+Responsable: [quien ejecuta el rollback]
+Condicion de rollback: [metrica / symptom que lo dispara]
+Comando/accion: [paso a paso exacto]
+Tiempo estimado: [segundos/minutos]
+```
+
+Ejemplo para worker:
+
+```
+Deploy: worker v1.4.0 — nueva logica de matchmaking
+Responsable: Chris
+Condicion: tasa de errores WS > 2% o /health devuelve != 200
+Accion: actualizar WORKER_URL en Vercel env vars a worker-active URL; redeploy frontend
+Tiempo: ~2 minutos
+```
+
+> Cross-ref: `redesign-skill` Q2 2026 § Rollback Plan (opciones A/B/C para UI), `ship` skill
 
 ---
 
@@ -262,14 +349,15 @@ Un progressive rollout solo funciona si puedes **medir el impacto** en cada fase
 
 | No hagas | Haz |
 |---|---|
-| Deploy viernes a las 6pm | Deploy en horario laboral con equipo disponible |
-| Deploy sin monitoring | Verificar Sentry + Speed Insights post-deploy |
-| Feature flags que nunca se limpian | Limpiar flag y codigo condicional despues de rollout completo |
-| Rollback manual (revert codigo + redeploy) | Usar rollback de plataforma (instantaneo, inmutable) |
-| Deployar migracion destructiva de DB | Expand-contract: agregar → migrar → limpiar |
-| Asumir que preview = produccion | Preview puede tener datos diferentes, env vars distintas |
-| Rolling Release **sin** Skew Protection | Activar Skew Protection siempre — un usuario puede cargar HTML v1 y golpear API v2, rompiendo Server Actions |
-| Implementar canary con middleware custom | Si estas en Pro/Enterprise, usar `vercel rolling-release` nativo — Vercel divide trafico a nivel CDN, mas robusto que routing aplicativo |
+| Upgrade UUPS en mainnet sin Saigon first | Ring 0 completo en Saigon → Ring 1 mainnet |
+| Feature flag que bloquea withdraw/cancel | NEVER-PAUSE invariant — esos paths siempre disponibles |
+| Rolling Release sin Skew Protection | Activar Skew Protection siempre — un usuario puede cargar HTML v1 y golpear API v2 |
+| TVL cap = 0 tras deploy de contrato | Incrementar TVL cap progresivamente; mantenerlo activo durante Ring 1 |
+| Blue-green flip sin smoke test | Verificar healthcheck Y withdraw alcanzable antes de flip |
+| Multi-sig con 1 sola firma en mainnet | Minimo 2/3 firmas para upgrade UUPS |
+| Feature flags que nunca se limpian | Ticket de limpieza creado al mismo tiempo que el flag |
+| Deploy viernes a las 6pm | Deploy en horario laboral con equipo (aunque sea 1) disponible |
+| Rollback manual (revert codigo + redeploy) | Usar rollback de plataforma — instantaneo, inmutable |
 
 ---
 
@@ -282,8 +370,11 @@ Un progressive rollout solo funciona si puedes **medir el impacto** en cada fase
 | Performance testing antes de deploy | `performance-load-testing` |
 | Resilencia post-deploy (circuit breaker, retry) | `resilience-patterns` |
 | Secrets de Vercel/Railway por entorno | `secrets-management` |
-| Deploy al worker en Railway | `railway-general-knowledge` |
+| Deploy del worker en Railway | `railway-general-knowledge` |
 | Monorepo Turborepo — build pipelines | `turborepo-monorepo` |
 | Deploy de contratos Ronin (Saigon/mainnet) | `deploy-ronin` |
+| UUPS proxy patterns y storage layout | `uups-proxy-patterns` |
+| Multi-sig Gnosis Safe para upgrades | `gnosis-safe-multisig` |
+| Rollback plan UI/UX | `redesign-skill` |
 
-> Verificado: 2026-05-01 — Fuentes: vercel.com/docs/rolling-releases, vercel.com/docs/skew-protection, vercel.com/docs/cli/rolling-release, vercel.com/docs/edge-config, vercel.com/blog/version-skew-protection, vercel.com/changelog/skew-protection-now-supports-prebuilt-deployments (Jan 2026), docs.growthbook.io/guide/nextjs-and-vercel-feature-flags
+> Verificado: 2026-05-15 — Fuentes: docs.railway.com/deployments, vercel.com/docs/rolling-releases, vercel.com/docs/skew-protection, docs.openzeppelin.com/contracts-stylus/uups-proxy, docs.skymavis.com/ronin/smart-contracts/reference/guidelines, zealynx.io/blogs/upgrade-patterns-security, octopus.com/devops/software-deployments/canary-deployment, getunleash.io/blog/canary-release-vs-progressive-delivery, launchdarkly.com/guides/progressive-delivery

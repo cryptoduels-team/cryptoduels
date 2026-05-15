@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15 + Turborepo + Vitest 4.1 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-05-01. Latest: checkout@v6, setup-node@v6, upload-artifact@v7, cache@v5. Runner: ubuntu-latest = Ubuntu 24.04 (v2.332.0). Node 20 EOL abril 2026; runners default Node 24 desde 2026-06-02. **Apr 2026**: OIDC custom properties GA, service container entrypoint/command override, workflows limited a 50 reruns, Copilot Code Review consume Actions minutes desde Jun 1 2026. **Q1 2026**: 1 vCPU `ubuntu-slim` runner GA, runner pricing reducido hasta -39%.
+> Verificado: 2026-05-15. Latest: checkout@v6, setup-node@v6, upload-artifact@v7, cache@v5. Runner: ubuntu-latest = Ubuntu 24.04 (v2.332.0). Node 20 EOL abril 2026; runners default Node 24 desde 2026-06-02. **May 2026**: Mini Shai-Hulud Wave 4 (TeamPCP, CVE-2026-45321, CVSS 9.6) — primer worm que produce SLSA Build Level 3 válido vía secuestro de pipeline. `npm audit signatures` ya NO garantiza seguridad. **Apr 2026**: OIDC custom properties GA, custom runner images GA, service container override, 50 reruns/workflow. **Q1 2026**: `ubuntu-slim` GA, runner pricing -39%. **Roadmap H2 2026**: workflow lockfile (deps section), native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream (S3/Azure).
 
 ## Estado actual del proyecto: CI DESACTIVADO
 
@@ -117,6 +117,28 @@ jobs:
 7. `--frozen-lockfile` explícito (default en CI pero claridad ante todo)
 8. `working-directory` por job en lugar de prefix `cd ...` en `run`
 
+## Mini Shai-Hulud Wave 4 — Lección mayo 2026
+
+**CVE-2026-45321 (CVSS 9.6)** — TeamPCP comprometió TanStack, Mistral AI, Guardrails AI y 170+ paquetes npm/PyPI en 48h.
+
+**Cadena de ataque** (3 fases encadenadas):
+1. `pull_request_target` + orphaned commit en fork → "Pwn Request" con checkout de código no confiable
+2. Cache poisoning de GitHub Actions runner
+3. Extracción de OIDC token de memoria del runner → publicación de paquetes con **SLSA Build Level 3 válido**
+
+**Por qué es histórico**: primer worm que bypassea provenance attestations. Sigstore verificó el build correctamente porque el step malicioso formaba parte del pipeline legítimo. `npm audit signatures` retorna válido — el artefacto es criptográficamente correcto pero malicioso.
+
+**Lección operativa**:
+- `npm audit signatures` = necesario pero NO suficiente
+- Combinar con: version cooldown 7-14 días + behavioral analysis + hash verification de deps críticas
+- SHA pinning protege el runner, NO protege si el runtime de la action exfiltra tu OIDC token
+- Ver `references/supply-chain-2026.md` para detalle completo + mitigaciones
+
+**Impacto en CryptoDuels** (cuando reactivemos CI):
+- Añadir `pinact --min-age 14` al checklist pre-reactivación (subir de 7 a 14 días post-Wave 4)
+- NO usar `pull_request_target` — reforzado (antes era "no necesario", ahora es "vector crítico conocido")
+- Revisar que Dependabot bump de actions/pnpm pase cooldown antes de merge
+
 ## Templates por tipo de workflow
 
 ### CI completo (cuando reactivemos)
@@ -207,44 +229,9 @@ jobs:
 
 ### Reusable workflow
 
-Cuando hay múltiples workflows con el mismo setup, extrae a `workflow_call`:
+Cuando hay 3+ workflows con el mismo setup, extrae a `workflow_call` (`.github/workflows/_setup-pnpm.yml`). Un caller invoca con `uses: ./.github/workflows/_setup-pnpm.yml`.
 
-```yaml
-# .github/workflows/_setup-pnpm.yml
-on:
-  workflow_call:
-    inputs:
-      node-version:
-        type: string
-        default: '22'
-
-jobs:
-  setup:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@<SHA> # v6
-      - uses: pnpm/action-setup@<SHA> # v4
-        with: { version: 9.15.0 }
-      - uses: actions/setup-node@<SHA> # v6
-        with:
-          node-version: ${{ inputs.node-version }}
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
-```
-
-Usar desde otro workflow:
-
-```yaml
-jobs:
-  call-setup:
-    uses: ./.github/workflows/_setup-pnpm.yml
-```
-
-**Cuándo usar reusable vs composite**:
-- **Composite action** (`.github/actions/foo/action.yml`): pasos reutilizables dentro de un job. Comparten el runner.
-- **Reusable workflow** (`workflow_call`): job(s) completos reutilizables. Cada call = runner nuevo.
-
-CryptoDuels: como solo hay 1 workflow ahora, ninguno es necesario. Si crece a 3+, extraer setup a composite.
+**Composite action** vs **Reusable workflow**: composite comparte el runner (ideal para DRY dentro de un job); reusable crea un runner nuevo por call (ideal para jobs completos reutilizables). Para CryptoDuels (1 workflow activo): ninguno necesario todavía. Si crece a 3+, extraer setup a composite.
 
 ### Deploy (Vercel ya lo hace nativo)
 
@@ -278,6 +265,101 @@ Si por alguna razón se necesita deploy manual desde GH Actions (ej. organizatio
 ```
 
 **Token-less Vercel deploy via OIDC**: feature request abierto en Vercel community (May 2026), no GA. Vercel emite `VERCEL_OIDC_TOKEN` en runtime para sus funciones — pero el deploy en sí desde GH Actions aún requiere `VERCEL_TOKEN` long-lived. Ver `references/security-hardening.md` para evolución.
+
+### Slither + Aderyn (análisis estático de contratos en PR)
+
+Workflow para static analysis de `contracts/` — gap que ni Vercel ni Railway cubren. Solo corre cuando `contracts/**` cambia.
+
+```yaml
+# .github/workflows/slither.yml
+name: Contract Security Analysis
+on:
+  pull_request:
+    branches: [main]
+    paths: ['contracts/**', '.github/workflows/slither.yml']
+concurrency:
+  group: slither-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  security-events: write  # Sube SARIF a GitHub Security tab
+jobs:
+  slither:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@<SHA> # v6
+      - uses: pnpm/action-setup@<SHA> # v4
+        with: { version: 9.15.0 }
+      - uses: actions/setup-node@<SHA> # v6
+        with: { node-version: '22', cache: 'pnpm' }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec hardhat compile
+        working-directory: contracts
+      - uses: crytic/slither-action@<SHA>
+        with:
+          target: contracts/
+          slither-args: '--hardhat-ignore-compile --json slither-output.json'
+          fail-on: high  # Solo falla en high+, medium/low son advertencias
+        continue-on-error: true
+      - uses: github/codeql-action/upload-sarif@<SHA>
+        with: { sarif_file: slither-output.json, category: slither }
+```
+
+**Notas**: `fail-on: high` — no bloquear en medium/low (ruido). Aderyn (Cyfrin) no tiene action oficial estable — correr via CLI. Cross-ref: skills `slither-analysis` + `aderyn-analysis` para config completa.
+
+### Release semver (tags en main)
+
+```yaml
+# .github/workflows/release.yml
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write   # Para crear tags y GitHub Release
+
+jobs:
+  release:
+    name: Semver tag + GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@<SHA> # v6
+        with:
+          fetch-depth: 0   # Historial completo para conventional commits
+      - name: Create release
+        uses: googleapis/release-please-action@<SHA>
+        with:
+          release-type: node
+          package-name: cryptoduels
+          # Detecta feat/fix/BREAKING CHANGE desde conventional commits
+          # Genera CHANGELOG.md + bump semver automático
+```
+
+**Alternativa sin action**: `semantic-release` vía npm script — más control, más config. `release-please` es más simple y alineado con conventional commits.
+
+### Dependabot — añadir github-actions ecosystem
+
+El `.github/dependabot.yml` actual cubre `npm` (pnpm workspaces). Falta el bloque para actions:
+
+```yaml
+# AÑADIR al .github/dependabot.yml existente:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"    # Diario es excesivo para actions — semanal suficiente
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps-dev)"
+      include: "scope"
+    # Dependabot actualiza SHAs en pins automáticamente + comment de semver
+    # Con cooldown de 7-14 días en review (post-Mini Shai-Hulud Wave 4)
+```
+
+**Importante**: el dependabot.yml actual usa `package-ecosystem: "npm"` con schedule `daily` para pnpm deps. El bloque `github-actions` debe ser `weekly` — las actions no requieren daily bumps y reducen ruido de PRs.
 
 ### Railway deploy
 
@@ -379,6 +461,7 @@ Cambios recientes relevantes:
 |---|---|
 | `references/security-hardening.md` | Antes de reactivar CI o tocar workflow seguridad — SHA pinning, OIDC, Vercel/Railway federation, zizmor, 2026 roadmap, checklist pre-reactivación |
 | `references/free-tier-optimization.md` | Cuando planifiques reactivación — pricing, ubuntu-slim, paths-ignore, concurrency, Turborepo --filter, estimaciones de minutes, Vercel native checks |
+| `references/supply-chain-2026.md` | Mini Shai-Hulud Wave 4 (CVE-2026-45321) — cadena de ataque completa, por qué `npm audit signatures` es insuficiente, defensas por capa, roadmap H2 2026 |
 
 ## Related skills
 
