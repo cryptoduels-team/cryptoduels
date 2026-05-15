@@ -491,29 +491,32 @@ Signing with tanto-widget:
 
 ```typescript
 // apps/web/src/auth/use-siwe-auth.ts (client component)
+// wagmi v2: message is passed to signMessageAsync() at call time, NOT to the hook
 "use client";
-import { useWalletClient } from "wagmi";
+import { useAccount, useSignMessage } from "wagmi";
 import { buildSiweMessage } from "./create-siwe-message";
 
 export function useSiweAuth() {
-  const { data: walletClient } = useWalletClient();
+  const { address, chain } = useAccount();
+  // wagmi v2 — do NOT pass message to useSignMessage (v1 pattern, breaking change)
+  const { signMessageAsync } = useSignMessage();
 
   async function signIn(): Promise<string> {
-    if (!walletClient) throw new Error("Wallet not connected");
+    if (!address || !chain) throw new Error("Wallet not connected");
 
-    // 1. Fetch nonce from backend
+    // 1. Fetch nonce from backend (pre-fetching on render is best practice for WalletConnect iOS)
     const res = await fetch("/api/auth/nonce");
     const { nonce, sessionId } = await res.json();
 
     // 2. Build SIWE message
     const message = buildSiweMessage({
-      address: walletClient.account.address,
+      address,
       nonce,
-      chainId: walletClient.chain.id,
+      chainId: chain.id,
     });
 
-    // 3. Sign via tanto-widget (personal_sign / EIP-191)
-    const signature = await walletClient.signMessage({ message });
+    // 3. Sign via tanto-widget (personal_sign / EIP-191) — wagmi v2 call-site API
+    const signature = await signMessageAsync({ message });
 
     // 4. Verify on backend, receive access token
     const authRes = await fetch("/api/auth/verify", {

@@ -158,17 +158,36 @@ export function useWebSocket({
       }
 
       if (msg.type === "auth_error") {
-        // Stop reconnecting on explicit auth rejection
+        // auth_error = server rechazó el token en handshake → no reconectar (4002)
+        // DISTINTO de close code 4001: ese lo emite el SERVER cuando el token expira
+        // mid-sesión → el onclose handler debe detectarlo y re-firmar SIWE.
         ws.close(4002, msg.reason);
         setState("disconnected");
+        return;
+      }
+
+      // Heartbeat: el worker envía ping cada 30s; responder pong para mantener conexión viva.
+      // Sin esto el server detecta la conexión como muerta y la cierra.
+      if (msg.type === "ping") {
+        ws.send(JSON.stringify({ type: "pong" }));
         return;
       }
 
       handleServerMessage(msg);
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event: CloseEvent) => {
       if (!mountedRef.current) return;
+
+      // 4001: server cerró porque el token expiró mid-sesión → re-firmar SIWE + reconectar.
+      // El reconnect normal iniciará un nuevo handshake nonce→auth con token renovado.
+      // 4002: token inválido desde el inicio (auth rechazada en handshake) → no reconectar.
+      if (event.code === 4002) {
+        setState("disconnected");
+        return;
+      }
+      // 4001 cae en el flujo normal de reconexión (backoff → nuevo handshake)
+
       if (attemptsRef.current >= maxAttempts) {
         // Circuit breaker OPEN — see references/visibility-circuit.md §2
         setState("disconnected");
@@ -283,5 +302,9 @@ When you implement, add tests covering at minimum:
 - Pre-aborted AbortSignal passed → WS opens then immediately closes with `aborted_pre_open`
 - Message queue flush on reconnect — TTL-expired entries are dropped
 - StrictMode double-mount → cleanup correctly closes both, no orphan WebSocket
+- Server sends close code 4001 (auth expired) → hook enters reconnect cycle, initiates new SIWE handshake, does NOT stay in disconnected
+- Server sends close code 4002 (auth rejected) → `state === "disconnected"`, no reconnect attempt
+- Server sends `{ type: "ping" }` → client immediately sends `{ type: "pong" }` back
+- `handleMessage` dispatches to reducer AND triggers TanStack Query invalidation for `duel_resolved`
 
 Use the patterns from `react-component-testing` (Vitest + RTL) for the test harness; mock WebSocket via a controllable test double rather than relying on real connections.

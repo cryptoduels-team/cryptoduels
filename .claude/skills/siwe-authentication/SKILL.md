@@ -32,7 +32,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-01 (viem siwe API estable; EIP-4361 Final desde Aug 2025; ERC-1271 Final; ERC-6492 adoptado por Coinbase Smart Wallet y Safe; EIP-7702 activo en Ethereum mainnet pero no en Ronin; ERC-7715/7710 en DRAFT)
+> Verificado: 2026-05-15 (viem 2.49.0; wagmi v2.x; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels)
 
 ## Context Economy
 
@@ -61,7 +61,8 @@ metadata:
 | `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
 | `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`.
+CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.49.0, wagmi v2.x.
+> **SIWX notice (Reown, 2026):** Reown recomienda migrar de SIWE a SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto aquí. Re-evaluar si adoptamos auth cross-chain.
 
 ```typescript
 import {
@@ -424,20 +425,17 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 
 1. Domain binding: `parsed.domain === process.env.SIWE_DOMAIN` (exact match)
 2. ChainId binding: `parsed.chainId === EXPECTED_CHAIN_ID` (2020 or 202601)
-3. Nonce single-use: `GETDEL` is atomic — never allow reuse
-4. Nonce server-generated: never accept client-provided nonce values
-5. HTTPS/WSS only: SIWE signatures are only safe over encrypted transport
-6. No JWT in `localStorage`: use memory (React state) for access token
-7. No JWT in URL/query params: log leakage, Referer header leakage
-8. `expirationTime` validated by `verifySiweMessage` automatically
-9. Redis error handling: if Redis unavailable, fail closed (reject auth)
-10. Refresh token rotation: revoke old token immediately on refresh
-11. Force-logout: blocklist `jti` in Redis with TTL = remaining access token life
-12. Rate-limit nonce endpoint: prevent nonce exhaustion attacks
-13. Nonce invalidation on logout: `GETDEL` the nonce on explicit logout to prevent session duplication via backed-up cookies
-14. `expirationTime` always set: without it, a signed SIWE message is valid indefinitely if intercepted
-15. Supply chain awareness: largest 2025 crypto theft (Bybit, $1.5B) was supply chain attack on wallet infra, not smart contract — harden dev workstations, pin dependencies, verify `tanto-widget` integrity
-16. Cross-origin iframe protection: if SIWE signing happens in an iframe, `domain` must match the iframe origin (not parent window) to prevent phishing
+3. Nonce single-use: `GETDEL` atómico — nunca permitir reúso
+4. Nonce server-generated: nunca aceptar nonce enviado por el cliente
+5. `expirationTime` siempre presente: sin él la firma es válida indefinidamente si se intercepta
+6. HTTPS/WSS only — SIWE signatures are only safe over encrypted transport
+7. Nonce invalidation on logout: `GETDEL` the nonce to prevent session duplication via replayed cookies
+8. Redis error handling: fail closed — reject auth if Redis unavailable
+9. Rate-limit nonce endpoint: prevent nonce exhaustion attacks
+10. Supply chain: Bybit ($1.5B, 2025) fue supply chain attack — pin dependencies, verify `tanto-widget` integrity
+11. Cross-origin iframe: if signing inside an iframe, `domain` must match iframe origin (not parent window)
+
+> Ver §6 y §11 para anti-patterns relacionados con JWT, token storage y rotación.
 
 ---
 
@@ -461,7 +459,10 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 | Omit `expirationTime` in SIWE message | Always set `expirationTime` — without it, a signed message never expires |
 | Skip nonce invalidation on logout | `GETDEL` nonce on logout to prevent session duplication via replayed cookies |
 | Assume SIWE = ECDSA only | EIP-1271 (contract wallets) and future EIP-7702 require `verifySiweMessage` not raw `ecrecover` |
-| Combine "Connect Wallet" + "Sign In" in one click | Breaks WalletConnect deep linking on iOS — keep them as 2 steps |
+| Combine "Connect Wallet" + "Sign In" in one click | Breaks WalletConnect deep linking on iOS — 2 separate steps; pre-fetch nonce on render so the sign click is a single deep-link op |
+| Stateless nonce (iron-session / cookie without server tracking) | Stateless sessions don't invalidate nonces — replay attacks remain possible; use Redis GETDEL |
+| `useSignMessage({ message })` (wagmi v1 style) | wagmi v2: message is passed at call time — `signMessageAsync({ message })`, not to the hook |
+| CSRF token as SIWE nonce (NextAuth pattern) | Acceptable in NextAuth setups; CryptoDuels uses dedicated `/auth/nonce` endpoint for cleaner audit trail |
 
 > Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.
 
