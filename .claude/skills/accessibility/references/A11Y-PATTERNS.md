@@ -5,6 +5,87 @@ Each pattern is self-contained and linked from the main [SKILL.md](../SKILL.md).
 
 ---
 
+## Phosphor Icons
+
+Reglas para `@phosphor-icons/react` (Light) en CryptoDuels:
+
+```tsx
+import { Wallet, Trophy, Sword } from '@phosphor-icons/react'
+
+{/* 1. Icono funcional (único contenido del botón) — aria-label en el <button> */}
+<button aria-label="Conectar wallet">
+  <Wallet size={24} aria-hidden="true" weight="light" />
+</button>
+
+{/* 2. Icono decorativo junto a texto — aria-hidden en el icono */}
+<button>
+  <Wallet size={20} aria-hidden="true" weight="light" />
+  <span>Depositar</span>
+</button>
+
+{/* 3. Patrón alternativo: sr-only text */}
+<button>
+  <Sword size={24} aria-hidden="true" weight="light" />
+  <span className="sr-only">Iniciar duelo</span>
+</button>
+
+{/* 4. Icono informativo standalone (no interactivo) — role + aria-label */}
+<Trophy
+  size={32}
+  weight="light"
+  role="img"
+  aria-label="Victoria"
+/>
+```
+
+---
+
+## Combobox ARIA (shadcn Popover + Command)
+
+El patrón Combobox de shadcn combina Popover + Command. La composición default
+del docs falla 3 criterios WCAG 4.1.2 — añadir manualmente:
+
+```tsx
+function TierCombobox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          aria-haspopup="listbox"        // Fix 1: announce as combobox
+          aria-expanded={open}            // Fix 2: toggle state
+          aria-controls={`${id}-listbox`} // Fix 3: link to listbox
+          aria-label="Seleccionar tier de entrada"
+        >
+          {value || 'Seleccionar tier...'}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent>
+        <Command>
+          <CommandList id={`${id}-listbox`} role="listbox">
+            {['1 USDC', '5 USDC', '25 USDC'].map((tier) => (
+              <CommandItem
+                key={tier}
+                value={tier}
+                onSelect={() => { onChange(tier); setOpen(false) }}
+                role="option"
+                aria-selected={value === tier}
+              >
+                {tier}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
+}
+```
+
+---
+
 ## Modal focus trap
 
 shadcn/ui Dialog (built on Radix) handles focus trapping automatically. For custom modals,
@@ -297,6 +378,57 @@ gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
   })
 })
 ```
+
+---
+
+## vitest-axe — unit testing de accesibilidad (React 19)
+
+`@axe-core/react` NO soporta React 18+. El reemplazo para unit tests es `vitest-axe`.
+
+**Instalación**:
+```bash
+pnpm add -D vitest-axe
+```
+
+**Setup** (añadir a `vitest.setup.ts`):
+```ts
+import { configureAxe } from 'vitest-axe'
+
+// Opcional: configurar reglas globales
+configureAxe({
+  rules: [
+    // Desactivar regla de color contrast si los colores son CSS vars (no resueltos en jsdom)
+    { id: 'color-contrast', enabled: false },
+  ],
+})
+```
+
+**Patrón básico**:
+```ts
+import { render } from '@testing-library/react'
+import { axe } from 'vitest-axe'
+import { DepositDialog } from '@/duel/deposit/DepositDialog'
+
+describe('DepositDialog a11y', () => {
+  it('tiene cero violaciones de accesibilidad', async () => {
+    const { container } = render(<DepositDialog open onOpenChange={() => {}} />)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+```
+
+**Limitaciones conocidas**:
+- ⚠️ **NO usar `happy-dom`** — bug en `Node.prototype.isConnected` rompe axe. Usar `jsdom`
+  o Vitest browser mode (Playwright) para tests más precisos.
+- Los tests con jsdom no resuelven CSS vars → `color-contrast` puede dar falsos positivos.
+  Deshabilitar esa regla en unit tests; verificar contraste en Lighthouse/manual.
+- Detecta ~30-50% de violaciones WCAG — complementar siempre con testing manual.
+
+**Flows críticos CryptoDuels que deben tener test de a11y**:
+- `DepositDialog`, `WithdrawDialog`, `WalletConnectModal`
+- `DuelResult` (anuncio de victoria/derrota)
+- `TierSelector` (selección de tier antes del duelo)
+- `MatchmakingStatus` (live region de búsqueda)
 
 ---
 

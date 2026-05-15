@@ -5,7 +5,7 @@ license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.1"
-  updated: "2026-05-02"
+  updated: "2026-05-15"
   stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14"
 scope: frontend
 auto_invoke:
@@ -112,6 +112,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 ```
 
+> **Streaming metadata (Next.js 15.2+, stable in 16)**: `generateMetadata` ya no bloquea la UI inicial para usuarios normales — Next.js inyecta el metadata en el HTML una vez que la Promise resuelve. **Excepción importante**: el comportamiento de bloqueo se preserva para crawlers mediante `htmlLimitedBots`, por lo que Googlebot y otros bots siguen recibiendo el metadata correctamente en el `<head>` inicial. No requiere cambios de código; es transparente.
+
 ### App screens: noindex via layout
 
 ```tsx
@@ -215,9 +217,11 @@ function JsonLd<T>({ data }: { data: T }) {
 | FAQ | `FAQPage` | For AI citation only — see warning below |
 | All public | `WebSite` (with `SearchAction` if search exists) | Recommended |
 
-### FAQPage warning (2026 reality)
+### FAQPage warning — definitivamente eliminado (mayo 2026)
 
-Google restricts **FAQPage rich results** to government and health sites since 2023, **still in effect 2026**. The schema is still valid and helps AI Overview citation, but do **NOT** expect rich snippets in CryptoDuels FAQ. Implement for AI extraction; don't pitch internally as "we'll get the FAQ rich result".
+**FAQPage rich results fueron eliminados de Google Search el 7 mayo 2026** (fuente: [Google Search Central](https://developers.google.com/search/blog/2025/11/update-on-our-efforts)). Google retirará también el reporte en Search Console y el soporte en el Rich Results Test en junio 2026.
+
+El schema sigue siendo útil exclusivamente como señal de citación para AI Overviews y ChatGPT — los modelos lo extraen para componer respuestas directas. **Implementar para AI extraction**, nunca para rich snippets. No esperar ningún resultado visual en SERPs.
 
 ### Validation
 
@@ -430,7 +434,8 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 | Title case in Spanish metadata | Violates RAE and project conventions | "Cara o cruz", not "Cara o Cruz" |
 | Web3 providers on landing page | Kills LCP/INP, adds unnecessary JS | Load only in `(app)/` layout |
 | Static `sitemap.xml` file | Goes stale, manual maintenance | Use `sitemap.ts` (auto-generated) |
-| Expecting FAQPage rich snippet | Restricted to gov/health since 2023 | Use schema for AI citation, not for rich result expectation |
+| Eliminar FAQPage schema porque no hay rich snippets | Los modelos AI lo extraen para citación — sigue teniendo valor | Mantener el schema; descartar la expectativa de rich snippet |
+| Expecting FAQPage rich snippet | Eliminado definitivamente el 7 mayo 2026 (Google Search Central) | Implementar solo para AI extraction — nunca para rich snippets |
 | Believing "LCP threshold dropped to 2.0s" | Clickbait myth — Google has not changed it | Verify via web.dev / Google Search Central |
 | Skipping `sameAs` in Organization | Misses AI citation opportunity in 2026 | Link to social + Wikidata/Crunchbase when available |
 

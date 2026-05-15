@@ -6,17 +6,151 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-05-02. Principios de redesign evergreen. Vigente.
+> Verificado: 2026-05-15. Q2 2026 refresh: Redesign Methodology añadida, CryptoDuels audit checklist, cross-refs siblings Q2.
 
 # Redesign Skill
+
+## Redesign vs Greenfield — Key Distinction
+
+A greenfield project starts blank. A redesign starts with **constraints**: existing users with muscle memory, brand equity already earned, legacy code that works (even if ugly), and critical paths that generate revenue. Violating this contract destroys trust. The methodology must treat these constraints as first-class citizens, not blockers.
+
+**The fundamental rule**: ship value continuously while making the experience progressively better. Never "pause, rebuild, launch."
+
+---
+
+## Redesign Methodology (Incremental)
+
+### Phase 0 — Audit First
+
+Before touching any code, take full inventory of what exists:
+
+1. **Component inventory**: list every UI component, its location, and its current state (shadcn default unmodified / partially customized / fully custom). See [CryptoDuels Audit Checklist](#cryptoduels-audit-checklist) below.
+2. **Critical paths map**: identify the user flows that cannot break. For CryptoDuels: `connect → deposit → duel → withdraw`. These flows need E2E coverage **before** redesign starts (see `e2e-testing-patterns`).
+3. **Impact × effort matrix**: score each area by visual impact (how much better it would look) and effort (how long to implement). Start top-left: high impact, low effort.
+4. **Debt markers**: note every `h-screen`, `ring-1`, `transition: all`, `border-neutral-200`, hardcoded hex, and AI Slop signal (see checklist below).
+
+### Phase 1 — Incremental Strategy (Feature-by-Feature)
+
+**Never do a big-bang UI swap.** Instead, migrate surface by surface in dependency order:
+
+```
+wallet UI → games lobby → duel room → shared components
+```
+
+Each surface is a separate PR. Each PR must not touch the critical path without full E2E coverage passing. This follows the **Strangler Fig pattern**: new UI coexists with old UI during migration, gradually displacing it.
+
+For CryptoDuels specifically: if a route or component needs a major rework, prefer a **parallel route** (`/v2/duel`) or a **feature flag** keyed on wallet address (allowlist), not a direct in-place rewrite of the production path.
+
+### Phase 2 — Rollout and Validation
+
+Adapt ring-based deployment to the CryptoDuels context:
+
+| Ring | Scope | Criteria to advance |
+|------|-------|---------------------|
+| **Ring 0** | Local dev + Saigon testnet | No broken E2E paths, visual diff approved |
+| **Ring 1** | Mainnet, allowlisted wallets (internal) | No UI errors in logs, no support tickets |
+| **Ring 2** | GA — all users | Stable 48h, critical path metrics unchanged |
+
+Monitor rollout-specific signals, not just infra: `connect → deposit → duel → withdraw` completion rate must not degrade.
+
+### Phase 3 — Rollback Plan
+
+Every redesign PR must have a defined rollback:
+
+- **Option A (preferred)**: feature flag. Toggle `feature.newSurfaceUI = false` to revert without a deploy. Tag the flag with owner and EOL date.
+- **Option B**: route-level parallel system (`/v2/*` vs `/*`). Switch the route at Nginx/Vercel config level.
+- **Option C**: git revert on a clean, squashed PR. Viable only for small, isolated changes.
+
+Predefined stop conditions: if the `deposit` or `duel` completion rate drops > 5% after any redesign PR, roll back immediately without investigation delay.
+
+### Phase 4 — Component Deprecation Timeline
+
+When replacing a component:
+
+1. Mark the old one `@deprecated` in a comment with a migration guide.
+2. Set an EOL date (recommended: next quarterly refresh).
+3. Keep old + new coexisting until 0 usages remain. Never hard-delete before that.
+4. Track adoption: if the new component has < 5% adoption after 6 weeks, investigate docs/complexity before proceeding.
+
+---
+
+## CryptoDuels Audit Checklist
+
+Run this checklist before starting any redesign surface. Each item maps to a debt signal specific to this codebase.
+
+### shadcn/ui Defaults (unmodified components)
+
+- [ ] Button: default gray scale, no brand accent applied
+- [ ] Input: default ring and border colors, no custom focus state
+- [ ] Card: default `border + shadow + white/zinc background` without elevation token
+- [ ] Dialog/Modal: default backdrop, no custom blur or surface
+- [ ] Badge: generic pill shape, no custom variant
+- [ ] Any component using `border-neutral-200` or `border-zinc-200` (Tailwind v4 equivalent: check for `border-neutral-*` without semantic token)
+
+**Fix**: replace with semantic tokens from `globals.css`. Cross-ref `taste-skill` for 4-surface dark elevation system.
+
+### Motion Debt
+
+- [ ] `transition: all` or `transition-all` Tailwind class — always a performance hazard (triggers layout recalculation on every property change)
+- [ ] `duration-300` applied without `ease-in-out` or a semantic easing token
+- [ ] CSS `@keyframes` defined inline in component instead of in `globals.css` motion tokens
+- [ ] Animation using `top`, `left`, `width`, `height` instead of `transform`/`opacity`
+- [ ] `framer-motion` import — should be `motion/react` (rebranded, see `apple-experience` Q2)
+
+**Fix**: migrate to semantic motion tokens. Cross-ref `taste-skill` Q2 for the motion token system.
+
+### Layout / Viewport Debt
+
+- [ ] `h-screen` usage → replace with `min-h-[100dvh]` (iOS Safari viewport bug, CLAUDE.md convention)
+- [ ] Fixed pixel widths in cards or layouts
+- [ ] Missing `max-width` container on wide screens
+- [ ] Sidebar-first dashboard layout where alternatives exist
+
+### Color / Surface Debt
+
+- [ ] Hardcoded hex literals in JSX or CSS (e.g., `bg-[#131316]`) — use tokens
+- [ ] `bg-black` or `text-white` without semantic token
+- [ ] Purple/blue AI gradient aesthetic
+- [ ] Inconsistent gray family (mixing warm and cool grays)
+- [ ] Glassmorphism via `backdrop-filter` only, without inner border/shadow — see `soft-skill` Q2 for Liquid Glass Apple iOS 26 approach
+
+### Focus / Accessibility Debt
+
+- [ ] `ring-1` focus indicator — **fails WCAG 1.4.11 Non-text Contrast** (requires `ring-2` minimum). Cross-ref `accessibility` Q2.
+- [ ] Focus ring color not meeting 3:1 contrast against adjacent background
+- [ ] Non-interactive elements in tab order, or interactive elements missing `role`/`aria-*`
+- [ ] Touch targets < 24×24px (WCAG 2.2 SC 2.5.8)
+
+**Fix**: use `ring-2` minimum across all shadcn focus styles. See `accessibility` Q2 for full shadcn WCAG 2.2 AA audit results (14 components need attention).
+
+### Typography Debt
+
+- [ ] Plus Jakarta Sans used as primary font — it is the new Inter-generic (AI Slop signal, Q2 2026). Replace with a font with character. See `soft-skill` Q2 for alternatives.
+- [ ] Inter everywhere with no secondary face
+- [ ] Title Case headers — use sentence case (CLAUDE.md convention)
+- [ ] Missing `tabular-nums` on USDC/score display (critical for duel amounts)
+
+### AI Slop Signals
+
+- [ ] Purple/blue gradient anywhere
+- [ ] Plus Jakarta Sans as primary body font (as of Q2 2026, overused)
+- [ ] 3-column equal-card feature row
+- [ ] "Elevate", "Seamless", "Unleash", "Next-Gen" in copy
+- [ ] Generic rocketship/shield metaphor icons
+- [ ] `border-radius` same on every element
+
+Cross-ref `soft-skill` Q2 for the full AI Slop Traps table.
+
+---
 
 ## How This Works
 
 When applied to an existing project, follow this sequence:
 
 1. **Scan** — Read the codebase. Identify the framework, styling method (Tailwind, vanilla CSS, styled-components, etc.), and current design patterns.
-2. **Diagnose** — Run through the audit below. List every generic pattern, weak point, and missing state you find.
-3. **Fix** — Apply targeted upgrades working with the existing stack. Do not rewrite from scratch. Improve what's there.
+2. **Diagnose** — Run through the [CryptoDuels Audit Checklist](#cryptoduels-audit-checklist) and the full [Design Audit](#design-audit) below. List every signal and debt item.
+3. **Prioritize** — Apply the impact × effort matrix from Phase 0. Do not fix everything at once.
+4. **Fix** — Apply targeted upgrades working with the existing stack. Do not rewrite from scratch. Improve what's there. Follow the incremental strategy from Phase 1.
 
 ## Design Audit
 
@@ -24,7 +158,7 @@ When applied to an existing project, follow this sequence:
 
 Check for these problems and fix them:
 
-- **Browser default fonts or Inter everywhere.** Replace with a font that has character. Good options: `Geist`, `Outfit`, `Cabinet Grotesk`, `Satoshi`. For editorial/creative projects, pair a serif header with a sans-serif body.
+- **Browser default fonts, Inter, or Plus Jakarta Sans everywhere.** Plus Jakarta Sans is the new Inter-generic as of Q2 2026 — it is an AI Slop signal. Replace with a font that has character. Good options: `Geist`, `Outfit`, `Cabinet Grotesk`, `Satoshi`. For editorial/creative projects, pair a serif header with a sans-serif body. Cross-ref `soft-skill` Q2 for the current overused font list.
 - **Headlines lack presence.** Increase size for display text, tighten letter-spacing, reduce line-height. Headlines should feel heavy and intentional.
 - **Body text too wide.** Limit paragraph width to roughly 65 characters. Increase line-height for readability.
 - **Only Regular (400) and Bold (700) weights used.** Introduce Medium (500) and SemiBold (600) for more subtle hierarchy.
@@ -70,7 +204,7 @@ Check for these problems and fix them:
 - **No hover states on buttons.** Add background shift, slight scale, or translate on hover.
 - **No active/pressed feedback.** Add a subtle `scale(0.98)` or `translateY(1px)` on press to simulate a physical click.
 - **Instant transitions with zero duration.** Add smooth transitions (200-300ms) to all interactive elements.
-- **Missing focus ring.** Ensure visible focus indicators for keyboard navigation. This is an accessibility requirement, not optional.
+- **Missing or insufficient focus ring.** Ensure visible focus indicators for keyboard navigation. This is an accessibility requirement, not optional. **`ring-1` fails WCAG 1.4.11** — use `ring-2` minimum. Cross-ref `accessibility` Q2 for full shadcn/ui WCAG 2.2 AA findings.
 - **No loading states.** Replace generic circular spinners with skeleton loaders that match the layout shape.
 - **No empty states.** An empty dashboard showing nothing is a missed opportunity. Design a composed "getting started" view.
 - **No error states.** Add clear, inline error messages for forms. Do not use `window.alert()`.
@@ -78,6 +212,7 @@ Check for these problems and fix them:
 - **No indication of current page in navigation.** Style the active nav link differently so users know where they are.
 - **Scroll jumping.** Anchor clicks jump instantly. Add `scroll-behavior: smooth`.
 - **Animations using `top`, `left`, `width`, `height`.** Switch to `transform` and `opacity` for GPU-accelerated, smooth animation.
+- **`framer-motion` imports.** The library was rebranded to `motion/react` as of Q2 2026. Update import paths. Cross-ref `apple-experience` Q2.
 
 ### Content
 
@@ -157,7 +292,7 @@ When upgrading a project, pull from these high-impact techniques to replace gene
 - **Scroll-driven reveals.** Content entering through expanding masks, wipes, or draw-on SVG paths tied to scroll progress.
 
 ### Surface Upgrades
-- **True glassmorphism.** Go beyond `backdrop-filter: blur`. Add a 1px inner border and a subtle inner shadow to simulate edge refraction.
+- **True glassmorphism.** Go beyond `backdrop-filter: blur`. Add a 1px inner border and a subtle inner shadow to simulate edge refraction. For Apple iOS 26 Liquid Glass approach (multilayer specular refraction, dynamic tinting) — cross-ref `soft-skill` Q2.
 - **Spotlight borders.** Card borders that illuminate dynamically under the cursor.
 - **Grain and noise overlays.** A fixed, pointer-events-none overlay with subtle noise to break digital flatness.
 - **Colored, tinted shadows.** Shadows that carry the hue of the background rather than using generic black.
@@ -183,9 +318,22 @@ Use these as benchmarks when calibrating "what does premium actually look like i
 - **Stripe** (`stripe.com`) — gradient meshes done with intent (not the AI-purple cliché), heavy customization of every "stock" pattern.
 - **Arc / The Browser Company** (`arc.net`) — opinionated typography pairing, oversized display type with tight tracking, reveal-on-scroll without abuse.
 - **Rauno** (`rauno.me`) — masterclass on micro-interactions, transitions, and physical feel of UI on a personal site.
-- **Apple Vision / Liquid Glass marketing pages** — case studies for how to use surfaces and depth without falling into "glassmorphism everywhere".
+- **Apple iOS 26 Liquid Glass** — multilayer specular refraction, dynamic surface tinting. Study the marketing pages. Cross-ref `soft-skill` Q2 for implementation patterns. Do not copy the aesthetic blindly — apply the principle (depth via material, not flat shadow).
 
 When auditing, ask: *would this fit alongside Linear/Vercel, or does it fit alongside the average ChatGPT-generated landing?* If the answer is the second one, the audit checklist above tells you what to fix.
+
+## Cross-References (Q2 2026 Sibling Skills)
+
+These skills are authoritative on their domains. When this skill says "cross-ref X", go there:
+
+| Skill | Authority domain |
+|-------|----------------|
+| `taste-skill` Q2 | 4-surface dark elevation, motion token system semántico |
+| `soft-skill` Q2 | AI Slop traps tabla, Plus Jakarta Sans, Liquid Glass Apple iOS 26 |
+| `apple-experience` Q2 | `motion/react` rebrand (framer-motion), premium interaction patterns |
+| `accessibility` Q2 | shadcn focus ring `ring-1` → `ring-2`, WCAG 2.2 AA full audit |
+| `web-design-guidelines` | Layout grid, spacing scale, responsive breakpoints |
+| `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
 
 ## Rules
 

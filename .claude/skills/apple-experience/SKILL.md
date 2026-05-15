@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 1.1.0
+  version: 1.2.0
   sources:
     - Apple Human Interface Guidelines (2025-2026)
     - WWDC23 "Animate with Springs"
@@ -20,11 +20,13 @@ metadata:
     - WWDC25 session 356 "Get to know the new design system" (Liquid Glass)
     - Apple Developer — Liquid Glass Technology Overview (2026)
     - Apple Music web player Liquid Glass redesign (April 2026)
-    - Framer Motion documentation
+    - Motion (ex Framer Motion) v12.38.0 documentation — motion.dev
+    - iOS 26 Motion Design Guide (Hui Wang / Medium, 2026)
+    - Apple HIG accessibility audit — Infinum & letsdev.de (2026)
     - UX psychology research on dopamine feedback loops
 ---
 
-> Verificado: 2026-05-01 (delta: Liquid Glass cross-platform en iOS 26 / macOS Tahoe / iPadOS 26 ya en producción; Apple Music web adopta versión "frosted" web-safe; tab bar shrink-on-scroll y concentricity como patrones canónicos del nuevo HIG)
+> Verificado: 2026-05-15 (delta v1.2.0: Motion v12 rebranding `framer-motion` → `motion/react`; `useSpring` framerate fix 60Hz/120Hz; patrón background-scale iOS 26 para overlays; contraste WCAG 4.5:1 explícito sobre Liquid Glass; fallback `prefers-reduced-transparency` más matizado)
 
 ## Context Economy
 
@@ -71,6 +73,9 @@ Apple (since iOS 17/WWDC23) simplified springs to just TWO parameters:
 This maps to Framer Motion as:
 
 ```tsx
+// Motion v12+ (ex Framer Motion) — import from "motion/react"
+import { motion } from "motion/react";
+
 // Apple "smooth" — default iOS transition feel
 transition={{ type: "spring", duration: 0.5, bounce: 0 }}
 
@@ -98,7 +103,49 @@ transition={{ type: "spring", duration: 0.15, bounce: 0 }}
 
 Apple's direct manipulation principle: the UI responds to touch/click as if it is physical. The element follows the finger/cursor in real-time, with spring physics applied to the RELEASE, not the drag. Use Framer Motion's `drag` + `dragElastic` (rubber-banding at edges) + `dragTransition` (momentum on release with `power`/`timeConstant`/`bounceStiffness`/`bounceDamping`). See `references/motion-values.md` for the canonical configuration.
 
-### 1.6 Deceleration & Momentum
+### 1.6 iOS 26 Background-Scale — Overlay Depth Pattern
+
+New canonical iOS 26 principle: when a modal or sheet opens, the **background screen scales down slightly** (e.g. `scale: 0.96`) and darkens. This communicates that the user is now on a new layer floating above the content — the spatial depth is real, not decorative.
+
+Why it works: the scale change creates a physical sense of "zooming out" to make room for the new layer. The user's brain reads this as "I am now one level deeper in the interface." No text needed.
+
+```tsx
+// iOS 26 background-scale overlay pattern
+import { motion, AnimatePresence } from "motion/react";
+
+// Parent screen — scales down when modal is open
+<motion.div
+  animate={{ scale: modalOpen ? 0.96 : 1, opacity: modalOpen ? 0.7 : 1 }}
+  transition={{ type: "spring", duration: 0.5, bounce: 0 }}
+>
+  {/* main content */}
+</motion.div>
+
+// Modal sheet — enters from bottom with spring
+<AnimatePresence>
+  {modalOpen && (
+    <motion.div
+      initial={{ y: "100%", opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: "100%", opacity: 0 }}
+      transition={{ type: "spring", duration: 0.5, bounce: 0 }}
+      className="fixed inset-x-0 bottom-0 rounded-t-3xl bg-card"
+    >
+      {/* modal content */}
+    </motion.div>
+  )}
+</AnimatePresence>
+```
+
+**CryptoDuels application**: use this for match-found modals, game result sheets, and deposit/withdraw flows. The background-scale tells the user: "you're in the flow, the lobby is still there."
+
+**Rules**:
+- Scale: `0.95-0.97` — subtle, not dramatic
+- Darken with `opacity: 0.7` on the background, NOT a black overlay div
+- Spring `smooth` preset — no bounce, gravity settle
+- The background element must be the SAME spring, so they move together
+
+### 1.8 Deceleration & Momentum
 
 When you flick a scroll view in iOS, it doesn't stop instantly — it decelerates naturally, like a ball rolling on a surface. This deceleration follows an exponential decay curve, not a linear one. The faster you flick, the further it travels.
 
@@ -106,7 +153,7 @@ At boundaries, Apple uses **rubber banding** — the content stretches slightly 
 
 For web: use `overscroll-behavior: contain` to prevent browser bounce, then implement custom rubber-banding with springs if needed.
 
-### 1.7 When NOT to Animate
+### 1.9 When NOT to Animate
 
 - State changes that the user initiated and expects: toggle ON/OFF should be near-instant (100-150ms)
 - Repeated actions: if a user clicks a button 10 times, the animation should not make them wait 10 times
@@ -157,23 +204,9 @@ The title and subtitle use the SAME color — hierarchy comes from weight and si
 
 ### 2.3 The Type Scale Relationship
 
-Apple's text styles follow a mathematical relationship, not arbitrary sizes. The progression is roughly a **1.2 minor third** ratio between adjacent sizes:
+Apple uses ~**1.2 minor third** ratio between adjacent sizes (34px → 28px → 22px → 20px → 17px → 16px → 15px → 13px → 12px → 11px). Weight is always the primary hierarchy signal; size reinforces. Color is last resort (only for tertiary de-emphasis).
 
-| Text Style | Size | Weight | Use |
-|-----------|------|--------|-----|
-| Large Title | 34px | Bold (700) | Screen titles, major headings |
-| Title 1 | 28px | Bold (700) | Section headers |
-| Title 2 | 22px | Bold (700) | Subsection headers |
-| Title 3 | 20px | Semibold (600) | Group headers |
-| Headline | 17px | Semibold (600) | Emphasized body text |
-| Body | 17px | Regular (400) | Primary content |
-| Callout | 16px | Regular (400) | Secondary content |
-| Subhead | 15px | Regular (400) | Tertiary content |
-| Footnote | 13px | Regular (400) | Annotations, metadata |
-| Caption 1 | 12px | Regular (400) | Labels, captions |
-| Caption 2 | 11px | Regular (400) | Minimum legible size |
-
-> **See** `references/typography-scale.md` for the full mapping to Tailwind classes and CryptoDuels tokens.
+> **See** `references/typography-scale.md` for the full Tailwind mapping and CryptoDuels tokens.
 
 ### 2.4 Negative Space Makes Text "Expensive"
 
@@ -190,45 +223,25 @@ The feeling of "expensive" design comes from having MORE space than necessary. C
 
 ## 3. INFORMATION DENSITY & BREATHING ROOM
 
-### 3.1 Content-First: Strip Everything That Doesn't Serve
+### 3.1 One Goal Per Screen
 
-Apple's approach: for any screen, identify the ONE thing the user is trying to do. Everything that doesn't directly serve that goal is noise. Remove it or hide it behind progressive disclosure.
+For any screen: identify the ONE thing the user is trying to do. Everything that doesn't directly serve that goal is noise — remove it or hide it behind progressive disclosure.
 
-**The audit**: Look at any screen and ask:
-1. What is the user's primary goal here?
-2. Which elements directly serve that goal?
-3. Everything else — can it be hidden behind "more", revealed on hover/expand, or removed entirely?
+**Disclosure patterns**: expandable sections (spring-animated); contextual menus for secondary actions; drill-down navigation (summary → detail); smart defaults so power users can deviate, not beginners.
 
-### 3.2 Progressive Disclosure
+### 3.2 One Primary Action Per Screen
 
-Show only what's essential at first glance. Reveal complexity as the user asks for it. This is not "hiding features" — it's respecting the user's cognitive bandwidth.
+That primary action is: **visually prominent** (larger, bolder, accent-colored), **spatially isolated** (more whitespace than anything else), **positionally consistent** (bottom-mobile, top-right-desktop). Secondary actions are text-only or ghost — they exist but don't compete.
 
-Implementation patterns:
-- **Expandable sections**: collapsed by default, expand with spring animation
-- **Contextual menus**: secondary actions behind a "more" button
-- **Drill-down navigation**: summary view → detail view, not everything-on-one-page
-- **Smart defaults**: pre-fill the most common choice, let power users change it
+### 3.3 Whitespace Hierarchy
 
-### 3.3 One Primary Action Per Screen
-
-Every screen has exactly ONE thing Apple wants you to do. That action is:
-- **Visually prominent**: larger, bolder, accent-colored
-- **Spatially isolated**: surrounded by more whitespace than anything else
-- **Positionally consistent**: bottom of the screen on mobile (thumb reach), top-right on desktop
-
-Secondary actions are visually subdued: smaller, neutral-colored, text-only or ghost buttons. They exist but don't compete.
-
-### 3.4 The Whitespace Hierarchy
+Gap BETWEEN groups = 3-4x gap WITHIN groups. No lines or borders needed — whitespace creates the clustering.
 
 ```
-Page margins:     px-4 md:px-8 lg:px-16    (increases with screen size)
-Section gaps:     py-16 md:py-24 lg:py-32   (generous vertical rhythm)
-Card padding:     p-6 md:p-8                (internal breathing room)
-Content groups:   space-y-8 md:space-y-12   (between logical groups)
-Related items:    space-y-2 md:space-y-3    (within a group)
+Page margins: px-4 md:px-8 lg:px-16 | Section gaps: py-16 md:py-24 lg:py-32
+Card padding: p-6 md:p-8            | Between groups: space-y-8 md:space-y-12
+Related items: space-y-2 md:space-y-3  — Full rationale: references/typography-scale.md
 ```
-
-The ratio matters: the gap BETWEEN groups should be 3-4x the gap WITHIN groups. This creates visual clustering that the brain interprets as hierarchy without any lines or borders.
 
 ---
 
@@ -239,6 +252,9 @@ The ratio matters: the gap BETWEEN groups should be 3-4x the gap WITHIN groups. 
 When you tap a button on iOS, it scales down slightly (to ~0.97) and bounces back with a spring. This simulates the physical sensation of pressing a button. The brain interprets this as "my action was received."
 
 ```tsx
+// Motion v12+ — import from "motion/react"
+import { motion } from "motion/react";
+
 <motion.button
   whileTap={{ scale: 0.97 }}
   transition={{ type: "spring", stiffness: 400, damping: 17 }}
@@ -253,27 +269,19 @@ Rules for the press effect:
 
 ### 4.2 State Transitions That Feel Alive
 
-Every state change needs a transition that explains what happened:
+| Transition | Animation | Notes |
+|-----------|-----------|-------|
+| Loading → Content | Fade in + slide up (y: 8→0) | 300ms spring |
+| Content → Error | Shake (x: [0,-8,8,-4,4,0]) | 400ms, bounce: 0.3 |
+| Empty → First item | Scale 0.95→1 + fade | 350ms spring |
+| Hover enter | Shadow + background lift | 150ms spring |
+| Hover exit | Return to base | 200ms spring — **slower than enter** |
 
-| Transition | Animation | Duration |
-|-----------|-----------|----------|
-| Loading → Content | Fade in + slight slide up | 300ms spring |
-| Content → Error | Shake + red accent pulse | 400ms spring, bounce: 0.3 |
-| Error → Recovery | Fade error out, slide content back | 250ms spring |
-| Empty → First item | Scale from 0.95 + fade | 350ms spring |
-| Idle → Active | Accent color spring + scale 1.02 | 200ms spring |
-| Hover enter | Slight elevation (shadow increase) | 150ms spring |
-| Hover exit | Return to base | 200ms spring (slower = more natural) |
-
-**Key insight**: hover EXIT should be slightly slower than hover ENTER. Entering a state is quick (the user is acting), leaving is gradual (returning to rest). This asymmetry feels natural because it mirrors how physical objects behave — fast push, slow settle.
+**Key insight**: hover EXIT slower than ENTER. Fast push, slow settle — mirrors physical objects.
 
 ### 4.3 Direct Manipulation
 
-The UI must respond to the user's input AS they interact, not AFTER. This means:
-- Drag: element follows finger/cursor in real-time, physics on release
-- Long press: visual feedback starts at 100ms, completes at 500ms
-- Scroll: content moves 1:1 with input, momentum on release
-- Pinch/zoom: immediate response, spring settle to final size
+UI responds AS the user interacts, not AFTER. Drag: follows 1:1, spring physics on release. Long press: feedback at 100ms, complete at 500ms. Scroll: 1:1 momentum, spring settle at boundary. Pinch/zoom: immediate, spring to final size.
 
 ### 4.4 Shadows That Create Depth
 
@@ -303,13 +311,10 @@ In dark mode, shadows are less visible — use **surface color elevation** (ligh
 
 ### 4.5 Focus and Hover States
 
-Apple's focus/hover states are **intentional, not generic**:
-- Focus ring: 2px offset, accent color, `focus-visible` (not `focus`)
-- Hover: subtle background color shift + slight shadow increase — NOT a color change on the text
-- Active/pressed: scale down 0.97 + shadow decrease (pressing INTO the surface)
-- Selected: accent background at low opacity + accent border
-
-The hover state should feel like the element is LIFTING toward your finger — slight elevation increase via shadow, subtle background lightening.
+- **Focus**: 2px ring, accent color, `focus-visible` only (not `focus`)
+- **Hover**: background + shadow lift — never text color change. Feels like element LIFTING toward your finger.
+- **Active/pressed**: scale 0.97 + shadow decrease (pressing INTO the surface)
+- **Selected**: accent background at 10-20% opacity + accent border
 
 ---
 
@@ -357,10 +362,33 @@ Quick web-safe baseline (use only on fixed/sticky chrome, never on scrolling con
 }
 ```
 
-**Three rules that matter most**:
+**Four rules that matter most**:
 - **Performance**: `backdrop-filter` ONLY on `position: fixed`/`sticky` chrome. NEVER on cards inside scroll lists — it forces continuous GPU repaints.
-- **Legibility**: never put body text directly on glass over busy backgrounds. Respect `prefers-reduced-transparency` with a solid fallback (Apple does — so do we).
+- **Legibility + contrast**: never put body text directly on glass over busy backgrounds. WCAG 4.5:1 text/background ratio must be met even against the worst-case background (assume a colorful photo wallpaper). Text should always sit on a solid layer, never directly on glass.
+- **`prefers-reduced-transparency`**: provide a graduated fallback — not just `backdrop-filter: none`, but a _frostier_ version first (higher `background` opacity, same blur), then full solid if still insufficient. Apple itself ships this graduated approach in iOS 26.
 - **Concentricity**: nested rounded shapes share a corner-radius relationship — outer radius minus padding equals inner radius. Mismatched radii is the #1 tell that an interface "is not Apple."
+
+```css
+/* Graduated reduced-transparency fallback */
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    /* Level 1: frostier — more opaque, same blur */
+    background: color-mix(in oklab, var(--background) 85%, transparent);
+    backdrop-filter: blur(24px) saturate(120%);
+    -webkit-backdrop-filter: blur(24px) saturate(120%);
+  }
+}
+
+/* If user also has increased contrast: go fully solid */
+@media (prefers-reduced-transparency: reduce) and (prefers-contrast: more) {
+  .liquid-glass {
+    background: var(--background);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
+  }
+}
+```
 
 > **See** `references/liquid-glass.md` for the complete pattern: tab bar shrink-on-scroll, the legibility trap (Apple's own beta walkback), the full performance matrix, and the CryptoDuels application map (where we use it, where we don't).
 
@@ -374,48 +402,30 @@ For CryptoDuels: our emerald accent against cool-neutral dark backgrounds follow
 
 ## 6. THE PSYCHOLOGICAL LAYER — What Makes It Addictive
 
-### 6.1 Designing for Dopamine (Ethically)
+### 6.1 Dopamine Is Released on Anticipation, Not Reward
 
-Dopamine is released on ANTICIPATION, not reward. The excitement BEFORE the result is what hooks the user. This means:
+The excitement BEFORE the result hooks the user. Design accordingly:
+- **Loading states**: build excitement — pulse, shimmer, accelerating indicator
+- **Success states**: celebrate — checkmark springs in with bounce, color flash
+- **Failure states**: soft — gentle shake, neutral colors, no red flash
 
-- **Loading states should build excitement**: a subtle pulse, a progress indicator that accelerates near the end, a shimmer that suggests something is coming
-- **Success states should CELEBRATE**: a brief burst of motion, a checkmark that springs in with bounce, a color flash
-- **Failure states should be SOFT**: no harsh red flash, instead a gentle shake and a supportive message
+Humans complete things compulsively. Use progress indicators, step trackers, and collection fills to trigger micro-completions. Make the next step feel ACHIEVABLE, not distant.
 
-### 6.2 The Completion Loop
-
-Humans are wired to complete things. Apple exploits this with:
-- **Progress indicators**: rings that fill, bars that advance, steps that check off
-- **Streaks**: daily activity rings on Apple Watch
-- **Collections**: filling a library, completing a set
-
-Each completion triggers a micro-dopamine hit. The key is making the next completion feel ACHIEVABLE — not too far away.
-
-### 6.3 Anticipation > Result
-
-The animation BEFORE revealing a result should be longer and more dramatic than the result itself. This builds anticipation:
+### 6.2 Anticipation → Reveal → Settle
 
 ```
-Wait state:     2-3 seconds of building tension (pulse, rotate, shimmer)
-Reveal:         200-300ms dramatic reveal (scale up, bounce, glow)
-Settle:         500ms gentle settle to resting state
+Anticipation:  2-3s of tension (pulse, shimmer, narrowing possibilities)
+Reveal:        200-300ms dramatic (scale up, spring bounce 0.3-0.4, glow)
+Settle:        500ms gentle (return to rest, context appears)
 ```
 
-The anticipation phase is where dopamine builds. The reveal is the release. The settle is the satisfaction.
+The anticipation phase builds dopamine. The reveal releases it. The settle is the satisfaction. See `references/adaptation-cryptoduels.md` for CryptoDuels-specific timing (win vs. loss asymmetry).
 
-### 6.4 Consistency Creates Trust, Novelty Creates Delight
+### 6.3 Consistency Builds Trust — Novelty Creates Delight
 
-Every interaction should be PREDICTABLE in its behavior but occasionally SURPRISING in its detail:
-- The button always scales down on press (predictable)
-- But on special occasions, it might pulse with a subtle glow (novel)
-- Navigation always slides from the same direction (predictable)
-- But the first time you discover a feature, it might have a special entrance (novel)
+Ratio: **95% predictable, 5% surprising**. The button always scales on press (predictable). On special duel outcomes, it might pulse with an emerald glow (novel). Never invert this ratio.
 
-The ratio: 95% predictable, 5% delightful surprise.
-
-### 6.5 The "Just Right" Principle
-
-Apple's animations are never too fast (feels rushed, unreliable) or too slow (feels sluggish, broken). There is a "just right" zone:
+### 6.4 The "Just Right" Principle
 
 | Animation Type | Too Fast | Just Right | Too Slow |
 |---------------|----------|------------|----------|
@@ -429,26 +439,16 @@ Apple's animations are never too fast (feels rushed, unreliable) or too slow (fe
 
 ## 7. ANTI-PATTERNS — What Apple NEVER Does
 
-### 7.1 No Gratuitous Animation
-If an animation doesn't help the user understand something, remove it. Parallax backgrounds, floating particles, and auto-playing animations are decoration, not design. They burn GPU and add nothing to comprehension.
-
-### 7.2 No Jarring Transitions
-Content must NEVER jump. If the layout shifts because new content loaded, that's a bug. Use skeleton placeholders that match the exact dimensions of incoming content. Reserve space in advance.
-
-### 7.3 No Cognitive Overload
-If there are more than 5-7 things competing for attention on a single screen, the design has failed. Reduce, group, or hide behind progressive disclosure.
-
-### 7.4 No Generic Components
-Every component should feel crafted for its context. A button in a modal has different padding than a button in a toolbar. A card in a game selection screen has different emphasis than a card in settings. One-size-fits-all components feel lazy and template-like.
-
-### 7.5 No "Busy" Layouts
-If a screen feels busy, the answer is ALWAYS to remove elements, never to add dividers or borders. Whitespace and grouping create hierarchy — lines and borders create clutter.
-
-### 7.6 No Animation Without prefers-reduced-motion
-Every animation must be wrapped in a reduced-motion check. Users with vestibular disorders can be physically harmed by motion. Opacity and color transitions are acceptable fallbacks.
-
-### 7.7 No Entrance Animations on Repeat Views
-The first time a user sees a screen, entrance animations orient them. The second time, those same animations are annoying. Cache whether the user has seen the view and skip entrance animations on return visits.
+| Anti-pattern | Rule |
+|---|---|
+| **Gratuitous animation** | If it doesn't help the user understand something, remove it. Parallax, floating particles, auto-playing loops — all burn GPU and add nothing. |
+| **Jarring transitions** | Content must NEVER jump. Skeleton placeholders reserve exact space before content loads. |
+| **Cognitive overload** | > 5-7 competing elements per viewport = design failure. Reduce, group, or hide behind progressive disclosure. |
+| **Generic components** | Buttons in modals ≠ buttons in toolbars. Context-specific padding, weight, and emphasis. One-size-fits-all = template. |
+| **Busy layouts** | When a screen feels busy, REMOVE elements — never add dividers or borders. Whitespace creates hierarchy. |
+| **`linear` transitions** | `transition: all 0.2s ease` is the mark of a non-designer. Springs for every interactive state. |
+| **`prefers-reduced-motion` ignored** | Vestibular disorders are real. Every spring MUST have an opacity-only fallback. Use `useReducedMotion()` from `motion/react`. |
+| **Entrance animations on repeat views** | Entrance animations orient users the first time. The second time they are annoying. Cache the seen state, skip on return. |
 
 ---
 
@@ -457,6 +457,7 @@ The first time a user sees a screen, entrance animations orient them. The second
 Before shipping any UI component, verify:
 
 - [ ] All motion uses spring physics (no `ease-in-out`, no `linear` except spinners)
+- [ ] Imports use `"motion/react"` — NOT `"framer-motion"` (rebranded in 2025)
 - [ ] Interactive elements have `whileTap={{ scale: 0.97 }}` or equivalent press feedback
 - [ ] Hover exit is slower than hover enter (asymmetric timing)
 - [ ] Typography hierarchy uses weight/size, not color, for primary structure
@@ -465,6 +466,9 @@ Before shipping any UI component, verify:
 - [ ] Shadows are layered (2-3 levels), not single `box-shadow`
 - [ ] Dark mode uses elevated surfaces, not just flat backgrounds
 - [ ] `prefers-reduced-motion` is respected — opacity-only fallback exists
+- [ ] `prefers-reduced-transparency` has graduated fallback (frostier first, then solid)
+- [ ] Liquid Glass text contrast verified at 4.5:1 against worst-case background
+- [ ] Modals/sheets use background-scale pattern (iOS 26) — parent scales to 0.96
 - [ ] Loading states appear immediately — no delay before showing feedback
 - [ ] Content never jumps — skeleton placeholders reserve exact space
 - [ ] Primary action is visually dominant — secondary actions recede

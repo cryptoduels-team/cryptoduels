@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Senior UI/UX Engineer"
 ---
 
-> Verificado: 2026-05-01. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern).
+> Verificado: 2026-05-15. Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados.
 
 # High-Agency Frontend Skill
 
@@ -47,12 +47,20 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
     * **ANTI-SLOP:** Discourage `Inter` for "Premium" or "Creative" vibes. Force unique character using `Geist`, `Outfit`, `Cabinet Grotesk`, or `Satoshi`.
     * **TECHNICAL UI RULE:** Serif fonts are strictly BANNED for Dashboard/Software UIs. For these contexts, use exclusively high-end Sans-Serif pairings (`Geist` + `Geist Mono` or `Satoshi` + `JetBrains Mono`).
     * **OPENTYPE (Tailwind v4.2+):** Use `font-features-*` utilities for fine-grained OpenType control — e.g., `font-features-liga font-features-kern` to enable ligatures and kerning. Supersedes raw `font-feature-settings` CSS.
-* **Body/Paragraphs:** Default to `text-base text-gray-600 leading-relaxed max-w-[65ch]`.
+    * **TYPE SCALE RHYTHM:** line-height values MUST be divisible by 4 (e.g., 20px, 24px, 28px, 32px). A 4pt baseline grid for typography ensures consistent vertical rhythm. Avoid fractional `leading-[1.37]` — snap to tokens.
+* **Body/Paragraphs:** Default to `text-base leading-relaxed max-w-[65ch]`. Use `text-[var(--color-muted-foreground)]` — never `text-gray-600` directly.
 
 **Rule 2: Color Calibration**
 * **Constraint:** Max 1 Accent Color. Saturation < 80%.
 * **THE LILA BAN:** The "AI Purple/Blue" aesthetic is strictly BANNED. No purple button glows, no neon gradients. Use absolute neutral bases (Zinc/Slate) with high-contrast, singular accents (e.g. Emerald, Electric Blue, or Deep Rose).
 * **COLOR CONSISTENCY:** Stick to one palette for the entire output. Do not fluctuate between warm and cool grays within the same project.
+* **TINTED NEUTRALS (premium signal):** Brand hue runs THROUGH the design — not on top. Every surface, shadow, border, and muted-text color carries a trace of the brand temperature. A shadow in a warm-accent UI is `rgba(255,190,80,0.06)`, not `rgba(0,0,0,0.12)`. The test: "does removing the accent color make all surfaces look like flat gray?" If yes, the system is assembled, not designed.
+* **4-SURFACE DARK ELEVATION (CryptoDuels dark-first):** Minimum four visual levels required:
+  1. `--background` — darkest base canvas
+  2. `--card` — primary elevated surface (cards, panels, sidebar)
+  3. `--popover` or `--card-muted` — secondary elevation (nested cards, hover state)
+  4. `--overlay` — modals, tooltips, dropdowns (lightest)
+  Each level must be visually distinct — avoid two identical hex values. CryptoDuels is dark-first; light mode is secondary.
 
 **Rule 3: Layout Diversification**
 * **ANTI-CENTER BIAS:** Centered Hero/H1 sections are strictly BANNED when `LAYOUT_VARIANCE > 4`. Force "Split Screen" (50/50), "Left Aligned content/Right Aligned asset", or "Asymmetric White-space" structures.
@@ -71,6 +79,44 @@ LLMs have statistical biases toward specific UI cliché patterns. Proactively co
 
 **Rule 6: Data & Form Patterns**
 * **Forms:** Label MUST sit above input. Helper text is optional but should exist in markup. Error text below input. Use a standard `gap-2` for input blocks.
+
+**Rule 7: Spacing System (8pt/4pt Grid)**
+* **Primary unit: 8px.** All layout spacing (margins, gaps, padding between sections) MUST be multiples of 8: `8, 16, 24, 32, 40, 48, 64, 80, 96`.
+* **Half-step: 4px.** Icons, inline elements, tight internal padding only (`gap-1`, `p-1`). Not for layout-level spacing.
+* **BANNED:** ad-hoc values like `p-[11px]`, `gap-[14px]`, `mt-[7px]`. If you need a value not in the 8pt/4pt scale, it is almost certainly wrong — reconsider the design, not the unit.
+* **Tailwind mapping:** `gap-2=8px`, `gap-3=12px` (half-step OK for icons), `gap-4=16px`, `gap-6=24px`, `gap-8=32px`, `p-8=32px`, `p-10=40px`, `p-12=48px`.
+
+**Rule 8: Focus Rings (WCAG 2.2 + Brand)**
+* **Spec:** `outline: 2px solid var(--ring)` + `outline-offset: 2px`. The ring color must have ≥3:1 contrast against the page background.
+* **Mobile target size:** minimum 44×44px touch target (WCAG 2.2 Success Criterion 2.5.8). Use `min-h-11 min-w-11` if the visual element is smaller — add `padding` to expand the hit area.
+* **Tailwind:** Prefer `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]`. Use `focus-visible:` not `focus:` to avoid ring-on-click on mouse users.
+* **NEVER** do `outline-none` without providing an alternative ring. Removing focus entirely is a WCAG failure and a blocking bug.
+
+## 3b. MOTION TOKEN SYSTEM (Semantic, Not Generic)
+
+Every motion decision is named by INTENT, not by shape. Codify in `globals.css` or a `motion-tokens.ts` and consume everywhere.
+
+```ts
+// motion-tokens.ts — source of truth for CryptoDuels
+export const motionTokens = {
+  easing: {
+    respond:  [0.00, 0.00, 0.20, 1.00] as const, // UI elements arriving fast, landing soft (ease-out)
+    exit:     [0.40, 0.00, 1.00, 1.00] as const, // elements leaving — accelerate out (ease-in)
+    announce: [0.34, 1.56, 0.64, 1.00] as const, // overshoot spring — toasts, badges, CTAs
+    snap:     [0.12, 0.00, 0.08, 1.00] as const, // instant, minimal — toggles, checkboxes
+  },
+  duration: {
+    fast:     150,  // high-freq: hover states, toggles, button press — stay out of the way
+    normal:   250,  // standard UI: dropdowns, tabs, cards
+    slow:     400,  // significant changes: panels, modals opening
+    dramatic: 600,  // milestone / first-run / celebration only
+  },
+} as const;
+```
+
+* **ANTI-PATTERN:** `transition: all 0.2s` or `transition-duration: 300ms` with no easing specified = BANNED. Always name the curve + property explicitly: `transition-property: transform, opacity; transition-timing-function: cubic-bezier(0,0,0.2,1); transition-duration: 250ms`.
+* **High-frequency interactions** (hover, press, toggle): MUST use `fast` (150ms). 250ms+ on a button hover is perceivable lag — users trigger it dozens of times per session.
+* **Framer Motion spring spec** remains preferred for physics-driven UI: `{ type: "spring", stiffness: 100, damping: 20 }`. Combine with `motionTokens.easing.respond` for CSS-only fallbacks.
 
 ## 4. CREATIVE PROACTIVITY (Anti-Slop Implementation)
 To actively combat generic AI designs, systematically implement these high-end coding concepts as your baseline:
@@ -134,8 +180,34 @@ To guarantee a premium, non-generic output, you MUST strictly avoid these common
 
 ### External Resources & Components
 * **NO Broken Unsplash Links:** Do not use Unsplash. Use absolute, reliable placeholders like `https://picsum.photos/seed/{random_string}/800/600` or SVG UI Avatars.
-* **shadcn/ui Customization:** You may use `shadcn/ui`, but NEVER in its generic default state. You MUST customize the radii, colors, and shadows to match the high-end project aesthetic.
+* **shadcn/ui Customization [RULE, not suggestion]:** Using a shadcn component without touching its CSS variables, radius, or shadow is a VIOLATION. Minimum required: override `--radius`, `--primary`, `--ring`, and at least one surface token. Wrapper pattern for project-specific variants: `components/ui/` stays upstream-safe; `components/primitives/` holds your customizations.
+* **NO `transition: all 0.2s` or `transition: all`:** Generic transition is banned. Explicitly name `transition-property` (e.g., `transform, opacity`) and set one of the motion tokens from Section 3b. "All" transitions trigger repaints on every CSS property change.
+* **NO unscoped gray tokens:** `gray-100`, `gray-200`, `gray-300`, etc. are BANNED without a semantic justification. Every gray in a component MUST map to a named token: `--muted`, `--border`, `--card`, `--muted-foreground`. If the token doesn't exist, create it in `globals.css` first.
 * **Production-Ready Cleanliness:** Code must be extremely clean, visually striking, memorable, and meticulously refined in every detail.
+
+## 7b. PROJECT VOCABULARY (CryptoDuels)
+
+UI copy and component labels follow Spanish RAE (no voseo). Identifiers in English. Mandatory vocabulary:
+
+| ❌ BANNED | ✅ USE |
+|-----------|--------|
+| bet / wager / casino | duelo / reto / partida |
+| user / player | duelista / jugador |
+| winnings | recompensa / premio |
+| house edge | facilitar / comisión de plataforma |
+
+Never use gambling vocabulary in labels, toasts, error messages, or empty states.
+
+## 7c. SIBLING SKILLS (required cross-references)
+
+This skill governs **design taste and engineering rules**. For related domains, defer to:
+
+* **`soft-skill`** — anti-generic design language; defines voice, tone, and the "no bland defaults" mandate. Load when designing landing pages, marketing sections, or any surface requiring editorial judgment.
+* **`apple-experience`** — motion physics depth, haptic-like transitions, depth layers, and spatial design cues. Load when MOTION_INTENSITY ≥ 7 or when building duel result celebrations, onboarding, or hero sections.
+* **`framer-motion-game-animations`** — game-specific animation patterns (duel countdown, result reveal, match transitions). Load for any game-state UI.
+* **`accessibility`** — deep WCAG audit procedures. Load when auditing focus management, ARIA patterns, or keyboard flows beyond the focus-ring spec in Rule 8.
+
+Do NOT duplicate rules from sibling skills — cross-reference instead.
 
 ## 8. THE CREATIVE ARSENAL (High-End Inspiration)
 Do not default to generic UI. Pull from this library of advanced concepts to ensure the output is visually striking and memorable. When appropriate, leverage **GSAP (ScrollTrigger/Parallax)** for complex scrolltelling or **ThreeJS/WebGL** for 3D/Canvas animations, rather than basic CSS motion. **CRITICAL:** Never mix GSAP/ThreeJS with Framer Motion in the same component tree. Default to Framer Motion for UI/Bento interactions. Use GSAP/ThreeJS EXCLUSIVELY for isolated full-page scrolltelling or canvas backgrounds, wrapped in strict useEffect cleanup blocks.
@@ -236,3 +308,10 @@ Evaluate your code against this matrix before outputting. This is the **last** f
 - [ ] Are empty, loading, and error states provided?
 - [ ] Are cards omitted in favor of spacing where possible?
 - [ ] Did you strictly isolate CPU-heavy perpetual animations in their own Client Components?
+- [ ] Are ALL spacing values on the 8pt/4pt grid (Rule 7)? No `p-[11px]` or `gap-[14px]`.
+- [ ] Does every interactive element have `focus-visible` ring with `--ring` token (Rule 8)?
+- [ ] Are ALL grays mapped to semantic tokens — zero bare `gray-N` classes (Section 7)?
+- [ ] Is `transition: all` absent? Every transition names explicit property + motion token curve?
+- [ ] Is every shadcn component customized (radius, primary, ring) — not default?
+- [ ] Does dark mode use 4 distinct surface levels (Rule 2)?
+- [ ] Is UI copy in Spanish RAE with CryptoDuels vocabulary (Section 7b)?
