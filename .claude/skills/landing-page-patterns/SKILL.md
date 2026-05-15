@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Landing Page Patterns
 
-Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.2, React 19, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling (Framer Motion solo in-app).
+Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.2, React 19, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion fue renombrado a `motion` (package `motion`, import `motion/react`) — solo se usa in-app, NUNCA en la landing.
 
 ## Page Structure -- Above the Fold
 
@@ -136,6 +136,31 @@ Test rapido: si una abuela no entiende la subheadline en 3 segundos, esta sobrei
 | Urgent | Razon para actuar ahora? | "12 jugadores buscando oponente ahora mismo" |
 | Unique | Es diferenciador? | "Unico P2P con VRF nativo en Ronin" |
 | Ultra-specific | Datos concretos? | "3 juegos, <3s por duelo, 0% house edge" |
+
+## Bento Grid Pattern (Feature Sections 2026)
+
+El bento grid es el layout dominante en landing pages de producto en 2026. 67% de los top 100 SaaS en ProductHunt lo usan. Datos: +47% dwell time, +38% CTR vs layouts de tarjetas uniformes.
+
+**Concepto**: grid CSS asimétrico donde el tamaño de cada celda refleja su importancia — como un bento box japonés. La celda más grande = la info más crítica.
+
+```
++------------------+----------+
+| Hero card (2x2)  | Stat A   |  ← celda grande = feature principal
++------------------+----------+
+| Trust / VRF      | Stat B   |  ← apoya sin competir con el hero
++--------+---------+----------+
+| Games  | Game 2  | Live tx  |
++--------+---------+----------+
+```
+
+**Reglas de implementacion para CryptoDuels:**
+- 5-9 celdas en la seccion de features (menos = columnas; mas = caos)
+- Gaps uniformes 12-24px; border-radius 12-20px en todas las celdas
+- En mobile: reordenar por importancia, no por posicion desktop
+- Animacion al scroll con GSAP ScrollTrigger (cross-ref `gsap-scrolltrigger`) — bento estatico se siente de 2024
+- La celda "Live activity" encaja perfectamente como celda mediana (2x1) dentro de un bento
+
+**Cuando NO usarlo**: procesos secuenciales (How It Works de 3 pasos) y la seccion FAQ — ambos necesitan flujo lineal, no grid.
 
 ## Section Order (Full Page)
 
@@ -274,7 +299,7 @@ Si la landing tiene algun form (waitlist, newsletter, alpha access):
 
 Regla: un campo = una pregunta = un dato. Si no es critico, fuera.
 
-## FAQ Section -- Objection Handling
+## FAQ Section -- Objection Handling (post-2026-05-07)
 
 | Objecion | FAQ que la resuelve |
 |----------|---------------------|
@@ -283,6 +308,8 @@ Regla: un campo = una pregunta = un dato. Si no es critico, fuera.
 | "Es gambling?" | "Es CryptoDuels un casino?" → No, facilitador P2P |
 | "Cuanto cuesta?" | "Hay comisiones?" → Solo una fee % del prize pool |
 | "Necesito ETH para gas?" | "Como pago el gas?" → RON (no ETH), o gas sponsored si aplica |
+
+**FAQPage schema (cambio 2026-05-07):** Google elimino los FAQ rich results del SERP tradicional. El schema `FAQPage` sigue siendo valido — Google lo usa para AI Overviews (3.2x mas citas en AI Overview si esta marcado). **Accion**: mantener el markup si el contenido es correcto; reescribir respuestas thin/keyword-stuffed como respuestas directas y standalone. Exportar datos historicos de Search Console antes de junio 2026 (cuando se elimina el report). Cross-ref: skill `seo` para detalles de structured data.
 
 ## Hero Video — pattern 2026
 
@@ -352,6 +379,12 @@ BIEN: Server Components, minimal interactivity, lazy below fold
 
 MAL: No mostrar contratos verificados
 BIEN: Links directos al explorer de Ronin con contratos verificados
+
+MAL: Menu de navegacion completo en la landing page
+BIEN: Nav minima (logo + CTA) o sin nav — datos Unbounce: nav completa = -10-15% conversion
+
+MAL: Focus outline: none en CSS (limpieza visual)
+BIEN: :focus-visible + outline visible, scroll-padding-top en html para evitar que sticky nav tape el foco (WCAG 2.2 SC 2.4.11)
 ```
 
 ## Conversion Benchmarks (referencia 2026)
@@ -380,13 +413,15 @@ CryptoDuels es **gaming + entertainment** — apuntar al benchmark de 12.3% medi
 | `frontend-web3` | Tanto widget, Wagmi v2, aprobacion USDC | Seccion "Como funciona" |
 | `sileo-toast-notifications` | Feedback al conectar wallet o errores | Interacciones CTA |
 | `qa-visual` | A11y check con WCAG 2.2 (target size 24x24, focus appearance) | QA pre-deploy |
+| `accessibility` | SC 2.4.11 Focus Appearance, combobox gotchas, scroll-padding-top para sticky nav | WCAG 2.2 compliance |
 
 ## Stack pinning
 
-- Next.js **16.2.4** App Router (Server Components default, `'use client'` solo cuando necesario)
+- Next.js **16.2.6** App Router (Server Components default, `'use client'` solo cuando necesario)
 - React 19 (React Compiler activo — NO useMemo/useCallback manuales)
 - Tailwind v4.2.4 con `@theme inline` (cero hex literals)
-- GSAP **3.15.0** para landing scrolltelling (NO Framer Motion en marketing — es solo in-app)
+- GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` ya se limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
+- **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing. No hay breaking changes en el API React.
 - shadcn/ui customizado con Radix primitives
 
-> Verificado: 2026-05-02 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Coinbound (crypto landing 2026), WE Interactive (performance-driven landing 2026).
+> Verificado: 2026-05-15 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation 2026-05-07), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), WCAG Patterns / TestParty (SC 2.4.11).

@@ -1,6 +1,9 @@
 # Motion Values Reference
 
-Complete mapping of Apple spring parameters to Framer Motion, with specific configs for common UI patterns.
+> **Motion v12 (2026)**: `framer-motion` fue renombrado a `motion`. Usar `import { motion, useSpring, useScroll } from "motion/react"` en todos los archivos. El paquete npm es `motion@^12` (12.38.0 a mayo 2026). No hay breaking changes de API para React — solo el import path.
+> Fixes relevantes en v12: `useSpring` ya no varía por framerate (60Hz vs 120Hz) — comportamiento consistente en dispositivos de 90/120Hz. `useSpring` añade `skipInitialAnimation` (v12.36.0) para omitir la animación inicial al montar.
+
+Complete mapping of Apple spring parameters to Motion (ex Framer Motion), with specific configs for common UI patterns.
 
 ## Apple → Framer Motion Parameter Mapping
 
@@ -33,7 +36,21 @@ damping (bounce < 0)  = (4 * PI) / (duration * (1 + bounce))
 ### Framer Motion Code
 
 ```tsx
-// Presets as Framer Motion transition objects
+// Motion v12+ — import from "motion/react"
+import { useSpring, useReducedMotion } from "motion/react";
+
+// useReducedMotion — hook to gate decorative springs
+// Returns true when OS "Reduce Motion" is enabled
+const shouldReduce = useReducedMotion();
+const transition = shouldReduce
+  ? { duration: 0.01 }
+  : springPresets.smooth;
+
+// skipInitialAnimation (v12.36.0) — useful for values derived from scroll/drag
+// that should NOT animate on first mount
+const y = useSpring(0, { stiffness: 200, damping: 20, skipInitialAnimation: true });
+
+// Presets as Motion transition objects
 export const springPresets = {
   snappy:      { type: "spring", duration: 0.35, bounce: 0.15 },
   smooth:      { type: "spring", duration: 0.5,  bounce: 0 },
@@ -46,6 +63,7 @@ export const springPresets = {
 } as const;
 
 // Physics-level presets (for useSpring and fine control)
+// Note: v12 framerate fix means these values are now consistent across 60/120Hz devices
 export const springPhysics = {
   snappy:      { stiffness: 322, damping: 30.5, mass: 1 },
   smooth:      { stiffness: 158, damping: 25.1, mass: 1 },

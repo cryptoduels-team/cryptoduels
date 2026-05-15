@@ -1,5 +1,7 @@
 # CryptoDuels-Specific Adaptations
 
+> **Motion v12 (2026)**: todos los imports de animación usan `"motion/react"`, no `"framer-motion"`. Actualizar en toda la codebase.
+
 Applying Apple design philosophy to a dark-mode P2P gaming platform with USDC.
 
 ## Context Shift: Apple → Gaming

@@ -1,6 +1,6 @@
 # AI search era 2026 — playbook for CryptoDuels
 
-> Verified May 2026. Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org.
+> Verified May 2026 (actualizado 2026-05-15). Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
 
 The shift from "10 blue links" to AI-summarized search is real and measurable. This document covers what changed, what works, and what to ignore as clickbait.
 
@@ -8,16 +8,21 @@ The shift from "10 blue links" to AI-summarized search is real and measurable. T
 
 | Metric | 2025 | 2026 | Source |
 |--------|------|------|--------|
-| AI Overviews appearance rate (all queries) | 31% | 48% | BrightEdge |
+| AI Overviews appearance rate (all queries) | 31% | 48% | BrightEdge (by category) |
+| AI Overviews — U.S. blended all queries | — | **25.8%** (enero 2026) | Stackmatix |
 | AI Overviews on healthcare queries | ~40% | 88% | BrightEdge |
 | AI Overviews on B2B tech queries | 36% | 82% | BrightEdge |
 | AI Overviews on e-commerce queries | 29% | **4%** | BrightEdge |
 | Organic CTR drop on informational queries | -18% | -25% (avg) | Pew Research |
-| Position 1 CTR with AI Overview present | 31.7% → 23.4% | Sustained | various |
-| Click rate on traditional SERP results when AI summary appears | 15% | **8%** | Pew Research |
-| Pages cited in AI Overviews that turn over in 90 days | n/a | ~70% | Authoritas |
+| CTR drop — rigorous study (68k queries) | — | **-46.7%** relativo | Amsive Digital |
+| Position 1 CTR con AI Overview presente | 31.7% → 23.4% | Sustained | varios |
+| CTR recovery (AIO-present) | — | 1.3% dic-25 → 2.4% feb-26 | Seer Interactive |
+| Zero-click searches U.S. | — | **58.5%** | Pew Research 2026 |
+| Pages cited in AI Overviews que rotan en 90 días | n/a | ~70% | Authoritas |
+| **Ventaja de ser citado en AIO** | — | **+35% organic clicks, +91% paid clicks** | Seer Interactive |
+| Dominios en top-10 orgánico que obtienen citas AIO | — | **92.36%** | Amsive Digital |
 
-**Implication for CryptoDuels**: The landing page targets transactional/branded queries ("CryptoDuels", "duelos USDC Ronin", "juegos blockchain Ronin"). These are closer to e-commerce than informational, so AI Overviews exposure is lower than for blogs/docs. But brand and category queries CAN trigger AI Overviews summarizing the platform — being the cited source matters.
+**Implication for CryptoDuels**: El landing page apunta a queries transaccionales/branded ("CryptoDuels", "duelos USDC Ronin", "juegos blockchain Ronin"). Estas son más cercanas a e-commerce (4% AIO) que a informacionales. El riesgo de CTR por AI Overviews es bajo para CryptoDuels. **El dato más accionable**: si CryptoDuels aparece citado en un AIO, obtiene un 35% más de clicks orgánicos — priorizar convertirse en la fuente citada.
 
 ## Why schema markup is now non-negotiable
 
@@ -89,11 +94,11 @@ Priority order:
 }
 ```
 
-### 4. FAQ schema for AI extraction (NOT for rich snippets)
+### 4. FAQ schema para AI extraction (rich results eliminados — mayo 2026)
 
-FAQPage rich results are restricted to government and health sites since 2023 — still in effect 2026. **Do not expect a rich snippet for CryptoDuels FAQ**. But the schema is still extracted by AI models for direct answer composition.
+**FAQPage rich results fueron eliminados definitivamente de Google Search el 7 mayo 2026** (fuente oficial: [Google Search Central](https://developers.google.com/search/blog/2025/11/update-on-our-efforts)). Google retirará el reporte en Search Console y el soporte en Rich Results Test en junio 2026.
 
-Implement FAQPage schema. Just don't pitch it internally as "we'll get the FAQ rich result" — you won't.
+El schema `FAQPage` **sigue siendo válido y útil** para extracción por modelos AI (ChatGPT, Perplexity, Gemini AI Mode). Los modelos lo parsean para componer respuestas directas y generar citas. Implementar, pero nunca comunicar internamente como "vamos a tener el rich snippet de FAQ" — no va a ocurrir.
 
 ### 5. AI citation tracking
 
@@ -182,6 +187,34 @@ export default function robots(): MetadataRoute.Robots {
 - **Mar 2026**: Crawler IP range files relocated to `developers.google.com/crawling/ipranges/` (operational, not strategic)
 - **Mar 2026**: Algorithm update penalizing video sites that block Googlebot from fetching video files (not relevant)
 - **Continuous core updates**: Google clarified it makes smaller core updates between major announced updates. Sites that improve content can see ranking lifts without waiting for the next named update.
+
+## E-E-A-T en 2026 — señales de confianza reforzadas
+
+E-E-A-T (Experience, Expertise, Authoritativeness, Trustworthiness) no es un ranking factor directo — es el framework de evaluación de calidad que usan los quality raters de Google para entrenar al algoritmo. Tras el core update de marzo 2026, Google reforzó su peso.
+
+**Dato clave (marzo 2026)**: Sitios con datos originales ganaron +22% de visibilidad. Contenido "AI-paraphrased" (sin fuentes ni datos propios) perdió 71% del tráfico.
+
+### Trust signals técnicos relevantes para CryptoDuels
+
+| Signal | Por qué importa | Acción |
+|--------|----------------|--------|
+| HTTPS + sin mixed content | Pilar básico de Trustworthiness | Verificar en Vercel (siempre activo) |
+| Página de contacto visible | Transparencia de identidad | Email de soporte en footer |
+| Política de privacidad + términos | Requerido en YMYL-adjacent (finanzas crypto) | Ya en sitemap |
+| `Organization` con `contactPoint` | Schema de trust para AI | Incluido en OrganizationJsonLd |
+| Menciones externas (sin links) | Authoritativeness — Google detecta brand mentions | Presencia en Discord, X, GitHub |
+| VRF como fuente de verdad | Experience on-chain verificable | Mencionar en landing copy + schema |
+
+### YMYL para CryptoDuels
+
+CryptoDuels maneja USDC (dinero real). Google clasifica estos sites como YMYL-adjacent, aplicando umbrales más altos de E-E-A-T. Implicaciones:
+- Copy engañoso o impreciso sobre riesgos → penalización mayor que en sitios neutros
+- Vocabulario "casino"/"apuestas" → categoría YMYL gambling, umbrales altísimos
+- Transparencia sobre comisiones y mecánicas → reduce riesgo de penalización por Trust
+
+**E-E-A-T no se construye con un commit — es reputación acumulada.** Priorizar: contenido factual, contacto visible, schema de organización completo, y menciones en medios de Web3/gaming.
+
+---
 
 ## Clickbait myths to ignore
 

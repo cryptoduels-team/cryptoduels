@@ -8,13 +8,15 @@ auto_invoke:
 
 # SKILL: Industrial Brutalism & Tactical Telemetry UI
 
-> Verificado: 2026-05-01 (Swiss design + brutalism son corrientes evergreen — principios estables. Actualizada lista de fuentes mono variables 2026 y ejemplos de tactile brutalism / Bloomberg-style dense interfaces.)
+> Verificado: 2026-05-15 — Refresh trimestral deep. Delta añadido: Maple Mono v7, anti-grid brutalism sub-pattern, kinetic typography CLS/INP constraints (GSAP free post-Webflow), Tailwind v4 @theme token pattern, Fortress dashboard reference, stack confirmado React 19.2 + Compiler.
 
 ## 1. Skill Meta
 **Name:** Industrial Brutalism & Tactical Telemetry Interface Engineering
 **Description:** Advanced proficiency in architecting web interfaces that synthesize mid-century Swiss Typographic design, industrial manufacturing manuals, and retro-futuristic aerospace/military terminal interfaces. This discipline requires absolute mastery over rigid modular grids, extreme typographic scale contrast, purely utilitarian color palettes, and the programmatic simulation of analog degradation (halftones, CRT scanlines, bitmap dithering). The objective is to construct digital environments that project raw functionality, mechanical precision, and high data density, deliberately discarding conventional consumer UI patterns.
 
 **2026 context:** This style has resurged as **tactile brutalism** — the disciplined counter-reaction to AI-generated SaaS homogeneity (gradient-driven Aurora UI à la Linear/Vercel/Stripe). Tactile brutalism is intentionally raw but executed with precision; it must NOT be confused with chaotic anti-design. UX research in 2026 showed disciplined brutalist layouts scored reasonable usability, while chaotic variants saw task success drop to 8–10% on information-heavy pages. Discipline is non-negotiable.
+
+A second, distinct sub-pattern has also emerged in 2026: **anti-grid brutalism** — a reaction to the ubiquity of bento layouts, featuring deliberately broken grid flow, raw HTML aesthetics, and monospace-everything. Seen in The Browser Company's marketing pages and indie-hacker SaaS launches. This is a positioning play: "when everyone looks like Apple, looking different is the differentiator." Use only when brand identity explicitly calls for it; admin/ops tools in CryptoDuels should remain grid-disciplined (Swiss/telemetry modes) rather than anti-grid.
 
 ## 2. Visual Archetypes
 The design system operates by merging two distinct but highly compatible visual paradigms. **Pick ONE per project and commit to it. Do not alternate or mix both modes within the same interface.**
@@ -45,9 +47,9 @@ Typography is the primary structural and decorative infrastructure. Imagery is s
 ### 3.2 Micro-Typography (Data & Telemetry)
 *   **Classification:** Monospace / Technical Sans. **In 2026, prefer variable monospace fonts** — they cut payload and let you tweak weight/width without shipping multiple files.
 *   **Optimal Web Fonts (2026):**
-    *   **Free / Open Source:** **Geist Mono** (Vercel, variable weight axis, no ligatures, OFL — pairs naturally with Geist Sans), **JetBrains Mono** (variable, programming ligatures), IBM Plex Mono, Space Mono, VT323 (CRT/pixel), Courier Prime, Commit Mono.
+    *   **Free / Open Source:** **Geist Mono** (Vercel, variable weight axis, no ligatures, OFL — pairs naturally with Geist Sans), **JetBrains Mono** (variable, programming ligatures), **Maple Mono v7** (OFL — variable `wght` + custom OpenType, rounded glyphs with larger x-height; v7 completely remade with smarter ligatures; notably strong for financial numerics where `0`/`O` disambiguation is critical; disable ligatures for data tables same as other monos), IBM Plex Mono, Space Mono, VT323 (CRT/pixel), Courier Prime, Commit Mono.
     *   **Premium:** **Berkeley Mono v2 / TX-02** (U.S. Graphics — variable with 3 axes: `wdth`, `wght`, `slnt`; 5 widths × 12 weights × 2 slants; 150+ ligatures; ~$75 dev license). The reference for premium telemetry interfaces in 2026.
-    *   **Pairing rule:** if macro is Inter/Geist Sans → micro is Geist Mono or JetBrains Mono (geometric rationality). If macro is Söhne/Suisse → Berkeley Mono (refined humanist mono).
+    *   **Pairing rule:** if macro is Inter/Geist Sans → micro is Geist Mono or JetBrains Mono (geometric rationality). If macro is Söhne/Suisse → Berkeley Mono (refined humanist mono). Maple Mono suits contexts where slightly warmer mono feel is acceptable (audit logs, less military-strict).
 *   **Implementation Parameters:**
     *   **Scale:** Fixed and small (`10px` to `14px` / `0.7rem` to `0.875rem`).
     *   **Tracking:** Generous (`0.05em` to `0.1em`) to simulate mechanical typewriter spacing or terminal matrices.
@@ -104,7 +106,7 @@ To prevent the design from appearing purely digital, simulated analog degradatio
 1.  **Grid Determinism:** Utilize `display: grid; gap: 1px;` with contrasting parent/child background colors to generate mathematically perfect, razor-thin dividing lines without complex border declarations.
 2.  **Semantic Rigidity:** Construct the DOM using precise semantic tags (`<data>`, `<samp>`, `<kbd>`, `<output>`, `<dl>`) to accurately reflect the technical nature of the telemetry.
 3.  **Typography Clamping:** Implement CSS `clamp()` functions exclusively for macro-typography to ensure massive text scales aggressively while maintaining structural integrity across viewports.
-4.  **Variable Font Axes:** When using variable fonts (Berkeley Mono TX-02, Geist Mono, Aktiv Grotesk, GT Flexa), drive weight/width via `font-variation-settings: "wght" 700, "wdth" 90` rather than legacy `font-weight`. Lets you animate axes for kinetic typography (e.g., scroll-linked weight changes — a 2026 hallmark of disciplined brutalism).
+4.  **Variable Font Axes:** When using variable fonts (Berkeley Mono TX-02, Geist Mono, Maple Mono v7, Aktiv Grotesk, GT Flexa), drive weight/width via `font-variation-settings: "wght" 700, "wdth" 90` rather than legacy `font-weight`. Lets you animate axes for kinetic typography (e.g., scroll-linked weight changes). **Kinetic typography CLS/INP constraint (2026):** animating variable font axes without pre-reserving spatial dimensions tanks CLS scores — Google defines "good" CLS at <0.1, and only ~53% of sites pass all three Core Web Vitals in 2026. If using scroll-driven `font-variation-settings` animation: (a) fix the element's `width`/`height` or use `contain: layout` to isolate reflow, (b) animate only `transform`/`opacity` in composited layers, (c) always implement `@media (prefers-reduced-motion: reduce)` fallback — non-negotiable for accessibility compliance. If you need scroll-synced font weight animation, use **GSAP ScrollTrigger** (now 100% free after Webflow's acquisition of GSAP in early 2026 — all premium plugins including SplitText are now free for commercial use). GSAP is safer for INP than manual scroll listeners: it batches DOM mutations off the main thread via Ticker.
 5.  **Tabular Numerals:** For all numeric data — balances, prize pools, leaderboards, timestamps — set `font-variant-numeric: tabular-nums` so digits align in vertical columns. Non-negotiable for financial/telemetry interfaces.
 6.  **Disable mono ligatures in data tables:** `font-variant-ligatures: none` on `<table>`, `<dl>`, and any telemetry container. `==`, `=>`, `!=` should NOT be drawn as composite glyphs in data rows.
 
@@ -113,7 +115,7 @@ Study these sites — they execute the discipline correctly. **Not all are pure 
 
 *   **Pure Swiss Industrial Print:** Bloomberg Businessweek (digital), CIA.gov, Manufactum, Pentagram case studies.
 *   **Tactile brutalism (disciplined, not chaotic):** Balenciaga, Liveblocks docs, Klim Type Foundry site, Linear changelog (despite Linear's overall Aurora UI direction, the changelog page nails the dense-monospace pattern), Vercel's `/docs` typography hierarchy.
-*   **Tactical telemetry / terminal:** Ghostty terminal docs, Bloomberg Terminal (the actual product), Are.na, Datasette interfaces.
+*   **Tactical telemetry / terminal:** Ghostty terminal docs, Bloomberg Terminal (the actual product), Are.na, Datasette interfaces, **Fortress dashboard template** (Next.js 16 + React 19 + shadcn/ui + Tailwind v4 — Bloomberg Terminal vocabulary: dense data tables, monospace numerics, amber accents, near-black dark-first palette; purpose-built for financial/DevOps use cases), **Signal** (DevOps-first, JetBrains Mono, neon-green semantics for health states).
 *   **Avoid as references:** Anything tagged "neo-brutalism" with chunky drop shadows + bright pastel blocks (Gumroad-style). That is a distinct visual language — playful, decorative, NOT industrial. Do not confuse the two.
 
 ## 10. CryptoDuels Application Notes
@@ -129,3 +131,36 @@ This style is **NOT for the player-facing landing or game UI** (which target a b
 *   Live data tables → `tanstack-table` + virtualization (see `tanstack-table`).
 *   Color tokens → still go through `globals.css` + `@theme inline` even if the palette is `#0A0A0A` / `#EAEAEA` — no hex literals in components (project convention, see CLAUDE.md). Add `--color-telemetry-bg`, `--color-telemetry-fg`, `--color-hazard-red` tokens.
 *   Accessibility: red (`#E61919`) as the only accent fails WCAG AA contrast on `#F4F4F0` for body text — restrict to ≥18pt or bold ≥14pt, OR use it only for borders/strikes, never for sustained reading copy.
+
+### Tailwind v4 Token Pattern for Brutalist Palettes (CryptoDuels)
+
+Tailwind v4 uses `@theme` (not `tailwind.config.js`) for design tokens. Use `@theme inline` in `globals.css` for tokens that need to generate utility classes; use `:root` only for CSS vars that should NOT produce utility classes (e.g., internal computed values).
+
+```css
+/* globals.css — brutalist/telemetry token layer */
+@theme inline {
+  /* Telemetry substrate */
+  --color-telemetry-bg:    #0A0A0A;
+  --color-telemetry-fg:    #EAEAEA;
+  --color-telemetry-muted: #666666;
+
+  /* Swiss substrate */
+  --color-swiss-bg:        #F4F4F0;
+  --color-swiss-fg:        #111111;
+
+  /* Shared accent — ONE accent only */
+  --color-hazard-red:      #E61919;
+
+  /* Optional: terminal green — restricted to single semantic element */
+  --color-terminal-ok:     #4AF626;
+
+  /* Typography */
+  --font-telemetry: "JetBrains Mono", "Geist Mono", ui-monospace, monospace;
+  --font-macro:     "Inter", "Geist Sans", system-ui, sans-serif;
+
+  /* Borders — no radius */
+  --radius: 0px; /* override shadcn default — critical */
+}
+```
+
+Runtime theme switching: override `@theme` variables at a selector level (e.g., `.theme-swiss`) and every Tailwind utility using those tokens updates automatically — no rebuild needed. This is the correct Tailwind v4 approach for admin tools that might support both Swiss and Telemetry modes.

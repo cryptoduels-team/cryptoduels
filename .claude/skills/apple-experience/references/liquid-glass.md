@@ -97,7 +97,7 @@ The defining Liquid Glass interaction. Tab bar lives at bottom of viewport, fros
 
 ```tsx
 // Shrink-on-scroll tab bar — Framer Motion + scroll position
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "motion/react";
 
 export function LiquidGlassTabBar({ children }: { children: React.ReactNode }) {
   const { scrollY } = useScroll();

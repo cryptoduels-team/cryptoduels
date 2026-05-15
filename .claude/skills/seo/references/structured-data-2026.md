@@ -1,6 +1,6 @@
 # Structured data 2026 — schema priorities for CryptoDuels
 
-> Verified May 2026. Sources: Google Search Central, schema.org, Microsoft Bing webmaster guidelines.
+> Verified May 2026 (actualizado 2026-05-15). Sources: Google Search Central, schema.org v29.2, Microsoft Bing webmaster guidelines, Stackmatix.
 
 JSON-LD remains the gold standard. This document covers what changed in 2026 and the concrete schema patterns for CryptoDuels.
 
@@ -39,10 +39,24 @@ This is preferred over multiple `<script>` tags when entities are related.
 
 ## What changed in 2026
 
-### January 2026 deprecations
+### Schema.org version
 
-- **Practice Problem** schema removed from Search Console rich result reporting and Rich Results Test. Not relevant for CryptoDuels.
-- **Sitelinks Search Box** restrictions (Google selects sites algorithmically; markup no longer guarantees inclusion).
+Schema.org está en **v29.2** (2026). Añade soporte para eCommerce y member support. Las implementaciones con `@id` estables y `sameAs` son las más robustas para AI engines.
+
+### Deprecaciones enero–mayo 2026
+
+Google deprecó varios tipos de rich results. **No generan penalización** dejar el markup — simplemente deja de mostrarse como rich result. El schema sigue siendo extraído por AI.
+
+| Tipo deprecado | Efectivo | Relevancia para CryptoDuels |
+|----------------|----------|------------------------------|
+| **Practice Problem** | Ene 2026 | No aplica |
+| **Dataset** (search general) | Ene 2026 | No aplica |
+| **SpecialAnnouncement** | Ene 2026 | No aplica (COVID-era) |
+| **Q&A** (limited adoption) | Ene 2026 | No aplica |
+| **FAQPage rich results** | **7 mayo 2026** | **Aplica** — implementar solo para AI citation |
+| **Sitelinks Search Box** | Ene 2026 | No aplica (Google lo controla algorítmicamente) |
+
+Tooling de soporte (Search Console, Rich Results Test) para FAQPage será retirado en **junio 2026**.
 
 ### March 2026 core update — schema impact
 
