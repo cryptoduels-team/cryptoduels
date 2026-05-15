@@ -26,9 +26,10 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-05-02"
+  updated: "2026-05-15"
   versions:
-    nextjs: "16.2.4"
+    nextjs: "16.2.6"
+    helmet: "8.1.0"
     zod: "4.x"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
@@ -89,6 +90,8 @@ framework-generated `<script>` and `<style>` tags during SSR.
 - `frame-ancestors 'none'`: no embedding
 - `upgrade-insecure-requests` in production only
 
+**Security boundary clarification**: `proxy.ts` is the right place for nonce generation and security headers, but it is **not** a security boundary — it runs at the edge before routing, and can be bypassed. Actual auth/authorization checks MUST live in Route Handlers, Server Actions, and your Data Access Layer. See CVE-2025-29927 (middleware bypass) for the canonical failure mode.
+
 **Known caveats (Next.js 16.2):**
 - `cacheComponents` is **incompatible** with nonce-based CSP (inline `<head>` scripts lose nonce)
 - PPR (Partial Prerendering) is incompatible with nonces (static shell has no nonce)
@@ -101,12 +104,7 @@ output. `crypto.randomBytes(16).toString('base64')` is the canonical pattern.
 prefer `randomBytes(16)` for explicit 128-bit guarantee. NEVER reuse a nonce
 across requests (OWASP WSTG explicitly tests for this).
 
-**Backwards-compat trick (CSP Level 1/2 fallback)**: a single policy can target
-all browser generations safely. Adding `'unsafe-inline' https:` AFTER the nonce
-+ `strict-dynamic` is ignored by Level 3 browsers (which use only the nonce)
-but acts as a fallback in Level 1/2 browsers. From OWASP: this does NOT weaken
-the policy on modern browsers. CryptoDuels can opt out (we do — Saigon/mainnet
-players use modern wallets/browsers), but document the choice.
+**CSP Level 1/2 fallback**: Adding `'unsafe-inline' https:` after nonce + `strict-dynamic` is ignored by Level 3 browsers (nonce takes precedence) but provides a fallback for legacy browsers. OWASP confirms this does not weaken modern-browser protection. CryptoDuels opts out — Saigon/mainnet players use modern wallets/browsers.
 
 Key pattern — generate nonce in `proxy.ts`, pass via `x-nonce` request header
 so Server Components can read it via `(await headers()).get('x-nonce')`:
@@ -304,6 +302,8 @@ const msg = result.data; // typed, validated, unknown keys stripped
 Validate at process startup — fail fast before the server accepts any connection.
 Never log env var values (only key names in error output).
 
+**Vercel "sensitive" flag (post-April 2026 incident)**: Vercel disclosed in April 2026 that non-sensitive env vars were exposed in an internal breach. Always mark secrets (`OPERATOR_PRIVATE_KEY`, `SENTRY_DSN`, `REDIS_TOKEN`, wallet/contract keys) as **Sensitive** in the Vercel dashboard — sensitive vars are encrypted at rest in a separate store and were NOT exposed in the incident.
+
 ```ts
 // apps/worker/src/config/env.ts
 import { z } from 'zod';
@@ -447,6 +447,8 @@ the first handshake message.
 | Trusted Types policy that returns input unchanged | Defeats the whole point — `createHTML` must actually sanitize |
 | `Cross-Origin-Embedder-Policy: require-corp` on `/chess/*` | Unlocks `SharedArrayBuffer` → enables threaded Stockfish WASM cheating |
 | SRI on Webpack-only when using Turbopack | Next.js 16 default is Turbopack — SRI integration is unsupported there |
+| Using `proxy.ts` as the auth boundary | CVE-2025-29927: middleware/proxy is NOT a security boundary — auth MUST live in Route Handlers / Server Actions / DAL |
+| Env vars not marked as "Sensitive" on Vercel | Non-sensitive vars were exposed in the April 2026 Vercel breach — always use the Sensitive flag for secrets |
 
 ## Operational Defense (split-out)
 
@@ -485,9 +487,12 @@ Full code examples: `references/security-examples.md`
 
 ---
 
-## Verified 2026-05-02
+## Verified 2026-05-15
 
-- Next.js 16.2.4: `proxy.ts` is canonical (not `middleware.ts`).
+- **Next.js 16.2.6** (bump from 16.2.4): Vercel + Next.js disclosed 12 CVEs on May 8, 2026 covering middleware bypass, XSS, SSRF, cache poisoning, and DoS. Upgrade to `16.2.6` (or `15.5.18` on v15). See [Netlify changelog 2026-05-08](https://www.netlify.com/changelog/2026-05-08-react-nextjs-security-vulnerabilities/).
+- **CVE-2025-29927** (Next.js middleware bypass): `proxy.ts` is NOT a security boundary — auth must live in Route Handlers/Server Actions/DAL. Added to Anti-Patterns table.
+- **Vercel April 2026 incident**: Non-sensitive env vars exposed via third-party OAuth compromise. Sensitive-flagged vars were NOT affected. Action: mark all secrets as Sensitive in Vercel dashboard.
+- **Helmet 8.1.0**: No direct CVEs found. API unchanged. Added to metadata versions.
 - Trusted Types: **Baseline cross-browser** since Feb 2026 (Chrome/Edge 83+, Firefox 144+, Safari 18.4+). Start in report-only mode.
 - CVEs Mar–Apr 2026: CVE-2026-34403 (nginx-ui), CVE-2026-22689 (Mailpit) — both CSWSH from `CheckOrigin: true`. Reinforces our `verifyClient` allow-list.
 - OWASP CSP guidance unchanged: nonce + `strict-dynamic` + `object-src 'none'` + `base-uri 'none'` remains gold standard.

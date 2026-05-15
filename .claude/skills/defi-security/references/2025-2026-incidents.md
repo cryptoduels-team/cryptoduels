@@ -1,6 +1,6 @@
 # 2025-2026 Security Incidents & Developments — Deep Dive
 
-> **Verificado**: 2026-05-01 — Refresh mensual (Drift Apr-2026, Kelp DAO Apr-2026, EIP-7702 attack surfaces detalladas, intent-based liquidity exhaustion).
+> **Verificado**: 2026-05-15 — Refresh trimestral Q2 2026 (Step Finance $40M, Truebit $26.4M, Resolv Labs añadidos; datos Q1 reconciliados).
 
 Reference for `defi-security` skill. Load only when discussing recent hacks, EIP-7702, or Ronin OP Stack security.
 
@@ -26,6 +26,24 @@ Reference for `defi-security` skill. Load only when discussing recent hacks, EIP
 
 **Sources**: [Chainalysis lessons](https://www.chainalysis.com/blog/lessons-from-the-drift-hack/) · [Drift post-mortem]
 
+### Step Finance — $40M (enero 2026)
+
+El mayor hack de Q1 DeFi-only. **Private key breach** — acceso a clave privada del protocolo. Vector off-chain puro (no bug de contrato). Refuerza que key management sigue siendo el #1 vector real.
+
+**Lesson CryptoDuels**: operator key en hardware wallet + multisig para cualquier función admin. Rate-limit on-chain como segunda defensa si se compromete el operator.
+
+### Truebit — $26.4M (8 enero 2026)
+
+Drenaje de ETH. Causa raíz: acceso no autorizado a infraestructura. Primer hack significativo del año.
+
+### Resolv Labs — (21 marzo 2026)
+
+Private key-targeted attack. Sin cifra pública confirmada de pérdidas. Tercer incidente Q1 con vector de gestión de claves.
+
+**Patrón Q1 2026**: los tres incidentes más grandes de DeFi-only en Q1 fueron private key / off-chain, NO bugs de smart contracts.
+
+---
+
 ### Kelp DAO — $292M (19 abril 2026)
 
 LayerZero bridge drained de rsETH. **Mayor exploit del año**. Demuestra que bridges custodiados siguen siendo el #1 vector de pérdidas DeFi.
@@ -34,8 +52,12 @@ LayerZero bridge drained de rsETH. **Mayor exploit del año**. Demuestra que bri
 
 ### Q1 2026 Stats (DefiLlama, Chainalysis)
 
-- **$501M drained / 145 events** (Q1 2026) — vs $137M citado en versiones previas, dato actualizado
-- **$3.4B stolen 2025** (Chainalysis 2026 Crypto Crime Report)
+> **Nota de scope**: las cifras varían según la fuente por diferencia de alcance (DeFi-only vs crypto total vs through-April).
+
+- **$169M / 34 incidentes** (Q1 2026, DeFi-only — DefiLlama/Bitcoin Foundation) — descenso vs 2025 por ausencia del mega-hack Bybit
+- **$750M+ hasta mediados de abril 2026** (crypto total incluyendo Drift + Kelp en abril — CCN/CrowdFund Insider)
+- **$905.4M en pérdidas 2025** (smart-contract-involved, base de datos OWASP SC Top 10 2026)
+- **$3.4B stolen 2025** (Chainalysis 2026 Crypto Crime Report, crypto total)
 - **$2B+ atribuido a North Korea-linked actors** en 2025
 - **80.5% off-chain vectors** (compromised accounts, supply chain, social engineering)
 

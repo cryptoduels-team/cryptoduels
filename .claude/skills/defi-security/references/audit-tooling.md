@@ -6,13 +6,16 @@ Reference for `defi-security` skill. Tool setup, commands, and pre-audit packagi
 
 | Tool | Tipo | Velocidad | Cobertura | Ideal Para |
 |------|------|-----------|-----------|------------|
-| **Slither** | Static analysis | Segundos | Amplia, superficial | CI pipeline, primer filtro |
+| **Slither 0.11.5** | Static analysis | Segundos | Amplia, superficial | CI pipeline, primer filtro |
 | **Mythril** | Symbolic execution | Minutos-horas | Profunda, path-sensitive | Bugs logicos complejos |
-| **Echidna** | Property fuzzing | Minutos-horas | Invariantes custom | Verificar invariantes de negocio |
-| **Foundry (forge test --fuzz)** | Fuzz testing | Rapido | Assertions custom | Testing integrado con desarrollo |
-| **Medusa** | Parallel fuzzing | Rapido | Similar a Echidna | Alternativa a Echidna con paralelismo |
+| **Medusa** | Parallel fuzzing | Muy rapido | Invariantes + coverage-guided | Campañas nightly profundas; supera Echidna en escala |
+| **Echidna** | Property fuzzing | Minutos-horas | Invariantes custom | Invariantes targeted con alta customizacion |
+| **Foundry (forge test --fuzz)** | Fuzz testing | Rapido | Assertions custom | CI smoke test, testing integrado con desarrollo |
 
-**Recomendacion CryptoDuels**: Slither (CI) + Echidna (invariantes) + Foundry fuzz (unit tests).
+**Recomendacion CryptoDuels 2026**: Slither (CI cada commit) + Medusa (fuzzing nightly paralelo) + Echidna (invariantes targeted pre-audit) + Foundry fuzz (unit tests). Pipeline en 3 etapas:
+- **Etapa 1 — CI**: `forge test --fuzz-runs 10000` en cada commit
+- **Etapa 2 — Nightly**: `medusa fuzz --workers $(nproc) --test-limit 1000000` para campañas profundas
+- **Etapa 3 — Pre-audit**: Echidna para invariantes específicos + Halmos para bounded model checking
 
 ## Slither — Static Analysis
 
@@ -256,6 +259,77 @@ contract VaultFuzzTest is Test {
         vault.withdraw(withdrawAmount);
     }
 }
+```
+
+### Foundry Invariant Testing — Handler Pattern (2026 Best Practice)
+
+Para invariantes stateful (secuencias de llamadas), usar el patrón **Handler + Ghost Variables**:
+
+```solidity
+// test/handlers/VaultHandler.sol
+contract VaultHandler is Test {
+    CryptoDuelsVault public vault;
+    IERC20 public usdc;
+
+    // Ghost variables: rastrean estado off-chain para verificar invariantes
+    uint256 public ghost_depositSum;
+    uint256 public ghost_withdrawSum;
+
+    address[] public actors;
+    address internal currentActor;
+
+    modifier useActor(uint256 actorSeed) {
+        currentActor = actors[bound(actorSeed, 0, actors.length - 1)];
+        vm.startPrank(currentActor);
+        _;
+        vm.stopPrank();
+    }
+
+    function deposit(uint256 amount, uint256 actorSeed) external useActor(actorSeed) {
+        amount = bound(amount, 1e6, 1_000_000e6); // 1 - 1M USDC
+        deal(address(usdc), currentActor, amount);
+        usdc.approve(address(vault), amount);
+        vault.deposit(amount);
+        ghost_depositSum += amount;
+    }
+
+    function withdraw(uint256 amount, uint256 actorSeed) external useActor(actorSeed) {
+        uint256 balance = vault.balances(currentActor);
+        if (balance == 0) return;
+        amount = bound(amount, 1, balance);
+        vault.withdraw(amount);
+        ghost_withdrawSum += amount;
+    }
+}
+
+// test/invariants/Vault.invariant.t.sol
+contract VaultInvariantTest is Test {
+    CryptoDuelsVault vault;
+    VaultHandler handler;
+
+    function setUp() public {
+        vault = new CryptoDuelsVault(/* ... */);
+        handler = new VaultHandler(vault, usdc);
+        targetContract(address(handler)); // solo fuzzear el handler
+    }
+
+    // INVARIANTE CLAVE: saldo real >= suma rastreada
+    function invariant_solvency() public view {
+        assertGe(
+            usdc.balanceOf(address(vault)),
+            handler.ghost_depositSum() - handler.ghost_withdrawSum()
+        );
+    }
+}
+```
+
+**Configuración `foundry.toml`**:
+```toml
+[invariant]
+runs = 256
+depth = 100
+fail_on_revert = false
+shrink_run_limit = 5000
 ```
 
 ## Pre-Audit Package

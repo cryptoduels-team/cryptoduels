@@ -11,7 +11,7 @@ triggers:
   - security scan solidity
   - vulnerability scan contracts
   - slither-mcp
-verified: 2026-05-01
+verified: 2026-05-15
 auto_invoke:
   - "run slither on contracts"
   - "static analysis solidity"
@@ -26,7 +26,9 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-05-01):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Trail of Bits mantiene Slither y Medusa como herramientas **complementarias** (static analysis + coverage-guided fuzzing), NO sustitutivas. Siguen activas releases regulares. Python 3.10–3.14 soportado.
+> **Status (verified 2026-05-15):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Trail of Bits mantiene Slither y Medusa como herramientas **complementarias** (static analysis + coverage-guided fuzzing), NO sustitutivas. Siguen activas releases regulares. Python 3.10–3.14 soportado.
+
+> **0.11.x highlights:** 0.11.0 (feb 2025) añadió 7 detectores oracle (Pyth, Chronicle, Gelato, Chainlink) + 2 printers (`entry-points`, `cheatcode`) + soporte de transient storage y custom errors en `require`. 0.11.4 (ene 2026) añadió `unindexed-event-address`. 0.11.5 (ene 2026) corrige source mapping Unicode y añade call-stack info a `calls-loop`, `costly-loop`, `delegatecall-loop`, `msg-value-loop`. `slither-action` v0.4.2 (ene 2026) es la versión estable del GitHub Action.
 
 ## Prerequisites
 
@@ -94,14 +96,6 @@ cd contracts && slither-check-upgradeability . CryptoDuelsVault --proxy-filename
 ```bash
 cd contracts && slither . --exclude-dependencies --filter-paths "node_modules|lib" --json slither-output.json
 ```
-
-### Entry-points printer (new in 0.11.0 — audit prep)
-
-```bash
-cd contracts && slither . --print entry-points
-```
-
-Lists all externally accessible state-changing functions — essential for attack surface mapping before audit.
 
 ---
 
@@ -200,15 +194,14 @@ Slither auto-reads `slither.config.json` from the working directory.
 | Detector | What It Finds | CryptoDuels Relevance |
 |----------|---------------|----------------------|
 | `reentrancy-benign` | Reentrancy with no harmful effect | May still indicate CEI pattern violations |
-| `reentrancy-balance` | Reentrancy affecting balance checks (NEW 0.11.5) | USDC balance reads before/after transfers — verify CEI |
+| `reentrancy-balance` | Reentrancy where balance is read before external call, then rechecked with stale value | USDC balance reads before/after transfers — verify CEI |
 | `tx-origin` | `tx.origin` used for auth | Must never appear — use `msg.sender` only |
 | `locked-ether` | ETH stuck in contract with no withdraw | VRF fee handling — contract receives ETH for VRF `msg.value` |
 | `erc20-interface` | Non-standard ERC20 interface | USDC interaction — we depend on standard interface |
 | `domain-separator-collision` | EIP-712 domain collision | Permit/approval flows if added later |
 | `divide-before-multiply` | Precision loss from integer division | Fee calculation: `fee = (2 * entryAmount * feeBps) / 10000` — order matters |
 | `unused-return` | Return value of external call ignored | All USDC transfer results must be captured |
-| `gas-consumption` | Low-level callee may consume all gas (NEW 0.11.0) | VRF callback and external calls — verify gas limits |
-| `costly-loop` | Loop uses storage array `.length` in condition (NEW 0.11.0) | Tier iteration, player lists — use cached length |
+| `costly-loop` | Expensive operations (storage writes) inside loops — may cause out-of-gas | Tier iteration, player lists — use cached length; 0.11.5 adds call-stack trace to output |
 
 ### Low / Informational — Review but Rarely Block
 
@@ -219,61 +212,40 @@ Slither auto-reads `slither.config.json` from the working directory.
 | `reentrancy-events` | Events emitted after external calls | May indicate CEI violation, usually benign |
 | `too-many-digits` | Large numeric literals | Tier amounts in wei — expected, not a bug |
 | `dead-code` | Unreachable functions | May indicate unused game resolvers |
-| `unindexed-event-address` | Address params in events not indexed (NEW 0.11.4) | All player/operator addresses in events should be indexed for efficient filtering |
+| `costly-loop` | Expensive operations in loops (informational) | Tier iteration, player lists — use cached length |
+| `unindexed-event-address` | Address params in events not indexed (added 0.11.4) | All player/operator addresses in events should be indexed for efficient filtering |
+
+### Oracle Detectors (0.11.0) — Not Applicable to Current Stack
+
+Added in 0.11.0 for Pyth, Chronicle, Gelato and Chainlink integrations. CryptoDuels uses Ronin VRF — these do not fire. Monitor if a Chainlink or Gelato integration is added later.
+
+| Detector | Severity | Context |
+|----------|----------|---------|
+| `pyth-deprecated-functions` | Medium | Pyth deprecated API usage |
+| `pyth-unchecked-confidence` | Medium | Pyth price confidence not verified |
+| `pyth-unchecked-publishtime` | Medium | Pyth `publishTime` not verified |
+| `chronicle-unchecked-price` | Medium | Chronicle price returned unvalidated |
+| `gelato-unprotected-randomness` | Medium | `_requestRandomness` in unprotected function — monitor if Gelato VRF added |
+| `chainlink-feed-registry` | Low | Registry only available on Ethereum mainnet |
+| `optimism-deprecation` | Info | Deprecated Optimism predeploys — not applicable on Ronin |
 
 ---
 
 ## False Positives to Expect
 
-CryptoDuels uses UUPS proxies with OpenZeppelin v5, which triggers several known false positives.
+CryptoDuels uses UUPS proxies with OpenZeppelin v5, which triggers several known false positives. Full details → `references/false-positives-uups.md`.
 
-**Root cause:** Slither's proxy detection algorithm checks for the word "Proxy" in contract names — a known limitation that cannot confirm whether a contract is actually an upgradeable proxy. This causes false positives on many OZ internal contracts.
+**Summary of common false positives:**
 
-### 1. `unprotected-upgradeable-contract` on OZ base contracts
+| Finding | Why | Fix |
+|---------|-----|-----|
+| `unprotected-upgradeable-contract` on OZ internals | Slither detects "Proxy" in name, doesn't trace `onlyProxy` + `_authorizeUpgrade` | `--exclude-dependencies` |
+| `controlled-delegatecall` on ERC1967 | Standard UUPS mechanism — target validated via `_authorizeUpgrade` | `--exclude-dependencies` |
+| `pragma` version warnings | We pin `0.8.28` — Slither sometimes misreads fixed versions | `--exclude pragma` |
+| `naming-convention` on `__gap` | OZ storage gap convention — intentional | `--exclude naming-convention` |
+| `missing-zero-check` on initializer params | `initialize()` pattern differs from constructors | Evaluate case-by-case |
 
-**What Slither says:** "Anyone can delete the contract with UUPSUpgradeable.upgradeTo()"
-
-**Why it's false:** In OZ v5, `upgradeTo` is protected by both `onlyProxy` modifier and `_authorizeUpgrade`. The `initializer` modifier protects `initialize()`. Slither maintainers have acknowledged: "we prefer false positives over false negatives" for this detector.
-
-**Fix:** Use `--exclude-dependencies` to suppress OZ internals.
-
-**OZ v5 note:** Adding `onlyProxy` to `initialize()` can also silence this warning, though it's not always necessary.
-
-### 2. `controlled-delegatecall` on ERC1967 internals
-
-**What Slither says:** Delegatecall target is user-controlled in ERC1967Upgrade.
-
-**Why it's false:** This is the standard UUPS upgrade mechanism. The target is validated through `_authorizeUpgrade`.
-
-**Fix:** Suppress with `--exclude-dependencies`. Verify custom contracts do NOT add their own `delegatecall`.
-
-### 3. `pragma` version warnings
-
-**What Slither says:** Version constraint too loose, use a specific version.
-
-**Why it's false:** We pin `pragma solidity 0.8.28` — not a range. Slither sometimes misreads.
-
-**Fix:** Exclude with `--exclude pragma` or ignore in triage.
-
-### 4. `naming-convention` on storage gaps
-
-**What Slither says:** Variable `__gap` does not follow naming convention.
-
-**Why it's false:** `__gap` is the standard OpenZeppelin convention for proxy storage gaps.
-
-**Fix:** Ignore or exclude with `--exclude naming-convention`.
-
-### 5. `missing-zero-check` on initializer parameters
-
-**What Slither says:** Missing zero-address check on constructor parameter.
-
-**Why it's false:** We use `initialize()` not constructors. Zero-checks may be intentionally deferred or handled by OZ `initializer` modifier.
-
-**Fix:** Evaluate case-by-case. Add zero-checks where genuinely missing.
-
-### 6. OZ v4 vs v5 mixing (REAL issue, not false positive)
-
-**WARNING:** If upgrading a proxy originally deployed with OZ v4 to an implementation using OZ v5, the proxy can break completely (all values reset to zero/false). This is due to storage layout changes between OZ v4 and v5. CryptoDuels uses OZ v5 from the start, so this only applies if importing third-party contracts built on v4.
+**Real risk (not false positive):** UUPS "bricking" — if an upgrade removes `upgradeTo`, proxy becomes permanently immutable. Only `slither-check-upgradeability` + manual review catches this.
 
 ---
 
@@ -381,7 +353,9 @@ See `references/custom-detectors.md` for the full Python skeleton (MissingInDuel
 
 ## CI Integration (GitHub Actions)
 
-### Basic workflow step (slither-action v0.4.2)
+### Basic workflow step (slither-action v0.4.2 — stable, ene 2026)
+
+`slither-action` v0.4.2 is the latest stable release (2026-01-16). Key change: requires Python 3.10+ (aligned with Slither 0.11.5).
 
 ```yaml
 - name: Run Slither
@@ -436,6 +410,8 @@ updates:
 | `function-summary` | `slither . --print function-summary` | List all functions with visibility/modifiers |
 | `vars-and-auth` | `slither . --print vars-and-auth` | Map state variables to functions that modify them |
 | `call-graph` | `slither . --print call-graph` | Trace execution flow through VRF callback |
+| `entry-points` | `slither . --print entry-points` | List all externally accessible state-changing functions (added 0.11.0) — attack surface mapping before audit |
+| `cheatcode` | `slither . --print cheatcode` | Locate Foundry cheatcodes in analyzed code (added 0.11.0) — verify no cheatcodes in production contracts |
 
 ---
 
@@ -460,14 +436,37 @@ OWASP SC Top 10 2026 introduced **Proxy & Upgradeability Vulnerabilities (SC10)*
 
 ---
 
+## Slither vs. Aderyn vs. Mythril (2026)
+
+Use multiple tools — no single analyzer catches more than 20% of exploitable bugs (IEEE research).
+
+| Dimension | Slither | Aderyn | Mythril |
+|-----------|---------|--------|---------|
+| Approach | Static analysis (Python) | Static AST traversal (Rust) | Symbolic execution (Python) |
+| Speed | Fast (3× faster than Mythril) | Very fast | Slow (minutes per contract) |
+| False positives | Low-medium | Higher (verbose) | Low |
+| Integer overflow | Not detected | Not detected | Detected |
+| Reentrancy | Excellent (6+ detectors) | Partial | Good |
+| UUPS / proxy | `slither-check-upgradeability` | Limited | Limited |
+| CI integration | Native (`slither-action`) | Manual | Complex setup |
+| Bytecode analysis | No | No | Yes (deployed contracts) |
+| CryptoDuels fit | **Primary tool** | Supplementary | Pre-audit on critical functions |
+
+**Recommended stack for CryptoDuels:**
+1. **Slither** on every PR (`slither-action` in CI)
+2. **Aderyn** — supplementary scan; triage its higher FP rate before acting
+3. **Mythril** — run on `CryptoDuelsVault` and `GameResolver` before Saigon/mainnet deploy
+
+---
+
 ## Quick Reference
 
 ```bash
 # Full analysis (dev)
 cd contracts && slither . --exclude-dependencies
 
-# Focused security scan (includes new 0.11.x detectors)
-cd contracts && slither . --detect reentrancy-eth,reentrancy-no-eth,reentrancy-balance,unprotected-upgrade,arbitrary-send-erc20,unchecked-transfer,controlled-delegatecall,locked-ether,gas-consumption,costly-loop,unindexed-event-address
+# Focused security scan
+cd contracts && slither . --detect reentrancy-eth,reentrancy-no-eth,reentrancy-balance,unprotected-upgrade,arbitrary-send-erc20,unchecked-transfer,controlled-delegatecall,locked-ether,costly-loop,unindexed-event-address
 
 # Pre-deploy check
 cd contracts && npx hardhat clean && npx hardhat compile && slither . --exclude-dependencies --json slither-report-$(date +%Y%m%d).json
@@ -475,8 +474,11 @@ cd contracts && npx hardhat clean && npx hardhat compile && slither . --exclude-
 # UUPS upgrade safety
 cd contracts && slither-check-upgradeability . CryptoDuelsVault
 
-# Attack surface mapping (new 0.11.0 printer)
+# Attack surface mapping (entry-points printer — added 0.11.0)
 cd contracts && slither . --print entry-points
+
+# Verify no Foundry cheatcodes in production contracts (cheatcode printer — added 0.11.0)
+cd contracts && slither . --print cheatcode
 
 # List all available detectors (90+ as of 0.11.5)
 slither --list-detectors

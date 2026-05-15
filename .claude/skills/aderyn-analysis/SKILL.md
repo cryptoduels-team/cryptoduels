@@ -11,7 +11,7 @@ triggers:
   - second opinion security
   - centralization risk
   - aderyn mcp
-verified: 2026-05-02
+verified: 2026-05-15
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:
@@ -25,14 +25,15 @@ public good). It complements Slither (Python/Trail of Bits) by using a different
 AST engine and detector philosophy — running both catches more bugs than either
 alone.
 
-**Current version:** v0.6.8 (January 22, 2026 — still latest as of 2026-05-02).
+**Current version:** v0.6.8 (January 22, 2026 — still latest as of 2026-05-15).
 npm package: v0.6.5.
 
 > **Release cadence (2026):** Cyfrin commits to shipping new detectors EVERY
 > MONTH. Re-verify this skill monthly and check `aderyn registry` after upgrade
 > to spot newly added detectors. Releases are **lockstep** — all crates in the
 > repo bump to the same version, even unchanged ones, so the VS Code extension
-> stays in sync.
+> stays in sync. A minor version bump is required when a breaking change lands,
+> which triggers a forced VS Code extension update prompt to users.
 
 ## When to Run
 
@@ -240,30 +241,44 @@ semantic ordering differences when `via_ir` is enabled in `foundry.toml`.
 | **Taint analysis** | Tracks user input reaching dangerous operations |
 | **Vyper contracts** | Aderyn is Solidity-only |
 | **Deeper call-graph analysis** | SSA-based IR enables cross-function reasoning |
-| **More detector breadth** | 92+ mature detectors vs Aderyn's growing set |
+| **More detector breadth** | 80+ mature detectors with larger community/ecosystem |
+| **Python-based customization** | API for writing custom analyses in Python (vs Rust) |
 
 ### Honest Assessment
 
 A 2025 Kleros benchmark gave both tools a 'D' grade on a specific 5-vulnerability
-test suite: Slither found 2/5, Aderyn found 1/5. **2026 update**: independent
-reviews still place Aderyn behind Slither in detector breadth and ecosystem
-maturity, but the gap is closing as Cyfrin ships new detectors monthly. Industry
-consensus in 2026 is unchanged: **neither tool alone is sufficient** — automated
-static analysis catches ~15-40% of bugs (estimates vary by methodology). Pair
-Slither + Aderyn (or Wake) for second opinion, then add manual review.
+test suite: Slither found 2/5, Aderyn found 1/5 — with Aderyn also generating
+more verbose false positives (e.g. "locked ETH", "unchecked addresses"). **2026
+update**: independent reviews still place Aderyn behind Slither in detector
+breadth (Slither 80+, Aderyn 100+ but fewer mature) and ecosystem maturity, but
+the gap is narrowing. Industry consensus in 2026: **neither tool alone is
+sufficient** — automated static analysis catches ~40-60% of bugs when both tools
+are combined (estimates vary by methodology). The 2026 trend: running 3–5 engines
+in parallel is the minimum for contracts holding real value. Pair Slither + Aderyn
+(or Wake/Mythril) for second opinion, then add manual review.
 
 ## VS Code Extension
 
-Aderyn has an officially supported VS Code extension (45K+ downloads as of
-2026-05) providing real-time static analysis as you write Solidity:
+Aderyn has an officially supported VS Code extension (1,800+ extension
+downloads; 45K+ total CLI downloads as of 2026-05) providing real-time static
+analysis as you write Solidity:
 
-- **Inline diagnostics** with explanatory tooltips
-- **Project-wide vulnerability tree view** in sidebar
+- **Inline diagnostics** with explanatory tooltips (squiggly lines on save)
+- **Project-wide vulnerability tree view** in Activity Bar sidebar
+- **AI-assisted fixes** — Copilot and other AI tools can interface with Aderyn
+  diagnostics to suggest inline fixes
 - **Fully local** — code never leaves your machine
-- **Auto-updates** — always uses latest Aderyn version and detectors
+- **Auto-updates** — Welcome page downloads latest Aderyn version on startup
 - **Uses `aderyn.toml`** for persistent project configuration
 
 Install from VS Code Marketplace: search "Aderyn" or "Cyfrin".
+
+> **Windows note (extension):** the VS Code extension requires WSL on Windows.
+> The npm CLI (`pnpm add -g @cyfrin/aderyn`) works natively without WSL, but
+> the extension does not. CryptoDuels → use CLI for scans, extension in WSL only.
+
+> **Cursor note:** manual install required — drag `.vsix` from GitHub Release
+> assets to the Cursor Extensions sidebar. Marketplace install not available.
 
 > **Config tip:** CLI flags don't carry over to the extension. Put your
 > exclude/include/detector config in `aderyn.toml` so both CLI and extension
@@ -392,6 +407,11 @@ If **both Slither AND Aderyn** flag the same issue, it is almost certainly a
 real vulnerability. Prioritize these findings above all others.
 
 ## Complementary Workflow
+
+> **2026 industry standard**: running 2+ engines in parallel is the minimum
+> for contracts holding real value. Some professional audits run 5 (Slither +
+> Mythril + Semgrep + Aderyn + AI). For CryptoDuels, Slither + Aderyn is the
+> baseline; add fuzzing (Echidna/Medusa) before any external audit.
 
 ```
 1. Slither    →  Deep reentrancy + taint analysis
