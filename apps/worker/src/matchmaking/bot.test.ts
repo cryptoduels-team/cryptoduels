@@ -64,7 +64,7 @@ async function simulateFullGame(
   // 3. Advance timers to fire bot join
   await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
 
-  // 4. Bot should have joined and matched internally (botJoinQueue calls tryMatch)
+  // 4. Bot should have joined and matched internally (executeBotMatch calls tryMatch)
   // Check that createDuel was called → means match happened
   const createDuelMock = deps.duelCreator.createDuel as ReturnType<typeof vi.fn>;
   const lastCall = createDuelMock.mock.calls[createDuelMock.mock.calls.length - 1];
@@ -213,9 +213,9 @@ describe('Bot Matchmaking', () => {
 
     it('2.2 — retries when bot inDuel is stale (event lag) — RED: fails with current code', async () => {
       // This test describes the DESIRED behavior after the fix.
-      // Currently botJoinQueue returns early on isInDuel=true with no retry.
+      // Currently executeBotMatch returns early on isInDuel=true with no retry.
       // The bug: after game 1, timer self-deletes from pendingTimers before calling
-      // botJoinQueue. If botJoinQueue sees isInDuel=true (event lag), it skips.
+      // executeBotMatch. If executeBotMatch sees isInDuel=true (event lag), it skips.
       // No timer exists anymore → no retry path → bot dead forever for game 2.
       const queue = new MatchmakingQueue();
       const deps = createMockDeps({ matchmaking: queue });
@@ -353,7 +353,7 @@ describe('Bot Matchmaking', () => {
       await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
 
       // By the time we try to cancel, the timer already fired.
-      // But if the player left the queue before botJoinQueue ran its depth check,
+      // But if the player left the queue before executeBotMatch ran its depth check,
       // the bot should see depth=0 and skip. Let's test that scenario:
       const deps2 = createMockDeps();
       await deps2.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
@@ -448,7 +448,7 @@ describe('Bot Matchmaking', () => {
       expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
     });
 
-    it('4.4 — bot already in queue → botJoinQueue skips', async () => {
+    it('4.4 — bot already in queue → executeBotMatch skips', async () => {
       const deps = createMockDeps();
 
       // Pre-add bot to the queue manually
@@ -463,9 +463,9 @@ describe('Bot Matchmaking', () => {
       // The key: scheduleBotMatch checks isInQueue first
       await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
 
-      // The bot was already in queue, so botJoinQueue should skip
+      // The bot was already in queue, so executeBotMatch should skip
       // But PLAYER1 + BOT_ADDRESS were both in queue, tryMatch would pair them
-      // The point is: botJoinQueue won't add bot AGAIN (no duplicate)
+      // The point is: executeBotMatch won't add bot AGAIN (no duplicate)
       const depth = await deps.matchmaking.queueDepth(TIER_1, COIN_FLIP);
       // Either they matched or bot skipped — either way, no error
       expect(depth).toBeLessThanOrEqual(2);
@@ -518,7 +518,7 @@ describe('Bot Matchmaking', () => {
       // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe(PLAYER1);
 
-      // Now simulate what compensateFailedDuel does when triggered from botJoinQueue:
+      // Now simulate what compensateFailedDuel does when triggered from executeBotMatch:
       // Both are in duel, createDuel fails → compensate clears both, re-queues human
       // We verify by going through the full scheduleBotMatch flow:
       const queue3 = new MatchmakingQueue();
@@ -527,7 +527,7 @@ describe('Bot Matchmaking', () => {
       // Bot is already in queue first (simulating a scenario where addPlayer order differs)
       // Use addPlayer directly to control order: bot first
       await queue3.addPlayer(BOT_ADDRESS, TIER_1, COIN_FLIP);
-      // Player joins — triggers tryMatch inside botJoinQueue via manual path
+      // Player joins — triggers tryMatch inside executeBotMatch via manual path
       await queue3.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       const match3 = await queue3.tryMatch(TIER_1, COIN_FLIP);
       // biome-ignore lint/style/noNonNullAssertion: test — match3 verified non-null by tryMatch on 2 entries
@@ -592,7 +592,7 @@ describe('Bot Matchmaking', () => {
       const originalAddPlayer = queue.addPlayer.bind(queue);
       vi.spyOn(queue, 'addPlayer').mockImplementation(async (...args) => {
         addPlayerCallCount++;
-        // The first call is the bot joining the queue inside botJoinQueue
+        // The first call is the bot joining the queue inside executeBotMatch
         // The requeue call (during compensation) should throw
         if (addPlayerCallCount > 1) {
           throw new Error('Redis connection lost');
@@ -738,7 +738,7 @@ describe('Bot Matchmaking', () => {
 
       // After first failure, counter = 1 (onCompensationRequeue incremented it).
       // Compensation re-queued both players. Bot is in queue but skip_busy prevents
-      // a second botJoinQueue. We need to clear the queue state for a clean retry.
+      // a second executeBotMatch. We need to clear the queue state for a clean retry.
       expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
 
       // Phase 2: Clear state and do a successful match

@@ -1,4 +1,4 @@
-import type { CoinSide, GameType } from './duel';
+import type { CoinSide, GameType } from './duel.js';
 
 /** Error codes for the `error` server message. Defined here for type-safe client switching. */
 export type ErrorCode =
@@ -34,6 +34,10 @@ export type ClientMessage =
       readonly payload: { readonly tier: number; readonly gameType?: GameType };
     }
   | { readonly type: 'queue:leave' }
+  // Property #8 (MATCHMAKING-CONSTITUTION): client accepts a bot offer.
+  // Implicit response to queue:bot_offered. Decline path reuses queue:leave;
+  // silence (no message within timeoutMs) is treated as implicit decline.
+  | { readonly type: 'queue:bot_accepted' }
   // @security RATE LIMIT: Server MUST rate-limit duel:choose to 1 per duelId per player.
   // Reject duplicates with CHOICE_INVALID error. See blockchain-game-security skill §6f.
   | {
@@ -107,6 +111,20 @@ export type ServerMessage =
        *  the player from the queue and cancelled their bot timer. The client uses
        *  `tier` + `gameType` to clear the matching UI state. */
       readonly payload: { readonly tier: number; readonly gameType: GameType };
+    }
+  | {
+      readonly type: 'queue:bot_offered';
+      /** No correlationId — server-initiated push, fire-and-forget. Sent when the
+       *  queue timeout fires and BOT_CONSENT_ENABLED is true (Property #8 of
+       *  MATCHMAKING-CONSTITUTION). The client MUST respond within `timeoutMs` with
+       *  either `queue:bot_accepted` (accept) or `queue:leave` (decline). Silence is
+       *  treated as implicit decline — no retry is attempted. The server has already
+       *  atomically removed the player from ALL (tier, gameType) buckets at dispatch. */
+      readonly payload: {
+        readonly tier: number;
+        readonly gameType: GameType;
+        readonly timeoutMs: number;
+      };
     }
   | {
       readonly type: 'match:pending';
