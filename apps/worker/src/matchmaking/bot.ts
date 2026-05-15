@@ -101,7 +101,7 @@ export function scheduleBotMatch(
 
   const timer = setTimeout(() => {
     pendingTimers.delete(key);
-    void botJoinQueue(tierId, gameType, deps);
+    void executeBotMatch(tierId, gameType, deps);
   }, deps.config.botMatchDelayMs);
 
   // Do not keep the process alive just for the bot timer
@@ -147,8 +147,17 @@ export function resetBotRecoveryState(): void {
 
 // @security Reads vault balance and triggers duel creation (escrow). Pre-checks: vault balance >= tier entry,
 // bot not inDuel on-chain. Failure triggers compensation (clear inDuel + requeue human).
-/** Bot joins the queue after pre-checks (queue depth, inDuel, vault balance). */
-async function botJoinQueue(tierId: number, gameType: GameType, deps: BotDeps): Promise<void> {
+/**
+ * Execute a bot match attempt: pre-checks, join queue, tryMatch, run createDuelSaga.
+ * Exported because the upcoming bot-consent module (Property #8) will invoke it
+ * after explicit player consent. Idempotent per (tierId, gameType) via pendingTimers
+ * and retryCounters.
+ */
+export async function executeBotMatch(
+  tierId: number,
+  gameType: GameType,
+  deps: BotDeps,
+): Promise<void> {
   const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
 
   // Check: queue still has someone waiting
@@ -214,7 +223,7 @@ async function botJoinQueue(tierId: number, gameType: GameType, deps: BotDeps): 
       logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
       const retryTimer = setTimeout(() => {
         pendingTimers.delete(retryKey);
-        void botJoinQueue(tierId, gameType, deps);
+        void executeBotMatch(tierId, gameType, deps);
       }, BOT_RETRY_DELAY_MS);
       retryTimer.unref();
       pendingTimers.set(retryKey, retryTimer);
