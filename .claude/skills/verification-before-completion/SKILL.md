@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-05-01 (Vitest 4.1+ `--reporter=agent`, Biome 2.4, Hardhat 3 — principios EVERGREEN)
+> Verificado: 2026-05-15 (Vitest 4.1+ `--reporter=agent`, Biome 2.4, Hardhat 3, viem 2.49.0, TypeScript 6.0 — principios EVERGREEN)
 
 ## Overview
 
@@ -70,6 +70,17 @@ Skip any step = lying, not verifying
 - Tired and wanting work over
 - **ANY wording implying success without having run verification**
 
+### Failing Tests Policy — No `.skip` sin issue
+
+```
+❌ test.skip("this fails, will fix later")   // prohibido sin ticket
+✅ // TODO(#123): fix race condition — temporarily skipped
+   // Ticket: https://github.com/cryptoduels/cryptoduels/issues/123
+   test.skip("race condition in escrow release", ...)
+```
+
+Si un test falla: (1) fix inmediato, o (2) abrir issue y linkear en el `.skip`. Nunca esconder fallos silenciosamente.
+
 ## Rationalization Prevention
 
 | Excuse | Reality |
@@ -82,6 +93,19 @@ Skip any step = lying, not verifying
 | "I'm tired" | Exhaustion ≠ excuse |
 | "Partial check is enough" | Partial proves nothing |
 | "Different words so rule doesn't apply" | Spirit over letter |
+| **"It compiles"** | **Compile ≠ correct behavior** |
+| **"Type check passes"** | **Type correctness ≠ runtime correctness** |
+| **"receipt.status === 1"** | **TX receipt ≠ expected on-chain state** |
+
+**Anti-pattern crítico TypeScript/Solidity:**
+```
+❌ tsc --noEmit exits 0  →  "funciona"
+❌ pnpm build exits 0   →  "listo para producción"
+❌ receipt.status === 1 →  "la transacción hizo lo esperado"
+
+✅ tsc exits 0  +  tests pasan  +  output revisado  +  edge cases cubiertos
+✅ receipt.status === 1  +  parseEventLogs confirma valores esperados
+```
 
 ## Key Patterns
 
@@ -91,30 +115,71 @@ Skip any step = lying, not verifying
 ❌ "Should pass now" / "Looks correct"
 ```
 
-CryptoDuels — comandos canonicos para verificacion (en este orden):
+### CryptoDuels — Verificación por capa
+
+Cada capa tiene su propia secuencia obligatoria. Tests pasan ≠ capa verificada: hay un paso de runtime que los tests no cubren.
+
+#### Contracts (`contracts/`)
+
 ```bash
-# Worker (Vitest 4.1+)  -- usar reporter=agent para output token-efficient
-cd apps/worker && npx vitest run --reporter=agent
-
-# Frontend (Vitest + React Testing Library)
-cd apps/web && npx vitest run --reporter=agent
-
-# Contratos (Hardhat 3 + node:test)
+# 1. Tests automatizados (Hardhat 3)
 cd contracts && npx hardhat test           # solidity + nodejs
 cd contracts && npx hardhat test nodejs    # solo TS/node:test
 cd contracts && npx hardhat test solidity  # solo .t.sol
 
+# 2. Deploy en Saigon (testnet real — obligatorio antes de declarar "listo")
+cd contracts && npx hardhat run scripts/deploy.ts --network saigon
+
+# 3. Smoke test manual: deposit/withdraw de importe pequeño en Saigon
+#    Verificar que el evento on-chain coincide con lo esperado (ver §On-chain)
+```
+
+**No es suficiente**: tests en verde. **Es suficiente**: tests + deploy Saigon + smoke manual.
+
+#### Worker (`apps/worker/`)
+
+```bash
+# 1. Tests automatizados (Vitest 4.1+ con pool=forks obligatorio)
+cd apps/worker && npx vitest run --pool=forks --reporter=agent
+
+# 2. Verificación de concurrencia: 2 clientes WS simultáneos local
+#    Conectar dos clientes en paralelo, ejecutar flujos que compartan estado
+#    (ej: matchmaking simultáneo, operación de escrow concurrente)
+#    Cross-ref: vitest-worker-testing §real WS harness (Q2 2026)
+```
+
+**Anti-pattern**: correr solo 1 cliente WS no detecta race conditions en mutex/nonce queue.
+
+Nota Vitest 4: el reporter `agent` (alias de `minimal`) se auto-activa en entorno AI y reduce drásticamente tokens. Si no lo detecta, pasarlo explícito.
+
+#### Frontend (`apps/web/`)
+
+```bash
+# 1. Tests automatizados (Vitest + React Testing Library)
+cd apps/web && npx vitest run --reporter=agent
+
+# 2. React Doctor — score floor 100 (obligatorio antes de PR)
+pnpm dlx react-doctor@latest apps/web --score
+# Si score < 100: NO declarar frontend verificado
+
+# 3. Flujo manual completo en Saigon:
+#    connect wallet → deposit USDC → crear duelo → completar duelo → withdraw
+#    Cada paso: verificar evento on-chain + balance UI coincide con contrato
+```
+
+**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones.
+
+#### Lint y Build (todos los paquetes)
+
+```bash
 # Lint (Biome 2.4) -- exit code != 0 si hay errores
 pnpm exec biome check .
-# CI mode (mas estricto, falla en warnings con --error-on-warnings):
-pnpm exec biome ci .
+pnpm exec biome ci .   # CI mode: falla en warnings (más estricto)
 
-# Build (frontend + worker)
+# Build
 cd apps/web && pnpm run build
 cd apps/worker && pnpm run build
 ```
-
-Nota Vitest 4: el reporter `agent` (alias de `minimal`) se auto-activa cuando detecta entorno AI agent y reduce drasticamente tokens. Si no lo detecta, pasarlo explicito.
 
 **Regression tests (TDD Red-Green):**
 ```
@@ -147,7 +212,30 @@ Nota Vitest 4: el reporter `agent` (alias de `minimal`) se auto-activa cuando de
    (post-deploy Saigon o en test stateful/foundry invariant)
 ❌ "Tests pasan" sin verificar la invariante de fondos
 ```
-La invariante de contabilidad es la unica garantia de solvencia. Los tests unitarios pueden pasar y aun asi haber un leak. Si la skill se aplica a contracts/, exigir esta invariante antes de declarar el trabajo "completo".
+La invariante de contabilidad es la única garantía de solvencia. Los tests unitarios pueden pasar y aun así haber un leak. Si la skill se aplica a `contracts/`, exigir esta invariante **después de cada test que mueva fondos** antes de declarar el trabajo "completo".
+
+**On-chain verification — evento vs receipt (viem 2.49.0):**
+```typescript
+// ❌ Confiar solo en receipt.status
+const receipt = await publicClient.waitForTransactionReceipt({ hash })
+if (receipt.status === 'success') { /* NO es suficiente */ }
+
+// ✅ Verificar valores del evento on-chain con parseEventLogs
+// Cross-ref: usdc-erc20-approval-flows §3.2
+import { parseEventLogs } from 'viem'
+
+const receipt = await publicClient.waitForTransactionReceipt({ hash })
+const events = parseEventLogs({
+  abi: CryptoDuelsAbi,
+  logs: receipt.logs,
+  eventName: 'DuelSettled', // o el evento esperado
+})
+// Verificar que los valores del evento coinciden con lo esperado:
+expect(events[0].args.winner).toBe(expectedWinner)
+expect(events[0].args.amount).toBe(expectedAmount)
+```
+
+`receipt.status === 'success'` solo confirma que la TX no revirtió. No confirma que los valores transferidos sean los esperados. Solo `parseEventLogs` da evidencia de comportamiento correcto. Cross-ref: `defi-security` §invariant checks.
 
 ## Why This Matters
 
@@ -191,3 +279,6 @@ This is non-negotiable.
 | `solidity-testing` | Comandos de verificacion para contratos Hardhat | Pre-deploy verificacion |
 | `e2e-testing-patterns` | Flujos E2E para verificar funcionalidad end-to-end | Antes de release |
 | `systematic-debugging` | Si la verificacion falla, volver a investigar root cause | Cuando un test no pasa |
+| `vitest-worker-testing` | Real WS harness Q2 2026 — setup para 2 clientes WS simultáneos | Verificación runtime Worker |
+| `usdc-erc20-approval-flows` | §3.2: `parseEventLogs` para confirmar evento vs expected en transfers USDC | Verificación on-chain post-TX |
+| `defi-security` | Invariant checks — `sum(balances) + sum(escrows) == USDC.balanceOf` pattern | Después de cualquier test que mueva fondos |

@@ -1,186 +1,118 @@
 ---
 name: typescript-advanced-types
-description: Advanced TypeScript type system - conditional types, mapped types, template literals, type inference, discriminated unions. Use when implementing complex type logic, creating reusable type utilities, or designing type-safe APIs.
-trigger: "cuando implementes tipos avanzados, conditional/mapped types, o APIs type-safe"
+description: Advanced TypeScript type system - branded/nominal types, conditional types, mapped types, template literals, infer, discriminated unions, const type params, satisfies, viem/wagmi ABI inference. Complementa a typescript-expert (generics básicos, built-ins). Usar cuando implementes type gymnastics, domain modeling con tipos nominales, o APIs type-safe para Web3.
+trigger: "cuando implementes branded types, conditional/mapped types, APIs type-safe, ABI inference con wagmi/viem, o discriminated unions"
 scope: shared
 auto_invoke:
+  - "crear branded/nominal types"
   - "crear tipos condicionales/mapped"
   - "disenar APIs type-safe"
   - "implementar discriminated unions"
+  - "ABI inference con viem/wagmi"
   - "crear type utilities reutilizables"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-03-20. TS 6.0.0 estable (2026-03-17). Bridge release: ultimo JS-based, prepara para 7.0 Go-native (Q2 2026). No habra 6.1 — solo patches criticos 6.0.x.
+> Verificado: 2026-05-15. TS 6.0.0 estable (2026-03-17). Bridge release: último JS-based, prepara TS 7.0 Go-native (Q2 2026). No habrá 6.1 — solo patches críticos 6.0.x.
+> Complementa: `typescript-expert` (generics básicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<>), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types
 
-Patrones avanzados del type system para type-safety en APIs, domain modeling, y state management. Para conceptos basicos (generics 101, built-in utilities como Partial/Readonly/Pick/Omit) ver documentacion oficial de TypeScript.
+## Brand Types (Nominal Typing)
 
-## Conditional Types
+TypeScript usa structural typing: dos tipos con la misma forma son intercambiables. Brand types simulan nominal typing — `DuelId` y `TxHash` son ambos `string`, pero **no intercambiables**. Zero-cost en runtime (el `__brand` solo existe en tipos).
 
-### Distributive + infer
+### Utility base
+
 ```typescript
-// Extraer tipo de elementos de array
-type ElementType<T> = T extends (infer U)[] ? U : never
-
-// Extraer tipo de Promise
-type UnwrapPromise<T> = T extends Promise<infer U> ? U : T
-
-// Extraer params de funcion
-type Params<T> = T extends (...args: infer P) => any ? P : never
-
-function getCliente(id: string) { return { id, nombre: 'Acme' } }
-type ClienteReturn = ReturnType<typeof getCliente>
-// { id: string; nombre: string }
+type Brand<Base, Tag> = Base & { readonly __brand: Tag }
 ```
 
-### Nested Conditions
+### Tipos canónicos de CryptoDuels
+
 ```typescript
-type TypeName<T> = T extends string ? 'string'
-  : T extends number ? 'number'
-  : T extends boolean ? 'boolean'
-  : T extends undefined ? 'undefined'
-  : T extends Function ? 'function'
-  : 'object'
+// bytes32 on-chain: 0x + 64 hex chars
+type DuelId  = Brand<`0x${string}`, 'DuelId'>
+// EVM address: 0x + 40 hex chars
+type Address = Brand<`0x${string}`, 'Address'>
+// Transaction hash: 0x + 64 hex chars
+type TxHash  = Brand<`0x${string}`, 'TxHash'>
+// USDC amount en unidades base (6 decimals). Ver money-decimal-handling.
+type Amount  = Brand<bigint, 'Amount'>
 ```
 
-### Non-Distributive (wrap in tuple)
+### Smart constructors (validación en frontera)
+
+La validación va en **entrada** (API response, user input, contrato). Dentro del sistema, los tipos ya son de confianza.
+
 ```typescript
-// Distributive: aplica a cada miembro de la union
-type ToArray<T> = T extends any ? T[] : never
-type A = ToArray<string | number> // string[] | number[]
+import { z } from 'zod'
 
-// Non-distributive: aplica a la union completa
-type ToArrayND<T> = [T] extends [any] ? T[] : never
-type B = ToArrayND<string | number> // (string | number)[]
-```
+// Zod + .brand<>() — cross-ref data-validation-patterns Q2
+const DuelIdSchema = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{64}$/, 'Invalid DuelId (bytes32)')
+  .brand<'DuelId'>()
 
-## Mapped Types
+const AddressSchema = z
+  .string()
+  .regex(/^0x[0-9a-fA-F]{40}$/, 'Invalid Address')
+  .brand<'Address'>()
 
-### Key Remapping (TS 4.1+)
-```typescript
-// Generar getters automaticos
-type Getters<T> = {
-  [K in keyof T as `get${Capitalize<string & K>}`]: () => T[K]
-}
+const AmountSchema = z
+  .bigint()
+  .positive()
+  .brand<'Amount'>()
 
-interface Cliente {
-  nombre: string
-  email: string
-}
+// Smart constructors generados automáticamente
+type DuelId  = z.infer<typeof DuelIdSchema>
+type Address = z.infer<typeof AddressSchema>
+type Amount  = z.infer<typeof AmountSchema>
 
-type ClienteGetters = Getters<Cliente>
-// { getNombre: () => string; getEmail: () => string }
-```
-
-### Filtering Properties
-```typescript
-// Filtrar por tipo de valor
-type PickByType<T, U> = {
-  [K in keyof T as T[K] extends U ? K : never]: T[K]
-}
-
-interface Contrato {
-  id: string
-  monto: number
-  activo: boolean
-  fechaAlta: Date
-}
-
-type ContratoNumeros = PickByType<Contrato, number>
-// { monto: number }
-```
-
-### Deep Transformations
-```typescript
-type DeepReadonly<T> = {
-  readonly [P in keyof T]: T[P] extends object
-    ? T[P] extends Function ? T[P] : DeepReadonly<T[P]>
-    : T[P]
-}
-
-type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object
-    ? T[P] extends Array<infer U> ? Array<DeepPartial<U>> : DeepPartial<T[P]>
-    : T[P]
+// Usar en boundaries — NO en lógica interna
+function parseDuelId(raw: string): DuelId {
+  return DuelIdSchema.parse(raw)
 }
 ```
 
-## Template Literal Types
+### Por qué funciona
 
-### Event Names
 ```typescript
-type EventName = 'click' | 'focus' | 'blur'
-type EventHandler = `on${Capitalize<EventName>}`
-// 'onClick' | 'onFocus' | 'onBlur'
+function settle(duelId: DuelId, winner: Address): void { /* ... */ }
+
+const id = parseDuelId('0xabc...')  // DuelId
+const addr = '0x123...' as Address  // Address (sin validar — solo en tests)
+
+settle(id, addr)       // OK
+settle(addr, id)       // Error: Address no asignable a DuelId ✓
 ```
 
-### Type-Safe Paths (para config objects)
-```typescript
-type Path<T> = T extends object
-  ? { [K in keyof T]: K extends string
-      ? `${K}` | `${K}.${Path<T[K]>}`
-      : never
-    }[keyof T]
-  : never
-
-interface AppConfig {
-  server: { host: string; port: number }
-  database: { url: string }
-}
-
-type ConfigPath = Path<AppConfig>
-// 'server' | 'database' | 'server.host' | 'server.port' | 'database.url'
-```
-
-### String Manipulation Intrinsics
-```typescript
-type Upper = Uppercase<'hello'>      // 'HELLO'
-type Lower = Lowercase<'HELLO'>      // 'hello'
-type Cap = Capitalize<'john'>        // 'John'
-type Uncap = Uncapitalize<'John'>    // 'john'
-```
+---
 
 ## Discriminated Unions
 
-### Result Type (patron del proyecto)
+### Duel State Machine
+
+5 state machines documentadas en `state-machine-patterns` Q2. Patrón base:
+
 ```typescript
-type Success<T> = { status: 'success'; data: T }
-type Failure = { status: 'error'; error: string; code?: string }
-type Result<T> = Success<T> | Failure
+type DuelState =
+  | { stage: 'pending';   duelId: DuelId; createdAt: number }
+  | { stage: 'matched';   duelId: DuelId; players: [Address, Address] }
+  | { stage: 'committed'; duelId: DuelId; commitBlock: number }
+  | { stage: 'revealed';  duelId: DuelId; result: GameResult }
+  | { stage: 'settled';   duelId: DuelId; winner: Address; amount: Amount }
+  | { stage: 'refunded';  duelId: DuelId; reason: string }
 
-function handleResult<T>(result: Result<T>) {
-  switch (result.status) {
-    case 'success':
-      console.log(result.data) // Type: T — narrowed
-      break
-    case 'error':
-      console.log(result.error) // Type: string — narrowed
-      break
-  }
-}
-```
-
-### State Machine
-```typescript
-type PipelineState =
-  | { stage: 'nuevo'; datos?: never }
-  | { stage: 'contactado'; fechaContacto: Date }
-  | { stage: 'propuesta'; monto: number }
-  | { stage: 'negociacion'; monto: number; descuento?: number }
-  | { stage: 'ganado'; monto: number; fechaCierre: Date }
-  | { stage: 'perdido'; motivo: string }
-
-// Exhaustive check con never
-function getLabel(state: PipelineState): string {
+// Exhaustive check — el branch `never` garantiza que no falta ningún stage
+function getDuelLabel(state: DuelState): string {
   switch (state.stage) {
-    case 'nuevo': return 'Nuevo'
-    case 'contactado': return 'Contactado'
-    case 'propuesta': return 'Propuesta'
-    case 'negociacion': return 'Negociacion'
-    case 'ganado': return 'Ganado'
-    case 'perdido': return 'Perdido'
+    case 'pending':   return 'En espera'
+    case 'matched':   return 'Emparejado'
+    case 'committed': return 'Comprometido'
+    case 'revealed':  return 'Revelado'
+    case 'settled':   return 'Liquidado'
+    case 'refunded':  return 'Devuelto'
     default: {
       const _exhaustive: never = state
       return _exhaustive
@@ -189,254 +121,354 @@ function getLabel(state: PipelineState): string {
 }
 ```
 
-## Type-Safe Event Emitter
+### WS Message Protocol
+
+Discriminated union exhaustiva para mensajes WebSocket. Cross-ref `message-protocol-design`.
 
 ```typescript
-type EventMap = {
-  'cliente:created': { id: string; nombre: string }
-  'contrato:updated': { id: string; stage: string }
-  'contrato:deleted': { id: string }
-}
+// Servidor → cliente
+type ServerMessage =
+  | { type: 'duel.matched';  duelId: DuelId; opponent: Address; gameType: GameType }
+  | { type: 'duel.settled';  duelId: DuelId; winner: Address; amount: Amount }
+  | { type: 'duel.refunded'; duelId: DuelId; reason: string }
+  | { type: 'error';         code: string; message: string }
+  | { type: 'pong' }
 
-class TypedEventEmitter<T extends Record<string, any>> {
-  private listeners: { [K in keyof T]?: Array<(data: T[K]) => void> } = {}
+// Cliente → servidor
+type ClientMessage =
+  | { type: 'ping' }
+  | { type: 'duel.create';  gameType: GameType; amount: Amount; opponentAddress?: Address }
+  | { type: 'duel.cancel';  duelId: DuelId }
 
-  on<K extends keyof T>(event: K, callback: (data: T[K]) => void): void {
-    if (!this.listeners[event]) this.listeners[event] = []
-    this.listeners[event]!.push(callback)
-  }
-
-  emit<K extends keyof T>(event: K, data: T[K]): void {
-    this.listeners[event]?.forEach(cb => cb(data))
+function handleServerMessage(msg: ServerMessage): void {
+  switch (msg.type) {
+    case 'duel.matched':  /* msg.duelId, msg.opponent, msg.gameType */ break
+    case 'duel.settled':  /* msg.winner, msg.amount */ break
+    case 'duel.refunded': /* msg.reason */ break
+    case 'error':         /* msg.code, msg.message */ break
+    case 'pong':          break
+    default: {
+      const _: never = msg
+    }
   }
 }
 ```
 
-## Type-Safe API Client
+### Game Plugin Discriminated Union
 
 ```typescript
-type EndpointConfig = {
-  '/api/clientes': {
-    GET: { response: Cliente[] }
-    POST: { body: CreateClienteDTO; response: Cliente }
+type GameType = 'vrf' | 'skill'
+
+type GameResult =
+  | { gameType: 'vrf';   winner: Address; vrfSeed: TxHash; proof: `0x${string}` }
+  | { gameType: 'skill'; winner: Address; score: [number, number] }
+
+// interpretResult tipado por gameType — narrowing automático
+function interpretResult(result: GameResult): string {
+  if (result.gameType === 'vrf') {
+    return `VRF winner: ${result.winner} (seed: ${result.vrfSeed})`
   }
-  '/api/clientes/:id': {
-    GET: { params: { id: string }; response: Cliente }
-    PUT: { params: { id: string }; body: Partial<Cliente>; response: Cliente }
-    DELETE: { params: { id: string }; response: void }
-  }
+  return `Skill winner: ${result.winner} (${result.score[0]}-${result.score[1]})`
+}
+```
+
+### Result Type (pattern universal)
+
+```typescript
+type Success<T> = { status: 'success'; data: T }
+type Failure     = { status: 'error';   error: string; code?: string }
+type Result<T>   = Success<T> | Failure
+```
+
+---
+
+## Wagmi/viem Typed ABIs
+
+El motor de inferencia es **ABIType**. Requiere ABI definido `as const` — sin eso no hay inferencia.
+
+```typescript
+// abi debe ser as const (inline o importado con Wagmi CLI)
+import { vaultAbi } from '@/contracts/vault'
+
+// useReadContract infiere: functionName autocompleted, args tipados, return tipado
+const { data: balance } = useReadContract({
+  abi: vaultAbi,
+  address: VAULT_ADDRESS as Address,
+  functionName: 'balances',  // autocomplete: solo funciones view/pure del ABI
+  args: [playerAddress],     // tipado: ['0x${string}'] inferido del ABI
+})
+// balance: bigint | undefined — inferido del return type del ABI
+
+// Error en compile time si el nombre está mal:
+// Type '"balanecOf"' is not assignable to type '"balances" | "escrows" | ...'. Did you mean '"balances"'?
+```
+
+```typescript
+// ABI inline as const — habilita inferencia full
+const vaultAbi = [{
+  type: 'function',
+  name: 'balances',
+  stateMutability: 'view',
+  inputs: [{ name: 'player', type: 'address' }],
+  outputs: [{ name: '', type: 'uint256' }],
+}] as const
+
+// Extraer tipos desde ABI — para typing manual
+import type { ExtractAbiFunctionNames, ExtractAbiFunction } from 'abitype'
+
+type VaultReadFunctions = ExtractAbiFunctionNames<typeof vaultAbi, 'view' | 'pure'>
+// 'balances' | 'escrows' | ...
+```
+
+> **Nota**: JSON ABI imports no soportan `as const` en TypeScript. Usar `@wagmi/cli` para generar ABIs tipados desde Foundry/Hardhat.
+
+---
+
+## `const` Type Parameters
+
+`<const T>` preserva tipos literales en lugar de ampliarlos. Disponible desde TS 5.0.
+
+```typescript
+// Sin const: T se amplía a string[]
+function createLabels<T extends string[]>(labels: T): T {
+  return labels
+}
+const a = createLabels(['pending', 'settled'])
+// a: string[] — pierde literales
+
+// Con const: T preserva el tuple literal
+function createLabels<const T extends string[]>(labels: T): T {
+  return labels
+}
+const b = createLabels(['pending', 'settled'])
+// b: readonly ['pending', 'settled'] — literales preservados
+```
+
+Útil para discriminated unions con valores derivados de arrays:
+
+```typescript
+function makeHandler<const T extends GameType>(gameType: T) {
+  return { gameType, process: (result: Extract<GameResult, { gameType: T }>) => result }
+}
+const vrfHandler = makeHandler('vrf')
+// vrfHandler.process recibe solo GameResult & { gameType: 'vrf' } ✓
+```
+
+---
+
+## `satisfies` Operator
+
+`satisfies` valida que un valor cumple un tipo **sin ampliar la inferencia**. Diferencia clave vs anotación directa:
+
+```typescript
+type GameConfig = Record<GameType, { maxRounds: number; timeoutMs: number }>
+
+// Anotación directa: pierde los literales concretos
+const config1: GameConfig = {
+  vrf:   { maxRounds: 1,  timeoutMs: 30000 },
+  skill: { maxRounds: 5,  timeoutMs: 60000 },
+}
+// config1.vrf.maxRounds: number (ampliado)
+
+// satisfies: valida estructura Y preserva literales
+const config2 = {
+  vrf:   { maxRounds: 1,  timeoutMs: 30000 },
+  skill: { maxRounds: 5,  timeoutMs: 60000 },
+} satisfies GameConfig
+// config2.vrf.maxRounds: 1 (literal preservado) ✓
+
+// Combinación óptima con as const
+const config3 = {
+  vrf:   { maxRounds: 1,  timeoutMs: 30000 },
+  skill: { maxRounds: 5,  timeoutMs: 60000 },
+} as const satisfies GameConfig
+```
+
+> **Anti-patrón**: `satisfies z.ZodType<T>` solo verifica en una dirección. Para verificación bidireccional ver `references/advanced-patterns.md`.
+
+---
+
+## Conditional Types
+
+### Distributive + infer
+
+```typescript
+type ElementType<T>    = T extends (infer U)[] ? U : never
+type UnwrapPromise<T>  = T extends Promise<infer U> ? U : T
+type Params<T>         = T extends (...args: infer P) => any ? P : never
+
+// Extraer el tipo de un campo específico del ABI
+type AbiOutputType<TAbi, TName extends string> =
+  TAbi extends readonly (infer Item)[]
+    ? Item extends { name: TName; outputs: readonly [{ type: infer O }] }
+      ? O
+      : never
+    : never
+```
+
+### Non-Distributive (wrap in tuple)
+
+```typescript
+// Distributiva: aplica a cada miembro de la union
+type ToArray<T> = T extends any ? T[] : never
+type A = ToArray<string | number>  // string[] | number[]
+
+// No distributiva: aplica a la union completa
+type ToArrayND<T> = [T] extends [any] ? T[] : never
+type B = ToArrayND<string | number>  // (string | number)[]
+```
+
+---
+
+## Mapped Types
+
+### Key Remapping con `as`
+
+```typescript
+type Getters<T> = {
+  [K in keyof T as `get${Capitalize<string & K>}`]: () => T[K]
 }
 
-type ExtractResponse<T> = T extends { response: infer R } ? R : never
-type ExtractBody<T> = T extends { body: infer B } ? B : never
-type ExtractParams<T> = T extends { params: infer P } ? P : never
+type PickByType<T, U> = {
+  [K in keyof T as T[K] extends U ? K : never]: T[K]
+}
+
+// Filtrar solo campos bigint de un contrato
+type BigintFields<T> = PickByType<T, bigint>
+type VaultBigints = BigintFields<{ balance: bigint; nonce: number; address: string }>
+// { balance: bigint }
 ```
+
+### Deep Transformations
+
+```typescript
+type DeepReadonly<T> = {
+  readonly [P in keyof T]: T[P] extends object
+    ? T[P] extends Function ? T[P] : DeepReadonly<T[P]>
+    : T[P]
+}
+```
+
+---
+
+## Template Literal Types
+
+```typescript
+// Tipos de eventos en EventEmitter
+type DuelEvent = 'duel:created' | 'duel:matched' | 'duel:settled' | 'duel:refunded'
+type TxEvent   = 'tx:confirmed' | 'tx:failed'
+type AppEvent  = DuelEvent | TxEvent
+
+// Hex con prefix — base para Address/TxHash
+type Hex = `0x${string}`
+
+// Path type-safe para configuración
+type Path<T> = T extends object
+  ? { [K in keyof T]: K extends string
+      ? `${K}` | `${K}.${Path<T[K]>}`
+      : never
+    }[keyof T]
+  : never
+```
+
+---
 
 ## Type Guards & Assertions
 
-### Custom Type Guards
 ```typescript
-function isString(value: unknown): value is string {
-  return typeof value === 'string'
+function isAddress(value: unknown): value is Address {
+  return typeof value === 'string' && /^0x[0-9a-fA-F]{40}$/.test(value)
 }
 
-function isArrayOf<T>(
-  value: unknown,
-  guard: (item: unknown) => item is T
-): value is T[] {
-  return Array.isArray(value) && value.every(guard)
+function isDuelId(value: unknown): value is DuelId {
+  return typeof value === 'string' && /^0x[0-9a-fA-F]{64}$/.test(value)
 }
-```
 
-### Assertion Functions
-```typescript
 function assertDefined<T>(value: T | null | undefined, msg?: string): asserts value is T {
   if (value == null) throw new Error(msg ?? 'Value is null/undefined')
 }
 
-function processCliente(cliente: Cliente | null) {
-  assertDefined(cliente, 'Cliente not found')
-  // cliente is now Cliente (not null)
-  console.log(cliente.nombre)
-}
+// TS 5.5+: type predicates inferidos automáticamente para null/equality checks
+const ids = ['0xabc', null, '0xdef', undefined]
+const validIds = ids.filter(id => id !== null && id !== undefined)
+// validIds: string[] — inferido sin type assertion
 ```
 
-## Builder Pattern (Type-Safe)
+### `NoInfer<T>` (TS 5.4)
+
+Impide que un parámetro de callback influya en la resolución del generic:
 
 ```typescript
-type RequiredKeys<T> = {
-  [K in keyof T]-?: {} extends Pick<T, K> ? never : K
-}[keyof T]
-
-class Builder<T, S extends Partial<T> = {}> {
-  private state = {} as S
-
-  set<K extends keyof T>(key: K, value: T[K]): Builder<T, S & Record<K, T[K]>> {
-    (this.state as any)[key] = value
-    return this as any
-  }
-
-  build(this: RequiredKeys<T> extends keyof S ? this : never): T {
-    return this.state as T
-  }
-}
-
-// Uso: build() solo compila si todos los campos required estan seteados
-const contrato = new Builder<{ id: string; monto: number; tipo?: string }>()
-  .set('id', '1')
-  .set('monto', 1500)
-  .build() // OK — id y monto (required) estan seteados
-```
-
-## Type Testing (con Vitest)
-
-```typescript
-// contrato.test-d.ts
-import { expectTypeOf } from 'vitest'
-import type { Result, PipelineState } from './types'
-
-test('Result type narrows correctly', () => {
-  expectTypeOf<Result<string>>().toMatchTypeOf<
-    { status: 'success'; data: string } | { status: 'error'; error: string }
-  >()
-})
-
-test('PipelineState stage is exhaustive', () => {
-  expectTypeOf<PipelineState['stage']>().toEqualTypeOf<
-    'nuevo' | 'contactado' | 'propuesta' | 'negociacion' | 'ganado' | 'perdido'
-  >()
-})
-```
-
-## TS 5.4-5.5 Features
-
-### `NoInfer<T>` Utility Type (5.4)
-Prevents TypeScript from using a type parameter as an inference site. Essential when a callback should NOT influence generic resolution:
-```typescript
-// Sin NoInfer: validate() puede forzar T a un tipo incorrecto
-function createStore<T>(initial: T, validate: (v: T) => boolean): T { return initial }
-
-// Con NoInfer: T se infiere solo desde `initial`
-function createStore<T>(initial: T, validate: (v: NoInfer<T>) => boolean): T { return initial }
-
-// Caso CryptoDuels: el default no deberia ampliar el tipo del enum
+// T se infiere solo desde `initial`, no desde `fallback`
 function withDefault<T>(value: T | undefined, fallback: NoInfer<T>): T {
   return value ?? fallback
 }
 ```
 
-### Inferred Type Predicates (5.5)
-TypeScript puede inferir `value is T` automaticamente en callbacks simples — sin necesidad de anotar el predicado:
+---
+
+## Type Testing (con Vitest)
+
 ```typescript
-// Antes de 5.5: era necesario anotar manualmente
-const isString = (v: unknown): v is string => typeof v === 'string'
+// duel.test-d.ts
+import { expectTypeOf } from 'vitest'
+import type { DuelState, GameResult, ServerMessage } from './types'
 
-// TS 5.5+: inferido automaticamente para null checks y equality checks simples
-const addresses = ['0x123', null, '0xabc', undefined]
-const validAddresses = addresses.filter(a => a !== null && a !== undefined)
-// validAddresses: string[] — inferido sin type assertion
+test('DuelState stage es exhaustivo', () => {
+  expectTypeOf<DuelState['stage']>().toEqualTypeOf<
+    'pending' | 'matched' | 'committed' | 'revealed' | 'settled' | 'refunded'
+  >()
+})
 
-// Regla: funciona para null/equality checks. Checks con logica compleja siguen requiriendo predicado explicito.
+test('GameResult discrimina por gameType', () => {
+  type VrfResult = Extract<GameResult, { gameType: 'vrf' }>
+  expectTypeOf<VrfResult>().toHaveProperty('vrfSeed')
+  expectTypeOf<VrfResult>().not.toHaveProperty('score')
+})
 ```
 
-## TS 5.8-5.9-6.0 Features
+---
 
-### Return Type Narrowing (5.8)
-```typescript
-// TS 5.8: el compilador narra el return type en conditionals
-function getConfig(env: 'prod' | 'dev') {
-  if (env === 'prod') return { url: 'https://api.prod.com', ssl: true } as const
-  return { url: 'http://localhost:3000', ssl: false } as const
-}
-// Return type: { url: 'https://api.prod.com'; ssl: true } | { url: 'http://localhost:3000'; ssl: false }
-```
+## TS 6.0 Performance (2026-03-17)
 
-### import defer (5.9)
-```typescript
-import defer * as heavyModule from './heavy-calculations'
-// Modulo no se ejecuta hasta primer acceso a un export
-const result = heavyModule.calculate(42)  // Aqui se ejecuta
-// Solo funciona con --module preserve o esnext. No soporta named/default imports.
-```
+| Mejora | Impacto |
+|--------|---------|
+| `types: []` por defecto | -20–50% build time (no auto-incluye @types/*) |
+| `libReplacement` off por defecto | Elimina overhead de resolución fallida en cada lib |
+| Incremental compilation | -40–60% rebuild time en watch mode |
+| Memoria | -25% uso de memoria |
+| Editor operations | -30% latencia (autocomplete, hover, refactor) |
 
-### Expandable Hovers (5.9)
-En VS Code, los hovers de tipos ahora tienen botones `+`/`-` para expandir/colapsar tipos anidados profundos. Configurable via `js/ts.hover.maximumLength`. Reduce necesidad de navegar a archivos de definicion.
+**`--stableTypeOrdering`**: ordenamiento determinista de tipos. Útil para comparar output entre TS 6.0 y 7.0, pero penaliza ~25% de perf — solo para diagnóstico de migración.
 
-### --module node20 (5.9)
-Opcion de modulo que refleja el comportamiento exacto de Node.js v20 (a diferencia de `nodenext` que evoluciona).
+**TS 7.0 (Go-native, Q2 2026)**: 10x más rápido. TS 6.0 elimina todo lo deprecated para preparar la migración.
 
-### Decorator Metadata — Stable (5.9)
-TC39 Stage 3 decorator metadata es estable en 5.9. Usa `Symbol.metadata` — sin `reflect-metadata` polyfill. Nuevo API standard de decoradores (requiere `--experimentalDecorators: false`, que es el default):
-```typescript
-// Standard decorator con metadata (TS 5.9+)
-function Log(target: ClassMethodDecoratorContext) {
-  const { name, metadata } = target
-  // metadata es Symbol.metadata del class — compartido entre todos los decorators de la clase
-  if (!metadata['logged']) metadata['logged'] = []
-  ;(metadata['logged'] as string[]).push(name as string)
-}
-
-class Service {
-  @Log
-  execute() { /* ... */ }
-}
-
-// Acceder metadata en runtime
-console.log(Service[Symbol.metadata]) // { logged: ['execute'] }
-```
-> **Para CryptoDuels**: no usamos decoradores actualmente. Si los necesitas, usar standard decorators (5.9+), NO `experimentalDecorators`. NestJS/Angular siguen requiriendo `experimentalDecorators` — verificar compatibilidad de la lib antes de usar standard.
-
-### TS 6.0 (estable 2026-03-17 — bridge release, ultimo JS-based)
-TS 6.0 es la ultima version basada en JavaScript. Prepara migracion a TS 7.0 (Go-native, Q2 2026).
-
-**Nuevos defaults (breaking):**
-- `strict: true` por defecto
-- `target` minimo `es2015` (ES5 eliminado)
-- Module resolution default: `bundler` (ya no `node10` ni `classic`)
-- `module` default: `esnext` (ESM)
-- `types` default: `[]` (no auto-incluye `@types/*` — mejora build 20-50%)
-- `"use strict"` siempre emitido en output no-ESM
-- `module Foo {}` es hard error — usar `namespace Foo {}`
-
-**Deprecations** (`"ignoreDeprecations": "6.0"` para mantener temporalmente):
-- AMD/UMD/SystemJS module formats
-- `--baseUrl` (migrar a `paths`)
-- `moduleResolution: classic` eliminado
-- Import assertions syntax (`assert {}`)
-
-**Nuevas features:**
-- `lib: es2025` — mueve `Promise.try`, Set methods, Iterator methods de `esnext` a `es2025`
-- Temporal API types (reemplazo inmutable de `Date` — timezones, calendarios, nanosegundos)
-- `RegExp.escape` y `Map.getOrInsert` types (ES2025 stage-4)
-- `--stableTypeOrdering` flag — orden determinista de tipos para migrar a 7.0 (penaliza ~25% perf, solo para diagnostico)
-- Mejor inferencia en funciones sin `this` (menos context-sensitivity)
-- Type-checking mas estricto en generic JSX calls
-- Arrow vs method syntax: resuelto discrepancia de type safety
-
-**Post-6.0:** No habra 6.1. Solo patches 6.0.x criticos. TS 7.0 elimina todo lo deprecated en 6.0.
+---
 
 ## Anti-Patterns
 
-| Anti-pattern | Problema | Solucion |
+| Anti-pattern | Problema | Solución |
 |-------------|----------|----------|
-| `any` everywhere | Pierde type safety | `unknown` + type guards |
-| `as` casting excesivo | Oculta bugs | Discriminated unions, narrowing |
-| Types recursivos sin limite | "Excessive stack depth" | Limitar con counter type param |
-| Barrel exports masivos | Bundle bloat, circular deps | Import directo del modulo |
-| `namespace` (legacy) | No tree-shakeable | ESM modules |
-| Generics sin constraint | Types demasiado amplios | `<T extends Base>` |
+| `any` en lógica de negocio | Pierde type safety | `unknown` + type guards |
+| `as` casting sin runtime check | Oculta bugs — "mentirle a TS" | Discriminated unions, narrowing real |
+| Deep conditional types en hot path | Build lento (recursión type-level) | Limitar profundidad con counter param |
+| Brand type como `as Address` sin validar | Falsedad de tipos — el brand no protege si no hay smart constructor | Usar Zod smart constructors en frontera |
+| ABI sin `as const` | Sin inferencia — args/return son `any` | Siempre `as const` o `@wagmi/cli` |
+| `boolean \| true` en conditional | `true` es subtipo — union redundante | `extends boolean` directamente |
+| `satisfies z.ZodType<T>` unidireccional | Campo nuevo en schema compila sin error | Assertion bidireccional — ver references/ |
+| Barrel exports + types | Tree-shaking imposible | `import type { X } from './x'` siempre |
 
 ## Best Practices
 
-1. `unknown` sobre `any` — fuerza type checking
-2. `interface` para object shapes — mejores error messages
-3. `type` para unions y tipos complejos — mas flexible
-4. Dejar que TS infiera cuando posible — menos ruido
-5. `satisfies` para validar constraints preservando literals
-6. Type guards sobre type assertions
-7. Exhaustive checks con `never` en switch
-8. Testear tipos complejos con `expectTypeOf` (Vitest)
+1. `unknown` sobre `any` — fuerza narrowing explícito
+2. `interface` para object shapes — mejores mensajes de error
+3. `type` para unions, branded types, y tipos complejos
+4. `<const T>` para preservar literales en funciones genéricas
+5. `satisfies` + `as const` para configs (valida Y preserva literales)
+6. Brand types en **todas** las entidades del dominio (DuelId, Address, Amount)
+7. Smart constructors con Zod en la frontera del sistema — cross-ref `data-validation-patterns`
+8. Exhaustive switch con `never` en todas las discriminated unions
+9. `type-only imports` siempre (`import type`) — mejora build TS 6.0
+10. Testear tipos complejos con `expectTypeOf` (Vitest) — archivos `.test-d.ts`
 
-### Anti-patrones
-- **NO `boolean | true` en conditional types** — `true` es subtipo de `boolean`, la union es redundante y confunde al lector. Usar `extends boolean` directamente. Descubierto en enterprise-review 2026-02-27. Fix: `ConsentPreferences[K] extends boolean ? K : never`. Ver: `src/lib/consent.ts`
-- **NO `satisfies z.ZodType<T>` sin assertion bidireccional** — `satisfies` solo verifica una direccion (schema output → interface). Si se agrega un campo al schema sin actualizar la interface, compila sin error. Fix: agregar `type _Out = z.output<typeof schema>; const _check: _Out extends T ? T extends _Out ? true : never : never = true`. Ver: `src/lib/consent.ts`
+> Patrones genéricos (Builder, API Client, Event Emitter) en `references/advanced-patterns.md`.

@@ -206,19 +206,24 @@ Infrastructure → Application → Domain
 ### Import Rules
 
 ```typescript
-// ALLOWED: Infrastructure imports from Domain (ports)
+// ALLOWED: Infrastructure imports from Domain (ports) — explicit source import, no barrel
 // adapters/ronin/RoninVaultAdapter.ts
-import type { IVaultContract, DuelOnChain } from '@cryptoduels/shared/domain/ports'
+import type { IVaultContract } from '@cryptoduels/shared/domain/ports/IVaultContract'
+import type { DuelOnChain } from '@cryptoduels/shared/domain/entities/Duel'
 
-// ALLOWED: Application (services) imports from Domain
-// services/duel.service.ts
+// ALLOWED: Application (services) imports from Domain — explicit source import
+// duels/duel.service.ts
 import { GameResolver } from '@cryptoduels/shared/domain/models/GameResolver'
-import { NotFoundError, ForbiddenError } from '@cryptoduels/shared/domain/errors'
+import { NotFoundError } from '@cryptoduels/shared/domain/errors/DomainError'
+import { ForbiddenError } from '@cryptoduels/shared/domain/errors/DomainError'
 
 // FORBIDDEN: Domain imports from Application or Infrastructure
 // domain/models/GameResolver.ts
 import { vaultContract } from '@/adapters/ronin'       // NEVER!
 import { DuelService } from '@/services/duel.service'   // NEVER!
+
+// FORBIDDEN: Barrel import (no index.ts re-exports within subfolders)
+import type { IVaultContract } from '@cryptoduels/shared/domain/ports'  // NEVER barrel!
 ```
 
 ## Testing Strategy

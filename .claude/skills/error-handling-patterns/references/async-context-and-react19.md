@@ -102,3 +102,43 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
     return <button onClick={reset}>Reintentar</button>
 }
 ```
+
+## Next.js 16.2: unstable_retry()
+
+`unstable_retry()` combina `router.refresh()` + `reset()` dentro de un `startTransition`. Preferable a `reset()` cuando el error viene del RSC/data fetching phase, no solo del render.
+
+- `reset()`: limpia el estado del boundary y re-renderiza los children — solo útil para errores de render transitorios.
+- `unstable_retry()`: re-fetches datos + re-renderiza — útil cuando el problema viene de una query o Server Component.
+
+```typescript
+// app/error.tsx — Next.js 16.2+
+'use client'
+import * as Sentry from '@sentry/nextjs'
+import { useEffect } from 'react'
+
+export default function Error({
+    error,
+    unstable_retry,
+}: {
+    error: Error & { digest?: string }
+    unstable_retry: () => void
+}) {
+    useEffect(() => {
+        try {
+            Sentry.captureException(error, { tags: { digest: error.digest } })
+        } catch (sentryError) {
+            console.error('sentry_failed', sentryError, 'original:', error)
+        }
+    }, [error])
+
+    return (
+        <div>
+            <p>Algo salió mal.</p>
+            <button onClick={() => unstable_retry()}>Reintentar</button>
+        </div>
+    )
+}
+```
+
+**Nota**: la firma `{ error, unstable_retry }` es inline para evitar depender del tipo `ErrorInfo` de `'next/error'` que puede cambiar entre minor versions.
+

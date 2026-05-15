@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01
+> Verificado: 2026-05-15
 
 # Error Handling Patterns
 
@@ -123,6 +123,84 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 - **Backend mapea reverts a errores tipados** — nunca exponer raw revert data al cliente
 - **Mensajes UI en espanol** — user-facing sigue el locale del proyecto
 - **Evitar try/catch generico en handlers** — capturar solo errores esperados, re-throw el resto
+
+## CryptoDuels: Operaciones con fondos
+
+### NEVER-PAUSE invariant
+
+`withdraw()` y `cancelDuel()` NUNCA se bloquean por errores del sistema. El jugador los ejecuta on-chain directamente sin pasar por el worker. Un error handler que pausa estas rutas es un bug de diseño.
+
+> Detalle completo: `.claude/skills/resilience-patterns` → Degraded Mode Hierarchy.
+
+### Logs JSON estructurados para fondos
+
+Todo movimiento de fondos DEBE loggear en JSON estructurado con este shape mínimo:
+
+```typescript
+// Ops: deposit | withdraw | create_duel | cancel_duel | claim_win | resolve_timeout
+logger.info('funds_moved', {
+    action,
+    playerId: getAddress(address),    // checksummed (viem)
+    amount: amount.toString(),         // BigInt → string (nunca BigInt nativo en JSON)
+    txHash: receipt.transactionHash,
+    blockNumber: receipt.blockNumber,
+    timestamp: new Date().toISOString(),
+    error: err ? { name: err.name, message: err.message, code: err.code, chain: flattenErrorChain(err) } : undefined,
+})
+```
+
+- Loggear en el handler raíz, no en cada capa (evita duplicados)
+### On-chain verification: receipt OK pero event incorrecto
+
+Un receipt con `status: 'success'` NO garantiza que el evento esperado exista o tenga los args correctos. Siempre verificar con `parseEventLogs` (viem):
+
+```typescript
+const logs = parseEventLogs({ abi: vaultAbi, logs: receipt.logs, eventName: 'Deposited' })
+if (logs.length === 0) {
+    throw new Error('Deposit receipt OK but Deposited event missing', {
+        cause: { txHash: receipt.transactionHash, expectedPlayer, expectedAmount },
+    })
+}
+const ev = logs[0].args
+if (ev.player !== expectedPlayer || ev.amount !== expectedAmount) {
+    throw new Error('Deposit amount mismatch', {
+        cause: { txHash: receipt.transactionHash, expected: { expectedPlayer, expectedAmount }, actual: ev },
+    })
+}
+```
+
+Aplicar en: `Deposited`, `Withdrawn`, `DuelCreated`, `DuelResolved`. Receipt OK ≠ event correcto.
+
+### Frontend: WalletState discriminated union
+
+No usar `error: any` ni `error: Error | null`. Usar discriminated union que refleje todos los estados posibles del wallet en el duel flow:
+
+```typescript
+type WalletErrorCode = 'USER_REJECTED' | 'INSUFFICIENT_FUNDS' | 'NETWORK_ERROR' | 'APPROVAL_MISMATCH' | 'DEPOSIT_MISMATCH'
+type WalletState =
+    | { status: 'idle' } | { status: 'connecting' }
+    | { status: 'connected'; address: Address; balance: bigint }
+    | { status: 'approving'; amount: bigint }
+    | { status: 'depositing'; amount: bigint; txHash?: Hex }
+    | { status: 'error'; code: WalletErrorCode; message: string }
+    | { status: 'success'; txHash: Hex }
+
+if (state.status === 'error') {
+    return <ErrorBanner code={state.code} message={state.message} />  // TS narrowed
+}
+```
+
+### Next.js 16.2: error.tsx con unstable_retry
+
+`unstable_retry()` combina `router.refresh()` + `reset()` — preferable a `reset()` cuando el error viene de RSC/data fetching (re-fetches, no solo limpia el boundary).
+
+> Implementación completa con Sentry fallback e inline typing en `references/async-context-and-react19.md`.
+
+### Worker: Result type en WS handlers
+
+Dominio devuelve `Result<T, DuelError>`; el boundary WS convierte a mensaje de red. No mezclar paradigmas en la misma capa: boundary siempre try/catch, dominio puede usar Result para pipelines de 4+ pasos.
+
+> Ejemplo completo (neverthrow, wrapper de viem call) en `references/proposals-and-neverthrow.md`.
 
 ## Patrones TypeScript
 
@@ -407,12 +485,13 @@ Alternativa al try/catch encadenado para pipelines largos. **No mezclar paradigm
 - **NO filtrar bearer credentials completos a Sentry** — `sessionToken`, `refreshToken`, API keys NUNCA van enteros en `metadata`. Usar prefix de 8 chars para correlacion: `sessionTokenPrefix: token.slice(0, 8)`. Un Sentry comprometido expone credenciales activas. (Detectado: enterprise-review Mar 2026, auth.ts 3 ubicaciones)
 - **NO `return null` en catch generico de SIWE verify** — Si la verificacion SIWE retorna `null` ante errores de infra (RPC caido, nonce mismatch), el usuario ve "firma invalida" cuando el problema es la infra. SIEMPRE distinguir errores de auth de errores de infraestructura.
 
-> Verificado: May 2026 — Adaptado a CryptoDuels: viem 2.x BaseError.walk + ContractFunctionRevertedError, Error.cause/chain walking (ES2022 / Node 20+), AsyncLocalStorage para correlation context (Node 20/22 patched ene-2026, Node 24 AsyncContextFrame), React 19 root callbacks (onCaughtError/onUncaughtError/onRecoverableError), TS 6 narrowing en catch (unknown), neverthrow safeTry como alternativa al try/catch encadenado, horizonte TC39 (throw expressions / try operator) — solo Stage 1.
+> Verificado: 2026-05-15 — Delta trimestral: NEVER-PAUSE invariant cross-ref (withdraw/cancelDuel), logs JSON estructurados para fondos (`{ action, playerId, amount, txHash, timestamp, error }`), on-chain event verification con `parseEventLogs` (receipt OK ≠ event correcto), WalletState discriminated union, Next.js 16.2 `unstable_retry()` en error.tsx, Result type en WS handlers. Base previa: viem 2.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 20/22/24), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, TC39 Stage 1.
 
 ## CryptoDuels Cross-References
 
 | Necesidad | Skill |
 |-----------|-------|
+| **NEVER-PAUSE invariant**: withdraw/cancelDuel siempre disponibles | `resilience-patterns` → Degraded Mode Hierarchy |
 | Circuit breaker, retry con backoff, timeouts | `resilience-patterns` |
 | Validacion de inputs antes de propagar errores | `data-validation-patterns` |
 | Autenticacion SIWE — distinguir auth vs infra errors | `siwe-authentication` |

@@ -315,6 +315,74 @@ This codebase is vibe-coded. AI proposes most fixes. Debugging research from 202
 
 **Anti-pattern specific to AI workflows:** asking the AI for "another fix" after the first didn't work. This is `Fix #N+1` without re-investigating Phase 1. Force a Phase 1 reset between attempts.
 
+## Search Strategies
+
+When Phase 1 doesn't yield the root cause, apply these before changing anything:
+
+### Bisect — Narrow the Problem Space
+
+**Git bisect:** Bug introduced by a recent commit? Let git find which one:
+
+```bash
+git bisect start
+git bisect bad                   # current commit is broken
+git bisect good <last-good-sha>  # last known-good commit
+git bisect run pnpm test         # automated: marks good/bad per test exit code
+# git will binary-search and output the first bad commit
+git bisect reset                 # clean up when done
+```
+
+**Code bisect:** Bug in a large function? Comment out half the logic to
+isolate which half causes it. Repeat on the failing half. This is binary
+search applied to code — O(log n) iterations regardless of function size.
+
+### 5-Whys
+
+For bugs that keep recurring, the immediate cause is rarely the real cause.
+Chain "why?" until you reach a non-engineering root (process, design, missing
+constraint):
+
+```
+Bug: withdraw tx reverts in production
+Why 1: Contract has insufficient USDC balance
+Why 2: A duel was settled but escrow was not released
+Why 3: The VRF callback arrived twice; second call double-released
+Why 4: No guard against duplicate fulfillRandomness calls
+Why 5: Spec did not require idempotency on callback
+Root: Missing invariant in spec → fix in contract + add invariant test
+```
+
+If "why" leads to a Solidity invariant or a business rule, document it as an
+explicit `require` or test — not just a code comment.
+
+### Rubber Duck
+
+Explain the bug out loud (or in writing) as if to someone unfamiliar with the
+code. State: what you expect, what actually happens, every assumption you are
+making. The act of articulating forces you to confront unverified assumptions.
+Effective when stuck >15 min with no new hypothesis.
+
+### Take a Break
+
+After 30+ minutes on the same hypothesis with no progress: stop. Walk away
+for at least 5 minutes. The brain continues background processing; returning
+with fresh eyes consistently surfaces what was missed. This is not optional
+— it is faster than grinding through a tenth attempted fix.
+
+## CryptoDuels Debugging Contexts
+
+Domain-specific guides for the three main debugging surfaces:
+
+- **`onchain-debugging.md`** — `simulateContract` first, decode custom errors
+  with `BaseError.walk()` + `ContractFunctionRevertedError`, nonce gaps, event
+  inspection, VRF callback tracing, Foundry `cast run` for local replay
+- **`worker-debugging.md`** — correlationId in structured logs, WS close codes,
+  mutex deadlock / race detection, stale state after restart, in-flight dedupe
+  TOCTOU fix, `--pool=forks` test isolation
+- **`frontend-debugging.md`** — Next.js 16 hydration mismatch pattern,
+  wagmi stale state + query invalidation, BigInt JSON boundary, redirect loop
+  allow-list, React DevTools Profiler, `useDebugValue` for custom hooks
+
 ## Supporting Techniques
 
 These techniques are part of systematic debugging and available in this directory:
@@ -326,6 +394,8 @@ These techniques are part of systematic debugging and available in this director
 **Related skills:**
 - **`test-driven-development`** - For creating failing test case (Phase 4, Step 1)
 - **`verification-before-completion`** - Verify fix worked before claiming success
+- **`error-handling-patterns`** - `error.cause` chains; wrap errors at boundaries to preserve context
+- **`logging-best-practices`** - JSON structured logs, log levels, correlationId pattern
 - **`resilience-patterns`** - Circuit breakers, retries, timeouts para bugs de sistemas distribuidos
 - **`observability-sli-slo`** - Logs y metricas para investigar bugs en produccion
 - **`on-chain-event-listener`** - Diagnosticar bugs en callbacks VRF y eventos on-chain

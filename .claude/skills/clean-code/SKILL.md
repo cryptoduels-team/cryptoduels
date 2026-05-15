@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01. Principios de codigo limpio evergreen. Vigente.
+> Verificado: 2026-05-15. Principios de codigo limpio evergreen. Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 
@@ -54,6 +54,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | **One Level** | One level of abstraction per function |
 | **Few Args** | Max 3 arguments, prefer 0-2 |
 | **No Side Effects** | Don't mutate inputs unexpectedly |
+| **Named args for >2 params** | Destructure an options object: `fn({ userId, role, duelId })` not `fn(userId, role, duelId)` |
+| **No boolean flags as params** | Replace `sendEmail(user, true)` with an enum or named option: `sendEmail(user, { notify: 'immediately' })` |
 
 ---
 
@@ -93,8 +95,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | `style={{}}` inline con Tailwind disponible | Clases Tailwind (`className`) |
 | Sanitizar solo algunos campos free-text en un schema Zod | Aplicar `sanitizedString()` a TODOS los campos free-text del schema para cobertura consistente de defense-in-depth |
 | Helper de un solo uso generado por LLM (`getX()` que solo wrappea `obj.x`) | Inline el acceso directo |
-| Comentarios narrativos tipo "First we import X, then we call Y" | Borrarlos — el codigo se lee solo |
+| Comentarios narrativos tipo "First we import X, then we call Y" | Borrarlos — el codigo se lee solo; comentar solo el **POR QUÉ**, nunca el **QUÉ** |
 | Logica duplicada copy-pasted entre dominios por sugerencia de LLM | Extraer a `packages/shared/` si es transversal o a la utility del dominio |
+| `useMemo` / `useCallback` manual en componentes React | Anti-pattern post-React 19 + Compiler. El compilador los inserta en build-time con mayor precisión. Reservar SOLO para integraciones con libs que dependen de referential equality (`react-dnd`, `useEffect` con dep arrays de referencia, `react-hook-form` `watch`) |
+| `@ts-ignore` o `@ts-expect-error` sin justificación | Prohibido sin comentario que explique por qué el compilador no puede resolver el tipo y qué alternativa se descartó |
 
 ---
 
@@ -222,9 +226,9 @@ Rules specific to this project. They extend (never replace) the general principl
 | Rule | Detail |
 |------|--------|
 | **Code in English** | All identifiers, comments, and variable names in English |
-| **UI copy in Spanish** | All user-visible strings, labels, and error messages in Spanish |
+| **UI copy in Spanish (España RAE)** | All user-visible strings, labels, and error messages in Spanish. Variante: España (tú/vosotros), norma RAE. **No voseo** (vos/che son rioplatense — prohibido en UI). No mezclar inglés en el copy. |
+| **Sentence case in UI** | Solo mayúscula en la primera palabra: `Resultado del duelo`, no `Resultado Del Duelo`. |
 | **No emojis** | Prohibited in UI, code, alt text, and output — use Phosphor icons or SVG |
-| **Sentence case in headers** | `Game result` not `Game Result`. Applied to all UI headings. |
 
 ### Bug fix discipline
 
