@@ -1,18 +1,20 @@
-# Ronin L2 Migration Prep (OP Stack)
+# Ronin L2 Migration — Post-Hardfork Reference (OP Stack)
 
 ## Context
 
-Ronin is migrating from its current DPoS sidechain architecture to an OP Stack L2 settled on Ethereum. This is Ronin's "homecoming to Ethereum" — bringing Ethereum-grade security while keeping Ronin's performance and ecosystem.
+Ronin migró de DPoS sidechain a OP Stack L2 settled on Ethereum. "Ronin's homecoming to Ethereum" completado el 12 mayo 2026.
 
-**Source**: Ronin official blog — "Ronin's Homecoming to Ethereum" (2025).
+**Fuentes**: Ronin blog, CoinSpectator (2026-05-12), BlockchainGamerBiz, CryptoTimes.
 
-## Timeline
+## Timeline (completo)
 
-| Milestone | Date | Status (as of Mar 2026) |
-|-----------|------|------------------------|
-| Saigon testnet migration to OP Stack | Q4 2025 | Complete |
-| Mainnet migration | Q1-Q2 2026 | Pending — monitor Ronin blog |
-| EigenDA integration | Post-mainnet migration | Planned |
+| Milestone | Date | Status |
+|-----------|------|--------|
+| Saigon testnet → OP Stack | 5 feb 2026, block 45,528,550 | ✅ Completado |
+| Mainnet → OP Stack L2 | 12 mayo 2026, block 55,577,490 | ✅ Completado |
+| EigenDA integration | Activo post-hardfork | ✅ En producción |
+| Uniswap v3 canonical DEX | Q2 2026 | En proceso |
+| "Proof of Distribution" tokenomics | Q2 2026 | Pending |
 
 ## Architecture Changes
 
@@ -73,13 +75,13 @@ Endpoints may change post-migration. Current endpoints might redirect or be depr
 
 ### Block Times and Finality
 
-| Aspect | Current | Post-migration |
-|--------|---------|----------------|
-| Block time | ~3 seconds | Similar (sequencer-controlled) |
-| Finality | DPoS finality (~6s) | L1 finality (~12 min for full security) |
+| Aspect | Pre-L2 | Post-L2 (actual) |
+|--------|---------|------------------|
+| Block time | ~3 seconds | **100-200ms** (15× más rápido) |
+| Finality | DPoS finality (~6s) | L1 finality (~12 min para full security) |
 | Soft finality | Instant (sequencer) | Instant (sequencer) |
 
-**Impact on CryptoDuels**: Minimal. We use VRF callbacks which already handle async resolution. Soft finality (sequencer confirmation) is sufficient for game UX.
+**Impact on CryptoDuels**: Worker y frontend deben ajustar polling intervals — `useBlockNumber({ watch: true })` ahora dispara mucho más seguido. Ajustar `query.refetchInterval >= 2000ms`. VRF callbacks no se ven afectados (ya son async).
 
 ## What Stays the Same
 
@@ -92,18 +94,18 @@ Endpoints may change post-migration. Current endpoints might redirect or be depr
 | Contract state | All storage preserved | Yes — state migration is part of L2 transition |
 | EVM compatibility | Full EVM (Cancun) | Yes — OP Stack is EVM-equivalent |
 
-## Pre-Migration Checklist
+## Post-Hardfork Checklist (antes del primer mainnet deploy)
 
-| # | Action | Priority | Status |
-|---|--------|----------|--------|
-| 1 | No hardcoded gas prices anywhere | Critical | Verify in contracts + scripts |
-| 2 | VRF coordinator address is configurable (env var) | Critical | Already done in deploy scripts |
-| 3 | RPC URLs are configurable (env var) | Critical | Already done in `.env` |
-| 4 | No dependency on block time assumptions | Medium | Review timeout logic |
-| 5 | Test full flow on Saigon post-migration | Critical | Do this BEFORE mainnet deploy |
-| 6 | Monitor Ronin blog for mainnet date | Ongoing | Check monthly |
-| 7 | Budget for L1 data fees in fee calculations | Low | Fees are in USDC, gas is separate |
-| 8 | Verify Sourcify still works post-migration | Medium | Test on Saigon first |
+| # | Acción | Prioridad | Estado |
+|---|--------|-----------|--------|
+| 1 | Confirmar VRF coordinator address mainnet post-hardfork | Crítico | Pendiente verificación |
+| 2 | RPC en `.env` apunta a Dwellir/Alchemy/QuickNode/Chainstack | Crítico | Pendiente (Skynet sunset) |
+| 3 | Worker: polling intervals ajustados (100-200ms bloques) | Alto | Pendiente |
+| 4 | Frontend: `query.refetchInterval >= 2000ms` | Alto | Pendiente |
+| 5 | Verificar Sourcify funciona post-hardfork en Saigon | Medio | Endpoint sin cambios |
+| 6 | Histórico `eth_getLogs` no span block 55,577,490 en mainnet | Medio | Pendiente |
+| 7 | Test flujo completo en Saigon (post-L2) antes de mainnet | Crítico | Pendiente |
+| 8 | L1 data fee (EigenDA) en presupuesto operacional | Bajo | Fees USDC, gas separado |
 
 ## Monitoring Resources
 
@@ -122,10 +124,13 @@ Endpoints may change post-migration. Current endpoints might redirect or be depr
 | Bridge delays during migration | Low | Low — no bridge dependency in contracts | N/A |
 | State migration issues | Very Low | Critical — contracts broken | Test on Saigon post-migration first |
 
-## Decision: When to Deploy on Mainnet
+## Decisión: cuándo desplegar en Mainnet
 
-Given the L2 migration timeline:
+La migración ya ocurrió. Para el primer deploy mainnet de CryptoDuels:
 
-- **If deploying BEFORE migration**: Deploy normally. Contracts will be migrated automatically with all state preserved. Re-verify on Sourcify and run health checks after migration.
-- **If deploying AFTER migration**: Deploy on Saigon (post-OP Stack) first. Verify gas costs, VRF, and all flows. Then deploy on mainnet.
-- **If deploying DURING migration**: Wait. Do not deploy during the transition window.
+1. **Completar post-hardfork checklist** arriba (VRF address, RPC, polling).
+2. **Test completo en Saigon** (ya es L2 — testbed legítimo): deposit → duel → withdraw.
+3. **Solo tras Saigon limpio**: deploy mainnet con el mismo process de siempre.
+4. **Re-verificar en Sourcify** post-deploy (endpoint sin cambios, funciona normalmente).
+
+El hardfork NO afecta contratos ya desplegados en Saigon — el state se migró intacto.

@@ -12,7 +12,7 @@ triggers:
   - foundry test
   - property testing
   - fuzzing solidity
-verified: 2026-05-02
+verified: 2026-05-15
 foundry_version: "1.7.0"
 forge_std_version: "1.10.0"
 hardhat_version: "3.x"
@@ -23,9 +23,9 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-05-02** — Foundry v1.7.0, forge-std v1.10.0, Hardhat 3 GA.
+> **Verificado: 2026-05-15** — Foundry v1.7.0 stable, nightly 2026-05-12 (`assert_all` por defecto), forge-std v1.10.0, Hardhat 3 GA.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
-> (Echidna, formal property catalog). Esta skill se enfoca en **fuzz patterns + cheatcodes
+> (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
 > + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
 
 ## Foundry v1.7.0 — Qué cambió en 2026 (delta)
@@ -38,7 +38,8 @@ auto_invoke:
 | forge-std v1.10 | `setSeed`, `random{Bool,Bytes,Int}`, `expectPartialRevert(..., address)`, `skip(bool,string)`, `parseTomlType`, `getArtifactPathByCode` | Mejor control de fuzz determinismo |
 | EIP-7702 | `vm.signDelegation` / `vm.attachDelegation` / `vm.signAndAttachDelegation` | Útil si CryptoDuels añade smart account delegations |
 | Hardhat 3 GA | Tests Solidity nativos compatibles con forge-std + `--coverage` built-in + `--chain-type` | Permite mismo `.t.sol` en HH y Foundry sin plugin |
-| `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor
+| `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor |
+| `[invariant]` nightly | **`assert_all = true`** por defecto (PR #12587, nightly 2026-05-12) — evalúa TODAS las funciones `invariant_*` por run, no solo una aleatoria | Sin acción: será el comportamiento stable en próximo release. Ya disponible en nightly. |
 
 ## When to Run
 
@@ -267,6 +268,7 @@ The fuzzer stores interesting call sequences and mutates them to find new covera
 | `vm.signDelegation(addr, pk)` (EIP-7702) | Firma delegación EOA → contract | Tests si CryptoDuels añade smart accounts |
 | `vm.attachDelegation(signed)` (EIP-7702) | Designa next call como tx EIP-7702 | Combina con signDelegation |
 | `vm.signAndAttachDelegation(addr, pk)` (EIP-7702) | Firma + attach en un solo paso | Atajo común |
+| `vm.signP256(pk, digest)` (forge-std v1.10+) | Firma secp256r1 (passkeys/WebAuthn) | Útil si CryptoDuels integra WebAuthn / social recovery |
 
 > **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
 > Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o

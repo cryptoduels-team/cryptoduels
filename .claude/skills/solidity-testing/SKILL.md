@@ -41,28 +41,27 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-05-02 — Hardhat 3.4.3 stable, `hardhat-toolbox-viem` recomendado oficialmente, hardhat-deploy v2 portado a HH3.
+> Verificado: 2026-05-15 — Hardhat 3.4.5 stable, `hardhat-node-test-runner` ^3.0.15, rocketh ^0.19.7, fast-check ^4.8.0 (4.7 documentado). Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.4.3** (stable; plugin APIs aún en beta) |
+| Framework | Hardhat | **3.4.5** (stable; bootstrap optimizado en 3.4.5) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
-| Test runner | `@nomicfoundation/hardhat-node-test-runner` (default) o `hardhat-mocha` | node:test recomendado |
-| Deploy (HH3) | `hardhat-deploy` v2 + `rocketh` | Portado a HH3, ESM, soporta proxies/diamonds declarativos |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.15** | node:test recomendado (nativo Node, sin deps externas) |
+| Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` ^0.19.7 | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
 | Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
 | Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
+| Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible/shrinkable |
 | Language | TypeScript (strict) | 5.x (5.7.3+ si usando Wagmi v3) |
 
-> **Hardhat 3 status (May 2026)**: v3.4.3 stable. **Stack recomendado oficial**: `@nomicfoundation/hardhat-toolbox-viem` + node:test + viem (init via `npx hardhat --init` → "TypeScript Hardhat project using Node Test Runner and Viem"). Built-in gas reporting: `--gas-stats` (console), `--gas-stats-json <path>`, `--snapshot`/`--snapshot-check`. Built-in coverage: `--coverage` (instrumenta Solidity en runtime, genera HTML + lcov, fija `allowUnlimitedContractSize: true` automáticamente). Performance: coverage/gas managers solo se cargan cuando flags activas.
-> **ESM por defecto**: archivos de configuración (`hardhat.config.ts`) DEBEN usar ESM. Scripts y tests pueden ser CJS o ESM.
-> **Beta status restante**: Ledger plugin port, gas reporting para tests TypeScript (gas-stats funciona en Solidity tests; TS pendiente), gas snapshots avanzados.
-> **hardhat-deploy v2 (mayo 2026)**: rewrite completo basado en `rocketh`, ESM nativo, requiere HH3. Named accounts ahora en `rocketh/config.ts` (NO en `hardhat.config.ts`). Lee deployments de v1 sin migración. Soporta `deployViaProxy` declarativo para UUPS/Transparent y EIP-2535 Diamonds. **HCR (Hot Contract Replacement)** para dev loop con proxies. **CryptoDuels nota**: validar la migración con un dry-run en una rama antes de adoptar — los breaking changes de ESM y `rocketh/config.ts` afectan al pipeline de deploy en Ronin.
+> **HH 3.4.5 (May 2026)**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` ^3.0.15 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`. Beta restante: Ledger plugin, gas-stats en TS tests (funciona en Solidity tests).
+> **hardhat-deploy v2 + rocketh ^0.19.7**: ESM nativo, `rocketh/config.ts` (named accounts), `deployViaProxy` declarativo, HCR para dev loop. Fixtures de test: `loadAndExecuteDeploymentsFromFiles()` + `networkHelpers.loadFixture()`. CryptoDuels aún usa fixtures manuales — migración opcional cuando se normalice rocketh.
 
 ## Test Runner: node:test vs Mocha (HH3)
 
@@ -93,48 +92,53 @@ test/
 
 `loadFixture` ejecuta el fixture una vez y restaura un snapshot en cada test. Hasta 10x más rápido que re-deploy en cada test.
 
-### Composición de Fixtures
+### Composición de Fixtures (HH3 + viem + node:test)
+
+**CryptoDuels usa el patrón real de HH3**: cada fixture es una función async que llama a `network.connect()` internamente. Sin `loadFixture` wrapper — cada `describe` block es auto-contenido.
 
 ```typescript
-// helpers/fixtures.ts
-import { loadFixture } from "@nomicfoundation/hardhat-toolbox/network-helpers";
-import { ethers, upgrades } from "hardhat";
+// helpers/fixtures.ts — patrón real del proyecto
+import { network } from 'hardhat';
+import { parseUnits } from 'viem';
 
-// Base: deploy contracts (ver fixture completo en solidity-ronin/references/testing-patterns.md)
-async function deployFixture() {
-  // ... deploy usdc, vrfCoordinator, resolver, vault (proxy), mint, approve, setTier
-  return { vault, usdc, resolver, vrfCoordinator, owner, operator, player1, player2, feeRON, feeTreasury, feeOps };
+// Base: deploy all contracts
+export async function deployFixture() {
+  const { viem } = await network.connect();
+  // deploy usdc, vrfCoordinator, resolver, vault (ERC1967 proxy via viem.deployContract)
+  return { vault, usdc, resolver, vrfCoordinator, owner, operator, player1, player2, publicClient };
 }
 
 // Compuesto: base + depósitos
-async function withDepositsFixture() {
+export async function withDepositsFixture() {
   const base = await deployFixture();
-  const amount = ethers.parseUnits("100", 6);
-  await base.vault.connect(base.player1).deposit(amount);
-  await base.vault.connect(base.player2).deposit(amount);
+  const amount = parseUnits('100', 6);
+  await base.vault.write.deposit([amount], { account: base.player1.account });
+  await base.vault.write.deposit([amount], { account: base.player2.account });
   return { ...base, depositAmount: amount };
 }
 
 // Compuesto: base + depósitos + duel activo
-async function withActiveDuelFixture() {
+export async function withActiveDuelFixture() {
   const base = await withDepositsFixture();
-  const tx = await base.vault.connect(base.operator).createDuel(
-    base.player1.address, base.player2.address, 0, 1,
-    { value: ethers.parseEther("0.02") }
+  await base.vault.write.createDuel(
+    [base.player1.account.address, base.player2.account.address, 0, 1],
+    { account: base.operator.account, value: parseEther('0.02') }
   );
-  const receipt = await tx.wait();
-  return { ...base, duelId: 1, receipt };
+  return { ...base, duelId: 1n };
 }
 
-// Uso en tests
-describe("CryptoDuelsVault", () => {
-  it("deposit credits balance", async () => {
-    const { vault, player1 } = await loadFixture(deployFixture);
-    // ... test
+// Uso en tests (node:test)
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+describe('CryptoDuelsVault', () => {
+  it('deposit credits balance', async () => {
+    const { vault, player1 } = await deployFixture();
+    // ... assert.equal(await vault.read.balances([player1.account.address]), amount)
   });
 
-  it("VRF resolves active duel", async () => {
-    const { vault, vrfCoordinator, duelId } = await loadFixture(withActiveDuelFixture);
+  it('VRF resolves active duel', async () => {
+    const { vault, vrfCoordinator, duelId } = await withActiveDuelFixture();
     // ... test
   });
 });
@@ -142,39 +146,51 @@ describe("CryptoDuelsVault", () => {
 
 > **Fixture completo**: Ver `solidity-ronin/references/testing-patterns.md` — NO duplicar aquí.
 
-**Anti-pattern**: `loadFixture(async () => { ... })` — función anónima bypasea el snapshot. Siempre pasar referencia a función nombrada.
+**Anti-pattern HH3**: No usar `loadFixture` de `hardhat-toolbox/network-helpers` — en este proyecto cada fixture hace su propio `network.connect()`. Si en el futuro se adopta `networkHelpers.loadFixture()` (optimización snapshot), verificar que el fixture no cierre la conexión antes del test.
 
-## Assertion Patterns
+## Assertion Patterns (HH3 + node:assert + viem)
 
-| Qué testear | Assertion |
-|-------------|-----------|
-| Balance ERC20 cambió | `expect(tx).to.changeTokenBalance(usdc, player, -amount)` |
-| Balance ETH cambió | `expect(tx).to.changeEtherBalance(wallet, amount)` |
-| Custom error | `.to.be.revertedWithCustomError(contract, "InsufficientBalance")` |
-| Custom error + args | `.to.be.revertedWithCustomError(contract, "TierNotActive").withArgs(5)` |
-| Event emitido | `.to.emit(contract, "Deposited").withArgs(player.address, amount)` |
-| Sin revert | `await expect(tx).to.not.be.reverted` |
-| Access control OZ5 | `.to.be.revertedWithCustomError(contract, "AccessControlUnauthorizedAccount")` |
-| Valor storage | `expect(await contract.balances(addr)).to.equal(expected)` |
-| Revert string (evitar) | `.to.be.revertedWith("message")` — preferir custom errors |
+**CryptoDuels usa `node:assert/strict`** — NO chai. Los matchers `.to.changeTokenBalance` son HH2/ethers.
 
-### Ejemplo: changeTokenBalance
+| Qué testear | Assertion (node:assert) |
+|-------------|------------------------|
+| Valor igual | `assert.equal(await contract.read.balances([addr]), expected)` |
+| Balance ERC20 cambió | Snapshot antes/después: `assert.equal(after - before, delta)` |
+| Custom error revert | `await assert.rejects(tx, (e) => { assert.ok(e.message.includes('ErrorName')); return true; })` |
+| Custom error (viem decode) | `assert.ok((e as any).cause?.data?.errorName === 'ErrorName')` si ABI disponible |
+| Event emitido | `receipt = await publicClient.waitForTransactionReceipt({hash})`; `assert.ok(receipt.logs.find(...))` |
+| Sin revert | `await assert.doesNotReject(tx)` |
+| Access control OZ5 | `assert.ok(e.message.includes('AccessControlUnauthorizedAccount'))` |
+| Booleano | `assert.ok(value)` / `assert.ok(!value)` |
+
+> **Nota HH3**: `changeEtherBalance` / `revertedWithCustomError` solo están disponibles si usas `@nomicfoundation/hardhat-chai-matchers` (vía `hardhat-toolbox`). CryptoDuels no lo usa — usa viem + node:assert nativo.
+
+### Ejemplo: revert con custom error
 
 ```typescript
-it("withdraw transfers USDC to player", async () => {
-  const { vault, usdc, player1 } = await loadFixture(withDepositsFixture);
-  const amount = ethers.parseUnits("50", 6);
+import assert from 'node:assert/strict';
 
-  await expect(vault.connect(player1).withdraw(amount))
-    .to.changeTokenBalance(usdc, player1, amount);
+it('withdraw reverts on zero amount', async () => {
+  const { vault, player1 } = await withDepositsFixture();
+
+  await assert.rejects(
+    vault.write.withdraw([0n], { account: player1.account }),
+    (err: unknown) => {
+      assert.ok((err as Error).message.includes('ZeroAmount'));
+      return true;
+    }
+  );
 });
+```
 
-it("withdraw deducts from vault", async () => {
-  const { vault, usdc, player1 } = await loadFixture(withDepositsFixture);
-  const amount = ethers.parseUnits("50", 6);
+### Ejemplo: verificar balance (snapshot before/after)
 
-  await expect(vault.connect(player1).withdraw(amount))
-    .to.changeTokenBalances(usdc, [player1, vault], [amount, -amount]);
+```typescript
+it('withdraw transfers USDC to player', async () => {
+  const { vault, usdc, player1 } = await withDepositsFixture();
+  const before = await usdc.read.balanceOf([player1.account.address]);
+  await vault.write.withdraw([parseUnits('50', 6)], { account: player1.account });
+  assert.equal(await usdc.read.balanceOf([player1.account.address]) - before, parseUnits('50', 6));
 });
 ```
 
@@ -182,39 +198,36 @@ it("withdraw deducts from vault", async () => {
 
 > Deep dive: [references/hardhat-helpers.md](references/hardhat-helpers.md)
 
-### Funciones Críticas para CryptoDuels
+### Funciones Críticas para CryptoDuels (HH3)
+
+En HH3, los network helpers vienen de `networkHelpers` obtenido de `network.connect()`:
 
 ```typescript
-import {
-  mine, time, loadFixture, setBalance, impersonateAccount
-} from "@nomicfoundation/hardhat-network-helpers";
+import { network } from 'hardhat';
+
+const { networkHelpers } = await network.connect();
 
 // Avanzar bloques — cancelDuel requiere CANCEL_DELAY bloques
-await mine(101);
+await networkHelpers.mine(101);
 
 // Avanzar tiempo
-await time.increase(3600); // +1 hora
-await time.increaseTo(targetTimestamp); // timestamp absoluto
+await networkHelpers.time.increase(3600); // +1 hora
+await networkHelpers.time.increaseTo(targetTimestamp);
 
-// Timestamp exacto para siguiente bloque (sin minar)
-await time.setNextBlockTimestamp(1710000000);
+// Timestamp exacto para siguiente bloque
+await networkHelpers.time.setNextBlockTimestamp(1710000000n);
 
-// Fondear cuenta con ETH para gas/VRF fees
-await setBalance(operator.address, ethers.parseEther("10"));
+// Fondear cuenta con ETH
+await networkHelpers.setBalance(operator.address, 10n ** 18n);
 
-// Simular llamadas desde address específica
-await impersonateAccount(vrfCoordinatorAddress);
-const impersonatedSigner = await ethers.getSigner(vrfCoordinatorAddress);
-await contract.connect(impersonatedSigner).someFunction();
-
-// Duration helpers
-const oneDay = time.duration.days(1);
-const oneWeek = time.duration.weeks(1);
-await time.increase(oneDay);
+// Impersonar cuenta
+await networkHelpers.impersonateAccount(vrfCoordinatorAddress);
 
 // Timestamp actual
-const latest = await time.latest();
+const latest = await networkHelpers.time.latest();
 ```
+
+> **Migración HH2→HH3**: reemplazar `import { mine, time } from "@nomicfoundation/hardhat-network-helpers"` por el patrón `network.connect()` de arriba. Ver `references/runner-stack.md` para guía completa.
 
 ## Testing Upgrades UUPS
 
@@ -222,61 +235,54 @@ const latest = await time.latest();
 
 **Nota Ronin**: `@openzeppelin/hardhat-upgrades` NO funciona para deploy en Ronin (ProxyAdmin no whitelisted), pero SÍ funciona para tests locales en Hardhat Network. Deploy real → `hardhat-deploy`.
 
-### Patrón de Test de Upgrade
+### Patrón de Test de Upgrade (HH3)
+
+> **Nota**: `@openzeppelin/hardhat-upgrades` aún usa la API de ethers internamente. En HH3 + viem, los upgrade tests mezclan ethers (para el plugin OZ) con viem (para leer state). Mantener separados.
 
 ```typescript
-import { upgrades } from "hardhat";
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { ethers, upgrades } from 'hardhat'; // OZ plugin requiere ethers
 
-describe("Upgrade V1 → V2", () => {
+describe('Upgrade V1 → V2', () => {
   async function deployV1Fixture() {
-    const [owner, operator, ...rest] = await ethers.getSigners();
-    const V1 = await ethers.getContractFactory("CryptoDuelsVault");
+    const [owner, operator] = await ethers.getSigners();
+    const V1 = await ethers.getContractFactory('CryptoDuelsVault');
     const proxy = await upgrades.deployProxy(V1, [
-      owner.address, operator.address, /* ... init args */
-    ], { kind: "uups" });
+      owner.address, operator.address, /* init args */
+    ], { kind: 'uups' });
     return { proxy, owner, operator };
   }
 
-  it("preserves storage after upgrade", async () => {
-    const { proxy, owner } = await loadFixture(deployV1Fixture);
-
-    // State antes del upgrade
+  it('preserves storage after upgrade', async () => {
+    const { proxy, owner } = await deployV1Fixture();
     const balanceBefore = await proxy.balances(owner.address);
 
-    // Upgrade a V2
-    const V2 = await ethers.getContractFactory("CryptoDuelsVaultV2");
-    const upgraded = await upgrades.upgradeProxy(proxy.target, V2);
+    const V2 = await ethers.getContractFactory('CryptoDuelsVaultV2');
+    const upgraded = await upgrades.upgradeProxy(await proxy.getAddress(), V2);
 
-    // Storage preservado
-    expect(await upgraded.balances(owner.address)).to.equal(balanceBefore);
+    assert.equal(await upgraded.balances(owner.address), balanceBefore);
   });
 
-  it("new V2 functionality works", async () => {
-    const { proxy } = await loadFixture(deployV1Fixture);
-    const V2 = await ethers.getContractFactory("CryptoDuelsVaultV2");
-    const upgraded = await upgrades.upgradeProxy(proxy.target, V2);
+  it('rejects upgrade from non-admin', async () => {
+    const { proxy, operator } = await deployV1Fixture();
+    const V2 = await ethers.getContractFactory('CryptoDuelsVaultV2', operator);
 
-    // Nueva función disponible
-    expect(await upgraded.newV2Function()).to.equal(expectedValue);
+    await assert.rejects(
+      upgrades.upgradeProxy(await proxy.getAddress(), V2),
+      (e: unknown) => {
+        assert.ok((e as Error).message.includes('AccessControlUnauthorizedAccount'));
+        return true;
+      }
+    );
   });
 
-  it("rejects upgrade from non-admin", async () => {
-    const { proxy, operator } = await loadFixture(deployV1Fixture);
-    const V2 = await ethers.getContractFactory("CryptoDuelsVaultV2", operator);
-
-    await expect(
-      upgrades.upgradeProxy(proxy.target, V2)
-    ).to.be.revertedWithCustomError(proxy, "AccessControlUnauthorizedAccount");
-  });
-
-  it("validates storage layout compatibility", async () => {
-    const { proxy } = await loadFixture(deployV1Fixture);
-    const V2Bad = await ethers.getContractFactory("CryptoDuelsVaultV2Bad");
-
-    // OZ plugin detecta incompatibilidad de storage layout
-    await expect(
-      upgrades.validateUpgrade(proxy.target, V2Bad, { kind: "uups" })
-    ).to.be.rejected;
+  it('validates storage layout compatibility', async () => {
+    const { proxy } = await deployV1Fixture();
+    const V2Bad = await ethers.getContractFactory('CryptoDuelsVaultV2Bad');
+    await assert.rejects(
+      upgrades.validateUpgrade(await proxy.getAddress(), V2Bad, { kind: 'uups' })
+    );
   });
 });
 ```
@@ -291,49 +297,23 @@ describe("Upgrade V1 → V2", () => {
 
 > **Código de mocks**: Ver `solidity-ronin/references/testing-patterns.md` para MockERC20 y MockVRFCoordinator completos.
 
-### ReentrancyAttacker Pattern (nuevo)
+### ReentrancyAttacker Pattern
 
-```solidity
-// contracts/test/ReentrancyAttacker.sol
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
-
-interface IVault {
-    function withdraw(uint256 amount) external;
-}
-
-contract ReentrancyAttacker {
-    IVault public vault;
-    uint256 public attackCount;
-
-    constructor(address _vault) {
-        vault = IVault(_vault);
-    }
-
-    function attack(uint256 amount) external {
-        vault.withdraw(amount);
-    }
-
-    // If vault sends ETH (e.g., refund), re-enter
-    receive() external payable {
-        if (attackCount < 2) {
-            attackCount++;
-            vault.withdraw(1);
-        }
-    }
-}
-```
+Ver implementación completa en `contracts/test/ReentrancyAttacker.sol`. Test con HH3 + viem + node:assert:
 
 ```typescript
-it("withdraw is protected against reentrancy", async () => {
-  const { vault } = await loadFixture(deployFixture);
-  const Attacker = await ethers.getContractFactory("ReentrancyAttacker");
-  const attacker = await Attacker.deploy(vault.target);
+it('withdraw is protected against reentrancy', async () => {
+  const { vault } = await deployFixture();
+  const { viem } = await network.connect();
+  const attacker = await viem.deployContract('ReentrancyAttacker', [vault.address]);
 
-  // Fund attacker's vault balance via mock deposit
-  // Attempt reentrancy
-  await expect(attacker.attack(ethers.parseUnits("5", 6)))
-    .to.be.revertedWithCustomError(vault, "ReentrancyGuardReentrantCall");
+  await assert.rejects(
+    attacker.write.attack([parseUnits('5', 6)]),
+    (e: unknown) => {
+      assert.ok((e as Error).message.includes('ReentrancyGuardReentrantCall'));
+      return true;
+    }
+  );
 });
 ```
 
@@ -359,39 +339,29 @@ Mapeo de `docs/SECURITY.md` a test patterns:
 
 > **Checklist completo**: `docs/SECURITY.md` (17 items). **Echidna invariants**: ver `defi-security`.
 
-### Invariant Helper
+### Invariant Helper (viem + node:assert)
 
 ```typescript
-// helpers/assertions.ts
-import { expect } from "chai";
-import { Contract } from "ethers";
+// helpers/assertions.ts — patrón HH3 real
+import assert from 'node:assert/strict';
+import type { Address } from 'viem';
 
 export async function checkInvariant(
-  vault: Contract,
-  usdc: Contract,
-  players: string[],
-  activeDuelIds: number[]
+  vault: any,   // viem contract instance
+  usdc: any,
+  players: Address[],
+  activeDuelIds: bigint[]
 ) {
-  const contractBalance = await usdc.balanceOf(vault.target);
-
+  const contractBalance = await usdc.read.balanceOf([vault.address]);
   let sumBalances = 0n;
-  for (const player of players) {
-    sumBalances += await vault.balances(player);
-  }
-
+  for (const p of players) sumBalances += await vault.read.balances([p]);
   let sumEscrows = 0n;
-  for (const duelId of activeDuelIds) {
-    const duel = await vault.duels(duelId);
-    if (duel.status === 1n) { // ACTIVE
-      sumEscrows += duel.amount * 2n;
-    }
+  for (const id of activeDuelIds) {
+    const duel = await vault.read.duels([id]);
+    if (duel.status === 1n) sumEscrows += duel.amount * 2n;
   }
-
-  // Fees already transferred out, so: contract = balances + escrows
-  expect(contractBalance).to.equal(
-    sumBalances + sumEscrows,
-    "INVARIANT VIOLATED: sum(balances) + sum(escrows) != contract USDC balance"
-  );
+  assert.equal(contractBalance, sumBalances + sumEscrows,
+    'INVARIANT: sum(balances) + sum(escrows) != USDC balance');
 }
 ```
 
@@ -404,36 +374,20 @@ npx hardhat test --coverage          # HH3 built-in (Solidity + TS tests)
 npx hardhat coverage                  # HH2 plugin solidity-coverage (DEPRECATED HH3)
 ```
 
-**Outputs HH3**: `coverage/html/index.html` (HTML) + `coverage/lcov.info` (CI/Codecov). Instrumenta Solidity en runtime y fija `allowUnlimitedContractSize: true` automáticamente en EDR. **Target**: > 95% Vault, > 90% Resolver.
-
-> **Caveat**: tests que pasan bajo coverage no garantizan paso en red real (instrumentación cambia gas) — ejecutar suite normal por separado.
-> **Migración HH2→HH3**: eliminar `require("solidity-coverage")` y usar `--coverage`. El plugin standalone v0.8.x NO soporta HH3.
+**HH3**: `coverage/html/index.html` + `coverage/lcov.info`. Fija `allowUnlimitedContractSize: true` auto. **Target**: > 95% Vault, > 90% Resolver. Caveat: instrumentación cambia gas — ejecutar suite normal por separado. HH2→HH3: eliminar `require("solidity-coverage")` y usar `--coverage` (plugin standalone v0.8.x no soporta HH3).
 
 ### Gas Reporting
 
+**HH3 built-in** (reemplaza `hardhat-gas-reporter` para proyectos HH3):
+
 ```bash
-REPORT_GAS=true npx hardhat test
+npx hardhat test --gas-stats                    # tabla min/avg/median/max por función
+npx hardhat test --gas-stats-json gas.json      # JSON para CI budgets
+npx hardhat test --snapshot                     # escribe snapshots por función
+npx hardhat test --snapshot-check               # falla CI si gas aumenta
 ```
 
-**hardhat.config.ts** (v2.3+ — Etherscan V2 API, single key for all networks):
-```typescript
-import "hardhat-gas-reporter";
-
-const config: HardhatUserConfig = {
-  gasReporter: {
-    enabled: process.env.REPORT_GAS === "true",
-    currency: "USD",
-    gasPrice: 20, // Ronin floor: 20 gwei
-    coinmarketcap: process.env.CMC_API_KEY, // optional USD conversion
-    // v2.3+: replaces deprecated L1Etherscan/L2Etherscan options
-    etherscan: process.env.ETHERSCAN_API_KEY, // single key for all networks
-  },
-};
-```
-
-> **Hardhat 3.3+ built-in gas stats**: `npx hardhat test --gas-stats` prints aggregated table (min/avg/median/max/count per function). `--gas-stats-json gas-report.json` exports to JSON for CI budgets. `--snapshot` writes gas snapshots per function; `--snapshot-check` fails CI if gas increases beyond threshold. **Replaces `hardhat-gas-reporter`** for HH3 projects.
->
-> **Legacy gas-reporter v2 note** (HH2 only): `L1Etherscan`/`L2Etherscan` deprecated as of v2.3.0. Use `etherscan` key instead.
+> **HH2 legacy** (`hardhat-gas-reporter` v2.3+): usa `etherscan` key (reemplaza `L1Etherscan`/`L2Etherscan` deprecated). **NO instalar en proyectos HH3** — usar built-in.
 
 ### Gas Budgets
 
@@ -445,13 +399,11 @@ const config: HardhatUserConfig = {
 | VRF callback | < 300,000 | Resolve + fee split + transfers |
 | `cancelDuel` | < 150,000 | Refund 2 players |
 
-Monitorear en CI — regression de gas = alerta.
+Monitorear en CI con `--snapshot-check` — regression de gas = fallo de pipeline.
 
 ## CI Integration para Tests
 
-GitHub Actions workflow: compile → test → coverage → gas report. Archivo completo en [references/test-organization.md](references/test-organization.md).
-
-> **CI de seguridad** (Slither, Echidna, Mythril): ver `defi-security/SKILL.md` — pipeline separado.
+GitHub Actions: compile → test → coverage → gas report. Workflow: [references/test-organization.md](references/test-organization.md). Seguridad (Slither, Echidna): `defi-security/SKILL.md`.
 
 ## Hardhat 3: Solidity Tests & Fuzz Nativo
 
@@ -459,6 +411,49 @@ HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` pr
 
 > Deep dive: [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) — Solidity test structure, fuzz test examples (CoinFlip, Dice, HigherLower), fuzzer config.
 > **Property-based testing avanzado** (Echidna invariants, Foundry `vm.assume`/`bound`): ver `defi-security/SKILL.md`.
+
+## fast-check 4.x: Highlights para CryptoDuels
+
+Proyecto usa `^4.8.0`. Novedades clave (changelog oficial más reciente: [4.7.0, abr 2026](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)):
+
+| Versión | Feature | Relevancia |
+|---------|---------|------------|
+| 4.7 (abril 2026) | `stringMatching` con Unicode property escapes (`\p{Emoji}`, `\p{ASCII}`) | Tests de input validation en GameResolver |
+| 4.7 | `fc.json()` reversible/shrinkable — acepta JSON externo y lo shrinkea | Replay de payloads de producción en tests |
+| 4.0 (mar 2025) | Breaking: APIs streamlinadas, polyfills eliminados, mejor TypeScript | [Guía migración 3.x→4.x](https://fast-check.dev/docs/migration-guide/from-3.x-to-4.x/) |
+
+**Patrón node:test + fast-check usado en el proyecto:**
+
+```typescript
+import { describe, it } from 'node:test';
+import * as fc from 'fast-check';
+import { network } from 'hardhat';
+
+describe('GameResolver properties', () => {
+  let resolver: /* viem contract */;
+
+  // Para contratos pure: deploy ONCE, correr N runs sobre la misma instancia
+  before(async () => {
+    const { viem } = await network.connect();
+    resolver = await viem.deployContract('GameResolver', []);
+  });
+
+  it('INV-Domain: winner ∈ {1, 2} para todo input válido', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.bigInt({ min: 0n, max: 2n ** 256n - 1n }), // seed
+        fc.integer({ min: 1, max: 6 }),                 // score1
+        fc.integer({ min: 1, max: 6 }),                 // score2
+        async (seed, score1, score2) => {
+          const result = await resolver.read.resolve([seed, score1, score2, 0]);
+          return result === 1n || result === 2n;
+        }
+      ),
+      { numRuns: 1000 } // alto: pure function, ~5-15ms por call
+    );
+  });
+});
+```
 
 ## Anti-Patterns
 
