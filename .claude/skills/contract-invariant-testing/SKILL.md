@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-05-01** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Halmos (a16z) consolidado como capa symbolic complementaria a fuzzing. Echidna sigue activo (update 2026-01-16) pero en mantenimiento, no nuevas features. Foundry `forge invariant` sin breaking changes desde v1.0 — defaults siguen 256 runs / depth 15.
+> **Verificado: 2026-05-15** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente) — para campañas largas donde el shrinking importa, combinar Medusa + Echidna en paralelo (no reemplazar). Foundry `forge invariant` sin breaking changes — nuevo `afterInvariant()` hook disponible (ver §11).
 
 ## Context Economy
 
@@ -235,7 +235,7 @@ Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with cover
 **When Echidna still fits:**
 - Existing audit pipeline already uses `crytic-compile` + `echidna.yaml` and migration cost is high
 - Need `dappfoundry` mode to run `invariant_*` Foundry tests through the Echidna engine
-- Multi-day coverage-guided campaigns where Haskell engine quirks are well-understood
+- Long multi-week campaigns (e.g., Badger DAO eBTC style) where Echidna's mature shrinking is more reliable than Medusa's incipient sequence shrinking — run both in parallel rather than pure-replacing
 - Last meaningful release tracked: `2.2.x` series (Jan 2026 maintenance update)
 
 **Property naming:** `echidna_` prefix, no arguments, returns `bool`.
@@ -273,7 +273,7 @@ filterFunctions:
 
 **Medusa** (Trail of Bits, Go-based) is the parallelized successor to Echidna. **5–7x faster** on equivalent hardware via parallel workers + coverage guidance. As of 2026-03-10 it is the recommended primary fuzzer for new audit pipelines.
 
-**For CryptoDuels:** the same `VaultHandler` from §5 works directly. Medusa interprets `targetContracts` like Foundry's `targetContract(address)`, runs `echidna_`-prefixed properties unchanged, and adds an `optimizationTesting` mode (find inputs that maximize a numeric return — useful for adversarial fee/escrow extraction).
+**For CryptoDuels:** the same `VaultHandler` from §5 works directly. Medusa interprets `targetContracts` like Foundry's `targetContract(address)`, runs `echidna_`-prefixed properties unchanged, and adds an `optimizationTesting` mode (find inputs that maximize a numeric return — useful for adversarial fee/escrow extraction). In the 2026 Cyfrin/devdacian benchmark (8 real-exploit patterns), Medusa scored **8/8** — the only tool to catch the precision-loss accumulation bug, validating it as the nightly CI standard for Invariant 3 (fee exactness). Near-term roadmap includes ML-guided mutation; watch for `medusa@2.x` releases.
 
 **Key differentiators vs. Echidna:**
 - Parallel workers (set `fuzzing.workers` to CPU core count)
@@ -420,6 +420,19 @@ Unguided fuzzing (no handler) wastes most runs on reverts. Guided fuzzing techni
 | `fail_on_revert = true` | Force all handler calls to succeed — maximizes meaningful depth |
 | `corpus_dir` | Coverage-guided replay — re-use sequences that found new code paths |
 | `show_metrics = true` | Reveal which selectors are never called (detect dead test paths) |
+| `afterInvariant()` | Post-campaign hook — called once after all runs complete; use for final state assertions (e.g., close all positions, assert total withdrawable == total deposited) |
+
+**`afterInvariant()` pattern (Foundry):** Declare it in the invariant test contract alongside `setUp()`. It fires after the entire fuzzing campaign, not after each run — ideal for drain-all style final checks that would be too expensive to assert after every call.
+
+```solidity
+function afterInvariant() public {
+    // Close all open duels at campaign end
+    for (uint256 i = 0; i < handler.activeDuelCount(); i++) {
+        // ensure all escrow is fully returnable
+    }
+    assertEq(usdc.balanceOf(address(vault)), 0, "Funds trapped in vault post-campaign");
+}
+```
 
 Prefer `bound` over `assume`. `assume` rejections count against `max_assume_rejects` (default 65536) and abort the run when exceeded.
 
@@ -461,4 +474,6 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Halmos (a16z symbolic) | https://github.com/a16z/halmos |
 | Halmos stateful invariants guide | https://a16zcrypto.com/posts/article/implementing-stateful-invariant-testing-with-halmos/ |
 | Recon / create-chimera-app starter | https://github.com/Recon-Fuzz/create-chimera-app |
-| Solidity fuzzer benchmark (devdacian/Cyfrin) | https://github.com/devdacian/solidity-fuzzing-comparison |
+| Solidity fuzzer benchmark (devdacian/Cyfrin) — 2026 Medusa 8/8 result | https://github.com/devdacian/solidity-fuzzing-comparison |
+| fast-check ^4.8.0 (property-based for worker/JS layer) | `.claude/skills/vitest-worker-testing` |
+| Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |

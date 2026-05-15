@@ -4,11 +4,12 @@ description: >-
   The Graph subgraph development for CryptoDuels on Ronin. graph-cli setup,
   subgraph schema design (DuelResolved, Deposited, Withdrawn entities),
   AssemblyScript event handlers, codegen, deploy to The Graph Studio,
-  GraphQL queries for leaderboards and duel history, Goldsky/Alchemy as hosted
-  alternative, Ronin-specific deployment (Arbitrum publishing), and
-  L2 hardfork (12 May 2026) reindexing strategy.
+  GraphQL queries for leaderboards and duel history. Hosted alternatives:
+  SubQuery (Ronin-native), Envio HyperIndex, Goldsky, Ormi, Subsquid.
+  Ronin-specific deployment (Arbitrum publishing), post-L2-hardfork (12 May 2026,
+  block 55,577,490, completado) network identifier confirmed `ronin` unchanged.
   Triggers on subgraph, The Graph, GraphQL, indexer, leaderboard,
-  duel history, graph-cli, schema.graphql, subgraph.yaml, Goldsky, Ormi.
+  duel history, graph-cli, schema.graphql, subgraph.yaml, Goldsky, Ormi, SubQuery, Envio.
 trigger: "cuando se implementa indexación de eventos o leaderboards"
 scope: root
 auto_invoke:
@@ -36,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-05-01** — graph-cli `0.98.1` (latest stable, npm), specVersion `1.3.0`, apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). Ronin oficialmente soportado por The Graph (network: `ronin`, chain ID 2020). Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network.
+> **Verificado: 2026-05-15** — graph-cli `0.98.1` (latest stable, npm; sin release 0.99/1.0 a esta fecha), specVersion `1.3.0`, apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). Ronin oficialmente soportado por The Graph (network identifier: `ronin`, chain ID `eip155:2020`, sin cambio post-L2). Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network. Hardfork L2 completado el 12-may-2026 en bloque 55,577,490.
 
 # Subgraph Indexing — CryptoDuels on Ronin
 
@@ -319,64 +320,46 @@ Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). 
 
 ## 10. Hosted Alternatives
 
-| Platform | Model | Ronin support | GRT required | Notes |
-|----------|-------|---------------|--------------|-------|
-| The Graph Studio | Decentralized network | Yes (`ronin`) | Yes (3,000+ GRT to publish) | Official, open |
-| Alchemy Subgraphs (ex-Satsuma) | Hosted (centralized) | Check dashboard | No | Acquired by Alchemy; same subgraph format |
-| Goldsky | Hosted + streaming | Check dashboard | No | Real-time pipelines, webhooks |
-| Ormi | Hosted | Check dashboard | No | Sub-30ms latency claim |
-| Self-hosted Graph Node | Docker, own infra | Any EVM | No | Full control, ops overhead |
+| Platform | Modelo | Ronin support | GRT required | Notas 2026 |
+|----------|--------|---------------|--------------|------------|
+| The Graph Studio | Decentralized network | Sí (`ronin`, chain ID 2020, post-L2 verificado) | Sí (3.000+ GRT para publicar) | Oficial; free tier en Studio (límites: ver dashboard) |
+| SubQuery | Hosted + SQD Network (gratis) | Sí — cadálogo nativo Ronin | No | Open-source; free hosting vía SQD Network; usado en proyectos Ronin existentes |
+| Envio HyperIndex | Hosted managed | Sí — cualquier EVM con RPC; HyperSync nativo pendiente | No | 143× más rápido que The Graph (benchmark Sentio 2025); TypeScript handlers |
+| Goldsky | Hosted + streaming | Comprobar dashboard | No | Mirror pipelines — streaming a DB propia; webhooks; ideal para analytics |
+| Ormi (0xGraph) | Hosted managed | Sí — 70+ EVM | No | Sub-30ms latency; compatible con spec subgraph existente; $4/100k entities |
+| Alchemy Subgraphs (ex-Satsuma) | Hosted (centralizado) | Comprobar dashboard | No | Absorbido por Alchemy 2024; mismo formato subgraph |
+| Subsquid (SQD) | Decentralized datalake | Sí — 200+ EVM vía RPC; Ronin L2 (OP Stack) apto | No | TypeScript handlers; hasta 150k bloques/s históricos; ideal para analytics masivos |
+| Self-hosted Graph Node | Docker, infraestructura propia | Cualquier EVM | No | Control total; overhead ops |
 
-**When to use Alchemy Subgraphs / Goldsky:** simpler ops, no GRT staking, faster backfill, good for post-MVP when you want reliability without managing indexer incentives. The subgraph format is identical — migrate by redeploying the same files.
+**Para CryptoDuels post-MVP:** Goldsky o Ormi son las mejores opciones de migración desde Studio — mismo formato de subgraph, sin GRT, menor latencia. SubQuery si se quiere gratuito con Ronin-native support. Envio si la velocidad de backfill es prioritaria.
 
-**When to use The Graph decentralized network:** censorship resistance, no single point of failure, production mainnet where trust matters.
+**Para producción con censorship-resistance:** The Graph decentralized network — el único con garantía de no single-point-of-failure.
 
-> **Nota 2026**: Hosted Service desactivado desde junio 2024. Si encontrás guías que mencionan `thegraph.com/hosted-service`, están obsoletas. Studio (free tier: 100k queries/mes) es el flujo de desarrollo; decentralized network es producción. Satsuma fue absorbido por Alchemy en 2024 — el branding actual es **Alchemy Subgraphs**.
+> **Nota 2026**: Hosted Service desactivado desde junio 2024. Si encontráis guías que mencionan `thegraph.com/hosted-service`, están obsoletas. Studio es el flujo de desarrollo; decentralized network es producción. Satsuma fue absorbido por Alchemy en 2024 — el branding actual es **Alchemy Subgraphs**.
 
-## 10b. Ronin L2 Hardfork — 12 May 2026 (CRÍTICO)
+## 10b. Ronin L2 Hardfork — 12 May 2026 (COMPLETADO)
 
-Ronin migra de sidechain a Ethereum L2 (OP Stack + Conduit + Boundless + EigenDA) el **12 de mayo de 2026** en el bloque **#55,577,490**, con ~10h de downtime. Saigon ya migró el **5 de febrero de 2026** en bloque #45,528,550 — chain ID testnet pasó a `202601`. Mainnet conserva chain ID `2020`.
+Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless + EigenDA) el **12 de mayo de 2026** en el bloque **#55,577,490**, con ~10h de downtime. Saigon ya había migrado el **5 de febrero de 2026** en bloque #45,528,550 — chain ID testnet pasó a `202601`. Mainnet conserva chain ID `2020`.
 
-**Impacto en subgraphs CryptoDuels:**
+**Estado post-hardfork confirmado (15-may-2026):**
 
-| Aspecto | Pre-hardfork | Post-hardfork |
-|---------|--------------|---------------|
+| Aspecto | Pre-hardfork | Post-hardfork (actual) |
+|---------|--------------|------------------------|
 | Chain ID mainnet | 2020 | 2020 (sin cambio) |
 | Chain ID Saigon | 2021 | 202601 |
 | Block time | ~3s | ~100–200ms (10–30x más eventos/s) |
 | Backend RPC | Ronin geth | reth + op-node |
-| Backend serving blocks | L1 backend hasta hardfork | L2 backend desde hardfork (sin overlap) |
+| Network identifier en The Graph | `ronin` | `ronin` — **sin cambio; verificado** |
 
-**Gotcha clave**: en Saigon hay un **gap sin overlap** entre el último bloque L1 (45,528,549) y el primer bloque L2 (45,528,550). The Graph debe re-indexar desde el hardfork block usando el nuevo backend. Hasta confirmación de The Graph (network: `ronin`), el subgraph deployado pre-hardfork **probablemente quede stuck** en el bloque previo al hardfork.
+**The Graph soporta Ronin post-L2:** el network identifier permanece `ronin` (chain ID `eip155:2020`). No apareció `ronin-l2` como identificador separado. Los subgraphs con `network: ronin` siguen siendo válidos.
 
-**Plan de mitigación para CryptoDuels (mainnet):**
+**Para CryptoDuels (Vault no desplegado aún en mainnet):** la hardfork no tiene impacto práctico. Usar el bloque de deploy del Vault como `startBlock` — post-hardfork por definición, sin historia pre-L2 que indexar.
 
-```yaml
-# subgraph.yaml — adaptación post-hardfork
-dataSources:
-  - kind: ethereum
-    name: Vault
-    network: ronin                              # mismo nombre, mismo chain ID 2020
-    source:
-      address: "0xVAULT_ADDRESS"
-      abi: Vault
-      startBlock: 55600000                      # post-hardfork si deployás después del 12 may
-    mapping:
-      apiVersion: 0.0.9                         # sin cambios
-      # ...
-```
+**Si el Vault se hubiera desplegado pre-hardfork (caso teórico):** redeploy del subgraph con `grafting` desde el último bloque pre-hardfork. El backend cambia sin overlap — Graph Node necesita apuntar al nuevo RPC L2.
 
-Pasos accionables:
-
-1. **No deployar Vault mainnet entre el 8 y 14 de mayo** — esperar 48h post-hardfork para que indexers se sincronicen al L2 backend
-2. **Si el Vault YA está desplegado pre-hardfork** y el subgraph indexa eventos atravesando el hardfork → redeploy del subgraph con `grafting` desde el último bloque indexado pre-hardfork (ver sección 11 Gotchas)
-3. **Block time 10–30x más rápido** post-L2 → recalibrar `startBlock` defensivo (no asumir bloques/día = 28,800; pasará a ~432,000–864,000 bloques/día). Esto **no rompe** el subgraph pero infla costo de queries por rangos temporales
-4. **Aggregations de timestamp en queries** siguen siendo confiables porque Graph Node usa `block.timestamp` (UNIX), no número de bloque
-5. **Verificar** post-hardfork en https://thegraph.com/docs/en/supported-networks/ronin/ que el network identifier siga siendo `ronin` (puede aparecer `ronin-l2` como nuevo identifier; abrir issue en `graphprotocol/graph-node` si hay disrupción)
-
-Para CryptoDuels, dado que el target de deploy MVP es **post-mayo 2026**, basta con:
-- usar `startBlock` correspondiente al deploy mainnet del Vault (post-hardfork)
-- ignorar la historia pre-L2 (no hay datos de CryptoDuels antes del MVP)
+**Impacto permanente a tener en cuenta:**
+- Block time 10–30x más rápido → ~432k–864k bloques/día (antes 28.800). No rompe el subgraph, pero un `startBlock` defensivo tiene coste de backfill mucho mayor si se pone demasiado atrás.
+- `block.timestamp` (UNIX) sigue siendo confiable para aggregations temporales.
 
 ## 11. Gotchas
 
@@ -392,13 +375,13 @@ Para CryptoDuels, dado que el target de deploy MVP es **post-mayo 2026**, basta 
 | AssemblyScript strictness | No `null` coalescion, no `?.` operator. All null checks must be explicit `if (entity == null)`. |
 | `save()` order | Save referenced entities (Player) before the entity that references them (Duel). |
 | Hosted Service deprecated | The Graph Hosted Service is fully deprecated since June 2024. In 2026 only Studio + decentralized network. |
-| Ronin L2 hardfork (12 may 2026) | Block production resets sin overlap entre L1 y L2 backends. Re-deploy o usar `grafting` para subgraphs deployados pre-hardfork. |
+| Ronin L2 hardfork (12 may 2026, completado) | Migración completada. Network identifier The Graph sigue siendo `ronin`. Para Vault desplegado post-hardfork no hay acción requerida. Para subgraphs pre-hardfork: redeploy con `grafting`. |
 | Block time post-L2 (~100–200ms) | 10–30x más bloques/día. Recalibrar `startBlock` defensivo y considerar costo de query por rango de bloques. |
 | Saigon chain ID changed | Saigon migró el 5 feb 2026, chain ID pasó de 2021 a 202601. Mainnet conserva 2020. |
 | AssemblyScript compiler | Subgraph apiVersion 0.0.9 requiere `asc` (assemblyscript) >= 0.27.x. Validar con `asc --version` antes de `graph build`. |
 | `graph init` auto-migrates | Ejecutar `graph init` puede generar specVersion/apiVersion superiores al máximo soportado por el indexer. Pinear manualmente a 1.3.0 / 0.0.9 si hay rechazo de deploy. |
 | Composed subgraphs requirement | Si usás composición (subgraph que lee de otro subgraph), las entidades source DEBEN tener `@entity(immutable: true)`. |
-| Subgraph Studio free tier | 100,000 queries/mes gratis. Más allá → pago en GRT o tarjeta. Hard limit silencioso → monitorear uso desde dashboard. |
+| Subgraph Studio free tier | Free tier disponible; límites exactos de queries/mes pueden variar — comprobar Studio dashboard para cuota actualizada. Más allá → pago en GRT o tarjeta. |
 
 ## 12. Anti-Patterns
 
@@ -430,4 +413,8 @@ Para CryptoDuels, dado que el target de deploy MVP es **post-mayo 2026**, basta 
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
 | Alchemy Subgraphs (ex-Satsuma) | https://www.alchemy.com/subgraphs |
 | Goldsky | https://goldsky.com |
-| Ormi | https://ormi.network |
+| Ormi (0xGraph) | https://ormi.network |
+| SubQuery (Ronin indexer) | https://thechaindata.com/indexer/2020 |
+| Envio HyperIndex | https://docs.envio.dev/docs/HyperIndex/overview |
+| Envio supported chains | https://envio.dev/chains |
+| Subsquid SDK docs | https://docs.subsquid.io |

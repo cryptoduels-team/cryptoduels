@@ -3,20 +3,21 @@ name: deploy-ronin
 description: >-
   Deployment operations for Ronin blockchain — Saigon testnet and mainnet.
   Pre-deploy checklists, environment setup, post-deploy initialization (setTier, verify config),
-  health checks, Sourcify verification, ownership transfer, upgrade deploys, OP Stack L2 migration prep,
-  soft launch strategy (TVL cap, tier activation), and Ronin Trusted Domain System (TDS) registration.
+  health checks, Sourcify verification, ownership transfer, upgrade deploys, post-L2-hardfork
+  gas model, RPC migration (Skynet → third-party), soft launch strategy (TVL cap, tier activation),
+  and Ronin Trusted Domain System (TDS) registration.
   Use when deploying contracts, running post-deploy scripts, setting up .env for deploy,
-  verifying on Sourcify, transferring ownership, preparing for L2 migration, or planning mainnet launch.
-  Triggers on deploy, deployment, Saigon, mainnet, Ronin, hardhat deploy, Sourcify, verify,
-  allowlist, post-deploy, setTier, ownership, upgrade, migration, L2, OP Stack, env, private key,
-  faucet, gas price, health check, tier configuration, TVL cap, soft launch, TDS, verified domain.
-trigger: "cuando deploys contratos, configures .env, verifiques en Sourcify, o prepares migration L2"
+  verifying on Sourcify, transferring ownership, or planning mainnet launch.
+  Triggers on deploy, deployment, Saigon, mainnet, Ronin, hardhat deploy, rocketh, rocketh-verify,
+  Sourcify, verify, allowlist, post-deploy, setTier, ownership, upgrade, L2, OP Stack, env,
+  private key, faucet, gas price, health check, tier configuration, TVL cap, soft launch, TDS, verified domain.
+trigger: "cuando deploys contratos, configures .env, verifiques en Sourcify, o hagas post-deploy init"
 scope: contracts
 auto_invoke:
   - "deploy en Saigon/mainnet"
   - "verificar en Sourcify"
   - "configurar post-deploy (setTier, ownership)"
-  - "preparar migration L2/OP Stack"
+  - "rocketh-verify"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -24,22 +25,24 @@ metadata:
     - "**/.env*"
     - "**/hardhat.config.*"
     - "**/deployments/**"
+    - "**/rocketh/**"
   bashPattern:
     - "hardhat deploy"
+    - "rocketh-verify"
     - "hardhat sourcify"
-    - "hardhat verify"
   priority: 85
 ---
 
 ## Context Economy
 
-> **Lazy-load**: NO leas sub-files upfront. `references/env-setup.md` (configurando `.env`), `references/l2-migration-prep.md` (pre/post-hardfork mainnet 12mayo), `references/launch-strategy.md` (T-2/T-4 pre-launch mainnet). Reading all eagerly wastes context.
+> **Lazy-load**: NO leas sub-files upfront. `references/env-setup.md` (configurando `.env`), `references/l2-migration-prep.md` (post-hardfork mainnet — completado 12mayo2026), `references/launch-strategy.md` (T-2/T-4 pre-launch mainnet). Reading all eagerly wastes context.
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-05-01** (refresh mensual `devops`).
-> **Mainnet L2 hardfork: 12 mayo 2026, block 55,577,490** (~10h downtime). Plan: NO hacer deploys mainnet entre 11am–9pm ET ese día.
+> **Verificado: 2026-05-15** (refresh trimestral `blockchain`).
+> **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
+> **hardhat-deploy v2 / rocketh**: si el proyecto migra a v2, la verificación cambia de `npx hardhat sourcify` a `pnpm rocketh-verify`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -135,15 +138,24 @@ cd contracts
 npx hardhat deploy --network saigon --gasprice 20000000000
 ```
 
-**`--gasprice 20000000000` is MANDATORY on Ronin.** EIP-1559 floor is 20 gwei (Ronin docs ahora recomiendan **≥ 21 gwei**, formula `basefee*2 + 20` para evitar replacement underpriced post-L2). Hardhat's provider sometimes ignores the config value — el CLI flag forces it. Si ves `replacement transaction underpriced`, sube a `21000000000`.
+**Gas post-L2 hardfork (mayo 2026)**: EIP-1559 ahora tiene dos componentes — `priority_fee` (mínimo 20 gwei, default que Hardhat usa) + `base_fee` dinámico (empieza en 1 gwei, sube con congestión). El `--gasprice` fuerza el `priority_fee`; no hardcodear un total que ignore la `base_fee`. Usar `provider.getFeeData()` o el Gas Suggestion API de Ronin para producción. Si ves `replacement transaction underpriced`, sube a `21000000000`.
 
 ### Step 3: Verify on Sourcify
 
+**hardhat-deploy v1 (current):**
 ```bash
 npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
 ```
 
 **Trailing slash is MANDATORY** — without `/` it returns 404.
+
+#### Sourcify con hardhat-deploy v2
+
+Si el proyecto migra a hardhat-deploy v2 + rocketh, el comando cambia:
+```bash
+pnpm rocketh-verify -e saigon sourcify --endpoint https://sourcify.roninchain.com/server
+```
+No requiere API key. `@rocketh/verifier` usa los metadatos completos guardados en cada deploy — puede re-verificar sin re-deployar. Deploy scripts en v2 usan `deployScript()` + `artifacts` importados de `../rocketh/deploy.js`; los named accounts se mueven de `hardhat.config.ts` a `rocketh/config.ts`. Ver `solidity-ronin/references/uups-hardhat-deploy.md` para el patrón v2 completo.
 
 ### Step 4: Commit artifacts
 
@@ -226,23 +238,15 @@ Ronin VRF cobra **service charge + fulfillment gas**. NO es subscription como Ch
 estimate_random_fee = service_charge + fulfillment_gas_fee
 service_charge      = 0.01 USD (en RON)
 fulfillment_gas_fee = gas_price × (gas_callback + 500_000)
-gas_price           >= 21 GWEI (recomendado: basefee*2 + 20)
+gas_price           >= 20 GWEI priority_fee + base_fee dinámico (post-L2)
 additional_gas      = 500_000 (fixed para verificar proofs + generar seed)
 ```
 
-**Ejemplo para CryptoDuels** (`callbackGasLimit = 250_000`, `gasPrice = 22 GWEI`):
-```
-fulfillment_gas_fee = 22e9 × (250_000 + 500_000) = 0.0165 RON
-total = service_charge (~0.01 USD en RON) + 0.0165 RON
-```
+**En `requestRandomSeed(...)`**: pasar `msg.value` >= `estimate_random_fee`. Si no alcanza, la tx revertirá. Operator paga el VRF fee en `createDuel()` — presupuestar **0.05 RON por duel** como margen.
 
-**En `requestRandomSeed(...)`**: pasar `msg.value` >= `estimate_random_fee`. Si no alcanza, el VRF coordinator NO encolará la request y la tx revertirá. En CryptoDuels el operator paga el VRF fee al llamar `createDuel()` — presupuestar **0.05 RON por duel** como margen seguro.
-
-**Headroom obligatorio** en `callbackGasLimit`: gas del callback varía con storage writes y emit events. Para `_fulfillRandomSeed` actual (resolve duel + transfer fees) usar **300k**. Si añades nuevos game resolvers, re-medir con `REPORT_GAS=true`.
+**Headroom en `callbackGasLimit`**: para `_fulfillRandomSeed` actual usar **300k**. Re-medir con `REPORT_GAS=true` al añadir nuevos game resolvers.
 
 ## Health Check Post-Deploy
-
-After initialization, verify everything works on-chain:
 
 | # | Check | How | Expected |
 |---|-------|-----|----------|
@@ -282,11 +286,13 @@ Deploying without allowlist will fail with a revert.
 
 ```bash
 cd contracts
-# 1. Deploy
+# 1. Deploy — post-L2: priority_fee 20 gwei + base_fee dinámico; usar getFeeData() en producción
 npx hardhat deploy --network ronin --gasprice 20000000000
 
-# 2. Verify
+# 2. Verify (hardhat-deploy v1)
 npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network ronin
+# ó, si usas hardhat-deploy v2 + rocketh:
+# pnpm rocketh-verify -e ronin sourcify --endpoint https://sourcify.roninchain.com/server
 
 # 3. Post-deploy init (same scripts, different network)
 npx hardhat run scripts/post-deploy/001_set_tiers.ts --network ronin
@@ -315,12 +321,12 @@ Process for deploying CryptoDuelsVaultV2 (or any upgrade):
 
 ### Pre-upgrade checklist
 
-| # | Item | Details |
-|---|------|---------|
-| 1 | Storage layout: append only | NEVER reorder, remove, or change types of existing storage variables |
-| 2 | No new `initialize()` needed | Or add `reinitializer(2)` if new init logic required |
-| 3 | Upgrade tests pass | See `solidity-testing` skill for upgrade test patterns |
-| 4 | `deployments/` artifacts present | From original deploy — needed to detect existing proxy |
+| Item | Detalles |
+|------|---------|
+| Storage layout: append only | NEVER reorder, remove, or change types of existing storage variables |
+| No new `initialize()` needed | Or add `reinitializer(2)` if new init logic required |
+| Upgrade tests pass | See `solidity-testing` skill for upgrade test patterns |
+| `deployments/` artifacts present | From original deploy — needed to detect existing proxy |
 
 ### Steps
 
@@ -345,58 +351,63 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 
 | Gotcha | Solution |
 |--------|----------|
-| `--gasprice 20000000000` mandatory | EIP-1559 floor 20 gwei. CLI flag overrides Hardhat provider quirks |
-| Sourcify trailing slash | `https://sourcify.roninchain.com/server/` — without `/` → 404 |
+| `--gasprice 20000000000` mandatory | priority_fee mínimo 20 gwei. Post-L2 hay también base_fee dinámico. CLI flag lo fuerza |
+| Sourcify trailing slash (v1) | `https://sourcify.roninchain.com/server/` — without `/` → 404 |
+| Sourcify v2 (rocketh-verify) | Sin trailing slash: `--endpoint https://sourcify.roninchain.com/server` |
 | `TransparentProxy` + OZ v5 broken | ProxyAdmin not whitelisted. Use UUPS only via `hardhat-deploy` |
-| `@openzeppelin/hardhat-upgrades` breaks | Uses ProxyAdmin internally. Use `hardhat-deploy` for all deploys |
-| CREATE2 `0x4e59b...` blacklisted | Use factory `0x47211409ff98f42834203db289387c71e2275eae` if needed |
-| No `selfdestruct` | Prohibited by Ronin guidelines |
+| `@openzeppelin/hardhat-upgrades` breaks | Uses ProxyAdmin internally. Use `hardhat-deploy` para todos los deploys |
+| CREATE2 `0x4e59b...` blacklisted | Restricción estaba en fase permisionada pre-L2; verificar post-hardfork si fue levantada |
+| No `selfdestruct` | Prohibido por Ronin guidelines |
 | No returnbomb | Do not return arbitrary data amounts to callers |
 | Public RPC rate limited | HTTP: 100/s, 140k/day. Use dedicated provider for production |
-| Skynet RPC sunsetting | Migrate to Dwellir/Alchemy/QuickNode/Chainstack — Skynet being deprecated |
-| Saigon historical queries | `eth_getLogs` cannot span pre/post block 45,528,550 in a single call |
+| Skynet RPC **SUNSET** post-L2 | **Migrar a Dwellir/Alchemy/QuickNode/Chainstack** — Skynet ya no disponible |
+| Saigon historical queries | `eth_getLogs` no puede abarcar pre/post block 45,528,550 en una sola llamada |
+| Mainnet historical queries | `eth_getLogs` no puede abarcar pre/post block 55,577,490 (hardfork L2) en una sola llamada |
 | Contract-creating contracts | May need manual review by Sky Mavis |
 | `deployments/` must be committed | Required for upgrades and Sourcify re-verification |
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
-| VRF address post-L2 hardfork | Monitor docs.roninchain.com/developers/tools/vrf — may change at mainnet L2 hardfork |
+| VRF address post-L2 hardfork | Verificar en docs.roninchain.com/developers/tools/vrf — confirmar addresses post-hardfork |
+| hardhat-deploy v2 deploy scripts | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules |
+| Block time post-L2 | **100-200ms** (15× más rápido). Re-medir polling intervals en worker/frontend |
 
-## L2 Migration Prep (OP Stack)
+## L2 Migration — Estado Post-Hardfork
 
-Ronin → OP Stack L2 (Optimism stack + EigenDA + Boundless ZK + Conduit sequencer). Resumen aquí, **deep dive en [references/l2-migration-prep.md](references/l2-migration-prep.md)**.
+Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h downtime, migración exitosa. Ronin ahora es Ethereum L2 (Optimism stack + EigenDA + Conduit sequencer). **Deep dive en [references/l2-migration-prep.md](references/l2-migration-prep.md)**.
 
-**Timeline confirmado**:
-- Saigon → L2: **5 feb 2026, block 45,528,550** (chain ID L1 viejo `2021` retired; chain ID L2 = **202601**) ✅
-- Mainnet → L2: **12 mayo 2026, block 55,577,490** — ~10h downtime (11am–9pm ET). Chain ID **2020 sin cambios**.
+**Timeline completo**:
+- Saigon → L2: **5 feb 2026, block 45,528,550** ✅ (chain ID L2 = **202601**)
+- Mainnet → L2: **12 mayo 2026, block 55,577,490** ✅ Chain ID **2020 sin cambios**.
 
-> **NO desplegar mainnet en ventana de hardfork**. Completa deploys mainnet ANTES de 12mayo o ESPERA al post-hardfork (≥ 13 mayo) y re-test todo en Saigon primero.
+### Cambios vigentes post-hardfork para CryptoDuels
 
-### Cambios críticos para CryptoDuels
+| Aspecto | Estado actual (post-L2) |
+|---------|------------------------|
+| Gas model | EIP-1559: `priority_fee` (mín 20 gwei) + `base_fee` dinámico (empieza 1 gwei) |
+| Block time | **100-200ms** — re-medir todos los polling intervals en worker y frontend |
+| Skynet RPC | **SUNSET** — usar Dwellir/Alchemy/QuickNode/Chainstack |
+| VRF coordinator | Confirmar addresses en docs post-hardfork antes de próximo deploy |
+| Oracle infra | API3 feeds (Chainlink cesó soporte en Ronin) |
+| Tokenomics | RON inflation < 1% (era 20%). "Proof of Distribution" rewards para builders activos |
+| Historical queries | NO span block 55,577,490 en `eth_getLogs` (split obligatorio) |
 
-| Aspecto | Pre-L2 | Post-L2 |
-|---------|--------|---------|
-| Gas model | EIP-1559 only | EIP-1559 + L1 data fee (EigenDA, mínimo) |
-| Block time | ~3s | **100-200ms** (15× más rápido) — re-medir polling intervals |
-| Skynet RPC | Available | **Sunsetting** — migrar a Dwellir/Alchemy/QuickNode/Chainstack |
-| VRF coordinator | Current addresses | Monitor docs — puede cambiar en hardfork |
-| Oracle infra | Chainlink | **API3 feeds** (Chainlink ceasing support on Ronin) |
-| Tokenomics | RON inflation 20% | RON inflation < 1% + "Proof of Distribution" rewards |
+**No cambian**: chain ID 2020, RON gas token, USDC addresses, storage de contratos existentes.
 
-**No cambian**: chain ID 2020, RON gas token, USDC addresses, storage de contratos.
+### Checklist post-hardfork (obligatorio antes del primer mainnet deploy)
 
-### Quick checklist pre-12mayo
+1. Confirmar VRF coordinator address en `docs.roninchain.com/developers/tools/vrf`
+2. RPC en `.env` apunta a provider externo (NO Skynet)
+3. Worker: polling intervals ajustados a bloques de 100-200ms
+4. Frontend: `query.refetchInterval >= 2000ms` para no saturar el RPC
+5. Re-test flujo completo en Saigon (testbed legítimo post-L2) antes de mainnet
 
-1. No hardcoded gas prices (usar EIP-1559 dynamic + `--gasprice`)
-2. VRF coordinator vía env var (ya abstraído)
-3. NO `eth_getLogs` spanning Saigon block 45,528,550 (split historical queries)
-4. Migrar off Skynet RPC para producción
-5. Re-test todo el flujo en Saigon (ya es L2 — testbed legítimo)
-
-> **Hardhat 3.3.0** (April 2026): `--gas-stats` y `--snapshot` para deploy cost tracking. Útil en CI post-L2 para monitorear cambios de gas.
+> **Hardhat 3.3.0** (April 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2.
 
 ## Soft Launch Strategy & TDS
 
 Plan de lanzamiento mainnet con TVL cap progresivo (10k → 50k → ilimitado), activación de tiers escalonada, y registro Trusted Domain System.
+
+**TDS resumen**: submit PR a [axieinfinity/ronin-ecosystem-projects](https://github.com/axieinfinity/ronin-ecosystem-projects). Sin TDS, Ronin Wallet muestra **Unknown badge** (amarillo, disuade usuarios). Con TDS aprobado → **"Mavis' Friends" badge** (verde). Adicionalmente, Ronin Wallet usa **Blockaid dApp scanning** para detectar contratos maliciosos — CryptoDuels debe pasar este scan automáticamente. Tiempo de aprobación: **1–2 semanas**.
 
 > **Carga [references/launch-strategy.md](references/launch-strategy.md) cuando estés en T-2/T-4 semanas pre-launch mainnet.** Para deploys regulares testnet/dev, NO es relevante.
 
@@ -462,12 +473,13 @@ Antes de mainnet, simular en Saigon:
 | Deploy mainnet without Saigon first | ALWAYS testnet deploy → verify → then mainnet |
 | Store deployer key in plaintext (production) | Hardware wallet or KMS for mainnet |
 | Skip committing `deployments/` | Artifacts are required for future upgrades |
-| Ignore L2 migration warnings | Monitor and re-test on Saigon before mainnet deploys |
+| Ignorar post-hardfork checklist | VRF addresses, RPC, polling intervals — verificar TODO antes del primer mainnet deploy |
 | Run post-deploy scripts on wrong network | Always verify `--network` flag matches intent |
 | Transfer ownership before health check | Full health check + functional test BEFORE ownership transfer |
 | Olvidar sync `addresses.ts` post-deploy | Frontend/worker rompen en runtime con `'0x'` address. Ver [Address Drift Sync](#address-drift-sync) |
-| Deploy mainnet entre 11am–9pm ET del 12mayo | Hardfork window — esperar a post-13mayo y re-test Saigon |
-| Hardcodear gas en 20 gwei post-L2 | Ronin docs ahora ≥21 gwei, formula `basefee*2 + 20` |
+| Hardcodear gas en 20 gwei post-L2 | Usar `provider.getFeeData()` o Gas Suggestion API — base_fee es dinámico |
+| Seguir usando Skynet RPC en producción | **SUNSET** — migrar a provider externo antes del primer mainnet deploy |
+| `eth_getLogs` spanning block 55,577,490 | Split historical queries en mainnet (igual que Saigon en 45,528,550) |
 
 ## Reference Map
 
@@ -485,12 +497,4 @@ Antes de mainnet, simular en Saigon:
 
 ## Deployment Log
 
-Track every deployment persistently across sessions. Append-only log at `scripts/deployments.log`, format: `TIMESTAMP | NETWORK | CONTRACT | ADDRESS | TX_HASH`.
-
-```bash
-# Pre-deploy: read log para verificar estado y evitar re-deploys accidentales
-cat .claude/skills/deploy-ronin/scripts/deployments.log
-
-# Post-deploy: registrar
-.claude/skills/deploy-ronin/scripts/log-deployment.sh <network> <contract> <address> <txHash>
-```
+Append-only log en `scripts/deployments.log` (formato: `TIMESTAMP | NETWORK | CONTRACT | ADDRESS | TX_HASH`). Pre-deploy: leer para evitar re-deploys. Post-deploy: registrar con `scripts/log-deployment.sh <network> <contract> <address> <txHash>`.

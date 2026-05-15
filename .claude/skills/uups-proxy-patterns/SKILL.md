@@ -35,7 +35,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-05-01 (OZ v5.5.0, hardhat-deploy v2 / rocketh on HH3, ERC-7201 namespaced storage canonical)
+> Verified: 2026-05-15 (OZ v5.6.x — no UUPS breaking changes in v5.6.0; v5.5 import migration still mandatory; hardhat-deploy v2 / rocketh on HH3, ERC-7201 namespaced storage canonical)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -80,9 +80,7 @@ UUPS uses ERC-1967 standard slots — pseudo-random positions that prevent colli
 | Admin | `eip1967.proxy.admin` | `0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103` | Admin address (unused in UUPS) |
 | Beacon | `eip1967.proxy.beacon` | `0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50` | Beacon address (unused in UUPS) |
 
-**Formula**: `bytes32(uint256(keccak256('<key>')) - 1)` — subtracting 1 ensures no known hash preimage can collide with contract storage slot 0..N.
-
-**How it works**: The proxy delegates all calls via `delegatecall` to the implementation stored at the implementation slot. The proxy's own storage (at slots 0..N) belongs to the implementation's data — the proxy itself holds only ERC1967 metadata at the pseudo-random slots.
+**Formula**: `bytes32(uint256(keccak256('<key>')) - 1)` — subtracting 1 ensures no known hash preimage can collide with contract storage slot 0..N. The proxy `delegatecall`s to the impl stored at the impl slot; proxy slots 0..N belong to implementation state, not proxy metadata.
 
 ---
 
@@ -131,9 +129,10 @@ contract Vault is Initializable, OwnableUpgradeable, UUPSUpgradeable {
 - `Initializable` must be listed first in inheritance (or it is inherited implicitly through others)
 - `__Ownable_init(owner)` — OZ v5 requires passing owner explicitly (not `msg.sender` implicit)
 - `__UUPSUpgradeable_init()` — call always, even if it currently does nothing; ensures future compatibility
-- `_disableInitializers()` in constructor — locks the bare implementation, preventing attacker takeover
+- `_disableInitializers()` in constructor — locks the bare implementation, preventing attacker takeover (see Kinto Protocol July 2025 — $1.55M drained via uninitialized impl)
 - `/// @custom:oz-upgrades-unsafe-allow constructor` — suppresses OZ plugin warning about constructor usage
 - **OZ v5.5.0 import migration (mandatory before v6)**: import `Initializable`, `UUPSUpgradeable`, `ReentrancyGuard`, `ERC721Holder`, `ERC1155Holder` from `@openzeppelin/contracts/...` (canonical), NOT from `-upgradeable`. Aliases still resolve but emit no deprecation warning — silent landmine before next major. Stateful contracts (`OwnableUpgradeable`, `PausableUpgradeable`, `AccessControlUpgradeable`) still come from `-upgradeable` because they hold storage.
+- **`reinitializer(N)` for V2+ migration logic**: if V2 needs to set new state, add `function initializeV2() public reinitializer(2)` — NOT a second `initialize()`. The `initializer` modifier will revert on the second call. Each version increment must use the next integer.
 
 ### CryptoDuels Vault pattern (with AccessControl)
 
@@ -367,9 +366,7 @@ export default func;
 | **`hardhat-storage-layout`** (aurora) | Generates a human-readable layout report (no diffing). | Read-only inspection, useful for audits and onboarding. |
 | **OZ Upgrades plugin `validateUpgrade`** | Full upgrade simulation, detects ERC-7201 namespace breaks. | NOT usable on Ronin (uses TransparentProxy under the hood for setup). Acceptable as a CI-only check on a forked Hardhat network — DO NOT call deploy paths. |
 
-**CryptoDuels rule**: add `hardhat-storage-layout-changes --check` as a CI step in the contracts package. Fail the build on any storage diff. For mainnet upgrades, also re-run manually against the production proxy address as the final pre-deploy gate.
-
-**Common error to expect**: `New storage layout is incompatible: New variables should be placed after all existing inherited variables.` — this is the canonical message when something is inserted before `__gap` instead of appended.
+**CryptoDuels rule**: add `hardhat-storage-layout-changes --check` as a CI step. Fail on any storage diff. Re-run manually against the production proxy address pre-mainnet. Common error: `New storage layout is incompatible: New variables should be placed after all existing inherited variables.` — caused by inserting before `__gap`.
 
 ---
 
@@ -385,6 +382,7 @@ export default func;
 | 6 | Rollback impl address noted | Record current implementation address from `deployments/` artifacts |
 | 7 | Balance invariant checked | `sum(balances) + sum(escrows) == USDC.balanceOf(proxy)` before and after |
 | 8 | `_disableInitializers` in new impl | Verify new implementation constructor locks re-initialization |
+| 9 | `proxiableUUID()` retained | New impl must return `keccak256("eip1967.proxy.implementation")` — OZ v4.5+ checks this on upgrade; if missing, proxy is permanently bricked |
 
 ---
 
@@ -460,7 +458,6 @@ it("preserves state after upgrade", async () => {
 | Missing `_disableInitializers()` in constructor | Attacker initializes bare implementation, takes ownership | Always add to constructor |
 | Missing `/// @custom:oz-upgrades-unsafe-allow constructor` | OZ plugin refuses to compile | Add the annotation |
 | `_authorizeUpgrade` with no access control | Anyone can upgrade the proxy | Use `onlyOwner` or `onlyRole(DEFAULT_ADMIN_ROLE)` |
-| Calling `initialize()` twice | `initializer` modifier reverts | Protected by `initializer` — but test explicitly |
 | Reordering storage variables in V2 | Corrupts all stored data | Append-only, never reorder |
 | Removing a storage variable | Corrupts downstream slots | Replace with `uint256 private _deprecated_varName` |
 | No `__gap` in base contracts | No room to add vars in base contract later | Always add `uint256[50] private __gap` |
@@ -470,12 +467,23 @@ it("preserves state after upgrade", async () => {
 | Upgrading with active duels | State inconsistency during mid-duel upgrade | Drain `activeDuelCount` to 0 first |
 | Not committing `deployments/` artifacts | hardhat-deploy loses proxy address, re-deploys fresh | Always commit `deployments/<network>/` to git |
 | OZ v5.5+ imports `Initializable`/`UUPSUpgradeable` from `-upgradeable` | Aliases redirect silently now, REMOVED in v6 | Use `@openzeppelin/contracts/proxy/utils/...` for stateless contracts (Section 4) |
-| Skipping storage layout validation pre-upgrade | `hardhat-deploy` does NOT validate; OZ plugin not viable on Ronin | Run `pnpm --filter contracts storage:check` (custom Hardhat 3 nativo + sentinel E2E en `pnpm test`) — see `contracts/scripts/storage-layout/` and PR #255 |
-| Comparing storage layout WITHOUT comparing `offset` | Solidity struct packing reuses bytes within a slot. Two `uint8` fields swapping their offset reinterprets existing bytes — false negative if gate only checks `slot` | Always include `offset` in the layout diff (PR #255 CRITICAL #1) |
-| Sentinel/CI gate reading build-info WITHOUT staleness check | Build-info is generated at compile time. If dev modifies `.sol` but doesn't recompile, gate compares against stale layout and passes silently — fund-loss waiting to ship | Compare `mtime(build-info) > mtime(.sol)`; throw with clear "run compile first" message (PR #255 CRITICAL #3) |
+| Skipping storage layout validation pre-upgrade | `hardhat-deploy` does NOT validate; OZ plugin not viable on Ronin | Run `pnpm --filter contracts storage:check` — compare `offset` + `slot` (packing reuse); check `mtime(build-info) > mtime(.sol)` for staleness (PR #255) |
 | Mixing `__gap` and ERC-7201 in same contract version | Layout becomes ambiguous; tooling cannot validate | Pick ONE per contract version. Migrate to ERC-7201 only on a fresh contract, never retrofit (Section 5.1) |
+| Dropping `_authorizeUpgrade` / `proxiableUUID()` in new impl | OZ ERC-1822 compliance check blocks upgrade, OR proxy is permanently bricked if check bypassed | CI must diff UUPS hooks across versions; `proxiableUUID()` MUST return `keccak256("eip1967.proxy.implementation")` |
+| Calling `initialize()` a second time in V2 | `initializer` modifier reverts | Use `reinitializer(2)` for V2 migration state; increment version each upgrade |
+| OZ v4 → v5 storage migration deadlock | ERC-7201 namespaced slots (v5) are incompatible with sequential slots (v4). Upgrading from OZ v4 to v5 base contracts on live proxy = unrecoverable state | NEVER upgrade OZ major version on a deployed proxy without a full storage migration plan and Saigon validation |
 
-> **OWASP SC Top 10:2026 — #10 Proxy & Upgradeability** (new entry). Proxy vulnerabilities are now a dedicated OWASP Smart Contract category. Key risks: uninitialized implementation, storage collision, unauthorized upgrade. CryptoDuels mitigates via `_disableInitializers()`, `_authorizeUpgrade` with role check, and append-only storage. Run `slither-check-upgradeability` before every upgrade.
+> **OWASP SC Top 10:2026 — SC10 Proxy & Upgradeability** ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/)). New category in 2026 triggered by the 2025 uninitialized proxy attack campaign ($10M+ across protocols). Sub-vector coverage for CryptoDuels:
+>
+> | SC10 Sub-vector | Section | CryptoDuels mitigation |
+> |---|---|---|
+> | Uninitialized implementation | §4, §11 | `_disableInitializers()` in constructor; atomic proxy init via hardhat-deploy |
+> | Storage layout collision | §5, §7.1, §11 | Append-only + `__gap`; `storage:check` CI gate (PR #255); include `offset` in diff |
+> | Unauthorized upgrade (`_authorizeUpgrade`) | §4, §11 | `onlyRole(DEFAULT_ADMIN_ROLE)` + Gnosis Safe multisig ownership |
+> | Upgrade bricking (missing UUPS hooks) | §8 #9, §11 | `proxiableUUID()` retention check; CI UUPS hook diff; Saigon validation |
+> | Re-initialization / state reset | §4, §11 | `reinitializer(N)` pattern; `initializer` modifier blocks double-init |
+>
+> Run `slither-check-upgradeability` before every upgrade.
 
 ---
 

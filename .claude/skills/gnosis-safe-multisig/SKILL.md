@@ -35,7 +35,9 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-05-02** — protocol-kit `7.0.0` / api-kit `4.1.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
+> **Verificado: 2026-05-15** — protocol-kit `7.0.0` / api-kit `4.1.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
+> **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
+> **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
 
 # Gnosis Safe Multisig on Ronin
 
@@ -49,7 +51,7 @@ Deploy Safe → Transfer ownership to Safe → Propose tx (UI or SDK)
 Safe acts as the `owner` of UUPS proxies. All privileged calls
 (`_authorizeUpgrade`, `pause`, `setOperator`, etc.) require multisig approval.
 
-**UI:** https://multisig.roninchain.com
+**UI:** https://ronin.safe.onchainden.com (canónica desde May 2026; `multisig.roninchain.com` → 301 redirect a ésta)
 **Transaction Service:** https://transaction.multisig.roninchain.com
 **Chain ID mainnet:** 2020 | **Chain ID Saigon:** 202601
 
@@ -84,7 +86,15 @@ pnpm add @safe-global/protocol-kit@^7.0.0 \
 
 **Versiones (May 2026):** protocol-kit `7.0.0`, api-kit `4.1.0`, relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `3.1.0`, testing-kit `0.3.0`.
 
-**Breaking change v7.0.0:** the deprecated **default verifier** was removed — if upgrading from v6.x, signatures using the old verifier will fail. Audit all custom verifier flows before upgrading. New exports: `SAFE_FEATURES`, `hasSafeFeature`, signature utils — use them to gate features by `safeVersion` instead of branching on the version string manually.
+**Breaking changes v7.0.0 (Ronin-relevantes):**
+
+| Cambio | Impacto en Ronin |
+|---|---|
+| `DEFAULT_SAFE_VERSION` `1.3.0` → `1.4.1` | **CRÍTICO**: sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección distinta y falla porque v1.4.1 no está en Ronin |
+| Default verifier eliminado | Si subías de v6.x, auditar flujos de firma customizados antes de migrar |
+| `SafeVersion` type incluye `'1.5.0'` | Actualizar exhaustive type checks si usas `switch` sobre `safeVersion` |
+| `safeWebAuthnSignerFactoryAddress` en `ContractNetworksConfig` | Campo nuevo en el schema. Para Ronin v1.3.0: **omitir o dejar vacío** — WebAuthn requiere v1.4.1+; el SDK no lo usa con v1.3.0 Safes |
+| New exports: `SAFE_FEATURES`, `hasSafeFeature` | Usar para gate de features por version en vez de `if (safeVersion === '1.4.1')` |
 
 **CRITICAL:** Use `safeVersion: '1.3.0'`. Ronin canonical singletons are v1.3.0; v1.4.1 and v1.5.0 are NOT canonically deployed on Ronin (mainnet 2020 / Saigon 202601) — passing them causes "contract not deployed" errors. Verify status before any migration:
 
@@ -252,7 +262,7 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 | safeVersion | `'1.3.0'` | Único canonical en Ronin |
 | Network | Ronin mainnet (2020) | Saigon (202601) requires manual `contractNetworks` |
 | Hardware wallet | Ledger / Trezor mandatory para todos los owners | Software wallets vulnerables a malware (Bybit, Drift) |
-| UI | https://multisig.roninchain.com | Den-operated, integra Safe v1.3.0 |
+| UI | https://ronin.safe.onchainden.com | Den-operated Safe v1.3.0. La URL vieja `multisig.roninchain.com` redirige aquí (301) |
 | Timelock guard | TimelockController como Safe Guard (post-MVP) | 24-48h delay para `_authorizeUpgrade` |
 
 ### Signer rotation procedure
@@ -319,10 +329,11 @@ curl -s https://raw.githubusercontent.com/safe-global/safe-deployments/main/src/
   | jq -e '.networkAddresses["2020"]' && echo "v1.4.1 LIVE on Ronin" || echo "still v1.3.0 only"
 ```
 
-**Ronin L2 hardfork (12 mayo 2026, block #55,577,490):** ~10h downtime. Las **addresses Safe v1.3.0 NO cambian** post-hardfork (el state se preserva), pero:
-- Las tx en flight durante el window se atrasan — **no proponer Safe txs el día del hardfork**
-- Verificar post-hardfork que `getCode(safeSingleton)` sigue retornando bytecode esperado
-- Den confirmó compatibilidad continuada del UI multisig.roninchain.com
+**Ronin L2 hardfork completado (12 mayo 2026, block #55,577,490):** ~10h downtime. Estado confirmado post-fork:
+- Addresses Safe v1.3.0 **no cambiaron** — state preservado en L2
+- `getCode(safeSingleton)` retorna bytecode esperado
+- Den migró UI a `ronin.safe.onchainden.com`; `multisig.roninchain.com` hace 301 redirect (funciona pero actualizar bookmarks)
+- Transaction Service URL sin cambios: `transaction.multisig.roninchain.com`
 
 Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM diffs).
 
@@ -341,8 +352,10 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 | Transaction Service URL | Ronin: `https://transaction.multisig.roninchain.com` — NO el generic Safe API |
 | `saltNonce` permanent | Una vez desplegado con un nonce, la address es fija. Usar mismo nonce cross-env para addresses determinísticas |
 | WS API key | Worker RPC necesita `X-API-Key` header para WebSocket; Safe SDK usa HTTP — usar `RONIN_RPC_URL` (HTTP) |
-| Hardfork 12-may-2026 | ~10h downtime. NO programar Safe ops ese día. Verificar `getCode(singleton)` post-hardfork |
+| Hardfork 12-may-2026 | ~10h downtime completado. Addresses Safe v1.3.0 intactas post-fork; `getCode(singleton)` confirmado OK |
 | Safe Tx Service license (FSL 1.1) | Desde 17-feb-2026 el código del Transaction Service es Functional Source License (MIT Future). Para CryptoDuels: solo afecta self-hosting; usando endpoint Den no impacta |
+| UI domain cambió (May 2026) | `multisig.roninchain.com` → 301 a `ronin.safe.onchainden.com`. Actualizar bookmarks y scripts que hardcodeen la URL vieja |
+| protocol-kit v7 default version | `DEFAULT_SAFE_VERSION` es ahora `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el deploy predice dirección incorrecta y falla en Ronin |
 
 ---
 
@@ -351,7 +364,7 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 | Do NOT | Correct Approach |
 |---|---|
 | Use `@safe-global/protocol-kit` without `contractNetworks` on Ronin | Always pass `RONIN_CONTRACT_NETWORKS` |
-| Default `safeVersion` (1.4.1) | Explicitly set `safeVersion: '1.3.0'` (Ronin canonical) |
+| Default `safeVersion` (1.4.1 desde v7.0.0) | **v7 elevó el default a 1.4.1** — Explicitly set `safeVersion: '1.3.0'` (Ronin canonical). Sin esto, dirección predicha incorrecta |
 | Migrar a v1.4.1/v1.5.0 antes de verificar registry | Verificar `safe-deployments` JSON para chainId 2020 PRIMERO |
 | `transferOwnership` after deploy in same script | Pass Safe address to `initialize()` directly |
 | Unlimited USDC approval from Safe | Use exact approval matching entry fee amount |
@@ -386,7 +399,8 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 **External refs:**
 - Safe SDK docs: https://docs.safe.global/sdk/protocol-kit
 - protocol-kit v7.0.0 release: https://github.com/safe-global/safe-core-sdk/releases
-- Ronin multisig UI (Den): https://multisig.roninchain.com
+- Ronin multisig UI (Den): https://ronin.safe.onchainden.com (old URL redirects here)
+- protocol-kit v7 migration guide: https://docs.safe.global/sdk/protocol-kit/guides/migrate-to-v7
 - Ronin Transaction Service: https://transaction.multisig.roninchain.com
 - Safe v1.3.0 contract repo: https://github.com/safe-global/safe-contracts/tree/v1.3.0
 - safe-deployments registry: https://github.com/safe-global/safe-deployments
