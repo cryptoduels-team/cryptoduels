@@ -1,9 +1,9 @@
 ---
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.1"
-verificado: 2026-05-01
-next_version: "16.2.4"
+version: "2.2"
+verificado: 2026-05-15
+next_version: "16.2.6"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -42,45 +42,9 @@ Razones para no responder bodies desde `proxy.ts`:
 3. **CVE-2025-29927**: la lógica sensible no debe vivir solo en proxy. Route Handler = defense-in-depth.
 4. **Body-stream DoS (CVE Oct 2025)**: el rate limit middleware se ejecuta **despues** de `cloneBodyStream`, asi que no protege contra streams infinitos. Mitigacion real = reverse proxy (`client_max_body_size` en nginx) o Vercel/Cloudflare delante.
 
-**Patron recomendado**: chequeo en `proxy.ts`, respuesta en Route Handler.
+**Patrón primario (post-CVE-2025-29927)**: rate limiting implementado directamente en el **Route Handler o DAL**, sin depender de `proxy.ts`. `proxy.ts` puede añadir una capa de pre-chequeo opcional, pero NUNCA como única línea de defensa.
 
-```typescript
-// proxy.ts — SOLO puede marcar, no responder
-export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith('/api')) {
-    const ip = ipAddress(request) ?? '127.0.0.1'
-    const { success } = await ratelimit.limit(ip)
-
-    if (!success) {
-      // Reescribir a un route handler dedicado para 429
-      return NextResponse.rewrite(new URL('/api/rate-limited', request.url))
-      // O: pasar info via header y manejar en el Route Handler
-      return NextResponse.next({
-        headers: { 'x-rate-limited': 'true', 'x-retry-after': '60' }
-      })
-    }
-  }
-  return NextResponse.next()
-}
-
-export const config = { matcher: '/api/:path*' }
-```
-
-```typescript
-// app/api/route.ts — detectar el header y retornar 429 aqui
-export async function GET(request: Request) {
-  if (request.headers.get('x-rate-limited') === 'true') {
-    const retryAfter = request.headers.get('x-retry-after') ?? '60'
-    return Response.json(
-      { error: 'Rate limit exceeded' },
-      { status: 429, headers: { 'Retry-After': retryAfter } }
-    )
-  }
-  // ... logica normal
-}
-```
-
-**Alternativa recomendada**: implementar rate limiting **dentro del Route Handler** directamente (sin depender de proxy.ts para la respuesta 429).
+> **Nota arquitectural**: el patrón `proxy.ts` → header → Route Handler sigue siendo técnicamente válido como capa adicional de defensa, pero desde CVE-2025-29927 y el May 2026 security release de Next.js (12 CVEs incluyendo proxy/middleware bypass) el patrón primario es: **rate limit dentro del Route Handler o DAL, sin depender de proxy.ts**.
 
 **Migración**: Ejecutar codemod oficial: `npx @next/codemod@latest middleware-to-proxy .`
 
@@ -100,7 +64,40 @@ export async function GET(request: Request) {
 
 ## Critical Rules
 
-**Rate Limiting en Route Handlers**: `proxy.ts` NO puede retornar response bodies (429). El chequeo va en `proxy.ts`, pero la respuesta va en el Route Handler.
+> **Regla post-CVE-2025-29927**: Rate limiting DEBE vivir en el Route Handler, Server Action, o DAL. `proxy.ts` no es una frontera de seguridad y puede ser bypaseado (demo'd en producción con `x-middleware-subrequest`). Next.js May 2026 security release (12 CVEs incluyendo proxy bypass) confirma esta arquitectura. Nunca depender exclusivamente de `proxy.ts` para rate limiting.
+
+**Patrón primario — Rate Limiting en Route Handler (sin proxy.ts)**:
+
+```typescript
+// apps/web/app/api/auth/siwe/challenge/route.ts
+// Rate limiting completo en Route Handler — NO depende de proxy.ts
+import { siweChallengeLimiter } from '@/lib/rate-limits'
+import { headers } from 'next/headers'
+
+export async function POST(request: Request) {
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0] ?? '127.0.0.1'
+  const { success, reset, limit } = await siweChallengeLimiter.limit(ip)
+
+  if (!success) {
+    return Response.json(
+      { error: 'Demasiadas peticiones. Espera unos segundos.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': Math.ceil((reset - Date.now()) / 1000).toString(),
+          'X-RateLimit-Limit': limit.toString(),
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    )
+  }
+  // ... lógica del endpoint
+}
+```
+
+**Patrón opcional — proxy.ts como capa adicional** (NO como sustituto del Route Handler):
+
+`proxy.ts` puede pasar señales via header al Route Handler como defensa-en-profundidad extra, pero el Route Handler debe siempre tener su propio chequeo independiente.
 
 ```typescript
 // proxy.ts (Next.js 16+) — SOLO marca via header, no responde
@@ -203,7 +200,10 @@ const ratelimit = new Ratelimit({
 const dynamicRatelimit = new Ratelimit({
   redis: Redis.fromEnv(),
   limiter: Ratelimit.slidingWindow(100, '60 s'),
-  enableDynamicLimits: true,  // cambiar límites en runtime sin redeploy
+  dynamicLimits: true,  // cambiar límites en runtime sin redeploy
+  // Uso: await dynamicRatelimit.setDynamicLimit({ limit: 50 })
+  // Para revertir al default: await dynamicRatelimit.setDynamicLimit({ limit: false })
+  // NOTA: in-memory cache puede demorar en propagarse al aumentar un límite
 })
 
 // Uso en proxy.ts (chequeo, NO respuesta) — la respuesta 429 vive en el Route Handler
@@ -269,80 +269,53 @@ export const fundsLimiter = new Ratelimit({
 })
 ```
 
-```typescript
-// apps/web/app/api/auth/siwe/challenge/route.ts
-import { siweChallengeLimiter } from '@/lib/rate-limits'
-import { headers } from 'next/headers'
-
-export async function POST(request: Request) {
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0] ?? '127.0.0.1'
-  const { success, reset, limit } = await siweChallengeLimiter.limit(ip)
-
-  if (!success) {
-    return Response.json(
-      { error: 'Demasiadas peticiones. Espera unos segundos.' },
-      {
-        status: 429,
-        headers: {
-          'Retry-After': Math.ceil((reset - Date.now()) / 1000).toString(),
-          'X-RateLimit-Limit': limit.toString(),
-          'X-RateLimit-Remaining': '0',
-        },
-      },
-    )
-  }
-
-  // ... emitir nonce SIWE
-}
-```
-
-> **Nomenclatura CryptoDuels**: en mensajes de error usar SIEMPRE "duelo/desafio/peticion", NUNCA "bet/wager/gamble". Esto incluye los textos del 429 que ve el usuario en lobby.
+> **Nomenclatura CryptoDuels**: en mensajes de error usar SIEMPRE "duelo/desafio/peticion", NUNCA "bet/wager/gamble". Esto incluye los textos del 429 que ve el usuario en lobby. El ejemplo de Route Handler en "Critical Rules" muestra el patrón completo para SIWE challenge.
 
 ### DDoS Protection with IP Filtering
 
-```typescript
-// proxy.ts (protección adicional)
-import { geolocation, ipAddress } from '@vercel/functions'
+> Para patrones de IP filtering y geo-blocking en `proxy.ts` (filtros adicionales, no rate limiting primario), ver `references/ddos-ip-filtering.md`.
 
-const SUSPICIOUS_PATTERNS = {
-  maxRequestsPerSecond: 10,
-  suspiciousUserAgents: ['scanner', 'crawler', 'bot'],
-  blockedCountries: ['XX'] // ISO country codes
+### Patrón DAL (Data Access Layer) — Recomendado por Next.js docs oficiales
+
+El patrón DAL centraliza auth, authz, y rate limiting en un módulo `server-only`. Server Actions y Route Handlers delegan a la DAL, que aplica todas las verificaciones de seguridad en un único punto. Esto garantiza que incluso si `proxy.ts` es bypaseado, la seguridad se mantiene.
+
+```typescript
+// lib/dal/rate-limit.ts — módulo server-only
+import 'server-only'
+import { headers } from 'next/headers'
+import { siweChallengeLimiter, fundsLimiter } from '@/lib/rate-limits'
+
+export async function requireRateLimit(
+  limiter: typeof siweChallengeLimiter,
+  key?: string,
+) {
+  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0] ?? '127.0.0.1'
+  const identifier = key ?? ip
+  const { success, reset, limit } = await limiter.limit(identifier)
+
+  if (!success) {
+    const retryAfter = Math.ceil((reset - Date.now()) / 1000)
+    const error = Object.assign(new Error('Demasiadas peticiones'), {
+      status: 429,
+      retryAfter,
+      limit,
+    })
+    throw error
+  }
 }
 
-export async function proxy(request: NextRequest) {
-  const ip = ipAddress(request)
-  const geo = geolocation(request)
-  const userAgent = request.headers.get('user-agent') || ''
+// Uso en Server Action — DAL aplica rate limit antes de tocar datos
+'use server'
+import { requireRateLimit } from '@/lib/dal/rate-limit'
+import { siweChallengeLimiter } from '@/lib/rate-limits'
 
-  // Block suspicious countries
-  if (SUSPICIOUS_PATTERNS.blockedCountries.includes(geo.country || '')) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-  }
-
-  // Block suspicious user agents
-  const isSuspiciousUA = SUSPICIOUS_PATTERNS.suspiciousUserAgents.some(
-    pattern => userAgent.toLowerCase().includes(pattern)
-  )
-
-  if (isSuspiciousUA) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 })
-  }
-
-  // High-frequency IP protection
-  const highFreqKey = `ddos:${ip}:${Math.floor(Date.now() / 1000)}`
-  const secondlyLimit = await checkHighFrequencyLimit(
-    highFreqKey,
-    SUSPICIOUS_PATTERNS.maxRequestsPerSecond
-  )
-
-  if (!secondlyLimit.allowed) {
-    return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
-  }
-
-  return NextResponse.next()
+export async function requestSiweChallenge(address: string) {
+  await requireRateLimit(siweChallengeLimiter, address)
+  // ... emitir nonce SIWE — rate limit ya verificado en DAL
 }
 ```
+
+> **Fuente oficial**: `docs/01-app/02-guides/data-security.mdx` y `use-server.mdx` — "implement rate limiting for expensive operations to protect against abuse" dentro de la DAL.
 
 ### Proteger Server Actions
 
@@ -404,11 +377,13 @@ Rate limiting en codigo es la 3a linea de defensa. Capas anteriores:
 // apps/web/lib/firewall.ts — rate limit con condiciones de aplicacion
 import { checkRateLimit } from '@vercel/firewall'
 
-export async function checkPlayerLimit(playerAddress: string) {
-  const result = await checkRateLimit('per-player-deposit', {
+export async function checkPlayerLimit(request: Request, playerAddress: string) {
+  // API: checkRateLimit retorna { rateLimited: boolean } — NO rateLimitExceeded
+  const { rateLimited } = await checkRateLimit('per-player-deposit', {
+    request,
     rateLimitKey: playerAddress, // condicion app-level (no IP)
   })
-  if (!result.rateLimitExceeded) return null
+  if (!rateLimited) return null
   return new Response('Demasiadas peticiones', {
     status: 429,
     headers: { 'Retry-After': '60' },
@@ -432,7 +407,8 @@ export default {
 
 ## Common Mistakes
 
-- **Responder con bodies desde `proxy.ts`**: tecnicamente posible, pero la guia oficial Next 16 ubica el 429 en el Route Handler. Evita inflar el unico `proxy.ts` del proyecto.
+- **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927 y el May 2026 security release (12 CVEs), `proxy.ts` NO es una frontera de seguridad. Rate limiting DEBE vivir en Route Handler / Server Action / DAL — con o sin capa adicional en proxy.ts.
+- **`rateLimitExceeded` en `@vercel/firewall`**: el campo correcto es `rateLimited` (no `rateLimitExceeded`). El SDK retorna `{ rateLimited: boolean }` — usar el nombre incorrecto da siempre `undefined` (falsy) y bypasea el rate limit silenciosamente.
 - **Memory leaks in serverless**: Clean up expired rate limit data to prevent memory bloat. En Next.js 16+ (Node.js runtime) esto es menos problemático pero sigue aplicando
 - **Missing IP forwarding**: Always check `x-forwarded-for` header for real client IP behind proxies. Preferir `ipAddress()` de `@vercel/functions` en Vercel
 - **Inconsistent user identification**: Use stable user IDs from JWT tokens, not session cookies. En CryptoDuels: usar la `address` del SIWE session, NUNCA cookie raw

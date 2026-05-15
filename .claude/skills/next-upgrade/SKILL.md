@@ -9,13 +9,13 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-05-01 — Next.js 16.2.4 LTS (release April 15, 2026)
+> Verificado: 2026-05-15 — Next.js 16.2.6 (security patch, mayo 2026)
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.2.4 (App Router) — LTS hasta proxima release LTS
+- **Next.js actual**: 16.2.6 (App Router) — **version minima obligatoria**: 16.2.6 parchea 12 CVEs (mayo 2026)
 - **React**: 19.2 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
@@ -43,7 +43,7 @@ Usar Context7 o WebFetch para obtener la documentacion oficial de upgrade:
 
 ### 3. Determinar ruta de actualizacion
 
-Identificar que pasos de migracion aplican segun la version actual. Para saltos de version mayor, actualizar incrementalmente (ej: 15 -> 16 -> 17).
+Identificar que pasos de migracion aplican segun la version actual. Para saltos de version mayor, actualizar incrementalmente (ej: 15 -> 16 -> futuras).
 
 ### 4. Ejecutar codemods primero
 
@@ -91,7 +91,16 @@ Tras migrar a async APIs, ejecutar:
 cd apps/web && pnpm exec next typegen
 ```
 
-Genera type helpers globales (`PageProps`, `LayoutProps`) con `params` y `searchParams` ya tipados como `Promise<...>`. Util para migrar componentes con full type safety sin escribir los tipos a mano.
+Genera type helpers globales (`PageProps`, `LayoutProps`, `RouteContext`) con `params` y `searchParams` ya tipados como `Promise<...>`. Util para migrar componentes con full type safety sin escribir los tipos a mano.
+
+```tsx
+// Ejemplo con PageProps generado por typegen
+export default async function Page(props: PageProps<'/blog/[slug]'>) {
+  const { slug } = await props.params
+  const query = await props.searchParams
+  return <h1>Blog Post: {slug}</h1>
+}
+```
 
 ### 5. Actualizar dependencias (monorepo-aware)
 
@@ -126,8 +135,20 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 
 #### Turbopack
 - Desde v16, Turbopack es el bundler por defecto (2-5x build mas rapido, hasta 10x Fast Refresh)
-- Config debe estar en `turbopack` top-level (NO en `experimental.turbopack`)
-- Verificar que loaders custom y resolve aliases funcionen
+- Config DEBE estar en `turbopack` top-level. **`experimental.turbopack` no tiene efecto desde v16.2** — mover si todavia existe
+- Verificar que loaders custom y resolve aliases funcionen:
+
+```js
+// next.config.ts — ubicacion CORRECTA desde v16
+const nextConfig = {
+  turbopack: {
+    resolveAlias: { /* ... */ },
+    // Server Fast Refresh (16.2+) — deshabilitar si hay conflictos con HMR custom
+    // hotUpdate: { serverComponents: false },
+  },
+}
+```
+
 - Si necesitas seguir con Webpack: `next dev --webpack` y `next build --webpack` (opt-out)
 
 #### React Compiler (estable en v16)
@@ -138,6 +159,7 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 #### Async Request APIs (v16 — sync FULL REMOVED)
 - `cookies()`, `headers()`, `draftMode()` de `next/headers` SOLO async (await o `React.use()`)
 - `params` y `searchParams` en `page.js`, `layout.js`, `route.js`, `default.js`, `opengraph-image`, `twitter-image`, `icon`, `apple-icon` son `Promise<...>`
+- Cuando uses Cache Components: **leer `cookies()`, `headers()`, `searchParams` FUERA del scope cacheado** y pasar los valores como props
 - Codemod: `next-async-request-api`. Genera tipos con `pnpm exec next typegen`
 - Saltarse esto puede causar **runtime crashes after deploy**
 
@@ -148,7 +170,7 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - Ejecutar codemod `remove-unstable-prefix` si aplica
 
 #### Cache Components (`cacheComponents` config)
-- `experimental.dynamicIO` -> top-level `cacheComponents: true` en `next.config.ts`
+- `experimental.dynamicIO` y `experimental.useCache` **DEPRECADOS en v16** -> usar top-level `cacheComponents: true`
 - `experimental.ppr` ELIMINADO — PPR vive bajo Cache Components
 - Si activas `cacheComponents`, migra `export const revalidate = 60` a `"use cache"` + `cacheLife()` (route segment revalidate deprecado bajo nuevo modelo)
 - Sin `cacheComponents`, `revalidate` sigue funcionando
@@ -158,26 +180,40 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - Ahora: `revalidateTag('user-123', 'default')` — segundo arg es perfil de `cacheLife`
 - Buscar TODOS los usos de `revalidateTag` y agregar el perfil
 
-#### Image config — defaults cambiados (v16)
-- `images.minimumCacheTTL`: 60s -> **14400s (4h)** — reduce coste de revalidacion para imagenes sin `cache-control`
-- `images.qualities`: antes "todos" -> ahora **`[75]`** unicamente. Si usas otras calidades, declararlas explicitamente
-- `images.dangerouslyAllowLocalIP`: nueva flag — local IPs bloqueadas por seguridad. Solo `true` para redes privadas
-- Revisar `next.config.ts` y CryptoDuels assets criticos (avatares jugadores, NFTs/badges)
+#### Image config — cambios en v16
+- `images.domains` **DEPRECADO** → usar `images.remotePatterns` (mas granular y seguro):
+
+```js
+// DEPRECADO
+images: { domains: ['example.com'] }
+
+// CORRECTO
+images: {
+  remotePatterns: [{ protocol: 'https', hostname: 'example.com' }]
+}
+```
+
+- `images.minimumCacheTTL`: 60s -> **14400s (4h)** — reduce coste de revalidacion
+- `images.qualities`: antes "todos" -> ahora **`[75]`** unicamente. Si CryptoDuels sirve avatars/badges/NFTs con otras calidades, declarar lista explicita
+- `images.localPatterns.search`: **nueva config v16** — requerida si usas imagenes locales con query strings (seguridad anti-enumeracion)
+- `images.dangerouslyAllowLocalIP`: nueva flag — local IPs bloqueadas por seguridad
 
 #### Removed en v16
 - `next lint` (interno) — usar ESLint CLI directo. **CryptoDuels usa Biome, NO aplica**
 - AMP completo (codemod tambien removido)
 - Legacy runtime configs
 - `experimental.ppr` flag (ver Cache Components)
+- `experimental.dynamicIO` / `experimental.useCache` (ver Cache Components)
 - Node.js < 20.9 (minimo soportado: 20.9+)
 
 ### 7. Verificar configuracion next.config.ts
 
 Revisar `apps/web/next.config.ts` para:
 - Opciones deprecadas o renombradas
-- Turbopack config en ubicacion correcta (top-level, no experimental)
+- Turbopack config en ubicacion correcta (top-level, NO `experimental.turbopack`)
 - `skipProxyUrlNormalize` si se usaba `skipMiddlewareUrlNormalize`
 - Compatibilidad con React Compiler config
+- `images.domains` migrado a `images.remotePatterns`
 
 ### 8. Verificar Turborepo pipeline
 
@@ -213,6 +249,7 @@ Verificar manualmente:
 - Sentry: errores se capturan
 - proxy.ts: headers CSP, redirects funcionan
 - Tailwind v4: estilos no rotos (tokens custom en `globals.css`)
+- Server Fast Refresh (16.2+): HMR de Server Components funciona sin loops
 
 ### 10. Verificar dependencias del ecosystem
 
@@ -233,8 +270,26 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **Monorepo** — cambios en `packages/shared/` pueden afectar `apps/worker/` tambien
 - **Biome 2.4** — CryptoDuels usa Biome, NO ESLint. **NO ejecutar codemod `next-lint-to-eslint-cli`**. Si el codemod intenta crear `eslint.config.mjs` o agregar `"lint": "eslint ."`, revertir
 - **`revalidateTag` segundo arg** — buscar TODOS los usos en `apps/web/` y `packages/shared/`. Cualquier `revalidateTag('foo')` debe ser `revalidateTag('foo', 'profile')` post-upgrade
-- **Image config** — verificar `next.config.ts` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`). Si CryptoDuels sirve avatars/badges/NFT thumbnails con calidades distintas, declarar lista explicita
+- **Image config** — verificar `next.config.ts` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`). Migrar `images.domains` a `images.remotePatterns`. Si sirves avatars/badges/NFT thumbnails con calidades distintas, declarar lista explicita
 - **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen` antes de tocar a mano
+- **`experimental.turbopack` no tiene efecto en 16.2** — si existe en `next.config.ts`, moverlo a top-level `turbopack`
+- **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero. Deshabilitar con `turbopack.hotUpdate.serverComponents: false` si hay conflictos
+- **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
+
+## Seguridad — patch obligatorio 16.2.6
+
+Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO reciben backport.
+
+| CVE | Severidad | Descripcion |
+|-----|-----------|-------------|
+| CVE-2026-44578 | Critical | SSRF via WebSocket upgrade (solo self-hosted) |
+| CVE-2026-44574 | High | Dynamic route param injection / middleware bypass |
+| CVE-2026-44575 | High | App Router segment-prefetch middleware bypass |
+| CVE-2026-44573 | High | Pages Router i18n default-locale path bypass |
+| CVE-2026-44581 | Moderate | XSS en apps con CSP nonces |
+| CVE-2026-23870 | High | DoS en React Server Components |
+
+**Accion**: `pnpm --filter web add next@16.2.6` y verificar que `react-server-dom-*` sea 19.2.6.
 
 ## Comando de upgrade rapido (CryptoDuels)
 

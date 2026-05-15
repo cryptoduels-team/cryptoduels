@@ -10,12 +10,12 @@ license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
   version: '2.1.0'
-  react: '19.x'
+  react: '19.2.6'
   nextjs: '16.2'
   react-compiler: 'babel-plugin-react-compiler 1.0'
-  tailwind: '4.2.2'
+  tailwind: '4.2.4'
   ui: 'shadcn/ui'
-  last-verified: '2026-05-01'
+  last-verified: '2026-05-15'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -71,7 +71,8 @@ Referir estas guias cuando:
 - `architecture-avoid-boolean-props` — No agregar boolean props para personalizar
   comportamiento; usar composicion
 - `architecture-compound-components` — Estructurar componentes complejos con
-  contexto compartido
+  contexto compartido. **Gotcha Next.js 16**: namespace exports (`export const
+  Dialog = { Root, Trigger }`) rompen SSR — usar named exports siempre.
 
 ### 2. Gestion de estado (MEDIO)
 
@@ -92,10 +93,15 @@ Referir estas guias cuando:
 ### 4. APIs de React 19 (ALTO)
 
 - `react19-no-forwardref` — No usar `forwardRef`; usar `use()` en vez de
-  `useContext()`
+  `useContext()`. `use()` puede llamarse condicionalmente (inside `if`/loops).
+  Syntax simplificada de Provider: `<Ctx value={...}>` sin `.Provider`.
 - `react19-actions-composition` — Componer mutaciones con Actions
   (`<form action>`, `useActionState`, `useOptimistic`). Server Functions
   como props, sin endpoints manuales
+- `react19-activity-viewtransition` *(React 19.2, en evolución)* — `<Activity
+  mode="visible|hidden">` para rendering priorizado de sibling branches;
+  `<ViewTransition>` para animaciones de navegacion nativas. Documentacion
+  oficial en desarrollo — usar con cautela en produccion.
 
 ### 5. React Compiler (ALTO)
 

@@ -13,6 +13,7 @@ auto_invoke:
   - "landing page animation"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
+  version: "3.15.x"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -34,7 +35,13 @@ metadata:
 
 **NEVER** mix GSAP and Framer Motion in the same component tree — they both manipulate transforms and will conflict.
 
-Install: `pnpm add gsap @gsap/react` (all plugins free since v3.12, no Club GSAP required).
+Install: `pnpm add gsap @gsap/react`
+
+All plugins (SplitText, MorphSVG, DrawSVG, etc.) are **100% free since Webflow acquired GreenSock on 2024-10-15**. The private npm registry was retired on 2025-06-01. Install everything from the public registry — no tokens or Club membership required.
+
+```bash
+pnpm add gsap @gsap/react
+```
 
 ---
 
@@ -49,6 +56,26 @@ Four primary methods drive GSAP animations:
 
 All properties in the `vars` object use **camelCase** (e.g. `backgroundColor`, `rotationX`).
 
+```javascript
+// Entrance animation
+gsap.from(".hero-title", { y: 40, autoAlpha: 0, duration: 0.8, ease: "power3.out" });
+
+// Explicit start and end (multiple tweens on same target → set immediateRender: false on later ones)
+gsap.fromTo(
+  ".badge",
+  { scale: 0, rotation: -90 },
+  { scale: 1, rotation: 0, duration: 0.5, ease: "back.out(1.7)" }
+);
+
+// Store and control
+const tween = gsap.to(".box", { x: 300, duration: 2, repeat: -1, yoyo: true });
+tween.pause();
+tween.play();
+tween.reverse();
+tween.progress(0.5);
+tween.kill();
+```
+
 ---
 
 ## Essential vars
@@ -58,6 +85,7 @@ All properties in the `vars` object use **camelCase** (e.g. `backgroundColor`, `
 | `duration` | Seconds; default is 0.5 |
 | `delay` | Seconds before start |
 | `ease` | String like `"power2.out"`, `"back.out(1.7)"`, `"none"` |
+| `easeReverse` | Different ease for reverse playback (3.15+); replaces deprecated `yoyoEase` |
 | `stagger` | Number or object: `{ amount: 0.3, from: "center" }` |
 | `repeat` | Count or `-1` for infinite |
 | `yoyo` | Alternates direction with repeat |
@@ -112,9 +140,16 @@ const tl = gsap.timeline();
 tl.addLabel("intro", 0);
 tl.to(".scene1", { opacity: 1, duration: 2 }, "intro");
 tl.addLabel("outro", "+=1");
-tl.play("outro"); // seek to label and play
+
+// Seek to label and play
+tl.play("outro");
+
+// Animate between two labels (useful for step-by-step reveals)
+tl.tweenFromTo("intro", "outro");
 
 // Nesting: add child timeline into master
+const childTl = gsap.timeline();
+childTl.to(".a", { x: 100 }).to(".b", { y: 50 });
 master.add(childTl, 0);
 ```
 
@@ -135,15 +170,17 @@ button.addEventListener("click", () => tl.play());
 ### Time scale and repeat
 
 ```javascript
-tl.timeScale(0.5);          // half speed — slow-motion reveal
-tl.timeScale(2);            // double speed
+tl.timeScale(0.5); // half speed — slow-motion reveal
+tl.timeScale(2);   // double speed
 
 const loop = gsap.timeline({ repeat: -1, yoyo: true });
 ```
 
 ### Playback Controls
 
-`play()`, `pause()`, `reverse()`, `restart()`, `seek(2)`, `time(2)`, `progress(0.5)`, `kill()`
+`play()`, `pause()`, `resume()`, `reverse()`, `restart()`, `seek(2)`, `time(2)`, `progress(0.5)`, `kill()`
+
+> `resume()` continues without changing direction (forward or reverse). `play()` always goes forward.
 
 ---
 
@@ -259,14 +296,44 @@ if (typeof window !== "undefined") {
 ## Easing
 
 ```javascript
-ease: "power1.out"        // gentle default
-ease: "power3.inOut"      // stronger curve
-ease: "back.out(1.7)"     // overshoot
+ease: "power1.out"          // gentle default
+ease: "power3.inOut"        // stronger curve
+ease: "back.out(1.7)"       // overshoot
 ease: "elastic.out(1, 0.3)"
-ease: "none"              // linear
+ease: "none"                // linear
 ```
 
 Built-in families: `power1–4`, `back`, `bounce`, `circ`, `elastic`, `expo`, `sine` — each with `.in`, `.out`, `.inOut` variants.
+
+### easeReverse (3.15+)
+
+Define a different ease for reverse playback — useful for landing-page reveals that bounce in and ease out smoothly:
+
+```javascript
+gsap.to(".card", {
+  y: -40,
+  duration: 0.8,
+  ease: "back.out(1.7)",
+  easeReverse: "power2.in", // plays this ease when going backwards
+  repeat: -1,
+  yoyo: true,
+});
+```
+
+> `yoyoEase` is deprecated. Use `easeReverse` instead from 3.15+.
+
+### CustomEase
+
+For landing-page signature curves, define a reusable ease from an SVG path string (use the [GSAP Ease Visualizer](https://gsap.com/docs/v3/Eases/CustomEase)):
+
+```javascript
+import { CustomEase } from "gsap/CustomEase";
+gsap.registerPlugin(CustomEase);
+
+CustomEase.create("heroEntrance", "M0,0 C0.25,0.46 0.45,0.94 1,1");
+
+gsap.from(".hero-title", { y: 60, autoAlpha: 0, duration: 1.2, ease: "heroEntrance" });
+```
 
 ---
 
@@ -350,8 +417,17 @@ gsap.to(".box", { x: "*=2"  });  // multiply by 2
 ✅ Use `contextSafe()` for animations in event handlers inside `useGSAP`
 ✅ Use timelines for sequencing; position parameter instead of chaining `delay`
 ✅ `duration: 0` when `prefers-reduced-motion` is active
+✅ Use `easeReverse` instead of deprecated `yoyoEase` (3.15+)
 
 ❌ Don't stack multiple `from()` tweens on the same property without `immediateRender: false` on later ones
 ❌ Don't combine `svgOrigin` and `transformOrigin` on the same SVG element
 ❌ Don't mix GSAP and Framer Motion in the same component tree
 ❌ Don't nest timelines that contain a ScrollTrigger
+
+---
+
+## Related Skills
+
+- `gsap-scrolltrigger` — ScrollTrigger plugin, scroll-linked animations, pinning
+- `gsap-plugins` — SplitText, MorphSVG, DrawSVG, Flip (all free since 2024-10-15)
+- `gsap-react` — advanced React patterns, server component boundaries

@@ -27,6 +27,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 # Tailwind v4 + shadcn/ui Production Stack
 
 Versions: tailwindcss@4.x (tested 4.0.6, 4.1.18, 4.2.2, 4.2.4) | Production-tested: WordPress Auditor, CryptoDuels (4.2.4)
+Adapter: `@tailwindcss/postcss` ships on its own cadence — CryptoDuels confirmed `@tailwindcss/postcss@^4.3.0` against `tailwindcss@4.2.4` pinned (PR #395, May 15 2026). Engine pin preserved per CLAUDE.md.
 Bundler: `@tailwindcss/vite` (Vite), `@tailwindcss/postcss` (Next.js), o `@tailwindcss/webpack` (webpack, nuevo en 4.2)
 
 ---
@@ -279,6 +280,7 @@ v4 usa CSS layers nativos — orden de import importa. Recomendado: definir esti
 | Vite alias no resuelve en `@import`/`@plugin` | `@tailwindcss/vite` < 4.2.4 | Actualizar a 4.2.4 ([#19947](https://github.com/tailwindlabs/tailwindcss/pull/19947)) |
 | CSS "one revision behind" en hot reload | Path relativo `from` en Turbopack rompe dedup | Actualizar a `@tailwindcss/postcss` latest (fix en PR #17554) |
 | `postcss.config.ts` no reconocido | Turbopack < Next.js 16.2 | Actualizar a Next.js 16.2+ (soportado desde Mar 2026) |
+| Fatal panic + `nul` en project root (Windows) | Turbopack + `@tailwindcss/postcss` + Next.js 16 ([#90860](https://github.com/vercel/next.js/issues/90860)) | `next dev --webpack` como workaround |
 
 ### 9. Turbopack + Route Groups: Responsive Classes Missing (Dev Only)
 
@@ -294,12 +296,7 @@ Turbopack strips `.class-name` selectors, `:root` vars not in `@theme`, `@utilit
 
 ### v4.1 (2025)
 
-- **Text shadows**: `text-shadow-*` utilities (CSS `text-shadow`)
-- **Masks**: `mask-*` utilities para imagenes y gradientes como mascaras
-- **Colored drop shadows**: soporte de color en `drop-shadow-*`
-- **`overflow-wrap`**: utilities para control fino de word wrapping
-- **Browser compatibility**: fallbacks mejorados para Safari antiguo (colores, sombras que no renderizaban en v4.0)
-- **Bug conocido**: v4.1.18 lanza `RangeError: Invalid code point` con Turbopack build ([#88443](https://github.com/vercel/next.js/discussions/88443)). Fix: usar 4.2.1 o downgrade a 4.0.7
+text-shadow, mask, colored drop-shadow, overflow-wrap, fallbacks Safari. Bug conocido: v4.1.18 `RangeError: Invalid code point` con Turbopack ([#88443](https://github.com/vercel/next.js/discussions/88443)) — fix: 4.2.1+.
 
 ### v4.2 (Feb 2026) → v4.2.4 (Apr 21 2026, latest)
 
@@ -312,7 +309,16 @@ Turbopack strips `.class-name` selectors, `:root` vars not in `@theme`, `@utilit
 - v4.2.2 (Mar 18): Soporte Vite 8, fix crash con prototype properties (`row-constructor`), fix canonicalization de `@property`, mejoras de performance del Oxide scanner
 - v4.2.3 (Apr 20): Canonicalizacion `tracking-*` prefiere utilities no negativas
 - v4.2.4 (Apr 21): Fix resolucion de Vite aliases en `@import`/`@plugin` ([#19947](https://github.com/tailwindlabs/tailwindcss/pull/19947)), `@plugin` ahora resuelve JS entries en vez de browser CSS entries ([#19949](https://github.com/tailwindlabs/tailwindcss/pull/19949)). **CryptoDuels alineo a 4.2.4 en commit 4d6fcb9 (resolve #204).**
-- **Bug conocido v4.2.x**: `CssSyntaxError: Exceeded maximum recursion depth while resolving tailwindcss/utilities` con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)). Afecta `@tailwindcss/postcss` + Next.js 16. **Aun "needs reproduction" en v4.2.4.** Workaround: pinear a 4.0.7 o usar `@tailwindcss/webpack` directo
+- **Bug conocido v4.2.x**: `CssSyntaxError: Exceeded maximum recursion depth while resolving tailwindcss/utilities` con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)). Aun "needs reproduction" en v4.2.4. Workaround: usar `@tailwindcss/webpack` directo
+
+### v4.3 (May 8 2026) → engine 4.3.x, `@tailwindcss/postcss` 4.3.0
+
+- **Scrollbar utilities**: `scrollbar-auto`, `scrollbar-thin`, `scrollbar-none` (CSS `scrollbar-width`). `scrollbar-thumb-*`/`scrollbar-track-*` para colores ([docs](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- **`@container-size`**: container queries que responden a altura además de ancho
+- **`zoom-*` / `tab-*`**: controlan CSS `zoom` y ancho de tab characters
+- **`@variant` apilado**: stacked + compound variants directamente en CSS (`@variant hover { @variant dark { ... } }`)
+- **Webpack plugin mejorado**: `@tailwindcss/webpack` ahora 2x+ más rápido (3.8x recompilación) — alternativa válida a `@tailwindcss/postcss` para Next.js cuando Turbopack causa problemas
+- **Bug Windows + Turbopack**: Tailwind v4 + `@tailwindcss/postcss` + Next.js 16 en Windows crea literal `nul` en project root y panic fatal ([#90860](https://github.com/vercel/next.js/issues/90860)). Workaround: `next dev --webpack`
 
 ### OKLCH Color Space
 
@@ -487,5 +493,5 @@ Key rules (full catalog with code examples in [references/anti-patterns.md](refe
 
 ---
 
-Skill v4.4.0 | 2026-05-01 | tailwindcss@4.2.4
-Changelog: v4.4.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 tracking-* canonicalization, v4.2.4 fixes (Vite alias #19947, @plugin JS entries #19949), #19726 sigue "needs reproduction" en 4.2.4, shadcn/ui Apr 2026 (preset, Partial Preset Apply, Pointer Cursor, Sera, shadcn apply), @theme vs @theme inline pattern formal (discussion #18560) — override TOKEN vs override SOURCE, 2 nuevas filas en tabla (Vite alias, @plugin entry resolution) | v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features (text-shadow, masks, drop-shadow color, overflow-wrap), v4.2 recursion bug #19726, deprecation start-*/end-*, shadcn/ui updates (data-slot, sonner, forwardRef removal), fixed v4.2 date typo | v4.1.0 Actualizado a 4.2.1, @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix movida a references/ | v4.0.0 Error #10: Turbopack CSS tree-shaking | v3.1.0 Next.js/PostCSS | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial
+Skill v4.5.0 | 2026-05-15 | tailwindcss@4.2.4 (engine pinned) | @tailwindcss/postcss@^4.3.0 (adapter)
+Changelog: v4.5.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 confirmed backward-compatible with engine 4.2.4 (CryptoDuels PR #395 May 15); Windows fatal panic #90860 documented; v4.1 section compressed | v4.4.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 tracking-* canonicalization, v4.2.4 fixes (Vite alias #19947, @plugin JS entries #19949), #19726 sigue "needs reproduction" en 4.2.4, shadcn/ui Apr 2026 (preset, Partial Preset Apply, Pointer Cursor, Sera, shadcn apply), @theme vs @theme inline pattern formal (discussion #18560) — override TOKEN vs override SOURCE, 2 nuevas filas en tabla (Vite alias, @plugin entry resolution) | v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn/ui updates | v4.1.0 @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.0.0 Error #10 Turbopack | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial

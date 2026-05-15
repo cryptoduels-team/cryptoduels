@@ -80,33 +80,66 @@ function ComposerSubmit() {
   return <Button onPress={submit}>Send</Button>
 }
 
-// Export as compound component
-const Composer = {
-  Provider: ComposerProvider,
-  Frame: ComposerFrame,
-  Input: ComposerInput,
-  Submit: ComposerSubmit,
-  Header: ComposerHeader,
-  Footer: ComposerFooter,
-  Attachments: ComposerAttachments,
-  Formatting: ComposerFormatting,
-  Emojis: ComposerEmojis,
+// ✅ Named exports — required for Next.js 16 RSC compatibility
+export {
+  ComposerProvider,
+  ComposerFrame,
+  ComposerInput,
+  ComposerSubmit,
+  ComposerHeader,
+  ComposerFooter,
+  ComposerAttachments,
+  ComposerFormatting,
+  ComposerEmojis,
 }
 ```
 
 **Usage:**
 
 ```tsx
-<Composer.Provider state={state} actions={actions} meta={meta}>
-  <Composer.Frame>
-    <Composer.Header />
-    <Composer.Input />
-    <Composer.Footer>
-      <Composer.Formatting />
-      <Composer.Submit />
-    </Composer.Footer>
-  </Composer.Frame>
-</Composer.Provider>
+import {
+  ComposerProvider,
+  ComposerFrame,
+  ComposerHeader,
+  ComposerInput,
+  ComposerFooter,
+  ComposerFormatting,
+  ComposerSubmit,
+} from '@/lobby/composer'
+
+<ComposerProvider state={state} actions={actions} meta={meta}>
+  <ComposerFrame>
+    <ComposerHeader />
+    <ComposerInput />
+    <ComposerFooter>
+      <ComposerFormatting />
+      <ComposerSubmit />
+    </ComposerFooter>
+  </ComposerFrame>
+</ComposerProvider>
 ```
 
 Consumers explicitly compose exactly what they need. No hidden conditionals. And the state, actions and meta are dependency-injected by a parent provider, allowing multiple usages of the same component structure.
+
+### Next.js 16 gotcha: namespace exports rompen RSC
+
+**NUNCA** exportar compound components como namespace object en Next.js 16+:
+
+```tsx
+// ❌ ROMPE en Server Components — el namespace resuelve a `undefined` durante SSR
+const Composer = {
+  Provider: ComposerProvider,
+  Input: ComposerInput,
+}
+export { Composer }
+
+// ✅ Named exports — funcionan en Server y Client Components
+export { ComposerProvider, ComposerInput }
+```
+
+La sintaxis `<Composer.Provider>` es idiomática pero causa que el módulo exporte `undefined` al pre-renderizar en Next.js 16. Usar named exports y renombrar en el import si se quiere mantener la claridad de namespace:
+
+```tsx
+import { ComposerProvider as Composer_Provider } from '@/lobby/composer'
+// o simplemente usar el nombre completo — es más explícito y Screaming Architecture lo refuerza
+```

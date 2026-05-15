@@ -57,11 +57,17 @@ Desde Safari 26.2 (diciembre 2025), tanto **LCP como INP son Baseline Newly avai
 ### Fixes para Next.js 16
 
 ```tsx
-// 1. Hero image con priority (LCP element)
+// 1. Hero image con preload (LCP element) — NOTA: priority esta deprecated en Next.js 16
+// Usar preload={true} que inserta un <link rel="preload"> explicito en el <head>
 import Image from 'next/image'
 <Image src="/hero.webp" alt="Dashboard" width={1200} height={600}
-  priority  // Agrega fetchpriority="high" + loading="eager"
+  preload  // Reemplaza a `priority` (deprecated en Next.js 16)
+  sizes="(max-width: 768px) 100vw, 50vw"  // Evita descargar imagen 1920px para columnas de 400px
   quality={85} />
+
+// Si tienes varias imagenes above-fold, NO marques todas con preload.
+// Cada preload anade un <link> en el <head> — demasiados compiten por ancho de banda.
+// Marca SOLO la imagen que ES el elemento LCP (la mas grande above-the-fold).
 
 // 2. Preload de recursos criticos en layout
 // next/font ya hace preload automatico
@@ -72,16 +78,20 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' })
 // Next.js 16: RSC es default, el HTML llega renderizado del server
 
 // 4. Streaming con Suspense — no bloquear LCP por datos lentos
+// El LCP element debe estar FUERA del Suspense boundary para llegar en el shell inicial.
 <Suspense fallback={<HeroSkeleton />}>
   <HeroSection />  {/* Se envia tan pronto como este listo */}
 </Suspense>
 ```
 
-**Regla clave**: el LCP element (normalmente hero image o heading principal) debe estar en el HTML inicial del server, no depender de JS client-side.
+**Regla clave**: el LCP element (normalmente hero image o heading principal) debe estar en el HTML inicial del server, no depender de JS client-side. Verificar que el elemento LCP no este dentro de un `<Suspense>` boundary — si lo esta, el browser no puede empezar a descargarlo hasta que el boundary se resuelva.
 
 ### Checklist LCP
 
-- [ ] `priority` en la imagen hero / above-fold
+- [ ] `preload` en la imagen hero / above-fold (UNA sola — no abusar)
+- [ ] `priority` deprecated en Next.js 16 — migrar a `preload`
+- [ ] `sizes` correcto en next/image (evita descargar imagenes sobredimensionadas)
+- [ ] Elemento LCP fuera de `<Suspense>` boundaries
 - [ ] Fonts con `display: 'swap'` (next/font lo hace automatico)
 - [ ] Server Components para contenido above-fold
 - [ ] TTFB < 800ms (verificar en Vercel Speed Insights)
@@ -150,6 +160,14 @@ const debouncedSearch = useDebouncedCallback((term: string) => {
 // Los RSC reducen JS client-side 40-60%. Para lobby con catalogo de juegos,
 // resultados historicos, leaderboards: TODO Server Component salvo el boton/input.
 // Menos JS en el main thread = INP mas bajo automaticamente.
+
+// 7. React <Activity> API (React 19+) — updates de UI oculta a prioridad minima
+// Componentes dentro de <Activity> re-renderizan a lowest priority cuando estan ocultos.
+// Ideal para tabs inactivos, paneles colapsados — sus updates no bloquean interacciones visibles.
+import { Activity } from 'react'
+<Activity mode={activeTab === 'history' ? 'visible' : 'hidden'}>
+  <HistoryTab />  {/* Re-renders a minima prioridad cuando esta oculto */}
+</Activity>
 ```
 
 **Regla clave**: toda interaccion debe dar feedback visual en < 200ms. Si el procesamiento toma mas, usar `useTransition`/`startTransition` o el pattern yield-to-main-thread.
@@ -164,6 +182,8 @@ const debouncedSearch = useDebouncedCallback((term: string) => {
 - [ ] Yield to main thread en loops largos (`scheduler.yield()` o `setTimeout(0)`)
 - [ ] Above-the-fold en Server Components (menos JS hidratado = INP mas bajo)
 - [ ] Tags de terceros (analytics, GTM) en `<Script strategy="lazyOnload">`
+- [ ] `<Activity mode="hidden">` para tabs y paneles ocultos (React 19+)
+- [ ] React 19.2 Performance Tracks activados en DevTools (Scheduler subtrack muestra Blocking/Transition/Idle)
 
 ## CLS — Cumulative Layout Shift
 
@@ -225,20 +245,74 @@ const debouncedSearch = useDebouncedCallback((term: string) => {
 
 ## Medicion
 
-### web-vitals library (RUM — Real User Monitoring)
+### Patron Next.js — useReportWebVitals (recomendado para App Router)
+
+```tsx
+// app/web-vitals.tsx — componente leaf, NO en el layout raiz directamente
+'use client'
+import { useReportWebVitals } from 'next/web-vitals'
+
+export function WebVitals() {
+  useReportWebVitals((metric) => {
+    // metric.name: 'LCP' | 'INP' | 'CLS' | 'FCP' | 'TTFB'
+    // metric.rating: 'good' | 'needs-improvement' | 'poor'
+    console.log(metric.name, metric.value, metric.rating)
+    // Enviar a Vercel Analytics, Sentry, o endpoint custom aqui
+  })
+  return null
+}
+
+// app/layout.tsx — importar el componente leaf para confinar el client boundary
+import { WebVitals } from './web-vitals'
+export default function RootLayout({ children }) {
+  return (
+    <html>
+      <body>
+        <WebVitals />  {/* Client boundary minimo — el resto del layout es Server */}
+        {children}
+      </body>
+    </html>
+  )
+}
+```
+
+> **Por que este patron**: poner `'use client'` en el layout raiz convierte TODO el arbol en client-side. Extraer a un componente leaf confina el boundary al minimo.
+
+### web-vitals library v5 (para analytics custom o fuera de Next.js)
 
 ```typescript
-// src/lib/web-vitals.ts
+// src/lib/web-vitals.ts — version 5.2.0 (mayo 2026)
 import { onLCP, onINP, onCLS, type Metric } from 'web-vitals'
 
 function sendToAnalytics(metric: Metric) {
-  // Enviar a Vercel Analytics, Sentry, o endpoint custom
   console.log(metric.name, metric.value, metric.rating) // "good" | "needs-improvement" | "poor"
 }
 
 onLCP(sendToAnalytics)
 onINP(sendToAnalytics)
 onCLS(sendToAnalytics)
+```
+
+> **web-vitals v5 breaking changes** (si migras desde v4):
+> - `LCPAttribution.element` renombrado a `LCPAttribution.target`
+> - `INPAttribution.interactionTargetElement` eliminado (usar `attribution.interactionTarget` en su lugar)
+> - Solo APIs Baseline Widely Available — sin polyfills necesarios para browsers modernos
+
+### Attribution build (debug de causa raiz)
+
+```typescript
+// Para diagnosticar DONDE viene el problema, no solo el valor
+import { onINP } from 'web-vitals/attribution'
+
+onINP((metric) => {
+  const { attribution } = metric
+  // Desglose INP = inputDelay + processingDuration + presentationDelay
+  console.log('Input delay:', attribution.inputDelay, 'ms')       // Tiempo hasta que React procesa el evento
+  console.log('Processing:', attribution.processingDuration, 'ms') // Tiempo de ejecucion de handlers
+  console.log('Presentation:', attribution.presentationDelay, 'ms') // Tiempo hasta que el browser pinta
+  console.log('Target:', attribution.interactionTarget)            // Selector del elemento interactuado
+  console.log('LoAF entries:', attribution.longAnimationFrameEntries) // Long Animation Frames que bloquearon
+})
 ```
 
 ### Herramientas de diagnostico
@@ -248,7 +322,8 @@ onCLS(sendToAnalytics)
 | **Vercel Speed Insights** | RUM (usuarios reales) | Monitoring continuo en produccion (free tier 10k events/mes) |
 | **Lighthouse** | Lab (sintetico) | Audit en desarrollo y CI (Lighthouse en CI != ranking de Google) |
 | **Chrome DevTools → Performance** | Lab | Debug de long tasks, layout shifts |
-| **web-vitals** (npm) | RUM | Metricas custom en tu app |
+| **React 19.2 Performance Tracks** | Lab | Panel en Chrome DevTools — visualiza Scheduler (Blocking/Transition/Suspense/Idle). Para diagnosticar que subtrack esta bloqueando INP. Solo disponible con React 19.2+ |
+| **web-vitals** v5.2 (npm) | RUM | Metricas custom en tu app (fuera de Next.js) |
 | **PageSpeed Insights** | Lab + Field | Vista rapida con datos CrUX |
 | **Search Console → Core Web Vitals** | Field (CrUX) | LO QUE REALMENTE INFLUYE EN EL RANKING |
 | **CrUX Dashboard** (BigQuery) | Field historico | Tendencias de mes a mes |
@@ -266,10 +341,20 @@ npx lighthouse https://cryptoduels.com --preset=perf --emulated-form-factor=mobi
 ## Anti-patrones
 
 ```tsx
-// MAL: imagen hero sin priority (LCP lento)
+// MAL: imagen hero sin preload (LCP lento)
 <Image src="/hero.webp" alt="..." width={1200} height={600} />
-// BIEN: priority en LCP element
-<Image src="/hero.webp" alt="..." width={1200} height={600} priority />
+// BIEN: preload en LCP element (priority esta deprecated en Next.js 16)
+<Image src="/hero.webp" alt="..." width={1200} height={600} preload />
+
+// MAL: marcar 3+ imagenes con preload (compiten por bandwidth)
+<Image src="/hero.webp" preload ... />
+<Image src="/secondary.webp" preload ... />  // ← NO — solo el elemento LCP real
+<Image src="/tertiary.webp" preload ... />   // ← NO
+
+// MAL: next/image sin sizes prop (descarga imagen 1920px para columna de 400px)
+<Image src="/hero.webp" alt="..." width={600} height={400} />
+// BIEN: sizes describe el ancho renderizado real
+<Image src="/hero.webp" alt="..." width={600} height={400} sizes="(max-width: 768px) 100vw, 50vw" />
 
 // MAL: contenido above-fold en Client Component (requiere JS para render)
 'use client'
@@ -309,4 +394,4 @@ export default function Hero() { return <h1>CryptoDuels</h1> }
 > - LCP threshold bajado a 2.0s (web.dev sigue mostrando 2.5s, libreria web-vitals exporta [2500, 4000])
 > - "Core Web Vitals 2.0" con VSI/ER (no existe en docs oficiales)
 
-> Verificado: 2026-05-01 — Fuentes: web.dev/articles/vitals, web.dev/articles/lcp, web.dev/articles/inp, developers.google.com/search/docs/appearance/core-web-vitals, libreria @googlechrome/web-vitals (LCPThresholds/INPThresholds/CLSThresholds), CrUX data abril 2026, Next.js 16.2.4 docs, datos React Compiler 1.0 produccion (Subito/Wakelet/Sanity).
+> Verificado: 2026-05-15 — Fuentes: web.dev/articles/vitals, web.dev/articles/lcp, web.dev/articles/inp, developers.google.com/search/docs/appearance/core-web-vitals, libreria @googlechrome/web-vitals v5.2.0 (LCPThresholds/INPThresholds/CLSThresholds), CrUX data abril 2026, Next.js 16.2.6 docs (priority deprecated → preload), React 19.2.6 Performance Tracks, datos React Compiler 1.0 produccion (Subito/Wakelet/Sanity). web-vitals v5 upgrading guide: github.com/GoogleChrome/web-vitals/blob/main/docs/upgrading-to-v5.md
