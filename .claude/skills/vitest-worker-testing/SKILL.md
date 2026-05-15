@@ -43,7 +43,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-02. Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0, Node.js >= 20 (Node >= 22.15 para Loader API). **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests).
+> Verificado: 2026-05-15. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.6 (pinned). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -131,24 +131,115 @@ Para el worker (matchmaking, on-chain listener, operator wallet), mockear los **
 
 **See `references/vitest-examples.md` for full factory implementations.**
 
-## 4. WebSocket (ws) Mocking — Key Rules
+## 4. WebSocket (ws) Testing — Shared Harness Pattern
 
-**Decisión CryptoDuels**: el worker usa `ws` (NO Socket.IO). Para testing del **server side** (handlers de matchmaking, auth SIWE, broadcast, heartbeat), instancia un **real `ws.Server`** en puerto random por test y ciérralo en `afterEach`. Esto valida el framing real del protocolo sin overhead de red.
+**Decisión CryptoDuels**: el worker usa `ws` (NO Socket.IO). El patrón canónico es el **shared WS test harness** introducido en PR-A/B/C (#388/389/390). NO hagas mocks del módulo `ws` — levanta un server real.
 
-Pattern:
-- `beforeEach`: `createServer()` → `new WebSocketServer({ server })` → `httpServer.listen(0)` → capture port
-- `afterEach`: wrap `wss.close()` in a Promise — NEVER fire-and-forget
-- `connectClient(port)`: helper que devuelve `Promise<WebSocket>` resolviendo en `open`
+### 4.1 Harness compartido: `ws-test-harness.ts`
 
-### Por qué NO usar `vitest-websocket-mock` / `mock-socket` en el worker
+Ubicación: `apps/worker/src/__tests__/factories/ws-test-harness.ts`
 
-`vitest-websocket-mock` y `vitest-mock-socket` (basados en `mock-socket`) **solo implementan el browser API** (`globalThis.WebSocket`). El worker usa el módulo `ws` de Node, que tiene API distinta (e.g. `wss.clients`, `WebSocket.terminate()`, `binaryType` defaults, `pong` event). **No son compatibles**. Reservar estas libs para tests del **frontend** que mockean el cliente WS — ver `react-component-testing` y `websocket-client-react`.
+**API pública:**
 
-### MSW WebSocket — alternativa para tests de cliente
+| Función | Uso |
+|---|---|
+| `bootWsHarness(overrides?)` | Levanta `http.Server` + `WsServer` real en puerto random. Retorna `{ httpServer, wsServer, port, deps, close }`. |
+| `buildHarnessDeps(overrides?)` | Construye deps inyectables. Retorna real `SessionManager` + real `MatchmakingQueue` por defecto. |
+| `openClient(port, origin?)` | Abre cliente WS, resuelve en `open`. |
+| `openClientWithServerSide(harness, origin?)` | Abre cliente Y captura el `WebSocket` server-side vía `wss.once('connection')` — necesario porque `WsServer` usa `clientTracking: false`. |
+| `connectAndAuth(harness, address)` | `openClientWithServerSide` + bypass SIWE: stampa `serverSide.address`, `authenticated`, limpia `authTimeout`, registra en `sessions`. |
+| `closeClient(client)` | Cierra cliente, espera evento `close` del lado cliente. |
+| `closeAndAwaitServerSide(client, serverSide)` | Cierra cliente + espera `serverSide 'close'` + 2 `setImmediate` para fluir el chain `.then(.then)` del close handler. |
+| `captureUpgradeOutcome(client)` | Captura status HTTP del upgrade (para tests de origin/IP-limit). |
+| `readFirstMessage<T>(client)` | Lee primer mensaje JSON (e.g. nonce dispatch inicial). |
 
-Para tests donde el worker actúa como **cliente** WS hacia otro servicio (raro en CryptoDuels MVP, pero relevante si se añade integración con feeds externos), MSW soporta WS interception (`ws.link(...)`). Requiere Node >= 22 (global `WebSocket`) o polyfill con `undici`.
+**Uso en test:**
 
-**See `references/vitest-examples.md` for complete WS server setup and broadcast tests.**
+```typescript
+import {
+  bootWsHarness,
+  connectAndAuth,
+  closeAndAwaitServerSide,
+} from '../../__tests__/factories/ws-test-harness.js';
+
+describe('WsServer close handler', () => {
+  let harness: WsHarness;
+
+  beforeEach(async () => {
+    harness = await bootWsHarness();
+  });
+
+  afterEach(async () => {
+    await harness.close(); // SIEMPRE — nunca fire-and-forget
+  });
+
+  it('removes player from queue on disconnect', async () => {
+    const { client, serverSide } = await connectAndAuth(harness, '0xAlice');
+    const { matchmaking } = harness.deps as { matchmaking: MatchmakingQueue };
+    matchmaking.addPlayer('0xAlice', { tierId: 1, gameType: 0 });
+
+    await closeAndAwaitServerSide(client, serverSide);
+
+    expect(matchmaking.isInQueue('0xAlice')).toBe(false);
+  });
+});
+```
+
+### 4.2 Gotchas de timing (capturados en PR-A/B/C — load-bearing)
+
+**Gotcha 1 — race entre `open` y primer mensaje (SC-03):**
+El servidor despacha el nonce frame inmediatamente al abrirse la conexión. Si registras el listener de `message` DESPUÉS del `await openClient(...)`, el frame puede llegar antes de que lo captures.
+
+```typescript
+// MAL — listener registrado después de open
+const client = await openClient(port);
+const msg = await readFirstMessage(client); // puede timeout si el frame ya llegó
+
+// BIEN — crea el cliente y llama readFirstMessage ANTES de await open
+// (readFirstMessage registra el listener internamente antes de que open resuelva)
+const [client, msg] = await Promise.all([
+  openClient(port),
+  readFirstMessage(client), // registra listener primero
+]);
+// O usa el helper que hace esto por vos:
+const { client, serverSide } = await openClientWithServerSide(harness);
+const nonce = await readFirstMessage(client); // safe: listener registrado antes de open
+```
+
+**Gotcha 2 — `closeClient` ≠ cleanup del servidor completo:**
+El `close` handler en `server.ts` encadena `getPlayerQueueInfo → removePlayer → cancelBotMatch` vía `.then(.then)`. El evento `close` del cliente se dispara antes de que ese chain termine. Si asserts cleanup side-effects justo después de `closeClient`, van a ser flaky.
+
+```typescript
+// MAL — assert demasiado pronto
+await closeClient(client);
+expect(matchmaking.isInQueue(address)).toBe(false); // race condition — chain no terminó
+
+// BIEN — usa closeAndAwaitServerSide
+await closeAndAwaitServerSide(client, serverSide);
+expect(matchmaking.isInQueue(address)).toBe(false); // safe — 2 setImmediate flushes
+```
+
+**Gotcha 3 — `clientTracking: false`:**
+`WsServer` no rellena `wss.clients`. Para capturar el server-side socket usa `openClientWithServerSide` que registra `wss.once('connection')` ANTES de que el cliente abra.
+
+### 4.3 Mock policy para deps del harness
+
+| Dep | Instancia | Razón |
+|---|---|---|
+| `sessions` (SessionManager) | **Real** | El close handler hace `sessions.get(addr) === ws` — identity check. Un `vi.fn()` stub no puede modelar esto. |
+| `matchmaking` (MatchmakingQueue) | **Real** | `getPlayerQueueInfo` + `removePlayer` ejecutan lógica de estado. |
+| `nonceManager` | `vi.fn()` | Genera strings — sin estado. |
+| `siweVerifier` | `vi.fn()` | IO puro — tests de auth bypassean SIWE con `connectAndAuth`. |
+| `publicClient` | `{}` vacio | No ejercido en tests de WS server side. |
+| `duelCreator`, `duelState` | `{}` vacio | Ídem. |
+
+**Anti-pattern eliminado (engram #1368):** No reimplementes el close handler localmente con `wireCloseHandler` / `simulateCloseHandler`. Ese patrón sólo valida el helper, no el código de producción, y el drift pasa desapercibido. Usa `bootWsHarness` + `connectAndAuth` + `closeAndAwaitServerSide`.
+
+### 4.4 Por qué NO usar `vitest-websocket-mock` / `mock-socket` en el worker
+
+`vitest-websocket-mock` y `mock-socket` implementan el **browser API** (`globalThis.WebSocket`). El worker usa el módulo `ws` de Node con API distinta (`wss.clients`, `WebSocket.terminate()`, `pong` event). No son compatibles. Reservarlas para tests del **frontend** — ver `websocket-client-react`.
+
+**See `references/vitest-examples.md` for broadcast and upgrade-rejection test examples.**
 
 ## 5. Fake Timers — Key Rules
 
@@ -160,6 +251,46 @@ afterEach(() => { vi.useRealTimers(); }); // ALWAYS restore
 - Use `vi.advanceTimersByTimeAsync(ms)` (Vitest 4+), NOT `vi.advanceTimersByTime(ms)` — the async version resolves promise-based timer callbacks correctly
 - Heartbeat: advance 30_000ms → check `ws.ping` called → advance 5_000ms more → check `ws.terminate`
 - Queue timeout: advance 60_000ms → check `queue.size() === 0`
+
+### Graceful shutdown drain (30s)
+
+El worker drena durante 30s antes de forzar el cierre. Testear con fake timers:
+
+```typescript
+it('completes graceful drain within 30s', async () => {
+  vi.useFakeTimers();
+  const server = new WsServer(httpServer, deps);
+  const drained: string[] = [];
+
+  server.onDrain(() => drained.push('drained'));
+  server.initiateGracefulShutdown(); // marca drainingSeconds = 30
+
+  // No drena antes de tiempo
+  await vi.advanceTimersByTimeAsync(29_999);
+  expect(drained).toHaveLength(0);
+
+  // Drena al llegar al deadline
+  await vi.advanceTimersByTimeAsync(1);
+  expect(drained).toHaveLength(1);
+
+  vi.useRealTimers();
+});
+
+it('drains immediately if no connected clients', async () => {
+  vi.useFakeTimers();
+  const server = new WsServer(httpServer, deps);
+  const onDrain = vi.fn();
+
+  server.onDrain(onDrain);
+  server.initiateGracefulShutdown();
+
+  // Sin clientes — debe drenar en el primer tick
+  await vi.advanceTimersByTimeAsync(0);
+  expect(onDrain).toHaveBeenCalledOnce();
+
+  vi.useRealTimers();
+});
+```
 
 **See `references/vitest-examples.md` for HeartbeatManager and MatchmakingQueue test examples.**
 
@@ -267,6 +398,10 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `als.run()` envolviendo `vi.fixture` | Contexto AsyncLocalStorage se pierde antes del test body | Usar `aroundEach` (Vitest 4.1) o `AsyncResource.bind()` |
 | `provide({ container })` con instancia compleja | Solo serializable cruza el boundary `provide`/`inject` | Pasar URL/string, NO instancia |
 | `singleFork: true` (Vitest 3 syntax) | Opción removida en Vitest 4 | `maxWorkers: 1, isolate: false` |
+| `wireCloseHandler` / `simulateCloseHandler` local | Valida el helper, no el código real — drift no detectado | Usar `bootWsHarness` + `connectAndAuth` (engram #1368) |
+| `vi.fn()` para `sessions` en tests de close handler | Identity check `sessions.get(addr) === ws` siempre falla con stub | Pasar `SessionManager` real a `buildHarnessDeps` |
+| `await closeClient(client)` antes de assert cleanup | Cliente cerrado ≠ servidor terminó su chain `.then(.then)` | Usar `closeAndAwaitServerSide(client, serverSide)` |
+| Listener `message` registrado después de `await openClient` | Nonce frame llega antes del listener — timeout flaky | Registrar listener ANTES de open (usar `readFirstMessage` en paralelo) |
 
 ## 12. Redis Integration Testing — Resumen
 
@@ -291,6 +426,7 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 
 | Topic | Reference |
 |---|---|
+| **Shared WS test harness (canónico)** | `apps/worker/src/__tests__/factories/ws-test-harness.ts` |
 | Full examples (mock factories, WS setup, fixtures, templates) | `references/vitest-examples.md` |
 | Redis testing completo (ioredis-mock, testcontainers, queues, nonces, rate limit) | `references/redis-testing.md` |
 | General test best practices | `.claude/skills/testing-patterns` |

@@ -7,14 +7,16 @@ CryptoDuels handles **real money** — downtime means duels stuck in `ACTIVE` st
 The worker maintains a tiered connection strategy to Ronin:
 
 ```
-Primary WebSocket (Sky Mavis, API key)
+Primary WebSocket (Alchemy, post-Skynet sunset)
       │ disconnect / timeout
       ▼
 Secondary WebSocket (Chainstack dedicated)
       │ disconnect / timeout
       ▼
-HTTP Polling (fallback transport, 2s interval)
+HTTP Polling (dRPC / public, 2s interval)
 ```
+
+> **Skynet sunset (Q1 2026)**: Sky Mavis retiró su propio RPC. Primary es ahora Alchemy o Chainstack. dRPC tiene latencia ~2s en `eth_subscribe` — no usar como WS primario, solo como HTTP fallback.
 
 **WebSocket** is the default because it provides push-based event delivery (deposit confirmations, VRF callbacks). When both WS endpoints fail, the worker degrades to **HTTP polling** — higher latency but still functional.
 

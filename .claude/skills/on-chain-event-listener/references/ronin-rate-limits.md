@@ -1,96 +1,110 @@
 # Ronin RPC Rate Limits y Estrategia de Throttling
 
-## Límites oficiales (Sky Mavis / Ronin RPC)
+> Verificado: 2026-05-15 (post hardfork L2 12-may-2026). Sky Mavis Skynet SUNSET confirmado.
+> Fuente: docs.roninchain.com/developers/tools/node-providers, dwellir.com/blog/top-ronin-rpc-providers-2026.
 
-### WebSocket (WS)
-| Límite | Valor |
-|--------|-------|
-| Requests por segundo | 10 req/s |
-| Suscripciones simultáneas | 100 subs/día |
-| Suscripciones activas por conexión | No documentado (asumir ~10) |
+## Proveedores Recomendados — Post-L2 (2026)
 
-### HTTP
-| Límite | Valor |
-|--------|-------|
-| Requests por segundo | 100 req/s |
-| Requests por día | 140.000 req/día |
+| Proveedor | WS | Ronin L2 | Saigon | Modelo precio | Notas |
+|-----------|-----|----------|--------|---------------|-------|
+| **Chainstack** | ✅ | ✅ | ✅ | 1 RU/call (flat) | Free tier 3M req; archive desde plan paid. Mejor predicibilidad. |
+| **Alchemy** | ✅ Smart WS | ✅ | ✅ | CU-based (60 CU / getLogs) | Free tier 300M CU; mejor DX y Smart WebSockets. |
+| **Dwellir** | ✅ | ✅ | ✅ | 1 crédito/respuesta | Distributed global; determinismo de coste por método. |
+| **dRPC** | ✅ (~2s latencia) | ✅ | ✅ | $6/1M flat, 20 CU/método | Multi-region 5000 RPS. WS ~2s `eth_subscribe` latency — no usar como WS primario; idóneo como fallback HTTP. |
+| **QuickNode** | ✅ | ✅ | ✅ | CU-based (variable) | WS subscriptions premium en paid tiers. |
+| ~~Sky Mavis Skynet~~ | ❌ | ❌ | ❌ | DEPRECATED | Sunset confirmado. Migrar ASAP. |
 
-### Notas
-- WS requiere permiso explícito en Ronin Developer Console (App Permission → Ronin WebSocket → Request Access)
-- WS requiere API key (`x-api-key` header)
-- Sky Mavis está deprecando Skynet → migrar a proveedores alternativos en producción
-- Endpoints públicos (sin API key): NO usar en producción
+**Nota dRPC WS**: la latencia ~2s en `eth_subscribe` hace que dRPC sea subóptimo para el canal WS primario de tiempo real. Usar como proveedor HTTP fallback, o cuando Alchemy/Chainstack WS no estén disponibles.
 
-## Endpoints
+## Límites Ronin Public RPC (sin proveedor)
 
-### Sky Mavis (en proceso de deprecación)
+| Método | Límite |
+|--------|--------|
+| Requests | 100 req/min (no req/s) |
+| WebSocket JSON-RPC | NO expuesto |
+
+El RPC público es solo para desarrollo. **No usar en producción** para worker event listener.
+
+## Rate Limits por Proveedor (referencia)
+
+### Chainstack
+- HTTP: hasta RPS ilimitado en Growth tier (1 RU/call)
+- WS: hasta 10 conexiones simultáneas en Starter; más en Growth
+
+### Alchemy
+- HTTP: 60 CU por `eth_getLogs`, 10 CU por `eth_getBlockNumber`, 25 CU por `eth_call`
+- WS: Smart WebSockets incluidos; push real-time blocks/logs
+
+### dRPC
+- HTTP/WS: $6/1M requests flat; Growth tier 5.000 RPS
+- WS: soportado pero con ~2s de latencia `eth_subscribe` (validado en benchmarks 2026)
+
+## Presupuesto de Requests por Época
+
+### Pre-L2 (referencia histórica — block < 55,577,490)
 ```
-HTTP mainnet:   https://api.roninchain.com/rpc
-HTTP Saigon:    https://api-gateway.skymavis.com/rpc/testnet
-WS mainnet:     wss://api-gateway.skymavis.com/rpc/socket
-WS Saigon:      wss://api-gateway.skymavis.com/rpc/testnet-socket
+Block time: ~3s
+POLLING_INTERVAL_MS: 4_000
+GETLOGS_BATCH_SIZE:  200n
 ```
-
-### Alternativas recomendadas (post-Skynet)
-| Proveedor | Ronin | Saigon | WS | Notas |
-|-----------|-------|--------|----|-------|
-| Chainstack | ✅ | ✅ | ✅ | Free tier disponible |
-| dRPC | ✅ | ✅ | ? | Globalmente distribuido |
-| Moralis | ✅ | ✅ | ? | Archive nodes, free tier |
-| Tatum | ✅ | ✅ | ✅ | 200+ RPS en Business Plan |
-
-## Presupuesto de Requests (140k/día HTTP)
-
-Con el worker de CryptoDuels:
 
 | Operación | Frecuencia | Req/día estimado |
 |-----------|-----------|-----------------|
 | getLogs polling (steady) | 1 req/4s | ~21.600 |
 | getBlockNumber (watchdog) | 1 req/60s | ~1.440 |
-| Operator txs (sendRawTransaction) | Variable (duelos) | ~5.000 estimado |
-| getTransactionReceipt (confirmaciones) | 1 por tx | ~5.000 estimado |
-| Nonce queries (eth_getTransactionCount) | 1 por tx | ~5.000 estimado |
-| **Total estimado** | | **~38.000 (~27% del límite)** |
+| Operator txs | Variable | ~5.000 |
+| getTransactionReceipt | 1 por tx | ~5.000 |
+| Nonce queries | 1 por tx | ~5.000 |
+| **Total estimado** | | **~38.000** |
 
-Margen de seguridad: 73%. Si el volumen aumenta, aumentar `batchSize` (menos requests de getLogs) o usar WS puro.
+### Post-L2 (block ≥ 55,577,490 mainnet / ≥ 45,528,550 Saigon)
+```
+Block time: ~250ms
+POLLING_INTERVAL_MS: 1_000
+GETLOGS_BATCH_SIZE:  2000n  (paid RPC — misma cobertura temporal, 1/10 requests)
+```
 
-## Cálculo de pollingInterval
+| Operación | Frecuencia | Req/día estimado |
+|-----------|-----------|-----------------|
+| getLogs polling (steady) | 1 req/1s | ~86.400 |
+| getBlockNumber (watchdog) | 1 req/10s | ~8.640 |
+| Operator txs | Variable | ~5.000 |
+| getTransactionReceipt | 1 por tx | ~5.000 |
+| Nonce queries | 1 por tx | ~5.000 |
+| **Total estimado** | | **~110.040** |
 
-Para no superar los 100 req/s con HTTP:
-- Un poll de getLogs = 1 req (+ 1 getBlockNumber = 2 req total por ciclo)
-- `pollingInterval = 4000ms` → 0.5 ciclos/s → 1 req/s por polling
-- Muy conservador — dejar headroom para operator txs
+**Por qué no más rápido que 1s/poll**: 250ms saturaría el budget con múltiples consumidores. 1s = 4 bloques/ciclo, ~86.400 req/día; ~29% del budget Chainstack free tier (3M). Margen aceptable.
 
-Con `batchSize = 500n` y blocks a 3s/bloque:
-- Procesas hasta 500 bloques en un request
-- En catch-up mode: 500 × 3s = 1500s de historia por request
-- En steady mode: solo 1-2 bloques por poll cycle → el batch nunca se llena
+**Con batchSize = 2000n**: en catch-up, cada request cubre ~8 min de historia L2 (2000 × 0.25s). En steady, solo ~4 bloques por ciclo → 1 getLogs por poll. La clave es que paid RPCs OP Stack soportan hasta 10.000n; 2000n es conservador.
 
-## Estrategia WS (10 req/s, 100 subs/día)
+## Estrategia WS
 
-El límite de "100 subs/día" es ambiguo — probablemente significa reconexiones/día, no suscripciones concurrentes.
-
-Con reconect strategy conservador (max 5 intentos por incidente, varios incidentes/día):
-- Máx ~50 reconexiones/día → bien dentro del límite
-- Si el WS cae frecuentemente → investigar causa raíz, no solo reintentar
-
-Suscripciones activas típicas en CryptoDuels:
-1. Vault contract events (`eth_subscribe logs`) = 1 sub
-2. VRF contract events (`eth_subscribe logs`) = 1 sub
-3. watchBlocks heartbeat = 1 sub
-**Total: 3 suscripciones simultáneas** — muy por debajo de cualquier límite razonable.
-
-## Headers requeridos
+Límites típicos post-L2 (por proveedor, verificar en dashboard):
+- Suscripciones simultáneas: 3 (Vault + VRF + watchdog heartbeat) — bien dentro de cualquier límite
+- Reconexiones/día: conservar ≤ 50 (max 5 intentos × posibles incidentes/día)
 
 ```ts
-// HTTP con Sky Mavis
-fetchOptions: {
-  headers: { 'x-api-key': process.env.RONIN_API_KEY }
-}
+// Suscripciones activas típicas en CryptoDuels
+// 1. Vault contract events (eth_subscribe logs) = 1 sub
+// 2. VRF Coordinator events (eth_subscribe logs) = 1 sub
+// 3. watchBlocks heartbeat (eth_subscribe newHeads) = 1 sub
+// Total: 3 suscripciones simultáneas
+```
 
-// WS con Sky Mavis — NO hay soporte nativo de headers en viem webSocket()
-// Opciones:
-// 1. Embeber key en URL (si el proveedor lo soporta): wss://...?api_key=XXX
-// 2. Custom transport (ver custom-ws-transport.md)
-// 3. Usar proveedor que autentique por URL (Chainstack, dRPC, Moralis)
+## Headers y Autenticación
+
+```ts
+// HTTP con proveedor (Chainstack/Alchemy/dRPC)
+// Autenticación típica vía URL (no header) — compatibles con viem webSocket()
+// Ejemplo Chainstack: wss://ronin-mainnet.core.chainstack.com/<api-key>
+// Ejemplo Alchemy: wss://ronin-mainnet.g.alchemy.com/v2/<api-key>
+
+// HTTP viem (header auth si el proveedor lo requiere)
+transport: http(process.env.RONIN_RPC_URL!, {
+  fetchOptions: { headers: { 'x-api-key': process.env.RONIN_API_KEY! } },
+})
+
+// WS viem — NO hay soporte nativo de headers en viem webSocket()
+// Solución: embeber key en URL (Chainstack/Alchemy/dRPC lo soportan vía URL)
+// Alternativa: custom transport — ver custom-ws-transport.md
 ```

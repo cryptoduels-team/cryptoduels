@@ -42,7 +42,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atomico de multiples sorted sets en una sola llamada (util para multi-tier matchmaking tick).
+> Verificado: 2026-05-15. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atomico de multiples sorted sets en una sola llamada (util para multi-tier matchmaking tick). Añadidos en refresh mayo 2026: §16 Bot Fallback con Consentimiento, §17 Latency Budget, §18 ioredis Client Resilience.
 
 # Matchmaking Engine — CryptoDuels Worker
 
@@ -414,35 +414,77 @@ The frontend needs real-time queue depth and estimated wait time to show players
 - Queue depth: `ZCARD matchmaking:{gameType}:{tier}`
 - Recent match rate: track via `INCR matchmaking:matches:{gameType}:{tier}:minute:{timestamp}` with 5min TTL
 
-**New WS message type:**
-```typescript
-// ServerMessage (add to packages/shared/src/types/message.ts)
-interface MatchmakingStatsMessage {
-  type: 'matchmaking_stats';
-  data: {
-    gameType: number;
-    tier: number;
-    queueDepth: number;
-    estimatedWaitSeconds: number;
-    recentMatches: number; // matches in last 5 minutes
-  };
-}
-```
+**WS message**: `{ type: 'matchmaking_stats', data: { gameType, tier, queueDepth, estimatedWaitSeconds, recentMatches } }` — añadir a `packages/shared/src/types/message.ts`.
 
 **Push strategy:**
 1. Send stats immediately when player joins queue (initial snapshot)
 2. Broadcast updated stats every 5 seconds to all players in the same queue
 3. On match (pair extracted), broadcast updated depth to remaining queue members
 
-**Estimated wait formula:**
-```
-avgMatchTimeSeconds = (5 * 60) / max(recentMatches, 1)  // 5-min window
-estimatedWait = avgMatchTimeSeconds * (positionInQueue / 2) // pairs
-```
+**Estimated wait**: `avgMatchTimeSeconds = 300 / max(recentMatches, 1)` → `estimatedWait = avg * (position / 2)`.
 
-**Anti-pattern:** Polling from the frontend — the backend should push stats proactively since it already tracks the data.
+**Anti-pattern:** Polling from the frontend — push proactively since the backend already tracks the data.
 
-## 15. Cross-References
+## 15. Anti-Starvation — Liveness garantizada
+
+**Regla**: nadie espera indefinidamente (invariante #6 de `MATCHMAKING-CONSTITUTION.md`).
+
+Escalada: dentro del timeout → `expireStaleQueueEntries` observa. Al timeout → `leaveQueue` + `QUEUE_TIMEOUT`. Post-timeout con consentimiento → oferta de bot (§16).
+
+**Lo que NO aplica**: expanding skill range ni priority boost por espera — FIFO estricto es invariante #1, dos jugadores del mismo tier son siempre compatibles, no hay "calidad de match" que relajar.
+
+**Tiers de bajo volumen**: aumentar `QUEUE_TIMEOUT_S`. Reducir tick interval opcionalmente. No sacrificar atomicidad.
+
+## 16. Bot Fallback con Consentimiento
+
+> **Fuente de verdad**: `docs/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8. Esta sección es guía táctica, no decisión de diseño.
+
+**Invariante no negociable**: un humano NUNCA es emparejado contra un bot sin haberlo aceptado explícitamente.
+
+**Flujo**: `QUEUE_TIMEOUT` → `queue:bot_offered` → `queue:bot_accepted` (re-encola humano + `BOT_ADDRESS` → tick los empareja) | `queue:leave` (sale) | silencio/cierre WS (leaveQueue al expirar TTL 30s) | respuesta tarde (`queue:bot_offer_expired`).
+
+**Redis**: `player:{address}:bot-offer` Hash(`gameType`, `tierUsdc`, `offeredAt`, `expiresAt`) con `PEXPIRE 30000`.
+
+**Reglas clave:**
+- `BOT_ADDRESS` = EOA operator-controlled (`process.env.BOT_OPERATOR_ADDRESS`). Nunca dirección cero.
+- Lock de `BOT_ADDRESS` igual que cualquier jugador — puede estar "ocupado" en contención múltiple.
+- Verificar en `docs/SPEC.md` si el contrato requiere escrow del bot (si no, operator prefundea).
+- Tests: `bot.test.ts` + `matchmaking-invariants.property.test.ts::INV-Consent` (`it.todo`).
+
+Ver `references/matchmaking-examples.md` §11 para implementación completa de `offerBotMatch` + `handleBotAccepted`.
+
+## 17. Latency Budget
+
+SLOs del worker (confirmación on-chain Ronin ~3-5s no controlable):
+
+| Fase | SLO |
+|---|---|
+| `queue:join` → `ZADD` confirmado | < 10ms |
+| Tick gap | ≤ 500ms |
+| `atomicPair` → locks adquiridos | < 50ms |
+| Locks → `createDuel` submitted | < 200ms |
+| `DuelCreated` → `match:found` WS | < 20ms |
+
+**Total percibido (p99)**: ≤ **6 segundos** (dominado por Ronin block time).
+
+**Observabilidad**: log estructurado con `{ action: 'matchmaking_phase', phase, playerA, playerB, gameType, tierUsdc, latencyMs }` en cada transición (mandatado por `MATCHMAKING-CONSTITUTION.md` §5). Alerta si `latencyMs` de `locks_acquired → tx_submitted` supera 300ms (3× nominal): indica contención de locks o Redis lento.
+
+**Tick latency vs. fairness**: 500ms tick da p99 matching gap de ~500ms. Reducir a 200ms mejora latencia media; con 4 gameTypes × 4 tiers = 16 colas → 160 Redis ops/s a 200ms. Aceptable para Redis single-instance.
+
+## 18. ioredis Client — Opciones de Resiliencia Nuevas (2026)
+
+Base en `references/matchmaking-examples.md` §1. Opciones adicionales confirmadas en ioredis v5.4.0:
+
+| Opción | Valor recomendado | Cuándo usar |
+|---|---|---|
+| `reconnectOnError` | `(err) => err.message.includes('READONLY') ? 2 : false` | Failover: réplica ascendida a master |
+| `blockingTimeout` | `30_000` | Solo con `BLPOP`/`XREAD BLOCK`. No necesario para tick `ZPOPMIN`+`setInterval` |
+| `socketTimeout` | `30_000` | Destruye socket si inactivo >30s (≠ `commandTimeout`) |
+| `maxRetriesPerRequest` | `3` | Falla comandos en cola tras 3 reconexiones fallidas |
+
+**Sentinel** (HA production): `new Redis({ sentinels: [...], name: 'mymaster', failoverDetector: true })`. Compatible con `ZPOPMIN` y Lua scripts — ambos operan sobre el master en cualquier topología.
+
+## 19. Cross-References
 
 | Topic | Skill / Resource |
 |---|---|
@@ -454,3 +496,5 @@ estimatedWait = avgMatchTimeSeconds * (positionInQueue / 2) // pairs
 | Redis data structure patterns | `redis-patterns` (if available) |
 | Tier amounts (USDC values) | `docs/ECONOMY.md` |
 | On-chain `inDuel` invariant | `docs/SPEC.md` → Vault contract |
+| Bot fallback design decisions | `docs/MATCHMAKING-CONSTITUTION.md` §1 prop. #8, §13 |
+| Latency budget & observability | `docs/MATCHMAKING-CONSTITUTION.md` §5 |

@@ -21,7 +21,7 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-05-01. `ws` latest: **8.20.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). Nuevo en 8.20: exporta `PerMessageDeflate` y utilidades para headers `Sec-WebSocket-Extensions`/`Sec-WebSocket-Protocol`. Opcion `closeTimeout` (desde 8.19, default 30000ms). Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`).
+> Verificado: 2026-05-15. `ws` latest: **8.20.1** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). Nuevo en 8.20: exporta `PerMessageDeflate` y utilidades para headers `Sec-WebSocket-Extensions`/`Sec-WebSocket-Protocol`. Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fixes**: (1) `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`; (2) crash del server vía requests con headers > `server.maxHeadersCount` — aplica validación en upgrade handler. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio.
 >
 > **Hallazgos 2026-05 sin cambios en API:**
 > - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
@@ -92,9 +92,9 @@ const wss = new WebSocketServer({
 
 **ws 8.20.0**: `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
 
-**Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler).
+**Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler). **Node.js 20 llegó a EOL el 30-abr-2026** — si el worker corre en 20, el upgrade a 22 LTS o 24 LTS no es opcional.
 
-**Required deps**: `ws@^8.18.0`, `viem@^2.47.6`, `zod@^3.24`
+**Required deps**: `ws@^8.20.1`, `viem@^2.47.6`, `zod@^3.24`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---
@@ -473,3 +473,4 @@ Full specs (message shapes, bandwidth budgets, anti-patterns, compression notes)
 | 3 | Ronin WS RPC sin `X-API-Key` header | Conexión rechazada silenciosamente | Incluir API key en headers de conexión WS |
 | 4 | No invalidar nonce después de auth exitoso | Replay attack: reusar firma SIWE | Eliminar nonce del Map tras verificación |
 | 5 | Confiar resultado de WS para UI final | Backend/WS no es fuente de verdad | Siempre verificar contra evento on-chain `DuelResolved` |
+| 6 | Sin heartbeat ping/pong activo | Sockets en TCP `CLOSE_WAIT` acumulan memoria sin límite — documentado abr-2026 a ~14 MB/s hasta >24 GB | `terminate()` en `isAlive === false` cada 30s es la única defensa efectiva (no TCP keepalive); implementación ya en § Heartbeat |

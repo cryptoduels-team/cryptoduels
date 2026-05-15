@@ -1,13 +1,14 @@
 ---
 name: saga-orchestration
 description: >-
-  Saga orchestration pattern for CryptoDuels multi-step duel flows.
-  Orchestrator-based sagas for match→createDuel→VRF→resolve→payout,
-  compensation actions (cancel duel, return escrow), timeout handling
-  for unresponsive VRF, saga state persistence for crash recovery,
-  orchestrator vs choreography decision, and step-by-step rollback.
-  Triggers on saga, orchestration, compensation, rollback, multi-step,
-  distributed transaction, duel flow, timeout, recovery, step.
+  Saga orchestration pattern for CryptoDuels multi-step flows.
+  Covers four sagas: Deposit, Withdraw (observer), Duel create+match, Cancel (observer).
+  Orchestrator-based sagas with compensation actions, NEVER-PAUSE rule for user-initiated
+  on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
+  JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
+  DLQ/stuck-saga handling, saga state persistence in Redis, and durable execution decision.
+  Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
+  transaction, duel flow, timeout, recovery, step, deposit, withdraw.
 trigger: "cuando se implementan flujos multi-paso con compensación"
 scope: backend
 auto_invoke:
@@ -15,6 +16,7 @@ auto_invoke:
   - "Handling VRF timeout with compensation"
   - "Designing rollback for failed transactions"
   - "Persisting saga state for crash recovery"
+  - "Deposit or withdraw flow implementation"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -22,58 +24,125 @@ metadata:
     - "**/orchestrator*"
     - "**/duel-flow*"
     - "**/compensation*"
+    - "**/deposit*"
+    - "**/withdraw*"
   priority: 75
 ---
 
 ## Context Economy
 
-> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/saga-examples.md` — load only when implementing the duel saga orchestrator, compensation actions, or state persistence
->
-> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+> **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-05-01. Patrones saga vigentes. Node.js 24: `AbortSignal` mas rapido (util para timeouts de saga). viem 2.x estable. Industry consenso 2026: orchestration default para flujos >4 steps con branching (CryptoDuels duel saga = 6 steps con branch en VRF timeout).
+> Verificado: 2026-05-15. Cuatro sagas documentadas. NEVER-PAUSE rule añadida. eventKey idempotency, JSON logs, outbox y DLQ incorporados. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows son forma distinta (sin saga state machine). viem 2.49.0 estable.
 
 # Saga Orchestration — CryptoDuels
 
-## 1. The Duel Saga
+## 1. Catálogo de flujos
 
-A duel in CryptoDuels is a multi-step distributed process. Each step has a forward action and a compensation (rollback) action.
+CryptoDuels tiene **dos flujos orquestados** (el worker firma y coordina) y **dos flujos observados** (el usuario actúa on-chain, el worker solo reacciona).
 
-```
-matchPlayers → lockPlayers → createDuel(tx) → waitVRF → resolveDuel → unlockPlayers → notifyResult
-     ↓ fail        ↓ fail         ↓ fail          ↓ timeout    ↓ fail
-   (no-op)    unlockPlayers    cancelDuel       cancelDuel   manualResolve
-                               + unlock          + unlock      + unlock
-```
+| Flujo | Tipo | Worker firma | Compensación posible |
+|-------|------|-------------|---------------------|
+| Deposit | Orquestado | Sí (`transferFrom`) | Sí (pasos previos) |
+| Duel create + match | Orquestado | Sí (`createDuel`, `resolveDuel`) | Sí (`cancelDuel`) |
+| Withdraw | Observado | NO — NEVER-PAUSE | N/A |
+| Cancel duel (VRF stuck) | Observado | NO — NEVER-PAUSE | N/A |
 
-- Steps to the **left of waitVRF** are compensable (can be undone).
-- **waitVRF** is the pivot — once VRF is requested, compensation requires an on-chain cancel.
-- Steps to the **right of resolveDuel** are retryable but not compensable (notifications are best-effort).
+**Flujos observados no son sagas** en sentido estricto: no hay estado de saga en Redis, no hay compensación. Son event listeners que ajustan estado off-chain cuando el usuario actúa on-chain.
 
 ---
 
-## 2. Orchestrator vs Choreography
+## 2. NEVER-PAUSE Rule (crítica)
 
-CryptoDuels uses **orchestrator** (central saga coordinator).
+> El worker **nunca firma transacciones en nombre del usuario** para withdraw ni cancelDuel. El usuario llama estos métodos directamente on-chain. El worker solo escucha el evento y actualiza estado.
 
-| Factor            | Orchestration (chosen)                      | Choreography                        |
-|-------------------|---------------------------------------------|-------------------------------------|
-| Control flow      | Centralized in one place                    | Distributed across event handlers   |
-| Debuggability     | Easy — single place to trace                | Hard — must trace event chains      |
-| Step ordering     | Explicit, enforced by orchestrator          | Implicit, depends on event ordering |
-| Timeout handling  | Orchestrator owns timeout logic             | Each service handles its own        |
-| Crash recovery    | Single state store to scan on restart       | State scattered across services     |
-| Coupling          | Orchestrator knows all steps                | Services react to events            |
-| Best for          | Single-process worker, complex ordering     | Microservices, high throughput      |
+**Flujos con NEVER-PAUSE:**
 
-**Why orchestrator for CryptoDuels:** Single worker process, strict step ordering (VRF must come after on-chain create), easier to reason about during incidents, one Redis state store to inspect.
+| Flujo | Motivo | Qué hace el worker |
+|-------|--------|-------------------|
+| Withdraw | Usuario llama `withdraw()` on-chain | Escucha `Withdrawn` event → ajusta Redis → notifica WS |
+| Cancel duel (stuck VRF) | Usuario llama `cancelDuel()` on-chain | Escucha `DuelCancelled` event → ajusta Redis → notifica WS |
+
+**Por qué nunca pausar:**
+- No hay estado de saga → no hay nada que reanudar
+- La acción on-chain ya ocurrió; el worker es un observador puro
+- Intentar firmar en nombre del usuario requeriría su clave privada (imposible y no deseable)
+- Si el worker cae, al reiniciar: `SCAN saga:*` no encuentra nada para estos flujos; basta con re-sincronizar balances desde el contrato
+
+**Patrón de implementación para observer flows:**
+
+```typescript
+// Observer flow: sin saga state, sin compensación
+vaultContract.watchEvent.Withdrawn({}, async ({ args, transactionHash, logIndex }) => {
+  const eventKey = `${transactionHash}:${logIndex}`;
+  if (await redis.sismember('processed:events', eventKey)) return; // idempotente
+
+  await redis.decrby(`balance:${args.player}`, args.amount.toString());
+  await redis.sadd('processed:events', eventKey);
+  wsNotify(args.player, { type: 'withdraw:confirmed', amount: args.amount });
+
+  structuredLog({ action: 'withdraw_observed', playerId: args.player, amount: args.amount, txHash: transactionHash });
+});
+```
 
 ---
 
-## 3. Saga Step Definition
+## 3. Tablas de compensación por saga
 
-Every step implements this interface:
+### 3a. Saga Deposit
+
+| # | Step | Execute | Compensate |
+|---|------|---------|------------|
+| 1 | `approveCheck` | Verificar allowance USDC suficiente | — (solo lectura) |
+| 2 | `transferFrom` | Operator llama `transferFrom` on-chain | Operator llama `transfer` devolviendo USDC al jugador |
+| 3 | `waitDeposited` | Escuchar `Deposited` event on-chain | Si timeout: verificar balance en contrato; alertar si drifted |
+| 4 | `updateBalance` | Incrementar balance Redis del jugador | Revertir incremento Redis |
+| 5 | `notifyClient` | WS push `deposit:confirmed` | — (best-effort, no compensación) |
+
+### 3b. Saga Withdraw — OBSERVER FLOW (no hay estado de saga)
+
+El usuario llama `withdraw()` on-chain directamente. El worker escucha `Withdrawn` y ajusta Redis. Ver sección 2.
+
+### 3c. Saga Duel create + match
+
+| # | Step | Execute | Compensate |
+|---|------|---------|------------|
+| 1 | `lockPlayers` | Adquirir mutex para ambos jugadores | Liberar mutex de ambos jugadores |
+| 2 | `createDuel` | Operator firma `createDuel` on-chain | Operator firma `cancelDuel` on-chain |
+| 3 | `waitVRF` | Suscribir a `RandomnessFulfilled` event | Timeout → operator firma `cancelDuel` on-chain |
+| 4 | `resolveDuel` | Calcular ganador del VRF seed; operator firma `resolveDuel` | Intervención manual (no debería fallar) |
+| 5 | `waitResolved` | Escuchar `DuelResolved` event | — (idempotency check: si ya resolved, skip) |
+| 6 | `adjustBalances` | Actualizar balances Redis ganador/perdedor | Revertir Redis (antes de notify) |
+| 7 | `notifyPlayers` | WS push resultado a ambos clientes | — (best-effort) |
+| 8 | `unlockPlayers` | Liberar mutex de ambos jugadores | — (siempre se ejecuta) |
+
+**Compensation order on failure at step N:** N−1 → N−2 → … → 1 (reverse).
+
+### 3d. Cancel duel (VRF stuck) — OBSERVER FLOW (no hay estado de saga)
+
+Tras timeout, el usuario llama `cancelDuel()` on-chain. El worker escucha `DuelCancelled` event y ajusta Redis. Ver sección 2.
+
+> **Nota:** el timeout VRF dentro de la saga `createDuel+match` (step 3) sí tiene compensación porque el worker inició el flujo. Es distinto del cancel del usuario.
+
+---
+
+## 4. Orchestrator vs Choreography
+
+CryptoDuels usa **orchestrator** (coordinador central).
+
+| Factor | Orchestration (elegido) | Choreography |
+|--------|------------------------|-------------|
+| Control flow | Centralizado | Distribuido en event handlers |
+| Debuggability | Fácil — un solo lugar | Difícil — trazar cadenas de eventos |
+| Timeout handling | Orchestrator controla | Cada servicio gestiona el suyo |
+| Crash recovery | Un Redis store a escanear | Estado disperso |
+| Mejor para | Single-process, orden estricto | Microservicios, high throughput |
+
+**Por qué orchestrator:** worker single-process, orden estricto (VRF after on-chain create), un único store Redis en arranque.
+
+---
+
+## 5. Saga Step Interface
 
 ```typescript
 interface SagaStep<TContext> {
@@ -83,76 +152,92 @@ interface SagaStep<TContext> {
 }
 ```
 
-| Property     | Purpose                                           |
-|--------------|---------------------------------------------------|
-| `name`       | Identifier for logging and state persistence      |
-| `execute`    | Forward action — must be idempotent               |
-| `compensate` | Rollback action — must be idempotent              |
+Ambos `execute` y `compensate` deben ser **idempotentes**. Verificar estado on-chain antes de ejecutar (un crash previo puede haber completado el step).
 
-Both `execute` and `compensate` must be **idempotent** — safe to call multiple times with the same outcome. Check on-chain state before executing (a previous crashed attempt may have already completed the step).
+Full implementation: `references/saga-examples.md`
 
 ---
 
-## 4. CryptoDuels Duel Saga Steps
+## 6. Idempotencia por eventKey
 
-| # | Step             | Execute                                      | Compensate                                    |
-|---|------------------|----------------------------------------------|-----------------------------------------------|
-| 1 | `lockPlayers`    | Acquire mutex for both players               | Release mutex for both players                |
-| 2 | `createDuel`     | Operator sends `createDuel` tx on-chain      | Operator sends `cancelDuel` tx on-chain       |
-| 3 | `waitVRF`        | Subscribe to VRF callback event              | Cancel duel on-chain (timeout path)           |
-| 4 | `resolveDuel`    | Determine winner from VRF seed               | Manual intervention (should never fail)       |
-| 5 | `notifyPlayers`  | Send result via WebSocket to both players    | None — best-effort, no compensation needed    |
-| 6 | `unlockPlayers`  | Release mutex for both players               | None — final step, always runs                |
-
-**Compensation order on failure at step N:** N−1 → N−2 → … → 1 (reverse).
-
----
-
-## 5. Saga Orchestrator Implementation
+Cada evento on-chain tiene una clave única: `eventKey = ${txHash}:${logIndex}`.
 
 ```typescript
-// Full implementation in references/saga-examples.md
+const eventKey = `${transactionHash}:${logIndex}`;
+if (await redis.sismember('processed:events', eventKey)) return;
+// ... procesar ...
+await redis.sadd('processed:events', eventKey);
+await redis.expire('processed:events', 7 * 24 * 3600); // TTL 7 días
+```
 
-class SagaOrchestrator<TContext> {
-  constructor(
-    private steps: SagaStep<TContext>[],
-    private store: SagaStateStore,
-  ) {}
+**Reglas por step:**
+- `createDuel`: query on-chain si `duelId` ya existe → skip tx, marcar step done
+- `cancelDuel` (compensación): query duel status on-chain; si `CANCELLED`, skip
+- `resolveDuel`: check duel status antes de resolver; si `COMPLETED`, skip
+- Observer flows: `SISMEMBER` en Redis con `eventKey` antes de cualquier write
 
-  async execute(sagaId: string, ctx: TContext): Promise<void> {
-    const completed: number[] = [];
-    for (let i = 0; i < this.steps.length; i++) {
-      await this.store.save(sagaId, { step: i, status: 'running' });
-      try {
-        await this.steps[i].execute(ctx);
-        completed.push(i);
-      } catch (err) {
-        await this.compensate(completed, ctx, sagaId);
-        throw err;
-      }
-    }
-    await this.store.save(sagaId, { status: 'completed' });
-  }
+Cross-ref: `idempotency-patterns` para checklist completo y estrategias de deduplicación.
 
-  private async compensate(
-    completed: number[],
-    ctx: TContext,
-    sagaId: string,
-  ): Promise<void> {
-    await this.store.save(sagaId, { status: 'compensating' });
-    for (const i of [...completed].reverse()) {
-      await this.steps[i].compensate(ctx).catch(/* log, alert */);
-    }
-    await this.store.save(sagaId, { status: 'compensated' });
-  }
+---
+
+## 7. JSON Logs estructurados (obligatorios para movimientos de fondos)
+
+> Regla CLAUDE.md: log JSON estructurado para **toda operación que mueva fondos**: `action`, `playerId`, `amount`, `txHash`, `timestamp`.
+
+```typescript
+// Forma mínima obligatoria para steps que mueven fondos
+function structuredLog(entry: {
+  action: string;       // 'deposit_transfer' | 'duel_created' | 'duel_resolved' | 'withdraw_observed' | ...
+  playerId: string;
+  amount: string;       // en USDC base units (string, no BigInt — seguro para JSON)
+  txHash: string;
+  timestamp: string;    // ISO 8601
+  sagaId?: string;      // incluir en flows orquestados
+  extra?: Record<string, unknown>;
+}) {
+  console.log(JSON.stringify(entry));
 }
 ```
 
+**Steps que DEBEN loguear:**
+
+| Step | `action` |
+|------|----------|
+| Deposit `transferFrom` ejecutado | `deposit_transfer` |
+| Deposit balance Redis actualizado | `deposit_balance_updated` |
+| Duel `createDuel` tx confirmada | `duel_created` |
+| Duel `resolveDuel` tx confirmada | `duel_resolved` |
+| Duel balances Redis ajustados | `duel_balances_adjusted` |
+| Withdraw observado (`Withdrawn` event) | `withdraw_observed` |
+| Compensación `cancelDuel` ejecutada | `duel_cancelled_compensation` |
+
 ---
 
-## 6. Timeout Handling (VRF)
+## 8. Outbox pattern — Redis balance + WS notify
 
-The VRF callback may never arrive. The `waitVRF` step wraps the callback wait in a `Promise.race` against a timeout:
+El par **"actualizar Redis balance + enviar WS notification"** debe ser atómico desde la perspectiva del cliente. Solución: patrón outbox ligero sobre Redis.
+
+```
+[step execute] → MULTI/EXEC: { balance update + outbox:push(event) }
+                                         ↓
+                               [publisher loop] → WS notify + outbox:ack
+```
+
+**Implementación con Redis Streams:**
+- `XADD outbox:ws {type, playerId, payload}` dentro del mismo pipeline que el balance update
+- Publisher lee `XREAD` y envía WS; usa `XACK` para confirmar
+- Si el worker cae entre write y WS notify: al reiniciar, `XREAD` entrega eventos no ACK
+
+**Cuándo aplica en CryptoDuels:**
+- `updateBalance` (deposit saga) + `notifyClient`
+- `adjustBalances` (duel saga) + `notifyPlayers`
+- Observer flows withdraw/cancel
+
+Esto garantiza que un crash entre "balance updated" y "WS sent" no deja al cliente sin notificación.
+
+---
+
+## 9. Timeout Handling (VRF)
 
 ```typescript
 // Inside waitVRF.execute()
@@ -162,195 +247,157 @@ const result = await Promise.race([
 ]);
 ```
 
-On `VrfTimeoutError`:
-1. Compensation triggers `cancelDuel` on-chain (returns escrow to players).
-2. Operator sends cancellation tx — players receive USDC back from Vault.
-3. WS notification: `"duel cancelled — VRF did not respond in time"`.
+**Timeout recomendado:** 120s (VRF Ronin típicamente <30s en práctica).
 
-**Recommended timeout:** 120 seconds for VRF (Ronin VRF is typically sub-30s in practice).
-
-Distinguish error types before compensating:
-
-| Error type           | Action                          |
-|----------------------|---------------------------------|
-| `VrfTimeoutError`    | Compensate (cancel on-chain)    |
-| `TxRevertError`      | Compensate (step failed)        |
-| Network/RPC timeout  | Retry with backoff (transient)  |
-| `NonceTooLow`        | Retry with bumped nonce         |
+| Error type | Acción |
+|-----------|--------|
+| `VrfTimeoutError` | Compensar (cancelDuel on-chain) |
+| `TxRevertError` | Compensar (step falló) |
+| Network/RPC timeout | Retry con backoff (transitorio) |
+| `NonceTooLow` | Retry con nonce bumped |
 
 ---
 
-## 7. Saga State Persistence (Redis)
+## 10. Saga State Persistence (Redis)
 
-Persist saga state after each step. On worker crash, scan pending sagas and resume or compensate.
-
-**Key:** `saga:duel:{duelId}`
+**Key:** `saga:duel:{duelId}` (solo flujos orquestados; observer flows no tienen saga state)
 **Value (Redis Hash):**
 
 ```
-status      running | compensating | completed | compensated | failed
+status      running | compensating | completed | compensated | failed | failed-needs-manual
 currentStep 0..N
 startedAt   ISO timestamp
+sagaId      uuid
 context     JSON (duelId, player1, player2, entryAmount, vrfRequestId)
 ```
 
 **Lifecycle:**
-1. On saga start → `SET saga:duel:{id} {status: 'running', step: 0, startedAt}` with TTL 24h.
-2. After each `execute` success → update `currentStep`.
-3. On compensation start → update `status: 'compensating'`.
-4. On completion → update `status: 'completed'` (TTL shrinks to 1h).
-5. On worker restart → `SCAN saga:duel:*` for `status: running | compensating` → resume.
+1. Saga start → `SET` con TTL 24h
+2. Tras cada `execute` exitoso → update `currentStep`
+3. Compensación start → `status: 'compensating'`
+4. Completado → `status: 'completed'` (TTL reduce a 1h)
+5. Worker restart → `SCAN saga:*` para `running | compensating` → resume o compensar
 
 ---
 
-## 8. Error Classification
+## 11. DLQ y stuck sagas
 
-| Error                   | Trigger             | Recovery strategy               |
-|-------------------------|---------------------|---------------------------------|
-| `VrfTimeoutError`       | VRF never callbacks | Compensate — cancel on-chain    |
-| `TxRevertError`         | Tx reverted on-chain| Compensate — step failed        |
-| `DuelAlreadyExists`     | Idempotency check   | Skip `createDuel`, continue     |
-| `PlayerAlreadyInDuel`   | `inDuel` mapping    | No compensation — saga rejected |
-| `RpcNetworkError`       | HTTP/WS failure     | Retry × 3 with backoff          |
-| `NonceTooLow`           | Nonce conflict      | Retry with bumped nonce         |
-| `InsufficientBalance`   | USDC balance low    | Compensate — abort saga         |
-| `OperatorError (other)` | Unexpected          | Compensate + alert              |
+La compensación puede fallar. Tratar compensation failures como **ciudadanos de primera clase**.
 
----
+**Estado `failed-needs-manual`:**
+- Si la operación movió USDC al ganador (post-`resolveDuel`) y falla algo posterior: NO compensar automáticamente. Marcar `status: failed-needs-manual` y emitir alerta.
+- Una compensación errónea de USDC ya pagado produce corrupción contable.
 
-## 9. Saga + State Machine Integration
+**Dead-letter queue en Redis:**
 
-The duel status state machine (see `state-machine-patterns`) maps 1:1 to saga steps:
+```typescript
+// En compensate() que falla
+await redis.lpush('dlq:sagas', JSON.stringify({
+  sagaId,
+  failedStep: step.name,
+  error: err.message,
+  context,
+  timestamp: new Date().toISOString(),
+}));
+await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.name, ... });
+// Alertar vía Sentry / monitoring
+```
 
-| Duel status (state machine) | Saga step       | Transition trigger              |
-|-----------------------------|------------------|---------------------------------|
-| `WAITING`                   | matchPlayers     | Both players matched            |
-| `LOCKED`                    | lockPlayers      | Mutex acquired                  |
-| `CREATING`                  | createDuel       | Tx submitted                    |
-| `ACTIVE`                    | waitVRF          | Tx confirmed, VRF requested     |
-| `RESOLVING`                 | resolveDuel      | VRF callback received           |
-| `COMPLETED`                 | notifyPlayers    | Winner determined               |
-| `CANCELLED`                 | (compensation)   | Any compensation path           |
+**Monitorizar `dlq:sagas`:** profundidad > 0 = inconsistencia acumulándose. Alertar en Sentry y revisar manualmente.
+
+**Regla:** compensación fallida → DLQ + alerta + `status: failed-needs-manual`. Nunca silenciar.
 
 ---
 
-## 10. Idempotent Saga Steps
+## 12. Compensation Semantics — Business-Aware Undo
 
-Each step must be safe to retry. Before executing:
+> Verificado: 2026-05-15. Consenso industry: compensation NO es rollback técnico — es operación de negocio que ejecuta en un mundo que ya cambió.
 
-- `createDuel`: Query on-chain if duel already exists for this `duelId`. If yes, skip tx and mark step done.
-- `cancelDuel` (compensation): Query duel status on-chain. If already `CANCELLED`, skip.
-- `lockPlayers`: Mutex acquire is naturally idempotent per player ID.
-- `resolveDuel`: Check duel status before resolving. If already `COMPLETED`, skip.
+| Concepto | Rollback (DB) | Compensation (saga) |
+|----------|--------------|---------------------|
+| Modelo | Snapshot/undo atómico | Operación de negocio nueva con efectos reales |
+| Visibilidad intermedia | Otros no ven estado parcial | Otros pueden haber leído estado parcial |
+| Reversibilidad | Total | Parcial — el efecto queda en logs/eventos |
+| En CryptoDuels | (no aplica off-chain) | `cancelDuel` tx + `EscrowReturned` event on-chain |
 
-Cross-reference: `idempotency-patterns` for full idempotency checklist and deduplication strategies.
+**Acciones irreversibles — semantic compensation:**
 
----
-
-## 11. Compensation Semantics — Business-Aware Undo
-
-> Refresh 2026-05-01. Industry consenso: compensation NO es rollback técnico — es operación de negocio que ejecuta en un mundo que ya cambió.
-
-| Concepto                | Rollback (DB)                          | Compensation (saga)                                |
-|-------------------------|----------------------------------------|----------------------------------------------------|
-| Modelo                  | Snapshot/undo log atómico              | Operación de negocio nueva con efectos reales      |
-| Visibilidad intermedia  | Otros no ven estado parcial            | Otros pueden haber leído estado parcial            |
-| Reversibilidad          | Total — como si nunca pasó             | Parcial — el efecto queda en logs/eventos          |
-| En CryptoDuels          | (no aplica off-chain)                  | `cancelDuel` tx + `EscrowReturned` event on-chain  |
-
-**Implicación clave para CryptoDuels:** una vez emitido `DuelCancelled` event, terceros (subgraph indexer, frontend, analytics) ya lo procesaron. La compensación NO borra el evento — emite un evento adicional que explica la transición. Diseñar compensaciones como **transiciones de estado nuevas**, no como reversiones.
-
-### Acciones irreversibles — semantic compensation
-
-Algunas acciones no se pueden deshacer literalmente:
-
-| Acción irreversible              | Semantic compensation                                        |
-|----------------------------------|--------------------------------------------------------------|
-| USDC ya transferido a ganador    | Crear `Adjustment` record + manual ops review (NO auto-undo) |
-| Email/WS notification enviada    | Enviar mensaje correctivo nuevo (no se "des-envía")          |
-| Subgraph entity ya indexada      | Emitir evento de corrección que el subgraph procesa          |
-| VRF seed ya consumida            | No se puede re-pedir — usar seed determinísticamente         |
-
-Regla CryptoDuels: si la operación movió USDC al wallet del ganador (post-`payout`), la compensación es **manual ops + alert**, NO automática. El saga marca `status: failed-needs-manual` y emite alerta a Sentry.
+| Acción irreversible | Semantic compensation |
+|--------------------|----------------------|
+| USDC ya transferido a ganador | `failed-needs-manual` + alerta ops |
+| WS notification enviada | Enviar mensaje correctivo nuevo |
+| Subgraph entity ya indexada | Emitir evento de corrección |
+| VRF seed ya consumida | Usar seed determinísticamente |
 
 ---
 
-## 12. Eventual Consistency Window
-
-Entre `execute(step)` exitoso y `compensate(step)` ejecutado, el sistema está en estado **transitorio inconsistente** observable por:
-
-- Subgraph indexer (puede haber indexado `DuelCreated` antes del `cancelDuel`)
-- Frontend cache (TanStack Query puede tener `duel.status === 'ACTIVE'`)
-- WS broadcasts ya emitidos a clientes
-- Analytics pipelines ya consumieron el evento
+## 13. Eventual Consistency Window
 
 **Ventana típica en CryptoDuels:**
-- Saga step normal: <500ms entre execute y posible compensate
-- VRF timeout path: hasta 120s (timeout VRF) + tiempo `cancelDuel` tx (~3-5s en Ronin)
+- Step normal: <500ms entre execute y posible compensate
+- VRF timeout path: hasta 120s + tiempo `cancelDuel` tx (~3-5s en Ronin)
 
 **Mitigaciones:**
-1. Frontend reads usan `useWatchEvent` para `DuelCancelled` — invalidan cache automáticamente
-2. WS protocol incluye `correlationId` por saga — clientes pueden correlacionar `duel:created` con `duel:cancelled`
-3. Subgraph emite evento `DuelLifecycle` agregado que indexa estado final, no estados intermedios
+1. Frontend usa `useWatchEvent` para `DuelCancelled` — invalida cache automáticamente
+2. WS protocol incluye `correlationId` por saga — clientes correlacionan `duel:created` con `duel:cancelled`
+3. Subgraph emite `DuelLifecycle` agregado que indexa estado final, no intermedios
 
 ---
 
-## 13. Durable Execution Engines — Decisión arquitectónica
+## 14. Durable Execution — Decisión arquitectónica
 
-> Refresh 2026-05-01. Temporal y Restate son la opción "enterprise default" en 2026 para sagas complejas. Industry: Datadog, Netflix, Snap usan Temporal.
+> Verificado: 2026-05-15. Temporal y Restate son "enterprise default" en 2026. Netflix, Stripe, Coinbase usan Temporal.
 
-| Approach                     | Pros                                            | Contras para CryptoDuels                              |
-|------------------------------|-------------------------------------------------|-------------------------------------------------------|
-| **Custom orchestrator + Redis** (chosen) | Sin infra extra, control total, ~400 líneas | Recovery manual, no replay, debug menos visual |
-| **Temporal** (`@temporalio/*`)  | Event history, replay automático, retries declarativos, UI inspector | +Temporal Server (Cassandra/Postgres), +Worker pool, +cluster mgmt |
-| **Restate**                  | Más ligero que Temporal, similar modelo durable | Menos maduro (2026), comunidad pequeña                |
-| **AWS Step Functions**       | Managed, JSON DSL, integración AWS              | Vendor lock, latencia red, cost por transition        |
+| Approach | Pros | Contras para CryptoDuels |
+|----------|------|--------------------------|
+| **Custom + Redis** (elegido) | Sin infra extra, control total, ~400 líneas | Recovery manual, no replay, debug menos visual |
+| **Temporal** | Event history, replay automático, retries declarativos, UI inspector | +Temporal Server, +cluster mgmt, $200-900/mes self-hosted |
+| **Restate** | Más ligero que Temporal | Menos maduro (2026), comunidad pequeña |
 
-**Decisión CryptoDuels (2026-04):** custom orchestrator + Redis. Razones:
-- Worker es **single-process** (no necesitamos coordinación distribuida)
-- Volumen esperado (~100s sagas/día Saigon, ~10k/día mainnet inicial) cabe en Redis
-- Steps on-chain dominan latencia (~3-5s) — overhead de Temporal SDK es marginal pero infra adicional NO se justifica
-- Equipo 1 dev — Temporal añade superficie de operación significativa
+**Decisión CryptoDuels (2026-04):** custom + Redis. Razones:
+- Worker single-process (no coordinación distribuida)
+- Volumen (~100s sagas/día Saigon) cabe en Redis
+- Steps on-chain dominan latencia (~3-5s) — overhead Temporal no justificado
+- Equipo 1 dev — Temporal añade superficie operacional significativa
 
 **Trigger para reconsiderar Temporal:**
-- Si necesitamos workflows multi-día (e.g., torneos con stakes vencidos)
-- Si crecemos a múltiples workers con coordinación (post-MVP)
-- Si compliance exige event history queryable (audit trail extendido)
-
-Cross-ref: `event-driven-architecture` (typed event bus actual), `state-machine-patterns` (XState v5 — útil dentro del saga step para sub-flujos).
+- Workflows multi-día (torneos con stakes vencidos)
+- Múltiples workers con coordinación (post-MVP)
+- Compliance exige event history queryable
 
 ---
 
-## 14. Anti-Patterns
+## 15. Anti-Patterns
 
-| Anti-pattern                              | Problem                                                      |
-|-------------------------------------------|--------------------------------------------------------------|
-| No compensation defined for a step        | Saga cannot roll back — partial state left on failure        |
-| Compensating a non-reversible action      | Sending USDC already withdrawn — compensation is impossible  |
-| Saga without timeout on async waits       | VRF never arrives → saga hangs forever, player funds locked  |
-| No state persistence                      | Worker crash → in-flight sagas lost, funds locked on-chain   |
-| Compensating in wrong order               | Step 2 compensation depends on Step 1 state being intact     |
-| Compensation that can itself fail silently| Failed compensation not logged/alerted → funds stuck         |
-| Saga without idempotency checks           | Retry after crash creates duplicate on-chain duels           |
-| Sharing saga state across concurrent runs | Two sagas for same player overlap → mutex not respected      |
-| No correlation ID                         | Cannot trace multi-step flow in logs                         |
-| Using saga for synchronous short flows    | Overhead not justified for sub-second operations             |
-| Mutable context passed by reference       | Step mutations bleed into compensation context               |
-| God orchestrator (lógica de dominio dentro)| Orchestrator infla → cualquier cambio de regla rompe saga    |
-| Treating compensation as DB rollback      | Olvidar eventos ya emitidos / lecturas externas inconsistentes |
-| Auto-compensar acciones irreversibles     | USDC ya pagado al ganador → corrupción contable, requiere ops |
-| No diferenciar errores transitorios vs permanentes | Compensar por timeout RPC desperdicia tx + UX malo |
+| Anti-pattern | Problema |
+|-------------|---------|
+| No compensation definida para un step | Saga no puede hacer rollback — estado parcial en fallo |
+| Compensar una acción irreversible automáticamente | USDC ya pagado → corrupción contable |
+| Saga sin timeout en esperas async | VRF nunca llega → saga colgada forever, fondos bloqueados |
+| Sin state persistence | Worker crash → sagas in-flight perdidas, fondos bloqueados on-chain |
+| Compensar en orden incorrecto | Step 2 comp depende de que step 1 esté intacto |
+| Compensation que falla silenciosamente | Fondos atascados, sin alerta |
+| Sin idempotency checks | Retry tras crash crea duelos duplicados on-chain |
+| Compartir saga state entre runs concurrentes | Dos sagas para el mismo jugador se solapan |
+| Sin correlation ID / sagaId | No se puede trazar flujo multi-step en logs |
+| Usar saga para flujos síncronos cortos | Overhead no justificado para operaciones sub-segundo |
+| Contexto mutable por referencia | Mutaciones de step sangran en contexto de compensación |
+| God orchestrator (lógica de dominio adentro) | Cualquier cambio de regla rompe la saga |
+| Tratar compensation como DB rollback | Olvidar eventos ya emitidos / lecturas externas inconsistentes |
+| DLQ ignorada | `dlq:sagas` depth > 0 = inconsistencia acumulándose silenciosamente |
+| Observer flows implementados como sagas | Withdraw/Cancel son NEVER-PAUSE; añadir saga state es un error de diseño |
 
 ---
 
-## 15. Reference Map
+## 16. Reference Map
 
-| Skill / Pattern             | Relationship to Saga                                        |
-|-----------------------------|-------------------------------------------------------------|
-| `state-machine-patterns`    | Duel status transitions map to saga steps                   |
-| `idempotency-patterns`      | Each saga step must be idempotent                           |
-| `operator-wallet-management`| createDuel and cancelDuel use operator tx pipeline          |
-| `concurrency-patterns`      | Player mutex (lockPlayers step)                             |
-| `resilience-patterns`       | Retry with backoff for transient errors before compensating |
+| Skill / Pattern | Relación con Saga |
+|----------------|------------------|
+| `state-machine-patterns` | Duel status transitions mapean a saga steps |
+| `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
+| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline |
+| `concurrency-patterns` | Player mutex (lockPlayers step) |
+| `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
+| `event-driven-architecture` | Typed event bus; observer flows usan este bus |
 
 Full code examples: `references/saga-examples.md`

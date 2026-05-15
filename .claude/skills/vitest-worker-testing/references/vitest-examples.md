@@ -74,68 +74,94 @@ it('rejects if simulateContract reverts', async () => {
 
 ---
 
-## WebSocket (ws) Testing
+## WebSocket (ws) Testing — Shared Harness (canónico)
 
-Real `ws.Server` on random port per test — do NOT mock the `ws` module globally.
+Usar el shared harness (`apps/worker/src/__tests__/factories/ws-test-harness.ts`), NO `new WebSocketServer(...)` inline.
+
+### Upgrade handler tests (origin, IP limit, nonce)
 
 ```typescript
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import WebSocket, { WebSocketServer } from 'ws';
-import { createServer } from 'http';
+import {
+  bootWsHarness, openClient, captureUpgradeOutcome, readFirstMessage,
+  ALLOWED_ORIGIN, type WsHarness,
+} from '../../__tests__/factories/ws-test-harness.js';
 
-let wss: WebSocketServer;
-let port: number;
+describe('WsServer upgrade', () => {
+  let harness: WsHarness;
 
-beforeEach(async () => {
-  const httpServer = createServer();
-  wss = new WebSocketServer({ server: httpServer });
-  await new Promise<void>((res) => httpServer.listen(0, () => res()));
-  port = (httpServer.address() as { port: number }).port;
-});
+  beforeEach(async () => { harness = await bootWsHarness(); });
+  afterEach(async () => { await harness.close(); });
 
-afterEach(async () => {
-  await new Promise<void>((res, rej) => wss.close((e) => (e ? rej(e) : res())));
-});
-
-it('broadcasts to all connected clients', async () => {
-  const received: string[] = [];
-
-  const [c1, c2] = await Promise.all([
-    connectClient(port),
-    connectClient(port),
-  ]);
-
-  c1.on('message', (d) => received.push(d.toString()));
-  c2.on('message', (d) => received.push(d.toString()));
-
-  await vi.waitFor(() => expect(wss.clients.size).toBe(2));
-
-  wss.clients.forEach((ws) => ws.send(JSON.stringify({ type: 'PING' })));
-
-  await vi.waitFor(() => expect(received).toHaveLength(2));
-  expect(JSON.parse(received[0])).toMatchObject({ type: 'PING' });
-});
-
-function connectClient(port: number): Promise<WebSocket> {
-  return new Promise((res) => {
-    const ws = new WebSocket(`ws://localhost:${port}`);
-    ws.on('open', () => res(ws));
+  it('dispatches nonce on connect', async () => {
+    const client = new WebSocket(`ws://127.0.0.1:${harness.port}`, { origin: ALLOWED_ORIGIN });
+    // Register listener BEFORE awaiting open — nonce frame can arrive first
+    const [, nonce] = await Promise.all([
+      new Promise<void>((res) => client.once('open', () => res())),
+      readFirstMessage<{ type: string; nonce: string }>(client),
+    ]);
+    expect(nonce.type).toBe('NONCE');
+    expect(typeof nonce.nonce).toBe('string');
+    client.close();
   });
-}
+
+  it('rejects connection from unknown origin', async () => {
+    const client = new WebSocket(`ws://127.0.0.1:${harness.port}`, { origin: 'http://evil.example' });
+    const { statusCode } = await captureUpgradeOutcome(client);
+    expect(statusCode).toBe(403);
+  });
+});
 ```
 
-### Mock close and error events
+### Close handler tests (session cleanup, queue cleanup)
 
 ```typescript
-it('cleans up player state on ws close', async () => {
-  const client = await connectClient(port);
-  const address = '0xPlayer';
+import {
+  bootWsHarness, connectAndAuth, closeAndAwaitServerSide, type WsHarness,
+} from '../../__tests__/factories/ws-test-harness.js';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { SessionManager } from '../../ws/sessions.js';
 
-  await simulateAuth(wss, client, address);
-  expect(matchmaker.isInQueue(address)).toBe(true);
+describe('WsServer close handler', () => {
+  let harness: WsHarness;
 
-  client.close();
-  await vi.waitFor(() => expect(matchmaker.isInQueue(address)).toBe(false));
+  beforeEach(async () => {
+    harness = await bootWsHarness(); // real SessionManager + MatchmakingQueue by default
+  });
+  afterEach(async () => { await harness.close(); });
+
+  it('removes player from queue on disconnect', async () => {
+    const { client, serverSide } = await connectAndAuth(harness, '0xAlice');
+    const matchmaking = harness.deps.matchmaking as unknown as MatchmakingQueue;
+    matchmaking.addPlayer('0xAlice', { tierId: 1, gameType: 0 });
+
+    // IMPORTANT: closeAndAwaitServerSide — not closeClient — server .then chain needs to flush
+    await closeAndAwaitServerSide(client, serverSide);
+
+    expect(matchmaking.isInQueue('0xAlice')).toBe(false);
+  });
+
+  it('preserves duel state on session replacement', async () => {
+    const matchmaking = harness.deps.matchmaking as unknown as MatchmakingQueue;
+    const { client: c1, serverSide: ss1 } = await connectAndAuth(harness, '0xAlice');
+    const { client: c2, serverSide: ss2 } = await connectAndAuth(harness, '0xBob');
+
+    matchmaking.addPlayer('0xAlice', { tierId: 1, gameType: 0 });
+    matchmaking.addPlayer('0xBob', { tierId: 1, gameType: 0 });
+    matchmaking.tryMatch(1);
+    expect(matchmaking.isInDuel('0xAlice')).toBe(true);
+
+    // Session replacement: reconnect 0xAlice
+    const { client: c3 } = await connectAndAuth(harness, '0xAlice');
+
+    // Old socket close — close handler guard skips cleanup because ss1 !== sessions.get('0xAlice')
+    await closeAndAwaitServerSide(c1, ss1);
+    expect(matchmaking.isInDuel('0xAlice')).toBe(true); // preserved
+
+    // Cleanup remaining
+    await closeAndAwaitServerSide(c2, ss2);
+    await closeAndAwaitServerSide(c3, c3 as never);
+  });
 });
 ```
 

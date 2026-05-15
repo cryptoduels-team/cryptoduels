@@ -7,22 +7,42 @@
 - Fallback completo si WS no está disponible
 - Queries históricas puntuales (analytics, debug)
 
+## Constantes por Época
+
+```ts
+// Pre-L2 / Ronin sidechain (block < 55_577_490n mainnet, < 45_528_550n Saigon)
+const BATCH_SIZE_PRE_L2    = 200n     // nodos L1 pueden timeout con rangos > ~200
+const POLL_INTERVAL_PRE_L2 = 4_000   // ~3s/block → 1-2 bloques por ciclo
+
+// Post-L2 / OP Stack (block ≥ boundary)
+const BATCH_SIZE_POST_L2    = 2000n   // ~8 min historia; paid RPC soporta hasta 10k
+const POLL_INTERVAL_POST_L2 = 1_000  // ~250ms/block → ~4 bloques por ciclo
+
+// Selección automática
+const RONIN_MAINNET_L2_BOUNDARY = 55_577_490n
+const RONIN_SAIGON_L2_BOUNDARY  = 45_528_550n
+
+function epochConstants(currentHead: bigint, boundary: bigint) {
+  return currentHead >= boundary
+    ? { batchSize: BATCH_SIZE_POST_L2, pollInterval: POLL_INTERVAL_POST_L2 }
+    : { batchSize: BATCH_SIZE_PRE_L2,  pollInterval: POLL_INTERVAL_PRE_L2  }
+}
+```
+
 ## Polling Loop Completo (HTTP Fallback)
 
 Usar cuando WS no está disponible y se necesita escucha continua via HTTP.
 
 ```ts
-import { createPublicClient, http, parseAbi } from 'viem'
+import { createPublicClient, http } from 'viem'
 import { loadCheckpoint, saveCheckpoint } from './checkpoint'
-
-const POLLING_INTERVAL_MS = 4_000   // 4s mínimo en Ronin (3s/bloque, 100 req/s limit)
-const BATCH_SIZE = 500n             // bloques por getLogs request
 
 export async function startHttpPollingFallback(
   client: PublicClient,
   vaultAddress: Address,
   vaultAbi: Abi,
   handlers: EventHandlers,
+  boundary: bigint,  // RONIN_MAINNET_L2_BOUNDARY o RONIN_SAIGON_L2_BOUNDARY
 ): Promise<() => void> {
   let running = true
   let cursor = await loadCheckpoint()
@@ -31,22 +51,22 @@ export async function startHttpPollingFallback(
     while (running) {
       try {
         const head = await client.getBlockNumber()
+        const { batchSize, pollInterval } = epochConstants(head, boundary)
 
         if (cursor >= head) {
-          // No hay bloques nuevos — esperar
-          await sleep(POLLING_INTERVAL_MS)
+          await sleep(pollInterval)
           continue
         }
 
-        // Procesar en batches para no exceder límites de Ronin
+        // Procesar en batches epoch-aware
         while (cursor < head && running) {
-          const toBlock = cursor + BATCH_SIZE - 1n < head
-            ? cursor + BATCH_SIZE - 1n
-            : head
+          // Si cursor está cerca del boundary, ajustar epoch para ese batch
+          const { batchSize: bs } = epochConstants(cursor, boundary)
+          const toBlock = cursor + bs - 1n < head ? cursor + bs - 1n : head
 
           const logs = await client.getLogs({
             address: vaultAddress,
-            abi: vaultAbi,      // viem decodifica args automáticamente con abi
+            abi: vaultAbi,
             fromBlock: cursor,
             toBlock,
           })
@@ -59,18 +79,18 @@ export async function startHttpPollingFallback(
           await saveCheckpoint(toBlock)
         }
 
-        await sleep(POLLING_INTERVAL_MS)
+        await sleep(pollInterval)
 
       } catch (err) {
         logger.error({ err, cursor }, 'getLogs polling error')
-        await sleep(POLLING_INTERVAL_MS * 2)  // Backoff en error
+        const head = await client.getBlockNumber().catch(() => cursor)
+        const { pollInterval } = epochConstants(head, boundary)
+        await sleep(pollInterval * 2)  // backoff en error
       }
     }
   }
 
-  // Iniciar en background (no await)
   poll().catch(err => logger.error({ err }, 'Polling loop crashed'))
-
   return () => { running = false }
 }
 
@@ -81,7 +101,8 @@ function sleep(ms: number): Promise<void> {
 
 ## Backfill al Startup / Reconexión
 
-Función one-shot para backfill de un rango específico:
+Función one-shot para backfill de un rango específico. Usa `backfillSafeAcrossHardfork`
+(definida en `post-l2-hardfork.md`) cuando el rango puede cruzar el boundary L1↔L2.
 
 ```ts
 export async function backfillRange(
@@ -89,7 +110,7 @@ export async function backfillRange(
   contracts: Array<{ address: Address; abi: Abi; name: string }>,
   fromBlock: bigint,
   toBlock: bigint,
-  batchSize = 500n,
+  batchSize: bigint,  // calcula el caller según época (200n pre-L2, 2000n post-L2)
 ): Promise<void> {
   logger.info({ fromBlock, toBlock, blocks: toBlock - fromBlock }, 'Starting backfill')
 
@@ -131,8 +152,8 @@ Si el contrato emite múltiples eventos y tienes el ABI completo, un solo getLog
 const allLogs = await client.getLogs({
   address: VAULT_ADDRESS,
   abi: VAULT_ABI,           // ABI completo con DuelCreated, DuelResolved, Deposited, Withdrawn
-  fromBlock: 1000000n,
-  toBlock: 1000500n,
+  fromBlock: 1_000_000n,
+  toBlock: 1_002_000n,      // post-L2: hasta 2000 bloques por batch en paid RPC
 })
 
 // Log.eventName estará poblado: 'DuelCreated' | 'DuelResolved' | 'Deposited' | 'Withdrawn'
@@ -145,10 +166,10 @@ for (const log of allLogs) {
 }
 ```
 
-## Combinación multi-contrato (Vault + VRF)
+## Combinación multi-contrato (Vault + VRF Coordinator)
 
 ```ts
-// Un getLogs por contrato — no se pueden mezclar addresses en un solo request
+// Un getLogs por contrato — no se pueden mezclar addresses en un solo request fiablemente
 // (viem soporta address[] pero el RPC puede no soportarlo)
 const [vaultLogs, vrfLogs] = await Promise.all([
   client.getLogs({ address: VAULT_ADDRESS, abi: VAULT_ABI, fromBlock, toBlock }),
@@ -163,13 +184,12 @@ const allLogs = [...vaultLogs, ...vrfLogs].sort((a, b) => {
 })
 ```
 
-## Throttling para Ronin HTTP
+## Throttling para Ronin (resumen)
 
-Ronin HTTP limits: 100 req/s, 140k req/día.
+| Época | batchSize | pollInterval | Req/día (steady) | Budget Chainstack free |
+|-------|-----------|-------------|-----------------|------------------------|
+| Pre-L2 | 200n | 4.000ms | ~21.600 | 0.7% |
+| Post-L2 | 2000n | 1.000ms | ~86.400 | 2.9% |
 
-Con `POLLING_INTERVAL_MS = 4000` y `batchSize = 500`:
-- En modo catch-up: ~1 req/s para getLogs + 1 req getBlockNumber = ~2 req/s → bien dentro del límite
-- En modo steady: 1 req cada 4s = ~21.600 req/día → ~15% del límite diario
-- Dejar margen para operator transactions (createDuel, etc.)
-
-Si el worker también envía txs, reservar al menos 50% del daily budget para operator.
+Con proveedor paid (Alchemy/Chainstack Growth): holgura suficiente en ambas épocas.
+Ver `references/ronin-rate-limits.md` para presupuesto completo incluyendo operator txs.

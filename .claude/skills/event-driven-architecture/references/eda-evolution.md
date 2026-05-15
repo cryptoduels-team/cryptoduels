@@ -183,3 +183,54 @@ async function onDuelResolvedDurable(e: DuelResolvedEvent) {
 ```
 
 **Anti-pattern**: replacing `eventemitter3` with Redis Streams as the primary internal bus. You add network hops, serialization, and infra complexity to in-process flows that need none of it. Use the broker for what brokers do well: durability, fanout across processes, replay.
+
+---
+
+## 16. AsyncIterator Pull Pattern — `events.on()` (Node.js 22+)
+
+> Load this section when: writing test helpers that wait for a specific event, implementing VRF timeout monitors, or building "await next event for this duelId" logic.
+
+The callback style (`bus.on('duel:resolved', handler)`) is push-based — the bus delivers events as they arrive. Node.js 22+ adds a built-in pull-based alternative: `events.on(emitter, eventName)` returns an `AsyncIterator` that lets consumers control when they pull the next event.
+
+```typescript
+import { on } from 'node:events';
+import { bus } from './event-bus';
+
+// Pull the next duel:resolved event for a specific duelId (e.g. in a test or monitor)
+async function awaitDuelResolved(duelId: string, timeoutMs = 30_000): Promise<DuelResolvedEvent> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+
+  try {
+    for await (const [event] of on(bus, 'duel:resolved', { signal: ac.signal })) {
+      if (event.duelId === duelId) return event as DuelResolvedEvent;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  throw new Error(`duel:resolved timeout for duelId=${duelId}`);
+}
+```
+
+### Backpressure Options
+
+`events.on()` accepts `highWaterMark` (default: `Number.MAX_SAFE_INTEGER`) and `lowWaterMark` (default: `1`). If the consumer is slow and the buffer exceeds `highWaterMark`, the emitter is paused (requires `pause()`/`resume()` on the emitter). For `eventemitter3`, which does not implement these methods, leave defaults — the buffer is effectively unbounded for in-process use at CryptoDuels scale.
+
+### When to Use Pull vs Push
+
+| Scenario | Pattern |
+|----------|---------|
+| Side effects on every event | Push (`bus.on(event, handler)`) — registered at startup |
+| Wait for one specific event in a flow | Pull (`events.on()` + `for await`) |
+| VRF timeout monitor (check if duel resolves within N seconds) | Pull with `AbortController` |
+| Test: assert a specific event is emitted during an integration test | Pull — cleaner than manual Promises |
+| High-throughput fan-out (all events, all handlers) | Push — no buffer overhead |
+
+### Caution: Synchronous execution
+
+`events.on()` processes one event per iteration body at a time. The `for await...of` body is synchronous within each iteration. Do NOT use this to replace global push handlers — it is a specialized tool for one-shot or filtered consumption patterns.
+
+### Cross-reference
+
+- SKILL.md §10 (Testing) — use pull pattern for integration test assertions
+- SKILL.md §11 (Delivery Semantics) — VRF at-most-once mitigation (monitor stuck duels)

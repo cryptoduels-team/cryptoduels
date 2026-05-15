@@ -40,7 +40,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico). Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. Railway provee Redis 7.x por defecto — validar version. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global).
+> Verificado: 2026-05-15. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -276,6 +276,18 @@ const result = await watchedRedis.multi().hset(...).exec()
 
 Use MULTI/EXEC when: updating two related keys that must stay consistent. For single-key atomicity (lock acquisition), `SET NX EX` is sufficient — see `concurrency-patterns`.
 
+### Hash Field-Level TTL (Redis 8.0+, Railway es 7.x) — `HGETEX` / `HSETEX` / `HGETDEL`
+
+Antes de Redis 8, TTL aplicaba a toda la key. Ahora cada campo puede tener TTL independiente:
+
+| Comando | Operacion | Caso de uso en CryptoDuels |
+|---------|-----------|---------------------------|
+| `HSETEX key EX s FIELDS n f v` | SET campo + TTL atomico | OTP, temp_token expirable |
+| `HGETEX key EX s FIELDS n f` | GET + refresh TTL atomico | Sliding session (address, role) |
+| `HGETDEL key FIELDS n f` | GET + DELETE atomico | Consume-once (nonce SIWE, OTP) |
+
+**Patron**: `address`, `role` sin TTL + `otp`, `temp_token` con TTL corto en el mismo hash — elimina Lua script de atomicidad. ioredis v5.4.0 via `.call()`. Ejemplo: `references/redis-examples.md` → `session-fieldttl.ts`
+
 ---
 
 ## 8. Streams — Outbox y Consumer Groups
@@ -396,6 +408,19 @@ Apply cheapest check first: type-specific sliding window → global token bucket
 **Fail open**: if Redis is unreachable, log the error and allow the message through. A Redis outage causing total traffic block is worse than briefly allowing excess messages.
 
 > **Full detail**: Lua scripts, `defineCommand` integration, `PenaltyManager` class, monitoring metrics → `references/rate-limiting.md`
+
+### Lua Scripts vs Redis Functions (Redis 7.0+)
+
+Los scripts de rate limiting usan `defineCommand` (EVALSHA). Alternativa: **Redis Functions** (`FUNCTION LOAD` + `FCALL`):
+
+| Aspecto | `defineCommand` (EVALSHA) | Redis Functions (FCALL) |
+|---------|--------------------------|------------------------|
+| Persistencia | Cache solo — se pierde en restart | RDB/AOF — survives restarts, replicado |
+| API ioredis | `redis.myCommand(...)` (typed) | `redis.fcall('myFunc', numkeys, ...args)` |
+| Debug / CI | Recarga en cada startup | `FUNCTION DUMP`/`RESTORE` — portabilidad CI |
+| Railway 7.x | Si | Si |
+
+**CryptoDuels hoy**: `defineCommand` es suficiente — scripts se recargan al startup. Con Redis HA/replicas: migrar a Functions garantiza disponibilidad en failover; `FCALL_RO` corre read-only en replicas. Ejemplo: `references/redis-examples.md` → `redis-functions.ts`
 
 ---
 

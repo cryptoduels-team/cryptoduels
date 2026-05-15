@@ -396,3 +396,112 @@ export async function setManyKeys(
   }
 }
 ```
+
+---
+
+## session-fieldttl.ts — Hash Field-Level TTL (Redis 8.0+)
+
+> Requiere Redis 8.0+. Railway provisiona Redis 7.x por defecto — verificar con `INFO server` al startup antes de activar.
+
+```typescript
+// apps/worker/src/infra/session-store-r8.ts
+// Solo usar si redis.info('server') confirma version >= 8.0.0
+
+import { type Redis } from "ioredis"
+
+const SESSION_KEY = (address: string) => `cryptoduels:session:${address}`
+
+/** Escribe un campo efímero con TTL propio (OTP, temp_token) — atomico sin Lua */
+export async function setEphemeralField(
+  redis: Redis,
+  address: string,
+  field: string,
+  value: string,
+  ttlSeconds: number,
+): Promise<void> {
+  await redis.call(
+    "HSETEX", SESSION_KEY(address),
+    "EX", ttlSeconds,
+    "FIELDS", 1, field, value,
+  )
+}
+
+/** Lee un campo y refresca su TTL en el mismo round-trip (sliding window) */
+export async function getAndRefreshField(
+  redis: Redis,
+  address: string,
+  field: string,
+  ttlSeconds: number,
+): Promise<string | null> {
+  const result = await redis.call(
+    "HGETEX", SESSION_KEY(address),
+    "EX", ttlSeconds,
+    "FIELDS", 1, field,
+  ) as string[]
+  return result?.[0] ?? null
+}
+
+/** Consume-once: lee y borra en una operacion atomica (nonce SIWE, OTP) */
+export async function consumeOnceField(
+  redis: Redis,
+  address: string,
+  field: string,
+): Promise<string | null> {
+  const result = await redis.call(
+    "HGETDEL", SESSION_KEY(address),
+    "FIELDS", 1, field,
+  ) as string[]
+  return result?.[0] ?? null
+}
+```
+
+---
+
+## redis-functions.ts — Redis Functions (FCALL, Redis 7.0+)
+
+```typescript
+// apps/worker/src/infra/redis-functions.ts
+// Redis Functions — alternativa a defineCommand para scripts que deben
+// sobrevivir reinicios y replicarse en setups HA.
+
+import { type Redis } from "ioredis"
+
+const RATELIMIT_LIB = `#!lua name=ratelimit
+redis.register_function{
+  function_name='sliding_check',
+  callback=function(keys, args)
+    local key     = keys[1]
+    local window  = tonumber(args[1])
+    local limit   = tonumber(args[2])
+    local now     = tonumber(redis.call('TIME')[1]) * 1000
+    local cutoff  = now - window
+    redis.call('ZREMRANGEBYSCORE', key, '-inf', cutoff)
+    local count = redis.call('ZCARD', key)
+    if count >= limit then return 0 end
+    redis.call('ZADD', key, now, now)
+    redis.call('PEXPIRE', key, window)
+    return 1
+  end,
+  flags={'no-writes'} -- omit for write functions
+}
+`
+
+/** Registrar la libreria al startup del worker (idempotent con REPLACE) */
+export async function loadRateLimitFunctions(redis: Redis): Promise<void> {
+  await redis.call("FUNCTION", "LOAD", "REPLACE", RATELIMIT_LIB)
+}
+
+/** Verificar si el mensaje pasa el rate limit — returns 1 (allow) | 0 (deny) */
+export async function checkSlidingWindow(
+  redis: Redis,
+  key: string,
+  windowMs: number,
+  limit: number,
+): Promise<boolean> {
+  const result = await redis.fcall("sliding_check", 1, key, windowMs, limit)
+  return result === 1
+}
+
+// FCALL_RO: para funciones de solo lectura que pueden correr en replicas
+// await redis.fcallReadonly("sliding_check", 1, key, windowMs, limit)
+```
