@@ -365,7 +365,79 @@ redis-cli OBJECT ENCODING matchmaking:coinflip:1000000
 
 ---
 
-## 10. Sources & Further Reading
+## 11. Bot Fallback — Implementación completa de `handleBotOffer`
+
+> Solo cargar al implementar el flujo de consentimiento de bot. Fuente de verdad: `SKILL.md` §16 + `docs/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8.
+
+```typescript
+// Estado Redis del bot offer
+const BOT_OFFER_TTL_MS = 30_000;
+const BOT_OFFER_KEY = (addr: string) => `player:${addr}:bot-offer`;
+
+// Llamar tras QUEUE_TIMEOUT — el jugador sigue conectado
+async function offerBotMatch(
+  redis: Redis,
+  ws: WebSocket,
+  address: string,
+  gameType: GameType,
+  tierUsdc: number
+): Promise<void> {
+  const offeredAt = Date.now();
+  const expiresAt = offeredAt + BOT_OFFER_TTL_MS;
+
+  await redis.hset(BOT_OFFER_KEY(address), { gameType, tierUsdc, offeredAt, expiresAt });
+  await redis.pexpire(BOT_OFFER_KEY(address), BOT_OFFER_TTL_MS);
+
+  ws.send(JSON.stringify({
+    type: 'queue:bot_offered',
+    gameType,
+    tierUsdc,
+    expiresIn: Math.floor(BOT_OFFER_TTL_MS / 1000),
+  }));
+
+  logger.info({ action: 'bot_offered', address, gameType, tierUsdc });
+}
+
+// Manejador de respuesta del cliente
+async function handleBotAccepted(
+  redis: Redis,
+  address: string
+): Promise<void> {
+  const offerKey = BOT_OFFER_KEY(address);
+  const offer = await redis.hgetall(offerKey);
+
+  // Validar que la oferta existe y no expiró
+  if (!offer.gameType || Date.now() > Number(offer.expiresAt)) {
+    notifyPlayer(address, { type: 'queue:bot_offer_expired' });
+    await redis.del(offerKey);
+    return;
+  }
+
+  await redis.del(offerKey);
+
+  // Re-encolar al humano contra BOT_ADDRESS
+  const { gameType, tierUsdc } = offer;
+  await joinQueue(redis, address, gameType as GameType, Number(tierUsdc));
+  await joinQueue(redis, BOT_ADDRESS, gameType as GameType, Number(tierUsdc));
+
+  // El tick normal recoge el par en el siguiente ciclo
+  logger.info({ action: 'bot_accepted', address, gameType, tierUsdc });
+}
+
+// BOT_ADDRESS: EOA controlada por el operator, prefundada para escrow si aplica
+// Definir en config: process.env.BOT_OPERATOR_ADDRESS
+const BOT_ADDRESS = process.env.BOT_OPERATOR_ADDRESS as string;
+```
+
+**Notas de implementación:**
+- `BOT_ADDRESS` necesita mutex propio igual que cualquier jugador: `acquirePlayerLock(redis, BOT_ADDRESS)`.
+- Si hay múltiples humanos en timeout simultáneo, el bot puede estar "ocupado" (lock tomado). Serialización natural.
+- El contrato puede necesitar lógica especial si el bot no paga escrow real — verificar con `docs/SPEC.md`.
+- Tests: `bot.test.ts` (happy path + expired offer + lock contention) + `INV-Consent` `it.todo` en property tests.
+
+---
+
+## 12. Sources & Further Reading
 
 - [Redis sorted sets docs](https://redis.io/docs/latest/develop/data-types/sorted-sets/) — official reference
 - [ZRANGE command (replaces ZRANGEBYSCORE since 6.2)](https://redis.io/docs/latest/commands/zrange/)

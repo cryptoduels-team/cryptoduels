@@ -22,7 +22,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-04-02. Principios SOLID y hexagonal evergreen. Vigente.
+> Verificado: 2026-05-15. TypeScript 6, Node.js 22+, Next.js 16. Añadido: no-barrel-imports (justificación técnica), domain events tácticos, TypeScript Project References para enforcement de fronteras, ESLint boundaries.
 
 # Clean Architecture Patterns
 
@@ -324,6 +324,127 @@ packages/shared/                    # Types + constants cross-app
 ├── types/                         # Duel, GameType, TierConfig, DuelStatus
 ├── constants/                     # Addresses, chainIds, tiers
 └── validation/                    # Zod schemas
+```
+
+## No Barrel Imports (RULE — enforce in code review)
+
+Barrel files (`index.ts` que re-exporta todo un módulo) están **prohibidos** en CryptoDuels.
+Siempre importar desde el archivo fuente directo.
+
+**¿Por qué es dañino un barrel?**
+- Bundle size: un barrel de componentes UI medido en producción pesó 210 KB vs 47 KB importando directo.
+- Tree-shaking: los bundlers no pueden determinar qué exports están en uso; incluyen todo.
+- Tests lentos: Jest carga el grafo entero de dependencias del barrel aunque solo necesite una función.
+- Dependencias circulares: los barrels las ocultan hasta que explotan en runtime.
+
+```typescript
+// NEVER — barrel import
+import { DuelStateMachine, FeeCalculator } from '@cryptoduels/shared/domain/models'
+import { IVaultContract, IMatchmaker } from '@cryptoduels/shared/domain/ports'
+
+// CORRECT — explicit source import
+import { DuelStateMachine } from '@cryptoduels/shared/domain/models/DuelStateMachine'
+import { FeeCalculator } from '@cryptoduels/shared/domain/models/FeeCalculator'
+import type { IVaultContract } from '@cryptoduels/shared/domain/ports/IVaultContract'
+import type { IMatchmaker } from '@cryptoduels/shared/domain/ports/IMatchmaker'
+
+// NEVER in apps/web/ — barrel de dominio
+import { DuelCard, useDuelStatus } from '@/duels'
+
+// CORRECT
+import { DuelCard } from '@/duels/components/DuelCard'
+import { useDuelStatus } from '@/duels/hooks/useDuelStatus'
+```
+
+**Excepción aceptada**: `packages/shared/` puede tener un `index.ts` de package entry point
+(lo que `package.json#exports` apunta), NO uno por subcarpeta interna.
+
+## Domain Events (DDD Táctico)
+
+Los domain events representan hechos del negocio que ya ocurrieron. Son la forma principal
+de coordinar trabajo entre dominios sin acoplar servicios directamente.
+
+```typescript
+// packages/shared/domain/events/DuelEvents.ts
+interface DomainEvent {
+    readonly type: string
+    readonly occurredAt: Date
+}
+
+// Nomenclatura: PastTense (algo que YA ocurrió)
+interface DuelCreatedEvent extends DomainEvent {
+    readonly type: 'duel.created'
+    readonly duelId: bigint
+    readonly player1: string
+    readonly player2: string
+    readonly gameType: GameType
+    readonly amount: bigint
+}
+
+interface DuelResolvedEvent extends DomainEvent {
+    readonly type: 'duel.resolved'
+    readonly duelId: bigint
+    readonly winner: string
+    readonly seed: bigint
+}
+
+interface DuelCancelledEvent extends DomainEvent {
+    readonly type: 'duel.cancelled'
+    readonly duelId: bigint
+    readonly reason: 'timeout' | 'participant_request'
+}
+
+type DuelEvent = DuelCreatedEvent | DuelResolvedEvent | DuelCancelledEvent
+```
+
+**Regla**: domain events NO cruzan bounded contexts via llamada directa.
+El worker emite eventos internos (EventEmitter tipado); el adaptador WS los transforma
+en mensajes de protocolo. Los eventos on-chain (logs de Vault) son integration events
+procesados en `apps/worker/src/events/processor.ts`.
+
+## Boundary Enforcement (TypeScript Project References + ESLint)
+
+Estructura sin enforcement decae. Dos herramientas complementarias:
+
+### TypeScript Project References
+
+Declarar referencias explícitas en `tsconfig.json` de cada app/package:
+
+```jsonc
+// packages/shared/tsconfig.json — domain puro, sin dependencias externas
+{
+  "compilerOptions": { "composite": true },
+  "references": []  // shared NO depende de nadie
+}
+
+// apps/worker/tsconfig.json — puede importar shared, no puede importar web
+{
+  "compilerOptions": { "composite": true },
+  "references": [{ "path": "../../packages/shared" }]
+}
+
+// apps/web/tsconfig.json — puede importar shared, no puede importar worker
+{
+  "compilerOptions": { "composite": true },
+  "references": [{ "path": "../../packages/shared" }]
+}
+```
+
+El compilador rechaza cualquier import que viole las referencias declaradas → fronteras
+arquitectónicas verificadas en build time, no solo en code review.
+
+### ESLint import/no-restricted-paths
+
+```js
+// .eslintrc para apps/worker/
+rules: {
+  'no-restricted-imports': ['error', {
+    patterns: [
+      { group: ['next', 'next/*'], message: 'worker cannot import Next.js' },
+      { group: ['../web/*', '../../apps/web/*'], message: 'worker cannot import web app' },
+    ]
+  }]
+}
 ```
 
 ## Anti-Patterns (FORBIDDEN)

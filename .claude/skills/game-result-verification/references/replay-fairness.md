@@ -67,7 +67,7 @@ function mapLogToReplay(log: Log): DuelReplay {
     duelId: decoded.args.duelId,
     gameType: 0, // Must be fetched from DuelCreated event or contract storage
     players: ["0x0", "0x0"], // Same — join from DuelCreated
-    seed: decoded.args.randomSeed,
+    seed: decoded.args.seed,
     blockNumber: log.blockNumber!,
     txHash: log.transactionHash!,
     winner: decoded.args.winner,

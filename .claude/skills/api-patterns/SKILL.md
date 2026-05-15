@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-05-01.
+> API design principles and decision-making. Verificado: 2026-05-15.
 > **Learn to THINK, not copy fixed patterns.**
 
 ## 2026 Landscape (Refresh)
@@ -24,50 +24,87 @@ The 2026 API landscape is **co-existence and specialization**, NOT replacement. 
 - **TS Monorepo internal tools ↔ tRPC** (admin, dashboards)
 - **Real-time ↔ WebSocket / SSE**
 
-For CryptoDuels: REST for reads + WebSocket for real-time. NO GraphQL (over-engineering for current scope), NO tRPC (worker is pure Node, frontend is Next.js — types shared via `packages/shared/`, which gives us 80% of tRPC's benefit without the lock-in).
+For CryptoDuels: **WebSocket is the API**. HTTP surfaces are auxiliary (health check, SIWE nonce, optional Server Actions for forms). NO GraphQL, NO tRPC — over-engineering without benefit given the current deployment topology.
 
 ## Project-Specific Context (CryptoDuels)
 
-CryptoDuels uses two API layers:
-- **Next.js 16 App Router** REST API routes for frontend queries (balances, duel history, leaderboards)
-- **WebSocket server** (`ws` library) for real-time matchmaking, duel state, and notifications
+> **CryptoDuels is WS-first.** The worker's real API is the WebSocket protocol — see `message-protocol-design` for the full message contract.
+> HTTP in CryptoDuels is _auxiliary_, not a co-equal layer.
+
+**HTTP surfaces (complete list):**
+1. **Worker health check** — `GET /health` or `/metrics` (no public API, internal only)
+2. **SIWE nonce endpoint** — `GET /api/auth/nonce` via Next.js Route Handler (must be Route Handler, not Server Action — external/wallet-triggered, not UI-form-triggered)
+3. **Next.js Route Handlers** — read queries for UI: balances, duel history, leaderboards
+4. **Server Actions** — only if forms appear in the UI (mutations triggered by a human from the Next.js UI)
+
+**WebSocket server** (`ws` 8.20.1) on the worker handles **all game actions**: matchmaking, duel state, notifications, and all fund-related operations.
 
 Auth: **SIWE (Sign-In With Ethereum, EIP-4361)** — wallet signature verification, NOT session-based auth.
 
 ### Architecture
 
 ```
-Frontend (Next.js)
-  → REST API routes for reads (balances, history, leaderboards)
-  → WebSocket for real-time (matchmaking, duel updates, notifications)
+Frontend (Next.js 16 — Vercel)
+  → Route Handlers for reads (balances, history, leaderboards)
+  → Server Actions only for form-driven UI mutations (rare)
+  → WebSocket → Worker for all real-time game actions
 
-Backend Worker (Node.js)
-  → WebSocket handlers for game actions
+Backend Worker (Node.js — Railway)
+  → WebSocket handlers (matchmaking, duel state, notifications)
+  → HTTP /health + /metrics (internal)
   → On-chain interactions via viem (createDuel, VRF callbacks)
   → Redis/in-memory for matchmaking state
 ```
 
+> The worker does NOT expose a public REST API. HTTP on the worker is operational only.
+
+### Server Actions vs Route Handlers (Next.js 16)
+
+**Golden rule:** If a _human_ triggers it from the UI → Server Action. If a _machine_ triggers it (wallet, webhook, external client) → Route Handler.
+
+| Aspecto | Server Actions | Route Handlers |
+|---|---|---|
+| **Trigger** | UI form / button click | External client, webhook, wallet |
+| **Type safety** | Automatic (TS end-to-end) | Manual |
+| **Cache revalidation** | Built-in `revalidatePath` | Manual `router.refresh()` |
+| **HTTP control** | Limited (POST only) | Full (any method, headers, streaming) |
+| **CSRF** | Protected by Next.js origin check | Must implement manually |
+| **Testing** | Harder (wrap business logic) | Easier (standard Request/Response) |
+
+**Security note (May 2026):** Next.js 16.2.6 patches 12 vulnerabilities including CSP nonce XSS (CVE-2026-44581). Middleware is NOT a security boundary — auth checks must live in Route Handlers, Server Actions, and the Data Access Layer. Patch to 16.2.6+ immediately.
+
+### SIWE Nonce Endpoint
+
+The nonce endpoint is a **Route Handler**, not a Server Action — it is called by the wallet/client before the user submits a signature, not triggered by a form action:
+
+```typescript
+// app/api/auth/nonce/route.ts
+export async function GET() {
+  const nonce = generateSIWENonce() // random, single-use
+  // store nonce with short TTL in Redis/session
+  return Response.json({ nonce })
+}
+```
+
 ### WebSocket Message Format
+
+See `message-protocol-design` for the full specification. Abbreviated reference:
 
 ```typescript
 // Client → Server
 { type: 'join_queue', data: { gameType: 0, tierId: 1 } }
-{ type: 'cancel_queue' }
 { type: 'withdraw', data: { amount: '1000000' } } // BigInt as string
 
 // Server → Client
-{ type: 'queue_joined', data: { gameType: 0, tierId: 1, position: 3 } }
 { type: 'duel_matched', data: { duelId: '42', opponent: '0x...', gameType: 0 } }
-{ type: 'duel_resolved', data: { duelId: '42', winner: '0x...', prize: '1900000' } }
 { type: 'error', code: 'INSUFFICIENT_BALANCE', message: '...' }
 ```
 
-### REST API Pattern (reads only)
+### Route Handler Pattern (reads)
 
 ```typescript
 export async function GET(req: Request) {
-    // SIWE token from Authorization header
-    const address = await verifySIWEToken(req)
+    const address = await verifySIWEToken(req) // SIWE token from Authorization header
     if (!address) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
     const balance = await vaultContract.read.balances([address])
@@ -75,16 +112,12 @@ export async function GET(req: Request) {
 }
 ```
 
-### Route Handlers vs WebSocket
+### Anti-Patterns (CryptoDuels-specific)
 
-| Aspecto | REST (Route Handlers) | WebSocket |
-|---|---|---|
-| **Uso** | Reads, history, leaderboards | Matchmaking, duels, notifications |
-| **Auth** | SIWE token in header | SIWE token on connect |
-| **Formato** | JSON envelope | JSON messages |
-| **Direccion** | Request/Response | Bidirectional |
-
-> **Para CryptoDuels:** REST para queries + WebSocket para acciones real-time. Sin Server Actions para mutaciones criticas (todo pasa por el worker).
+- **Agregar GraphQL o tRPC al worker** — sobre-ingeniería. El worker no necesita un servidor HTTP con API pública.
+- **Usar Server Actions para el SIWE nonce** — la nonce es llamada por el wallet (máquina), no por un form (humano). Debe ser Route Handler.
+- **Usar middleware como barrera de seguridad** — el middleware de Next.js NO es una barrera de auth. Los checks de auth van en Route Handlers y Server Actions.
+- **REST endpoints para acciones de duelo** — todo lo que mueve estado de juego va por WebSocket. Un REST endpoint para `createDuel` es un anti-patrón en este sistema.
 
 ---
 

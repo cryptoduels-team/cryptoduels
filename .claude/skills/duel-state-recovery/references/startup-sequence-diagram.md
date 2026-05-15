@@ -25,21 +25,26 @@ Process starts
 │ 4. Load checkpoint block    │ ← Redis key: checkpoint:lastBlock
 └─────────────┬───────────────┘
               │
-      ┌───────┴───────┐
-      │               │
-  gap < 1000      gap >= 1000
-  (short down)   (long down / first boot)
-      │               │
-      ▼               ▼
-Incremental       Full rebuild
-replay from       from deploy
-checkpoint        block (or 0)
-      │               │
-      └───────┬───────┘
-              │
-              ▼
-┌─────────────────────────────┐
-│ 5. Replay events in chunks  │ ← 200 blocks/chunk, Ronin limit
+      ┌───────┴──────────────┐
+      │                      │
+  gap < 1800s            gap >= 1800s
+  (wall-clock time,    (long down / first boot)
+   NOT block count)
+      │                      │
+      ▼                      ▼
+Incremental              Full rebuild
+replay from              from deploy
+checkpoint               block
+      │                      │
+      └──────────┬───────────┘
+                 │
+                 ▼ (split at hardfork block if range spans pre/post-fork)
+┌─────────────────────────────────────────────────────┐
+│ 5. Replay events in chunks (hardfork-split aware)   │
+│    Pre-fork: 200 blocks/chunk (Ronin geth legacy)   │
+│    Post-fork: 500 blocks/chunk (OP Stack reth)      │
+│    Split point: mainnet #55,577,490 / Saigon #45,528,550 │
+└─────────────┬───────────────────────────────────────┘
 └─────────────┬───────────────┘
               │
               ▼
@@ -74,3 +79,9 @@ checkpoint        block (or 0)
 ```
 
 **Rule**: Never accept WS connections before step 10. Never skip nonce sync (step 8) — a stale nonce causes all operator txs to fail.
+
+**Post-L2 notes** (12-may-2026 onwards):
+- Step 4 threshold: `gapSeconds < 1800` (30 min wall-clock), NOT block count
+- Step 5 uses `safe` block tag as `toBlock` ceiling, NOT `latest`
+- Step 5 chunk size: 500 blocks (post-fork), 200 blocks (pre-fork segment only)
+- Skynet RPC decommissioned — configure `RONIN_RPC_HTTP` / `RONIN_RPC_WS` with Chainstack / dRPC / Alchemy

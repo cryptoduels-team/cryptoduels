@@ -42,7 +42,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-05-01. viem 2.21.0+: `fromBlock` param en `watchContractEvent` facilita recovery. Redis 8 GA + `XAUTOCLAIM` (6.2+) para reclaim de stream entries. ioredis v5 ESM. **Ronin L2 hardfork 12-may-2026 (block #55,577,490, ~10h downtime)** — post-fork: OP Stack + EigenDA, block times 100-200ms, ZK finality, exposes `safe`/`finalized` block tags. `CONFIRMATION_DEPTH` y `INCREMENTAL_THRESHOLD_BLOCKS` requieren rescaling post-L2 (ver §14).
+> Verificado: 2026-05-15. viem 2.49.0. ioredis v5 — habilitar `enableAutoPipelining: true`. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -107,67 +107,75 @@ async function saveCheckpoint(redis: Redis, blockNumber: bigint): Promise<void> 
 
 ## 4. On-Chain Event Replay
 
-Ronin's `getLogs` max block range is **200 blocks per query**. Always chunk.
+Post-L2 activo: chunk size **500 blocks** (OP Stack reth; subir a 1000 cuando el RPC lo confirme). Pre-L2 legacy: 200 blocks (Ronin geth hard limit). Si el rango cruza el hardfork → **split obligatorio** (§4a).
 
 ```typescript
 import { parseAbiItem, type PublicClient } from 'viem';
 
-const CHUNK_SIZE = 200n; // Ronin hard limit
-const CONFIRMATION_DEPTH = 5n; // reorg safety: only process confirmed blocks
+const HARDFORK_BLOCK_MAINNET = 55_577_490n; // 12-may-2026
+const HARDFORK_BLOCK_SAIGON  = 45_528_550n; // 5-feb-2026 testnet
+const HARDFORK_BLOCK = process.env.RONIN_NETWORK === 'mainnet'
+  ? HARDFORK_BLOCK_MAINNET : HARDFORK_BLOCK_SAIGON;
 
-const DuelCreatedEvent = parseAbiItem(
-  'event DuelCreated(bytes32 indexed duelId, address indexed playerA, address indexed playerB, uint256 entryAmount, uint8 gameType)'
-);
-const DuelResolvedEvent = parseAbiItem(
-  'event DuelResolved(bytes32 indexed duelId, address indexed winner, uint256 prizePool)'
-);
+const CHUNK_SIZE_PRE_L2  = 200n; // Ronin geth legacy
+const CHUNK_SIZE_POST_L2 = 500n; // OP Stack reth (conservative)
 
-async function replayEvents(
-  client: PublicClient,
-  redis: Redis,
-  vaultAddress: `0x${string}`,
-  fromBlock: bigint,
-  toBlock: bigint
+const DuelCreatedEvent  = parseAbiItem('event DuelCreated(bytes32 indexed duelId, address indexed playerA, address indexed playerB, uint256 entryAmount, uint8 gameType)');
+const DuelResolvedEvent = parseAbiItem('event DuelResolved(bytes32 indexed duelId, address indexed winner, uint256 prizePool)');
+
+async function replayChunked(
+  client: PublicClient, redis: Redis, vaultAddress: `0x${string}`,
+  fromBlock: bigint, toBlock: bigint, chunkSize: bigint,
 ): Promise<DuelEvent[]> {
   const events: DuelEvent[] = [];
-  const safeToBlock = toBlock - CONFIRMATION_DEPTH;
-
-  for (let start = fromBlock; start <= safeToBlock; start += CHUNK_SIZE) {
-    const end = start + CHUNK_SIZE - 1n < safeToBlock ? start + CHUNK_SIZE - 1n : safeToBlock;
-
+  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
+    const end = start + chunkSize - 1n < toBlock ? start + chunkSize - 1n : toBlock;
     const [created, resolved] = await Promise.all([
-      client.getLogs({ address: vaultAddress, event: DuelCreatedEvent, fromBlock: start, toBlock: end }),
+      client.getLogs({ address: vaultAddress, event: DuelCreatedEvent,  fromBlock: start, toBlock: end }),
       client.getLogs({ address: vaultAddress, event: DuelResolvedEvent, fromBlock: start, toBlock: end }),
     ]);
-
-    events.push(...created.map(log => ({ type: 'created' as const, log })));
+    events.push(...created.map(log => ({ type: 'created'  as const, log })));
     events.push(...resolved.map(log => ({ type: 'resolved' as const, log })));
-
-    // Checkpoint after each chunk so a mid-replay crash resumes from here
-    await saveCheckpoint(redis, end);
+    await saveCheckpoint(redis, end); // checkpoint after each chunk
   }
-
-  // Sort by blockNumber + logIndex to maintain causal order
-  return events.sort((a, b) =>
-    Number(a.log.blockNumber - b.log.blockNumber) || Number(a.log.logIndex - b.log.logIndex)
-  );
+  return events;
 }
 ```
 
-**Reorg handling**:
-- **Pre-L2** (hasta 12-may-2026): `CONFIRMATION_DEPTH = 5` (~15s buffer @ 3s/block). Ronin sidechain DPoS + Shillin fast finality 6s. Subir a 10 para extra safety en mainnet.
-- **Post-L2** (desde 12-may-2026): NO uses depth numérico (a 100-200ms/block, depth=5 da solo 0.5-1s — insuficiente). Usa block tags OP Stack: `'safe'` (~10-30 min, batch posted to L1) como default en replay; `'finalized'` (~12-15 min, ZK proof) solo para reconciliación contable. Ver §14 + `references/ronin-l2-hardfork-migration.md`.
+### §4a. Hardfork-Split Backfill (OBLIGATORIO si el rango cruza el fork)
+
+Si `fromBlock < HARDFORK_BLOCK && toBlock >= HARDFORK_BLOCK`: las dos mitades tienen chunk limits distintos → 2 queries separadas. Aplica en: full rebuild desde `DEPLOY_BLOCK` (siempre cruza) e incremental si checkpoint quedó pre-fork.
 
 ```typescript
-// Post-L2 default (preferred)
-const safeBlock = await client.getBlock({ blockTag: 'safe' });
-const logs = await client.getLogs({
-  address: vaultAddress, event: DuelCreatedEvent,
-  fromBlock, toBlock: safeBlock.number,
-});
+async function replayEvents(
+  client: PublicClient, redis: Redis, vaultAddress: `0x${string}`,
+  fromBlock: bigint, toBlock: bigint,
+): Promise<DuelEvent[]> {
+  const spansFork = fromBlock < HARDFORK_BLOCK && toBlock >= HARDFORK_BLOCK;
+  let allEvents: DuelEvent[];
+
+  if (spansFork) {
+    const pre  = await replayChunked(client, redis, vaultAddress, fromBlock, HARDFORK_BLOCK - 1n, CHUNK_SIZE_PRE_L2);
+    const post = await replayChunked(client, redis, vaultAddress, HARDFORK_BLOCK, toBlock,         CHUNK_SIZE_POST_L2);
+    allEvents = [...pre, ...post];
+  } else {
+    const chunkSize = fromBlock >= HARDFORK_BLOCK ? CHUNK_SIZE_POST_L2 : CHUNK_SIZE_PRE_L2;
+    allEvents = await replayChunked(client, redis, vaultAddress, fromBlock, toBlock, chunkSize);
+  }
+
+  return allEvents.sort((a, b) =>
+    Number(a.log.blockNumber - b.log.blockNumber) || Number(a.log.logIndex - b.log.logIndex));
+}
 ```
 
-**Rate limit**: Ronin HTTP 100 req/s, 140k/día. 2 `getLogs` paralelos × 200-block chunks → 24h downtime requiere ~360 reqs (pre-L2) o ~4320 reqs (post-L2). Trivial en ambos casos.
+**Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico (depth=5 @ 200ms/block = 1s — insuficiente). Usa `blockTag: 'safe'` (~10-30 min) como `toBlock` en replay; `'finalized'` solo para reconciliación contable.
+
+```typescript
+const safeBlock = await client.getBlock({ blockTag: 'safe' });
+// pasar safeBlock.number como toBlock a replayEvents()
+```
+
+**Rate limit**: Chainstack/dRPC ~300-500 req/s. 2 `getLogs` × 500-block chunks → 24h downtime post-L2 ≈ 3456 reqs. Trivial. Skynet SUNSET — ver §8b.
 
 ---
 
@@ -212,61 +220,41 @@ function reconstructDuelMap(events: DuelEvent[]): Map<string, ActiveDuel> {
 
 ## 6. VRF Callback Recovery
 
-VRF callbacks can arrive while the worker is down. The callback is handled on-chain by the Vault contract — the worker only needs to detect that it happened and update its in-memory state.
+VRF callbacks are handled on-chain by the Vault contract. The worker only needs to detect it happened and update in-memory state. Batch in groups of 20 to respect RPC concurrency limits.
 
 ```typescript
-import { type PublicClient } from 'viem';
-
-// ABI fragment for on-chain duel status check
-const VAULT_ABI = [
-  {
-    name: 'getDuel',
-    type: 'function',
-    stateMutability: 'view',
-    inputs: [{ name: 'duelId', type: 'bytes32' }],
-    outputs: [{
-      type: 'tuple',
-      components: [
-        { name: 'status', type: 'uint8' },   // 0=NONE 1=ACTIVE 2=RESOLVED 3=CANCELLED
-        { name: 'winner', type: 'address' },
-        { name: 'vrfRequestId', type: 'bytes32' },
-      ],
-    }],
-  },
-] as const;
-
+// VAULT_ABI must include getDuel(bytes32): { status: uint8, winner: address, vrfRequestId: bytes32 }
 enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
 
 async function recoverVrfState(
-  client: PublicClient,
-  vaultAddress: `0x${string}`,
-  activeDuels: Map<string, ActiveDuel>
+  client: PublicClient, vaultAddress: `0x${string}`, activeDuels: Map<string, ActiveDuel>
 ): Promise<void> {
-  const checks = Array.from(activeDuels.values()).map(async (duel) => {
-    const result = await client.readContract({
-      address: vaultAddress,
-      abi: VAULT_ABI,
-      functionName: 'getDuel',
-      args: [duel.duelId],
-    });
-
-    if (result.status === DuelStatus.RESOLVED) {
-      // VRF callback arrived while worker was down — remove from active map
-      activeDuels.delete(duel.duelId);
-    } else if (result.vrfRequestId !== '0x' + '0'.repeat(64)) {
-      // VRF was requested — mark as pending so worker monitors the callback
-      duel.vrfPending = true;
-    }
-  });
-
-  // Batch in groups of 20 to respect RPC concurrency limits
-  for (let i = 0; i < checks.length; i += 20) {
-    await Promise.all(checks.slice(i, i + 20));
+  const entries = Array.from(activeDuels.values());
+  for (let i = 0; i < entries.length; i += 20) {
+    await Promise.all(entries.slice(i, i + 20).map(async (duel) => {
+      const result = await client.readContract({
+        address: vaultAddress, abi: VAULT_ABI, functionName: 'getDuel', args: [duel.duelId],
+      });
+      if (result.status === DuelStatus.RESOLVED) {
+        activeDuels.delete(duel.duelId);             // resolved while down → remove
+      } else if (result.vrfRequestId !== `0x${'0'.repeat(64)}`) {
+        duel.vrfPending = true;                       // VRF in-flight → mark pending
+      }
+    }));
   }
 }
 ```
 
-**Late VRF fulfillment**: If the duel is still ACTIVE on-chain with a `vrfRequestId` set, the VRF callback is still incoming. The worker must subscribe to the `DuelResolved` event (via `evm-event-listener` skill) to catch it when it arrives.
+**Late VRF**: duel ACTIVE with `vrfRequestId` set → VRF callback still incoming. Subscribe to `DuelResolved` (via `on-chain-event-listener` skill) to catch it on arrival.
+
+**ioredis auto-pipelining**: habilitar en la instancia Redis del worker reduce round-trips TCP durante el replay (múltiples `saveCheckpoint` en el mismo event loop tick):
+
+```typescript
+const redis = new Redis(process.env.REDIS_URL, {
+  enableAutoPipelining: true,
+  autoPipeliningIgnoredCommands: ['xautoclaim'],
+});
+```
 
 ---
 
@@ -313,28 +301,43 @@ async function reconcileQueues(
 
 ## 8. Incremental vs Full Recovery
 
-El threshold debe expresarse en **tiempo wall-clock**, no en bloques fijos — la migración L2 cambia el block time de 3s a 100-200ms (15-30× más bloques por minuto).
-
-| Régimen | Block time | Bloques en 1 hora | Threshold incremental (1h) |
-|---|---|---|---|
-| Pre-L2 (sidechain) | ~3s | ~1200 | 1000 bloques |
-| Post-L2 (OP Stack) | ~200ms | ~18000 | 18000 bloques |
+Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay 15-30× más bloques/min). Post-L2 activo: **1800s (30 min)** — el `safe` block lag ya es 10-30 min, un gap mayor implica checkpoint potencialmente pre-`safe`.
 
 ```typescript
-// Time-based threshold (chain-agnostic)
-const INCREMENTAL_THRESHOLD_SECONDS = 3600; // 1 hora wall-clock
+const INCREMENTAL_THRESHOLD_SECONDS = 1800; // 30 min post-L2
 
 async function chooseRecoveryStrategy(client: PublicClient, checkpoint: bigint) {
-  const head = await client.getBlock({ blockTag: 'latest' });
+  const safeBlock      = await client.getBlock({ blockTag: 'safe' }); // NOT 'latest'
   const checkpointBlock = await client.getBlock({ blockNumber: checkpoint });
-  const gapSeconds = Number(head.timestamp - checkpointBlock.timestamp);
+  const gapSeconds = Number(safeBlock.timestamp - checkpointBlock.timestamp);
   return gapSeconds < INCREMENTAL_THRESHOLD_SECONDS ? 'incremental' : 'full';
 }
 ```
 
-**Threshold rationale**: 1h wall-clock funciona en ambos regímenes. Por debajo: incremental replay completa en segundos. Por encima: full rebuild es más seguro — el checkpoint puede estar desactualizado si el proceso se mató antes del flush, y un gap largo aumenta la probabilidad de inconsistencia incremental.
+Usar `safe` (no `latest`) evita que bloques del sequencer sin confirmar inflen el gap artificialmente. `DEPLOY_BLOCK` sigue válido post-hardfork — el contrato persiste en L2.
 
-**Migración**: durante el cutover (12-may-2026 ~10h downtime), el primer arranque post-L2 verá `gap > THRESHOLD` y hará full rebuild desde `DEPLOY_BLOCK` (que sigue siendo válido — el contrato persiste, solo cambia la capa de consenso).
+---
+
+## 8b. RPC Providers — Skynet SUNSET
+
+**Skynet (Sky Mavis hosted RPC) está dado de baja** tras el hardfork L2. Migrar a uno de los proveedores oficiales listados en [docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers):
+
+| Proveedor | Tier gratuito | Soporte WS | Notas |
+|---|---|---|---|
+| **Chainstack** | 3M req/mes | Sí | Nodos compartidos y dedicados; archive desde tier pago |
+| **dRPC** | Sí (CU) | Sí | Red decentralizada, load balancer automático; $49-$499/mes |
+| **Alchemy** | 300M CU/mes | Sí | Soporta Ronin L2 desde launch; debug APIs |
+| **Moralis** | Sí | Sí | Enterprise-grade, archive nodes, extended RPCs |
+| **Tenderly** | Sí | Sí | RPC + debugging integrado |
+
+**Para recovery**: Chainstack o dRPC son los más adecuados — ofrecen nodos archive (necesarios para backfill desde `DEPLOY_BLOCK`) y WS estable para live subscription post-recovery.
+
+**Configuración dual RPC** (HTTP para getLogs backfill, WS para live watch):
+```typescript
+const httpClient = createPublicClient({ chain: ronin, transport: http(process.env.RONIN_RPC_HTTP) });
+const wsClient  = createPublicClient({ chain: ronin, transport: webSocket(process.env.RONIN_RPC_WS) });
+// Usar httpClient para replayEvents(); wsClient para watchContractEvent() post-recovery
+```
 
 ---
 
@@ -402,8 +405,7 @@ try {
 }
 ```
 
-**Alert rule**: Log `recovery_timeout` and `replay_failed` to Sentry with `level: 'fatal'` — these require ops intervention.
-
+**Alert rule**: Log `recovery_timeout` and `replay_failed` to Sentry with `level: 'fatal'`.
 ---
 
 ## 11. Recovery Playbook
@@ -439,6 +441,10 @@ try {
 | Full rebuild every restart | Slow startup even for short downtime | Use incremental/full threshold based on **wall-clock time**, no bloques fijos |
 | Threshold en bloques fijos | Falla post-L2 (15-30× más bloques/min) | Usar `INCREMENTAL_THRESHOLD_SECONDS` por timestamp |
 | `CONFIRMATION_DEPTH = 5` post-L2 | Solo 0.5-1s de buffer a 200ms/block — insuficiente | Usar block tag `safe` (post-L2) en lugar de offset numérico |
+| Backfill sin split en hardfork | Un rango que cruza block #55,577,490 (mainnet) / #45,528,550 (Saigon) lanza error del nodo o devuelve logs incompletos | Usar `replayEvents()` con split automático en §4a |
+| CHUNK_SIZE 200 post-L2 | Innecesariamente lento (puede usar 500+); no causa error pero multiplica las llamadas RPC | Usar `CHUNK_SIZE_POST_L2 = 500n` y aumentar a 1000 cuando el RPC lo confirme |
+| `chooseRecoveryStrategy` con `latest` | Bloques del sequencer no confirmados inflan el gap → full rebuild innecesario | Usar `safe` block como referencia en el cálculo del gap |
+| Usar Skynet RPC post-hardfork | Servicio dado de baja — 100% de las llamadas fallan | Migrar a Chainstack / dRPC / Alchemy (ver §8b) |
 | Replay sin dedupe inbox | Mismo `txHash:logIndex` procesado N veces tras crash mid-chunk | Persistir `Set<string>` de processed log keys en Redis (TTL 24h) |
 | Confiar en delivery exactly-once | Imposible (Two Generals); duplicados garantizados | Diseñar **consumers idempotentes** keyed en `txHash:logIndex` — exactly-once **effects**, no delivery |
 | Stream consumer crash sin XAUTOCLAIM | Mensajes en PEL nunca se reclaiman | Otro worker corre `XAUTOCLAIM stream group consumer min-idle-time 0` |
@@ -455,12 +461,22 @@ Cross-refs: `idempotency-patterns` (patrón completo), `redis-patterns` §Stream
 
 ---
 
-## 14. Ronin L2 Hardfork (12-may-2026)
+## 14. Ronin L2 Hardfork — Estado Post-Migración (completado 12-may-2026)
 
-> **Lazy-load**: `references/ronin-l2-hardfork-migration.md` contiene el plan de cutover completo, dual-mode code, math de chunking pre/post-L2 y semántica de block tags OP Stack. Cargar SOLO al planear la migración.
+> **Lazy-load**: `references/ronin-l2-hardfork-migration.md` contiene el plan de cutover completo, dual-mode code, math de chunking pre/post-L2 y semántica de block tags OP Stack. Cargar SOLO si necesitas referencia histórica o debugear problemas del cutover.
 
-Resumen one-liner: el 12-may-2026 (block #55,577,490, ~10h downtime) Ronin migra sidechain → OP Stack L2. Block time pasa de ~3s a 100-200ms. Reemplazar `CONFIRMATION_DEPTH = 5` por `blockTag: 'safe'`, ajustar `INCREMENTAL_THRESHOLD_SECONDS` a 1800. El `DEPLOY_BLOCK` sigue válido — solo cambia la capa de consenso, no el contrato.
+**Estado actual**: migración completada. Todos los workers operan en modo L2.
 
+| Aspecto | Valor post-migración |
+|---|---|
+| Split point mainnet / Saigon | #55,577,490 / #45,528,550 |
+| Block time / finality | ~200ms / `blockTag: 'safe'` (~10-30 min) |
+| `INCREMENTAL_THRESHOLD_SECONDS` | 1800 (30 min) |
+| `CHUNK_SIZE` | 500 (conservador); subir a 1000 cuando el RPC lo confirme |
+| Skynet RPC | SUNSET — Chainstack / dRPC / Alchemy (§8b) |
+| `DEPLOY_BLOCK` / dual-mode flag | Sigue válido / ya no necesario |
+
+Ver §4a para split de backfill y §8b para RPCs.
 ---
 
 ## 15. Reference Map
@@ -479,3 +495,6 @@ Resumen one-liner: el 12-may-2026 (block #55,577,490, ~10h downtime) Ronin migra
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
 | Ronin RPC limits + L2 cutover | CLAUDE.md → Gotchas de Ronin section + RONIN.md |
 | OP Stack block tags (safe/finalized) | https://docs.optimism.io/ |
+| Ronin node providers (post-Skynet) | https://docs.roninchain.com/developers/tools/node-providers |
+| Chainstack Ronin docs | https://docs.chainstack.com/docs/ronin-tooling |
+| ioredis auto pipelining | https://github.com/redis/ioredis#auto-pipelining |

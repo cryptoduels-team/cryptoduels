@@ -303,16 +303,24 @@ export interface IVRFProvider {
 }
 ```
 
-### Barrel Re-export
+### Direct Imports (No Barrel)
+
+Do NOT create `packages/shared/domain/ports/index.ts`. Import from the source file directly:
 
 ```typescript
-// packages/shared/domain/ports/index.ts
-export type { IVaultContract } from './IVaultContract'
-export type { IMatchmaker, MatchRequest } from './IMatchmaker'
-export type { IVRFProvider } from './IVRFProvider'
-export { DuelStatus, GameType } from '../entities/Duel'
-export type { Duel, TierConfig } from '../entities/Duel'
+// CORRECT — explicit source imports (no barrel)
+import type { IVaultContract } from '@cryptoduels/shared/domain/ports/IVaultContract'
+import type { IMatchmaker, MatchRequest } from '@cryptoduels/shared/domain/ports/IMatchmaker'
+import type { IVRFProvider } from '@cryptoduels/shared/domain/ports/IVRFProvider'
+import { DuelStatus, GameType } from '@cryptoduels/shared/domain/entities/Duel'
+import type { Duel, TierConfig } from '@cryptoduels/shared/domain/entities/Duel'
+
+// NEVER — barrel import that defeats tree-shaking and slows Jest
+// import type { IVaultContract, IMatchmaker } from '@cryptoduels/shared/domain/ports'
 ```
+
+The only acceptable `index.ts` is the package entry point declared in `package.json#exports`
+for `packages/shared` itself — not one per subfolder.
 
 ## Infrastructure Layer
 
@@ -322,9 +330,11 @@ export type { Duel, TierConfig } from '../entities/Duel'
 // apps/worker/adapters/ronin/RoninVaultAdapter.ts
 import { createPublicClient, createWalletClient, http } from 'viem'
 import { ronin } from 'viem/chains'
-import type { IVaultContract, Duel, TierConfig } from '@cryptoduels/shared/domain/ports'
+import type { IVaultContract } from '@cryptoduels/shared/domain/ports/IVaultContract'
+import type { Duel } from '@cryptoduels/shared/domain/entities/Duel'
+import type { TierConfig } from '@cryptoduels/shared/domain/entities/Duel'
 import { vaultAbi } from '@cryptoduels/shared/abi/vault'
-import { VAULT_ADDRESS } from '@cryptoduels/shared/constants'
+import { VAULT_ADDRESS } from '@cryptoduels/shared/constants/addresses'
 
 export class RoninVaultAdapter implements IVaultContract {
     private publicClient = createPublicClient({ chain: ronin, transport: http() })
@@ -383,7 +393,9 @@ export class RoninVaultAdapter implements IVaultContract {
 
 ```typescript
 // apps/worker/adapters/container.ts
-import type { IVaultContract, IMatchmaker, IVRFProvider } from '@cryptoduels/shared/domain/ports'
+import type { IVaultContract } from '@cryptoduels/shared/domain/ports/IVaultContract'
+import type { IMatchmaker } from '@cryptoduels/shared/domain/ports/IMatchmaker'
+import type { IVRFProvider } from '@cryptoduels/shared/domain/ports/IVRFProvider'
 import { RoninVaultAdapter } from './ronin/RoninVaultAdapter'
 import { RoninVRFAdapter } from './ronin/RoninVRFAdapter'
 import { RedisMatchmaker } from './redis/RedisMatchmaker'
@@ -429,8 +441,8 @@ export function replaceInContainer<K extends keyof Container>(
 ```typescript
 // apps/worker/services/duel.service.ts
 import { container } from '../adapters/container'
-import { DuelStatus, GameType } from '@cryptoduels/shared/domain/ports'
-import { NotFoundError, ConflictError, BusinessRuleError } from '@cryptoduels/shared/domain/errors'
+import { DuelStatus, GameType } from '@cryptoduels/shared/domain/entities/Duel'
+import { NotFoundError, ConflictError, BusinessRuleError } from '@cryptoduels/shared/domain/errors/DomainError'
 import { DuelStateMachine } from '@cryptoduels/shared/domain/models/DuelStateMachine'
 import { FeeCalculator } from '@cryptoduels/shared/domain/models/FeeCalculator'
 
@@ -492,7 +504,7 @@ export class DuelService {
 ```typescript
 // apps/worker/ws/handlers/duel.handler.ts
 import { DuelService } from '../../services/duel.service'
-import { DomainError } from '@cryptoduels/shared/domain/errors'
+import { DomainError } from '@cryptoduels/shared/domain/errors/DomainError'
 import type { WebSocket } from 'ws'
 
 export async function handleJoinQueue(ws: WebSocket, session: SIWESession, msg: JoinQueueMessage) {
@@ -518,10 +530,10 @@ export async function handleJoinQueue(ws: WebSocket, session: SIWESession, msg: 
 ### Unit Test (Domain Model)
 
 ```typescript
-// packages/shared/tests/game-resolver.test.ts
+// packages/shared/src/domain/models/GameResolver.test.ts  (colocated with source)
 import { describe, it, expect } from 'vitest'
-import { GameResolver } from '../domain/models/GameResolver'
-import { GameType } from '../domain/entities/Duel'
+import { GameResolver } from './GameResolver'
+import { GameType } from '../entities/Duel'
 
 describe('GameResolver', () => {
     it('CoinFlip: even seed → player1 wins', () => {
@@ -543,9 +555,9 @@ describe('GameResolver', () => {
 ### Unit Test (Fee Calculator)
 
 ```typescript
-// packages/shared/tests/fee-calculator.test.ts
+// packages/shared/src/domain/models/FeeCalculator.test.ts  (colocated with source)
 import { describe, it, expect } from 'vitest'
-import { FeeCalculator, FeeError } from '../domain/models/FeeCalculator'
+import { FeeCalculator, FeeError } from './FeeCalculator'
 
 describe('FeeCalculator', () => {
     const ONE_USDC = 1_000_000n // 6 decimals
@@ -573,12 +585,12 @@ describe('FeeCalculator', () => {
 ### Service Test (with Mocked Ports)
 
 ```typescript
-// apps/worker/tests/duel.service.test.ts
+// apps/worker/src/duels/duel.service.test.ts  (colocated with source)
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { DuelService } from '../services/duel.service'
+import { DuelService } from './duel.service'
 import { replaceInContainer } from '../adapters/container'
-import { BusinessRuleError } from '@cryptoduels/shared/domain/errors'
-import type { IVaultContract } from '@cryptoduels/shared/domain/ports'
+import { BusinessRuleError } from '@cryptoduels/shared/domain/errors/DomainError'
+import type { IVaultContract } from '@cryptoduels/shared/domain/ports/IVaultContract'
 
 describe('DuelService', () => {
     let mockVault: IVaultContract

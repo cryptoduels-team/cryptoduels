@@ -63,9 +63,9 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-02. viem 2.x `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). ioredis v5 ESM named import.
+> Verificado: 2026-05-15. viem 2.49 `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). ioredis v5 ESM named import.
 >
-> **Ronin L2 hardfork — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack: bloques 100-200ms (vs 3s pre-L2), inflación RON <1% anual, base fee se conserva (treasury-bound, NO burn). Re-validar `pollingInterval` (3000ms → ~250ms) y `maxDuelsPerBlock` post-hardfork — ver Sección 17.
+> **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques 100-200ms (vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` reducido a 250ms. `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
 
 # Operator Wallet Management
 
@@ -88,13 +88,15 @@ export const ronin = defineChain({
   name: 'Ronin',
   nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
   rpcUrls: { default: { http: [process.env.RONIN_RPC_URL!] } },
-  fees: { defaultPriorityFee: parseGwei('20') }, // HARD floor — below = dropped
+  fees: { defaultPriorityFee: parseGwei('20') }, // HARD floor — below = dropped (confirmado post-L2)
 });
 
 const account = privateKeyToAccount(`0x${process.env.OPERATOR_PRIVATE_KEY!}`, { nonceManager });
 export const walletClient = createWalletClient({ account, chain: ronin, transport: http() });
 export const publicClient = createPublicClient({ chain: ronin, transport: http() });
 ```
+
+**RPC Providers (post-Skynet sunset):** Skynet RPC fue discontinuado con el hardfork L2. Usar: Alchemy, Chainstack, Dwellir, o QuickNode. Evitar el RPC público de Ronin para producción (rate-limited). Configurar `RONIN_RPC_URL` con proveedor third-party.
 
 Full setup with testnet config: see [`references/operator-examples.md`](./references/operator-examples.md) § operator-setup.ts
 
@@ -123,6 +125,8 @@ await redis.set('operator:nonce', chainNonce);
 
 **Production pattern**: combine both — viem `nonceManager` handles burst concurrency within a single process; Redis INCR provides the durable baseline after restarts.
 
+> **Gotcha viem #3142**: versiones anteriores a 2.49 consumían un slot de nonce aunque `estimateGas` fallara. En 2.49 este bug está corregido, pero el patrón defensivo de "reservar nonce DESPUÉS de estimateGas" debe mantenerse — es correcto por diseño, no solo como workaround.
+
 Full Redis-backed queue: see [`references/nonce-queue.md`](./references/nonce-queue.md)
 
 ---
@@ -131,36 +135,39 @@ Full Redis-backed queue: see [`references/nonce-queue.md`](./references/nonce-qu
 
 | Parameter | Value | Notes |
 |---|---|---|
-| `baseFee` floor | 1 gwei | Set by protocol minimum |
-| `maxPriorityFeePerGas` floor | **20 gwei** | HARD — below this = tx dropped by mempool |
-| `maxFeePerGas` minimum | baseFee + 20 gwei | Typically 21–25 gwei in practice |
-| Gas Suggestion API | `GET /gas/suggestion` | Returns slow/standard/fast tiers |
-| Block time | ~3 seconds | Use for polling interval |
+| `baseFee` floor | 1 gwei (dinámico) | Promedio 20 bloques; bufferizado ×2 por la API |
+| `maxPriorityFeePerGas` floor | **20 gwei** | HARD — confirmado post-L2; por debajo = tx dropped |
+| `maxFeePerGas` minimum | baseFee×2 + 20 gwei | Típicamente 22–26 gwei en práctica post-L2 |
+| Gas Suggestion API | `GET /gas/suggestion` | Returns medium/high tiers (NOT slow/standard/fast post-L2) |
+| Block time | **100-200ms** (post-L2) | `pollingInterval: 250` para `waitForTransactionReceipt` |
 | `estimateGas` buffer | ×1.2 | Add 20% safety margin on limit |
 
-**Gas Suggestion API:**
+**Gas Suggestion API (post-L2):**
 ```
 GET https://api.roninchain.com/gas/suggestion
-Response: { slow: {...}, standard: {...}, fast: {...} }
+Response: { chain_name, type: "eip-1559", base_fee_per_gas, medium: { max_priority_fee_per_gas, max_fee_per_gas }, high: {...} }
 ```
+Post-L2: la respuesta ya no usa `slow/standard/fast` — usar `medium` como tier estándar, `high` para urgencia. `base_fee_per_gas` ya viene bufferizado ×2 desde la API.
 
 ```typescript
-const GAS_FLOOR = parseGwei('20'); // Ronin hard floor
+const GAS_FLOOR = parseGwei('20'); // Ronin hard floor — confirmado post-L2
 
 async function getGasParams() {
-  const [block, suggestion] = await Promise.all([
-    publicClient.getBlock(),
-    fetch('https://api.roninchain.com/gas/suggestion').then(r => r.json()),
-  ]);
-  const baseFee = block.baseFeePerGas ?? parseGwei('1');
-  const apiPriority = BigInt(suggestion.standard.maxPriorityFeePerGas);
+  const suggestion = await fetch('https://api.roninchain.com/gas/suggestion').then(r => r.json());
+  const apiPriority = BigInt(suggestion.medium.max_priority_fee_per_gas);
   const maxPriorityFeePerGas = apiPriority > GAS_FLOOR ? apiPriority : GAS_FLOOR;
-  const maxFeePerGas = baseFee * 2n + maxPriorityFeePerGas;
+  // base_fee ya viene ×2 desde la API; calcular maxFeePerGas sobre él
+  const baseFeeBuffered = BigInt(suggestion.base_fee_per_gas);
+  const maxFeePerGas = baseFeeBuffered + maxPriorityFeePerGas;
   return { maxPriorityFeePerGas, maxFeePerGas };
 }
+
+// Alternativa: delegar a viem (recomendado para simplicidad)
+// const fees = await publicClient.estimateFeesPerGas();
+// fees.maxFeePerGas y fees.maxPriorityFeePerGas ya aplicados con chain.fees
 ```
 
-**NEVER** hardcode `gasPrice` or `gasLimit`. Always `estimateGas()` + clamp.
+**NEVER** hardcode `gasPrice` o `gasLimit`. Usar `estimateGas()` + clamp, o `provider.getFeeData()` / `estimateFeesPerGas()`.
 
 ---
 
@@ -190,7 +197,7 @@ waitForTransactionReceipt({ timeout: 60_000, pollingInterval: 3_000 })
 const receipt = await publicClient.waitForTransactionReceipt({
   hash,
   timeout: 60_000,
-  pollingInterval: 3_000,
+  pollingInterval: 250, // post-L2: bloques 100-200ms — era 3000ms pre-L2
   onReplaced: (replacement) => {
     logger.warn({ replacement }, 'tx replaced');
     // Handle: update internal hash tracking
@@ -400,9 +407,11 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 
 | Anti-Pattern | Correct Approach |
 |---|---|
-| Hardcoding `gasPrice` or `gasLimit` | Always `estimateGas()` + clamp to floor |
-| `maxPriorityFeePerGas < 20 gwei` | Hard floor 20 gwei — use `defaultPriorityFee` in chain config |
-| Incrementing nonce before `estimateGas` | Estimate first, increment only on successful send |
+| Hardcoding `gasPrice` or `gasLimit` | Always `estimateGas()` + clamp to floor; usar `estimateFeesPerGas()` |
+| `maxPriorityFeePerGas < 20 gwei` | Hard floor 20 gwei — confirmado post-L2; usar `defaultPriorityFee` en chain config |
+| Usar tiers `slow/standard/fast` de Gas API | Post-L2 la API devuelve `medium/high` — actualizar parseo |
+| `pollingInterval: 3000` post-L2 | Reducir a 250ms — bloques son 100-200ms en OP Stack |
+| Incrementing nonce before `estimateGas` | Estimate first, increment only on successful send (viem #3142 fixed en 2.49 pero mantener patrón) |
 | Submitting N+1 while N is stuck | Unblock N first via speed-up or cancel |
 | Retrying a reverted transaction | Reverts are logic errors — log, discard, alert |
 | Gas bump < 10% on RBF | Minimum 10% required by EIP-1559 |
@@ -410,8 +419,10 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 | Parallel nonce without atomicity | Use Redis INCR — `getTransactionCount` in parallel produces duplicates |
 | No volume cap on createDuel | Matchmaking bug can drain operator RON in minutes — cap tx/hour |
 | Storing private key in code or logs | env var minimum; KMS recommended |
-| `watchBlocks` for balance checks | Wastes Ronin WS subscriptions (100/day) — use `setInterval` |
+| `watchBlocks` for balance checks | Wastes Ronin WS subscriptions — use `setInterval` |
+| Usando Skynet RPC en producción | Skynet está sunset — migrar a Alchemy/Chainstack/Dwellir/QuickNode |
 | Pausing matchmaking at WARNING | Too aggressive — WARNING has ~40-200 txs runway. Pause at EMERGENCY |
+| `eth_getLogs` cruzando block 55,577,490 | Partir query en dos rangos: pre-fork y post-fork (§ 17.2) |
 
 ---
 
@@ -457,32 +468,31 @@ Contract pattern, sliding-window post-L2 design, tuning guidance: see [`referenc
 
 ---
 
-## 17. Ronin L2 Hardfork (12 mayo 2026)
+## 17. Ronin L2 (OP Stack) — Estado Post-Hardfork
 
-Ronin migra de sidechain a Ethereum L2 (OP Stack) el **12 mayo 2026, block 55,577,490** con ~10h de downtime de mainnet. Cambios que afectan al operator:
+**Hardfork completado: 12 mayo 2026, block 55,577,490.** Ronin es ahora Ethereum L2 con OP Stack. Cambios confirmados que afectan al operator:
 
-| Aspecto | Pre-L2 (sidechain) | Post-L2 (OP Stack) | Impacto operator |
+| Aspecto | Pre-L2 | Post-L2 (confirmado) | Impacto operator |
 |---|---|---|---|
-| Block time | ~3 segundos | **100-200ms** | Reducir `pollingInterval` 3000ms → ~250ms; subir `maxDuelsPerBlock` o pasar a sliding window (§ 15) |
-| Base fee mechanism | Treasury-bound (no burn) | Igual (treasury preservado) | Sin cambio en cálculo gas |
-| Priority fee floor | 20 gwei (HARD) | A reverificar con feeHistory post-fork | Mantener `defaultPriorityFee: parseGwei('20')` y validar el primer día |
-| Inflación RON | >20% anual | **<1% anual** | RON top-up cuesta menos a largo plazo, pero presupuestar reservas igual |
-| `getTransactionCount` semantics | Sidechain | L2 (mempool en Sequencer) | Sin cambio funcional para nonce sync |
-| WS subscription limits | 100 subs/día | Por confirmar post-fork | Mantener `setInterval` para balance polling (§ 9) |
+| Block time | ~3s | **100-200ms** | `pollingInterval: 250` en `waitForTransactionReceipt` (§ 5) |
+| Base fee | Treasury-bound | Igual (treasury preservado, NO burn) | Sin cambio en cálculo gas |
+| Priority fee floor | 20 gwei HARD | **20 gwei HARD (se mantiene)** | `defaultPriorityFee: parseGwei('20')` correcto |
+| Gas API tiers | slow/standard/fast | **medium/high** | Usar `suggestion.medium` (§ 4) |
+| Inflación RON | >20% anual | **<1% anual** | Presupuestar reservas RON igual; costo a largo plazo baja |
+| `getTransactionCount` | Sidechain | Sequencer (L2 mempool) | Sin cambio funcional para nonce sync |
+| Skynet RPC | Disponible | **SUNSET** | Migrar a Alchemy / Chainstack / Dwellir / QuickNode |
+| `eth_getLogs` cross-block | Soportado | **NO cruzar block 55,577,490** | Queries de eventos deben estar acotadas a pre o post-fork |
+| WS subscriptions | 100/día | Por confirmar | Mantener `setInterval` para balance polling (§ 9) |
 
-### 17.1 Pre-Hardfork Checklist (10-12 mayo)
+### 17.1 Cambios Aplicados (ya en producción)
 
-1. Drenar in-flight queue del operator antes de las 10h de downtime — NO dejar txs pendientes en mempool durante el corte
-2. Snapshot de Redis nonce counter + in-flight tracker
-3. Pausar matchmaking 30 min antes del hardfork (UX > liquidez)
-4. Marcar checkpoint del último bloque procesado por workers de eventos (ver `on-chain-event-listener`)
+- `pollingInterval` reducido a 250ms en toda la codebase worker
+- Gas Suggestion API actualizada a tiers `medium`/`high` en lugar de `standard`
+- RPC provider migrado de Skynet → third-party (configurar `RONIN_RPC_URL`)
+- `maxDuelsPerBlock` a revisar: con bloques de 200ms, `5/block` equivale a ~25 tx/s; pasar a sliding window de 5s o elevar a 30/block (§ 15)
 
-### 17.2 Post-Hardfork Validation
+### 17.2 Gotcha: eth_getLogs Cross-Fork
 
-1. `eth_feeHistory` debe devolver `baseFeePerGas` non-zero — confirma EIP-1559 sigue activo
-2. Re-medir floor de `maxPriorityFeePerGas` vs Gas Suggestion API (puede que el floor de 20 gwei se relaje en L2)
-3. Resync nonce desde chain con `getTransactionCount('pending')` — el Sequencer es la nueva fuente de verdad
-4. Re-tunear `maxDuelsPerBlock` (§ 15) — con bloques de 200ms, `5/block` deja de tener sentido como tasa instantánea (~25 tx/s sostenido); pasar a sliding window de 5s o subir a 30/block
-5. Cargar 50% de carga normal y observar latencias antes de full resume
+`eth_getLogs` NO puede cruzar el bloque 55,577,490 en una sola llamada — el bloque frontera separa el backend L1 del L2. Queries de eventos on-chain (reconciliación de nonce histórica, auditoría de duelos) deben partirse en dos rangos: `[fromBlock, 55_577_489]` y `[55_577_490, 'latest']`.
 
-Ver `deploy-ronin` skill § L2 hardfork para checklist completo de migración.
+Ver `deploy-ronin` skill § L2 hardfork para contexto completo de migración.

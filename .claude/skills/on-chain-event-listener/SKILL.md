@@ -48,7 +48,7 @@ El worker en `apps/worker/` necesita escuchar 4 eventos del Vault contract + cal
 - `DuelResolved(bytes32 duelId, address winner, uint256 prize)`
 - `Deposited(address player, uint256 amount)`
 - `Withdrawn(address player, uint256 amount)`
-- VRF callback: `RandomSeedFulfilled(bytes32 requestId, uint256 seed)` (emitido por VRF contract)
+- VRF callback: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` (emitido por el VRF Coordinator — `TestnetVRFCoordinator.sol:57`)
 
 Stack: viem (ya incluido via Wagmi/tanto-widget en frontend; instalar en worker), Ronin RPC con `X-API-Key`, Redis para checkpoint de bloque.
 
@@ -100,16 +100,16 @@ const ronin = defineChain({
   name: 'Ronin',
   nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
   rpcUrls: {
-    default: { http: ['https://api.roninchain.com/rpc'], webSocket: ['wss://api-gateway.skymavis.com/rpc/socket'] }
+    default: { http: [process.env.RONIN_RPC_URL!], webSocket: [process.env.RONIN_WS_URL!] }
   }
 })
 
-// Sky Mavis requiere X-API-Key header + permiso "Ronin WebSocket" en Developer Console
-// WS endpoint: wss://api-gateway.skymavis.com/rpc/socket (mainnet)
-//              wss://api-gateway.skymavis.com/rpc/testnet-socket (Saigon)
-// NOTA 2026-05: Skynet sunset confirmado en anuncio Ronin Homecoming. Para producción
-// post-L2 (12-mayo-2026) usar provider con soporte L2 day-1: Chainstack, Alchemy,
-// Dwellir, QuickNode o dRPC. Detalles: references/post-l2-hardfork.md.
+// SKYNET RPC SUNSET (confirmado Ronin Homecoming announcement).
+// Post-L2 (12-may-2026): usar proveedor con soporte Ronin L2 day-1.
+// Recomendados: Chainstack (1 RU/call, free tier 3M req), Alchemy (Smart WebSockets),
+// dRPC ($6/1M flat, ~2s eth_subscribe latency — usar como fallback HTTP, no WS primario),
+// Dwellir (1 crédito/respuesta independiente del método), QuickNode.
+// Detalles y endpoints actualizados: references/ronin-rate-limits.md.
 export const wsClient = createPublicClient({
   chain: ronin,
   transport: webSocket(process.env.RONIN_WS_URL!, {
@@ -163,12 +163,14 @@ export function subscribeVaultEvents(
   })
 }
 
-// Para eventos de VRF (contrato diferente)
+// Para eventos de VRF (contrato diferente — VRF Coordinator, no el Vault)
+// Evento real: RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)
+// Fuente: TestnetVRFCoordinator.sol:57 / Ronin VRF Coordinator mainnet
 export function subscribeVrfEvents(client, vrfAddress, handler) {
   return client.watchContractEvent({
     address: vrfAddress,
     abi: VRF_ABI,
-    eventName: 'RandomSeedFulfilled',
+    eventName: 'RandomnessFulfilled',
     onLogs: async (logs) => { /* ... */ },
     onError: (err) => { /* reconnect */ },
   })

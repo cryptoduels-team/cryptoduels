@@ -1,6 +1,6 @@
 ---
 name: usdc-erc20-approval-flows
-description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow with useSimulateContract pre-validation, allowance checks (skip if sufficient), revocation, BigInt/parseUnits, Wagmi v2 + viem BaseError. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit/Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
+description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.49.0. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit/Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
 trigger: "cuando trabajes con aprobación USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend"
 scope: frontend
 auto_invoke:
@@ -14,6 +14,8 @@ auto_invoke:
   - "useSimulateContract ERC-20"
   - "front-running approval mitigation"
   - "batch approve + deposit"
+  - "verificar evento Approval on-chain"
+  - "parseEventLogs verificación depósito"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -39,7 +41,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-01 (Wagmi v2.x, viem 2.47.5 — `useSimulateContract` + `useWriteContract` siguen como patrón canónico; CCIP Bridged USDC en Ronin sin cambios)
+> Verificado: 2026-05-15 (Wagmi v2.x, viem 2.49.0 — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 
@@ -72,7 +74,7 @@ export const USDC_ADDRESS = process.env.NEXT_PUBLIC_USDC_ADDRESS as `0x${string}
 export const VAULT_ADDRESS = process.env.NEXT_PUBLIC_VAULT_ADDRESS as `0x${string}`;
 ```
 
-**USDC on Ronin is CCIP Bridged (Chainlink CCT standard, NOT native Circle FiatToken). It does NOT implement EIP-2612 `permit()`, EIP-3009 `transferWithAuthorization`, or have a Permit2 deployment. Always fall back to classic `approve` + `transferFrom`.** See `references/approval-alternatives.md` §1 for full landscape and re-evaluation triggers.
+**USDC on Ronin: CCIP Bridged — no EIP-2612 `permit()`, no EIP-3009, no Permit2. Classic `approve` + `transferFrom` only.** See `references/approval-alternatives.md` §1 for full landscape.
 
 ---
 
@@ -229,53 +231,59 @@ export function useDepositFlow() {
 
 ## 3.1. Pre-Validation with `useSimulateContract` (Wagmi v2 canon)
 
-**Simulate before writing** to prevent failed transactions and wasted gas. Wagmi v2 replaced `usePrepareContractWrite` with `useSimulateContract`.
+**Simulate before writing** — catches reverts before the wallet popup, prevents wasted gas. Wagmi v2 replaced `usePrepareContractWrite` with `useSimulateContract`.
 
 ```typescript
-// apps/web/src/wallet/useApproveSimulated.ts
-"use client";
-
-import { useSimulateContract, useWriteContract } from "wagmi";
-import { erc20Abi, parseUnits } from "viem";
-import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS } from "@/shared/constants";
-
-/**
- * Simulated approve — catches reverts BEFORE the wallet popup.
- * Use when you want the button to be disabled until the tx is guaranteed valid.
- */
-export function useApproveSimulated(amountStr: string, enabled: boolean) {
-  const amount = amountStr ? parseUnits(amountStr, USDC_DECIMALS) : 0n;
-
-  const { data: simulateData, error: simulateError, isLoading: isSimulating } = useSimulateContract({
-    address: USDC_ADDRESS,
-    abi: erc20Abi,
-    functionName: "approve",
-    args: [VAULT_ADDRESS, amount],
-    query: { enabled: enabled && amount > 0n },
-  });
-
-  const { writeContract, isPending } = useWriteContract();
-  const approve = () => {
-    if (simulateData?.request) writeContract(simulateData.request);
-  };
-
-  return {
-    approve,
-    canApprove: !!simulateData?.request && !isSimulating,
-    isPending,
-    simulateError,
-  };
-}
-
-// Usage in component:
-// <button disabled={!canApprove || isPending} onClick={approve}>
-//   {isPending ? "Confirmando..." : "Aprobar USDC"}
-// </button>
+// Standalone approve button pattern
+const { data: sim, error: simError } = useSimulateContract({
+  address: USDC_ADDRESS, abi: erc20Abi, functionName: "approve",
+  args: [VAULT_ADDRESS, amount],
+  query: { enabled: enabled && amount > 0n },
+});
+const { writeContract, isPending } = useWriteContract();
+// button: disabled={!sim?.request || isPending}  onClick={() => writeContract(sim!.request)}
 ```
 
-**When to use simulate vs direct writeContractAsync:**
-- `useSimulateContract` + `useWriteContract`: Best for standalone approve buttons — disables button until valid.
-- `writeContractAsync` (direct): Best for multi-step flows like `useDepositFlow` (§3) where you control the sequence imperatively. Simulation overhead is unnecessary because `freshAllowance` re-check + balance pre-flight already validate.
+**Simulate vs direct `writeContractAsync`:**
+- `useSimulateContract` + `useWriteContract`: standalone approve buttons — disable until valid.
+- `writeContractAsync` (direct in §3): multi-step flows — `freshAllowance` + balance pre-flight already validate; simulate overhead unnecessary.
+
+---
+
+## 3.2. On-Chain Event Verification (viem `parseEventLogs`)
+
+After each tx mines, **verify the outcome against events** — not just a successful receipt. `status: 'success'` only means the tx didn't revert; it doesn't confirm the contract recorded the right value. CLAUDE.md explicitly requires: *"Verificar resultado de la tx vs evento on-chain"*.
+
+**Two helpers, one per step:**
+
+| Helper | Reads | Throws when |
+|--------|-------|------------|
+| `verifyApprovalEvent(publicClient, txHash, expectedAmount, owner)` | `Approval(owner, spender, value)` filtered by `owner` + `VAULT_ADDRESS` | Event missing OR `value !== expectedAmount` |
+| `verifyDepositEvent(publicClient, txHash, expectedAmount, player)` | `Deposited(player, amount)` from vault ABI | Event missing OR `amount !== expectedAmount` |
+
+Both use `parseEventLogs({ abi, eventName, logs, args: { ... } })` — type-safe, no manual topic decoding.
+
+**Integration in `useDepositFlow` (§3):** after `waitForTransactionReceipt` resolves for each step, call the corresponding verify helper. If it throws, surface a specific error (`"La aprobación no coincide con el monto solicitado"`) rather than marking the step as done.
+
+Why verify events vs the receipt: a buggy contract could write the wrong amount without reverting. The event `value`/`amount` field is the **source of truth** of what the contract actually recorded — for a financial app, that's the only acceptable confirmation.
+
+> **Ronin USDC event signature:** `Approval(indexed address owner, indexed address spender, uint256 value)` — standard ERC-20, no extensions.
+
+Full code of both helpers (paste-ready): [`references/approval-alternatives.md`](references/approval-alternatives.md) §8.
+
+---
+
+## 3.3. Wagmi `useWaitForTransactionReceipt` — TanStack Query States
+
+> Full hook pattern + state-to-UX mapping: `references/approval-alternatives.md` §7.
+
+**Quick decision:** use **reactive** (`useWaitForTransactionReceipt`) for standalone flows (e.g., revoke), use **imperative** (`publicClient.waitForTransactionReceipt` in `useDepositFlow`) for sequential multi-step flows — keeps the state machine centralized.
+
+| Wagmi state | `DepositStep` equivalent | UI label |
+|-------------|--------------------------|----------|
+| `isPending: true` after hash | `approve-confirming` / `deposit-confirming` | "Confirmando en blockchain..." |
+| `isSuccess: true` | `done` | "Confirmado" |
+| `isError: true` | `error` | "La transacción falló" |
 
 ---
 
@@ -325,67 +333,25 @@ export function parseWriteError(err: unknown): string {
 
 ## 5. DepositButton — UI integration
 
-The hook is the API; the button is the UI. Minimal binding:
+The hook is the API; the button is the UI. Pattern: render `STEP_LABELS[step]`, disable on `BUSY_STEPS`, show `error` in `role="alert"`, reset on `done` or `error` click.
 
-```tsx
-// apps/web/src/wallet/DepositButton.tsx
-"use client";
-import { useDepositFlow, type DepositStep } from "./useDepositFlow";
-
-const STEP_LABELS: Record<DepositStep, string> = {
-  idle: "Depositar USDC",
-  checking: "Verificando allowance...",
-  approving: "Confirma aprobación en wallet...",
-  "approve-confirming": "Confirmando aprobación...",
-  depositing: "Confirma depósito en wallet...",
-  "deposit-confirming": "Confirmando depósito...",
-  done: "Depositado",
-  error: "Reintentar",
-};
-const BUSY: DepositStep[] = ["checking", "approving", "approve-confirming", "depositing", "deposit-confirming"];
-
-export function DepositButton({ amount }: { amount: string }) {
-  const { step, error, deposit, reset } = useDepositFlow();
-  const isBusy = BUSY.includes(step);
-  const onClick = async () => {
-    if (step === "done" || step === "error") { reset(); return; }
-    await deposit(amount);
-  };
-  return (
-    <>
-      <button onClick={onClick} disabled={isBusy || !amount} aria-busy={isBusy} aria-label={STEP_LABELS[step]}>
-        {STEP_LABELS[step]}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </>
-  );
-}
-```
-
-> Full component (2-step progress badge, balance hint, accessible spinner, success callback): `references/approval-alternatives.md` §6.
+> Full production component (2-step progress badge, balance hint, accessible spinner, `onSuccess` callback): `references/approval-alternatives.md` §5.
 
 ---
 
 ## 6. Allowance Management & Revocation
 
 ```typescript
-// Check before initiating — skip approve if allowance is sufficient
+// Skip approve if allowance already covers the amount
 const needsApprove = (currentAllowance ?? 0n) < parsedAmount;
+// Re-fetch immediately before writeContractAsync — avoids stale cache race
 
-// Race condition note: allowance may change between check and tx if another tab
-// or session approved/spent. Re-fetch immediately before writeContractAsync (done
-// in useDepositFlow above via refetchAllowance()).
-
-// After deposit completes — optional revocation (approve 0)
-async function revokeApproval() {
-  await writeContractAsync({
-    address: USDC_ADDRESS,
-    abi: erc20Abi,
-    functionName: "approve",
-    args: [VAULT_ADDRESS, 0n],
-  });
-}
+// Revoke: approve 0 (post-deposit, logout, or long-idle periods)
+await writeContractAsync({ address: USDC_ADDRESS, abi: erc20Abi,
+  functionName: "approve", args: [VAULT_ADDRESS, 0n] });
 ```
+
+**USDC on Ronin is OZ-based with `approve()` directly — no `increaseAllowance`/`decreaseAllowance`. Classic `approve` is safe: exact amount + Vault consumes the full allowance in one `transferFrom` → no partial-consumption window.**
 
 **When to surface "Revoke approval" UX:** After long-idle periods, on logout, or in wallet settings. Even exact approvals leave residual allowance if a deposit fails between approve and deposit.
 
@@ -396,53 +362,21 @@ async function revokeApproval() {
 ## 7. BigInt Display & Validation
 
 ```typescript
-import { formatUnits, parseUnits } from "viem";
-
-// Input → BigInt (for contract calls)
-const raw: bigint = parseUnits("10.50", 6); // 10_500_000n
-
-// BigInt → Display string (ONLY for UI rendering)
-const display = formatUnits(raw, 6);         // "10.5"
-const formatted = Number(display).toFixed(2); // "10.50" — max 2 decimals for money
-
-// Input validation: max 6 decimal places
-function validateUsdcInput(value: string): boolean {
-  if (!/^\d+(\.\d{0,6})?$/.test(value)) return false;
-  const n = parseFloat(value);
-  return n > 0 && isFinite(n);
-}
-
-// NEVER use floating point for amounts in contract calls
-// NEVER: parseUnits(String(someFloat), 6) — floating point drift
-// ALWAYS: work with the raw string input from the user
+// Input → BigInt (always from raw string — NEVER from float intermediary)
+const amount = parseUnits("10.50", 6);  // 10_500_000n
+// Display only (NEVER pass to contract)
+const display = formatUnits(amount, 6); // "10.5"
+// Validate input: max 6 decimal places, positive
+const ok = /^\d+(\.\d{0,6})?$/.test(value) && parseFloat(value) > 0;
 ```
 
-> Full BigInt math, USDC decimal handling, JSON serialization rules: `money-decimal-handling` skill.
+> Full BigInt math, JSON serialization (`bigint.toString()`), edge cases: `money-decimal-handling` skill.
 
 ---
 
 ## 8. Partial Completion Recovery
 
-When the user approves but the deposit tx fails (or they close the tab between steps):
-
-```typescript
-// On mount / wallet connect: check if there's a pending allowance
-function useHasPendingApproval(requiredAmount: bigint, address?: `0x${string}`): boolean {
-  const { data: allowance } = useReadContract({
-    address: USDC_ADDRESS,
-    abi: erc20Abi,
-    functionName: "allowance",
-    args: address ? [address, VAULT_ADDRESS] : undefined,
-    query: { enabled: !!address },
-  });
-  return (allowance ?? 0n) >= requiredAmount;
-}
-
-// In UI: if hasPendingApproval, show "Aprobación pendiente — continuar depósito"
-// Start deposit flow from step 2 directly (skip approve)
-```
-
-This is the user-visible payoff of `useDepositFlow`'s `freshAllowance >= amount` check: a recovered session resumes at step 2 with zero extra gas.
+If the user closes the tab after approve but before deposit: on mount, `useDepositFlow`'s `freshAllowance >= amount` check detects the existing allowance and skips the approve step — the session resumes at step 2 with zero extra gas. No additional code needed beyond `useReadContract({ functionName: "allowance" })` at mount + the existing guard in `useDepositFlow`.
 
 ---
 
@@ -458,6 +392,8 @@ This is the user-visible payoff of `useDepositFlow`'s `freshAllowance >= amount`
 - [ ] Input validated for max 6 decimal places before `parseUnits`
 - [ ] NEVER `JSON.stringify(bigint)` — convert to string first: `balance.toString()`
 - [ ] viem `BaseError.walk()` used for typed contract revert errors (NOT string matching)
+- [ ] **On-chain event verified**: `Approval(owner, spender, value)` parsed and `value` checked against requested amount (§3.2)
+- [ ] **Deposit event verified**: `Deposited(player, amount)` parsed and `amount` checked — not just receipt status
 
 ---
 
@@ -477,6 +413,9 @@ This is the user-visible payoff of `useDepositFlow`'s `freshAllowance >= amount`
 | Calling `permit()` / Permit2 / EIP-3009 on Ronin USDC | CCIP Bridged supports none — classic `approve` only |
 | Assuming EIP-5792 batch works | Tanto Widget / Ronin Wallet do not support batch — fall back to 2-step |
 | Using `safeApprove` on new contracts | OZ v5 deprecated `safeApprove` — use `safeIncreaseAllowance`/`safeDecreaseAllowance` |
+| Trusting `receipt.status === 'success'` as final proof | Parse `Approval` / `Deposited` events with `parseEventLogs` — verify emitted values (§3.2) |
+| Manual topic decoding for events | Use `parseEventLogs({ abi, eventName, logs })` — type-safe, ABI-driven |
+| Using `increaseAllowance` on Ronin USDC | CCIP Bridged USDC has no `increaseAllowance` — use plain `approve(spender, amount)` |
 
 ---
 

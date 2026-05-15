@@ -170,14 +170,18 @@ Use consistent field names across all services. If one service uses `user_id` an
 
 Define your schema once and share it across services via a common library or documented standard.
 
-### Simplify Log Levels
+### Log Levels
 
-Limit yourself to two log levels: `info` and `error`. The distinction between debug, trace, warn, info, notice, and critical creates confusion without adding value.
+Use a minimal, purposeful set. Avoid inventing a 6-level taxonomy, but don't collapse to 2 if you genuinely need filtering granularity.
 
-- **INFO**: Normal operations, all wide events
-- **ERROR**: Unexpected failures that need attention
+CryptoDuels uses 4 levels — this is the standard in 2026:
 
-If you find yourself wanting debug logs, add that context to your wide event instead.
+- **DEBUG**: Implementation detail, filterable in prod via `LOG_LEVEL=info`. WS message flow, internal bus events, checkpoint updates.
+- **INFO**: Normal operations, all wide events, state transitions. Everything that matters to an operator.
+- **WARN**: Recoverable degradation, circuit breaker trips, unexpected-but-not-fatal state.
+- **ERROR**: Fund-loss risk, corrupt state, things that require immediate investigation and alerting.
+
+If you find yourself wanting more than these, add context fields to your wide event instead of inventing new levels.
 
 ### Never Log Unstructured Strings
 

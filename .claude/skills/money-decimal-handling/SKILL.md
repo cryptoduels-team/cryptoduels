@@ -19,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01 (viem 2.47.x — formatUnits/parseUnits sin cambios; ECMAScript Decimal sigue en Stage 1, NO en ES2026)
+> Verificado: 2026-05-15 (viem 2.49.x — formatUnits/parseUnits sin cambios breaking; ECMAScript Decimal sigue en Stage 1, NO en ES2026; JSON.rawJSON() llega en ES2026 — Stage 4)
 
 # Money & Decimal Handling
 
@@ -35,6 +35,8 @@ Stack: Solidity uint256 (on-chain) → viem BigInt (backend/frontend) → string
 Moneda unica: USDC (6 decimales, address `0x0b7007c13325c48911f73a2dad5fa5dcbf808adc`).
 
 > **USDC es un proxy upgradeable**: Circle/Sky Mavis pueden cambiar la implementacion. Aunque `decimals()` ha sido `6` siempre, NO hardcodearlo en logica que no sea trivial. Para constantes/labels esta bien (`USDC_DECIMALS = 6`), pero los flujos de deposit/withdraw pueden leer `decimals()` on-chain una vez en init para defenderse. Auditorias recientes (2025-2026) flaggean este patron como medium-severity en cross-chain protocols. En CryptoDuels, como solo soportamos USDC en Ronin, el riesgo es bajo — pero registrar `decimals()` en boot del worker es una mitigacion barata.
+>
+> **USDC cross-chain trap**: USDC nativo (Circle) siempre usa 6 decimales. Sin embargo, USDC en BSC (Binance-Peg) usa **18 decimales** — es un token puente diferente. Si CryptoDuels expande a otras chains, nunca asumir 6 decimales sin verificar `decimals()` on-chain. Por ahora (Ronin-only), `USDC_DECIMALS = 6` es correcto.
 
 ## Regla de Oro
 
@@ -217,6 +219,39 @@ const balanceBigInt = BigInt(data.balance) // Reconstruir para operaciones
 
 **Regla API**: TODO campo BigInt se serializa como `string`. El cliente lo reconstruye con `BigInt()`.
 
+### Replacer global (WS messages y respuestas masivas)
+
+Cuando un objeto tiene multiples campos BigInt (ej: WS game state), usar replacer es mas ergonomico que `.toString()` manual en cada campo:
+
+```typescript
+// apps/worker/src/ws/serializer.ts — reutilizar en todos los ws.send()
+export const bigintReplacer = (_k: string, v: unknown): unknown =>
+  typeof v === 'bigint' ? v.toString() : v
+
+// Uso
+ws.send(JSON.stringify(gameState, bigintReplacer))
+```
+
+### JSON.rawJSON() — ES2026 (futuro nativo)
+
+ES2026 introduce `JSON.rawJSON()` para serializar BigInt como numero JSON nativo (sin comillas), eliminando el problema de precision en el receptor:
+
+```typescript
+// ES2026 — Stage 4, Chrome/Firefox OK, Safari pendiente (2026-05)
+const payload = {
+  balance: JSON.rawJSON(balance.toString()),  // → {"balance":10000000} (numero, no string)
+}
+JSON.stringify(payload)  // '{"balance":10000000}'
+
+// Receptor que soporte bigint nativo (ej: otro worker Node.js 22+):
+JSON.parse('{"balance":10000000}', (key, value, context) => {
+  if (key === 'balance') return BigInt(context.source)
+  return value
+})
+```
+
+**Estado CryptoDuels**: NO usar aun en produccion — Safari no lo soporta. Mantener patron `.toString()`. Revisar en Q4 2026 cuando Safari actualice. Cuando llegue, `bigintReplacer` podra eliminarse gradualmente.
+
 ### En el cliente: formateo para display
 
 Ver seccion completa en **Display Formatting (Intl API)** abajo.
@@ -371,13 +406,15 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 6. **6 decimales USDC** — `parseUnits(x, 6)`, `formatUnits(x, 6)`. NUNCA hardcodear 18 (eso es ETH)
 7. **Nunca mezclar BigInt y Number** — `bigint + number` lanza `TypeError`. Convertir explicitamente con `BigInt(n)`
 8. **Validar antes de cast** — `parseUnits` espera ` `${number}` `. Si tu input es `string`, validar con Zod/regex y luego castear
+9. **Replacer para WS / multi-field** — si hay varios BigInt en el objeto, usar `bigintReplacer` centralizado; `.toString()` manual es propenso a omisiones
 
 ## Future Watch
 
 | Tema | Estado 2026-05 | Accion |
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
-| viem 3.0 | No anunciado a 2026-05. v2.47.x estable | Sin accion |
+| `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
+| viem 3.0 | No anunciado a 2026-05. v2.49.x estable | Sin accion |
 | Wagmi v3 | No anunciado. v2 sigue siendo el standard | Sin accion |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 

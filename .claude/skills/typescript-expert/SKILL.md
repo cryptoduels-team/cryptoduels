@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026** (correccion: NO Mar 17). Ultimo release basado en JS antes de TS 7.0 (Project Corsa, Go nativo, **mid-to-late 2026** — Summer/Fall 2026 esperado).
+> Verificado: 2026-05-15. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026**. TS 7.0 Beta lanzado **21 abr 2026** — stable esperado **jun/jul 2026**.
 
 ## Context Economy
 
@@ -30,9 +30,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 |---------|--------|-------------|
 | **6.0.3** | **Latest stable (Apr 2026 patch)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal |
 | **6.0** | **GA Mar 23, 2026** | Nuevos defaults (strict, esModuleInterop always on), ES2025 support, `using` keyword, Temporal API types, `--stableTypeOrdering`, Map upsert methods, `--ignoreConfig`, `#/` subpath imports, `--moduleResolution bundler` + `--module commonjs`. Deprecated (NO eliminados): target ES5, moduleResolution `node10`/`classic`/`node`, `outFile`, `module` AMD/UMD/SystemJS — todos siguen funcionando con `"ignoreDeprecations": "6.0"`, removed en 7.0 |
-| **5.9.3** | Previous stable | `import defer` (stage-3), `--module node20`, expandable editor hovers, type instantiation caching |
-| **5.8** | Stable | `--erasableSyntaxOnly` (Node.js type stripping), `require()` of ESM in nodenext, return type narrowing |
-| **7.0** | Preview (Project Corsa) | Native Go compiler (~10x speedup en VS Code: 77.8s→7.5s; Playwright 11.1s→1.1s). ~3x menos memoria, ~8x mas rapido en editor startup. `npm i @typescript/native-preview`, CLI: `tsgo`. **>95% parity** con test suite (Apr 2026). LSP nativo (reemplaza TSServer). True parallelism con goroutines. No habra TS 6.1 — solo patches |
+| **5.9.3** | Previous stable | `import defer` (stage-3), `--module node20`, type instantiation caching |
+| **5.8** | Stable | `--erasableSyntaxOnly`, `require()` of ESM in nodenext, return type narrowing |
+| **7.0** | **Beta (21 abr 2026)** | Native Go compiler, ~10x speedup (VS Code 77.8s→7.5s), ~3x menos memoria, >95% parity. Stable esperado **jun/jul 2026**. `npm i @typescript/native-preview@beta`, CLI: `tsgo`. No habra TS 6.1 |
 
 **CryptoDuels**: `"typescript": "~6.0.3"` (latest patch). `moduleResolution: "bundler"`, `strict: true`. Next.js 16.2.4 + Turbopack. Monorepo Turborepo + pnpm 9.15.
 
@@ -45,6 +45,8 @@ TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0
 - `esModuleInterop: true` — siempre activo
 - `allowSyntheticDefaultImports: true` — siempre activo
 - `alwaysStrict: true` — todo codigo asume JS strict mode
+- **`types: []`** — ahora array vacío por defecto (antes: auto-include todos los `@types/*`). Mejora build time **20-50%** en proyectos que no declaran el array. CryptoDuels ya tiene `types` explícito — sin impacto.
+- `target: ES2023` — nuevo default (antes: ES3). `module: ESNext` — nuevo default.
 
 > **CRITICO para Next.js 16**: Aunque TS 6.0 defaultea `strict: true`, Next.js 16 REESCRIBE `tsconfig.json` durante `next build` y pone `strict: false` si no lo encuentra explicitamente. NUNCA quitar `strict`, `module`, ni `esModuleInterop` del tsconfig.
 
@@ -83,14 +85,9 @@ async function query() {
 
 ## Workflow
 
-1. Analizar setup: leer `tsconfig.json`, `package.json` (usar Read/Grep, no shell)
-2. Identificar categoria del problema y complejidad
-3. Aplicar solucion del expertise apropiado
-4. Validar:
-   ```bash
-   npm run -s typecheck || npx tsc --noEmit
-   npm test -s || npx vitest run --reporter=basic --no-watch
-   ```
+1. Leer `tsconfig.json`, `package.json` (Read/Grep, no shell)
+2. Identificar categoria y complejidad
+3. Aplicar solución — validar con `pnpm typecheck` / `pnpm vitest run`
 
 ## Type-Level Programming
 
@@ -105,34 +102,14 @@ function processOrder(orderId: OrderId, userId: UserId) { }
 ```
 
 ### Conditional Types
-```typescript
-// Recursivo con limite
-type DeepReadonly<T> = T extends (...args: any[]) => any
-  ? T
-  : T extends object
-    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
-    : T
 
-// Template literal types
-type PropEventSource<Type> = {
-  on<Key extends string & keyof Type>
-    (eventName: `${Key}Changed`, callback: (newValue: Type[Key]) => void): void
-}
-```
-- Limitar recursion a ~10 niveles para evitar "Type instantiation is excessively deep"
+`T extends Cond ? A : B` — distribuye sobre union types por defecto. Usar `[T] extends [Cond]` para no-distributivo. `infer R` para extraer tipos internos (`Promise<infer R>`). Ver cheatsheet para ejemplos de `DeepReadonly`, `UnwrapPromise`, template literal types.
+
+- **Limite de recursion**: ~10 niveles; más provoca "Type instantiation is excessively deep". Usar `interface extends` en vez de `type &` para tipos de objetos.
 
 ### `satisfies` + const assertions
-```typescript
-// satisfies (TS 5.0+): constraint validation preservando literal types
-const config = {
-  api: "https://api.example.com",
-  timeout: 5000
-} satisfies Record<string, string | number>
 
-// const assertions para inference maxima
-const routes = ['/home', '/about', '/contact'] as const
-type Route = typeof routes[number] // '/home' | '/about' | '/contact'
-```
+`satisfies` valida constraint en build time pero preserva literal types (a diferencia de type annotation que widea). `as const` para inference máxima — ver cheatsheet para ejemplos.
 
 ### Const-Derived Types (Single Source of Truth)
 Define the `const` object first, derive the type via `typeof`. Never maintain a type and a const separately:
@@ -165,6 +142,8 @@ npx @typescript/analyze-trace trace
 4. `skipLibCheck: true` — mejora significativa en proyectos grandes
 5. `incremental: true` con `.tsbuildinfo`
 6. Configurar `include`/`exclude` precisamente
+
+**TS 6.0 Incremental rebuild**: 40-60% mas rapido con el nuevo caching agresivo de resolución de tipos. El modo watch se beneficia mas que el full build.
 
 ### TS 5.9: Type Instantiation Caching
 TS 5.9 cachea instanciaciones de tipos genericos — mejora automatica para proyectos con muchos genericos (como TanStack Query v5 hooks).
@@ -200,7 +179,9 @@ Setup minimo `turbo.json` para typecheck:
 - `outputs: ["**/*.tsbuildinfo"]` — cachea el incremental info entre runs
 - Filtros: `pnpm turbo typecheck --filter=@cryptoduels/web` para typecheck aislado
 
-> **Gotcha CryptoDuels**: `packages/shared` debe declarar `composite: true` y `declaration: true` para que apps/web y apps/worker lo consuman como project reference. Sin esto, cada app re-typechecka shared en cada build.
+> **Gotcha CryptoDuels**: `packages/shared` debe declarar `composite: true`, `declaration: true`, `declarationMap: true` (para "Go to definition" funcione en apps) y `noEmitOnError: true` para que apps/web y apps/worker lo consuman como project reference. Sin esto, cada app re-typechecka shared en cada build. La raiz `tsconfig.json` solo debe listar `references` — sin `compilerOptions` para evitar referencias circulares.
+>
+> **2026 path**: `tsgo -b --noEmit` como type-check gate en CI, `tsc -b` para emit — hasta que `tsgo` alcance emit completo (>es2021 targets) en 7.0 stable. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
 
 ## Error Patterns
 
@@ -210,17 +191,9 @@ Setup minimo `turbo.json` para typecheck:
 3. Romper dependencias circulares con type-only imports: `import type { X } from './module'`
 
 ### "Excessive stack depth comparing types"
-1. Limitar profundidad de recursion con conditional types
+1. Limitar profundidad de recursion con conditional types (ver cheatsheet: `NestedArray<T, D>`)
 2. Usar `interface extends` en vez de type intersection
 3. Simplificar generic constraints
-```typescript
-// Mal: recursion infinita
-type InfiniteArray<T> = T | InfiniteArray<T>[]
-
-// Bien: recursion limitada
-type NestedArray<T, D extends number = 5> =
-  D extends 0 ? T : T | NestedArray<T, [-1, 0, 1, 2, 3, 4][D]>[]
-```
 
 ### Module Resolution
 - "Cannot find module" con archivo existente:
@@ -249,18 +222,7 @@ Type stripping nativo de Node.js evoluciono rapido — ya **stable**, no experim
 
 ### `tsconfig.json` recomendado para Node native TS
 
-```json
-{
-  "compilerOptions": {
-    "noEmit": true,
-    "target": "esnext",
-    "module": "nodenext",
-    "rewriteRelativeImportExtensions": true,
-    "erasableSyntaxOnly": true,
-    "verbatimModuleSyntax": true
-  }
-}
-```
+Flags clave: `"noEmit": true`, `"target": "esnext"`, `"module": "nodenext"`, `"rewriteRelativeImportExtensions": true`, `"erasableSyntaxOnly": true`, `"verbatimModuleSyntax": true`.
 
 **Gotchas criticos**:
 - `verbatimModuleSyntax: true` es **obligatorio** — sin el, Node no strippea correctamente type imports y los trata como value imports → runtime error
@@ -278,13 +240,7 @@ Prohibe: enums con valores, namespaces con runtime, parameter properties (`const
 
 ## TS 5.9: import defer
 
-```typescript
-// Stage-3 proposal — lazy module loading
-import defer * as utils from './heavy-utils'
-// El modulo no se ejecuta hasta que accedes a un export
-console.log(utils.calculate(42))  // Aqui se ejecuta
-```
-Util para optimizar startup time. Funciona con `--module node20` o `bundler`.
+Lazy module loading via Stage-3 proposal: `import defer * as utils from './heavy-utils'` — el módulo no se ejecuta hasta primer acceso al export. Mejora startup time en worker. Funciona con `--module node20` o `bundler`. Ver snippet en `references/typescript-cheatsheet.md`.
 
 ## Modern Config (CryptoDuels — tsconfig.json real)
 
@@ -336,21 +292,41 @@ Cuando testear tipos: librarias publicadas, generics complejos, type utilities, 
 
 ## Migration: JS → TS
 
-1. Habilitar `allowJs: true` + `checkJs: true` en tsconfig
-2. Renombrar archivos gradualmente (.js → .ts)
-3. Agregar tipos file by file
-4. Habilitar features strict una por una
+`allowJs: true` + `checkJs: true` → renombrar gradual → tipos file by file → strict incremental. CryptoDuels ya es full TS.
+
+## Decoradores TC39 Stage 3
+
+Standard decorators alcanzaron Stage 3 en 2022 y son **estables desde TS 5.0** — sin flags. Stage 4 (native JS) esperado **mid-2026**.
+
+```typescript
+// Standard decorator — sin experimentalDecorators
+function log(target: Function, ctx: ClassMethodDecoratorContext) {
+  return function(this: unknown, ...args: unknown[]) {
+    console.log(`Calling ${String(ctx.name)}`)
+    return (target as Function).apply(this, args)
+  }
+}
+```
+
+**Configuracion correcta en 2026**: NO poner `experimentalDecorators: true` — eso activa el modo legacy incompatible con el estandar. Simplemente omitir o poner `false`.
+
+**`Symbol.metadata`** (metadata reflection): propuesta **separada**, aun sin Stage 3 a May 2026. `reflect-metadata` sigue siendo propietario/no estandar.
+
+**CryptoDuels**: NO usa DI con decoradores — composition root manual (ver skill `dependency-injection-node`). `experimentalDecorators` no presente en nuestro tsconfig. No necesitamos `reflect-metadata`.
+
+**Gotcha**: NestJS ≥11 y Angular ≥18 usan standard decorators; NestJS <11 requiere `experimentalDecorators: true` + `emitDecoratorMetadata: true` (modo legacy). Los dos modos son incompatibles — no mezclar en un mismo proyecto.
 
 ## Biome vs ESLint
 
-| Biome | ESLint |
-|-------|--------|
-| Rapido (Rust) | Mas reglas/plugins |
-| Lint + format en uno | Type-aware linting |
-| TS-first | Vue/Angular support |
-| ~64 TS rules | 100+ con typescript-eslint |
+| | Biome v2 "Biotype" | ESLint + typescript-eslint |
+|---|---|---|
+| Velocidad | Rust, muy rapido | Lento con `parserOptions.project` (30s+) |
+| Type-aware | Sí desde v2 (sin tsc, via .d.ts scan) | Sí, completo via tsc |
+| Cobertura | ~423 reglas, `noFloatingPromises` ~75% | Cobertura total |
+| Format | Lint + format unificado | Necesita Prettier aparte |
+| Monorepo | Nested `biome.json` desde v2 | Bien soportado |
 
-CryptoDuels usa ESLint (Next.js ecosystem).
+**CryptoDuels**: ESLint activo (ecosistema Next.js). Biome v2 GA con type-aware linting — **candidato para evaluación** al migrar a Biome si el overhead de `parserOptions.project` se convierte en problema. Biome no necesita lanzar el compilador de TS para type-aware rules — ventaja real en repos grandes.
 
 ## Code Review Checklist
 
@@ -374,7 +350,7 @@ CryptoDuels usa ESLint (Next.js ecosystem).
 
 ## TS 7.0: Project Corsa (Go nativo)
 
-TS 7.0 es el rewrite completo del compilador en Go. Previsto mid-2026 (Q2/Q3). No habra TS 6.1.
+TS 7.0 Beta lanzado **21 abr 2026**. Stable esperado **jun/jul 2026**. No habra TS 6.1.
 
 ### Nombres clave
 - **Strada** = compilador JS actual (hasta 6.x)
@@ -387,20 +363,22 @@ TS 7.0 es el rewrite completo del compilador en Go. Previsto mid-2026 (Q2/Q3). N
 - **~3x menos memoria** (correccion: el "50%" era estimado inicial; benchmarks recientes muestran 3x reduction)
 - Shared-memory parallelism via goroutines: type checking paralelo cross-package real
 
-### Estado actual (May 2026)
-- Type-checking **>95% parity** con test suite de TypeScript (gaps: legacy emit modes, decorator metadata)
+### Estado actual (Beta, May 2026)
+- Type-checking **>95% parity** — de ~20.000 test cases, solo 74 fallan vs TS 6.0
 - CLI parity: `--incremental`, project references, `--build` mode todos portados
 - **LSP nativo**: adopta Language Server Protocol estandar (reemplaza TSServer custom). Mejor compatibilidad con editores no-VS Code
 - Adopcion: equipos dentro y fuera de Microsoft ya lo usan diariamente sin blockers
-- **Limitaciones**: emit pipeline incompleto (solo hasta `es2021` target), no soporta decorators downlevel, API de Strada NO compatible (linters/formatters de Strada necesitan adaptarse). Workaround: **split setup** — `typescript` package para API tooling, `@typescript/native-preview` para type-checking
-- Long-term: `tsgo` se renombrara a `tsc` y se mergeara en el package `typescript`. El repo `typescript-go` cerrara despues
+- **Limitaciones**: emit pipeline incompleto (solo hasta `es2021` target), no soporta decorators downlevel. API de Strada NO compatible (linters/formatters deben adaptarse)
+- **Coexistencia**: `@typescript/typescript6` expone `tsc6` para evitar conflictos de nombre. Split setup: `typescript` para API tooling, `@typescript/native-preview@beta` para type-checking
+- Long-term: `tsgo` se renombrara a `tsc` y se mergeara en `typescript`. Repo `typescript-go` cerrara tras merge
 
 ### Probar ahora
 ```bash
-npm i -D @typescript/native-preview  # instala tsgo CLI
-npx tsgo --noEmit                    # type-check sin emit
+pnpm add -D @typescript/native-preview@beta  # instala tsgo CLI
+npx tsgo --noEmit                            # type-check sin emit
+npx tsgo -b --noEmit                         # mode build (project references)
 ```
-Extension VS Code: "TypeScript (Native Preview)". Usar junto a TS 6.0 — Corsa para type-checking, Strada para emit.
+Extension VS Code: "TypeScript (Native Preview)". Usar junto a TS 6.0 — Corsa para type-checking, Strada para emit (hasta que `tsgo` soporte es2022+ targets en stable).
 
 ### Preparacion para migracion 6.0 → 7.0
 1. Eliminar deprecaciones de TS 6.0 (no depender de `"ignoreDeprecations": "6.0"`)
@@ -414,8 +392,9 @@ Extension VS Code: "TypeScript (Native Preview)". Usar junto a TS 6.0 — Corsa 
 - [TS Wiki Performance](https://github.com/microsoft/TypeScript/wiki/Performance)
 - [Type Challenges](https://github.com/type-challenges/type-challenges)
 - [Vitest Type Testing](https://vitest.dev/guide/testing-types)
-- [TS 6.0 RC Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0-rc/)
-- [TS 6.0 Iteration Plan](https://github.com/microsoft/TypeScript/issues/63085)
-- [TS 7.0 Progress (Dec 2025)](https://devblogs.microsoft.com/typescript/progress-on-typescript-7-december-2025/)
+- [TS 6.0 Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/)
+- [TS 7.0 Beta Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0-beta/)
 - [TS Native Preview](https://devblogs.microsoft.com/typescript/announcing-typescript-native-previews/)
 - [TS 5.x → 6.0 Migration Guide](https://gist.github.com/privatenumber/3d2e80da28f84ee30b77d53e1693378f)
+- [Biome v2 Biotype](https://biomejs.dev/blog/biome-v2/)
+- [TC39 Decorators Proposal](https://github.com/tc39/proposal-decorators)

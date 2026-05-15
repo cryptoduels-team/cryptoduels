@@ -65,10 +65,11 @@ metadata:
 > - `references/high-availability.md` — load only when designing HA strategy, degraded modes, RPC fallback chain, or health check tiers
 > - `references/library-choice.md` — load only when evaluating cockatiel vs opossum, considering migration, or needing opossum equivalent snippets
 > - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
+> - `references/advanced-patterns.md` — load only para hedged requests, retry budget, timeout budget propagation, DLQ de WS, o VRF callback retry
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Node.js 24 LTS: `AbortSignal` perf mejorado, Permission Model estable, `server.closeIdleConnections()` GA desde 18.2. Patrones de resiliencia (circuit breaker, bulkhead, retry) vigentes. Cockatiel `CountBreaker` y `breaker.toJSON()`/`initialState` añadidos al stack 2026; Opossum 9.0 (jun 2025) drop Node <20, alinea con WHATWG Fetch + `autoRenewAbortController`.
+> Verificado: 2026-05-15. Node.js 24 LTS estable. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2.
 
 # Worker Resilience — CryptoDuels Worker
 
@@ -199,6 +200,8 @@ const client = createPublicClient({
 
 **Why not `Promise.race()`**: The losing promise keeps running, consuming resources. `AbortSignal` cancels it at the source.
 
+> **Undici retry interceptor**: `interceptors.retry({ maxRetries: 3, timeoutFactor: 2 })` sobre `Agent`. No hace jitter — capear con cockatiel. **CVE-2026-22036**: upgrade undici ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
+
 **Default timeouts for CryptoDuels:**
 
 | Operation | Timeout |
@@ -246,6 +249,8 @@ export const rpcRetry = retry(handleAll, {
 
 ## 6. RPC Failover
 
+> **⚠️ Skynet sunset (completado Q1 2026)**: Sky Mavis dejó de ofrecer Skynet RPC como servicio propio. Migrar a proveedores third-party. El endpoint público de Ronin está rate-limited y NO apto para producción.
+
 Use viem's `fallback()` transport — tries each in order, moves to next on failure:
 
 ```typescript
@@ -254,22 +259,24 @@ import { createPublicClient, fallback, http } from 'viem';
 export const publicClient = createPublicClient({
   chain: ronin,
   transport: fallback([
-    http(process.env.RONIN_RPC_URL!),          // Sky Mavis (primary)
-    http(process.env.RONIN_RPC_FALLBACK_1!),   // Chainstack
-    http(process.env.RONIN_RPC_FALLBACK_2!),   // dRPC / Moralis
+    http(process.env.RONIN_RPC_PRIMARY!),      // Alchemy (primary — mejor tooling)
+    http(process.env.RONIN_RPC_FALLBACK_1!),   // Chainstack (99.99% SLA, multi-cloud)
+    http(process.env.RONIN_RPC_FALLBACK_2!),   // dRPC (decentralized, $6/1M flat)
+    http('https://api.roninchain.com/rpc'),    // Public — rate-limited, last resort only
   ]),
 });
 ```
 
 Enable `rank: true` in `fallback()` options for automatic latency-based ordering.
 
-**Endpoint priority for Ronin:**
+**Endpoint priority for Ronin (post-Skynet sunset):**
 
 | Priority | Provider | Note |
 |---|---|---|
-| 1 | Sky Mavis RPC | Requires API key, highest limits |
-| 2 | Chainstack | Dedicated node, paid |
-| 3 | dRPC / Moralis | Public fallback |
+| 1 | Alchemy | Web3 tooling completo, multi-region |
+| 2 | Chainstack | 99.99% SLA, multi-cloud adaptive failover |
+| 3 | dRPC | $6/1M flat, decentralized — latencia WS ~2s, solo HTTP fallback |
+| 4 | Public RPC | `api.roninchain.com` — solo emergencia, rate-limited |
 
 ---
 
@@ -384,6 +391,8 @@ What to do when each dependency is unavailable — keep serving what you can.
 | Railway restart | Drain sequence (section 8) | Brief reconnect for players | Don't drop mid-duel; don't kill instantly |
 | Operator wallet empty | Alert immediately; pause new duels; serve existing | No new entries | Don't silently fail txs |
 
+> **NEVER-PAUSE invariant**: Circuit breaker abierto, modo degradado, y mantenimiento NUNCA bloquean `withdraw()` ni `cancelDuel()`. El jugador los llama on-chain directamente. Ver: `references/high-availability.md` → Degraded Mode Hierarchy.
+
 ---
 
 ## 12. Composing Policies (cockatiel)
@@ -486,12 +495,6 @@ Comparativa completa, snippets opossum equivalentes y guía de migración: `refe
 | High availability: RPC fallback, failover, degraded modes, health tiers | `references/high-availability.md` |
 | Library choice: cockatiel vs opossum, snippets, migration guide | `references/library-choice.md` |
 | CountBreaker, breaker state persistence, jitter formulas extendidas | `references/breaker-and-backoff-detail.md` |
-| Operator wallet / nonce queue | `.claude/skills/operator-wallet-management` |
-| On-chain event listener / WS reconnect | `.claude/skills/on-chain-event-listener` |
-| Railway deploy config | `.claude/skills/railway-general-knowledge` |
-| WebSocket protocol / matchmaking | `.claude/skills/ws-protocol` |
-| cockatiel docs | https://github.com/connor4312/cockatiel |
-| opossum docs (alternativa) | https://github.com/nodeshift/opossum |
-| viem fallback transport | https://viem.sh/docs/clients/transports/fallback.html |
-| AWS backoff+jitter article | https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ |
-| Node.js HTTP `closeIdleConnections()` (18.2+) | https://nodejs.org/api/http.html#serverlcloseidleconnections |
+| Hedged requests, retry budget, DLQ para WS, VRF callback retry detallado | `references/advanced-patterns.md` |
+| Sibling skills | `operator-wallet-management`, `on-chain-event-listener`, `railway-general-knowledge`, `ws-protocol` |
+| External docs | cockatiel/opossum/viem fallback (github), undici CVE-2026-22036 (github.com/nodejs/undici), AWS backoff+jitter, Node `closeIdleConnections`, Ronin RPC providers (docs.roninchain.com) |

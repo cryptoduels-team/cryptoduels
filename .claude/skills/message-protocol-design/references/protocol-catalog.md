@@ -211,6 +211,67 @@ export type OutboundMessage =
 
 ---
 
+## Zod Schemas — Inbound (Runtime Validation)
+
+Inbound schemas live in `packages/shared` — shared between worker and tests. Outbound messages are always constructed via factory functions (type-checked at build time), so no runtime Zod validation is needed on the outbound path.
+
+```typescript
+// packages/shared/src/ws/schemas.ts
+import { z } from 'zod';
+
+// ─── Envelope base — fields present on every message ─────────────────────────
+const EnvelopeBase = z.object({
+  v:   z.literal(1),
+  ts:  z.number().int().positive(),
+  cid: z.string().uuid().optional(),
+});
+
+// ─── Inbound schemas ──────────────────────────────────────────────────────────
+const AuthSchema = EnvelopeBase.extend({
+  type: z.literal('auth'),
+  data: z.object({ token: z.string().min(1).max(2048) }),
+});
+
+const JoinQueueSchema = EnvelopeBase.extend({
+  type: z.literal('join_queue'),
+  data: z.object({
+    gameType: z.enum(['coin_flip', 'dice', 'higher_lower']),
+    tier:     z.enum(['1', '5', '10', '25', '100']),
+  }),
+});
+
+const LeaveQueueSchema = EnvelopeBase.extend({
+  type: z.literal('leave_queue'),
+  data: z.object({}),
+});
+
+const PingSchema = EnvelopeBase.extend({
+  type: z.literal('ping'),
+  data: z.object({}),
+});
+
+// ─── Discriminated union — O(1) routing via type literal ─────────────────────
+export const InboundMessageSchema = z.discriminatedUnion('type', [
+  AuthSchema,
+  JoinQueueSchema,
+  LeaveQueueSchema,
+  PingSchema,
+]);
+
+export type InboundMessage = z.infer<typeof InboundMessageSchema>;
+
+// ─── Brand types for domain boundaries ───────────────────────────────────────
+export const DuelIdSchema  = z.string().regex(/^0x[0-9a-f]{64}$/i).brand<'DuelId'>();
+export const AddressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/).brand<'Address'>();
+
+export type DuelId  = z.infer<typeof DuelIdSchema>;
+export type Address = z.infer<typeof AddressSchema>;
+```
+
+> Import pattern (no barrel): `import { InboundMessageSchema } from '@cryptoduels/shared/ws/schemas'`
+
+---
+
 ## Message Factory Functions (Worker)
 
 ```typescript

@@ -37,3 +37,44 @@ async function processMatch(match: PendingMatch): Promise<Result<DuelId, MatchEr
 
 - **TC39 throw expressions** (Stage 1): permite `throw` en posicion de expresion (`x ?? throw new Error(...)`). No esta en TS 6 ni en V8 mainline.
 - **TC39 try operator / Result** (Stage 1, propuesta de Arthur Fiorette): `const result = try expr()` produciria `{ ok, value | error }` nativo. Lejano — implementarlo en userland con neverthrow es lo correcto hoy.
+
+## Result type en WS handlers (CryptoDuels Worker)
+
+Patrón para handlers WS con múltiples pasos fallibles. La lógica de dominio devuelve `Result`; el boundary WS convierte a mensaje de red.
+
+```typescript
+import { Ok, Err, type Result } from 'neverthrow'
+
+// Dominio: devuelve Result tipado
+// Nota: createDuelOnChainResult es un wrapper del viem call que puede revertir;
+// la versión que lanza está en references/viem-error-walking.md
+async function processJoinDuel(
+    playerId: Address,
+    tierId: bigint,
+): Promise<Result<DuelId, DuelError>> {
+    const lock = await acquirePlayerLock(playerId)
+    if (lock.isErr()) return lock
+
+    const duel = await createDuelOnChainResult(playerId, tierId)
+    if (duel.isErr()) return duel
+
+    return Ok(duel.value)
+}
+
+// Boundary WS handler: convierte Result → mensaje de red
+ws.on('message', async (raw) => {
+    const msg = JSON.parse(raw.toString())
+    const result = await processJoinDuel(player.address, msg.tierId)
+    if (result.isErr()) {
+        return ws.send(JSON.stringify({
+            type: 'error',
+            code: result.error.code,
+            message: result.error.message,
+        }))
+    }
+    ws.send(JSON.stringify({ type: 'duel_joined', duelId: result.value.toString() }))
+})
+```
+
+**Regla**: el boundary HTTP/WS siempre usa try/catch (necesita mapear a respuesta de red). La lógica de dominio interior puede usar Result para pipelines con 4+ pasos.
+

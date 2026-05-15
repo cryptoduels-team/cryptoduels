@@ -6,10 +6,14 @@ description: >-
   matchmaking race condition prevention, bounded parallelism (p-limit),
   async-mutex for in-process locking, atomic Redis operations (Lua scripts),
   concurrent WebSocket message ordering, inDuel on-chain lock pattern,
-  pessimistic vs optimistic locking strategies, and fencing tokens.
+  pessimistic vs optimistic locking strategies, fencing tokens,
+  serialized nonce queue for operator wallet, in-flight request dedupe,
+  debounce for balance refresh, VRF callback status double-check,
+  await using / Symbol.asyncDispose for deterministic mutex release.
   Triggers on mutex, lock, race condition, concurrent, parallel,
   SETNX, Redlock, p-limit, async-mutex, matchmaking, double-join,
-  bounded concurrency, atomic, Lua script, pessimistic, optimistic.
+  bounded concurrency, atomic, Lua script, pessimistic, optimistic,
+  nonce, vrf, debounce, dedupe, using, Symbol.dispose, Symbol.asyncDispose.
 trigger: "cuando se manejan operaciones concurrentes o se previenen race conditions"
 scope: backend
 auto_invoke:
@@ -18,6 +22,9 @@ auto_invoke:
   - "Bounding concurrent operator transactions"
   - "Using Redis distributed locks"
   - "Choosing pessimistic vs optimistic locking"
+  - "Serializing operator nonce queue"
+  - "Deduplicating in-flight WS messages"
+  - "Preventing VRF callback double-resolution"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -25,6 +32,8 @@ metadata:
     - "**/*mutex*"
     - "**/*lock*"
     - "**/*queue*"
+    - "**/operator/**"
+    - "**/vrf/**"
   priority: 85
 ---
 
@@ -33,43 +42,35 @@ metadata:
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/concurrency-examples.md` — load only when implementing mutex, Redlock, matchmaking queue, message-serializer, or bounded parallelism code
 > - `references/modern-cancellation.md` — load only when implementing fenced locks (correctness-critical paths) or AbortSignal cooperative cancellation
+> - `references/cryptoduels-patterns.md` — load only when implementing nonce queue, in-flight dedupe, balance debounce, or VRF callback double-check
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Node.js 24 LTS (Oct 2025): `AsyncLocalStorage` ahora usa `AsyncContextFrame` por defecto (más rápido, menos overhead, fix de edge cases — fallback con `--no-async-context-frame`). `AbortSignal.any()` y `AbortSignal.timeout()` estables como primitivas de cancelación. ioredis v5.4.0, Redis 8 GA. **Cambio en docs oficiales de Redis (2025–2026)**: la página de distributed locks ahora reconoce el critique de Kleppmann y recomienda **fencing tokens** para correctness-critical paths — antes solo lo mencionaba antirez en su blog. Patrones vigentes; ajustes en §7 (bounded parallelism alternatives), §11 (fencing tokens implementación), §13 (AbortSignal cooperativo).
+> Verificado: 2026-05-15. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.4.0, Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **ES2026 (TC39 Stage 4)**: `using` / `await using` + `Symbol.asyncDispose` finalizados — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (versión worker) no implementa `Symbol.asyncDispose` nativo → usar wrapper (§16). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check.
 
 # Concurrency Patterns — CryptoDuels Worker
 
 ## 1. Why Concurrency Matters
 
-Node.js is single-threaded — but async. Every `await` is an interleaving point where another
-message handler can run. A player who clicks "join duel" twice in rapid succession sends two
-WebSocket messages. Both enter the event loop. At the first `await` in the first handler, the
-second handler begins. Without a lock, both may pass the "player not in duel" check simultaneously
-and create two duels for the same player.
-
-The `inDuel` mapping on the smart contract is the final safety net — but it costs gas and emits
-a revert. The worker must prevent the race locally first.
+Node.js is single-threaded but async. Every `await` is an interleaving point — a player who
+double-clicks "join duel" fires two WS messages, both pass the "not in duel" check before either
+completes, and two duels are created. The `inDuel` contract check is the last resort (costs gas);
+the worker must prevent the race first.
 
 ## 2. Node.js Concurrency Model
 
 ```
 Handler A:  [check player]--await DB--[create duel]
-Handler B:              [check player]--await DB--[create duel]
-                        ^
-                 interleaves here — both see "not in duel"
+Handler B:              [check player]--await DB--[create duel]  ← both see "not in duel"
 ```
 
-| Concurrent (requires locks) | Not concurrent (safe) |
+| Concurrent (requires locks) | Safe (no lock needed) |
 |---|---|
-| Two `async` handlers for the same player | Synchronous code between two `await`s |
-| Timer callback + WS message handler | A single `await` expression itself |
-| Multiple RPC calls in-flight | CPU-bound work within one tick |
-| Redis GET → ... → SET (two awaits) | `redis.set(key, val, 'NX', 'EX', 30)` (one call) |
+| Two `async` handlers for same player | Synchronous code between two `await`s |
+| Timer callback + WS message handler | `redis.set(key, val, 'NX', 'EX', 30)` (one call) |
+| Redis GET → ... → SET (two awaits) | Read-only calls with eventual-consistency OK |
 
-**The deceptive part**: Code that looks sequential (`const x = await A(); await B(x)`) can be
-interleaved with another caller's execution between A and B. Any shared state mutation across
-two awaits is a race condition.
+**Key insight**: `await A(); await B()` looks sequential but can be interleaved between A and B.
 
 ## 3. Per-Player Mutex — THE Key Pattern
 
@@ -94,14 +95,11 @@ try {
 }
 ```
 
-**Why a unique token matters**: Without it, a lock that auto-expires while you're in the critical
-section could be acquired by another request. Your `DEL` would then release their lock. Store a
-UUID as the value; the release Lua script checks it before deleting.
+**Token matters**: without UUID value, your `DEL` on a TTL-expired lock would release someone
+else's lock. The Lua release script checks ownership before deleting.
+**TTL**: 2–3× expected duration. Matchmaking (~2s): 10s. Operator tx (~5s): 30s.
 
-**TTL selection**: 2–3× the expected critical section duration. For matchmaking (~2s): use 10s.
-For operator tx submission (~5s): use 30s.
-
-See `references/concurrency-examples.md` → `player-mutex.ts` for the full typed implementation.
+Full typed `PlayerLock` class → `references/concurrency-examples.md` → `player-mutex.ts`.
 
 ## 4. In-Process Mutex (async-mutex)
 
@@ -131,84 +129,42 @@ async function handleJoinDuel(address: string) {
 }
 ```
 
-**Always `release()` in `finally`** — failure to do so deadlocks the mutex permanently for that
-player until process restart.
+**Always `release()` in `finally`** — skipping deadlocks the mutex for that player until restart.
+Prefer `await using _lock = await acquireUsing(mutex)` (§16) over manual try/finally.
 
 | Scenario | Use |
 |---|---|
 | Single Railway instance, no Redis | `async-mutex` per-key map |
 | Redis available (standard setup) | Redis SETNX lock |
-| Multi-instance Railway replicas | Redlock (see §5) |
+| Multi-instance Railway replicas | Redlock (§5) |
 | Limit to N concurrent (not 1) | `Semaphore` from `async-mutex` |
 
-**Memory management**: Clean up the mutex map after a session ends or the player disconnects,
-otherwise the `Map` grows unbounded over time.
+**Memory**: delete from `playerMutexes` map on player disconnect — otherwise grows unbounded.
 
 ## 5. Distributed Locks (Redlock)
 
-Use only when running **multiple Railway replicas** of the worker. A single instance does not
-need Redlock — it adds latency and complexity for no benefit.
-
-Redlock acquires a lock on a majority (N/2 + 1) of independent Redis nodes. If one node fails,
-the lock is still valid.
+**Only for multiple Railway replicas**. Single instance → use SETNX (§3). Redlock adds ~2–5ms/lock.
 
 ```typescript
-import Redlock from 'redlock';
-import Redis from 'ioredis';
-
-const redis = new Redis(process.env.REDIS_URL!);
-const redlock = new Redlock([redis], {
-  driftFactor: 0.01,
-  retryCount: 3,
-  retryDelay: 200,    // ms between retries
-  retryJitter: 100,   // randomization to prevent thundering herd
-});
-
-async function handleJoinDuel(address: string) {
-  const lock = await redlock.acquire([`lock:player:${address}`], 10_000); // 10s TTL
-  try {
-    // critical section
-  } finally {
-    await lock.release();
-  }
-}
+const redlock = new Redlock([redis], { retryCount: 3, retryDelay: 200, retryJitter: 100 });
+const lock = await redlock.acquire([`{redlock}player:${address}`], 10_000); // hash tag for cluster
+try { /* critical section */ } finally { await lock.release(); }
 ```
 
-**Redis cluster note**: All lock keys must hash to the same node. Use `{redlock}player:{address}`
-— the `{redlock}` hash tag ensures consistent routing.
-
-**When NOT to use Redlock**:
-- Single worker instance → overkill, adds ~2–5ms latency per lock acquisition
-- Redis not available → fall back to `async-mutex`
+Redis cluster: use `{redlock}player:{address}` hash tag so all lock keys route to the same node.
 
 ## 6. Matchmaking Race Conditions
 
-**The double-join problem**: The matchmaking tick fires every 500ms. Player joins queue at tick
-T. At T+500ms, the tick dequeues them and begins match creation (async). Before the match is
-saved, tick T+1000ms fires and tries to dequeue the same player again.
-
-**Wrong approach**: `LRANGE queue 0 -1` then `LREM` — two separate commands, not atomic.
-
-**Correct approach**: Redis `SPOP` (atomic pop from a Set) or a Lua script for paired dequeue:
+**Wrong**: `LRANGE + LREM` (two commands, not atomic). **Right**: `SPOP` on a Redis Set (atomic,
+prevents double-join as Sets reject duplicates) or Lua `pairPop` for paired dequeue.
 
 ```typescript
-// Redis Set = no duplicates (player can't join queue twice)
-// SPOP = atomically removes and returns one random member
 const player1 = await redis.spop('matchmaking:queue');
 const player2 = await redis.spop('matchmaking:queue');
-if (!player1 || !player2) {
-  // put player1 back if no match found
-  if (player1) await redis.sadd('matchmaking:queue', player1);
-  return;
-}
-// Both players atomically removed from queue — safe to create duel
+if (!player1 || !player2) { if (player1) await redis.sadd('matchmaking:queue', player1); return; }
 ```
 
-For tier-based matchmaking (pairing by entry amount), use per-tier Sets:
-`matchmaking:queue:tier:50` (50 USDC tier), etc.
-
-See `references/concurrency-examples.md` → `matchmaking-queue.ts` for the Lua atomic-pair
-implementation that pops two players atomically.
+Per-tier Sets: `matchmaking:queue:tier:50`. Lua atomic pair-pop → `references/concurrency-examples.md` → `matchmaking-queue.ts`.
 
 ## 7. Bounded Parallelism (p-limit)
 
@@ -243,118 +199,52 @@ const results = await Promise.all(
 | VRF request checks | 5 | Webhook / callback processing |
 | WebSocket event fan-out | 50 | In-process, not RPC-bound |
 
-**Library alternatives (2026)**: `p-limit` (default), `p-map` con `stopOnError:false` para batch reads resilientes, `p-queue` solo si requieres pausar/reanudar. Tabla comparativa completa (`p-limit`, `p-map`, `p-queue`, `@supercharge/promise-pool`, pure JS shared iterator) en `references/concurrency-examples.md` → sección `bounded-parallelism-libs.md`.
-
-See `references/concurrency-examples.md` → `bounded-sender.ts` for a full nonce-aware tx sender.
+**Library alternatives (2026)**: `p-limit` (default), `p-map` con `stopOnError:false` para batch reads, `p-queue` para pause/resume. Tabla completa → `references/concurrency-examples.md` → `bounded-parallelism-libs.md`. Full `bounded-sender.ts` in same file.
 
 ## 8. Atomic Redis Operations (Lua Scripts)
 
-When you need to read-then-write in Redis without another client interleaving, use Lua scripts.
-Redis executes the entire script atomically — no other command runs while the script is active.
-
-**ioredis `defineCommand` pattern** (preferred over raw `eval`):
+Redis executes Lua scripts atomically — no other command runs during execution. Use `defineCommand` (preferred over raw `eval`; ioredis caches SHA automatically).
 
 ```typescript
-// Define once at startup
-redis.defineCommand('acquireLock', {
-  numberOfKeys: 1,
-  lua: `
-    if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then
-      return 1
-    end
-    return 0
-  `,
-});
-
 redis.defineCommand('releaseLock', {
   numberOfKeys: 1,
-  lua: `
-    if redis.call('GET', KEYS[1]) == ARGV[1] then
-      return redis.call('DEL', KEYS[1])
-    end
-    return 0
-  `,
+  lua: `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0`,
 });
-
-// Usage — ioredis caches script SHA automatically (EVALSHA on repeat calls)
-const acquired = await (redis as any).acquireLock(
-  `player:${address}:lock`,  // KEYS[1]
-  token,                      // ARGV[1]
-  '10000'                     // ARGV[2] — TTL in ms
-);
 ```
 
-**CryptoDuels use cases for Lua**:
-
-| Use Case | Why Lua? |
+| Use Case | Atomic? Without Lua |
 |---|---|
-| Lock acquire + TTL | `SET NX PX` is already atomic — no Lua needed |
-| Lock release (check-then-delete) | GET + DEL must be atomic — requires Lua |
-| Pop two players from matchmaking queue | SPOP is atomic for one; SPOP×2 needs Lua for atomicity |
-| Increment duel counter if below max | GET + conditional INCR needs Lua |
+| Lock acquire + TTL | Yes — `SET NX PX` is one command |
+| Lock release (check+delete) | No — GET + DEL must be Lua |
+| Pop matched pair from queue | No — SPOP×2 must be Lua |
 
-See `references/concurrency-examples.md` → `lua-scripts.ts` for all reusable scripts.
+All reusable scripts → `references/concurrency-examples.md` → `lua-scripts.ts`.
 
 ## 9. WebSocket Message Ordering
 
-**Problem**: Player sends "join" then immediately "cancel". The "join" handler awaits a Redis
-write (~1ms). Before it completes, the "cancel" handler runs and finds the player not in queue.
-Then "join" completes and the player is stuck in queue.
-
-**Solution**: Per-player promise chain — each new message is chained onto the previous one,
-ensuring serial processing per player regardless of async duration.
+Per-player promise chain — each message chained onto the previous, guaranteeing serial execution
+per player. Handlers for different players run concurrently.
 
 ```typescript
 const playerQueues = new Map<string, Promise<void>>();
-
 function enqueueMessage(address: string, handler: () => Promise<void>): void {
   const prev = playerQueues.get(address) ?? Promise.resolve();
-  const next = prev.then(handler).catch(err => {
-    logger.error({ address, err }, 'Message handler error');
-  });
-  playerQueues.set(address, next);
+  playerQueues.set(address, prev.then(handler).catch(err =>
+    logger.error({ address, err }, 'Message handler error')
+  ));
 }
-
-// Usage in WS message handler
-ws.on('message', (raw) => {
-  const msg = JSON.parse(raw.toString());
-  enqueueMessage(player.address, () => handleMessage(player, msg));
-});
 ```
 
-**Cleanup**: On player disconnect, delete the entry from `playerQueues`. The promise chain
-resolves naturally; removing the reference allows GC.
-
-See `references/concurrency-examples.md` → `message-serializer.ts` for the full implementation.
+**Cleanup**: `playerQueues.delete(address)` on disconnect — allows GC. Full `MessageSerializer`
+class → `references/concurrency-examples.md` → `message-serializer.ts`.
 
 ## 10. On-Chain Lock: inDuel Mapping
 
-The contract enforces `require(!inDuel[msg.sender])` in `createDuel`. This is the final defense
-layer, not the primary one.
+`require(!inDuel[msg.sender])` in `createDuel` is the **last resort**, not the primary defense.
 
-**Defense in depth**:
+Defense in depth: Redis lock (§3) → WS message queue (§9) → `inDuel` contract check (reverts with gas cost).
 
-```
-Player action
-    │
-    ▼
-Worker: per-player Redis lock (§3)        ← prevents double-processing
-    │
-    ▼
-Worker: WebSocket message queue (§9)      ← ensures serial handling
-    │
-    ▼
-Smart contract: inDuel[player] check      ← ultimate on-chain guarantee
-    │
-    ▼
-Revert if duplicate (costs gas)
-```
-
-The worker lock prevents 99% of races. The contract check catches the 1% — e.g., a worker bug,
-a stale lock, or a direct contract call bypassing the worker entirely.
-
-**Never skip the worker-side lock** because the contract exists. Gas waste and reverts degrade UX
-and inflate operator costs.
+**Never skip worker locks** because the contract exists. Reverts waste gas and degrade UX.
 
 ## 11. Distributed Locking Deep Dive (Redlock + Fencing Tokens)
 
@@ -368,42 +258,21 @@ Redlock algorithm: `SET key value NX PX ttl` en cada nodo, lock adquirido si may
 
 ## 12. Pessimistic vs Optimistic Locking
 
-Two fundamental strategies for preventing concurrent modification of shared state.
-
-**Pessimistic**: Acquire an exclusive lock **before** reading/writing. No other operation
-proceeds until the lock is released. This is the mutex pattern from `3-`5.
-
-
-**Optimistic**: Read state + version, operate, write **only if version unchanged**. Retry on conflict.
-
-
-**Optimistic implementation with Redis WATCH**: ver `references/concurrency-examples.md` → `optimistic-join-queue.ts` (read state → MULTI/EXEC con retry hasta 3 intentos; `null` en `exec()` = WATCH detectó modificación → reintentar).
-
-**Comparison**:
-
-| Aspect | Pessimistic (mutex) | Optimistic (version/nonce) |
+| Aspect | Pessimistic (mutex) | Optimistic (WATCH/version) |
 |---|---|---|
-| Lock acquired | Before operation | No lock — conflict at write |
-| Concurrency | Serialized (one at a time) | Parallel reads, serial writes |
-| Retry cost | Waits on lock (blocking) | Retries entire operation |
+| Lock acquired | Before read/write | No lock — conflict at write time |
 | Best when | High contention, expensive ops | Low contention, cheap retries |
 | Failure mode | Deadlock if not released | Starvation under high contention |
-| CryptoDuels use | createDuel, withdrawal, operator tx | Queue join, lobby state checks |
 
-**On-chain parallel**: The `inDuel` mapping in the Vault contract is **pessimistic locking at
-the contract level**. `require(!inDuel[player])` acts as an atomic check-and-set in the EVM --
-only one transaction per block can flip a player's `inDuel` from false to true.
+**CryptoDuels rule**: money moves → pessimistic. Queue/lobby → optimistic OK.
 
-**CryptoDuels decision**:
+| Operation | Strategy |
+|---|---|
+| createDuel / withdrawal / operator tx | **Pessimistic** — funds, nonce collision risk |
+| Queue join / lobby browse | **Optimistic** — cheap retries, rare conflict |
+| Balance reads | **No lock** — eventual consistency acceptable |
 
-| Operation | Strategy | Why |
-|---|---|---|
-| createDuel / withdrawal | **Pessimistic** | Moves funds — duplication = loss. Retry cost (gas) too high |
-| Operator tx submission | **Pessimistic** | Nonce must be sequential; parallel = nonce collision |
-| Queue join / lobby browse | **Optimistic OK** | Cheap retries, high read concurrency, rare conflicts |
-| Balance display / reads | **No lock needed** | Read-only, eventual consistency acceptable |
-
-**Rule of thumb**: Money/transactions — pessimistic. Queries/queues with cheap retries — optimistic.
+Optimistic with Redis WATCH → `references/concurrency-examples.md` → `optimistic-join-queue.ts`.
 
 ## 13. AbortSignal — Cancelación Cooperativa
 
@@ -447,6 +316,12 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | Cancelar matchmaking on disconnect | `AbortSignal.any([wsSignal, timeoutSignal])` (§13) |
 | Timeout en RPC reads sin orphan tasks | `AbortSignal.timeout(ms)` (§13, NO `Promise.race`) |
 | Combinar player disconnect + worker shutdown | `AbortSignal.any([...])` (§13) |
+| Mutex release sin try/finally (ES2026) | `await using _lock = await acquireUsing(mutex)` (§16) |
+| Prevent operator nonce race | Serialized promise chain per operator address (§17a) |
+| Duplicate WS message (network retry) | In-flight dedupe `Set<string>` (§17b) |
+| Balance refresh flooding RPC on accountChanged | Debounce 300ms with `setTimeout` cancel (§17c) |
+| VRF callback arrives twice | Status double-check inside player mutex (§17d) |
+| Batch ops donde fallos parciales son tolerables | `Promise.allSettled` + classify ok/failed (§7) |
 
 ## 15. Anti-Patterns
 
@@ -469,14 +344,118 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | `Promise.race(task, timer)` para timeouts | Task perdedor sigue corriendo (orphaned task, conexiones zombi) | `AbortSignal.timeout(ms)` + propagar al RPC (§13) |
 | Redlock sin fencing token para fondos | Lock expirado bajo GC pause = potencial double-spend | Fencing token via `INCR` + verificación en gateway (§11) |
 | `AbortSignal` no checked entre awaits en loops | Cancelación ignorada, task sigue tras `controller.abort()` | `signal.throwIfAborted()` tras cada await en loops largos (§13) |
+| Balance refresh sin debounce en `accountChanged` | Spam RPC → rate limit 100 req/s Ronin | Debounce 300ms, cancelar timer anterior (§17c) |
+| VRF callback sin status re-check dentro del lock | Segunda entrega resuelve duel ya cerrado → double-spend potencial | Re-fetch status dentro del lock, verificar `=== 'awaiting_vrf'` (§17d) |
+| `operator.sendTx()` sin serializar por nonce | Nonce race → un tx reverts, fondos bloqueados temporalmente | Promise chain por operator address (§17a) |
+| `using` sin wrapper en async-mutex 0.5.0 | `Symbol.asyncDispose` undefined → TypeError en runtime | Usar `acquireUsing` wrapper hasta que lib lo implemente nativo (§16) |
 
-## 16. Reference Map
+## 16. ES2026: `await using` — Deterministic Mutex Release
+
+ES2026 (TC39 Stage 4, finalized) introduces `using` / `await using` + `Symbol.asyncDispose` —
+equivalent to C# `using` / Rust drop. Eliminates `try/finally { release() }` boilerplate.
+
+`async-mutex` 0.5.0 does NOT implement `Symbol.asyncDispose` natively → use a thin wrapper:
+
+```typescript
+// apps/worker/src/concurrency/using-mutex.ts
+export async function acquireUsing(mutex: Mutex) {
+  const release = await mutex.acquire();
+  return { [Symbol.asyncDispose]: async () => release() };
+}
+
+// Usage — mutex released automatically on scope exit (normal + throw)
+await using _lock = await acquireUsing(getPlayerMutex(address));
+```
+
+When `async-mutex` adds native support: replace `acquireUsing(m)` with `m.acquire()` directly.
+`DisposableStack` for composite resource cleanup → `references/cryptoduels-patterns.md`.
+
+## 17. CryptoDuels-Specific Patterns
+
+### 17a. Serialized Nonce Queue (Operator Wallet)
+
+Single promise chain per operator address. All nonce allocation happens inside `fn()` serially.
+Same pattern as §9 message serializer — applied to tx submissions.
+
+```typescript
+const opQueue = new Map<string, Promise<void>>();
+export function enqueueOperatorTx(operator: string, fn: () => Promise<void>): void {
+  const prev = opQueue.get(operator) ?? Promise.resolve();
+  opQueue.set(operator, prev.then(fn).catch(err =>
+    logger.error({ action: 'operator_tx_failed', operator, err, timestamp: new Date().toISOString() }, 'Operator tx error')
+  ));
+}
+```
+
+Full typed implementation with JSON logs → `references/cryptoduels-patterns.md` → `nonce-queue.ts`.
+
+### 17b. In-Flight WS Message Dedupe
+
+`Set<string>` tracks active operation keys. Second call with same key is dropped immediately
+before entering the serializer queue (§9). Key format: `${operation}:${entityId}`.
+
+```typescript
+const inFlight = new Set<string>();
+function dedupeEnqueue(key: string, address: string, handler: () => Promise<void>): void {
+  if (inFlight.has(key)) return;
+  inFlight.add(key);
+  serializer.enqueue(address, async () => {
+    try { await handler(); } finally { inFlight.delete(key); }
+  });
+}
+```
+
+Full class implementation → `references/cryptoduels-patterns.md` → `in-flight-dedupe.ts`.
+
+### 17c. Debounce Balance Refresh
+
+`Map<address, NodeJS.Timeout>` — cancel previous timer on each new call. Default 300ms.
+Cancel on player disconnect: `clearTimeout(balanceTimers.get(address))`.
+
+```typescript
+const balanceTimers = new Map<string, NodeJS.Timeout>();
+export function scheduleBalanceRefresh(address: string, refresh: () => Promise<void>, delayMs = 300): void {
+  const prev = balanceTimers.get(address);
+  if (prev) clearTimeout(prev);
+  balanceTimers.set(address, setTimeout(async () => { balanceTimers.delete(address); await refresh(); }, delayMs));
+}
+```
+
+Full class with `cancelAll()` for graceful shutdown → `references/cryptoduels-patterns.md` → `balance-debounce.ts`.
+
+### 17d. VRF Callback Status Double-Check
+
+Two-phase check: fast-path (no lock) + authoritative re-fetch inside the lock.
+Sort player addresses before locking to prevent deadlock on concurrent VRF callbacks.
+
+```typescript
+async function onVrfFulfilled(duelId: string, randomness: bigint): Promise<void> {
+  const duel = await getDuel(duelId);
+  if (duel?.status !== 'awaiting_vrf') return;          // fast-path skip
+  const [addrA, addrB] = [duel.player1, duel.player2].sort();
+  await playerLock.withLock(addrA, () =>
+    playerLock.withLock(addrB, async () => {
+      const fresh = await getDuel(duelId);               // authoritative re-check inside lock
+      if (fresh?.status !== 'awaiting_vrf') {
+        logger.info({ action: 'vrf_duplicate_ignored', duelId, timestamp: new Date().toISOString() }, 'VRF duplicate');
+        return;
+      }
+      await resolveDuel(fresh, randomness);
+    })
+  );
+}
+```
+
+Full class with structured JSON logs → `references/cryptoduels-patterns.md` → `vrf-double-check.ts`.
+
+## 18. Reference Map
 
 | Topic | Reference |
 |---|---|
 | Mutex / matchmaking / bounded sender / optimistic WATCH / library alternatives | `references/concurrency-examples.md` |
 | Distributed locks deep dive (Redlock, Kleppmann, fencing tokens concept) | `references/distributed-locks-deep-dive.md` |
 | Fenced lock + AbortSignal patterns | `references/modern-cancellation.md` |
+| Nonce queue / in-flight dedupe / balance debounce / VRF double-check | `references/cryptoduels-patterns.md` |
 | Operator nonce management | `.claude/skills/operator-wallet-management` |
 | Idempotency for tx retries | `.claude/skills/idempotency-patterns` |
 | WebSocket protocol spec | `.claude/skills/ws-protocol` |

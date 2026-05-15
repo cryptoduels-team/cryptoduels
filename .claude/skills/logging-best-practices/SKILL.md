@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-01 (pino v10 GA — drop Node 18; OTel semconv estilo `ATTR_*`)
+> Verificado: 2026-05-15 (pino v10 GA — drop Node 18; worker custom logger 4 niveles; AsyncLocalStorage overhead <2% en Node.js 22+)
 
 # Logging Best Practices
 
@@ -91,7 +91,7 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 
 - Use JSON format consistently
 - Maintain consistent field names across services
-- Simplify to two log levels: `info` and `error`
+- Use a minimal, purposeful level set (see CryptoDuels 4-level model below — avoid inventing a 6-level taxonomy)
 - Never log unstructured strings
 
 ## Anti-Patterns to Avoid
@@ -102,6 +102,8 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 4. **Missing business context**: Logging technical details without user/business data
 5. **Unstructured strings**: `console.log('something happened')` instead of structured data
 6. **Inconsistent schemas**: Different field names across services
+7. **Logging hot loops without sampling**: heartbeat ping/pong (every 30s × N clients) floods logs silently — gate behind counter or level filter
+8. **Raw WS messages with secrets**: never log full WS message payloads; redact before serialize (signatures, private inputs, authorization headers)
 
 ## Guidelines
 
@@ -122,7 +124,7 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 - Use middleware for consistent wide events
 - Use JSON format
 - Maintain consistent schema
-- Simplify to info and error levels
+- Use minimal levels: debug / info / warn / error (see CryptoDuels model)
 - Never log unstructured strings
 
 ### Common Pitfalls (`rules/pitfalls.md`)
@@ -169,65 +171,145 @@ En Next.js no hay middleware con request context nativo. Opciones:
 
 ## Node.js Worker (CryptoDuels backend)
 
-### Stack recomendado
+### Stack actual
 
-- **Pino v10** (v9.x ok) sobre stdout — Railway parsea JSON line-delimited automaticamente
-- **AsyncLocalStorage** para `requestId`/`playerId`/`traceId` — overhead despreciable en Node.js 20+
-- **OTel SDK** opcional para correlacion logs<->traces; inyectar `trace_id`/`span_id` en cada wide event
+El worker usa un **logger custom** (`apps/worker/src/logger.ts`): JSON sobre stdout via `console.error/warn/log`, sin dependencias externas. Railway captura stdout automaticamente y parsea JSON. No se usa Pino en el worker — Pino es recomendado para nuevos servicios o si el logger crece en complejidad (transports, redact automatico, child loggers).
 
-### Patron AsyncLocalStorage + Pino child logger
+- **AsyncLocalStorage** para `connectionId`/`playerId`/`traceId` — overhead <2% en Node.js 22+ (V8 async context slot, O(1) lookup)
+- **OTel SDK** opcional para correlacion logs↔traces; inyectar `trace_id`/`span_id` en cada wide event
+- Salida a **stdout siempre** (12-factor) — Railway parsea JSON line-delimited
+
+### Niveles CryptoDuels (4-level model)
+
+La distincion genérica entre 6+ niveles añade confusion. CryptoDuels usa exactamente 4:
+
+| Nivel | Cuando | Ejemplos |
+|-------|--------|---------|
+| `error` | Potencial pérdida de fondos o estado corrupto. **Alerta inmediata.** | VRF callback fallido, nonce agotado, tx revertida, shutdown watchdog |
+| `warn`  | Degradación recuperable, circuit breaker abierto, estado inesperado | Nonce stale retry, decode fallido, reconexión WS a RPC fallida |
+| `info`  | Transiciones de estado de duels, operaciones que mueven fondos (wide event obligatorio) | deposit, withdraw, duel_create, duel_resolve, operator_tx |
+| `debug` | Flujo de mensajes WS, eventos internos del event bus (filtrable en prod via `LOG_LEVEL`) | WS message flow, checkpoint update, bus:no_listeners |
+
+> **Regla**: nunca bajar un error real a `warn` para silenciar alertas. Nunca subir un debug event a `info` para "verlo en prod" — usar `LOG_LEVEL=debug` en staging.
+
+### WS connection context con AsyncLocalStorage
+
+A diferencia de HTTP (request-scoped), el contexto en el worker es **connection-scoped**: el store vive mientras dura la conexión WebSocket.
 
 ```typescript
-// lib/logger.ts
+// apps/worker/src/lib/log-context.ts
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+export type WsLogContext = {
+  connectionId: string;   // generado en upgrade, identifica la conexión
+  playerId?: string;      // disponible tras autenticación SIWE
+  traceId?: string;       // W3C traceparent si viene en headers
+};
+
+export const wsLogContext = new AsyncLocalStorage<WsLogContext>();
+
+// Llamar en el handler de upgrade/open de cada conexión WS:
+export function withWsContext<T>(ctx: WsLogContext, fn: () => T): T {
+  return wsLogContext.run(ctx, fn);
+}
+
+// Logger helper que inyecta contexto automáticamente
+export function log(
+  level: 'info' | 'warn' | 'error' | 'debug',
+  action: string,
+  details?: Record<string, unknown>,
+): void {
+  const ctx = wsLogContext.getStore();
+  logger[level](action, { ...ctx, ...details });
+}
+```
+
+**Por qué connection-scoped y no message-scoped:**
+- El `playerId` se resuelve una sola vez en SIWE auth — no en cada mensaje
+- El `connectionId` correlaciona todos los eventos de un jugador en esa sesión
+- `await` dentro del handler de mensaje hereda el store automáticamente
+
+### Heartbeat sampling (ping/pong)
+
+**No loguear** ping/pong heartbeat (cada 30s × N clientes = ruido constante). El heartbeat es infraestructura, no evento de negocio.
+
+```typescript
+// Solo loguear si el heartbeat falla (timeout, error), nunca el happy path
+ws.on('pong', () => {
+  connectionAlive = true;
+  // NO: logger.debug('ws:pong', { connectionId })  ← ruido
+});
+
+ws.on('ping_timeout', () => {
+  logger.warn('ws:heartbeat_timeout', { connectionId, elapsed_ms: ... });
+});
+```
+
+Si se necesita trazabilidad de latencia de heartbeat, usar un **contador de métricas** (Prometheus/OTel counter), no logs.
+
+### Redact paths extendidos para WS
+
+Además de los paths base, añadir para el worker:
+
+```typescript
+redact: {
+  paths: [
+    'req.headers.authorization',
+    'req.headers.cookie',
+    '*.privateKey',
+    '*.signature',        // firmas SIWE completas nunca en logs
+    '*.password',
+    '*.message.signature', // WS payloads anidados
+    '*.payload.privateKey',
+    '*.rawMessage',        // never log raw WS frames
+  ],
+  censor: '[REDACTED]',
+},
+```
+
+> **Regla CryptoDuels**: antes de loguear cualquier objeto de un mensaje WS, verificar que no contenga `signature`, `privateKey`, `rawMessage`, o `authorization`. Preferir proyectar solo los campos conocidos.
+
+### Patron AsyncLocalStorage (si se migra a Pino)
+
+Si el worker escala y se migra a Pino, el patrón de child logger con proxy:
+
+```typescript
 import pino from 'pino';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-type LogContext = { requestId: string; playerId?: string; traceId?: string };
-
-export const logContext = new AsyncLocalStorage<LogContext>();
+type WsLogContext = { connectionId: string; playerId?: string; traceId?: string };
+export const wsLogContext = new AsyncLocalStorage<WsLogContext>();
 
 const baseLogger = pino({
-  level: process.env.LOG_LEVEL || 'info',
+  level: process.env.LOG_LEVEL ?? 'info',
   base: {
     service: 'cryptoduels-worker',
     version: process.env.GIT_SHA,
     region: process.env.RAILWAY_REGION,
     environment: process.env.NODE_ENV,
   },
-  // Redact sensitive paths automatically (Pino built-in)
   redact: {
-    paths: [
-      'req.headers.authorization',
-      'req.headers.cookie',
-      '*.privateKey',
-      '*.signature',
-      '*.password',
-    ],
+    paths: ['*.privateKey', '*.signature', '*.password', '*.rawMessage'],
     censor: '[REDACTED]',
   },
 });
 
-// Child logger reads context on every log call
 export const logger = new Proxy(baseLogger, {
   get(target, prop) {
-    const ctx = logContext.getStore();
-    if (ctx && typeof target[prop] === 'function') {
-      return target.child(ctx)[prop].bind(target.child(ctx));
+    const ctx = wsLogContext.getStore();
+    if (ctx && typeof (target as Record<string | symbol, unknown>)[prop] === 'function') {
+      const child = target.child(ctx);
+      return (child as Record<string | symbol, unknown>)[prop].bind(child);
     }
-    return target[prop];
+    return (target as Record<string | symbol, unknown>)[prop];
   },
 });
-
-// Wrap WS message handler with context
-export function withRequestContext<T>(ctx: LogContext, fn: () => T): T {
-  return logContext.run(ctx, fn);
-}
 ```
 
 **Ventajas vs. parameter-drilling:**
-- Cero `requestId` threading por la cadena async
-- Survive `await`, callbacks, background jobs
-- Funciona con error handlers sin pasar contexto
+- Cero threading de `connectionId`/`playerId` por la cadena async
+- Sobrevive `await`, callbacks, background jobs
+- Error handlers reciben contexto sin parámetros extra
 
 ### Railway log drains
 
@@ -243,6 +325,21 @@ export function withRequestContext<T>(ctx: LogContext, fn: () => T): T {
 - Sentry 10.46 captura `logger.error(...)` automaticamente si tienes `Sentry.init()` antes de crear el logger
 - Para wide events de errores: emitir `logger.error(wideEvent)` ademas de `Sentry.captureException(err, { extra: wideEvent })` — Sentry es para alerting, los logs son para query
 - NO duplicar Sentry breadcrumbs con cada log line — solo errores criticos. Configurar `Sentry.addIntegration(new Sentry.Integrations.Console({ levels: ['error'] }))`
+
+### Campos mínimos obligatorios (CLAUDE.md)
+
+CLAUDE.md exige: `{ action, playerId, amount, txHash, timestamp }`. En el schema completo abajo:
+
+| Campo CLAUDE.md | Campo en schema | Tipo |
+|----------------|-----------------|------|
+| `action` | `action` | string enum |
+| `playerId` | `player.id` | string (wallet address) |
+| `amount` | `amount_usdc` | string (BigInt→string) |
+| `txHash` | `tx.hash` | string |
+| `timestamp` | `timestamp` | ISO 8601 string |
+| `correlationId` | `request_id` / `connection_id` | string |
+
+`correlationId` en CLAUDE.md mapea a `request_id` (HTTP) o al `connectionId` del store de AsyncLocalStorage (WS). Son la misma semántica — identifica la unidad de trabajo que originó la operación.
 
 ### Wide events para CryptoDuels (eventos criticos)
 
@@ -328,8 +425,9 @@ References:
 | Necesidad | Skill |
 |-----------|-------|
 | SLIs/SLOs y alertas sobre wide events | `observability-sli-slo` |
-| Logging de errores — qué loggear y cómo | `error-handling-patterns` |
+| Logging de errores — qué loguear y cómo | `error-handling-patterns` |
 | Wide events en handlers de eventos on-chain | `event-driven-architecture` |
-| Circuit breaker y retry — loggear intentos fallidos | `resilience-patterns` |
+| Circuit breaker y retry — loguear intentos fallidos | `resilience-patterns` |
 | Structured logs para Sentry (error tracking) | `sentry` |
 | Monitoring en Vercel + log drains | `monitoring-observability` |
+| Audit trail off-chain ↔ on-chain (logs cruzan con `emit Deposited/Withdrawn/DuelResolved`) | `defi-security` |

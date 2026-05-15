@@ -6,14 +6,14 @@ description: >
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "1.1"
-  lastVerified: "2026-05-01"
+  version: "1.2"
+  lastVerified: "2026-05-15"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-05-01. **Zod 4.4.1 stable** (canary 4.5.0) — sin Zod 5 anunciado. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns` — no se contradicen, se complementan.
+> Verificado: 2026-05-15. **Zod 4.4.3 stable** — sin Zod 5 anunciado. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan.
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -129,13 +129,23 @@ const coordinatesSchema = z.tuple([z.number(), z.number()]);
 ## Unions, Discriminated Unions, XOR
 
 ```typescript
-// Union simple
+// Union simple — O(n): prueba cada schema secuencialmente
 const stringOrNumber = z.union([z.string(), z.number()]);
 
-// Discriminated (más eficiente, error messages mejores)
+// Discriminated — O(1): lookup por propiedad discriminadora (propValues map)
+// Usar SIEMPRE que todos los miembros compartan un campo literal (ej: "type")
 const resultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("success"), data: z.unknown() }),
   z.object({ status: z.literal("error"), error: z.string() }),
+]);
+
+// Nested discriminated unions (novedad v4) — composición directa
+const wsMessage = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("join"), roomId: z.string() }),
+  z.discriminatedUnion("code", [
+    z.object({ type: z.literal("error"), code: z.literal(400), reason: z.string() }),
+    z.object({ type: z.literal("error"), code: z.literal(401), reason: z.string() }),
+  ]),
 ]);
 
 // XOR (v4.4) — exactamente UNA opción debe matchear
@@ -144,6 +154,8 @@ const exclusivePayment = z.xor([
   z.object({ type: z.literal("crypto"), wallet: z.string() }),
 ]);
 ```
+
+> **Regla CryptoDuels**: usar `discriminatedUnion` en TODOS los schemas de mensajes WS (protocolo inbound). El campo `type` como discriminador garantiza O(1) + exhaustividad en compile-time. Ver `message-protocol-design` para el patrón EnvelopeBase con `cid`.
 
 ## Template Literals (v4 nuevo)
 
@@ -205,12 +217,36 @@ const lowercaseEmail = z.email().transform(e => e.toLowerCase());
 
 const numberFromString = z.coerce.number();   // "42" → 42
 const dateFromString = z.coerce.date();       // "2024-01-01" → Date
+const bigintFromString = z.coerce.bigint();   // "1000000" → 1000000n
 
 const trimmedString = z.preprocess(
   val => typeof val === "string" ? val.trim() : val,
   z.string(),
 );
 ```
+
+> **`z.coerce.bigint()`** — imprescindible en CryptoDuels: los amounts viajan como `string` en JSON (JSON no soporta BigInt nativo). `z.coerce.bigint()` los reconstruye al llegar al worker. No usar `z.bigint()` directo sobre JSON wire.
+
+### `.overwrite(fn)` — transform type-preserving (v4 nuevo)
+
+`.transform(fn)` cambia el tipo inferido (puede romper la cadena). `.overwrite(fn)` muta el valor pero **preserva el tipo del schema** — ideal para normalización:
+
+```typescript
+// ✅ overwrite: tipo string se preserva
+const normalized = z.string()
+  .overwrite(v => v.trim())         // trim — type: string
+  .overwrite(v => v.toLowerCase()); // lowercase — type: string
+
+// Equivalente a los built-ins (implementados internamente con overwrite):
+z.string().trim();
+z.string().toLowerCase();
+z.string().toUpperCase();
+
+// ❌ transform: tipo cambia (string → string, pero rompe la inferencia en pipelines)
+const lowered = z.string().transform(v => v.toLowerCase()); // type: string (ok pero menos compose)
+```
+
+> Regla: normalización (trim, lowercase, slugify) → `.overwrite()`. Conversión de tipo (string → number, string → Date) → `.transform()`.
 
 ## Refinements
 
@@ -297,6 +333,50 @@ const customSchema = z.string({
 
 > Precedencia v4: error del **schema** > error pasado a `.parse()`. Era al revés en v3.
 
+## z.interface() — recursive types y optionality precisa (v4 nuevo)
+
+`z.interface()` comparte el mismo parser que `z.object()` pero resuelve dos problemas:
+
+**1. Tipos recursivos sin `z.lazy()`:**
+
+```typescript
+// ❌ Zod 3 — verboso y requiere type cast
+interface Category { name: string; subcategories: Category[] }
+const Category: z.ZodType<Category> = z.object({
+  name: z.string(),
+  subcategories: z.lazy(() => Category.array()),
+});
+
+// ✅ Zod 4 — getter nativo, sin cast
+const Category = z.interface({
+  name: z.string(),
+  get subcategories() { return z.array(Category); },
+});
+```
+
+**2. Optionality precisa (key-optional vs value-optional):**
+
+```typescript
+// key-optional: la propiedad puede no existir
+z.interface({ "name?": z.string() });          // { name?: string }
+
+// value-optional: la propiedad existe pero puede ser undefined
+z.interface({ name: z.string().optional() });  // { name: string | undefined }
+```
+
+> `z.object()` colapsa ambos casos (compatibilidad v3). Usar `z.interface()` cuando la distinción importa (APIs, contratos WS, DTOs on-chain).
+
+## z.file() — validación de archivos (v4 nuevo)
+
+```typescript
+const uploadSchema = z.file()
+  .min(1_000)              // tamaño mínimo en bytes
+  .max(5_000_000)          // 5 MB máximo
+  .mime(["image/png", "image/jpeg"]);
+```
+
+> **Aviso CryptoDuels**: `.mime()` valida el MIME type declarado por el cliente — NO verifica magic bytes. La regla del proyecto exige validación por **content signature (magic bytes)** como capa real de seguridad. `z.file()` es layer 1 (UX), la validación de magic bytes es layer 2 (seguridad).
+
 ## JSON Schema interop (v4)
 
 ```typescript
@@ -346,7 +426,75 @@ function Form() {
 
 ## Zod Mini (bundle-size variant)
 
-Para entornos donde el bundle importa (edge, embebidos), Zod 4 expone `zod/mini` — misma API conceptual, menos features (no `.transform()` chains complejos), tree-shake friendly. Default sigue siendo Zod core (`zod`).
+| Variant | Gzipped | Tree-shakable |
+|---------|---------|---------------|
+| Zod v3 | ~20 KB | No |
+| Zod v4 standard | ~17 KB | Limitado |
+| `zod/mini` | ~1.88 KB | Sí |
+| Valibot | ~1.37 KB | Sí |
+
+`zod/mini` usa API funcional en lugar de method chaining — los bundlers pueden eliminar lo que no se usa:
+
+```typescript
+// Zod standard (method chaining — difícil de tree-shake)
+z.string().optional().nullable()
+
+// zod/mini (funcional — tree-shakable)
+import { z } from "zod/mini";
+z.nullable(z.optional(z.string()))
+```
+
+**Gotcha**: `zod/mini` no carga el locale `en` automáticamente — todos los errores muestran "Invalid input" por defecto. Si necesitas mensajes de error legibles, configurar locale explícitamente.
+
+> **CryptoDuels Q3**: evaluar migración del frontend a `zod/mini` para reducir bundle. **No migrar aún** — prioridad actual es cobertura funcional. Decisión en Q3 tras medir bundle real con `bundlephobia` o `next-bundle-analyzer`.
+
+## CryptoDuels — Boundaries y Brand Types
+
+### Regla fundamental: `safeParse` en TODOS los límites
+
+**NUNCA usar `.parse()` en handlers WS o eventos on-chain** — lanza excepción no controlada. Siempre `safeParse`:
+
+```typescript
+// ✅ WS handler inbound
+ws.on("message", (raw) => {
+  const result = WsMessageSchema.safeParse(JSON.parse(raw));
+  if (!result.success) {
+    log.warn({ issues: result.error.issues }, "Invalid WS message");
+    return; // drop silently o enviar error frame
+  }
+  handleMessage(result.data);
+});
+```
+
+### Boundaries de validación en CryptoDuels
+
+| Boundary | Schema | Método |
+|----------|--------|--------|
+| WS inbound (worker) | `discriminatedUnion("type", [...])` | `safeParse` siempre |
+| Env vars (worker) | `z.stringbool()` para booleans, `z.coerce.number()` para puertos | `parse` al arrancar (fallo rápido) |
+| Blockchain events | Zod sobre ABI-decoded data | `safeParse` — datos externos |
+| User forms (frontend) | RHF + `zodResolver` | gestionado por RHF |
+
+### Brand types canónicos CryptoDuels
+
+```typescript
+// Bytes32 — IDs on-chain son bytes32, NO UUID
+const Bytes32Schema = z.string().regex(/^0x[0-9a-fA-F]{64}$/);
+export const DuelId   = Bytes32Schema.brand<"DuelId">();
+export const TxHash   = Bytes32Schema.brand<"TxHash">();
+
+// Address Ronin/Ethereum — 20 bytes = 40 hex chars
+export const Address  = z.string().regex(/^0x[0-9a-fA-F]{40}$/).brand<"Address">();
+
+// Amount — wire como string, runtime como bigint
+export const AmountString = z.string().regex(/^\d+$/).brand<"AmountString">();
+// Para parsear del wire → bigint:
+export const AmountBigInt = z.coerce.bigint().brand<"AmountBigInt">();
+
+// Tipos inferidos: type DuelId = z.infer<typeof DuelId>, etc.
+```
+
+> Los brands son **type-level only** — no hay runtime overhead. Impiden mezclar `DuelId` con `TxHash` aunque ambos sean `0x + 64 hex chars`. Ver `data-validation-patterns` para el patrón completo de uso en handlers.
 
 ## Keywords
-zod, validation, schema, typescript, forms, parsing, treeifyError, flattenError, stringbool, templateLiteral, xor, branded, toJSONSchema
+zod, validation, schema, typescript, forms, parsing, treeifyError, flattenError, stringbool, templateLiteral, xor, branded, toJSONSchema, overwrite, interface, recursive, discriminatedUnion, coerce, bigint, file, mini, boundary, cryptoduels

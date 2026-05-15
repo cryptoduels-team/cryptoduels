@@ -19,13 +19,20 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.21.0 + ioredis), frontend (viem 2.47.5), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-05-15. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.49.0 + ioredis 5.x / Redis 7.x), frontend (viem 2.49.0), Ronin VRF nativo. Adaptado a CryptoDuels.
 >
-> **Refresh 2026-05-01**: añadidas secciones WS message dedup (correlationId), viem 2.x `createNonceManager` nativo como alternativa al `async-mutex` manual, Outbox/Inbox pattern para eventos on-chain → WS, EIP-3009 nonces para replay protection permanente. Sub-files Python en `references/` y `examples/` siguen siendo conceptualmente válidos pero el stack del proyecto es TypeScript — adaptar al portarlos.
+> **Refresh 2026-05-15 (Q2 deep)**: versiones actualizadas (viem 2.49.0, ioredis 5.x). Añadida sección on-chain eventKey explícita (§On-Chain Event Dedup). Invariante crítico elevada al top. Request fingerprinting documentado en `generateIdempotencyKey`. HTTP Idempotency-Key comprimido como pointer (worker es WS-only). Cross-refs añadidos a `saga-orchestration §6` y `concurrency-patterns §17`. Ventana de idempotency / deadline concept documentado.
 
 # Idempotency Patterns
 
 Patrones para garantizar que operaciones pueden reintentarse sin efectos secundarios no deseados.
+
+> **Invariante crítico CryptoDuels — NUNCA violar**:
+> - NUNCA double-deposit: un depósito ya procesado debe ser silenciosamente ignorado.
+> - NUNCA double-resolve: un duelo ya resuelto no puede distribuir el premio dos veces.
+> - Si llega un duplicado: **log estructurado + skip silencioso**. No lanzar error visible al cliente — la primera operación fue exitosa.
+>
+> Cualquier patrón de esta skill que no respete esta invariante es un bug de producción con pérdida económica real.
 
 ### Aplicabilidad en CryptoDuels
 
@@ -40,6 +47,8 @@ Patrones para garantizar que operaciones pueden reintentarse sin efectos secunda
 ## Idempotency Key Generation
 
 Hash determinista SHA-256 con `node:crypto`. Misma entrada = misma clave siempre.
+
+Esta función actúa también como **request fingerprint**: si el mismo `key` llega con parámetros distintos, es un uso incorrecto (el cliente cambió el intent). Stripe devuelve HTTP 400 en ese caso — mismo comportamiento recomendado aquí. Ver `references/stripe-pattern.md`.
 
 ```typescript
 // apps/worker/src/lib/idempotency.ts
@@ -94,6 +103,42 @@ function _fulfillRandomSeed(bytes32 requestId, uint256 randomSeed) internal over
 ```
 
 **Propiedad clave**: `DuelStatus.ACTIVE` es el guard. Una vez resuelto, callbacks duplicadas son no-ops.
+
+## On-Chain Event Dedup (Worker — eventKey)
+
+Cada evento EVM es globalmente único por `txHash + logIndex`. El worker usa esta clave natural como guard de idempotencia en Redis.
+
+```typescript
+// apps/worker/src/events/event-dedup.ts
+const EVENT_SET_KEY = 'events:processed'
+const EVENT_TTL_SECONDS = 7 * 24 * 3600  // 7 días
+
+export async function isEventProcessed(
+  redis: Redis,
+  txHash: string,
+  logIndex: number,
+): Promise<boolean> {
+  const eventKey = `${txHash}:${logIndex}`
+  const already = await redis.sismember(EVENT_SET_KEY, eventKey)
+  return already === 1
+}
+
+export async function markEventProcessed(
+  redis: Redis,
+  txHash: string,
+  logIndex: number,
+): Promise<void> {
+  const eventKey = `${txHash}:${logIndex}`
+  await redis.sadd(EVENT_SET_KEY, eventKey)
+  await redis.expire(EVENT_SET_KEY, EVENT_TTL_SECONDS)  // renueva TTL en cada insert
+}
+```
+
+**Importante**: renovar el TTL con cada `SADD` extiende la ventana completa. Si prefieres TTL fijo por evento, usa `SET NX EX` con clave `events:${eventKey}` en lugar del Set global.
+
+**Atención con reorgs**: verificar siempre el campo `removed: true` del log antes de procesar — un evento `removed` indica rollback por reorganización de cadena. Nunca procesar logs con `removed: true`.
+
+> Patrón completo con pipeline transaccional → `saga-orchestration §6`. El patrón SISMEMBER aquí es el guard del worker antes de iniciar cualquier saga.
 
 ## Redis-Backed Idempotency (Worker)
 
@@ -363,13 +408,58 @@ Cuando el worker detecta `DuelResolved` on-chain y debe notificar a los jugadore
 
 > Ver detalle completo (codigo Outbox + Inbox, fuentes) en `references/outbox-inbox-patterns.md`.
 
-## Replay Protection On-Chain (post-MVP) y Standards HTTP
+## Idempotency Window (Deadline)
 
-CryptoDuels MVP no usa firmas off-chain de jugadores (operator hace todas las tx). Si en el futuro se agregan firmas (gasless deposits, meta-transactions), aplicar EIP-712 + per-user nonces / Permit2 bitmap / EIP-3009 segun caso.
+Toda clave de idempotencia tiene una **ventana de validez** — pasada esa ventana, el server puede tratar la operación como nueva.
 
-Standards HTTP (post-MVP, si exponemos REST): IETF Idempotency-Key Header, HTTP 409 Conflict para in-flight, modelo Stripe (24h window).
+| Operación | TTL recomendado | Motivo |
+|-----------|:--------------:|--------|
+| Evento on-chain (`eventKey`) | 7 días | Máxima ventana de re-delivery del RPC listener |
+| Mensaje WS (`correlationId`) | 5 min | Ventana de reconnect |
+| HTTP `Idempotency-Key` | 24 h | Estándar Stripe / IETF draft |
+| Saga step (approve receipt) | 24 h | Ventana de retry de transacción |
+| VRF callback (Redis `withIdempotency`) | 1 h | Callbacks tardíos > 1h son anomalías on-chain |
 
-> Ver detalle (matriz EIP-712/3009/1344, antipatron ECDSA malleability, RFC links, Stripe pattern) en `references/onchain-replay-protection.md` y `references/stripe-pattern.md`.
+**Regla**: siempre usar `SET key val NX EX ttl` (atómico) en lugar de `SETNX` + `EXPIRE` separados. Un crash entre los dos comandos deja la clave sin TTL — deadlock permanente.
+
+## HTTP Idempotency-Key (si se añaden endpoints REST)
+
+El worker actual es WS-only. Si en el futuro se expone REST, implementar el patrón estándar:
+
+```typescript
+// Middleware Express/Hono — aplica solo a POST/PATCH/PUT
+async function idempotencyMiddleware(req, res, next) {
+  const key = req.headers['idempotency-key']
+  if (!key) return next()  // GET/DELETE son idempotentes por definición
+
+  const cacheKey = `http:idem:${key}`
+  const cached = await redis.get(cacheKey)
+  if (cached) {
+    const { status, body } = JSON.parse(cached)
+    return res.status(status).set('X-Idempotent-Replay', 'true').json(body)
+  }
+
+  // Capturar respuesta y almacenar
+  const originalJson = res.json.bind(res)
+  res.json = (body) => {
+    if (res.statusCode < 500) {
+      redis.set(cacheKey, JSON.stringify({ status: res.statusCode, body }), 'EX', 86400)
+    }
+    return originalJson(body)
+  }
+  next()
+}
+```
+
+TTL: 24 horas (estándar Stripe / IETF RFC draft). El header `X-Idempotent-Replay: true` indica al cliente que la respuesta es un replay.
+
+> Patrón completo con request fingerprinting y manejo de 409 Conflict → `references/stripe-pattern.md`.
+
+## Replay Protection On-Chain (post-MVP)
+
+CryptoDuels MVP no usa firmas off-chain de jugadores (operator hace todas las tx). Si en el futuro se agregan firmas (gasless deposits, meta-transactions), aplicar EIP-712 + per-user nonces / Permit2 bitmap / EIP-3009 según caso.
+
+> Ver detalle (matriz EIP-712/3009/1344, antipatrón ECDSA malleability, RFC links) en `references/onchain-replay-protection.md`.
 
 ## Related Skills
 
@@ -379,10 +469,16 @@ Standards HTTP (post-MVP, si exponemos REST): IETF Idempotency-Key Header, HTTP 
 
 ## CryptoDuels Cross-References
 
-| Necesidad | Skill |
-|-----------|-------|
+| Necesidad | Skill / Sección |
+|-----------|----------------|
+| Nonce queue serializada (operator tx) | `concurrency-patterns §17a` |
+| In-flight WS dedupe (`Set<string>` por jugador) | `concurrency-patterns §17b` |
+| VRF callback status double-check + sort anti-deadlock | `concurrency-patterns §17d` |
+| eventKey SISMEMBER en pipeline de saga | `saga-orchestration §6` |
+| Saga steps idempotentes (SETNX approve receipt) | `saga-orchestration §6` |
 | Mutex y atomic operations para nonce queue | `concurrency-patterns` |
 | Retry con backoff en tx failures | `resilience-patterns` |
 | Redis TTL, SET NX, cache invalidation | `caching-strategies` |
 | Nonce queue del operator wallet | `operator-wallet-management` |
 | Deduplicar VRF callbacks via on-chain events | `on-chain-event-listener` |
+| HTTP Idempotency-Key pattern completo | `references/stripe-pattern.md` |

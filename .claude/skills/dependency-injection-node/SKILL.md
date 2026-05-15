@@ -32,7 +32,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Patrones DI sin framework siguen vigentes — confirmado por docs Vitest 4.1+ ("refactor to dependency injection" como recomendación oficial frente a `vi.mock` frágil). Node.js 24 LTS: `require(esm)` estable simplifica interop ESM/CJS en composition root. TypeScript 6.0: inferencia recursiva mejorada y mejor inference en composición de funciones — el patrón `ReturnType<typeof createX>` (sección 5) ahora resuelve sin fricción incluso en factories con dependencias anidadas. La decisión "no frameworks pesados (tsyringe/Inversify/NestJS)" sigue firme: 6 deps root no justifican `reflect-metadata` ni decoradores.
+> Verificado: 2026-05-15. Patrones DI sin framework siguen vigentes. Node.js 24 LTS: `require(esm)` estable. TypeScript 6.0 (marzo 2026): `strict: true` por defecto, target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x/6.0 sin flags (ver §1 actualizado) — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 4: `vi.fn(class {...})` disponible pero irrelevante para tests DI puros (ver §8). Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.5). La decisión "no frameworks pesados" sigue firme para CryptoDuels: 6 deps root no justifican la complejidad adicional.
 
 # Dependency Injection — Node.js Worker (No Framework)
 
@@ -40,7 +40,13 @@ metadata:
 
 CryptoDuels worker is a focused service: Redis, viem clients, WebSocket, event bus, matchmaking queue, operator sender. That is ~6 root dependencies — not an enterprise app.
 
-Heavy DI containers (InversifyJS, tsyringe, NestJS) require `reflect-metadata`, `experimentalDecorators`, or `emitDecoratorMetadata`. These add ~50 KB, lock you into decorator syntax, and break with non-decorator toolchains (esbuild, swc).
+Heavy DI containers (InversifyJS, tsyringe, NestJS) historically required `experimentalDecorators` and `emitDecoratorMetadata` — a non-standard pre-TC39 mechanism. As of TypeScript 6.0, TC39 Stage 3 decorators are stable without flags, so that specific objection is weaker. The real problems remain:
+
+1. **`Symbol.metadata` is not yet Stage 3.** Runtime DI containers that resolve types at runtime (like Inversify, tsyringe) still depend on `reflect-metadata` — a custom polyfill, not a standard. The decorator spec does not include runtime type metadata.
+2. **Decorator syntax locks architecture.** Classes annotated with `@Injectable()` become non-trivial to test without the container. Factory functions injected via a deps object have zero ceremony.
+3. **Toolchain friction.** esbuild and swc support standard decorators, but stripping out `reflect-metadata` side effects reliably still requires caution.
+
+These add ~50 KB of polyfills and require understanding two separate decorator systems (legacy vs. standard).
 
 Plain TypeScript constructor injection delivers:
 - Full type safety at compile time
@@ -298,6 +304,8 @@ test("emits duel:matched when opponent exists", async () => {
 - Errors are TypeScript compile errors, not runtime surprises
 - Store state is explicit per test (no global mock contamination)
 
+**Note — Vitest 4 `vi.fn(class {...})`:** Vitest 4 introduced clean class mock syntax (`vi.fn(class { greet = vi.fn() })`). This is useful when testing code that uses `new ClassName()` internally. For DI-based services in CryptoDuels, it is largely unnecessary: services receive already-constructed mocks via their deps object, so there is no `new` call to intercept. The minimal fake-object pattern above remains the preferred approach.
+
 ---
 
 ## 9. Deps Object Pattern
@@ -336,6 +344,28 @@ Adding a new dep only touches the interface and the composition root — not the
 | Redis client | Yes | External I/O |
 | viem clients | Yes | External I/O |
 | Logger | Yes — usually singleton | Cross-cutting concern |
+
+---
+
+## 10.5 When to Graduate to a Container (awilix)
+
+Manual wiring stays optimal up to ~15 services. Beyond that, consider [awilix](https://github.com/jeffijoe/awilix) — the closest fit to the CryptoDuels factory-function style.
+
+**Graduation criteria — any of these triggers the conversation:**
+- More than ~15 root services being wired in `index.ts`
+- Per-request scoping needed (e.g. per-duel logger child with correlation ID auto-injected)
+- Repetitive wiring boilerplate that obscures startup logic
+
+**Why awilix over Inversify/tsyringe for this project:**
+- `asFunction` resolver maps 1:1 to the existing `createX(deps)` pattern — no class refactor needed
+- No `reflect-metadata` or decorators required
+- ESM-native (`opts.esModules: true`) — async `loadModules` via `import()`
+- Lifetime management (`SINGLETON`, `SCOPED`, `TRANSIENT`) without decorator magic
+- `InferCradleFromResolvers<typeof registrations>` gives full TypeScript inference on the container
+
+**Migration path:** The `createMatchmaker(deps)` factory functions need zero changes. Only `index.ts` changes — replace manual `const x = createX({ ... })` calls with `container.register({ matchmaker: asFunction(createMatchmaker).singleton() })`.
+
+**CryptoDuels current state:** 6–8 root services. Manual wiring is still the right call. Revisit when the service count crosses 15 or when per-duel request scoping becomes a real requirement.
 
 ---
 

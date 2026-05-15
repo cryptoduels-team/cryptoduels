@@ -298,6 +298,38 @@ function Spinner({ className, ...props }: React.SVGProps<SVGSVGElement>) {
 
 ---
 
+## 7. `useWaitForTransactionReceipt` — Reactive Hook Pattern
+
+For standalone flows where the UI drives tx tracking independently (e.g., a revoke flow, a UI that monitors an externally-initiated tx):
+
+```typescript
+// Pattern for standalone tx tracking
+import { useWaitForTransactionReceipt } from "wagmi";
+import type { Hash } from "viem";
+
+function useTxStatus(hash: Hash | undefined) {
+  const {
+    data: receipt,
+    isPending,    // tx submitted but not yet mined
+    isSuccess,    // mined + status: 'success'
+    isError,      // mined + status: 'reverted', OR RPC error
+    error,
+  } = useWaitForTransactionReceipt({
+    hash,
+    query: { enabled: !!hash },
+    // confirmations: 1  // default — wait for 1 block confirmation
+  });
+
+  return { receipt, isPending, isSuccess, isError, error };
+}
+```
+
+**Reactive vs imperative decision:**
+- **Reactive** (`useWaitForTransactionReceipt`): standalone flows — UI-driven, component-local state.
+- **Imperative** (`publicClient.waitForTransactionReceipt`): multi-step flows like `useDepositFlow` — centralized state machine, predictable sequencing.
+
+---
+
 ## 6. Roadmap & Re-Evaluation Triggers
 
 Re-open this skill when ANY of the following happens:
@@ -309,3 +341,71 @@ Re-open this skill when ANY of the following happens:
 | CCTP V3 brings native USDC to Ronin | Native FiatToken supports `permit()` + `transferWithAuthorization` — rewrite §1a, §1c |
 | EIP-7702 + ERC-7674 mainstream | Single-tx atomic deposit becomes possible — rewrite `useDepositFlow` |
 | `wagmi/tempo` token hooks reach GA | Replace manual approve+wait choreography with hook abstraction |
+
+---
+
+## 8. On-Chain Event Verification — Full Helpers
+
+Companion to SKILL.md §3.2. After each tx mines, parse the receipt and confirm the contract emitted the exact value requested. Both helpers throw on event-missing or value-mismatch — caller surfaces a UX error per case.
+
+### Verify the `Approval` event after approve
+
+```typescript
+// apps/web/src/wallet/verifyApproval.ts
+import { parseEventLogs, erc20Abi, type Hash } from "viem";
+import type { PublicClient } from "viem";
+import { VAULT_ADDRESS } from "@/shared/constants";
+
+export async function verifyApprovalEvent(
+  publicClient: PublicClient,
+  txHash: Hash,
+  expectedAmount: bigint,
+  ownerAddress: `0x${string}`,
+): Promise<void> {
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+  const logs = parseEventLogs({
+    abi: erc20Abi,
+    eventName: "Approval",
+    logs: receipt.logs,
+    args: { owner: ownerAddress, spender: VAULT_ADDRESS },
+  });
+  if (logs.length === 0) {
+    throw new Error("Approval event not found in tx receipt — tx may have not approved");
+  }
+  const approvedValue = logs[0].args.value;
+  if (approvedValue !== expectedAmount) {
+    throw new Error(`Approval mismatch: expected ${expectedAmount}, got ${approvedValue}`);
+  }
+}
+```
+
+### Verify the `Deposited` event after deposit
+
+```typescript
+// apps/web/src/wallet/verifyDeposit.ts
+import { parseEventLogs, type Hash } from "viem";
+import type { PublicClient } from "viem";
+import { vaultAbi } from "@/contracts/vault";
+
+export async function verifyDepositEvent(
+  publicClient: PublicClient,
+  txHash: Hash,
+  expectedAmount: bigint,
+  playerAddress: `0x${string}`,
+): Promise<void> {
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+  const logs = parseEventLogs({
+    abi: vaultAbi,
+    eventName: "Deposited",
+    logs: receipt.logs,
+    args: { player: playerAddress },
+  });
+  if (logs.length === 0) {
+    throw new Error("Deposited event not found — deposit may not have been recorded");
+  }
+  const depositedAmount = logs[0].args.amount;
+  if (depositedAmount !== expectedAmount) {
+    throw new Error(`Deposit amount mismatch: expected ${expectedAmount}, got ${depositedAmount}`);
+  }
+}
+```

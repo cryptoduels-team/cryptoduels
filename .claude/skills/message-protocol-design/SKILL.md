@@ -33,9 +33,11 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Zod 4 disponible para validacion de mensajes (ver skill `zod-4`). ws 8.20.0. Protocolo de mensajes vigente.
+> Verificado: 2026-05-15. Zod 4 disponible para validacion de mensajes (ver skill `zod-4`). ws 8.20.1. Protocolo de mensajes vigente.
 >
-> Refresh 2026-05: añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many. Principios evergreen sin cambios — solo capas aditivas.
+> Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
+>
+> Refresh 2026-05 (segunda iteración — deep): añadida sección "Schema Validation at the Boundary" con patrón `z.discriminatedUnion` + `safeParse`, boundary-validation principle, y `maxPayload` DoS enforcement. Zod schemas en `references/protocol-catalog.md`. Principios evergreen sin cambios.
 
 # WebSocket Message Protocol Design
 
@@ -248,6 +250,16 @@ Parse USDC strings back to `bigint` only when passing to viem/wagmi. Never store
 
 Exceeding 1KB inbound is a protocol violation. Legitimate client messages (auth token, game selection) are < 200 bytes.
 
+**Enforcement at WebSocketServer level (DoS prevention):**
+```typescript
+// apps/worker/src/ws/server.ts
+new WebSocketServer({
+  server: httpServer,
+  maxPayload: 1024, // 1 KB — terminates frame before reaching handler
+});
+```
+The `maxPayload` option on `ws.WebSocketServer` drops oversized frames at the transport level with close code `1009`, before any JSON parsing. This prevents memory exhaustion attacks via crafted large frames.
+
 ## Heartbeat Protocol
 
 ```
@@ -325,6 +337,116 @@ ws2.send(payload);
 ```
 
 For per-recipient personalisation (e.g. `opponent` field differs), serialize per-recipient — but in CryptoDuels, `matched` carries the SAME body to both players (each side learns the other's address). Personalisation is the exception, not the rule.
+
+## Schema Validation at the Boundary
+
+**Principle:** validate inbound messages at the WS adapter layer — the moment the raw frame arrives — before dispatching to any domain handler. Never pass unvalidated data into the business logic layer.
+
+```
+ws.on('message', rawFrame)
+        │
+        ▼
+  [WS Adapter] ← validate here with z.discriminatedUnion (boundary)
+        │
+        ├─ success → dispatch to domain handler (data is typed)
+        └─ failure → send error envelope, close with 4010
+```
+
+Domain handlers (matchmaking, duel orchestration) receive fully-typed, validated objects. They must NEVER call `safeParse` or `JSON.parse` — that is the adapter's responsibility.
+
+### Inbound discriminated union (Zod 4)
+
+Defined in `packages/shared` so worker and tests share the same schema. No barrel imports — import from the explicit file path.
+
+```typescript
+// packages/shared/src/ws/schemas.ts
+import { z } from 'zod';
+
+const EnvelopeBase = z.object({
+  v:   z.literal(1),
+  ts:  z.number().int().positive(),
+  cid: z.string().uuid().optional(),
+});
+
+const AuthSchema       = EnvelopeBase.extend({ type: z.literal('auth'),       data: z.object({ token: z.string().min(1).max(2048) }) });
+const JoinQueueSchema  = EnvelopeBase.extend({ type: z.literal('join_queue'), data: z.object({ gameType: z.enum(['coin_flip','dice','higher_lower']), tier: z.enum(['1','5','10','25','100']) }) });
+const LeaveQueueSchema = EnvelopeBase.extend({ type: z.literal('leave_queue'),data: z.object({}) });
+const PingSchema       = EnvelopeBase.extend({ type: z.literal('heartbeat.pong').or(z.literal('ping')), data: z.object({}) });
+
+export const InboundMessageSchema = z.discriminatedUnion('type', [
+  AuthSchema,
+  JoinQueueSchema,
+  LeaveQueueSchema,
+  PingSchema,
+]);
+
+export type InboundMessage = z.infer<typeof InboundMessageSchema>;
+```
+
+> `z.discriminatedUnion` is O(1) vs O(n) `z.union` — it reads the `type` key first and branches directly. Always prefer it when the discriminator is a literal string.
+
+### safeParse in the WS handler (worker)
+
+```typescript
+// apps/worker/src/ws/adapter.ts
+import { InboundMessageSchema } from '@cryptoduels/shared/ws/schemas';
+import { createErrorMessage, serialize } from './message-factory';
+import { WsErrorCode } from '@cryptoduels/shared/ws/error-codes';
+
+ws.on('message', (raw: Buffer) => {
+  // 1. Parse JSON
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw.toString());
+  } catch {
+    ws.send(serialize(createErrorMessage(WsErrorCode.INVALID_MESSAGE, 'Malformed JSON')));
+    ws.close(1008);
+    return;
+  }
+
+  // 2. Validate schema at the boundary
+  const result = InboundMessageSchema.safeParse(parsed);
+  if (!result.success) {
+    const cid = (parsed as Record<string, unknown>)?.cid as string | undefined;
+    ws.send(serialize(createErrorMessage(WsErrorCode.INVALID_MESSAGE, 'Schema validation failed', cid)));
+    return; // do NOT close — schema errors may be client bugs, not attacks
+  }
+
+  // 3. Dispatch typed message — result.data is fully typed here
+  dispatch(result.data);
+});
+```
+
+Rules:
+- `safeParse`, NEVER `parse` — do not throw in the message handler.
+- Extract `cid` from raw (unvalidated) for the error response — lets the client correlate the failure.
+- Close the connection only on unrecoverable violations (malformed JSON, version mismatch `4010`). Schema errors on valid JSON are recoverable.
+
+### Standardized error envelope
+
+All validation errors flow through the same envelope. No ad-hoc error shapes.
+
+```typescript
+// Error envelope — always this shape on the wire:
+{ type: 'error', v: 1, ts: number, cid?: string, data: { code: number; message: string; cid?: string } }
+```
+
+Use `createErrorMessage(code, message, cid?)` from `message-factory.ts`. The inner `data.cid` is for the client's `CorrelationManager`; the outer envelope `cid` mirrors the request pairing.
+
+### Brand types (optional — high-value boundaries)
+
+Use Zod brands when the same primitive type (string) carries domain semantics and passing the wrong value would be a silent bug:
+
+```typescript
+// packages/shared/src/ws/schemas.ts
+export const DuelIdSchema  = z.string().regex(/^0x[0-9a-f]{64}$/i).brand<'DuelId'>();
+export const AddressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/).brand<'Address'>();
+
+export type DuelId  = z.infer<typeof DuelIdSchema>;
+export type Address = z.infer<typeof AddressSchema>;
+```
+
+Factory functions that accept `DuelId` will reject a plain `string` at compile time, preventing argument-order bugs. Cost: must run `DuelIdSchema.parse(rawId)` once at the boundary — typically at the point the duel ID arrives from the on-chain event listener.
 
 ## Anti-Patterns
 

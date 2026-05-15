@@ -36,7 +36,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-05-01 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio (no aplica "L2 faster blocks").
+> Verificado: 2026-05-15 — React 19.2 (useEffectEvent estable), useSyncExternalStore canónico para subs externas, AbortSignal bridge pattern estable, Ronin block time 3s sin cambio. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## Context Economy
 
@@ -150,10 +150,14 @@ function useWebSocket(opts: UseWebSocketOptions): {
 //    auth_ok → reset attempts, flushQueue, setState OK
 //    auth_error → close(4002), STOP reconnecting          → §11 pitfall row
 //    other → handleServerMessage(msg) via useEffectEvent  → callout below
-// 4. onclose:
+// 4. onclose handler — discriminar por código:
+//    code === 4001 (auth expiró mid-sesión) → re-firmar SIWE y reconectar con nuevo token
+//    code === 4002 (auth rechazada en handshake) → STOP: setState("disconnected"), no reconectar
 //    attempts >= maxAttempts → circuit OPEN               → §7 + visibility-circuit.md
 //    document.hidden → defer to visibility handler        → §7
 //    else → setTimeout(connect, backoffDelay(attempts))   → resilience-patterns
+// NOTA: 4001 ≠ 4002. 4001 = token expiró mientras la sesión estaba activa (flujo re-auth).
+//       4002 = token inválido desde el inicio (flujo normal de rechazo, no reintentar).
 ```
 
 **Five design callouts** (each one is the answer to a real bug we would otherwise hit):
@@ -206,6 +210,9 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useWsContext() {
+  // React 19: `use(WsContext)` es equivalente a `useContext(WsContext)` para lectura simple,
+  // pero con la ventaja de que puede llamarse dentro de condicionales. Para CryptoDuels,
+  // `useContext` es suficiente — `use()` tiene sentido si necesitas condicionar la lectura.
   const ctx = useContext(WsContext);
   if (!ctx) throw new Error("useWsContext must be used within WebSocketProvider");
   return ctx;
@@ -315,8 +322,12 @@ The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server 
 | Reconnect churn on brief tab switches | Delay WS close by `visibilityDelayMs` (5s) when tab hides |
 | `useSyncExternalStore` with inline subscribe | Module-scope subscribe + getSnapshot — inline = resub each render |
 | `use(wsPromise)` to suspend on connect | WebSocket is a subscription, NOT a resource — use conditional render |
-| AbortSignal already aborted before `new WebSocket()` | Check `signal.aborted` upfront and `ws.close()` immediately |
+| AbortSignal already aborted before `new WebSocket()` | Check `signal.aborted` upfront y `ws.close()` inmediatamente |
 | Manual `useMemo`/`useCallback` for WS handlers | React Compiler 1.0 optimizes — leave handlers plain |
+| Server envía `ping`; cliente no responde `pong` | El handler `onmessage` debe responder: `if (msg.type === "ping") send({ type: "pong" })`. Sin esto el server detecta la conexión como muerta (heartbeat 30s) y cierra. |
+| Usar `react-use-websocket` en producción | Biblioteca útil para prototipos, no para CryptoDuels: no soporta re-auth (4001), message versioning, ni heartbeat custom. Implementación custom requerida. |
+| Token 4001 tratado como 4002 | 4001 (auth expiró mid-sesión) → re-firmar SIWE + reconectar. 4002 (token inválido) → `setState("disconnected")`, no reconectar. Son flujos distintos. |
+| TanStack Query invalidation en cada mensaje | Sólo invalidar en mensajes que cambian estado server-side (p.ej. `balance.update`). Estado efímero de UI (`queuePosition`) → `useReducer`. Ver §15. |
 
 ---
 
@@ -356,8 +367,61 @@ For users with multiple tabs open, only ONE tab should hold the WebSocket. Imple
 
 ## 14. Reference Map
 
-**Sister skills (load when topic-active):** `ws-protocol` (server side, sub-protocol versioning), `frontend-web3` (Wagmi/Tanto), `siwe-authentication` (nonce lifecycle), `data-validation-patterns` (Zod 4 inbound), `message-protocol-design` (envelope, `tc` trace field), `idempotency-patterns` (correlationId scope), `resilience-patterns` (jitter formula, circuit math, AbortController patterns), `money-decimal-handling` (BigInt JSON serialization).
+---
 
-**Local references (lazy):** `references/visibility-circuit.md`, `references/sync-external-store.md`, `references/multi-tab.md`.
+## 15. TanStack Query Integration
+
+> Detalle completo de patrones y snippets → `references/tanstack-query-integration.md`.
+
+**División de responsabilidades:**
+- `useReducer` (gameReducer en WebSocketProvider) → estado **efímero de UI**: `queuePosition`, `activeDuelId`, `connectionState`.
+- TanStack Query cache → estado **server-side**: `balance`, `duel history`, `player profile`. Los mensajes WS actúan como señales de invalidación.
+
+**Tabla de decisión por tipo de mensaje:**
+
+| Tipo de mensaje WS | Estrategia TanStack Query |
+|--------------------|--------------------------|
+| `balance.update` | `queryClient.invalidateQueries({ queryKey: ['balance', address] })` |
+| `duel_resolved` | `queryClient.invalidateQueries({ queryKey: ['duel', duelId] })` |
+| `duel_matched` | `queryClient.setQueryData(['duel', duelId], matchData)` — no esperar refetch |
+| `queue.position` | `useReducer` — efímero, no cachear |
+| `auth_ok` | `queryClient.invalidateQueries({ queryKey: ['player', address] })` — perfil fresco |
+| `error` con `code: 'INSUFFICIENT_BALANCE'` | `queryClient.invalidateQueries({ queryKey: ['balance', address] })` |
+
+**Patrón en `handleMessage` del WebSocketProvider:**
+
+```typescript
+import { useQueryClient } from "@tanstack/react-query";
+
+// En WebSocketProvider:
+const queryClient = useQueryClient();
+
+const handleMessage = useCallback((msg: ServerMessage) => {
+  // 1. Estado efímero → reducer
+  dispatch({ type: "WS_MESSAGE", payload: msg });
+
+  // 2. Estado server-side → TanStack Query
+  if (msg.type === "duel_resolved") {
+    queryClient.invalidateQueries({ queryKey: ["duel", msg.duelId] });
+    queryClient.invalidateQueries({ queryKey: ["balance", address] });
+  }
+  if (msg.type === "duel_matched") {
+    queryClient.setQueryData(["duel", msg.duelId], {
+      id: msg.duelId,
+      opponent: msg.opponent,
+      status: "active",
+    });
+  }
+  if (msg.type === "auth_ok") {
+    queryClient.invalidateQueries({ queryKey: ["player", address] });
+  }
+}, [queryClient, address]);
+```
+
+**Backpressure:** Si el server envía múltiples `balance.update` en ráfaga (ej: resolución de varios duelos), no llamar `invalidateQueries` N veces. TanStack Query deduplicará refetches activos — `cancelRefetch: true` (por defecto) garantiza que la última invalidación gana. Para ráfagas >10/s, throttlear en userland con un ref de debounce.
+
+**Sister skills (load when topic-active):** `ws-protocol` (server side, sub-protocol versioning), `frontend-web3` (Wagmi/Tanto), `siwe-authentication` (nonce lifecycle), `data-validation-patterns` (Zod 4 inbound), `message-protocol-design` (envelope, `tc` trace field), `idempotency-patterns` (correlationId scope), `resilience-patterns` (jitter formula, circuit math, AbortController patterns), `money-decimal-handling` (BigInt JSON serialization), `tanstack-query` (cache strategies, optimistic updates detalle).
+
+**Local references (lazy):** `references/visibility-circuit.md`, `references/sync-external-store.md`, `references/multi-tab.md`, `references/tanstack-query-integration.md`.
 
 **External:** `packages/shared/src/ws-messages.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent](https://react.dev/reference/react/useEffectEvent), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore), [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static).

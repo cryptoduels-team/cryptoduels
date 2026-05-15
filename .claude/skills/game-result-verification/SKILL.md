@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-05-02 — viem 2.47.12 (project pin), wagmi v2.x, React 19. Ronin L2 hardfork 2026-05-12.
+# Verified: 2026-05-15 — viem 2.49.0 (project pin ^2.49.0, npm latest 2.49.2), wagmi v2.x, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -466,6 +466,18 @@ on-chain link, "trust us" with no proof.
 > Full schema (`DuelReplay`), chunked `getContractEvents` loop, subgraph schema, `/verify`
 > page component spec, and a11y/SEO details: [references/replay-fairness.md](references/replay-fairness.md).
 > Worker-side indexing: see `subgraph-indexing` and `duel-state-recovery` skills.
+
+---
+
+## 12. VRF Coordinator Event & RPC Infrastructure
+
+**`RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)`** — emitted by the VRF coordinator BEFORE `DuelResolved`. Mainnet: `0x16a62a921e7fec5bf867ff5c805b662db757b778`. Saigon: `0xa60c1e07fa030e4b49eb54950adb298ab94dd312`. Source: `contracts/contracts/test/TestnetVRFCoordinator.sol:57`.
+
+- Watch this event during the PENDING window to show "VRF en proceso..." progress UI.
+- Do NOT use its `randomSeed` to compute the winner — use `seed` from `DuelResolved` (vault applies it via GameResolver).
+- Sibling skill `e2e-testing-patterns/references/duel-lifecycle-e2e.md` aligned with this name during the Q2 2026 refresh.
+
+**Skynet RPC sunset (2026):** For verification reads (`getContractEvents`, `readContract`), use Alchemy (300M CU free), Chainstack (3M req/month free, WS+archive), or dRPC (decentralized, generous free tier). All support chain ID `2020` (mainnet) / `202601` (Saigon L2). If primary RPC fails, retry on secondary before showing "verificación pendiente".
 
 ---
 

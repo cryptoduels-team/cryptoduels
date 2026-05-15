@@ -21,7 +21,11 @@ paths:
 1. **Solo UUPS** — TransparentProxy + OZ v5 ROTO en Ronin.
 2. **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` (ProxyAdmin no whitelisted).
 3. **VRF NO subscription** — `msg.value` directo. Override `_fulfillRandomSeed(bytes32, uint256)` (internal).
-4. **EIP-1559 post-L2** — modelo OP Stack: `priority_fee` floor 20 gwei + `base_fee` dinamico (starts 1 gwei). NEVER hardcodear gas. Usar `provider.getFeeData()`. Antiguo floor de 20 gwei sobre base_fee fue ELIMINADO con el hardfork.
+4. **EIP-1559 post-L2** — modelo OP Stack. Hay dos floors distintos en Ronin, no los confundas:
+   - `maxPriorityFeePerGas` floor de **20 gwei** → **SE MANTIENE post-L2** (Ronin docs confirma). El operator wallet sigue obligado a 20 gwei mínimo de propina.
+   - `effective gas price` floor (legacy pre-L2: `base_fee + priority >= 20 gwei` total) → **ELIMINADO con el hardfork**. El total ya no tiene piso fijo; `base_fee` es dinámico empezando en ~1 gwei.
+
+   NEVER hardcodear gas. Usar `provider.getFeeData()` o `eth_maxPriorityFeePerGas`. La Gas API de Ronin pasó de `slow/standard/fast` a `medium/high` post-hardfork.
 5. **No `selfdestruct`**, no `returnbomb`.
 6. **CREATE2 standard factory disponible** — `0x4e59b44847b379578588920cA78FbF26c0B4956C` ya no esta blacklisted (blacklist levantado en el hardfork). Alternativa `0x47211409ff98f42834203db289387c71e2275eae` sigue funcionando.
 7. **Sourcify** — URL con trailing slash: `.../server/`. Comando rocketh: `pnpm rocketh-verify -e <network> sourcify --endpoint https://sourcify.roninchain.com/server/`.

@@ -1,27 +1,31 @@
 ---
 name: caching-strategies
 description: >-
-  Redis caching strategies for CryptoDuels Node.js backend worker.
-  Cache-aside pattern for player balances and game config, TTL strategies,
-  event-driven invalidation (blockchain events trigger cache clear),
-  ioredis connection patterns and pipelining, cache stampede prevention
-  (singleflight), stale-while-revalidate, and decision tree for what
-  to cache vs query on-chain.
-  Triggers on cache, Redis, TTL, ioredis, cache-aside, invalidation,
-  stale, pipeline, player balance, game config, cache stampede.
+  Caching strategies for CryptoDuels — two-layer architecture:
+  frontend TanStack Query (on-chain reads, RNS) and worker ioredis/Redis (player
+  session, idempotency, balance cache). Cache-aside, TTL strategies, event-driven
+  invalidation (blockchain events → cache clear), cache stampede prevention
+  (singleflight), stale-while-revalidate, Redis Pub/Sub multi-instance broadcast,
+  and decision tree for what to cache vs query on-chain.
+  Triggers on cache, Redis, TTL, ioredis, cache-aside, invalidation, stale,
+  pipeline, player balance, game config, cache stampede, TanStack Query, staleTime.
 trigger: "cuando se implementa caching o se optimizan queries repetitivas"
-scope: backend
+scope: fullstack
 auto_invoke:
   - "Implementing Redis caching for the worker"
   - "Caching player balances or game configurations"
   - "Setting up cache invalidation strategies"
   - "Optimizing repeated RPC queries with caching"
+  - "Configuring TanStack Query staleTime for on-chain data"
+  - "Setting up useWatchContractEvent for balance invalidation"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
     - "**/*cache*"
     - "**/*redis*"
     - "**/config/**"
+    - "**/hooks/use*Query*"
+    - "**/hooks/use*Balance*"
   bashPattern:
     - "redis"
     - "ioredis"
@@ -31,86 +35,190 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/caching-examples.md` — load only when needing concrete ioredis caching code examples
+> - `references/caching-examples.md` — load only when needing concrete ioredis or TanStack Query caching code
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. ioredis v5.4.0 estable. Redis 8.6 GA (febrero 2026, +30% caching throughput vs 8.2, TLS cert auth, eviction policies nuevas). Patrones cache-aside vigentes. Stack alineado con viem 2.21.0 `watchContractEvent`.
+> Verificado: 2026-05-15. ioredis v5.4.x estable (Railway usa Redis 7.x — CSC disponible desde 6+). viem 2.49.0. TanStack Query v5.100.10. Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026.
 
-# Caching Strategies — CryptoDuels Worker
+# Caching Strategies — CryptoDuels (Two-Layer)
 
-Redis is already in the worker for mutex/locks (`concurrency-patterns`) and SIWE nonces (`siwe-authentication`). This skill covers the **caching layer** on top of the same ioredis connection.
+CryptoDuels tiene **dos capas de cache independientes** que cooperan:
 
-> Note: ioredis is the current dependency in this project. Redis has deprecated ioredis in favor of `node-redis`, but migration is out of scope here — use ioredis as-is. ioredis v5.4.0 sigue mantenido sin breaking changes desde 5.0.
+```
+Browser                          Worker (Node.js)
+──────────────────────────────   ────────────────────────────────────
+TanStack Query (in-memory)       ioredis → Redis 7.x (Railway)
+  ├─ balance (staleTime: 5s)       ├─ balance cache (TTL: 10s)
+  ├─ inDuel (staleTime: 5s)        ├─ session (TTL: configurable)
+  └─ RNS (staleTime: 24h)          ├─ idempotency keys (TTL: 7d)
+                                   └─ nonce in-flight
+```
 
-> Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver `on-chain-event-listener` skill.
+On-chain events invalidan ambas capas: `viem watchContractEvent` en el worker borra Redis; `useWatchContractEvent` en el frontend invalida TanStack Query.
+
+> Redis es también el store de mutex/locks (`concurrency-patterns`) y nonces SIWE (`siwe-authentication`). Esta skill cubre solo la **capa de cache** sobre la misma conexión ioredis.
+
+> **ioredis vs node-redis (2026)**: ioredis 5.x es estable en Railway. node-redis es el cliente recomendado para proyectos nuevos (RESP3, CSC nativa, Redis 8+). Migración fuera de scope — usar ioredis as-is.
+
+> Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver skill `on-chain-event-listener`.
 
 ---
 
-## 1. What to Cache in CryptoDuels
+## 1. Decision Tree — What to Cache
 
-Decision table — read this first before touching any cache code.
+Lee esto antes de tocar cualquier código de cache.
 
-| Data Type | Cache? | TTL | Invalidation Trigger | Notes |
+| Data Type | Cache? | Layer | TTL | Invalidation Trigger |
 |---|---|---|---|---|
-| Player balance (USDC in vault) | YES | 10s | `Deposited`, `Withdrawn`, `DuelResolved` events | Short TTL — balance is critical correctness data |
-| Game config (tiers, fee bps) | YES | 5 min | `TierSet`, `FeeBpsSet` contract events | Stable, safe to serve slightly stale |
-| Duel state (active duels) | NO | — | — | Live state in worker memory, not Redis |
-| VRF fee estimate | YES | 60s | None needed | On-chain call; changes rarely |
-| Contract addresses | YES | Infinite | Manual restart only | Immutable after deploy |
-| Matchmaking queue | N/A | — | — | Redis IS the source of truth, not a cache |
-| SIWE nonces | N/A | — | — | Covered in `siwe-authentication` skill |
-| Mutex/locks | N/A | — | — | Covered in `concurrency-patterns` skill |
+| Player balance (USDC in vault) | YES | Redis + TQ | 10s / 5s | `Deposited`, `Withdrawn`, `DuelResolved` events |
+| inDuel status | YES | TQ only | 5s | `DuelStarted`, `DuelResolved` events |
+| Game config (tiers, fee bps) | YES | Redis | 5 min | `TierSet`, `FeeBpsSet` events |
+| RNS resolution (`0x → .ron`) | YES | TQ only | 24h | Manual (changes rarely) |
+| VRF fee estimate | YES | Redis | 60s | None — short TTL is enough |
+| Contract addresses | YES | Redis | Infinite | Manual restart only |
+| Duel state (active duels) | NO | — | — | Live state en worker memory |
+| Matchmaking queue | N/A | — | — | Redis ES la source of truth |
+| SIWE nonces | N/A | — | — | Ver `siwe-authentication` |
+| Mutex/locks | N/A | — | — | Ver `concurrency-patterns` |
+| Idempotency keys | N/A | — | — | Ver `idempotency-patterns` (TTL: 7d) |
 
-**Rule of thumb**: cache what is read frequently and written by the blockchain (not the worker). Never cache what the worker owns as source of truth.
+**Regla fundamental**: cache lo que se lee frecuentemente y escribe la blockchain (no el worker). NUNCA servir balance cacheado como fuente de verdad para decisiones financieras on-chain — solo para UI display.
 
 ---
 
-## 2. Cache-Aside Pattern
+## 2. Layer A — Frontend: TanStack Query
 
-The primary pattern for CryptoDuels. The app controls all cache reads and writes.
+### 2a. Configuración global (QueryClient)
+
+```typescript
+// apps/web/src/lib/query-client.ts
+import { QueryClient } from "@tanstack/react-query";
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 0,           // per-query override is canonical
+      gcTime: 1000 * 60 * 5, // 5 min — inactive queries evicted from memory
+      retry: 2,
+      refetchOnWindowFocus: false, // on-chain data; window focus no es trigger útil
+    },
+  },
+});
+```
+
+**staleTime vs gcTime** — distinción crítica:
+- `staleTime`: cuánto tiempo el dato es "fresco" (sin background refetch). Default `0` = stale inmediato.
+- `gcTime`: cuánto tiempo permanece en memoria tras quedar sin observers. Default 5 min.
+
+### 2b. Query keys y staleTime por dominio
+
+```typescript
+// Query keys centralizados — evita typos y facilita invalidación selectiva
+export const queryKeys = {
+  balance: (address: string) => ["balance", address.toLowerCase()] as const,
+  inDuel:  (address: string) => ["inDuel",  address.toLowerCase()] as const,
+  rns:     (address: string) => ["rns",     address.toLowerCase()] as const,
+  tiers:   ()                => ["tiers"]                          as const,
+};
+
+// staleTime por tipo de dato
+const BALANCE_STALE_MS = 5_000;    // 5s — L2 Ronin block ~3s, corto pero no 0
+const IN_DUEL_STALE_MS = 5_000;    // ídem — estado cambia en cada resolución
+const RNS_STALE_MS     = 86_400_000; // 24h — RNS changes son infrecuentes
+
+// Hook ejemplo:
+export function usePlayerBalance(address: `0x${string}`) {
+  return useQuery({
+    queryKey: queryKeys.balance(address),
+    queryFn:  () => fetchBalanceFromWorkerAPI(address),
+    staleTime: BALANCE_STALE_MS,
+    enabled:  !!address,
+  });
+}
+```
+
+Cross-ref: `frontend-web3` §5 para balance fetching pattern. `rns-integration` para resolución RNS.
+
+### 2c. Event-driven invalidation (frontend)
+
+```typescript
+// apps/web/src/domains/wallet/hooks/useBalanceInvalidation.ts
+import { useWatchContractEvent } from "wagmi";
+import { useQueryClient } from "@tanstack/react-query";
+import { vaultAbi } from "@cryptoduels/shared/src/abi/vault";
+import { queryKeys } from "@/lib/query-keys";
+
+export function useBalanceInvalidation(address: `0x${string}`) {
+  const queryClient = useQueryClient();
+
+  useWatchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    eventName: "Deposited",
+    onLogs: (logs) => {
+      for (const log of logs) {
+        const player = log.args.player as `0x${string}`;
+        queryClient.invalidateQueries({ queryKey: queryKeys.balance(player) });
+      }
+    },
+  });
+
+  useWatchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    eventName: "DuelResolved",
+    onLogs: (logs) => {
+      for (const log of logs) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.balance(log.args.winner as `0x${string}`) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.balance(log.args.loser  as `0x${string}`) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.inDuel(log.args.winner  as `0x${string}`) });
+        queryClient.invalidateQueries({ queryKey: queryKeys.inDuel(log.args.loser   as `0x${string}`) });
+      }
+    },
+  });
+}
+```
+
+`invalidateQueries` marca el dato como stale y dispara un background refetch si hay observers activos. No fuerza refetch si no hay componentes montados.
+
+---
+
+## 3. Layer B — Worker: Cache-Aside con ioredis
+
+El patrón principal para el worker. La app controla todos los reads y writes de cache.
 
 ```typescript
 async function getPlayerBalance(address: string): Promise<bigint> {
   const key = `cryptoduels:balance:${address.toLowerCase()}`;
   const cached = await redis.get(key);
-  if (cached !== null) return BigInt(cached);           // cache hit
+  if (cached !== null) return BigInt(cached);  // cache hit
 
-  const balance = await vault.getBalance(address);      // fetch on-chain
-  await redis.set(key, balance.toString(), "EX", 10);  // store 10s TTL
-  return balance;                                        // return fresh
+  const balance = await vault.getBalance(address);  // fetch on-chain
+  await redis.set(key, balance.toString(), "EX", 10 + Math.floor(Math.random() * 3));
+  return balance;
 }
 ```
 
-**Fallback guarantee**: if Redis is unavailable, catch the error and query on-chain directly. Performance degrades, correctness does not.
+**Fallback garantizado**: si Redis no está disponible, capturar el error y consultar on-chain directamente. Performance degrada, correctness no.
+
+### 3a. Write-through vs cache-aside
+
+**Veredicto CryptoDuels**: solo cache-aside. La blockchain es la write layer para balances y config; el worker solo lee. Write-through no aplica.
 
 ---
 
-## 3. Write-Through vs Cache-Aside
+## 4. TTL Strategy (Worker/Redis)
 
-| Feature | Cache-Aside | Write-Through |
+| Data | TTL | Razonamiento |
 |---|---|---|
-| Who populates cache | App (on miss) | App (on every write) |
-| Consistency | Eventual (TTL-bounded) | Strong |
-| Write latency | No overhead | Double write cost |
-| Unused data cached | No (lazy) | Yes (eager) |
-| Blockchain compatibility | YES — blockchain IS the write layer | NO — worker does not write balances |
+| Player balance | 10s + jitter 0–3s | Safety net si se pierde invalidación on-chain |
+| Game config (tiers) | 5 min (300s) | Solo cambia por governance txs |
+| VRF fee estimate | 60s | Llamada on-chain; rara vez cambia |
+| Contract addresses | Sin TTL (persist) | Inmutable tras deploy |
+| Idempotency keys | 7d | Cross-ref `idempotency-patterns` |
 
-**CryptoDuels verdict**: cache-aside only. The blockchain is the write layer for balances and config. The worker never writes those values — it only reads them. Write-through does not apply.
-
----
-
-## 4. TTL Strategy
-
-| Data | TTL | Reasoning |
-|---|---|---|
-| Player balance | 10s | Acceptable staleness window; event invalidation handles prompt updates |
-| Game config (tiers) | 5 min (300s) | Changes only via governance txs; stale config for seconds is fine |
-| VRF fee estimate | 60s | On-chain call costs RPC quota; fee rarely moves within a minute |
-| Contract addresses | No TTL (persist) | Set once at worker start; immutable |
-| Duel resolution cache | Do not cache | Never serve a resolved duel from cache |
-
-**Add jitter to prevent synchronized expiry** when multiple workers run:
+**Jitter para evitar expiry sincronizado** (crítico con múltiples workers):
 ```typescript
 const TTL_BASE = 10;
 const jitter = Math.floor(Math.random() * 3); // 0–2s
@@ -119,92 +227,48 @@ await redis.set(key, value, "EX", TTL_BASE + jitter);
 
 ---
 
-## 5. Event-Driven Invalidation (viem watchContractEvent)
-
-When a blockchain event arrives, delete the cached value immediately. This is the primary mechanism for balance freshness.
+## 5. Event-Driven Invalidation (Worker)
 
 ```typescript
-// In the on-chain event listener (on-chain-event-listener skill)
-import { publicClient } from "../../infrastructure/chain/viem-client";
-import { vaultAbi } from "@cryptoduels/shared/src/abi/vault";
-
+// En el event listener on-chain (skill on-chain-event-listener)
 publicClient.watchContractEvent({
   address: VAULT_ADDRESS,
   abi: vaultAbi,
   eventName: "Deposited",
   onLogs: async (logs) => {
-    for (const log of logs) {
-      const player = log.args.player as `0x${string}`;
-      await redis.del(`cryptoduels:balance:${player.toLowerCase()}`);
-    }
-  },
-});
-
-publicClient.watchContractEvent({
-  address: VAULT_ADDRESS,
-  abi: vaultAbi,
-  eventName: "Withdrawn",
-  onLogs: async (logs) => {
-    for (const log of logs) {
-      const player = log.args.player as `0x${string}`;
-      await redis.del(`cryptoduels:balance:${player.toLowerCase()}`);
-    }
-  },
-});
-
-publicClient.watchContractEvent({
-  address: VAULT_ADDRESS,
-  abi: vaultAbi,
-  eventName: "DuelResolved",
-  onLogs: async (logs) => {
-    const keys = logs.flatMap((l) => [
-      `cryptoduels:balance:${(l.args.winner as string).toLowerCase()}`,
-      `cryptoduels:balance:${(l.args.loser as string).toLowerCase()}`,
-    ]);
+    const keys = logs.map((l) => `cryptoduels:balance:${(l.args.player as string).toLowerCase()}`);
     if (keys.length > 0) await redis.del(...keys);
   },
-});
-
-// Config invalidation
-publicClient.watchContractEvent({
-  address: VAULT_ADDRESS,
-  abi: vaultAbi,
-  eventName: "TierSet",
-  onLogs: async () => {
-    await redis.del("cryptoduels:config:tiers");
-  },
+  onError: (err) => console.error("[cache] Deposited watch error:", err),
 });
 ```
 
-**Pattern**: `on-chain event → redis.del(key)`. On the next read, cache-aside repopulates from the chain. No pub/sub needed — the worker is a single process.
+Pattern: `on-chain event → redis.del(key)`. En el próximo read, cache-aside repopula desde chain.
 
 ### Reliability gotchas (Ronin + viem)
 
-`watchContractEvent` is convenient but **silent failure modes** exist:
+1. **Filter regeneration loop** — `watchContractEvent` puede fallar silenciosamente con `InvalidInputRpcError`, dropping events.
+2. **WebSocket silent death** — Ronin WS puede morir sin `error`. Usar HTTP `getLogs` polling como fallback (ver `on-chain-event-listener`).
+3. **Late events** — `Deposited` puede llegar minutos después del tx. Cache TTL (10s) asegura eventual freshness aunque se pierda la invalidación.
+4. **Re-orgs en Ronin** son raros pero posibles — `redis.del` de key inexistente es no-op, reenvíos son seguros.
 
-1. **Filter regeneration loop** — when a previous filter is invalidated server-side, the regeneration may keep failing with `InvalidInputRpcError`, dropping events.
-2. **WebSocket silent death** — Ronin WS connections can die without firing `error`. Pair with `on-chain-event-listener` skill's HTTP polling fallback (`getLogs` + last-block tracking).
-3. **Late events**: `Deposited` may arrive minutes after the deposit tx. Cache TTL (10s) ensures eventual freshness even if invalidation is missed.
-4. **Re-orgs on Ronin** are rare but possible — invalidation is idempotent (deleting a non-existent key is a no-op), so replays cause no harm.
-
-**Defense in depth**: TTL + event invalidation. Never rely solely on event-driven invalidation for correctness — TTL is the safety net.
+**Defense in depth**: TTL + event invalidation. No depender SOLO de event-driven para correctness — TTL es el safety net.
 
 ---
 
 ## 6. Cache Stampede Prevention (Singleflight)
 
-**Problem**: 100 WebSocket clients request the same player balance simultaneously. Cache expires → 100 parallel RPC calls hit Ronin at once.
+**Problema**: 100 clientes WS piden el balance de un mismo jugador simultáneamente. Cache expira → 100 llamadas RPC paralelas a Ronin (límite: ~100 req/s).
 
-**Solution**: in-process singleflight — first request fetches, all others share the same Promise.
+**Solución**: singleflight in-process — el primer request hace el fetch, todos los demás comparten el mismo Promise.
 
 ```typescript
 class Singleflight {
   private inflight = new Map<string, Promise<unknown>>();
 
   async do<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    if (this.inflight.has(key)) {
-      return this.inflight.get(key) as Promise<T>;
-    }
+    const existing = this.inflight.get(key);
+    if (existing) return existing as Promise<T>;
     const promise = fn().finally(() => this.inflight.delete(key));
     this.inflight.set(key, promise);
     return promise;
@@ -213,17 +277,14 @@ class Singleflight {
 
 export const singleflight = new Singleflight();
 
-// Usage in cache-aside:
 async function getPlayerBalance(address: string): Promise<bigint> {
   const key = `cryptoduels:balance:${address.toLowerCase()}`;
   const cached = await redis.get(key);
   if (cached !== null) return BigInt(cached);
 
   return singleflight.do(key, async () => {
-    // Double-check inside the singleflight (another request may have populated)
-    const rechecked = await redis.get(key);
+    const rechecked = await redis.get(key); // double-check dentro del singleflight
     if (rechecked !== null) return BigInt(rechecked);
-
     const balance = await vault.getBalance(address);
     await redis.set(key, balance.toString(), "EX", 10 + Math.floor(Math.random() * 3));
     return balance;
@@ -231,86 +292,123 @@ async function getPlayerBalance(address: string): Promise<bigint> {
 }
 ```
 
-Singleflight is **in-process only** — protects against stampedes within one worker instance. For multi-instance deployments, add a Redis `SET NX` distributed lock around the fetch.
+Singleflight es **in-process only** — protege contra stampedes dentro de una instancia. Para multi-instancia, añadir Redis `SET NX` distributed lock.
+
+Cross-ref: `concurrency-patterns` §17c para debounce de operaciones similares.
 
 ---
 
-## 7. Stale-While-Revalidate
+## 7. Stale-While-Revalidate (Game Config)
 
-Return stale cached value immediately, trigger background refresh. Best for game config: doesn't need millisecond freshness, but users shouldn't wait for an RPC call.
+Devuelve valor stale inmediatamente, refresca en background. Ideal para game config (no necesita frescura milisegundo a milisegundo).
+
+Implementación completa en `references/caching-examples.md`. Parámetros para CryptoDuels:
 
 ```typescript
-interface SWREntry<T> { data: T; cachedAt: number; }
+// Game config — softTtl: 30s, hardTtl: 5 min
+await staleWhileRevalidate("cryptoduels:config:tiers", fetchTiersOnChain, 30_000, 300);
 
-const SOFT_TTL_MS = 30_000;  // trigger background refresh after 30s
-const HARD_TTL_S  = 300;     // Redis key expires after 5 min
-
-async function getConfigSWR<T>(
-  key: string,
-  fetchFn: () => Promise<T>
-): Promise<T> {
-  const raw = await redis.get(key);
-  const now = Date.now();
-
-  if (raw === null) {
-    // Cold miss — block and fetch
-    const fresh = await fetchFn();
-    const entry: SWREntry<T> = { data: fresh, cachedAt: now };
-    await redis.set(key, JSON.stringify(entry, bigIntReplacer), "EX", HARD_TTL_S);
-    return fresh;
-  }
-
-  const entry: SWREntry<T> = JSON.parse(raw, bigIntReviver);
-  const age = now - entry.cachedAt;
-
-  if (age > SOFT_TTL_MS) {
-    // Stale — return immediately, refresh in background
-    fetchFn()
-      .then(async (fresh) => {
-        const updated: SWREntry<T> = { data: fresh, cachedAt: Date.now() };
-        await redis.set(key, JSON.stringify(updated, bigIntReplacer), "EX", HARD_TTL_S);
-      })
-      .catch((err) => console.error("[cache] SWR refresh failed:", err));
-  }
-
-  return entry.data;
-}
+// Player balance — NO usar SWR; usar cache-aside + event invalidation
 ```
 
-Use `getConfigSWR` for `cryptoduels:config:tiers` and `cryptoduels:config:fees`. Use plain cache-aside + event invalidation for player balances.
+### 7a. XFetch — Recomputo Probabilístico (alternativa avanzada)
+
+Para tráfico bursty y fetches costosos (200ms+), XFetch decide probabilísticamente si refrescar antes de la expiración. Ver implementación en `references/caching-examples.md`.
+
+- **SWR**: simple, refresh basado en edad fija → usar para game config.
+- **XFetch**: tráfico bursty, fetch muy costoso → considerar para leaderboards post-MVP.
+- **Player balance**: NI SWR NI XFetch — usar cache-aside + event invalidation.
 
 ---
 
-## 7b. XFetch — Probabilistic Early Recomputation (alternative)
+## 8. Multi-Instance: Redis Pub/Sub Broadcast
 
-Cuando un valor cacheado tiene tráfico predecible y costoso de regenerar (ejemplo hipotético: leaderboard agregado), XFetch decide **probabilísticamente** si refrescar antes de la expiración. Mitiga stampedes sin coordinación entre procesos.
+Con múltiples instancias del worker, una invalidación en la instancia A NO borra el cache de la instancia B. Solución: Redis Pub/Sub como backplane.
 
 ```typescript
-// Decide whether to recompute early.
-// delta = expected fetch time (ms), beta = aggressiveness (>1 favors early refresh)
-function shouldRecompute(
-  cachedAt: number,
-  ttlMs: number,
-  deltaMs: number,
-  beta = 1
-): boolean {
-  const expiresAt = cachedAt + ttlMs;
-  const now = Date.now();
-  // XFetch formula: now - delta * beta * ln(rand) >= expiresAt
-  return now - deltaMs * beta * Math.log(Math.random()) >= expiresAt;
+// Publisher (en el event handler de cada instancia)
+async function invalidateAndBroadcast(key: string): Promise<void> {
+  await redis.del(key);
+  await redisPub.publish("cryptoduels:cache:invalidate", key);
 }
+
+// Subscriber (startup de cada instancia)
+const redisSub = redis.duplicate();
+await redisSub.subscribe("cryptoduels:cache:invalidate");
+redisSub.on("message", (_channel, key) => {
+  redis.del(key).catch((err) => console.error("[cache] broadcast del failed:", err));
+});
 ```
 
-**Cuándo elegir XFetch vs SWR**:
-- **SWR**: simple, refresh basado en edad fija. Lo usa CryptoDuels para game config.
-- **XFetch**: tráfico bursty, fetch costoso (200ms+). Considerar para leaderboards si se introducen post-MVP.
-- Para player balance: **NI XFetch NI SWR** — la invalidación on-chain es la fuente de verdad.
+**Cuándo aplicar**: Railway escala a 1 instancia por defecto. Implementar solo si el worker escala horizontalmente. La instancia que publica también recibe el mensaje — `redis.del` de key inexistente es no-op, seguro.
+
+### Redis CSC (`CLIENT TRACKING`) — Nota avanzada
+
+Redis 7+ (y 6.x+) soporta client-side caching con `CLIENT TRACKING ON`. ioredis no tiene soporte nativo (a diferencia de node-redis con RESP3). Se puede implementar manualmente con dos conexiones + `__redis__:invalidate` Pub/Sub, pero añade complejidad. **No recomendado para CryptoDuels en la fase actual** — TTL + Pub/Sub broadcast es suficiente para el caso de uso.
 
 ---
 
-## 7c. Observability — Métrica de coalescing
+## 9. ioredis Connection Pattern
 
-Para detectar TTL mal calibrado, instrumentar el singleflight con un contador.
+```typescript
+import Redis from "ioredis";
+
+export const redis = new Redis({
+  host: process.env.REDIS_HOST ?? "localhost",
+  port: Number(process.env.REDIS_PORT ?? 6379),
+  password: process.env.REDIS_PASSWORD,
+  enableAutoPipelining: true,   // auto-batch en mismo event loop tick
+  commandTimeout: 3000,         // 3s — evita hangs en cascada
+  maxRetriesPerRequest: 3,
+  retryStrategy(times) {
+    if (times > 10) return null;
+    return Math.min(times * 50, 2000);
+  },
+  reconnectOnError(err) {
+    return err.message.includes("READONLY") ? 2 : false;
+  },
+});
+```
+
+`enableAutoPipelining: true` es la optimización más sencilla: todas las llamadas en el mismo tick se envían en un único round trip, reduciendo consumo de quota RPC de Ronin.
+
+---
+
+## 10. Key Naming Convention
+
+Pattern: `cryptoduels:{scope}:{identifier}`
+
+| Key | Dato |
+|---|---|
+| `cryptoduels:balance:{address}` | USDC balance en vault (wei string) |
+| `cryptoduels:config:tiers` | JSON array de tier configs |
+| `cryptoduels:config:fees` | Fee bps mapping |
+| `cryptoduels:vrf:fee` | VRF fee estimate (wei string) |
+| `cryptoduels:contract:vault` | Dirección del vault |
+| `cryptoduels:contract:usdc` | Dirección de USDC |
+
+**Reglas**: lowercase en addresses (`address.toLowerCase()`). Nunca embeber secrets en keys.
+
+---
+
+## 11. BigInt Serialization
+
+`JSON.stringify` lanza en `BigInt`. Usar replacer/reviver en toda serialización JSON.
+
+```typescript
+export const bigIntReplacer = (_k: string, v: unknown) =>
+  typeof v === "bigint" ? `${v.toString()}n` : v;
+
+export const bigIntReviver = (_k: string, v: unknown) =>
+  typeof v === "string" && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v;
+
+// Scalar bigint (balance): store .toString(), restore BigInt(cached)
+// Objeto con bigint: JSON.stringify(obj, bigIntReplacer) / JSON.parse(raw, bigIntReviver)
+```
+
+---
+
+## 12. Observability — Métricas de Cache
 
 ```typescript
 class Singleflight {
@@ -321,134 +419,49 @@ class Singleflight {
   async do<T>(key: string, fn: () => Promise<T>): Promise<T> {
     this.totalCount++;
     const existing = this.inflight.get(key);
-    if (existing) {
-      this.coalescedCount++;
-      return existing as Promise<T>;
-    }
+    if (existing) { this.coalescedCount++; return existing as Promise<T>; }
     const promise = fn().finally(() => this.inflight.delete(key));
     this.inflight.set(key, promise);
     return promise;
   }
 
-  get coalesceRate(): number {
-    return this.totalCount === 0 ? 0 : this.coalescedCount / this.totalCount;
-  }
+  get coalesceRate() { return this.totalCount === 0 ? 0 : this.coalescedCount / this.totalCount; }
 }
 ```
 
-**Regla 2026**: si `coalesceRate > 10%` durante una ventana sostenida, el TTL es muy corto para el tráfico — subir TTL o migrar a XFetch. Exportar la métrica al stack `observability-sli-slo`.
+**Regla 2026**: `coalesceRate > 10%` sostenido → TTL muy corto para el tráfico → subir TTL o migrar a XFetch. Exportar al stack `observability-sli-slo`.
 
 ---
 
-## 8. ioredis Connection Patterns
+## 13. Anti-Patterns
 
-```typescript
-import Redis from "ioredis";
-
-export const redis = new Redis({
-  host: process.env.REDIS_HOST ?? "localhost",
-  port: Number(process.env.REDIS_PORT ?? 6379),
-  password: process.env.REDIS_PASSWORD,
-  maxRetriesPerRequest: 3,
-  enableAutoPipelining: true,          // auto-batch commands in same event loop tick
-  commandTimeout: 3000,                // 3s — prevents hanging commands cascading into request stalls
-  retryStrategy(times) {
-    if (times > 10) return null;       // stop retrying after 10 attempts
-    return Math.min(times * 50, 2000); // exponential backoff, cap 2s
-  },
-  reconnectOnError(err) {
-    // Reconnect on READONLY (failover scenario)
-    return err.message.includes("READONLY") ? 2 : false;
-  },
-});
-
-redis.on("error", (err) => {
-  console.error("[redis] connection error:", err.message);
-});
-
-redis.on("reconnecting", (delay: number) => {
-  console.warn(`[redis] reconnecting in ${delay}ms`);
-});
-
-// Pipeline helper for batch reads
-export async function mgetPipeline(keys: string[]): Promise<(string | null)[]> {
-  if (keys.length === 0) return [];
-  return redis.mget(...keys);
-}
-```
-
-**`enableAutoPipelining: true`** is recommended for the worker — all commands issued in the same event loop tick are automatically batched into one TCP round trip, reducing RPC quota consumption on Ronin.
-
----
-
-## 9. Key Naming Convention
-
-Pattern: `cryptoduels:{scope}:{identifier}`
-
-| Key | Data |
-|---|---|
-| `cryptoduels:balance:{address}` | Player USDC balance in vault (wei string) |
-| `cryptoduels:config:tiers` | JSON array of tier configs |
-| `cryptoduels:config:fees` | Fee bps mapping |
-| `cryptoduels:vrf:fee` | VRF fee estimate (wei string) |
-| `cryptoduels:contract:vault` | Vault contract address |
-| `cryptoduels:contract:usdc` | USDC contract address |
-
-**Rules**:
-- Always lowercase addresses: `address.toLowerCase()`
-- Consistent scopes: `balance`, `config`, `vrf`, `contract`
-- Never embed secrets or private data in cache keys
-
----
-
-## 10. BigInt Serialization
-
-`JSON.stringify` throws on `BigInt`. Use a replacer/reviver pair everywhere.
-
-```typescript
-export function bigIntReplacer(_key: string, value: unknown): unknown {
-  return typeof value === "bigint" ? `${value.toString()}n` : value;
-}
-
-export function bigIntReviver(_key: string, value: unknown): unknown {
-  if (typeof value === "string" && /^\d+n$/.test(value)) {
-    return BigInt(value.slice(0, -1));
-  }
-  return value;
-}
-
-// Store:  JSON.stringify(data, bigIntReplacer)
-// Restore: JSON.parse(raw, bigIntReviver)
-```
-
-For simple bigint-only values (like a balance), store as `.toString()` and restore with `BigInt(cached)` — no JSON needed.
-
----
-
-## 11. Anti-Patterns
-
-| Anti-Pattern | Problem | Fix |
+| Anti-Pattern | Problema | Fix |
 |---|---|---|
-| Caching duel state in Redis | Duel state is worker-owned, not blockchain-owned; cache would be stale instantly | Keep duel state in worker memory only |
-| No TTL on any key | Memory leak; stale forever | Every key must have a TTL or explicit delete |
-| TTL without jitter across multiple workers | Synchronized expiry → stampede | Add `Math.random() * N` to TTL |
-| Caching with `address` mixed case | Key collisions (`0xAbc` vs `0xabc`) | Always `address.toLowerCase()` |
-| Serving cached balance for withdrawal | Player gets wrong balance shown during tx | Invalidate on `Withdrawn` event before responding |
-| Storing bigint without replacer | `JSON.stringify` throws `TypeError` | Use `bigIntReplacer` or store as string |
-| Catching Redis errors silently | Cache errors masked, fallback never logged | Log + fallback to on-chain |
-| `redis.get` without null check | `null` treated as "0" for balances | Always check `if (cached !== null)` |
-| Caching VRF fee with infinite TTL | VRF fee can change with chain parameters | 60s TTL only |
-| Using `redis.del` inside a tight loop | N round trips for N addresses | Use `redis.del(...keys)` or pipeline |
-| No singleflight on high-traffic keys | Stampede on cache miss under load | Wrap fetch in `singleflight.do()` |
+| Cachear duel state en Redis | Worker-owned, no blockchain-owned | Worker memory only |
+| Keys sin TTL | Memory leak, stale forever | TTL o delete explícito en cada key |
+| TTL sin jitter (multi-worker) | Expiry sincronizado → stampede | `Math.random() * N` en TTL |
+| Address con mayúsculas en key | Colisión `0xAbc` vs `0xabc` | Siempre `toLowerCase()` |
+| Servir balance cacheado para withdrawal | Balance incorrecto durante tx | Invalidar en evento `Withdrawn` |
+| BigInt sin replacer | `JSON.stringify` lanza TypeError | Usar `bigIntReplacer` o `.toString()` |
+| Redis errors silenciados | Fallback nunca logeado | Log + fallback to on-chain |
+| `redis.get` sin null check | `null` tratado como "0" | `if (cached !== null)` siempre |
+| `redis.del` en loop apretado | N round trips para N addresses | `redis.del(...keys)` o pipeline |
+| Sin singleflight en keys con alto tráfico | Stampede en cache miss bajo carga | Wrap con `singleflight.do()` |
+| staleTime: 0 para RNS en TQ | Refetch en cada mount → 100 req/s Ronin | `staleTime: 24h` para RNS |
 
 ---
 
-## 12. Reference Map
+## 14. Reference Map
 
-| Topic | Skill / File |
+| Tema | Skill / File |
 |---|---|
-| Redis mutex / distributed locks | `.claude/skills/concurrency-patterns` |
-| SIWE nonce storage in Redis | `.claude/skills/siwe-authentication` |
-| Blockchain event listener (invalidation trigger) | `.claude/skills/evm-event-listener` |
-| Operator wallet / balance monitoring | `.claude/skills/operator-wallet-management` |
-| Full code examples | `references/caching-examples.md` |
+| Redis mutex / distributed locks | `concurrency-patterns` |
+| SIWE nonce storage | `siwe-authentication` |
+| Blockchain event listener (invalidation trigger) | `on-chain-event-listener` |
+| Idempotency keys (TTL 7d, dedup pattern) | `idempotency-patterns` |
+| TanStack Query patterns avanzados | `tanstack-query` |
+| Frontend balance + wallet hooks | `frontend-web3` §5 |
+| RNS resolution caching | `rns-integration` |
+| Operator wallet balance monitoring | `operator-wallet-management` |
+| Observability / SLI-SLO | `observability-sli-slo` |
+| Código completo (ioredis + TQ) | `references/caching-examples.md` |

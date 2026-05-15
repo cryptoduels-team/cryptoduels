@@ -36,7 +36,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Node.js 24 LTS: `EventTarget` enhancements, `AsyncLocalStorage` con `AsyncContextFrame`. `eventemitter3` sigue como mejor opción para single-instance worker (no hay v6 release). Patrones EDA vigentes.
+> Verificado: 2026-05-15. Node.js 22+: `events.on()` retorna `AsyncIterator` con `highWaterMark`/`lowWaterMark` — patrón pull añadido en `references/eda-evolution.md` §16. `eventemitter3` sigue como mejor opción para single-instance worker (sin v5/v6 release en 2026). Resto de patrones EDA vigentes.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -110,6 +110,7 @@ Node.js `EventEmitter` accepts `string` event names and `any[]` args — no comp
 | `mitt`           | ~200 B  | First-class generics | `on/off/emit` only | Good for pure frontend      |
 | `typed-emitter`  | 0 bytes | Type cast wrapper  | Wraps native EE   | OK if already using `events`|
 | `@types/node` EE | built-in| Generics (≥Jul 2024)| Full Node.js API  | Fine without extra deps     |
+| `events.on()` (built-in) | 0 bytes | AsyncIterator pull | `for await...of` | Tests / monitors (ver §16 en `eda-evolution.md`) |
 
 **Chosen approach**: `eventemitter3` with a typed `EventMap`. It is API-compatible with Node's EventEmitter, ships its own types, performs well under high-throughput (relevant for duel resolution bursts), and has no sub-dependencies.
 
@@ -360,10 +361,11 @@ The following topics live in `references/eda-evolution.md` to keep this file und
 
 | Section | Topic | Trigger to load |
 |---------|-------|-----------------|
-| 12 | AsyncLocalStorage correlation context (Node 24) | Implementing handler logging/tracing or wiring `correlationId` through async chains |
+| 12 | AsyncLocalStorage correlation context (Node 24) | Implementing handler logging/tracing o conectar `correlationId` por cadenas async |
 | 13 | Domain event versioning (V1 → V2 strategy)      | About to change a payload shape on the bus |
 | 14 | CQRS Lite vs Full CQRS — when to graduate       | Team debates "should we adopt full CQRS?" |
 | 15 | Internal bus vs Redis Streams vs Kafka          | Team debates moving off `eventemitter3` |
+| 16 | AsyncIterator pull pattern (`events.on()`)      | Writing test helpers, VRF timeout monitors, or "await next event for this duelId" |
 
 Quick rules without loading the file:
 - **Correlation**: use `AsyncLocalStorage` (Node 24 `AsyncContextFrame`) wrapping `bus.emit`. Never a global var.

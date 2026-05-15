@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. Zod 4.4.1 stable (canary 4.5.0). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas mensuales aplicados**: `treeifyError` reemplaza `flatten`/`format` (deprecados), nuevos top-level formats (`z.email()`, `z.uuid()`), `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped (branding ahora type-level).
+> Verificado: 2026-05-15. **Q2 DEEP refresh.** Zod 4.4.1 stable (canary 4.5.0). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2 nuevos**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`.
 
 # Data Validation Patterns — CryptoDuels
 
@@ -43,11 +43,12 @@ Validate at EVERY boundary where data crosses trust zones — data flowing INTO 
 
 | # | Boundary | Direction | Method | Schema |
 |---|----------|-----------|--------|--------|
-| 1 | Client → Worker (raw WS Buffer) | inbound | `safeParse` | `InboundMessageSchema` |
+| 1 | Client → Worker (raw WS Buffer) | inbound | `safeParse` | `InboundMessageSchema` — ver `message-protocol-design §3 Q2` |
 | 2 | Chain → Worker (event log decode) | inbound | `safeParse` | `BlockchainEventSchema` |
 | 3 | HTTP body / query / params | inbound | `safeParse` | route schema |
 | 4 | Worker → Client (outbound JSON) | outbound | `parse` (in tests) | `OutboundMessageSchema` |
 | 5 | Worker → Redis / persistence | outbound | trusted (skip) | – |
+| 6 | Process env vars at boot | inbound | `parse` (fail-fast) | `EnvSchema` — `packages/shared/src/env.ts` |
 
 **Rule**: Never pass `unknown` or unvalidated data into business logic. Never ship outbound messages without a matching schema (validate in tests at minimum, ideally in code paths that touch real clients).
 
@@ -88,6 +89,8 @@ Validate at EVERY boundary where data crosses trust zones — data flowing INTO 
 | `z.xor([a, b])` | Exclusive union — exactly one option must match (v4 new) |
 | `z.stringbool()` | Env-style boolean coercion (`"true"`, `"1"`, `"yes"` → true) — useful for `process.env` |
 | `z.templateLiteral([...])` | TS template literal types (e.g. `0x...`, `${number}px`) with concatenated regex (v4 new) |
+| `.overwrite(fn)` | Type-preserving transform — normalization only (`.trim()`, `.toLowerCase()`). Unlike `.transform()`, doesn't change the inferred type. Tree-shakable in `zod/v4-mini`. |
+| `.meta({ id, title, description })` | Attaches JSON Schema metadata (no effect on validation). Registered in `z.globalRegistry`; included in `z.toJSONSchema()` output. |
 
 ### Top-level string formats (v4 — `z.string().email()` etc deprecated)
 
@@ -244,6 +247,10 @@ export type OperatorAddress = z.infer<typeof OperatorAddressSchema>;
 
 export const DuelIdSchema = Bytes32Schema.brand<"DuelId">();
 export type DuelId = z.infer<typeof DuelIdSchema>;
+
+// Bytes32 on-chain — DuelId and TxHash share the same regex but are distinct domains
+export const TxHashSchema = Bytes32Schema.brand<"TxHash">();
+export type TxHash = z.infer<typeof TxHashSchema>;
 
 export const VrfRequestIdSchema = Bytes32Schema.brand<"VrfRequestId">();
 export type VrfRequestId = z.infer<typeof VrfRequestIdSchema>;
@@ -407,12 +414,7 @@ const DuelSchema = z.looseObject({
 
 ## 10. Runtime Type Narrowing Pipeline
 
-Three-step boundary: parse JSON → `safeParse` schema → switch on discriminator. TS narrows the type per branch automatically. Full code in `references/schema-examples.md` ("Worker WS handler").
-
-Critical points:
-- Catch JSON errors separately — they need a different error code than schema errors
-- NEVER let `result.error` propagate without `safeParse` — `.parse()` throws and crashes the WS handler
-- After the switch, TS knows each branch's exact shape (e.g. `auth` branch has `signature`, `join_queue` does not)
+Three-step boundary: parse JSON → `safeParse` schema → switch on discriminator. TS narrows per branch automatically. Catch JSON errors separately (different code than schema errors). NEVER use `.parse()` on raw WS input — it throws and crashes the handler. Full code in `references/schema-examples.md` ("Worker WS handler").
 
 ---
 
@@ -442,31 +444,47 @@ Compose: import primitives from `blockchain.ts`, build domain schemas in their o
 | Validating outbound messages in tests only | Ships malformed messages to real clients | Always `.parse()` before `ws.send()` |
 | Missing `z.input<>` type for schemas with transforms | Consumers pass wrong wire type | Export both `z.infer<>` and `z.input<>` |
 | Schema defined inline in handler | Schema re-created every call, hard to share | Define at module level, export from `shared/` |
+| `.transform()` for normalization (trim, lowercase) | Changes inferred type unnecessarily — confuses `z.input<>` vs `z.infer<>` callers | `.overwrite(v => v.trim())` — preserves type, better tree-shaking in `zod/v4-mini` |
+
+> **Library choice (senior):** Zod 4 stays. `zod/v4-mini` (~6.88 KB gzip) mitigates bundle weight. If `apps/web` shows a measurable LCP regression, isolate that boundary to Valibot (1.37 KB) — don't migrate the monorepo. Alternatives: ArkType (cyclic types), Standard Schema spec (cross-library interop).
 
 ---
 
-## 13. Library Choice (senior context)
+## 14. Env Var Validation (Boundary #6)
 
-**Decision for CryptoDuels: Zod 4 stays.**
+`process.env` is untrusted input. Validate once at boot with `parse` (fail-fast — crash early, not mid-request).
 
-| Need | Best library 2026 | Why |
-|------|-------------------|-----|
-| `apps/worker` validation, schemas in `packages/shared/` | **Zod 4** | Mature ecosystem, integrates with tRPC/Wagmi/viem patterns we already use |
-| Edge function or critical bundle path on `apps/web` | Consider **Valibot** for that one boundary | 90% smaller bundle (1.37 KB vs Zod's ~17.7 KB / Zod-mini ~6.88 KB) |
-| Full TS-syntax type inference (recursive/cyclic) | **ArkType** | Only one that infers cyclic types statically, fastest runtime |
-| Cross-library interop | **Standard Schema spec** | 60-line TS spec; Zod, Valibot, ArkType all implement it |
+```typescript
+// packages/shared/src/env.ts — imported by both apps/worker and apps/web
+import { z } from "zod";
 
-We do NOT migrate. Zod 4's bundle issue is partially mitigated by `zod/mini` (~10 KB gzip), and our shared schemas need ecosystem reach more than bundle size. If `apps/web` shows a measurable LCP regression caused by Zod weight, isolate that boundary to Valibot — don't migrate the monorepo.
+const EnvSchema = z.object({
+  PORT:              z.coerce.number().int().min(1024).max(65535).default(3001),
+  NODE_ENV:          z.enum(["development", "production", "test"]).default("development"),
+  OPERATOR_PK:       z.string().min(1, "OPERATOR_PK required"),
+  USDC_ADDRESS:      z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  CONTRACT_ADDRESS:  z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  REDIS_URL:         z.url().default("redis://localhost:6379"),
+  LOG_LEVEL:         z.enum(["debug","info","warn","error"]).default("info"),
+  ENABLE_METRICS:    z.stringbool().default("false"),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+// Parse once at process start — any missing var throws and stops the process
+export const env = EnvSchema.parse(process.env);
+```
+
+Use `z.url()` (top-level, v4) not `z.string().url()`. Use `z.stringbool()` for boolean env vars (avoids `"false"` → `true` footgun from `z.coerce.boolean()`). Export a typed `env` singleton — never access `process.env` directly in app code.
 
 ---
 
-## 14. Reference Map
+## 15. Reference Map
 
 | Topic | Skill / Reference |
 |-------|-------------------|
 | Zod v3→v4 breaking changes | `.claude/skills/zod-4` |
 | WS protocol structure | `.claude/skills/ws-protocol` |
-| WS message protocol envelope | `.claude/skills/message-protocol-design` |
+| WS message protocol envelope + safeParse boundary | `.claude/skills/message-protocol-design` §3 (Q2 refresh — boundary pattern) |
 | USDC decimal handling | `.claude/skills/money-decimal-handling` |
 | SIWE message validation | `.claude/skills/siwe-authentication` |
 | Idempotency on WS handlers | `.claude/skills/idempotency-patterns` |
