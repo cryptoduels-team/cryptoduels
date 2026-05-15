@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-05-01
+  Verified: 2026-05-15
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -219,18 +219,29 @@ Estas son las metricas que esta skill META exige a las skills hermanas. Si una s
 | `gnosis-safe-multisig` | Owner Vault = Safe address | `vault.owner() == SAFE_ADDR` test |
 | `secrets-management` | TruffleHog 0 verified secrets | CI job passing |
 
-## Dual-audit externo (cuando aplica)
+## Audit externo — firmas, costes y preparación
 
-Self-audit no reemplaza auditoria profesional para protocolos con TVL real. **2026 pricing reference**:
+Self-audit no reemplaza auditoria profesional para protocolos con TVL real.
 
-| Tipo | Costo aprox | Cuando |
+**Ver referencias detalladas:**
+- `references/audit-firms-2026.md` — comparativa Cyfrin/Sherlock/OZ/ToB/Code4rena, booking queues, estrategia por budget
+- `references/pre-audit-readiness.md` — checklist completo de audit-readiness (código, cobertura, invariants, scope doc, timeline)
+
+**2026 pricing snapshot:**
+
+| Tipo | Costo aprox | Cuándo |
 |---|---|---|
-| **Single audit** Cyfrin/Sherlock | $25-45K | MVP con TVL bajo (< $500K esperado) |
-| **Dual audit** (Cyfrin + Sherlock) | **$45-90K** | TVL esperado > $1M, antes de mainnet — recomendado |
-| **Contest competitivo** Code4rena/Sherlock | $30-100K (variable) | Alternativa: muchos auditors, hallazgos distribuidos |
-| **Bug bounty** Immunefi Critical tier | **10% TVL cap, max $50K** | Post-launch SIEMPRE — incentivo continuo |
+| **Single audit** Cyfrin/Sherlock | $25–45K | MVP con TVL bajo (< $500K esperado) |
+| **Hybrid** tier-2 + contest | $40–80K | Mejor cobertura por coste — recomendado |
+| **Dual audit** (Cyfrin + Sherlock/OZ) | $65–120K | TVL esperado > $1M, antes de mainnet |
+| **Contest** Code4rena/CodeHawks | $30–100K (prize pool) | Complemento o alternativa rápida (sin queue) |
+| **Bug bounty** Immunefi Critical tier | 10% TVL cap, max $50K | Post-launch SIEMPRE — incentivo continuo |
 
-**CryptoDuels policy**: dual-audit externo SOLO si presupuesto disponible Y antes de mainnet con TVL esperado > $1M. Si no hay budget, prolongar testnet + bounty desde dia 1.
+**Booking queues 2026**: top-tier firms tienen 4–12 semanas de espera. Reservar con **2–3 meses** de antelación. Urgency premium: 30–50% extra.
+
+**Reducción de coste**: invariant tests + fuzz completos → −15–25% del presupuesto. Prep = ahorro de $20–50K.
+
+**CryptoDuels policy**: ver `references/audit-firms-2026.md` para decisión por etapa.
 
 **MiCA EU**: si CryptoDuels opera USDC en jurisdiccion EU con calificacion regulatoria, audits externos pueden ser requisito legal (no solo recomendacion).
 
@@ -250,7 +261,8 @@ Checklist rápido:
 - [ ] Diagrama de flujo de fondos actualizado
 - [ ] Trust boundaries identificados (on-chain vs off-chain vs user)
 - [ ] Actores enumerados con sus privilegios
-- [ ] STRIDE analysis por componente
+- [ ] STRIDE analysis por componente (Spoofing, Tampering, Repudiation, Information Disclosure, DoS, Elevation of Privilege)
+- [ ] **ASTRIDE** si hay AI agents: agrega categoría "A" — AI Agent-Specific Attacks (nueva en 2026)
 - [ ] Threat model documentado en `docs/SECURITY.md`
 
 ### Fase 2: Análisis estático automatizado (~1h)
@@ -474,6 +486,8 @@ Datos 2026 (publicados en investigaciones del sector):
 - **70-90% cobertura** alcanzable con toolchain META completo (Slither + Aderyn + Halmos + Medusa + Foundry + Certora + AI review)
 - **10-30% restante** = razonamiento humano experto sobre business logic, novel attack chains, economic exploits
 - **2025 stats**: $4.0B perdidos en DeFi total — **$2.12B (53%) access control**, **$512M (12.8%) smart contract bugs**, resto (oracle/bridge/social)
+- **2026 stats**: $3.4B perdidos — Proxy/Upgradeability entra como nueva categoría OWASP SC #10. Business Logic sube a #2. Access Control sigue #1 ($953M)
+- **Audited apps = 10.8% of exploit losses** (2026 Software Security Report) — tener audit no garantiza seguridad; el patrón: audits evalúan code correctness, exploits atacan business logic
 - **2026 trend**: AI dev tools introducen nuevos vectores — exposicion de credentials a 2x rate vs human-only ("AI fixes typos but creates timebombs")
 - Trail of Bits sigue usando Slither como primer paso en toda auditoria manual — no es opcional, es el baseline
 
@@ -486,3 +500,5 @@ Datos 2026 (publicados en investigaciones del sector):
 - `references/manual-review-checklist.md` — OWASP SC Top 10 + 12 vectores con ubicaciones de código
 - `references/continuous-security.md` — CI pipeline, OZ Monitor, Immunefi, incident response
 - `references/invariant-tests.md` — Foundry invariants, Echidna properties, Certora specs
+- `references/pre-audit-readiness.md` — **[NUEVO]** Checklist completo pre-audit externo: code freeze, 100% branch, invariants list, scope doc, timeline, reducción de coste
+- `references/audit-firms-2026.md` — **[NUEVO]** Comparativa Cyfrin/Sherlock/OZ/ToB/Code4rena, booking queues, estrategia por budget, red flags

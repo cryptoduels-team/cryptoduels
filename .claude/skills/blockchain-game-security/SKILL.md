@@ -6,17 +6,23 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-05-01. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026 (Reentrancy
+  Last updated: 2026-05-15. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026 (Reentrancy
   dropped #2→#8, Proxy new at #10, Business Logic at #2 — 122 incidents / $905.4M from 2025),
   Helmet.js docs, Next.js 16 official docs (Context7), OWASP WebSocket Cheat Sheet,
-  CertiK Hack3D Q1 2026, Hacken Q1 2026 ($464.5M / phishing-led), DefiLlama April 2026
-  (worst month since Feb 2025: $606M / 12 incidents), CVE-2026-27979 (Next.js PPR DoS),
-  CVE-2026-23864 (RSC DoS), CVE-2025-55182/66478 (React RCE), CVE-2026-32302 (CSWSH origin
-  bypass), CVE-2026-1526 (undici WS decompression bomb DoS, March 2026).
+  CertiK Hack3D Q1 2026, Hacken Q1 2026 ($464.5M / phishing-led), PeckShield Q1 2026
+  ($501M / 145 events / social-engineering 84% of $ losses), DefiLlama April 2026
+  (worst month since Feb 2025: $606M / 12 incidents), CVE-2026-44578 (Next.js WS-upgrade SSRF,
+  CVSS 8.6, May 2026), CVE-2026-27979 (Next.js PPR DoS), CVE-2026-23864 (RSC DoS),
+  CVE-2025-55182/66478 (React RCE), CVE-2026-23870 (React/Next.js RSC DoS, May 2026),
+  CVE-2026-44575/44579 (Next.js middleware bypass / PPR deadlock, May 2026),
+  CVE-2026-32302 (CSWSH origin bypass), CVE-2026-1526/1528 (undici WS DoS, March 2026),
+  CVE-2026-22036 (undici fetch decompression chain DoS).
+  Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
 ---
+
 
 # Blockchain Game Security — CryptoDuels GGA Rules
 
@@ -80,15 +86,26 @@ won't have access to the nonce and will be blocked by the policy.
 | CVE-2026-27979 | Next.js 16.0.1–16.1.6 |
 The `next-resume: 1` header triggers Partial Prerendering resume logic. In unpatched Next.js,
 oversized POST payloads with this header cause unbounded memory consumption (DoS).
-Fix: upgrade to Next.js >= 16.1.7. Mitigation: block `next-resume` at reverse proxy/WAF level.
+Fix: upgrade to Next.js >= 16.1.7 (CVE-2026-27979 specific). For all May 2026 CVEs: upgrade
+to Next.js >= **16.2.6** (patches 13 advisories incl. CVE-2026-44578, -44575, -44579).
+Mitigation: block `next-resume` at reverse proxy/WAF level.
 CryptoDuels runs on Vercel which auto-patches, but validate during self-hosted previews.
 
 **RULE CSP-9 — Enforce payload size limits on RSC Flight requests** (BLOCKER)
-| CVE-2026-23864 (CVSS 7.5) + CVE-2025-55182 (RCE) |
+| CVE-2026-23864 (CVSS 7.5) + CVE-2025-55182 (RCE) + CVE-2026-23870 (May 2026) |
 React Server Components' Flight protocol is vulnerable to memory exhaustion (DoS) and
 insecure deserialization (RCE) via crafted HTTP requests. No authentication required.
-Fix: React >= 19.2.4, Next.js >= 16.1.5. These CVEs are the highest-priority patch targets.
+Fix: React >= **19.2.6**, Next.js >= **16.2.6** (May 2026 coordinated release patches all RSC CVEs).
+These CVEs are the highest-priority patch targets. CryptoDuels already pins `react@^19.2.6`
+and `next@^16.2.6` — verify lockfile after any dependency audit.
 WAF rule: limit POST body size on `/_rsc` and Server Action endpoints to 1MB max.
+
+**RULE CSP-10 — Block crafted WebSocket upgrade SSRF on self-hosted deployments** (BLOCKER)
+| CVE-2026-44578 (CVSS 8.6) | Next.js 13.4.13–15.5.15 / 16.0.0–16.2.4 self-hosted |
+Crafted `Upgrade: websocket` requests cause the Next.js Node.js server to proxy to any host
+on port 80 (cloud metadata, internal APIs). No auth required. Vercel-hosted: NOT affected.
+Self-hosted staging/Saigon: must patch. Fix: Next.js >= **16.2.5** (project pins `^16.2.6`).
+WAF mitigation: reject `Upgrade: websocket` on the frontend port; WS only on `apps/worker`.
 
 ---
 
@@ -132,13 +149,15 @@ Set alongside `frame-ancestors 'none'` in CSP-5. Older browsers and some HTTP cl
 ## 3. WebSocket Security (Node.js `ws`)
 
 **RULE WS-1 — Validate `Origin` header on upgrade — reject unknown origins** (BLOCKER)
-| CWE-346 | OWASP WebSocket Cheat Sheet — CSWSH |
-CSWSH (Cross-Site WebSocket Hijacking) allows any page to connect as the victim user.
-In `verifyClient`, compare `origin` against an explicit allow-list. Default-deny.
-Avoid substring matching or wildcards — only exact matches.
+| CWE-346 | OWASP WebSocket Cheat Sheet — CSWSH | CVE-2026-33002 (DNS rebinding) |
+CSWSH allows any page to connect as the victim user. In `verifyClient`, compare `origin`
+against an explicit allow-list from a static env constant. Default-deny.
 ```ts
 verifyClient: ({ origin }) => ALLOWED_ORIGINS.includes(origin)
 ```
+CRITICAL: `ALLOWED_ORIGINS` MUST come from `process.env.ALLOWED_ORIGINS`, NEVER computed
+from request headers (`Host`, `X-Forwarded-Host`). CVE-2026-33002 showed that header-derived
+expected origins enable DNS rebinding bypass. Worker uses `OriginValidator.fromEnv()` — correct.
 
 **RULE WS-2 — Set `maxPayload` on the ws Server** (BLOCKER)
 | CWE-400 | OWASP A10:2025 Mishandling Exceptional Conditions |
@@ -179,13 +198,12 @@ Log: `{ action, playerId, ip, origin, timestamp }` for connect/disconnect/auth.
 Never log: message payloads, signatures, session tokens, nonces. Logs are observable.
 
 **RULE WS-8 — `perMessageDeflate: false` in production** (BLOCKER on Node.js worker)
-| CWE-311 + CWE-409 | CVE-2026-1526 (undici WS decompression bomb DoS, March 2026) |
-Compression with shared context enables CRIME/BREACH-style attacks. CVE-2026-1526
-escalated this from WARNING: a malicious peer can send a tiny compressed frame that
-expands to GB-scale memory ("decompression bomb") and crash the Node.js worker — single
-malformed frame kills all in-progress duels. CryptoDuels uses `ws` server-side; verify
-`perMessageDeflate: false` in `WebSocketServer` options. If `ws` client is added later,
-upgrade undici beyond patched range.
+| CWE-311 + CWE-409 | CVE-2026-1526 / CVE-2026-1528 / CVE-2026-22036 (undici Q1–Q2 2026) |
+Three undici CVEs make this BLOCKER: (1) decompression bomb — tiny compressed frame → GB memory
+crash (CVE-2026-1526); (2) 64-bit frame length overflow → fatal `TypeError` kills process
+(CVE-2026-1528); (3) `fetch()` unbounded `Content-Encoding` chain → CPU/memory exhaustion
+(CVE-2026-22036). Verify `perMessageDeflate: false` in `WebSocketServer` options.
+For undici `fetch()`: pinned to `^7.24.5` in root `package.json` (patched). See references/cves-2026.md.
 
 **RULE WS-9 — NEVER pass auth tokens in query string** (BLOCKER)
 | CWE-598 | OWASP WebSocket Cheat Sheet |
@@ -272,12 +290,11 @@ ownership MUST have explicit access control:
 - Never leave `initialize()` callable after deployment — use `_disableInitializers()` in the constructor
 
 **RULE SC-7 — Guard against gas griefing and unbounded loops** (WARNING)
-| CWE-400 | OWASP SC DoS (displaced from 2026 Top 10) — same Top 10 reshuffle dropped Reentrancy from #2 to #8 and added Proxy at #10; Business Logic climbed to #2. Audit weighting MUST follow the new ranking. |
+| CWE-400 | OWASP SC DoS (displaced from 2026 Top 10 — Business Logic now #2, Proxy new at #10) |
 DoS attacks that don't steal funds can still freeze player balances indefinitely:
 - Never iterate over unbounded arrays in state-mutating functions
 - Gas stipend in `.transfer()` / `.send()` (2300 gas) is too low for complex recipients — use `.call{value:...}`
-- External calls to unknown contracts can be griefed by returning huge returndata (returnbomb)
-  → already guarded by Ronin's `no returnbomb` restriction, but apply `assembly { returndatacopy }` cap if needed
+- External calls to unknown contracts can be griefed by returnbomb → apply `assembly { returndatacopy }` cap if needed
 - Avoid any pattern where a single bad actor can block all other players from resolving their duels
 
 **RULE SC-8 — UUPS upgrade governance: two-step ownership + timelock** (BLOCKER)
@@ -378,19 +395,16 @@ Full address exposure pre-match enables targeted DoS (DDoS at the opponent's IP/
 
 **RULE GAME-6 — Audit all third-party dependencies in the game path** (WARNING)
 | CWE-1104 | OWASP A03:2025 Software Supply Chain Failures |
-The #1 most costly attack vector in 2025 was supply chain compromise ($1.45B — Bybit hack
-by Lazarus Group injecting malicious JS into a third-party signing service). Q1 2026
-confirmed the shift: $306M phishing, $25M AWS KMS compromise (Resolv Labs), $40M fake-VC
-social engineering (Step Finance), $293M Kelp DAO + $285M Drift (April alone — both
-DPRK-attributed, both via signer/operator compromise + multisig social engineering rather
-than contract bugs). CertiK warns AI-assisted "agentic" tooling is now scanning new
-contracts at machine speed — assume zero-day window between deploy and exploitation.
+Supply chain and key management failures are the dominant Q1–Q2 2026 attack vector
+($501M / 145 events; social engineering = 84% of dollar losses — see references/cves-2026.md).
+CertiK warns AI-assisted tooling scans new contracts at machine speed — zero-day window.
 For CryptoDuels, the highest-risk third-party dependencies in the game path are:
 - `@sky-mavis/tanto-widget` — wallet integration; pin exact version, monitor for updates
+- `@walletconnect/ethereum-provider` — has a vulnerable `pino@7` transitive dependency;
+  add `pnpm.overrides: { "pino": "^9.x" }` until WalletConnect releases a patched Apache-licensed build
 - Any npm package that touches private key derivation or transaction signing
 - Frontend build tools (Webpack/Turbopack) — compromised build tool = backdoored production bundle
-Mitigations: `pnpm audit` in CI, exact version pinning (not `^`), Subresource Integrity (SRI)
-hashes for any CDN-loaded scripts, regular dependency updates reviewed in PRs.
+Mitigations: `pnpm audit` in CI, exact version pinning (not `^`), SRI hashes for CDN scripts.
 
 ---
 
@@ -487,8 +501,8 @@ the sole auth enforcement point for fund-adjacent routes.
 Adding/changing WS message handler?
   WS message handler          → WS-1..4, WS-7..12
   SIWE auth                   → WS-5, WS-6, WS-11, FE-3, FE-4
-  CSP / security headers      → CSP-1..9, HDR-1..6
-  Next.js / React upgrade     → CSP-8, CSP-9, FE-7
+  CSP / security headers      → CSP-1..10, HDR-1..6
+  Next.js / React upgrade     → CSP-8, CSP-9, CSP-10, FE-7
   USDC approve / allowance    → ERC-1..4, SC-5
   On-chain game resolution    → SC-1..4, SC-6, SC-9, §6
   UUPS proxy / contract admin → SC-6..9
@@ -510,3 +524,4 @@ Adding/changing WS message handler?
 | `references/approval-attack-patterns.md` | ERC-20 multiple-withdrawal y casos reales 2024-2026 | Al auditar flujo de aprobacion USDC (TODO: create) |
 | `references/hybrid-resolution-security.md` | Hybrid resolution model deep dive — VRF vs skill games, dispute window, resolveSkillDuel | Al implementar skill games o revisar resolution paths |
 | `references/game-integrity-detection.md` | VRF fairness math, collusion/win-trading, self-match, disconnect, bot-farming heuristics | Al disenar matchmaking o anti-fraud detection |
+| `references/cves-2026.md` | CVE catalog: Next.js, React, undici, CSWSH — full tables with affected/fixed versions + DeFi incident statistics | Al revisar versiones de dependencias o tras security release |

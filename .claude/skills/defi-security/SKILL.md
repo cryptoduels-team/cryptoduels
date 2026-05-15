@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-05-01 — Refresh mensual aplicado (Q1+Q2 2026 hacks: Drift $285M, Kelp $292M; EIP-7702 attack surfaces detalladas; intent-based liquidity exhaustion).
+> **Verificado**: 2026-05-15 — Refresh trimestral Q2 2026 (OWASP SC Top 10 2026 nuevo ranking; Slither 0.11.5; Medusa supera Echidna para campañas paralelas; Step Finance $40M + Truebit $26.4M + Resolv Labs incidentes Q1 2026).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing ≥21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna→Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -66,22 +66,22 @@ metadata:
 
 > **Deep dive**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md)
 
-## OWASP Smart Contract Top 10 (2025–2026)
+## OWASP Smart Contract Top 10 (2026)
 
-Basado en datos acumulados 2024–2025: $1.42B en 149 incidentes (2024), $137M+ en Q1 2026 ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/)).
+**Edición 2026** publicada en febrero 2026 (CredShields + OWASP SCS). Basada en 122 incidentes con $905.4M en pérdidas 2025. **Cambio clave: Reentrancy cae de #2 a #8; Proxy Safety entra como nueva categoría #10.** ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/))
 
-| # | Categoria | Perdidas 2025 | Relevancia CryptoDuels |
+| # | Categoria (2026) | Cambio vs 2025 | Relevancia CryptoDuels |
 |---|-----------|---------------|----------------------|
-| SC01 | Access Control Vulnerabilities | $953M historico | **ALTA** — OPERATOR_ROLE, DEFAULT_ADMIN_ROLE, _authorizeUpgrade |
-| SC02 | Price/Oracle Manipulation | $528M historico | Baja — sin oracles de precio |
-| SC03 | Logic Errors | Variable | **ALTA** — fee math, game resolution, status transitions |
-| SC04 | Lack of Input Validation | Variable | **MEDIA** — tier validation, zero-address checks |
-| SC05 | Reentrancy | $170M historico | **ALTA** — withdraw(), VRF callback, fee distribution |
-| SC06 | Unchecked External Calls | Variable | **MEDIA** — SafeERC20 mitiga, pero VRF call needs care |
-| SC07 | Flash Loan Attacks | $365M historico | Baja — sin pools de liquidez ni colateral |
-| SC08 | Integer Overflow/Underflow | Variable | Baja — Solidity 0.8.28 checked math por defecto |
-| SC09 | Insecure Randomness | Variable | **ALTA** — VRF coordinator hardcoded mitiga, pero verificar |
-| SC10 | Denial of Service | Variable | **MEDIA** — griefing via revert en loops |
+| SC01 | Access Control Vulnerabilities | = Sin cambio | **ALTA** — OPERATOR_ROLE, DEFAULT_ADMIN_ROLE, _authorizeUpgrade |
+| SC02 | Business Logic Vulnerabilities | ↑ Sube (era Logic Errors #3) | **ALTA** — fee math, game resolution, status transitions |
+| SC03 | Oracle Integration | ↓ Baja (era Price #2) | Baja — sin oracles de precio |
+| SC04 | Flash Loan Resilience | ↑ Sube (era #7) | Baja — VRF async bloquea flash loans en mismo bloque |
+| SC05 | Input Validation | = Similar | **MEDIA** — tier validation, zero-address checks |
+| SC06 | External Call Safety | = Similar | **MEDIA** — SafeERC20 mitiga, pero VRF call needs care |
+| SC07 | Arithmetic (Precision/Rounding) | Reordenado | Baja — Solidity 0.8.28 checked math; cuidado en fee rounding |
+| SC08 | Reentrancy | ↓ Baja (#2→#8) | **ALTA** — withdraw(), VRF callback; CEI + nonReentrant aplicado |
+| SC09 | Overflow/Underflow | = Similar | Baja — Solidity 0.8.28 checked math por defecto |
+| SC10 | Proxy & Upgradeability Safety | ✨ NUEVA categoría | **ALTA** — UUPS vault; storage layout, _authorizeUpgrade, _disableInitializers |
 
 ## Ataques DeFi Clasicos
 
@@ -249,11 +249,11 @@ usdc.forceApprove(spender, amount);
 8. Pre-audit Pkg   → Documentacion para auditores externos
 ```
 
-**Multi-tool detection**: Single tool = 40-60% vuln detection. 3+ tools = 75-90% detection rate.
+**Multi-tool detection**: Single tool = 40-60% vuln detection. 3+ tools = 75-90% detection rate. **2026: Medusa supera a Echidna en campañas paralelas** — usar Medusa para fuzzing nightly profundo; Echidna para invariantes targeted; Foundry fuzz en CI.
 
 ### Static Analysis — Slither
 
-**Version actual: 0.11.x** — 94 built-in detectors (requiere Python 3.10+)
+**Version actual: 0.11.5** (enero 2026) — 94+ built-in detectors (requiere Python 3.10+). v0.11.3 añadió 7 detectores nuevos, soporte para transient storage y custom errors en `require`. v0.11.5 corrige soporte Unicode y añade call stack info en salida de detectores.
 
 ```bash
 # Instalar via uv (recomendado)
