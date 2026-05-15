@@ -16,15 +16,18 @@ paths:
 - Verificar `duel.status == ACTIVE` en callback VRF (late callbacks).
 - Emitir eventos para TODA operacion que mueva fondos o cambie estado. Los eventos son la audit trail on-chain.
 
-## Ronin Gotchas (CRITICO)
+## Ronin Gotchas (CRITICO) — post L2 hardfork (2026-05-12, block 55,577,490)
 
 1. **Solo UUPS** — TransparentProxy + OZ v5 ROTO en Ronin.
 2. **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` (ProxyAdmin no whitelisted).
 3. **VRF NO subscription** — `msg.value` directo. Override `_fulfillRandomSeed(bytes32, uint256)` (internal).
-4. **EIP-1559 activo** — Floor 20 gwei + basefee. NEVER hardcodear gas.
+4. **EIP-1559 post-L2** — modelo OP Stack: `priority_fee` floor 20 gwei + `base_fee` dinamico (starts 1 gwei). NEVER hardcodear gas. Usar `provider.getFeeData()`. Antiguo floor de 20 gwei sobre base_fee fue ELIMINADO con el hardfork.
 5. **No `selfdestruct`**, no `returnbomb`.
-6. **CREATE2 `0x4e59b...` blacklisted** — Usar `0x47211...`.
-7. **Sourcify** — URL con trailing slash: `.../server/`.
+6. **CREATE2 standard factory disponible** — `0x4e59b44847b379578588920cA78FbF26c0B4956C` ya no esta blacklisted (blacklist levantado en el hardfork). Alternativa `0x47211409ff98f42834203db289387c71e2275eae` sigue funcionando.
+7. **Sourcify** — URL con trailing slash: `.../server/`. Comando rocketh: `pnpm rocketh-verify -e <network> sourcify --endpoint https://sourcify.roninchain.com/server/`.
+8. **VRF gas formula recalibrar** — la antigua `basefee*2 + 20 GWEI` es INVALIDA en L2 (base fee es micro-gwei). Recalibrar `callbackGasLimit` y `gasPriceToFulfill` contra el modelo nuevo antes de mainnet.
+9. **`eth_getLogs` split point** — mainnet block 55,577,490 (Saigon 45,528,550). Queries no pueden abarcar pre/post hardfork. Hacer 2 batches si se necesita historial completo.
+10. **Skynet RPC SUNSET** — confirmado. Usar third-party (Alchemy/Chainstack/dRPC) o el RPC publico de Ronin (rate-limited).
 
 ## Addresses
 

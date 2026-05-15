@@ -8,10 +8,10 @@
 | **RPC HTTP** | `https://api.roninchain.com/rpc` | `https://saigon-testnet.roninchain.com/rpc` |
 | **RPC WebSocket** | `wss://api-gateway.skymavis.com/rpc/socket` | `wss://api-gateway.skymavis.com/rpc/testnet-socket` |
 | **Explorer** | `https://app.roninchain.com` | `https://saigon-app.roninchain.com` / `https://saigon-explorer.roninchain.com` |
-| **Gas** | EIP-1559 (activado 17-mar-2026, bloque 43447600). Floor 20 gwei + base_fee dinámica | Mismo modelo |
+| **Gas (post-L2 hardfork 2026-05-12)** | EIP-1559 OP Stack: `priority_fee` floor 20 gwei + `base_fee` dinámica (starts 1 gwei). NO hardcodear — usar `provider.getFeeData()` | Mismo modelo |
 | **Consensus** | DPoS (22 validators: 12 governing + 10 rotating) | DPoS |
-| **EVM** | Cancun fork | Cancun fork |
-| **Bloques** | ~3 segundos | ~3 segundos |
+| **EVM** | OP Stack (osaka EVM version en solc 0.8.31+) | OP Stack |
+| **Bloques** | 100-200ms post-L2 (era ~3s pre-hardfork) | 100-200ms |
 | **Finalidad** | ~6 segundos | ~6 segundos |
 
 ## Contratos Clave
@@ -23,8 +23,8 @@
 - **Callback**: El VRF Coordinator llama `rawFulfillRandomSeed(bytes32 reqHash, uint256 randomSeed)` en el contrato. Internamente, `VRFConsumer` base contract routea a `_fulfillRandomSeed(bytes32 reqHash, uint256 randomSeed)` que es la función **internal override** que debemos implementar.
 - **Request**: Llamar `_requestRandomness(msg.value, callbackGasLimit, gasPriceToFulfill, sender)` — retorna `bytes32 reqHash`
 - **Coste detallado**: `estimate_random_fee = service_charge ($0.01 USD en RON) + fulfillment_gas_fee (gasPrice × (callbackGas + 500_000))`
-- **Gas recomendado**: `callbackGasLimit = 500_000`, `gasPrice = basefee * 2 + 20 GWEI`
-- **Ejemplo con callback 250k gas + 22 GWEI**: ~0.0175 RON total
+- **Gas recomendado (PRE-hardfork, INVÁLIDO)**: `callbackGasLimit = 500_000`, `gasPrice = basefee * 2 + 20 GWEI` — esta fórmula asumía floor 20 gwei sobre base_fee, eliminado en el hardfork L2 2026-05-12. RECALIBRAR antes de mainnet usando el modelo OP Stack: `priority_fee` mínimo 20 gwei + `base_fee` dinámico desde 1 gwei.
+- **Ejemplo PRE-hardfork (22 GWEI total) ~0.0175 RON**: post-hardfork el coste base es mucho menor (base_fee ~1 gwei), pero el priority_fee mínimo de 20 gwei domina. Re-medir con `eth_feeHistory` antes de fijar.
 - **Pre-requisito**: El contrato consumidor debe tener RON suficiente para pagar el fee. No es una suscripción externa — el RON se envía con `msg.value` en la request.
 - **Refund**: El oracle refunde el gas no usado después del callback.
 - **GitHub**: https://github.com/ronin-chain/ronin-random-beacon
@@ -182,10 +182,10 @@ Reglas oficiales de Ronin para contratos de terceros. Fuente: https://docs.ronin
 - Seguir [Consensys Smart Contract Best Practices](https://consensys.github.io/smart-contract-best-practices/)
 - No permitir arrays dinámicos sin control de tamaño (riesgo de out-of-gas)
 
-**CREATE2:**
-- Factory `0x4e59b44847b379578588920cA78FbF26c0B4956C` está blacklisted
-- Factory alternativa disponible: `0x47211409ff98f42834203db289387c71e2275eae`
-- La restricción se levantará en el próximo hard fork
+**CREATE2 (post L2 hardfork 2026-05-12):**
+- Factory standard `0x4e59b44847b379578588920cA78FbF26c0B4956C` **ya disponible** — blacklist levantado en el hardfork.
+- Factory alternativa `0x47211409ff98f42834203db289387c71e2275eae` sigue funcionando (compat con código pre-hardfork).
+- Pre-hardfork la restricción existía; cualquier doc/skill que aún la mencione como activa está desactualizado.
 
 **Testnet Faucet:**
 - https://faucet.roninchain.com — RON y ERC-20 tokens
@@ -266,16 +266,23 @@ Ambos endpoints WS (mainnet y testnet) requieren autenticación con API key de S
 
 **IMPORTANTE**: Los rate limits de WebSocket son MUY bajos (100/día). Para el backend worker con listener de eventos `DuelResolved`, considerar usar polling HTTP como backup, o un node provider dedicado (Alchemy/Chainstack) para WebSocket sin límites restrictivos.
 
-## Nota: Migración L2
+## Migración L2: COMPLETADA (2026-05-12, block 55,577,490)
 
-**ATENCIÓN: La ventana de migración Q1-Q2 2026 está activa (hoy es marzo 2026).**
-
-Ronin está migrando a OP Stack L2:
-- El chain ID mainnet **se mantiene en 2020**
-- **Gas model cambia**: se añade componente L1 data fee a cada transacción. Los costes estimados ($0.10/duelo) pueden variar.
-- Los RPC endpoints pueden cambiar post-migración
-- El VRF coordinator puede cambiar de dirección o interfaz
-- **Acción requerida**: Monitorear anuncios oficiales de Sky Mavis antes del deploy a mainnet. Verificar compatibilidad de contratos con el nuevo gas model.
+Ronin migró a OP Stack L2 con éxito. Estado confirmado:
+- **Chain ID mainnet**: se mantiene en `2020` (sin cambio)
+- **Addresses verificadas sin cambio**: VRF Coordinator `0x16a62a921e7fec5bf867ff5c805b662db757b778`, USDC `0x0b7007c13325c48911f73a2dad5fa5dcbf808adc`
+- **Gas model cambió**:
+  - `priority_fee` mínimo 20 gwei (es el componente que sustituye al antiguo "floor 20 gwei sobre base_fee")
+  - `base_fee` dinámico desde 1 gwei
+  - Componente L1 data fee añadido por tx (típicamente bajo en stable blob market)
+  - Costes pre-hardfork ($0.10/duelo) pueden variar — re-medir con `eth_feeHistory`
+- **Block time**: 100-200ms (era ~3s) → `query.refetchInterval >= 2000ms` recomendado en frontend para no saturar al RPC
+- **`eth_getLogs` split point**: bloques `< 55,577,490` (mainnet) o `< 45,528,550` (Saigon) son pre-hardfork. Queries no pueden abarcar pre/post — usar 2 batches si se necesita historial completo
+- **EVM version**: cambió a `osaka` (solc 0.8.31+). Solc 0.8.35 (abr 2026) trae `erc7201` builtin
+- **CREATE2 standard factory `0x4e59b...`** ya disponible (blacklist levantado)
+- **Skynet RPC** SUNSET confirmado — migrar a third-party (Alchemy/Chainstack/dRPC) o RPC público de Ronin
+- **OP Stack predeploys disponibles**: `GasPriceOracle`, `L1Block`
+- **Acción CryptoDuels**: re-calibrar VRF gas params, registrar dApp para Proof of Distribution builder rewards (10% revenue share — ver sección Grant Programs).
 
 ---
 
@@ -342,32 +349,30 @@ Checklist oficial de Ronin para dApps que quieran visibilidad, grants y showcase
 
 ---
 
-## EIP-1559 — Cambio de Gas Model (ACTIVO DESDE HOY)
+## Gas Model (post L2 hardfork)
 
-**Activado en mainnet el 17 de marzo de 2026, bloque 43447600.**
+**Hardfork OP Stack L2 completado el 2026-05-12, bloque 55,577,490.** Reemplaza el modelo EIP-1559 pre-hardfork (activado 17-mar-2026 bloque 43447600 con floor 20 gwei sobre base_fee).
 
-| Parámetro | Valor |
-|-----------|-------|
-| Gas price floor | 20 gwei (fijo, siempre presente) |
-| Base fee | Dinámica, empieza en 1 gwei, sube con congestión |
-| Gas efectivo mínimo | 20 gwei + base_fee |
+| Parámetro | Pre-hardfork | Post-hardfork (vigente) |
+|-----------|--------------|-------------------------|
+| `priority_fee` floor | — (incluido en floor combinado) | 20 gwei (mínimo) |
+| `base_fee` | Dinámica, empieza 1 gwei, sube con congestión | Dinámica, empieza 1 gwei, micro-gwei típico |
+| Gas mínimo efectivo | 20 gwei + base_fee | `priority_fee` + `base_fee` + L1 data fee |
+| L1 data fee | N/A | Añadido por tx (modelo OP Stack) |
 
-**ACCIÓN REQUERIDA**: Cualquier código que hardcodee 20 gwei como gas price está roto. Usar:
+**ACCIÓN REQUERIDA**: Cualquier código que hardcodee 20 gwei como `gasPrice` legacy está roto. Usar `priority_fee` y `base_fee` separados via:
 ```js
-// Ethers.js v6
-const feeData = await provider.getFeeData();
-// Si maxFeePerGas Y maxPriorityFeePerGas existen → usar EIP-1559
-// Si no → fallback a legacy gasPrice
+// viem
+const fees = await publicClient.estimateFeesPerGas();
+// → { maxFeePerGas, maxPriorityFeePerGas }
 ```
 
-**Detección vía RPC**:
+**Detección vía RPC** (sin cambio):
 ```
-eth_feeHistory → baseFeePerGas = 0x3b9aca00 (1 gwei) = EIP-1559 ACTIVO
+eth_feeHistory → baseFeePerGas = micro-gwei típico post-hardfork
 ```
 
-**Diferencia con Ethereum**: Ronin mantiene un floor fijo de 20 gwei ENCIMA del base fee dinámico. Ethereum no tiene floor.
-
-**Impacto en VRF**: El gas recomendado para VRF (`basefee * 2 + 20 GWEI`) ya contempla esto. Nuestras estimaciones de coste (~0.0175 RON/request) pueden variar bajo congestión.
+**Impacto en VRF**: la fórmula antigua `basefee * 2 + 20 GWEI` quedó **inválida** (asumía floor 20 gwei sobre base_fee, eliminado). Recalibrar `callbackGasLimit` y `gasPriceToFulfill` antes de mainnet usando el modelo OP Stack.
 
 ---
 
@@ -455,9 +460,11 @@ eth_feeHistory → baseFeePerGas = 0x3b9aca00 (1 gwei) = EIP-1559 ACTIVO
 - Los approvals de CryptoDuels aparecerán aquí
 
 ### Ronin Safe (Multisig)
-- URL: https://multisig.roninchain.com/
+- URL canónica: `https://ronin.safe.onchainden.com/` (Den canonical post-May 2026)
+- Legacy: `https://multisig.roninchain.com/` → 301 redirect a la URL canónica
+- Transaction Service URL sin cambio: `https://transaction.multisig.roninchain.com/`
 - Compatible con Safe {Core} SDK estándar
-- No hay addresses Ronin-specific publicadas — usar SDK estándar de Safe
+- **protocol-kit v7 GOTCHA**: `DEFAULT_SAFE_VERSION` cambió a `1.4.1` pero v1.4.1 NO está deployed en Ronin chainId 2020. Especificar `safeVersion: '1.3.0'` explícitamente al crear Safes con el SDK, o el address prediction fallará.
 
 ### Ronin Analytics
 - URL: https://ronin-stats.roninchain.com/
@@ -571,15 +578,17 @@ Para verificar tokens JWT de Waypoint en el backend:
 - **Validar audience** contra Client ID de Developer Console
 - Librerías recomendadas: `jwks-rsa` + `jsonwebtoken` (JS), `PyJWT` (Python), `go-oidc/v3` (Go)
 
-## Gas Suggestion API
+## Gas Suggestion API (post-hardfork)
 
-Fórmula oficial de Ronin para sugerir gas prices:
+Fórmula oficial de Ronin para sugerir gas prices, vigente post L2 OP Stack:
 ```
 base_fee = max(1 GWEI, avg_20_block_base_fee) × 2
 priority_fee = max(20 GWEI, avg_20_miner_tip)
 high_tier = medium × 1.2
 ```
 Usa `eth_feeHistory` con últimos 20 bloques al percentil 60.
+
+**Nota L2**: añade L1 data fee a la estimación final si se quiere total honesto (usa `GasPriceOracle` predeploy o herramientas del provider).
 
 ## SIWE con Ronin Wallet
 
