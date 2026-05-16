@@ -6,3 +6,4 @@ export {Artifact_MockVRFCoordinator as MockVRFCoordinator} from './MockVRFCoordi
 export {Artifact_ReentrancyAttacker as ReentrancyAttacker} from './ReentrancyAttacker.js';
 export {Artifact_TestnetVRFCoordinator as TestnetVRFCoordinator} from './TestnetVRFCoordinator.js';
 export {Artifact_TestProxy as TestProxy} from './TestProxy.js';
+export {Artifact_Calculator as Calculator} from './Calculator.js';

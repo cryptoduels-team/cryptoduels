@@ -33,7 +33,11 @@ fi
 SOL_FILES=$(git diff --cached --name-only --diff-filter=ACM -- '*.sol')
 if [ -n "$SOL_FILES" ]; then
   echo "Solhint: checking staged .sol files..."
-  ( cd contracts && echo "$SOL_FILES" | xargs npx solhint )
+  # `git diff` emits repo-root-relative paths (e.g. `contracts/contracts/X.sol`)
+  # but solhint runs from `contracts/` to pick up `.solhint.json`. Strip the
+  # leading `contracts/` so the path resolves under solhint's cwd.
+  RELATIVE_FILES=$(echo "$SOL_FILES" | awk '{ sub(/^contracts\//, ""); print }')
+  ( cd contracts && echo "$RELATIVE_FILES" | xargs npx solhint )
   if [ $? -ne 0 ]; then
     echo "Solhint found issues. Fix before committing."
     exit 1

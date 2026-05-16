@@ -78,6 +78,46 @@ describe('emergencyCancel', () => {
     assert.ok(event, 'EmergencyCancelled event not found');
   });
 
+  // ─── VM-4: Event payload exact value (kills mutant #30) ──────────────
+  // `EmergencyCancelled(duelId, blocksElapsed)` second arg is the elapsed-block
+  // counter (`block.number - duel.createdBlock`). Mutant #30 changes `-` to `**`
+  // producing `block.number ** duel.createdBlock` — an astronomical number that
+  // differs from the actual elapsed count. Assertion must check the value, not
+  // just emission, to detect this. Pre-mainnet override — see VAULT-CONSTITUTION §12.
+  it('emits EmergencyCancelled with exact blocksElapsed value (kills mutant #30)', async () => {
+    const { vault, operator, publicClient, testClient } = await withDuelForEmergencyCancel();
+
+    // Capture createdBlock from the duel BEFORE mining.
+    const duel = await vault.read.duels([1n]);
+    const createdBlock = duel[DUEL_FIELD.createdBlock];
+
+    // Mine deterministic delta past the timeout.
+    const MINE_BLOCKS = EMERGENCY_TIMEOUT + 1;
+    await testClient.mine({ blocks: MINE_BLOCKS });
+
+    const hash = await vault.write.emergencyCancel([1n], { account: operator.account });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    const expectedElapsed = receipt.blockNumber - createdBlock;
+
+    const event = receipt.logs
+      .map((log) => {
+        try {
+          return decodeEventLog({ abi: vault.abi, data: log.data, topics: log.topics });
+        } catch {
+          return null;
+        }
+      })
+      .find((decoded) => decoded?.eventName === 'EmergencyCancelled');
+
+    assert.ok(event, 'EmergencyCancelled event not found');
+    const args = event.args as { duelId: bigint; blocksElapsed: bigint };
+    assert.equal(
+      args.blocksElapsed,
+      expectedElapsed,
+      `Expected blocksElapsed=${expectedElapsed}, got ${args.blocksElapsed}. The mutation block.number**createdBlock would produce an astronomical value.`,
+    );
+  });
+
   // ─── T2: Too early ───────────────────────────────────────────────────
 
   it('reverts with EmergencyCancelTooEarly before timeout', async () => {

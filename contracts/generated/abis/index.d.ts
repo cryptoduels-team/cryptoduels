@@ -9,3 +9,4 @@ export {Abi_ReentrancyAttacker as ReentrancyAttacker} from "./ReentrancyAttacker
 export {Abi_TestnetVRFCoordinator as TestnetVRFCoordinator} from "./TestnetVRFCoordinator.js"
 export {Abi_TestProxy as TestProxy} from "./TestProxy.js"
 export {Abi_VRFConsumer as VRFConsumer} from "./VRFConsumer.js"
+export {Abi_Calculator as Calculator} from "./Calculator.js"
