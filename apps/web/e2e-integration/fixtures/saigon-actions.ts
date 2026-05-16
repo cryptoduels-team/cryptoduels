@@ -246,23 +246,24 @@ async function readInvariantState(
   receivers: readonly Address[],
 ): Promise<InvariantSnapshot> {
   const { vault, usdc } = getSaigonAddresses();
-  // Pin reads to a single blockNumber + wait for propagation. Fail loud if
-  // chain tip doesn't advance — silent stale tip is the anti-pattern this guards.
+  // Pin reads + wait for propagation. Sky Mavis caches eth_blockNumber ~5-10s,
+  // so 15s deadline + 500ms polling. Fail loud if no advance (RPC degraded).
   const targetBlock = await saigonPublicClient.getBlockNumber();
-  const propagationDeadline = Date.now() + 5_000;
+  const propagationDeadline = Date.now() + 15_000;
   let propagated = false;
+  let lastTip = targetBlock;
   while (Date.now() < propagationDeadline) {
-    const tip = await saigonPublicClient.getBlockNumber();
-    if (tip >= targetBlock + 2n) {
+    lastTip = await saigonPublicClient.getBlockNumber();
+    if (lastTip >= targetBlock + 2n) {
       propagated = true;
       break;
     }
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 500));
   }
   if (!propagated) {
     throw new Error(
-      `Snapshot propagation wait timed out after 5s: chain tip did not advance >= 2 blocks past ${targetBlock}. ` +
-        'RPC node may be degraded or chain paused. Refusing to proceed with potentially stale snapshot.',
+      `Snapshot propagation wait timed out after 15s: target=${targetBlock} lastTip=${lastTip}. ` +
+        'RPC may be over-cached or chain paused. Bump deadline or check provider status.',
     );
   }
   const blockNumber = targetBlock;
@@ -312,10 +313,7 @@ async function readInvariantState(
   };
 }
 
-/**
- * Captures Vault accounting snapshot — baseline for `assertInvariantPreservedSince`.
- * Call at START of test. Delta pattern ignores pre-test orphan USDC in the Vault.
- */
+/** Captures baseline for assertInvariantPreservedSince. Call at START of test. */
 export async function captureInvariantSnapshot(
   players: readonly Address[],
   feeReceivers?: readonly Address[],
