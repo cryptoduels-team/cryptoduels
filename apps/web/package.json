@@ -16,7 +16,9 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:integration": "playwright test --config=playwright.integration.config.ts",
-    "test:e2e:integration:headed": "playwright test --config=playwright.integration.config.ts --headed"
+    "test:e2e:integration:headed": "playwright test --config=playwright.integration.config.ts --headed",
+    "test:e2e:integration:saigon": "playwright test --config=playwright.integration.saigon.config.ts",
+    "test:e2e:integration:saigon:headed": "playwright test --config=playwright.integration.saigon.config.ts --headed"
   },
   "dependencies": {
     "@cryptoduels/shared": "workspace:*",
