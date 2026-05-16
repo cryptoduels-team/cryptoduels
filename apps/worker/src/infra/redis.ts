@@ -26,6 +26,12 @@ export function getRedisClient(config: RedisConfig): Redis {
   if (client) return client;
 
   client = new Redis(config.url, {
+    // family: 0 = dual-stack DNS resolution (prefers IPv6, falls back to IPv4).
+    // MANDATORY on Railway: its internal service network is IPv6-only and
+    // ioredis defaults to family: 4 which silently fails to connect with
+    // "ECONNREFUSED 0.0.0.0:6379" or "getaddrinfo ENOTFOUND" depending on
+    // platform. Q2 2026 railway-general-knowledge skill captured this gotcha.
+    family: 0,
     lazyConnect: true,
     enableAutoPipelining: true,
     maxRetriesPerRequest: config.maxRetriesPerRequest ?? 3,
@@ -67,6 +73,9 @@ export function getRedisSubscriber(config: RedisConfig): Redis {
   if (subscriber) return subscriber;
 
   subscriber = new Redis(config.url, {
+    // family: 0 dual-stack — see comment in getRedisClient. Required for
+    // Railway IPv6-only internal network connectivity.
+    family: 0,
     lazyConnect: true,
     enableAutoPipelining: false, // not applicable in subscribe mode
     maxRetriesPerRequest: config.maxRetriesPerRequest ?? 3,
