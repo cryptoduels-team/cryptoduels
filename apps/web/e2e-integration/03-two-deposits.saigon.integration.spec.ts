@@ -19,7 +19,11 @@
 
 import { parseUnits } from 'viem';
 import { getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
-import { assertVaultInvariantSaigon, depositAsPlayerSaigon } from './fixtures/saigon-actions';
+import {
+  assertInvariantPreservedSince,
+  captureInvariantSnapshot,
+  depositAsPlayerSaigon,
+} from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
 
 const DEPOSIT_A = parseUnits('10', 6); // 10 USDC
@@ -34,11 +38,10 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
     playerA,
     playerB,
   }) => {
-    // Sequential balance reads — paralleling would race the two RPC calls
-    // against each other and the chain state.
-    const balanceABefore = await getSaigonVaultBalance(playerA.address);
-    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const balanceBBefore = await getSaigonVaultBalance(playerB.address);
+    // Snapshot the invariant baseline atomically (single block) BEFORE deposits.
+    const snapshot = await captureInvariantSnapshot([playerA.address, playerB.address]);
+    const balanceABefore = snapshot.players.get(playerA.address.toLowerCase()) ?? 0n;
+    const balanceBBefore = snapshot.players.get(playerB.address.toLowerCase()) ?? 0n;
 
     // Sequential deposits — A first, then B. Each must mine before the next
     // call so the wallet client nonce sequence is clean.
@@ -56,14 +59,14 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
     expect(balanceAAfter - balanceABefore).not.toBe(DEPOSIT_B);
     expect(balanceBAfter - balanceBBefore).not.toBe(DEPOSIT_A);
 
-    // Fund-safety invariant must hold with both players present.
-    await assertVaultInvariantSaigon([playerA.address, playerB.address]);
+    // Fund-safety invariant DELTA must hold with both players present.
+    await assertInvariantPreservedSince(snapshot, [playerA.address, playerB.address]);
   });
 
   saigonTest('parallel deposits — both succeed, invariant intact', async ({ playerA, playerB }) => {
-    const balanceABefore = await getSaigonVaultBalance(playerA.address);
-    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const balanceBBefore = await getSaigonVaultBalance(playerB.address);
+    const snapshot = await captureInvariantSnapshot([playerA.address, playerB.address]);
+    const balanceABefore = snapshot.players.get(playerA.address.toLowerCase()) ?? 0n;
+    const balanceBBefore = snapshot.players.get(playerB.address.toLowerCase()) ?? 0n;
 
     // Parallel — different signers, different nonce sequences. Each
     // depositAsPlayerSaigon constructs its own WalletClient so there is no
@@ -81,6 +84,6 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
     expect(balanceAAfter - balanceABefore).toBe(DEPOSIT_A);
     expect(balanceBAfter - balanceBBefore).toBe(DEPOSIT_B);
 
-    await assertVaultInvariantSaigon([playerA.address, playerB.address]);
+    await assertInvariantPreservedSince(snapshot, [playerA.address, playerB.address]);
   });
 });

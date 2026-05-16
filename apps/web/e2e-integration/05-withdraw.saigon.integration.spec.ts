@@ -24,8 +24,9 @@ import {
   saigonPublicClient,
 } from './fixtures/chain-helpers.saigon';
 import {
-  assertVaultInvariantSaigon,
+  assertInvariantPreservedSince,
   assertWinnerLegitimate,
+  captureInvariantSnapshot,
   createDuelAsOperatorSaigon,
   depositAsPlayerSaigon,
   waitForDuelResolvedSaigon,
@@ -50,6 +51,10 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     // W1 has no VRF — tighten timeout for the deposit + withdraw + reads path.
     saigonTest.setTimeout(120_000);
 
+    // Snapshot baseline BEFORE deposit. The delta-based invariant assertion at
+    // the end is outcome-independent of pre-test orphan USDC in the Vault.
+    const snapshot = await captureInvariantSnapshot([playerA.address]);
+
     // 1. Deposit DEPOSIT_PER_PLAYER USDC for player A.
     await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_PER_PLAYER);
 
@@ -73,8 +78,10 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     expect(vaultBalanceBefore - vaultBalanceAfter).toBe(PARTIAL_WITHDRAW);
     expect(usdcBalanceAfter - usdcBalanceBefore).toBe(PARTIAL_WITHDRAW);
 
-    // 4. Fund-safety invariant must hold after the withdraw.
-    await assertVaultInvariantSaigon([playerA.address]);
+    // 4. Fund-safety invariant DELTA must hold after the deposit + withdraw cycle.
+    // Net delta on player vault balance == DEPOSIT_PER_PLAYER - PARTIAL_WITHDRAW;
+    // delta vault USDC balance == same. The assertion verifies books balance.
+    await assertInvariantPreservedSince(snapshot, [playerA.address]);
   });
 
   saigonTest('W2: full duel → winner withdraws prize → invariant holds', async ({
@@ -82,7 +89,23 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     playerA,
     playerB,
   }) => {
+    // BLOCKED-BY: tech-debt/vault-vrf-gas-formula-l2 — engram #1543. W2 depends on
+    //   the real VRF callback to resolve the duel; the deployed Vault uses the
+    //   legacy L2-invalid gas formula `basefee*2 + 20 gwei` which never triggers
+    //   the coordinator's fulfillment. Same root cause as 04-full-duel.saigon.
+    //   Alt coverage: W1 above (deposit + partial withdraw + invariant on-chain)
+    //   plus hardhat-local 05-withdraw.integration.spec.ts W2 (MockVRF, full lifecycle).
+    //   Skip is placed INSIDE the test fn (not at describe scope) so the sibling
+    //   W1 test above remains active — describe-scope `test.skip(true, ...)` would
+    //   skip the entire describe block per Playwright semantics.
+    saigonTest.skip(
+      true,
+      'BLOCKED-BY: tech-debt/vault-vrf-gas-formula-l2 — engram #1543. VRF callback never fires on Saigon real. Alt coverage: W1 above + hardhat 05-withdraw W2.',
+    );
     saigonTest.slow();
+
+    // Snapshot invariant baseline BEFORE any mutation.
+    const snapshot = await captureInvariantSnapshot([playerA.address, playerB.address]);
 
     // 1. Both deposit enough for tier entry + residual.
     await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_PER_PLAYER);
@@ -134,7 +157,7 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     const expectedResidual = DEPOSIT_PER_PLAYER - TIER_AMOUNT;
     expect(withdrawAmount).toBe(expectedResidual + expectedPrize);
 
-    // 8. Fund-safety invariant — must hold after the winner withdraws.
-    await assertVaultInvariantSaigon([playerA.address, playerB.address]);
+    // 8. Fund-safety invariant DELTA — must hold after the winner withdraws.
+    await assertInvariantPreservedSince(snapshot, [playerA.address, playerB.address]);
   });
 });

@@ -46,6 +46,27 @@ function buildSaigonWalletClient(pk: Hex) {
 }
 
 /**
+ * Fail-loud receipt status guard.
+ *
+ * `waitForTransactionReceipt` returns a receipt regardless of whether the tx
+ * succeeded or reverted on-chain. Without this check, a reverted tx slips past
+ * silently and the caller proceeds to assert state that did not change — the
+ * silent failure surfaces as a downstream balance-delta mismatch with a
+ * misleading error message. Per CLAUDE.md / Silent Failure rules: never let a
+ * reverted tx pass as success. Throw here with the tx hash and operation name
+ * so the test log points at the real cause.
+ */
+async function assertReceiptSuccess(hash: Hex, operation: string): Promise<void> {
+  const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') {
+    throw new Error(
+      `${operation} REVERTED on-chain (tx ${hash}, block ${receipt.blockNumber}). ` +
+        'Run `cast run <tx>` or inspect via Sourcify explorer to decode the revert reason.',
+    );
+  }
+}
+
+/**
  * Executes `approve(vault, amount)` + `deposit(amount)` for the given player on Saigon.
  *
  * Same approve→wait→deposit→wait pipeline as the hardhat variant. Allowance MUST
@@ -66,7 +87,7 @@ export async function depositAsPlayerSaigon(
     functionName: 'approve',
     args: [vault, amount],
   });
-  await saigonPublicClient.waitForTransactionReceipt({ hash: approveTx });
+  await assertReceiptSuccess(approveTx, 'approve(usdc, vault, amount)');
 
   const depositTx = await walletClient.writeContract({
     address: vault,
@@ -74,7 +95,7 @@ export async function depositAsPlayerSaigon(
     functionName: 'deposit',
     args: [amount],
   });
-  await saigonPublicClient.waitForTransactionReceipt({ hash: depositTx });
+  await assertReceiptSuccess(depositTx, 'deposit(amount)');
 
   return { approveTx, depositTx };
 }
@@ -99,7 +120,7 @@ export async function withdrawAsPlayerSaigon(
     functionName: 'withdraw',
     args: [amount],
   });
-  await saigonPublicClient.waitForTransactionReceipt({ hash: withdrawTx });
+  await assertReceiptSuccess(withdrawTx, 'withdraw(amount)');
   return { withdrawTx };
 }
 
@@ -129,6 +150,10 @@ export async function createDuelAsOperatorSaigon(args: {
     args: [args.p1, args.p2, args.gameType, args.tierId],
     value: args.value ?? 10_000_000_000_000_000n,
   });
+  await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
+  // Receipt was already validated above; re-fetch the full receipt with logs
+  // for event parsing. waitForTransactionReceipt is idempotent and cheap on a
+  // mined block — Saigon serves it from its log cache.
   const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash: txHash });
 
   const events = parseEventLogs({
@@ -201,44 +226,47 @@ export async function waitForDuelResolvedSaigon(
 }
 
 /**
- * The fund-safety invariant on Saigon. CLAUDE.md:
- *   sum(balances) + sum(escrows) + sum(fees) == USDC.balanceOf(vault)
- *
- * Outcome-independent — does not depend on which player won, only that the
- * books balance. Accumulated fees are USDC held by the vault that no player
- * can withdraw — included on the LHS so the equation balances against the
- * raw USDC balance of the contract.
- *
- * @limitation `feeReceiverOps` is mutable (callable by DEFAULT_ADMIN_ROLE via
- *   `setFeeReceiverOps`). If the ops receiver rotates mid-session OR has rotated
- *   before the test run, the OLD receiver still holds USDC in
- *   `accumulatedFees[old_ops]` that this assertion does not query — leading to
- *   an undercount of the LHS and a vacuously-passing invariant. Phase B does
- *   not exercise `setFeeReceiverOps`, and the test fixture is single-worker, so
- *   no in-session rotation can race the asserts. If you ever exercise rotation,
- *   pass the full historical receiver set via the `feeReceivers` arg (read
- *   `FeeReceiverOpsUpdated` events from block 0 to derive it). RON and Treasury
- *   are immutable (per `initialize`) so this caveat applies only to ops.
- *
- * @param players addresses participating in the test scenario
- * @param feeReceivers optional — defaults to reading from the Vault. Pass
- *   explicit addresses only when the test asserts behavior of a specific
- *   fee wallet set OR when historical ops receivers must be included.
+ * Snapshot of the four tracked balance buckets at a fixed block number.
+ * Used as baseline by `assertInvariantPreservedSince` to verify that the
+ * fund-safety invariant holds in DELTAS rather than absolutes, which makes
+ * the assertion outcome-independent of pre-test orphan USDC the Vault may
+ * be holding (e.g. funds deposited by addresses not under test, residual
+ * from manual operator runs).
  */
-export async function assertVaultInvariantSaigon(
-  players: readonly Address[],
-  feeReceivers?: readonly Address[],
-): Promise<void> {
-  const { vault, usdc } = getSaigonAddresses();
-  const receivers = feeReceivers ?? (await getFeeReceiversFromVault());
+export type InvariantSnapshot = {
+  readonly blockNumber: bigint;
+  readonly vaultUsdcBalance: bigint;
+  readonly totalEscrow: bigint;
+  readonly players: ReadonlyMap<string, bigint>;
+  readonly fees: ReadonlyMap<string, bigint>;
+};
 
-  // Pin all reads to a single blockNumber. Saigon RPC is load-balanced and
-  // block time ~150 ms; without pinning, reads in this Promise.all could
-  // resolve at different heights and a tx landing mid-batch would either
-  // spuriously fail the invariant OR spuriously pass it (different slice
-  // of state, masking a real regression). Adding one extra eth_call to
-  // snapshot the block height is cheap insurance for a fund-safety gate.
-  const blockNumber = await saigonPublicClient.getBlockNumber();
+async function readInvariantState(
+  players: readonly Address[],
+  receivers: readonly Address[],
+): Promise<InvariantSnapshot> {
+  const { vault, usdc } = getSaigonAddresses();
+  // Pin reads + wait for propagation. Sky Mavis caches eth_blockNumber ~5-10s,
+  // so 15s deadline + 500ms polling. Fail loud if no advance (RPC degraded).
+  const targetBlock = await saigonPublicClient.getBlockNumber();
+  const propagationDeadline = Date.now() + 15_000;
+  let propagated = false;
+  let lastTip = targetBlock;
+  while (Date.now() < propagationDeadline) {
+    lastTip = await saigonPublicClient.getBlockNumber();
+    if (lastTip >= targetBlock + 2n) {
+      propagated = true;
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!propagated) {
+    throw new Error(
+      `Snapshot propagation wait timed out after 15s: target=${targetBlock} lastTip=${lastTip}. ` +
+        'RPC may be over-cached or chain paused. Bump deadline or check provider status.',
+    );
+  }
+  const blockNumber = targetBlock;
 
   const [vaultUsdcBalance, totalEscrow, ...rest] = await Promise.all([
     saigonPublicClient.readContract({
@@ -276,16 +304,79 @@ export async function assertVaultInvariantSaigon(
 
   const playerBalances = rest.slice(0, players.length);
   const feeBalances = rest.slice(players.length);
-  const sumPlayers = playerBalances.reduce((acc, b) => acc + b, 0n);
-  const sumFees = feeBalances.reduce((acc, b) => acc + b, 0n);
-  const lhs = sumPlayers + totalEscrow + sumFees;
+  return {
+    blockNumber,
+    vaultUsdcBalance,
+    totalEscrow,
+    players: new Map(players.map((p, i) => [p.toLowerCase(), playerBalances[i]])),
+    fees: new Map(receivers.map((r, i) => [r.toLowerCase(), feeBalances[i]])),
+  };
+}
 
-  if (lhs !== vaultUsdcBalance) {
-    const diff = vaultUsdcBalance - lhs;
+/** Captures baseline for assertInvariantPreservedSince. Call at START of test. */
+export async function captureInvariantSnapshot(
+  players: readonly Address[],
+  feeReceivers?: readonly Address[],
+): Promise<InvariantSnapshot> {
+  const receivers = feeReceivers ?? (await getFeeReceiversFromVault());
+  return readInvariantState(players, receivers);
+}
+
+/**
+ * Verifies that the fund-safety invariant `Δ(sum(balances) + escrows + fees)
+ * == Δ USDC.balanceOf(vault)` holds between the baseline snapshot and now.
+ *
+ * Equivalent to the absolute invariant but tolerant of orphan USDC in the
+ * Vault that pre-existed the test — any stable orphan cancels in the delta.
+ *
+ * @param baseline snapshot from `captureInvariantSnapshot` at test start
+ * @param players addresses tracked (must match baseline players, asserted)
+ * @param feeReceivers optional — same caveat as captureInvariantSnapshot;
+ *   defaults to reading from the Vault. RON+Treasury are immutable; only
+ *   `feeReceiverOps` could rotate (DEFAULT_ADMIN_ROLE only).
+ */
+export async function assertInvariantPreservedSince(
+  baseline: InvariantSnapshot,
+  players: readonly Address[],
+  feeReceivers?: readonly Address[],
+): Promise<void> {
+  const receivers = feeReceivers ?? (await getFeeReceiversFromVault());
+  const current = await readInvariantState(players, receivers);
+
+  // Sanity: baseline player set must equal current player set, otherwise the
+  // delta math is meaningless (different addresses summed each side).
+  if (baseline.players.size !== current.players.size) {
     throw new Error(
-      `INVARIANT BROKEN on Saigon: sum(balances) + sum(escrows) + sum(fees) = ${formatUnits(lhs, 6)} ` +
-        `!= USDC.balanceOf(vault) = ${formatUnits(vaultUsdcBalance, 6)} ` +
-        `(diff: ${formatUnits(diff, 6)} USDC)`,
+      `Snapshot mismatch: baseline tracked ${baseline.players.size} players, current tracks ${current.players.size}`,
+    );
+  }
+
+  const deltaVault = current.vaultUsdcBalance - baseline.vaultUsdcBalance;
+  const deltaEscrow = current.totalEscrow - baseline.totalEscrow;
+  let deltaPlayers = 0n;
+  for (const [key, before] of baseline.players) {
+    const after = current.players.get(key);
+    if (after === undefined) {
+      throw new Error(`Player ${key} present in baseline but missing in current snapshot`);
+    }
+    deltaPlayers += after - before;
+  }
+  let deltaFees = 0n;
+  for (const [key, before] of baseline.fees) {
+    const after = current.fees.get(key);
+    if (after === undefined) {
+      throw new Error(`Fee receiver ${key} present in baseline but missing in current snapshot`);
+    }
+    deltaFees += after - before;
+  }
+
+  const deltaLhs = deltaPlayers + deltaEscrow + deltaFees;
+  if (deltaLhs !== deltaVault) {
+    const diff = deltaVault - deltaLhs;
+    throw new Error(
+      `INVARIANT BROKEN on Saigon (delta): Δ(balances)+Δ(escrow)+Δ(fees) = ${formatUnits(deltaLhs, 6)} ` +
+        `!= Δ USDC.balanceOf(vault) = ${formatUnits(deltaVault, 6)} ` +
+        `(diff: ${formatUnits(diff, 6)} USDC, baseline block ${baseline.blockNumber}, current block ${current.blockNumber})`,
     );
   }
 }
