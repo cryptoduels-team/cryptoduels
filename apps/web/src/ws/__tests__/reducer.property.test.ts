@@ -123,6 +123,12 @@ const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
       correlationId: 'cid',
       payload: { duelId, color: 'white', opponentAddress, timeMs: 600000 },
     })),
+  fc
+    .tuple(arbGameType, arbTier, fc.integer({ min: 1_000, max: 60_000 }))
+    .map<ServerMessage>(([gt, tier, timeoutMs]) => ({
+      type: 'queue:bot_offered',
+      payload: { gameType: gt, tier, timeoutMs },
+    })),
 );
 
 const arbAction: fc.Arbitrary<Action> = fc.oneof(
@@ -145,10 +151,11 @@ const arbReachableState: fc.Arbitrary<GameState> = fc
 const PHASE_ORDER: Record<MatchPhase, number> = {
   idle: 0,
   searching: 1,
-  pending: 2,
-  matched: 3,
-  resolving: 4,
-  resolved: 5,
+  offered: 2,
+  pending: 3,
+  matched: 4,
+  resolving: 5,
+  resolved: 6,
 };
 
 /**
@@ -188,9 +195,11 @@ describe('gameReducer · property-based invariants', () => {
                 state.matchPhase !== 'searching'
               );
             case 'queue:left':
-              return state.matchPhase !== 'idle';
-            case 'match:pending':
+              return state.matchPhase !== 'idle' && state.matchPhase !== 'offered';
+            case 'queue:bot_offered':
               return state.matchPhase !== 'searching';
+            case 'match:pending':
+              return state.matchPhase !== 'searching' && state.matchPhase !== 'offered';
             case 'match:found':
               return (
                 state.matchPhase === 'idle' ||

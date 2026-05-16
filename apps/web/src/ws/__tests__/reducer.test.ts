@@ -1187,4 +1187,103 @@ describe('WS Game Reducer', () => {
       expect(second.lastError).toBeNull();
     });
   });
+
+  // -----------------------------------------------------------------------
+  // R.CON — queue:bot_offered (Property #8 — MATCHMAKING-CONSTITUTION)
+  // -----------------------------------------------------------------------
+  describe('queue:bot_offered transitions', () => {
+    function botOffered(
+      opts: { tier?: number; gameType?: number; timeoutMs?: number } = {},
+    ): ServerMessage {
+      return {
+        type: 'queue:bot_offered',
+        payload: {
+          tier: opts.tier ?? 1,
+          gameType: (opts.gameType ?? GameType.COIN_FLIP) as GameType,
+          timeoutMs: opts.timeoutMs ?? 10_000,
+        },
+      };
+    }
+
+    it('R.CON.1 — queue:bot_offered from searching transitions to offered + stores expiresInMs', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'searching',
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+
+      const next = gameReducer(prev, wsMsg(botOffered({ timeoutMs: 10_000 })));
+
+      expect(next.matchPhase).toBe('offered');
+      expect(next.botOfferExpiresInMs).toBe(10_000);
+      // Bucket info is preserved so the UI keeps showing the right tier/game.
+      expect(next.matchedGameType).toBe(GameType.COIN_FLIP);
+      expect(next.matchedTierId).toBe(1);
+    });
+
+    it('R.CON.2 — queue:bot_offered ignored when matchPhase is idle (stale)', () => {
+      const next = gameReducer(INITIAL_GAME_STATE, wsMsg(botOffered()));
+
+      expect(next).toBe(INITIAL_GAME_STATE);
+    });
+
+    it('R.CON.3 — queue:bot_offered ignored when matchPhase is pending (stale)', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'pending',
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+
+      const next = gameReducer(prev, wsMsg(botOffered()));
+
+      expect(next).toBe(prev);
+    });
+
+    it('R.CON.4 — queue:left from offered transitions to idle and clears botOfferExpiresInMs', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'offered',
+        botOfferExpiresInMs: 10_000,
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+
+      const next = gameReducer(prev, wsMsg(queueLeft()));
+
+      expect(next.matchPhase).toBe('idle');
+      expect(next.botOfferExpiresInMs).toBeNull();
+      expect(next.matchedGameType).toBeNull();
+      expect(next.matchedTierId).toBeNull();
+    });
+
+    it('R.CON.5 — match:pending from offered (accept path) transitions to pending', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'offered',
+        botOfferExpiresInMs: 10_000,
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+
+      const next = gameReducer(prev, wsMsg(matchPending({ tier: 1, gameType: GameType.COIN_FLIP })));
+
+      expect(next.matchPhase).toBe('pending');
+      expect(next.botOfferExpiresInMs).toBeNull();
+    });
+
+    it('R.CON.6 — RESET_MATCH from offered clears botOfferExpiresInMs', () => {
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'offered',
+        botOfferExpiresInMs: 10_000,
+      };
+
+      const next = gameReducer(prev, { type: 'RESET_MATCH' });
+
+      expect(next.matchPhase).toBe('idle');
+      expect(next.botOfferExpiresInMs).toBeNull();
+    });
+  });
 });
