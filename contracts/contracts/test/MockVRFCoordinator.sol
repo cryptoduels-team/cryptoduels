@@ -10,6 +10,15 @@ pragma solidity 0.8.28;
 contract MockVRFCoordinator {
     uint256 private _nonce;
 
+    /// @notice Last request's params recorded for assertion in tests.
+    /// @dev Real coordinator does not expose these; mock-only state to enable
+    ///      mutation-killing tests against `gasPriceToFulfill` (Vault L2 VRF gas
+    ///      formula). Reset implicitly on each new request.
+    uint256 public lastCallbackGasLimit;
+    uint256 public lastGasPriceToFulfill;
+    address public lastSender;
+    address public lastRefundAddr;
+
     event RandomnessRequested(bytes32 reqHash, address consumer);
 
     /**
@@ -17,11 +26,15 @@ contract MockVRFCoordinator {
      * @dev Accepts RON payment via msg.value (mimics real coordinator).
      */
     function requestRandomSeed(
-        uint256, /* callbackGasLimit */
-        uint256, /* gasPriceToFulfill */
-        address, /* sender */
-        address  /* refundAddr */
+        uint256 callbackGasLimit,
+        uint256 gasPriceToFulfill,
+        address sender,
+        address refundAddr
     ) external payable returns (bytes32 reqHash) {
+        lastCallbackGasLimit = callbackGasLimit;
+        lastGasPriceToFulfill = gasPriceToFulfill;
+        lastSender = sender;
+        lastRefundAddr = refundAddr;
         unchecked {
             reqHash = keccak256(abi.encodePacked(msg.sender, ++_nonce));
         }

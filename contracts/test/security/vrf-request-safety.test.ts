@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { zeroHash } from 'viem';
+import { parseGwei, parseUnits, zeroHash } from 'viem';
 import { DUEL_FIELD, DuelStatus } from '../helpers/constants.js';
 import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
 
@@ -68,6 +68,35 @@ describe('Security: VRF Request Safety', () => {
       duel[DUEL_FIELD.vrfRequestHash],
       zeroHash,
       'Skill game should have zero vrfRequestHash',
+    );
+  });
+
+  // VM-5: passes the exact post-L2 VRF gas formula to the coordinator (kills #45).
+  // The contract sends `block.basefee * 2 + 20 gwei` as `gasPriceToFulfill`.
+  // Mutant #45 swaps `*` for `%`, producing `basefee % 2 + 20 gwei` ≈ 20 gwei
+  // when basefee is even. The MockVRFCoordinator records `lastGasPriceToFulfill`
+  // explicitly so this can be asserted (real coordinator does not expose it).
+  // Pre-mainnet override of constitution §12 — see VAULT-CONSTITUTION.
+  it('passes gasPriceToFulfill = basefee * 2 + 20 gwei to coordinator (kills mutant #45)', async () => {
+    const { vault, vrfCoordinator, testClient, operator, player1, player2 } =
+      await withDepositsFixture();
+
+    // Pin next block's basefee to 1 gwei so the formula is deterministic and
+    // the multiplicative vs modulo branch produces clearly distinct results.
+    const PINNED_BASEFEE = parseGwei('1');
+    await testClient.setNextBlockBaseFeePerGas({ baseFeePerGas: PINNED_BASEFEE });
+
+    await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+      account: operator.account,
+      value: parseUnits('0.02', 18), // 0.02 RON in wei (plenty for VRF fee)
+    });
+
+    const lastGasPrice = await vrfCoordinator.read.lastGasPriceToFulfill();
+    const expected = PINNED_BASEFEE * 2n + parseGwei('20');
+    assert.equal(
+      lastGasPrice,
+      expected,
+      `Expected gasPriceToFulfill=${expected} (=basefee*2 + 20gwei), got ${lastGasPrice}. The mutation basefee%2 would produce ${PINNED_BASEFEE % 2n + parseGwei('20')}.`,
     );
   });
 
