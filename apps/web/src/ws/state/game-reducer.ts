@@ -31,7 +31,20 @@ export type ForceCancelledDuel = Extract<
   { type: 'duel:force_cancelled' }
 >['payload'];
 
-export type MatchPhase = 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved';
+/**
+ * Match phase state machine. The `'offered'` phase lives between `'searching'`
+ * and `'pending'` for the Property #8 (MATCHMAKING-CONSTITUTION) consent flow:
+ * the server has dispatched `queue:bot_offered` and is waiting for the client
+ * to send `queue:bot_accepted` (→ `'pending'`) or `queue:leave` (→ `'idle'`).
+ */
+export type MatchPhase =
+  | 'idle'
+  | 'searching'
+  | 'offered'
+  | 'pending'
+  | 'matched'
+  | 'resolving'
+  | 'resolved';
 
 export interface DuelResolvedPayload {
   readonly duelId: string;
@@ -64,6 +77,13 @@ export interface GameState {
   readonly pendingGameStart: PendingGameStart | null;
   /** Duel Reaper force-cancelled a stuck duel — triggers StuckDuelBanner */
   readonly forceCancelledDuel: ForceCancelledDuel | null;
+  /**
+   * Time window (ms) the player has to accept a bot offer before silent
+   * decline. Set when `queue:bot_offered` arrives (matchPhase → 'offered');
+   * cleared on every transition out of 'offered' (accept → 'pending',
+   * decline / silence → 'idle', RESET_MATCH).
+   */
+  readonly botOfferExpiresInMs: number | null;
 }
 
 // `Object.freeze` mirrors the pattern used for `ERROR_DESCRIPTIONS` below —
@@ -83,6 +103,7 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
   lastError: null,
   pendingGameStart: null,
   forceCancelledDuel: null,
+  botOfferExpiresInMs: null,
 });
 
 /** Human-readable descriptions for server error codes. */
@@ -120,6 +141,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       matchedTierId: null,
       forceCancelledDuel: null,
       pendingGameStart: null,
+      botOfferExpiresInMs: null,
       // Clear lastError too: derivePhase() in LiveMatchmaking maps ANY non-null
       // lastError to 'error', so leaving a stale error here would freeze a
       // re-entered matchmaking flow on the previous attempt's failure UI before
@@ -162,11 +184,12 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     }
     case 'queue:left':
-      // Guard: only process queue:left when matchPhase is 'idle'. In the normal
-      // cancel flow, RESET_MATCH already set matchPhase='idle' before queue:left
-      // arrives. If the player re-joined (matchPhase='searching' or beyond),
-      // this is a stale queue:left from the previous search — ignore it.
-      if (state.matchPhase !== 'idle') return state;
+      // Guard: process queue:left only when the local state ALREADY expects
+      // to leave — 'idle' (post RESET_MATCH cancel flow) or 'offered'
+      // (Property #8: server emitted queue:left after bot offer decline /
+      // silence timeout). If the player re-joined (matchPhase='searching'
+      // or beyond), this is a stale queue:left from the previous search.
+      if (state.matchPhase !== 'idle' && state.matchPhase !== 'offered') return state;
       return {
         ...state,
         matchPhase: 'idle',
@@ -178,16 +201,30 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchedTierId: null,
         forceCancelledDuel: null,
         pendingGameStart: null,
+        botOfferExpiresInMs: null,
+      };
+    case 'queue:bot_offered':
+      // Property #8: only valid from 'searching'. Server only dispatches the
+      // offer when the player is queued. Any other phase = stale.
+      if (state.matchPhase !== 'searching') return state;
+      return {
+        ...state,
+        matchPhase: 'offered',
+        botOfferExpiresInMs: msg.payload.timeoutMs,
+        matchedTierId: msg.payload.tier,
+        matchedGameType: msg.payload.gameType,
       };
     case 'match:pending':
-      // guard: only valid from 'searching'
-      if (state.matchPhase !== 'searching') return state;
+      // guard: valid from 'searching' (human match arriving) or 'offered'
+      // (bot accept path — server confirms the pairing after queue:bot_accepted).
+      if (state.matchPhase !== 'searching' && state.matchPhase !== 'offered') return state;
       return {
         ...state,
         matchPhase: 'pending',
         matchedGameType: msg.payload.gameType,
         matchedTierId: msg.payload.tier,
         queuePosition: null,
+        botOfferExpiresInMs: null,
       };
     case 'match:found': {
       // Ignore stale match if user already cancelled (phase reset to idle)

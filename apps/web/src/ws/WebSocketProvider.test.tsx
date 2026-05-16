@@ -209,6 +209,7 @@ describe('WebSocketProvider exports', () => {
       lastError: null,
       pendingGameStart: null,
       forceCancelledDuel: null,
+      botOfferExpiresInMs: null,
     });
   });
 });
