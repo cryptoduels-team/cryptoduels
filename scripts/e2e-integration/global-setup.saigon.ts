@@ -154,6 +154,19 @@ export default async function globalSetupSaigon(): Promise<void> {
     transport: http(rpcUrl),
   });
 
+  // 3a. Chain pinning. viem's `chain.id` field is informative only — it is NOT
+  //     validated against the RPC. Without this check, a misconfigured or
+  //     malicious `SAIGON_RPC_URL` could point to a different chain and the
+  //     balance reads below would silently return 0/wrong values (false-
+  //     positive "balance too low" or, in Phase B, signing txs against the
+  //     wrong network — direct fund-loss risk). Verify once, fail loud.
+  const onChainId = await client.getChainId();
+  if (onChainId !== SAIGON_CHAIN_ID) {
+    throw new Error(
+      `SAIGON_RPC_URL returned chainId ${onChainId}, expected ${SAIGON_CHAIN_ID}. Refusing to continue — wrong-chain reads would invalidate pre-flight and (in Phase B) risk signing against the wrong network. Check SAIGON_RPC_URL.`,
+    );
+  }
+
   const erc20BalanceOfAbi = [
     {
       inputs: [{ name: 'account', type: 'address' }],
