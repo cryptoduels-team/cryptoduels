@@ -404,7 +404,20 @@ El ataque de TeamPCP del 11 de mayo de 2026 es cualitativamente diferente de las
 
 ### Impacto en CryptoDuels
 
-CryptoDuels usa `@tanstack/react-query` (frontend). Revisar versiones instaladas el 2026-05-11 — si el lock file tiene versiones afectadas (cualquier `@tanstack/*` publicada entre 19:20–19:26 UTC ese día), tratar la máquina de desarrollo como potencialmente comprometida.
+**Status: NO AFECTADO** (verificado 2026-05-16 contra GHSA-g7cv-rxg3-hmpx).
+
+Las familias `@tanstack/*` instaladas en el proyecto son TODAS confirmadas CLEAN por el advisory:
+
+| Paquete | Familia | Status |
+|---------|---------|--------|
+| `@tanstack/react-query` | `query*` | ✅ Clean |
+| `@tanstack/react-query-devtools` | `query*` | ✅ Clean |
+| `@tanstack/react-table` | `table*` | ✅ Clean |
+| `@tanstack/react-virtual` | `virtual*` | ✅ Clean |
+
+Solo afectadas las familias **`router*` / `react-router*` / `react-start*` / `solid-router*` / `vue-router*`** — CryptoDuels no usa ninguna. Confirmado vía `grep "react-router\|react-start\|@tanstack/router" pnpm-lock.yaml` → 0 matches (sin dependencias directas ni transitivas).
+
+Si en un futuro PR se añade alguna dependencia router/start de TanStack: bloquear hasta verificar contra el postmortem oficial (https://tanstack.com/blog/npm-supply-chain-compromise-postmortem) y pinear a versión publicada **antes** del 2026-05-11 19:20 UTC o **después** del 2026-05-12.
 
 ### Hardening `pull_request_target` (obligatorio)
 
