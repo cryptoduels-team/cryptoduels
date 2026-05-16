@@ -303,12 +303,14 @@ export default async function globalSetupSaigon(): Promise<void> {
       `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC · B=${formatUnits(playerBUsdc, 6)} USDC · operator has OPERATOR_ROLE`,
     );
 
-    // 4. Write `.env.integration.saigon` atomically (tmp + rename). Includes
-    // worker-required keys (RONIN_RPC_URL, OPERATOR_PRIVATE_KEY, CHAIN_ID, VAULT/
-    // USDC/VRF_ADDRESS) so the worker --env-file boot finds everything.
+    // 4. Write `.env.integration.saigon` atomically (tmp + rename).
+    // SECURITY: pks are intentionally NOT persisted here — operator pk reaches
+    // the worker via spawn `env:` (memory-only), player pks via bridge --pk-env.
     const operatorPk = assertEnvVar('PRIVATE_KEY_OPERATOR');
     const envLines = [
       '# F2-P0 Saigon integration — written by global-setup.saigon.ts',
+      '# NOTE: Private keys are intentionally NOT written here. Operator pk reaches',
+      '# the worker via spawn env: option; player pks reach bridges via --pk-env.',
       `SAIGON_VAULT_ADDRESS=${vaultAddress}`,
       `SAIGON_USDC_ADDRESS=${usdcAddress}`,
       `SAIGON_RESOLVER_ADDRESS=${resolverAddress}`,
@@ -318,11 +320,10 @@ export default async function globalSetupSaigon(): Promise<void> {
       `SAIGON_RPC_URL=${rpcUrl}`,
       `SAIGON_CHAIN_ID=${SAIGON_CHAIN_ID}`,
       '',
-      '# Worker config — points at Saigon real',
+      '# Worker config — points at Saigon real (OPERATOR_PRIVATE_KEY via env: at spawn)',
       `PORT=${WORKER_PORT}`,
       `CHAIN_ID=${SAIGON_CHAIN_ID}`,
       `RONIN_RPC_URL=${rpcUrl}`,
-      `OPERATOR_PRIVATE_KEY=${operatorPk}`,
       `VAULT_ADDRESS=${vaultAddress}`,
       `USDC_ADDRESS=${usdcAddress}`,
       `VRF_ADDRESS=${vrfAddress}`,
@@ -371,20 +372,21 @@ export default async function globalSetupSaigon(): Promise<void> {
     };
     spawnBridge(BRIDGE_PORT_A, 'PRIVATE_KEY_PLAYER_A', 'wallet-bridge-A');
     spawnBridge(BRIDGE_PORT_B, 'PRIVATE_KEY_PLAYER_B', 'wallet-bridge-B');
-    // POST eth_chainId, not GET — bridge returns 404 on GET, masking ECONNREFUSED.
-    await probeBridge(BRIDGE_PORT_A);
+    await probeBridge(BRIDGE_PORT_A); // POST handshake — see probeBridge docs
     await probeBridge(BRIDGE_PORT_B);
 
-    // 6. Spawn worker against Saigon RPC. Uses the env file we just wrote so the
-    // worker's config validator (apps/worker/src/config.ts) reads consistent values.
-    // The /healthz endpoint signals when the worker is ready to accept connections.
+    // 6. Spawn worker. --env-file for non-secret config; OPERATOR_PRIVATE_KEY
+    // injected via `env:` (memory-only, never persisted). /healthz signals ready.
     console.log('[globalSetup.saigon] spawning worker...');
     const workerDir = join(REPO_ROOT, 'apps', 'worker');
     spawnDetached(
       'worker',
       'pnpm',
       ['exec', 'tsx', `--env-file=${ENV_OUT_PATH}`, 'src/index.ts'],
-      { cwd: workerDir },
+      {
+        cwd: workerDir,
+        env: { ...process.env, OPERATOR_PRIVATE_KEY: operatorPk },
+      },
     );
     await waitForHttp(`http://localhost:${WORKER_PORT}/healthz`, 60_000);
     console.log('[globalSetup.saigon] worker ready');

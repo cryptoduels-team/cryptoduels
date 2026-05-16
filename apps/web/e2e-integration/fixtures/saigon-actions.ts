@@ -209,10 +209,21 @@ export async function waitForDuelResolvedSaigon(
  * can withdraw — included on the LHS so the equation balances against the
  * raw USDC balance of the contract.
  *
+ * @limitation `feeReceiverOps` is mutable (callable by DEFAULT_ADMIN_ROLE via
+ *   `setFeeReceiverOps`). If the ops receiver rotates mid-session OR has rotated
+ *   before the test run, the OLD receiver still holds USDC in
+ *   `accumulatedFees[old_ops]` that this assertion does not query — leading to
+ *   an undercount of the LHS and a vacuously-passing invariant. Phase B does
+ *   not exercise `setFeeReceiverOps`, and the test fixture is single-worker, so
+ *   no in-session rotation can race the asserts. If you ever exercise rotation,
+ *   pass the full historical receiver set via the `feeReceivers` arg (read
+ *   `FeeReceiverOpsUpdated` events from block 0 to derive it). RON and Treasury
+ *   are immutable (per `initialize`) so this caveat applies only to ops.
+ *
  * @param players addresses participating in the test scenario
  * @param feeReceivers optional — defaults to reading from the Vault. Pass
  *   explicit addresses only when the test asserts behavior of a specific
- *   fee wallet set.
+ *   fee wallet set OR when historical ops receivers must be included.
  */
 export async function assertVaultInvariantSaigon(
   players: readonly Address[],
@@ -221,17 +232,27 @@ export async function assertVaultInvariantSaigon(
   const { vault, usdc } = getSaigonAddresses();
   const receivers = feeReceivers ?? (await getFeeReceiversFromVault());
 
+  // Pin all reads to a single blockNumber. Saigon RPC is load-balanced and
+  // block time ~150 ms; without pinning, reads in this Promise.all could
+  // resolve at different heights and a tx landing mid-batch would either
+  // spuriously fail the invariant OR spuriously pass it (different slice
+  // of state, masking a real regression). Adding one extra eth_call to
+  // snapshot the block height is cheap insurance for a fund-safety gate.
+  const blockNumber = await saigonPublicClient.getBlockNumber();
+
   const [vaultUsdcBalance, totalEscrow, ...rest] = await Promise.all([
     saigonPublicClient.readContract({
       address: usdc,
       abi: erc20Abi,
       functionName: 'balanceOf',
       args: [vault],
+      blockNumber,
     }),
     saigonPublicClient.readContract({
       address: vault,
       abi: vaultBalancesAbi,
       functionName: 'totalEscrow',
+      blockNumber,
     }),
     ...players.map((p) =>
       saigonPublicClient.readContract({
@@ -239,6 +260,7 @@ export async function assertVaultInvariantSaigon(
         abi: vaultBalancesAbi,
         functionName: 'balances',
         args: [p],
+        blockNumber,
       }),
     ),
     ...receivers.map((f) =>
@@ -247,6 +269,7 @@ export async function assertVaultInvariantSaigon(
         abi: vaultBalancesAbi,
         functionName: 'accumulatedFees',
         args: [f],
+        blockNumber,
       }),
     ),
   ]);

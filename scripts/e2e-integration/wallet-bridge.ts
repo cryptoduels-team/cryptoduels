@@ -186,6 +186,18 @@ async function dispatch(method: string, params: unknown[]): Promise<unknown> {
     }
     case 'eth_sendTransaction': {
       const [tx] = params as [TransactionRequest & { from?: Address }];
+      // Defense-in-depth: if the page-side script tries to send with a `from`
+      // that doesn't match our signer, that is a wagmi/viem misconfiguration in
+      // the test (wrong player picked) — log it loudly so the failure surfaces
+      // here, not in a downstream wrong-balance assertion. We still sign as
+      // `account` because that's our single-key contract; the warning makes
+      // the bug visible instead of silently signing the "wrong" tx.
+      if (tx.from && tx.from.toLowerCase() !== account.address.toLowerCase()) {
+        // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+        console.warn(
+          `[wallet-bridge:${account.address}] WARN: eth_sendTransaction tx.from=${tx.from} does not match signer ${account.address}. Signing with bridge key anyway, but the caller likely picked the wrong player.`,
+        );
+      }
       const hash = await walletClient.sendTransaction({
         account,
         to: tx.to ?? null,
