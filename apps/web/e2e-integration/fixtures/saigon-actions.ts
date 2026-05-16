@@ -246,10 +246,18 @@ async function readInvariantState(
   receivers: readonly Address[],
 ): Promise<InvariantSnapshot> {
   const { vault, usdc } = getSaigonAddresses();
-  // Pin all reads to a single blockNumber. Saigon RPC is load-balanced and
-  // block time ~150 ms; without pinning, reads in this Promise.all could
-  // resolve at different heights and a tx landing mid-batch would split state.
-  const blockNumber = await saigonPublicClient.getBlockNumber();
+  // Pin reads to a single blockNumber AND wait for it to propagate through
+  // Saigon's load-balanced RPC nodes (block ~150ms, prop ~300-500ms). Caught
+  // empirically in run #2: immediate post-tx snapshot read stale state from
+  // an unsynced LB node, inflating deltas across tests.
+  const targetBlock = await saigonPublicClient.getBlockNumber();
+  const propagationDeadline = Date.now() + 5_000;
+  while (Date.now() < propagationDeadline) {
+    const tip = await saigonPublicClient.getBlockNumber();
+    if (tip >= targetBlock + 2n) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const blockNumber = targetBlock;
 
   const [vaultUsdcBalance, totalEscrow, ...rest] = await Promise.all([
     saigonPublicClient.readContract({
