@@ -23,6 +23,7 @@ import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
+import { handleAcceptBot } from './commands/accept-bot.js';
 import { handleChessResign } from './commands/chess-resign.js';
 import { handleChoose } from './commands/choose.js';
 import { handleJoinQueue } from './commands/join-queue.js';
@@ -157,6 +158,9 @@ export async function handleMessage(
       break;
     case 'queue:leave':
       await handleLeaveQueue(ws, deps);
+      break;
+    case 'queue:bot_accepted':
+      await handleAcceptBot(ws, deps);
       break;
     case 'duel:choose':
       handleChoose(ws, msg.payload);
