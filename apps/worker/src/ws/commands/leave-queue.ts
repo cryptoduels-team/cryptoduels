@@ -4,6 +4,7 @@
 
 import { logger } from '../../logger.js';
 import { cancelBotMatch } from '../../matchmaking/bot.js';
+import { declineBotMatch } from '../../matchmaking/bot-consent.js';
 import { cancelQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendMessage } from '../handlers.js';
@@ -14,6 +15,10 @@ export async function handleLeaveQueue(
   deps: HandlerDeps,
 ): Promise<void> {
   if (!ws.address) return;
+
+  // Property #8: if a bot offer is pending for this player, clear it before
+  // the normal leave path runs. declineBotMatch is a no-op if no offer exists.
+  declineBotMatch(ws.address);
 
   // Look up queue info BEFORE removal so we can cancel the bot timer
   const queueInfo = await deps.matchmaking.getPlayerQueueInfo(ws.address);

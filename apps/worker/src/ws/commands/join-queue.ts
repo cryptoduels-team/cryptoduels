@@ -207,13 +207,18 @@ async function doJoinQueue(
     };
     await createDuelSaga(match, gameType, tierId, depsWithRequeue);
   } else {
-    scheduleBotMatch(tierId, gameType, {
-      matchmaking: deps.matchmaking,
-      duelCreator: deps.duelCreator,
-      sessions: deps.sessions,
-      publicClient: deps.publicClient,
-      config: deps.config,
-    });
+    scheduleBotMatch(
+      tierId,
+      gameType,
+      {
+        matchmaking: deps.matchmaking,
+        duelCreator: deps.duelCreator,
+        sessions: deps.sessions,
+        publicClient: deps.publicClient,
+        config: deps.config,
+      },
+      ws.address,
+    );
 
     // Start max-wait timeout — fires if no match found within maxQueueWaitMs.
     // Capture address into a local so the async closure preserves narrowing

@@ -37,6 +37,10 @@ export const QueueLeaveSchema = z.object({
   type: z.literal('queue:leave'),
 });
 
+export const QueueBotAcceptedSchema = z.object({
+  type: z.literal('queue:bot_accepted'),
+});
+
 export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
   requestId: z.string().min(1).max(64),
@@ -96,6 +100,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   AuthMessageSchema,
   QueueJoinSchema,
   QueueLeaveSchema,
+  QueueBotAcceptedSchema,
   DuelChooseSchema,
   AckSchema,
   PingSchema,

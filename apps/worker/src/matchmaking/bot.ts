@@ -38,6 +38,14 @@ const BOT_RETRY_DELAY_MS = 3_000;
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+/**
+ * Human address tracked per queue key when scheduling a bot match — needed
+ * to dispatch the consent offer to the right player when the timer fires
+ * (Property #8). Only set by join-queue path; retry/recovery paths leave
+ * it unset and fall back to the legacy auto-inject flow.
+ */
+const pendingHumans = new Map<string, `0x${string}`>();
+
 /** Retry counters per queue key — prevents infinite retry/reschedule loops */
 const retryCounters = new Map<string, number>();
 export const MAX_BOT_RETRIES = 5;
@@ -86,6 +94,7 @@ export function scheduleBotMatch(
   tierId: number,
   gameType: GameType,
   deps: Readonly<BotDeps>,
+  humanAddress?: `0x${string}`,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
   if (isBotDisabledByRecovery()) return;
@@ -99,9 +108,23 @@ export function scheduleBotMatch(
   // Already scheduled for this queue — skip
   if (pendingTimers.has(key)) return;
 
+  if (humanAddress) pendingHumans.set(key, humanAddress);
+
   const timer = setTimeout(() => {
     pendingTimers.delete(key);
-    void executeBotMatch(tierId, gameType, deps);
+    const human = pendingHumans.get(key);
+    pendingHumans.delete(key);
+
+    if (deps.config.botConsentEnabled && human) {
+      // Lazy import avoids circular dependency: bot-consent-wiring re-imports
+      // executeBotMatch from this module.
+      void (async () => {
+        const { dispatchBotOffer } = await import('./bot-consent-wiring.js');
+        await dispatchBotOffer(human, tierId, gameType, deps);
+      })();
+    } else {
+      void executeBotMatch(tierId, gameType, deps);
+    }
   }, deps.config.botMatchDelayMs);
 
   // Do not keep the process alive just for the bot timer
@@ -112,8 +135,10 @@ export function scheduleBotMatch(
     tierId,
     gameType,
     delayMs: deps.config.botMatchDelayMs,
+    consentGated: deps.config.botConsentEnabled && Boolean(humanAddress),
   });
 }
+
 
 /** Cancel a pending bot join for a queue (real match found or player left). */
 export function cancelBotMatch(tierId: number, gameType: GameType): void {
@@ -122,6 +147,7 @@ export function cancelBotMatch(tierId: number, gameType: GameType): void {
   if (timer) {
     clearTimeout(timer);
     pendingTimers.delete(key);
+    pendingHumans.delete(key);
     logger.debug('bot:cancelled', { tierId, gameType });
   }
 }
@@ -132,6 +158,7 @@ export function cancelAllBotTimers(): void {
     clearTimeout(timer);
   }
   pendingTimers.clear();
+  pendingHumans.clear();
   retryCounters.clear();
 }
 

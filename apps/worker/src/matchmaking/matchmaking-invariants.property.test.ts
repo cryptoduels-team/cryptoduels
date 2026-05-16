@@ -805,40 +805,108 @@ describe('INV-Cancel — joined players can always be cancelled before tryMatch 
   });
 });
 
-// ─── INV-Consent: Bot consent contract (TDD spec, impl pending) ──────
+// ─── INV-Consent: Bot consent contract (Property #8) ─────────────────
 
 describe('INV-Consent — humano nunca emparejado con bot sin consentimiento explícito', () => {
   /**
-   * The bot consent flow REQUIRED by Property #8 of the constitution:
+   * Property #8 of MATCHMAKING-CONSTITUTION made executable. The contract:
    *
    *   1. Player joins queue.
-   *   2. After timeout, system sends `queue:bot_offered` to the player.
+   *   2. After timeout, server sends `queue:bot_offered` to the player.
    *   3. Player CHOOSES — replies with `queue:bot_accepted` or `queue:leave`.
-   *   4. Only on accept: system creates a bot opponent and proceeds to match.
+   *   4. Only on accept: server creates a bot opponent and proceeds to match.
    *
-   * The current implementation auto-matches with a bot on timer expiry.
-   * That is the casino path the constitution rejects.
-   *
-   * These tests are declared as `it.todo` to LOCK the contract before
-   * implementation lands — when the consent flow ships, these become
-   * real tests that fail if the auto-injection path is restored.
+   * These exercise the consent module's public contract directly. The wiring
+   * between `bot.ts` timer → `offerBotMatch` is covered by `bot.test.ts`;
+   * here we assert the constitutional property — no `match:found` ever
+   * reaches the player without an explicit `queue:bot_accepted` from them.
    */
 
-  // TODO-SPEC: INV-Consent — MATCHMAKING-CONSTITUTION.md Property #8 (consent flow pre-impl).
-  //            These `it.todo` entries are an audited spec lock per AGENTS.md `.only/.skip/.todo policy`.
-  it.todo(
-    'queue:bot_offered is sent to player on timeout, NOT match:found directly',
-  );
+  const PLAYER = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
+  const TIER = 1;
+  const GAME: GameType = 0;
+  const OFFER_TIMEOUT_MS = 10_000;
 
-  it.todo(
-    'match:found is sent only after queue:bot_accepted is received from the client',
-  );
+  function makeConsentDeps() {
+    return {
+      notifyPlayer: vi.fn().mockReturnValue(true),
+      onAccept: vi.fn().mockResolvedValue(undefined),
+      removePlayer: vi.fn().mockResolvedValue(true),
+      timeoutMs: OFFER_TIMEOUT_MS,
+    };
+  }
 
-  it.todo(
-    'queue:leave received instead of queue:bot_accepted: player exits cleanly, no match',
-  );
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
 
-  it.todo(
-    'silence after queue:bot_offered (no accept, no leave) → grace timeout → exit cleanly',
-  );
+  afterEach(async () => {
+    const { cancelAllOffers } = await import('./bot-consent.js');
+    cancelAllOffers();
+    vi.useRealTimers();
+  });
+
+  it('queue:bot_offered is sent to player on timeout, NOT match:found directly', async () => {
+    const { offerBotMatch } = await import('./bot-consent.js');
+    const deps = makeConsentDeps();
+
+    await offerBotMatch(PLAYER, TIER, GAME, deps);
+
+    const types = deps.notifyPlayer.mock.calls.map((c) => (c[1] as { type: string }).type);
+    expect(types).toContain('queue:bot_offered');
+    expect(types).not.toContain('match:found');
+    expect(deps.onAccept).not.toHaveBeenCalled();
+  });
+
+  it('match:found is sent only after queue:bot_accepted is received from the client', async () => {
+    const { offerBotMatch, acceptBotMatch } = await import('./bot-consent.js');
+    const deps = makeConsentDeps();
+
+    await offerBotMatch(PLAYER, TIER, GAME, deps);
+    // Before the client sends queue:bot_accepted, no match has been triggered.
+    expect(deps.onAccept).not.toHaveBeenCalled();
+
+    // Client now accepts.
+    await acceptBotMatch(PLAYER, deps);
+
+    // The accept callback (which executes the bot pairing) fires exactly once
+    // with the player address and the bucket they were offered.
+    expect(deps.onAccept).toHaveBeenCalledExactlyOnceWith(PLAYER, TIER, GAME);
+  });
+
+  it('queue:leave received instead of queue:bot_accepted: player exits cleanly, no match', async () => {
+    const { offerBotMatch, declineBotMatch, hasPendingOffer } = await import('./bot-consent.js');
+    const deps = makeConsentDeps();
+
+    await offerBotMatch(PLAYER, TIER, GAME, deps);
+    declineBotMatch(PLAYER);
+
+    expect(hasPendingOffer(PLAYER)).toBe(false);
+    expect(deps.onAccept).not.toHaveBeenCalled();
+    // No extra messages emitted by the consent module on decline — the
+    // leave-queue handler owns the queue:left reply.
+    const typesAfterOffer = deps.notifyPlayer.mock.calls
+      .slice(1)
+      .map((c) => (c[1] as { type: string }).type);
+    expect(typesAfterOffer).toHaveLength(0);
+  });
+
+  it('silence after queue:bot_offered (no accept, no leave) → grace timeout → exit cleanly', async () => {
+    const { offerBotMatch, hasPendingOffer } = await import('./bot-consent.js');
+    const deps = makeConsentDeps();
+
+    await offerBotMatch(PLAYER, TIER, GAME, deps);
+    await vi.advanceTimersByTimeAsync(OFFER_TIMEOUT_MS);
+
+    expect(hasPendingOffer(PLAYER)).toBe(false);
+    expect(deps.onAccept).not.toHaveBeenCalled();
+    // On silence the consent module emits queue:left so the client clears
+    // its matchmaking UI — same wire shape as explicit decline.
+    const lastCallType = (
+      deps.notifyPlayer.mock.calls[deps.notifyPlayer.mock.calls.length - 1]?.[1] as
+        | { type: string }
+        | undefined
+    )?.type;
+    expect(lastCallType).toBe('queue:left');
+  });
 });
