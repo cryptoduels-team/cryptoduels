@@ -1,0 +1,56 @@
+/**
+ * Saigon F2-P0 RED-2 — Single-player deposit on Saigon real.
+ *
+ * Verifies that:
+ *   1. The `approve` + `deposit` sequence signs correctly with PRIVATE_KEY_PLAYER_A
+ *      against the Saigon RPC.
+ *   2. The deployed Vault's on-chain `balances[player]` increases by EXACTLY the
+ *      deposited amount (no off-by-1 wei, no rounding).
+ *   3. The fund-safety invariant holds against the official Saigon USDC contract.
+ *
+ * @design Bypass-UI — same strategy as the hardhat variant (RED-2). The deposit
+ *   UI flow is independently broken by wagmi v2 + Next 16 dev cycle (engram-#1099)
+ *   and that bug is orthogonal to fund correctness. The on-chain invariant is the
+ *   real acceptance criterion.
+ *
+ * @security This spec runs against MAINNET-shaped infrastructure (real USDC ERC20,
+ *   real OP Stack gas, real RPC rate limits) without spending real money. It is
+ *   the closest pre-launch proof that the deposit flow works against the actual
+ *   Ronin chain, not a hardhat simulation.
+ *
+ * @scope Phase B — single-player path. RED-3 (two-deposits) covers the multi-player
+ *   path, RED-4 (full-duel) covers the lifecycle, RED-5 (withdraw) covers the exit.
+ */
+
+import { parseUnits } from 'viem';
+import { getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
+import { assertVaultInvariantSaigon, depositAsPlayerSaigon } from './fixtures/saigon-actions';
+import { expect, saigonTest } from './fixtures/saigon-players';
+
+const DEPOSIT = parseUnits('10', 6); // 10 USDC
+
+saigonTest.describe('F2-P0 Saigon RED-2 · single-player deposit', () => {
+  // Saigon block time ~150 ms × finality confirmations + RPC roundtrips — wider
+  // than hardhat instant. 60 s covers approve + deposit + read deltas with
+  // headroom for transient RPC blips.
+  saigonTest.setTimeout(60_000);
+
+  saigonTest('player A deposits 10 USDC → vault balance += 10 USDC', async ({ playerA }) => {
+    // State dependency: balanceBefore MUST be read before depositAsPlayerSaigon
+    // touches the chain. Parallelising would race the read against the deposit
+    // tx confirmation and the delta assert below would intermittently fail.
+    const balanceBefore = await getSaigonVaultBalance(playerA.address);
+
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const { approveTx, depositTx } = await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT);
+    expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
+    expect(depositTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
+
+    const balanceAfter = await getSaigonVaultBalance(playerA.address);
+    expect(balanceAfter - balanceBefore).toBe(DEPOSIT);
+
+    // Fund-safety invariant must hold after the deposit. Reads fee receivers
+    // from the deployed Vault — single source of truth.
+    await assertVaultInvariantSaigon([playerA.address]);
+  });
+});

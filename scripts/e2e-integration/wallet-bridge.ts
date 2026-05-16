@@ -8,15 +8,23 @@
  * Methods supported:
  *   eth_chainId, eth_accounts, eth_blockNumber, eth_getBalance,
  *   eth_call, eth_estimateGas, eth_getTransactionReceipt,
- *   eth_getTransactionByHash, eth_sendTransaction
+ *   eth_getTransactionByHash, eth_sendTransaction,
+ *   wallet_switchEthereumChain, wallet_addEthereumChain (no-op acknowledged)
  *
- * Anything else proxies through to the public client (read-only).
- *
- * Usage (from globalSetup):
+ * Usage (hardhat local, unchanged):
  *   tsx scripts/e2e-integration/wallet-bridge.ts --port 8901 --pk 0xac09...
  *
- * @security The private key comes via CLI flag; logs MUST never include
- *   it. Bridge is bound to localhost only.
+ * Usage (Saigon variant, Phase B):
+ *   tsx scripts/e2e-integration/wallet-bridge.ts \
+ *     --port 8911 \
+ *     --pk-env PRIVATE_KEY_PLAYER_A \
+ *     --rpc-url https://saigon-testnet.roninchain.com/rpc \
+ *     --chain-id 202601
+ *
+ * @security The private key MUST NOT appear in argv when running on Saigon —
+ *   `--pk-env <VAR>` reads it from the environment. `ps`/`/proc/<pid>/cmdline`
+ *   would leak `--pk 0x...` to other processes on a multi-tenant host. Logs
+ *   never include the private key, only the derived public address.
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -30,44 +38,76 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
-const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
-const CHAIN_ID = 31337;
+interface BridgeConfig {
+  readonly port: number;
+  readonly pk: Hex;
+  readonly rpcUrl: string;
+  readonly chainId: number;
+}
 
-const hardhatLocal = {
-  id: CHAIN_ID,
-  name: 'Hardhat Local',
-  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [RPC_URL] } },
-} as const;
+function parseArgs(): BridgeConfig {
+  const args = process.argv.slice(2);
+  let port = 8901;
+  let pk: Hex | null = null;
+  let pkEnv: string | null = null;
+  let rpcUrl = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
+  let chainId = 31337;
+
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--port') port = Number(args[++i]);
+    else if (args[i] === '--pk') pk = args[++i] as Hex;
+    else if (args[i] === '--pk-env') pkEnv = args[++i] as string;
+    else if (args[i] === '--rpc-url') rpcUrl = args[++i] as string;
+    else if (args[i] === '--chain-id') chainId = Number(args[++i]);
+  }
+
+  // Resolve pk: --pk takes precedence (backward compat with hardhat globalSetup),
+  // --pk-env reads from environment (used by Saigon globalSetup to avoid leaking
+  // the key via argv). One of the two MUST be provided.
+  if (!pk && pkEnv) {
+    const fromEnv = process.env[pkEnv];
+    if (!fromEnv) {
+      console.error(`[wallet-bridge] --pk-env ${pkEnv} but env var is unset`);
+      process.exit(1);
+    }
+    pk = fromEnv as Hex;
+  }
+  if (!pk) {
+    console.error('[wallet-bridge] missing --pk or --pk-env <VAR>');
+    process.exit(1);
+  }
+  if (!/^0x[0-9a-fA-F]{64}$/.test(pk)) {
+    console.error('[wallet-bridge] resolved pk is not a valid 0x-prefixed 32-byte hex');
+    process.exit(1);
+  }
+
+  return { port, pk, rpcUrl, chainId };
+}
 
 type JsonRpcRequest = { jsonrpc: '2.0'; id: number | string; method: string; params?: unknown[] };
 type JsonRpcResponse =
   | { jsonrpc: '2.0'; id: number | string; result: unknown }
   | { jsonrpc: '2.0'; id: number | string; error: { code: number; message: string } };
 
-function parseArgs(): { port: number; pk: Hex } {
-  const args = process.argv.slice(2);
-  let port = 8901;
-  let pk: Hex | null = null;
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--port') port = Number(args[++i]);
-    else if (args[i] === '--pk') pk = args[++i] as Hex;
-  }
-  if (!pk) {
-    console.error('[wallet-bridge] missing --pk');
-    process.exit(1);
-  }
-  return { port, pk };
-}
-
-const { port, pk } = parseArgs();
+const { port, pk, rpcUrl, chainId } = parseArgs();
 const account = privateKeyToAccount(pk);
-const publicClient = createPublicClient({ chain: hardhatLocal, transport: http(RPC_URL) });
-const walletClient = createWalletClient({
-  account,
-  chain: hardhatLocal,
-  transport: http(RPC_URL),
-});
+
+const chain = {
+  id: chainId,
+  // Native currency label is informational here — the bridge never displays it
+  // and the browser provider derives its own from chainId via wagmi. RON for
+  // chainId 2020/202601, ETH for 31337 (hardhat default), inferred best-effort.
+  name: chainId === 202601 ? 'Ronin Saigon Testnet' : chainId === 2020 ? 'Ronin' : 'Hardhat Local',
+  nativeCurrency: {
+    name: chainId === 31337 ? 'ETH' : 'RON',
+    symbol: chainId === 31337 ? 'ETH' : 'RON',
+    decimals: 18,
+  },
+  rpcUrls: { default: { http: [rpcUrl] } },
+} as const;
+
+const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
+const walletClient = createWalletClient({ account, chain, transport: http(rpcUrl) });
 
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
@@ -95,7 +135,7 @@ let hasUserApproved = false;
 async function dispatch(method: string, params: unknown[]): Promise<unknown> {
   switch (method) {
     case 'eth_chainId':
-      return `0x${CHAIN_ID.toString(16)}`;
+      return `0x${chainId.toString(16)}`;
     case 'eth_accounts':
       return hasUserApproved ? [account.address.toLowerCase()] : [];
     case 'eth_requestAccounts':
@@ -125,9 +165,7 @@ async function dispatch(method: string, params: unknown[]): Promise<unknown> {
       return result.data ?? '0x';
     }
     case 'eth_estimateGas': {
-      const [tx] = params as [
-        { to: Address; data?: Hex; from?: Address; value?: Hex },
-      ];
+      const [tx] = params as [{ to: Address; data?: Hex; from?: Address; value?: Hex }];
       const gas = await publicClient.estimateGas({
         account: tx.from ?? account.address,
         to: tx.to,
@@ -202,7 +240,7 @@ const server = createServer((req: IncomingMessage, res: ServerResponse) => {
 // 127.0.0.1 caused ECONNREFUSED in the test browser.
 server.listen(port, () => {
   // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
-  console.log(`[wallet-bridge] account=${account.address} port=${port}`);
+  console.log(`[wallet-bridge] account=${account.address} port=${port} chainId=${chainId}`);
 });
 
 const shutdown = (): void => {

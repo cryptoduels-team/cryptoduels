@@ -1,27 +1,21 @@
 /**
- * Playwright globalSetup for F2-P0 Saigon variant.
+ * Playwright globalSetup for F2-P0 Saigon variant — Phase B.
  *
- * Variant of `global-setup.ts` that targets Saigon testnet (chain ID 202601)
- * instead of spawning a hardhat node. Differences from the local variant:
+ * Builds on Phase A (env var validation, balance pre-flight, chain pinning,
+ * atomic env file write) with:
+ *   - OPERATOR_ROLE pre-flight check on the deployed Vault (catches operator
+ *     pk mismatches before any spec runs)
+ *   - Worker spawn against Saigon RPC (the 6 specs include UI flow scaffolding
+ *     which needs WS matchmaking; chain-only specs don't strictly need it but
+ *     spawning it costs ~5 s and provides futurproof coverage)
+ *   - 2 wallet bridges (ports 8911/8912) signing with env-var pks
+ *   - Per-process rollback on any failure
  *
- *   - Does NOT spawn hardhat-node, NOT deploy contracts, NOT mint USDC, NOT
- *     run a VRF bot. The Saigon chain, contracts, and USDC are already there.
- *   - Reads Vault + Resolver addresses from `contracts/deployments/saigon/`.
- *   - Reads USDC address from a constant (official Saigon USDC).
- *   - Pre-flight validates env vars (private keys) and balances (RON + USDC)
- *     and aborts EARLY with a clear message instead of letting the smoke spec
- *     fail late.
- *   - Bytecode check on the deployed Vault — emits a WARN if it can't read
- *     bytecode (RPC issue) but does not abort, so iterations don't get
- *     blocked by transient RPC blips.
- *   - Writes `.env.integration.saigon` AND injects the values into
- *     `process.env` so Playwright test workers can read them.
- *
- * @scope Phase A — does NOT spawn worker or wallet bridges. Phase B will
- *   extend this to spawn the worker against Saigon RPC and wallet bridges
- *   that sign with env-var private keys.
- *
- * On any failure, attempts cleanup and rethrows.
+ * Differences from hardhat globalSetup:
+ *   - No hardhat-node spawn, no deploy, no mint, no VRF bot — chain is real
+ *   - Wallet bridges use `--pk-env` (not `--pk`) to avoid leaking keys via argv
+ *   - Worker spawned with --env-file pointing at the same .env.integration.saigon
+ *     the tests will read
  */
 
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -31,8 +25,22 @@ import { join, resolve } from 'node:path';
 // reachable from here. Verified empirically — alias fails with "Cannot find
 // package". The relative path resolves universally via Node's filesystem walk.
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
-import { type Address, createPublicClient, formatUnits, http } from 'viem';
+import {
+  type Address,
+  createPublicClient,
+  formatUnits,
+  http,
+  keccak256,
+  stringToHex,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import {
+  clearPidFile,
+  killGracefully,
+  readPids,
+  spawnDetached,
+  waitForHttp,
+} from './lib/spawn-helpers';
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
@@ -53,6 +61,11 @@ const REQUIRED_PRIVATE_KEYS = [
   'PRIVATE_KEY_PLAYER_A',
   'PRIVATE_KEY_PLAYER_B',
 ] as const;
+
+/** Saigon-dedicated bridge ports (different from hardhat 8901/8902 — avoid collision). */
+const BRIDGE_PORT_A = 8911;
+const BRIDGE_PORT_B = 8912;
+const WORKER_PORT = 8080;
 
 interface DeploymentArtifact {
   readonly address: Address;
@@ -83,10 +96,6 @@ function assertEnvVar(name: string): string {
  * single-source-of-truth. Drift between the two = silent fund-loss risk per
  * `packages/shared/src/constants/addresses.ts` header note. Abort early with a
  * specific message instead of letting tests run against the wrong contracts.
- *
- * `propertyKey` is the exact camelCase property name in `ADDRESSES.saigon`
- * (e.g. `'gameResolver'`, not `'gameresolver'`) so the error message points to
- * a real property path the dev can navigate to in their IDE.
  */
 function assertAddressMatch(
   label: string,
@@ -109,139 +118,281 @@ function deriveAddress(pkVarName: string): Address {
   return privateKeyToAccount(pk as `0x${string}`).address;
 }
 
-export default async function globalSetupSaigon(): Promise<void> {
-  console.log('[globalSetup.saigon] starting F2-P0 Saigon variant pre-flight');
-
-  // 1. Read deployment addresses and assert they match the shared SSoT.
-  //    `addresses.ts` is the canonical source the frontend uses at runtime; if
-  //    deployments drift from it, the frontend talks to different contracts
-  //    than the tests do — silent fund-loss risk.
-  const vaultAddress = readDeploymentAddress('CryptoDuelsVault');
-  const resolverAddress = readDeploymentAddress('GameResolver');
-  const sharedSaigon = ADDRESSES.saigon;
-  if (sharedSaigon.vault === undefined || sharedSaigon.gameResolver === undefined) {
-    throw new Error(
-      'ADDRESSES.saigon.vault or .gameResolver is undefined in packages/shared. Populate after Saigon deploy.',
-    );
-  }
-  assertAddressMatch('Vault', 'vault', vaultAddress, sharedSaigon.vault);
-  assertAddressMatch('GameResolver', 'gameResolver', resolverAddress, sharedSaigon.gameResolver);
-  const usdcAddress = sharedSaigon.usdc;
-  console.log(`[globalSetup.saigon] vault    = ${vaultAddress}`);
-  console.log(`[globalSetup.saigon] resolver = ${resolverAddress}`);
-  console.log(`[globalSetup.saigon] usdc     = ${usdcAddress}`);
-
-  // 2. Validate private key env vars (fails loud, not cryptic).
-  for (const name of REQUIRED_PRIVATE_KEYS) {
-    assertEnvVar(name);
-  }
-  const operatorAddress = deriveAddress('PRIVATE_KEY_OPERATOR');
-  const playerAAddress = deriveAddress('PRIVATE_KEY_PLAYER_A');
-  const playerBAddress = deriveAddress('PRIVATE_KEY_PLAYER_B');
-  console.log(`[globalSetup.saigon] operator = ${operatorAddress}`);
-  console.log(`[globalSetup.saigon] playerA  = ${playerAAddress}`);
-  console.log(`[globalSetup.saigon] playerB  = ${playerBAddress}`);
-
-  // 3. Pre-flight balance check + bytecode WARN.
-  const rpcUrl = process.env.SAIGON_RPC_URL ?? SAIGON_RPC_URL_DEFAULT;
-  const client = createPublicClient({
-    chain: {
-      id: SAIGON_CHAIN_ID,
-      name: 'Ronin Saigon Testnet',
-      nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-      rpcUrls: { default: { http: [rpcUrl] } },
-    },
-    transport: http(rpcUrl),
-  });
-
-  // 3a. Chain pinning. viem's `chain.id` field is informative only — it is NOT
-  //     validated against the RPC. Without this check, a misconfigured or
-  //     malicious `SAIGON_RPC_URL` could point to a different chain and the
-  //     balance reads below would silently return 0/wrong values (false-
-  //     positive "balance too low" or, in Phase B, signing txs against the
-  //     wrong network — direct fund-loss risk). Verify once, fail loud.
-  const onChainId = await client.getChainId();
-  if (onChainId !== SAIGON_CHAIN_ID) {
-    throw new Error(
-      `SAIGON_RPC_URL returned chainId ${onChainId}, expected ${SAIGON_CHAIN_ID}. Refusing to continue — wrong-chain reads would invalidate pre-flight and (in Phase B) risk signing against the wrong network. Check SAIGON_RPC_URL.`,
-    );
-  }
-
-  const erc20BalanceOfAbi = [
+/**
+ * Pre-flight check that the resolved operator address holds OPERATOR_ROLE on the
+ * deployed Vault. Otherwise every `createDuel` would revert and tests would burn
+ * minutes failing on phantom "VRF timeout" errors. Better to fail loud here.
+ *
+ * Reading the role via viem's `readContract` against OpenZeppelin's `hasRole`
+ * is one cheap RPC call. OPERATOR_ROLE = keccak256("OPERATOR_ROLE").
+ */
+async function assertOperatorRole(
+  client: ReturnType<typeof createPublicClient>,
+  vault: Address,
+  operatorAddress: Address,
+): Promise<void> {
+  const OPERATOR_ROLE = keccak256(stringToHex('OPERATOR_ROLE'));
+  const hasRoleAbi = [
     {
-      inputs: [{ name: 'account', type: 'address' }],
-      name: 'balanceOf',
-      outputs: [{ type: 'uint256' }],
+      inputs: [
+        { name: 'role', type: 'bytes32' },
+        { name: 'account', type: 'address' },
+      ],
+      name: 'hasRole',
+      outputs: [{ type: 'bool' }],
       stateMutability: 'view',
       type: 'function',
     },
   ] as const;
 
-  const [operatorRon, playerAUsdc, playerBUsdc, vaultBytecode] = await Promise.all([
-    client.getBalance({ address: operatorAddress }),
-    client.readContract({
-      address: usdcAddress,
-      abi: erc20BalanceOfAbi,
-      functionName: 'balanceOf',
-      args: [playerAAddress],
-    }),
-    client.readContract({
-      address: usdcAddress,
-      abi: erc20BalanceOfAbi,
-      functionName: 'balanceOf',
-      args: [playerBAddress],
-    }),
-    client.getCode({ address: vaultAddress }),
-  ]);
+  const hasRole = (await client.readContract({
+    address: vault,
+    abi: hasRoleAbi,
+    functionName: 'hasRole',
+    args: [OPERATOR_ROLE, operatorAddress],
+  })) as boolean;
 
-  if (operatorRon < MIN_OPERATOR_RON) {
+  if (!hasRole) {
     throw new Error(
-      `Operator RON balance ${formatUnits(operatorRon, 18)} < required ${formatUnits(MIN_OPERATOR_RON, 18)}. Top up via Ronin faucet.`,
+      `PRIVATE_KEY_OPERATOR (${operatorAddress}) does NOT hold OPERATOR_ROLE on Vault ${vault}. ` +
+        'Either the operator pk is wrong, or grant the role via DEFAULT_ADMIN_ROLE before running tests.',
     );
   }
-  if (playerAUsdc < MIN_PLAYER_USDC) {
-    throw new Error(
-      `PlayerA USDC balance ${formatUnits(playerAUsdc, 6)} < required ${formatUnits(MIN_PLAYER_USDC, 6)}. Fund via test USDC faucet.`,
-    );
-  }
-  if (playerBUsdc < MIN_PLAYER_USDC) {
-    throw new Error(
-      `PlayerB USDC balance ${formatUnits(playerBUsdc, 6)} < required ${formatUnits(MIN_PLAYER_USDC, 6)}. Fund via test USDC faucet.`,
-    );
-  }
-  if (!vaultBytecode || vaultBytecode === '0x') {
-    console.warn(
-      `[globalSetup.saigon] WARN: Vault at ${vaultAddress} has no bytecode on Saigon. Likely drift between deployments/saigon/ and main HEAD — consider re-deploy. Continuing so the smoke spec surfaces the failure explicitly.`,
-    );
-  }
-  console.log(
-    `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC · B=${formatUnits(playerBUsdc, 6)} USDC`,
-  );
+}
 
-  // 4. Write `.env.integration.saigon` ATOMICALLY (tmp + rename) so a crash
-  //    mid-write cannot leave a partial file that the next run would inject as
-  //    garbage env vars. Same-filesystem rename is atomic on POSIX and Win32.
-  //    Also inject into process.env so test workers (which inherit it from
-  //    Playwright) can read them without re-parsing the file.
-  const envLines = [
-    '# F2-P0 Saigon integration — written by global-setup.saigon.ts',
-    `SAIGON_VAULT_ADDRESS=${vaultAddress}`,
-    `SAIGON_USDC_ADDRESS=${usdcAddress}`,
-    `SAIGON_RESOLVER_ADDRESS=${resolverAddress}`,
-    `SAIGON_OPERATOR_ADDRESS=${operatorAddress}`,
-    `SAIGON_PLAYER_A_ADDRESS=${playerAAddress}`,
-    `SAIGON_PLAYER_B_ADDRESS=${playerBAddress}`,
-    `SAIGON_RPC_URL=${rpcUrl}`,
-    `SAIGON_CHAIN_ID=${SAIGON_CHAIN_ID}`,
-    '',
-  ];
-  const envContent = envLines.join('\n');
-  writeFileSync(ENV_TMP_PATH, envContent, 'utf8');
-  renameSync(ENV_TMP_PATH, ENV_OUT_PATH);
-  for (const line of envLines) {
-    const match = line.match(/^([A-Z_0-9]+)=(.+)$/);
-    if (match) process.env[match[1]] = match[2];
+async function rollbackOnFailure(): Promise<void> {
+  for (const { pid } of readPids()) {
+    await killGracefully(pid, 1000);
   }
+}
 
-  console.log('[globalSetup.saigon] DONE — env written, ready for specs');
+/**
+ * Probe a wallet-bridge sidecar with a real JSON-RPC POST. Confirms the bridge
+ * is bound AND its dispatcher answers — distinguishes "listening but broken"
+ * from "ECONNREFUSED" cleanly. Mirrors hardhat globalSetup.
+ */
+async function probeBridge(port: number): Promise<void> {
+  const deadline = Date.now() + 30_000;
+  let lastError: unknown = null;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`http://localhost:${port}/rpc`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_chainId', id: 1 }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { result?: string };
+        if (json.result !== undefined) return;
+      }
+      lastError = `HTTP ${res.status}`;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`wallet-bridge :${port} not responding after 30s (last: ${String(lastError)})`);
+}
+
+export default async function globalSetupSaigon(): Promise<void> {
+  console.log('[globalSetup.saigon] starting F2-P0 Saigon variant pre-flight');
+  clearPidFile();
+
+  try {
+    // 1. Read deployment addresses and assert they match the shared SSoT.
+    const vaultAddress = readDeploymentAddress('CryptoDuelsVault');
+    const resolverAddress = readDeploymentAddress('GameResolver');
+    const sharedSaigon = ADDRESSES.saigon;
+    if (sharedSaigon.vault === undefined || sharedSaigon.gameResolver === undefined) {
+      throw new Error(
+        'ADDRESSES.saigon.vault or .gameResolver is undefined in packages/shared. Populate after Saigon deploy.',
+      );
+    }
+    assertAddressMatch('Vault', 'vault', vaultAddress, sharedSaigon.vault);
+    assertAddressMatch('GameResolver', 'gameResolver', resolverAddress, sharedSaigon.gameResolver);
+    const usdcAddress = sharedSaigon.usdc;
+    const vrfAddress = sharedSaigon.vrf;
+    console.log(`[globalSetup.saigon] vault    = ${vaultAddress}`);
+    console.log(`[globalSetup.saigon] resolver = ${resolverAddress}`);
+    console.log(`[globalSetup.saigon] usdc     = ${usdcAddress}`);
+    console.log(`[globalSetup.saigon] vrf      = ${vrfAddress}`);
+
+    // 2. Validate private key env vars (fails loud).
+    for (const name of REQUIRED_PRIVATE_KEYS) {
+      assertEnvVar(name);
+    }
+    const operatorAddress = deriveAddress('PRIVATE_KEY_OPERATOR');
+    const playerAAddress = deriveAddress('PRIVATE_KEY_PLAYER_A');
+    const playerBAddress = deriveAddress('PRIVATE_KEY_PLAYER_B');
+    console.log(`[globalSetup.saigon] operator = ${operatorAddress}`);
+    console.log(`[globalSetup.saigon] playerA  = ${playerAAddress}`);
+    console.log(`[globalSetup.saigon] playerB  = ${playerBAddress}`);
+
+    // 3. Pre-flight: chain pinning + balances + bytecode + OPERATOR_ROLE.
+    const rpcUrl = process.env.SAIGON_RPC_URL ?? SAIGON_RPC_URL_DEFAULT;
+    const client = createPublicClient({
+      chain: {
+        id: SAIGON_CHAIN_ID,
+        name: 'Ronin Saigon Testnet',
+        nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
+        rpcUrls: { default: { http: [rpcUrl] } },
+      },
+      transport: http(rpcUrl),
+    });
+
+    const onChainId = await client.getChainId();
+    if (onChainId !== SAIGON_CHAIN_ID) {
+      throw new Error(
+        `SAIGON_RPC_URL returned chainId ${onChainId}, expected ${SAIGON_CHAIN_ID}. Refusing to continue — wrong-chain reads would invalidate pre-flight and risk signing against the wrong network.`,
+      );
+    }
+
+    const erc20BalanceOfAbi = [
+      {
+        inputs: [{ name: 'account', type: 'address' }],
+        name: 'balanceOf',
+        outputs: [{ type: 'uint256' }],
+        stateMutability: 'view',
+        type: 'function',
+      },
+    ] as const;
+
+    const [operatorRon, playerAUsdc, playerBUsdc, vaultBytecode] = await Promise.all([
+      client.getBalance({ address: operatorAddress }),
+      client.readContract({
+        address: usdcAddress,
+        abi: erc20BalanceOfAbi,
+        functionName: 'balanceOf',
+        args: [playerAAddress],
+      }),
+      client.readContract({
+        address: usdcAddress,
+        abi: erc20BalanceOfAbi,
+        functionName: 'balanceOf',
+        args: [playerBAddress],
+      }),
+      client.getCode({ address: vaultAddress }),
+    ]);
+
+    if (operatorRon < MIN_OPERATOR_RON) {
+      throw new Error(
+        `Operator RON balance ${formatUnits(operatorRon, 18)} < required ${formatUnits(MIN_OPERATOR_RON, 18)}. Top up via Ronin faucet.`,
+      );
+    }
+    if (playerAUsdc < MIN_PLAYER_USDC) {
+      throw new Error(
+        `PlayerA USDC balance ${formatUnits(playerAUsdc, 6)} < required ${formatUnits(MIN_PLAYER_USDC, 6)}. Fund via test USDC faucet.`,
+      );
+    }
+    if (playerBUsdc < MIN_PLAYER_USDC) {
+      throw new Error(
+        `PlayerB USDC balance ${formatUnits(playerBUsdc, 6)} < required ${formatUnits(MIN_PLAYER_USDC, 6)}. Fund via test USDC faucet.`,
+      );
+    }
+    if (!vaultBytecode || vaultBytecode === '0x') {
+      console.warn(
+        `[globalSetup.saigon] WARN: Vault at ${vaultAddress} has no bytecode on Saigon. Likely drift between deployments/saigon/ and main HEAD — consider re-deploy. Continuing so the smoke spec surfaces the failure explicitly.`,
+      );
+    }
+
+    // 3a. Pre-flight: OPERATOR_ROLE check — surfaces auth mismatches before
+    // any createDuel attempt. Catches the "wrong pk" class of bugs cheaply.
+    await assertOperatorRole(client, vaultAddress, operatorAddress);
+
+    console.log(
+      `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC · B=${formatUnits(playerBUsdc, 6)} USDC · operator has OPERATOR_ROLE`,
+    );
+
+    // 4. Write `.env.integration.saigon` atomically (tmp + rename). Includes
+    // worker-required keys (RONIN_RPC_URL, OPERATOR_PRIVATE_KEY, CHAIN_ID, VAULT/
+    // USDC/VRF_ADDRESS) so the worker --env-file boot finds everything.
+    const operatorPk = assertEnvVar('PRIVATE_KEY_OPERATOR');
+    const envLines = [
+      '# F2-P0 Saigon integration — written by global-setup.saigon.ts',
+      `SAIGON_VAULT_ADDRESS=${vaultAddress}`,
+      `SAIGON_USDC_ADDRESS=${usdcAddress}`,
+      `SAIGON_RESOLVER_ADDRESS=${resolverAddress}`,
+      `SAIGON_OPERATOR_ADDRESS=${operatorAddress}`,
+      `SAIGON_PLAYER_A_ADDRESS=${playerAAddress}`,
+      `SAIGON_PLAYER_B_ADDRESS=${playerBAddress}`,
+      `SAIGON_RPC_URL=${rpcUrl}`,
+      `SAIGON_CHAIN_ID=${SAIGON_CHAIN_ID}`,
+      '',
+      '# Worker config — points at Saigon real',
+      `PORT=${WORKER_PORT}`,
+      `CHAIN_ID=${SAIGON_CHAIN_ID}`,
+      `RONIN_RPC_URL=${rpcUrl}`,
+      `OPERATOR_PRIVATE_KEY=${operatorPk}`,
+      `VAULT_ADDRESS=${vaultAddress}`,
+      `USDC_ADDRESS=${usdcAddress}`,
+      `VRF_ADDRESS=${vrfAddress}`,
+      'NODE_ENV=test',
+      '',
+      '# Wallet bridges (Saigon ports, distinct from hardhat 8901/8902)',
+      `WALLET_BRIDGE_PORT_A=${BRIDGE_PORT_A}`,
+      `WALLET_BRIDGE_PORT_B=${BRIDGE_PORT_B}`,
+      '',
+    ];
+    const envContent = envLines.join('\n');
+    writeFileSync(ENV_TMP_PATH, envContent, 'utf8');
+    renameSync(ENV_TMP_PATH, ENV_OUT_PATH);
+    for (const line of envLines) {
+      const match = line.match(/^([A-Z_0-9]+)=(.+)$/);
+      if (match) process.env[match[1]] = match[2];
+    }
+
+    // 5. Spawn 2 wallet bridges with --pk-env (no key in argv). Use shell:true
+    // on Windows so the pnpm exec wrapper resolves correctly; non-windows uses
+    // direct spawn.
+    console.log('[globalSetup.saigon] spawning wallet bridges...');
+    const spawnBridge = (
+      port: number,
+      pkEnvVar: string,
+      label: 'wallet-bridge-A' | 'wallet-bridge-B',
+    ): void => {
+      spawnDetached(
+        label,
+        'pnpm',
+        [
+          'exec',
+          'tsx',
+          join(REPO_ROOT, 'scripts', 'e2e-integration', 'wallet-bridge.ts'),
+          '--port',
+          String(port),
+          '--pk-env',
+          pkEnvVar,
+          '--rpc-url',
+          rpcUrl,
+          '--chain-id',
+          String(SAIGON_CHAIN_ID),
+        ],
+        { cwd: REPO_ROOT },
+      );
+    };
+    spawnBridge(BRIDGE_PORT_A, 'PRIVATE_KEY_PLAYER_A', 'wallet-bridge-A');
+    spawnBridge(BRIDGE_PORT_B, 'PRIVATE_KEY_PLAYER_B', 'wallet-bridge-B');
+    // POST eth_chainId, not GET — bridge returns 404 on GET, masking ECONNREFUSED.
+    await probeBridge(BRIDGE_PORT_A);
+    await probeBridge(BRIDGE_PORT_B);
+
+    // 6. Spawn worker against Saigon RPC. Uses the env file we just wrote so the
+    // worker's config validator (apps/worker/src/config.ts) reads consistent values.
+    // The /healthz endpoint signals when the worker is ready to accept connections.
+    console.log('[globalSetup.saigon] spawning worker...');
+    const workerDir = join(REPO_ROOT, 'apps', 'worker');
+    spawnDetached(
+      'worker',
+      'pnpm',
+      ['exec', 'tsx', `--env-file=${ENV_OUT_PATH}`, 'src/index.ts'],
+      { cwd: workerDir },
+    );
+    await waitForHttp(`http://localhost:${WORKER_PORT}/healthz`, 60_000);
+    console.log('[globalSetup.saigon] worker ready');
+
+    console.log('[globalSetup.saigon] DONE — env written, worker + bridges up, ready for specs');
+  } catch (err) {
+    console.error('[globalSetup.saigon] FAILED, rolling back...', err);
+    await rollbackOnFailure();
+    throw err;
+  }
 }
