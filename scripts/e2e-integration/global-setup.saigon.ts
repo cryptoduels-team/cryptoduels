@@ -26,6 +26,10 @@
 
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+// Relative path, NOT the `@cryptoduels/shared` alias: `scripts/` is not a pnpm
+// workspace member, so pnpm doesn't symlink `@cryptoduels/*` into a node_modules
+// reachable from here. Verified empirically — alias fails with "Cannot find
+// package". The relative path resolves universally via Node's filesystem walk.
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
 import { type Address, createPublicClient, formatUnits, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -79,11 +83,20 @@ function assertEnvVar(name: string): string {
  * single-source-of-truth. Drift between the two = silent fund-loss risk per
  * `packages/shared/src/constants/addresses.ts` header note. Abort early with a
  * specific message instead of letting tests run against the wrong contracts.
+ *
+ * `propertyKey` is the exact camelCase property name in `ADDRESSES.saigon`
+ * (e.g. `'gameResolver'`, not `'gameresolver'`) so the error message points to
+ * a real property path the dev can navigate to in their IDE.
  */
-function assertAddressMatch(label: string, fromDeploy: Address, fromShared: Address): void {
+function assertAddressMatch(
+  label: string,
+  propertyKey: 'vault' | 'gameResolver',
+  fromDeploy: Address,
+  fromShared: Address,
+): void {
   if (fromDeploy.toLowerCase() !== fromShared.toLowerCase()) {
     throw new Error(
-      `Drift detected: ${label} in deployments/saigon/ (${fromDeploy}) != ADDRESSES.saigon.${label.toLowerCase()} (${fromShared}). Update packages/shared/src/constants/addresses.ts OR re-deploy.`,
+      `Drift detected: ${label} in deployments/saigon/ (${fromDeploy}) != ADDRESSES.saigon.${propertyKey} (${fromShared}). Update packages/shared/src/constants/addresses.ts OR re-deploy.`,
     );
   }
 }
@@ -111,8 +124,8 @@ export default async function globalSetupSaigon(): Promise<void> {
       'ADDRESSES.saigon.vault or .gameResolver is undefined in packages/shared. Populate after Saigon deploy.',
     );
   }
-  assertAddressMatch('Vault', vaultAddress, sharedSaigon.vault);
-  assertAddressMatch('GameResolver', resolverAddress, sharedSaigon.gameResolver);
+  assertAddressMatch('Vault', 'vault', vaultAddress, sharedSaigon.vault);
+  assertAddressMatch('GameResolver', 'gameResolver', resolverAddress, sharedSaigon.gameResolver);
   const usdcAddress = sharedSaigon.usdc;
   console.log(`[globalSetup.saigon] vault    = ${vaultAddress}`);
   console.log(`[globalSetup.saigon] resolver = ${resolverAddress}`);
