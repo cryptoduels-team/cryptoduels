@@ -135,6 +135,16 @@ describe('redis — getRedisClient singleton', () => {
     expect(client).toBeTruthy();
   });
 
+  it('R.1b — client uses family: 0 (dual-stack) — required for Railway IPv6-only network', async () => {
+    const { getRedisClient } = await fresh();
+    getRedisClient(config);
+    // family: 0 is mandatory on Railway. ioredis defaults to family: 4 which
+    // silently fails to connect on Railway's IPv6-only internal network.
+    // family: 0 lets the DNS resolver choose AAAA/A records (prefers IPv6,
+    // falls back to IPv4). Skill: railway-general-knowledge (Q2 2026 refresh).
+    expect(instances[0]?.options.family).toBe(0);
+  });
+
   it('R.2 — second call returns the SAME singleton (no second Redis instance)', async () => {
     const { getRedisClient } = await fresh();
     const a = getRedisClient(config);
@@ -158,6 +168,12 @@ describe('redis — getRedisSubscriber singleton', () => {
     expect(instances).toHaveLength(2);
     expect(instances[1]?.options.enableAutoPipelining).toBe(false);
     expect(sub).toBe(instances[1]);
+  });
+
+  it('R.4b — subscriber also uses family: 0 (dual-stack) for Railway IPv6 compat', async () => {
+    const { getRedisSubscriber } = await fresh();
+    getRedisSubscriber(config);
+    expect(instances[0]?.options.family).toBe(0);
   });
 
   it('R.5 — second getRedisSubscriber call returns same singleton', async () => {
