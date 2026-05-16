@@ -24,7 +24,11 @@
 
 import { parseUnits } from 'viem';
 import { getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
-import { assertVaultInvariantSaigon, depositAsPlayerSaigon } from './fixtures/saigon-actions';
+import {
+  assertInvariantPreservedSince,
+  captureInvariantSnapshot,
+  depositAsPlayerSaigon,
+} from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
 
 const DEPOSIT = parseUnits('10', 6); // 10 USDC
@@ -36,10 +40,12 @@ saigonTest.describe('F2-P0 Saigon RED-2 · single-player deposit', () => {
   saigonTest.setTimeout(60_000);
 
   saigonTest('player A deposits 10 USDC → vault balance += 10 USDC', async ({ playerA }) => {
-    // State dependency: balanceBefore MUST be read before depositAsPlayerSaigon
-    // touches the chain. Parallelising would race the read against the deposit
-    // tx confirmation and the delta assert below would intermittently fail.
-    const balanceBefore = await getSaigonVaultBalance(playerA.address);
+    // Snapshot the invariant baseline BEFORE any mutation. The delta-based
+    // assertion that follows is outcome-independent of any USDC orphan the
+    // Vault may already hold from prior testing — only what THIS test changes
+    // counts.
+    const snapshot = await captureInvariantSnapshot([playerA.address]);
+    const balanceBefore = snapshot.players.get(playerA.address.toLowerCase()) ?? 0n;
 
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const { approveTx, depositTx } = await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT);
@@ -49,8 +55,7 @@ saigonTest.describe('F2-P0 Saigon RED-2 · single-player deposit', () => {
     const balanceAfter = await getSaigonVaultBalance(playerA.address);
     expect(balanceAfter - balanceBefore).toBe(DEPOSIT);
 
-    // Fund-safety invariant must hold after the deposit. Reads fee receivers
-    // from the deployed Vault — single source of truth.
-    await assertVaultInvariantSaigon([playerA.address]);
+    // Fund-safety invariant DELTA must hold after the deposit.
+    await assertInvariantPreservedSince(snapshot, [playerA.address]);
   });
 });

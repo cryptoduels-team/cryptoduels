@@ -1,29 +1,15 @@
 /**
- * Playwright globalSetup for F2-P0 Saigon variant — Phase B.
+ * Playwright globalSetup for F2-P0 Saigon variant — Phase B + player RON pre-flight.
  *
- * Builds on Phase A (env var validation, balance pre-flight, chain pinning,
- * atomic env file write) with:
- *   - OPERATOR_ROLE pre-flight check on the deployed Vault (catches operator
- *     pk mismatches before any spec runs)
- *   - Worker spawn against Saigon RPC (the 6 specs include UI flow scaffolding
- *     which needs WS matchmaking; chain-only specs don't strictly need it but
- *     spawning it costs ~5 s and provides futurproof coverage)
- *   - 2 wallet bridges (ports 8911/8912) signing with env-var pks
- *   - Per-process rollback on any failure
- *
- * Differences from hardhat globalSetup:
- *   - No hardhat-node spawn, no deploy, no mint, no VRF bot — chain is real
- *   - Wallet bridges use `--pk-env` (not `--pk`) to avoid leaking keys via argv
- *   - Worker spawned with --env-file pointing at the same .env.integration.saigon
- *     the tests will read
+ * Extends Phase A (env vars, balance/bytecode pre-flight, chain pinning, atomic
+ * env file write) with OPERATOR_ROLE check, worker spawn, 2 wallet bridges
+ * (`--pk-env`), player RON balance pre-flight, and rollback on failure.
  */
 
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-// Relative path, NOT the `@cryptoduels/shared` alias: `scripts/` is not a pnpm
-// workspace member, so pnpm doesn't symlink `@cryptoduels/*` into a node_modules
-// reachable from here. Verified empirically — alias fails with "Cannot find
-// package". The relative path resolves universally via Node's filesystem walk.
+// Relative path (not the `@cryptoduels/shared` alias) — `scripts/` is not a
+// pnpm workspace member so the alias does not resolve here. Verified empirically.
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
 import {
   type Address,
@@ -55,6 +41,14 @@ const SAIGON_RPC_URL_DEFAULT = 'https://saigon-testnet.roninchain.com/rpc';
 /** Minimum balances required before tests run. Tuned to one full lifecycle plus headroom. */
 const MIN_OPERATOR_RON = 500_000_000_000_000_000n; // 0.5 RON in wei
 const MIN_PLAYER_USDC = 100_000_000n; // 100 USDC (6 decimals)
+/**
+ * Player RON floor: 0.1 RON covers ~10-100 txs on Saigon L2 (priority_fee floor
+ * 20 gwei + small basefee). Each player signs approve+deposit per scenario
+ * (~13 txs across the 4 active specs + buffer). Gap detected by run #1 — the
+ * specs reverted on the first `approve()` with "gas required exceeds allowance"
+ * because players had USDC but zero RON. Per engram tech-debt/saigon-e2e-player-ron-funding.
+ */
+const MIN_PLAYER_RON = 100_000_000_000_000_000n; // 0.1 RON in wei
 
 const REQUIRED_PRIVATE_KEYS = [
   'PRIVATE_KEY_OPERATOR',
@@ -119,12 +113,9 @@ function deriveAddress(pkVarName: string): Address {
 }
 
 /**
- * Pre-flight check that the resolved operator address holds OPERATOR_ROLE on the
- * deployed Vault. Otherwise every `createDuel` would revert and tests would burn
- * minutes failing on phantom "VRF timeout" errors. Better to fail loud here.
- *
- * Reading the role via viem's `readContract` against OpenZeppelin's `hasRole`
- * is one cheap RPC call. OPERATOR_ROLE = keccak256("OPERATOR_ROLE").
+ * Pre-flight: operator address holds OPERATOR_ROLE on the deployed Vault.
+ * Catches "wrong pk" class early — otherwise every createDuel would revert and
+ * tests burn minutes on phantom VRF errors. OPERATOR_ROLE = keccak256("OPERATOR_ROLE").
  */
 async function assertOperatorRole(
   client: ReturnType<typeof createPublicClient>,
@@ -166,11 +157,7 @@ async function rollbackOnFailure(): Promise<void> {
   }
 }
 
-/**
- * Probe a wallet-bridge sidecar with a real JSON-RPC POST. Confirms the bridge
- * is bound AND its dispatcher answers — distinguishes "listening but broken"
- * from "ECONNREFUSED" cleanly. Mirrors hardhat globalSetup.
- */
+/** Probe wallet-bridge with POST eth_chainId — distinguishes broken from ECONNREFUSED. */
 async function probeBridge(port: number): Promise<void> {
   const deadline = Date.now() + 30_000;
   let lastError: unknown = null;
@@ -257,8 +244,10 @@ export default async function globalSetupSaigon(): Promise<void> {
       },
     ] as const;
 
-    const [operatorRon, playerAUsdc, playerBUsdc, vaultBytecode] = await Promise.all([
+    const [operatorRon, playerARon, playerBRon, playerAUsdc, playerBUsdc, vaultBytecode] = await Promise.all([
       client.getBalance({ address: operatorAddress }),
+      client.getBalance({ address: playerAAddress }),
+      client.getBalance({ address: playerBAddress }),
       client.readContract({
         address: usdcAddress,
         abi: erc20BalanceOfAbi,
@@ -289,6 +278,16 @@ export default async function globalSetupSaigon(): Promise<void> {
         `PlayerB USDC balance ${formatUnits(playerBUsdc, 6)} < required ${formatUnits(MIN_PLAYER_USDC, 6)}. Fund via test USDC faucet.`,
       );
     }
+    if (playerARon < MIN_PLAYER_RON) {
+      throw new Error(
+        `PlayerA RON balance ${formatUnits(playerARon, 18)} < required ${formatUnits(MIN_PLAYER_RON, 18)}. Players sign their own approve/deposit/withdraw — they MUST hold RON for gas. Top up from operator wallet or Ronin faucet.`,
+      );
+    }
+    if (playerBRon < MIN_PLAYER_RON) {
+      throw new Error(
+        `PlayerB RON balance ${formatUnits(playerBRon, 18)} < required ${formatUnits(MIN_PLAYER_RON, 18)}. Players sign their own approve/deposit/withdraw — they MUST hold RON for gas. Top up from operator wallet or Ronin faucet.`,
+      );
+    }
     if (!vaultBytecode || vaultBytecode === '0x') {
       console.warn(
         `[globalSetup.saigon] WARN: Vault at ${vaultAddress} has no bytecode on Saigon. Likely drift between deployments/saigon/ and main HEAD — consider re-deploy. Continuing so the smoke spec surfaces the failure explicitly.`,
@@ -300,7 +299,7 @@ export default async function globalSetupSaigon(): Promise<void> {
     await assertOperatorRole(client, vaultAddress, operatorAddress);
 
     console.log(
-      `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC · B=${formatUnits(playerBUsdc, 6)} USDC · operator has OPERATOR_ROLE`,
+      `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC + ${formatUnits(playerARon, 18)} RON · B=${formatUnits(playerBUsdc, 6)} USDC + ${formatUnits(playerBRon, 18)} RON · operator has OPERATOR_ROLE`,
     );
 
     // 4. Write `.env.integration.saigon` atomically (tmp + rename).

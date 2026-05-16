@@ -20,7 +20,10 @@
 
 import { type Address, parseUnits } from 'viem';
 import { getSaigonUsdcBalance, getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
-import { assertVaultInvariantSaigon } from './fixtures/saigon-actions';
+import {
+  assertInvariantPreservedSince,
+  captureInvariantSnapshot,
+} from './fixtures/saigon-actions';
 import { saigonUITest, expect } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
 
@@ -44,6 +47,7 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
     async ({ playerA, playerB }) => {
       saigonUITest.slow();
       const players = [playerA.player.address, playerB.player.address] as readonly Address[];
+      const snapshot = await captureInvariantSnapshot(players);
 
       await saigonUITest.step('Both deposit + match + resolve (preconditions)', async () => {
         for (const { page, player } of [playerA, playerB]) {
@@ -71,7 +75,7 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
       });
 
       await saigonUITest.step('Invariant holds after duel resolution', async () => {
-        await assertVaultInvariantSaigon(players);
+        await assertInvariantPreservedSince(snapshot, players);
       });
 
       await saigonUITest.step('Winner balance + loser balance shape', async () => {
@@ -113,7 +117,7 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
       });
 
       await saigonUITest.step('Invariant STILL holds after withdraw', async () => {
-        await assertVaultInvariantSaigon(players);
+        await assertInvariantPreservedSince(snapshot, players);
       });
     },
   );
