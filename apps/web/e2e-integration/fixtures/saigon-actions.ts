@@ -246,16 +246,24 @@ async function readInvariantState(
   receivers: readonly Address[],
 ): Promise<InvariantSnapshot> {
   const { vault, usdc } = getSaigonAddresses();
-  // Pin reads to a single blockNumber AND wait for it to propagate through
-  // Saigon's load-balanced RPC nodes (block ~150ms, prop ~300-500ms). Caught
-  // empirically in run #2: immediate post-tx snapshot read stale state from
-  // an unsynced LB node, inflating deltas across tests.
+  // Pin reads to a single blockNumber + wait for propagation. Fail loud if
+  // chain tip doesn't advance — silent stale tip is the anti-pattern this guards.
   const targetBlock = await saigonPublicClient.getBlockNumber();
   const propagationDeadline = Date.now() + 5_000;
+  let propagated = false;
   while (Date.now() < propagationDeadline) {
     const tip = await saigonPublicClient.getBlockNumber();
-    if (tip >= targetBlock + 2n) break;
+    if (tip >= targetBlock + 2n) {
+      propagated = true;
+      break;
+    }
     await new Promise((r) => setTimeout(r, 200));
+  }
+  if (!propagated) {
+    throw new Error(
+      `Snapshot propagation wait timed out after 5s: chain tip did not advance >= 2 blocks past ${targetBlock}. ` +
+        'RPC node may be degraded or chain paused. Refusing to proceed with potentially stale snapshot.',
+    );
   }
   const blockNumber = targetBlock;
 
@@ -305,14 +313,8 @@ async function readInvariantState(
 }
 
 /**
- * Captures the Vault accounting snapshot at the current block — the baseline
- * for a later `assertInvariantPreservedSince` call.
- *
- * Use this at the START of any test scenario. The Vault on Saigon may hold
- * USDC orphan from prior testing or operator activity that is not attributable
- * to the players under test; an absolute-equality invariant would conflate
- * that pre-test state with regressions. The snapshot-delta pattern lets the
- * assertion focus on what THIS test changed, not on what was already there.
+ * Captures Vault accounting snapshot — baseline for `assertInvariantPreservedSince`.
+ * Call at START of test. Delta pattern ignores pre-test orphan USDC in the Vault.
  */
 export async function captureInvariantSnapshot(
   players: readonly Address[],

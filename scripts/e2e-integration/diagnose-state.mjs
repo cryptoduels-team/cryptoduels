@@ -41,7 +41,14 @@ const [balA, balB, inDuelA, inDuelB, totalEscrow, vaultUsdc, currentBlock] = awa
   c.readContract({ address: USDC, abi: erc20, functionName: 'balanceOf', args: [VAULT] }),
   c.getBlockNumber(),
 ]);
-const nextDuelId = 81n; // From the error log: duelId=80 was the test's duel.
+// One-shot debug constant. CryptoDuelsVault does NOT expose `nextDuelId()` as a
+// public getter — the only way to derive it live is to iterate `duels(id)` from
+// 0 until you hit an empty slot (player1 == address(0)), which is expensive.
+// For ad-hoc diagnostics, set this manually to (latest duelId you care about + 1)
+// and re-run. As of 2026-05-16 run #1 of Saigon E2E, duel #80 was the last test
+// duel (stuck ACTIVE pending B1 vault gas formula upgrade — engram #1543).
+const LAST_KNOWN_DUEL_ID_PLUS_ONE = 81n;
+const nextDuelId = LAST_KNOWN_DUEL_ID_PLUS_ONE;
 
 console.log('========== Vault state ==========');
 console.log('USDC balance vault     :', vaultUsdc, '=', Number(vaultUsdc) / 1e6, 'USDC');
