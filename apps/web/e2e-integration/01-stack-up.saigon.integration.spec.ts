@@ -40,21 +40,21 @@ test.describe('F2-P0 Saigon RED-1 · stack reaches Saigon real', () => {
 
   test('vault contract is deployed on Saigon (has bytecode)', async () => {
     const { vault } = getSaigonAddresses();
-    const bytecode = await saigonPublicClient.getBytecode({ address: vault });
+    const bytecode = await saigonPublicClient.getCode({ address: vault });
     expect(bytecode).toBeDefined();
     expect(bytecode).not.toBe('0x');
   });
 
   test('official Saigon USDC has bytecode', async () => {
     const { usdc } = getSaigonAddresses();
-    const bytecode = await saigonPublicClient.getBytecode({ address: usdc });
+    const bytecode = await saigonPublicClient.getCode({ address: usdc });
     expect(bytecode).toBeDefined();
     expect(bytecode).not.toBe('0x');
   });
 
   test('GameResolver has bytecode on Saigon', async () => {
     const { resolver } = getSaigonAddresses();
-    const bytecode = await saigonPublicClient.getBytecode({ address: resolver });
+    const bytecode = await saigonPublicClient.getCode({ address: resolver });
     expect(bytecode).toBeDefined();
     expect(bytecode).not.toBe('0x');
   });

@@ -24,8 +24,9 @@
  * On any failure, attempts cleanup and rethrows.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
 import { type Address, createPublicClient, formatUnits, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
@@ -34,10 +35,9 @@ import { privateKeyToAccount } from 'viem/accounts';
 const REPO_ROOT = resolve(__dirname, '..', '..');
 const DEPLOYMENTS_DIR = join(REPO_ROOT, 'contracts', 'deployments', 'saigon');
 const ENV_OUT_PATH = join(REPO_ROOT, '.env.integration.saigon');
+const ENV_TMP_PATH = `${ENV_OUT_PATH}.tmp`;
 
-/** Official Saigon USDC. NOT mintable in tests — wallets must be pre-funded. */
-const SAIGON_USDC_ADDRESS: Address = '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77';
-const SAIGON_CHAIN_ID = 202601;
+const SAIGON_CHAIN_ID = ADDRESSES.saigon.chainId;
 const SAIGON_RPC_URL_DEFAULT = 'https://saigon-testnet.roninchain.com/rpc';
 
 /** Minimum balances required before tests run. Tuned to one full lifecycle plus headroom. */
@@ -68,10 +68,24 @@ function assertEnvVar(name: string): string {
   const value = process.env[name];
   if (typeof value !== 'string' || value.length === 0) {
     throw new Error(
-      `Missing ${name}. Populate apps/web/.env.integration.saigon (see .example) and source it before running pnpm test:e2e:integration:saigon.`,
+      `Missing ${name}. Populate .env.integration.saigon at the repo root (see .env.integration.saigon.example) and source it before running pnpm test:e2e:integration:saigon.`,
     );
   }
   return value;
+}
+
+/**
+ * Verify the deployment JSON address matches `ADDRESSES.{chain}` from the shared
+ * single-source-of-truth. Drift between the two = silent fund-loss risk per
+ * `packages/shared/src/constants/addresses.ts` header note. Abort early with a
+ * specific message instead of letting tests run against the wrong contracts.
+ */
+function assertAddressMatch(label: string, fromDeploy: Address, fromShared: Address): void {
+  if (fromDeploy.toLowerCase() !== fromShared.toLowerCase()) {
+    throw new Error(
+      `Drift detected: ${label} in deployments/saigon/ (${fromDeploy}) != ADDRESSES.saigon.${label.toLowerCase()} (${fromShared}). Update packages/shared/src/constants/addresses.ts OR re-deploy.`,
+    );
+  }
 }
 
 function deriveAddress(pkVarName: string): Address {
@@ -85,12 +99,24 @@ function deriveAddress(pkVarName: string): Address {
 export default async function globalSetupSaigon(): Promise<void> {
   console.log('[globalSetup.saigon] starting F2-P0 Saigon variant pre-flight');
 
-  // 1. Read deployment addresses.
+  // 1. Read deployment addresses and assert they match the shared SSoT.
+  //    `addresses.ts` is the canonical source the frontend uses at runtime; if
+  //    deployments drift from it, the frontend talks to different contracts
+  //    than the tests do — silent fund-loss risk.
   const vaultAddress = readDeploymentAddress('CryptoDuelsVault');
   const resolverAddress = readDeploymentAddress('GameResolver');
+  const sharedSaigon = ADDRESSES.saigon;
+  if (sharedSaigon.vault === undefined || sharedSaigon.gameResolver === undefined) {
+    throw new Error(
+      'ADDRESSES.saigon.vault or .gameResolver is undefined in packages/shared. Populate after Saigon deploy.',
+    );
+  }
+  assertAddressMatch('Vault', vaultAddress, sharedSaigon.vault);
+  assertAddressMatch('GameResolver', resolverAddress, sharedSaigon.gameResolver);
+  const usdcAddress = sharedSaigon.usdc;
   console.log(`[globalSetup.saigon] vault    = ${vaultAddress}`);
   console.log(`[globalSetup.saigon] resolver = ${resolverAddress}`);
-  console.log(`[globalSetup.saigon] usdc     = ${SAIGON_USDC_ADDRESS}`);
+  console.log(`[globalSetup.saigon] usdc     = ${usdcAddress}`);
 
   // 2. Validate private key env vars (fails loud, not cryptic).
   for (const name of REQUIRED_PRIVATE_KEYS) {
@@ -128,18 +154,18 @@ export default async function globalSetupSaigon(): Promise<void> {
   const [operatorRon, playerAUsdc, playerBUsdc, vaultBytecode] = await Promise.all([
     client.getBalance({ address: operatorAddress }),
     client.readContract({
-      address: SAIGON_USDC_ADDRESS,
+      address: usdcAddress,
       abi: erc20BalanceOfAbi,
       functionName: 'balanceOf',
       args: [playerAAddress],
     }),
     client.readContract({
-      address: SAIGON_USDC_ADDRESS,
+      address: usdcAddress,
       abi: erc20BalanceOfAbi,
       functionName: 'balanceOf',
       args: [playerBAddress],
     }),
-    client.getBytecode({ address: vaultAddress }),
+    client.getCode({ address: vaultAddress }),
   ]);
 
   if (operatorRon < MIN_OPERATOR_RON) {
@@ -166,12 +192,15 @@ export default async function globalSetupSaigon(): Promise<void> {
     `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC · B=${formatUnits(playerBUsdc, 6)} USDC`,
   );
 
-  // 4. Write `.env.integration.saigon` AND inject into process.env so test
-  //    workers (which inherit process.env from Playwright) can read them.
+  // 4. Write `.env.integration.saigon` ATOMICALLY (tmp + rename) so a crash
+  //    mid-write cannot leave a partial file that the next run would inject as
+  //    garbage env vars. Same-filesystem rename is atomic on POSIX and Win32.
+  //    Also inject into process.env so test workers (which inherit it from
+  //    Playwright) can read them without re-parsing the file.
   const envLines = [
     '# F2-P0 Saigon integration — written by global-setup.saigon.ts',
     `SAIGON_VAULT_ADDRESS=${vaultAddress}`,
-    `SAIGON_USDC_ADDRESS=${SAIGON_USDC_ADDRESS}`,
+    `SAIGON_USDC_ADDRESS=${usdcAddress}`,
     `SAIGON_RESOLVER_ADDRESS=${resolverAddress}`,
     `SAIGON_OPERATOR_ADDRESS=${operatorAddress}`,
     `SAIGON_PLAYER_A_ADDRESS=${playerAAddress}`,
@@ -181,7 +210,8 @@ export default async function globalSetupSaigon(): Promise<void> {
     '',
   ];
   const envContent = envLines.join('\n');
-  writeFileSync(ENV_OUT_PATH, envContent, 'utf8');
+  writeFileSync(ENV_TMP_PATH, envContent, 'utf8');
+  renameSync(ENV_TMP_PATH, ENV_OUT_PATH);
   for (const line of envLines) {
     const match = line.match(/^([A-Z_0-9]+)=(.+)$/);
     if (match) process.env[match[1]] = match[2];
