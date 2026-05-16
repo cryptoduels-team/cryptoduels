@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
 import type { GameAnimationProps } from '@/games/types';

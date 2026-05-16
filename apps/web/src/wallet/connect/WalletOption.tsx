@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 

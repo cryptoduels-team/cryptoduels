@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import type { DieFace } from '@/games/dice/dice-faces';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
 import { spring } from '@/shared/lib/motion';

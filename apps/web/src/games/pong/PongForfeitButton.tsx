@@ -1,7 +1,7 @@
 'use client';
 
 import { Flag } from '@phosphor-icons/react';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
 
 interface PongForfeitButtonProps {

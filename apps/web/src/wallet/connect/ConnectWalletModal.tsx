@@ -1,7 +1,7 @@
 'use client';
 
 import { Key, Link as LinkIcon, Question, ShieldCheck, X } from '@phosphor-icons/react/dist/ssr';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useState } from 'react';

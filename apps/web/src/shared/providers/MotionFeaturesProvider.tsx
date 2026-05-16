@@ -1,6 +1,6 @@
 'use client';
 
-import { LazyMotion, MotionConfig } from 'framer-motion';
+import { LazyMotion, MotionConfig } from 'motion/react';
 import type { ReactNode } from 'react';
 
 const loadFeatures = () => import('@/shared/lib/motion-features').then((mod) => mod.default);

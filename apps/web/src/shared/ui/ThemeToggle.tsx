@@ -1,7 +1,7 @@
 'use client';
 
 import { Moon, Sun } from '@phosphor-icons/react/dist/ssr';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 

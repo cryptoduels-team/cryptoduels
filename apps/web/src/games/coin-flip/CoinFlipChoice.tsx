@@ -2,7 +2,7 @@
 
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import { CoinVertical } from '@phosphor-icons/react';
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 

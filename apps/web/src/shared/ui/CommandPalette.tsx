@@ -8,7 +8,7 @@ import {
   Wallet,
 } from '@phosphor-icons/react/dist/ssr';
 import { Command } from 'cmdk';
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';

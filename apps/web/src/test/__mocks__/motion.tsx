@@ -1,5 +1,5 @@
 /**
- * Global framer-motion mock — applied via `resolve.alias` in `vitest.config.ts`.
+ * Global motion/react mock — applied via `resolve.alias` in `vitest.config.ts`.
  *
  * Replaces three duplicated mock blocks that used to live in:
  *   - games/higher-lower/NumberVisual.test.tsx
@@ -131,8 +131,8 @@ export const MotionConfig = ({
 // Stable references — `motion-features.test.ts` does `expect(features).toBe(domMax)`.
 // Both sides of the comparison resolve to this same module, so the same object
 // is returned on every import.
-export const domMax = { __mock: 'framer-motion/domMax' } as const;
-export const domAnimation = { __mock: 'framer-motion/domAnimation' } as const;
+export const domMax = { __mock: 'motion/domMax' } as const;
+export const domAnimation = { __mock: 'motion/domAnimation' } as const;
 
 // Hooks — defensive stubs. Costless to export, prevents future test friction.
 export const useAnimation = () => ({

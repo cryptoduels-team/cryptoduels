@@ -2,7 +2,7 @@
 
 import type { Icon } from '@phosphor-icons/react';
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 

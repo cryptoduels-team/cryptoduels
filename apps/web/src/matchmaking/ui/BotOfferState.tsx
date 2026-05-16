@@ -18,7 +18,7 @@
  */
 
 import { CheckCircle, Robot, XCircle } from '@phosphor-icons/react/dist/ssr';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';

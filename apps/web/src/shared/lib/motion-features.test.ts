@@ -1,4 +1,4 @@
-import { domMax } from 'framer-motion';
+import { domMax } from 'motion/react';
 import { describe, expect, it } from 'vitest';
 import features from '@/shared/lib/motion-features';
 
