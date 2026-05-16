@@ -73,9 +73,17 @@ describe('Security: VRF Request Safety', () => {
 
   // VM-5: passes the exact post-L2 VRF gas formula to the coordinator (kills #45).
   // The contract sends `block.basefee * 2 + 20 gwei` as `gasPriceToFulfill`.
-  // Mutant #45 swaps `*` for `%`, producing `basefee % 2 + 20 gwei` ≈ 20 gwei
-  // when basefee is even. The MockVRFCoordinator records `lastGasPriceToFulfill`
-  // explicitly so this can be asserted (real coordinator does not expose it).
+  // Mutant #45 swaps `*` for `%`; with `basefee` pinned to 1 gwei (even) the
+  // mutant produces `20 gwei` vs the original `22 gwei` — distinguishable.
+  // MockVRFCoordinator records `lastGasPriceToFulfill` to enable the assertion
+  // (the real coordinator does not expose it).
+  //
+  // NOTE: the `basefee * 2 + 20 gwei` formula itself is post-L2 STALE per
+  // `.claude/rules/contracts.md` gotcha #8 — base fee is now dynamic in
+  // micro-gwei. This test locks the CURRENT behavior to keep coverage at
+  // 100% killed; recalibration of the formula (and this assertion) is
+  // tracked separately for pre-mainnet Saigon measurement.
+  //
   // Pre-mainnet override of constitution §12 — see VAULT-CONSTITUTION.
   it('passes gasPriceToFulfill = basefee * 2 + 20 gwei to coordinator (kills mutant #45)', async () => {
     const { vault, vrfCoordinator, testClient, operator, player1, player2 } =
