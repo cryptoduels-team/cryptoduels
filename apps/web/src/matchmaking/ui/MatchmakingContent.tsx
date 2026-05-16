@@ -6,7 +6,7 @@ import {
   INSTANT_GAME_TYPES,
   SKILL_GAME_TYPES,
 } from '@cryptoduels/shared/src/types/duel';
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState } from 'react';

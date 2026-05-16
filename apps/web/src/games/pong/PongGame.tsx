@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongForfeitButton } from '@/games/pong/PongForfeitButton';

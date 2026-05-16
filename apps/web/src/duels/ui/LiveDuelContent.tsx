@@ -18,7 +18,7 @@
 
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
 import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useReducer, useState } from 'react';
 import { usePublicClient } from 'wagmi';

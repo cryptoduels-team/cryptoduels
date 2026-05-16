@@ -1,7 +1,7 @@
 'use client';
 
 import { SignOut } from '@phosphor-icons/react';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/shared/lib/cn';

@@ -1,6 +1,6 @@
 'use client';
 
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { useRef, useState } from 'react';
 import type { PieceDropHandlerArgs, PieceHandlerArgs } from 'react-chessboard';
 import { Chessboard } from 'react-chessboard';

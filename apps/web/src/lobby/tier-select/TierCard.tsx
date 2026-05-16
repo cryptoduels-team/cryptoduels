@@ -1,6 +1,6 @@
 'use client';
 
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import type { MockTier } from '@/lobby/data/lobby-types';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';

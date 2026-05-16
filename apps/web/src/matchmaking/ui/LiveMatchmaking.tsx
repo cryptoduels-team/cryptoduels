@@ -5,7 +5,7 @@ import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 // narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
 // cast appears below.
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef } from 'react';
 import { getGameIcon } from '@/games/registry';

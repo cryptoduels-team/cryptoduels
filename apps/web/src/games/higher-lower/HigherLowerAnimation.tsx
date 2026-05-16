@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, m } from 'framer-motion';
+import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
 import { NumberVisual } from '@/games/higher-lower/NumberVisual';
 import type { GameAnimationProps } from '@/games/types';

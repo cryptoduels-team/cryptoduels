@@ -7,9 +7,10 @@ export default defineConfig({
   plugins: [react(), tsconfigPaths()],
   resolve: {
     alias: {
-      // Single source of truth for framer-motion mocking. See the mock file
+      // Single source of truth for motion/react mocking. See the mock file
       // for the design contract and which symbols are stubbed.
-      'framer-motion': path.resolve(__dirname, 'src/test/__mocks__/framer-motion.tsx'),
+      // motion v12 = rebrand of framer-motion (zero React API breaking changes).
+      'motion/react': path.resolve(__dirname, 'src/test/__mocks__/motion.tsx'),
     },
   },
   test: {

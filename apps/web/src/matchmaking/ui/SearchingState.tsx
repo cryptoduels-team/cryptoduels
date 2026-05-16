@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from '@phosphor-icons/react/dist/ssr';
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
 import { cn } from '@/shared/lib/cn';

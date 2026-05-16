@@ -1,6 +1,6 @@
 'use client';
 
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
 import { cryptoRandomInt } from '@/shared/lib/random';

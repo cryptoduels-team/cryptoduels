@@ -3,7 +3,7 @@
 import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
 import type { Square } from 'chess.js';
 import { Chess } from 'chess.js';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'motion/react';
 import { useReducer, useRef } from 'react';
 import { ChessBoard } from '@/games/chess/ChessBoard';
 import { ChessControls } from '@/games/chess/ChessControls';
