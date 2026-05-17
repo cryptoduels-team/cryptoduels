@@ -7,7 +7,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {AccessControlUpgradeable} from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-
+import {StorageSlot} from "@openzeppelin/contracts/utils/StorageSlot.sol";
 import {VRFConsumer} from "./vendor/VRFConsumer.sol";
 import {IGameResolver} from "./interfaces/IGameResolver.sol";
 
@@ -30,6 +30,7 @@ contract CryptoDuelsVault is
     VRFConsumer
 {
     using SafeERC20 for IERC20;
+    using StorageSlot for bytes32;
 
     // ─── Roles & Constants ────────────────────────────────────────────
 
@@ -74,7 +75,10 @@ contract CryptoDuelsVault is
     mapping(address => uint256) public accumulatedFees;   // pull pattern — blacklist-safe
     mapping(uint8 => bool) public isSkillGameType;        // skill (operator) vs VRF (chance)
 
-    uint256[38] private __gap;
+    /// @notice slot 14 — VRF priority-fee buffer added to `block.basefee` (L2 post-hardfork 2026-05-12). Admin-tunable. See engram #1543.
+    uint256 public vrfGasPriceOffset;
+
+    uint256[37] private __gap;
 
     // ─── Events ─────────────────────────────────────────────────────────
 
@@ -92,6 +96,8 @@ contract CryptoDuelsVault is
     event SkillDuelResolved(uint256 indexed duelId, address indexed winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee);
     event SkillDuelDraw(uint256 indexed duelId, bytes32 replayHash, uint8 gameType);
     event SkillGameTypeUpdated(uint8 indexed gameType, bool isSkill);
+    event VrfGasPriceOffsetUpdated(uint256 oldOffset, uint256 newOffset);
+    event RonReceived(address indexed from, uint256 amount);
 
     // ─── Errors ─────────────────────────────────────────────────────────
 
@@ -110,6 +116,7 @@ contract CryptoDuelsVault is
     error InvalidWinner(uint8 winner);
     error NotSkillGame(uint256 duelId);
     error InvalidReplayHash();
+    error OffsetOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
 
     // ─── Constructor & Initializer ────────────────────────────────────
 
@@ -121,13 +128,7 @@ contract CryptoDuelsVault is
         address _owner, address _operator, address _feeRON,
         address _feeTreasury, address _feeOps, address _gameResolver, address _usdc
     ) external initializer {
-        if (_owner == address(0)) revert ZeroAddress();
-        if (_operator == address(0)) revert ZeroAddress();
-        if (_feeRON == address(0)) revert ZeroAddress();
-        if (_feeTreasury == address(0)) revert ZeroAddress();
-        if (_feeOps == address(0)) revert ZeroAddress();
-        if (_gameResolver == address(0)) revert ZeroAddress();
-        if (_usdc == address(0)) revert ZeroAddress();
+        if (_owner == address(0) || _operator == address(0) || _feeRON == address(0) || _feeTreasury == address(0) || _feeOps == address(0) || _gameResolver == address(0) || _usdc == address(0)) revert ZeroAddress();
 
         __Pausable_init();
         __AccessControl_init();
@@ -139,6 +140,16 @@ contract CryptoDuelsVault is
         feeReceiverOps = _feeOps;
         gameResolver = _gameResolver;
         usdc = IERC20(_usdc);
+        vrfGasPriceOffset = 30 gwei;
+        _reentrancyGuardStorageSlot().getUint256Slot().value = 1; // OZ v5.6 RG constructor doesn't run in proxies
+    }
+
+    /// @notice One-shot V2 init for existing V1 proxies. Idempotent via `reinitializer(2)`.
+    /// @dev admin-gated to close the front-run window on a non-atomic two-step upgrade flow.
+    function reinitializeV2() public reinitializer(2) onlyRole(DEFAULT_ADMIN_ROLE) {
+        uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = 30 gwei;
+        _reentrancyGuardStorageSlot().getUint256Slot().value = 1;
+        emit VrfGasPriceOffsetUpdated(old, 30 gwei);
     }
 
     // ─── Player Functions ───────────────────────────────────────────────
@@ -229,7 +240,8 @@ contract CryptoDuelsVault is
         if (isSkillGameType[gameType]) {
             reqHash = bytes32(0);
         } else {
-            uint256 gasPriceToFulfill = block.basefee * 2 + 20 gwei;
+            // @security L2 priority-floor compliance — see vrfGasPriceOffset NatSpec.
+            uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
             reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
             vrfRequestToDuelId[reqHash] = duelId;
         }
@@ -343,6 +355,13 @@ contract CryptoDuelsVault is
         emit SkillGameTypeUpdated(gameType, isSkill);
     }
 
+    /// @notice Tune the VRF priority-fee offset. Bounded `[1, 500 gwei]` to reject misconfigurations.
+    function setVrfGasPriceOffset(uint256 newOffset) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newOffset == 0 || newOffset > 500 gwei) revert OffsetOutOfRange(newOffset, 1, 500 gwei);
+        uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = newOffset;
+        emit VrfGasPriceOffsetUpdated(old, newOffset);
+    }
+
     /// @notice Pause deposit and createDuel. withdraw/cancelDuel remain active.
     function pause() external onlyRole(DEFAULT_ADMIN_ROLE) { _pause(); }
     /// @notice Unpause deposit and createDuel.
@@ -376,6 +395,6 @@ contract CryptoDuelsVault is
     /// @dev UUPS upgrade authorization — admin (Gnosis Safe) only.
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
-    /// @notice Accept RON deposits (for VRF refunds from coordinator).
-    receive() external payable {}
+    /// @notice Accept RON (VRF refunds). @security emit-only handler, no storage writes, no external calls.
+    receive() external payable { emit RonReceived(msg.sender, msg.value); }
 }

@@ -1,7 +1,7 @@
 {
   "storage": [
     {
-      "astId": 2990,
+      "astId": 2995,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "usdc",
       "offset": 0,
@@ -9,7 +9,7 @@
       "type": "t_contract(IERC20)1632"
     },
     {
-      "astId": 2992,
+      "astId": 2997,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "gameResolver",
       "offset": 0,
@@ -17,7 +17,7 @@
       "type": "t_address"
     },
     {
-      "astId": 2994,
+      "astId": 2999,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "feeReceiverRON",
       "offset": 0,
@@ -25,7 +25,7 @@
       "type": "t_address"
     },
     {
-      "astId": 2996,
+      "astId": 3001,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "feeReceiverTreasury",
       "offset": 0,
@@ -33,7 +33,7 @@
       "type": "t_address"
     },
     {
-      "astId": 2998,
+      "astId": 3003,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "feeReceiverOps",
       "offset": 0,
@@ -41,7 +41,7 @@
       "type": "t_address"
     },
     {
-      "astId": 3000,
+      "astId": 3005,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "duelCounter",
       "offset": 0,
@@ -49,7 +49,7 @@
       "type": "t_uint256"
     },
     {
-      "astId": 3004,
+      "astId": 3009,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "balances",
       "offset": 0,
@@ -57,15 +57,15 @@
       "type": "t_mapping(t_address,t_uint256)"
     },
     {
-      "astId": 3009,
+      "astId": 3014,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "duels",
       "offset": 0,
       "slot": "7",
-      "type": "t_mapping(t_uint256,t_struct(Duel)2987_storage)"
+      "type": "t_mapping(t_uint256,t_struct(Duel)2992_storage)"
     },
     {
-      "astId": 3013,
+      "astId": 3018,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "vrfRequestToDuelId",
       "offset": 0,
@@ -73,15 +73,15 @@
       "type": "t_mapping(t_bytes32,t_uint256)"
     },
     {
-      "astId": 3018,
+      "astId": 3023,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "tiers",
       "offset": 0,
       "slot": "9",
-      "type": "t_mapping(t_uint8,t_struct(TierConfig)2969_storage)"
+      "type": "t_mapping(t_uint8,t_struct(TierConfig)2974_storage)"
     },
     {
-      "astId": 3022,
+      "astId": 3027,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "inDuel",
       "offset": 0,
@@ -89,7 +89,7 @@
       "type": "t_mapping(t_address,t_bool)"
     },
     {
-      "astId": 3024,
+      "astId": 3029,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "totalEscrow",
       "offset": 0,
@@ -97,7 +97,7 @@
       "type": "t_uint256"
     },
     {
-      "astId": 3028,
+      "astId": 3033,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "accumulatedFees",
       "offset": 0,
@@ -105,7 +105,7 @@
       "type": "t_mapping(t_address,t_uint256)"
     },
     {
-      "astId": 3032,
+      "astId": 3037,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "isSkillGameType",
       "offset": 0,
@@ -113,12 +113,20 @@
       "type": "t_mapping(t_uint8,t_bool)"
     },
     {
-      "astId": 3036,
+      "astId": 3040,
+      "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
+      "label": "vrfGasPriceOffset",
+      "offset": 0,
+      "slot": "14",
+      "type": "t_uint256"
+    },
+    {
+      "astId": 3044,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "__gap",
       "offset": 0,
-      "slot": "14",
-      "type": "t_array(t_uint256)38_storage"
+      "slot": "15",
+      "type": "t_array(t_uint256)37_storage"
     }
   ],
   "types": {
@@ -127,11 +135,11 @@
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)38_storage": {
+    "t_array(t_uint256)37_storage": {
       "base": "t_uint256",
       "encoding": "inplace",
-      "label": "uint256[38]",
-      "numberOfBytes": "1216"
+      "label": "uint256[37]",
+      "numberOfBytes": "1184"
     },
     "t_bool": {
       "encoding": "inplace",
@@ -148,7 +156,7 @@
       "label": "contract IERC20",
       "numberOfBytes": "20"
     },
-    "t_enum(DuelStatus)2962": {
+    "t_enum(DuelStatus)2967": {
       "encoding": "inplace",
       "label": "enum CryptoDuelsVault.DuelStatus",
       "numberOfBytes": "1"
@@ -174,12 +182,12 @@
       "numberOfBytes": "32",
       "value": "t_uint256"
     },
-    "t_mapping(t_uint256,t_struct(Duel)2987_storage)": {
+    "t_mapping(t_uint256,t_struct(Duel)2992_storage)": {
       "encoding": "mapping",
       "key": "t_uint256",
       "label": "mapping(uint256 => struct CryptoDuelsVault.Duel)",
       "numberOfBytes": "32",
-      "value": "t_struct(Duel)2987_storage"
+      "value": "t_struct(Duel)2992_storage"
     },
     "t_mapping(t_uint8,t_bool)": {
       "encoding": "mapping",
@@ -188,19 +196,19 @@
       "numberOfBytes": "32",
       "value": "t_bool"
     },
-    "t_mapping(t_uint8,t_struct(TierConfig)2969_storage)": {
+    "t_mapping(t_uint8,t_struct(TierConfig)2974_storage)": {
       "encoding": "mapping",
       "key": "t_uint8",
       "label": "mapping(uint8 => struct CryptoDuelsVault.TierConfig)",
       "numberOfBytes": "32",
-      "value": "t_struct(TierConfig)2969_storage"
+      "value": "t_struct(TierConfig)2974_storage"
     },
-    "t_struct(Duel)2987_storage": {
+    "t_struct(Duel)2992_storage": {
       "encoding": "inplace",
       "label": "struct CryptoDuelsVault.Duel",
       "members": [
         {
-          "astId": 2971,
+          "astId": 2976,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "player1",
           "offset": 0,
@@ -208,7 +216,7 @@
           "type": "t_address"
         },
         {
-          "astId": 2973,
+          "astId": 2978,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "player2",
           "offset": 0,
@@ -216,7 +224,7 @@
           "type": "t_address"
         },
         {
-          "astId": 2975,
+          "astId": 2980,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "amount",
           "offset": 0,
@@ -224,7 +232,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2977,
+          "astId": 2982,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "gameType",
           "offset": 0,
@@ -232,7 +240,7 @@
           "type": "t_uint8"
         },
         {
-          "astId": 2979,
+          "astId": 2984,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "tier",
           "offset": 1,
@@ -240,15 +248,15 @@
           "type": "t_uint8"
         },
         {
-          "astId": 2982,
+          "astId": 2987,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "status",
           "offset": 2,
           "slot": "3",
-          "type": "t_enum(DuelStatus)2962"
+          "type": "t_enum(DuelStatus)2967"
         },
         {
-          "astId": 2984,
+          "astId": 2989,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "createdBlock",
           "offset": 0,
@@ -256,7 +264,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2986,
+          "astId": 2991,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "vrfRequestHash",
           "offset": 0,
@@ -266,12 +274,12 @@
       ],
       "numberOfBytes": "192"
     },
-    "t_struct(TierConfig)2969_storage": {
+    "t_struct(TierConfig)2974_storage": {
       "encoding": "inplace",
       "label": "struct CryptoDuelsVault.TierConfig",
       "members": [
         {
-          "astId": 2964,
+          "astId": 2969,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "amount",
           "offset": 0,
@@ -279,7 +287,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2966,
+          "astId": 2971,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "feeBps",
           "offset": 0,
@@ -287,7 +295,7 @@
           "type": "t_uint16"
         },
         {
-          "astId": 2968,
+          "astId": 2973,
           "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
           "label": "active",
           "offset": 2,
