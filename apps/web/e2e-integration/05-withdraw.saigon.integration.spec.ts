@@ -21,15 +21,16 @@ import { parseUnits } from 'viem';
 import {
   getSaigonUsdcBalance,
   getSaigonVaultBalance,
-  saigonPublicClient,
 } from './fixtures/chain-helpers.saigon';
 import {
-  assertInvariantPreservedSince,
   assertWinnerLegitimate,
-  captureInvariantSnapshot,
   createDuelAsOperatorSaigon,
-  depositAsPlayerSaigon,
   waitForDuelResolvedSaigon,
+} from './fixtures/duel-actions.saigon';
+import {
+  assertInvariantPreservedSince,
+  captureInvariantSnapshot,
+  depositAsPlayerSaigon,
   withdrawAsPlayerSaigon,
 } from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
@@ -59,22 +60,24 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     // 1. Deposit DEPOSIT_PER_PLAYER USDC for player A.
     await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_PER_PLAYER);
 
-    // Sequential balance reads — vault and USDC depend on the deposit tx
-    // having mined. Parallelising would race the RPC against post-deposit
-    // state and the delta asserts below become flaky.
-    const vaultBalanceBefore = await getSaigonVaultBalance(playerA.address);
-    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const usdcBalanceBefore = await getSaigonUsdcBalance(playerA.address);
-    expect(vaultBalanceBefore).toBeGreaterThanOrEqual(PARTIAL_WITHDRAW);
-
     // 2. Withdraw PARTIAL_WITHDRAW from the vault back to the wallet.
-    const { withdrawTx } = await withdrawAsPlayerSaigon(playerA.privateKey, PARTIAL_WITHDRAW);
+    const { withdrawTx, withdrawBlock } = await withdrawAsPlayerSaigon(
+      playerA.privateKey,
+      PARTIAL_WITHDRAW,
+    );
     expect(withdrawTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
 
-    // 3. Verify balance deltas: vault -= amount, USDC wallet += amount.
-    const vaultBalanceAfter = await getSaigonVaultBalance(playerA.address);
+    // 3. Block-pinned delta reads on the withdraw block — vault -= amount,
+    // USDC wallet += amount. Atomic to the withdraw tx, immune to any VRF
+    // callback that may credit the player between wall-clock reads.
+    const vaultBalanceBefore = await getSaigonVaultBalance(playerA.address, withdrawBlock - 1n);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const usdcBalanceAfter = await getSaigonUsdcBalance(playerA.address);
+    const vaultBalanceAfter = await getSaigonVaultBalance(playerA.address, withdrawBlock);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const usdcBalanceBefore = await getSaigonUsdcBalance(playerA.address, withdrawBlock - 1n);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const usdcBalanceAfter = await getSaigonUsdcBalance(playerA.address, withdrawBlock);
+    expect(vaultBalanceBefore).toBeGreaterThanOrEqual(PARTIAL_WITHDRAW);
 
     expect(vaultBalanceBefore - vaultBalanceAfter).toBe(PARTIAL_WITHDRAW);
     expect(usdcBalanceAfter - usdcBalanceBefore).toBe(PARTIAL_WITHDRAW);
@@ -97,14 +100,21 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     // Snapshot invariant baseline BEFORE any mutation.
     const snapshot = await captureInvariantSnapshot([playerA.address, playerB.address]);
 
-    // 1. Both deposit enough for tier entry + residual.
-    await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_PER_PLAYER);
-    await depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_PER_PLAYER);
+    // 1. Both deposit enough for tier entry + residual. Capture deposit
+    // blocks so the winner's pre-duel vault balance can be read block-pinned
+    // (immune to any other player's duel resolving concurrently).
+    const { depositBlock: depositBlockA } = await depositAsPlayerSaigon(
+      playerA.privateKey,
+      DEPOSIT_PER_PLAYER,
+    );
+    const { depositBlock: depositBlockB } = await depositAsPlayerSaigon(
+      playerB.privateKey,
+      DEPOSIT_PER_PLAYER,
+    );
 
-    // 2. Capture fromBlock BEFORE createDuel so the event scan covers the resolution.
-    const fromBlock = await saigonPublicClient.getBlockNumber();
-    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const { duelId } = await createDuelAsOperatorSaigon({
+    // 2. Create the duel — its mining block bounds the event scan and the
+    // post-resolve delta reads.
+    const { duelId, createdBlock } = await createDuelAsOperatorSaigon({
       operatorPk: operator.privateKey,
       p1: playerA.address,
       p2: playerB.address,
@@ -113,39 +123,54 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     });
 
     // 3. Wait for the REAL VRF callback on Saigon.
-    const resolved = await waitForDuelResolvedSaigon(duelId, fromBlock);
+    const resolved = await waitForDuelResolvedSaigon(duelId, createdBlock);
     assertWinnerLegitimate(resolved.winner, playerA.address, playerB.address);
 
-    // 4. Identify winner — pk of whichever address matches.
+    // 4. Identify winner — pk and pre-deposit block of whichever address matches.
     const winnerIsA = resolved.winner.toLowerCase() === playerA.address.toLowerCase();
     const winnerPk = winnerIsA ? playerA.privateKey : playerB.privateKey;
+    const winnerDepositBlock = winnerIsA ? depositBlockA : depositBlockB;
 
-    const winnerVaultBefore = await getSaigonVaultBalance(resolved.winner);
+    // Winner's vault balance JUST BEFORE this test's deposit. That's our
+    // baseline — the "residual + prize" the test computes is everything THIS
+    // test added on top of it.
+    const winnerVaultPreTest = await getSaigonVaultBalance(
+      resolved.winner,
+      winnerDepositBlock - 1n,
+    );
+    // After the duel resolves, vault has (pre-test residual + deposit - entry + prize).
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const winnerUsdcBefore = await getSaigonUsdcBalance(resolved.winner);
+    const winnerVaultPostDuel = await getSaigonVaultBalance(
+      resolved.winner,
+      resolved.resolvedBlock,
+    );
+    expect(winnerVaultPostDuel).toBeGreaterThan(winnerVaultPreTest); // sanity: winner profit
 
-    // After a duel, winner's vault = (deposit - entry) + prize. Strictly greater
-    // than the entry itself, so full-withdraw is the most aggressive test path —
-    // drives the vault balance to 0 and forces the invariant to re-balance.
-    const withdrawAmount = winnerVaultBefore;
-    expect(withdrawAmount).toBeGreaterThan(TIER_AMOUNT); // sanity: winner profit
+    // 5. Winner withdraws the FULL post-duel balance (drives vault → 0 only if
+    // the pre-test residual was 0; otherwise just empties everything in there
+    // including any prize from prior tests that already credited the player).
+    const withdrawAmount = winnerVaultPostDuel;
+    const { withdrawBlock } = await withdrawAsPlayerSaigon(winnerPk, withdrawAmount);
 
-    // 5. Winner withdraws their entire vault balance.
-    await withdrawAsPlayerSaigon(winnerPk, withdrawAmount);
-
-    // 6. Deltas: vault → 0, USDC wallet += withdrawAmount.
-    const winnerVaultAfter = await getSaigonVaultBalance(resolved.winner);
+    // 6. Deltas block-pinned to the withdraw tx: vault → 0, USDC wallet += withdrawAmount.
+    const winnerVaultAfter = await getSaigonVaultBalance(resolved.winner, withdrawBlock);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const winnerUsdcAfter = await getSaigonUsdcBalance(resolved.winner);
+    const winnerUsdcBefore = await getSaigonUsdcBalance(resolved.winner, withdrawBlock - 1n);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const winnerUsdcAfter = await getSaigonUsdcBalance(resolved.winner, withdrawBlock);
     expect(winnerVaultAfter).toBe(0n);
     expect(winnerUsdcAfter - winnerUsdcBefore).toBe(withdrawAmount);
 
-    // 7. Prize math sanity — withdrawn amount equals pre-duel residual + prize.
+    // 7. Prize math sanity — net contribution of THIS test to the winner's
+    // vault (post-duel balance minus pre-test residual) equals
+    // (DEPOSIT - tier entry) + prize. Subtracting pre-test residual isolates
+    // this test's effect from any balance the player accumulated previously.
+    const netFromThisTest = winnerVaultPostDuel - winnerVaultPreTest;
     const pot = TIER_AMOUNT * 2n;
     const expectedFee = (pot * BigInt(TIER_FEE_BPS)) / 10_000n;
     const expectedPrize = pot - expectedFee;
-    const expectedResidual = DEPOSIT_PER_PLAYER - TIER_AMOUNT;
-    expect(withdrawAmount).toBe(expectedResidual + expectedPrize);
+    const expectedNet = (DEPOSIT_PER_PLAYER - TIER_AMOUNT) + expectedPrize;
+    expect(netFromThisTest).toBe(expectedNet);
 
     // 8. Fund-safety invariant DELTA — must hold after the winner withdraws.
     await assertInvariantPreservedSince(snapshot, [playerA.address, playerB.address]);

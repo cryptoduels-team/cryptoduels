@@ -40,17 +40,22 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
   }) => {
     // Snapshot the invariant baseline atomically (single block) BEFORE deposits.
     const snapshot = await captureInvariantSnapshot([playerA.address, playerB.address]);
-    const balanceABefore = snapshot.players.get(playerA.address.toLowerCase()) ?? 0n;
-    const balanceBBefore = snapshot.players.get(playerB.address.toLowerCase()) ?? 0n;
 
     // Sequential deposits — A first, then B. Each must mine before the next
     // call so the wallet client nonce sequence is clean.
-    await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_A);
-    await depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_B);
+    const { depositBlock: blockA } = await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_A);
+    const { depositBlock: blockB } = await depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_B);
 
-    const balanceAAfter = await getSaigonVaultBalance(playerA.address);
+    // Block-pinned delta reads — see saigon-actions.ts for rationale. Each
+    // player's delta is exactly their own DEPOSIT, immune to concurrent VRF
+    // callbacks crediting prize between wall-clock reads.
+    const balanceABefore = await getSaigonVaultBalance(playerA.address, blockA - 1n);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const balanceBAfter = await getSaigonVaultBalance(playerB.address);
+    const balanceAAfter = await getSaigonVaultBalance(playerA.address, blockA);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const balanceBBefore = await getSaigonVaultBalance(playerB.address, blockB - 1n);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const balanceBAfter = await getSaigonVaultBalance(playerB.address, blockB);
 
     expect(balanceAAfter - balanceABefore).toBe(DEPOSIT_A);
     expect(balanceBAfter - balanceBBefore).toBe(DEPOSIT_B);
@@ -65,21 +70,22 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
 
   saigonTest('parallel deposits — both succeed, invariant intact', async ({ playerA, playerB }) => {
     const snapshot = await captureInvariantSnapshot([playerA.address, playerB.address]);
-    const balanceABefore = snapshot.players.get(playerA.address.toLowerCase()) ?? 0n;
-    const balanceBBefore = snapshot.players.get(playerB.address.toLowerCase()) ?? 0n;
 
     // Parallel — different signers, different nonce sequences. Each
     // depositAsPlayerSaigon constructs its own WalletClient so there is no
     // shared nonce conflict.
-    await Promise.all([
+    const [{ depositBlock: blockA }, { depositBlock: blockB }] = await Promise.all([
       depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_A),
       depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_B),
     ]);
 
+    const balanceABefore = await getSaigonVaultBalance(playerA.address, blockA - 1n);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const balanceAAfter = await getSaigonVaultBalance(playerA.address);
+    const balanceAAfter = await getSaigonVaultBalance(playerA.address, blockA);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const balanceBAfter = await getSaigonVaultBalance(playerB.address);
+    const balanceBBefore = await getSaigonVaultBalance(playerB.address, blockB - 1n);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const balanceBAfter = await getSaigonVaultBalance(playerB.address, blockB);
 
     expect(balanceAAfter - balanceABefore).toBe(DEPOSIT_A);
     expect(balanceBAfter - balanceBBefore).toBe(DEPOSIT_B);

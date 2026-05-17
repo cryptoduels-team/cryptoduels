@@ -133,22 +133,38 @@ export async function getFeeReceiversFromVault(): Promise<readonly Address[]> {
   return cachedFeeReceivers;
 }
 
-export async function getSaigonVaultBalance(player: Address): Promise<bigint> {
+/**
+ * Reads `vault.balances[player]`. Pass `blockNumber` to pin the read to a
+ * specific block height — required for idempotent assertions when external
+ * VRF callbacks may mutate balance between wall-clock reads.
+ *
+ * @example
+ *   const { blockNumber } = await depositAsPlayerSaigon(pk, amount);
+ *   const before = await getSaigonVaultBalance(player, blockNumber - 1n);
+ *   const after  = await getSaigonVaultBalance(player, blockNumber);
+ *   // after - before == amount exactly, regardless of concurrent callbacks.
+ */
+export async function getSaigonVaultBalance(
+  player: Address,
+  blockNumber?: bigint,
+): Promise<bigint> {
   const { vault } = getSaigonAddresses();
   return saigonPublicClient.readContract({
     address: vault,
     abi: vaultBalancesAbi,
     functionName: 'balances',
     args: [player],
+    ...(blockNumber !== undefined ? { blockNumber } : {}),
   });
 }
 
-export async function getSaigonUsdcBalance(account: Address): Promise<bigint> {
+export async function getSaigonUsdcBalance(account: Address, blockNumber?: bigint): Promise<bigint> {
   const { usdc } = getSaigonAddresses();
   return saigonPublicClient.readContract({
     address: usdc,
     abi: erc20Abi,
     functionName: 'balanceOf',
     args: [account],
+    ...(blockNumber !== undefined ? { blockNumber } : {}),
   });
 }

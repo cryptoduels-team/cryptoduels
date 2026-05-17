@@ -27,14 +27,16 @@
  */
 
 import { parseUnits } from 'viem';
-import { getSaigonVaultBalance, saigonPublicClient } from './fixtures/chain-helpers.saigon';
+import { getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
+import {
+  assertWinnerLegitimate,
+  createDuelAsOperatorSaigon,
+  waitForDuelResolvedSaigon,
+} from './fixtures/duel-actions.saigon';
 import {
   assertInvariantPreservedSince,
-  assertWinnerLegitimate,
   captureInvariantSnapshot,
-  createDuelAsOperatorSaigon,
   depositAsPlayerSaigon,
-  waitForDuelResolvedSaigon,
 } from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
 
@@ -73,18 +75,10 @@ saigonTest.describe('F2-P0 Saigon RED-4 · full duel lifecycle (real VRF)', () =
     await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_PER_PLAYER);
     await depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_PER_PLAYER);
 
-    const balanceABefore = await getSaigonVaultBalance(playerA.address);
-    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const balanceBBefore = await getSaigonVaultBalance(playerB.address);
-    expect(balanceABefore).toBeGreaterThanOrEqual(TIER_AMOUNT);
-    expect(balanceBBefore).toBeGreaterThanOrEqual(TIER_AMOUNT);
-
-    // 2. Capture fromBlock BEFORE createDuel so the event scan covers the
-    // resolution block. Saigon block time ~150 ms — a stale fromBlock would
-    // make `waitForDuelResolvedSaigon` miss the event silently.
-    const fromBlock = await saigonPublicClient.getBlockNumber();
-    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const { duelId } = await createDuelAsOperatorSaigon({
+    // 2. Create the duel and capture its mining block so the event scan and
+    // the post-resolve delta reads can be block-pinned (idempotent against
+    // any other VRF callback completing concurrently on this vault).
+    const { duelId, createdBlock } = await createDuelAsOperatorSaigon({
       operatorPk: operator.privateKey,
       p1: playerA.address,
       p2: playerB.address,
@@ -93,10 +87,20 @@ saigonTest.describe('F2-P0 Saigon RED-4 · full duel lifecycle (real VRF)', () =
     });
     expect(duelId).toBeGreaterThan(0n);
 
+    // Balances at the block just BEFORE createDuel mined. After this block the
+    // escrow has been debited from both players' balances; the resolution
+    // block will credit the prize back to the winner. These two block-pinned
+    // points let us compute the net delta of THIS duel alone.
+    const balanceABefore = await getSaigonVaultBalance(playerA.address, createdBlock - 1n);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const balanceBBefore = await getSaigonVaultBalance(playerB.address, createdBlock - 1n);
+    expect(balanceABefore).toBeGreaterThanOrEqual(TIER_AMOUNT);
+    expect(balanceBBefore).toBeGreaterThanOrEqual(TIER_AMOUNT);
+
     // 3. Wait for the REAL VRF callback. Ronin beacon decides the seed; we
     // poll until `DuelResolved` appears. Outcome cannot be predicted — only
     // the invariant of the outcome can.
-    const resolved = await waitForDuelResolvedSaigon(duelId, fromBlock);
+    const resolved = await waitForDuelResolvedSaigon(duelId, createdBlock);
     assertWinnerLegitimate(resolved.winner, playerA.address, playerB.address);
 
     // 4. Verify prize math is outcome-independent: pot = 2 * tier, fee = 5% of pot.
@@ -106,15 +110,15 @@ saigonTest.describe('F2-P0 Saigon RED-4 · full duel lifecycle (real VRF)', () =
     expect(resolved.fee).toBe(expectedFee);
     expect(resolved.prize).toBe(expectedPrize);
 
-    // 5. Outcome-independent balance assertion:
+    // 5. Outcome-independent balance assertion using block-pinned reads:
     //    delta_sum = (balanceA_after + balanceB_after) - (balanceA_before + balanceB_before)
     //    The pot got escrowed (2 * TIER_AMOUNT out of player balances), then the
     //    prize got credited back to the winner. Net effect on player balances:
     //      delta_sum == prize - pot == -fee
     //    This holds regardless of who won — only the distribution changes.
-    const balanceAAfter = await getSaigonVaultBalance(playerA.address);
+    const balanceAAfter = await getSaigonVaultBalance(playerA.address, resolved.resolvedBlock);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const balanceBAfter = await getSaigonVaultBalance(playerB.address);
+    const balanceBAfter = await getSaigonVaultBalance(playerB.address, resolved.resolvedBlock);
 
     const sumBefore = balanceABefore + balanceBBefore;
     const sumAfter = balanceAAfter + balanceBAfter;

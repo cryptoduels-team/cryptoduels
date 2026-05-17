@@ -79,7 +79,7 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
       });
 
       await saigonUITest.step('Winner balance + loser balance shape', async () => {
-        const [balA, balB] = await Promise.all(players.map(getSaigonVaultBalance));
+        const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
         // Outcome-independent: one player got prize, one absorbed entry.
         const winnerBal = balA > balB ? balA : balB;
         const loserBal = balA > balB ? balB : balA;
@@ -92,7 +92,7 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
       });
 
       await saigonUITest.step('Winner withdraws full vault balance to wallet', async () => {
-        const [balA, balB] = await Promise.all(players.map(getSaigonVaultBalance));
+        const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
         const winner = balA > balB ? playerA : playerB;
         const winnerAddress = winner.player.address;
 
