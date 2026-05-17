@@ -38,8 +38,9 @@ import {
 } from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
 
-const TIER_AMOUNT = parseUnits('5', 6); // tier 1 = 5 USDC entry
-const TIER_FEE_BPS = 500; // 5%
+// Tier 1 config (see contracts/scripts/configure-tiers.ts): 1 USDC entry, 5% fee.
+const TIER_AMOUNT = parseUnits('1', 6);
+const TIER_FEE_BPS = 500;
 const GAME_COINFLIP = 0;
 const TIER_ID = 1;
 

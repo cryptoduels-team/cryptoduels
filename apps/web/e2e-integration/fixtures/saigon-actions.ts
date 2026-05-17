@@ -124,17 +124,66 @@ export async function withdrawAsPlayerSaigon(
   return { withdrawTx };
 }
 
+// Ronin VRF coordinator (Saigon) — see docs.roninchain.com/developers/tools/vrf.
+const VRF_COORDINATOR_SAIGON = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312' as const;
+const VRF_CALLBACK_GAS_LIMIT = 500_000n; // matches CryptoDuelsVault constant
+const VRF_FEE_BUFFER_BPS = 2000n; // +20% over estimated fee to absorb basefee jitter
+const ESTIMATE_FEE_ABI = [
+  {
+    type: 'function', name: 'estimateRequestRandomFee', stateMutability: 'view',
+    inputs: [{ name: '_callbackGasLimit', type: 'uint256' }, { name: '_gasPrice', type: 'uint256' }],
+    outputs: [{ type: 'uint256' }],
+  },
+] as const;
+const VRF_OFFSET_ABI = [
+  { type: 'function', name: 'vrfGasPriceOffset', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+] as const;
+
+/**
+ * Compute the exact `msg.value` required for a chance-game `createDuel` on Saigon.
+ *
+ * Calls `VRFCoordinator.estimateRequestRandomFee(callbackGasLimit, gasPrice)` and
+ * adds a +20% buffer to absorb basefee variation between estimate and tx
+ * inclusion. Without this, the coordinator silently drops the request (callback
+ * never fires) because the value cannot cover `gasPrice * (callback + 500_000)`
+ * plus the 0.01 USD service charge — Ronin VRF docs.
+ *
+ * The previous hardcoded values (0.01 RON, 0.05 RON) were 15× and 3× short
+ * respectively at offset=30 gwei: real estimate ≈ 0.15 RON. See engram
+ * `discovery/sky-mavis-vrf-saigon-outage` for the diagnosis history.
+ */
+async function estimateVrfFeeSaigon(): Promise<bigint> {
+  const vault = getSaigonAddresses().vault;
+  const head = await saigonPublicClient.getBlock();
+  const baseFee = head.baseFeePerGas ?? 0n;
+  const offset = (await saigonPublicClient.readContract({
+    address: vault, abi: VRF_OFFSET_ABI, functionName: 'vrfGasPriceOffset',
+  })) as bigint;
+  const gasPrice = baseFee + offset;
+  const estimate = (await saigonPublicClient.readContract({
+    address: VRF_COORDINATOR_SAIGON, abi: ESTIMATE_FEE_ABI,
+    functionName: 'estimateRequestRandomFee', args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
+  })) as bigint;
+  // A zero estimate means the coordinator is unreachable, mis-addressed (phantom),
+  // or rejecting our parameters. Failing here surfaces the root cause instead of
+  // the cryptic `execution reverted` that createDuel would throw with value=0.
+  if (estimate === 0n) {
+    throw new Error(
+      `estimateRequestRandomFee returned 0 for coordinator ${VRF_COORDINATOR_SAIGON} ` +
+        `(gasPrice=${gasPrice} wei). Coordinator may be broken, replaced, or not monitored ` +
+        `by the Sky Mavis VRF oracle backend. Verify against docs.roninchain.com/developers/tools/vrf.`,
+    );
+  }
+  return estimate + (estimate * VRF_FEE_BUFFER_BPS) / 10_000n;
+}
+
 /**
  * Operator creates a duel between p1 and p2 on Saigon. Returns the duelId from
  * the `DuelCreated` event and the tx hash.
  *
- * @param value RON forwarded to the VRF coordinator as callback gas. Default
- *   0.05 RON (5*10^16 wei). Post-V2 the contract uses
- *   `block.basefee + vrfGasPriceOffset` as gasPriceToFulfill (default offset 30
- *   gwei, admin-tunable up to 500 gwei). With `VRF_CALLBACK_GAS_LIMIT = 500_000`,
- *   the required value at 100 gwei offset is ~0.05 RON — this default covers
- *   any reasonable admin tuning [1, 100] gwei without test churn. Larger offsets
- *   require passing an explicit `value` higher than this default.
+ * @param value RON forwarded as VRF fulfillment fee. If omitted, the value is
+ *   computed dynamically via `estimateRequestRandomFee` + 20% buffer — this is
+ *   the safe default. Pass an explicit value only to test underpayment paths.
  */
 export async function createDuelAsOperatorSaigon(args: {
   operatorPk: Hex;
@@ -146,13 +195,14 @@ export async function createDuelAsOperatorSaigon(args: {
 }): Promise<{ duelId: bigint; txHash: Hex }> {
   const { vault } = getSaigonAddresses();
   const walletClient = buildSaigonWalletClient(args.operatorPk);
+  const value = args.value ?? (await estimateVrfFeeSaigon());
 
   const txHash = await walletClient.writeContract({
     address: vault,
     abi: vaultDuelAbi,
     functionName: 'createDuel',
     args: [args.p1, args.p2, args.gameType, args.tierId],
-    value: args.value ?? 50_000_000_000_000_000n,
+    value,
   });
   await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
   // Receipt was already validated above; re-fetch the full receipt with logs
