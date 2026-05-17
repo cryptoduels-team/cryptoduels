@@ -38,6 +38,7 @@ const TESTNET_VRF_ADDRESS = '0x5555555555555555555555555555555555555555' as cons
 
 const COIN_FLIP = 0 as const; // VRF game
 const CHESS = 3 as const; // Skill game
+const VRF_CALLBACK_GAS_LIMIT = 500_000n; // mirrors creator.ts; used in V4 formula assertions
 
 const DUEL_ID = 42n;
 const REPLAY_HASH = `0x${'cc'.repeat(32)}` as `0x${string}`;
@@ -216,6 +217,90 @@ describe('DuelCreator', () => {
     const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(simCall.value).toBe(parseEther('0.5'));
     expect(logger.warn).toHaveBeenCalled();
+  });
+
+  // ── 5a. gasPrice formula matches contract V4: baseFee + vrfGasPriceOffset ──
+  it('5a — estimateVrfFee reads vrfGasPriceOffset from vault and computes gasPrice = baseFee + offset', async () => {
+    const baseFee = 1_000_000_000n; // 1 gwei (L2 post-hardfork)
+    const offset = 30_000_000_000n; // 30 gwei (V4 default)
+    const expectedGasPrice = baseFee + offset; // 31 gwei
+    const rawFee = 100_000_000_000_000n;
+
+    // readContract dispatches: vault.vrfGasPriceOffset → offset, coordinator.estimateRequestRandomFee → rawFee
+    const readContract = vi.fn(async (args: { address: string; functionName: string }) => {
+      if (args.functionName === 'vrfGasPriceOffset') return offset;
+      if (args.functionName === 'estimateRequestRandomFee') return rawFee;
+      throw new Error(`unexpected readContract call: ${args.functionName}`);
+    });
+    const publicClient = makePublicClient({
+      getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: baseFee }),
+      readContract,
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+
+    // vrfGasPriceOffset must be read from the VAULT address (immutable per impl bytecode).
+    expect(readContract).toHaveBeenCalledWith(
+      expect.objectContaining({ address: VAULT_ADDRESS, functionName: 'vrfGasPriceOffset' }),
+    );
+    // estimateRequestRandomFee must be called with the V4 formula: baseFee + offset.
+    expect(readContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: VRF_ADDRESS,
+        functionName: 'estimateRequestRandomFee',
+        args: [VRF_CALLBACK_GAS_LIMIT, expectedGasPrice],
+      }),
+    );
+  });
+
+  // ── 5b. gasPrice tracks admin tuning of vrfGasPriceOffset ──────────────
+  it('5b — when admin raises vrfGasPriceOffset to 100 gwei, gasPrice tracks the new value', async () => {
+    const baseFee = 1_000_000_000n;
+    const offset = 100_000_000_000n; // 100 gwei
+    const expectedGasPrice = baseFee + offset;
+    const readContract = vi.fn(async (args: { functionName: string }) => {
+      if (args.functionName === 'vrfGasPriceOffset') return offset;
+      return 100_000_000_000_000n;
+    });
+    const publicClient = makePublicClient({
+      getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: baseFee }),
+      readContract,
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+
+    expect(readContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'estimateRequestRandomFee',
+        args: [VRF_CALLBACK_GAS_LIMIT, expectedGasPrice],
+      }),
+    );
+  });
+
+  // ── 5c. baseFee fallback is L2-aware (1 gwei, not the legacy 20 gwei) ──
+  it('5c — when getBlock returns no baseFeePerGas, falls back to 1 gwei (L2 default)', async () => {
+    const offset = 30_000_000_000n;
+    const expectedGasPrice = 1_000_000_000n + offset; // 1 gwei fallback + 30 gwei offset
+    const readContract = vi.fn(async (args: { functionName: string }) => {
+      if (args.functionName === 'vrfGasPriceOffset') return offset;
+      return 100_000_000_000_000n;
+    });
+    const publicClient = makePublicClient({
+      getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: undefined }),
+      readContract,
+    });
+    const { creator } = buildCreator({ publicClient });
+
+    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+
+    expect(readContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        functionName: 'estimateRequestRandomFee',
+        args: [VRF_CALLBACK_GAS_LIMIT, expectedGasPrice],
+      }),
+    );
   });
 
   // ── 6. emergencyCancel happy path ───────────────────────────────────

@@ -17,16 +17,27 @@ import type { NonceQueue } from '../operator/nonce-queue.js';
 /**
  * VRF fee estimation — queries the VRF Coordinator on-chain.
  *
- * The fee depends on callbackGasLimit and current gas price.
- * We add a 50% buffer to handle gas price spikes between estimation
- * and transaction inclusion. Unused RON is refunded to the operator.
+ * Gas price formula mirrors the Vault V4 contract (see `vault-v4-emergency-timeout`
+ * and `vault-v7-vrf-coordinator-fix` engram entries):
+ *   `gasPriceToFulfill = block.baseFeePerGas + vault.vrfGasPriceOffset()`
+ *
+ * The offset is admin-tunable storage in the vault (default 30 gwei, bounds
+ * `[1, 500]` gwei). We read it at every estimation so a tuning round-trips
+ * without redeploying the worker. The legacy `basefee*2 + 20 gwei` formula
+ * shipped here pre-V2 underestimated by ~29% on L2 (basefee ≈ 1 gwei): with
+ * a 50 gwei offset it would compute 22 gwei vs the vault's 51 gwei,
+ * potentially making the buffer drop below 1× and dropping callbacks.
  */
 const VRF_CALLBACK_GAS_LIMIT = 500_000n;
 const VRF_FEE_BUFFER_BPS = 15_000n; // 150% (1.5x) — generous buffer, refund handles the rest
 const VRF_FEE_FALLBACK = parseEther('0.5'); // Conservative fallback if estimation fails
+const L2_BASE_FEE_FALLBACK = 1_000_000_000n; // 1 gwei — Ronin L2 post-OP-Stack default basefee
 
 const vrfCoordinatorAbi = parseAbi([
   'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
+]);
+const vaultVrfOffsetAbi = parseAbi([
+  'function vrfGasPriceOffset() view returns (uint256)',
 ]);
 
 /** Check if a game type is a skill game (no VRF needed). */
@@ -78,8 +89,16 @@ export class DuelCreator {
   private async estimateVrfFee(): Promise<bigint> {
     try {
       const block = await this.publicClient.getBlock();
-      const baseFee = block.baseFeePerGas ?? 20_000_000_000n;
-      const gasPrice = baseFee * 2n + 20_000_000_000n;
+      const baseFee = block.baseFeePerGas ?? L2_BASE_FEE_FALLBACK;
+      // Read the admin-tunable VRF offset stored in the vault. Source of truth
+      // mirrors the contract; this prevents the worker from drifting if the
+      // admin retunes via setVrfGasPriceOffset without redeploying us.
+      const vrfGasPriceOffset = await this.publicClient.readContract({
+        address: this.cfg.vaultAddress,
+        abi: vaultVrfOffsetAbi,
+        functionName: 'vrfGasPriceOffset',
+      });
+      const gasPrice = baseFee + vrfGasPriceOffset;
 
       const estimatedFee = await this.publicClient.readContract({
         address: this.cfg.vrfAddress,
@@ -95,6 +114,8 @@ export class DuelCreator {
         action: 'vrf_fee',
         estimated: estimatedFee.toString(),
         buffered: bufferedFee.toString(),
+        baseFee: baseFee.toString(),
+        vrfGasPriceOffset: vrfGasPriceOffset.toString(),
         gasPrice: gasPrice.toString(),
       });
 
