@@ -36,11 +36,11 @@ const MAX_RECOVERY_FAILURES = 3;
 
 /**
  * Minimum blocks to wait between duel creation and cancel — mirrors the
- * contract's `CANCEL_DELAY` constant (Ronin L2 @ ~150ms blocks ≈ 5 min).
+ * contract's `CANCEL_DELAY` constant (300 blocks @ 2s = 10 min Saigon).
  * Cancelling earlier reverts with `CancelTooEarly`, so we short-circuit
  * before wasting a tx.
  */
-const CANCEL_DELAY_BLOCKS = 2000n;
+const CANCEL_DELAY_BLOCKS = 300n;
 
 /** Minimum RON gas floor for the bot wallet (0.001 RON). Below this cancelDuel cannot be paid. */
 const MIN_BOT_GAS_WEI = 1_000_000_000_000_000n;

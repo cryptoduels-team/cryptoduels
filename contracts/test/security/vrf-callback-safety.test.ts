@@ -23,7 +23,7 @@ describe('Security: VRF Callback Safety', () => {
       await withActiveDuelFixture();
 
     // Cancel the duel first
-    await testClient.mine({ blocks: 2001 });
+    await testClient.mine({ blocks: 301 });
     await vault.write.cancelDuel([1n], { account: player1.account });
 
     // Snapshot state after cancellation

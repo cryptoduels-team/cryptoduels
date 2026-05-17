@@ -505,8 +505,8 @@ describe('CryptoDuelsVault', () => {
     it('returns funds to both players after delay', async () => {
       const { vault, player1, player2, testClient } = await withActiveDuelFixture();
 
-      // Mine past CANCEL_DELAY (2000 blocks @ ~150ms = ~5min on Ronin L2)
-      await testClient.mine({ blocks: 2001 });
+      // Mine past CANCEL_DELAY (300 blocks @ 2s = 10 min Saigon)
+      await testClient.mine({ blocks: 301 });
 
       await vault.write.cancelDuel([1n], { account: player1.account });
 
@@ -519,7 +519,7 @@ describe('CryptoDuelsVault', () => {
 
     it('resets inDuel for both players', async () => {
       const { vault, player1, player2, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player1.account });
       assert.equal(await vault.read.inDuel([player1.account.address]), false);
       assert.equal(await vault.read.inDuel([player2.account.address]), false);
@@ -527,7 +527,7 @@ describe('CryptoDuelsVault', () => {
 
     it('sets status to CANCELLED', async () => {
       const { vault, player1, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player1.account });
       const duel = await vault.read.duels([1n]);
       assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
@@ -546,7 +546,7 @@ describe('CryptoDuelsVault', () => {
 
     it('reverts for non-participant', async () => {
       const { vault, outsider, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await assert.rejects(
         vault.write.cancelDuel([1n], { account: outsider.account }),
         (err: unknown) => {
@@ -558,7 +558,7 @@ describe('CryptoDuelsVault', () => {
 
     it('reverts on double cancel', async () => {
       const { vault, player1, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player1.account });
       await assert.rejects(
         vault.write.cancelDuel([1n], { account: player1.account }),
@@ -572,7 +572,7 @@ describe('CryptoDuelsVault', () => {
     it('works when paused (CRITICAL: never paused)', async () => {
       const { vault, owner, player1, testClient } = await withActiveDuelFixture();
       await vault.write.pause({ account: owner.account });
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       // cancelDuel MUST work during pause
       await vault.write.cancelDuel([1n], { account: player1.account });
       const duel = await vault.read.duels([1n]);
@@ -581,7 +581,7 @@ describe('CryptoDuelsVault', () => {
 
     it('player2 can also cancel', async () => {
       const { vault, player2, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player2.account });
       const duel = await vault.read.duels([1n]);
       assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
@@ -589,7 +589,7 @@ describe('CryptoDuelsVault', () => {
 
     it('reduces totalEscrow', async () => {
       const { vault, player1, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player1.account });
       assert.equal(await vault.read.totalEscrow(), 0n);
     });
@@ -605,7 +605,7 @@ describe('CryptoDuelsVault', () => {
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
       // Cancel first
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player1.account });
 
       // Late VRF callback — should be silent
@@ -917,7 +917,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
         await withActiveDuelFixture();
 
-      await testClient.mine({ blocks: 2001 });
+      await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player1.account });
 
       await checkInvariant(

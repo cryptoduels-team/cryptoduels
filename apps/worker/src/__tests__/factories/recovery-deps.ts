@@ -29,7 +29,7 @@ function createMockConfig(): Config {
  * Create mock recovery deps with a stuck active duel.
  *
  * @param opts.createdBlock - Block where the stuck duel was created (default 900n)
- * @param opts.currentBlock - Current block number (default 3000n, must be > createdBlock + 2000 for cancel — matches CANCEL_DELAY post-L2)
+ * @param opts.currentBlock - Current block number (default 3000n, must be > createdBlock + 300 for cancel — matches CANCEL_DELAY V4)
  * @param opts.duelCounter - Number of duels on-chain (default 5n)
  * @param opts.cancelSimulateError - If set, simulateContract will reject with this error
  * @param opts.receiptStatus - Transaction receipt status (default 'success')

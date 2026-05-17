@@ -107,6 +107,27 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "provided",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "minAllowed",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "maxAllowed",
+        "type": "uint256"
+      }
+    ],
+    "name": "EmergencyTimeoutOutOfRange",
+    "type": "error"
+  },
+  {
     "inputs": [],
     "name": "EnforcedPause",
     "type": "error"
@@ -523,6 +544,31 @@ export type Abi_CryptoDuelsVaultV2Mock = [
       }
     ],
     "name": "EmergencyCancelled",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "oldValue",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newValue",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "admin",
+        "type": "address"
+      }
+    ],
+    "name": "EmergencyTimeoutUpdated",
     "type": "event"
   },
   {
@@ -956,19 +1002,6 @@ export type Abi_CryptoDuelsVaultV2Mock = [
   },
   {
     "inputs": [],
-    "name": "EMERGENCY_TIMEOUT",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
     "name": "MAX_FEE_BPS",
     "outputs": [
       {
@@ -1189,6 +1222,19 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "name": "emergencyCancel",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "emergencyTimeoutBlocks",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -1481,6 +1527,13 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "reinitializeV4",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -1553,6 +1606,19 @@ export type Abi_CryptoDuelsVaultV2Mock = [
       }
     ],
     "name": "revokeRole",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "newValue",
+        "type": "uint256"
+      }
+    ],
+    "name": "setEmergencyTimeoutBlocks",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

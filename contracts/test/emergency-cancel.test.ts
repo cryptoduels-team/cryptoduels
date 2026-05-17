@@ -6,7 +6,7 @@ import { withActiveDuelFixture } from './helpers/fixtures.js';
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
-const EMERGENCY_TIMEOUT = 6000;
+const EMERGENCY_TIMEOUT = 300;
 
 /** Deploy + deposit + create active duel, return fixture. */
 async function withDuelForEmergencyCancel() {
@@ -41,7 +41,7 @@ describe('emergencyCancel', () => {
     const { vault, operator, player1, player2, publicClient, testClient } =
       await withDuelForEmergencyCancel();
 
-    // Advance past EMERGENCY_TIMEOUT (6000 blocks ~15min on Ronin L2 @ ~150ms)
+    // Advance past emergencyTimeoutBlocks (default 300 = 10 min @ 2s Saigon)
     await testClient.mine({ blocks: EMERGENCY_TIMEOUT + 1 });
 
     const hash = await vault.write.emergencyCancel([1n], {
@@ -184,7 +184,7 @@ describe('emergencyCancel', () => {
     const { vault, operator, player1, testClient } = await withDuelForEmergencyCancel();
 
     // Cancel via player's cancelDuel first (after CANCEL_DELAY)
-    await testClient.mine({ blocks: 2001 });
+    await testClient.mine({ blocks: 301 });
     await vault.write.cancelDuel([1n], { account: player1.account });
 
     // Now try emergency cancel — should fail (already cancelled)

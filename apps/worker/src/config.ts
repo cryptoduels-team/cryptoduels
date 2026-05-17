@@ -54,20 +54,6 @@ function validateAddress(value: string, name: string): `0x${string}` {
 }
 
 /**
- * Read a required env var and parse it as a finite integer.
- * Logs and exits if the value is missing or not a valid number.
- */
-function _requiredInt(name: string): number {
-  const raw = required(name);
-  const num = Number(raw);
-  if (!Number.isFinite(num)) {
-    logger.error('config:invalid_int', { variable: name, value: raw });
-    process.exit(1);
-  }
-  return num;
-}
-
-/**
  * Read an optional env var and parse it as a finite integer.
  * Falls back to the provided default. Logs and exits if the value is present but not a valid number.
  */
@@ -196,8 +182,8 @@ export const config = Object.freeze({
   reaperInstantTimeoutMs: optionalInt('REAPER_INSTANT_TIMEOUT_MS', 90_000),
   /** Timeout for skill games (Chess, Pong) in milliseconds (default: 150s) */
   reaperSkillTimeoutMs: optionalInt('REAPER_SKILL_TIMEOUT_MS', 150_000),
-  /** Emergency timeout in blocks — must match contract EMERGENCY_TIMEOUT (default: 6000, ~15 min on Ronin L2 @ ~150ms) */
-  reaperEmergencyTimeoutBlocks: optionalInt('REAPER_EMERGENCY_TIMEOUT_BLOCKS', 6000),
+  /** Emergency timeout in blocks — must match contract `emergencyTimeoutBlocks` storage (default: 300 = 10 min @ 2s/block Saigon, admin-tunable via setEmergencyTimeoutBlocks) */
+  reaperEmergencyTimeoutBlocks: optionalInt('REAPER_EMERGENCY_TIMEOUT_BLOCKS', 300),
 
   // --- Chess game configuration ---
   /** Time limit per player in milliseconds (default: 1 min bullet) */
