@@ -225,6 +225,27 @@ export type Abi_CryptoDuelsVaultV2Mock = [
   {
     "inputs": [
       {
+        "internalType": "uint256",
+        "name": "provided",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "minAllowed",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "maxAllowed",
+        "type": "uint256"
+      }
+    ],
+    "name": "OffsetOutOfRange",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "address",
         "name": "have",
         "type": "address"
@@ -637,6 +658,25 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "inputs": [
       {
         "indexed": true,
+        "internalType": "address",
+        "name": "from",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "RonReceived",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
         "internalType": "uint256",
         "name": "duelId",
         "type": "uint256"
@@ -774,6 +814,25 @@ export type Abi_CryptoDuelsVaultV2Mock = [
       }
     ],
     "name": "Upgraded",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "oldOffset",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newOffset",
+        "type": "uint256"
+      }
+    ],
+    "name": "VrfGasPriceOffsetUpdated",
     "type": "event"
   },
   {
@@ -1304,6 +1363,13 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "reinitializeV2",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -1455,6 +1521,19 @@ export type Abi_CryptoDuelsVaultV2Mock = [
   {
     "inputs": [
       {
+        "internalType": "uint256",
+        "name": "newOffset",
+        "type": "uint256"
+      }
+    ],
+    "name": "setVrfGasPriceOffset",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "bytes4",
         "name": "interfaceId",
         "type": "bytes4"
@@ -1572,6 +1651,19 @@ export type Abi_CryptoDuelsVaultV2Mock = [
         "internalType": "address",
         "name": "",
         "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "vrfGasPriceOffset",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",

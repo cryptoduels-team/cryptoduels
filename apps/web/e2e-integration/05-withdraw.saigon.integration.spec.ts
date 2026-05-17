@@ -89,19 +89,8 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     playerA,
     playerB,
   }) => {
-    // BLOCKED-BY: tech-debt/vault-vrf-gas-formula-l2 — engram #1543. W2 depends on
-    //   the real VRF callback to resolve the duel; the deployed Vault uses the
-    //   legacy L2-invalid gas formula `basefee*2 + 20 gwei` which never triggers
-    //   the coordinator's fulfillment. Same root cause as 04-full-duel.saigon.
-    //   Alt coverage: W1 above (deposit + partial withdraw + invariant on-chain)
-    //   plus hardhat-local 05-withdraw.integration.spec.ts W2 (MockVRF, full lifecycle).
-    //   Skip is placed INSIDE the test fn (not at describe scope) so the sibling
-    //   W1 test above remains active — describe-scope `test.skip(true, ...)` would
-    //   skip the entire describe block per Playwright semantics.
-    saigonTest.skip(
-      true,
-      'BLOCKED-BY: tech-debt/vault-vrf-gas-formula-l2 — engram #1543. VRF callback never fires on Saigon real. Alt coverage: W1 above + hardhat 05-withdraw W2.',
-    );
+    // Unblocked by PR vault-vrf-gas-formula-l2 (engram #1543). VRF callback now
+    // clears the L2 priority floor after the Vault upgrade.
     saigonTest.slow();
 
     // Snapshot invariant baseline BEFORE any mutation.

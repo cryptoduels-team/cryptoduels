@@ -29,7 +29,7 @@ paths:
 5. **No `selfdestruct`**, no `returnbomb`.
 6. **CREATE2 standard factory disponible** — `0x4e59b44847b379578588920cA78FbF26c0B4956C` ya no esta blacklisted (blacklist levantado en el hardfork). Alternativa `0x47211409ff98f42834203db289387c71e2275eae` sigue funcionando.
 7. **Sourcify** — URL con trailing slash: `.../server/`. Comando rocketh: `pnpm rocketh-verify -e <network> sourcify --endpoint https://sourcify.roninchain.com/server/`.
-8. **VRF gas formula recalibrar** — la antigua `basefee*2 + 20 GWEI` es INVALIDA en L2 (base fee es micro-gwei). Recalibrar `callbackGasLimit` y `gasPriceToFulfill` contra el modelo nuevo antes de mainnet.
+8. **VRF gas formula recalibrada post-L2** — `CryptoDuelsVault` V2 usa `gasPriceToFulfill = block.basefee + vrfGasPriceOffset`. `vrfGasPriceOffset` es storage tunable (default 30 gwei vía `reinitializeV2` o `initialize` para fresh deploys; admin puede ajustarlo via `setVrfGasPriceOffset` con bound `[1, 500] gwei`). La fórmula vieja `basefee*2 + 20 gwei` daba ~22 gwei en L2 (basefee es micro-gwei) — por debajo del priority floor 20 gwei → callbacks atascados. Si Ronin VRF docs publican fórmula oficial distinta, ajustar `vrfGasPriceOffset` sin necesidad de otro upgrade. Pendiente: `callbackGasLimit` (500_000 actual) — re-medir L2 dynamics pre-mainnet.
 9. **`eth_getLogs` split point** — mainnet block 55,577,490 (Saigon 45,528,550). Queries no pueden abarcar pre/post hardfork. Hacer 2 batches si se necesita historial completo.
 10. **Skynet RPC SUNSET** — confirmado. Usar third-party (Alchemy/Chainstack/dRPC) o el RPC publico de Ronin (rate-limited).
 

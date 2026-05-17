@@ -71,40 +71,39 @@ describe('Security: VRF Request Safety', () => {
     );
   });
 
-  // VM-5: passes the exact post-L2 VRF gas formula to the coordinator (kills #45).
-  // The contract sends `block.basefee * 2 + 20 gwei` as `gasPriceToFulfill`.
-  // Mutant #45 swaps `*` for `%`; with `basefee` pinned to 1 gwei (even) the
-  // mutant produces `20 gwei` vs the original `22 gwei` — distinguishable.
-  // MockVRFCoordinator records `lastGasPriceToFulfill` to enable the assertion
-  // (the real coordinator does not expose it).
-  //
-  // NOTE: the `basefee * 2 + 20 gwei` formula itself is post-L2 STALE per
-  // `.claude/rules/contracts.md` gotcha #8 — base fee is now dynamic in
-  // micro-gwei. This test locks the CURRENT behavior to keep coverage at
-  // 100% killed; recalibration of the formula (and this assertion) is
-  // tracked separately for pre-mainnet Saigon measurement.
-  //
-  // Pre-mainnet override of constitution §12 — see VAULT-CONSTITUTION.
-  it('passes gasPriceToFulfill = basefee * 2 + 20 gwei to coordinator (kills mutant #45)', async () => {
+  // VM-5: passes the post-L2 recalibrated VRF gas formula to the coordinator.
+  // The contract sends `block.basefee + vrfGasPriceOffset` as `gasPriceToFulfill`.
+  // With basefee pinned to 1 gwei and the default offset of 30 gwei, expected
+  // is 31 gwei. Common mutations are distinguishable at this pin:
+  //   `+ → *`: 1 * 30 = 30 gwei (vs 31)
+  //   `+ → -`: 1 - 30 = revert (uint underflow)
+  //   offset zeroed: 1 + 0 = 1 gwei (vs 31)
+  // MockVRFCoordinator records `lastGasPriceToFulfill` for assertion (the real
+  // coordinator does not expose it). See engram #1543 + sdd/vault-vrf-gas-formula-l2.
+  it('passes gasPriceToFulfill = basefee + vrfGasPriceOffset to coordinator (post-L2 formula)', async () => {
     const { vault, vrfCoordinator, testClient, operator, player1, player2 } =
       await withDepositsFixture();
 
-    // Pin next block's basefee to 1 gwei so the formula is deterministic and
-    // the multiplicative vs modulo branch produces clearly distinct results.
     const PINNED_BASEFEE = parseGwei('1');
     await testClient.setNextBlockBaseFeePerGas({ baseFeePerGas: PINNED_BASEFEE });
 
+    // Read the actual storage offset (set by initialize to 30 gwei default).
+    // Reading dynamically rather than hardcoding makes the test resilient to
+    // an admin tuning the default in a future migration.
+    const offset = (await vault.read.vrfGasPriceOffset()) as bigint;
+
     await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
       account: operator.account,
-      value: parseUnits('0.02', 18), // 0.02 RON in wei (plenty for VRF fee)
+      value: parseUnits('0.02', 18),
     });
 
     const lastGasPrice = await vrfCoordinator.read.lastGasPriceToFulfill();
-    const expected = PINNED_BASEFEE * 2n + parseGwei('20');
+    const expected = PINNED_BASEFEE + offset;
     assert.equal(
       lastGasPrice,
       expected,
-      `Expected gasPriceToFulfill=${expected} (=basefee*2 + 20gwei), got ${lastGasPrice}. The mutation basefee%2 would produce ${PINNED_BASEFEE % 2n + parseGwei('20')}.`,
+      `Expected gasPriceToFulfill=${expected} (=basefee + offset), got ${lastGasPrice}. ` +
+        `Mutation '+ → *' would yield ${PINNED_BASEFEE * offset}; offset zeroed would yield ${PINNED_BASEFEE}.`,
     );
   });
 
