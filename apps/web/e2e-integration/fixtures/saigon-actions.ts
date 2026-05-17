@@ -18,14 +18,12 @@ import {
   formatUnits,
   type Hex,
   http,
-  parseEventLogs,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   erc20Abi,
   vaultBalancesAbi,
   vaultDepositAbi,
-  vaultDuelAbi,
   vaultWithdrawAbi,
 } from './chain-abis';
 import {
@@ -56,7 +54,7 @@ function buildSaigonWalletClient(pk: Hex) {
  * reverted tx pass as success. Throw here with the tx hash and operation name
  * so the test log points at the real cause.
  */
-async function assertReceiptSuccess(hash: Hex, operation: string): Promise<void> {
+async function assertReceiptSuccess(hash: Hex, operation: string): Promise<bigint> {
   const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') {
     throw new Error(
@@ -64,6 +62,7 @@ async function assertReceiptSuccess(hash: Hex, operation: string): Promise<void>
         'Run `cast run <tx>` or inspect via Sourcify explorer to decode the revert reason.',
     );
   }
+  return receipt.blockNumber;
 }
 
 /**
@@ -74,10 +73,16 @@ async function assertReceiptSuccess(hash: Hex, operation: string): Promise<void>
  * AllowanceExceeded. Awaits both receipts before returning so callers can read
  * updated state immediately. Each tx burns real gas on Saigon — keep tests minimal.
  */
+/**
+ * Returned `depositBlock` is the block number where `deposit(amount)` mined.
+ * Callers can pair it with `getSaigonVaultBalance(player, depositBlock - 1n)` /
+ * `getSaigonVaultBalance(player, depositBlock)` for idempotent delta assertions
+ * unaffected by concurrent VRF callbacks.
+ */
 export async function depositAsPlayerSaigon(
   privateKey: Hex,
   amount: bigint,
-): Promise<{ approveTx: Hex; depositTx: Hex }> {
+): Promise<{ approveTx: Hex; depositTx: Hex; depositBlock: bigint }> {
   const { vault, usdc } = getSaigonAddresses();
   const walletClient = buildSaigonWalletClient(privateKey);
 
@@ -95,9 +100,9 @@ export async function depositAsPlayerSaigon(
     functionName: 'deposit',
     args: [amount],
   });
-  await assertReceiptSuccess(depositTx, 'deposit(amount)');
+  const depositBlock = await assertReceiptSuccess(depositTx, 'deposit(amount)');
 
-  return { approveTx, depositTx };
+  return { approveTx, depositTx, depositBlock };
 }
 
 /**
@@ -110,7 +115,7 @@ export async function depositAsPlayerSaigon(
 export async function withdrawAsPlayerSaigon(
   privateKey: Hex,
   amount: bigint,
-): Promise<{ withdrawTx: Hex }> {
+): Promise<{ withdrawTx: Hex; withdrawBlock: bigint }> {
   const { vault } = getSaigonAddresses();
   const walletClient = buildSaigonWalletClient(privateKey);
 
@@ -120,163 +125,8 @@ export async function withdrawAsPlayerSaigon(
     functionName: 'withdraw',
     args: [amount],
   });
-  await assertReceiptSuccess(withdrawTx, 'withdraw(amount)');
-  return { withdrawTx };
-}
-
-// Ronin VRF coordinator (Saigon) — see docs.roninchain.com/developers/tools/vrf.
-const VRF_COORDINATOR_SAIGON = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312' as const;
-const VRF_CALLBACK_GAS_LIMIT = 500_000n; // matches CryptoDuelsVault constant
-const VRF_FEE_BUFFER_BPS = 2000n; // +20% over estimated fee to absorb basefee jitter
-const ESTIMATE_FEE_ABI = [
-  {
-    type: 'function', name: 'estimateRequestRandomFee', stateMutability: 'view',
-    inputs: [{ name: '_callbackGasLimit', type: 'uint256' }, { name: '_gasPrice', type: 'uint256' }],
-    outputs: [{ type: 'uint256' }],
-  },
-] as const;
-const VRF_OFFSET_ABI = [
-  { type: 'function', name: 'vrfGasPriceOffset', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
-] as const;
-
-/**
- * Compute the exact `msg.value` required for a chance-game `createDuel` on Saigon.
- *
- * Calls `VRFCoordinator.estimateRequestRandomFee(callbackGasLimit, gasPrice)` and
- * adds a +20% buffer to absorb basefee variation between estimate and tx
- * inclusion. Without this, the coordinator silently drops the request (callback
- * never fires) because the value cannot cover `gasPrice * (callback + 500_000)`
- * plus the 0.01 USD service charge — Ronin VRF docs.
- *
- * The previous hardcoded values (0.01 RON, 0.05 RON) were 15× and 3× short
- * respectively at offset=30 gwei: real estimate ≈ 0.15 RON. See engram
- * `discovery/sky-mavis-vrf-saigon-outage` for the diagnosis history.
- */
-async function estimateVrfFeeSaigon(): Promise<bigint> {
-  const vault = getSaigonAddresses().vault;
-  const head = await saigonPublicClient.getBlock();
-  const baseFee = head.baseFeePerGas ?? 0n;
-  const offset = (await saigonPublicClient.readContract({
-    address: vault, abi: VRF_OFFSET_ABI, functionName: 'vrfGasPriceOffset',
-  })) as bigint;
-  const gasPrice = baseFee + offset;
-  const estimate = (await saigonPublicClient.readContract({
-    address: VRF_COORDINATOR_SAIGON, abi: ESTIMATE_FEE_ABI,
-    functionName: 'estimateRequestRandomFee', args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
-  })) as bigint;
-  // A zero estimate means the coordinator is unreachable, mis-addressed (phantom),
-  // or rejecting our parameters. Failing here surfaces the root cause instead of
-  // the cryptic `execution reverted` that createDuel would throw with value=0.
-  if (estimate === 0n) {
-    throw new Error(
-      `estimateRequestRandomFee returned 0 for coordinator ${VRF_COORDINATOR_SAIGON} ` +
-        `(gasPrice=${gasPrice} wei). Coordinator may be broken, replaced, or not monitored ` +
-        `by the Sky Mavis VRF oracle backend. Verify against docs.roninchain.com/developers/tools/vrf.`,
-    );
-  }
-  return estimate + (estimate * VRF_FEE_BUFFER_BPS) / 10_000n;
-}
-
-/**
- * Operator creates a duel between p1 and p2 on Saigon. Returns the duelId from
- * the `DuelCreated` event and the tx hash.
- *
- * @param value RON forwarded as VRF fulfillment fee. If omitted, the value is
- *   computed dynamically via `estimateRequestRandomFee` + 20% buffer — this is
- *   the safe default. Pass an explicit value only to test underpayment paths.
- */
-export async function createDuelAsOperatorSaigon(args: {
-  operatorPk: Hex;
-  p1: Address;
-  p2: Address;
-  gameType: number;
-  tierId: number;
-  value?: bigint;
-}): Promise<{ duelId: bigint; txHash: Hex }> {
-  const { vault } = getSaigonAddresses();
-  const walletClient = buildSaigonWalletClient(args.operatorPk);
-  const value = args.value ?? (await estimateVrfFeeSaigon());
-
-  const txHash = await walletClient.writeContract({
-    address: vault,
-    abi: vaultDuelAbi,
-    functionName: 'createDuel',
-    args: [args.p1, args.p2, args.gameType, args.tierId],
-    value,
-  });
-  await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
-  // Receipt was already validated above; re-fetch the full receipt with logs
-  // for event parsing. waitForTransactionReceipt is idempotent and cheap on a
-  // mined block — Saigon serves it from its log cache.
-  const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash: txHash });
-
-  const events = parseEventLogs({
-    abi: vaultDuelAbi,
-    eventName: 'DuelCreated',
-    logs: receipt.logs,
-  });
-  const created = events.find(
-    (e) =>
-      e.address.toLowerCase() === vault.toLowerCase() &&
-      e.args.player1?.toLowerCase() === args.p1.toLowerCase() &&
-      e.args.player2?.toLowerCase() === args.p2.toLowerCase(),
-  );
-  if (!created?.args.duelId) {
-    throw new Error('DuelCreated event not found in createDuel receipt');
-  }
-  return { duelId: created.args.duelId, txHash };
-}
-
-/**
- * Polls the Saigon chain for a `DuelResolved` event matching `duelId`. Returns
- * the event args when found, or throws on timeout.
- *
- * **Timeout is 120 s by default** — VRF callback latency on Saigon is real:
- *   - ~30 s typical (Ronin VRF beacon cadence)
- *   - ~60 s under network congestion
- *   - +finality confirmations on the resolve tx
- *
- * Caller MUST pass `fromBlock` captured BEFORE `createDuel` so the scan covers
- * the resolution block. Polling cadence is 1 s (vs 250 ms local) to stay under
- * the public RPC rate limit (~10 req/s) while a test runs.
- */
-export async function waitForDuelResolvedSaigon(
-  duelId: bigint,
-  fromBlock: bigint,
-  timeoutMs = 120_000,
-): Promise<{ winner: Address; prize: bigint; fee: bigint; seed: bigint }> {
-  const { vault } = getSaigonAddresses();
-  const deadline = Date.now() + timeoutMs;
-
-  while (Date.now() < deadline) {
-    // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const logs = await saigonPublicClient.getContractEvents({
-      address: vault,
-      abi: vaultDuelAbi,
-      eventName: 'DuelResolved',
-      fromBlock,
-      toBlock: 'latest',
-    });
-    // react-doctor-disable-next-line react-doctor/js-index-maps
-    const match = logs.find((l) => l.args.duelId === duelId);
-    if (
-      match?.args.winner &&
-      match.args.prize !== undefined &&
-      match.args.fee !== undefined &&
-      match.args.seed !== undefined
-    ) {
-      return {
-        winner: match.args.winner,
-        prize: match.args.prize,
-        fee: match.args.fee,
-        seed: match.args.seed,
-      };
-    }
-    await new Promise((r) => setTimeout(r, 1_000));
-  }
-  throw new Error(
-    `DuelResolved for duelId=${duelId} not seen within ${timeoutMs / 1000}s — check Saigon RPC status, VRF coordinator health, or extend timeout`,
-  );
+  const withdrawBlock = await assertReceiptSuccess(withdrawTx, 'withdraw(amount)');
+  return { withdrawTx, withdrawBlock };
 }
 
 /**
@@ -435,18 +285,3 @@ export async function assertInvariantPreservedSince(
   }
 }
 
-/**
- * Outcome-independent assertion that a duel resolution produced a legitimate winner.
- *
- * Saigon VRF seed is decided by Ronin's beacon — we cannot predict the winner.
- * What we CAN assert: winner is one of the two participants. Any other address
- * in `winner` is a contract bug (mis-routed payout, address corruption).
- */
-export function assertWinnerLegitimate(winner: Address, p1: Address, p2: Address): void {
-  const winnerLower = winner.toLowerCase();
-  if (winnerLower !== p1.toLowerCase() && winnerLower !== p2.toLowerCase()) {
-    throw new Error(
-      `Winner ${winner} is neither participant (p1=${p1}, p2=${p2}) — fund-safety violation`,
-    );
-  }
-}

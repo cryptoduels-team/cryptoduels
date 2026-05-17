@@ -45,14 +45,21 @@ saigonTest.describe('F2-P0 Saigon RED-2 · single-player deposit', () => {
     // Vault may already hold from prior testing — only what THIS test changes
     // counts.
     const snapshot = await captureInvariantSnapshot([playerA.address]);
-    const balanceBefore = snapshot.players.get(playerA.address.toLowerCase()) ?? 0n;
 
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
-    const { approveTx, depositTx } = await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT);
+    const { approveTx, depositTx, depositBlock } = await depositAsPlayerSaigon(
+      playerA.privateKey,
+      DEPOSIT,
+    );
     expect(approveTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
     expect(depositTx).toMatch(/^0x[0-9a-fA-F]{64}$/);
 
-    const balanceAfter = await getSaigonVaultBalance(playerA.address);
+    // Block-pinned reads: balanceBefore at (depositBlock - 1), balanceAfter at
+    // depositBlock. Delta is exactly DEPOSIT regardless of concurrent VRF
+    // callbacks that may credit prize to playerA between wall-clock reads.
+    const balanceBefore = await getSaigonVaultBalance(playerA.address, depositBlock - 1n);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const balanceAfter = await getSaigonVaultBalance(playerA.address, depositBlock);
     expect(balanceAfter - balanceBefore).toBe(DEPOSIT);
 
     // Fund-safety invariant DELTA must hold after the deposit.
