@@ -129,8 +129,12 @@ export async function withdrawAsPlayerSaigon(
  * the `DuelCreated` event and the tx hash.
  *
  * @param value RON forwarded to the VRF coordinator as callback gas. Default
- *   0.01 RON (10^16 wei) covers `block.basefee * 2 + 20 gwei` priority floor on
- *   Saigon post-OP-Stack hardfork with margin.
+ *   0.05 RON (5*10^16 wei). Post-V2 the contract uses
+ *   `block.basefee + vrfGasPriceOffset` as gasPriceToFulfill (default offset 30
+ *   gwei, admin-tunable up to 500 gwei). With `VRF_CALLBACK_GAS_LIMIT = 500_000`,
+ *   the required value at 100 gwei offset is ~0.05 RON — this default covers
+ *   any reasonable admin tuning [1, 100] gwei without test churn. Larger offsets
+ *   require passing an explicit `value` higher than this default.
  */
 export async function createDuelAsOperatorSaigon(args: {
   operatorPk: Hex;
@@ -148,7 +152,7 @@ export async function createDuelAsOperatorSaigon(args: {
     abi: vaultDuelAbi,
     functionName: 'createDuel',
     args: [args.p1, args.p2, args.gameType, args.tierId],
-    value: args.value ?? 10_000_000_000_000_000n,
+    value: args.value ?? 50_000_000_000_000_000n,
   });
   await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
   // Receipt was already validated above; re-fetch the full receipt with logs
