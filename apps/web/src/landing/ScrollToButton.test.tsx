@@ -67,9 +67,12 @@ describe('ScrollToButton — happy path with rAF stub', () => {
     // and progress = min(elapsed / 600, 1). So feeding timestamps 0 then 600
     // forces a single eased step that lands on progress=1 → eased=1 → scrollTo
     // to start(0) + distance(500) * 1 = 500.
-    let rafCallback: ((ts: number) => void) | null = null;
+    // Box the callback in a ref-style object so the closure assignment is visible
+    // to TS through property access (a `let x: T | null = null` would narrow to
+    // `null` and `x?.()` would resolve to `never` despite the explicit union).
+    const rafRef: { current: ((ts: number) => void) | null } = { current: null };
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallback = cb as (ts: number) => void;
+      rafRef.current = cb as (ts: number) => void;
       return 1 as unknown as number;
     });
 
@@ -77,9 +80,9 @@ describe('ScrollToButton — happy path with rAF stub', () => {
     fireEvent.click(screen.getByRole('button', { name: 'go' }));
 
     // First step: timestamp=0 → startTime=0, progress=0, eased=0, scrollTo(0,0).
-    rafCallback?.(0);
+    rafRef.current?.(0);
     // Second step: timestamp=600 → progress=1, eased=1, scrollTo(0,500), loop exits.
-    rafCallback?.(600);
+    rafRef.current?.(600);
 
     expect(scrollToCalls.at(-1)).toEqual([0, 500]);
   });
@@ -91,17 +94,17 @@ describe('ScrollToButton — happy path with rAF stub', () => {
     target.getBoundingClientRect = () =>
       ({ top: 1000, left: 0, right: 0, bottom: 0, height: 0, width: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
 
-    let rafCallback: ((ts: number) => void) | null = null;
+    const rafRef: { current: ((ts: number) => void) | null } = { current: null };
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
-      rafCallback = cb as (ts: number) => void;
+      rafRef.current = cb as (ts: number) => void;
       return 1 as unknown as number;
     });
 
     render(<ScrollToButton targetId="mid-section">go</ScrollToButton>);
     fireEvent.click(screen.getByRole('button', { name: 'go' }));
 
-    rafCallback?.(0);
-    rafCallback?.(300); // progress = 0.5, eased = 0.5 by easeInOutCubic symmetry
+    rafRef.current?.(0);
+    rafRef.current?.(300); // progress = 0.5, eased = 0.5 by easeInOutCubic symmetry
     const [, y] = scrollToCalls.at(-1) ?? [0, 0];
     expect(y).toBeGreaterThan(0);
     expect(y).toBeLessThan(1000);

@@ -14,7 +14,10 @@ const { sileoMock } = vi.hoisted(() => ({
     ),
     info: vi.fn((opts: { title: string }) => `id-info-${opts.title}`),
     action: vi.fn((opts: { title: string }) => `id-action-${opts.title}`),
-    promise: vi.fn(<T>(p: Promise<T>) => p),
+    // Real sileo.promise takes (promise, opts). The mock signature MUST match
+    // both args, otherwise calls.at(-1)?.[1] (the opts arg) is unreachable at
+    // the type level (tuple length 1 → no element at index 1).
+    promise: vi.fn(<T>(p: Promise<T>, _opts?: Record<string, unknown>) => p),
     dismiss: vi.fn(),
     clear: vi.fn(),
   },

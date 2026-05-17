@@ -323,7 +323,7 @@ function LiveMatchmakingInner() {
         <PlayerVsPlayer
           playerAddress={playerAddress}
           opponentAddress={opponentAddress}
-          phase={phase === 'error' ? 'searching' : phase}
+          phase={phase === 'found' ? 'found' : 'searching'}
           isBot={ws.isOpponentBot}
         />
       </div>
