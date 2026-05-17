@@ -6,10 +6,20 @@ const USDC: Record<number, string> = {
   202601: '0x067fbff8990c58ab90bae3c97241c5d736053f77',
 };
 
-/** Known VRF Coordinator addresses per chain ID. */
+/**
+ * Known Ronin VRF Coordinator addresses per chain ID.
+ *
+ * Source: https://docs.roninchain.com/developers/tools/vrf (verified 2026-05-17
+ * via on-chain `estimateRequestRandomFee` returning non-zero, confirming the
+ * Sky Mavis oracle backend monitors these addresses).
+ *
+ * @security PR #137 (April 2026) introduced a phantom address `0xa155c6e5...`
+ * here that silently broke every VRF-backed duel for ~42 days. Test
+ * `deploy-config.test.ts` now guards against regression of this kind.
+ */
 const VRF_COORDINATOR: Record<number, string> = {
   2020: '0x16a62a921e7fec5bf867ff5c805b662db757b778',
-  202601: '0xa155c6e5d0a5e6b6885a80279177dd5aea099743',
+  202601: '0xa60c1e07fa030e4b49eb54950adb298ab94dd312',
 };
 
 /**
