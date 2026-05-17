@@ -145,10 +145,11 @@ contract CryptoDuelsVault is
     }
 
     /// @notice One-shot V2 init for existing V1 proxies. Idempotent via `reinitializer(2)`.
-    function reinitializeV2() public reinitializer(2) {
-        vrfGasPriceOffset = 30 gwei;
+    /// @dev admin-gated to close the front-run window on a non-atomic two-step upgrade flow.
+    function reinitializeV2() public reinitializer(2) onlyRole(DEFAULT_ADMIN_ROLE) {
+        uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = 30 gwei;
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1;
-        emit VrfGasPriceOffsetUpdated(0, 30 gwei);
+        emit VrfGasPriceOffsetUpdated(old, 30 gwei);
     }
 
     // ─── Player Functions ───────────────────────────────────────────────
@@ -357,8 +358,7 @@ contract CryptoDuelsVault is
     /// @notice Tune the VRF priority-fee offset. Bounded `[1, 500 gwei]` to reject misconfigurations.
     function setVrfGasPriceOffset(uint256 newOffset) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newOffset == 0 || newOffset > 500 gwei) revert OffsetOutOfRange(newOffset, 1, 500 gwei);
-        uint256 old = vrfGasPriceOffset;
-        vrfGasPriceOffset = newOffset;
+        uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = newOffset;
         emit VrfGasPriceOffsetUpdated(old, newOffset);
     }
 

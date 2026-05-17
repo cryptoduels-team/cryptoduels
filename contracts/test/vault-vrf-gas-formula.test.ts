@@ -1,20 +1,6 @@
 /**
  * Vault VRF Gas Formula Tests — L2 OP Stack post-hardfork (2026-05-12).
- *
- * Validates the V2 upgrade that replaces the broken `block.basefee * 2 + 20 gwei`
- * formula (valid in legacy sidechain, returns ~22 gwei on L2 where basefee is
- * micro-gwei, below the 20 gwei priority floor → VRF callbacks stranded).
- *
- * V2 design (per director decision, engram tech-debt/vault-vrf-gas-formula-l2):
- *   - New storage `vrfGasPriceOffset` (default 30 gwei via reinitializeV2)
- *   - Formula: `gasPriceToFulfill = block.basefee + vrfGasPriceOffset`
- *   - Admin setter `setVrfGasPriceOffset(uint256)` bounded [1, 500] gwei
- *   - Event `VrfGasPriceOffsetUpdated(uint256 oldOffset, uint256 newOffset)`
- *
- * Tests use the ABI subset pattern: V2_ABI declared inline lets TypeScript
- * type-check before the contract is modified. On `pnpm --filter contracts test`,
- * these fail at runtime against current V1 (missing functions) — that's the
- * RED step. Once the contract is modified in Step 9 (GREEN), they pass.
+ * V2 design: engram sdd/vault-vrf-gas-formula-l2/* + architecture/vault-vrf-gas-formula-l2-v2.
  */
 
 import assert from 'node:assert/strict';
@@ -26,11 +12,7 @@ import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
 import { INITIALIZE_ABI } from './helpers/fixtures.js';
 
-// ─── V2 ABI subset ─────────────────────────────────────────────────────────
-// Declared inline so this test file compiles independently of contract changes.
-// After Step 9 GREEN, these methods exist in the regenerated artifact and the
-// subset becomes a documented contract (subset must remain a strict subset).
-
+// V2 ABI subset (declared inline; mirror of regenerated artifact post-modification).
 const V2_ABI = [
   {
     type: 'function',
@@ -77,11 +59,7 @@ const DEFAULT_OFFSET = 30_000_000_000n; // 30 gwei
 const MAX_OFFSET = 500_000_000_000n; // 500 gwei (upper bound)
 const MIN_OFFSET = 1n; // 1 wei (lower bound — 0 rejected to force conscious choice)
 
-// ─── Fixture: deploy V1, upgrade to V2 in-place ────────────────────────────
-// V2 is the same contract name (`CryptoDuelsVault`) post-modification. The
-// fixture deploys the current bytecode (V2 after Step 9), wraps the proxy
-// with both V1 ABI and V2 ABI subset, returns both clients.
-
+// Fixture: deploy V2 (same contract name post-modification), wrap proxy with V1+V2 ABIs.
 async function deployV2Fixture() {
   const { viem } = await network.connect();
   const publicClient = await viem.getPublicClient();
@@ -152,28 +130,12 @@ async function deployV2Fixture() {
   await vaultV1.write.deposit([parseUnits('100', 6)], { account: player1.account });
   await vaultV1.write.deposit([parseUnits('100', 6)], { account: player2.account });
 
-  // Run reinitializeV2 to set default offset = 30 gwei.
-  // Director's V2 design: reinitializer(2) explicit init of new state.
   await vaultV2.write.reinitializeV2({ account: owner.account });
 
   return {
-    vault: vaultV1,
-    vaultV2,
-    proxyAddress: proxy.address,
-    vaultImpl,
-    usdc,
-    resolver,
-    vrfCoordinator,
-    publicClient,
-    testClient,
-    viem,
-    owner,
-    operator,
-    player1,
-    player2,
-    feeRON,
-    feeTreasury,
-    feeOps,
+    vault: vaultV1, vaultV2, proxyAddress: proxy.address, vaultImpl, usdc, resolver, vrfCoordinator,
+    publicClient, testClient, viem,
+    owner, operator, player1, player2, feeRON, feeTreasury, feeOps,
     outsider,
   };
 }
