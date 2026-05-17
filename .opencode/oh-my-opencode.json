@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/main/schema.json",
+  "_comment": "Config OMO para CryptoDuels. Importante: aprovechar compat layer con Claude Code (.claude/skills, .claude/hooks, .claude/commands existentes). Desactivar modo ultrawork — NaN limita paralelismo a 5 reqs/key.",
+  "claude_code_compat": {
+    "enabled": true,
+    "skills_path": ".claude/skills",
+    "hooks_path": ".claude/hooks",
+    "commands_path": ".claude/commands",
+    "settings_path": ".claude/settings.json"
+  },
+  "team_mode": {
+    "enabled": false,
+    "_comment": "Desactivado: ultrawork dispara N agentes paralelos. NaN limita a 5 reqs concurrentes por API key — saturaria rapido."
+  },
+  "disabled_hooks": [],
+  "todo_enforcer": { "enabled": true },
+  "comment_checker": { "enabled": true },
+  "ralph_loop": { "enabled": false },
+  "_notes": [
+    "Esta config asume OMO >= v4.1.0 con compat layer Claude Code. Verificar nombres de claves contra docs oficiales tras instalar.",
+    "Si OMO requiere otros nombres (ej. claude_compat en lugar de claude_code_compat), corregir aqui sin tocar .claude/."
+  ]
+}

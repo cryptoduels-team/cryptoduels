@@ -82,6 +82,7 @@ lerna-debug.log*
 **/.claude/evidence.json
 **/.claude/scheduled_tasks.lock
 CLAUDE.local.md
+AGENTS.local.md
 .superpowers/
 .playwright-mcp/
 .engram/

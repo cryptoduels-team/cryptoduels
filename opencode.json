@@ -1,0 +1,44 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "nan": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "NaN Builders",
+      "options": {
+        "baseURL": "https://api.nan.builders/v1",
+        "apiKey": "{env:NAN_API_KEY}"
+      },
+      "models": {
+        "qwen3.6": {
+          "name": "Qwen 3.6 (NaN)",
+          "limit": { "context": 256000, "output": 32000 }
+        },
+        "gemma4": {
+          "name": "Gemma 4 (NaN)",
+          "limit": { "context": 256000, "output": 32000 }
+        }
+      }
+    }
+  },
+  "model": "nan/qwen3.6",
+  "mcp": {
+    "engram": {
+      "type": "local",
+      "command": ["engram", "mcp"]
+    },
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp"
+    },
+    "playwright": {
+      "type": "local",
+      "command": ["npx", "@playwright/mcp"]
+    },
+    "semgrep": {
+      "type": "local",
+      "command": ["semgrep", "mcp"]
+    }
+  },
+  "plugin": ["oh-my-opencode"],
+  "instructions": ["AGENTS.md"]
+}
