@@ -1,4 +1,4 @@
-// Regenerate CryptoDuelsVault.baseline.json bypassing TTY guard.
+// Regenerate CryptoDuelsVault.baseline.json bypassing TTY guard (run via tsx).
 import { loadLatestBuildInfoFor, TRACKED_CONTRACTS } from './storage-layout/build-info.js';
 import { extractLayoutFromBuildInfo } from './storage-layout/lib.js';
 import { writeFileSync } from 'node:fs';

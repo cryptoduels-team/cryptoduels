@@ -1,0 +1,62 @@
+/**
+ * Recover stuck duels on Saigon post-V6 upgrade.
+ * Operator calls emergencyCancel for duelIds passed via CLEAR_DUEL_IDS env var.
+ * Deployer key holds OPERATOR_ROLE on Saigon.
+ */
+import 'dotenv/config';
+import { createPublicClient, createWalletClient, http, type Address, type Hex } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+
+const saigon = { id: 202601, name: 'Saigon', nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 }, rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } } } as const;
+const PROXY: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
+
+const ABI = [
+  { type: 'function', name: 'emergencyCancel', stateMutability: 'nonpayable', inputs: [{ name: 'duelId', type: 'uint256' }], outputs: [] },
+  { type: 'function', name: 'emergencyTimeoutBlocks', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+  { type: 'function', name: 'duels', stateMutability: 'view', inputs: [{ type: 'uint256' }],
+    outputs: [
+      { name: 'player1', type: 'address' }, { name: 'player2', type: 'address' },
+      { name: 'amount', type: 'uint256' }, { name: 'gameType', type: 'uint8' },
+      { name: 'tier', type: 'uint8' }, { name: 'status', type: 'uint8' },
+      { name: 'createdBlock', type: 'uint256' }, { name: 'vrfRequestHash', type: 'bytes32' },
+    ] },
+  { type: 'function', name: 'inDuel', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'bool' }] },
+] as const;
+
+async function main() {
+  const pk = process.env.DEPLOYER_PRIVATE_KEY;
+  if (!pk) throw new Error('Missing DEPLOYER_PRIVATE_KEY');
+  const account = privateKeyToAccount(pk as `0x${string}`);
+  const duelIdsRaw = process.env.CLEAR_DUEL_IDS ?? '';
+  const duelIds = duelIdsRaw.split(',').map((s) => s.trim()).filter(Boolean).map(BigInt);
+  if (duelIds.length === 0) throw new Error('CLEAR_DUEL_IDS env var required (e.g. "81,82")');
+
+  const publicClient = createPublicClient({ chain: saigon, transport: http() });
+  const walletClient = createWalletClient({ account, chain: saigon, transport: http() });
+  const gasPrice = await publicClient.getGasPrice();
+
+  const timeout = (await publicClient.readContract({ address: PROXY, abi: ABI, functionName: 'emergencyTimeoutBlocks' })) as bigint;
+  const currentBlock = await publicClient.getBlockNumber();
+  console.log(`Saigon block: ${currentBlock} | emergencyTimeoutBlocks: ${timeout} | operator: ${account.address}`);
+
+  for (const duelId of duelIds) {
+    const duel = (await publicClient.readContract({ address: PROXY, abi: ABI, functionName: 'duels', args: [duelId] })) as readonly [Address, Address, bigint, number, number, number, bigint, Hex];
+    const [p1, p2, , , , status, createdBlock] = duel;
+    const elapsed = currentBlock - createdBlock;
+    console.log(`\nDuel #${duelId}: status=${status} createdBlock=${createdBlock} elapsed=${elapsed} blocks`);
+    if (status !== 1) { console.log('  skip — status != ACTIVE'); continue; }
+    if (elapsed < timeout) { console.log(`  skip — elapsed ${elapsed} < timeout ${timeout}`); continue; }
+
+    const tx = await walletClient.writeContract({ address: PROXY, abi: ABI, functionName: 'emergencyCancel', args: [duelId], gasPrice });
+    console.log(`  tx: ${tx}`);
+    const rcpt = await publicClient.waitForTransactionReceipt({ hash: tx });
+    if (rcpt.status !== 'success') throw new Error(`emergencyCancel(${duelId}) reverted! ${tx}`);
+
+    const p1Stuck = (await publicClient.readContract({ address: PROXY, abi: ABI, functionName: 'inDuel', args: [p1] })) as boolean;
+    const p2Stuck = (await publicClient.readContract({ address: PROXY, abi: ABI, functionName: 'inDuel', args: [p2] })) as boolean;
+    console.log(`  [OK] cancelled. inDuel[${p1.slice(0,10)}]=${p1Stuck} inDuel[${p2.slice(0,10)}]=${p2Stuck}`);
+  }
+  console.log('\nRecovery complete.');
+}
+
+main().catch((e) => { console.error('Recovery failed:', e); process.exit(1); });

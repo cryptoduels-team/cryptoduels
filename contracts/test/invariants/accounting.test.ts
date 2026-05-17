@@ -95,7 +95,7 @@ describe('INV-Accounting (example-based)', () => {
       await withActiveDuelFixture();
 
     // Mine past CANCEL_DELAY
-    await testClient.mine({ blocks: 2001 });
+    await testClient.mine({ blocks: 301 });
     await vault.write.cancelDuel([1n], { account: player1.account });
 
     // Escrow should be cleared

@@ -33,17 +33,15 @@ contract CryptoDuelsVault is
     using StorageSlot for bytes32;
 
     // ─── Roles & Constants ────────────────────────────────────────────
-
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
-    uint256 public constant CANCEL_DELAY = 2000;      // ~5 min on Ronin L2 @ ~150ms blocks
-    uint256 public constant EMERGENCY_TIMEOUT = 6000;  // ~15 min on Ronin L2 @ ~150ms blocks
+    uint256 public constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
     uint16 public constant MAX_FEE_BPS = 1000;         // 10% hard cap
     uint256 private constant VRF_CALLBACK_GAS_LIMIT = 500_000;
+    uint256 private constant MIN_EMERGENCY_TIMEOUT = 75;    // 150s @ 2s = 1.25× max game duration — floor vs operator-compromise abuse
+    uint256 private constant MAX_EMERGENCY_TIMEOUT = 6000;  // ceiling preserves prior safety budget
 
     // ─── Enums & Structs ────────────────────────────────────────────────
-
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
-
     struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
 
     struct Duel {
@@ -58,14 +56,12 @@ contract CryptoDuelsVault is
     }
 
     // ─── Storage (append-only, order matters for upgrades) ──────────────
-
     IERC20 public usdc;
     address public gameResolver;
     address public feeReceiverRON;       // immutable after init — 20% RON governance
     address public feeReceiverTreasury;  // immutable after init — 20% treasury
     address public feeReceiverOps;       // mutable — 60% operations
     uint256 public duelCounter;
-
     mapping(address => uint256) public balances;
     mapping(uint256 => Duel) public duels;
     mapping(bytes32 => uint256) public vrfRequestToDuelId;
@@ -74,15 +70,15 @@ contract CryptoDuelsVault is
     uint256 public totalEscrow;
     mapping(address => uint256) public accumulatedFees;   // pull pattern — blacklist-safe
     mapping(uint8 => bool) public isSkillGameType;        // skill (operator) vs VRF (chance)
-
-    /// @notice slot 14 — VRF priority-fee buffer added to `block.basefee` (L2 post-hardfork). Admin-tunable. See engram #1543.
+    /// @notice slot 14 — VRF priority-fee buffer added to `block.basefee` (L2 post-hardfork). Admin-tunable (engram #1543).
     uint256 public vrfGasPriceOffset;
-    /// @notice slot 15 — duelId that last set inDuel[player]=true. Used by forceClearInDuel to reject replay (engram #1566).
+    /// @notice slot 15 — last duelId that set inDuel[player]=true; guards forceClearInDuel against replay (engram #1566).
     mapping(address => uint256) public lastActiveDuelId;
-    uint256[36] private __gap;
+    /// @notice slot 16 — emergencyCancel block timeout, admin-tunable [75, 6000]. Replaces former constant EMERGENCY_TIMEOUT.
+    uint256 public emergencyTimeoutBlocks;
+    uint256[35] private __gap;
 
     // ─── Events ─────────────────────────────────────────────────────────
-
     event Deposited(address indexed player, uint256 amount);
     event Withdrawn(address indexed player, uint256 amount);
     event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount);
@@ -100,9 +96,9 @@ contract CryptoDuelsVault is
     event VrfGasPriceOffsetUpdated(uint256 oldOffset, uint256 newOffset);
     event RonReceived(address indexed from, uint256 amount);
     event PlayerInDuelForceCleared(address indexed player, uint256 indexed expectedDuelId, address indexed admin);
+    event EmergencyTimeoutUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
 
     // ─── Errors ─────────────────────────────────────────────────────────
-
     error ZeroAddress();
     error ZeroAmount();
     error InsufficientBalance(address player, uint256 required, uint256 available);
@@ -123,9 +119,9 @@ contract CryptoDuelsVault is
     error ForceClearInvalidDuelId(uint256 duelId);
     error ForceClearPlayerNotParticipant(address player, uint256 duelId);
     error ForceClearDuelStillActive(uint256 duelId);
+    error EmergencyTimeoutOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
 
     // ─── Constructor & Initializer ────────────────────────────────────
-
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor(address _vrfCoordinator) VRFConsumer(_vrfCoordinator) { _disableInitializers(); }
 
@@ -145,6 +141,7 @@ contract CryptoDuelsVault is
         gameResolver = _gameResolver;
         usdc = IERC20(_usdc);
         vrfGasPriceOffset = 30 gwei;
+        emergencyTimeoutBlocks = 300; // 10 min @ 2s Saigon; admin-tunable via setEmergencyTimeoutBlocks
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1; // OZ v5.6 RG constructor doesn't run in proxies
     }
 
@@ -155,8 +152,12 @@ contract CryptoDuelsVault is
         emit VrfGasPriceOffsetUpdated(old, 30 gwei);
     }
 
-    // ─── Player Functions ───────────────────────────────────────────────
+    /// @notice One-shot V4 init: seeds `emergencyTimeoutBlocks=300` if zero. Idempotent in value (preserves admin tuning).
+    function reinitializeV4() public reinitializer(4) onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (emergencyTimeoutBlocks == 0) { emergencyTimeoutBlocks = 300; emit EmergencyTimeoutUpdated(0, 300, msg.sender); }
+    }
 
+    // ─── Player Functions ───────────────────────────────────────────────
     /// @notice Deposit USDC. Credits actual received (fee-on-transfer safe). @security pull-pattern, balance-before/after defense.
     function deposit(uint256 amount) external nonReentrant whenNotPaused {
         if (amount == 0) revert ZeroAmount();
@@ -193,11 +194,11 @@ contract CryptoDuelsVault is
         emit DuelCancelled(duelId);
     }
 
-    /// @notice Emergency cancel by operator for stuck duels past EMERGENCY_TIMEOUT. Not paused. @security operator-only, timeout guard.
+    /// @notice Emergency cancel by operator for stuck duels past `emergencyTimeoutBlocks`. Not paused. @security operator-only, timeout guard.
     function emergencyCancel(uint256 duelId) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
-        if (block.number < duel.createdBlock + EMERGENCY_TIMEOUT) revert EmergencyCancelTooEarly(duelId);
+        if (block.number < duel.createdBlock + emergencyTimeoutBlocks) revert EmergencyCancelTooEarly(duelId);
         duel.status = DuelStatus.CANCELLED;
         balances[duel.player1] += duel.amount;
         balances[duel.player2] += duel.amount;
@@ -208,23 +209,18 @@ contract CryptoDuelsVault is
     }
 
     // ─── Operator Functions ─────────────────────────────────────────────
-
     /// @notice Create a duel between two players. Requests VRF for chance games. @security escrow from internal balances, inDuel guard, atomic check.
-    function createDuel(
-        address p1, address p2, uint8 gameType, uint8 tierId
-    ) external payable onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant {
+    function createDuel(address p1, address p2, uint8 gameType, uint8 tierId) external payable onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant {
         TierConfig memory tier = tiers[tierId];
         if (tier.amount == 0) revert InvalidTier(tierId);
         if (!tier.active) revert TierNotActive(tierId);
         if (p1 == address(0) || p2 == address(0)) revert ZeroAddress();
         if (p1 == p2) revert SelfDuel(p1);
-
         uint256 amount = tier.amount;
         if (balances[p1] < amount) revert InsufficientBalance(p1, amount, balances[p1]);
         if (balances[p2] < amount) revert InsufficientBalance(p2, amount, balances[p2]);
         if (inDuel[p1]) revert PlayerInDuel(p1);
         if (inDuel[p2]) revert PlayerInDuel(p2);
-
         balances[p1] -= amount; balances[p2] -= amount;
         inDuel[p1] = true; inDuel[p2] = true;
         totalEscrow += amount * 2;
@@ -238,11 +234,7 @@ contract CryptoDuelsVault is
             reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
             vrfRequestToDuelId[reqHash] = duelId;
         }
-
-        duels[duelId] = Duel({
-            player1: p1, player2: p2, amount: amount, gameType: gameType,
-            tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash
-        });
+        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash});
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
 
@@ -350,6 +342,13 @@ contract CryptoDuelsVault is
         if (newOffset == 0 || newOffset > 500 gwei) revert OffsetOutOfRange(newOffset, 1, 500 gwei);
         uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = newOffset;
         emit VrfGasPriceOffsetUpdated(old, newOffset);
+    }
+
+    /// @notice Tune `emergencyCancel` timeout. Bounded `[75, 6000]` blocks (150s..~3.3h @ 2s/block).
+    function setEmergencyTimeoutBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newValue < MIN_EMERGENCY_TIMEOUT || newValue > MAX_EMERGENCY_TIMEOUT) revert EmergencyTimeoutOutOfRange(newValue, MIN_EMERGENCY_TIMEOUT, MAX_EMERGENCY_TIMEOUT);
+        uint256 old = emergencyTimeoutBlocks; emergencyTimeoutBlocks = newValue;
+        emit EmergencyTimeoutUpdated(old, newValue, msg.sender);
     }
 
     /// @notice Recover stale `inDuel[player]=true` for a terminal duel. @security replay-safe via lastActiveDuelId guard (engram #1566); admin cannot abuse to unlock a player mid-ACTIVE-duel.

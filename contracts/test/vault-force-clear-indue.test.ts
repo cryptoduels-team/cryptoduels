@@ -30,7 +30,7 @@ import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
 import { INITIALIZE_ABI } from './helpers/fixtures.js';
 
-const EMERGENCY_TIMEOUT = 6000;
+const EMERGENCY_TIMEOUT = 300;
 const IN_DUEL_SLOT = 10n; // confirmed from storage-layouts/CryptoDuelsVault.baseline.json
 
 // V3 ABI subset (selectors V3 must expose).
