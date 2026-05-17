@@ -14,5 +14,5 @@ export interface DuelResult {
   prizeAmount: string; // e.g. "9.60" (win) or "5.00" (loss = entry)
   entryAmount: string; // e.g. "5.00"
   feeAmount: string; // e.g. "0.40"
-  txHash: string; // mock tx hash
+  txHash: string | null; // on-chain tx hash; null until duel:resolved arrives
 }

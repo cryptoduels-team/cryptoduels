@@ -58,8 +58,8 @@ const {
   tierRef: { current: null as any },
   pushMock: vi.fn(),
   replaceMock: vi.fn(),
-  validateGameIdMock: vi.fn(() => 0),
-  validateTierIdMock: vi.fn(() => 1),
+  validateGameIdMock: vi.fn((_raw: string | null) => 0 as number | null),
+  validateTierIdMock: vi.fn((_raw: string | null) => 1 as number | null),
 }));
 
 vi.mock('next/navigation', () => ({
