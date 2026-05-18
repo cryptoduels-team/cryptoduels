@@ -81,6 +81,12 @@ const env = {
   // Hardhat node spawned with `--hostname 0.0.0.0` so both IPv4 and
   // IPv6-resolved localhost work.
   NEXT_PUBLIC_RPC_URL: 'http://localhost:8545',
+  // Worker listens on PORT (default 8080) sharing WS + HTTP on the same port.
+  // The LiveMatchmaking flow needs this to connect for queue:join → match:found
+  // (root cause analysis: WebSocketProvider falls back to '' when unset, so
+  // `new WebSocket('')` fails and ws.state never reaches 'connected', leaving
+  // the spec stuck waiting for "¡oponente encontrado!").
+  NEXT_PUBLIC_WS_URL: 'ws://localhost:8080',
   // Remap deploy artifacts → NEXT_PUBLIC_* so Next bakes them into the
   // client. globalSetup writes the addresses without the prefix (worker
   // reads them too). Fallback to current process.env if globalSetup

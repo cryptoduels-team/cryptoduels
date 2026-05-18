@@ -72,6 +72,9 @@ const env = {
   NEXT_PUBLIC_RPC_URL: SAIGON_RPC_URL,
   NEXT_PUBLIC_USDC_ADDRESS: SAIGON_USDC,
   NEXT_PUBLIC_VAULT_ADDRESS: SAIGON_VAULT,
+  // Worker (same Node process whether hardhat or saigon E2E) listens on
+  // localhost:8080. LiveMatchmaking needs this for queue:join over WS.
+  NEXT_PUBLIC_WS_URL: 'ws://localhost:8080',
 };
 
 const isWin = process.platform === 'win32';
