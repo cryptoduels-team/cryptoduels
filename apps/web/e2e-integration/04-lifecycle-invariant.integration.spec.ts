@@ -33,21 +33,15 @@ function getFeeReceivers(): readonly Address[] {
 }
 
 test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
-  // BLOCKED-BY: deposit UI post-connect bug (engram-#1099 superseded by Path B
-  //             closure analysis 2026-05-12). The original wagmi v2 + Next 16
-  //             connect cycle was resolved via single-source provider mode.
-  //             RED-1 connectWalletUI passes. Residual blocker is downstream:
-  //             the deposit UI does not render the approve button after
-  //             connect — useDepositFlow's read chain does not settle to
-  //             "ready to approve" in the integration browser.
-  //             Alt coverage: 04-full-duel.integration.spec.ts (on-chain side)
-  //             + 05-withdraw.integration.spec.ts (winner withdraw, on-chain).
-  //             Lift this skip when the deposit UI flow drives the approve
-  //             button through to click in the integration browser.
+  // BLOCKED-BY: same as 03-two-player-match — connectWalletUI handshake does
+  // not complete in the integration browser. Env propagation FIXED 2026-05-18
+  // (prepare-stack.ts refactor), but the connect bug surfaced afterwards as a
+  // separate root cause. See engram `tech-debt/integration-connect-handshake`.
+  // Alt coverage: 04-full-duel.integration.spec.ts (on-chain lifecycle) +
+  // 05-withdraw.integration.spec.ts (winner withdraw on-chain).
   test.skip(
     true,
-    'Blocked by deposit UI post-connect (engram-#1099 superseded — see comment above). ' +
-      'On-chain duel lifecycle covered by 04-full-duel.integration.spec.ts.',
+    'Connect handshake does not complete in integration browser. Env fixed 2026-05-18; connect remains.',
   );
   test('full duel + invariant holds + winner withdraws + invariant still holds', async ({
     playerA,

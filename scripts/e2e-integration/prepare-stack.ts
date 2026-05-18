@@ -1,0 +1,95 @@
+/**
+ * Stack preparation for F2-P0 hardhat integration tests.
+ *
+ * Runs from `start-frontend.mjs` BEFORE `next dev` is spawned. The reason this
+ * lives here (and not in `globalSetup.ts`) is Playwright's execution order:
+ * webServer is launched FIRST, the runner waits for `webServer.url` to be
+ * reachable, and ONLY THEN runs globalSetup. If globalSetup were responsible
+ * for writing the deploy addresses to disk, `next dev` would compile with
+ * empty `NEXT_PUBLIC_USDC_ADDRESS` / `NEXT_PUBLIC_VAULT_ADDRESS` and the
+ * deposit UI would be permanently broken inside the integration browser
+ * (engram-#1099 root cause).
+ *
+ * Steps:
+ *   1. Spawn `hardhat node` detached (tracked in PID file for globalTeardown)
+ *   2. Wait for RPC ready
+ *   3. Deploy MockUSDC + MockVRFCoordinator + GameResolver + Vault + mints
+ *   4. Write `.env.integration` with deploy addresses + worker config
+ *
+ * globalSetup detects the existing env file and skips this work, only doing
+ * VRF bot / wallet bridges / worker spawn (which legitimately need to run
+ * after webServer is ready).
+ */
+
+import { writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { deployStack } from './lib/deploy-stack';
+import { clearPidFile, spawnDetached, waitForRpc } from './lib/spawn-helpers';
+
+/* biome-ignore-all lint/suspicious/noConsole: prepare-stack progress trace */
+
+const RPC_URL = 'http://localhost:8545';
+const REPO_ROOT = resolve(__dirname, '..', '..');
+
+// Operator pk = hardhat #2. Mirrors globalSetup.ts so the worker spawned
+// later authenticates with the same key the vault was initialized for.
+const OPERATOR_PK =
+  '0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a';
+
+async function main(): Promise<void> {
+  console.log('[prepare-stack] starting F2-P0 deploy phase');
+  clearPidFile();
+
+  // 1. hardhat node — `--hostname 0.0.0.0` for IPv4+IPv6 localhost (Chromium
+  // prefers ::1 on Windows). Detached + tracked in PID file so globalTeardown
+  // can kill it cleanly regardless of which process spawned it.
+  console.log('[prepare-stack] spawning hardhat node...');
+  spawnDetached(
+    'hardhat-node',
+    'pnpm',
+    ['exec', 'hardhat', 'node', '--hostname', '0.0.0.0'],
+    { cwd: join(REPO_ROOT, 'contracts') },
+  );
+  await waitForRpc(RPC_URL, 30_000);
+  console.log('[prepare-stack] hardhat node ready');
+
+  // 2. Deploy stack — same call globalSetup used to do. Returns the addresses
+  // we need to write to the env file.
+  const addresses = await deployStack();
+
+  // 3. Write env file. Contains BOTH deploy addresses (consumed by Next.js
+  // via remap to NEXT_PUBLIC_* in start-frontend.mjs) and worker config
+  // (consumed by globalSetup when it spawns the worker with --env-file).
+  const envPath = join(REPO_ROOT, '.env.integration');
+  const env = [
+    '# F2-P0 integration stack — written by prepare-stack.ts',
+    `VAULT_ADDRESS=${addresses.vault}`,
+    `USDC_ADDRESS=${addresses.usdc}`,
+    `VRF_ADDRESS=${addresses.vrf}`,
+    `RESOLVER_ADDRESS=${addresses.resolver}`,
+    `FEE_RON_ADDRESS=${addresses.feeRon}`,
+    `FEE_TREASURY_ADDRESS=${addresses.feeTreasury}`,
+    `FEE_OPS_ADDRESS=${addresses.feeOps}`,
+    `OPERATOR_ADDRESS=${addresses.operator}`,
+    `DEPLOYER_ADDRESS=${addresses.deployer}`,
+    '',
+    '# Worker config — points to local stack',
+    `RONIN_RPC_URL=${RPC_URL}`,
+    `OPERATOR_PRIVATE_KEY=${OPERATOR_PK}`,
+    `CHAIN_ID=31337`,
+    'NODE_ENV=test',
+    '',
+    '# Wallet bridges (spawned by globalSetup AFTER next dev is ready)',
+    'WALLET_BRIDGE_PORT_A=8901',
+    'WALLET_BRIDGE_PORT_B=8902',
+    '',
+  ].join('\n');
+  writeFileSync(envPath, env, 'utf8');
+  console.log(`[prepare-stack] wrote ${envPath}`);
+  console.log('[prepare-stack] DONE — deploy phase complete');
+}
+
+main().catch((err) => {
+  console.error('[prepare-stack] FAILED', err);
+  process.exit(1);
+});
