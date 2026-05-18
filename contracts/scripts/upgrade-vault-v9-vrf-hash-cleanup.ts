@@ -39,6 +39,10 @@ import {
   toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import {
+  type LoadedArtifact,
+  verifyDeployedBytecodeWithImmutables,
+} from './lib/verify-deployed-bytecode.js';
 
 const saigon: Chain = {
   id: 202601,
@@ -66,16 +70,6 @@ const UPGRADE_ABI = [
   { type: 'function', name: 'feeReceiverTreasury', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
   { type: 'function', name: 'feeReceiverOps', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
 ] as const;
-
-/**
- * V9 bytecode fingerprint — keccak256 hash of the deployed bytecode from the artifact.
- * Compared against the actual deployed code on chain to catch any stale-artifact deploy
- * (V8 or earlier bytecode pushed by mistake from a non-recompiled workspace).
- */
-function deployedBytecodeHash(deployedBytecode: string): Hex {
-  const hex = deployedBytecode.startsWith('0x') ? deployedBytecode.slice(2) : deployedBytecode;
-  return keccak256(`0x${hex}` as Hex);
-}
 
 async function main() {
   const pk = process.env.DEPLOYER_PRIVATE_KEY;
@@ -163,20 +157,21 @@ async function main() {
   }
   console.log(`  [OK] Implementation slot: ${verifiedImpl}`);
 
-  // Bytecode hash check: artifact.deployedBytecode hash must match the live code at
-  // the new impl address. V9 differs from V8 only in 3 extra SSTOREs (no new events),
-  // so a topic-based fingerprint cannot discriminate — but the full bytecode hash can.
-  const expectedHash = deployedBytecodeHash(artifact.deployedBytecode);
+  // Bytecode fingerprint via the shared immutable-aware helper. V9 differs from V8
+  // in 3 extra SSTOREs and no new event topics, so a topic-based fingerprint cannot
+  // discriminate. A naive full-bytecode hash also fails because `vrfCoordinator` is
+  // `immutable` and gets inlined at deploy time. The helper masks immutable byte ranges
+  // (engram #1633) so the comparison reflects compiled logic, not inlined values.
   const liveCode = await publicClient.getBytecode({ address: newImplAddress });
   if (!liveCode) throw new Error(`getBytecode returned undefined for ${newImplAddress}`);
-  const actualHash = keccak256(liveCode);
-  if (actualHash !== expectedHash) {
+  const fp = verifyDeployedBytecodeWithImmutables(liveCode, artifact);
+  if (!fp.match) {
     throw new Error(
-      `V9 bytecode hash mismatch — expected ${expectedHash}, got ${actualHash}. ` +
+      `V9 bytecode fingerprint mismatch — expected ${fp.expectedHash}, got ${fp.actualHash}. ` +
         `Stale artifact? Re-run 'pnpm --filter contracts compile' before re-deploying.`,
     );
   }
-  console.log(`  [OK] V9 bytecode hash matches artifact: ${actualHash}`);
+  console.log(`  [OK] V9 bytecode fingerprint matches (masked ${fp.maskedBytes} immutable bytes)`);
 
   const postCoord = (await publicClient.readContract({
     address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'vrfCoordinator',
@@ -228,8 +223,6 @@ async function main() {
   console.log(`\nNext: smoke test on Saigon — create a chance duel, resolve it, and read \`duels(duelId).vrfRequestHash\` (DUEL_FIELD index 7); expect bytes32(0) post-resolve. Repeat for cancelDuel and emergencyCancel paths.`);
 }
 
-type LoadedArtifact = { bytecode: Hex; abi: readonly unknown[]; deployedBytecode: string };
-
 function loadArtifact(path: string): LoadedArtifact {
   const raw: unknown = JSON.parse(readFileSync(path, 'utf-8'));
   if (typeof raw !== 'object' || raw === null) throw new Error(`Artifact at ${path} is not a JSON object`);
@@ -244,7 +237,9 @@ function loadArtifact(path: string): LoadedArtifact {
     throw new Error(`Artifact deployedBytecode missing or malformed: ${typeof deployedBytecode}`);
   }
   if (!Array.isArray(abi)) throw new Error(`Artifact abi missing or not an array: ${typeof abi}`);
-  return { bytecode: bytecode as Hex, abi, deployedBytecode };
+  const immutableReferences = (obj.immutableReferences ?? {}) as
+    Record<string, { start: number; length: number }[]>;
+  return { bytecode: bytecode as Hex, abi, deployedBytecode, immutableReferences };
 }
 
 main().catch((err) => { console.error('\nUpgrade v9 failed:', err); process.exit(1); });

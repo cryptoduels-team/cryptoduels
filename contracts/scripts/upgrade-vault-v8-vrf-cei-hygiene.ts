@@ -43,6 +43,10 @@ import {
   toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import {
+  type LoadedArtifact,
+  verifyDeployedBytecodeWithImmutables,
+} from './lib/verify-deployed-bytecode.js';
 
 const saigon: Chain = {
   id: 202601,
@@ -70,15 +74,6 @@ const UPGRADE_ABI = [
   { type: 'function', name: 'feeReceiverTreasury', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
   { type: 'function', name: 'feeReceiverOps', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
 ] as const;
-
-/**
- * V8 bytecode fingerprint — the event topic hash for `LateVrfCallback(uint256,bytes32,uint8)`.
- * If deployed bytecode does not contain this 32-byte topic, the artifact was stale (V7
- * bytecode deployed by mistake) — verification post-upgrade catches the silent failure.
- */
-const LATE_VRF_CALLBACK_TOPIC: Hex = keccak256(
-  toBytes('LateVrfCallback(uint256,bytes32,uint8)'),
-);
 
 async function main() {
   const pk = process.env.DEPLOYER_PRIVATE_KEY;
@@ -167,17 +162,20 @@ async function main() {
   }
   console.log(`  [OK] Implementation slot: ${verifiedImpl}`);
 
-  // Bytecode fingerprint: V8 introduced LateVrfCallback; its topic hash must appear in
-  // the deployed code. Catches stale-artifact deploys (V7 bytecode flipped in but no
-  // behaviour change) which would pass every storage-only assertion below.
+  // Bytecode fingerprint via the shared immutable-aware helper. Compares the deployed
+  // code against `artifact.deployedBytecode` after masking inlined immutable values —
+  // catches stale-artifact deploys regardless of whether the upgrade introduces new
+  // event topics (engram #1633).
   const deployedCode = await publicClient.getBytecode({ address: newImplAddress });
-  if (!deployedCode || !deployedCode.toLowerCase().includes(LATE_VRF_CALLBACK_TOPIC.slice(2).toLowerCase())) {
+  if (!deployedCode) throw new Error(`getBytecode returned undefined for ${newImplAddress}`);
+  const fp = verifyDeployedBytecodeWithImmutables(deployedCode, artifact);
+  if (!fp.match) {
     throw new Error(
-      `V8 fingerprint missing — deployed bytecode at ${newImplAddress} does not contain ` +
-        `LateVrfCallback topic ${LATE_VRF_CALLBACK_TOPIC}. Stale artifact? Re-run 'pnpm --filter contracts compile' before re-deploying.`,
+      `V8 bytecode fingerprint mismatch — expected ${fp.expectedHash}, got ${fp.actualHash}. ` +
+        `Stale artifact? Re-run 'pnpm --filter contracts compile' before re-deploying.`,
     );
   }
-  console.log(`  [OK] V8 bytecode fingerprint present (LateVrfCallback topic)`);
+  console.log(`  [OK] V8 bytecode fingerprint matches (masked ${fp.maskedBytes} immutable bytes)`);
 
   const postCoord = (await publicClient.readContract({
     address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'vrfCoordinator',
@@ -239,19 +237,23 @@ async function main() {
   );
 }
 
-type LoadedArtifact = { bytecode: Hex; abi: readonly unknown[] };
-
 function loadArtifact(path: string): LoadedArtifact {
   const raw: unknown = JSON.parse(readFileSync(path, 'utf-8'));
   if (typeof raw !== 'object' || raw === null) throw new Error(`Artifact at ${path} is not a JSON object`);
   const obj = raw as Record<string, unknown>;
   const bytecode = obj.bytecode;
+  const deployedBytecode = obj.deployedBytecode;
   const abi = obj.abi;
   if (typeof bytecode !== 'string' || !/^0x[0-9a-fA-F]*$/.test(bytecode)) {
     throw new Error(`Artifact bytecode missing or malformed: ${typeof bytecode}`);
   }
+  if (typeof deployedBytecode !== 'string' || !/^0x[0-9a-fA-F]*$/.test(deployedBytecode)) {
+    throw new Error(`Artifact deployedBytecode missing or malformed: ${typeof deployedBytecode}`);
+  }
   if (!Array.isArray(abi)) throw new Error(`Artifact abi missing or not an array: ${typeof abi}`);
-  return { bytecode: bytecode as Hex, abi };
+  const immutableReferences = (obj.immutableReferences ?? {}) as
+    Record<string, { start: number; length: number }[]>;
+  return { bytecode: bytecode as Hex, abi, deployedBytecode, immutableReferences };
 }
 
 main().catch((err) => { console.error('\nUpgrade v8 failed:', err); process.exit(1); });
