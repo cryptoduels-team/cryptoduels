@@ -210,6 +210,17 @@ async function dispatch(method: string, params: unknown[]): Promise<unknown> {
     case 'wallet_switchEthereumChain':
     case 'wallet_addEthereumChain':
       return null;
+    case 'wallet_revokePermissions': {
+      // Wagmi v2 injected connector calls this during disconnect AND during
+      // certain reconnect-cleanup paths when the persisted connection's
+      // connector id doesn't match the current config (debugged engram #1615
+      // — wagmi disconnects mid-flow if revokePermissions throws "Unsupported
+      // method"). Real wallets respond with null; we mirror that. The mock
+      // also resets `hasUserApproved` so a subsequent reconnect goes through
+      // the full `eth_requestAccounts` flow rather than auto-resuming.
+      hasUserApproved = false;
+      return null;
+    }
     default:
       throw new Error(`Unsupported method: ${method}`);
   }

@@ -34,35 +34,38 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
   //      hypothesis that React.StrictMode dev-mode double-invocation caused
   //      the disconnect cycle (engram-#1102).
   //
-  // PARTIALLY UNBLOCKED 2026-05-18 (engram #1614): the connect handshake
-  // bug was a UI flow gap in integration mode, NOT EIP-1193 semantics.
-  // `IntegrationWalletBridge.openConnectModal` now calls `connect()` directly.
-  // Empirical proof: this spec advances past `connectWalletUI` → fills the
-  // deposit amount → clicks "Aprobar" → then times out waiting for the
-  // "Depositar" button to appear. That post-approve transition is a SEPARATE
-  // bug (engram `tech-debt/integration-deposit-ui-post-approve`) — same
-  // alt coverage as before (03-two-deposits + 05-withdraw bypass-UI).
+  // PARTIALLY UNBLOCKED 2026-05-18 (engrams #1614, #1615, #1618). Cleared:
+  //   - Connect handshake (#1614, PR #433)
+  //   - Deposit UI spec drift (#1615 corrected — DepositPage uses single-button
+  //     cascade, not two clicks)
+  //   - Wagmi disconnect-on-mount via wallet_revokePermissions / storage persist
+  //     (#1618, this PR) — bridge now handles revokePermissions, integration
+  //     wagmi config uses noopStorage.
+  // STILL BLOCKED on the lobby/matchmaking UI flow downstream (queue join +
+  // match:found over WS). Tracked separately; alt coverage retained via
+  // 03-two-deposits + 04-full-duel + 05-withdraw bypass-UI specs.
   test.skip(
     true,
-    'Connect handshake FIXED 2026-05-18 (engram #1614). Deposit UI post-approve transition remains as separate bug.',
+    'Connect+deposit cascade FIXED 2026-05-18 (engrams #1614/#1615/#1618). Lobby/matchmaking UI flow downstream remains untested via UI — see new tech-debt entry for the next session.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
 
     await test.step('Both connect + deposit 10 USDC', async () => {
-      // Players must connect + deposit sequentially: each SIWE handshake locks
-      // wagmi's StrictMode connect cycle, and parallel approvals/deposits would
-      // collide on the shared deploy-stack nonce sequence. The per-iteration
+      // Players must connect + deposit sequentially: parallel approvals/deposits
+      // would collide on the shared deploy-stack nonce sequence. The per-iteration
       // awaits within this for-of are not "independent calls" — they walk a
-      // single player's UI through a strict UI state machine.
+      // single player's UI through a strict state machine.
       for (const { page, player } of [playerA, playerB]) {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await page.goto('/wallet/deposit');
         await connectWalletUI(page, player);
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
+        // Single click drives the approve + deposit cascade in useDepositFlow.
         await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
-        await page.getByRole('button', { name: /depositar 10\.00 usdc/i }).click();
-        await expect(page.getByText(/depósito confirmado/i)).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
+          timeout: 60_000,
+        });
       }
     });
 

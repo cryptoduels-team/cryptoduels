@@ -32,9 +32,12 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
   // BLOCKED-BY: wagmi v2 + wallet-mock handshake bug (same as siblings).
   // Setup fixes APPLIED 2026-05-18; root cause is wallet-mock vs wagmi
   // provider semantics. Engram `tech-debt/integration-connect-handshake`.
+  // 2026-05-18: handshake bug FIXED (engram #1614) + spec drift FIXED (engram #1615).
+  // Saigon variant still requires PRIVATE_KEY_PLAYER_A/B in `.env.integration.saigon.secrets`
+  // and the deterministic addresses funded with tier-1 USDC on Saigon.
   saigonUITest.skip(
-    true,
-    'wagmi v2 + wallet-mock handshake bug. Setup fixes APPLIED 2026-05-18; connect bug remains.',
+    !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
+    'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
   );
   saigonUITest(
     'full duel + invariant holds + winner withdraws + invariant still holds',
@@ -49,9 +52,12 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
           await page.goto('/wallet/deposit');
           await connectWalletUI(page, player);
           await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
+          // Single click drives approve + deposit cascade in useDepositFlow.
+          // Saigon timeout doubled vs hardhat for real-chain tx finality.
           await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
-          await page.getByRole('button', { name: /depositar 10\.00 usdc/i }).click();
-          await expect(page.getByText(/depósito confirmado/i)).toBeVisible({ timeout: 60_000 });
+          await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
+            timeout: 120_000,
+          });
 
           await page.goto('/lobby');
           const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
@@ -99,9 +105,11 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
           .getByRole('button', { name: /seleccionar monto máximo disponible/i })
           .click();
         await winner.page.getByRole('button', { name: /retirar.*usdc/i }).click();
-        await expect(winner.page.getByText(/retiro confirmado|withdrawal confirmed/i)).toBeVisible(
-          { timeout: 60_000 },
-        );
+        // WithdrawPage uses the same single-button cascade; done state renders
+        // literal label "Retirado" (engram #1615 spec-drift fix).
+        await expect(winner.page.getByRole('button', { name: /^retirado$/i })).toBeVisible({
+          timeout: 120_000,
+        });
 
         const usdcAfter = await getSaigonUsdcBalance(winnerAddress);
         // react-doctor-disable-next-line react-doctor/server-sequential-independent-await

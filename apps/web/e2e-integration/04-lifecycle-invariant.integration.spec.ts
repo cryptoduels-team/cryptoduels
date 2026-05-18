@@ -33,14 +33,14 @@ function getFeeReceivers(): readonly Address[] {
 }
 
 test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
-  // PARTIALLY UNBLOCKED 2026-05-18 (engram #1614): the connect handshake is
-  // FIXED. The lifecycle UI flow (deposit → match → resolve → withdraw)
-  // still hits the post-approve transition bug documented in
-  // `tech-debt/integration-deposit-ui-post-approve`. Alt coverage retained
-  // via 04-full-duel (on-chain bypass-UI) + 05-withdraw.
+  // PARTIALLY UNBLOCKED 2026-05-18 (engrams #1614, #1615, #1618). Connect +
+  // deposit cascade FIXED. Specs updated to single-button cascade. Lifecycle
+  // UI flow downstream (lobby + matchmaking + duel + UI withdraw) remains
+  // untested via UI in this PR — alt coverage via 04-full-duel (on-chain
+  // bypass) + 05-withdraw covers the funds-correctness invariants.
   test.skip(
     true,
-    'Connect handshake FIXED 2026-05-18 (engram #1614). Deposit UI post-approve transition remains as separate bug.',
+    'Connect+deposit cascade FIXED 2026-05-18 (engrams #1614/#1615/#1618). Lobby + matchmaking + duel + UI withdraw flow downstream remains untested.',
   );
   test('full duel + invariant holds + winner withdraws + invariant still holds', async ({
     playerA,
@@ -60,9 +60,11 @@ test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
         await page.goto('/wallet/deposit');
         await connectWalletUI(page, player);
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
+        // Single click drives approve + deposit cascade in useDepositFlow.
         await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
-        await page.getByRole('button', { name: /depositar 10\.00 usdc/i }).click();
-        await expect(page.getByText(/depósito confirmado/i)).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
+          timeout: 60_000,
+        });
 
         await page.goto('/lobby');
         const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
@@ -110,8 +112,10 @@ test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
         .getByRole('button', { name: /seleccionar monto máximo disponible/i })
         .click();
       await winner.page.getByRole('button', { name: /retirar.*usdc/i }).click();
-      await expect(winner.page.getByText(/retiro confirmado|withdrawal confirmed/i)).toBeVisible({
-        timeout: 30_000,
+      // WithdrawPage uses the same single-button cascade; done state renders
+      // the literal label "Retirado" (engram #1615 spec-drift fix).
+      await expect(winner.page.getByRole('button', { name: /^retirado$/i })).toBeVisible({
+        timeout: 60_000,
       });
 
       // Verify on-chain effect — same sequential rationale as the pre-snapshot above.
