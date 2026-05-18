@@ -12,11 +12,14 @@
  * - Injected `window.ethereum` mock signing via wallet-bridge sidecar
  *   (different port per player, signing with PRIVATE_KEY_PLAYER_{A,B})
  * - WS interceptor installed BEFORE the first `page.goto`
- * - `__CRYPTODUELS_INTEGRATION__` marker so the frontend wagmi config picks
- *   the `injected()` connector path (no Tanto Widget modal)
  *
  * Chain ID injected into the provider mock is 0x317e9 (202601, Saigon hex)
  * vs hardhat 0x7a69 (31337) — frontend's wagmi switch keys off this.
+ *
+ * Engram #1619: the `__CRYPTODUELS_INTEGRATION__` window-flag fallback was
+ * removed; saigon UI activation will require extending `createIntegrationConfig`
+ * in `apps/web/src/lib/wagmi.ts` to accept chainId 202601 (currently hardcoded
+ * to hardhatLocal). These specs remain `test.skip` until that follow-up.
  *
  * @security Private keys come from env vars (not hardcoded testnet keys). The
  *   bridges that hold the signers MUST be spawned by globalSetup.saigon BEFORE
@@ -65,21 +68,6 @@ function readPk(envVar: string, label: SaigonUIPlayer['label']): SaigonUIPlayer 
     address: privateKeyToAccount(hexPk).address,
     privateKey: hexPk,
   };
-}
-
-/**
- * Mark the page as integration mode. wagmi.ts reads this flag to pick the
- * `injected()` connector path instead of Tanto Widget. Must run BEFORE any
- * client JS — addInitScript guarantees that ordering.
- */
-async function markIntegration(context: BrowserContext): Promise<void> {
-  await context.addInitScript(() => {
-    Object.defineProperty(window, '__CRYPTODUELS_INTEGRATION__', {
-      value: true,
-      writable: false,
-      configurable: false,
-    });
-  });
 }
 
 /**
@@ -143,7 +131,6 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
   playerA: async ({ browser }, use) => {
     const player = readPk('PRIVATE_KEY_PLAYER_A', 'A');
     const context = await browser.newContext();
-    await markIntegration(context);
     await interceptWebSocket(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_A);
     const page = await context.newPage();
@@ -153,7 +140,6 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
   playerB: async ({ browser }, use) => {
     const player = readPk('PRIVATE_KEY_PLAYER_B', 'B');
     const context = await browser.newContext();
-    await markIntegration(context);
     await interceptWebSocket(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_B);
     const page = await context.newPage();

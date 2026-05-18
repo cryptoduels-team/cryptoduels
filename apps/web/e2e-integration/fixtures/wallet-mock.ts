@@ -116,9 +116,10 @@ export async function injectWallet(
 /**
  * Performs the UI-level "connect wallet" flow.
  *
- * In integration mode (CHAIN_ID=31337 OR `window.__CRYPTODUELS_INTEGRATION__`
- * is true), the frontend renders a plain wagmi `injected()` button — the
- * click triggers `connect` directly. No Tanto Widget modal.
+ * In integration mode (NEXT_PUBLIC_CHAIN_ID === '31337'), the frontend renders
+ * a plain wagmi `injected()` button — the click triggers `connect` directly.
+ * No Tanto Widget modal. The window-flag fallback was removed in engram #1619
+ * to enable Next.js dead-code elimination of `createIntegrationConfig`.
  *
  * Asserts the connection landed by waiting for the "Desconectar billetera"
  * button (aria-label) which only renders when `useAccount()` returns an

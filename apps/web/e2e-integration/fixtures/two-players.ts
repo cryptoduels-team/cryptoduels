@@ -29,26 +29,17 @@ type Fixtures = {
 const BRIDGE_PORT_A = 8901;
 const BRIDGE_PORT_B = 8902;
 
-/**
- * Mark the page as integration mode regardless of env var propagation.
- * `wagmi.ts` reads this flag to pick the wagmi `injected()` connector path
- * instead of Tanto Widget. Must run BEFORE any client JS — addInitScript
- * guarantees that ordering.
- */
-async function markIntegration(context: BrowserContext): Promise<void> {
-  await context.addInitScript(() => {
-    Object.defineProperty(window, '__CRYPTODUELS_INTEGRATION__', {
-      value: true,
-      writable: false,
-      configurable: false,
-    });
-  });
-}
+// Engram #1619: `markIntegration` was removed. The `IS_INTEGRATION`
+// discriminator in `apps/web/src/lib/wagmi.ts` is now driven exclusively by
+// `NEXT_PUBLIC_CHAIN_ID === '31337'` (set by start-frontend.mjs before next
+// build). Production build mode bakes the literal into the bundle correctly,
+// making the `window.__CRYPTODUELS_INTEGRATION__` window-flag fallback
+// redundant — and removing it lets Next.js dead-code-eliminate the
+// integration branch from production builds.
 
 export const test = base.extend<Fixtures>({
   playerA: async ({ browser }, use) => {
     const context = await browser.newContext();
-    await markIntegration(context);
     await interceptWebSocket(context);
     await injectWallet(context, PLAYER_A, BRIDGE_PORT_A);
     const page = await context.newPage();
@@ -57,7 +48,6 @@ export const test = base.extend<Fixtures>({
   },
   playerB: async ({ browser }, use) => {
     const context = await browser.newContext();
-    await markIntegration(context);
     await interceptWebSocket(context);
     await injectWallet(context, PLAYER_B, BRIDGE_PORT_B);
     const page = await context.newPage();
