@@ -1,13 +1,14 @@
 /**
- * Wallet mock for F2-P0 integration tests.
+ * Wallet mock for F2-P0 integration tests (hardhat variant).
  *
  * Injects a `window.ethereum` EIP-1193 provider that proxies JSON-RPC calls
- * to the wallet-bridge sidecar (deterministic hardhat private key).
+ * to the wallet-bridge sidecar. Keys + addresses are the hardhat deterministic
+ * accounts #0 and #1 (mnemonic "test test test test test test test test test
+ * test test junk") — public test-only values, never used on mainnet.
  *
- * Hardhat deterministic accounts (mnemonic "test test test test
- * test test test test test test test junk"). Keys are public test-only
- * values, never used on mainnet. Sourced from PRIVATE_KEY_PLAYER_A/B env
- * vars when present (Saigon variant), otherwise from hardhat defaults.
+ * Saigon e2e uses `saigon-players.ts` / `saigon-players-ui.ts` instead; this
+ * fixture does NOT read env vars to avoid a hardcoded-address / env-key
+ * desync foot-gun (cross-model R1 MEDIUM).
  */
 
 import type { Page, BrowserContext } from '@playwright/test';
@@ -19,26 +20,16 @@ export type TestPlayer = {
   readonly privateKey: Hex;
 };
 
-// Hardhat account #0 — public test key, never use on mainnet.
-const HARDHAT_PK_0 =
-  (process.env.PRIVATE_KEY_PLAYER_A as Hex | undefined) ??
-  ('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as Hex);
-
-// Hardhat account #1 — public test key, never use on mainnet.
-const HARDHAT_PK_1 =
-  (process.env.PRIVATE_KEY_PLAYER_B as Hex | undefined) ??
-  ('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d' as Hex);
-
 export const PLAYER_A: TestPlayer = {
   label: 'A',
   address: '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
-  privateKey: HARDHAT_PK_0,
+  privateKey: '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
 };
 
 export const PLAYER_B: TestPlayer = {
   label: 'B',
   address: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
-  privateKey: HARDHAT_PK_1,
+  privateKey: '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d',
 };
 
 export async function injectWallet(

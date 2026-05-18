@@ -215,9 +215,12 @@ async function dispatch(method: string, params: unknown[]): Promise<unknown> {
       if (typeof rawMessage !== 'string') {
         throw new Error('personal_sign: expected string at params[0]');
       }
-      if (typeof claimedAddress === 'string' && claimedAddress.toLowerCase() !== account.address.toLowerCase()) {
+      // Fail-closed: require an explicit signer address that matches the bridge's account.
+      // Cross-model R1 HIGH: prior `typeof ... === 'string' && ...` skipped validation when
+      // the caller omitted params[1], leaking signatures to non-signer-bound requests.
+      if (typeof claimedAddress !== 'string' || claimedAddress.toLowerCase() !== account.address.toLowerCase()) {
         throw new Error(
-          `personal_sign: address mismatch — claimed=${claimedAddress} signer=${account.address}`,
+          `personal_sign: address mismatch — claimed=${String(claimedAddress)} signer=${account.address}`,
         );
       }
       return await walletClient.signMessage({ message: rawMessage });
