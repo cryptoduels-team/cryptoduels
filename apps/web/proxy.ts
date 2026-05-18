@@ -24,6 +24,38 @@ export default function proxy(request: NextRequest) {
   // HDR-1: Generate a fresh cryptographic nonce for each request.
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const isProd = process.env.NODE_ENV === 'production';
+  // @security Integration tests run a PRODUCTION build (`next start`) to
+  // avoid the dev-mode wagmi disconnect cycle (engram-#1102), but they need
+  // to talk to local services (hardhat RPC :8545, wallet-bridges :890x/891x).
+  // NEXT_PUBLIC_INTEGRATION_MODE=true is set by start-frontend{,.saigon}.mjs
+  // and tells the CSP to keep localhost in connect-src. The HARD GUARD below
+  // enforces that this NEVER applies on Vercel deployments AND requires an
+  // additional server-only ALLOW_INTEGRATION_MODE=1 flag, so a mis-set
+  // NEXT_PUBLIC_* alone cannot weaken production security.
+  const isIntegration = process.env.NEXT_PUBLIC_INTEGRATION_MODE === 'true';
+
+  // @security HARD GUARD: prevent NEXT_PUBLIC_INTEGRATION_MODE from leaking
+  // into a real production deployment. On Vercel (`VERCEL=1`) the flag must
+  // never relax the CSP — if a misconfiguration sets it, we throw at request
+  // time, breaking the response loudly rather than silently weakening
+  // security. Local production builds (next start outside Vercel) also
+  // require the flag to NOT be set unless the operator opts in by setting
+  // `ALLOW_INTEGRATION_MODE=1` (used by start-frontend{,.saigon}.mjs).
+  if (isIntegration && isProd) {
+    if (process.env.VERCEL === '1') {
+      throw new Error(
+        '[proxy] SECURITY: NEXT_PUBLIC_INTEGRATION_MODE must NEVER be set on Vercel deployments. ' +
+          'Remove the env var from the project settings.',
+      );
+    }
+    if (process.env.ALLOW_INTEGRATION_MODE !== '1') {
+      throw new Error(
+        '[proxy] SECURITY: NEXT_PUBLIC_INTEGRATION_MODE=true requires ALLOW_INTEGRATION_MODE=1 ' +
+          'in production runtime. Both flags should be set ONLY by ' +
+          'scripts/e2e-integration/start-frontend{,.saigon}.mjs.',
+      );
+    }
+  }
 
   // @security Trim env var values — Vercel CLI `echo "val" | vercel env add` can
   // inject trailing newlines. A newline in an HTTP header value causes the entire
@@ -31,9 +63,10 @@ export default function proxy(request: NextRequest) {
   const wsUrl = (process.env.NEXT_PUBLIC_WS_URL ?? 'wss://ws.cryptoduels.gg').trim();
 
   // Build connect-src based on environment.
-  // Dev: allow local WS/HTTP servers (Turbopack HMR, local worker).
+  // Dev / Integration: allow local WS/HTTP servers (Turbopack HMR, local worker,
+  // hardhat RPC, wallet-bridges).
   // Prod: only production WS endpoint + Ronin RPC + Sentry tunnel.
-  const connectSrcExtra = isProd
+  const connectSrcExtra = isProd && !isIntegration
     ? [
         wsUrl,
         'https://api.roninchain.com',

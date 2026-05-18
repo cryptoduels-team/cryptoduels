@@ -72,6 +72,11 @@ const env = {
   ...process.env,
   NEXT_PUBLIC_MOCK_MODE: 'false',
   NEXT_PUBLIC_CHAIN_ID: '31337',
+  // Tells proxy.ts CSP to allow localhost connect-src even though we run a
+  // production build. NEVER set this in real production deployments.
+  // The proxy.ts hard guard requires BOTH flags when isProd=true.
+  NEXT_PUBLIC_INTEGRATION_MODE: 'true',
+  ALLOW_INTEGRATION_MODE: '1',
   // `localhost` matches frontend CSP `connect-src http://localhost:*`.
   // Hardhat node spawned with `--hostname 0.0.0.0` so both IPv4 and
   // IPv6-resolved localhost work.
@@ -97,12 +102,36 @@ const nextBin = resolve(
   isWin ? 'next.cmd' : 'next',
 );
 
-console.log('[start-frontend] spawning', nextBin);
 console.log('[start-frontend] NEXT_PUBLIC_CHAIN_ID:', env.NEXT_PUBLIC_CHAIN_ID);
 console.log('[start-frontend] NEXT_PUBLIC_USDC_ADDRESS:', env.NEXT_PUBLIC_USDC_ADDRESS || '(empty — globalSetup not run?)');
 console.log('[start-frontend] NEXT_PUBLIC_VAULT_ADDRESS:', env.NEXT_PUBLIC_VAULT_ADDRESS || '(empty — globalSetup not run?)');
 
-const child = spawn(nextBin, ['dev', '--turbopack'], {
+// Build production bundle, then serve with `next start`. We use the production
+// runtime (not `next dev`) because dev mode triggers a React.StrictMode
+// double-invocation of useEffect that produces a wagmi v2 `connecting →
+// connected → disconnected` cycle, blocking `connectWalletUI` in the
+// integration browser (engram-#1102). Production builds don't double-invoke,
+// so the wagmi connector settles cleanly.
+//
+// Cost: cold `next build` adds ~60-90s to webServer boot (warm ~17s when
+// .next/ cache survives). The webServer timeout in playwright.integration.
+// config.ts is widened to 300s to accommodate this.
+console.log('[start-frontend] running `next build` (avoids dev StrictMode disconnect cycle)...');
+const buildStart = Date.now();
+const buildResult = spawnSync(nextBin, ['build'], {
+  cwd: WEB_DIR,
+  env,
+  stdio: 'inherit',
+  shell: isWin,
+});
+console.log(`[start-frontend] next build finished in ${Date.now() - buildStart}ms (status=${buildResult.status})`);
+if (buildResult.status !== 0) {
+  console.error('[start-frontend] FATAL: next build failed with status', buildResult.status);
+  process.exit(buildResult.status ?? 1);
+}
+console.log('[start-frontend] build OK — spawning `next start`...');
+
+const child = spawn(nextBin, ['start', '--port', '3000'], {
   cwd: WEB_DIR,
   env,
   stdio: 'inherit',

@@ -29,14 +29,12 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 const DEPOSIT = parseUnits('10', 6);
 
 saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)', () => {
-  // BLOCKED-BY: connectWalletUI handshake does not complete in integration
-  // browser. Env propagation FIXED 2026-05-18 (start-frontend.saigon now
-  // reads shared canonical addresses), but the connect bug surfaced as a
-  // separate root cause. Engram `tech-debt/integration-connect-handshake`.
-  // Alt coverage: 04-full-duel.saigon + 05-withdraw.saigon (on-chain).
+  // BLOCKED-BY: wagmi v2 + wallet-mock handshake bug (same as siblings).
+  // Setup fixes APPLIED 2026-05-18; root cause is wallet-mock vs wagmi
+  // provider semantics. Engram `tech-debt/integration-connect-handshake`.
   saigonUITest.skip(
     true,
-    'Connect handshake does not complete in integration browser. Env fixed 2026-05-18; connect remains.',
+    'wagmi v2 + wallet-mock handshake bug. Setup fixes APPLIED 2026-05-18; connect bug remains.',
   );
   saigonUITest(
     'full duel + invariant holds + winner withdraws + invariant still holds',

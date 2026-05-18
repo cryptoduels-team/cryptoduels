@@ -22,18 +22,15 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
-  // BLOCKED-BY: connectWalletUI handshake does not complete in the integration
-  // browser. Same root cause as the hardhat sibling (see
-  // 03-two-player-match.integration.spec.ts comment). Env propagation FIXED
-  // 2026-05-18 (start-frontend.saigon.mjs now reads shared canonical addresses
-  // directly, avoiding the Playwright globalSetup/webServer race). The connect
-  // bug surfaced afterwards as separate root cause. Engram
-  // `tech-debt/integration-connect-handshake`.
-  // Alt coverage: 03-two-deposits.saigon (on-chain) + 04-full-duel.saigon
-  // (full lifecycle with real VRF).
+  // BLOCKED-BY: same wagmi v2 + wallet-mock handshake bug as the hardhat
+  // sibling. Saigon ALSO got the three layer fixes today (CSP relaxation
+  // under NEXT_PUBLIC_INTEGRATION_MODE, production build mode in
+  // start-frontend.saigon.mjs, addresses from shared canonical SSOT), but the
+  // root cause persists. Engram `tech-debt/integration-connect-handshake`.
+  // Alt coverage retained: 03-two-deposits.saigon + 04-full-duel.saigon.
   saigonUITest.skip(
     true,
-    'Connect handshake does not complete in integration browser. Env fixed 2026-05-18; connect remains.',
+    'wagmi v2 + wallet-mock handshake bug. Setup fixes APPLIED 2026-05-18; connect bug remains.',
   );
   saigonUITest('A + B match → real Saigon VRF resolves → exactly one winner', async ({
     playerA,

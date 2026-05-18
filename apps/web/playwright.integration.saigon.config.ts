@@ -51,12 +51,13 @@ export default defineConfig({
   ],
 
   webServer: {
-    // Wrapper that sets NEXT_PUBLIC_CHAIN_ID=202601 and Saigon RPC URL before
-    // spawning `next dev` — see `start-frontend.saigon.mjs`.
+    // Wrapper that builds the production bundle (avoids dev-mode wagmi
+    // disconnect cycle per engram-#1102) and serves with `next start`.
+    // See start-frontend.saigon.mjs for env wiring.
     command: 'node ../../scripts/e2e-integration/start-frontend.saigon.mjs',
     url: 'http://localhost:3000',
     reuseExistingServer: false,
-    timeout: 180_000,
+    timeout: 300_000,
   },
 
   // VRF callbacks on Saigon take ~30s typical, ~60s under congestion.
