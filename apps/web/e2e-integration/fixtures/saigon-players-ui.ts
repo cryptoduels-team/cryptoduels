@@ -92,7 +92,6 @@ async function injectSaigonWallet(
       const provider = {
         isMetaMask: false,
         isCryptoDuelsTest: true,
-        selectedAddress: address.toLowerCase(),
         chainId: chainIdHex,
         request: async ({ method, params }: { method: string; params?: unknown[] }) => {
           const res = await fetch(`http://localhost:${port}/rpc`, {

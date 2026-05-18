@@ -1,34 +1,27 @@
 /**
  * F2-P0 RED-3 (UI flow) — Two-player match via wagmi/Tanto + WS + UI navigation.
  *
- * @status PARTIALLY BLOCKED — Re-skipped 2026-05-18 after running the spec
- *   end-to-end and observing a NEW failure mode: wagmi `useAccount()` state
- *   oscillates after a successful connect, intermittently flipping back to
- *   `address: undefined` within the first ~15 seconds of post-connect time on
- *   at least one of the two browser contexts (typically Player B). Symptoms:
+ * @status PARTIALLY UNBLOCKED — 2026-05-18 this PR closes two more layers but
+ *   leaves a third uncovered. Resolved here:
+ *     - personal_sign missing in wallet-bridge → SIWE auth failed → WS retry
+ *       cascade after PR #440 wired NEXT_PUBLIC_WS_URL. Engram #1651, fixed.
+ *     - Auto-connect race via `selectedAddress` in mock provider — wagmi v2
+ *       injected connector with `shimDisconnect: false` auto-connected before
+ *       the test's explicit click. Engram #1659, fixed by removing the field.
  *
- *     - connectWalletUI succeeds (Desconectar billetera button settles)
- *     - Page renders deposit UI with correct address in nav
- *     - Some time later (< 15s) the nav flips back to "Conectar billetera"
- *       and the deposit UI reads `address === undefined`
- *
- *   Cascade of resolved layers leading up to this discovery:
+ *   Cascade of previously resolved layers:
  *     - Connect handshake (#1614, PR #433)
  *     - Deposit cascade single-button (#1615, PR #434)
  *     - Wagmi disconnect-on-mount via wallet_revokePermissions + noopStorage
  *       (#1618, PR #434)
  *     - NEXT_PUBLIC_WS_URL wired in E2E bootstrap (#1640, PR #440)
- *     - DepositPage CTA wallet-aware disabled — this PR — defends against the
- *       residual closure race surfaced by the oscillation. Documented as
- *       `pattern/frontend-wallet-aware-cta`.
+ *     - DepositPage wallet-aware CTA (#1644, PR #441)
  *
- *   On-chain side cross-coverage (bypass UI) remains via
- *   `03-two-deposits.integration.spec.ts`, `04-full-duel.integration.spec.ts`,
- *   and `05-withdraw.integration.spec.ts`. The matchmaking + WS protocol
- *   portion of this spec is still uncovered via UI; a follow-up engram
- *   `tech-debt/integration-wagmi-postconnect-oscillation` tracks the
- *   structural fix scope (likely wagmi config, connector behaviour, or
- *   wallet-mock provider event semantics — outside this PR's scope).
+ *   Still blocked: `/lobby` page renders the global error boundary
+ *   ("Algo salió mal") for both player contexts after a clean post-deposit
+ *   state. Engram `tech-debt/integration-lobby-render-crash` tracks the
+ *   investigation. Alt coverage via 03-two-deposits + 04-full-duel +
+ *   05-withdraw (bypass UI) remains.
  */
 
 import { test, expect } from './fixtures/two-players';
@@ -36,18 +29,17 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: tech-debt/integration-wagmi-postconnect-oscillation —
-  // wagmi `useAccount()` flips back to `{ isConnected: false, address: undefined }`
-  // within ~15s of a successful connect in the integration browser, on at
-  // least one of the two player contexts. Reproduced 2026-05-18 across three
-  // runs of `pnpm test:e2e:integration -- 03-two-player-match`. Hardening
-  // applied in this PR (DepositPage wallet-aware CTA) prevents the user-
-  // facing "Wallet no conectada" error path but does NOT stabilise the
-  // underlying connector. Alt coverage: 03-two-deposits + 04-full-duel +
-  // 05-withdraw (bypass UI). Re-enable when the structural fix lands.
+  // BLOCKED-BY: tech-debt/integration-lobby-render-crash — after the
+  // personal_sign + selectedAddress fixes in this PR, the deposit cascade and
+  // wagmi state continuity pass, but `/lobby` renders the global error
+  // boundary ("Algo salió mal") for both player contexts. Distinct from the
+  // wagmi oscillation (engram #1645, resolved) and from the auto-connect
+  // race (engram #1659, resolved). Discovered 2026-05-18 via the un-skip
+  // probe after commit 2. Alt coverage: 03-two-deposits + 04-full-duel +
+  // 05-withdraw (bypass UI). Re-enable when the lobby-crash SDD lands.
   test.skip(
     true,
-    'BLOCKED: wagmi post-connect oscillation in integration browser. See tech-debt/integration-wagmi-postconnect-oscillation.',
+    'BLOCKED: lobby render crash on /lobby — see tech-debt/integration-lobby-render-crash.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
@@ -64,6 +56,31 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
         // mid-hydration when `connectWalletUI` clicks the connect button.
         await page.waitForLoadState('networkidle');
         await connectWalletUI(page, player);
+
+        // Defense-in-depth — wagmi state continuity for 30s post-connect.
+        // Originally written as the RED test for engram #1645 (wagmi oscillation
+        // via missing personal_sign in the bridge). The pre-fix observable
+        // symptom turned out to be a lobby render crash, not a wagmi state
+        // flip — useAccount() actually stays connected throughout. This step
+        // is retained as a defensive gate against future regressions that
+        // would manifest as the originally-suspected oscillation. Explicit
+        // 15 × 2s for-loop (NOT expect.poll) catches mid-window flips.
+        await test.step(
+          'Wagmi state continuity — 30s post-connect (engram #1645 regression)',
+          async () => {
+            const disconnectBtn = page.getByRole('button', {
+              name: 'Desconectar billetera',
+              exact: true,
+            });
+            for (let i = 1; i <= 15; i++) {
+              // react-doctor-disable-next-line react-doctor/async-await-in-loop
+              await expect(disconnectBtn, `Player ${player.label}: iteration ${i}/15 — useAccount() flipped to disconnected`).toBeVisible({ timeout: 1_000 });
+              // react-doctor-disable-next-line react-doctor/async-await-in-loop
+              await page.waitForTimeout(2_000);
+            }
+          },
+        );
+
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
         // Single click drives the approve + deposit cascade in useDepositFlow.
         await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();

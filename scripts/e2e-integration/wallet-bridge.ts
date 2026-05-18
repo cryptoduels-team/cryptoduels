@@ -8,7 +8,7 @@
  * Methods supported:
  *   eth_chainId, eth_accounts, eth_blockNumber, eth_getBalance,
  *   eth_call, eth_estimateGas, eth_getTransactionReceipt,
- *   eth_getTransactionByHash, eth_sendTransaction,
+ *   eth_getTransactionByHash, eth_sendTransaction, personal_sign,
  *   wallet_switchEthereumChain, wallet_addEthereumChain (no-op acknowledged)
  *
  * Usage (hardhat local, unchanged):
@@ -206,6 +206,24 @@ async function dispatch(method: string, params: unknown[]): Promise<unknown> {
         gas: tx.gas ? BigInt(tx.gas) : undefined,
       });
       return hash;
+    }
+    case 'personal_sign': {
+      // EIP-1474 canonical order: [message, address]. viem signMessage({ message: string })
+      // applies EIP-191 prefix over UTF-8 bytes — matches apps/worker/src/auth/siwe.ts
+      // which uses siwe v3 message.verify({ signature }) (engram #1651 root cause).
+      const [rawMessage, claimedAddress] = params as [unknown, unknown];
+      if (typeof rawMessage !== 'string') {
+        throw new Error('personal_sign: expected string at params[0]');
+      }
+      // Fail-closed: require an explicit signer address that matches the bridge's account.
+      // Cross-model R1 HIGH: prior `typeof ... === 'string' && ...` skipped validation when
+      // the caller omitted params[1], leaking signatures to non-signer-bound requests.
+      if (typeof claimedAddress !== 'string' || claimedAddress.toLowerCase() !== account.address.toLowerCase()) {
+        throw new Error(
+          `personal_sign: address mismatch — claimed=${String(claimedAddress)} signer=${account.address}`,
+        );
+      }
+      return await walletClient.signMessage({ message: rawMessage });
     }
     case 'wallet_switchEthereumChain':
     case 'wallet_addEthereumChain':
