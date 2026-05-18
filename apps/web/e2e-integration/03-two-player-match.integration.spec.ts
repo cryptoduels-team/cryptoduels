@@ -34,18 +34,17 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
   //      hypothesis that React.StrictMode dev-mode double-invocation caused
   //      the disconnect cycle (engram-#1102).
   //
-  // The remaining bug is therefore NOT StrictMode-dependent. Suspected real
-  // cause: wallet-mock EIP-1193 provider semantics vs wagmi v2 internal
-  // store; OR wallet-bridge `eth_requestAccounts` response shape mismatch
-  // with wagmi's expected provider behavior. See engram
-  // `tech-debt/integration-connect-handshake` for the full investigation
-  // trail and proposed next steps.
-  //
-  // Alt coverage retained: 03-two-deposits.integration.spec.ts (deposit
-  // independence, on-chain bypass-UI) + 05-withdraw.integration.spec.ts.
+  // PARTIALLY UNBLOCKED 2026-05-18 (engram #1614): the connect handshake
+  // bug was a UI flow gap in integration mode, NOT EIP-1193 semantics.
+  // `IntegrationWalletBridge.openConnectModal` now calls `connect()` directly.
+  // Empirical proof: this spec advances past `connectWalletUI` → fills the
+  // deposit amount → clicks "Aprobar" → then times out waiting for the
+  // "Depositar" button to appear. That post-approve transition is a SEPARATE
+  // bug (engram `tech-debt/integration-deposit-ui-post-approve`) — same
+  // alt coverage as before (03-two-deposits + 05-withdraw bypass-UI).
   test.skip(
     true,
-    'wagmi v2 + Next 16 + wallet-mock handshake bug. Production build / CSP / env all FIXED 2026-05-18; root cause is wallet-mock vs wagmi provider semantics.',
+    'Connect handshake FIXED 2026-05-18 (engram #1614). Deposit UI post-approve transition remains as separate bug.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s

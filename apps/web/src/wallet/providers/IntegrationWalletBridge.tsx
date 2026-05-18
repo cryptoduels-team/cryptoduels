@@ -35,6 +35,24 @@ export function IntegrationWalletBridge({ children }: { children: ReactNode }) {
     }
   }
 
+  /**
+   * Bugfix engram #1614 — in integration mode there is NO wallet-selection
+   * modal mounted (Tanto Widget bypass; ConnectWalletModal not rendered by
+   * IntegrationWalletBridge). The shared `StickyFloatingNav` button calls
+   * `openConnectModal`, so this MUST trigger the connect directly or the
+   * click is a no-op. Fire-and-forget: errors are surfaced via console and
+   * the UI stays interactive (catch keeps the click idempotent — repeated
+   * clicks just retry until a connector succeeds).
+   */
+  function openConnectModal() {
+    void connect().catch((err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(
+        `[IntegrationWalletBridge] connect failed via openConnectModal: ${message}`,
+      );
+    });
+  }
+
   return (
     <WalletContext.Provider
       value={{
@@ -49,7 +67,7 @@ export function IntegrationWalletBridge({ children }: { children: ReactNode }) {
         transactions: [],
         connect,
         disconnect,
-        openConnectModal: () => setIsConnectModalOpen(true),
+        openConnectModal,
         closeConnectModal: () => setIsConnectModalOpen(false),
         isConnectModalOpen,
       }}

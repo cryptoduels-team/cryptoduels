@@ -192,26 +192,34 @@ describe('IntegrationWalletBridge — connect()', () => {
 });
 
 describe('IntegrationWalletBridge — modal state', () => {
-  it('IWB.7 — openConnectModal flips isConnectModalOpen to true', () => {
+  // Bugfix engram #1614: in integration mode there is NO selection modal
+  // rendered. The StickyFloatingNav button calls `openConnectModal`, so
+  // `openConnectModal` MUST trigger the connect directly. The previous
+  // behaviour (only flip a flag) made the click effectively a no-op and
+  // produced the wagmi handshake bug diagnosed across engrams #1102 / #1607.
+  it('IWB.7 — openConnectModal triggers connectAsync directly (no modal in integration)', async () => {
+    const connectAsync = vi.fn().mockResolvedValue(undefined);
+    mockUseConnect.mockReturnValue({
+      connectAsync,
+      connectors: [{ id: 'injected', name: 'Injected' }],
+    });
+
     let captured: WalletContextValue | null = null;
-    const { rerender } = renderBridge(undefined, (v) => {
+    renderBridge(undefined, (v) => {
       captured = v;
     });
     expect(captured!.isConnectModalOpen).toBe(false);
 
-    act(() => {
+    await act(async () => {
       captured!.openConnectModal();
+      // Allow the fire-and-forget connect promise + finally block to settle.
+      await Promise.resolve();
+      await Promise.resolve();
     });
-    rerender(
-      <IntegrationWalletBridge>
-        <ContextProbe
-          onValue={(v) => {
-            captured = v;
-          }}
-        />
-      </IntegrationWalletBridge>,
-    );
-    expect(captured!.isConnectModalOpen).toBe(true);
+
+    expect(connectAsync).toHaveBeenCalledWith({
+      connector: { id: 'injected', name: 'Injected' },
+    });
   });
 
   it('IWB.8 — closeConnectModal flips isConnectModalOpen back to false', () => {
@@ -220,6 +228,8 @@ describe('IntegrationWalletBridge — modal state', () => {
       captured = v;
     });
 
+    // openConnectModal still flips the flag to true (kept for the connect()
+    // path symmetry — connect() itself opens then closes the flag).
     act(() => {
       captured!.openConnectModal();
     });
@@ -236,6 +246,33 @@ describe('IntegrationWalletBridge — modal state', () => {
       </IntegrationWalletBridge>,
     );
     expect(captured!.isConnectModalOpen).toBe(false);
+  });
+
+  it('IWB.11 — openConnectModal logs to console when no connector exists', async () => {
+    mockUseConnect.mockReturnValue({
+      connectAsync: vi.fn(),
+      connectors: [],
+    });
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+
+    await act(async () => {
+      captured!.openConnectModal();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // The fire-and-forget connect() throws "No injected connector available"
+    // and the catch handler in openConnectModal forwards it to console.error.
+    expect(errorSpy).toHaveBeenCalled();
+    const firstCall = errorSpy.mock.calls[0]?.join(' ') ?? '';
+    expect(firstCall).toContain('No injected connector available');
+
+    errorSpy.mockRestore();
   });
 });
 
