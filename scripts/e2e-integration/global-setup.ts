@@ -105,7 +105,7 @@ export default async function globalSetup(): Promise<void> {
   // before spawning hardhat-node). We append more children below.
 
   try {
-    // 2. VRF bot
+    // 2. VRF bot — listens to RandomnessRequested on the deployed VRF coordinator
     console.log('[globalSetup] spawning VRF bot...');
     spawnDetached('vrf-bot', 'pnpm', [
       'exec',
@@ -119,7 +119,7 @@ export default async function globalSetup(): Promise<void> {
       cwd: REPO_ROOT,
     });
 
-    // 4. Wallet bridges (player A and player B). Direct tsx invocation
+    // 3. Wallet bridges (player A and player B). Direct tsx invocation
     // matches what worked for the worker spawn — bypasses pnpm exec shell
     // wrapping that swallows child stdout on Windows.
     console.log('[globalSetup] spawning wallet bridges...');
@@ -149,13 +149,12 @@ export default async function globalSetup(): Promise<void> {
     await probeBridge(8901);
     await probeBridge(8902);
 
-    // 5. Spawn worker — env file is now in place, worker reads it via
-    // tsx --env-file. Done here (NOT in webServer) to avoid deadlock:
-    // the worker depends on globalSetup output, so it cannot live in
-    // webServer (which runs in parallel with globalSetup).
-    //
-    // We invoke tsx directly from the worker dir to avoid the pnpm CLI
-    // wrapper hiding child stdout on Windows shell:true mode.
+    // 4. Spawn worker — env file is in place (prepare-stack wrote it), worker
+    // reads it via tsx --env-file. Done here (NOT in webServer) because:
+    //   (a) worker depends on env file written by prepare-stack
+    //   (b) worker also depends on RPC + bridges being up (prior steps)
+    //   (c) tsx invoked directly from worker dir avoids the pnpm CLI wrapper
+    //       that swallows child stdout on Windows shell:true mode.
     console.log('[globalSetup] spawning worker...');
     const workerDir = join(REPO_ROOT, 'apps', 'worker');
     spawnDetached(
