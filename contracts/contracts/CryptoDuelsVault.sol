@@ -289,6 +289,7 @@ contract CryptoDuelsVault is
         totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        duel.vrfRequestHash = bytes32(0); // defensive: clears if admin flipped setSkillGameType mid-flight on a chance duel
         emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
     }
@@ -306,6 +307,7 @@ contract CryptoDuelsVault is
         totalEscrow -= duel.amount * 2;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        duel.vrfRequestHash = bytes32(0); // defensive: same as resolveSkillDuel
         emit SkillDuelDraw(duelId, replayHash, duel.gameType);
     }
 
@@ -317,7 +319,6 @@ contract CryptoDuelsVault is
         tiers[tierId] = TierConfig({amount: amount, feeBps: feeBps, active: active});
         emit TierUpdated(tierId, amount, feeBps, active);
     }
-
     /// @notice Update GameResolver. Only call when no ACTIVE duels exist.
     function setGameResolver(address _resolver) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (_resolver == address(0)) revert ZeroAddress();
@@ -333,7 +334,6 @@ contract CryptoDuelsVault is
         feeReceiverOps = _feeOps;
         emit FeeReceiverOpsUpdated(old, _feeOps);
     }
-
     /// @notice Mark a game type as skill-based (operator) or VRF-based (chance).
     function setSkillGameType(uint8 gameType, bool isSkill) external onlyRole(DEFAULT_ADMIN_ROLE) {
         isSkillGameType[gameType] = isSkill;
