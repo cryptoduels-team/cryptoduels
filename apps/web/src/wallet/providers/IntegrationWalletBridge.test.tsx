@@ -248,6 +248,58 @@ describe('IntegrationWalletBridge — modal state', () => {
     expect(captured!.isConnectModalOpen).toBe(false);
   });
 
+  it('IWB.12 — openConnectModal is idempotent while connecting (no concurrent connects)', async () => {
+    const connectAsync = vi.fn().mockResolvedValue(undefined);
+    mockUseConnect.mockReturnValue({
+      connectAsync,
+      connectors: [{ id: 'injected', name: 'Injected' }],
+    });
+    mockUseAccount.mockReturnValue({
+      address: undefined,
+      isConnected: false,
+      isConnecting: true, // wagmi reports in-flight connect
+    });
+
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+
+    await act(async () => {
+      captured!.openConnectModal();
+      captured!.openConnectModal();
+      captured!.openConnectModal();
+      await Promise.resolve();
+    });
+
+    expect(connectAsync).not.toHaveBeenCalled();
+  });
+
+  it('IWB.13 — openConnectModal is a no-op when already connected', async () => {
+    const connectAsync = vi.fn().mockResolvedValue(undefined);
+    mockUseConnect.mockReturnValue({
+      connectAsync,
+      connectors: [{ id: 'injected', name: 'Injected' }],
+    });
+    mockUseAccount.mockReturnValue({
+      address: '0xabc1234567890abcdef1234567890abcdef12345',
+      isConnected: true,
+      isConnecting: false,
+    });
+
+    let captured: WalletContextValue | null = null;
+    renderBridge(undefined, (v) => {
+      captured = v;
+    });
+
+    await act(async () => {
+      captured!.openConnectModal();
+      await Promise.resolve();
+    });
+
+    expect(connectAsync).not.toHaveBeenCalled();
+  });
+
   it('IWB.11 — openConnectModal logs to console when no connector exists', async () => {
     mockUseConnect.mockReturnValue({
       connectAsync: vi.fn(),
