@@ -19,7 +19,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DepositPage } from '@/wallet/deposit/DepositPage';
-import { BUSY_STEPS } from '@/wallet/hooks/useDepositFlow';
+import { makeFlow } from '@/wallet/deposit/__fixtures__/depositFlow';
 
 // === Mocks ===
 
@@ -51,54 +51,7 @@ vi.mock('@/shared/lib/env', () => ({
 // This closes the integration-contract gap the stubs were hiding (WCAG 2.2
 // integration, not just leaf compliance).
 
-// === Factories ===
-
-type DepositStep =
-  | 'idle'
-  | 'checking'
-  | 'approving'
-  | 'approve-confirming'
-  | 'depositing'
-  | 'deposit-confirming'
-  | 'done'
-  | 'error';
-
-// Hardhat #0 — default "connected" wallet for tests; pass `address: undefined` to simulate a disconnect.
-const CONNECTED_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' as const;
-
-interface FlowState {
-  step: DepositStep;
-  error: string | null;
-  approveTxHash: undefined;
-  depositTxHash: undefined;
-  confirmedAmount: undefined;
-  isBusy: boolean;
-  deposit: ReturnType<typeof vi.fn>;
-  reset: ReturnType<typeof vi.fn>;
-  currentAllowance: bigint | undefined;
-  usdcBalance: bigint | undefined;
-  address: `0x${string}` | undefined;
-}
-
-function makeFlow(overrides: Partial<FlowState> = {}): FlowState {
-  const step = overrides.step ?? 'idle';
-  return {
-    step,
-    error: null,
-    approveTxHash: undefined,
-    depositTxHash: undefined,
-    confirmedAmount: undefined,
-    isBusy: BUSY_STEPS.has(step),
-    deposit: vi.fn().mockResolvedValue(undefined),
-    reset: vi.fn(),
-    currentAllowance: undefined,
-    usdcBalance: undefined,
-    address: CONNECTED_ADDRESS,
-    ...overrides,
-    // Re-derive isBusy if overrides didn't set it explicitly.
-    ...(overrides.isBusy === undefined ? { isBusy: BUSY_STEPS.has(step) } : {}),
-  };
-}
+// Factory + types live in `./__fixtures__/depositFlow.ts` — shared across deposit tests.
 
 beforeEach(() => {
   mockUseDepositFlow.mockReturnValue(makeFlow());
@@ -356,21 +309,34 @@ describe('DepositPage — error banner', () => {
 // === Wallet-disconnect guard (engram #1640 follow-up) ===
 
 describe('DepositPage — wallet-disconnect guard', () => {
-  it('DP.27 — address undefined: CTA label "Conectar billetera primero" + disabled', () => {
-    mockUseDepositFlow.mockReturnValue(makeFlow({ address: undefined }));
-    render(<DepositPage />);
-    const cta = screen.getByRole('button', { name: 'Conectar billetera primero' });
-    expect(cta).toBeDisabled();
-  });
-
-  it('DP.28 — address undefined: click is a no-op (deposit + reset NOT called)', async () => {
+  it('DP.27 — step=idle + address=undefined: CTA "Conectar billetera primero" disabled, click is a no-op', async () => {
     const user = userEvent.setup();
     const flow = makeFlow({ address: undefined });
     mockUseDepositFlow.mockReturnValue(flow);
     render(<DepositPage />);
-    await user.click(screen.getByRole('button', { name: 'Conectar billetera primero' }));
+    const cta = screen.getByRole('button', { name: 'Conectar billetera primero' });
+    expect(cta).toBeDisabled();
+    await user.click(cta);
     expect(flow.deposit).not.toHaveBeenCalled();
     expect(flow.reset).not.toHaveBeenCalled();
+  });
+
+  // Cross-model R1 MEDIUM (90%): done/error must stay dismissable when wagmi
+  // oscillates back to undefined post-success — deposit is already on-chain,
+  // the click only resets the UI. Without the carve-out the user is trapped.
+  it.each([
+    ['done' as const, 'Depositado', null],
+    ['error' as const, 'Reintentar', 'rpc failed'],
+  ])('DP.28 — step=%s + address=undefined: CTA enabled, click invokes reset()', async (step, label, error) => {
+    const user = userEvent.setup();
+    const flow = makeFlow({ step, error, address: undefined });
+    mockUseDepositFlow.mockReturnValue(flow);
+    render(<DepositPage />);
+    const cta = screen.getByRole('button', { name: label });
+    expect(cta).not.toBeDisabled();
+    await user.click(cta);
+    expect(flow.reset).toHaveBeenCalledTimes(1);
+    expect(flow.deposit).not.toHaveBeenCalled();
   });
 });
 

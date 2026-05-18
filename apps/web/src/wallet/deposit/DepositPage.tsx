@@ -166,9 +166,14 @@ export function DepositPage() {
             <button
               type="button"
               disabled={
-                !isWalletReady ||
-                !hasAmount ||
-                (isBusy && step !== 'done' && step !== 'error')
+                // done/error must stay dismissable regardless of wallet state — the
+                // deposit is already on-chain by then, the click only resets the UI
+                // (cross-model R1 MEDIUM: appending !isWalletReady at the top of
+                // the gate would trap users in an unrecoverable state if wagmi
+                // flips back to undefined post-success).
+                step !== 'done' &&
+                step !== 'error' &&
+                (!isWalletReady || !hasAmount || isBusy)
               }
               onClick={handleDeposit}
               className={cn(
@@ -183,7 +188,11 @@ export function DepositPage() {
                 step === 'done' && 'bg-accent-dark hover:bg-accent',
               )}
               aria-busy={isBusy}
-              aria-disabled={!isWalletReady || !hasAmount || isBusy}
+              aria-disabled={
+                step !== 'done' &&
+                step !== 'error' &&
+                (!isWalletReady || !hasAmount || isBusy)
+              }
             >
               {isBusy && (
                 <SpinnerGap size={16} weight="bold" className="animate-spin" aria-hidden="true" />
