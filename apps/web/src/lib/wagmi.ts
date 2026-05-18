@@ -13,7 +13,7 @@
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
 import { defineChain, type EIP1193Provider, http } from 'viem';
 import { ronin, saigon } from 'viem/chains';
-import { createConfig } from 'wagmi';
+import { createConfig, createStorage, noopStorage } from 'wagmi';
 import { injected } from 'wagmi/connectors';
 import { CHAIN_ID } from '@/contracts/addresses';
 
@@ -121,6 +121,13 @@ function createIntegrationConfig() {
     ],
     transports: { [hardhatLocal.id]: http() },
     multiInjectedProviderDiscovery: false,
+    // @security Engram #1615: persisting connection state to localStorage caused
+    // wagmi v2 to enter a reconcile-disconnect cycle when reconnect found a
+    // stale connection from a previous test run with a different injected
+    // connector id. Without persistence, every test starts from a clean
+    // disconnected state and the wagmi `useConnect`/`connectAsync` flow runs
+    // cleanly. Safe in integration mode — tests always re-connect explicitly.
+    storage: createStorage({ storage: noopStorage }),
   });
 }
 

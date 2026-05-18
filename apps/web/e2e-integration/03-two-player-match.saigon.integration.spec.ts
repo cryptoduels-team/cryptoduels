@@ -28,9 +28,12 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
   // start-frontend.saigon.mjs, addresses from shared canonical SSOT), but the
   // root cause persists. Engram `tech-debt/integration-connect-handshake`.
   // Alt coverage retained: 03-two-deposits.saigon + 04-full-duel.saigon.
+  // 2026-05-18: handshake bug FIXED (engram #1614) + spec drift FIXED (engram #1615).
+  // Saigon variant still requires PRIVATE_KEY_PLAYER_A/B in `.env.integration.saigon.secrets`
+  // and tier-1 USDC funded on both deterministic addresses on Saigon.
   saigonUITest.skip(
-    true,
-    'wagmi v2 + wallet-mock handshake bug. Setup fixes APPLIED 2026-05-18; connect bug remains.',
+    !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
+    'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
   );
   saigonUITest('A + B match → real Saigon VRF resolves → exactly one winner', async ({
     playerA,
@@ -44,9 +47,12 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
         await page.goto('/wallet/deposit');
         await connectWalletUI(page, player);
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
+        // Single click drives approve + deposit cascade in useDepositFlow.
+        // Saigon timeout doubled vs hardhat for real-chain tx finality.
         await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
-        await page.getByRole('button', { name: /depositar 10\.00 usdc/i }).click();
-        await expect(page.getByText(/depósito confirmado/i)).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
+          timeout: 120_000,
+        });
       }
     });
 
