@@ -305,6 +305,40 @@ describe('Skill Games', () => {
       assert.ok(event, 'SkillDuelResolved event not found');
     });
 
+    it('CEI order: SkillDuelResolved emits BEFORE FeesAccumulated', async () => {
+      // Engram #1559 — defensive CEI: emit event BEFORE _distributeFee so any
+      // future external interaction inside fee distribution cannot run before
+      // the state-change event lands on chain.
+      const { vault, operator, publicClient } = await withActiveSkillDuelFixture();
+
+      const hash = await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
+        account: operator.account,
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+      let resolvedIdx = -1;
+      let firstFeeIdx = -1;
+      for (let i = 0; i < receipt.logs.length; i++) {
+        try {
+          const decoded = decodeEventLog({
+            abi: vault.abi,
+            data: receipt.logs[i].data,
+            topics: receipt.logs[i].topics,
+          });
+          if (decoded.eventName === 'SkillDuelResolved' && resolvedIdx < 0) resolvedIdx = i;
+          if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
+        } catch {
+          // Non-vault log, skip.
+        }
+      }
+      assert.ok(resolvedIdx >= 0, 'SkillDuelResolved event should be present');
+      assert.ok(firstFeeIdx >= 0, 'At least one FeesAccumulated event should be present');
+      assert.ok(
+        resolvedIdx < firstFeeIdx,
+        `CEI violation: SkillDuelResolved (idx ${resolvedIdx}) should emit BEFORE FeesAccumulated (idx ${firstFeeIdx})`,
+      );
+    });
+
     // ─── Reverts ────────────────────────────────────────────────────
 
     it('reverts on DuelNotActive (double resolve)', async () => {

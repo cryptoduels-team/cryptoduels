@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { keccak256, toHex } from 'viem';
+import { decodeEventLog, keccak256, toHex } from 'viem';
 import { DUEL_FIELD, DuelStatus } from '../helpers/constants.js';
 import { resolveDuelWithSeed } from '../helpers/duels.js';
 import { withActiveDuelFixture } from '../helpers/fixtures.js';
@@ -104,4 +104,124 @@ describe('Security: VRF Callback Safety', () => {
     const escrow = await vault.read.totalEscrow();
     assert.ok(escrow > 0n, 'Escrow should still hold the duel funds');
   });
+
+  // ─── V8: VRF callback hygiene — late-callback cleanup + telemetry ──────
+  //
+  // Engram #1559: cleanup of vrfRequestToDuelId on late callback and on normal
+  // resolve, plus LateVrfCallback event for observability. Real late callbacks
+  // (duelId != 0) emit + delete; invalid reqHashes (duelId == 0, see test above)
+  // keep the silent no-op.
+
+  it('late callback emits LateVrfCallback and deletes vrfRequestToDuelId', async () => {
+    const { vault, vrfCoordinator, player1, publicClient, testClient } =
+      await withActiveDuelFixture();
+
+    // Capture the reqHash BEFORE cancelling (after cancel, status==CANCELLED
+    // but the mapping still holds reqHash → duelId until the late callback fires).
+    const duelBefore = await vault.read.duels([1n]);
+    const reqHash = duelBefore[DUEL_FIELD.vrfRequestHash];
+    assert.notEqual(reqHash, `0x${'00'.repeat(32)}`, 'reqHash should be set for a chance duel');
+
+    // Pre-condition: the mapping points to duelId 1.
+    assert.equal(await vault.read.vrfRequestToDuelId([reqHash]), 1n);
+
+    // Cancel the duel (cancelDuel needs CANCEL_DELAY = 300 blocks).
+    await testClient.mine({ blocks: 301 });
+    await vault.write.cancelDuel([1n], { account: player1.account });
+
+    // Late VRF callback fires.
+    const hash = await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 42n });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+    // Assert: vrfRequestToDuelId[reqHash] was deleted (returns default 0).
+    assert.equal(
+      await vault.read.vrfRequestToDuelId([reqHash]),
+      0n,
+      'Mapping should be deleted to free storage and prevent stale lookups',
+    );
+
+    // Assert: LateVrfCallback event present with (duelId=1, reqHash, status=CANCELLED).
+    const lateEvent = receipt.logs.find((log) => {
+      try {
+        const decoded = decodeEventLog({ abi: vault.abi, data: log.data, topics: log.topics });
+        return decoded.eventName === 'LateVrfCallback';
+      } catch {
+        return false;
+      }
+    });
+    assert.ok(lateEvent, 'LateVrfCallback event should be emitted');
+
+    const decoded = decodeEventLog({
+      abi: vault.abi,
+      data: lateEvent.data,
+      topics: lateEvent.topics,
+    });
+    if (decoded.eventName !== 'LateVrfCallback') {
+      throw new Error('Unexpected event name after filter');
+    }
+    assert.equal(decoded.args.duelId, 1n, 'duelId argument mismatch');
+    assert.equal(decoded.args.reqHash, reqHash, 'reqHash argument mismatch');
+    assert.equal(
+      decoded.args.status,
+      DuelStatus.CANCELLED,
+      'status argument should be CANCELLED',
+    );
+  });
+
+  it('normal resolve deletes vrfRequestToDuelId (gas refund + no garbage storage)', async () => {
+    const { vault, vrfCoordinator } = await withActiveDuelFixture();
+
+    const duelBefore = await vault.read.duels([1n]);
+    const reqHash = duelBefore[DUEL_FIELD.vrfRequestHash];
+    assert.equal(await vault.read.vrfRequestToDuelId([reqHash]), 1n);
+
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
+
+    assert.equal(
+      await vault.read.vrfRequestToDuelId([reqHash]),
+      0n,
+      'Mapping should be deleted on successful resolve',
+    );
+    assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
+  });
+
+  it('CEI order: DuelResolved emits BEFORE FeesAccumulated on chance duel', async () => {
+    const { vault, vrfCoordinator, publicClient } = await withActiveDuelFixture();
+
+    // tier 1 has feeBps=400 → fee > 0 → _distributeFee fires → FeesAccumulated emitted.
+    const hash = await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+    const duelResolvedIndex = findLogIndex(receipt.logs, vault.abi, 'DuelResolved');
+    const firstFeeIndex = findLogIndex(receipt.logs, vault.abi, 'FeesAccumulated');
+
+    assert.ok(duelResolvedIndex >= 0, 'DuelResolved event should be present');
+    assert.ok(firstFeeIndex >= 0, 'At least one FeesAccumulated event should be present');
+    assert.ok(
+      duelResolvedIndex < firstFeeIndex,
+      `CEI violation: DuelResolved (idx ${duelResolvedIndex}) should emit BEFORE FeesAccumulated (idx ${firstFeeIndex})`,
+    );
+  });
 });
+
+/** Find the index of the first log decoded as `eventName`, or -1 if absent. */
+function findLogIndex(
+  logs: readonly { data: `0x${string}`; topics: readonly `0x${string}`[] }[],
+  // biome-ignore lint/suspicious/noExplicitAny: viem ABI types are runtime-driven
+  abi: any,
+  eventName: string,
+): number {
+  for (let i = 0; i < logs.length; i++) {
+    try {
+      const decoded = decodeEventLog({
+        abi,
+        data: logs[i].data,
+        topics: logs[i].topics as [`0x${string}`, ...`0x${string}`[]],
+      }) as { eventName: string };
+      if (decoded.eventName === eventName) return i;
+    } catch {
+      // Not decodable with this ABI — skip.
+    }
+  }
+  return -1;
+}

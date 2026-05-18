@@ -97,6 +97,7 @@ contract CryptoDuelsVault is
     event RonReceived(address indexed from, uint256 amount);
     event PlayerInDuelForceCleared(address indexed player, uint256 indexed expectedDuelId, address indexed admin);
     event EmergencyTimeoutUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
+    event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, DuelStatus status);
 
     // ─── Errors ─────────────────────────────────────────────────────────
     error ZeroAddress();
@@ -240,11 +241,20 @@ contract CryptoDuelsVault is
 
     // ─── VRF Callback ───────────────────────────────────────────────────
 
-    /// @notice VRF callback — resolves duel, distributes prize and fees. Late-callback safe. @security VRF-only (enforced by VRFConsumer), status==ACTIVE guard, pull-pattern fees.
+    /// @notice VRF callback — resolves duel, distributes prize and fees. Late-callback safe. @security VRF-only (enforced by VRFConsumer), status==ACTIVE guard, pull-pattern fees, CEI: state+event before fee distribution.
     function _fulfillRandomSeed(bytes32 reqHash, uint256 randomSeed) internal override nonReentrant {
         uint256 duelId = vrfRequestToDuelId[reqHash];
         Duel storage duel = duels[duelId];
-        if (duel.status != DuelStatus.ACTIVE) return; // late callback — already cancelled
+        if (duel.status != DuelStatus.ACTIVE) {
+            // Real late callback: duel existed but already cancelled/resolved.
+            // Free mapping storage (gas refund) and emit telemetry. Invalid
+            // reqHashes map to duelId 0 (status NONE) — silent no-op, no log spam.
+            if (duelId != 0) {
+                delete vrfRequestToDuelId[reqHash];
+                emit LateVrfCallback(duelId, reqHash, duel.status);
+            }
+            return;
+        }
 
         uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, randomSeed);
         TierConfig memory tier = tiers[duel.tier];
@@ -258,8 +268,9 @@ contract CryptoDuelsVault is
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
         totalEscrow -= pot;
-        if (fee > 0) _distributeFee(fee);
+        delete vrfRequestToDuelId[reqHash]; // free storage on success — mapping is single-use
         emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
+        if (fee > 0) _distributeFee(fee);
     }
 
     // ─── Skill Game Resolution ──────────────────────────────────────────
@@ -285,8 +296,8 @@ contract CryptoDuelsVault is
         totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
-        if (fee > 0) _distributeFee(fee);
         emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
+        if (fee > 0) _distributeFee(fee);
     }
 
     /// @notice Resolve a skill-based duel as a draw. Returns full escrow, no fee. @security operator-only, replayHash required for audit.
