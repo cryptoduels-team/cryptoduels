@@ -28,11 +28,17 @@ const STEP_LABELS: Record<DepositStep, string> = {
 export function DepositPage() {
   const [amount, setAmount] = useState('50.00');
   const depositFlow = useDepositFlow();
-  const { step, error: depositError, isBusy, deposit, reset, usdcBalance } = depositFlow;
+  const { step, error: depositError, isBusy, deposit, reset, usdcBalance, address } = depositFlow;
 
   const hasAmount = amount !== '' && isPositiveUSDC(amount);
   const isApproveStep = step === 'approving' || step === 'approve-confirming';
   const isDepositStep = step === 'depositing' || step === 'deposit-confirming';
+  // Wallet-connected gate: prevents the click handler from racing with a
+  // transient `useAccount().address === undefined` render. The early guard
+  // inside `useDepositFlow.deposit()` still fires defensively, but the user
+  // never sees the "Wallet no conectada" error path because the CTA refuses
+  // to dispatch in the first place (engram #1640 follow-up).
+  const isWalletReady = !!address;
 
   // Determine visual step for StepIndicator
   const visualStep: 1 | 2 = isDepositStep || step === 'done' ? 2 : 1;
@@ -57,6 +63,7 @@ export function DepositPage() {
     if (step === 'done') return 'Depositado';
     if (step === 'error') return 'Reintentar';
     if (isBusy) return STEP_LABELS[step];
+    if (!isWalletReady) return 'Conectar billetera primero';
     return hasAmount ? `Aprobar ${formatUSDCDisplay(amount)} USDC` : 'Aprobar USDC';
   }
 
@@ -158,7 +165,16 @@ export function DepositPage() {
             {/* CTA */}
             <button
               type="button"
-              disabled={!hasAmount || (isBusy && step !== 'done' && step !== 'error')}
+              disabled={
+                // done/error must stay dismissable regardless of wallet state — the
+                // deposit is already on-chain by then, the click only resets the UI
+                // (cross-model R1 MEDIUM: appending !isWalletReady at the top of
+                // the gate would trap users in an unrecoverable state if wagmi
+                // flips back to undefined post-success).
+                step !== 'done' &&
+                step !== 'error' &&
+                (!isWalletReady || !hasAmount || isBusy)
+              }
               onClick={handleDeposit}
               className={cn(
                 'flex w-full items-center justify-center gap-2 rounded-full py-4',
@@ -166,13 +182,17 @@ export function DepositPage() {
                 'transition-all active:scale-[0.97] focus-visible:outline-none',
                 'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 'focus-visible:ring-offset-background-surface',
-                hasAmount && !isBusy
+                isWalletReady && hasAmount && !isBusy
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
                 step === 'done' && 'bg-accent-dark hover:bg-accent',
               )}
               aria-busy={isBusy}
-              aria-disabled={!hasAmount || isBusy}
+              aria-disabled={
+                step !== 'done' &&
+                step !== 'error' &&
+                (!isWalletReady || !hasAmount || isBusy)
+              }
             >
               {isBusy && (
                 <SpinnerGap size={16} weight="bold" className="animate-spin" aria-hidden="true" />
