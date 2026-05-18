@@ -62,12 +62,14 @@ export function LiveMatchmaking() {
 
 function LiveMatchmakingInner() {
   const { push, replace } = useRouter();
-  const { get: getSearchParam } = useSearchParams();
+  // URLSearchParams.get must stay bound to its instance — destructuring loses
+  // `this` (engram bugfix/lobby-render-crash).
+  const searchParams = useSearchParams();
   const { address, balance } = useWallet();
   const ws = useWsContext();
 
-  const tierId = validateTierId(getSearchParam('tier'));
-  const preselectedGameId = validateGameId(getSearchParam('game'));
+  const tierId = validateTierId(searchParams.get('tier'));
+  const preselectedGameId = validateGameId(searchParams.get('game'));
   // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widen to readonly
   // number[] so `.includes()` accepts the broader GameType union.
   const isSkillGame =

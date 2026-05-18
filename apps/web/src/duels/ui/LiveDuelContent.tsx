@@ -73,13 +73,15 @@ export function LiveDuelContent() {
 
 function LiveDuelContentInner() {
   const { push, replace } = useRouter();
-  const { get: getSearchParam } = useSearchParams();
+  // URLSearchParams.get must stay bound — destructuring loses `this`
+  // (engram bugfix/lobby-render-crash).
+  const searchParams = useSearchParams();
   const { address, balance } = useWallet();
   const ws = useWsContext();
 
-  const gameId = validateGameId(getSearchParam('game'));
-  const tierId = validateTierId(getSearchParam('tier'));
-  const duelId = validateDuelId(getSearchParam('duelId'));
+  const gameId = validateGameId(searchParams.get('game'));
+  const tierId = validateTierId(searchParams.get('tier'));
+  const duelId = validateDuelId(searchParams.get('duelId'));
 
   const gamePlugin = gameId !== null ? getGame(gameId) : undefined;
   const tier = tierId !== null ? getTierById(tierId) : undefined;

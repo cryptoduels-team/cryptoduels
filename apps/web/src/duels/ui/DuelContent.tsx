@@ -70,12 +70,14 @@ const LiveDuelContentLoader = dynamic(
  *  duel state to `useMockDuelMachine`. */
 function MockDuelContent() {
   const { push, replace } = useRouter();
-  const { get: getSearchParam } = useSearchParams();
+  // URLSearchParams.get must stay bound — destructuring loses `this`
+  // (engram bugfix/lobby-render-crash).
+  const searchParams = useSearchParams();
   const { address, balance } = useWallet();
 
   // Validate URL params — redirect to lobby on any invalid/missing value.
-  const gameId = validateGameId(getSearchParam('game'));
-  const tierId = validateTierId(getSearchParam('tier'));
+  const gameId = validateGameId(searchParams.get('game'));
+  const tierId = validateTierId(searchParams.get('tier'));
 
   // Redirect runs in an effect, NOT during render. Two requirements:
   // 1. NOT in render body — React 19 strict-mode renders twice + concurrent

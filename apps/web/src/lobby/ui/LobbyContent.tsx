@@ -70,11 +70,15 @@ const MODE_COPY: Record<GameMode, { eyebrow: string; title: string; description:
 
 function LobbyContentInner() {
   const { push } = useRouter();
-  const { get: getSearchParam } = useSearchParams();
+  // Do NOT destructure `get` — URLSearchParams.get is a prototype method whose
+  // `this` binding is lost when extracted, throwing TypeError: Illegal
+  // invocation at call time. Keep the URLSearchParams instance bound.
+  // (engram bugfix/lobby-render-crash — surfaced when spec 03 unskipped.)
+  const searchParams = useSearchParams();
   const { isConnected, openConnectModal } = useWallet();
 
   const [selectedTierId, setSelectedTierId] = useState<number | null>(() =>
-    resolveTierParam(getSearchParam('tier'), MOCK_TIERS),
+    resolveTierParam(searchParams.get('tier'), MOCK_TIERS),
   );
   const [selectedMode, setSelectedMode] = useState<GameMode>('instant');
   const [mockStats, setMockStats] = useState<MockStats | null>(null);
