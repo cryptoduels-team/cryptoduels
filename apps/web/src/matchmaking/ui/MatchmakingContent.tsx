@@ -77,11 +77,14 @@ const LiveMatchmakingContent = dynamic(
 
 function MockMatchmakingContent() {
   const { push, replace } = useRouter();
-  const { get: getSearchParam } = useSearchParams();
+  // URLSearchParams.get is a prototype method — destructuring loses its `this`
+  // binding and crashes the page (engram bugfix/lobby-render-crash). Keep the
+  // instance bound by retaining it as `searchParams`.
+  const searchParams = useSearchParams();
   const { address, balance } = useWallet();
 
-  const tierId = validateTierId(getSearchParam('tier'));
-  const preselectedGameId = validateGameId(getSearchParam('game'));
+  const tierId = validateTierId(searchParams.get('tier'));
+  const preselectedGameId = validateGameId(searchParams.get('game'));
   // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widening to
   // `readonly number[]` lets `.includes()` accept the broader GameType union
   // returned by validateGameId. The membership check is the only logic that

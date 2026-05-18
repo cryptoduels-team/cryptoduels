@@ -29,17 +29,19 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: tech-debt/integration-lobby-render-crash — after the
-  // personal_sign + selectedAddress fixes in this PR, the deposit cascade and
-  // wagmi state continuity pass, but `/lobby` renders the global error
-  // boundary ("Algo salió mal") for both player contexts. Distinct from the
-  // wagmi oscillation (engram #1645, resolved) and from the auto-connect
-  // race (engram #1659, resolved). Discovered 2026-05-18 via the un-skip
-  // probe after commit 2. Alt coverage: 03-two-deposits + 04-full-duel +
-  // 05-withdraw (bypass UI). Re-enable when the lobby-crash SDD lands.
+  // BLOCKED-BY: tech-debt/integration-bridge-hasuserapproved-persistence —
+  // after the URLSearchParams destructure fix in this PR, /lobby renders
+  // cleanly (lobby crash resolved). New blocker surfaces: connectWalletUI
+  // times out because Player A's page is already authenticated when
+  // navigation completes. The wallet-bridge sidecar `hasUserApproved` flag
+  // appears to persist across the multi-spec run (specs 02/04/05 call
+  // eth_requestAccounts before spec 03 reaches its connect step). Distinct
+  // from engram #1659 (selectedAddress race, resolved in PR #442). Tracked
+  // in a separate SDD. Alt coverage: 03-two-deposits + 04-full-duel +
+  // 05-withdraw (bypass UI).
   test.skip(
     true,
-    'BLOCKED: lobby render crash on /lobby — see tech-debt/integration-lobby-render-crash.',
+    'BLOCKED: bridge hasUserApproved persists across specs in same run — see tech-debt/integration-bridge-hasuserapproved-persistence.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
