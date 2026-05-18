@@ -129,8 +129,11 @@ describe('Security: VRF Callback Safety', () => {
     await testClient.mine({ blocks: 301 });
     await vault.write.cancelDuel([1n], { account: player1.account });
 
-    // Late VRF callback fires.
-    const hash = await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 42n });
+    // Late VRF callback fires with the ORIGINAL reqHash captured pre-cancel.
+    // We bypass `resolveDuelWithSeed` here because that helper reads `vrfRequestHash`
+    // from the struct, which is now cleared by V9 cancelDuel hygiene — in production
+    // the coordinator delivers the original reqHash from its own memory, not the vault's.
+    const hash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
     // Assert: vrfRequestToDuelId[reqHash] was deleted (returns default 0).
@@ -183,6 +186,44 @@ describe('Security: VRF Callback Safety', () => {
       'Mapping should be deleted on successful resolve',
     );
     assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
+  });
+
+  // ─── V9: struct field hygiene — duel.vrfRequestHash cleared on terminal paths ──
+  //
+  // Engram tech-debt/vault-hygiene-post-v8 (#1626): the V8 mapping cleanup left
+  // `duel.vrfRequestHash` in the Duel struct pointing at the original reqHash
+  // even after the duel reached a terminal status. Monitoring tools reading raw
+  // storage could mis-read the resolved/cancelled state. V9 clears the struct
+  // field at every terminal transition for chance duels.
+
+  it('chance duel resolve success: duel.vrfRequestHash is cleared', async () => {
+    const { vault, vrfCoordinator } = await withActiveDuelFixture();
+    const reqHashBefore = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
+    assert.notEqual(reqHashBefore, `0x${'00'.repeat(32)}`, 'precondition: chance duel has non-zero reqHash');
+
+    await resolveDuelWithSeed({ vault, vrfCoordinator, duelId: 1n, seed: 0n });
+
+    const reqHashAfter = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
+    assert.equal(reqHashAfter, `0x${'00'.repeat(32)}`, 'vrfRequestHash should be cleared on resolve');
+  });
+
+  it('chance duel cancelDuel: duel.vrfRequestHash is cleared', async () => {
+    const { vault, player1, testClient } = await withActiveDuelFixture();
+    await testClient.mine({ blocks: 301 });
+    await vault.write.cancelDuel([1n], { account: player1.account });
+
+    const reqHashAfter = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
+    assert.equal(reqHashAfter, `0x${'00'.repeat(32)}`, 'vrfRequestHash should be cleared on cancel');
+  });
+
+  it('chance duel emergencyCancel: duel.vrfRequestHash is cleared', async () => {
+    const { vault, operator, testClient } = await withActiveDuelFixture();
+    // emergencyTimeoutBlocks default is 300 in initialize; mine just past it.
+    await testClient.mine({ blocks: 301 });
+    await vault.write.emergencyCancel([1n], { account: operator.account });
+
+    const reqHashAfter = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
+    assert.equal(reqHashAfter, `0x${'00'.repeat(32)}`, 'vrfRequestHash should be cleared on emergencyCancel');
   });
 
   it('CEI order: DuelResolved emits BEFORE FeesAccumulated on chance duel', async () => {

@@ -167,7 +167,6 @@ contract CryptoDuelsVault is
         balances[msg.sender] += actualReceived;
         emit Deposited(msg.sender, actualReceived);
     }
-
     /// @notice Withdraw USDC. NEVER paused — users must always access funds. @security CEI pattern, msg.sender-only target.
     function withdraw(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
@@ -177,7 +176,6 @@ contract CryptoDuelsVault is
         usdc.safeTransfer(msg.sender, amount);
         emit Withdrawn(msg.sender, amount);
     }
-
     /// @notice Cancel active duel after CANCEL_DELAY blocks. NEVER paused. @security participant-only, full escrow returned.
     function cancelDuel(uint256 duelId) external nonReentrant {
         Duel storage duel = duels[duelId];
@@ -191,9 +189,9 @@ contract CryptoDuelsVault is
         balances[duel.player1] += duel.amount;
         balances[duel.player2] += duel.amount;
         totalEscrow -= duel.amount * 2;
+        duel.vrfRequestHash = bytes32(0); // clear struct hygiene (chance duels); skill duels reqHash is already 0
         emit DuelCancelled(duelId);
     }
-
     /// @notice Emergency cancel by operator for stuck duels past `emergencyTimeoutBlocks`. Not paused. @security operator-only, timeout guard.
     function emergencyCancel(uint256 duelId) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
@@ -205,6 +203,7 @@ contract CryptoDuelsVault is
         totalEscrow -= duel.amount * 2;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit EmergencyCancelled(duelId, block.number - duel.createdBlock);
     }
 
@@ -263,6 +262,7 @@ contract CryptoDuelsVault is
         balances[winnerAddr] += prize;
         totalEscrow -= pot;
         delete vrfRequestToDuelId[reqHash];
+        duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
     }
@@ -289,6 +289,7 @@ contract CryptoDuelsVault is
         totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        duel.vrfRequestHash = bytes32(0); // defensive: clears if admin flipped setSkillGameType mid-flight on a chance duel
         emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
     }
@@ -306,6 +307,7 @@ contract CryptoDuelsVault is
         totalEscrow -= duel.amount * 2;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        duel.vrfRequestHash = bytes32(0); // defensive: same as resolveSkillDuel
         emit SkillDuelDraw(duelId, replayHash, duel.gameType);
     }
 
@@ -317,7 +319,6 @@ contract CryptoDuelsVault is
         tiers[tierId] = TierConfig({amount: amount, feeBps: feeBps, active: active});
         emit TierUpdated(tierId, amount, feeBps, active);
     }
-
     /// @notice Update GameResolver. Only call when no ACTIVE duels exist.
     function setGameResolver(address _resolver) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (_resolver == address(0)) revert ZeroAddress();
@@ -333,7 +334,6 @@ contract CryptoDuelsVault is
         feeReceiverOps = _feeOps;
         emit FeeReceiverOpsUpdated(old, _feeOps);
     }
-
     /// @notice Mark a game type as skill-based (operator) or VRF-based (chance).
     function setSkillGameType(uint8 gameType, bool isSkill) external onlyRole(DEFAULT_ADMIN_ROLE) {
         isSkillGameType[gameType] = isSkill;
