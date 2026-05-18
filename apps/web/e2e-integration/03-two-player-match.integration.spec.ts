@@ -19,23 +19,27 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: deposit UI post-connect bug (engram-#1099 superseded by Path B
-  //             closure analysis 2026-05-12). The original wagmi v2 + Next 16
-  //             connect cycle was resolved via single-source provider mode
-  //             (no EIP-6963 + multiInjectedProviderDiscovery: false + shimDisconnect:
-  //             false). RED-1 connectWalletUI now passes. The residual blocker
-  //             is downstream: after connect, the deposit page does not render
-  //             the "Aprobar 10.00 USDC" button — the wagmi/useDepositFlow read
-  //             chain (useAccount → useReadContract(allowance) → enable-approve)
-  //             does not settle to the "ready to approve" state in the test
-  //             browser. Alt coverage: 03-two-deposits.integration.spec.ts +
-  //             05-withdraw.integration.spec.ts (on-chain side via bypass UI).
-  //             Lift this skip when the deposit UI flow can drive the approve
-  //             button through to click in the integration browser.
+  // BLOCKED-BY: connectWalletUI handshake does NOT complete in the integration
+  // browser. The "Desconectar billetera" button never replaces "Conectar
+  // billetera" after the test clicks connect → wagmi connector + wallet-mock
+  // + wallet-bridge handshake fails. Engram-#1099 (deposit UI post-connect)
+  // was a SYMPTOM of two underlying bugs in series:
+  //   1. NEXT_PUBLIC_USDC_ADDRESS / NEXT_PUBLIC_VAULT_ADDRESS were not exposed
+  //      to `next dev` → FIXED on 2026-05-18 by `prepare-stack.ts` + refactor
+  //      in `scripts/e2e-integration/start-frontend.mjs`.
+  //   2. Connect handshake itself doesn't complete in the integration
+  //      browser even after env fix → REMAINS. Likely cause: wagmi v2 connector
+  //      negotiation with the wallet-mock EIP-1193 provider, or the
+  //      wallet-bridge HTTP server timing. No other spec exercises
+  //      connectWalletUI, so this never showed up elsewhere.
+  // Alt coverage: 03-two-deposits.integration.spec.ts (deposit independence,
+  // on-chain via `depositAsPlayer` fixture bypass-UI) + 05-withdraw on-chain.
+  // Lift this skip when the connect handshake completes — see engram
+  // `tech-debt/integration-connect-handshake` for the full trace.
   test.skip(
     true,
-    'Blocked by deposit UI post-connect (engram-#1099 superseded — see comment above). ' +
-      'On-chain side covered by 03-two-deposits.integration.spec.ts.',
+    'Connect handshake does not complete in integration browser (separate root cause from engram-#1099). ' +
+      'Env propagation FIXED 2026-05-18; connect bug remains as tech-debt.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s

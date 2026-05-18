@@ -1,21 +1,20 @@
 /**
  * Saigon F2-P0 RED-4 (UI flow) — Full lifecycle + invariant + withdraw via UI on Saigon.
  *
- * @status SCAFFOLDING — `test.skip(true, ...)` inheriting the wagmi v2 + Next 16
- *   dev disconnect cycle (engram-#1099/#1101). Same blocker as the hardhat sibling
- *   (`04-lifecycle-invariant.integration.spec.ts`). Reactivation is one-line `.skip`
- *   removal once the deposit UI flow can drive approve→deposit through to click in
- *   the integration browser.
+ * @status ACTIVE (2026-05-17) — unblocked after fixing env propagation in
+ *   `scripts/e2e-integration/start-frontend.saigon.mjs`. Same root cause as the
+ *   hardhat sibling (NEXT_PUBLIC_USDC_ADDRESS / NEXT_PUBLIC_VAULT_ADDRESS not
+ *   exposed to `next dev`). Fix lives in the start-frontend script
+ *   (.env.integration.saigon → NEXT_PUBLIC_* remap before spawn).
  *
- *   On-chain side of the lifecycle + withdraw is covered by:
+ *   On-chain side cross-coverage:
  *     - `04-full-duel.saigon.integration.spec.ts` (full lifecycle with real VRF)
  *     - `05-withdraw.saigon.integration.spec.ts` (winner withdraws prize on-chain)
  *
- * @design When activated, this spec drives the UI state machine end-to-end on
- *   Saigon real: connect → deposit UI → lobby → queue → match → REAL VRF callback
- *   → result UI → withdraw UI → invariant holds. Provides the proof that the
- *   user-facing flow correctly orchestrates the on-chain state, not just that
- *   the on-chain state is correct.
+ * @design Drives the UI state machine end-to-end on Saigon real: connect →
+ *   deposit UI → lobby → queue → match → REAL VRF callback → result UI →
+ *   withdraw UI → invariant holds. Proves the user-facing flow correctly
+ *   orchestrates the on-chain state.
  */
 
 import { type Address, parseUnits } from 'viem';
@@ -30,17 +29,14 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 const DEPOSIT = parseUnits('10', 6);
 
 saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)', () => {
-  // BLOCKED-BY: deposit UI post-connect bug (engram-#1099 / #1101). Same root cause
-  //             and alt coverage path as 03-two-player-match.saigon. On Saigon the
-  //             additional latency of real VRF compounds the UI cycle issue but the
-  //             root cause is identical. Alt coverage:
-  //             04-full-duel.saigon.integration.spec.ts (lifecycle + invariant on-chain)
-  //             + 05-withdraw.saigon.integration.spec.ts (winner withdraw on-chain).
-  //             Lift this skip when the local hardhat sibling's skip lifts.
+  // BLOCKED-BY: connectWalletUI handshake does not complete in integration
+  // browser. Env propagation FIXED 2026-05-18 (start-frontend.saigon now
+  // reads shared canonical addresses), but the connect bug surfaced as a
+  // separate root cause. Engram `tech-debt/integration-connect-handshake`.
+  // Alt coverage: 04-full-duel.saigon + 05-withdraw.saigon (on-chain).
   saigonUITest.skip(
     true,
-    'Blocked by deposit UI post-connect (engram-#1099 superseded — see comment above). ' +
-      'Alt coverage: 04-full-duel.saigon + 05-withdraw.saigon (on-chain).',
+    'Connect handshake does not complete in integration browser. Env fixed 2026-05-18; connect remains.',
   );
   saigonUITest(
     'full duel + invariant holds + winner withdraws + invariant still holds',

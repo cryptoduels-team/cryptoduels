@@ -1,34 +1,33 @@
 /**
  * Playwright globalSetup for F2-P0 integration tests.
  *
- * Orchestrates the local stack:
- *   1. Spawns `hardhat node` detached on :8545
- *   2. Waits for RPC ready
- *   3. Deploys MockUSDC + MockVRFCoordinator + GameResolver + Vault
- *   4. Mints 1000 USDC to player A and player B
- *   5. Spawns VRF bot listening on RandomnessRequested
- *   6. Spawns two wallet bridges (:8901 PA, :8902 PB)
- *   7. Writes addresses + ports into `.env.integration` at repo root
- *   8. Tracks all child PIDs in /tmp/cryptoduels-e2e-integration.pids
+ * Runs AFTER `webServer` (start-frontend.mjs) is ready — Playwright's strict
+ * order. By that point `prepare-stack.ts` (invoked by start-frontend) has
+ * already done the heavy work: hardhat node, contract deploy, env file write.
+ * globalSetup skips those steps and only spawns the runtime services that
+ * legitimately need to start AFTER next dev is reachable:
+ *   - VRF bot (listens to RandomnessRequested on chain)
+ *   - Wallet bridges (HTTP servers on :8901/:8902 for eth_accounts gating)
+ *   - Worker (WebSocket + HTTP, depends on env file written by prepare-stack)
+ *
+ * If `.env.integration` is somehow missing (e.g. someone invokes
+ * `playwright test` directly without webServer), we fail loud — the only
+ * way to recover is to start-frontend (which runs prepare-stack).
  *
  * On any failure, attempts cleanup and rethrows.
  */
 
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { deployStack } from './lib/deploy-stack';
 import {
-  clearPidFile,
   killGracefully,
   readPids,
   spawnDetached,
   waitForHttp,
-  waitForRpc,
 } from './lib/spawn-helpers';
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
-const RPC_URL = 'http://localhost:8545';
 const REPO_ROOT = resolve(__dirname, '..', '..');
 
 // Operator pk = hardhat #2 (matches OPERATOR_ADDR in deploy-stack).
@@ -68,33 +67,52 @@ async function rollbackOnFailure(): Promise<void> {
 }
 
 export default async function globalSetup(): Promise<void> {
-  console.log('[globalSetup] starting F2-P0 integration stack');
-  clearPidFile();
+  console.log('[globalSetup] starting F2-P0 runtime services');
+
+  // 1. Read env file written by prepare-stack.ts. start-frontend.mjs invoked
+  // prepare-stack BEFORE spawning next dev, so by the time Playwright runs
+  // globalSetup the file must exist (otherwise webServer would have failed
+  // before tests started).
+  const envPath = join(REPO_ROOT, '.env.integration');
+  if (!existsSync(envPath)) {
+    throw new Error(
+      `[globalSetup] ${envPath} does not exist. ` +
+        'prepare-stack.ts (invoked by start-frontend.mjs) should have written it before this runs. ' +
+        'Likely cause: running playwright test without webServer (use `pnpm test:e2e:integration`).',
+    );
+  }
+  const envContent = readFileSync(envPath, 'utf8');
+  const parsedEnv: Record<string, string> = {};
+  for (const line of envContent.split('\n')) {
+    const match = line.match(/^([A-Z_0-9]+)=(.+)$/);
+    if (match) parsedEnv[match[1]] = match[2];
+  }
+  if (!parsedEnv.VRF_ADDRESS) {
+    throw new Error(
+      `[globalSetup] ${envPath} is missing VRF_ADDRESS. prepare-stack output is malformed.`,
+    );
+  }
+  console.log('[globalSetup] env file present — deploy phase already done by prepare-stack');
+
+  // Promote env file values into process.env so spawned children inherit
+  // them (matches the previous behaviour where globalSetup wrote and loaded
+  // the file in one shot).
+  for (const [key, value] of Object.entries(parsedEnv)) {
+    process.env[key] = value;
+  }
+
+  // PID file was initialized by prepare-stack (which clearPidFile'd it
+  // before spawning hardhat-node). We append more children below.
 
   try {
-    // 1. hardhat node — `--hostname 0.0.0.0` so it accepts both IPv4 and
-    // IPv6 localhost resolutions (Chromium prefers ::1 on Windows).
-    console.log('[globalSetup] spawning hardhat node...');
-    spawnDetached(
-      'hardhat-node',
-      'pnpm',
-      ['exec', 'hardhat', 'node', '--hostname', '0.0.0.0'],
-      { cwd: join(REPO_ROOT, 'contracts') },
-    );
-    await waitForRpc(RPC_URL, 30_000);
-    console.log('[globalSetup] hardhat node ready');
-
-    // 2. Deploy stack
-    const addresses = await deployStack();
-
-    // 3. VRF bot
+    // 2. VRF bot
     console.log('[globalSetup] spawning VRF bot...');
     spawnDetached('vrf-bot', 'pnpm', [
       'exec',
       'tsx',
       join(REPO_ROOT, 'scripts', 'e2e-integration', 'vrf-bot.ts'),
       '--vrf',
-      addresses.vrf,
+      parsedEnv.VRF_ADDRESS,
       '--pk',
       OPERATOR_PK,
     ], {
@@ -130,39 +148,6 @@ export default async function globalSetup(): Promise<void> {
     // a dead bridge.
     await probeBridge(8901);
     await probeBridge(8902);
-
-    // 4.5 Write env file (worker reads from this, then we spawn it)
-    const envPath = join(REPO_ROOT, '.env.integration');
-    const env = [
-      '# F2-P0 integration stack — written by globalSetup',
-      `VAULT_ADDRESS=${addresses.vault}`,
-      `USDC_ADDRESS=${addresses.usdc}`,
-      `VRF_ADDRESS=${addresses.vrf}`,
-      `RESOLVER_ADDRESS=${addresses.resolver}`,
-      `FEE_RON_ADDRESS=${addresses.feeRon}`,
-      `FEE_TREASURY_ADDRESS=${addresses.feeTreasury}`,
-      `FEE_OPS_ADDRESS=${addresses.feeOps}`,
-      `OPERATOR_ADDRESS=${addresses.operator}`,
-      `DEPLOYER_ADDRESS=${addresses.deployer}`,
-      '',
-      '# Worker config — points to local stack',
-      `RONIN_RPC_URL=${RPC_URL}`,
-      `OPERATOR_PRIVATE_KEY=${OPERATOR_PK}`,
-      `CHAIN_ID=31337`,
-      'NODE_ENV=test',
-      '',
-      '# Wallet bridges',
-      'WALLET_BRIDGE_PORT_A=8901',
-      'WALLET_BRIDGE_PORT_B=8902',
-      '',
-    ].join('\n');
-    writeFileSync(envPath, env, 'utf8');
-
-    // Load env into process so tests reading from process.env see them
-    for (const line of env.split('\n')) {
-      const match = line.match(/^([A-Z_0-9]+)=(.+)$/);
-      if (match) process.env[match[1]] = match[2];
-    }
 
     // 5. Spawn worker — env file is now in place, worker reads it via
     // tsx --env-file. Done here (NOT in webServer) to avoid deadlock:

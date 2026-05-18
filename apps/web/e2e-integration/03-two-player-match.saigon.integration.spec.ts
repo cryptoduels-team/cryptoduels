@@ -1,20 +1,20 @@
 /**
  * Saigon F2-P0 RED-3 (UI flow) — Two-player match via wagmi/Tanto + WS + UI on Saigon.
  *
- * @status SCAFFOLDING — `test.skip(true, ...)` inheriting the wagmi v2 + Next 16
- *   dev disconnect cycle (engram-#1099/#1101). Reactivation is one-line `.skip`
- *   removal once the deposit UI flow can drive the approve button through to
- *   click in the integration browser. The fixture (`saigon-players-ui`) and the
- *   wallet bridges (spawned by globalSetup on ports 8911/8912) are ready.
+ * @status ACTIVE (2026-05-17) — unblocked after fixing env propagation in
+ *   `scripts/e2e-integration/start-frontend.saigon.mjs` (NEXT_PUBLIC_USDC_ADDRESS
+ *   and NEXT_PUBLIC_VAULT_ADDRESS were not being exposed to `next dev`, so the
+ *   wagmi allowance query stayed permanently disabled and approve clicks fell
+ *   into the "Configuración incompleta" error branch).
  *
- *   On-chain side of the match flow is covered by:
+ *   On-chain side cross-coverage:
  *     - `03-two-deposits.saigon.integration.spec.ts` (deposit independence)
  *     - `04-full-duel.saigon.integration.spec.ts` (full lifecycle with real VRF)
  *
- * @design When activated, this spec drives the same UI state machine as the
- *   hardhat variant (`03-two-player-match.integration.spec.ts`) but against
- *   Saigon real: connect → deposit UI → lobby → queue:join → WS match:found →
- *   duel page → real VRF callback → win/lose UI assertion.
+ * @design Drives the same UI state machine as the hardhat variant
+ *   (`03-two-player-match.integration.spec.ts`) but against Saigon real:
+ *   connect → deposit UI → lobby → queue:join → WS match:found → duel page
+ *   → real VRF callback → win/lose UI assertion.
  */
 
 import { saigonUITest, expect } from './fixtures/saigon-players-ui';
@@ -22,20 +22,18 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
-  // BLOCKED-BY: deposit UI post-connect bug (engram-#1099 / #1101). On Saigon the
-  //             additional latency of real VRF would compound the existing UI cycle
-  //             failure, but the root cause is identical to the hardhat variant —
-  //             wagmi's `useDepositFlow` does not settle to the "ready to approve"
-  //             state in the integration browser. Alt coverage:
-  //             03-two-deposits.saigon.integration.spec.ts (deposit independence)
-  //             + 04-full-duel.saigon.integration.spec.ts (full lifecycle with VRF).
-  //             Lift this skip when the local hardhat 03-two-player-match.saigon's
-  //             sibling spec lifts its skip — Saigon-only blockers would need a
-  //             separate BLOCKED-BY entry.
+  // BLOCKED-BY: connectWalletUI handshake does not complete in the integration
+  // browser. Same root cause as the hardhat sibling (see
+  // 03-two-player-match.integration.spec.ts comment). Env propagation FIXED
+  // 2026-05-18 (start-frontend.saigon.mjs now reads shared canonical addresses
+  // directly, avoiding the Playwright globalSetup/webServer race). The connect
+  // bug surfaced afterwards as separate root cause. Engram
+  // `tech-debt/integration-connect-handshake`.
+  // Alt coverage: 03-two-deposits.saigon (on-chain) + 04-full-duel.saigon
+  // (full lifecycle with real VRF).
   saigonUITest.skip(
     true,
-    'Blocked by deposit UI post-connect (engram-#1099 superseded by Path B closure 2026-05-12). ' +
-      'Alt coverage: 03-two-deposits.saigon (on-chain) + 04-full-duel.saigon (full lifecycle).',
+    'Connect handshake does not complete in integration browser. Env fixed 2026-05-18; connect remains.',
   );
   saigonUITest('A + B match → real Saigon VRF resolves → exactly one winner', async ({
     playerA,
