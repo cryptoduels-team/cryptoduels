@@ -63,18 +63,21 @@ const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? '';
 let _config: ReturnType<typeof getDefaultConfig> | ReturnType<typeof createConfig> | null = null;
 
 /**
- * Discriminator for E2E integration mode. Activated by:
- *   1. `NEXT_PUBLIC_CHAIN_ID === '31337'` (env-driven, primary), OR
- *   2. `window.__CRYPTODUELS_INTEGRATION__ === true` (test-injected fallback,
- *      used when env vars don't propagate cleanly through dev wrappers)
+ * Discriminator for E2E integration mode.
  *
- * Either signal triggers the wagmi `injected()` connector path that lets a
- * test-supplied `window.ethereum` mock sign transactions.
+ * Activated ONLY by `NEXT_PUBLIC_CHAIN_ID === '31337'`. The string-literal
+ * comparison against `process.env.NEXT_PUBLIC_CHAIN_ID` lets Next.js inline
+ * the env var at build time and dead-code-eliminate `createIntegrationConfig`
+ * from production bundles where the env var is `'2020'` or `'202601'`.
+ *
+ * @security The previous fallback via `window.__CRYPTODUELS_INTEGRATION__` was
+ * removed (engram #1619): a writable window flag created an unnecessary XSS
+ * surface and prevented dead-code elimination. The flag was a workaround for
+ * dev-wrapper env-var propagation; production build mode (`next build &&
+ * next start`) bakes NEXT_PUBLIC_* literals correctly, making the fallback
+ * redundant.
  */
-export const IS_INTEGRATION =
-  CHAIN_ID === 31337 ||
-  (typeof window !== 'undefined' &&
-    (window as { __CRYPTODUELS_INTEGRATION__?: boolean }).__CRYPTODUELS_INTEGRATION__ === true);
+export const IS_INTEGRATION = process.env.NEXT_PUBLIC_CHAIN_ID === '31337';
 
 function createIntegrationConfig() {
   // Single-source provider mode for E2E integration tests.
