@@ -43,7 +43,10 @@ import {
   toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { verifyDeployedBytecodeWithImmutables } from './lib/verify-deployed-bytecode.js';
+import {
+  type LoadedArtifact,
+  verifyDeployedBytecodeWithImmutables,
+} from './lib/verify-deployed-bytecode.js';
 
 const saigon: Chain = {
   id: 202601,
@@ -233,13 +236,6 @@ async function main() {
     `If Ronin VRF ever re-delivered an old V7 reqHash, V8 would emit LateVrfCallback for it (correct behaviour, but expect minor noise in early monitoring).`,
   );
 }
-
-type LoadedArtifact = {
-  bytecode: Hex;
-  abi: readonly unknown[];
-  deployedBytecode: string;
-  immutableReferences: Record<string, { start: number; length: number }[]>;
-};
 
 function loadArtifact(path: string): LoadedArtifact {
   const raw: unknown = JSON.parse(readFileSync(path, 'utf-8'));

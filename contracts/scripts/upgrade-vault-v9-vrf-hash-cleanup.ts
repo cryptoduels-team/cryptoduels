@@ -39,7 +39,10 @@ import {
   toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { verifyDeployedBytecodeWithImmutables } from './lib/verify-deployed-bytecode.js';
+import {
+  type LoadedArtifact,
+  verifyDeployedBytecodeWithImmutables,
+} from './lib/verify-deployed-bytecode.js';
 
 const saigon: Chain = {
   id: 202601,
@@ -219,13 +222,6 @@ async function main() {
   console.log(`Upgrade tx:         ${upgradeHash}`);
   console.log(`\nNext: smoke test on Saigon — create a chance duel, resolve it, and read \`duels(duelId).vrfRequestHash\` (DUEL_FIELD index 7); expect bytes32(0) post-resolve. Repeat for cancelDuel and emergencyCancel paths.`);
 }
-
-type LoadedArtifact = {
-  bytecode: Hex;
-  abi: readonly unknown[];
-  deployedBytecode: string;
-  immutableReferences: Record<string, { start: number; length: number }[]>;
-};
 
 function loadArtifact(path: string): LoadedArtifact {
   const raw: unknown = JSON.parse(readFileSync(path, 'utf-8'));

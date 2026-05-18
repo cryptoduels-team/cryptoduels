@@ -16,7 +16,7 @@
  *   if (!result.match) throw new Error(`Stale artifact? Live=${result.actualHash} Expected=${result.expectedHash}`);
  */
 
-import { keccak256 } from 'viem';
+import { type Hex, keccak256 } from 'viem';
 
 /**
  * Subset of the Hardhat artifact JSON that this helper needs.
@@ -28,6 +28,17 @@ import { keccak256 } from 'viem';
 export type ArtifactWithImmutables = {
   deployedBytecode: `0x${string}` | string;
   immutableReferences?: Record<string, { start: number; length: number }[]>;
+};
+
+/**
+ * Full artifact shape consumed by the upgrade scripts. Centralised here so V8, V9,
+ * and future upgrade scripts share one declaration instead of duplicating it.
+ */
+export type LoadedArtifact = {
+  bytecode: Hex;
+  abi: readonly unknown[];
+  deployedBytecode: string;
+  immutableReferences: Record<string, { start: number; length: number }[]>;
 };
 
 export type VerifyResult = {
