@@ -167,7 +167,6 @@ contract CryptoDuelsVault is
         balances[msg.sender] += actualReceived;
         emit Deposited(msg.sender, actualReceived);
     }
-
     /// @notice Withdraw USDC. NEVER paused — users must always access funds. @security CEI pattern, msg.sender-only target.
     function withdraw(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
@@ -177,7 +176,6 @@ contract CryptoDuelsVault is
         usdc.safeTransfer(msg.sender, amount);
         emit Withdrawn(msg.sender, amount);
     }
-
     /// @notice Cancel active duel after CANCEL_DELAY blocks. NEVER paused. @security participant-only, full escrow returned.
     function cancelDuel(uint256 duelId) external nonReentrant {
         Duel storage duel = duels[duelId];
@@ -191,9 +189,9 @@ contract CryptoDuelsVault is
         balances[duel.player1] += duel.amount;
         balances[duel.player2] += duel.amount;
         totalEscrow -= duel.amount * 2;
+        duel.vrfRequestHash = bytes32(0); // clear struct hygiene (chance duels); skill duels reqHash is already 0
         emit DuelCancelled(duelId);
     }
-
     /// @notice Emergency cancel by operator for stuck duels past `emergencyTimeoutBlocks`. Not paused. @security operator-only, timeout guard.
     function emergencyCancel(uint256 duelId) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
@@ -205,6 +203,7 @@ contract CryptoDuelsVault is
         totalEscrow -= duel.amount * 2;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit EmergencyCancelled(duelId, block.number - duel.createdBlock);
     }
 
@@ -263,6 +262,7 @@ contract CryptoDuelsVault is
         balances[winnerAddr] += prize;
         totalEscrow -= pot;
         delete vrfRequestToDuelId[reqHash];
+        duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
     }
