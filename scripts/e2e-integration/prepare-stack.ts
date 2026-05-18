@@ -31,9 +31,12 @@ import { clearPidFile, spawnDetached, waitForRpc } from './lib/spawn-helpers';
 const RPC_URL = 'http://localhost:8545';
 const REPO_ROOT = resolve(__dirname, '..', '..');
 
-// Operator pk = hardhat #2. Mirrors globalSetup.ts so the worker spawned
-// later authenticates with the same key the vault was initialized for.
-const OPERATOR_PK =
+// @security WELL-KNOWN hardhat default account #2 private key. NOT a real
+// secret — published in hardhat docs and used by every hardhat-based dev
+// stack on the planet. Mirrors globalSetup.ts so the worker spawned later
+// authenticates with the same key the vault was initialized for. Has zero
+// value outside the ephemeral local hardhat node spawned for tests.
+const OPERATOR_PK_HARDHAT_WELL_KNOWN =
   '0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a';
 
 async function main(): Promise<void> {
@@ -75,7 +78,7 @@ async function main(): Promise<void> {
     '',
     '# Worker config — points to local stack',
     `RONIN_RPC_URL=${RPC_URL}`,
-    `OPERATOR_PRIVATE_KEY=${OPERATOR_PK}`,
+    `OPERATOR_PRIVATE_KEY=${OPERATOR_PK_HARDHAT_WELL_KNOWN}`,
     `CHAIN_ID=31337`,
     'NODE_ENV=test',
     '',
@@ -89,7 +92,16 @@ async function main(): Promise<void> {
   console.log('[prepare-stack] DONE — deploy phase complete');
 }
 
-main().catch((err) => {
-  console.error('[prepare-stack] FAILED', err);
-  process.exit(1);
-});
+main()
+  .then(() => {
+    // EXPLICIT exit. spawnDetached(hardhat-node) attaches stdout/stderr data
+    // listeners that keep this process's event loop alive even after main()
+    // resolves. Without process.exit(0), the parent spawnSync hangs forever
+    // waiting for our pipes to close. The detached hardhat-node child stays
+    // alive (detached:true) — globalTeardown reaps it from the PID file.
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error('[prepare-stack] FAILED', err);
+    process.exit(1);
+  });

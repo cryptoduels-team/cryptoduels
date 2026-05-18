@@ -33,15 +33,15 @@ function getFeeReceivers(): readonly Address[] {
 }
 
 test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
-  // BLOCKED-BY: same as 03-two-player-match — connectWalletUI handshake does
-  // not complete in the integration browser. Env propagation FIXED 2026-05-18
-  // (prepare-stack.ts refactor), but the connect bug surfaced afterwards as a
-  // separate root cause. See engram `tech-debt/integration-connect-handshake`.
-  // Alt coverage: 04-full-duel.integration.spec.ts (on-chain lifecycle) +
-  // 05-withdraw.integration.spec.ts (winner withdraw on-chain).
+  // BLOCKED-BY: same wagmi v2 + wallet-mock handshake bug as the sibling
+  // 03-two-player-match spec. Three layer fixes APPLIED 2026-05-18 (env
+  // propagation, CSP localhost, production build mode) but the root cause
+  // is wallet-mock vs wagmi provider semantics, not what those fixes
+  // addressed. See engram `tech-debt/integration-connect-handshake`.
+  // Alt coverage retained via 04-full-duel (on-chain) + 05-withdraw.
   test.skip(
     true,
-    'Connect handshake does not complete in integration browser. Env fixed 2026-05-18; connect remains.',
+    'wagmi v2 + wallet-mock handshake bug. Setup fixes APPLIED 2026-05-18; connect bug remains as separate root cause.',
   );
   test('full duel + invariant holds + winner withdraws + invariant still holds', async ({
     playerA,

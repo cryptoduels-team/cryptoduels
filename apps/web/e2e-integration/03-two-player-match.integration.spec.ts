@@ -19,27 +19,33 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: connectWalletUI handshake does NOT complete in the integration
-  // browser. The "Desconectar billetera" button never replaces "Conectar
-  // billetera" after the test clicks connect → wagmi connector + wallet-mock
-  // + wallet-bridge handshake fails. Engram-#1099 (deposit UI post-connect)
-  // was a SYMPTOM of two underlying bugs in series:
-  //   1. NEXT_PUBLIC_USDC_ADDRESS / NEXT_PUBLIC_VAULT_ADDRESS were not exposed
-  //      to `next dev` → FIXED on 2026-05-18 by `prepare-stack.ts` + refactor
-  //      in `scripts/e2e-integration/start-frontend.mjs`.
-  //   2. Connect handshake itself doesn't complete in the integration
-  //      browser even after env fix → REMAINS. Likely cause: wagmi v2 connector
-  //      negotiation with the wallet-mock EIP-1193 provider, or the
-  //      wallet-bridge HTTP server timing. No other spec exercises
-  //      connectWalletUI, so this never showed up elsewhere.
-  // Alt coverage: 03-two-deposits.integration.spec.ts (deposit independence,
-  // on-chain via `depositAsPlayer` fixture bypass-UI) + 05-withdraw on-chain.
-  // Lift this skip when the connect handshake completes — see engram
-  // `tech-debt/integration-connect-handshake` for the full trace.
+  // BLOCKED-BY: wagmi v2 + Next 16 + wallet-mock provider connect handshake
+  // does not complete in the integration browser. After clicking "Conectar
+  // billetera", the button stays `[active]` but wagmi never transitions to
+  // a connected state — "Desconectar billetera" never appears.
+  //
+  // Fixes APPLIED on 2026-05-18 that did NOT resolve this:
+  //   1. Env propagation — prepare-stack.ts writes addresses before
+  //      `next` compiles (engram architecture/e2e-integration-stack-prepare).
+  //   2. CSP localhost — proxy.ts now relaxes connect-src under
+  //      NEXT_PUBLIC_INTEGRATION_MODE=true so localhost wallet-bridge
+  //      reaches us in production runtime.
+  //   3. `next build && next start` for integration — under the (refuted)
+  //      hypothesis that React.StrictMode dev-mode double-invocation caused
+  //      the disconnect cycle (engram-#1102).
+  //
+  // The remaining bug is therefore NOT StrictMode-dependent. Suspected real
+  // cause: wallet-mock EIP-1193 provider semantics vs wagmi v2 internal
+  // store; OR wallet-bridge `eth_requestAccounts` response shape mismatch
+  // with wagmi's expected provider behavior. See engram
+  // `tech-debt/integration-connect-handshake` for the full investigation
+  // trail and proposed next steps.
+  //
+  // Alt coverage retained: 03-two-deposits.integration.spec.ts (deposit
+  // independence, on-chain bypass-UI) + 05-withdraw.integration.spec.ts.
   test.skip(
     true,
-    'Connect handshake does not complete in integration browser (separate root cause from engram-#1099). ' +
-      'Env propagation FIXED 2026-05-18; connect bug remains as tech-debt.',
+    'wagmi v2 + Next 16 + wallet-mock handshake bug. Production build / CSP / env all FIXED 2026-05-18; root cause is wallet-mock vs wagmi provider semantics.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s

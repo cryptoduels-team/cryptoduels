@@ -47,19 +47,22 @@ export default defineConfig({
   ],
 
   // Only the frontend lives in webServer. The worker is spawned by
-  // globalSetup AFTER the chain stack is up — putting it here would
-  // deadlock (worker depends on `.env.integration` which globalSetup
-  // writes, but Playwright runs globalSetup with webServers in parallel
-  // and a worker dependent on globalSetup output cannot ready first).
-  // 180s timeout: Next.js + Turbopack cold start can exceed 90s on first run.
+  // globalSetup AFTER webServer is ready (Playwright's strict order).
+  // 300s timeout breakdown:
+  //   - prepare-stack (hardhat spawn + deploy + env write): 15-30s
+  //   - next build (production bundle, avoids dev StrictMode disconnect cycle
+  //     per engram-#1102): 60-120s cold, ~17s warm
+  //   - next start (production server boot): 2-5s
+  //   Total typical 80-155s; 300s leaves headroom for cold Windows boots.
   webServer: {
-    // Wrapper that explicitly sets NEXT_PUBLIC_* env BEFORE spawning next
-    // dev — required because apps/web/.env.local can shadow these values
-    // when set only via Playwright's webServer.env in some Next.js flows.
+    // Wrapper that runs prepare-stack (deploy) + next build + next start.
+    // Production build is required because `next dev` triggers the wagmi
+    // disconnect cycle that blocks the connect handshake in the integration
+    // browser (engram-#1102 + tech-debt/integration-connect-handshake).
     command: 'node ../../scripts/e2e-integration/start-frontend.mjs',
     url: 'http://localhost:3000',
     reuseExistingServer: false, // Always fresh — env vars must apply
-    timeout: 180_000,
+    timeout: 300_000,
   },
 
   // Lifecycle test legitimately takes 30-60s (VRF + tx confirmations)

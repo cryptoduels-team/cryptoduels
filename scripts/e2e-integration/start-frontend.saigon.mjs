@@ -15,7 +15,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -64,6 +64,11 @@ const env = {
   ...process.env,
   NEXT_PUBLIC_MOCK_MODE: 'false',
   NEXT_PUBLIC_CHAIN_ID: '202601',
+  // Tells proxy.ts CSP to allow localhost connect-src for the wallet bridges
+  // (ports 8911/8912 in saigon). NEVER set this in real production.
+  // The proxy.ts hard guard requires BOTH flags when isProd=true.
+  NEXT_PUBLIC_INTEGRATION_MODE: 'true',
+  ALLOW_INTEGRATION_MODE: '1',
   NEXT_PUBLIC_RPC_URL: SAIGON_RPC_URL,
   NEXT_PUBLIC_USDC_ADDRESS: SAIGON_USDC,
   NEXT_PUBLIC_VAULT_ADDRESS: SAIGON_VAULT,
@@ -77,13 +82,30 @@ const nextBin = resolve(
   isWin ? 'next.cmd' : 'next',
 );
 
-console.log('[start-frontend.saigon] spawning', nextBin);
 console.log('[start-frontend.saigon] NEXT_PUBLIC_CHAIN_ID:', env.NEXT_PUBLIC_CHAIN_ID);
 console.log('[start-frontend.saigon] SAIGON_RPC_URL:', SAIGON_RPC_URL);
 console.log('[start-frontend.saigon] NEXT_PUBLIC_USDC_ADDRESS:', env.NEXT_PUBLIC_USDC_ADDRESS);
 console.log('[start-frontend.saigon] NEXT_PUBLIC_VAULT_ADDRESS:', env.NEXT_PUBLIC_VAULT_ADDRESS);
 
-const child = spawn(nextBin, ['dev', '--turbopack'], {
+// Production build mode for the same reason as start-frontend.mjs: avoid the
+// React.StrictMode double-invocation that triggers the wagmi v2 disconnect
+// cycle (engram-#1102). See start-frontend.mjs for the full rationale.
+console.log('[start-frontend.saigon] running `next build`...');
+const buildStart = Date.now();
+const buildResult = spawnSync(nextBin, ['build'], {
+  cwd: WEB_DIR,
+  env,
+  stdio: 'inherit',
+  shell: isWin,
+});
+console.log(`[start-frontend.saigon] next build finished in ${Date.now() - buildStart}ms (status=${buildResult.status})`);
+if (buildResult.status !== 0) {
+  console.error('[start-frontend.saigon] FATAL: next build failed with status', buildResult.status);
+  process.exit(buildResult.status ?? 1);
+}
+console.log('[start-frontend.saigon] build OK — spawning `next start`...');
+
+const child = spawn(nextBin, ['start', '--port', '3000'], {
   cwd: WEB_DIR,
   env,
   stdio: 'inherit',
