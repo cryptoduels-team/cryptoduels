@@ -64,6 +64,27 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
         // mid-hydration when `connectWalletUI` clicks the connect button.
         await page.waitForLoadState('networkidle');
         await connectWalletUI(page, player);
+
+        // TDD-RED — Wagmi state continuity — 30s post-connect (engram #1645 regression).
+        // DEC-3: explicit for-loop (NOT expect.poll, NOT single toBeVisible) — catches
+        // mid-flip; 15 × 2s = 30s window covers the 15s reproduction × 2 safety.
+        // PR #441 wallet-aware CTA faithfully reflects useAccount() state (engram #1644).
+        await test.step(
+          'Wagmi state continuity — 30s post-connect (engram #1645 regression)',
+          async () => {
+            const disconnectBtn = page.getByRole('button', {
+              name: 'Desconectar billetera',
+              exact: true,
+            });
+            for (let i = 1; i <= 15; i++) {
+              // react-doctor-disable-next-line react-doctor/async-await-in-loop
+              await expect(disconnectBtn, `Player ${player.label}: iteration ${i}/15 — useAccount() flipped to disconnected`).toBeVisible({ timeout: 1_000 });
+              // react-doctor-disable-next-line react-doctor/async-await-in-loop
+              await page.waitForTimeout(2_000);
+            }
+          },
+        );
+
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
         // Single click drives the approve + deposit cascade in useDepositFlow.
         await page.getByRole('button', { name: /aprobar 10\.00 usdc/i }).click();
