@@ -43,7 +43,6 @@ contract CryptoDuelsVault is
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
     struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
-
     struct Duel {
         address player1;
         address player2;
@@ -97,6 +96,7 @@ contract CryptoDuelsVault is
     event RonReceived(address indexed from, uint256 amount);
     event PlayerInDuelForceCleared(address indexed player, uint256 indexed expectedDuelId, address indexed admin);
     event EmergencyTimeoutUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
+    event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, DuelStatus status);
 
     // ─── Errors ─────────────────────────────────────────────────────────
     error ZeroAddress();
@@ -239,31 +239,35 @@ contract CryptoDuelsVault is
     }
 
     // ─── VRF Callback ───────────────────────────────────────────────────
-
-    /// @notice VRF callback — resolves duel, distributes prize and fees. Late-callback safe. @security VRF-only (enforced by VRFConsumer), status==ACTIVE guard, pull-pattern fees.
+    /// @notice VRF callback — resolves duel, distributes prize and fees. Late-callback safe. @security VRF-only (VRFConsumer), status==ACTIVE guard, pull-pattern fees, CEI: state+event before fee distribution (forward-defensive; `_distributeFee` is storage-only today).
     function _fulfillRandomSeed(bytes32 reqHash, uint256 randomSeed) internal override nonReentrant {
         uint256 duelId = vrfRequestToDuelId[reqHash];
         Duel storage duel = duels[duelId];
-        if (duel.status != DuelStatus.ACTIVE) return; // late callback — already cancelled
-
+        if (duel.status != DuelStatus.ACTIVE) {
+            // Late callback: free mapping + emit telemetry; invalid reqHashes (duelId 0) silent no-op.
+            if (duelId != 0) {
+                delete vrfRequestToDuelId[reqHash];
+                emit LateVrfCallback(duelId, reqHash, duel.status);
+            }
+            return;
+        }
         uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, randomSeed);
         TierConfig memory tier = tiers[duel.tier];
         uint256 pot = duel.amount * 2;
         uint256 fee = (pot * tier.feeBps) / 10_000;
         uint256 prize = pot - fee;
-
         address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
         duel.status = DuelStatus.RESOLVED;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
         totalEscrow -= pot;
-        if (fee > 0) _distributeFee(fee);
+        delete vrfRequestToDuelId[reqHash];
         emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
+        if (fee > 0) _distributeFee(fee);
     }
 
     // ─── Skill Game Resolution ──────────────────────────────────────────
-
     /// @notice Resolve a skill-based duel with a winner determined off-chain. @security operator-only, status==ACTIVE guard, replayHash audit, tier-based fee.
     function resolveSkillDuel(
         uint256 duelId, uint8 winner, bytes32 replayHash
@@ -285,8 +289,8 @@ contract CryptoDuelsVault is
         totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
-        if (fee > 0) _distributeFee(fee);
         emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
+        if (fee > 0) _distributeFee(fee);
     }
 
     /// @notice Resolve a skill-based duel as a draw. Returns full escrow, no fee. @security operator-only, replayHash required for audit.
@@ -306,7 +310,6 @@ contract CryptoDuelsVault is
     }
 
     // ─── Admin Functions ────────────────────────────────────────────────
-
     /// @notice Configure a tier's entry amount, fee, and active status.
     function setTier(uint8 tierId, uint256 amount, uint16 feeBps, bool active) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (tierId == 0) revert InvalidTier(tierId);
@@ -370,7 +373,6 @@ contract CryptoDuelsVault is
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) { _unpause(); }
 
     // ─── Internal ───────────────────────────────────────────────────────
-
     /// @dev Accumulate fee: 20% RON, 20% Treasury, 60% Ops (remainder avoids rounding loss).
     function _distributeFee(uint256 fee) internal {
         uint256 feeRON = (fee * 2_000) / 10_000;

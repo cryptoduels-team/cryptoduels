@@ -664,6 +664,31 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "anonymous": false,
     "inputs": [
       {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "reqHash",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "name": "status",
+        "type": "uint8"
+      }
+    ],
+    "name": "LateVrfCallback",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
         "indexed": false,
         "internalType": "address",
         "name": "account",
