@@ -65,19 +65,28 @@ let _config: ReturnType<typeof getDefaultConfig> | ReturnType<typeof createConfi
 /**
  * Discriminator for E2E integration mode.
  *
- * Activated ONLY by `NEXT_PUBLIC_CHAIN_ID === '31337'`. The string-literal
- * comparison against `process.env.NEXT_PUBLIC_CHAIN_ID` lets Next.js inline
- * the env var at build time and dead-code-eliminate `createIntegrationConfig`
- * from production bundles where the env var is `'2020'` or `'202601'`.
+ * Activated by EITHER:
+ *  - `NEXT_PUBLIC_INTEGRATION_MODE === 'true'` (canonical, set by
+ *    `scripts/e2e-integration/start-frontend.{mjs,saigon.mjs}` for both
+ *    hardhat and Saigon E2E runs), or
+ *  - `NEXT_PUBLIC_CHAIN_ID === '31337'` (legacy fallback — pre-existing
+ *    hardhat specs only set chainId, no INTEGRATION_MODE).
+ *
+ * Both are string-literal `process.env` comparisons so Next.js inlines them
+ * at build time and dead-code-eliminates `createIntegrationConfig` from
+ * production bundles where neither env var is set.
+ *
+ * Saigon E2E runs set `NEXT_PUBLIC_CHAIN_ID='202601'` AND
+ * `NEXT_PUBLIC_INTEGRATION_MODE='true'`. Saigon PRODUCTION sets the chainId
+ * only, so it correctly falls into the production wagmi branch.
  *
  * @security The previous fallback via `window.__CRYPTODUELS_INTEGRATION__` was
  * removed (engram #1619): a writable window flag created an unnecessary XSS
- * surface and prevented dead-code elimination. The flag was a workaround for
- * dev-wrapper env-var propagation; production build mode (`next build &&
- * next start`) bakes NEXT_PUBLIC_* literals correctly, making the fallback
- * redundant.
+ * surface and prevented dead-code elimination.
  */
-export const IS_INTEGRATION = process.env.NEXT_PUBLIC_CHAIN_ID === '31337';
+export const IS_INTEGRATION =
+  process.env.NEXT_PUBLIC_INTEGRATION_MODE === 'true' ||
+  process.env.NEXT_PUBLIC_CHAIN_ID === '31337';
 
 function createIntegrationConfig() {
   // Single-source provider mode for E2E integration tests.
@@ -98,8 +107,7 @@ function createIntegrationConfig() {
   //    `useAccount()` to flip `connected → disconnected` right after a successful
   //    connect. Disabling the shim removes that whole code path; the test
   //    provider supports `eth_accounts` deterministically so we don't need it.
-  return createConfig({
-    chains: [hardhatLocal],
+  const sharedOptions = {
     connectors: [
       injected({
         shimDisconnect: false,
@@ -122,8 +130,7 @@ function createIntegrationConfig() {
         },
       }),
     ],
-    transports: { [hardhatLocal.id]: http() },
-    multiInjectedProviderDiscovery: false,
+    multiInjectedProviderDiscovery: false as const,
     // @security Engram #1615: persisting connection state to localStorage caused
     // wagmi v2 to enter a reconcile-disconnect cycle when reconnect found a
     // stale connection from a previous test run with a different injected
@@ -131,7 +138,30 @@ function createIntegrationConfig() {
     // disconnected state and the wagmi `useConnect`/`connectAsync` flow runs
     // cleanly. Safe in integration mode — tests always re-connect explicitly.
     storage: createStorage({ storage: noopStorage }),
-  });
+  };
+
+  // Per-chain literal branches so the wagmi `transports` Record type narrows
+  // correctly (TS requires a transport entry for every chain id literal).
+  // Saigon E2E reuses the production `saigonNoMulticall` chain definition.
+  switch (process.env.NEXT_PUBLIC_CHAIN_ID) {
+    case '31337':
+      return createConfig({
+        ...sharedOptions,
+        chains: [hardhatLocal],
+        transports: { [hardhatLocal.id]: http() },
+      });
+    case '202601':
+      return createConfig({
+        ...sharedOptions,
+        chains: [saigonNoMulticall],
+        transports: { [saigonNoMulticall.id]: http() },
+      });
+    default:
+      throw new Error(
+        `Unsupported integration chain id: ${process.env.NEXT_PUBLIC_CHAIN_ID}. ` +
+          `Expected '31337' (hardhat) or '202601' (saigon).`,
+      );
+  }
 }
 
 function createWagmiConfig() {
