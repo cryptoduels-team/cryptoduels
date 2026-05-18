@@ -66,7 +66,19 @@ const UPGRADE_ABI = [
   { type: 'function', name: 'vrfGasPriceOffset', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
   { type: 'function', name: 'emergencyTimeoutBlocks', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
   { type: 'function', name: 'duelCounter', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+  { type: 'function', name: 'feeReceiverRON', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
+  { type: 'function', name: 'feeReceiverTreasury', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
+  { type: 'function', name: 'feeReceiverOps', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
 ] as const;
+
+/**
+ * V8 bytecode fingerprint — the event topic hash for `LateVrfCallback(uint256,bytes32,uint8)`.
+ * If deployed bytecode does not contain this 32-byte topic, the artifact was stale (V7
+ * bytecode deployed by mistake) — verification post-upgrade catches the silent failure.
+ */
+const LATE_VRF_CALLBACK_TOPIC: Hex = keccak256(
+  toBytes('LateVrfCallback(uint256,bytes32,uint8)'),
+);
 
 async function main() {
   const pk = process.env.DEPLOYER_PRIVATE_KEY;
@@ -95,8 +107,14 @@ async function main() {
   }
 
   let txGasPrice: bigint;
-  try { txGasPrice = await publicClient.getGasPrice(); }
-  catch { txGasPrice = GAS_PRICE_FALLBACK; }
+  try {
+    txGasPrice = await publicClient.getGasPrice();
+  } catch (err) {
+    console.warn(
+      `[warn] getGasPrice failed (${(err as Error).message}); falling back to ${GAS_PRICE_FALLBACK} wei`,
+    );
+    txGasPrice = GAS_PRICE_FALLBACK;
+  }
   console.log(`Tx gas price:    ${txGasPrice} wei`);
 
   // 1. Read current implementation (V7).
@@ -138,7 +156,8 @@ async function main() {
   if (upgradeReceipt.status !== 'success') throw new Error(`Upgrade reverted! Hash: ${upgradeHash}`);
   console.log(`Upgrade confirmed block ${upgradeReceipt.blockNumber} | Gas: ${upgradeReceipt.gasUsed}`);
 
-  // 5. Verify: implementation pointer flipped, coordinator + tunables preserved.
+  // 5. Verify: implementation pointer flipped, bytecode fingerprint matches V8,
+  //    coordinator + tunables + fee receivers preserved.
   console.log('\n=== Verification ===');
   const newImplRaw = await publicClient.getStorageAt({ address: PROXY_ADDRESS, slot: IMPL_SLOT });
   if (!newImplRaw) throw new Error('getStorageAt returned undefined post-upgrade');
@@ -147,6 +166,18 @@ async function main() {
     throw new Error(`Implementation mismatch! Expected ${newImplAddress}, got ${verifiedImpl}`);
   }
   console.log(`  [OK] Implementation slot: ${verifiedImpl}`);
+
+  // Bytecode fingerprint: V8 introduced LateVrfCallback; its topic hash must appear in
+  // the deployed code. Catches stale-artifact deploys (V7 bytecode flipped in but no
+  // behaviour change) which would pass every storage-only assertion below.
+  const deployedCode = await publicClient.getBytecode({ address: newImplAddress });
+  if (!deployedCode || !deployedCode.toLowerCase().includes(LATE_VRF_CALLBACK_TOPIC.slice(2).toLowerCase())) {
+    throw new Error(
+      `V8 fingerprint missing — deployed bytecode at ${newImplAddress} does not contain ` +
+        `LateVrfCallback topic ${LATE_VRF_CALLBACK_TOPIC}. Stale artifact? Re-run 'pnpm --filter contracts compile' before re-deploying.`,
+    );
+  }
+  console.log(`  [OK] V8 bytecode fingerprint present (LateVrfCallback topic)`);
 
   const postCoord = (await publicClient.readContract({
     address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'vrfCoordinator',
@@ -171,6 +202,28 @@ async function main() {
   })) as bigint;
   console.log(`  [OK] duelCounter preserved: ${counter}`);
 
+  // Fee receivers: structurally preserved by UUPS but explicitly asserted to catch any
+  // hypothetical future storage-layout regression.
+  const feeRON = (await publicClient.readContract({
+    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'feeReceiverRON',
+  })) as Address;
+  const feeTreasury = (await publicClient.readContract({
+    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'feeReceiverTreasury',
+  })) as Address;
+  const feeOps = (await publicClient.readContract({
+    address: PROXY_ADDRESS, abi: UPGRADE_ABI, functionName: 'feeReceiverOps',
+  })) as Address;
+  const ZERO: Address = '0x0000000000000000000000000000000000000000';
+  if (feeRON === ZERO || feeTreasury === ZERO || feeOps === ZERO) {
+    throw new Error(
+      `Fee receivers corrupted post-upgrade — RON=${feeRON} Treasury=${feeTreasury} Ops=${feeOps}. ` +
+        `Storage layout regression suspected; halt and investigate before any duel resolves.`,
+    );
+  }
+  console.log(`  [OK] feeReceiverRON preserved: ${feeRON}`);
+  console.log(`  [OK] feeReceiverTreasury preserved: ${feeTreasury}`);
+  console.log(`  [OK] feeReceiverOps preserved: ${feeOps}`);
+
   console.log('\n=== Upgrade v8 Complete ===');
   console.log(`Old implementation: ${currentImpl}`);
   console.log(`New implementation: ${newImplAddress}`);
@@ -178,6 +231,12 @@ async function main() {
   console.log(`Upgrade tx:         ${upgradeHash}`);
   console.log(`\nNext: trigger a chance-game duel and confirm DuelResolved emits BEFORE FeesAccumulated logs.`);
   console.log(`Next: trigger a late VRF callback (cancel a duel after VRF request) and confirm LateVrfCallback emits.`);
+  console.log(
+    `\nOperator note: V7 never deleted vrfRequestToDuelId on success. Those stale mapping entries persist into V8.`,
+  );
+  console.log(
+    `If Ronin VRF ever re-delivered an old V7 reqHash, V8 would emit LateVrfCallback for it (correct behaviour, but expect minor noise in early monitoring).`,
+  );
 }
 
 type LoadedArtifact = { bytecode: Hex; abi: readonly unknown[] };
