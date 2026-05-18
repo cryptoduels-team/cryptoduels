@@ -54,7 +54,6 @@ export async function injectWallet(
       const provider = {
         isMetaMask: false,
         isCryptoDuelsTest: true,
-        selectedAddress: address.toLowerCase(),
         chainId: '0x7a69',
         request: async ({ method, params }: { method: string; params?: unknown[] }) => {
           const res = await fetch(`http://localhost:${port}/rpc`, {
