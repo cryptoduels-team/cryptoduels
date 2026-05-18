@@ -346,5 +346,11 @@ export function useDepositFlow() {
     // wagmi v2 useReadContract data is typed as unknown for non-inferred ABI calls
     currentAllowance: currentAllowance as bigint | undefined,
     usdcBalance: usdcBalance as bigint | undefined,
+    // Exposed so DepositPage can gate the CTA on wallet-connected state and
+    // avoid the "Wallet no conectada" race when wagmi `useAccount()` flips
+    // between renders (engram #1640 follow-up — the early guard inside
+    // `deposit()` is a last line of defence; the button-disabled guard is the
+    // primary one).
+    address,
   };
 }

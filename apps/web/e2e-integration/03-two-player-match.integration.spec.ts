@@ -1,17 +1,34 @@
 /**
- * RED-3 (UI flow) — Two-player match via wagmi/Tanto + WS + UI navigation.
+ * F2-P0 RED-3 (UI flow) — Two-player match via wagmi/Tanto + WS + UI navigation.
  *
- * @status SKIPPED — blocked by the wagmi v2 + Next 16 dev disconnect cycle
- *   (engram #1099 / #1101). The connectWalletUI step never settles to a
- *   stable connected state in dev mode, so the deposit UI never renders
- *   the "Depositar" button. The on-chain side of the same flow is covered
- *   by `03-two-deposits.integration.spec.ts` (bypass UI) and validated.
+ * @status PARTIALLY BLOCKED — Re-skipped 2026-05-18 after running the spec
+ *   end-to-end and observing a NEW failure mode: wagmi `useAccount()` state
+ *   oscillates after a successful connect, intermittently flipping back to
+ *   `address: undefined` within the first ~15 seconds of post-connect time on
+ *   at least one of the two browser contexts (typically Player B). Symptoms:
  *
- *   Re-enable this spec when either:
- *     a) the wagmi UI cycle is fixed (try prod build, dev StrictMode off,
- *        or alternate wagmi store config), OR
- *     b) we add the WS matchmaking layer on top of the bypass and need to
- *        cover queue:join → match:found → duel:resolved over the wire.
+ *     - connectWalletUI succeeds (Desconectar billetera button settles)
+ *     - Page renders deposit UI with correct address in nav
+ *     - Some time later (< 15s) the nav flips back to "Conectar billetera"
+ *       and the deposit UI reads `address === undefined`
+ *
+ *   Cascade of resolved layers leading up to this discovery:
+ *     - Connect handshake (#1614, PR #433)
+ *     - Deposit cascade single-button (#1615, PR #434)
+ *     - Wagmi disconnect-on-mount via wallet_revokePermissions + noopStorage
+ *       (#1618, PR #434)
+ *     - NEXT_PUBLIC_WS_URL wired in E2E bootstrap (#1640, PR #440)
+ *     - DepositPage CTA wallet-aware disabled — this PR — defends against the
+ *       residual closure race surfaced by the oscillation. Documented as
+ *       `pattern/frontend-wallet-aware-cta`.
+ *
+ *   On-chain side cross-coverage (bypass UI) remains via
+ *   `03-two-deposits.integration.spec.ts`, `04-full-duel.integration.spec.ts`,
+ *   and `05-withdraw.integration.spec.ts`. The matchmaking + WS protocol
+ *   portion of this spec is still uncovered via UI; a follow-up engram
+ *   `tech-debt/integration-wagmi-postconnect-oscillation` tracks the
+ *   structural fix scope (likely wagmi config, connector behaviour, or
+ *   wallet-mock provider event semantics — outside this PR's scope).
  */
 
 import { test, expect } from './fixtures/two-players';
@@ -19,34 +36,18 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: wagmi v2 + Next 16 + wallet-mock provider connect handshake
-  // does not complete in the integration browser. After clicking "Conectar
-  // billetera", the button stays `[active]` but wagmi never transitions to
-  // a connected state — "Desconectar billetera" never appears.
-  //
-  // Fixes APPLIED on 2026-05-18 that did NOT resolve this:
-  //   1. Env propagation — prepare-stack.ts writes addresses before
-  //      `next` compiles (engram architecture/e2e-integration-stack-prepare).
-  //   2. CSP localhost — proxy.ts now relaxes connect-src under
-  //      NEXT_PUBLIC_INTEGRATION_MODE=true so localhost wallet-bridge
-  //      reaches us in production runtime.
-  //   3. `next build && next start` for integration — under the (refuted)
-  //      hypothesis that React.StrictMode dev-mode double-invocation caused
-  //      the disconnect cycle (engram-#1102).
-  //
-  // PARTIALLY UNBLOCKED 2026-05-18 (engrams #1614, #1615, #1618). Cleared:
-  //   - Connect handshake (#1614, PR #433)
-  //   - Deposit UI spec drift (#1615 corrected — DepositPage uses single-button
-  //     cascade, not two clicks)
-  //   - Wagmi disconnect-on-mount via wallet_revokePermissions / storage persist
-  //     (#1618, this PR) — bridge now handles revokePermissions, integration
-  //     wagmi config uses noopStorage.
-  // STILL BLOCKED on the lobby/matchmaking UI flow downstream (queue join +
-  // match:found over WS). Tracked separately; alt coverage retained via
-  // 03-two-deposits + 04-full-duel + 05-withdraw bypass-UI specs.
+  // BLOCKED-BY: tech-debt/integration-wagmi-postconnect-oscillation —
+  // wagmi `useAccount()` flips back to `{ isConnected: false, address: undefined }`
+  // within ~15s of a successful connect in the integration browser, on at
+  // least one of the two player contexts. Reproduced 2026-05-18 across three
+  // runs of `pnpm test:e2e:integration -- 03-two-player-match`. Hardening
+  // applied in this PR (DepositPage wallet-aware CTA) prevents the user-
+  // facing "Wallet no conectada" error path but does NOT stabilise the
+  // underlying connector. Alt coverage: 03-two-deposits + 04-full-duel +
+  // 05-withdraw (bypass UI). Re-enable when the structural fix lands.
   test.skip(
     true,
-    'Connect+deposit cascade FIXED 2026-05-18 (engrams #1614/#1615/#1618). Lobby/matchmaking UI flow downstream remains untested via UI — see new tech-debt entry for the next session.',
+    'BLOCKED: wagmi post-connect oscillation in integration browser. See tech-debt/integration-wagmi-postconnect-oscillation.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
@@ -59,6 +60,9 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
       for (const { page, player } of [playerA, playerB]) {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await page.goto('/wallet/deposit');
+        // Hydration guard — best practice against the build/start app being
+        // mid-hydration when `connectWalletUI` clicks the connect button.
+        await page.waitForLoadState('networkidle');
         await connectWalletUI(page, player);
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');
         // Single click drives the approve + deposit cascade in useDepositFlow.

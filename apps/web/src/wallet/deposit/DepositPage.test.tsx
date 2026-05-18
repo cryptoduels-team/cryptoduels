@@ -63,6 +63,10 @@ type DepositStep =
   | 'done'
   | 'error';
 
+// Connected hardhat #0 address — the test default represents a wallet that is
+// connected. Tests covering the disconnected state pass `address: undefined`.
+const CONNECTED_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' as const;
+
 interface FlowState {
   step: DepositStep;
   error: string | null;
@@ -74,6 +78,7 @@ interface FlowState {
   reset: ReturnType<typeof vi.fn>;
   currentAllowance: bigint | undefined;
   usdcBalance: bigint | undefined;
+  address: `0x${string}` | undefined;
 }
 
 function makeFlow(overrides: Partial<FlowState> = {}): FlowState {
@@ -89,6 +94,7 @@ function makeFlow(overrides: Partial<FlowState> = {}): FlowState {
     reset: vi.fn(),
     currentAllowance: undefined,
     usdcBalance: undefined,
+    address: CONNECTED_ADDRESS,
     ...overrides,
     // Re-derive isBusy if overrides didn't set it explicitly.
     ...(overrides.isBusy === undefined ? { isBusy: BUSY_STEPS.has(step) } : {}),
@@ -345,6 +351,27 @@ describe('DepositPage — error banner', () => {
   it('DP.24 — depositError null: no alert rendered', () => {
     render(<DepositPage />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// === Wallet-disconnect guard (engram #1640 follow-up) ===
+
+describe('DepositPage — wallet-disconnect guard', () => {
+  it('DP.27 — address undefined: CTA label "Conectar billetera primero" + disabled', () => {
+    mockUseDepositFlow.mockReturnValue(makeFlow({ address: undefined }));
+    render(<DepositPage />);
+    const cta = screen.getByRole('button', { name: 'Conectar billetera primero' });
+    expect(cta).toBeDisabled();
+  });
+
+  it('DP.28 — address undefined: click is a no-op (deposit + reset NOT called)', async () => {
+    const user = userEvent.setup();
+    const flow = makeFlow({ address: undefined });
+    mockUseDepositFlow.mockReturnValue(flow);
+    render(<DepositPage />);
+    await user.click(screen.getByRole('button', { name: 'Conectar billetera primero' }));
+    expect(flow.deposit).not.toHaveBeenCalled();
+    expect(flow.reset).not.toHaveBeenCalled();
   });
 });
 
