@@ -63,8 +63,7 @@ type DepositStep =
   | 'done'
   | 'error';
 
-// Connected hardhat #0 address — the test default represents a wallet that is
-// connected. Tests covering the disconnected state pass `address: undefined`.
+// Hardhat #0 — default "connected" wallet for tests; pass `address: undefined` to simulate a disconnect.
 const CONNECTED_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' as const;
 
 interface FlowState {
