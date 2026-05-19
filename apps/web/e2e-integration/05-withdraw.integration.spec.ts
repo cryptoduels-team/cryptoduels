@@ -75,14 +75,33 @@ test.describe('F2-P0 RED-5 · withdraw lifecycle', () => {
     expect(usdcBalanceAfter - usdcBalanceBefore).toBe(PARTIAL_WITHDRAW);
 
     // 4. Fund-safety invariant must hold after the withdraw.
+    //
+    // Pass BOTH players (not just A) because the integration suite runs all
+    // specs on a single shared hardhat chain (playwright config:
+    // `workers: 1`, `fullyParallel: false`). By the time spec 05 runs,
+    // specs 02–04 have already deposited for both PLAYER_A and PLAYER_B.
+    // Reading only A's balance would understate `sumPlayers` by B's
+    // residual, breaking the invariant equation against the vault's USDC
+    // balance — even though there is no fund loss. Engram #1682.
     const feeReceivers = getFeeReceivers();
-    await assertVaultInvariant([PLAYER_A.address], feeReceivers);
+    await assertVaultInvariant([PLAYER_A.address, PLAYER_B.address], feeReceivers);
   });
 
   test('W2: full duel → winner withdraws prize → invariant holds', async ({
     playerA,
     playerB,
   }) => {
+    // 0. Capture starting vault balances BEFORE any deposit in this spec.
+    // The integration suite shares one hardhat chain across all specs, so
+    // by the time W2 runs both players may already have non-zero balances
+    // accumulated from 02-deposit-ui, 02-single-deposit, 03-two-deposits
+    // and 04-full-duel. Step 7's prize-math assertion must be expressed as
+    // a DELTA against these starting balances, not as an absolute value,
+    // or it breaks under suite execution. Engram #1682.
+    const playerAStartVault = await getVaultBalance(PLAYER_A.address);
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
+    const playerBStartVault = await getVaultBalance(PLAYER_B.address);
+
     // 1. Both players deposit enough to cover the tier entry.
     await depositAsPlayer(playerA.player.privateKey, DEPOSIT_PER_PLAYER);
     await depositAsPlayer(playerB.player.privateKey, DEPOSIT_PER_PLAYER);
@@ -130,13 +149,18 @@ test.describe('F2-P0 RED-5 · withdraw lifecycle', () => {
     expect(winnerVaultAfter).toBe(0n);
     expect(winnerUsdcAfter - winnerUsdcBefore).toBe(withdrawAmount);
 
-    // 7. Verify prize math one more time — the withdrawn amount equals the
-    // pre-duel residual (deposit - entry) plus the prize from the resolution.
+    // 7. Verify prize math — the withdrawn amount equals the WINNER's
+    // pre-spec starting balance + this-spec residual (deposit - entry) +
+    // prize from the resolution. Expressed as a delta against the
+    // pre-spec balance so the assertion is robust to cross-spec chain
+    // contamination (engram #1682).
     const pot = TIER_AMOUNT * 2n;
     const expectedFee = (pot * BigInt(TIER_FEE_BPS)) / 10_000n;
     const expectedPrize = pot - expectedFee;
     const expectedResidual = DEPOSIT_PER_PLAYER - TIER_AMOUNT;
-    expect(withdrawAmount).toBe(expectedResidual + expectedPrize);
+    const winnerStartVault =
+      resolved.winner === PLAYER_A.address ? playerAStartVault : playerBStartVault;
+    expect(withdrawAmount - winnerStartVault).toBe(expectedResidual + expectedPrize);
 
     // 8. Fund-safety invariant — must hold after the withdraw closes out the
     // winner's vault stake. Loser still has DEPOSIT_PER_PLAYER - TIER_AMOUNT
