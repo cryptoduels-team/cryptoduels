@@ -4,7 +4,25 @@
  * Format: { action, timestamp, ...context }
  * All critical operations (deposits, withdrawals, duel creation/resolution,
  * operator tx, fee collection) MUST be logged per CLAUDE.md conventions.
+ *
+ * Optional `WORKER_LOG_FILE` env: when set, every log line is ALSO appended
+ * to that file (in addition to stdout/stderr). This exists for integration
+ * test diagnostics where Playwright's `globalSetup` does NOT reliably
+ * forward the worker child's stdout to the test reporter (engram #1707).
+ *
+ * Security hardening (engram #1707 adversarial review):
+ *   - Path containment: the resolved path MUST be inside `process.cwd()` or
+ *     `os.tmpdir()`. Anything else is rejected with a one-time warn. Prevents
+ *     env-injection attacks that would redirect appends to system files.
+ *   - Boot probe: if the path is accepted but the first write fails (disk
+ *     full, permission denied), the tee is disabled and the operator is
+ *     warned once. Silent never-writing is worse than visible failure.
+ *   - Default OFF in production. The env is set only by `.env.integration`.
  */
+
+import { appendFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
@@ -13,6 +31,89 @@ interface LogEntry {
   readonly level: LogLevel;
   readonly timestamp: string;
   readonly [key: string]: unknown;
+}
+
+const PATH_SEP = process.platform === 'win32' ? '\\' : '/';
+
+function isInsideRoot(target: string, root: string): boolean {
+  if (target === root) return true;
+  const rootWithSep = root.endsWith(PATH_SEP) ? root : root + PATH_SEP;
+  return target.startsWith(rootWithSep);
+}
+
+/**
+ * Resolve and validate `WORKER_LOG_FILE`. Returns the absolute path if the
+ * env is set, resolves inside an allowed root (cwd or tmpdir), AND a probe
+ * write succeeds. Returns undefined otherwise (with a one-time warn).
+ *
+ * Runs once at module load. Env changes mid-process don't retarget the tee.
+ */
+function resolveLogFilePath(): string | undefined {
+  const raw = process.env.WORKER_LOG_FILE?.trim();
+  if (!raw) return undefined;
+
+  const resolved = resolve(raw);
+  const cwd = resolve(process.cwd());
+  const tmp = resolve(tmpdir());
+
+  if (!isInsideRoot(resolved, cwd) && !isInsideRoot(resolved, tmp)) {
+    console.warn(
+      JSON.stringify({
+        action: 'logger:worker_log_file_rejected',
+        level: 'warn',
+        timestamp: new Date().toISOString(),
+        reason: 'path_outside_safe_roots',
+      }),
+    );
+    return undefined;
+  }
+
+  // Stat-based probe: catches the "path is a directory" case that
+  // `appendFileSync('', 'utf8')` silently no-ops on Windows. Combine with
+  // a write probe to catch permission errors and read-only filesystems.
+  try {
+    const stats = statSync(resolved, { throwIfNoEntry: false });
+    if (stats?.isDirectory()) {
+      console.warn(
+        JSON.stringify({
+          action: 'logger:worker_log_file_probe_failed',
+          level: 'warn',
+          timestamp: new Date().toISOString(),
+          reason: 'path_is_directory',
+        }),
+      );
+      return undefined;
+    }
+    // File doesn't exist yet (stats undefined) OR is a regular file — both
+    // are OK; appendFileSync will create or extend. The write probe below
+    // catches permission denied, read-only mount, etc.
+    appendFileSync(resolved, '', 'utf8');
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        action: 'logger:worker_log_file_probe_failed',
+        level: 'warn',
+        timestamp: new Date().toISOString(),
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    );
+    return undefined;
+  }
+
+  return resolved;
+}
+
+const LOG_FILE_PATH = resolveLogFilePath();
+
+function teeToFile(line: string): void {
+  if (!LOG_FILE_PATH) return;
+  try {
+    appendFileSync(LOG_FILE_PATH, `${line}\n`, 'utf8');
+  } catch {
+    // Silently degrade per-line — the probe at boot already validated the
+    // path, so a runtime failure here is transient (disk full mid-run, etc.)
+    // and we never crash the worker over a diagnostic file.
+  }
 }
 
 function emit(level: LogLevel, action: string, details?: Record<string, unknown>): void {
@@ -31,6 +132,7 @@ function emit(level: LogLevel, action: string, details?: Record<string, unknown>
   } else {
     console.log(line);
   }
+  teeToFile(line);
 }
 
 export const logger = {

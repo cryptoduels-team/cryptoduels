@@ -93,6 +93,13 @@ async function main(): Promise<void> {
     // not enough (engram #1707). The verifier double-guards this against
     // `nodeEnv === 'production'` — even with the flag on, prod stays uniform.
     'SIWE_VERBOSE_AUTH_LOG=true',
+    // Worker log file mirror — Playwright's globalSetup does NOT reliably
+    // forward the worker child's stdout to the test reporter (engram #1707).
+    // With this file path set, every structured log line is appended to disk
+    // (in addition to stdout). The integration test runner can then tail
+    // `.worker-diag.log` to inspect SIWE `auth:failed` verbose payloads and
+    // other worker-side diagnostics that would otherwise be invisible.
+    `WORKER_LOG_FILE=${join(REPO_ROOT, '.worker-diag.log').replace(/\\/g, '/')}`,
     '',
     '# Wallet bridges (spawned by globalSetup AFTER next dev is ready)',
     'WALLET_BRIDGE_PORT_A=8901',
