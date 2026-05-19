@@ -243,6 +243,57 @@ async function waitForServer(url: string, timeout: number) {
 export default globalSetup;
 ```
 
+### Sidecar scripts MUST use `async main()` on Windows + tsx
+
+> **Gotcha — engram #1725 (cost: 2 sessions to root-cause)**: when a globalSetup spawns a long-running Node sidecar (e.g. a wallet/RPC bridge, a VRF bot, a mock signer) and the sidecar's `console.log`/`stderr` needs to be teed to a file (because Playwright on Windows uses `spawn(cmd, args, { shell: true, detached: true, stdio: "pipe" })` and the `cmd.exe` wrapper swallows child stdout), the sidecar script's **entry point shape matters**.
+
+| Entry shape | Behaviour |
+|---|---|
+| **❌ Top-level sync** (`parseArgs(); createServer(); server.listen(port, cb)`) | The `console.log` wrap installed at top-level by `installLogTee()` (or similar) hangs in Windows + tsx + `pnpm exec`. The HTTP server still listens (probes pass), but the `server.listen` callback never fires through the wrap and no `console.log` reaches the tee file. |
+| **✅ `async main()` + `main().catch(...)`** | The Promise returned by `main()` keeps the runtime in the event loop deterministically. Console wrap takes effect; `server.listen` callback fires through the tee correctly. |
+
+```typescript
+// ✅ CORRECT — sidecar must wrap setup in async main()
+import { installLogTee } from "./lib/log-tee";
+
+// Install tee BEFORE main() so even fatal main() errors get captured.
+installLogTee("MY_SIDECAR_LOG_FILE");
+
+async function main(): Promise<void> {
+  const { port } = parseArgs();
+  const server = createServer(handler);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, () => {
+      server.removeListener("error", reject);
+      console.log(`[sidecar] listening on :${port}`);
+      resolve();
+    });
+  });
+  process.on("SIGTERM", () => server.close(() => process.exit(0)));
+}
+
+main().catch((err) => {
+  console.error("[sidecar] fatal:", err);
+  process.exit(1);
+});
+```
+
+**Why `await new Promise` around `server.listen`**: lets you `reject` on EADDRINUSE / EACCES / EPERM. The vanilla `server.listen(port, cb)` only invokes `cb` on success — listen failures arrive on the `'error'` event and are silently dropped if you don't capture them. Same anti-aplazamiento applies to `HealthServer.listen` and any other "listen and forget" pattern.
+
+**Env var per-spawn**: when you spawn multiple instances of the same sidecar (e.g. two wallet bridges), pass per-spawn env to give each its own log file:
+
+```typescript
+const tsxSpawn = (port: string, logFile: string, label: string) => {
+  spawnDetached(label, "pnpm", ["exec", "tsx", "path/to/sidecar.ts", "--port", port], {
+    cwd: REPO_ROOT,
+    env: { ...process.env, MY_SIDECAR_LOG_FILE: logFile },
+  });
+};
+```
+
+Otherwise both instances `appendFileSync` to the same file and the lines interleave under concurrent writes (race-tolerated but unreadable for debug).
+
 ### Docker Compose Setup
 
 ```typescript

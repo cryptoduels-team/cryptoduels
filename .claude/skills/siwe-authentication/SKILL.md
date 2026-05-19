@@ -32,7 +32,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-15 (viem 2.49.0; wagmi v2.x; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels)
+> Verificado: 2026-05-19 (viem 2.49.0; wagmi v2.x; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels). Cambios desde 2026-05-15: añadida sección 10.5 sobre **constant-time string compare** (engram #1712/#1739/#1741 — el `if (a.length !== b.length) return false` antes de `timingSafeEqual` ES un timing oracle; usar hash-then-compare con SHA-256).
 
 ## Context Economy
 
@@ -439,6 +439,70 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 
 ---
 
+## 10.5. Constant-time string compare (anti timing oracle)
+
+`safeCompare` se usa internamente en `SiweVerifier` para chequear `message.nonce === expectedNonce` sin filtrar la longitud del nonce esperado por timing. **El approach naïve falla**:
+
+```ts
+// ❌ ANTI-PATTERN — short-circuit en length-mismatch ES un timing oracle
+function safeCompareBAD(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;  // ← leak
+  return timingSafeEqual(bufA, bufB);
+}
+```
+
+El `return false` early ejecuta en ~10ns, mientras que `timingSafeEqual` sobre buffers iguales en ~1μs. Un atacante que controla el string enviado distingue "longitud incorrecta" de "longitud correcta, valor incorrecto" por latencia. Engram #1712 (MEDIUM tech-debt cerrado en PR #460).
+
+### Approaches válidos (ordenados por robustez)
+
+| Approach | Cómo | Tradeoffs |
+|---|---|---|
+| **A — Hash-then-compare (SHA-256)** ⭐ | Hashear ambos a digest de 32 bytes fixed-length; comparar digests con `timingSafeEqual` | Comparación constante independiente del input length. Inmune a DoS por input gigante. Patrón canónico Node.js 2026. SHA-256 a ~500MB/s → ~1μs por 32-char nonce. |
+| B — Pad-to-max-len | `Buffer.alloc(max(a.len, b.len))`, copy, `timingSafeEqual`, AND con length equality | Atacante dicta el tamaño máx → DoS surface (envía nonce de 1MB y forzás allocation). Necesita length cap explícito. |
+| C — `===` strict equality | Trivial | JavaScript optimiza con short-circuit en first mismatch → leak por byte. NUNCA usar en path security-sensitive. |
+
+### Recipe Approach A (production-ready)
+
+```ts
+import { createHash, timingSafeEqual } from 'node:crypto';
+
+function digest(input: string): Buffer {
+  return createHash('sha256').update(input, 'utf8').digest();
+}
+
+export function safeCompare(a: string, b: string): boolean {
+  return timingSafeEqual(digest(a), digest(b));
+}
+```
+
+**Por qué funciona**: SHA-256 produce siempre 32 bytes, sin importar tamaño de entrada. `timingSafeEqual` sobre dos buffers de 32 bytes ejecuta en tiempo constante. La colisión SHA-256 requiere 2^256 preimages — irrelevante porque el atacante no controla la PK side, sólo su input.
+
+### Cuándo aplicar este pattern
+
+- Nonces SIWE (length varia si atacante malforma input).
+- Tokens de sesión, refresh tokens.
+- Comparación de hashes / fingerprints / API keys.
+- Cualquier "compare two strings of unknown length securely".
+
+NO aplicar para comparación de strings públicos (URLs, identifiers en logs) — el overhead del hash no aporta nada.
+
+### Tests obligatorios
+
+Cualquier `safeCompare` debe tener (vía `fast-check` o equivalente):
+
+| Test | Por qué |
+|---|---|
+| `safeCompare(a, b) === (a === b)` ∀ a,b | Functional contract |
+| `safeCompare('short', 'much longer')` no throwea | Length-mismatch handling |
+| `safeCompare(a, b) === safeCompare(b, a)` | Symmetry |
+| `safeCompare(s, s)` siempre true | Reflexivity |
+
+Ver `apps/worker/src/auth/safe-compare.test.ts` (17 tests, fast-check property-based) como referencia. Engram #1739 (implementación) y #1741 (decision log).
+
+---
+
 ## 11. Anti-Patterns
 
 | Anti-Pattern | Correct Approach |
@@ -463,6 +527,9 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 | Stateless nonce (iron-session / cookie without server tracking) | Stateless sessions don't invalidate nonces — replay attacks remain possible; use Redis GETDEL |
 | `useSignMessage({ message })` (wagmi v1 style) | wagmi v2: message is passed at call time — `signMessageAsync({ message })`, not to the hook |
 | CSRF token as SIWE nonce (NextAuth pattern) | Acceptable in NextAuth setups; CryptoDuels uses dedicated `/auth/nonce` endpoint for cleaner audit trail |
+| `if (a.length !== b.length) return false` antes de `timingSafeEqual` | Hash both inputs to fixed-length digest (SHA-256 → 32 bytes), then `timingSafeEqual` on digests. Ver §10.5. Engram #1712. |
+| `===` strict equality para comparar nonce/token/session-id | `safeCompare` con hash-then-`timingSafeEqual`. `===` short-circuita en el primer mismatch (timing leak). |
+| `Buffer.alloc(max(a.len, b.len))` pad-then-compare | Atacante dicta `max` → DoS surface. Usar hash-then-compare. Ver §10.5. |
 
 > Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.
 
