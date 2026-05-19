@@ -117,11 +117,25 @@ export default async function globalSetup(): Promise<void> {
       OPERATOR_PK,
     ], {
       cwd: REPO_ROOT,
+      // Per-child log tee: vrf-bot.ts auto-installs `installLogTee('VRF_BOT_LOG_FILE')`
+      // at import time. The path is wired here so the child gets exactly one
+      // file (avoids leaking `VRF_BOT_LOG_FILE` to unrelated children inheriting
+      // process.env). See `lib/log-tee.ts` for the Windows-stdio rationale.
+      env: { ...process.env, VRF_BOT_LOG_FILE: parsedEnv.VRF_BOT_LOG_FILE },
     });
 
     // 3. Wallet bridges (player A and player B). Direct tsx invocation
     // matches what worked for the worker spawn — bypasses pnpm exec shell
     // wrapping that swallows child stdout on Windows.
+    //
+    // Bridges have NO log-tee wire — the `installLogTee` approach used by
+    // worker + vrf-bot reproducibly hangs the bridge process between
+    // top-level evaluation and event loop entry (only the boot probe write
+    // lands; server.listen callback never fires though probeBridge still
+    // sees the server listening). Root cause unidentified; tracked in
+    // engram `tech-debt/wallet-bridge-log-tee-hang`. Until resolved, bridge
+    // diagnostics rely on the worker-side `auth:failed` / `ws:*` logs (the
+    // worker DOES log everything; the gap is bridge-internal RPC trace).
     console.log('[globalSetup] spawning wallet bridges...');
     const tsxBridge = (port: string, pk: string, label: 'wallet-bridge-A' | 'wallet-bridge-B') => {
       spawnDetached(

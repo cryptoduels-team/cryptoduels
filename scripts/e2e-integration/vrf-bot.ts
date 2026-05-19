@@ -24,7 +24,13 @@ import {
   parseAbi,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { installLogTee } from './lib/log-tee';
 import { VRF_BOT_SALT } from './lib/vrf-constants';
+
+// Stdout tee for Windows stdio-pipe visibility (see wallet-bridge.ts header
+// for the same rationale). Env var `VRF_BOT_LOG_FILE` is wired in
+// global-setup.ts per spawn — one path for this single VRF bot process.
+installLogTee('VRF_BOT_LOG_FILE');
 
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
 const CHAIN_ID = 31337;
