@@ -208,12 +208,23 @@ async function dispatch(method: string, params: unknown[]): Promise<unknown> {
       return hash;
     }
     case 'personal_sign': {
-      // EIP-1474 canonical order: [message, address]. viem signMessage({ message: string })
-      // applies EIP-191 prefix over UTF-8 bytes — matches apps/worker/src/auth/siwe.ts
-      // which uses siwe v3 message.verify({ signature }) (engram #1651 root cause).
+      // EIP-1474 canonical order: [message, address]. The browser-side viem
+      // hex-encodes the plaintext before sending RPC (see viem/_esm/actions/
+      // wallet/signMessage.js:60 — `params: [stringToHex(message), addr]`).
+      // The bridge therefore receives `params[0]` as a HEX STRING, not the
+      // SIWE plaintext.
       const [rawMessage, claimedAddress] = params as [unknown, unknown];
       if (typeof rawMessage !== 'string') {
         throw new Error('personal_sign: expected string at params[0]');
+      }
+      // Hex shape guard — `rawMessage as Hex` below is compile-time only.
+      // viem's `{ raw }` overload expects hex bytes; non-hex strings would
+      // propagate to `hexToBytes` inside `size()` and produce a confusing
+      // viem stack trace instead of a clear bridge error. Adversarial R3.
+      if (!/^0x[0-9a-fA-F]*$/.test(rawMessage)) {
+        throw new Error(
+          `personal_sign: params[0] is not a valid hex string (got length=${rawMessage.length})`,
+        );
       }
       // Fail-closed: require an explicit signer address that matches the bridge's account.
       // Cross-model R1 HIGH: prior `typeof ... === 'string' && ...` skipped validation when
@@ -223,7 +234,16 @@ async function dispatch(method: string, params: unknown[]): Promise<unknown> {
           `personal_sign: address mismatch — claimed=${String(claimedAddress)} signer=${account.address}`,
         );
       }
-      return await walletClient.signMessage({ message: rawMessage });
+      // CRITICAL: pass `{ raw }` instead of `{ message: rawMessage as string }`.
+      // viem's toPrefixedMessage.js treats `typeof message === 'string'` as
+      // plaintext and calls `stringToHex(message)` again — DOUBLE-ENCODING the
+      // hex string. The resulting signature is over `EIP191(hex_chars_of(hex_chars_of(plaintext)))`,
+      // not over `EIP191(plaintext_bytes)`. siwe.verify() on the worker then
+      // recovers the wrong address → sigValid=false → auth:failed → reconnect
+      // loop (engram #1717 — root cause of the 11-layer spec-03 cascade).
+      // The `{ raw }` overload (toPrefixedMessage.js:9-10) uses the hex bytes
+      // verbatim, producing the correct EIP-191 signature.
+      return await account.signMessage({ message: { raw: rawMessage as Hex } });
     }
     case 'wallet_switchEthereumChain':
     case 'wallet_addEthereumChain':

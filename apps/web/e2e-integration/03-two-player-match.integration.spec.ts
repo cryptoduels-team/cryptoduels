@@ -1,23 +1,21 @@
 /**
  * F2-P0 RED-3 (UI flow) — Two-player match via wagmi/Tanto + WS + UI navigation.
  *
- * @status PARTIALLY UNBLOCKED — 2026-05-19 this PR closes two more layers in
- *   the WS connectivity stack. Resolved here:
- *     - ws-interceptor wrapper missing static fields (`WebSocket.OPEN/CONNECTING/
- *       CLOSING/CLOSED`): the integration test wrapper replaced
- *       `window.WebSocket` with a constructor function but did not copy the
- *       static readonly fields. `useWebSocket.connect()` guards on
- *       `wsRef.current?.readyState === WebSocket.OPEN`; with `OPEN` undefined
- *       and `wsRef.current` null on first call, `undefined === undefined`
- *       evaluated to `true` and the guard always tripped — WS never opened
- *       in any integration spec that needed it. Engram #1696b, fixed.
- *     - useWebSocket cleanup fired on every effect deps change (not only on
- *       actual unmount). Wagmi v2's `useConnectorClient` does not guarantee
- *       referential stability, so navigation produced spurious close+reconnect
- *       cycles. Effect split into two: (a) wallet-state reactivity without
- *       cleanup, (b) unmount-only cleanup. Engram #1696, fixed.
+ * @status UNBLOCKED — 2026-05-19 PR #452 closes the final cascade layer.
+ *   Root cause: `scripts/e2e-integration/wallet-bridge.ts` `personal_sign`
+ *   was double-hex-encoding the SIWE message. The frontend's viem
+ *   `signMessage({ message: plaintext })` sends RPC with
+ *   `params: [stringToHex(plaintext), addr]`. The bridge received that hex
+ *   string and called `walletClient.signMessage({ message: rawMessage })`,
+ *   which viem's `toPrefixedMessage.js:7-8` then ran through `stringToHex`
+ *   AGAIN — producing a signature over `EIP191(double-hex(plaintext))`
+ *   instead of `EIP191(plaintext_bytes)`. The worker's `siwe.verify` recovered
+ *   the wrong address, returned `sigValid: false`, and the WS closed →
+ *   reconnect loop ("Conectando al servidor…"). Fix: pass `{ raw }` to viem
+ *   so it uses the hex bytes verbatim (engram #1717). Reproducer + fix gate
+ *   in `apps/worker/src/auth/siwe.real-integration.test.ts`.
  *
- *   Full cascade of resolved layers (chronological):
+ *   Full cascade of resolved layers (chronological — 12 PRs total):
  *     - Connect handshake (#1614, PR #433)
  *     - Deposit cascade single-button (#1615, PR #434)
  *     - Wagmi disconnect-on-mount via wallet_revokePermissions + noopStorage
@@ -34,17 +32,13 @@
  *     - Bridge hasUserApproved persistence between specs (#1669, PR #444)
  *     - Tier locator stale `group/button` → `radiogroup/radio` (PR #444 anti-aplazamiento)
  *     - Worker matchmaking per-player random game-type mismatch (#1681, PR #445)
- *     - ws-interceptor wrapper missing static fields (#1696b, this PR)
- *     - useWebSocket cleanup fired on deps change (#1696, this PR)
- *
- *   Still blocked: SIWE auth never completes on /matchmaking after the WS
- *   opens. Diagnostic dump shows `received:nonce → sent:auth:siwe`
- *   happens twice with no `received:auth:success` between — the worker
- *   closes the WS before responding, triggering a reconnect loop. Suspected
- *   SIWE verify failure server-side (domain, URI, or signature mismatch).
- *   Engram `tech-debt/integration-siwe-auth-no-success` (#1703) tracks the
- *   next investigation. Alt coverage via 03-two-deposits + 04-full-duel +
- *   05-withdraw (bypass UI) remains.
+ *     - ws-interceptor wrapper missing static fields (#1696b, PR #447)
+ *     - useWebSocket cleanup fired on deps change (#1696, PR #447)
+ *     - SIWE_DOMAINS=localhost:3000 wired in .env.integration (#1703, PR #448)
+ *     - SIWE_VERBOSE_AUTH_LOG diagnostic flag (#1707, PR #449)
+ *     - SiweVerifier cleared via real-integration reproducer + WORKER_LOG_FILE
+ *       tee (#1714, PR #451)
+ *     - wallet-bridge double-hex-encoding fix (#1717, PR #452 — this PR)
  */
 
 import { test, expect } from './fixtures/two-players';
@@ -52,20 +46,6 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: tech-debt/integration-siwe-auth-domain-config (engram #1707).
-  // This PR adds SIWE_DOMAINS=localhost:3000 to .env.integration (the worker's
-  // default `cryptoduels.gg,*.vercel.app` was rejecting the frontend's
-  // `localhost:3000` SIWE domain). However the reconnect-loop symptom
-  // persists even after the env fix, suggesting an additional auth check
-  // fails. Worker stdout capture during the run did not surface the specific
-  // gate; instrumentation requires un-uniforming the `auth:failed` log
-  // (security-sensitive, deferred to a follow-up SDD). Spec 03 stays skipped
-  // until the auth pipeline is fully verifiable end-to-end. Alt coverage:
-  // 03-two-deposits + 04-full-duel + 05-withdraw (bypass UI).
-  test.skip(
-    true,
-    'BLOCKED: SIWE_DOMAINS fix not sufficient — see tech-debt/integration-siwe-auth-domain-config.',
-  );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
 
