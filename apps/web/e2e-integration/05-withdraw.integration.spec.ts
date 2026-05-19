@@ -24,16 +24,18 @@
 
 import { parseUnits } from 'viem';
 import {
-  assertVaultInvariant,
   createDuelAsOperator,
   depositAsPlayer,
   fulfillVrfForDuel,
+  waitForDuelResolved,
+  withdrawAsPlayer,
+} from './fixtures/chain-actions';
+import {
+  assertVaultInvariant,
   getFeeReceivers,
   getUsdcBalance,
   getVaultBalance,
   publicClient,
-  waitForDuelResolved,
-  withdrawAsPlayer,
 } from './fixtures/chain-helpers';
 import { test, expect } from './fixtures/two-players';
 import { PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
