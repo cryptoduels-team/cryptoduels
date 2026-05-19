@@ -30,6 +30,7 @@
 import { test as base, type BrowserContext, type Page } from '@playwright/test';
 import { type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { resetBridgeApproval } from './wallet-mock';
 import { interceptWebSocket } from './ws-interceptor';
 
 export type SaigonUIPlayer = {
@@ -130,6 +131,9 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
   playerA: async ({ browser }, use) => {
     const player = readPk('PRIVATE_KEY_PLAYER_A', 'A');
     const context = await browser.newContext();
+    // Reset bridge approval — same isolation rationale as the hardhat fixture
+    // in two-players.ts. Engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
+    await resetBridgeApproval(BRIDGE_PORT_A);
     await interceptWebSocket(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_A);
     const page = await context.newPage();
@@ -139,6 +143,7 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
   playerB: async ({ browser }, use) => {
     const player = readPk('PRIVATE_KEY_PLAYER_B', 'B');
     const context = await browser.newContext();
+    await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_B);
     const page = await context.newPage();

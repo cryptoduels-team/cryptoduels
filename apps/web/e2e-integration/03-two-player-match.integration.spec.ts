@@ -1,27 +1,42 @@
 /**
  * F2-P0 RED-3 (UI flow) — Two-player match via wagmi/Tanto + WS + UI navigation.
  *
- * @status PARTIALLY UNBLOCKED — 2026-05-18 this PR closes two more layers but
- *   leaves a third uncovered. Resolved here:
- *     - personal_sign missing in wallet-bridge → SIWE auth failed → WS retry
- *       cascade after PR #440 wired NEXT_PUBLIC_WS_URL. Engram #1651, fixed.
- *     - Auto-connect race via `selectedAddress` in mock provider — wagmi v2
- *       injected connector with `shimDisconnect: false` auto-connected before
- *       the test's explicit click. Engram #1659, fixed by removing the field.
+ * @status PARTIALLY UNBLOCKED — 2026-05-19 this PR closes the bridge-isolation
+ *   layer but a fresh downstream blocker surfaced. Resolved here:
+ *     - Bridge `hasUserApproved` persistence between specs in the same
+ *       integration run. The wallet-bridge sidecar runs once per session and
+ *       keeps approval as a process-level `let`; earlier specs flipped it to
+ *       true and wagmi auto-connected before the test's click. Now each
+ *       fixture calls `resetBridgeApproval(port)` via `wallet_revokePermissions`
+ *       before any page navigation. Engram #1669, fixed.
+ *     - Tier locator stale (anti-aplazamiento, opportunistic): `getByRole`
+ *       updated from `('group', ...).getByRole('button')` to
+ *       `('radiogroup', ...).getByRole('radio')` after PR #90's a11y refactor
+ *       moved TierGrid to `role="radiogroup"` and TierCard to `role="radio"`.
  *
- *   Cascade of previously resolved layers:
+ *   Cascade of resolved layers (chronological):
  *     - Connect handshake (#1614, PR #433)
  *     - Deposit cascade single-button (#1615, PR #434)
  *     - Wagmi disconnect-on-mount via wallet_revokePermissions + noopStorage
  *       (#1618, PR #434)
  *     - NEXT_PUBLIC_WS_URL wired in E2E bootstrap (#1640, PR #440)
  *     - DepositPage wallet-aware CTA (#1644, PR #441)
+ *     - personal_sign missing in wallet-bridge → SIWE auth failed → WS retry
+ *       cascade (#1651, PR #442)
+ *     - Auto-connect race via `selectedAddress` in mock provider — wagmi v2
+ *       injected connector with `shimDisconnect: false` auto-connected before
+ *       the test's explicit click (#1659, PR #442)
+ *     - URLSearchParams.get destructure crash on /lobby + /matchmaking + /duel
+ *       (#1661, PR #443)
+ *     - Bridge hasUserApproved persistence between specs (#1669, this PR)
  *
- *   Still blocked: `/lobby` page renders the global error boundary
- *   ("Algo salió mal") for both player contexts after a clean post-deposit
- *   state. Engram `tech-debt/integration-lobby-render-crash` tracks the
- *   investigation. Alt coverage via 03-two-deposits + 04-full-duel +
- *   05-withdraw (bypass UI) remains.
+ *   Still blocked: `match:found` over WS never reaches the matchmaking page.
+ *   Both players arrive at /matchmaking but "¡oponente encontrado!" times out
+ *   at 15s. Either the WS auth race recurs at /matchmaking mount, the worker
+ *   does not pair both queue:join events, or the frontend does not render
+ *   match:found. Engram `tech-debt/integration-matchmaking-not-pairing`
+ *   tracks the next investigation. Alt coverage via 03-two-deposits +
+ *   04-full-duel + 05-withdraw (bypass UI) remains.
  */
 
 import { test, expect } from './fixtures/two-players';
@@ -29,19 +44,20 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: tech-debt/integration-bridge-hasuserapproved-persistence —
-  // after the URLSearchParams destructure fix in this PR, /lobby renders
-  // cleanly (lobby crash resolved). New blocker surfaces: connectWalletUI
-  // times out because Player A's page is already authenticated when
-  // navigation completes. The wallet-bridge sidecar `hasUserApproved` flag
-  // appears to persist across the multi-spec run (specs 02/04/05 call
-  // eth_requestAccounts before spec 03 reaches its connect step). Distinct
-  // from engram #1659 (selectedAddress race, resolved in PR #442). Tracked
+  // BLOCKED-BY: tech-debt/integration-matchmaking-not-pairing —
+  // bridge layer closed in this PR (engram #1669) and the test progresses
+  // through connect + deposit + tier select successfully. New blocker:
+  // both players arrive at /matchmaking but `match:found` never fires. The
+  // test times out at line 105 waiting for "¡oponente encontrado!". Suspected
+  // causes: WS auth race at /matchmaking mount, worker not pairing two
+  // queue:join events, or frontend not rendering the match:found UI. Tracked
   // in a separate SDD. Alt coverage: 03-two-deposits + 04-full-duel +
-  // 05-withdraw (bypass UI).
+  // 05-withdraw (bypass UI). Re-running spec 03 with this skip also restores
+  // 05-withdraw W2's assumption that winner vault starts at 0 — without the
+  // skip, spec 03's deposits dirty the shared chain state.
   test.skip(
     true,
-    'BLOCKED: bridge hasUserApproved persists across specs in same run — see tech-debt/integration-bridge-hasuserapproved-persistence.',
+    'BLOCKED: match:found never reaches /matchmaking — see tech-debt/integration-matchmaking-not-pairing.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
@@ -99,8 +115,12 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await page.goto('/lobby');
         // 'Cara o cruz' is the default game (game=0). Tier 1 USDC = first tier.
-        const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-        await tierGrid.getByRole('button').first().click();
+        // TierGrid uses role="radiogroup" (a11y improvement in PR #90), with
+        // TierCards as role="radio". The earlier 'group'/'button' locator
+        // predated those role changes and silently went stale while spec 03
+        // was test.skip(true).
+        const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+        await tierGrid.getByRole('radio').first().click();
         await page.getByRole('button', { name: /buscar oponente/i }).click();
         await page.waitForURL('**/matchmaking**');
       }

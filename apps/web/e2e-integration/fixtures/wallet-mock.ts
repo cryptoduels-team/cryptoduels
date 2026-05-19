@@ -32,6 +32,53 @@ export const PLAYER_B: TestPlayer = {
   privateKey: '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d',
 };
 
+/**
+ * Resets the wallet-bridge sidecar's `hasUserApproved` flag for the given port.
+ * Must be called BEFORE injectWallet and BEFORE any page navigation, so wagmi's
+ * `eth_accounts` poll on mount returns `[]` until the test clicks
+ * "Conectar billetera" and the bridge receives `eth_requestAccounts`.
+ *
+ * The bridge is spawned once per `pnpm test:e2e:integration` session (via
+ * globalSetup) and keeps `hasUserApproved` as a process-level `let`. Earlier
+ * specs in the same run (02-*, 03-two-deposits, 04-*, 05-withdraw) call
+ * `eth_requestAccounts` through their helpers, flipping the flag to true for
+ * the rest of the run. Without this reset, spec 03 finds wagmi already
+ * auto-connected on mount and `connectWalletUI` waits indefinitely for a
+ * button that has been replaced by "Desconectar billetera".
+ *
+ * Engram: tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
+ * Bridge handler: scripts/e2e-integration/wallet-bridge.ts:231-241.
+ */
+export async function resetBridgeApproval(bridgePort: number): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(`http://localhost:${bridgePort}/rpc`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'wallet_revokePermissions',
+        params: [],
+      }),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`resetBridgeApproval(${bridgePort}): bridge unreachable — ${msg}`);
+  }
+  if (res.status !== 200) {
+    throw new Error(`resetBridgeApproval(${bridgePort}): HTTP ${res.status}`);
+  }
+  const raw: unknown = await res.json();
+  if (raw === null || typeof raw !== 'object') {
+    throw new Error(`resetBridgeApproval(${bridgePort}): non-object response`);
+  }
+  const json = raw as { result?: unknown; error?: { message: string } };
+  if (json.error?.message) {
+    throw new Error(`resetBridgeApproval(${bridgePort}): ${json.error.message}`);
+  }
+}
+
 export async function injectWallet(
   context: BrowserContext,
   player: TestPlayer,

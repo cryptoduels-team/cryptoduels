@@ -12,7 +12,7 @@
  */
 
 import { test as base, type BrowserContext, type Page } from '@playwright/test';
-import { injectWallet, PLAYER_A, PLAYER_B, type TestPlayer } from './wallet-mock';
+import { injectWallet, PLAYER_A, PLAYER_B, resetBridgeApproval, type TestPlayer } from './wallet-mock';
 import { interceptWebSocket } from './ws-interceptor';
 
 type PlayerHandle = {
@@ -40,6 +40,12 @@ const BRIDGE_PORT_B = 8902;
 export const test = base.extend<Fixtures>({
   playerA: async ({ browser }, use) => {
     const context = await browser.newContext();
+    // Reset bridge approval BEFORE any page navigation. The wallet-bridge
+    // sidecar runs once per session, so its `hasUserApproved` state persists
+    // across specs. Without this reset, wagmi's `eth_accounts` poll on mount
+    // returns the address immediately and auto-connects before the test's
+    // explicit click. See engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
+    await resetBridgeApproval(BRIDGE_PORT_A);
     await interceptWebSocket(context);
     await injectWallet(context, PLAYER_A, BRIDGE_PORT_A);
     const page = await context.newPage();
@@ -48,6 +54,7 @@ export const test = base.extend<Fixtures>({
   },
   playerB: async ({ browser }, use) => {
     const context = await browser.newContext();
+    await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);
     await injectWallet(context, PLAYER_B, BRIDGE_PORT_B);
     const page = await context.newPage();
