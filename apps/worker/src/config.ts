@@ -94,6 +94,14 @@ export const config = Object.freeze({
   siweDomains: OriginValidator.fromEnv(
     optional('SIWE_DOMAINS', optional('SIWE_DOMAIN', 'cryptoduels.gg,*.vercel.app')),
   ),
+  /**
+   * Integration debugging flag. When `true` AND `nodeEnv !== 'production'`, the
+   * SIWE verifier logs per-check booleans on auth failure to expose which gate
+   * rejected the message (engram #1707). In production the flag is IGNORED —
+   * uniform `auth:failed` log is always preserved to defeat timing oracles.
+   * Default `false`. Set to `true` only in `.env.integration`.
+   */
+  siweVerboseAuthLog: optional('SIWE_VERBOSE_AUTH_LOG', 'false') === 'true',
   nodeEnv: optional('NODE_ENV', 'development'),
 
   /** Allowed origins for WebSocket upgrade (supports *.suffix patterns for Vercel previews) */
@@ -199,3 +207,16 @@ export const config = Object.freeze({
 });
 
 export type Config = typeof config;
+
+// Operational warning — if `SIWE_VERBOSE_AUTH_LOG=true` reaches production
+// somehow (env injection, misconfig, accidental copy of `.env.integration`),
+// the `SiweVerifier` already refuses to emit verbose details because of its
+// `nodeEnv !== 'production'` guard. This audit log makes that refusal visible
+// at startup so operators see the misconfig in the boot logs and can fix the
+// upstream env before a real incident. Cheap defense-in-depth, no behavior
+// change (defaults to false, so the production happy path is silent).
+if (config.nodeEnv === 'production' && config.siweVerboseAuthLog) {
+  logger.warn('config:siwe_verbose_in_prod_ignored', {
+    reason: 'flag_ignored_in_production',
+  });
+}
