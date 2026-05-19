@@ -307,8 +307,20 @@ export function useWebSocket({
   });
 
   // Connect/disconnect reactively on wallet state change.
-  // Must react to isConnected/address changes — useMountEffect (empty deps)
-  // would miss wallet connections that happen after initial page load.
+  // Must react to isConnected/address/connectorClient changes — useMountEffect
+  // (empty deps) would miss wallet connections that happen after initial page load.
+  //
+  // IMPORTANT: this effect intentionally has NO cleanup that closes the WS.
+  // Engram #1696 (tech-debt/integration-ws-not-connected-on-matchmaking):
+  // wagmi v2's `useConnectorClient` uses TanStack Query and does NOT guarantee
+  // referential stability of `data` across re-renders. During Next.js client
+  // navigation, the connector client object identity can change while the
+  // wallet/account is unchanged. A cleanup that closed the WS on deps change
+  // would tear down + re-handshake on every navigation, exceeding the SIWE
+  // round-trip budget (5-10s) and breaking integration timing.
+  //
+  // The follow-up effect below handles ACTUAL unmount (empty deps) — the
+  // Provider tree teardown is the only time we want to drop the WS.
   useEffect(() => {
     mountedRef.current = true;
 
@@ -320,13 +332,18 @@ export function useWebSocket({
       wsRef.current?.close(1000, 'wallet_disconnected');
       setState('disconnected');
     }
+  }, [isConnected, address, connectorClient]);
 
+  // Unmount-only cleanup. Fires solely when the WebSocketProvider tree itself
+  // tears down (e.g., app shutdown, hot reload). Identity-change re-runs of
+  // the effect above must NOT close the WS — see engram #1696.
+  useEffect(() => {
     return () => {
       mountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
       wsRef.current?.close(1000, 'unmount');
     };
-  }, [isConnected, address, connectorClient]);
+  }, []);
 
   const disconnect = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);

@@ -1,17 +1,21 @@
 /**
  * F2-P0 RED-3 (UI flow) — Two-player match via wagmi/Tanto + WS + UI navigation.
  *
- * @status PARTIALLY UNBLOCKED — 2026-05-19 this PR closes the instant-mode
- *   matchmaking pairing layer. Resolved here:
- *     - Worker matchmaking queued players in per-gameType buckets even in
- *       instant mode, with `pickRandomInstantGame()` called independently per
- *       player at queue-join time → ~67% probability of no-match for any
- *       two-player instant flow. Now the worker maintains a single "instant"
- *       bucket per tier and assigns the concrete game once per pair at
- *       `tryMatch` time, honoring the design intent at
- *       `packages/shared/src/types/duel.ts:21` ("unified into a single queue")
- *       and `message.ts:33` ("gameType omitted = instant games pool — server
- *       assigns randomly"). Engram #1681, fixed.
+ * @status PARTIALLY UNBLOCKED — 2026-05-19 this PR closes two more layers in
+ *   the WS connectivity stack. Resolved here:
+ *     - ws-interceptor wrapper missing static fields (`WebSocket.OPEN/CONNECTING/
+ *       CLOSING/CLOSED`): the integration test wrapper replaced
+ *       `window.WebSocket` with a constructor function but did not copy the
+ *       static readonly fields. `useWebSocket.connect()` guards on
+ *       `wsRef.current?.readyState === WebSocket.OPEN`; with `OPEN` undefined
+ *       and `wsRef.current` null on first call, `undefined === undefined`
+ *       evaluated to `true` and the guard always tripped — WS never opened
+ *       in any integration spec that needed it. Engram #1696b, fixed.
+ *     - useWebSocket cleanup fired on every effect deps change (not only on
+ *       actual unmount). Wagmi v2's `useConnectorClient` does not guarantee
+ *       referential stability, so navigation produced spurious close+reconnect
+ *       cycles. Effect split into two: (a) wallet-state reactivity without
+ *       cleanup, (b) unmount-only cleanup. Engram #1696, fixed.
  *
  *   Full cascade of resolved layers (chronological):
  *     - Connect handshake (#1614, PR #433)
@@ -29,16 +33,18 @@
  *       (#1661, PR #443)
  *     - Bridge hasUserApproved persistence between specs (#1669, PR #444)
  *     - Tier locator stale `group/button` → `radiogroup/radio` (PR #444 anti-aplazamiento)
- *     - Worker matchmaking per-player random game-type mismatch (#1681, this PR)
+ *     - Worker matchmaking per-player random game-type mismatch (#1681, PR #445)
+ *     - ws-interceptor wrapper missing static fields (#1696b, this PR)
+ *     - useWebSocket cleanup fired on deps change (#1696, this PR)
  *
- *   Still blocked: the `/matchmaking` page renders "Conectando al servidor…"
- *   indefinitely — `useWebSocket.state !== 'connected'` at mount, so the
- *   `queue:join` effect at LiveMatchmaking.tsx:190 never fires. Suspected
- *   wagmi `connectorClient` identity flips across Next.js client navigation,
- *   causing the WS to close + re-handshake mid-flow. Engram
- *   `tech-debt/integration-ws-not-connected-on-matchmaking` (#1696) tracks
- *   the next investigation. Alt coverage via 03-two-deposits + 04-full-duel
- *   + 05-withdraw (bypass UI) remains.
+ *   Still blocked: SIWE auth never completes on /matchmaking after the WS
+ *   opens. Diagnostic dump shows `received:nonce → sent:auth:siwe`
+ *   happens twice with no `received:auth:success` between — the worker
+ *   closes the WS before responding, triggering a reconnect loop. Suspected
+ *   SIWE verify failure server-side (domain, URI, or signature mismatch).
+ *   Engram `tech-debt/integration-siwe-auth-no-success` (#1703) tracks the
+ *   next investigation. Alt coverage via 03-two-deposits + 04-full-duel +
+ *   05-withdraw (bypass UI) remains.
  */
 
 import { test, expect } from './fixtures/two-players';
@@ -46,18 +52,18 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: tech-debt/integration-ws-not-connected-on-matchmaking —
-  // instant-mode matchmaking pairing layer closed in this PR (engram #1681).
-  // Test progresses through connect + deposit + lobby tier select + navigate
-  // /matchmaking. New blocker: WS is not 'connected' when /matchmaking
-  // mounts, so queue:join never fires (LiveMatchmaking.tsx:190 gate). Page
-  // renders "Conectando al servidor…" past the 15s timeout. Tracked in
-  // engram #1696. Alt coverage: 03-two-deposits + 04-full-duel + 05-withdraw
-  // (bypass UI). Re-running spec 03 with this skip also keeps shared chain
-  // state clean for 05-withdraw assertions (see engram #1682).
+  // BLOCKED-BY: tech-debt/integration-siwe-auth-no-success (engram #1703).
+  // WS-interceptor static fields + useWebSocket cleanup fixed here (#1696,
+  // #1696b). The test now progresses connect + deposit + lobby + tier
+  // select + nav /matchmaking + WS opens + nonce received + auth:siwe sent.
+  // New blocker: worker never responds with auth:success — SIWE verify
+  // fails server-side, WS closes, client reconnects in a loop. Page still
+  // renders "Conectando al servidor…" past the 15s timeout. Tracked
+  // separately. Alt coverage: 03-two-deposits + 04-full-duel + 05-withdraw
+  // (bypass UI).
   test.skip(
     true,
-    'BLOCKED: WS not connected on /matchmaking — see tech-debt/integration-ws-not-connected-on-matchmaking.',
+    'BLOCKED: SIWE auth never completes — see tech-debt/integration-siwe-auth-no-success.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
