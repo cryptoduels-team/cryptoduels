@@ -26,6 +26,7 @@
  */
 
 import { SiweMessage } from 'siwe';
+import { type Hex, stringToHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
@@ -128,5 +129,92 @@ describe('SiweVerifier — real-integration scenario (engram #1707)', () => {
 
     // Hypothesis verification: this must be { success: false }.
     expect(result).toEqual({ success: false });
+  });
+
+  // ── Cascade root-cause: wallet-bridge double-hex-encoding ────────────
+  //
+  // Real flow in integration mode:
+  //   1. Frontend useWebSocket.ts:198 → `signMessageAsync({ message: plaintext })`
+  //   2. Wagmi injected connector → `walletClient.signMessage({ message: plaintext })`
+  //   3. viem signMessage (no local account, uses RPC) →
+  //      `client.request({ method: 'personal_sign', params: [stringToHex(plaintext), addr] })`
+  //   4. Bridge receives `params[0] = stringToHex(plaintext)` — an `0x...` HEX STRING
+  //   5. Bridge calls `walletClient.signMessage({ message: rawMessage })` where
+  //      rawMessage is the HEX STRING from step 3.
+  //   6. viem's toPrefixedMessage.js:7-8: `typeof message === 'string'` →
+  //      `stringToHex(message)` — DOUBLE-ENCODES the hex string.
+  //   7. Signature is over `EIP191(double-hex(plaintext))` NOT `EIP191(plaintext)`.
+  //   8. siwe.verify recovers from `EIP191(plaintext)` → recovered ≠ message.address.
+  //   9. sigValid=false → auth:failed → reconnect loop.
+  //
+  // The fix is to pass `{ raw: rawMessage }` so viem (toPrefixedMessage.js:9-10:
+  // `typeof message_.raw === 'string' → return message_.raw`) uses the hex
+  // directly without re-encoding.
+
+  it('REPRODUCES BUG: bridge double-hex re-signing breaks siwe.verify', async () => {
+    const account = privateKeyToAccount(HARDHAT_KEY_0);
+    const nonceManager = new NonceManager();
+    const expectedNonce = nonceManager.generate();
+
+    const siwe = new SiweMessage({
+      domain: 'localhost:3000',
+      address: account.address,
+      chainId: 31337,
+      uri: 'http://localhost:3000',
+      version: '1',
+      statement: 'Sign in to CryptoDuels',
+      nonce: expectedNonce,
+      expirationTime: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+    });
+    const plaintext = siwe.prepareMessage();
+
+    // Simulate the BUGGY bridge path: frontend hex-encodes the message,
+    // bridge passes that hex as `message: string` to viem → double-encoding.
+    const hexEncodedFromFrontend = stringToHex(plaintext);
+    const buggySignature = await account.signMessage({
+      message: hexEncodedFromFrontend, // ← typeof string → re-encodes
+    });
+
+    const cfg = buildIntegrationConfig();
+    const verifier = new SiweVerifier(nonceManager, cfg);
+
+    // The verify pipeline takes the SIWE plaintext from the worker side
+    // (parsed from `auth:siwe` payload). The signature, however, was made
+    // over the WRONG bytes. So the recovered signer won't match message.address.
+    const result = await verifier.verify(plaintext, buggySignature, expectedNonce);
+
+    expect(result).toEqual({ success: false });
+  });
+
+  it('FIX: bridge using { raw } passes siwe.verify (no double-encoding)', async () => {
+    const account = privateKeyToAccount(HARDHAT_KEY_0);
+    const nonceManager = new NonceManager();
+    const expectedNonce = nonceManager.generate();
+
+    const siwe = new SiweMessage({
+      domain: 'localhost:3000',
+      address: account.address,
+      chainId: 31337,
+      uri: 'http://localhost:3000',
+      version: '1',
+      statement: 'Sign in to CryptoDuels',
+      nonce: expectedNonce,
+      expirationTime: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+    });
+    const plaintext = siwe.prepareMessage();
+
+    // Same hex-encoded payload the bridge receives from the frontend RPC call,
+    // BUT now passing `{ raw }` so viem uses the bytes directly.
+    const hexEncodedFromFrontend = stringToHex(plaintext) as Hex;
+    const fixedSignature = await account.signMessage({
+      message: { raw: hexEncodedFromFrontend }, // ← raw path, no re-encoding
+    });
+
+    const cfg = buildIntegrationConfig();
+    const verifier = new SiweVerifier(nonceManager, cfg);
+
+    const result = await verifier.verify(plaintext, fixedSignature, expectedNonce);
+
+    expect(result).toEqual({ success: true, address: account.address });
   });
 });
