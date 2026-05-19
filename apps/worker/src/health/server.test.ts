@@ -42,6 +42,27 @@ describe('HealthServer', () => {
     await server?.close();
   });
 
+  describe('listen', () => {
+    // Regression: PR #454 / engram #1721. Before the fix, `listen()` only
+    // resolved on the listening callback and did NOT subscribe to the
+    // `'error'` event of the underlying httpServer. EADDRINUSE on the listen
+    // attempt emitted an unhandled `'error'` event → Node crashed the worker
+    // process with no structured `worker:fatal` log, and the spec-03 cascade
+    // saw the zombie worker on the port keep responding to healthz.
+    it('rejects when the port is already in use (EADDRINUSE)', async () => {
+      const occupier = new HealthServer(createMockDeps());
+      await occupier.listen(0);
+      const port = (occupier.httpServer.address() as { port: number }).port;
+
+      const conflicting = new HealthServer(createMockDeps());
+      try {
+        await expect(conflicting.listen(port)).rejects.toThrow(/EADDRINUSE/);
+      } finally {
+        await occupier.close();
+      }
+    });
+  });
+
   describe('/healthz (liveness)', () => {
     it('returns 200 always', async () => {
       server = new HealthServer(createMockDeps());
