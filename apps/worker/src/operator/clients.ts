@@ -46,6 +46,35 @@ const saigon: Chain = {
   testnet: true,
 };
 
+/** Local Hardhat chain definition (E2E integration only) */
+const hardhat: Chain = {
+  id: 31337,
+  name: 'Hardhat',
+  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+  rpcUrls: {
+    default: { http: ['http://localhost:8545'] },
+  },
+  testnet: true,
+};
+
+/**
+ * Map a configured chainId to the matching viem `Chain` definition.
+ *
+ * Exhaustive — throws on unsupported chainId. The previous mapping used a
+ * binary `=== 2020 ? ronin : saigon` which silently coerced any unknown
+ * chainId into Saigon (engram #1722, spec-03 layer 19). When the
+ * integration stack ran on Hardhat (id=31337) the walletClient signed
+ * transactions with chainId 202601 and Hardhat's EIP-155 check rejected
+ * them. A loud throw surfaces misconfiguration immediately instead of
+ * masking it as a runtime "invalid chainId" tx failure.
+ */
+function selectChain(chainId: number): Chain {
+  if (chainId === 2020) return ronin;
+  if (chainId === 202601) return saigon;
+  if (chainId === 31337) return hardhat;
+  throw new Error(`Unsupported chainId: ${chainId}`);
+}
+
 export interface Clients {
   readonly publicClient: PublicClient;
   readonly walletClient: WalletClient;
@@ -56,7 +85,7 @@ export interface Clients {
 }
 
 export function createClients(cfg: Config): Clients {
-  const chain = cfg.chainId === 2020 ? ronin : saigon;
+  const chain = selectChain(cfg.chainId);
   const operatorAccount = privateKeyToAccount(cfg.operatorPrivateKey);
 
   logger.info('operator:account', { address: operatorAccount.address });
