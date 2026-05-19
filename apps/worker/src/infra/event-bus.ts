@@ -57,7 +57,8 @@ export interface DomainEvents {
   /** Matchmaking queue state changed (join/leave/match) */
   MatchmakingUpdated: {
     tierId: number;
-    gameType: GameType;
+    /** `undefined` = instant bucket (random pool, game assigned at pair time). */
+    gameType: GameType | undefined;
     queueDepth: number;
   };
 

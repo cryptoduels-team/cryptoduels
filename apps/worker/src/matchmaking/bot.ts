@@ -27,6 +27,7 @@ import {
   isBotDisabledByRecovery,
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
+import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
@@ -50,16 +51,16 @@ const pendingHumans = new Map<string, `0x${string}`>();
 const retryCounters = new Map<string, number>();
 export const MAX_BOT_RETRIES = 5;
 
-/** Build queue key from tier and game type */
-function queueKey(tierId: number, gameType: GameType): string {
-  return `${tierId}:${gameType}`;
+/** Build queue key from tier and game type (undefined → 'instant' bucket) */
+function queueKey(tierId: number, gameType: GameType | undefined): string {
+  return `${tierId}:${queueGameSuffix(gameType)}`;
 }
 
 /** Check if retry counter is exhausted, emitting event if so. Returns true if exhausted. */
 function isRetryExhausted(
   key: string,
   tierId: number,
-  gameType: GameType,
+  gameType: GameType | undefined,
   logTag: string,
   bus?: { emit(event: string, payload: Record<string, unknown>): void },
 ): boolean {
@@ -92,7 +93,7 @@ export interface BotDeps {
  */
 export function scheduleBotMatch(
   tierId: number,
-  gameType: GameType,
+  gameType: GameType | undefined,
   deps: Readonly<BotDeps>,
   humanAddress?: `0x${string}`,
 ): void {
@@ -118,9 +119,14 @@ export function scheduleBotMatch(
     if (deps.config.botConsentEnabled && human) {
       // Lazy import avoids circular dependency: bot-consent-wiring re-imports
       // executeBotMatch from this module.
+      // For instant-mode (gameType undefined), resolve a concrete game at
+      // offer time — the bot consent UX surfaces a specific game to the human.
+      // The full instant-pool randomization at pair time still applies for
+      // human-human pairs (engram #1681).
+      const gameTypeForOffer: GameType = gameType ?? pickRandomInstantGame();
       void (async () => {
         const { dispatchBotOffer } = await import('./bot-consent-wiring.js');
-        await dispatchBotOffer(human, tierId, gameType, deps);
+        await dispatchBotOffer(human, tierId, gameTypeForOffer, deps);
       })();
     } else {
       void executeBotMatch(tierId, gameType, deps);
@@ -141,7 +147,7 @@ export function scheduleBotMatch(
 
 
 /** Cancel a pending bot join for a queue (real match found or player left). */
-export function cancelBotMatch(tierId: number, gameType: GameType): void {
+export function cancelBotMatch(tierId: number, gameType: GameType | undefined): void {
   const key = queueKey(tierId, gameType);
   const timer = pendingTimers.get(key);
   if (timer) {
@@ -182,7 +188,7 @@ export function resetBotRecoveryState(): void {
  */
 export async function executeBotMatch(
   tierId: number,
-  gameType: GameType,
+  gameType: GameType | undefined,
   deps: BotDeps,
 ): Promise<void> {
   const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
@@ -222,13 +228,13 @@ export async function executeBotMatch(
           sessions: deps.sessions,
           bus: deps.bus,
           config: deps.config,
-          onCompensationRequeue: (tid: number, gt: GameType) => {
+          onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
             const rk = queueKey(tid, gt);
             retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
             scheduleBotMatch(tid, gt, deps);
           },
         };
-        await createDuelSaga(match, gameType, tierId, sagaDeps);
+        await createDuelSaga(match, match.gameType, tierId, sagaDeps);
       }
     } else {
       logger.debug('bot:skip_busy', { tierId, gameType });
@@ -370,12 +376,14 @@ export async function executeBotMatch(
     sessions: deps.sessions,
     bus: deps.bus,
     config: deps.config,
-    onCompensationRequeue: (tid: number, gt: GameType) => {
+    onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
       const rk = queueKey(tid, gt);
       retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
       scheduleBotMatch(tid, gt, deps);
     },
   };
 
-  await createDuelSaga(match, gameType, tierId, sagaDeps);
+  // Use match.gameType (concrete) for the saga — instant-mode pairs receive
+  // their resolved random game from tryMatch (engram #1681).
+  await createDuelSaga(match, match.gameType, tierId, sagaDeps);
 }

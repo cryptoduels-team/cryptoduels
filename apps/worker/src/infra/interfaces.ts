@@ -20,7 +20,8 @@ import type { AuthenticatedWebSocket } from '../ws/types.js';
 export interface PlayerEntry {
   readonly address: `0x${string}`;
   readonly tierId: number;
-  readonly gameType: GameType;
+  /** Concrete game when explicit; `undefined` = instant-mode bucket (random at pair time). */
+  readonly gameType: GameType | undefined;
   readonly joinedAt: number;
 }
 
@@ -28,6 +29,7 @@ export interface MatchResult {
   readonly player1: `0x${string}`;
   readonly player2: `0x${string}`;
   readonly tierId: number;
+  /** Always concrete — instant-mode pairs receive a random game resolved by `tryMatch`. */
   readonly gameType: GameType;
 }
 
@@ -36,18 +38,34 @@ export type AddResult =
   | { readonly success: false; readonly errorCode: ErrorCode; readonly errorMessage: string };
 
 export interface IMatchmakingQueue {
-  addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult>;
+  /**
+   * Adds a player to the matchmaking queue.
+   * @param gameType Concrete `GameType` for a specific game, or `undefined`
+   *   for instant-mode pool — both players omitting `gameType` share the same
+   *   bucket and a random game is assigned at `tryMatch` time.
+   */
+  addPlayer(
+    address: `0x${string}`,
+    tierId: number,
+    gameType: GameType | undefined,
+  ): Promise<AddResult>;
   removePlayer(address: `0x${string}`, disconnect?: boolean): Promise<boolean>;
   /** Get the queue info (tierId + gameType) for a player, or null if not in queue. */
   getPlayerQueueInfo(
     address: `0x${string}`,
-  ): Promise<{ tierId: number; gameType: GameType } | null>;
-  tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null>;
+  ): Promise<{ tierId: number; gameType: GameType | undefined } | null>;
+  /**
+   * Tries to match two players in the (tierId, gameType) bucket.
+   * @param gameType Concrete `GameType` to match against, or `undefined` for
+   *   the instant-mode bucket — when matched, the returned `MatchResult.gameType`
+   *   is a randomly resolved concrete `GameType`.
+   */
+  tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
   clearDuel(address: `0x${string}`): Promise<void>;
   isInQueue(address: `0x${string}`): Promise<boolean>;
   isInGracePeriod(address: `0x${string}`): Promise<boolean>;
   isInDuel(address: `0x${string}`): Promise<boolean>;
-  queueDepth(tierId: number, gameType: GameType): Promise<number>;
+  queueDepth(tierId: number, gameType: GameType | undefined): Promise<number>;
   getTotalWaiting(): Promise<number>;
   getTotalInDuel(): Promise<number>;
   clear(): Promise<void>;

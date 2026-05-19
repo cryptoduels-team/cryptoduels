@@ -101,16 +101,22 @@ export type ServerMessage =
        *
        *  Payload is optional: present when the server confirms which queue was left
        *  (auto-leave during re-join, or explicit leave when player was actually queued).
-       *  Absent for idempotent acks where the player was not in any queue. */
-      readonly payload?: { readonly tier: number; readonly gameType: GameType };
+       *  Absent for idempotent acks where the player was not in any queue.
+       *
+       *  `gameType` is optional — `undefined` means the player was in the instant
+       *  bucket (random pool, game assigned at pair time). See engram #1681. */
+      readonly payload?: { readonly tier: number; readonly gameType?: GameType };
     }
   | {
       readonly type: 'queue:timeout';
       /** No correlationId — fire-and-forget. Sent when the per-player max-wait timer
        *  fires (no match found within `maxQueueWaitMs`). Server has already removed
        *  the player from the queue and cancelled their bot timer. The client uses
-       *  `tier` + `gameType` to clear the matching UI state. */
-      readonly payload: { readonly tier: number; readonly gameType: GameType };
+       *  `tier` + `gameType` to clear the matching UI state.
+       *
+       *  `gameType` is optional — `undefined` means the player was in the instant
+       *  bucket (random pool, game assigned at pair time). See engram #1681. */
+      readonly payload: { readonly tier: number; readonly gameType?: GameType };
     }
   | {
       readonly type: 'queue:bot_offered';
