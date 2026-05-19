@@ -38,6 +38,15 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
+// Note: a previous attempt at `installLogTee('WALLET_BRIDGE_LOG_FILE')` here
+// (PR #453 prep) reproduced a process-level hang in the bridge between
+// top-level evaluation and event loop start — only the boot line written
+// directly inside `installLogTee` reached the file; neither the wrapped
+// `console.log` nor any `setImmediate` fired, while `probeBridge` still saw
+// the server listening. Root cause not identified; reverted to keep the
+// bridge unchanged. Worker + vrf-bot still get the tee. See engram
+// `tech-debt/wallet-bridge-log-tee-hang` for the open thread.
+
 interface BridgeConfig {
   readonly port: number;
   readonly pk: Hex;

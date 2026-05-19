@@ -97,9 +97,25 @@ async function main(): Promise<void> {
     // forward the worker child's stdout to the test reporter (engram #1707).
     // With this file path set, every structured log line is appended to disk
     // (in addition to stdout). The integration test runner can then tail
-    // `.worker-diag.log` to inspect SIWE `auth:failed` verbose payloads and
-    // other worker-side diagnostics that would otherwise be invisible.
-    `WORKER_LOG_FILE=${join(REPO_ROOT, '.worker-diag.log').replace(/\\/g, '/')}`,
+    // `apps/worker/.worker-diag.log` to inspect SIWE `auth:failed` verbose
+    // payloads and other worker-side diagnostics that would otherwise be invisible.
+    //
+    // Path MUST be inside the worker's cwd (`apps/worker/`) because the worker
+    // is spawned with `cwd: workerDir` in global-setup.ts and `logger.ts`
+    // enforces path containment (`isInsideRoot(resolved, process.cwd())`) for
+    // security. A path at REPO_ROOT was rejected silently as `path_outside_safe_roots`,
+    // disabling the tee and leaving spec-03 cascade diagnostics blind (Layer 17).
+    `WORKER_LOG_FILE=${join(REPO_ROOT, 'apps', 'worker', '.worker-diag.log').replace(/\\/g, '/')}`,
+    // VRF bot stdout tee — Windows stdio pipe is unreliable through the
+    // `shell: true + detached: true` cmd.exe wrapper used by spawnDetached,
+    // so vrf-bot auto-tees via `installLogTee()` (see `lib/log-tee.ts`).
+    // Path lives under `apps/worker/` because the bot is spawned with
+    // `cwd: REPO_ROOT` and the tee enforces path containment to cwd-or-tmp.
+    // global-setup.ts maps this into the spawn env so only the bot sees it.
+    // Wallet bridges have the same Windows-stdio problem but the equivalent
+    // installLogTee wire hangs the bridge process at top-level for reasons
+    // not yet identified — see engram `tech-debt/wallet-bridge-log-tee-hang`.
+    `VRF_BOT_LOG_FILE=${join(REPO_ROOT, 'apps', 'worker', '.vrf-bot.log').replace(/\\/g, '/')}`,
     '',
     '# Wallet bridges (spawned by globalSetup AFTER next dev is ready)',
     'WALLET_BRIDGE_PORT_A=8901',
