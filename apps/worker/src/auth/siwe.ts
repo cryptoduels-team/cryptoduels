@@ -13,25 +13,15 @@
  * The verbose payload exposes booleans only, never message/signature/address bytes.
  */
 
-import { timingSafeEqual } from 'node:crypto';
 import { SiweMessage } from 'siwe';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
 import type { NonceManager } from './nonce.js';
+import { safeCompare } from './safe-compare.js';
 
 export interface AuthResult {
   readonly success: boolean;
   readonly address?: `0x${string}`;
-}
-
-/**
- * Constant-time string comparison to prevent timing attacks on nonce.
- */
-function safeCompare(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
 }
 
 export class SiweVerifier {
