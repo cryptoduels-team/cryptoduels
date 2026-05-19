@@ -46,19 +46,6 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: tech-debt/integration-ws-not-connected-on-matchmaking —
-  // instant-mode matchmaking pairing layer closed in this PR (engram #1681).
-  // Test progresses through connect + deposit + lobby tier select + navigate
-  // /matchmaking. New blocker: WS is not 'connected' when /matchmaking
-  // mounts, so queue:join never fires (LiveMatchmaking.tsx:190 gate). Page
-  // renders "Conectando al servidor…" past the 15s timeout. Tracked in
-  // engram #1696. Alt coverage: 03-two-deposits + 04-full-duel + 05-withdraw
-  // (bypass UI). Re-running spec 03 with this skip also keeps shared chain
-  // state clean for 05-withdraw assertions (see engram #1682).
-  test.skip(
-    true,
-    'BLOCKED: WS not connected on /matchmaking — see tech-debt/integration-ws-not-connected-on-matchmaking.',
-  );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s
 

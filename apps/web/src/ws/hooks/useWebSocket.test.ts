@@ -411,4 +411,57 @@ describe('useWebSocket', () => {
     expect(ws.close).toHaveBeenCalledWith(1000, 'wallet_disconnected');
     expect(result.current.state).toBe('disconnected');
   });
+
+  // Regression test for engram #1696 (tech-debt/integration-ws-not-connected-on-matchmaking).
+  // Wagmi v2's `useConnectorClient` uses TanStack Query under the hood and does
+  // NOT guarantee referential stability of `data` across re-renders. During
+  // Next.js client navigation (e.g. /lobby → /matchmaking), the connector
+  // client object identity can change while the underlying wallet/account is
+  // unchanged. The previous single-`useEffect` design with cleanup that called
+  // `wsRef.current?.close(1000, 'unmount')` on every deps change would close
+  // and reconnect the WS on every navigation, blocking the connected state
+  // through SIWE handshake (5-10s) and exceeding spec 03's 15s timeout.
+  it('survives connectorClient identity change without closing the WS', async () => {
+    setWalletConnected(true);
+    const { result, rerender } = renderWsHook();
+
+    const ws = MockWebSocket.lastInstance();
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:success', correlationId: 'c1' });
+    });
+    expect(result.current.state).toBe('connected');
+    expect(ws.close).not.toHaveBeenCalled();
+
+    // Simulate the wagmi/TanStack-Query observer producing a new connector
+    // client object with identical semantic content but a different identity.
+    // Wallet stays connected; only the reference changes.
+    (useConnectorClient as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { account: PLAYER_ADDRESS }, // fresh object literal — new identity
+    });
+    rerender();
+
+    // The WS must survive the identity change. No close call, state stays
+    // 'connected', no new WebSocket instance is opened (early-return at
+    // `useWebSocket.ts:146` if readyState === OPEN).
+    expect(ws.close).not.toHaveBeenCalled();
+    expect(result.current.state).toBe('connected');
+    expect(MockWebSocket.instances).toHaveLength(1);
+  });
+
+  // Companion test for the unmount path — cleanup must STILL close the WS
+  // when the component genuinely unmounts (Provider tree teardown).
+  it('closes the WS on actual unmount', async () => {
+    setWalletConnected(true);
+    const { result, unmount } = renderWsHook();
+
+    const ws = MockWebSocket.lastInstance();
+    await act(async () => {
+      ws.simulateMessage({ type: 'auth:success', correlationId: 'c1' });
+    });
+    expect(result.current.state).toBe('connected');
+
+    unmount();
+
+    expect(ws.close).toHaveBeenCalledWith(1000, 'unmount');
+  });
 });
