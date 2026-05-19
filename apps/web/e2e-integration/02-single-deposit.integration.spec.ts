@@ -21,7 +21,8 @@
 
 import { parseUnits } from 'viem';
 import { test, expect } from './fixtures/two-players';
-import { assertVaultInvariant, depositAsPlayer, getVaultBalance } from './fixtures/chain-helpers';
+import { depositAsPlayer } from './fixtures/chain-actions';
+import { assertVaultInvariant, getVaultBalance } from './fixtures/chain-helpers';
 
 const DEPOSIT = parseUnits('10', 6); // 10 USDC
 
