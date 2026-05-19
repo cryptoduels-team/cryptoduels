@@ -52,18 +52,19 @@ import { connectWalletUI } from './fixtures/wallet-mock';
 import type { WsMessage } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
-  // BLOCKED-BY: tech-debt/integration-siwe-auth-no-success (engram #1703).
-  // WS-interceptor static fields + useWebSocket cleanup fixed here (#1696,
-  // #1696b). The test now progresses connect + deposit + lobby + tier
-  // select + nav /matchmaking + WS opens + nonce received + auth:siwe sent.
-  // New blocker: worker never responds with auth:success — SIWE verify
-  // fails server-side, WS closes, client reconnects in a loop. Page still
-  // renders "Conectando al servidor…" past the 15s timeout. Tracked
-  // separately. Alt coverage: 03-two-deposits + 04-full-duel + 05-withdraw
-  // (bypass UI).
+  // BLOCKED-BY: tech-debt/integration-siwe-auth-domain-config (engram #1707).
+  // This PR adds SIWE_DOMAINS=localhost:3000 to .env.integration (the worker's
+  // default `cryptoduels.gg,*.vercel.app` was rejecting the frontend's
+  // `localhost:3000` SIWE domain). However the reconnect-loop symptom
+  // persists even after the env fix, suggesting an additional auth check
+  // fails. Worker stdout capture during the run did not surface the specific
+  // gate; instrumentation requires un-uniforming the `auth:failed` log
+  // (security-sensitive, deferred to a follow-up SDD). Spec 03 stays skipped
+  // until the auth pipeline is fully verifiable end-to-end. Alt coverage:
+  // 03-two-deposits + 04-full-duel + 05-withdraw (bypass UI).
   test.skip(
     true,
-    'BLOCKED: SIWE auth never completes — see tech-debt/integration-siwe-auth-no-success.',
+    'BLOCKED: SIWE_DOMAINS fix not sufficient — see tech-debt/integration-siwe-auth-domain-config.',
   );
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
     test.slow(); // Lifecycle test legitimately takes 30-60s

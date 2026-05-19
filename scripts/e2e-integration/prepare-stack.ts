@@ -81,6 +81,12 @@ async function main(): Promise<void> {
     `OPERATOR_PRIVATE_KEY=${OPERATOR_PK_HARDHAT_WELL_KNOWN}`,
     `CHAIN_ID=31337`,
     'NODE_ENV=test',
+    // SIWE auth domain — frontend signs with `window.location.host` which
+    // resolves to `localhost:3000` under `next start` in integration. Without
+    // this override the worker's `siweDomains` default (`cryptoduels.gg,*.vercel.app`)
+    // rejects the message → `auth:failed` → close → reconnect loop, the
+    // "Conectando al servidor…" symptom of engram #1703.
+    'SIWE_DOMAINS=localhost:3000',
     '',
     '# Wallet bridges (spawned by globalSetup AFTER next dev is ready)',
     'WALLET_BRIDGE_PORT_A=8901',
