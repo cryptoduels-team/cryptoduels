@@ -1,0 +1,55 @@
+/**
+ * Tests for the viem client factory chain selection.
+ *
+ * Engram #1722 — Layer 19 of spec-03 cascade. Previously `clients.ts:59`
+ * mapped chainId with a binary `=== 2020 ? ronin : saigon`, which silently
+ * coerced any chainId other than mainnet into Saigon (id=202601). When the
+ * integration stack ran on Hardhat (id=31337), the walletClient signed
+ * transactions with chainId 202601 and Hardhat's EIP-155 check rejected
+ * them. Fix is `selectChain(chainId)` — an exhaustive switch that returns
+ * the correct Chain for ronin/saigon/hardhat and throws on anything else.
+ */
+
+import { describe, expect, it } from 'vitest';
+import type { Config } from '../config.js';
+import { createClients } from './clients.js';
+
+function buildConfig(chainId: number): Config {
+  return {
+    chainId,
+    operatorPrivateKey:
+      '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
+    roninRpcUrl: 'http://localhost:8545',
+    roninWsUrl: '',
+  } as unknown as Config;
+}
+
+describe('createClients — chain selection', () => {
+  it('maps chainId 2020 to Ronin mainnet', () => {
+    const clients = createClients(buildConfig(2020));
+    expect(clients.chain.id).toBe(2020);
+    expect(clients.chain.name).toBe('Ronin');
+  });
+
+  it('maps chainId 202601 to Saigon testnet', () => {
+    const clients = createClients(buildConfig(202601));
+    expect(clients.chain.id).toBe(202601);
+    expect(clients.chain.name).toBe('Saigon Testnet');
+  });
+
+  // Regression test for Layer 19. Pre-fix this would silently return Saigon
+  // (id=202601) and the worker would sign Hardhat transactions with the
+  // wrong chainId, getting "invalid chainId. The expected chainId is 31337".
+  it('maps chainId 31337 to Hardhat (regression: spec-03 layer 19)', () => {
+    const clients = createClients(buildConfig(31337));
+    expect(clients.chain.id).toBe(31337);
+    expect(clients.chain.name).toBe('Hardhat');
+  });
+
+  // Anti-pattern guard. The previous binary mapping silently coerced unknown
+  // chainIds into Saigon, which masked the spec-03 cascade for 11 PRs.
+  // Exhaustive selection MUST throw to surface misconfiguration early.
+  it('throws on unsupported chainId instead of silently falling back', () => {
+    expect(() => createClients(buildConfig(99999))).toThrow(/Unsupported chainId/i);
+  });
+});
