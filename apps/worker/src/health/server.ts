@@ -37,11 +37,35 @@ export class HealthServer {
 
   /** Start listening on the given port */
   listen(port: number): Promise<void> {
-    return new Promise((resolve) => {
-      this.httpServer.listen(port, () => {
+    return new Promise((resolve, reject) => {
+      // Capture async `'error'` events from the underlying httpServer BEFORE
+      // calling `listen` so EADDRINUSE / EACCES / EPERM during bind do not
+      // bubble up as `uncaughtException` and crash the worker silently.
+      //
+      // The `listening` event fires on success → resolve.
+      // The `error` event fires on bind failure → reject (caught by `main()`
+      // upstream, which emits structured `worker:fatal` and exits cleanly).
+      //
+      // Listeners are removed once one fires so a later runtime `error`
+      // event (e.g. socket-level) does NOT spuriously reject the already
+      // settled promise. Engram #1721 (spec-03 Layer 18 port-leak cascade).
+      const onError = (err: Error): void => {
+        this.httpServer.removeListener('listening', onListening);
+        logger.error('health:listen_failed', {
+          port,
+          error: err.message,
+          code: (err as NodeJS.ErrnoException).code,
+        });
+        reject(err);
+      };
+      const onListening = (): void => {
+        this.httpServer.removeListener('error', onError);
         logger.info('health:listening', { port });
         resolve();
-      });
+      };
+      this.httpServer.once('error', onError);
+      this.httpServer.once('listening', onListening);
+      this.httpServer.listen(port);
     });
   }
 

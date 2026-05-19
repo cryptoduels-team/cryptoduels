@@ -66,7 +66,36 @@ export function readPids(): Array<{ label: string; pid: number }> {
     });
 }
 
+/**
+ * Kill a child process gracefully.
+ *
+ * POSIX: SIGTERM → grace period → SIGKILL via `process.kill(pid, signal)`.
+ *
+ * Windows: `taskkill /F /T /PID <pid>` (force, recursive tree). Reason:
+ * `spawnDetached` runs on Windows with `shell: true`, which wraps the actual
+ * command in `cmd.exe /c ...`. The PID returned by `spawn()` belongs to that
+ * `cmd.exe`, NOT to the grandchild (tsx / worker / wallet-bridge / vrf-bot)
+ * that owns the listening port. `process.kill(pid, 'SIGTERM')` only signals
+ * the wrapper, which dies leaving an orphaned grandchild that keeps the
+ * port (engram #1721 — root cause of spec-03 cascade looking multi-layer
+ * across runs). `taskkill /T` (tree) walks the process tree from the
+ * wrapper PID and force-kills every descendant.
+ *
+ * The function returns once `taskkill` has completed (sync invocation via
+ * the Node child_process `spawnSync`). Errors are swallowed — a dead pid
+ * is not a teardown failure.
+ */
 export async function killGracefully(pid: number, graceMs = 5000): Promise<void> {
+  if (process.platform === 'win32') {
+    // Lazy require keeps Windows-only branch out of POSIX dependency graph.
+    const { spawnSync } = await import('node:child_process');
+    spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], {
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    return;
+  }
+
   try {
     process.kill(pid, 'SIGTERM');
   } catch {
