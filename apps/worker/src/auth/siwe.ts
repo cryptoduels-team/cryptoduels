@@ -4,7 +4,13 @@
  * Uses the `siwe` package (v3) to parse and verify SIWE messages.
  * Validates: signature, nonce (one-time), domain, chain ID, expiration.
  *
- * Security: All auth failures return the same generic error (timing attack mitigation).
+ * Security: All auth failures return the same generic `result` (`{ success: false }`)
+ * — the client cannot tell which check failed. The server log is also uniform by
+ * default (`auth:failed { reason: 'verification_failed' }`) to defeat log-based
+ * timing oracles. A per-check breakdown is emitted ONLY when both
+ * `nodeEnv !== 'production'` AND `cfg.siweVerboseAuthLog === true` — used by
+ * the integration test stack to diagnose specific gate failures (engram #1707).
+ * The verbose payload exposes booleans only, never message/signature/address bytes.
  */
 
 import { timingSafeEqual } from 'node:crypto';
@@ -105,8 +111,26 @@ export class SiweVerifier {
       return { success: true, address };
     }
 
-    // Uniform failure — never reveal which check failed
-    logger.warn('auth:failed', { reason: 'verification_failed' });
+    // Uniform failure for the CLIENT — `result` shape is invariant.
+    // Defense-in-depth log gating: per-check breakdown ONLY when both
+    // `nodeEnv !== 'production'` AND `siweVerboseAuthLog === true`. Production
+    // always logs the uniform shape to defeat timing/log oracles. Verbose
+    // payload exposes booleans only — never message/signature/address values
+    // (engram #1707).
+    const verboseDetails =
+      this.cfg.nodeEnv !== 'production' && this.cfg.siweVerboseAuthLog
+        ? {
+            nonceValid,
+            sigValid,
+            domainValid,
+            chainValid,
+            uriValid,
+            hasExpiration,
+            hasAddress: !!address,
+          }
+        : undefined;
+
+    logger.warn('auth:failed', { reason: 'verification_failed', ...verboseDetails });
     return { success: false };
   }
 }

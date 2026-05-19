@@ -87,6 +87,12 @@ async function main(): Promise<void> {
     // rejects the message → `auth:failed` → close → reconnect loop, the
     // "Conectando al servidor…" symptom of engram #1703.
     'SIWE_DOMAINS=localhost:3000',
+    // Verbose SIWE auth log — integration-only debug flag. Exposes which check
+    // failed (nonce/sig/domain/chain/uri/expiration) in `auth:failed` payload
+    // so spec 03 cascade can be diagnosed when the SIWE_DOMAINS fix alone is
+    // not enough (engram #1707). The verifier double-guards this against
+    // `nodeEnv === 'production'` — even with the flag on, prod stays uniform.
+    'SIWE_VERBOSE_AUTH_LOG=true',
     '',
     '# Wallet bridges (spawned by globalSetup AFTER next dev is ready)',
     'WALLET_BRIDGE_PORT_A=8901',

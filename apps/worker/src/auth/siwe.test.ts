@@ -45,9 +45,14 @@ vi.mock('siwe', () => {
   return { SiweMessage: MockSiweMessage };
 });
 
-// Suppress logger output in tests
+// Capture logger calls so verbose-log tests can assert payloads.
+// `vi.hoisted` defers the mock instance creation until after `vi.mock` hoists,
+// avoiding the "Cannot access loggerMock before initialization" error.
+const { loggerMock } = vi.hoisted(() => ({
+  loggerMock: { info: vi.fn(), warn: vi.fn() },
+}));
 vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn() },
+  logger: loggerMock,
 }));
 
 // ── Helpers ─────────────────────────────────────────────────────────
@@ -63,9 +68,21 @@ function createMockNonceManager(consumeResult = true): NonceManager {
 }
 
 function createMockConfig(
-  overrides: { domainAllowed?: boolean; originAllowed?: boolean; chainId?: number } = {},
+  overrides: {
+    domainAllowed?: boolean;
+    originAllowed?: boolean;
+    chainId?: number;
+    nodeEnv?: string;
+    siweVerboseAuthLog?: boolean;
+  } = {},
 ) {
-  const { domainAllowed = true, originAllowed = true, chainId = 2020 } = overrides;
+  const {
+    domainAllowed = true,
+    originAllowed = true,
+    chainId = 2020,
+    nodeEnv = 'test',
+    siweVerboseAuthLog = false,
+  } = overrides;
   return {
     siweDomains: {
       isAllowedDomain: vi.fn().mockReturnValue(domainAllowed),
@@ -74,6 +91,8 @@ function createMockConfig(
       isAllowedOrigin: vi.fn().mockReturnValue(originAllowed),
     },
     chainId,
+    nodeEnv,
+    siweVerboseAuthLog,
   } as unknown as Config;
 }
 
@@ -278,5 +297,141 @@ describe('SiweVerifier', () => {
     // Nonce must have been consumed regardless of signature outcome
     expect(nonceManager.consume).toHaveBeenCalledWith(VALID_NONCE);
     expect(nonceManager.consume).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 12. Verbose auth log — integration debugging gate ─────────
+  //
+  // Defense-in-depth: a per-check breakdown is logged ONLY when BOTH
+  // `nodeEnv !== 'production'` AND `siweVerboseAuthLog === true`.
+  // Production NEVER reveals the failing check (uniform log preserved).
+  // The client-facing `result` is invariant in all cases.
+
+  describe('verbose auth log (integration debugging)', () => {
+    beforeEach(() => {
+      loggerMock.warn.mockClear();
+      loggerMock.info.mockClear();
+    });
+
+    it('emits per-check details on failure when flag ON and nodeEnv != production', async () => {
+      const cfg = createMockConfig({
+        nodeEnv: 'test',
+        siweVerboseAuthLog: true,
+        domainAllowed: false, // force a failure path
+      });
+      verifier = new SiweVerifier(nonceManager, cfg);
+
+      const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      expect(result).toEqual({ success: false });
+      expect(loggerMock.warn).toHaveBeenCalledTimes(1);
+      const [action, payload] = loggerMock.warn.mock.calls[0] as [string, Record<string, unknown>];
+      expect(action).toBe('auth:failed');
+      expect(payload.reason).toBe('verification_failed');
+      // Verbose payload MUST include per-check booleans
+      expect(payload).toHaveProperty('nonceValid');
+      expect(payload).toHaveProperty('sigValid');
+      expect(payload).toHaveProperty('domainValid', false);
+      expect(payload).toHaveProperty('chainValid');
+      expect(payload).toHaveProperty('uriValid');
+      expect(payload).toHaveProperty('hasExpiration');
+      expect(payload).toHaveProperty('hasAddress');
+    });
+
+    it('keeps uniform log when flag ON but nodeEnv = production (defense-in-depth)', async () => {
+      const cfg = createMockConfig({
+        nodeEnv: 'production',
+        siweVerboseAuthLog: true, // flag is ON but prod must win
+        domainAllowed: false,
+      });
+      verifier = new SiweVerifier(nonceManager, cfg);
+
+      const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      expect(result).toEqual({ success: false });
+      expect(loggerMock.warn).toHaveBeenCalledTimes(1);
+      const [action, payload] = loggerMock.warn.mock.calls[0] as [string, Record<string, unknown>];
+      expect(action).toBe('auth:failed');
+      // Uniform payload: ONLY `reason`, no per-check leaks
+      expect(Object.keys(payload).sort()).toEqual(['reason']);
+    });
+
+    it('keeps uniform log when flag OFF in non-production (default behaviour)', async () => {
+      const cfg = createMockConfig({
+        nodeEnv: 'test',
+        siweVerboseAuthLog: false,
+        domainAllowed: false,
+      });
+      verifier = new SiweVerifier(nonceManager, cfg);
+
+      const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      expect(result).toEqual({ success: false });
+      const [, payload] = loggerMock.warn.mock.calls[0] as [string, Record<string, unknown>];
+      expect(Object.keys(payload).sort()).toEqual(['reason']);
+    });
+
+    it('does NOT log warn on success even with verbose flag ON', async () => {
+      const cfg = createMockConfig({ nodeEnv: 'test', siweVerboseAuthLog: true });
+      verifier = new SiweVerifier(nonceManager, cfg);
+
+      const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      expect(result).toEqual({ success: true, address: VALID_ADDRESS });
+      expect(loggerMock.warn).not.toHaveBeenCalled();
+      expect(loggerMock.info).toHaveBeenCalledWith('auth:success', { address: VALID_ADDRESS });
+    });
+
+    it('verbose payload NEVER leaks sensitive values (only booleans)', async () => {
+      const cfg = createMockConfig({
+        nodeEnv: 'test',
+        siweVerboseAuthLog: true,
+        domainAllowed: false,
+      });
+      verifier = new SiweVerifier(nonceManager, cfg);
+
+      await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      const [, payload] = loggerMock.warn.mock.calls[0] as [string, Record<string, unknown>];
+      const serialised = JSON.stringify(payload);
+      // No domain, uri, address, signature or nonce values in payload
+      expect(serialised).not.toContain('cryptoduels.gg');
+      expect(serialised).not.toContain('https://');
+      expect(serialised).not.toContain(VALID_ADDRESS);
+      expect(serialised).not.toContain(VALID_SIGNATURE);
+      expect(serialised).not.toContain(VALID_NONCE);
+    });
+
+    // ── Regression guard: verbose flag covers the parse-throw path ──
+    //
+    // When `SiweMessage` constructor throws (malformed message), the entire
+    // `try` block aborts BEFORE any boolean is set. Every flag stays at its
+    // initial `false`. Verbose mode must still emit the full payload so the
+    // integration log clearly shows "everything failed because parse threw".
+    // Without this test, a future refactor could short-circuit the verbose
+    // branch on the catch path and we wouldn't notice.
+
+    it('verbose flag still emits booleans when SiweMessage parse throws', async () => {
+      globalThis.__siweConstructorThrows = true;
+      const cfg = createMockConfig({ nodeEnv: 'test', siweVerboseAuthLog: true });
+      verifier = new SiweVerifier(nonceManager, cfg);
+
+      const result = await verifier.verify('garbage', VALID_SIGNATURE, VALID_NONCE);
+
+      expect(result).toEqual({ success: false });
+      expect(loggerMock.warn).toHaveBeenCalledTimes(1);
+      const [action, payload] = loggerMock.warn.mock.calls[0] as [string, Record<string, unknown>];
+      expect(action).toBe('auth:failed');
+      // All booleans must be present and false; hasAddress must be false too
+      expect(payload).toMatchObject({
+        reason: 'verification_failed',
+        nonceValid: false,
+        sigValid: false,
+        domainValid: false,
+        chainValid: false,
+        uriValid: false,
+        hasExpiration: false,
+        hasAddress: false,
+      });
+    });
   });
 });
