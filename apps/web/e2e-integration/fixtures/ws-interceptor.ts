@@ -78,9 +78,21 @@ export async function interceptWebSocket(context: BrowserContext): Promise<void>
       return ws;
     } as unknown as typeof WebSocket;
     Wrapped.prototype = NativeWebSocket.prototype;
-    // CONNECTING/OPEN/CLOSING/CLOSED are static readonly on the lib class —
-    // the wrapped constructor still resolves them via prototype chain through
-    // NativeWebSocket, no copy needed.
+    // CONNECTING/OPEN/CLOSING/CLOSED are STATIC fields on the WebSocket class —
+    // NOT on the prototype. The wrapped constructor MUST copy them or any
+    // consumer code doing `WebSocket.OPEN` against the global will read
+    // `undefined`. Combined with `wsRef.current?.readyState === undefined` when
+    // the ref is unset, the comparison `undefined === undefined` evaluates to
+    // `true`, causing `useWebSocket.connect()` to early-return on its
+    // "already open" guard and NEVER actually open a WS in the integration
+    // browser. Engram tech-debt/integration-ws-not-connected-on-matchmaking
+    // (#1696) — this is the root cause of spec 03's "Conectando al servidor…"
+    // timeout, not the connectorClient identity hypothesis that earlier
+    // diagnose suggested.
+    (Wrapped as unknown as { CONNECTING: number }).CONNECTING = NativeWebSocket.CONNECTING;
+    (Wrapped as unknown as { OPEN: number }).OPEN = NativeWebSocket.OPEN;
+    (Wrapped as unknown as { CLOSING: number }).CLOSING = NativeWebSocket.CLOSING;
+    (Wrapped as unknown as { CLOSED: number }).CLOSED = NativeWebSocket.CLOSED;
     window.WebSocket = Wrapped;
   });
 }
