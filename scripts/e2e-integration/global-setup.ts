@@ -128,16 +128,19 @@ export default async function globalSetup(): Promise<void> {
     // matches what worked for the worker spawn — bypasses pnpm exec shell
     // wrapping that swallows child stdout on Windows.
     //
-    // Bridges have NO log-tee wire — the `installLogTee` approach used by
-    // worker + vrf-bot reproducibly hangs the bridge process between
-    // top-level evaluation and event loop entry (only the boot probe write
-    // lands; server.listen callback never fires though probeBridge still
-    // sees the server listening). Root cause unidentified; tracked in
-    // engram `tech-debt/wallet-bridge-log-tee-hang`. Until resolved, bridge
-    // diagnostics rely on the worker-side `auth:failed` / `ws:*` logs (the
-    // worker DOES log everything; the gap is bridge-internal RPC trace).
+    // Each bridge installs its own log tee via `installLogTee('WALLET_BRIDGE_LOG_FILE')`
+    // — env is overridden per-spawn so A and B write to distinct files
+    // (engram #1725 resolved by wrapping the bridge work in `async main()`
+    // so console.log calls land after the event loop is fully entered).
     console.log('[globalSetup] spawning wallet bridges...');
-    const tsxBridge = (port: string, pk: string, label: 'wallet-bridge-A' | 'wallet-bridge-B') => {
+    const bridgeLogFileA = process.env.WALLET_BRIDGE_LOG_FILE_A;
+    const bridgeLogFileB = process.env.WALLET_BRIDGE_LOG_FILE_B;
+    const tsxBridge = (
+      port: string,
+      pk: string,
+      label: 'wallet-bridge-A' | 'wallet-bridge-B',
+      logFile: string | undefined,
+    ) => {
       spawnDetached(
         label,
         'pnpm',
@@ -150,11 +153,14 @@ export default async function globalSetup(): Promise<void> {
           '--pk',
           pk,
         ],
-        { cwd: REPO_ROOT },
+        {
+          cwd: REPO_ROOT,
+          env: { ...process.env, WALLET_BRIDGE_LOG_FILE: logFile ?? '' },
+        },
       );
     };
-    tsxBridge('8901', PLAYER_A_PK, 'wallet-bridge-A');
-    tsxBridge('8902', PLAYER_B_PK, 'wallet-bridge-B');
+    tsxBridge('8901', PLAYER_A_PK, 'wallet-bridge-A', bridgeLogFileA);
+    tsxBridge('8902', PLAYER_B_PK, 'wallet-bridge-B', bridgeLogFileB);
 
     // Wait for bridges to actually be listening, not just spawned.
     // POST eth_chainId — distinguishes "server up" (200) from timeout

@@ -106,16 +106,17 @@ async function main(): Promise<void> {
     // security. A path at REPO_ROOT was rejected silently as `path_outside_safe_roots`,
     // disabling the tee and leaving spec-03 cascade diagnostics blind (Layer 17).
     `WORKER_LOG_FILE=${join(REPO_ROOT, 'apps', 'worker', '.worker-diag.log').replace(/\\/g, '/')}`,
-    // VRF bot stdout tee — Windows stdio pipe is unreliable through the
-    // `shell: true + detached: true` cmd.exe wrapper used by spawnDetached,
-    // so vrf-bot auto-tees via `installLogTee()` (see `lib/log-tee.ts`).
-    // Path lives under `apps/worker/` because the bot is spawned with
-    // `cwd: REPO_ROOT` and the tee enforces path containment to cwd-or-tmp.
-    // global-setup.ts maps this into the spawn env so only the bot sees it.
-    // Wallet bridges have the same Windows-stdio problem but the equivalent
-    // installLogTee wire hangs the bridge process at top-level for reasons
-    // not yet identified — see engram `tech-debt/wallet-bridge-log-tee-hang`.
+    // VRF bot + wallet bridges stdout tee — Windows stdio pipe is unreliable
+    // through the `shell: true + detached: true` cmd.exe wrapper used by
+    // spawnDetached, so each sidecar auto-tees via `installLogTee()` (see
+    // `lib/log-tee.ts`). Paths live under `apps/worker/` because spawn cwd is
+    // `REPO_ROOT` and the tee enforces path containment to cwd-or-tmp.
+    // global-setup.ts maps each path into the per-spawn env so processes only
+    // see their own target. Two distinct files for bridges A and B keep their
+    // line streams separable (single-file would interleave writes).
     `VRF_BOT_LOG_FILE=${join(REPO_ROOT, 'apps', 'worker', '.vrf-bot.log').replace(/\\/g, '/')}`,
+    `WALLET_BRIDGE_LOG_FILE_A=${join(REPO_ROOT, 'apps', 'worker', '.wallet-bridge-a.log').replace(/\\/g, '/')}`,
+    `WALLET_BRIDGE_LOG_FILE_B=${join(REPO_ROOT, 'apps', 'worker', '.wallet-bridge-b.log').replace(/\\/g, '/')}`,
     '',
     '# Wallet bridges (spawned by globalSetup AFTER next dev is ready)',
     'WALLET_BRIDGE_PORT_A=8901',

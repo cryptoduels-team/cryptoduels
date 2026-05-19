@@ -37,15 +37,17 @@ import {
   type TransactionRequest,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { installLogTee } from './lib/log-tee';
 
-// Note: a previous attempt at `installLogTee('WALLET_BRIDGE_LOG_FILE')` here
-// (PR #453 prep) reproduced a process-level hang in the bridge between
-// top-level evaluation and event loop start — only the boot line written
-// directly inside `installLogTee` reached the file; neither the wrapped
-// `console.log` nor any `setImmediate` fired, while `probeBridge` still saw
-// the server listening. Root cause not identified; reverted to keep the
-// bridge unchanged. Worker + vrf-bot still get the tee. See engram
-// `tech-debt/wallet-bridge-log-tee-hang` for the open thread.
+// Stdout tee for Windows stdio-pipe visibility (see lib/log-tee.ts for the
+// `shell: true + detached: true + stdio: pipe` rationale). Mirrors vrf-bot:
+// the tee is installed BEFORE any other work and the rest of the script runs
+// inside an async `main()` so console.log calls land after the event loop is
+// fully entered. A prior attempt that left everything at top-level (parseArgs
+// + createServer + server.listen sync) reproduced a process hang where the
+// server.listen callback never fired even though `probeBridge` saw the port
+// open — wrapping the work in `main()` fixed it (engram #1725).
+installLogTee('WALLET_BRIDGE_LOG_FILE');
 
 interface BridgeConfig {
   readonly port: number;
@@ -98,223 +100,235 @@ type JsonRpcResponse =
   | { jsonrpc: '2.0'; id: number | string; result: unknown }
   | { jsonrpc: '2.0'; id: number | string; error: { code: number; message: string } };
 
-const { port, pk, rpcUrl, chainId } = parseArgs();
-const account = privateKeyToAccount(pk);
-
-const chain = {
-  id: chainId,
-  // Native currency label is informational here — the bridge never displays it
-  // and the browser provider derives its own from chainId via wagmi. RON for
-  // chainId 2020/202601, ETH for 31337 (hardhat default), inferred best-effort.
-  name: chainId === 202601 ? 'Ronin Saigon Testnet' : chainId === 2020 ? 'Ronin' : 'Hardhat Local',
-  nativeCurrency: {
-    name: chainId === 31337 ? 'ETH' : 'RON',
-    symbol: chainId === 31337 ? 'ETH' : 'RON',
-    decimals: 18,
-  },
-  rpcUrls: { default: { http: [rpcUrl] } },
-} as const;
-
-const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
-const walletClient = createWalletClient({ account, chain, transport: http(rpcUrl) });
-
 async function readBody(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function handleRpc(req: JsonRpcRequest): Promise<JsonRpcResponse> {
-  try {
-    const result = await dispatch(req.method, req.params ?? []);
-    return { jsonrpc: '2.0', id: req.id, result };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { jsonrpc: '2.0', id: req.id, error: { code: -32000, message } };
-  }
-}
+async function main(): Promise<void> {
+  const { port, pk, rpcUrl, chainId } = parseArgs();
+  const account = privateKeyToAccount(pk);
 
-// Tracks whether the user has "approved" wallet access via eth_requestAccounts.
-// Real wallets gate `eth_accounts` behind user consent: it returns `[]` until
-// the user clicks "Connect" (which triggers `eth_requestAccounts`). Returning
-// the address unconditionally caused wagmi to auto-detect a connected state
-// on mount, which then reconciled to disconnected (debugged 2026-05-07).
-let hasUserApproved = false;
+  const chain = {
+    id: chainId,
+    // Native currency label is informational here — the bridge never displays it
+    // and the browser provider derives its own from chainId via wagmi. RON for
+    // chainId 2020/202601, ETH for 31337 (hardhat default), inferred best-effort.
+    name: chainId === 202601 ? 'Ronin Saigon Testnet' : chainId === 2020 ? 'Ronin' : 'Hardhat Local',
+    nativeCurrency: {
+      name: chainId === 31337 ? 'ETH' : 'RON',
+      symbol: chainId === 31337 ? 'ETH' : 'RON',
+      decimals: 18,
+    },
+    rpcUrls: { default: { http: [rpcUrl] } },
+  } as const;
 
-async function dispatch(method: string, params: unknown[]): Promise<unknown> {
-  switch (method) {
-    case 'eth_chainId':
-      return `0x${chainId.toString(16)}`;
-    case 'eth_accounts':
-      return hasUserApproved ? [account.address.toLowerCase()] : [];
-    case 'eth_requestAccounts':
-      hasUserApproved = true;
-      return [account.address.toLowerCase()];
-    case 'eth_blockNumber': {
-      const bn = await publicClient.getBlockNumber();
-      return `0x${bn.toString(16)}`;
-    }
-    case 'eth_getBalance': {
-      const [address] = params as [Address, string?];
-      const bal = await publicClient.getBalance({ address });
-      return `0x${bal.toString(16)}`;
-    }
-    case 'eth_call': {
-      const [tx] = params as [
-        { to: Address; data: Hex; from?: Address; value?: Hex; gas?: Hex },
-        string?,
-      ];
-      const result = await publicClient.call({
-        to: tx.to,
-        data: tx.data,
-        account: tx.from ?? account.address,
-        value: tx.value ? BigInt(tx.value) : undefined,
-        gas: tx.gas ? BigInt(tx.gas) : undefined,
-      });
-      return result.data ?? '0x';
-    }
-    case 'eth_estimateGas': {
-      const [tx] = params as [{ to: Address; data?: Hex; from?: Address; value?: Hex }];
-      const gas = await publicClient.estimateGas({
-        account: tx.from ?? account.address,
-        to: tx.to,
-        data: tx.data,
-        value: tx.value ? BigInt(tx.value) : undefined,
-      });
-      return `0x${gas.toString(16)}`;
-    }
-    case 'eth_getTransactionReceipt': {
-      const [hash] = params as [Hex];
-      const receipt = await publicClient.getTransactionReceipt({ hash }).catch(() => null);
-      return receipt;
-    }
-    case 'eth_getTransactionByHash': {
-      const [hash] = params as [Hex];
-      const tx = await publicClient.getTransaction({ hash }).catch(() => null);
-      return tx;
-    }
-    case 'eth_sendTransaction': {
-      const [tx] = params as [TransactionRequest & { from?: Address }];
-      // Defense-in-depth: if the page-side script tries to send with a `from`
-      // that doesn't match our signer, that is a wagmi/viem misconfiguration in
-      // the test (wrong player picked) — log it loudly so the failure surfaces
-      // here, not in a downstream wrong-balance assertion. We still sign as
-      // `account` because that's our single-key contract; the warning makes
-      // the bug visible instead of silently signing the "wrong" tx.
-      if (tx.from && tx.from.toLowerCase() !== account.address.toLowerCase()) {
-        // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
-        console.warn(
-          `[wallet-bridge:${account.address}] WARN: eth_sendTransaction tx.from=${tx.from} does not match signer ${account.address}. Signing with bridge key anyway, but the caller likely picked the wrong player.`,
-        );
-      }
-      const hash = await walletClient.sendTransaction({
-        account,
-        to: tx.to ?? null,
-        data: (tx as { data?: Hex }).data,
-        value: tx.value ? BigInt(tx.value) : undefined,
-        gas: tx.gas ? BigInt(tx.gas) : undefined,
-      });
-      return hash;
-    }
-    case 'personal_sign': {
-      // EIP-1474 canonical order: [message, address]. The browser-side viem
-      // hex-encodes the plaintext before sending RPC (see viem/_esm/actions/
-      // wallet/signMessage.js:60 — `params: [stringToHex(message), addr]`).
-      // The bridge therefore receives `params[0]` as a HEX STRING, not the
-      // SIWE plaintext.
-      const [rawMessage, claimedAddress] = params as [unknown, unknown];
-      if (typeof rawMessage !== 'string') {
-        throw new Error('personal_sign: expected string at params[0]');
-      }
-      // Hex shape guard — `rawMessage as Hex` below is compile-time only.
-      // viem's `{ raw }` overload expects hex bytes; non-hex strings would
-      // propagate to `hexToBytes` inside `size()` and produce a confusing
-      // viem stack trace instead of a clear bridge error. Adversarial R3.
-      if (!/^0x[0-9a-fA-F]*$/.test(rawMessage)) {
-        throw new Error(
-          `personal_sign: params[0] is not a valid hex string (got length=${rawMessage.length})`,
-        );
-      }
-      // Fail-closed: require an explicit signer address that matches the bridge's account.
-      // Cross-model R1 HIGH: prior `typeof ... === 'string' && ...` skipped validation when
-      // the caller omitted params[1], leaking signatures to non-signer-bound requests.
-      if (typeof claimedAddress !== 'string' || claimedAddress.toLowerCase() !== account.address.toLowerCase()) {
-        throw new Error(
-          `personal_sign: address mismatch — claimed=${String(claimedAddress)} signer=${account.address}`,
-        );
-      }
-      // CRITICAL: pass `{ raw }` instead of `{ message: rawMessage as string }`.
-      // viem's toPrefixedMessage.js treats `typeof message === 'string'` as
-      // plaintext and calls `stringToHex(message)` again — DOUBLE-ENCODING the
-      // hex string. The resulting signature is over `EIP191(hex_chars_of(hex_chars_of(plaintext)))`,
-      // not over `EIP191(plaintext_bytes)`. siwe.verify() on the worker then
-      // recovers the wrong address → sigValid=false → auth:failed → reconnect
-      // loop (engram #1717 — root cause of the 11-layer spec-03 cascade).
-      // The `{ raw }` overload (toPrefixedMessage.js:9-10) uses the hex bytes
-      // verbatim, producing the correct EIP-191 signature.
-      return await account.signMessage({ message: { raw: rawMessage as Hex } });
-    }
-    case 'wallet_switchEthereumChain':
-    case 'wallet_addEthereumChain':
-      return null;
-    case 'wallet_revokePermissions': {
-      // Wagmi v2 injected connector calls this during disconnect AND during
-      // certain reconnect-cleanup paths when the persisted connection's
-      // connector id doesn't match the current config (debugged engram #1615
-      // — wagmi disconnects mid-flow if revokePermissions throws "Unsupported
-      // method"). Real wallets respond with null; we mirror that. The mock
-      // also resets `hasUserApproved` so a subsequent reconnect goes through
-      // the full `eth_requestAccounts` flow rather than auto-resuming.
-      hasUserApproved = false;
-      return null;
-    }
-    default:
-      throw new Error(`Unsupported method: ${method}`);
-  }
-}
+  const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
+  const walletClient = createWalletClient({ account, chain, transport: http(rpcUrl) });
 
-const server = createServer((req: IncomingMessage, res: ServerResponse) => {
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204, {
-      'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'POST, OPTIONS',
-      'access-control-allow-headers': 'content-type',
-    });
-    res.end();
-    return;
+  // Tracks whether the user has "approved" wallet access via eth_requestAccounts.
+  // Real wallets gate `eth_accounts` behind user consent: it returns `[]` until
+  // the user clicks "Connect" (which triggers `eth_requestAccounts`). Returning
+  // the address unconditionally caused wagmi to auto-detect a connected state
+  // on mount, which then reconciled to disconnected (debugged 2026-05-07).
+  let hasUserApproved = false;
+
+  async function dispatch(method: string, params: unknown[]): Promise<unknown> {
+    switch (method) {
+      case 'eth_chainId':
+        return `0x${chainId.toString(16)}`;
+      case 'eth_accounts':
+        return hasUserApproved ? [account.address.toLowerCase()] : [];
+      case 'eth_requestAccounts':
+        hasUserApproved = true;
+        return [account.address.toLowerCase()];
+      case 'eth_blockNumber': {
+        const bn = await publicClient.getBlockNumber();
+        return `0x${bn.toString(16)}`;
+      }
+      case 'eth_getBalance': {
+        const [address] = params as [Address, string?];
+        const bal = await publicClient.getBalance({ address });
+        return `0x${bal.toString(16)}`;
+      }
+      case 'eth_call': {
+        const [tx] = params as [
+          { to: Address; data: Hex; from?: Address; value?: Hex; gas?: Hex },
+          string?,
+        ];
+        const result = await publicClient.call({
+          to: tx.to,
+          data: tx.data,
+          account: tx.from ?? account.address,
+          value: tx.value ? BigInt(tx.value) : undefined,
+          gas: tx.gas ? BigInt(tx.gas) : undefined,
+        });
+        return result.data ?? '0x';
+      }
+      case 'eth_estimateGas': {
+        const [tx] = params as [{ to: Address; data?: Hex; from?: Address; value?: Hex }];
+        const gas = await publicClient.estimateGas({
+          account: tx.from ?? account.address,
+          to: tx.to,
+          data: tx.data,
+          value: tx.value ? BigInt(tx.value) : undefined,
+        });
+        return `0x${gas.toString(16)}`;
+      }
+      case 'eth_getTransactionReceipt': {
+        const [hash] = params as [Hex];
+        const receipt = await publicClient.getTransactionReceipt({ hash }).catch(() => null);
+        return receipt;
+      }
+      case 'eth_getTransactionByHash': {
+        const [hash] = params as [Hex];
+        const tx = await publicClient.getTransaction({ hash }).catch(() => null);
+        return tx;
+      }
+      case 'eth_sendTransaction': {
+        const [tx] = params as [TransactionRequest & { from?: Address }];
+        // Defense-in-depth: if the page-side script tries to send with a `from`
+        // that doesn't match our signer, that is a wagmi/viem misconfiguration in
+        // the test (wrong player picked) — log it loudly so the failure surfaces
+        // here, not in a downstream wrong-balance assertion. We still sign as
+        // `account` because that's our single-key contract; the warning makes
+        // the bug visible instead of silently signing the "wrong" tx.
+        if (tx.from && tx.from.toLowerCase() !== account.address.toLowerCase()) {
+          // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+          console.warn(
+            `[wallet-bridge:${account.address}] WARN: eth_sendTransaction tx.from=${tx.from} does not match signer ${account.address}. Signing with bridge key anyway, but the caller likely picked the wrong player.`,
+          );
+        }
+        const hash = await walletClient.sendTransaction({
+          account,
+          to: tx.to ?? null,
+          data: (tx as { data?: Hex }).data,
+          value: tx.value ? BigInt(tx.value) : undefined,
+          gas: tx.gas ? BigInt(tx.gas) : undefined,
+        });
+        return hash;
+      }
+      case 'personal_sign': {
+        // EIP-1474 canonical order: [message, address]. The browser-side viem
+        // hex-encodes the plaintext before sending RPC (see viem/_esm/actions/
+        // wallet/signMessage.js:60 — `params: [stringToHex(message), addr]`).
+        // The bridge therefore receives `params[0]` as a HEX STRING, not the
+        // SIWE plaintext.
+        const [rawMessage, claimedAddress] = params as [unknown, unknown];
+        if (typeof rawMessage !== 'string') {
+          throw new Error('personal_sign: expected string at params[0]');
+        }
+        // Hex shape guard — `rawMessage as Hex` below is compile-time only.
+        // viem's `{ raw }` overload expects hex bytes; non-hex strings would
+        // propagate to `hexToBytes` inside `size()` and produce a confusing
+        // viem stack trace instead of a clear bridge error. Adversarial R3.
+        if (!/^0x[0-9a-fA-F]*$/.test(rawMessage)) {
+          throw new Error(
+            `personal_sign: params[0] is not a valid hex string (got length=${rawMessage.length})`,
+          );
+        }
+        // Fail-closed: require an explicit signer address that matches the bridge's account.
+        // Cross-model R1 HIGH: prior `typeof ... === 'string' && ...` skipped validation when
+        // the caller omitted params[1], leaking signatures to non-signer-bound requests.
+        if (typeof claimedAddress !== 'string' || claimedAddress.toLowerCase() !== account.address.toLowerCase()) {
+          throw new Error(
+            `personal_sign: address mismatch — claimed=${String(claimedAddress)} signer=${account.address}`,
+          );
+        }
+        // CRITICAL: pass `{ raw }` instead of `{ message: rawMessage as string }`.
+        // viem's toPrefixedMessage.js treats `typeof message === 'string'` as
+        // plaintext and calls `stringToHex(message)` again — DOUBLE-ENCODING the
+        // hex string. The resulting signature is over `EIP191(hex_chars_of(hex_chars_of(plaintext)))`,
+        // not over `EIP191(plaintext_bytes)`. siwe.verify() on the worker then
+        // recovers the wrong address → sigValid=false → auth:failed → reconnect
+        // loop (engram #1717 — root cause of the 11-layer spec-03 cascade).
+        // The `{ raw }` overload (toPrefixedMessage.js:9-10) uses the hex bytes
+        // verbatim, producing the correct EIP-191 signature.
+        return await account.signMessage({ message: { raw: rawMessage as Hex } });
+      }
+      case 'wallet_switchEthereumChain':
+      case 'wallet_addEthereumChain':
+        return null;
+      case 'wallet_revokePermissions': {
+        // Wagmi v2 injected connector calls this during disconnect AND during
+        // certain reconnect-cleanup paths when the persisted connection's
+        // connector id doesn't match the current config (debugged engram #1615
+        // — wagmi disconnects mid-flow if revokePermissions throws "Unsupported
+        // method"). Real wallets respond with null; we mirror that. The mock
+        // also resets `hasUserApproved` so a subsequent reconnect goes through
+        // the full `eth_requestAccounts` flow rather than auto-resuming.
+        hasUserApproved = false;
+        return null;
+      }
+      default:
+        throw new Error(`Unsupported method: ${method}`);
+    }
   }
-  if (req.method !== 'POST' || !req.url?.startsWith('/rpc')) {
-    res.writeHead(404).end();
-    return;
-  }
-  void readBody(req).then(async (body) => {
-    let parsed: JsonRpcRequest;
+
+  async function handleRpc(req: JsonRpcRequest): Promise<JsonRpcResponse> {
     try {
-      parsed = JSON.parse(body) as JsonRpcRequest;
-    } catch {
-      res.writeHead(400, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: 'invalid json' }));
+      const result = await dispatch(req.method, req.params ?? []);
+      return { jsonrpc: '2.0', id: req.id, result };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { jsonrpc: '2.0', id: req.id, error: { code: -32000, message } };
+    }
+  }
+
+  const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'access-control-allow-origin': '*',
+        'access-control-allow-methods': 'POST, OPTIONS',
+        'access-control-allow-headers': 'content-type',
+      });
+      res.end();
       return;
     }
-    const response = await handleRpc(parsed);
-    res.writeHead(200, {
-      'content-type': 'application/json',
-      'access-control-allow-origin': '*',
+    if (req.method !== 'POST' || !req.url?.startsWith('/rpc')) {
+      res.writeHead(404).end();
+      return;
+    }
+    void readBody(req).then(async (body) => {
+      let parsed: JsonRpcRequest;
+      try {
+        parsed = JSON.parse(body) as JsonRpcRequest;
+      } catch {
+        res.writeHead(400, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid json' }));
+        return;
+      }
+      const response = await handleRpc(parsed);
+      res.writeHead(200, {
+        'content-type': 'application/json',
+        'access-control-allow-origin': '*',
+      });
+      res.end(JSON.stringify(response));
     });
-    res.end(JSON.stringify(response));
   });
-});
 
-// Listen on all interfaces so both IPv4 (127.0.0.1) and IPv6 (::1) work.
-// The browser may resolve `localhost` to ::1 on Windows; binding only to
-// 127.0.0.1 caused ECONNREFUSED in the test browser.
-server.listen(port, () => {
-  // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
-  console.log(`[wallet-bridge] account=${account.address} port=${port} chainId=${chainId}`);
-});
+  // Listen on all interfaces so both IPv4 (127.0.0.1) and IPv6 (::1) work.
+  // The browser may resolve `localhost` to ::1 on Windows; binding only to
+  // 127.0.0.1 caused ECONNREFUSED in the test browser.
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, () => {
+      server.removeListener('error', reject);
+      // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+      console.log(`[wallet-bridge] account=${account.address} port=${port} chainId=${chainId}`);
+      resolve();
+    });
+  });
 
-const shutdown = (): void => {
-  server.close(() => process.exit(0));
-};
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+  const shutdown = (): void => {
+    server.close(() => process.exit(0));
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
+
+main().catch((err) => {
+  console.error('[wallet-bridge] fatal:', err);
+  process.exit(1);
+});
