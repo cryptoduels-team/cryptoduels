@@ -144,6 +144,15 @@ function LiveMatchmakingInner() {
       push('/lobby');
       return;
     }
+    // Mark as "left the queue successfully via match" BEFORE the navigation
+    // so the unmount cleanup (return () in useMountEffect below) does NOT
+    // dispatch RESET_MATCH / send queue:leave. Without this, the cleanup
+    // wipes `ws.opponent` and `ws.activeDuelId` exactly when /duel needs
+    // them — the duel page then renders the LiveDuelFallback ("Cargando
+    // duelo…") indefinitely because `opponentAddress === null`. Mirrors
+    // the pattern in handleCancel / handleDeclineBot, which both flip
+    // this ref before pushing to /lobby. Engram #1734 (Layer 21).
+    joinedRef.current = false;
     // assignedGameId is GameType — narrowed by validateGameId and
     // GameState.matchedGameType. No cast required.
     push(
