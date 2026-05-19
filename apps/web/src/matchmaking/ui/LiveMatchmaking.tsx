@@ -87,9 +87,26 @@ function LiveMatchmakingInner() {
   // — no useEffect-driven sync. Any server error maps to 'error' (not just
   // ALREADY_IN_DUEL) so the user always sees a recovery surface instead of a
   // frozen 'searching' spinner. Error wins over found defensively.
+  //
+  // Layer 20 (engram #1731): instant-resolved games (Cara o cruz, dado) advance
+  // the match through `matched → resolving → resolved` in one server tick. When
+  // those WS messages arrive in the same React batched update, treating only
+  // `matched` as `'found'` causes the UI to skip FoundState entirely — the
+  // reducer's final state is `'resolving'` (or `'resolved'`), `derivePhase`
+  // falls through to `'searching'`, and "¡Oponente encontrado!" never renders.
+  // Fix: once we have an active duel ID AND the server has progressed at least
+  // to `matched`, stay on `'found'` for the full countdown lifetime. The
+  // navigation to `/duel` runs from `useCountdown.onComplete`, so the user
+  // sees the found-state UI through the resolve-in-flight phase.
+  const POST_MATCH_PHASES: ReadonlyArray<typeof ws.matchPhase> = [
+    'matched',
+    'resolving',
+    'resolved',
+  ];
   function derivePhase(): Phase {
     if (ws.lastError !== null) return 'error';
-    if (ws.matchPhase === 'matched' && ws.activeDuelId !== null) return 'found';
+    if (ws.activeDuelId !== null && POST_MATCH_PHASES.includes(ws.matchPhase))
+      return 'found';
     if (ws.matchPhase === 'offered') return 'offered';
     return 'searching';
   }
