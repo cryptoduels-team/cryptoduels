@@ -11,7 +11,7 @@
 
 import crypto from 'node:crypto';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { GameType, INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
 import { cancelQueueTimeout, startQueueTimeout } from '../../matchmaking/queue-timeout.js';
@@ -23,14 +23,6 @@ import type { AuthenticatedWebSocket } from '../types.js';
 
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
-
-/** Pick a random instant game type using crypto-safe randomness */
-function pickRandomInstantGame(): GameType {
-  const idx = crypto.randomInt(INSTANT_GAME_TYPES.length);
-  const picked = INSTANT_GAME_TYPES[idx];
-  if (picked === undefined) throw new Error('pickRandomInstantGame: index out of bounds');
-  return picked;
-}
 
 export async function handleJoinQueue(
   ws: AuthenticatedWebSocket,
@@ -45,12 +37,19 @@ export async function handleJoinQueue(
     return;
   }
 
-  const rawGameType = payload.gameType ?? pickRandomInstantGame();
-  if (!VALID_GAME_TYPES.has(rawGameType)) {
-    sendError(ws, 'CHOICE_INVALID');
-    return;
+  // Instant mode: client omits gameType. The worker queue assigns a concrete
+  // game once per pair at `tryMatch` time, NOT once per player at join time
+  // (engram #1681 — per-player picking caused ~67% no-match rate).
+  let gameType: GameType | undefined;
+  if (payload.gameType === undefined) {
+    gameType = undefined;
+  } else {
+    if (!VALID_GAME_TYPES.has(payload.gameType)) {
+      sendError(ws, 'CHOICE_INVALID');
+      return;
+    }
+    gameType = payload.gameType as GameType;
   }
-  const gameType = rawGameType as GameType;
 
   // Use player mutex when available (Redis) to prevent race conditions
   const mutex = deps.playerMutex;
@@ -73,7 +72,7 @@ export async function handleJoinQueue(
 async function doJoinQueue(
   ws: AuthenticatedWebSocket,
   tierId: number,
-  gameType: GameType,
+  gameType: GameType | undefined,
   deps: HandlerDeps,
 ): Promise<void> {
   if (!ws.address) return;
@@ -191,6 +190,8 @@ async function doJoinQueue(
   // Try immediate match
   const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (match) {
+    // Use the queue's gameType (may be undefined for instant) to cancel the
+    // matching bot timer; use match.gameType (concrete) for downstream saga.
     cancelBotMatch(tierId, gameType);
     cancelQueueTimeout(match.player1);
     cancelQueueTimeout(match.player2);
@@ -203,9 +204,10 @@ async function doJoinQueue(
     };
     const depsWithRequeue = {
       ...deps,
-      onCompensationRequeue: (tid: number, gt: GameType) => scheduleBotMatch(tid, gt, botDeps),
+      onCompensationRequeue: (tid: number, gt: GameType | undefined) =>
+        scheduleBotMatch(tid, gt, botDeps),
     };
-    await createDuelSaga(match, gameType, tierId, depsWithRequeue);
+    await createDuelSaga(match, match.gameType, tierId, depsWithRequeue);
   } else {
     scheduleBotMatch(
       tierId,

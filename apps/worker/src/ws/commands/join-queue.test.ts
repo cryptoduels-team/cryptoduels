@@ -123,17 +123,51 @@ describe('handleJoinQueue', () => {
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
   });
 
-  // ── G4.5: No gameType provided ──────────────────────────────────────
+  // ── G4.5: No gameType → joins instant queue (gameType undefined until match)
 
-  it('G4.5 — no gameType → random instant game assigned (0, 1, or 2)', async () => {
+  it('G4.5 — no gameType → joins instant queue, queue:joined has no concrete game', async () => {
     const ws = makeWs(PLAYER_A);
     const deps = makeDeps();
 
     await handleJoinQueue(ws, { tier: TIER_1 }, deps);
 
     const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
-    // Must be one of the instant game types
-    expect([GT.COIN_FLIP, GT.DICE, GT.HIGHER_LOWER]).toContain(joined.payload.gameType);
+    // Instant mode: gameType is assigned at pair time, not at queue-join time.
+    // The frontend learns the assigned game from `match:found`.
+    // Contract: `queue:joined.payload.gameType?: GameType` (optional, see message.ts).
+    expect(joined.payload.gameType).toBeUndefined();
+  });
+
+  // ── G4.5b: TWO instant players pair into SAME queue (engram #1681 regression)
+
+  it('G4.5b — two instant-mode players (no gameType) pair atomically with a shared resolved gameType', async () => {
+    // Engram #1681: with the buggy `pickRandomInstantGame()` per-player fallback,
+    // probability of two players landing in the same queue was ~1/3 (random
+    // mismatch). This test verifies the design intent (`message.ts:33`:
+    // "gameType omitted = instant games pool — server assigns randomly") is
+    // honored — both players share the bucket and the game is resolved once.
+    const queue = new MatchmakingQueue();
+    const deps = makeDeps({ matchmaking: queue });
+
+    const wsA = makeWs(PLAYER_A);
+    await handleJoinQueue(wsA, { tier: TIER_1 }, deps);
+
+    const wsB = makeWs(PLAYER_B);
+    await handleJoinQueue(wsB, { tier: TIER_1 }, deps);
+
+    // Pair must be created on the second join (G4.2 pattern).
+    expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+    const [p1, p2, resolvedGameType, tier] =
+      vi.mocked(deps.duelCreator.createDuel).mock.calls[0] ?? [];
+    expect([p1, p2].sort()).toEqual([PLAYER_A, PLAYER_B].sort());
+    expect([GT.COIN_FLIP, GT.DICE, GT.HIGHER_LOWER]).toContain(resolvedGameType);
+    expect(tier).toBe(TIER_1);
+
+    // Both players must receive match:pending notifying them of the same pair.
+    expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
+      [PLAYER_A, PLAYER_B],
+      expect.objectContaining({ type: 'match:pending' }),
+    );
   });
 
   // ── G4.6: ALREADY_IN_QUEUE auto-leave ───────────────────────────────

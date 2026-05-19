@@ -16,6 +16,7 @@ import type {
   PlayerEntry,
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
 
 /** How long a disconnected player holds their queue position (ms) */
 const GRACE_PERIOD_MS = 15_000;
@@ -38,9 +39,13 @@ interface DuelEntry {
 // Re-export types for backward compatibility with existing imports
 export type { AddResult, MatchResult, PlayerEntry };
 
-/** Queue key combining tier and game type */
-function queueKey(tierId: number, gameType: GameType): string {
-  return `${tierId}:${gameType}`;
+/**
+ * Queue key combining tier and game type. `undefined` gameType maps to the
+ * shared "instant" bucket — both players omitting gameType land in the same
+ * queue and receive a random game at pair time (engram #1681).
+ */
+function queueKey(tierId: number, gameType: GameType | undefined): string {
+  return `${tierId}:${queueGameSuffix(gameType)}`;
 }
 
 /**
@@ -66,7 +71,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   async addPlayer(
     address: `0x${string}`,
     tierId: number,
-    gameType: GameType,
+    gameType: GameType | undefined,
   ): Promise<AddResult> {
     const addr = normalizeAddress(address);
     // Check if player is reconnecting during grace period
@@ -169,7 +174,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   /** Get the queue info (tierId + gameType) for a player, or null if not in queue. */
   async getPlayerQueueInfo(
     address: `0x${string}`,
-  ): Promise<{ tierId: number; gameType: GameType } | null> {
+  ): Promise<{ tierId: number; gameType: GameType | undefined } | null> {
     const addr = normalizeAddress(address);
     const key = this.playerQueues.get(addr);
     if (!key) return null;
@@ -251,7 +256,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    */
   async tryMatch(
     tierId: number,
-    gameType: GameType,
+    gameType: GameType | undefined,
   ): Promise<MatchResult | null> {
     const key = queueKey(tierId, gameType);
     const queue = this.queues.get(key);
@@ -264,17 +269,23 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     this.playerQueues.delete(p1.address);
     this.playerQueues.delete(p2.address);
 
+    // Resolve a concrete GameType for the pair:
+    //   - explicit gameType → use as-is
+    //   - undefined (instant bucket) → pick once for BOTH players
+    //     (engram #1681: per-player picking was the root cause of ~67% no-match)
+    const resolvedGameType: GameType = gameType ?? pickRandomInstantGame();
+
     // Mark both as in duel with partner reference for pair invariant
     this.matchedPlayers.add(p1.address);
     this.matchedPlayers.add(p2.address);
     this.inDuel.set(p1.address, {
       tierId,
-      gameType,
+      gameType: resolvedGameType,
       partner: p2.address,
     });
     this.inDuel.set(p2.address, {
       tierId,
-      gameType,
+      gameType: resolvedGameType,
       partner: p1.address,
     });
 
@@ -286,7 +297,8 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       player1: p1.address,
       player2: p2.address,
       tierId,
-      gameType,
+      gameType: resolvedGameType,
+      instantResolved: gameType === undefined,
       p1WaitMs: Date.now() - p1.joinedAt,
       p2WaitMs: Date.now() - p2.joinedAt,
     });
@@ -295,7 +307,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       player1: p1.address,
       player2: p2.address,
       tierId,
-      gameType,
+      gameType: resolvedGameType,
     };
   }
 
@@ -331,8 +343,8 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     return this.inDuel.has(normalizeAddress(address));
   }
 
-  /** Get queue depth for a specific tier+gameType */
-  async queueDepth(tierId: number, gameType: GameType): Promise<number> {
+  /** Get queue depth for a specific tier+gameType (undefined = instant bucket) */
+  async queueDepth(tierId: number, gameType: GameType | undefined): Promise<number> {
     return this.queues.get(queueKey(tierId, gameType))?.length ?? 0;
   }
 

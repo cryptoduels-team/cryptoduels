@@ -36,6 +36,11 @@ import type { Redis } from 'ioredis';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
+import {
+  parseStoredGameType,
+  pickRandomInstantGame,
+  queueGameSuffix,
+} from './instant-game-picker.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -104,7 +109,9 @@ return {1, position}
 
 // Redis key prefixes
 const PREFIX = 'mm';
-const QUEUE_KEY = (tierId: number, gameType: number) => `${PREFIX}:queue:${tierId}:${gameType}`;
+/** Queue key — `undefined` gameType maps to the shared "instant" bucket (engram #1681). */
+const QUEUE_KEY = (tierId: number, gameType: GameType | undefined) =>
+  `${PREFIX}:queue:${tierId}:${queueGameSuffix(gameType)}`;
 const PLAYER_KEY = (address: string) => `${PREFIX}:player:${address}`;
 const DUEL_KEY = (address: string) => `${PREFIX}:duel:${address}`;
 const DUEL_KEY_PREFIX = `${PREFIX}:duel:`;
@@ -155,7 +162,8 @@ const GRACE_PERIOD_SECONDS = 15;
 /** Grace period data stored as JSON string with TTL */
 interface GraceData {
   readonly tierId: number;
-  readonly gameType: number;
+  /** Stored as number for concrete games, `null` for the instant bucket (engram #1681). */
+  readonly gameType: number | null;
   readonly joinedAt: number;
 }
 
@@ -167,10 +175,12 @@ function parseGraceData(raw: string, address: string): GraceData | null {
       parsed !== null &&
       typeof parsed === 'object' &&
       typeof (parsed as Record<string, unknown>).tierId === 'number' &&
-      typeof (parsed as Record<string, unknown>).gameType === 'number' &&
       typeof (parsed as Record<string, unknown>).joinedAt === 'number'
     ) {
-      return parsed as GraceData;
+      const gt = (parsed as Record<string, unknown>).gameType;
+      if (typeof gt === 'number' || gt === null) {
+        return parsed as GraceData;
+      }
     }
     logger.error('mm:grace_invalid_shape', { address, raw: raw.slice(0, 200) });
   } catch {
@@ -244,10 +254,17 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     this.redis = ensureCommandsRegistered(redis);
   }
 
-  async addPlayer(address: `0x${string}`, tierId: number, gameType: GameType): Promise<AddResult> {
+  async addPlayer(
+    address: `0x${string}`,
+    tierId: number,
+    gameType: GameType | undefined,
+  ): Promise<AddResult> {
     const addr = normalizeAddress(address);
     const queueKey = QUEUE_KEY(tierId, gameType);
     let joinedAt = Date.now();
+
+    // Grace gameType is stored as `null` for instant; normalize both sides for comparison.
+    const graceGameTypeForMatch = gameType ?? null;
 
     // Check for grace period — restore original FIFO position if tier+gameType match
     const graceRaw = await this.redis.get(GRACE_KEY(addr));
@@ -255,7 +272,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       await this.redis.del(GRACE_KEY(addr));
       const grace = parseGraceData(graceRaw, addr);
 
-      if (grace && grace.tierId === tierId && grace.gameType === gameType) {
+      if (grace && grace.tierId === tierId && grace.gameType === graceGameTypeForMatch) {
         joinedAt = grace.joinedAt;
         logger.info('mm:grace_restored', { address: addr, tierId, gameType, joinedAt });
       } else if (grace) {
@@ -272,13 +289,16 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     // Atomic check-and-write via Lua — prevents TOCTOU race condition.
     // defineCommand-cached: first call uses EVAL+SCRIPT LOAD, subsequent
     // calls use EVALSHA. NOSCRIPT errors auto-fallback to EVAL.
+    //
+    // gameType is stored as `queueGameSuffix` ('instant' for undefined, otherwise
+    // the numeric string) — `parseStoredGameType` reverses this on read.
     const result = await this.redis.atomicAddPlayer(
       PLAYER_KEY(addr),
       INDUEL_KEY,
       queueKey,
       String(joinedAt),
       String(tierId),
-      String(gameType),
+      queueGameSuffix(gameType),
       addr,
       String(PLAYER_KEY_TTL_SECONDS),
     );
@@ -300,10 +320,13 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
 
   async getPlayerQueueInfo(
     address: `0x${string}`,
-  ): Promise<{ tierId: number; gameType: GameType } | null> {
+  ): Promise<{ tierId: number; gameType: GameType | undefined } | null> {
     const info = await this.redis.hgetall(PLAYER_KEY(normalizeAddress(address)));
     if (!info.tierId) return null;
-    return { tierId: Number(info.tierId), gameType: Number(info.gameType) as GameType };
+    return {
+      tierId: Number(info.tierId),
+      gameType: parseStoredGameType(info.gameType),
+    };
   }
 
   async removePlayer(address: `0x${string}`, disconnect?: boolean): Promise<boolean> {
@@ -312,7 +335,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     if (!info.tierId) return false;
 
     const tierId = Number(info.tierId);
-    const gameType = Number(info.gameType);
+    const gameType = parseStoredGameType(info.gameType);
     const joinedAt = Number(info.joinedAt);
     const queueKey = QUEUE_KEY(tierId, gameType);
 
@@ -322,7 +345,8 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     // Atomic: grace key SET inside the same pipeline as ZREM+DEL to avoid
     // crash-window where player stays in queue AND has a grace key.
     if (disconnect) {
-      const graceData: GraceData = { tierId, gameType, joinedAt };
+      // Grace data: encode `undefined` gameType as `null` for JSON storage.
+      const graceData: GraceData = { tierId, gameType: gameType ?? null, joinedAt };
       pipeline.set(GRACE_KEY(addr), JSON.stringify(graceData), 'EX', GRACE_PERIOD_SECONDS);
       logger.info('mm:grace_saved', { address: addr, tierId, gameType, ttl: GRACE_PERIOD_SECONDS });
     }
@@ -339,7 +363,10 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return true;
   }
 
-  async tryMatch(tierId: number, gameType: GameType): Promise<MatchResult | null> {
+  async tryMatch(
+    tierId: number,
+    gameType: GameType | undefined,
+  ): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
     // Atomic pair extraction via Lua (ZPOPMIN x2 + SADD induel)
@@ -349,6 +376,10 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
 
     const [addr1, score1, addr2, score2] = result;
     const now = Date.now();
+
+    // Resolve a concrete GameType for the pair: explicit when caller passed
+    // one, or random from the instant pool when undefined (engram #1681).
+    const resolvedGameType: GameType = gameType ?? pickRandomInstantGame();
 
     // Persist per-player duel metadata (partner + tier/gameType) in a
     // pipeline. This is the data `clearDuel` uses to release both sides
@@ -363,12 +394,12 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     pipeline.hset(DUEL_KEY(addr1), {
       partner: addr2,
       tierId: String(tierId),
-      gameType: String(gameType),
+      gameType: String(resolvedGameType),
     });
     pipeline.hset(DUEL_KEY(addr2), {
       partner: addr1,
       tierId: String(tierId),
-      gameType: String(gameType),
+      gameType: String(resolvedGameType),
     });
     await pipeline.exec();
 
@@ -376,12 +407,18 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       player1: addr1,
       player2: addr2,
       tierId,
-      gameType,
+      gameType: resolvedGameType,
+      instantResolved: gameType === undefined,
       p1WaitMs: now - Number(score1),
       p2WaitMs: now - Number(score2),
     });
 
-    return { player1: addr1 as `0x${string}`, player2: addr2 as `0x${string}`, tierId, gameType };
+    return {
+      player1: addr1 as `0x${string}`,
+      player2: addr2 as `0x${string}`,
+      tierId,
+      gameType: resolvedGameType,
+    };
   }
 
   /**
@@ -408,7 +445,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     return (await this.redis.sismember(INDUEL_KEY, normalizeAddress(address))) === 1;
   }
 
-  async queueDepth(tierId: number, gameType: GameType): Promise<number> {
+  async queueDepth(tierId: number, gameType: GameType | undefined): Promise<number> {
     return this.redis.zcard(QUEUE_KEY(tierId, gameType));
   }
 

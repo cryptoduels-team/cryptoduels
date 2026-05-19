@@ -113,5 +113,8 @@ export async function dispatchBotOffer(
   gameType: GameType,
   deps: BotDeps,
 ): Promise<void> {
+  // Callers from instant-mode paths resolve a concrete game BEFORE calling
+  // this — see bot.ts where `gameType ?? pickRandomInstantGame()` runs at
+  // bot-offer dispatch time so the human sees a specific game in the offer.
   await offerBotMatch(humanAddress, tierId, gameType, buildConsentDeps(deps));
 }
