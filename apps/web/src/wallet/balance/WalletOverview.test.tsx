@@ -2,8 +2,9 @@
  * WalletOverview tests — IS_MOCK_MODE branches + composition.
  *
  * The component switches `displayBalance` based on IS_MOCK_MODE (mock → static
- * '250.00', real → hook formatted value with '0' fallback). Both branches
- * tested via a mutable hoisted mock holder so per-test toggling works.
+ * '250.00', real → hook formatted value, guaranteed '0.00' for zero/undefined
+ * by the hook). Both branches tested via a mutable hoisted mock holder so
+ * per-test toggling works.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -12,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Mutable holders for per-test toggling. vi.hoisted lifts above auto-hoisted vi.mock.
 const { mockEnv, mockHookReturn } = vi.hoisted(() => ({
   mockEnv: { IS_MOCK_MODE: true },
-  mockHookReturn: { formatted: '0' as string | undefined },
+  mockHookReturn: { formatted: '0.00' as string },
 }));
 
 vi.mock('@/shared/lib/env', () => ({
@@ -52,7 +53,7 @@ describe('WalletOverview', () => {
   beforeEach(() => {
     // Reset to default (mock mode) before each test
     mockEnv.IS_MOCK_MODE = true;
-    mockHookReturn.formatted = '0';
+    mockHookReturn.formatted = '0.00';
   });
 
   it('WO.1 — mock mode shows static "250.00" balance regardless of hook value', () => {
