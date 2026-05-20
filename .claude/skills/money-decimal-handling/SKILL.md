@@ -256,24 +256,29 @@ JSON.parse('{"balance":10000000}', (key, value, context) => {
 
 Ver seccion completa en **Display Formatting (Intl API)** abajo.
 
-## Display Formatting (Intl API)
+## Display Formatting
 
-Locale obligatorio: `es-ES` (norma RAE — `1.500,00` con `.` miles y `,` decimal). USDC NO es ISO 4217, asi que **NUNCA** usar `style: 'currency'` con `'USDC'` (RangeError) ni con `'USD'` (mostraria `$`/`US$`).
+Locale RAE para agrupar miles: `1.234,56` (`.` miles, `,` decimal). USDC NO es ISO 4217, asi que **NUNCA** usar `Intl.NumberFormat` con `style: 'currency'` (`'USDC'` → RangeError; `'USD'` → mostraria `$`/`US$`).
 
-**Patron**: `Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })` + sufijo `' USDC'` manual. Instanciar formatters **una vez** fuera de componentes (caros de crear, baratos de usar).
+**El codebase real (`apps/web/src/shared/lib/format.ts`) usa aritmetica string-safe sobre BigInt — NUNCA `parseFloat`/`Number`.** Para display de dinero **trunca** (no redondea): nunca muestra mas de lo que el usuario tiene. Hay dos formatters:
 
 ```typescript
-import { formatUnits } from 'viem'
+// formatUSDC — display limpio a 2 decimales, PUNTO, SIN sufijo. Trunca (no redondea).
+formatUSDC(1_234_560_000n)            // "1234.56"
+formatUSDC(1_005_000n)                // "1.00"   (no "1.01" — trunca)
+formatUSDC(0n)                        // "0.00"
+formatUSDC(123_456_789n, 6)           // "123.456789" (precision completa con decimals=6)
 
-const usdcFormatter = new Intl.NumberFormat('es-ES', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
-
-export function formatUSDC(rawAmount: bigint): string {
-  return usdcFormatter.format(parseFloat(formatUnits(rawAmount, 6))) + ' USDC'
-}
+// formatUSDCIntl — locale es-ES con separador de miles, tambien string-safe.
+formatUSDCIntl(1_234_560_000n)        // "1.234,56"
+formatUSDCWithPrefix(1_234_560_000n)  // "USDC 1.234,56"
 ```
+
+Implementacion real (resumen): `formatUSDC` hace `padStart`/`slice` sobre el string del BigInt; `formatUSDCIntl` agrupa miles con una regex sobre ese string. Cero floats. Los formatters devuelven **solo el numero** — el sufijo ` USDC` lo añade el caller en la UI (salvo `formatUSDCWithPrefix`).
+
+> **Anti-patron (lo que este codebase NO hace):**
+> `Intl.NumberFormat('es-ES', { … }).format(parseFloat(formatUnits(x, 6))) + ' USDC'`.
+> Usa float (`parseFloat`), **redondea** (Intl redondea por defecto, peligroso para dinero) y acopla el sufijo al formatter. El codigo real evita las tres cosas con aritmetica de string sobre BigInt.
 
 **Patrones extendidos** (Intl.RelativeTimeFormat para "hace 3 min", Intl.DateTimeFormat para fechas absolutas, porcentajes desde basis points, anti-patrones detallados): ver `references/display-formatting.md`.
 
@@ -386,8 +391,9 @@ const fee = (balance * BigInt(Math.round(0.05 * 10000))) / 10000n
 // MAL: BigInt → Number sin verificar safe range (perdida silenciosa)
 const balance = await contract.read.balances([address])  // bigint, posible 21M USDC = 21_000_000_000_000n
 const display = Number(balance)  // OK si < 2^53, pero peligroso si crece
-// BIEN: usar formatUnits que devuelve string, luego parseFloat solo para Intl
-const display = parseFloat(formatUnits(balance, 6))  // safe — 21M cabe en double
+// BIEN para display USDC: formatUSDC / formatUSDCIntl (string-safe, SIN float)
+const display = formatUSDCIntl(balance)  // "1.234,56" — cero parseFloat, cero perdida de precision
+// parseFloat(formatUnits(...)) solo si necesitas un Number genuino (raro) y verificas < 2^53
 
 // MAL: confiar en JSON.stringify default con BigInt (TypeError)
 JSON.stringify({ amount: 10n })  // TypeError
