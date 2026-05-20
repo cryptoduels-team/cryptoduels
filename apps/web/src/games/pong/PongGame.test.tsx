@@ -319,20 +319,24 @@ describe('PongGame — mock bot dynamic import failure', () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     await act(async () => {
       render(<PongGameWithFailingBot {...baseProps} playerSide="first" />);
-      // Flush the dynamic import promise + its .catch
-      await Promise.resolve();
-      await Promise.resolve();
     });
-    const log = errSpy.mock.calls
-      .map((c) => {
-        try {
-          return JSON.parse(c[0] as string);
-        } catch {
-          return null;
-        }
-      })
-      .find((p) => p?.action === 'pong:mock_bot_load_failed');
-    expect(log).toBeTruthy();
+    // The dynamic import rejection propagates to its .catch over an
+    // indeterminate number of microtasks. Poll for the structured failure log
+    // instead of guessing a fixed number of `await Promise.resolve()` flushes
+    // (engram #1764 — the fixed-flush version flaked order-dependently).
+    const log = await vi.waitFor(() => {
+      const found = errSpy.mock.calls
+        .map((c) => {
+          try {
+            return JSON.parse(c[0] as string);
+          } catch {
+            return null;
+          }
+        })
+        .find((p) => p?.action === 'pong:mock_bot_load_failed');
+      expect(found).toBeTruthy();
+      return found;
+    });
     // Vitest wraps factory throws in its own error message; we only assert that
     // SOME error string was captured — the catch path itself is what we exercise.
     expect(typeof log?.error).toBe('string');

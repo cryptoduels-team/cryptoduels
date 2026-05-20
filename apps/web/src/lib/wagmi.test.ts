@@ -1,8 +1,15 @@
 /**
  * Tests for `IS_INTEGRATION` discriminator and `createIntegrationConfig` chain
- * selection. The module reads `process.env` at top-level, so each test stubs
+ * selection. The modules read `process.env` at top-level, so each test stubs
  * env vars with `vi.stubEnv` + `vi.resetModules()` and dynamically re-imports
  * to observe the new value.
+ *
+ * The IS_INTEGRATION tests re-import the lightweight `./is-integration` module
+ * (no viem/wagmi graph) so they stay fast. The CFG tests must re-import the
+ * heavy `./wagmi` module to build the config; under full-suite transform
+ * contention that cold import can exceed the 5s default, so they carry an
+ * explicit 20s timeout (engram #1755 — IS-1 used to time out re-importing the
+ * full graph; the discriminator was extracted to fix that root cause).
  *
  * Env handling uses `vi.stubEnv` / `vi.unstubAllEnvs` (the same pattern as
  * env.test.ts) — NEVER reassign `process.env`. With `pool: 'forks'`, test
@@ -34,32 +41,32 @@ describe('IS_INTEGRATION discriminator', () => {
   it('IS-1 — true when NEXT_PUBLIC_INTEGRATION_MODE=true (hardhat chain id)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '31337');
-    const { IS_INTEGRATION } = await import('./wagmi');
+    const { IS_INTEGRATION } = await import('./is-integration');
     expect(IS_INTEGRATION).toBe(true);
   });
 
   it('IS-2 — true when NEXT_PUBLIC_INTEGRATION_MODE=true and chain id is Saigon (202601)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '202601');
-    const { IS_INTEGRATION } = await import('./wagmi');
+    const { IS_INTEGRATION } = await import('./is-integration');
     expect(IS_INTEGRATION).toBe(true);
   });
 
   it('IS-3 — false in Saigon production (chain id 202601, no INTEGRATION_MODE flag)', async () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '202601');
-    const { IS_INTEGRATION } = await import('./wagmi');
+    const { IS_INTEGRATION } = await import('./is-integration');
     expect(IS_INTEGRATION).toBe(false);
   });
 
   it('IS-4 — backward-compat: chain id 31337 alone activates integration mode (legacy hardhat specs)', async () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '31337');
-    const { IS_INTEGRATION } = await import('./wagmi');
+    const { IS_INTEGRATION } = await import('./is-integration');
     expect(IS_INTEGRATION).toBe(true);
   });
 
   it('IS-5 — false in Ronin mainnet (chain id 2020)', async () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
-    const { IS_INTEGRATION } = await import('./wagmi');
+    const { IS_INTEGRATION } = await import('./is-integration');
     expect(IS_INTEGRATION).toBe(false);
   });
 });
@@ -71,7 +78,7 @@ describe('createIntegrationConfig chain selection', () => {
     const { getWagmiConfig } = await import('./wagmi');
     const config = getWagmiConfig();
     expect(config.chains[0].id).toBe(31337);
-  });
+  }, 20_000);
 
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
@@ -81,12 +88,12 @@ describe('createIntegrationConfig chain selection', () => {
     expect(config.chains[0].id).toBe(202601);
     // Multicall must be disabled on Saigon post OP Stack hardfork (engram #1561).
     expect(config.chains[0].contracts?.multicall3).toBeUndefined();
-  });
+  }, 20_000);
 
   it('CFG-3 — unsupported chain id throws explicit error', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '99999');
     const { getWagmiConfig } = await import('./wagmi');
     expect(() => getWagmiConfig()).toThrow(/unsupported.*chain/i);
-  });
+  }, 20_000);
 });
