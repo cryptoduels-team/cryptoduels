@@ -4,14 +4,17 @@
  * Falls back to '0' and logs if the input is not a valid numeric string.
  */
 function sanitizeUSDCString(s: string): string {
-  // Allow digits and at most one decimal point
-  const cleaned = s.replace(/[^\d.]/g, '');
-  // Reject if more than one decimal point or the result is empty
-  if ((cleaned.match(/\./g)?.length ?? 0) > 1 || cleaned === '' || cleaned === '.') {
+  // @security USDC amounts are always non-negative decimals (uint256 on-chain).
+  // Reject anything else outright instead of stripping disallowed characters:
+  // the previous strip approach silently flipped "-1.00" → "1.00" (sign loss)
+  // and mangled "1e6" → "16" (engram #1761). Accepts "123", "1.5", ".5", "1."
+  // (typing-friendly); rejects signs, scientific notation, and embedded letters.
+  const trimmed = s.trim();
+  if (!/^\d+(\.\d+)?$|^\.\d+$|^\d+\.$/.test(trimmed)) {
     console.error('[usdc] Invalid USDC string, falling back to 0:', s);
     return '0';
   }
-  return cleaned || '0';
+  return trimmed;
 }
 
 /** Compare two USDC string amounts. Returns -1, 0, or 1. Mock-safe, no parseFloat required. */
