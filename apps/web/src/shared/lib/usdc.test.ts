@@ -20,6 +20,41 @@ describe('compareUSDC', () => {
   });
 });
 
+describe('sanitizeUSDCString hardening (engram #1761)', () => {
+  // USDC amounts are always non-negative decimals (uint256 on-chain). Malformed
+  // inputs must be rejected to "0", NOT silently coerced. The previous regex
+  // stripped disallowed chars, which flipped "-1.00" → "1.00" (positive) and
+  // mangled "1e6" → "16".
+
+  it('U.8: negative string is rejected, not sign-stripped to positive', () => {
+    expect(isPositiveUSDC('-1.00')).toBe(false);
+    expect(compareUSDC('-1.00', '0')).toBe(0);
+    expect(formatUSDCDisplay('-1.50')).toBe('0.00');
+  });
+
+  it('U.9: scientific notation is rejected, not mangled into a large number', () => {
+    expect(isPositiveUSDC('1e6')).toBe(false);
+    expect(isPositiveUSDC('1E6')).toBe(false);
+    expect(compareUSDC('1e6', '0')).toBe(0);
+  });
+
+  it('U.10: embedded non-numeric garbage is rejected, not stripped', () => {
+    // "1abc2" must NOT become "12"; reject to "0".
+    expect(formatUSDCDisplay('1abc2')).toBe('0.00');
+    expect(isPositiveUSDC('1abc2')).toBe(false);
+  });
+
+  it('U.11: legitimate non-negative decimals still pass through', () => {
+    expect(isPositiveUSDC('100.50')).toBe(true);
+    expect(compareUSDC('100.50', '100.50')).toBe(0);
+    expect(formatUSDCDisplay('100.5')).toBe('100.50');
+  });
+
+  it('U.12: leading-dot input renders with a "0" integer part, not ".50"', () => {
+    expect(formatUSDCDisplay('.5')).toBe('0.50');
+  });
+});
+
 describe('isPositiveUSDC', () => {
   it('U.4: "0" → false', () => {
     expect(isPositiveUSDC('0')).toBe(false);
