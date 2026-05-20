@@ -49,6 +49,10 @@ describe('sanitizeUSDCString hardening (engram #1761)', () => {
     expect(compareUSDC('100.50', '100.50')).toBe(0);
     expect(formatUSDCDisplay('100.5')).toBe('100.50');
   });
+
+  it('U.12: leading-dot input renders with a "0" integer part, not ".50"', () => {
+    expect(formatUSDCDisplay('.5')).toBe('0.50');
+  });
 });
 
 describe('isPositiveUSDC', () => {

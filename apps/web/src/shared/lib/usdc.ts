@@ -38,5 +38,7 @@ export function isPositiveUSDC(amount: string): boolean {
 export function formatUSDCDisplay(amount: string): string {
   const safe = sanitizeUSDCString(amount);
   const [whole = '0', frac = ''] = safe.split('.');
-  return `${whole}.${frac.padEnd(2, '0').slice(0, 2)}`;
+  // `whole` can be an empty string for a leading-dot input like ".5" (the
+  // default only applies to `undefined`, not ''), which would render ".50".
+  return `${whole || '0'}.${frac.padEnd(2, '0').slice(0, 2)}`;
 }
