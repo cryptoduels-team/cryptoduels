@@ -1,13 +1,12 @@
 /**
  * EscrowCard tests — hasEscrow contract + render shape.
  *
- * Component decides icon styling via `hasEscrow = escrowBalance !== '0.00'`.
- * The magic string '0.00' is the CURRENT contract (deferred MVP — escrow not
- * implemented on-chain yet; all 4 callers hardcode '0.00'). When the escrow
- * feature lands and BigInt formatUnits produces other zero-like strings
- * (e.g., '0.000000'), this contract MUST be revisited (root-cause fix:
- * change to numeric comparison). Tests pin BOTH the current state AND the
- * deferred-feature trigger point.
+ * Component decides lock state via `hasEscrow = isPositiveUSDC(escrowBalance)`
+ * — a numeric zero comparison (string-safe BigInt) that treats any zero
+ * representation ('0', '0.00', '0.000000') as no-escrow. This is robust to
+ * whatever a future on-chain escrow hook emits via formatUnits/formatUSDC,
+ * unlike the previous equality against the single '0.00' sentinel (engram
+ * #1753). Tests pin both the zero states and non-zero activation.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -46,6 +45,42 @@ describe('EscrowCard', () => {
     const { getByTestId } = render(<EscrowCard escrowBalance="5.00" />);
     const lockState = getByTestId('escrow-lock-state');
     expect(lockState).toHaveAttribute('data-state', 'active');
+  });
+
+  it('EC.5b — zero-like strings other than "0.00" are still inactive (engram #1753)', () => {
+    // hasEscrow uses a numeric zero comparison (isPositiveUSDC), NOT equality
+    // against the single "0.00" sentinel. When a real escrow hook lands and
+    // formatUnits/formatUSDC produce "0" or "0.000000" for an empty escrow, the
+    // lock must stay inactive — a false-positive lock would tell the user their
+    // funds are locked when they are not.
+    for (const zero of ['0', '0.000000', '0.0']) {
+      const { getByTestId, unmount } = render(<EscrowCard escrowBalance={zero} />);
+      expect(getByTestId('escrow-lock-state')).toHaveAttribute('data-state', 'inactive');
+      unmount();
+    }
+  });
+
+  it('EC.5c — non-zero strings without 2-decimal format are active (e.g. "5", "0.5")', () => {
+    for (const nonZero of ['5', '0.5', '1234.56']) {
+      const { getByTestId, unmount } = render(<EscrowCard escrowBalance={nonZero} />);
+      expect(getByTestId('escrow-lock-state')).toHaveAttribute('data-state', 'active');
+      unmount();
+    }
+  });
+
+  it('EC.5d — lock state exposes an accessible label, not color alone (WCAG 1.4.1)', () => {
+    // Screen-reader users cannot perceive the warning/muted color difference,
+    // so the locked/unlocked state must also be conveyed via an accessible name.
+    const { getByTestId, rerender } = render(<EscrowCard escrowBalance="0.00" />);
+    expect(getByTestId('escrow-lock-state')).toHaveAttribute(
+      'aria-label',
+      'Sin fondos en escrow',
+    );
+    rerender(<EscrowCard escrowBalance="5.00" />);
+    expect(getByTestId('escrow-lock-state')).toHaveAttribute(
+      'aria-label',
+      'Fondos bloqueados en escrow',
+    );
   });
 
   it('EC.6 — Info icon is aria-hidden (decorative, not screen-reader content)', () => {

@@ -1,5 +1,6 @@
 import { Info, LockSimple } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
+import { isPositiveUSDC } from '@/shared/lib/usdc';
 
 interface EscrowCardProps {
   escrowBalance: string;
@@ -7,7 +8,12 @@ interface EscrowCardProps {
 }
 
 export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
-  const hasEscrow = escrowBalance !== '0.00';
+  // @security Escrow displays funds locked by active duels. Numeric zero
+  // comparison (string-safe BigInt via compareUSDC) — robust to any zero
+  // representation a real escrow hook might emit ("0", "0.00", "0.000000"),
+  // not just the "0.00" display sentinel. A false-positive lock would wrongly
+  // tell the user their funds are locked.
+  const hasEscrow = isPositiveUSDC(escrowBalance);
 
   return (
     <div
@@ -23,6 +29,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
             className="flex size-8 items-center justify-center rounded-full bg-border"
             data-testid="escrow-lock-state"
             data-state={hasEscrow ? 'active' : 'inactive'}
+            aria-label={hasEscrow ? 'Fondos bloqueados en escrow' : 'Sin fondos en escrow'}
           >
             <LockSimple
               size={14}
@@ -34,7 +41,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
             <span className="font-body text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
               En escrow
             </span>
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-2" aria-live="polite">
               <span className="font-mono text-[22px] font-semibold leading-none text-text-dimmed">
                 {escrowBalance}
               </span>
