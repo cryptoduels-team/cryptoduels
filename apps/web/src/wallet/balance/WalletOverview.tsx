@@ -11,17 +11,18 @@ import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 /**
  * WalletOverview — main wallet page content.
  *
- * In real mode: reads vault balance on-chain via usePlayerBalance.
- * In mock mode: still renders but balance will show "0" (mock provider
- * provides balance through its own context — the mock wallet pages
- * import from MockWalletProvider directly).
+ * In real mode: reads vault balance on-chain via usePlayerBalance, which
+ * guarantees a "0.00"-formatted string for zero/undefined balances.
+ * In mock mode: displays a static "250.00 USDC" placeholder so the page
+ * is visually populated during development (mock wallet pages elsewhere
+ * import balances from MockWalletProvider directly).
  */
 export function WalletOverview() {
   const { address } = useAccount();
   const { formatted: balance } = usePlayerBalance(address);
 
-  // In mock mode, display static mock data
-  const displayBalance = IS_MOCK_MODE ? '250.00' : (balance ?? '0');
+  // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
+  const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
   const displayEscrow = '0.00';
 
   return (
@@ -31,7 +32,7 @@ export function WalletOverview() {
         {/* Left column: balance + escrow + action buttons */}
         <div className="flex flex-col gap-6 lg:w-[756px] lg:shrink-0">
           <div className="flex flex-col gap-3">
-            <EyebrowBadge>Tu Billetera</EyebrowBadge>
+            <EyebrowBadge>Tu billetera</EyebrowBadge>
             <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
               Balance
             </h1>

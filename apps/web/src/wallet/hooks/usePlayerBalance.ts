@@ -1,10 +1,10 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { formatUnits } from 'viem';
 import { useReadContract } from 'wagmi';
-import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
+import { CHAIN_ID, USDC_ADDRESS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { formatUSDC } from '@/shared/lib/format';
 import { useDisabledQueryWarning, useErrorLogger } from '@/wallet/lib/error-logger';
 
 /**
@@ -143,8 +143,8 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
   return {
     /** Raw bigint balance (6 decimals). Use for calculations and contract calls. */
     balance,
-    /** Human-readable balance string. Use only for display. */
-    formatted: balance !== undefined ? formatUnits(balance, USDC_DECIMALS) : '0',
+    /** Human-readable balance string formatted to 2 decimals ("0.00" / "5.00" / "1234.56"). */
+    formatted: formatUSDC(balance ?? 0n),
     isLoading,
     error,
     refetch,

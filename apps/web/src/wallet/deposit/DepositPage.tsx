@@ -3,10 +3,9 @@
 import { ArrowLeft, Lock, ShieldCheck, SpinnerGap } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { formatUnits } from 'viem';
-import { USDC_DECIMALS } from '@/contracts/addresses';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { formatUSDC } from '@/shared/lib/format';
 import { formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
 import { DEPOSIT_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { StepIndicator } from '@/wallet/deposit/StepIndicator';
@@ -43,9 +42,8 @@ export function DepositPage() {
   // Determine visual step for StepIndicator
   const visualStep: 1 | 2 = isDepositStep || step === 'done' ? 2 : 1;
 
-  // Display wallet USDC balance
-  const walletBalanceDisplay =
-    usdcBalance !== undefined ? `${formatUnits(usdcBalance, USDC_DECIMALS)} USDC` : '--';
+  // Display wallet USDC balance (2-decimal fixed format for consistency).
+  const walletBalanceDisplay = usdcBalance !== undefined ? `${formatUSDC(usdcBalance)} USDC` : '--';
 
   // @security Deposit flow: exact USDC approval (never unlimited) followed by
   // vault deposit. Amount validated by isPositiveUSDC before enabling the button.

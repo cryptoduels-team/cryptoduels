@@ -116,7 +116,7 @@ function makeFlow(overrides: Partial<FlowState> = {}): FlowState {
 
 beforeEach(() => {
   mockUseAccount.mockReturnValue({ address: '0xabc1234567890abcdef1234567890abcdef12345' });
-  mockUsePlayerBalance.mockReturnValue({ formatted: '100.00' });
+  mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
   mockUseWithdrawFlow.mockReturnValue(makeFlow());
   mockEnv.IS_MOCK_MODE = false;
 });
@@ -191,7 +191,7 @@ describe('WithdrawPage — balance display', () => {
     // CTA falls back to the "Retirar USDC" label without a figure AND is
     // disabled. Locks the empty-balance UX contract.
     const user = userEvent.setup();
-    mockUsePlayerBalance.mockReturnValue({ formatted: '0' });
+    mockUsePlayerBalance.mockReturnValue({ formatted: '0.00', balance: 0n });
     render(<WithdrawPage />);
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     expect(screen.getByTestId('amount-input')).toHaveValue('0');
@@ -203,14 +203,17 @@ describe('WithdrawPage — balance display', () => {
 // === Max button ===
 
 describe('WithdrawPage — Max button', () => {
-  it('WP.8 — clicking Max copies displayBalance into amount input', async () => {
+  it('WP.8 — clicking Max copies the full-precision balance into amount input', async () => {
+    // Max sources the raw bigint balance (full 6-decimal precision via
+    // formatUnits), NOT the truncated 2-decimal display string. For a clean
+    // 250.5 balance the trailing zeros are trimmed → "250.5".
     const user = userEvent.setup();
-    mockUsePlayerBalance.mockReturnValue({ formatted: '250.50' });
+    mockUsePlayerBalance.mockReturnValue({ formatted: '250.50', balance: 250_500_000n });
     render(<WithdrawPage />);
 
     expect(screen.getByTestId('amount-input')).toHaveValue('50.00');
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
-    expect(screen.getByTestId('amount-input')).toHaveValue('250.50');
+    expect(screen.getByTestId('amount-input')).toHaveValue('250.5');
   });
 
   it('WP.8b — Max click during step=error clears the alert + invokes reset()', async () => {
@@ -221,10 +224,26 @@ describe('WithdrawPage — Max button', () => {
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'error', error: 'rpc timeout' });
     mockUseWithdrawFlow.mockReturnValue(flow);
-    mockUsePlayerBalance.mockReturnValue({ formatted: '100.00' });
+    mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
     render(<WithdrawPage />);
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     expect(flow.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('WP.8c — Max drains sub-cent dust: balance 47.234521 → input "47.234521" while display stays "47.23" (cross-model HIGH regression)', async () => {
+    // engram tech-debt/wallet-balance-zero-display follow-up: usePlayerBalance.formatted
+    // is now truncated to 2 decimals for a clean headline. The Max button must
+    // still drain the FULL vault balance including sub-cent dust (e.g. duel-payout
+    // remainders), so it sources the raw bigint via formatUnits — NOT the 2-decimal
+    // display. This pins the separation: headline truncated, Max full-precision.
+    const user = userEvent.setup();
+    mockUsePlayerBalance.mockReturnValue({ formatted: '47.23', balance: 47_234_521n });
+    render(<WithdrawPage />);
+    // Headline available row shows the clean truncated value.
+    expect(screen.getByText('47.23')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
+    // Max copies the exact withdrawable amount, dust included.
+    expect(screen.getByTestId('amount-input')).toHaveValue('47.234521');
   });
 });
 
@@ -246,7 +265,7 @@ describe('WithdrawPage — getButtonLabel state machine', () => {
 
   it('WP.11 — exceedsBalance: label "Saldo insuficiente" and CTA disabled', async () => {
     const user = userEvent.setup();
-    mockUsePlayerBalance.mockReturnValue({ formatted: '10.00' });
+    mockUsePlayerBalance.mockReturnValue({ formatted: '10.00', balance: 10_000_000n });
     render(<WithdrawPage />);
     const input = screen.getByTestId('amount-input');
     await user.clear(input);
@@ -304,6 +323,30 @@ describe('WithdrawPage — error banner', () => {
   it('WP.17 — withdrawError null: no alert rendered', () => {
     render(<WithdrawPage />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// === Accessibility: withdraw progress live region (WCAG 2.2) ===
+
+describe('WithdrawPage — status live region', () => {
+  it('WP.17e — step=withdrawing announces progress via a polite status region', () => {
+    // GGA mandatory a11y: button-label transitions are not announced by a
+    // screen reader. A role="status" aria-live="polite" region mirrors the step.
+    mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'withdrawing', isBusy: true }));
+    render(<WithdrawPage />);
+    expect(screen.getByRole('status')).toHaveTextContent('Confirma el retiro en tu billetera.');
+  });
+
+  it('WP.17f — step=done announces completion via the status region', () => {
+    mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'done' }));
+    render(<WithdrawPage />);
+    expect(screen.getByRole('status')).toHaveTextContent('Retiro completado.');
+  });
+
+  it('WP.17g — step=error is NOT echoed by the polite region (role=alert owns it)', () => {
+    mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'error', error: 'rpc timeout' }));
+    render(<WithdrawPage />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 });
 

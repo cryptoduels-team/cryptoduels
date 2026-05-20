@@ -1,9 +1,12 @@
 'use client';
 
 import { ArrowLeft, ArrowsLeftRight, Clock, GasPump, SpinnerGap } from '@phosphor-icons/react';
+import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { formatUnits } from 'viem';
 import { useAccount } from 'wagmi';
+import { USDC_DECIMALS } from '@/contracts/addresses';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { truncateAddress } from '@/shared/lib/format';
@@ -16,21 +19,26 @@ import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 
 export function WithdrawPage() {
   const { address } = useAccount();
-  // usePlayerBalance.formatted is guaranteed string (hook contract). No defensive
-  // `?? '0'` needed — that branch is unreachable and the fallback already lives
-  // inside the hook itself (engram testing/withdraw-page-coverage CRITICAL).
-  const { formatted: displayBalance } = usePlayerBalance(address);
+  // usePlayerBalance.formatted is guaranteed a string by the hook contract, so
+  // no defensive `?? '0'` is needed here — the fallback lives inside the hook.
+  const { formatted: displayBalance, balance } = usePlayerBalance(address);
   const { step, error: withdrawError, isBusy, withdraw, reset } = useWithdrawFlow();
   const [amount, setAmount] = useState('50.00');
 
+  // `displayBalance` is truncated to 2 decimals for a clean headline. The Max
+  // button and the exceeds-balance guard must use the FULL 6-decimal value so
+  // the user can drain sub-cent dust (e.g. duel-payout fee remainders) instead
+  // of leaving it stranded in the vault. formatUnits trims trailing zeros.
+  const maxBalance = balance !== undefined ? formatUnits(balance, USDC_DECIMALS) : '0';
+
   const hasAmount = amount !== '' && isPositiveUSDC(amount);
-  const exceedsBalance = hasAmount && compareUSDC(amount, displayBalance) > 0;
+  const exceedsBalance = hasAmount && compareUSDC(amount, maxBalance) > 0;
 
   function handleMax() {
-    setAmount(displayBalance);
-    // R3 cross-model MEDIUM: clear stale error state when user changes the
-    // amount via Max — otherwise the alert + "Reintentar" label persist while
-    // the user is typing a new attempt, which is confusing UX.
+    setAmount(maxBalance);
+    // Clear stale error state when the user changes the amount via Max —
+    // otherwise the alert + "Reintentar" label persist while they type a new
+    // attempt, which is confusing.
     if (step === 'error') reset();
   }
 
@@ -42,19 +50,19 @@ export function WithdrawPage() {
       reset();
       return;
     }
-    // R3 cross-model HIGH: defense-in-depth against double-submit. The CTA
-    // is also disabled when isBusy, but a future refactor (or a stray pointer
-    // event during the transition window) could still fire onClick. Block
-    // here at the handler level so the contract is enforced in TWO places.
+    // Defense-in-depth against double-submit: the CTA is also disabled when
+    // isBusy, but a future refactor (or a stray pointer event during the
+    // transition window) could still fire onClick. Block at the handler level
+    // so the contract is enforced in two places.
     if (isBusy) return;
     if (IS_MOCK_MODE) return;
     try {
       await withdraw(amount);
     } catch (err) {
-      // R3 cross-model LOW: useWithdrawFlow contract says errors surface via
-      // state (step: 'error'), never via promise rejection. Defense-in-depth
-      // catch here ensures a future hook refactor that violates the contract
-      // doesn't trigger an unhandled rejection from this onClick handler.
+      // useWithdrawFlow surfaces errors via state (step: 'error'), never via
+      // promise rejection. This catch is defense-in-depth so a future hook
+      // refactor that violates that contract can't trigger an unhandled
+      // rejection from this onClick handler.
       console.error(
         JSON.stringify({
           action: 'withdraw_page_handler_caught',
@@ -72,6 +80,17 @@ export function WithdrawPage() {
     if (step === 'confirming') return 'Confirmando retiro...';
     if (exceedsBalance) return 'Saldo insuficiente';
     return hasAmount ? `Retirar ${formatUSDCDisplay(amount)} USDC` : 'Retirar USDC';
+  }
+
+  // WCAG 2.2: the withdraw progresses through button-label changes that a screen
+  // reader does not announce on its own. Mirror the meaningful step transitions
+  // into a polite live region. The error step is announced separately by the
+  // role="alert" banner, so it is excluded here to avoid double announcements.
+  function getStatusAnnouncement(): string {
+    if (step === 'withdrawing') return 'Confirma el retiro en tu billetera.';
+    if (step === 'confirming') return 'Confirmando el retiro en la red.';
+    if (step === 'done') return 'Retiro completado.';
+    return '';
   }
 
   return (
@@ -175,9 +194,8 @@ export function WithdrawPage() {
             </div>
 
             {/* CTA — disabled when no address (no destination), no amount,
-                excess balance, or hook is busy. !address gate prevents a
-                disconnected user from attempting withdraw (R3 cross-model
-                HIGH magic-string fallback). */}
+                excess balance, or hook is busy. The !address gate prevents a
+                disconnected user from attempting a withdraw. */}
             <button
               type="button"
               disabled={!address || !hasAmount || exceedsBalance || isBusy}
@@ -202,12 +220,26 @@ export function WithdrawPage() {
               {getButtonLabel()}
             </button>
 
+            {/* Screen-reader-only live region announcing withdraw progress. */}
+            <span className="sr-only" role="status" aria-live="polite">
+              {getStatusAnnouncement()}
+            </span>
+
             {/* Error */}
-            {withdrawError && (
-              <p role="alert" className="text-center font-body text-[13px] text-danger-hover">
-                {withdrawError}
-              </p>
-            )}
+            <AnimatePresence>
+              {withdrawError && (
+                <m.p
+                  key="withdraw-error"
+                  role="alert"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="text-center font-body text-[13px] text-danger-hover"
+                >
+                  {withdrawError}
+                </m.p>
+              )}
+            </AnimatePresence>
 
             <div className="h-px bg-border-subtle" aria-hidden="true" />
 

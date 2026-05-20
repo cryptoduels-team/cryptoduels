@@ -151,7 +151,7 @@ describe('isAllowanceQuery', () => {
 // ─── usePlayerBalance hook behavior tests ────────────────────────────
 
 describe('usePlayerBalance', () => {
-  it('returns correct balance and formatted string when data is present', () => {
+  it('returns correct balance and formatted string when data is present (2-decimal fixed)', () => {
     mockUseReadContract.mockReturnValue({
       data: 5_000000n,
       isLoading: false,
@@ -162,13 +162,13 @@ describe('usePlayerBalance', () => {
     const { result } = renderHook(() => usePlayerBalance(PLAYER));
 
     expect(result.current.balance).toBe(5_000000n);
-    expect(result.current.formatted).toBe('5');
+    expect(result.current.formatted).toBe('5.00');
     expect(result.current.isLoading).toBe(false);
     expect(result.current.error).toBeNull();
     expect(result.current.queryClient).toBe(mockQueryClient);
   });
 
-  it('returns "0" formatted when no data (disconnected or loading)', () => {
+  it('returns "0.00" formatted when no data (disconnected or loading)', () => {
     mockUseReadContract.mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -179,8 +179,35 @@ describe('usePlayerBalance', () => {
     const { result } = renderHook(() => usePlayerBalance(undefined));
 
     expect(result.current.balance).toBeUndefined();
-    expect(result.current.formatted).toBe('0');
+    expect(result.current.formatted).toBe('0.00');
     expect(result.current.isLoading).toBe(true);
+  });
+
+  it('returns "0.00" when balance reads as 0n (engram tech-debt/wallet-balance-zero-display)', () => {
+    mockUseReadContract.mockReturnValue({
+      data: 0n,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { result } = renderHook(() => usePlayerBalance(PLAYER));
+
+    expect(result.current.balance).toBe(0n);
+    expect(result.current.formatted).toBe('0.00');
+  });
+
+  it('truncates fractional part to 2 decimals (1_005_000n → "1.00", NOT rounded)', () => {
+    mockUseReadContract.mockReturnValue({
+      data: 1_005_000n,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { result } = renderHook(() => usePlayerBalance(PLAYER));
+
+    expect(result.current.formatted).toBe('1.00');
   });
 
   it('passes correct config to useReadContract including refetchInterval', () => {
