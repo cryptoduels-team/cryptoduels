@@ -71,16 +71,13 @@ describe('EscrowCard', () => {
   it('EC.5d — lock state exposes an accessible label, not color alone (WCAG 1.4.1)', () => {
     // Screen-reader users cannot perceive the warning/muted color difference,
     // so the locked/unlocked state must also be conveyed via an accessible name.
-    const { getByTestId, rerender } = render(<EscrowCard escrowBalance="0.00" />);
-    expect(getByTestId('escrow-lock-state')).toHaveAttribute(
-      'aria-label',
-      'Sin fondos en escrow',
-    );
+    const { getByTestId, getByRole, rerender } = render(<EscrowCard escrowBalance="0.00" />);
+    // role="img" makes the aria-label an honored accessible name in real ATs
+    // (aria-label on a roleless span is a no-op per the ARIA spec).
+    expect(getByTestId('escrow-lock-state')).toHaveAttribute('role', 'img');
+    expect(getByRole('img', { name: 'Sin fondos en escrow' })).toBeInTheDocument();
     rerender(<EscrowCard escrowBalance="5.00" />);
-    expect(getByTestId('escrow-lock-state')).toHaveAttribute(
-      'aria-label',
-      'Fondos bloqueados en escrow',
-    );
+    expect(getByRole('img', { name: 'Fondos bloqueados en escrow' })).toBeInTheDocument();
   });
 
   it('EC.6 — Info icon is aria-hidden (decorative, not screen-reader content)', () => {
