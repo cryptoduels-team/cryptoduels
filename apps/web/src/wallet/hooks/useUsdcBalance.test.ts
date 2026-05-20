@@ -51,7 +51,7 @@ describe('useUsdcBalance', () => {
     });
   });
 
-  it('returns formatted balance when connected', () => {
+  it('returns formatted balance when connected (2-decimal fixed)', () => {
     mockUseReadContract.mockReturnValue({
       data: 1_000_000n,
       isLoading: false,
@@ -64,12 +64,12 @@ describe('useUsdcBalance', () => {
     );
 
     expect(result.current.balance).toBe(1_000_000n);
-    expect(result.current.formatted).toBe('1');
+    expect(result.current.formatted).toBe('1.00');
     expect(result.current.isLoading).toBe(false);
     expect(result.current.error).toBeNull();
   });
 
-  it("returns '0' formatted when address is undefined", () => {
+  it("returns '0.00' formatted when address is undefined", () => {
     mockUseReadContract.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -80,7 +80,23 @@ describe('useUsdcBalance', () => {
     const { result } = renderHook(() => useUsdcBalance(undefined));
 
     expect(result.current.balance).toBeUndefined();
-    expect(result.current.formatted).toBe('0');
+    expect(result.current.formatted).toBe('0.00');
+  });
+
+  it('returns "0.00" when balance reads as 0n (engram tech-debt/wallet-balance-zero-display)', () => {
+    mockUseReadContract.mockReturnValue({
+      data: 0n,
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    const { result } = renderHook(() =>
+      useUsdcBalance('0x1234567890123456789012345678901234567890'),
+    );
+
+    expect(result.current.balance).toBe(0n);
+    expect(result.current.formatted).toBe('0.00');
   });
 
   it('disabled when USDC_ADDRESS is empty', () => {

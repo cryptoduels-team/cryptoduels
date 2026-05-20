@@ -1,8 +1,9 @@
 'use client';
 
-import { erc20Abi, formatUnits } from 'viem';
+import { erc20Abi } from 'viem';
 import { useReadContract } from 'wagmi';
-import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS } from '@/contracts/addresses';
+import { CHAIN_ID, USDC_ADDRESS } from '@/contracts/addresses';
+import { formatUSDC } from '@/shared/lib/format';
 import { useDisabledQueryWarning, useErrorLogger } from '@/wallet/lib/error-logger';
 
 /**
@@ -35,13 +36,14 @@ export function useUsdcBalance(address: `0x${string}` | undefined) {
   );
   useErrorLogger(error, '[useUsdcBalance] USDC balanceOf() read failed:');
 
+  // safe: erc20Abi.balanceOf returns uint256 → bigint at runtime (or undefined while loading)
   const balance = data as bigint | undefined;
 
   return {
     /** Raw bigint USDC balance in wallet (6 decimals) */
     balance,
-    /** Human-readable balance for display */
-    formatted: balance !== undefined ? formatUnits(balance, USDC_DECIMALS) : '0',
+    /** Human-readable balance formatted to 2 decimals ("0.00" / "1.00" / "1234.56"). */
+    formatted: formatUSDC(balance ?? 0n),
     isLoading,
     error,
     refetch,

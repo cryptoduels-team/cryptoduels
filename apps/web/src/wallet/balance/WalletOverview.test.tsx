@@ -73,26 +73,20 @@ describe('WalletOverview', () => {
     expect(screen.getByText('42.50')).toBeInTheDocument();
   });
 
-  it('WO.3 — real mode with undefined balance falls back to "0" (tech-debt: inconsistent vs "0.00" elsewhere)', () => {
+  it('WO.3 — real mode with "0.00" hook value renders consistent zero balance', () => {
     mockEnv.IS_MOCK_MODE = false;
-    mockHookReturn.formatted = undefined;
+    mockHookReturn.formatted = '0.00';
     render(<WalletOverview />);
 
-    // The fallback path: `displayBalance = balance ?? '0'`. The "0" (no decimals)
-    // visually diverges from "0.00" used by EscrowCard and MockWalletProvider.
-    // R3 cross-model HIGH (88% confidence) flagged this as inconsistency.
-    //
-    // Root-cause fix is in usePlayerBalance.ts (hook should return '0.00' via
-    // formatUnits(0n, 6) consistently when balance reads as 0). Deferred to a
-    // dedicated PR to avoid scope creep here. This test pins the CURRENT contract
-    // honestly — when the fix lands, update this expectation to '≈ $0.00 USD'.
-    // See engram tech-debt/wallet-balance-zero-display.
-    expect(screen.getByText(/≈ \$0 USD/)).toBeInTheDocument();
+    // The hook now guarantees '0.00' for zero/undefined balances (formatUSDC
+    // unifies the display contract across WalletOverview, EscrowCard, and
+    // MockWalletProvider). Closes engram tech-debt/wallet-balance-zero-display.
+    expect(screen.getByText(/≈ \$0\.00 USD/)).toBeInTheDocument();
   });
 
-  it('WO.4 — renders the EyebrowBadge "Tu Billetera" label', () => {
+  it('WO.4 — renders the EyebrowBadge "Tu billetera" label', () => {
     render(<WalletOverview />);
-    expect(screen.getByText('Tu Billetera')).toBeInTheDocument();
+    expect(screen.getByText('Tu billetera')).toBeInTheDocument();
   });
 
   it('WO.5 — renders Balance heading h1', () => {

@@ -99,11 +99,11 @@ describe('DepositPage — render contract', () => {
 // === walletBalanceDisplay formatting ===
 
 describe('DepositPage — walletBalanceDisplay', () => {
-  it('DP.5 — usdcBalance defined → sublabel shows formatted "X USDC"', () => {
+  it('DP.5 — usdcBalance defined → sublabel shows formatted "X.YY USDC" (2-decimal fixed)', () => {
     // 100 USDC = 100_000_000n with 6 decimals
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 100_000_000n }));
     render(<DepositPage />);
-    expect(screen.getByText('Balance billetera: 100 USDC')).toBeInTheDocument();
+    expect(screen.getByText('Balance billetera: 100.00 USDC')).toBeInTheDocument();
   });
 
   it('DP.6 — usdcBalance undefined → sublabel shows "--" fallback', () => {
@@ -112,16 +112,21 @@ describe('DepositPage — walletBalanceDisplay', () => {
     expect(screen.getByText('Balance billetera: --')).toBeInTheDocument();
   });
 
-  it('DP.6b — usdcBalance=0n (no funds) → sublabel "0 USDC" (R3 cross-model MEDIUM: zero-balance state)', () => {
+  it('DP.6b — usdcBalance=0n (no funds) → sublabel "0.00 USDC" (consistent 2-decimal display)', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 0n }));
     render(<DepositPage />);
-    expect(screen.getByText('Balance billetera: 0 USDC')).toBeInTheDocument();
+    expect(screen.getByText('Balance billetera: 0.00 USDC')).toBeInTheDocument();
   });
 
-  it('DP.6c — usdcBalance=1n (1 micro-USDC dust) → sublabel "0.000001 USDC"', () => {
+  it('DP.6c — usdcBalance=1n (1 micro-USDC dust) → "0.00 USDC" (formatUSDC truncates sub-cent to safe zero)', () => {
+    // formatUSDC truncates to 2 decimals (NOT rounds). 1n micro-USDC is below
+    // 2-decimal precision → displayed as "0.00". This is intentional: showing
+    // dust precision in the deposit CTA adds noise (user cannot deposit 1
+    // micro-USDC anyway). Consistent with the conservative-truncation contract
+    // documented in shared/lib/format.ts formatUSDC JSDoc.
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 1n }));
     render(<DepositPage />);
-    expect(screen.getByText('Balance billetera: 0.000001 USDC')).toBeInTheDocument();
+    expect(screen.getByText('Balance billetera: 0.00 USDC')).toBeInTheDocument();
   });
 });
 
