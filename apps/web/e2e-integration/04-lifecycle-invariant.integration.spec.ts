@@ -67,8 +67,9 @@ test.describe('F2-P0 RED-4 · lifecycle invariant + withdraw', () => {
         });
 
         await page.goto('/lobby');
-        const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-        await tierGrid.getByRole('button').first().click();
+        // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
+        const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+        await tierGrid.getByRole('radio').first().click();
         await page.getByRole('button', { name: /buscar oponente/i }).click();
       }
 
