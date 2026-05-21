@@ -60,8 +60,9 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
       for (const { page } of [playerA, playerB]) {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await page.goto('/lobby');
-        const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-        await tierGrid.getByRole('button').first().click();
+        // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
+        const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+        await tierGrid.getByRole('radio').first().click();
         await page.getByRole('button', { name: /buscar oponente/i }).click();
         await page.waitForURL('**/matchmaking**');
       }
