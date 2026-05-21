@@ -109,6 +109,70 @@ export async function killGracefully(pid: number, graceMs = 5000): Promise<void>
   }
 }
 
+/**
+ * Parse `netstat -ano` output (Windows) for PIDs that OWN (listen on) `port`.
+ *
+ * Column layout: `Proto  LocalAddress  ForeignAddress  State  PID`. A row counts
+ * only when its LOCAL address (col 2) ends with `:<port>` exactly AND the row is
+ * a listening socket. Two traps this avoids:
+ *   1. the same port number appearing in a foreign/remote address on an
+ *      ESTABLISHED row (we only inspect the LOCAL column);
+ *   2. a longer port that merely contains the digits, e.g. `18080` / `80801`
+ *      (the `:`-anchored suffix match rejects these).
+ *
+ * Listening detection is locale-independent: it keys off the null peer
+ * (`0.0.0.0:0` / `[::]:0`, which only listening sockets have) OR the English
+ * `LISTENING` state token — Windows localises tasklist headers but the netstat
+ * state token and the null-peer form are stable. PIDs are deduped.
+ */
+export function parseWindowsNetstatPids(netstatOutput: string, port: number): number[] {
+  const suffix = `:${port}`;
+  const pids = new Set<number>();
+  for (const line of netstatOutput.split(/\r?\n/)) {
+    const cols = line.trim().split(/\s+/);
+    if (cols.length < 5) continue;
+    const [, local, foreign, state, pidStr] = cols;
+    if (!local.endsWith(suffix)) continue;
+    const isListening = foreign === '0.0.0.0:0' || foreign === '[::]:0' || state === 'LISTENING';
+    if (!isListening) continue;
+    const pid = Number(pidStr);
+    if (Number.isInteger(pid) && pid > 0) pids.add(pid);
+  }
+  return [...pids];
+}
+
+/**
+ * Best-effort: kill any process LISTENING on `port` before we spawn our own.
+ *
+ * The E2E worker/bridge ports are harness-dedicated, so any listener found here
+ * is by definition an orphan from a prior run whose teardown did not run
+ * (interrupted run, crash). Without this, our freshly-spawned process hits
+ * EADDRINUSE and dies — but `waitForHttp(/healthz)` is then fooled by the zombie
+ * answering 200, reporting a false "ready". The run proceeds against the stale
+ * process and fails ~8 min later with a misleading deep symptom (engram
+ * `saigon-e2e/matchmaking-siwe-domains`). Reaping pre-spawn closes that gap.
+ */
+export async function ensurePortFree(port: number): Promise<void> {
+  const { spawnSync } = await import('node:child_process');
+  let pids: number[] = [];
+  if (process.platform === 'win32') {
+    const out = spawnSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true }).stdout ?? '';
+    pids = parseWindowsNetstatPids(out, port);
+  } else {
+    const out =
+      spawnSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).stdout ?? '';
+    pids = out
+      .split(/\r?\n/)
+      .map((s) => Number(s.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
+  }
+  for (const pid of pids) {
+    // biome-ignore lint/suspicious/noConsole: setup trace
+    console.log(`[port-guard] reaping orphan pid=${pid} holding :${port} (prior-run leftover)`);
+    await killGracefully(pid);
+  }
+}
+
 export async function waitForRpc(rpcUrl: string, timeoutMs = 30_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let lastError: unknown = null;

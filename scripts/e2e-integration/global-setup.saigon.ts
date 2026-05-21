@@ -6,7 +6,7 @@
  * (`--pk-env`), player RON balance pre-flight, and rollback on failure.
  */
 
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 // Relative path (not the `@cryptoduels/shared` alias) — `scripts/` is not a
 // pnpm workspace member so the alias does not resolve here. Verified empirically.
@@ -22,11 +22,13 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   clearPidFile,
+  ensurePortFree,
   killGracefully,
   readPids,
   spawnDetached,
   waitForHttp,
 } from './lib/spawn-helpers';
+import { writeSaigonEnv } from './lib/saigon-env';
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
@@ -302,48 +304,37 @@ export default async function globalSetupSaigon(): Promise<void> {
       `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC + ${formatUnits(playerARon, 18)} RON · B=${formatUnits(playerBUsdc, 6)} USDC + ${formatUnits(playerBRon, 18)} RON · operator has OPERATOR_ROLE`,
     );
 
-    // 4. Write `.env.integration.saigon` atomically (tmp + rename).
-    // SECURITY: pks are intentionally NOT persisted here — operator pk reaches
-    // the worker via spawn `env:` (memory-only), player pks via bridge --pk-env.
+    // 4. Write `.env.integration.saigon` + hydrate process.env. Env contract
+    // (incl. SIWE_DOMAINS fix + diagnostics) lives in lib/saigon-env.ts (unit-tested).
     const operatorPk = assertEnvVar('PRIVATE_KEY_OPERATOR');
-    const envLines = [
-      '# F2-P0 Saigon integration — written by global-setup.saigon.ts',
-      '# NOTE: Private keys are intentionally NOT written here. Operator pk reaches',
-      '# the worker via spawn env: option; player pks reach bridges via --pk-env.',
-      `SAIGON_VAULT_ADDRESS=${vaultAddress}`,
-      `SAIGON_USDC_ADDRESS=${usdcAddress}`,
-      `SAIGON_RESOLVER_ADDRESS=${resolverAddress}`,
-      `SAIGON_OPERATOR_ADDRESS=${operatorAddress}`,
-      `SAIGON_PLAYER_A_ADDRESS=${playerAAddress}`,
-      `SAIGON_PLAYER_B_ADDRESS=${playerBAddress}`,
-      `SAIGON_RPC_URL=${rpcUrl}`,
-      `SAIGON_CHAIN_ID=${SAIGON_CHAIN_ID}`,
-      '',
-      '# Worker config — points at Saigon real (OPERATOR_PRIVATE_KEY via env: at spawn)',
-      `PORT=${WORKER_PORT}`,
-      `CHAIN_ID=${SAIGON_CHAIN_ID}`,
-      `RONIN_RPC_URL=${rpcUrl}`,
-      `VAULT_ADDRESS=${vaultAddress}`,
-      `USDC_ADDRESS=${usdcAddress}`,
-      `VRF_ADDRESS=${vrfAddress}`,
-      'NODE_ENV=test',
-      '',
-      '# Wallet bridges (Saigon ports, distinct from hardhat 8901/8902)',
-      `WALLET_BRIDGE_PORT_A=${BRIDGE_PORT_A}`,
-      `WALLET_BRIDGE_PORT_B=${BRIDGE_PORT_B}`,
-      '',
-    ];
-    const envContent = envLines.join('\n');
-    writeFileSync(ENV_TMP_PATH, envContent, 'utf8');
-    renameSync(ENV_TMP_PATH, ENV_OUT_PATH);
-    for (const line of envLines) {
-      const match = line.match(/^([A-Z_0-9]+)=(.+)$/);
-      if (match) process.env[match[1]] = match[2];
-    }
+    writeSaigonEnv(
+      {
+        repoRoot: REPO_ROOT,
+        vaultAddress,
+        usdcAddress,
+        resolverAddress,
+        operatorAddress,
+        playerAAddress,
+        playerBAddress,
+        vrfAddress,
+        rpcUrl,
+        chainId: SAIGON_CHAIN_ID,
+        workerPort: WORKER_PORT,
+        bridgePortA: BRIDGE_PORT_A,
+        bridgePortB: BRIDGE_PORT_B,
+      },
+      ENV_OUT_PATH,
+      ENV_TMP_PATH,
+    );
 
     // 5. Spawn 2 wallet bridges with --pk-env (no key in argv). Use shell:true
     // on Windows so the pnpm exec wrapper resolves correctly; non-windows uses
     // direct spawn.
+    // Port guard: reap orphans from a prior interrupted run. Else our spawn hits
+    // EADDRINUSE and dies while waitForHttp is fooled by the zombie's 200 → false
+    // ready (engram saigon-e2e/matchmaking-siwe-domains). Ports are harness-dedicated.
+    await Promise.all([WORKER_PORT, BRIDGE_PORT_A, BRIDGE_PORT_B].map((p) => ensurePortFree(p)));
+
     console.log('[globalSetup.saigon] spawning wallet bridges...');
     const spawnBridge = (
       port: number,
@@ -378,7 +369,7 @@ export default async function globalSetupSaigon(): Promise<void> {
     // injected via `env:` (memory-only, never persisted). /healthz signals ready.
     console.log('[globalSetup.saigon] spawning worker...');
     const workerDir = join(REPO_ROOT, 'apps', 'worker');
-    spawnDetached(
+    const workerChild = spawnDetached(
       'worker',
       'pnpm',
       ['exec', 'tsx', `--env-file=${ENV_OUT_PATH}`, 'src/index.ts'],
@@ -388,6 +379,16 @@ export default async function globalSetupSaigon(): Promise<void> {
       },
     );
     await waitForHttp(`http://localhost:${WORKER_PORT}/healthz`, 60_000);
+    // Liveness backstop: confirm OUR worker answers /healthz, not a surviving
+    // zombie. If the wrapper already exited, the spawn lost the port race — fail loud.
+    await new Promise((r) => setTimeout(r, 500));
+    if (workerChild.exitCode !== null) {
+      throw new Error(
+        `Worker exited (code ${workerChild.exitCode}) yet :${WORKER_PORT}/healthz answered — ` +
+          `a process other than our spawn owns the port. Run \`netstat -ano | findstr :${WORKER_PORT}\` ` +
+          'and kill the orphan, then re-run.',
+      );
+    }
     console.log('[globalSetup.saigon] worker ready');
 
     console.log('[globalSetup.saigon] DONE — env written, worker + bridges up, ready for specs');
