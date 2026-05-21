@@ -46,6 +46,7 @@ export default defineConfig({
         '**/*.test.{ts,tsx}',
         '**/*.spec.{ts,tsx}',
         '**/*.property.test.{ts,tsx}',
+        '**/*-test-harness.{ts,tsx}',
         '**/types.ts',
         'src/test/**',
         'src/**/*.d.ts',
