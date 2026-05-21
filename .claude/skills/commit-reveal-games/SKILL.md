@@ -33,7 +33,7 @@ metadata:
 
 > Verificado: 2026-05-15. Patron commit-reveal evergreen (Solidity 0.8.31, OZ v5). Post-MVP feature.
 > **Delta 2026-05 (Q2 refresh)**: incluir `msg.sender` en commitment hash (anti-replay), recalibrar
-> windows a block time post-L2 Ronin (100-200ms, NO 3s), `block.prevrandao` > `blockhash` para
+> windows a block time post-L2 Ronin desplegado (2s, NO 3s; el 100-200ms es target marketing), `block.prevrandao` > `blockhash` para
 > tie-break, aviso time separation commit↔reveal, nota ERC-5732 compat futura, ref OWASP SC Top 10.
 
 # Commit-Reveal Games — End-to-End Guide
@@ -96,14 +96,17 @@ contract CommitRevealResolver {
     error RevealTooEarly();      // commit y reveal en mismo bloque/ventana minima
     error NothingToTimeout();
 
-    // Ronin post-L2 (Q2 2026): block time 100-200ms. Para ~5min de reveal window:
-    // 5min * 60s / 0.15s ≈ 2000 bloques. Recalibrar segun bloque time real al deploy.
+    // Ronin post-L2 (DESPLEGADO, OP Stack): block time 2s — medido en mainnet y
+    // Saigon, coincide con el l2BlockTime default de Optimism/Base. OJO: Ronin
+    // anuncio un target de 100-200ms, pero la cadencia DESPLEGADA es 2s. Recalibrar
+    // SIEMPRE desde la cadena viva al deploy, nunca confiar en el numero del anuncio.
+    // Para ~5min de reveal window: 5min * 60s / 2s = 150 bloques.
     // PRE-L2 (~3s/bloque) usaba 100 bloques. NO copiar ese valor sin recalcular.
-    uint256 public constant REVEAL_DEADLINE_BLOCKS = 2000;
+    uint256 public constant REVEAL_DEADLINE_BLOCKS = 150;
     // Minimo de bloques entre commit y reveal — bloquea ataque "same-tx" (un contrato
-    // que llame commitChoice y revealChoice en la misma tx). Con block time 150ms,
-    // 5 bloques ≈ 750ms — suficiente delay sin penalizar UX humana.
-    uint256 public constant MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL = 5;
+    // que llame commitChoice y revealChoice en la misma tx). Con block time 2s,
+    // 2 bloques ≈ 4s — suficiente delay sin penalizar UX humana.
+    uint256 public constant MIN_BLOCKS_BETWEEN_COMMIT_AND_REVEAL = 2;
     uint8   public constant MAX_CHOICE = 2; // 0=Rock 1=Paper 2=Scissors
 
     struct Commitment { bytes32 hash; uint8 choice; bool revealed; uint256 commitBlock; }
@@ -207,7 +210,8 @@ function _resolve(uint256 duelId) internal {
     if (c1 == c2) {
         // Tie-break: prevrandao > blockhash en 2026.
         // - blockhash(N) devuelve 0 si N esta fuera de los ultimos 256 bloques (post-L2
-        //   con bloques de 150ms = solo ~38s de ventana — muy fragil).
+        //   con bloques de 2s = ~8.5min de ventana; mas holgada que los ~38s que daria
+        //   el target marketing 100-200ms, pero prevrandao sigue siendo preferible).
         // - block.prevrandao (EIP-4399) viene del RANDAO del beacon. En L2/Ronin que
         //   herede de L1 es la opcion preferida. Conserva sesgo low-stake (proposer
         //   puede withhold), pero suficiente para tie-break en P2P duels.
@@ -304,8 +308,9 @@ type CommitRevealPhase =
 
 // Countdown: blocksRemaining proviene del evento BothCommitted.
 // IMPORTANTE: leer el block time real del entorno, NO hardcodear.
-// Ronin pre-L2: 3s. Ronin post-L2 (Q2 2026): ~0.15s. Diferencia 20x.
-const BLOCK_TIME_MS = Number(process.env.NEXT_PUBLIC_RONIN_BLOCK_TIME_MS ?? 150);
+// Ronin pre-L2: 3s. Ronin post-L2 desplegado (OP Stack): 2s (medido mainnet+Saigon;
+// el target marketing 100-200ms NO es la cadencia desplegada). Default 2000ms.
+const BLOCK_TIME_MS = Number(process.env.NEXT_PUBLIC_RONIN_BLOCK_TIME_MS ?? 2000);
 const secondsRemaining = Math.ceil((blocksRemaining * BLOCK_TIME_MS) / 1000);
 ```
 

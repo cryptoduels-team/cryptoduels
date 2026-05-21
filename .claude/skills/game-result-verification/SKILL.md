@@ -63,10 +63,11 @@ DuelResolved log →  verified    (on-chain, ~6s pre-L2 / ~400ms post-L2)
 'safe' blockTag  →  finalized   (~12s post-L2 hardfork — preferred over raw block counts)
 ```
 
-> **Post-L2 (2026-05-12)**: block times drop to 100-200ms. Counting raw block confirmations
-> (e.g. "3 blocks") produces sub-second windows that are not user-meaningful AND offer no
-> security guarantee. Use viem `blockTag: 'safe' | 'finalized'` for the FINALIZED transition
-> instead. See `on-chain-event-listener` skill for the full L2 finality model.
+> **Post-L2 (2026-05-12)**: block time is `2s` deployed (OP Stack default; 100-200ms is the
+> marketing target, not the live cadence). Counting raw L2 block confirmations (e.g. "3 blocks"
+> ≈ 6s) offers no real finality guarantee — on an OP Stack L2, finality comes from L1
+> settlement, not L2 block depth. Use viem `blockTag: 'safe' | 'finalized'` for the FINALIZED
+> transition instead. See `on-chain-event-listener` skill for the full L2 finality model.
 
 **Rules:**
 - Show game animation on WS result (good UX)
@@ -209,7 +210,7 @@ The hook supports these options — critical for Ronin:
 | `onLogs` | `(logs, prevLogs) => void` | required | Process and cross-validate |
 | `onError` | `(error) => void` | - | Log to Sentry, trigger polling fallback |
 | `poll` | `boolean` | WS: false, HTTP: true | Force `true` if Ronin WS unreliable |
-| `pollingInterval` | `number` | config default | Pre-L2: `4_000` (4s). Post-L2 (2026-05-12): omit and inherit client default — Ronin block ~150ms makes 4s polling miss windows. If overriding, use `500-1000` |
+| `pollingInterval` | `number` | config default | Pre-L2: `4_000` (4s). Post-L2 (2026-05-12): Ronin block is `2s` deployed (OP Stack default; the 100-200ms marketing target is not the live cadence). 4s polling adds up to ~4s result latency; use `500-1000` for snappier detection, or omit and inherit the client default |
 | `strict` | `boolean` | `false` | `true` — reject logs that don't match ABI |
 | `syncConnectedChain` | `boolean` | config default | `false` — we pin `chainId` explicitly |
 | `batch` | `boolean` | `true` | Keep `true` — onLogs receives an array; iterate to find matching `duelId` |
@@ -412,8 +413,11 @@ The MISMATCH state is a **high-severity security event**. It means the WebSocket
 
 ### Block Confirmation Counter (VERIFIED → FINALIZED)
 
-**Post-L2 hardfork (2026-05-12)**: do NOT count raw blocks. Block times of ~150ms make
-3-block windows (≈450ms) meaningless to users AND to security (no real reorg protection).
+**Post-L2 hardfork (2026-05-12)**: do NOT count raw L2 blocks for finality. Ronin's
+deployed block time is `2s` (OP Stack default; the 100-200ms marketing target is not the
+live cadence). The deeper reason holds regardless of cadence — on an OP Stack L2 true
+reorg/finality protection comes from L1 settlement, not from counting L2 blocks, so a
+3-block window (≈6s at 2s/block) is not finality.
 
 Use viem `blockTag` instead of arithmetic on block numbers:
 

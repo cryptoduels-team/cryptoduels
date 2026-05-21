@@ -235,9 +235,10 @@ useEffect(() => {
 
 ## 5. Block Confirmation Counter (verified → finalized)
 
-`finalized` is a planned state. Post-Ronin L2 hardfork (2026-05-12), block times are 100-200ms,
-so 3-confirmation counters (~300-600ms) are not user-meaningful. Use viem `blockTag: 'safe'`
-or `'finalized'` instead of counting raw blocks.
+`finalized` is a planned state. Post-Ronin L2 hardfork (2026-05-12), block time is `2s` deployed
+(OP Stack default; 100-200ms is the marketing target, not the live cadence). Regardless of
+cadence, raw L2 block counts don't equal finality on an OP Stack L2 — it comes from L1
+settlement. Use viem `blockTag: 'safe'` or `'finalized'` instead of counting raw blocks.
 
 ```typescript
 import { useBlockNumber } from 'wagmi';
