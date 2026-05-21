@@ -180,7 +180,14 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
       <div className="w-full max-w-[440px]">
         <ClockRow
           label="Máquina"
-          timeMs={opponentColor === 'white' ? whiteTimeMs : blackTimeMs}
+          // `opponentColor` is currently the literal `'black'` because practice
+          // mode hardcodes the player to white. The ternary would let us swap
+          // sides later without touching this JSX, but TypeScript flags the
+          // dead branch in the literal-typed world we live in today — so we
+          // hand back `blackTimeMs` directly. If practice mode ever supports
+          // colour choice, restore the ternary together with widening the
+          // declarations of `playerColor` / `opponentColor` to `'white' | 'black'`.
+          timeMs={blackTimeMs}
           isActive={activeColor === opponentColor}
         />
       </div>

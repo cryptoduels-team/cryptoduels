@@ -303,3 +303,41 @@ describe('PracticeContent — optional initialGameId prop', () => {
     });
   });
 });
+
+// ── WCAG 2.2 focus management — heading focus on phase change ─────────────
+// H1 fix: refs were declared but never attached to JSX elements, so focus()
+// never fired. These tests verify the REAL focus (document.activeElement),
+// not just aria-live presence.
+
+describe('PracticeContent — focus management on phase transitions (H1)', () => {
+  it('PC.19 — focus moves to result heading after coin-flip animation completes', async () => {
+    render(<PracticeContent />);
+    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    await waitFor(() => expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('animation-complete'));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Jugar otra vez/i })).toBeInTheDocument();
+    });
+    // The result heading (h2 with outcome text) must receive focus
+    const resultHeading = screen.getByRole('heading', { level: 2 });
+    expect(resultHeading).toHaveFocus();
+  });
+
+  it('PC.20 — focus moves to choosing heading when restarting from result phase', async () => {
+    render(<PracticeContent />);
+    // Go through a full game → result → restart
+    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    await waitFor(() => expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('animation-complete'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Jugar otra vez/i })).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Jugar otra vez/i }));
+    await waitFor(() =>
+      expect(screen.getByRole('list', { name: /Elige un juego/i })).toBeInTheDocument(),
+    );
+    // After restart, focus must be on the choosing heading (h1)
+    const choosingHeading = screen.getByRole('heading', { level: 1, name: /Modo práctica/i });
+    expect(choosingHeading).toHaveFocus();
+  });
+});

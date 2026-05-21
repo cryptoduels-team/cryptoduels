@@ -14,8 +14,8 @@ import {
   PADDLE_MARGIN,
   PADDLE_WIDTH,
   SERVE_PAUSE_MS,
-} from '@/games/pong/PongPhysics';
-import type { PongState } from '@/games/pong/PongPhysics';
+} from '@cryptoduels/shared/src/games/pong/physics';
+import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';

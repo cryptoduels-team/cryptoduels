@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { m } from 'motion/react';
+import type React from 'react';
 import type { PracticeResult } from '@/practice/types';
 import { spring } from '@/shared/lib/motion';
 import { Button } from '@/shared/ui/button';
@@ -10,6 +11,12 @@ interface PracticeResultStateProps {
   result: PracticeResult;
   onRestart: () => void;
   onExit: () => void;
+  /**
+   * Ref forwarded from the orchestrator — focus is moved here on phase entry.
+   * React 19's `useRef<T>(null)` returns `RefObject<T | null>`; accept the
+   * nullable variant to match callers without a non-null assertion.
+   */
+  headingRef?: React.RefObject<HTMLHeadingElement | null>;
 }
 
 const OUTCOME_LABELS: Record<PracticeResult['outcome'], string> = {
@@ -33,7 +40,7 @@ const OUTCOME_COLORS: Record<PracticeResult['outcome'], string> = {
  *  - Outcome label maps win→Ganaste, loss→Perdiste, draw→Tablas.
  *  - aria-live="assertive" on the result region for phase-change announcement.
  */
-export function PracticeResultState({ result, onRestart, onExit }: PracticeResultStateProps) {
+export function PracticeResultState({ result, onRestart, onExit, headingRef }: PracticeResultStateProps) {
   const outcomeLabel = OUTCOME_LABELS[result.outcome];
   const outcomeColor = OUTCOME_COLORS[result.outcome];
 
@@ -45,6 +52,8 @@ export function PracticeResultState({ result, onRestart, onExit }: PracticeResul
       {/* Result heading — assertive because this is a phase change announcement */}
       <div aria-live="assertive" aria-atomic="true">
         <m.h2
+          ref={headingRef}
+          tabIndex={-1}
           className={`font-display text-5xl font-bold tracking-tight ${outcomeColor}`}
           initial={{ opacity: 0, scale: 0.7 }}
           animate={{ opacity: 1, scale: 1 }}

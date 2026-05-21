@@ -50,18 +50,27 @@ const GAME_LIST: GameMeta[] = [
  * Sufficiently long to survive truncateAddress, not a real wallet address.
  */
 const PLAYER_ADDRESS = 'practice-player';
+/** Synthetic opponent address — paired with PLAYER_ADDRESS for animation IDs. */
+const BOT_ADDRESS = 'practice-machine';
 
 // ── Choosing phase ────────────────────────────────────────────────────────────
 
 function PracticeChoosingState({
   onSelect,
+  headingRef,
 }: {
   onSelect: (gameId: PracticeGameId) => void;
+  // React 19's `useRef<T>(null)` returns `RefObject<T | null>` (the
+  // initial-value type is preserved in the ref type, unlike React 18 which
+  // collapsed it to `RefObject<T>`). Match the caller's type to keep
+  // assignment safe without a non-null assertion.
+  headingRef?: React.RefObject<HTMLHeadingElement | null>;
 }) {
   return (
     <div className="flex flex-col items-center gap-6 py-8 w-full max-w-[480px] mx-auto">
       <div className="flex flex-col items-center gap-2 text-center">
         <h1
+          ref={headingRef}
           className="font-display text-3xl font-semibold tracking-tight text-foreground"
           tabIndex={-1}
           id="practice-heading"
@@ -172,6 +181,10 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // Result heading ref — focus is moved here on entering result phase.
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
   const choosingHeadingRef = useRef<HTMLHeadingElement>(null);
+  // Guard: skip the initial mount fire for the choosing focus effect.
+  // Focus should only move to the choosing heading on phase transitions
+  // (i.e., after a restart), not on first render.
+  const hasMountedRef = useRef(false);
 
   // On mount or when initialGameId is set, auto-select the game
   useEffect(() => {
@@ -215,8 +228,13 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
     }
   }, [state.phase, animationDone]);
 
-  // Focus choosing heading on restart
+  // Focus choosing heading on restart — skips initial mount to avoid
+  // stealing focus on page load (only fires on transitions back to choosing).
   useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
     if (state.phase === 'choosing') {
       choosingHeadingRef.current?.focus();
     }
@@ -274,8 +292,8 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
       // Build a GameResult-compatible object from PracticeResult
       // Instant games set playerResult / opponentResult as the display values
       const gameResult: GameResult = {
-        winnerId: result.outcome === 'win' ? PLAYER_ADDRESS : 'practice-machine',
-        loserId: result.outcome === 'win' ? 'practice-machine' : PLAYER_ADDRESS,
+        winnerId: result.outcome === 'win' ? PLAYER_ADDRESS : BOT_ADDRESS,
+        loserId: result.outcome === 'win' ? BOT_ADDRESS : PLAYER_ADDRESS,
         winnerDisplay: result.outcome === 'win' ? result.playerResult : result.opponentResult,
         loserDisplay: result.outcome === 'win' ? result.opponentResult : result.playerResult,
         isTie: result.outcome === 'draw',
@@ -293,6 +311,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
     return (
       <PracticeResultState
         result={result}
+        headingRef={resultHeadingRef}
         onRestart={handleRestart}
         onExit={() => router.push('/lobby')}
       />
@@ -312,7 +331,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
       <AnimatePresence mode="wait">
         {state.phase === 'choosing' && (
           <div key="choosing" className="w-full">
-            <PracticeChoosingState onSelect={handleGameSelect} />
+            <PracticeChoosingState onSelect={handleGameSelect} headingRef={choosingHeadingRef} />
           </div>
         )}
 
