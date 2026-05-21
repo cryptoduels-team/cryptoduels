@@ -118,7 +118,8 @@ async function main(): Promise<void> {
   }
   if (actions.has('wait')) {
     const blocks = (dP1.waitBlocks ?? dP2.waitBlocks ?? 0n);
-    console.log(`\n[recover] WAIT — emergencyCancel opens in ~${blocks} blocks (~${Number(blocks) * 3}s @3s/blk). Re-run later.`);
+    // Saigon block time is ~2s (CryptoDuelsVault: emergencyTimeoutBlocks 300 = "10 min @ 2s").
+    console.log(`\n[recover] WAIT — emergencyCancel opens in ~${blocks} blocks (~${Number(blocks) * 2}s @2s/blk). Re-run later.`);
     process.exit(0);
   }
   if (actions.size === 1 && actions.has('noop')) {
@@ -152,10 +153,18 @@ async function main(): Promise<void> {
   //   forceClearInDuel(player, duelId) [ADMIN_ROLE]; both are role-gated and
   //   status-guarded on-chain, so a wrong-role/wrong-status call reverts rather
   //   than harming funds. The plan came from decideRecoveryAction, which already
-  //   mirrors those guards. After mining, we assert the recovery invariant:
-  //   both players are no longer inDuel AND the vault's USDC balance is unchanged
-  //   (escrow→balances is internal accounting; any external USDC movement here
-  //   would be a fund-safety violation and throws below).
+  //   mirrors those guards. After mining we assert the full recovery invariant:
+  //   (1) both players are no longer inDuel; (2) the vault's USDC balance is
+  //   unchanged (escrow→balances is internal accounting — no external transfer);
+  //   AND (3) the refund actually CREDITED the right players — emergencyCancel
+  //   must raise each balance by the duel `amount`, forceClear must move no
+  //   balance. Proving funds did not leave the vault is not enough; we also prove
+  //   they landed on the correct players. Any deviation throws.
+  const didEmergencyCancel = plan.some((s) => s.fn === 'emergencyCancel');
+  const [balP1Before, balP2Before] = await Promise.all([
+    read('balances', [p1]) as Promise<bigint>,
+    read('balances', [p2]) as Promise<bigint>,
+  ]);
   const wallet = createWalletClient({ account: privateKeyToAccount(operatorPk), chain: SAIGON_CHAIN, transport: http(SAIGON_RPC_URL) });
   for (const step of plan) {
     console.log(`\n[recover] sending ${step.label} ...`);
@@ -165,19 +174,30 @@ async function main(): Promise<void> {
     console.log('  mined:', hash, '| block', receipt.blockNumber.toString());
   }
 
-  const [inP1After, inP2After, escrowAfter, vaultUsdcAfter] = await Promise.all([
+  const [inP1After, inP2After, escrowAfter, vaultUsdcAfter, balP1After, balP2After] = await Promise.all([
     read('inDuel', [p1]) as Promise<boolean>,
     read('inDuel', [p2]) as Promise<boolean>,
     read('totalEscrow') as Promise<bigint>,
     pub.readContract({ address: USDC, abi: erc20Abi, functionName: 'balanceOf', args: [VAULT] }) as Promise<bigint>,
+    read('balances', [p1]) as Promise<bigint>,
+    read('balances', [p2]) as Promise<bigint>,
   ]);
+  const expectedDelta = didEmergencyCancel ? amount : 0n;
   console.log('\n[recover] post-recovery:');
   console.log('  inDuel p1:', inP1After, '| inDuel p2:', inP2After);
   console.log('  totalEscrow:', usdc(escrowBefore), '→', usdc(escrowAfter));
   console.log('  vault USDC :', usdc(vaultUsdc), '→', usdc(vaultUsdcAfter), '(must be unchanged — escrow→balances is internal accounting)');
+  console.log('  balances p1:', usdc(balP1Before), '→', usdc(balP1After), `(expected +${usdc(expectedDelta)})`);
+  console.log('  balances p2:', usdc(balP2Before), '→', usdc(balP2After), `(expected +${usdc(expectedDelta)})`);
   if (inP1After || inP2After) throw new Error('Recovery did not clear inDuel for both players — investigate.');
   if (vaultUsdcAfter !== vaultUsdc) throw new Error('Vault USDC balance moved during recovery — invariant violation, investigate.');
-  console.log('\n[recover] OK — both players freed; vault USDC balance preserved.');
+  if (balP1After - balP1Before !== expectedDelta || balP2After - balP2Before !== expectedDelta) {
+    throw new Error(
+      `Refund mis-credited: expected +${expectedDelta} to each player, got ` +
+        `p1 +${balP1After - balP1Before}, p2 +${balP2After - balP2Before} — fund-safety violation.`,
+    );
+  }
+  console.log('\n[recover] OK — both players freed; refund credited correctly; vault USDC preserved.');
 }
 
 main().catch((err) => {
