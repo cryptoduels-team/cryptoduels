@@ -25,6 +25,7 @@ import {
   createWalletClient,
   http,
   keccak256,
+  nonceManager,
   stringToHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -151,15 +152,23 @@ export async function recoverStuckFixtures(deps: RecoverStuckFixturesDeps): Prom
     nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
     rpcUrls: { default: { http: [deps.rpcUrl] } },
   } as const;
-  const account = privateKeyToAccount(deps.operatorPk);
+  // nonceManager: matches duel-actions.saigon.ts — back-to-back emergencyCancel
+  // txs on a load-balanced RPC are otherwise exposed to stale-nonce flakes.
+  const account = privateKeyToAccount(deps.operatorPk, { nonceManager });
   const operatorWallet = createWalletClient({ account, chain, transport: http(deps.rpcUrl) });
 
   for (const duelId of stuckDuelIds) {
     const duel = (await read('duels', [duelId])) as readonly [Address, Address, bigint, number, number, number, bigint, Hex];
-    const [p1, , , , , status, createdBlock] = duel;
-    // Re-read the participant's flag fresh: a late VRF callback may have
-    // resolved the duel between the initial scan and now (clears inDuel).
-    const stillStuck = (await read('inDuel', [p1])) as boolean;
+    const [p1, p2, , , , status, createdBlock] = duel;
+    // Re-read BOTH participants' flags fresh: a late VRF callback may have
+    // resolved the duel between the initial scan and now (clears both atomically).
+    // Checking only p1 would miss a desync where p2 is the stuck one (e.g. a
+    // prior partial forceClearInDuel) — the duel is freed only when both clear.
+    const [p1Stuck, p2Stuck] = await Promise.all([
+      read('inDuel', [p1]) as Promise<boolean>,
+      read('inDuel', [p2]) as Promise<boolean>,
+    ]);
+    const stillStuck = p1Stuck || p2Stuck;
     const decision = decideRecoveryAction({
       playerInDuel: stillStuck,
       duelStatus: status as DuelStatus,

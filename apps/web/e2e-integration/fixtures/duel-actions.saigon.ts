@@ -159,7 +159,9 @@ export async function createDuelAsOperatorSaigon(args: {
  * mechanism is correct (fee/gasPriceToFulfill/callbackGasLimit all verified);
  * the variance is purely oracle response time, so widen the headroom rather
  * than chase a phantom bug. Chain-helper duels are not worker-managed, so no
- * DuelReaper ceiling applies here (unlike the UI specs, capped under 600 s).
+ * DuelReaper ceiling applies here (unlike the UI specs, capped under the
+ * reaper's emergency window — currently 600 s = emergencyTimeoutBlocks 300 @ 2s;
+ * re-derive if the Vault is redeployed with a different value).
  * Caller MUST pass `fromBlock` captured BEFORE `createDuel` so the scan covers
  * the resolution block. Polling cadence 1 s to stay under the public RPC rate
  * limit (~10 req/s).
