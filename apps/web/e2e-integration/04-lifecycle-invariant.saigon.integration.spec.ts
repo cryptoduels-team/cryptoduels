@@ -26,7 +26,10 @@ import {
 import { saigonUITest, expect } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
 
-const DEPOSIT = parseUnits('10', 6);
+// Tier 1 config (contracts/scripts/configure-tiers.ts): 1 USDC entry, 5% fee.
+// Mirrors the chain-only spec 04-full-duel.saigon so the delta math matches.
+const TIER_AMOUNT = parseUnits('1', 6);
+const TIER_FEE_BPS = 500n;
 
 saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)', () => {
   // BLOCKED-BY: wagmi v2 + wallet-mock handshake bug (same as siblings).
@@ -45,6 +48,10 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
       saigonUITest.slow();
       const players = [playerA.player.address, playerB.player.address] as readonly Address[];
       const snapshot = await captureInvariantSnapshot(players);
+      // Per-player vault balance captured AFTER each deposit but BEFORE the match.
+      // The duel delta is asserted against this baseline (not absolutes) because
+      // the shared Saigon chain accumulates balance across specs/runs.
+      const preMatchVault = new Map<string, bigint>();
 
       await saigonUITest.step('Both deposit + match + resolve (preconditions)', async () => {
         for (const { page, player } of [playerA, playerB]) {
@@ -58,6 +65,11 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
           await expect(page.getByRole('button', { name: /depositado/i })).toBeVisible({
             timeout: 120_000,
           });
+          // Baseline for the outcome-independent duel-delta assertion below.
+          preMatchVault.set(
+            player.address.toLowerCase(),
+            await getSaigonVaultBalance(player.address),
+          );
 
           await page.goto('/lobby');
           // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
@@ -79,22 +91,30 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
         await assertInvariantPreservedSince(snapshot, players);
       });
 
-      await saigonUITest.step('Winner balance + loser balance shape', async () => {
+      await saigonUITest.step('Duel applied the correct net delta to each player', async () => {
+        // VRF picks the winner, so assert the per-player vault DELTA shape
+        // (outcome-independent) against the pre-match baseline — NOT absolutes,
+        // which drift because the shared Saigon chain accumulates across runs.
+        const pot = TIER_AMOUNT * 2n;
+        const fee = (pot * TIER_FEE_BPS) / 10_000n;
+        const prize = pot - fee;
         const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
-        // Outcome-independent: one player got prize, one absorbed entry.
-        const winnerBal = balA > balB ? balA : balB;
-        const loserBal = balA > balB ? balB : balA;
-        // Winner: residual (5 USDC) + prize (~9.5 USDC after 5% fee on 10 USDC pot).
-        // Tolerance accounts for tier feeBps drift if config changes.
-        expect(winnerBal).toBeGreaterThan(parseUnits('14.00', 6));
-        expect(winnerBal).toBeLessThanOrEqual(parseUnits('15.00', 6));
-        // Loser: residual only (deposit - entry = 5 USDC).
-        expect(loserBal).toBe(parseUnits('5', 6));
+        const deltaA = balA - (preMatchVault.get(playerA.player.address.toLowerCase()) ?? 0n);
+        const deltaB = balB - (preMatchVault.get(playerB.player.address.toLowerCase()) ?? 0n);
+        const [loserDelta, winnerDelta] = deltaA < deltaB ? [deltaA, deltaB] : [deltaB, deltaA];
+        // Loser forfeits the entry; winner takes the pot back minus the fee.
+        expect(loserDelta).toBe(-TIER_AMOUNT);
+        expect(winnerDelta).toBe(prize - TIER_AMOUNT);
       });
 
       await saigonUITest.step('Winner withdraws full vault balance to wallet', async () => {
         const [balA, balB] = await Promise.all(players.map((p) => getSaigonVaultBalance(p)));
-        const winner = balA > balB ? playerA : playerB;
+        // Identify the winner by who GAINED vs the pre-match baseline, not by
+        // absolute balance — prior-run accumulation can make the loser's
+        // absolute balance the larger one.
+        const deltaA = balA - (preMatchVault.get(playerA.player.address.toLowerCase()) ?? 0n);
+        const deltaB = balB - (preMatchVault.get(playerB.player.address.toLowerCase()) ?? 0n);
+        const winner = deltaA > deltaB ? playerA : playerB;
         const winnerAddress = winner.player.address;
 
         const usdcBefore = await getSaigonUsdcBalance(winnerAddress);
