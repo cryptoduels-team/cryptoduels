@@ -18,6 +18,7 @@ import type { PublicClient } from 'viem';
 import { formatUnits } from 'viem';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { classifyDuelStatus } from '@/duels/lib/duel-status';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GamePlugin, GameResult } from '@/games/types';
@@ -70,6 +71,21 @@ interface UseDuelOnChainResolverParams {
   tierConfig: TierConfig | undefined;
   tierAmount: string;
   onResolved: (payload: OnResolvedPayload) => void;
+  /**
+   * Called when the duel is CANCELLED — either observed on-chain (poll sees
+   * status 3) or signalled fast over WS (`duel:force_cancelled`). The Duel
+   * Reaper emergency-cancels a stuck duel and refunds the escrow. Without this,
+   * the polling loop spins forever and the UI freezes on "Resolviendo…"
+   * (engram tech-debt/saigon-e2e/stuck-duel-recovery, Gap 1/3).
+   */
+  onCancelled?: () => void;
+  /**
+   * `duelId` from the global WS `duel:force_cancelled` signal, or null. When it
+   * matches the active duel, fires `onCancelled` immediately — the fast path
+   * ahead of the on-chain poll. Routed through the hook (not a component
+   * effect) to keep the dispatch in the same callback pattern as `onResolved`.
+   */
+  wsForceCancelledDuelId?: string | null;
 }
 
 /**
@@ -92,6 +108,8 @@ export function useDuelOnChainResolver({
   tierConfig,
   tierAmount,
   onResolved,
+  onCancelled,
+  wsForceCancelledDuelId,
 }: UseDuelOnChainResolverParams): void {
   // Track whether we've already resolved (prevent double processing)
   const resolvedRef = useRef(false);
@@ -122,6 +140,12 @@ export function useDuelOnChainResolver({
   useEffect(() => {
     onResolvedRef.current = onResolved;
   }, [onResolved]);
+
+  // Stable ref for onCancelled — same rationale as onResolvedRef.
+  const onCancelledRef = useRef(onCancelled);
+  useEffect(() => {
+    onCancelledRef.current = onCancelled;
+  }, [onCancelled]);
 
   // Store publicClient in a ref so the effects below don't re-run when it
   // transitions from undefined -> defined during hydration. The ref is
@@ -344,10 +368,17 @@ export function useDuelOnChainResolver({
           });
 
           // duel tuple: [player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash]
-          const status = Number(duel[5]);
-          if (status !== 2) return; // Not resolved yet
+          const statusClass = classifyDuelStatus(Number(duel[5]));
+          if (statusClass === 'pending') return; // ACTIVE/NONE — keep polling
 
+          // Both terminal states stop the poll. CANCELLED = Duel Reaper
+          // emergency-cancelled + refunded the escrow; surface it so the UI
+          // leaves the "Resolviendo…" screen instead of spinning forever.
           clearInterval(pollId);
+          if (statusClass === 'cancelled') {
+            onCancelledRef.current?.();
+            return;
+          }
 
           // viem readContract returns untyped tuple for struct getters
           const createdBlock = duel[6] as bigint;
@@ -370,4 +401,17 @@ export function useDuelOnChainResolver({
       if (pollId) clearInterval(pollId);
     };
   }, [phase, duelId, playerAddress, opponentAddress]);
+
+  // --- WS force-cancel fast path ---
+  // The worker emits `duel:force_cancelled` the moment the Duel Reaper
+  // emergency-cancels a stuck duel — far ahead of the 10s+ on-chain poll. When
+  // that signal targets the active duel, surface it via `onCancelled` (same
+  // callback the poll uses). `resolvedRef` guards the race where the on-chain
+  // result already won. Routed through the hook so the dispatch stays in a
+  // callback (mirrors the onResolved pattern) rather than a component effect.
+  useEffect(() => {
+    if (resolvedRef.current) return;
+    if (!wsForceCancelledDuelId || wsForceCancelledDuelId !== duelId) return;
+    onCancelledRef.current?.();
+  }, [wsForceCancelledDuelId, duelId]);
 }
