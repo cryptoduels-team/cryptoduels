@@ -203,6 +203,28 @@ describe('WithdrawPage — balance display', () => {
 // === Max button ===
 
 describe('WithdrawPage — Max button', () => {
+  it('WP.8z — Max is DISABLED while the balance is still loading (undefined)', () => {
+    // usePlayerBalance returns balance=undefined while the on-chain read is in
+    // flight. Clicking Max then would set the amount to "0" (maxBalance falls
+    // back to '0'), disabling the withdraw CTA until the user re-enters an
+    // amount. Disabling Max during load prevents that footgun AND makes the
+    // E2E withdraw step wait for balance before clicking (Playwright .click
+    // waits for enabled). Engram bugfix/withdraw-max-during-balance-load.
+    mockUsePlayerBalance.mockReturnValue({ formatted: '0.00', balance: undefined });
+    render(<WithdrawPage />);
+    expect(
+      screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }),
+    ).toBeDisabled();
+  });
+
+  it('WP.8y — Max is ENABLED once the balance has loaded', () => {
+    mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
+    render(<WithdrawPage />);
+    expect(
+      screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }),
+    ).toBeEnabled();
+  });
+
   it('WP.8 — clicking Max copies the full-precision balance into amount input', async () => {
     // Max sources the raw bigint balance (full 6-decimal precision via
     // formatUnits), NOT the truncated 2-decimal display string. For a clean

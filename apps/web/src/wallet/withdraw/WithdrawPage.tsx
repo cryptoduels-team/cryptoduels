@@ -30,6 +30,10 @@ export function WithdrawPage() {
   // the user can drain sub-cent dust (e.g. duel-payout fee remainders) instead
   // of leaving it stranded in the vault. formatUnits trims trailing zeros.
   const maxBalance = balance !== undefined ? formatUnits(balance, USDC_DECIMALS) : '0';
+  // Max is disabled until the on-chain balance loads — clicking it while
+  // `balance` is undefined would set the amount to '0' and lock the withdraw
+  // CTA disabled (engram bugfix/withdraw-max-during-balance-load).
+  const balanceLoading = balance === undefined;
 
   const hasAmount = amount !== '' && isPositiveUSDC(amount);
   const exceedsBalance = hasAmount && compareUSDC(amount, maxBalance) > 0;
@@ -143,12 +147,16 @@ export function WithdrawPage() {
               <button
                 type="button"
                 onClick={handleMax}
+                disabled={balanceLoading}
+                aria-disabled={balanceLoading}
                 className={cn(
                   'rounded-full px-3.5 py-1.5',
                   'font-body text-[12px] font-semibold text-accent',
                   'bg-accent/[0.094] border border-accent/25',
-                  'transition-all hover:bg-accent/[0.14] active:scale-[0.95]',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  'transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  balanceLoading
+                    ? 'cursor-not-allowed opacity-50'
+                    : 'hover:bg-accent/[0.14] active:scale-[0.95]',
                 )}
                 aria-label="Seleccionar monto máximo disponible"
               >
