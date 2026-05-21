@@ -84,9 +84,12 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
         }
 
         await Promise.all(
+          // Ronin VRF latency is validator-driven, 8s..~8.6min observed (engram
+          // discovery/sky-mavis-vrf-saigon-outage). 540s caps just under the worker
+          // DuelReaper's 600s emergency-cancel so a slow VRF still resolves first.
           [playerA.page, playerB.page].map((page) =>
             expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({
-              timeout: 120_000,
+              timeout: 540_000,
             }),
           ),
         );

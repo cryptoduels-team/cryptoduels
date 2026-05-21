@@ -90,11 +90,15 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
     });
 
     await saigonUITest.step('Real Saigon VRF resolves, exactly one wins', async () => {
-      // Real VRF callback latency: ~30-60 s. Extra 30 s headroom for UI render.
+      // Ronin VRF latency is validator-driven and highly variable: 8s on a good
+      // run, but observed up to ~8.6 min (duel 161, engram discovery/sky-mavis-vrf-saigon-outage).
+      // 540s caps just under the worker DuelReaper's 600s emergency-cancel (300
+      // blocks @ 2s) so a slow-but-successful VRF still lands before the reaper
+      // force-cancels — without the 120s cap flaking on normal testnet latency.
       const resultsP = [playerA.page, playerB.page].map(async (page) => {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await expect(page.getByText(/¡ganaste!|perdiste/i).first()).toBeVisible({
-          timeout: 120_000,
+          timeout: 540_000,
         });
         const heading = await page.getByRole('heading', { level: 1 }).textContent();
         return heading?.trim() ?? '';
