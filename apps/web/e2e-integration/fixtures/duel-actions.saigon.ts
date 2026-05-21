@@ -16,6 +16,7 @@ import {
   type Hex,
   createWalletClient,
   http,
+  nonceManager,
   parseEventLogs,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -43,8 +44,13 @@ const VRF_OFFSET_ABI = [
 ] as const;
 
 function buildSaigonWalletClient(pk: Hex) {
+  // Same nonceManager rationale as saigon-actions.ts: the operator signs
+  // createDuel txs that accumulate across specs on the load-balanced RPC, so it
+  // is exposed to the same stale-nonce flake. Keep all Saigon wallet clients
+  // symmetric — viem keys the manager by (address, chainId), so the operator
+  // and players are tracked independently.
   return createWalletClient({
-    account: privateKeyToAccount(pk),
+    account: privateKeyToAccount(pk, { nonceManager }),
     chain: SAIGON_CHAIN_DEF,
     transport: http(SAIGON_RPC_URL),
   });
@@ -143,7 +149,11 @@ export async function createDuelAsOperatorSaigon(args: {
  * Polls Saigon for a `DuelResolved` event matching `duelId`. Returns the event
  * args plus the block where it mined — for downstream block-pinned reads.
  *
- * Timeout 120 s default: VRF callback ~30 s typical, ~60 s congested + finality.
+ * Timeout 180 s default: VRF callback resolves in ~50-56 s on healthy runs, but
+ * the public RPC's event-polling tail occasionally exceeds 120 s under congestion
+ * (engram saigon-e2e flake — 05-W2 timed out once at 120 s while 04-full-duel
+ * resolved in 52 s the same run). The callback mechanism works; the variance is
+ * coordinator + LB latency, so widen the headroom rather than chase a phantom bug.
  * Caller MUST pass `fromBlock` captured BEFORE `createDuel` so the scan covers
  * the resolution block. Polling cadence 1 s to stay under the public RPC rate
  * limit (~10 req/s).
@@ -151,7 +161,7 @@ export async function createDuelAsOperatorSaigon(args: {
 export async function waitForDuelResolvedSaigon(
   duelId: bigint,
   fromBlock: bigint,
-  timeoutMs = 120_000,
+  timeoutMs = 180_000,
 ): Promise<{ winner: Address; prize: bigint; fee: bigint; seed: bigint; resolvedBlock: bigint }> {
   const { vault } = getSaigonAddresses();
   const deadline = Date.now() + timeoutMs;

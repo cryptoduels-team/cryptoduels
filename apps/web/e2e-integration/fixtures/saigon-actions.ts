@@ -18,6 +18,7 @@ import {
   formatUnits,
   type Hex,
   http,
+  nonceManager,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
@@ -35,7 +36,15 @@ import {
 } from './chain-helpers.saigon';
 
 function buildSaigonWalletClient(pk: Hex) {
-  const account = privateKeyToAccount(pk);
+  // Attach viem's nonceManager: the Saigon public RPC is load-balanced, so a
+  // per-tx getTransactionCount('latest') can hit a node lagging the just-mined
+  // approve and return a stale (too-low) nonce — the deposit then reverts with
+  // "nonce too low" (engram saigon-e2e flake). The nonceManager reads 'pending',
+  // tracks the consumed nonce locally, and — crucially — when the source returns
+  // a value <= the previously consumed nonce (the stale-node case) it returns
+  // previousNonce + 1 instead. It also reconciles upward if the bridge advanced
+  // the on-chain nonce in a UI spec. Keyed by (address, chainId), shared singleton.
+  const account = privateKeyToAccount(pk, { nonceManager });
   return createWalletClient({
     account,
     chain: SAIGON_CHAIN_DEF,
