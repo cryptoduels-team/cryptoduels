@@ -127,6 +127,12 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
         const vaultBalance = await getSaigonVaultBalance(winnerAddress);
 
         await winner.page.goto('/wallet/withdraw');
+        // The goto is a full reload → wagmi starts disconnected (noopStorage →
+        // isAuthorized=false), so usePlayerBalance has no `address`, the vault
+        // balance never loads, and the max/withdraw buttons stay disabled — the
+        // click then hangs until the test cap. Reconnect the wallet on the fresh
+        // page, mirroring the deposit step above (engram tech-debt/ws-delivery-resilience).
+        await connectWalletUI(winner.page, winner.player);
         await winner.page
           .getByRole('button', { name: /seleccionar monto máximo disponible/i })
           .click();
