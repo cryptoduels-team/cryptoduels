@@ -139,13 +139,35 @@ export async function connectWalletUI(page: Page, player: TestPlayer): Promise<v
     if (msg.type() === 'error') errors.push({ source: 'console.error', message: msg.text() });
   });
 
+  // Idempotent: a full page.goto can land EITHER disconnected (wagmi noopStorage →
+  // "Conectar billetera" shown) OR already connected (the injected provider
+  // re-attaches → "Desconectar billetera" + the connected UI shown). Wait for
+  // whichever state settles, return early when already connected, and only click
+  // connect when actually disconnected — clicking a "Conectar billetera" button
+  // that isn't there hangs until the test timeout (engram bugfix/withdraw-connectwalletui-hang;
+  // confirmed on the 04-lifecycle withdraw page, which lands already-connected).
   // Exact match disambiguates from the deposit-page CTA 'Conectar billetera primero'.
-  await page.getByRole('button', { name: 'Conectar billetera', exact: true }).click();
+  const connectButton = page.getByRole('button', { name: 'Conectar billetera', exact: true });
+  const disconnectButton = page.getByRole('button', { name: 'Desconectar billetera', exact: true });
+  await Promise.race([
+    connectButton.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined),
+    disconnectButton.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined),
+  ]);
+  if (await disconnectButton.isVisible().catch(() => false)) return; // already connected — nothing to do
+  if (!(await connectButton.isVisible().catch(() => false))) {
+    const visibleButtons = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('button'))
+        .map((b) => (b.textContent?.slice(0, 50) ?? '').trim())
+        .filter(Boolean),
+    );
+    throw new Error(
+      `connectWalletUI: neither "Conectar billetera" nor "Desconectar billetera" visible after 15s — buttons: ${JSON.stringify(visibleButtons)}`,
+    );
+  }
+  await connectButton.click();
 
   try {
-    await page
-      .getByRole('button', { name: 'Desconectar billetera', exact: true })
-      .waitFor({ state: 'visible', timeout: 15_000 });
+    await disconnectButton.waitFor({ state: 'visible', timeout: 15_000 });
   } catch (err) {
     const buttons = await page.evaluate(() =>
       Array.from(document.querySelectorAll('button'))
