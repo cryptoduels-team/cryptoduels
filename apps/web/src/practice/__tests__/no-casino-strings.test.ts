@@ -51,6 +51,34 @@ const FORBIDDEN_STRINGS: string[] = [
   'wager',
 ];
 
+/**
+ * Scan a source string for forbidden casino/monetary terminology.
+ * Skips pure comment lines.
+ * Returns an array of description strings (one per violation found).
+ */
+export function detectCasinoStrings(source: string, label = '<source>'): string[] {
+  const violations: string[] = [];
+  const lines = source.split('\n');
+
+  lines.forEach((line, idx) => {
+    // Skip pure comment lines — they may document what is forbidden
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+      return;
+    }
+
+    for (const forbidden of FORBIDDEN_STRINGS) {
+      if (line.toLowerCase().includes(forbidden.toLowerCase())) {
+        violations.push(`${label}:${idx + 1} contains "${forbidden}" → ${trimmed}`);
+      }
+    }
+  });
+
+  return violations;
+}
+
+// ── Production-file scan tests ─────────────────────────────────────────────
+
 describe('practice domain — no casino or money strings', () => {
   it('NCS.1 — production files contain no forbidden monetary strings', () => {
     const files = getPracticeProductionFiles();
@@ -60,21 +88,7 @@ describe('practice domain — no casino or money strings', () => {
 
     for (const file of files) {
       const content = readFileSync(file, 'utf-8');
-      const lines = content.split('\n');
-
-      lines.forEach((line, idx) => {
-        // Skip pure comment lines — they may document what is forbidden
-        const trimmed = line.trim();
-        if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
-          return;
-        }
-
-        for (const forbidden of FORBIDDEN_STRINGS) {
-          if (line.toLowerCase().includes(forbidden.toLowerCase())) {
-            violations.push(`${file}:${idx + 1} contains "${forbidden}" → ${trimmed}`);
-          }
-        }
-      });
+      violations.push(...detectCasinoStrings(content, file));
     }
 
     if (violations.length > 0) {
@@ -113,5 +127,30 @@ describe('practice domain — no casino or money strings', () => {
       // txHash in code would indicate an on-chain transaction reference
       expect(nonCommentLines, `txHash found in code of ${file}`).not.toMatch(/txHash/i);
     }
+  });
+});
+
+// ── Planted-violation tests — confirm the detector actually fires ───────────
+
+describe('practice domain — casino-string barrier self-validation (planted violations)', () => {
+  it('CPV.1 — detectCasinoStrings catches USDC in code line', () => {
+    const source = `const prize = 'USDC';`;
+    const violations = detectCasinoStrings(source);
+    expect(violations.length).toBeGreaterThan(0);
+    expect(violations[0]).toMatch(/USDC/);
+  });
+
+  it('CPV.2 — detectCasinoStrings catches gamble in code line', () => {
+    const source = `const result = gamble(seed);`;
+    const violations = detectCasinoStrings(source);
+    expect(violations.length).toBeGreaterThan(0);
+    expect(violations[0]).toMatch(/gamble/);
+  });
+
+  it('CPV.3 — detectCasinoStrings does NOT flag a comment line', () => {
+    // Comment lines must be excluded — they document what is forbidden
+    const source = `// never use USDC or casino strings here`;
+    const violations = detectCasinoStrings(source);
+    expect(violations.length).toBe(0);
   });
 });
