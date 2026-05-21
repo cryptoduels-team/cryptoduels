@@ -100,6 +100,18 @@ describe('practiceReducer — phase transitions', () => {
     const next = practiceReducer(CHOOSING, gameOver(result));
     expect(next.phase).toBe('choosing');
   });
+
+  it('PR.15 — SELECT_GAME from result is a no-op (spec: result exits only via restart)', () => {
+    // Verifies the explicit guard added for M1.
+    // Result state must be returned by reference (identity) — no new object.
+    const resultState: PracticeState = {
+      phase: 'result',
+      gameId: 'coin-flip',
+      result: { outcome: 'win', playerResult: 'CARA', opponentResult: 'CRUZ' },
+    };
+    const next = practiceReducer(resultState, selectGame('dice'));
+    expect(next).toBe(resultState);
+  });
 });
 
 // ── Instant game resolution ────────────────────────────────────────────────

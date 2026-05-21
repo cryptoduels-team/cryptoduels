@@ -114,6 +114,8 @@ export function practiceReducer(
 ): PracticeState {
   switch (action.type) {
     case 'SELECT_GAME': {
+      // Spec: result phase exits only via restart(). SELECT_GAME from result is a no-op.
+      if (state.phase === 'result') return state;
       // From choosing → playing; from playing (same game) → no-op
       if (state.phase === 'choosing') {
         return { phase: 'playing', gameId: action.gameId };
