@@ -71,7 +71,12 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
             await getSaigonVaultBalance(player.address),
           );
 
-          await page.goto('/lobby');
+          // Client-side nav (NOT page.goto): a full reload unloads the page → the
+          // browser closes the authed WS with code 1001, churning the session right
+          // before matchmaking (engram tech-debt/ws-delivery-resilience). Clicking the
+          // FloatingNav link keeps the root WebSocketProvider mounted across the route.
+          await page.getByRole('link', { name: 'Lobby' }).click();
+          await page.waitForURL('**/lobby**');
           // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
           await tierGrid.getByRole('radio').first().click();
