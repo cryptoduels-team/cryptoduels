@@ -30,9 +30,9 @@ export type PracticeOutcome = 'win' | 'loss' | 'draw';
  */
 export interface PracticeResult {
   outcome: PracticeOutcome;
-  /** Human-readable label for the player's result (winner side). */
+  /** Human-readable label for the player's side, regardless of outcome (e.g. "CARA", "6", "Jaque mate"). */
   playerResult: string;
-  /** Human-readable label for the opponent's result (loser side). */
+  /** Human-readable label for the opponent's side, regardless of outcome. */
   opponentResult: string;
 }
 
