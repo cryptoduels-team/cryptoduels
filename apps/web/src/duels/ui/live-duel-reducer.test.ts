@@ -76,6 +76,7 @@ describe('liveDuelReducer', () => {
       result: null,
       gameResult: null,
       playerChoice: 'CARA',
+      cancelReason: null,
     };
     const after = liveDuelReducer(resolving, { type: 'CHOICE_MADE', choice: 'CRUZ' });
     expect(after).toBe(resolving);
@@ -112,6 +113,7 @@ describe('liveDuelReducer', () => {
       result: SAMPLE_DUEL_RESULT,
       gameResult: SAMPLE_GAME_RESULT,
       playerChoice: null,
+      cancelReason: null,
     };
     const after = liveDuelReducer(stale, {
       type: 'RESOLVED_NO_ANIMATION',
@@ -157,6 +159,7 @@ describe('liveDuelReducer', () => {
       result: SAMPLE_DUEL_RESULT,
       gameResult: SAMPLE_GAME_RESULT,
       playerChoice: 'CARA',
+      cancelReason: null,
     };
     const after = liveDuelReducer(animating, { type: 'ANIMATION_COMPLETED' });
 
@@ -188,5 +191,55 @@ describe('liveDuelReducer', () => {
       type: 'UNKNOWN',
     });
     expect(after).toBe(before);
+  });
+});
+
+describe('liveDuelReducer — FORCE_CANCELLED (Duel Reaper / on-chain emergency cancel)', () => {
+  it('transitions resolving → cancelled and records the reason', () => {
+    const before = initialLiveDuelState({ gameId: GameType.DICE });
+    const after = liveDuelReducer(before, { type: 'FORCE_CANCELLED', reason: 'emergency' });
+    expect(after.phase).toBe('cancelled');
+    expect(after.cancelReason).toBe('emergency');
+  });
+
+  it('transitions choosing → cancelled (CoinFlip chooser still picking)', () => {
+    const choosing = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
+    const after = liveDuelReducer(choosing, { type: 'FORCE_CANCELLED', reason: 'timeout' });
+    expect(after.phase).toBe('cancelled');
+    expect(after.cancelReason).toBe('timeout');
+  });
+
+  it('IGNORES a force-cancel after the result is shown (on-chain resolution wins the race)', () => {
+    const resolved = liveDuelReducer(initialLiveDuelState({ gameId: GameType.DICE }), {
+      type: 'RESOLVED_NO_ANIMATION',
+      result: SAMPLE_DUEL_RESULT,
+    });
+    const after = liveDuelReducer(resolved, { type: 'FORCE_CANCELLED', reason: 'emergency' });
+    expect(after.phase).toBe('result');
+    expect(after.result).toEqual(SAMPLE_DUEL_RESULT);
+  });
+
+  it('IGNORES a force-cancel during the result animation (already resolving to a result)', () => {
+    const animating = liveDuelReducer(initialLiveDuelState({ gameId: GameType.DICE }), {
+      type: 'RESOLVED_WITH_ANIMATION',
+      result: SAMPLE_DUEL_RESULT,
+      gameResult: SAMPLE_GAME_RESULT,
+    });
+    const after = liveDuelReducer(animating, { type: 'FORCE_CANCELLED', reason: 'timeout' });
+    expect(after.phase).toBe('animating');
+  });
+
+  it('is idempotent: a second force-cancel keeps the first reason', () => {
+    const once = liveDuelReducer(initialLiveDuelState({ gameId: GameType.DICE }), {
+      type: 'FORCE_CANCELLED',
+      reason: 'timeout',
+    });
+    const twice = liveDuelReducer(once, { type: 'FORCE_CANCELLED', reason: 'emergency' });
+    expect(twice.phase).toBe('cancelled');
+    expect(twice.cancelReason).toBe('timeout');
+  });
+
+  it('initial state has a null cancelReason', () => {
+    expect(initialLiveDuelState({ gameId: GameType.DICE }).cancelReason).toBeNull();
   });
 });

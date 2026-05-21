@@ -4,7 +4,10 @@
 // This file holds frontend-specific duel types (UI state, animation state)
 // that don't belong in the shared package.
 
-export type DuelPhase = 'choosing' | 'resolving' | 'animating' | 'result';
+export type DuelPhase = 'choosing' | 'resolving' | 'animating' | 'result' | 'cancelled';
+
+/** Why a duel was force-cancelled — mirrors the worker `duel:force_cancelled` payload. */
+export type DuelCancelReason = 'timeout' | 'emergency';
 export type DuelOutcome = 'win' | 'lose' | 'draw';
 
 export interface DuelResult {

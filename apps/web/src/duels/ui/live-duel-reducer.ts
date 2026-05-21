@@ -1,5 +1,5 @@
 import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
-import type { DuelPhase, DuelResult } from '@/duels/types';
+import type { DuelCancelReason, DuelPhase, DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
 
 /**
@@ -18,6 +18,8 @@ export interface LiveDuelState {
   result: DuelResult | null;
   gameResult: GameResult | null;
   playerChoice: CoinSide | null;
+  /** Set when the duel is force-cancelled (Duel Reaper / on-chain emergency); null otherwise. */
+  cancelReason: DuelCancelReason | null;
 }
 
 export interface InitialLiveDuelInput {
@@ -43,6 +45,7 @@ export function initialLiveDuelState(input: InitialLiveDuelInput): LiveDuelState
     result: null,
     gameResult: null,
     playerChoice: input.nonChooserCoinFlipChoice ?? null,
+    cancelReason: null,
   };
 }
 
@@ -50,7 +53,11 @@ export type LiveDuelAction =
   | { type: 'CHOICE_MADE'; choice: CoinSide }
   | { type: 'RESOLVED_WITH_ANIMATION'; result: DuelResult; gameResult: GameResult }
   | { type: 'RESOLVED_NO_ANIMATION'; result: DuelResult }
-  | { type: 'ANIMATION_COMPLETED' };
+  | { type: 'ANIMATION_COMPLETED' }
+  | { type: 'FORCE_CANCELLED'; reason: DuelCancelReason };
+
+/** Phases past which a force-cancel must be ignored — the on-chain result already won. */
+const TERMINAL_PHASES: ReadonlySet<DuelPhase> = new Set<DuelPhase>(['animating', 'result']);
 
 export function liveDuelReducer(state: LiveDuelState, action: LiveDuelAction): LiveDuelState {
   switch (action.type) {
@@ -76,6 +83,15 @@ export function liveDuelReducer(state: LiveDuelState, action: LiveDuelAction): L
       return { ...state, phase: 'result', result: action.result, gameResult: null };
     case 'ANIMATION_COMPLETED':
       return { ...state, phase: 'result' };
+    case 'FORCE_CANCELLED':
+      // The on-chain duel was cancelled (Duel Reaper emergencyCancel, or a
+      // contract-level cancel) and the escrow refunded. Two guards:
+      // 1. Once we've reached `animating`/`result`, the on-chain RESOLVED
+      //    already won the race against the cancel — ignore it (the contract
+      //    enforces RESOLVED and CANCELLED are mutually exclusive on-chain).
+      // 2. Idempotent: a duel already `cancelled` keeps its first reason.
+      if (TERMINAL_PHASES.has(state.phase) || state.phase === 'cancelled') return state;
+      return { ...state, phase: 'cancelled', cancelReason: action.reason };
     default:
       return state;
   }

@@ -28,6 +28,7 @@ import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
+import { CancelledState } from '@/duels/ui/CancelledState';
 import { initialLiveDuelState, liveDuelReducer } from '@/duels/ui/live-duel-reducer';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
@@ -45,7 +46,8 @@ import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
-  if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
+  if (phase === 'choosing' || phase === 'resolving' || phase === 'cancelled')
+    return 'var(--matchmaking-glow-searching)';
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
 }
 
@@ -112,9 +114,11 @@ function LiveDuelContentInner() {
       return initialLiveDuelState({ gameId: id });
     },
   );
-  const { phase, result, gameResult, playerChoice } = state;
+  const { phase, result, gameResult, playerChoice, cancelReason } = state;
 
-  useWakeLock(phase !== 'result');
+  // Release the wake lock on both terminal phases — result and cancelled both
+  // end the time-sensitive part of the duel (no reason to keep the screen on).
+  useWakeLock(phase !== 'result' && phase !== 'cancelled');
 
   useMountEffect(() => {
     if (gameId === null || tierId === null) {
@@ -146,6 +150,15 @@ function LiveDuelContentInner() {
         dispatch({ type: 'RESOLVED_NO_ANIMATION', result: duelResult });
       }
     },
+    // Duel Reaper force-cancelled the duel (VRF never resolved). Reason comes
+    // from the WS signal when present; the on-chain poll only knows it's
+    // CANCELLED, so default to 'timeout' — the dominant cause is the reaper
+    // cancelling after the VRF callback exceeded its window ("tiempo de espera
+    // agotado"), which reads better than the rarer "cancelado por seguridad".
+    onCancelled: () => {
+      dispatch({ type: 'FORCE_CANCELLED', reason: ws.forceCancelledDuel?.reason ?? 'timeout' });
+    },
+    wsForceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
 
   function handleChoice(choice: CoinSide) {
@@ -254,7 +267,7 @@ function LiveDuelContentInner() {
 
       {/* Nav — hide balance during resolving/animating to avoid spoiling the outcome */}
       <div className="relative z-10 w-full max-w-[1392px]">
-        <DuelNav balance={balance} hideBalance={phase !== 'result'} />
+        <DuelNav balance={balance} hideBalance={phase !== 'result' && phase !== 'cancelled'} />
       </div>
 
       {/* Bot indicator */}
@@ -333,6 +346,25 @@ function LiveDuelContentInner() {
                 playerAddress={address}
                 opponentAddress={opponentAddress}
                 onPlayAgain={handlePlayAgain}
+              />
+            </m.div>
+          )}
+
+          {phase === 'cancelled' && (
+            <m.div
+              key="cancelled"
+              variants={phaseVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              transition={{ duration: 0.3 }}
+              className="flex w-full flex-col items-center"
+            >
+              <CancelledState
+                reason={cancelReason ?? 'emergency'}
+                entryAmount={tier?.amount ?? '0.00'}
+                onPlayAgain={handlePlayAgain}
+                onBackToLobby={() => push('/lobby')}
               />
             </m.div>
           )}
