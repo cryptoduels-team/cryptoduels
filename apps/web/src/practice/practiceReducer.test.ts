@@ -4,24 +4,14 @@
  * AC#1: choosing → playing → result transitions work correctly.
  * AC#5: No fetch/WS/wagmi calls — pure reducer, no side effects.
  *
- * Seed generation: mocked via cryptoRandomByte (4 bytes → 32-bit bigint).
- * RED phase: practiceReducer.ts does not exist yet.
+ * The reducer no longer imports cryptoRandomByte (H1 fix — seed lives in the
+ * hook). Tests pass the seed directly via resolveInstantGame(seed). No mocking
+ * of the random module is needed here.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-const { cryptoRandomByteSpy } = vi.hoisted(() => ({
-  cryptoRandomByteSpy: vi.fn<[], number>(),
-}));
-
-vi.mock('@/shared/lib/random', () => ({
-  cryptoRandomByte: cryptoRandomByteSpy,
-  cryptoRandomInt: vi.fn(),
-  cryptoRandomFloat: vi.fn(),
-  cryptoRandomSignedFloat: vi.fn(),
-}));
-
-// Import AFTER mock registration
+// Import AFTER no mock registration needed — reducer is now fully pure
 import {
   practiceReducer,
   selectGame,
@@ -35,13 +25,6 @@ import type { PracticeState } from './types';
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 const CHOOSING: PracticeState = { phase: 'choosing' };
-
-function mockBytes(...bytes: number[]): void {
-  cryptoRandomByteSpy.mockReset();
-  for (const b of bytes) {
-    cryptoRandomByteSpy.mockReturnValueOnce(b);
-  }
-}
 
 // ── Phase transitions ──────────────────────────────────────────────────────
 
@@ -117,33 +100,26 @@ describe('practiceReducer — phase transitions', () => {
 // ── Instant game resolution ────────────────────────────────────────────────
 
 describe('practiceReducer — resolveInstantGame', () => {
-  it('PR.8 — coin-flip: mocked bytes 0,0,0,0 → even seed → player wins CARA', () => {
-    // 4 bytes → seed bigint: 0x00000000 = 0n → even → CARA wins
-    mockBytes(0, 0, 0, 0);
+  it('PR.8 — coin-flip: seed 0n → even → player wins CARA', () => {
+    // Seed 0n is even → CARA wins → player (player[0]) wins
     const state = practiceReducer(
       { phase: 'playing', gameId: 'coin-flip' },
-      resolveInstantGame(),
+      resolveInstantGame(0n),
     );
     expect(state.phase).toBe('result');
     if (state.phase === 'result') {
-      // Player is player[0], machine is player[1].
-      // Seed 0n is even → CARA wins → player wins.
       expect(state.result.outcome).toBe('win');
       expect(state.result.playerResult).toBe('CARA');
       expect(state.result.opponentResult).toBe('CRUZ');
     }
   });
 
-  it('PR.9 — coin-flip: bytes 1,0,0,0 → odd seed → machine wins', () => {
-    // seed = 1n → odd → CRUZ wins → machine (player[1]) wins
-    // Player[0] = 'tú' → side CARA → loserId='tú' → loserDisplay='CARA'
-    // Player[1] = 'máquina' → side CRUZ → winnerId='máquina' → winnerDisplay='CRUZ'
-    // playerResult = loserDisplay = 'CARA' (player's side)
-    // opponentResult = winnerDisplay = 'CRUZ' (machine's side)
-    mockBytes(1, 0, 0, 0);
+  it('PR.9 — coin-flip: seed 1n → odd → machine wins', () => {
+    // Seed 1n is odd → CRUZ wins → machine (player[1]) wins → player loses
+    // Player's side is CARA (loserDisplay), machine's side is CRUZ (winnerDisplay)
     const state = practiceReducer(
       { phase: 'playing', gameId: 'coin-flip' },
-      resolveInstantGame(),
+      resolveInstantGame(1n),
     );
     expect(state.phase).toBe('result');
     if (state.phase === 'result') {
@@ -153,15 +129,11 @@ describe('practiceReducer — resolveInstantGame', () => {
     }
   });
 
-  it('PR.10 — dice: mocked bytes → p1Roll=6 p2Roll=1 → player wins', () => {
-    // dice seed extraction: p1Roll = (seed % 6n) + 1n, p2Roll = ((seed >> 8n) % 6n) + 1n
-    // We want p1Roll=6 → seed%6 must be 5 → byte0=5
-    // We want p2Roll=1 → (seed>>8)%6 must be 0 → byte1=0
-    // bytes: [5, 0, 0, 0] → seed = 5n (p1=6, p2=1)
-    mockBytes(5, 0, 0, 0);
+  it('PR.10 — dice: seed 5n → p1Roll=6 p2Roll=1 → player wins', () => {
+    // dice: p1Roll = (seed % 6n) + 1n = 5n%6n+1n = 6; p2Roll = ((seed>>8n)%6n)+1n = 0+1 = 1
     const state = practiceReducer(
       { phase: 'playing', gameId: 'dice' },
-      resolveInstantGame(),
+      resolveInstantGame(5n),
     );
     expect(state.phase).toBe('result');
     if (state.phase === 'result') {
@@ -172,7 +144,7 @@ describe('practiceReducer — resolveInstantGame', () => {
   });
 
   it('PR.11 — resolveInstantGame from choosing is a guard no-op', () => {
-    const next = practiceReducer(CHOOSING, resolveInstantGame());
+    const next = practiceReducer(CHOOSING, resolveInstantGame(0n));
     expect(next.phase).toBe('choosing');
   });
 
@@ -182,7 +154,7 @@ describe('practiceReducer — resolveInstantGame', () => {
       gameId: 'coin-flip',
       result: { outcome: 'win', playerResult: 'CARA', opponentResult: 'CRUZ' },
     };
-    const next = practiceReducer(result, resolveInstantGame());
+    const next = practiceReducer(result, resolveInstantGame(0n));
     expect(next.phase).toBe('result');
   });
 
@@ -190,7 +162,7 @@ describe('practiceReducer — resolveInstantGame', () => {
     // Interactive games resolve via gameOver() dispatched by the UI component.
     const state = practiceReducer(
       { phase: 'playing', gameId: 'chess' },
-      resolveInstantGame(),
+      resolveInstantGame(0n),
     );
     // Should stay in playing — chess is not instant
     expect(state.phase).toBe('playing');
@@ -200,15 +172,31 @@ describe('practiceReducer — resolveInstantGame', () => {
   });
 });
 
-// ── Determinism ────────────────────────────────────────────────────────────
+// ── Determinism / purity ────────────────────────────────────────────────────
 
-describe('practiceReducer — determinism', () => {
-  it('PR.14 — same mocked bytes produce same result across calls', () => {
-    mockBytes(0, 0, 0, 0);
-    const r1 = practiceReducer({ phase: 'playing', gameId: 'coin-flip' }, resolveInstantGame());
-    mockBytes(0, 0, 0, 0);
-    const r2 = practiceReducer({ phase: 'playing', gameId: 'coin-flip' }, resolveInstantGame());
+describe('practiceReducer — determinism and purity', () => {
+  it('PR.14 — same seed produces same result across two calls (pure + deterministic)', () => {
+    const action = resolveInstantGame(0n);
+    const state: PracticeState = { phase: 'playing', gameId: 'coin-flip' };
 
+    const r1 = practiceReducer(state, action);
+    const r2 = practiceReducer(state, action);
+
+    // Deep equality — same output for same inputs, no hidden state
     expect(r1).toEqual(r2);
+  });
+
+  it('PR.16 — reducer produces identical output when called twice with same args (React Strict Mode)', () => {
+    // React Strict Mode invokes reducers twice in development to detect impurity.
+    // With seed outside the reducer, both invocations must produce the same state.
+    const state: PracticeState = { phase: 'playing', gameId: 'dice' };
+    const action = resolveInstantGame(42n);
+
+    const first = practiceReducer(state, action);
+    const second = practiceReducer(state, action);
+
+    expect(first).toEqual(second);
+    // Ensure it actually resolved (not a no-op)
+    expect(first.phase).toBe('result');
   });
 });

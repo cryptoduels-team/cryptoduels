@@ -5,12 +5,14 @@
  *  - Pure function: no side effects, no I/O, no React.
  *  - ZERO imports from wallet/, worker/, contracts/, wagmi, viem, WebSocket.
  *  - No USDC/txHash/money fields of any kind.
- *  - Instant game resolution uses cryptoRandomByte (4 calls → 32-bit bigint seed).
+ *  - Instant game resolution is deterministic given a seed: callers (hooks)
+ *    generate the seed outside the reducer and pass it via the action payload.
+ *    This keeps the reducer 100% pure — React Strict Mode can invoke it twice
+ *    with the same inputs and always get the same output.
  *  - Interactive games (chess, pong) resolve via the gameOver() action dispatched
  *    by the UI component — the reducer does NOT import ChessBot/PongBot.
  */
 
-import { cryptoRandomByte } from '@/shared/lib/random';
 import { interpretResult as coinFlipResolver } from '@/games/coin-flip/resolver';
 import { interpretResult as diceResolver } from '@/games/dice/resolver';
 import { interpretResult as higherLowerResolver } from '@/games/higher-lower/resolver';
@@ -34,7 +36,11 @@ const INSTANT_GAMES: ReadonlySet<PracticeGameId> = new Set([
 
 export type PracticeAction =
   | { type: 'SELECT_GAME'; gameId: PracticeGameId }
-  | { type: 'RESOLVE_INSTANT' }
+  /**
+   * Resolve an instant game. The caller (hook/action creator) MUST generate
+   * the seed before dispatching so the reducer stays pure and deterministic.
+   */
+  | { type: 'RESOLVE_INSTANT'; seed: bigint }
   | { type: 'GAME_OVER'; result: PracticeResult }
   | { type: 'RESTART' };
 
@@ -42,8 +48,13 @@ export function selectGame(gameId: PracticeGameId): PracticeAction {
   return { type: 'SELECT_GAME', gameId };
 }
 
-export function resolveInstantGame(): PracticeAction {
-  return { type: 'RESOLVE_INSTANT' };
+/**
+ * Create a RESOLVE_INSTANT action with an explicit pre-generated seed.
+ * The seed must be produced by the caller (e.g. usePracticeMachine hook)
+ * so that entropy generation stays outside the pure reducer.
+ */
+export function resolveInstantGame(seed: bigint): PracticeAction {
+  return { type: 'RESOLVE_INSTANT', seed };
 }
 
 export function gameOver(result: PracticeResult): PracticeAction {
@@ -54,24 +65,13 @@ export function restart(): PracticeAction {
   return { type: 'RESTART' };
 }
 
-// ── Seed ───────────────────────────────────────────────────────────────────
-
-/**
- * Build a 32-bit bigint seed from 4 crypto-random bytes.
- * Bit layout mirrors the resolver contracts: byte0 = bits 0-7, etc.
- */
-function buildSeed(): bigint {
-  const b0 = BigInt(cryptoRandomByte());
-  const b1 = BigInt(cryptoRandomByte());
-  const b2 = BigInt(cryptoRandomByte());
-  const b3 = BigInt(cryptoRandomByte());
-  return b0 | (b1 << 8n) | (b2 << 16n) | (b3 << 24n);
-}
-
 // ── Instant resolution ─────────────────────────────────────────────────────
 
-function resolveInstant(gameId: PracticeGameId): PracticeResult {
-  const seed = buildSeed();
+/**
+ * Resolve an instant game deterministically given a pre-generated seed.
+ * Pure function — no I/O, no side effects.
+ */
+function resolveInstant(gameId: PracticeGameId, seed: bigint): PracticeResult {
   const players: [string, string] = [PLAYER_ID, MACHINE_ID];
 
   let gameResult: ReturnType<typeof coinFlipResolver>;
@@ -132,7 +132,7 @@ export function practiceReducer(
       if (state.phase !== 'playing') return state;
       if (!INSTANT_GAMES.has(state.gameId)) return state;
 
-      const result = resolveInstant(state.gameId);
+      const result = resolveInstant(state.gameId, action.seed);
       return { phase: 'result', gameId: state.gameId, result };
     }
 
