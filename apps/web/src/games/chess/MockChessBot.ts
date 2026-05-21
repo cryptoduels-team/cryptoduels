@@ -1,33 +1,15 @@
-import type { Chess } from 'chess.js';
 import { assertMockMode } from '@/shared/lib/env';
-import { cryptoRandomByte, cryptoRandomInt } from '@/shared/lib/random';
 
 assertMockMode('MockChessBot');
 
 /**
- * Simple bot that selects a random legal move.
+ * Mock-mode chess bot. Wraps ChessBot.ts with an assertMockMode() guard.
  *
- * Uses `crypto.getRandomValues` instead of `Math.random` for
- * unbiased randomness (consistent with the project's security stance).
+ * @security Prevents pure bot logic from being accidentally invoked in
+ *   real-money duel flows without mock mode being explicitly enabled.
+ *   The dynamic import in useChessBot.ts already guards behind IS_MOCK_MODE,
+ *   but this module-scope assertion is defense-in-depth.
  *
- * @returns UCI-format move string (e.g. "e2e4") or null if no legal moves.
+ * @see ChessBot.ts — the underlying pure logic (no guard, safe everywhere)
  */
-export function getRandomMove(game: Chess): string | null {
-  const moves = game.moves({ verbose: true });
-  if (moves.length === 0) return null;
-
-  const index = cryptoRandomInt(moves.length);
-  const move = moves[index];
-  if (!move) return null;
-
-  // LAN format: "e2e4", "e7e8q" (with promotion)
-  return move.lan;
-}
-
-/**
- * Estimate a human-like delay for the bot's move (ms).
- * Fast for bullet — 300–800ms with crypto-random jitter.
- */
-export function getBotDelay(): number {
-  return 300 + (cryptoRandomByte() % 500);
-}
+export { getBotDelay, getRandomMove } from '@/games/chess/ChessBot';

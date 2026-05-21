@@ -1,23 +1,15 @@
-import { clampPaddleY, MAX_PADDLE_SPEED } from '@/games/pong/PongPhysics';
 import { assertMockMode } from '@/shared/lib/env';
-import { cryptoRandomSignedFloat } from '@/shared/lib/random';
 
 assertMockMode('MockPongBot');
 
-/** Bot imprecision: random offset from ball Y */
-const BOT_IMPRECISION_PX = 30;
-
 /**
- * Calculate bot paddle target Y. Tracks ball with limited speed and imprecision.
- * @security MOCK ONLY: Production uses real opponent inputs via WebSocket.
+ * Mock-mode pong bot. Wraps PongBot.ts with an assertMockMode() guard.
+ *
+ * @security Prevents pure bot logic from being accidentally invoked in
+ *   real-money duel flows without mock mode being explicitly enabled.
+ *   The dynamic import in PongGame.tsx already guards behind IS_MOCK_MODE,
+ *   but this module-scope assertion is defense-in-depth.
+ *
+ * @see PongBot.ts — the underlying pure logic (no guard, safe everywhere)
  */
-export function getBotTargetY(ballY: number, currentY: number, dtMs: number): number {
-  const offset = cryptoRandomSignedFloat() * BOT_IMPRECISION_PX * 2;
-  const target = ballY + offset;
-
-  const maxDelta = MAX_PADDLE_SPEED * 0.8 * (dtMs / 1000);
-  const delta = target - currentY;
-  const clamped = Math.abs(delta) > maxDelta ? Math.sign(delta) * maxDelta : delta;
-
-  return clampPaddleY(currentY + clamped);
-}
+export { getBotTargetY } from '@/games/pong/PongBot';
