@@ -109,6 +109,10 @@ async function estimateVrfFeeSaigon(): Promise<bigint> {
  * @param value RON forwarded as VRF fulfillment fee. If omitted, the value is
  *   computed dynamically via `estimateRequestRandomFee` + 20% buffer — this is
  *   the safe default. Pass an explicit value only to test underpayment paths.
+ * @security Operator-only action that escrows both players' USDC (OPERATOR_ROLE
+ *   on-chain). Test-harness usage only — signs with the env operator key. The
+ *   receipt status is asserted (`assertReceiptSuccess`) so a reverted createDuel
+ *   surfaces loudly rather than proceeding against a non-existent duel.
  */
 export async function createDuelAsOperatorSaigon(args: {
   operatorPk: Hex;
@@ -149,11 +153,15 @@ export async function createDuelAsOperatorSaigon(args: {
  * Polls Saigon for a `DuelResolved` event matching `duelId`. Returns the event
  * args plus the block where it mined — for downstream block-pinned reads.
  *
- * Timeout 180 s default: VRF callback resolves in ~50-56 s on healthy runs, but
- * the public RPC's event-polling tail occasionally exceeds 120 s under congestion
- * (engram saigon-e2e flake — 05-W2 timed out once at 120 s while 04-full-duel
- * resolved in 52 s the same run). The callback mechanism works; the variance is
- * coordinator + LB latency, so widen the headroom rather than chase a phantom bug.
+ * Timeout 540 s default: Ronin VRF latency is validator-driven and highly
+ * variable — ~50 s on healthy runs but observed up to ~8.6 min (engram
+ * discovery/sky-mavis-vrf-saigon-outage, forensics on duel 161). The callback
+ * mechanism is correct (fee/gasPriceToFulfill/callbackGasLimit all verified);
+ * the variance is purely oracle response time, so widen the headroom rather
+ * than chase a phantom bug. Chain-helper duels are not worker-managed, so no
+ * DuelReaper ceiling applies here (unlike the UI specs, capped under the
+ * reaper's emergency window — currently 600 s = emergencyTimeoutBlocks 300 @ 2s;
+ * re-derive if the Vault is redeployed with a different value).
  * Caller MUST pass `fromBlock` captured BEFORE `createDuel` so the scan covers
  * the resolution block. Polling cadence 1 s to stay under the public RPC rate
  * limit (~10 req/s).
@@ -161,7 +169,7 @@ export async function createDuelAsOperatorSaigon(args: {
 export async function waitForDuelResolvedSaigon(
   duelId: bigint,
   fromBlock: bigint,
-  timeoutMs = 180_000,
+  timeoutMs = 540_000,
 ): Promise<{ winner: Address; prize: bigint; fee: bigint; seed: bigint; resolvedBlock: bigint }> {
   const { vault } = getSaigonAddresses();
   const deadline = Date.now() + timeoutMs;
@@ -201,6 +209,10 @@ export async function waitForDuelResolvedSaigon(
  * seed is decided by Ronin's beacon — we cannot predict the winner. What we
  * CAN assert: winner is one of {p1, p2}. Any other address is a contract bug
  * (mis-routed payout, address corruption).
+ *
+ * @security Fund-safety guard: a winner outside {p1, p2} means the prize was
+ *   routed to a non-participant (payout corruption) — throws to fail the test
+ *   loudly rather than let a mis-routed-funds bug pass silently.
  */
 export function assertWinnerLegitimate(winner: Address, p1: Address, p2: Address): void {
   const winnerLower = winner.toLowerCase();

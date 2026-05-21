@@ -11,14 +11,7 @@ import { join, resolve } from 'node:path';
 // Relative path (not the `@cryptoduels/shared` alias) — `scripts/` is not a
 // pnpm workspace member so the alias does not resolve here. Verified empirically.
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
-import {
-  type Address,
-  createPublicClient,
-  formatUnits,
-  http,
-  keccak256,
-  stringToHex,
-} from 'viem';
+import { type Address, createPublicClient, formatUnits, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   clearPidFile,
@@ -29,6 +22,7 @@ import {
   waitForHttp,
 } from './lib/spawn-helpers';
 import { writeSaigonEnv } from './lib/saigon-env';
+import { assertOperatorRole, recoverStuckFixtures } from './lib/saigon-preflight-recovery';
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
@@ -112,45 +106,6 @@ function deriveAddress(pkVarName: string): Address {
     throw new Error(`${pkVarName} must be a 0x-prefixed 32-byte hex string (66 chars).`);
   }
   return privateKeyToAccount(pk as `0x${string}`).address;
-}
-
-/**
- * Pre-flight: operator address holds OPERATOR_ROLE on the deployed Vault.
- * Catches "wrong pk" class early — otherwise every createDuel would revert and
- * tests burn minutes on phantom VRF errors. OPERATOR_ROLE = keccak256("OPERATOR_ROLE").
- */
-async function assertOperatorRole(
-  client: ReturnType<typeof createPublicClient>,
-  vault: Address,
-  operatorAddress: Address,
-): Promise<void> {
-  const OPERATOR_ROLE = keccak256(stringToHex('OPERATOR_ROLE'));
-  const hasRoleAbi = [
-    {
-      inputs: [
-        { name: 'role', type: 'bytes32' },
-        { name: 'account', type: 'address' },
-      ],
-      name: 'hasRole',
-      outputs: [{ type: 'bool' }],
-      stateMutability: 'view',
-      type: 'function',
-    },
-  ] as const;
-
-  const hasRole = (await client.readContract({
-    address: vault,
-    abi: hasRoleAbi,
-    functionName: 'hasRole',
-    args: [OPERATOR_ROLE, operatorAddress],
-  })) as boolean;
-
-  if (!hasRole) {
-    throw new Error(
-      `PRIVATE_KEY_OPERATOR (${operatorAddress}) does NOT hold OPERATOR_ROLE on Vault ${vault}. ` +
-        'Either the operator pk is wrong, or grant the role via DEFAULT_ADMIN_ROLE before running tests.',
-    );
-  }
 }
 
 async function rollbackOnFailure(): Promise<void> {
@@ -304,9 +259,23 @@ export default async function globalSetupSaigon(): Promise<void> {
       `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC + ${formatUnits(playerARon, 18)} RON · B=${formatUnits(playerBUsdc, 6)} USDC + ${formatUnits(playerBRon, 18)} RON · operator has OPERATOR_ROLE`,
     );
 
+    const operatorPk = assertEnvVar('PRIVATE_KEY_OPERATOR');
+
+    // 3b. Self-healing: free fixture players left `inDuel` by a dropped/late VRF
+    // callback from a prior run, else createDuel reverts PlayerInDuel and poisons
+    // the whole run (engram tech-debt/saigon-e2e/stuck-duel-recovery; reuses PR #480).
+    await recoverStuckFixtures({
+      publicClient: client,
+      operatorPk: operatorPk as `0x${string}`,
+      chainId: SAIGON_CHAIN_ID,
+      rpcUrl,
+      vault: vaultAddress,
+      playerAddresses: [playerAAddress, playerBAddress],
+      log: (m) => console.log(`[globalSetup.saigon] recovery: ${m}`),
+    });
+
     // 4. Write `.env.integration.saigon` + hydrate process.env. Env contract
     // (incl. SIWE_DOMAINS fix + diagnostics) lives in lib/saigon-env.ts (unit-tested).
-    const operatorPk = assertEnvVar('PRIVATE_KEY_OPERATOR');
     writeSaigonEnv(
       {
         repoRoot: REPO_ROOT,
