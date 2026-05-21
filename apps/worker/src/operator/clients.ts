@@ -90,14 +90,26 @@ export function createClients(cfg: Config): Clients {
 
   logger.info('operator:account', { address: operatorAccount.address });
 
+  // pollingInterval controls how often waitForTransactionReceipt re-queries the
+  // RPC. Ronin's deployed L2 block time is 2s (the 100-200ms figure is a
+  // marketing target, not the live cadence), so viem's 4000ms default adds up to
+  // ~4s of receipt-detection latency per duel tx. 1000ms (~block_time/2) cuts
+  // that to ~1s without over-polling the rate-limited RPC (100 req/s; 1 req/s
+  // per in-flight tx). See operator-wallet-management § 17.
   const rawPublicClient = createPublicClient({
     chain,
     transport: http(cfg.roninRpcUrl, { timeout: 10_000 }),
+    pollingInterval: 1_000,
   });
 
   // Wrap with circuit breaker + retry for transient RPC failures
   const publicClient = wrapWithResilience(rawPublicClient);
 
+  // @security This walletClient is the operator's signing authority: the only
+  // EOA permitted to call createDuel/resolve on the Vault, which move escrow and
+  // prize funds. The key comes from cfg.operatorPrivateKey (env, never logged).
+  // Volume caps and key-rotation are enforced at the tx-send layer
+  // (operator-wallet-management § 10-11), not in this factory.
   const walletClient = createWalletClient({
     chain,
     account: operatorAccount,
@@ -110,6 +122,9 @@ export function createClients(cfg: Config): Clients {
     // viem webSocket transport doesn't support custom headers directly.
     // For Ronin mainnet, the API key is passed via the URL or a custom WebSocket implementation.
     // On Saigon testnet, no auth is required.
+    // viem infers a narrower client type for the webSocket transport; the `as
+    // PublicClient` widens it to fit the `PublicClient | null` field. Safe — we
+    // only consume the shared PublicClient read/subscription surface.
     wsPublicClient = createPublicClient({
       chain,
       transport: webSocket(cfg.roninWsUrl),
