@@ -1,0 +1,115 @@
+'use client';
+
+import { ArrowLeft, ArrowCounterClockwise } from '@phosphor-icons/react';
+import { m } from 'motion/react';
+import type { PracticeResult } from '@/practice/types';
+import { spring } from '@/shared/lib/motion';
+import { Button } from '@/shared/ui/button';
+
+interface PracticeResultStateProps {
+  result: PracticeResult;
+  onRestart: () => void;
+  onExit: () => void;
+}
+
+const OUTCOME_LABELS: Record<PracticeResult['outcome'], string> = {
+  win: 'Ganaste',
+  loss: 'Perdiste',
+  draw: 'Tablas',
+};
+
+const OUTCOME_COLORS: Record<PracticeResult['outcome'], string> = {
+  win: 'text-accent',
+  loss: 'text-text-secondary',
+  draw: 'text-text-muted',
+};
+
+/**
+ * Practice result screen — displayed after a game resolves.
+ *
+ * Invariants:
+ *  - NO monetary fields: no USDC, no prize, no fee, no txHash.
+ *  - Rival label: always "Máquina", never "Oponente".
+ *  - Outcome label maps win→Ganaste, loss→Perdiste, draw→Tablas.
+ *  - aria-live="assertive" on the result region for phase-change announcement.
+ */
+export function PracticeResultState({ result, onRestart, onExit }: PracticeResultStateProps) {
+  const outcomeLabel = OUTCOME_LABELS[result.outcome];
+  const outcomeColor = OUTCOME_COLORS[result.outcome];
+
+  return (
+    <section
+      className="flex flex-col items-center gap-8 py-12"
+      aria-label="Resultado de la práctica"
+    >
+      {/* Result heading — assertive because this is a phase change announcement */}
+      <div aria-live="assertive" aria-atomic="true">
+        <m.h2
+          className={`font-display text-5xl font-bold tracking-tight ${outcomeColor}`}
+          initial={{ opacity: 0, scale: 0.7 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={spring.playful}
+        >
+          {outcomeLabel}
+        </m.h2>
+      </div>
+
+      {/* Player vs rival results */}
+      <m.div
+        className="flex flex-col items-center gap-3"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...spring.smooth, delay: 0.1 }}
+      >
+        <div className="flex items-center gap-6">
+          <div className="flex flex-col items-center gap-1">
+            <span
+              className="font-display text-2xl font-semibold text-foreground"
+              aria-label={`Tu resultado: ${result.playerResult}`}
+            >
+              {result.playerResult}
+            </span>
+            <span className="text-xs text-text-secondary">Tú</span>
+          </div>
+
+          <span className="font-display text-lg text-text-dimmed">vs</span>
+
+          <div className="flex flex-col items-center gap-1">
+            <span
+              className="font-display text-2xl font-semibold text-foreground"
+              aria-label={`Resultado de la Máquina: ${result.opponentResult}`}
+            >
+              {result.opponentResult}
+            </span>
+            <span className="text-xs text-text-secondary">Máquina</span>
+          </div>
+        </div>
+      </m.div>
+
+      {/* CTAs */}
+      <m.div
+        className="flex flex-col gap-3 w-full max-w-[280px]"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...spring.smooth, delay: 0.2 }}
+      >
+        <Button
+          onClick={onRestart}
+          className="w-full h-12 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+        >
+          <ArrowCounterClockwise size={16} weight="light" aria-hidden="true" />
+          Jugar otra vez
+        </Button>
+
+        <Button
+          variant="ghost"
+          onClick={onExit}
+          className="w-full h-12 text-sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+        >
+          <ArrowLeft size={16} weight="light" aria-hidden="true" />
+          Salir
+        </Button>
+      </m.div>
+    </section>
+  );
+}
