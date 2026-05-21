@@ -19,6 +19,7 @@
  * Edge Runtime) and is the safe replacement.
  */
 import { type NextRequest, NextResponse } from 'next/server';
+import { buildConnectSrcExtra } from '@/lib/csp';
 
 export default function proxy(request: NextRequest) {
   // HDR-1: Generate a fresh cryptographic nonce for each request.
@@ -62,24 +63,8 @@ export default function proxy(request: NextRequest) {
   // serverless function to crash with 500 (HTTP header injection / response splitting).
   const wsUrl = (process.env.NEXT_PUBLIC_WS_URL ?? 'wss://ws.cryptoduels.gg').trim();
 
-  // Build connect-src based on environment.
-  // Dev / Integration: allow local WS/HTTP servers (Turbopack HMR, local worker,
-  // hardhat RPC, wallet-bridges).
-  // Prod: only production WS endpoint + Ronin RPC + Sentry tunnel.
-  const connectSrcExtra = isProd && !isIntegration
-    ? [
-        wsUrl,
-        'https://api.roninchain.com',
-        'https://saigon-testnet.roninchain.com',
-        'https://*.ingest.sentry.io',
-        'https://x.skymavis.com',
-        'wss://relay.walletconnect.org',
-        'wss://relay.walletconnect.com',
-        'https://verify.walletconnect.org',
-        'https://verify.walletconnect.com',
-        'https://rpc.walletconnect.org',
-      ].join(' ')
-    : 'ws://localhost:* http://localhost:* wss://localhost:*';
+  // Build connect-src based on environment (see src/lib/csp.ts).
+  const connectSrcExtra = buildConnectSrcExtra(isProd, isIntegration, wsUrl);
 
   // HDR-1: Strict nonce-based CSP.
   const csp = [
