@@ -116,7 +116,9 @@ function LiveDuelContentInner() {
   );
   const { phase, result, gameResult, playerChoice, cancelReason } = state;
 
-  useWakeLock(phase !== 'result');
+  // Release the wake lock on both terminal phases — result and cancelled both
+  // end the time-sensitive part of the duel (no reason to keep the screen on).
+  useWakeLock(phase !== 'result' && phase !== 'cancelled');
 
   useMountEffect(() => {
     if (gameId === null || tierId === null) {
@@ -150,9 +152,11 @@ function LiveDuelContentInner() {
     },
     // Duel Reaper force-cancelled the duel (VRF never resolved). Reason comes
     // from the WS signal when present; the on-chain poll only knows it's
-    // CANCELLED, so default to 'emergency' (the on-chain emergencyCancel path).
+    // CANCELLED, so default to 'timeout' — the dominant cause is the reaper
+    // cancelling after the VRF callback exceeded its window ("tiempo de espera
+    // agotado"), which reads better than the rarer "cancelado por seguridad".
     onCancelled: () => {
-      dispatch({ type: 'FORCE_CANCELLED', reason: ws.forceCancelledDuel?.reason ?? 'emergency' });
+      dispatch({ type: 'FORCE_CANCELLED', reason: ws.forceCancelledDuel?.reason ?? 'timeout' });
     },
     wsForceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
