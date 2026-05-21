@@ -23,7 +23,6 @@ export function PracticeContextPill({ className }: PracticeContextPillProps) {
   return (
     <div
       role="status"
-      aria-live="polite"
       className={cn(
         'inline-flex items-center gap-2 rounded-full px-4 py-2',
         'border border-accent-border-subtle bg-accent-bg-subtle',
