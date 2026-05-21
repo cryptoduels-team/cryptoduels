@@ -66,13 +66,20 @@ describe('PracticeChessGame', () => {
     expect(screen.getByTestId('chess-controls')).toBeInTheDocument();
   });
 
-  it('PCG.2 — calls onGameOver with loss when player resigns', async () => {
+  it('PCG.2 — two-step resign: first click arms confirmation, second click calls onGameOver with loss', async () => {
     const onGameOver = vi.fn();
     render(<PracticeChessGame onGameOver={onGameOver} />);
 
-    // handleResign() calls endGame(opponentColor) directly — single click is enough
-    fireEvent.click(screen.getByRole('button', { name: /resign/i }));
+    // First click: confirmation armed — button label changes to "confirm-resign"
+    fireEvent.click(screen.getByRole('button', { name: /^resign$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /confirm-resign/i })).toBeInTheDocument();
+    });
+    // onGameOver not called yet
+    expect(onGameOver).not.toHaveBeenCalled();
 
+    // Second click: confirms — game ends with loss
+    fireEvent.click(screen.getByRole('button', { name: /confirm-resign/i }));
     await waitFor(() => {
       expect(onGameOver).toHaveBeenCalledOnce();
     });
