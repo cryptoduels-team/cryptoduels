@@ -1,6 +1,7 @@
 'use client';
 
-import { Circle, Clock, Crown, GameController, Lightning } from '@phosphor-icons/react';
+import { Circle, Clock, Crown, GameController, Lightning, Sword } from '@phosphor-icons/react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
@@ -189,12 +190,29 @@ function LobbyContentInner() {
             </section>
           )}
 
-          {/* CTA */}
+          {/* Primary CTA */}
           <SearchButton
             disabled={!canSearch && isConnected}
             onClick={handleSearch}
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
+
+          {/* Secondary CTA — practice mode */}
+          <Link
+            href="/practica"
+            className={[
+              'inline-flex items-center justify-center gap-2',
+              'w-full h-[52px] rounded-full',
+              'border border-border bg-transparent',
+              'font-display text-sm font-medium text-text-secondary',
+              'hover:bg-surface-elevated hover:text-foreground',
+              'active:scale-[0.98] transition-[transform,background-color,color]',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
+            ].join(' ')}
+          >
+            <Sword size={16} weight="light" aria-hidden="true" />
+            Practicar sin dinero
+          </Link>
         </div>
       </div>
     </div>
