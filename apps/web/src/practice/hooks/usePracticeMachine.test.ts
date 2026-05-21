@@ -1,23 +1,30 @@
 /**
- * usePracticeMachine.test.ts — hook smoke tests.
+ * usePracticeMachine.test.ts — hook smoke tests + seed delegation verification.
  *
  * The hook is a thin useReducer wrapper. Core logic lives in practiceReducer.
- * These tests verify the hook exposes the right interface and initial state.
+ * These tests verify the hook exposes the right interface and initial state,
+ * and that cryptoRandomByte is called in the hook (not the reducer) so the
+ * reducer stays pure.
  *
  * AC#1: Phase transitions accessible via returned dispatch actions.
  * AC#5: No wallet/wagmi/WS involved.
  *
- * RED phase: hooks/usePracticeMachine.ts does not exist yet.
+ * H1 verification: the hook calls cryptoRandomByte 4× when resolveInstantGame()
+ * is invoked, building the seed before dispatching to the pure reducer.
  */
 
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+const { cryptoRandomByteSpy } = vi.hoisted(() => ({
+  cryptoRandomByteSpy: vi.fn<[], number>(),
+}));
+
 vi.mock('@/shared/lib/random', () => ({
-  cryptoRandomByte: vi.fn().mockReturnValue(0),
-  cryptoRandomInt: vi.fn().mockReturnValue(0),
-  cryptoRandomFloat: vi.fn().mockReturnValue(0),
-  cryptoRandomSignedFloat: vi.fn().mockReturnValue(0),
+  cryptoRandomByte: cryptoRandomByteSpy,
+  cryptoRandomInt: vi.fn(),
+  cryptoRandomFloat: vi.fn(),
+  cryptoRandomSignedFloat: vi.fn(),
 }));
 
 import { usePracticeMachine } from './usePracticeMachine';
@@ -64,5 +71,42 @@ describe('usePracticeMachine', () => {
   it('UPM.5 — resolveInstantGame is exposed for instant games', () => {
     const { result } = renderHook(() => usePracticeMachine());
     expect(typeof result.current.actions.resolveInstantGame).toBe('function');
+  });
+
+  it('UPM.6 — resolveInstantGame calls cryptoRandomByte exactly 4 times (seed built in hook)', () => {
+    // This verifies H1: entropy lives in the hook, not the reducer.
+    // The hook calls cryptoRandomByte 4× to build a 32-bit bigint seed.
+    cryptoRandomByteSpy.mockReset();
+    cryptoRandomByteSpy.mockReturnValue(0); // always returns 0
+
+    const { result } = renderHook(() => usePracticeMachine());
+
+    // Move to playing with an instant game
+    act(() => result.current.actions.selectGame('coin-flip'));
+    expect(result.current.state.phase).toBe('playing');
+
+    const callsBefore = cryptoRandomByteSpy.mock.calls.length;
+
+    act(() => result.current.actions.resolveInstantGame());
+
+    const callsAfter = cryptoRandomByteSpy.mock.calls.length;
+    expect(callsAfter - callsBefore).toBe(4);
+  });
+
+  it('UPM.7 — resolveInstantGame with bytes [0,0,0,0] produces coin-flip win (seed=0n)', () => {
+    // Seed 0n = even → CARA wins → player wins
+    cryptoRandomByteSpy.mockReset();
+    cryptoRandomByteSpy.mockReturnValue(0);
+
+    const { result } = renderHook(() => usePracticeMachine());
+
+    act(() => result.current.actions.selectGame('coin-flip'));
+    act(() => result.current.actions.resolveInstantGame());
+
+    expect(result.current.state.phase).toBe('result');
+    if (result.current.state.phase === 'result') {
+      expect(result.current.state.result.outcome).toBe('win');
+      expect(result.current.state.result.playerResult).toBe('CARA');
+    }
   });
 });
