@@ -65,7 +65,7 @@ metadata:
 
 > Verificado: 2026-05-15. viem 2.49 `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). ioredis v5 ESM named import.
 >
-> **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques 100-200ms (vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` reducido a 250ms. `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
+> **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques **2s desplegado** (medido mainnet+Saigon, OP Stack default; el 100-200ms anunciado es target marketing, NO la cadencia real; vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` ~1000ms (≈ block_time/2). `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
 
 # Operator Wallet Management
 
@@ -139,7 +139,7 @@ Full Redis-backed queue: see [`references/nonce-queue.md`](./references/nonce-qu
 | `maxPriorityFeePerGas` floor | **20 gwei** | HARD — confirmado post-L2; por debajo = tx dropped |
 | `maxFeePerGas` minimum | baseFee×2 + 20 gwei | Típicamente 22–26 gwei en práctica post-L2 |
 | Gas Suggestion API | `GET /gas/suggestion` | Returns medium/high tiers (NOT slow/standard/fast post-L2) |
-| Block time | **100-200ms** (post-L2) | `pollingInterval: 250` para `waitForTransactionReceipt` |
+| Block time | **2s** desplegado (post-L2 OP Stack; 100-200ms = target marketing) | `pollingInterval: 1000` (≈ block_time/2) para `waitForTransactionReceipt` |
 | `estimateGas` buffer | ×1.2 | Add 20% safety margin on limit |
 
 **Gas Suggestion API (post-L2):**
@@ -197,7 +197,7 @@ waitForTransactionReceipt({ timeout: 60_000, pollingInterval: 3_000 })
 const receipt = await publicClient.waitForTransactionReceipt({
   hash,
   timeout: 60_000,
-  pollingInterval: 250, // post-L2: bloques 100-200ms — era 3000ms pre-L2
+  pollingInterval: 1000, // post-L2: bloques 2s desplegado (≈ block_time/2) — era 3000ms pre-L2
   onReplaced: (replacement) => {
     logger.warn({ replacement }, 'tx replaced');
     // Handle: update internal hash tracking
@@ -211,7 +211,7 @@ Full sender with VRF fee: see [`references/operator-examples.md`](./references/o
 
 ## 6. Replace-by-Fee (RBF)
 
-**EIP-1559 minimum bump**: new `maxPriorityFeePerGas` ≥ 10% higher than replaced tx. Practical guidance (MetaMask 2026 reference): `maxFeePerGas` ≥ **30%** higher absorbs base-fee swings during congestion — esp. relevant on Ronin post-L2 (sub-second blocks = base fee adjusts faster).
+**EIP-1559 minimum bump**: new `maxPriorityFeePerGas` ≥ 10% higher than replaced tx. Practical guidance (MetaMask 2026 reference): `maxFeePerGas` ≥ **30%** higher absorbs base-fee swings during congestion — esp. relevant on Ronin post-L2 (base fee adjusts every block; deployed block time is 2s, OP Stack default — not the 100-200ms marketing target).
 
 **Gas bump strategies:**
 
@@ -410,7 +410,7 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 | Hardcoding `gasPrice` or `gasLimit` | Always `estimateGas()` + clamp to floor; usar `estimateFeesPerGas()` |
 | `maxPriorityFeePerGas < 20 gwei` | Hard floor 20 gwei — confirmado post-L2; usar `defaultPriorityFee` en chain config |
 | Usar tiers `slow/standard/fast` de Gas API | Post-L2 la API devuelve `medium/high` — actualizar parseo |
-| `pollingInterval: 3000` post-L2 | Reducir a 250ms — bloques son 100-200ms en OP Stack |
+| `pollingInterval: 3000` post-L2 | Reducir a ~1000ms — bloques son 2s desplegado en OP Stack (no el 100-200ms anunciado) |
 | Incrementing nonce before `estimateGas` | Estimate first, increment only on successful send (viem #3142 fixed en 2.49 pero mantener patrón) |
 | Submitting N+1 while N is stuck | Unblock N first via speed-up or cancel |
 | Retrying a reverted transaction | Reverts are logic errors — log, discard, alert |
@@ -474,7 +474,7 @@ Contract pattern, sliding-window post-L2 design, tuning guidance: see [`referenc
 
 | Aspecto | Pre-L2 | Post-L2 (confirmado) | Impacto operator |
 |---|---|---|---|
-| Block time | ~3s | **100-200ms** | `pollingInterval: 250` en `waitForTransactionReceipt` (§ 5) |
+| Block time | ~3s | **2s** (desplegado; 100-200ms = target marketing) | `pollingInterval: 1000` en `waitForTransactionReceipt` (§ 5) |
 | Base fee | Treasury-bound | Igual (treasury preservado, NO burn) | Sin cambio en cálculo gas |
 | Priority fee floor | 20 gwei HARD | **20 gwei HARD (se mantiene)** | `defaultPriorityFee: parseGwei('20')` correcto |
 | Gas API tiers | slow/standard/fast | **medium/high** | Usar `suggestion.medium` (§ 4) |
@@ -486,7 +486,7 @@ Contract pattern, sliding-window post-L2 design, tuning guidance: see [`referenc
 
 ### 17.1 Cambios Aplicados (ya en producción)
 
-- `pollingInterval` reducido a 250ms en toda la codebase worker
+- `pollingInterval` 250ms en la codebase worker — fijado asumiendo bloques 100-200ms; con el block time real desplegado (2s), ~1000ms (≈ block_time/2) basta. 250ms funciona pero sobre-pollea ~8×/bloque (re-tunear el worker — tech-debt menor)
 - Gas Suggestion API actualizada a tiers `medium`/`high` en lugar de `standard`
 - RPC provider migrado de Skynet → third-party (configurar `RONIN_RPC_URL`)
 - `maxDuelsPerBlock` a revisar: con bloques de 200ms, `5/block` equivale a ~25 tx/s; pasar a sliding window de 5s o elevar a 30/block (§ 15)
