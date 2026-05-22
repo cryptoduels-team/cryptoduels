@@ -158,6 +158,42 @@ For the rare cases where duration-based animation is appropriate (repeating loop
 | Celebratory (achievement, win) | 600-1000ms | Building and releasing tension |
 | Stagger delay per item | 50-80ms | Fast enough to feel connected |
 
+## iOS 26 Background-Scale Pattern
+
+Canonical implementation. Use for match-found modals, game result sheets, deposit/withdraw flows. The background-scale communicates spatial depth — "you are one level deeper in the interface."
+
+```tsx
+// iOS 26 background-scale overlay pattern
+import { motion, AnimatePresence } from "motion/react";
+
+// Parent screen — scales down when modal is open
+<motion.div
+  animate={{ scale: modalOpen ? 0.96 : 1, opacity: modalOpen ? 0.7 : 1 }}
+  transition={{ type: "spring", duration: 0.5, bounce: 0 }}
+>
+  {/* main content */}
+</motion.div>
+
+// Modal sheet — enters from bottom with spring
+<AnimatePresence>
+  {modalOpen && (
+    <motion.div
+      initial={{ y: "100%", opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      exit={{ y: "100%", opacity: 0 }}
+      transition={{ type: "spring", duration: 0.5, bounce: 0 }}
+      className="fixed inset-x-0 bottom-0 rounded-t-3xl bg-card"
+    >
+      {/* modal content */}
+    </motion.div>
+  )}
+</AnimatePresence>
+```
+
+Rules: scale `0.95-0.97` (subtle, not dramatic) · darken with `opacity: 0.7` on the background element directly (NOT a black overlay div) · `smooth` spring preset (no bounce) · background and sheet MUST share the same spring so they move together.
+
+---
+
 ## Performance Rules
 
 1. **ONLY animate `transform` and `opacity`** — never `width`, `height`, `top`, `left`, `padding`, `margin`

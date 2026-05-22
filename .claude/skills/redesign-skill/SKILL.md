@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-05-15. Q2 2026 refresh: Redesign Methodology añadida, CryptoDuels audit checklist, cross-refs siblings Q2.
+> Verificado: 2026-05-22. Q2 2026 deep refresh: performance budget como guardarraíl de diseño (Phase 0), porcentaje progresivo en Ring 2, flag lifecycle (cleanup 7-14 días), LoAF API como herramienta diagnóstica de INP.
 
 # Redesign Skill
 
@@ -28,6 +28,7 @@ Before touching any code, take full inventory of what exists:
 2. **Critical paths map**: identify the user flows that cannot break. For CryptoDuels: `connect → deposit → duel → withdraw`. These flows need E2E coverage **before** redesign starts (see `e2e-testing-patterns`).
 3. **Impact × effort matrix**: score each area by visual impact (how much better it would look) and effort (how long to implement). Start top-left: high impact, low effort.
 4. **Debt markers**: note every `h-screen`, `ring-1`, `transition: all`, `border-neutral-200`, hardcoded hex, and AI Slop signal (see checklist below).
+5. **Performance baseline**: measure INP, LCP, and CLS on the current UI before any change. Set a performance budget (INP ≤ 200ms at p75) as a non-negotiable guardrail. Pass this budget to engineering as a constraint alongside visual specs — not as an afterthought. New components or animations must not regress the budget. Integrate budget enforcement in CI via Lighthouse CI if available.
 
 ### Phase 1 — Incremental Strategy (Feature-by-Feature)
 
@@ -49,7 +50,9 @@ Adapt ring-based deployment to the CryptoDuels context:
 |------|-------|---------------------|
 | **Ring 0** | Local dev + Saigon testnet | No broken E2E paths, visual diff approved |
 | **Ring 1** | Mainnet, allowlisted wallets (internal) | No UI errors in logs, no support tickets |
-| **Ring 2** | GA — all users | Stable 48h, critical path metrics unchanged |
+| **Ring 2** | GA — graduated rollout: 5% → 25% → 50% → 100% | Each step stable 24h, INP/completion rate unchanged |
+
+Within Ring 2, use percentage-based rollout (not a single flag flip). Users must receive a **persistent assignment** — a user who lands in the 5% cohort must stay in it as you ramp up. Automated gate checks: if critical path metrics pass for 24h, advance to the next percentage; if any metric degrades, hold.
 
 Monitor rollout-specific signals, not just infra: `connect → deposit → duel → withdraw` completion rate must not degrade.
 
@@ -60,6 +63,8 @@ Every redesign PR must have a defined rollback:
 - **Option A (preferred)**: feature flag. Toggle `feature.newSurfaceUI = false` to revert without a deploy. Tag the flag with owner and EOL date.
 - **Option B**: route-level parallel system (`/v2/*` vs `/*`). Switch the route at Nginx/Vercel config level.
 - **Option C**: git revert on a clean, squashed PR. Viable only for small, isolated changes.
+
+**Flag lifecycle (mandatory):** after Ring 2 reaches 100%, keep the flag active for a stabilization window of **7–14 days** before removing the old code path. Flag debt (stale flags never cleaned up) is a real maintenance burden — schedule cleanup as part of the same milestone. Remove the flag, delete the old code path, and update tests. Skipping this step leaves dead code that still needs testing and confuses future contributors.
 
 Predefined stop conditions: if the `deposit` or `duel` completion rate drops > 5% after any redesign PR, roll back immediately without investigation delay.
 
@@ -262,7 +267,7 @@ Check for these problems and fix them:
 
 ### Strategic Omissions (What AI Typically Forgets)
 
-- **INP not considered.** INP (Interaction to Next Paint) replaced FID as a Core Web Vital in March 2024 and is now a Google ranking signal. Threshold: 200ms. Heavy JS on click handlers, complex re-renders, and layout thrashing all hurt INP. Audit event listeners and avoid synchronous work on the main thread during user interactions.
+- **INP not considered.** INP (Interaction to Next Paint) replaced FID as a Core Web Vital in March 2024 and is now a Google ranking signal. Threshold: 200ms (p75). Heavy JS on click handlers, complex re-renders, and layout thrashing all hurt INP. Audit event listeners and avoid synchronous work on the main thread during user interactions. Diagnostic tool: **Long Animation Frames (LoAF) API** — it identifies exactly which script caused a frame to exceed the budget. Use it in Chrome DevTools or via `PerformanceObserver` with `"long-animation-frame"` entry type.
 - **No legal links.** Add privacy policy and terms of service links in the footer.
 - **No "back" navigation.** Dead ends in user flows. Every page needs a way back.
 - **No custom 404 page.** Design a helpful, branded "page not found" experience.

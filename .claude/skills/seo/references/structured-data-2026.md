@@ -1,6 +1,6 @@
 # Structured data 2026 — schema priorities for CryptoDuels
 
-> Verified May 2026 (actualizado 2026-05-15). Sources: Google Search Central, schema.org v29.2, Microsoft Bing webmaster guidelines, Stackmatix.
+> Verified May 2026 (actualizado 2026-05-22). Sources: Google Search Central, schema.org v30.0 (2026-03-19), Microsoft Bing webmaster guidelines, Stackmatix.
 
 JSON-LD remains the gold standard. This document covers what changed in 2026 and the concrete schema patterns for CryptoDuels.
 
@@ -41,7 +41,7 @@ This is preferred over multiple `<script>` tags when entities are related.
 
 ### Schema.org version
 
-Schema.org está en **v29.2** (2026). Añade soporte para eCommerce y member support. Las implementaciones con `@id` estables y `sameAs` son las más robustas para AI engines.
+Schema.org está en **v30.0** (2026-03-19). Versión anterior relevante: v29.2 (2025-05-13). v30.0 añade la clase `Error` con `errorCode`, anotaciones de equivalencia (GS1, Dublin Core, Open Graph), y nuevos tipos para `Credential`. Para CryptoDuels: sin cambios disruptivos — las implementaciones con `@id` estables y `sameAs` siguen siendo el estándar. Fuente: [schema.org/docs/releases.html](https://schema.org/docs/releases.html).
 
 ### Deprecaciones enero–mayo 2026
 
@@ -74,7 +74,7 @@ Both Google and Microsoft publicly stated in March 2025 that they use schema mar
 
 ChatGPT confirmed using product schema for shopping responses.
 
-This means: **schema is no longer just for rich snippets — it's a citation signal**.
+Esto significa: schema puede influir en la selección de fuentes en AI Mode, pero **no es prerequisito para citación AI** — la guía oficial de Google (mayo 2026) confirma explícitamente que "structured data isn't required for generative AI search". El valor real está en rich results tradicionales y entity disambiguation.
 
 ## Active rich result types (2026)
 
@@ -273,9 +273,7 @@ The single highest-leverage 2026 schema improvement: **`sameAs` linking to autho
 
 ### Why this matters
 
-AI models trust entities they can resolve confidently. When ChatGPT sees a query about "CryptoDuels", it cross-references the entity across multiple sources. If schema.org `sameAs` provides the trail, citation probability rises significantly.
-
-Without `sameAs`, the model treats "CryptoDuels" as ambiguous and may either skip citation or cite a competitor with stronger entity signals.
+Entity disambiguation via `sameAs` reduce la ambigüedad de la entidad "CryptoDuels" para los modelos AI. Cuando un modelo puede cruzar referencias (X, Discord, GitHub, Wikidata), trata la entidad como resuelta. Esto no garantiza citación AI — Google es explícito en que schema no la garantiza — pero mejora la confianza en la entidad para rich results y la selección de fuentes en AI Mode cuando el modelo ya encontró el contenido por otros medios.
 
 ## Validation tooling
 

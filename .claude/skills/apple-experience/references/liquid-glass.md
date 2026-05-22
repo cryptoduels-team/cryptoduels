@@ -140,15 +140,27 @@ The lesson: **transparency is a design choice with an accessibility cost**. The 
 3. **Provide a `prefers-reduced-transparency` fallback** — this is the equivalent of `prefers-reduced-motion` for vestibular issues, but for transparency-induced legibility issues.
 
 ```css
+/* Level 1: frostier — more opaque, same blur (reduced transparency but still glass) */
 @media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    background: color-mix(in oklab, var(--background) 85%, transparent);
+    backdrop-filter: blur(24px) saturate(120%);
+    -webkit-backdrop-filter: blur(24px) saturate(120%);
+  }
+}
+
+/* Level 2: fully solid — if user also has increased contrast */
+@media (prefers-reduced-transparency: reduce) and (prefers-contrast: more) {
   .liquid-glass {
     background: var(--background);
     backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: color-mix(in oklab, var(--foreground) 20%, transparent);
   }
 }
 ```
 
-This is non-negotiable. Apple respects this media query natively. So should we.
+This graduated approach — frostier first, then solid — mirrors what Apple itself ships in iOS 26. The two-level strategy is non-negotiable: some users want LESS glass, not NO glass; give them a middle ground before going fully solid.
 
 ---
 

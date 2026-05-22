@@ -4,8 +4,8 @@ description: SEO optimization for CryptoDuels — Next.js 16 App Router metadata
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.1"
-  updated: "2026-05-15"
+  version: "2.2"
+  updated: "2026-05-22"
   stack: "Next.js 16.2, App Router, Tailwind CSS 4, GSAP 3.14"
 scope: frontend
 auto_invoke:
@@ -112,7 +112,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 ```
 
-> **Streaming metadata (Next.js 15.2+, stable in 16)**: `generateMetadata` ya no bloquea la UI inicial para usuarios normales — Next.js inyecta el metadata en el HTML una vez que la Promise resuelve. **Excepción importante**: el comportamiento de bloqueo se preserva para crawlers mediante `htmlLimitedBots`, por lo que Googlebot y otros bots siguen recibiendo el metadata correctamente en el `<head>` inicial. No requiere cambios de código; es transparente.
+> **Streaming metadata (Next.js 15.2+, stable in 16)**: `generateMetadata` ya no bloquea la UI inicial para usuarios normales — Next.js inyecta el metadata en el HTML una vez que la Promise resuelve. **Excepción importante**: el comportamiento de bloqueo se preserva para crawlers mediante `htmlLimitedBots`, por lo que Googlebot y otros bots siguen recibiendo el metadata correctamente en el `<head>` inicial. No requiere cambios de código; es transparente. Sobreescribir `htmlLimitedBots` puede aumentar TTFB — mantener el default salvo necesidad explícita.
+
+> **ImageResponse (Next.js 16.2)**: `ImageResponse` es 2x–20x más rápida que en 16.1 (compleja hasta 20x). Font por defecto cambiada a Geist Sans. Nuevas propiedades CSS: inline CSS variables, `text-indent`, `box-sizing`, `display: contents`, `position: static`, `gap` con porcentajes. Fuente: [nextjs.org/docs/app/api-reference/functions/image-response](https://nextjs.org/docs/app/api-reference/functions/image-response).
 
 ### App screens: noindex via layout
 
@@ -191,7 +193,7 @@ export default function robots(): MetadataRoute.Robots {
 
 Render JSON-LD in Server Components. NEVER use `next-seo` for this. Format: JSON-LD only (Google's explicit recommendation).
 
-> **2026 critical update**: Schema markup is now a **citation signal for AI Overviews and AI Mode** (confirmed publicly by Google, Microsoft, and ChatGPT in 2025). Sites with strong entity disambiguation (`sameAs`, `knowsAbout`, Wikidata links) get cited more frequently. **Full schema patterns + 2026 strategy in [references/structured-data-2026.md](references/structured-data-2026.md)** — Organization, WebSite, WebApplication, VideoGame, BreadcrumbList, FAQ, with `@graph` nesting.
+> **2026 update**: Schema markup ayuda en la selección de fuentes en AI Mode (confirmado por Google y Microsoft en 2025). **Matiz oficial (mayo 2026)**: la guía de Google "Optimizing for generative AI search" declara explícitamente que el structured data NO es requerido para AI features — mejora elegibilidad para rich results y puede apoyar la selección de fuentes, pero no es prerequisito para ser citado. Implementar por sus beneficios en rich results tradicionales y entity disambiguation, no como garantía de citación AI. **Full schema patterns en [references/structured-data-2026.md](references/structured-data-2026.md)**.
 
 ### Minimal helper
 
@@ -438,6 +440,7 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 | Expecting FAQPage rich snippet | Eliminado definitivamente el 7 mayo 2026 (Google Search Central) | Implementar solo para AI extraction — nunca para rich snippets |
 | Believing "LCP threshold dropped to 2.0s" | Clickbait myth — Google has not changed it | Verify via web.dev / Google Search Central |
 | Skipping `sameAs` in Organization | Misses AI citation opportunity in 2026 | Link to social + Wikidata/Crunchbase when available |
+| "Schema is required for AI citation" | Google's official May 2026 guide: "not required for generative AI search" | Implementar por rich results y entity disambiguation — no como garantía AI |
 
 ---
 
@@ -460,6 +463,7 @@ The detailed playbook lives in [references/ai-search-2026.md](references/ai-sear
 - [Next.js Metadata & OG Images Guide](https://nextjs.org/docs/app/getting-started/metadata-and-og-images)
 - [Next.js JSON-LD Guide](https://nextjs.org/docs/app/guides/json-ld)
 - [Google Search Central — Updates](https://developers.google.com/search/updates)
+- [Google Search Central — Optimizing for generative AI search](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
 - [Google Search Central — Core Updates](https://developers.google.com/search/docs/appearance/core-updates)
 - [Google Structured Data Intro](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data)
 - [Schema.org](https://schema.org/)

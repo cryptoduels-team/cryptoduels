@@ -12,11 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-  last_refresh: 2026-05-15
+  last_refresh: 2026-05-22
   argument-hint: <file-or-pattern>
 ---
 
-> Verificado: 2026-05-15 — Refresh Q2 2026. Vercel WIG agent skill activo desde 2026-01-12; WCAG 3.0 Working Draft (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable.
+> Verificado: 2026-05-22 — Refresh Q2 2026. Vercel WIG agent skill activo desde 2026-01-12; WCAG 3.0 Working Draft (Mar 2026) — sigue siendo WCAG 2.2 AA el estándar legal aplicable. European Accessibility Act en vigor desde Jun 2025 (EU).
 
 ## Context Economy
 
@@ -24,6 +24,8 @@ metadata:
 > - `references/component-architecture.md` — load only when reviewing or designing component architecture patterns (generic baseline — convenciones CryptoDuels en SKILL.md tienen prioridad)
 > - `references/design-tokens.md` — load only when working with design tokens or theming (generic baseline — convenciones CryptoDuels en SKILL.md tienen prioridad)
 > - `references/theming-architecture.md` — load only when designing or auditing the theming system (generic baseline — convenciones CryptoDuels en SKILL.md tienen prioridad)
+>
+> - `references/native-dialog-popover.md` — load only when reviewing or implementing modals, dialogs, or popovers (native `<dialog>` vs Radix vs custom; Popover API)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -101,6 +103,8 @@ WCAG 2.2 (Recommendation Oct 2023) anadio 9 criterios sobre 2.1. Los 3 mas relev
 | **2.4.11 Focus Not Obscured** | AA | Sticky headers/modals/banners no tapan el elemento focuseado |
 | **2.5.7 Dragging Movements** | AA | Toda accion con drag tiene alternativa single-pointer (click, tap). Aplica a sliders, drag-to-reorder, swipe gestures |
 | **2.5.8 Target Size (Minimum)** | AA | Targets >= 24x24 CSS px (excepciones: inline en texto, default UA, esencial) |
+| **3.3.7 Redundant Entry** | A | No pedir info que el usuario ya proporcionó en el mismo flujo (ej. wallet deposit en 2 pasos: no re-pedir importe) |
+| **3.3.8 Accessible Authentication** | AA | Ningún paso de autenticación puede requerir una prueba cognitiva (memorizar códigos, resolver CAPTCHAs) sin alternativa. SIWE es válido — firma criptográfica delegada al wallet, no es prueba cognitiva |
 
 ## Vercel WIG — reglas adicionales (Jan 2026 agent skill)
 
@@ -121,11 +125,32 @@ Mas alla de las 10 core, WIG enfatiza:
 - Numerals para counts ("8 deployments", no "eight").
 - Currency consistente: 0 decimales O 2 decimales en un mismo contexto, nunca mezclar.
 
+## Native `<dialog>` y Popover API
+
+> Detalle completo de patrones y código en `references/native-dialog-popover.md`. Cross-ref: `accessibility` para ARIA depth y Radix patterns.
+
+Regla de selección:
+
+| Caso | Elemento |
+|------|----------|
+| Modal que bloquea (confirmación, wallet, duel accept) | `<dialog showModal()>` |
+| Panel no modal, notification lateral | `<dialog show()>` |
+| Dropdown, menú contextual, tooltip (light-dismiss) | `popover="auto"` o Radix |
+| Confirmación crítica (depósito, aceptar duelo) | `<dialog>` con `role="alertdialog"` |
+
+- `showModal()` gestiona automáticamente: foco, ESC, backdrop, top layer (sin z-index wars).
+- **W3C APA WG (2025)**: focus trap manual en `<dialog>` es **consejo obsoleto** — Tab puede salir al navegador, lo que es correcto y accesible. Radix Dialog sigue gestionando el trap internamente; no tocar.
+- Contenido de fondo: aplicar `inert` al contenedor principal al abrir un modal.
+- **NUNCA** `<div role="dialog">` + JS focus trap manual si se puede usar `<dialog>` o Radix.
+- Añadir a la tabla de AI Slop Traps: "Custom modal w/ div + z-index" → `<dialog showModal()>`.
+
 ## INP — Performance signal
 
-INP (Interaction to Next Paint) reemplazo a FID como Core Web Vital en 2024. **Threshold**: <200ms good, >500ms poor.
-Toda interaccion en CryptoDuels (click "Apostar"... NO, "Aceptar duelo", abrir wallet, seleccionar tier) debe responder en <200ms al primer paint.
-Cross-ref: ver `core-web-vitals` skill para diagnostico y fixes.
+INP (Interaction to Next Paint) reemplazó a FID como Core Web Vital en 2024. **Threshold**: <200ms good, >500ms poor.
+Toda interacción en CryptoDuels (click "Aceptar duelo", abrir wallet, seleccionar tier) debe responder en <200ms al primer paint.
+
+Datos HTTP Archive 2025: **<25% de sitios** mantiene tareas de main thread <50ms (budget recomendado por tarea). Culpables habituales en Next.js: hidratación de React 19, scripts de terceros, DOM >1.500 nodos. Solución: diferir scripts no críticos con Partytown/Worker; fragmentar long tasks con `scheduler.yield()`.
+Cross-ref: ver `core-web-vitals` skill para diagnóstico y fixes.
 
 ## Reglas adicionales Q2 2026 (WIG net-new)
 
@@ -165,6 +190,7 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | `ring-1` focus | shadcn default `focus-visible:ring-1` | Cambiar a `ring-2` |
 | `h-screen` | Layout wrapper con `h-screen` | `min-h-[100dvh]` |
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
+| Custom modal w/ div | `<div role="dialog" z-index:9999>` + JS focus trap manual | `<dialog showModal()>` — browser gestiona foco, ESC, top layer |
 
 ## Pre-Commit Review Checklist
 
@@ -244,7 +270,7 @@ Adicional a las reglas core, verificar en cada review:
 | **Duel** (durante partida) | Feedback <100ms en cada accion, animations interruptibles, prefers-reduced-motion para coin flip/dice, INP <200ms |
 | **Wallet** (deposit/withdraw) | Form: Enter submit, idempotency key en tx, labels en cada input, USDC formato correcto |
 | **Landing** | Hover NO es descubrimiento (CTAs visibles), copy active voice, numerals para stats, contraste 4.5:1 en hero text |
-| **Modals** (Tanto, confirmation) | Focus trap, focus return on close, no obscured focus, escape key cierra |
+| **Modals** (Tanto, confirmation) | Usar `<dialog showModal()>` o Radix Dialog — NO custom `<div>` con z-index; `role="alertdialog"` para confirmaciones de duelo/depósito; `inert` en fondo al abrir |
 
 ## Cross-References
 

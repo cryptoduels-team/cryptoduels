@@ -1,6 +1,6 @@
 # AI search era 2026 — playbook for CryptoDuels
 
-> Verified May 2026 (actualizado 2026-05-15). Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
+> Verified May 2026 (actualizado 2026-05-22). Sources: Google Search Central (incl. guía oficial "Optimizing for generative AI search", mayo 2026), BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
 
 The shift from "10 blue links" to AI-summarized search is real and measurable. This document covers what changed, what works, and what to ignore as clickbait.
 
@@ -113,12 +113,13 @@ For CryptoDuels (early-stage), manual sampling weekly is enough until volume jus
 
 ## llms.txt — the realistic 2026 take
 
-**Status**: Proposed standard by Jeremy Howard (Sept 2024). Adopted by Anthropic, Stripe, Zapier, Cloudflare, and a long list of dev-tool companies.
+**Status**: Proposed standard by Jeremy Howard (Sept 2024). Adoptado por Anthropic, Stripe, Zapier, Cloudflare, y muchas dev-tool companies.
 
-**Reality (April 2026)**:
-- John Mueller (Google) explicitly stated: "None of the AI crawlers have claimed they extract information via llms.txt yet"
-- CDN log audits across 1,000 domains: **zero** requests from GPTBot, ClaudeBot, PerplexityBot for `/llms.txt`
-- Real consumers: **AI coding assistants** (Cursor, Aider, Continue, Claude Code) and MCP servers — they fetch it when present
+**Reality (mayo 2026)**:
+- John Mueller (Google) explícitamente: "None of the AI crawlers have claimed they extract information via llms.txt yet"
+- CDN log audits en 1,000 dominios: **zero** requests de GPTBot, ClaudeBot, PerplexityBot a `/llms.txt`
+- **Google oficial (mayo 2026)**: Guía "Optimizing for generative AI" lo categoriza explícitamente como mito: "not needed; no special treatment given"
+- Consumidores reales: **AI coding assistants** (Cursor, Aider, Continue, Claude Code) y MCP servers — lo consumen cuando está presente
 
 **Recommendation for CryptoDuels**:
 - Implement `llms.txt` if it costs <1 hour — it's forward-compatible, won't hurt anything
@@ -179,6 +180,24 @@ export default function robots(): MetadataRoute.Robots {
 - ALLOW citation crawlers (PerplexityBot, OAI-SearchBot, Google-Extended is search-relevant... actually no, Google-Extended is training-only — Googlebot handles search)
 - BLOCK pure training crawlers (GPTBot, ClaudeBot, CCBot) until a training-data licensing strategy exists
 - This is a **business/legal decision**, not a pure SEO one. Document the rationale.
+
+## Guía oficial Google: "Optimizing for generative AI search" (mayo 2026)
+
+Google publicó una guía dedicada en `developers.google.com/search/docs/fundamentals/ai-optimization-guide`. Reemplaza la dispersión de consejos contradictorios de agencias SEO con una fuente autoritativa.
+
+**Hallazgos clave — deben conocerse para no sobre-ingeniear:**
+
+| Recomendación | Detalle |
+|--------------|---------|
+| SEO fundacional sigue siendo la base | Indexabilidad, snippet-eligibility, crawlabilidad JavaScript son prerequisitos para aparecer en AI features |
+| Contenido con primera persona/experiencia | "First-hand perspectives" > contenido genérico parafraseado |
+| Estructura clara para humanos | Headings, párrafos lógicos — no optimizar para "parseo AI", sino para legibilidad humana |
+| `llms.txt` — explícitamente NO requerido | Mencionado en mythbusting: "not needed; no special treatment given" |
+| Schema markup — explícitamente NO requerido para AI | "Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add." (Google, mayo 2026) — sigue útil para rich results tradicionales |
+| "Chunking" contenido — no necesario | "Systems handle multi-topic pages" |
+| Menciones de marca inauténticas — no funcionan | Spam systems las contrarrestan |
+
+**Implicación para CryptoDuels**: La guía confirma que los fundamentos (landing page pública, bien indexada, con contenido claro y crawlable) son suficientes como punto de partida para aparecer en AI features. Schema.org mejora la elegibilidad para rich results y la resolución de entidades, pero no es prerequisito para citación AI.
 
 ## Google Search updates (recent, verified)
 
