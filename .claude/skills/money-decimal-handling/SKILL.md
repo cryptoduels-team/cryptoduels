@@ -19,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15 (viem 2.49.x — formatUnits/parseUnits sin cambios breaking; ECMAScript Decimal sigue en Stage 1, NO en ES2026; JSON.rawJSON() llega en ES2026 — Stage 4)
+> Verificado: 2026-05-22 (viem 2.50.4 — formatUnits/parseUnits sin cambios breaking; `parseUnits` sigue requiriendo `${number}` literal type; ECMAScript Decimal sigue en Stage 1, NO en ES2026; JSON.rawJSON() llega en ES2026 — Stage 4)
 
 # Money & Decimal Handling
 
@@ -420,7 +420,7 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
 | `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
-| viem 3.0 | No anunciado a 2026-05. v2.49.x estable | Sin accion |
+| viem 3.0 | No anunciado a 2026-05. v2.50.4 estable (ultimo: patch fix Tempo chain types — sin cambios en parseUnits/formatUnits) | Sin accion |
 | Wagmi v3 | No anunciado. v2 sigue siendo el standard | Sin accion |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 

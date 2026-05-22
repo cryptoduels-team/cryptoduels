@@ -19,9 +19,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.49.0 + ioredis 5.x / Redis 7.x), frontend (viem 2.49.0), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-05-22. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.49.0 + ioredis 5.x / Redis 7.x), frontend (viem 2.49.0), Ronin VRF nativo. Adaptado a CryptoDuels.
 >
-> **Refresh 2026-05-15 (Q2 deep)**: versiones actualizadas (viem 2.49.0, ioredis 5.x). Añadida sección on-chain eventKey explícita (§On-Chain Event Dedup). Invariante crítico elevada al top. Request fingerprinting documentado en `generateIdempotencyKey`. HTTP Idempotency-Key comprimido como pointer (worker es WS-only). Cross-refs añadidos a `saga-orchestration §6` y `concurrency-patterns §17`. Ventana de idempotency / deadline concept documentado.
+> **Refresh 2026-05-22**: Alineados §On-Chain Event Dedup y §Operator Nonce Queue con implementación real (in-memory Set + NonceQueue custom). Patrón Redis SISMEMBER marcado como variante multi-worker. IETF Idempotency-Key draft a rev-07 (sigue como Internet-Draft, no RFC final).
 
 # Idempotency Patterns
 
@@ -106,39 +106,34 @@ function _fulfillRandomSeed(bytes32 requestId, uint256 randomSeed) internal over
 
 ## On-Chain Event Dedup (Worker — eventKey)
 
-Cada evento EVM es globalmente único por `txHash + logIndex`. El worker usa esta clave natural como guard de idempotencia en Redis.
+Cada evento EVM es globalmente único por `txHash + logIndex`. El worker usa esta clave natural como guard de idempotencia.
+
+**Implementación actual** (`EventProcessor`): in-memory `Set<string>` con límite de 10 000 entradas y rotación LRU. Suficiente para single-worker.
 
 ```typescript
-// apps/worker/src/events/event-dedup.ts
-const EVENT_SET_KEY = 'events:processed'
-const EVENT_TTL_SECONDS = 7 * 24 * 3600  // 7 días
+// apps/worker/src/events/processor.ts (implementación real)
+private readonly processedEvents = new Set<string>();  // MAX_PROCESSED_EVENTS = 10_000
 
-export async function isEventProcessed(
-  redis: Redis,
-  txHash: string,
-  logIndex: number,
-): Promise<boolean> {
-  const eventKey = `${txHash}:${logIndex}`
-  const already = await redis.sismember(EVENT_SET_KEY, eventKey)
-  return already === 1
-}
-
-export async function markEventProcessed(
-  redis: Redis,
-  txHash: string,
-  logIndex: number,
-): Promise<void> {
-  const eventKey = `${txHash}:${logIndex}`
-  await redis.sadd(EVENT_SET_KEY, eventKey)
-  await redis.expire(EVENT_SET_KEY, EVENT_TTL_SECONDS)  // renueva TTL en cada insert
+private async processLog(log: Log): Promise<void> {
+  const eventKey = `${log.transactionHash}:${log.logIndex}`
+  if (this.processedEvents.has(eventKey)) return
+  this.processedEvents.add(eventKey)
+  // ... procesar
 }
 ```
 
-**Importante**: renovar el TTL con cada `SADD` extiende la ventana completa. Si prefieres TTL fijo por evento, usa `SET NX EX` con clave `events:${eventKey}` en lugar del Set global.
+**Variante Redis (multi-worker)**: cuando escales a múltiples instancias, el Set in-memory no se comparte. Migrar a `SET NX EX` por evento:
+
+```typescript
+const claimed = await redis.set(`events:${eventKey}`, '1', 'EX', 604800, 'NX')
+if (!claimed) return  // ya procesado en otra instancia
+```
+
+TTL: 7 días (`604800s`). Preferir `SET NX EX` atómico en lugar de `SADD` + `EXPIRE` separados (evita TTL indefinido si el worker crashea entre ambos comandos).
 
 **Atención con reorgs**: verificar siempre el campo `removed: true` del log antes de procesar — un evento `removed` indica rollback por reorganización de cadena. Nunca procesar logs con `removed: true`.
 
-> Patrón completo con pipeline transaccional → `saga-orchestration §6`. El patrón SISMEMBER aquí es el guard del worker antes de iniciar cualquier saga.
+> Patrón completo con pipeline transaccional → `saga-orchestration §6`. Este guard de dedup (in-memory o Redis) es la primera barrera antes de iniciar cualquier saga.
 
 ## Redis-Backed Idempotency (Worker)
 
@@ -233,14 +228,16 @@ async function handleVRFCallback(requestId: string, randomSeed: bigint) {
 
 ## Operator Nonce Queue (Transaction Idempotency)
 
-El operator envia transacciones on-chain — para evitar nonce collisions y duplicados, dos opciones:
+El operator envía transacciones on-chain. La implementación actual usa un `NonceQueue` serializado custom (`apps/worker/src/operator/nonce-queue.ts`):
 
-- **Opcion A (recomendada)**: viem 2.x `nonceManager` nativo (>= 2.16). Account-level, automatico, in-memory.
-- **Opcion B**: Mutex manual con `async-mutex` cuando necesitas control total (reset on failure, instrumentacion custom).
+- Cola FIFO con un solo inflight a la vez — garantía secuencial de nonces.
+- Sincroniza nonce desde chain con `getTransactionCount('pending')` al arrancar.
+- Auto-retry en `nonce too low` (max 3 intentos): re-sincroniza desde chain y reintenta.
+- `drain()` en graceful shutdown: espera a que se vacíe antes de cerrar.
 
-Tradeoff clave: viem nativo es in-memory; si necesitas persistencia entre restarts del worker (multi-instance), combinar con Redis INCR — ver skill `operator-wallet-management`.
+Alternativas documentadas en `references/viem-nonce-manager.md`: viem 2.x `nonceManager` nativo (más simple, in-memory) y `async-mutex` manual. El `NonceQueue` actual ofrece control explícito de retry, drain, y logging que viem nativo no expone.
 
-> Ver detalle completo (ambas implementaciones, codigo) en `references/viem-nonce-manager.md`.
+Tradeoff: ambas opciones son in-memory. Para persistencia entre restarts (multi-instance), combinar con Redis INCR — ver skill `operator-wallet-management`.
 
 ## WebSocket Message Dedup (correlationId)
 

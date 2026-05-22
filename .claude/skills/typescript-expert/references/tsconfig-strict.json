@@ -1,6 +1,6 @@
 {
     "$schema": "https://json.schemastore.org/tsconfig",
-    "display": "Strict TypeScript 5.x",
+    "display": "Strict TypeScript 6.x (TS7-ready)",
     "compilerOptions": {
         // =========================================================================
         // STRICTNESS (Maximum Type Safety)
@@ -40,24 +40,11 @@
         "skipLibCheck": true,
         "incremental": true,
         // =========================================================================
-        // PATH ALIASES
+        // PATH ALIASES (baseUrl deprecated en TS 7.0 — usar paths solo)
         // =========================================================================
-        "baseUrl": ".",
         "paths": {
             "@/*": [
                 "./src/*"
-            ],
-            "@/components/*": [
-                "./src/components/*"
-            ],
-            "@/lib/*": [
-                "./src/lib/*"
-            ],
-            "@/types/*": [
-                "./src/types/*"
-            ],
-            "@/utils/*": [
-                "./src/utils/*"
             ]
         },
         // =========================================================================

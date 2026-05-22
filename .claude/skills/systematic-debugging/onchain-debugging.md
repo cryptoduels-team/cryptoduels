@@ -116,7 +116,37 @@ Diagnostic steps:
 5. If callback arrives but game does not resolve: add a test that calls
    `fulfillRandomness` directly from a privileged address (owner/mock oracle).
 
-## 7. `debug_traceTransaction` (Advanced)
+## 7. `simulateCalls` — Multi-Call Simulation (viem 2.x)
+
+When debugging a sequence of contract interactions (e.g. approve → enterDuel → resolveGame), use `simulateCalls` to simulate all steps atomically in a single RPC call via `eth_simulateV1`. This avoids manual chaining and surfaces where in the sequence the revert occurs.
+
+```typescript
+import { publicClient } from './client';
+
+const results = await publicClient.simulateCalls({
+  calls: [
+    {
+      to: USDC_ADDRESS,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [VAULT_ADDRESS, amount],
+      account: playerAddress,
+    },
+    {
+      to: VAULT_ADDRESS,
+      abi: vaultAbi,
+      functionName: 'enterDuel',
+      args: [duelId, amount],
+      account: playerAddress,
+    },
+  ],
+});
+// results[i].result / results[i].error for each call
+```
+
+Note: `eth_simulateV1` requires node support (Saigon testnet + most public RPC providers support it as of 2026; check if calls error with `-32601`).
+
+## 8. `debug_traceTransaction` (Advanced)
 
 Ronin public RPC endpoints typically **disable** trace methods. Only use this
 if your RPC provider explicitly supports it (e.g. a private node or

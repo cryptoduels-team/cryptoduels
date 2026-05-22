@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. TS 6.0.0 estable (2026-03-17). Bridge release: último JS-based, prepara TS 7.0 Go-native (Q2 2026). No habrá 6.1 — solo patches críticos 6.0.x.
+> Verificado: 2026-05-22. TS 6.0.0 estable (2026-03-17). Bridge release: último JS-based, prepara TS 7.0 Go-native (Q2 2026). No habrá 6.1 — solo patches críticos 6.0.x.
 > Complementa: `typescript-expert` (generics básicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<>), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types
@@ -436,6 +436,7 @@ test('GameResult discrimina por gameType', () => {
 | `types: []` por defecto | -20–50% build time (no auto-incluye @types/*) |
 | `libReplacement` off por defecto | Elimina overhead de resolución fallida en cada lib |
 | Incremental compilation | -40–60% rebuild time en watch mode |
+| Conditional/mapped type checking | -20–30% (caching mejorado de relaciones de tipos) |
 | Memoria | -25% uso de memoria |
 | Editor operations | -30% latencia (autocomplete, hover, refactor) |
 
@@ -451,7 +452,7 @@ test('GameResult discrimina por gameType', () => {
 |-------------|----------|----------|
 | `any` en lógica de negocio | Pierde type safety | `unknown` + type guards |
 | `as` casting sin runtime check | Oculta bugs — "mentirle a TS" | Discriminated unions, narrowing real |
-| Deep conditional types en hot path | Build lento (recursión type-level) | Limitar profundidad con counter param |
+| Deep conditional types en hot path | Build lento (recursión type-level, límite ~50 niveles / TS2589) | Tail-rec con acumulador o counter tuple — ver `references/advanced-patterns.md` |
 | Brand type como `as Address` sin validar | Falsedad de tipos — el brand no protege si no hay smart constructor | Usar Zod smart constructors en frontera |
 | ABI sin `as const` | Sin inferencia — args/return son `any` | Siempre `as const` o `@wagmi/cli` |
 | `boolean \| true` en conditional | `true` es subtipo — union redundante | `extends boolean` directamente |

@@ -14,7 +14,7 @@ CryptoDuels MVP no usa firmas off-chain de jugadores (operator hace todas las tx
 
 ## Standards y referencias HTTP
 
-- **IETF Idempotency-Key HTTP Header** ([draft RFC, maduro 2026](https://httptoolkit.com/blog/idempotency-keys/)) — formato estandar para HTTP APIs. Si exponemos REST endpoints (futuro), implementar este header.
+- **IETF Idempotency-Key HTTP Header** ([draft-ietf-httpapi-idempotency-key-header-07](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07)) — Internet-Draft rev-07 (aún no es RFC final, 2026). Si exponemos REST endpoints (futuro), implementar este header.
 - **HTTP 409 Conflict** para concurrent in-flight con misma key (vs 422 si body difiere).
 - **Stripe Idempotency** ([docs.stripe.com](https://docs.stripe.com/api/idempotent_requests)) — gold standard, 24h window.
 

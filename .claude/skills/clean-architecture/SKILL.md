@@ -22,7 +22,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. TypeScript 6, Node.js 22+, Next.js 16. Añadido: no-barrel-imports (justificación técnica), domain events tácticos, TypeScript Project References para enforcement de fronteras, ESLint boundaries.
+> Verificado: 2026-05-22. TypeScript 6, Node.js 22+, Next.js 16. Añadido: no-barrel-imports (justificación técnica), domain events tácticos, TypeScript Project References para enforcement de fronteras, ESLint boundaries. Sin delta conceptual — SOLID/hexagonal/DDD son evergreen.
 
 # Clean Architecture Patterns
 
@@ -157,46 +157,14 @@ Separate logic that is hard to test (blockchain, WebSocket) from logic that is e
 
 ## Hexagonal Architecture (Ports & Adapters)
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      DRIVING ADAPTERS                        │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐    │
-│  │ Next.js  │  │ WebSocket│  │  Cron    │  │  Tests   │    │
-│  │ Routes   │  │ Handlers │  │  Jobs    │  │  Mocks   │    │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘    │
-│       │             │             │             │           │
-│       ▼             ▼             ▼             ▼           │
-│  ╔═══════════════════════════════════════════════════════╗  │
-│  ║                    INPUT PORTS                        ║  │
-│  ║  ┌─────────────────┐  ┌─────────────────────────────┐ ║  │
-│  ║  │ DuelService     │  │ MatchmakingService          │ ║  │
-│  ║  │ (Use Cases)     │  │ (Use Cases)                 │ ║  │
-│  ║  └────────┬────────┘  └──────────────┬──────────────┘ ║  │
-│  ╠═══════════╪══════════════════════════╪════════════════╣  │
-│  ║           ▼          DOMAIN          ▼                ║  │
-│  ║  ┌─────────────────────────────────────────────────┐  ║  │
-│  ║  │  Models          │  Errors        │  Ports      │  ║  │
-│  ║  │  GameResolver    │  DuelError     │  Interfaces │  ║  │
-│  ║  │  FeeCalculator   │  InvalidTier   │             │  ║  │
-│  ║  │  DuelStateMachine│                │             │  ║  │
-│  ║  └─────────────────────────────────────────────────┘  ║  │
-│  ╠═══════════════════════════════════════════════════════╣  │
-│  ║                   OUTPUT PORTS                        ║  │
-│  ║  ┌──────────────────┐  ┌────────────────────────────┐ ║  │
-│  ║  │ IVaultContract   │  │ IMatchmaker                │ ║  │
-│  ║  │ (Interface)      │  │ (Interface)                │ ║  │
-│  ║  │ IVRFProvider     │  │ INotificationService       │ ║  │
-│  ║  └────────┬─────────┘  └──────────────┬─────────────┘ ║  │
-│  ╚═══════════╪══════════════════════════╪════════════════╝  │
-│              ▼                          ▼                   │
-│  ┌───────────────────┐  ┌────────────────────────────────┐ │
-│  │ RoninVaultAdapter │  │ RedisMatchmaker                │ │
-│  │ (viem + Ronin)    │  │ (ioredis)                      │ │
-│  │ RoninVRFAdapter   │  │ WebSocketNotifier              │ │
-│  └───────────────────┘  └────────────────────────────────┘ │
-│                      DRIVEN ADAPTERS                        │
-└─────────────────────────────────────────────────────────────┘
-```
+Capas de afuera hacia adentro:
+- **Driving adapters**: Next.js routes, WebSocket handlers, cron jobs, test mocks
+- **Input ports**: use cases / application services (`DuelService`, `MatchmakingService`)
+- **Domain**: modelos puros, errores, interfaces de puerto (`IVaultContract`, `IMatchmaker`)
+- **Output ports**: interfaces que el dominio necesita del exterior
+- **Driven adapters**: `RoninVaultAdapter` (viem), `RedisMatchmaker` (ioredis)
+
+> Diagrama detallado en [`references/hexagonal-architecture.md`](references/hexagonal-architecture.md)
 
 ## DDD Tactical Patterns
 
@@ -320,10 +288,11 @@ apps/web/src/                       # Frontend (Next.js) — domain folders
 ├── auth/                          # DOMAIN: SIWE
 └── shared/                        # Truly cross-domain utilities only
 
-packages/shared/                    # Types + constants cross-app
-├── types/                         # Duel, GameType, TierConfig, DuelStatus
-├── constants/                     # Addresses, chainIds, tiers
-└── validation/                    # Zod schemas
+packages/shared/src/                # Types + constants cross-app
+├── types/                         # Duel, GameType, TierConfig, DuelStatus, Player
+├── constants/                     # addresses, games, tiers
+├── validation/                    # Zod schemas (normalize-address, etc.)
+└── testing/                       # Test helpers (find-message, etc.)
 ```
 
 ## No Barrel Imports (RULE — enforce in code review)
