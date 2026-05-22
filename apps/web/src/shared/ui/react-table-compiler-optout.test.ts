@@ -26,16 +26,15 @@ import { describe, expect, it } from 'vitest';
 const SRC_DIR = path.resolve(import.meta.dirname, '../..');
 
 function productionTsxFiles(): string[] {
-  return readdirSync(SRC_DIR, { recursive: true, encoding: 'utf8' })
-    .filter(
-      (f) =>
-        f.endsWith('.tsx') &&
-        !f.includes('.test.') &&
-        !f.includes('.spec.') &&
-        !f.includes('__tests__') &&
-        !f.includes(`${path.sep}test${path.sep}`),
-    )
-    .map((f) => path.join(SRC_DIR, f));
+  return readdirSync(SRC_DIR, { recursive: true, encoding: 'utf8' }).flatMap((f) =>
+    f.endsWith('.tsx') &&
+    !f.includes('.test.') &&
+    !f.includes('.spec.') &&
+    !f.includes('__tests__') &&
+    !f.includes(`${path.sep}test${path.sep}`)
+      ? [path.join(SRC_DIR, f)]
+      : [],
+  );
 }
 
 function usesReactTable(src: string): boolean {
@@ -48,12 +47,12 @@ function hasNoMemoDirective(src: string): boolean {
 
 describe('React Compiler opt-out for TanStack Table (PR #31820)', () => {
   it('every production component using useReactTable declares "use no memo"', () => {
-    const offenders = productionTsxFiles()
-      .filter((file) => {
-        const src = readFileSync(file, 'utf8');
-        return usesReactTable(src) && !hasNoMemoDirective(src);
-      })
-      .map((file) => path.relative(SRC_DIR, file));
+    const offenders = productionTsxFiles().flatMap((file) => {
+      const src = readFileSync(file, 'utf8');
+      return usesReactTable(src) && !hasNoMemoDirective(src)
+        ? [path.relative(SRC_DIR, file)]
+        : [];
+    });
 
     expect(offenders).toEqual([]);
   });
