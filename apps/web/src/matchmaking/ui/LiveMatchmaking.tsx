@@ -98,6 +98,7 @@ function LiveMatchmakingInner() {
   // fires setPendingTimedOut(true) → re-derive phase as 'error'. The effect
   // dep is ws.matchPhase (not derived phase) so the effect doesn't re-run
   // when pendingTimedOut flips and changes the derived phase.
+  // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- single boolean state (pendingTimedOut); the setter runs in mutually-exclusive branches (reset on phase change vs. one-shot timeout), never a cascade. useReducer for one boolean would be over-engineering.
   useEffect(() => {
     if (ws.matchPhase !== 'pending') {
       setPendingTimedOut(false);
