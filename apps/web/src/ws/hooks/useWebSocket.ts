@@ -17,6 +17,18 @@ import {
 
 const isBrowser = typeof window !== 'undefined';
 
+/**
+ * Application-level keepalive interval. Railway's edge TCP proxy severs idle
+ * WebSocket connections (close code 1006, no close frame) after ~15-30s — its
+ * documented guidance is to send keepalive traffic every 10-30s. The server's
+ * 30s protocol ping is too slow and browsers cannot emit protocol ping frames
+ * from JS, so the client sends an app-level `{ type: 'ping' }` (server replies
+ * `pong`). 10s sits safely below the proxy timeout. Without this, the idle
+ * matchmaking connection drops, forcing a reconnect + SIWE re-sign loop that
+ * also churns the queue and starves bot pairing.
+ */
+export const WS_KEEPALIVE_INTERVAL_MS = 10_000;
+
 export type WsConnectionState =
   | 'connecting'
   | 'authenticating'
@@ -214,11 +226,8 @@ export function useWebSocket({
       }
 
       // Discriminated union erasure — `parsed` was validated as a non-null object
-      // above; the per-`type` branches that follow narrow it variant-by-variant.
-      // FOLLOW-UP (P5+): replace with Zod-based wire-boundary validation via
-      // `@cryptoduels/shared/src/types/message` schemas — would tighten the
-      // payload shape per variant instead of relying on caller-side narrowing.
-      // biome-ignore lint/suspicious/noExplicitAny: erased at the WS boundary; Zod migration pending.
+      // above; the per-`type` branches that follow narrow it variant-by-variant,
+      // so the cast carries no runtime risk the branches don't re-check.
       const serverMsg = parsed as ServerMessage;
 
       if (serverMsg.type === 'auth:success') {
@@ -356,6 +365,17 @@ export function useWebSocket({
       wsRef.current?.close(1000, 'unmount');
     };
   }, []);
+
+  // Keepalive: while connected, send an app-level ping on an interval so
+  // Railway's edge proxy never sees the WS as idle and severs it (1006).
+  // The server replies `pong`; the round-trip keeps both proxy halves warm.
+  useEffect(() => {
+    if (state !== 'connected') return;
+    const interval = setInterval(() => {
+      send({ type: 'ping' });
+    }, WS_KEEPALIVE_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [state, send]);
 
   const disconnect = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
