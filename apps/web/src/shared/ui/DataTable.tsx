@@ -35,6 +35,11 @@ export function DataTable<TData>({
   emptyMessage = 'Sin resultados.',
   ariaLabel,
 }: DataTableProps<TData>) {
+  // React Compiler opt-out: TanStack Table v8 is compiler-incompatible (React
+  // Compiler PR #31820). useReactTable returns a stable object with methods that
+  // read mutable internal state; compiling this component makes sorting/pagination
+  // silently stop reacting in a production build. See react-table-compiler-optout.test.ts.
+  'use no memo';
   const table = useReactTable<TData>({
     data,
     columns,
@@ -72,6 +77,13 @@ export function DataTable<TData>({
         </TableHeader>
 
         <TableBody>
+          {/* D4 animation exception: no AnimatePresence here. The empty state
+              is a <TableRow>/<tr> inside <TableBody>/<tbody>. Inserting a
+              motion wrapper between <tbody> and <tr> produces invalid HTML and
+              causes table layout reflows. The GGA flagged this as exception-worthy
+              ("dentro de <Table>"). TransactionList uses AnimatePresence for the
+              equivalent swap — it works there because empty↔rows are siblings in
+              a plain <div>, not constrained by table element rules. */}
           {table.getRowModel().rows.length > 0 ? (
             table.getRowModel().rows.map((row) => (
               <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
