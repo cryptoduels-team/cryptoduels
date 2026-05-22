@@ -61,7 +61,7 @@ const MIN_OFFSET = 1n; // 1 wei (lower bound — 0 rejected to force conscious c
 
 // Fixture: deploy V2 (same contract name post-modification), wrap proxy with V1+V2 ABIs.
 async function deployV2Fixture() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   const publicClient = await viem.getPublicClient();
   const testClient = await viem.getTestClient();
 

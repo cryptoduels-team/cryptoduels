@@ -1,17 +1,17 @@
 # Hardhat Network Helpers — API Reference (HH3)
 
-En HH3, los network helpers se obtienen de `network.connect()` — NO se importan como módulo externo.
+En HH3, los network helpers se obtienen de `network.create()` — NO se importan como módulo externo.
 
 ## Patrón HH3 (CryptoDuels)
 
 ```typescript
 import { network } from 'hardhat';
 
-const { viem, networkHelpers } = await network.connect();
+const { viem, networkHelpers } = await network.create();
 // networkHelpers expone: mine, time, setBalance, impersonateAccount, takeSnapshot, ...
 ```
 
-> **Migración HH2→HH3**: reemplazar `import { mine, time } from "@nomicfoundation/hardhat-network-helpers"` por `const { networkHelpers } = await network.connect()`.
+> **Migración HH2→HH3**: reemplazar `import { mine, time } from "@nomicfoundation/hardhat-network-helpers"` por `const { networkHelpers } = await network.create()`.
 
 ## Funciones disponibles en networkHelpers
 
@@ -125,7 +125,7 @@ import { withActiveDuelFixture } from './helpers/fixtures.js';
 it('player can cancel after CANCEL_DELAY blocks', async () => {
   const { vault, player1, duelId, networkHelpers } = await withActiveDuelFixture();
   // (networkHelpers se puede exponer desde el fixture, o volver a obtener:)
-  const { networkHelpers: nh } = await network.connect();
+  const { networkHelpers: nh } = await network.create();
 
   // Todavía no han pasado suficientes bloques
   await assert.rejects(
@@ -150,7 +150,7 @@ it('player can cancel after CANCEL_DELAY blocks', async () => {
 ```typescript
 it('tier expiry works correctly', async () => {
   const { vault, owner } = await deployFixture();
-  const { networkHelpers } = await network.connect();
+  const { networkHelpers } = await network.create();
 
   const now = await networkHelpers.time.latest();
   const expiry = now + 3600n; // +1h

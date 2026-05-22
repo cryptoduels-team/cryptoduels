@@ -1,6 +1,6 @@
 # Hardhat 3 Runner Stack — node:test vs Mocha
 
-> Verificado: 2026-05-22 — Hardhat 3.4.5, `@nomicfoundation/hardhat-node-test-runner` ^3.0.15, `@nomicfoundation/hardhat-viem` ^3.0.7, viem 2.50.4. **Stack real CryptoDuels: plugins individuales**, no toolbox.
+> Verificado: 2026-05-22 — Hardhat 3.5.1, `@nomicfoundation/hardhat-node-test-runner` ^3.0.15, `@nomicfoundation/hardhat-viem` ^3.0.7, viem 2.50.4. **Stack real CryptoDuels: plugins individuales**, no toolbox.
 
 En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por proyecto.
 
@@ -62,7 +62,7 @@ import { network } from "hardhat";
 
 describe("CryptoDuelsVault", () => {
   it("deposit credits balance", async () => {
-    const { viem, networkHelpers } = await network.connect();
+    const { viem, networkHelpers } = await network.create();
     const [owner, player1] = await viem.getWalletClients();
     // ... deploy + interact
     const balance = await vault.read.balances([player1.account.address]);
@@ -73,11 +73,11 @@ describe("CryptoDuelsVault", () => {
 
 ### node:test + `@nomicfoundation/hardhat-viem-assertions` (opt-in, no instalado en CryptoDuels)
 
-Si se instala el plugin, la API se obtiene del objeto `viem` devuelto por `network.connect()` — **no** se importa directamente del paquete:
+Si se instala el plugin, la API se obtiene del objeto `viem` devuelto por `network.create()` — **no** se importa directamente del paquete:
 
 ```typescript
-// CORRECTO: viem.assertions viene de network.connect()
-const { viem } = await network.connect();
+// CORRECTO: viem.assertions viene de network.create()
+const { viem } = await network.create();
 await viem.assertions.emit(tx, vault, "Deposited", [player1.account.address, amount]);
 await viem.assertions.revertWith(tx, vault, "InsufficientBalance");
 await viem.assertions.emitWithArgs(tx, vault, "DuelCreated", [

@@ -36,7 +36,7 @@ const INITIALIZE_ABI = [
  * This tests the deferred fulfillment flow used on Saigon testnet.
  */
 async function deployWithTestnetVRFFixture() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   const publicClient = await viem.getPublicClient();
   const testClient = await viem.getTestClient();
 
@@ -438,7 +438,7 @@ describe('VRF Fulfillment', () => {
         await deployWithTestnetVRFFixture();
 
       // Need a third and fourth player for the second duel (p1/p2 will be inDuel)
-      const wallets = await (await network.connect()).viem.getWalletClients();
+      const wallets = await (await network.create()).viem.getWalletClients();
       const player3 = wallets[7]; // outsider slot
 
       // Fund player3

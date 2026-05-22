@@ -14,7 +14,7 @@ import { INITIALIZE_ABI } from '../helpers/fixtures.js';
 
 /** Deploy impl + resolver + usdc but do NOT initialize (bare proxy). */
 async function deployUninitializedProxy() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   const [owner, operator, feeRON, feeTreasury, feeOps] = await viem.getWalletClients();
 
   const usdc = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);

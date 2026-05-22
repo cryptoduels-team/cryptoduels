@@ -19,13 +19,13 @@ describe('Calculator (fixture)', () => {
   let calculator: Awaited<ReturnType<typeof deployCalculator>>;
 
   async function deployCalculator() {
-    const conn = await network.connect();
+    const conn = await network.create();
     const c = await conn.viem.deployContract('Calculator');
     return c;
   }
 
   before(async () => {
-    connection = await network.connect();
+    connection = await network.create();
     calculator = await connection.viem.deployContract('Calculator');
   });
 
