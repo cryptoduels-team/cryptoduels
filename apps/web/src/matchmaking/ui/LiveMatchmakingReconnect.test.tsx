@@ -122,6 +122,25 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
+  it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', () => {
+    const { rerender } = render(<LiveMatchmaking />);
+    expect(queueJoinCalls()).toHaveLength(1);
+
+    for (let i = 0; i < 2; i++) {
+      act(() => {
+        mockWs.state = 'reconnecting';
+      });
+      rerender(<LiveMatchmaking />);
+      act(() => {
+        mockWs.state = 'connected';
+      });
+      rerender(<LiveMatchmaking />);
+    }
+
+    // 1 initial + 2 reconnects.
+    expect(queueJoinCalls()).toHaveLength(3);
+  });
+
   it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', () => {
     const { rerender } = render(<LiveMatchmaking />);
     expect(queueJoinCalls()).toHaveLength(1);

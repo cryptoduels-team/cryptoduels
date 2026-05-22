@@ -14,9 +14,20 @@
  * Fires only when ALL hold:
  *   - rising edge: `prevState !== 'connected' && state === 'connected'`
  *   - the player had already joined once (`hasJoined`)
- *   - the player is still actively searching — `'searching'` only. `'pending'`
- *     (match found, on-chain creation in progress) has its own PENDING_TIMEOUT
- *     recovery and must NOT be re-queued mid-flight.
+ *   - the player is still actively searching — `'searching'` only.
+ *
+ * Two phases are deliberately EXCLUDED (do not "fix" by adding them):
+ *   - `'pending'` — match found, on-chain duel creation in progress. A re-join
+ *     here hits ALREADY_IN_DUEL on the worker and triggers stale-state recovery
+ *     that can clear the in-flight saga (fund-integrity hazard). The client's
+ *     PENDING_TIMEOUT_MS forces 'error' instead.
+ *   - `'offered'` — bot consent flow. `offerBotMatch` already removed the player
+ *     from the queue and armed a silence timer in `pendingOffers` (worker
+ *     bot-consent.ts). A naive re-join would re-add the player while that timer
+ *     stays live, so it would later clear the freshly re-joined player. Proper
+ *     recovery needs server-side offer coordination — see tech-debt note.
+ *     With defaults this is moot: offer window (10s) < queue grace (15s) and
+ *     consent is off by default.
  */
 
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
