@@ -92,6 +92,7 @@ export function interpretResult(seed: bigint, players: [string, string]): GameRe
     loserId: p1Wins ? players[1] : players[0],
     winnerDisplay: CHOICES[p1Wins ? p1 : p2],
     loserDisplay: CHOICES[p1Wins ? p2 : p1],
+    isTie: false,
   };
 }
 ```
@@ -104,7 +105,7 @@ export function interpretResult(seed: bigint, players: [string, string]): GameRe
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "motion/react";
 import type { GameAnimationProps } from "../types";
 
 const CHOICE_EMOJI: Record<string, string> = {
@@ -163,11 +164,12 @@ import type { GamePlugin } from "../types";
 import { RPSAnimation } from "./animation";
 import { interpretResult } from "./resolver";
 
-export const rockPaperScissors: GamePlugin = {
-  id: 3,
-  name: "Rock Paper Scissors",
-  description: "Classic RPS — choose your weapon!",
-  icon: "Sword", // Phosphor icon name (Light variant)
+export const rockPaperScissorsPlugin: GamePlugin = {
+  id: 5, // gameType 5 — siguiente disponible (0-4 ocupados)
+  name: "Piedra, papel o tijera",
+  description: "Elige tu opción. Gana el mejor de los tres.",
+  icon: "Scissors", // Phosphor icon name (Light variant)
+  resolutionMode: 'vrf',
   Animation: RPSAnimation,
   interpretResult,
 };
@@ -179,14 +181,19 @@ export const rockPaperScissors: GamePlugin = {
 
 ```typescript
 // apps/web/src/games/registry.ts
-import { rockPaperScissors } from "./rock-paper-scissors/config";
+import { Scissors } from '@phosphor-icons/react/dist/ssr'; // /dist/ssr OBLIGATORIO en RSC
+import { rockPaperScissorsPlugin } from '@/games/rock-paper-scissors/config';
 
-export const games: Record<number, GamePlugin> = {
-  0: coinFlip,
-  1: dice,
-  2: higherLower,
-  3: rockPaperScissors,
-};
+const REGISTRY: Readonly<Record<number, GamePlugin>> = Object.freeze({
+  0: coinFlipPlugin, 1: dicePlugin, 2: higherLowerPlugin,
+  3: chessPlugin, 4: pongPlugin,
+  5: rockPaperScissorsPlugin, // ← gameType 5
+});
+
+export const GAME_ICONS: Readonly<Record<number, Icon>> = Object.freeze({
+  // ...existing...
+  5: Scissors,
+});
 ```
 
 ---
@@ -277,8 +284,9 @@ describe("RPS: GameResolver ↔ interpretResult parity", () => {
 ## 9. WS Schema Update
 
 ```typescript
-// Increment max in join_queue validation
-gameType: z.number().int().min(0).max(3) // was .max(2)
+// apps/worker/src/ws/schemas.ts — bump max a gameType nuevo
+// Valor actual: .max(4) (gameTypes 0-4 activos)
+gameType: z.number().int().min(0).max(5).optional() // ← bump de .max(4) a .max(5) al añadir RPS
 ```
 
 ---

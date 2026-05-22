@@ -7,7 +7,7 @@ auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
-> Verificado: 2026-05-15. chess.js 1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo vs SF17). Deltas añadidos: CPL thresholds por bracket, client-side limitations, cross-refs defi-security + monitoring-observability, Lichess FP rate 1-2%, NEVER auto-ban reforzado.
+> Verificado: 2026-05-22. chess.js 1.4.0 vigente — nuevas APIs documentadas (attackers, getCastlingRights, move exceptions). Stockfish 18 sigue siendo latest (SF19 no lanzado). Maia-2: Maia4All permite baseline individual con solo 20 partidas (vs 5000 anterior). Irwin: metodología con degradación documentada, FP rate puede estar empeorando.
 
 # Chess Anti-Cheat — CryptoDuels
 
@@ -22,6 +22,15 @@ auto_invoke:
 - Move generation, validation, FEN/PGN parsing, check/checkmate/stalemate detection.
 - Import: `import { Chess } from 'chess.js'`
 - **chess.ts (`@lubert/chess.ts`)**: ABANDONADO — última publicación hace 5 años, solo 2 dependentes. No usar.
+
+#### APIs clave en 1.x (relevantes para validación server-side)
+- `chess.move(san)` — **lanza excepción** si el movimiento es inválido (ya no devuelve `null`). Usar try/catch en el handler WS.
+- `chess.attackers(square, color)` — devuelve squares que atacan una casilla. Útil para detectar tactics injections.
+- `chess.isAttacked(square, color)` — booleano; más liviano que `attackers()`.
+- `chess.getCastlingRights(color)` → `{ k: boolean, q: boolean }` — para auditar estado de enroque en FEN.
+- `Move.before` / `Move.after` — FEN antes y después del movimiento. Facilita el logging estructurado por movimiento.
+- `Move.isCapture()` / `Move.isEnPassant()` — reemplazan el campo `flags` (DEPRECATED). **No usar `flags`** en código nuevo.
+- Parser permisivo (default) acepta `Nf3`, `g1f3`, `g1-f3`, `Ng1f3`. Parser estricto: solo SAN puro. En el worker, usar **estricto** para forzar formato canónico.
 
 ### Stockfish 18 (SFNNv10, ene 2026) — engine de análisis post-game
 - +46 Elo vs SF17 en CCRL 40/15. SFNNv10 con `Threat Inputs` → evaluaciones más precisas en tácticas.
@@ -147,10 +156,10 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 5. Notificación al jugador con replay disponible + instrucciones de appeal.
 
 ### Lección de Lichess: FP rate real
-- Irwin/Kaladin reportan false positive rate estimado de **1-2%**.
-- Irwin: no tiene desarrollo activo desde ~2019. Funcional pero no evoluciona.
+- Irwin/Kaladin: FP rate estimado **1-2%**, pero críticas formales indican que puede estar **empeorando** por defectos metodológicos (re-entrena sobre output del propio modelo → degradación de precisión).
+- Irwin: sin desarrollo activo desde ~2019. Sigue operando en la infraestructura de Lichess, pero el modelo no evoluciona. Carece de acceso a datos de "blur" (cambio de pantalla), lo que limita la detección de cheaters sofisticados.
 - Kaladin: CNN sobre insights data, más escalable que Irwin (no requiere correr engine).
-- Lección: dos modelos ortogonales (engine-like + uncharacteristic-for-player) > un modelo monolítico.
+- Lección: dos modelos ortogonales (engine-like + uncharacteristic-for-player) > un modelo monolítico. Evitar el anti-pattern de re-entrenar sobre predicciones propias.
 
 ---
 
@@ -175,10 +184,13 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 ### Phase 3 — Scale (catches ~95%)
 13. Maia-2 como segundo motor: humanness probability por movimiento.
 14. Clasificador ML multi-feature (Stockfish + Maia + Sᵢ + timing).
-15. Modelo per-player (Kaladin-like): detecta deviación del baseline histórico propio.
+15. Modelo per-player (Kaladin-like / Maia4All): detecta desviación del baseline histórico propio.
+    - **Maia4All (2026)**: permite modelar comportamiento individual con solo **20 partidas** (vs. 5000 que requería el approach anterior). Usa embeddings por jugador sobre Maia-2.
+    - Métrica de evaluación: Jensen-Shannon Distance (JSD) entre distribución del modelo y del jugador — más robusta que move accuracy sola, que penaliza varianza natural humana.
 16. Stylometric analysis: patrones de apertura, gustos tácticos, gestión del tiempo por fase.
+17. Curvature-Based Stability (ΔS): indicador de estabilidad de evaluación — complementario a ACPL y EMC en el clasificador CNN.
 
-> Phase 3 requiere histórico ≥30 partidas por jugador. Implementar solo con masa crítica de datos propios.
+> Phase 3 requiere histórico ≥20 partidas por jugador (Maia4All baja el umbral previo de 30). Implementar solo con masa crítica de datos propios.
 
 ---
 
@@ -280,7 +292,9 @@ function hybridSuspicionScore(params: {
 - **NEVER recalibrar thresholds** al actualizar versión de Stockfish sin remedir baseline humano.
 - **NEVER usar solo Stockfish** para clasificar en Phase 3 — combinar con Maia (humanness) y Sᵢ (timing-aware).
 - **NEVER usar chess.ts** (`@lubert/chess.ts`) — abandonado hace 5 años. Usar chess.js 1.4.0.
-- **Anti-pattern Lichess**: re-entrenar modelo sobre output del propio modelo → degrada precisión.
+- **NEVER llamar `chess.move()` sin try/catch** en el worker — desde 1.x lanza excepción (ya no devuelve `null`). Un movimiento inválido sin capturar la excepción rompe el handler WS.
+- **NEVER usar `Move.flags`** en código nuevo — deprecated. Usar `.isCapture()`, `.isEnPassant()`, etc.
+- **Anti-pattern Lichess**: re-entrenar modelo sobre output del propio modelo → degrada precisión (FP rate empeora con el tiempo).
 
 ---
 
@@ -294,6 +308,15 @@ function hybridSuspicionScore(params: {
 ---
 
 ## Deltas acumulados (historial de refreshes)
+
+### 2026-05-22 (refresh trimestral — deep, sin Context7)
+- chess.js 1.4.0 confirmado vigente. Documentadas APIs de 1.x críticas para el worker: `move()` lanza excepción, `attackers()`, `isAttacked()`, `getCastlingRights()`, `Move.before`/`after`, `.isCapture()`/`.isEnPassant()` (deprecan `flags`). Parser estricto recomendado en server.
+- Stockfish 19: no lanzado. SF18 sigue siendo el latest.
+- Maia4All (2026): baseline individual con solo 20 partidas. Umbral de Phase 3 bajado de ≥30 a ≥20 partidas.
+- JSD (Jensen-Shannon Distance): nueva métrica de evaluación per-player — más robusta que move accuracy sola.
+- Curvature-Based Stability (ΔS): nuevo indicador en frameworks híbridos CNN 2026. Añadido en Phase 3.
+- Irwin: aclarado que sigue activo en infraestructura Lichess pero con degradación metodológica documentada (FP rate puede estar empeorando, no solo "estable en 1-2%"). Anti-pattern de re-entrenamiento sobre output propio reforzado.
+- Anti-patterns: añadido `move()` sin try/catch y uso de `Move.flags`.
 
 ### 2026-05-15 (refresh trimestral Q2 — deep)
 - Confirmado: chess.js 1.4.0 vigente. chess.ts (`@lubert/chess.ts`) ABANDONADO — documentado explícitamente.
@@ -319,11 +342,14 @@ function hybridSuspicionScore(params: {
 
 - [Stockfish 18 release notes](https://stockfishchess.org/blog/2026/stockfish-18/)
 - [chess.js 1.4.0 (GitHub)](https://github.com/jhlywa/chess.js/)
+- [chess.js releases](https://github.com/jhlywa/chess.js/releases)
 - [chess.js (npm)](https://www.npmjs.com/package/chess.js)
 - [chess.ts (@lubert) — abandonado](https://www.npmjs.com/package/@lubert/chess.ts)
 - [stockfish.js SF18 WASM (chess.com fork)](https://github.com/nmrugg/stockfish.js)
 - [Speed-Adjusted Centipawn Sᵢ (Missouri S&T 2026)](https://scholarsmine.mst.edu/src/2026/undergraduate_poster_session/20/)
 - [Maia Chess + Maia-2 (CSSLab)](https://www.maiachess.com/)
+- [Maia-2: Unified Model for Human-AI Alignment (NeurIPS 2024)](https://arxiv.org/abs/2409.20553)
+- [Toward Modeling Player-Specific Chess Behaviors / Maia4All (arXiv 2026)](https://arxiv.org/abs/2605.11893)
 - [Hybrid Stockfish+Maia framework (MDPI 2026)](https://www.mdpi.com/2571-5577/9/1/11)
 - [Lichess Kaladin (GitHub)](https://github.com/lichess-org/kaladin)
 - [Lichess Irwin (GitHub)](https://github.com/clarkerubber/irwin)
