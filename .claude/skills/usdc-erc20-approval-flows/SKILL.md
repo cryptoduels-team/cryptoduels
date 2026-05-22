@@ -41,7 +41,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-15 (Wagmi v2.x, viem 2.49.0 — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009)
+> Verificado: 2026-05-22 (Wagmi v2.x, viem 2.50.4 — `useSimulateContract` + `useWriteContract` canónico; `parseEventLogs` para verificación on-chain; CCIP Bridged USDC en Ronin es Circle FiatToken — `DOMAIN_SEPARATOR()` revierte en `0x0b70...adc` → sin EIP-2612 permit, sin EIP-3009, `approve` clásico directo)
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 
@@ -74,7 +74,7 @@ export const USDC_ADDRESS = process.env.NEXT_PUBLIC_USDC_ADDRESS as `0x${string}
 export const VAULT_ADDRESS = process.env.NEXT_PUBLIC_VAULT_ADDRESS as `0x${string}`;
 ```
 
-**USDC on Ronin: CCIP Bridged — no EIP-2612 `permit()`, no EIP-3009, no Permit2. Classic `approve` + `transferFrom` only.** See `references/approval-alternatives.md` §1 for full landscape.
+**USDC on Ronin: Circle FiatToken (CCIP Bridged) — `DOMAIN_SEPARATOR()` reverts on-chain (verified 2026-05-22 via Ronin RPC `eth_call`). No EIP-2612 `permit()`, no EIP-3009, no Permit2. Classic `approve` + `transferFrom` only.** See `references/approval-alternatives.md` §1 for full landscape and re-evaluation triggers.
 
 ---
 
@@ -351,7 +351,7 @@ await writeContractAsync({ address: USDC_ADDRESS, abi: erc20Abi,
   functionName: "approve", args: [VAULT_ADDRESS, 0n] });
 ```
 
-**USDC on Ronin is OZ-based with `approve()` directly — no `increaseAllowance`/`decreaseAllowance`. Classic `approve` is safe: exact amount + Vault consumes the full allowance in one `transferFrom` → no partial-consumption window.**
+**USDC on Ronin is Circle FiatToken — `approve()` sets allowance directly (no non-zero→non-zero guard; that guard is USDT/Tether, not USDC). No `increaseAllowance`/`decreaseAllowance` (those are OZ extensions absent from FiatToken). Classic `approve` is safe for CryptoDuels: exact amount + Vault consumes the full allowance in one `transferFrom` → no partial-consumption window.**
 
 **When to surface "Revoke approval" UX:** After long-idle periods, on logout, or in wallet settings. Even exact approvals leave residual allowance if a deposit fails between approve and deposit.
 
@@ -415,7 +415,8 @@ If the user closes the tab after approve but before deposit: on mount, `useDepos
 | Using `safeApprove` on new contracts | OZ v5 deprecated `safeApprove` — use `safeIncreaseAllowance`/`safeDecreaseAllowance` |
 | Trusting `receipt.status === 'success'` as final proof | Parse `Approval` / `Deposited` events with `parseEventLogs` — verify emitted values (§3.2) |
 | Manual topic decoding for events | Use `parseEventLogs({ abi, eventName, logs })` — type-safe, ABI-driven |
-| Using `increaseAllowance` on Ronin USDC | CCIP Bridged USDC has no `increaseAllowance` — use plain `approve(spender, amount)` |
+| Using `increaseAllowance` on Ronin USDC | Circle FiatToken has no `increaseAllowance`/`decreaseAllowance` (those are OZ extensions) — use plain `approve(spender, amount)` |
+| Assuming USDC reverts non-zero→non-zero like USDT | USDC FiatToken sets allowance directly — the `require(value==0 \|\| allowance==0)` guard is Tether (USDT), not USDC |
 
 ---
 

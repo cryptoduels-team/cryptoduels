@@ -2,10 +2,11 @@
 name: ronin-waypoint-integration
 description: >-
   Ronin Waypoint (keyless wallet) integration for CryptoDuels.
-  Setup con tanto-widget/tanto-wagmi, post-L2 RPC config (Skynet sunset),
+  Setup con tanto-widget 0.0.4/tanto-wagmi 0.0.11, post-L2 RPC config (Skynet sunset),
   Trial Mode, production upgrade, fiat on-ramp, Gas Sponsoring,
   backend JWT validation (JWKS, 6-week rotation), Headless SDK delegation,
-  Ronin L2 mainnet (12-may-2026 bloque #55577490), Waypoint vs Ronin Wallet.
+  createAccountOnConnect (Ronin Referral Program), TantoEmbeddedWidget,
+  RNS hooks (useRnsName/useRnsAddress), Ronin L2 mainnet (12-may-2026), Waypoint vs Ronin Wallet.
   Triggers: Waypoint, keyless, social login, Gas Sponsoring, fiat on-ramp,
   trial mode, Developer Console, JWKS, keylessWalletConfig, HeadlessClient.
 trigger: "cuando se integra Ronin Waypoint o se configura Gas Sponsoring"
@@ -17,6 +18,7 @@ auto_invoke:
   - "Validating Waypoint JWT tokens on backend"
   - "Headless SDK delegation authorize"
   - "Post-Skynet RPC migration config"
+  - "Ronin Referral Program createAccountOnConnect"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
@@ -25,11 +27,15 @@ metadata:
     - "**/*waypoint*"
     - "**/*tanto*"
   priority: 75
-  verified: "2026-05-15"
-  last_refresh: "2026-05-15"
+  verified: "2026-05-22"
+  last_refresh: "2026-05-22"
+  versions:
+    tanto-widget: "0.0.4"
+    tanto-wagmi: "0.0.11"
+    tanto-connect: "0.0.21 (deprecated for new projects)"
 ---
 
-> **Verificado 2026-05-15** (refresh trimestral deep `web3`): Ronin mainnet migró a OP Stack L2 el **12 mayo 2026** (bloque #55577490). **Skynet RPC en sunset** — toda configuración nueva DEBE usar RPC de terceros (Alchemy, Chainstack, dRPC). Añadida §4a para RPC post-Skynet. Añadida §15 con `@sky-mavis/tanto-wagmi` como alternativa low-level. `tanto-widget` sigue siendo la ruta primaria para CryptoDuels (menos código, misma UX).
+> **Verificado 2026-05-22** (refresh deep `web3`): Versiones actuales: `tanto-widget@0.0.4`, `tanto-wagmi@0.0.11`. Nuevas features: `createAccountOnConnect` en `TantoProvider` (Ronin Referral Program), `TantoEmbeddedWidget` (embed directo sin modal), hooks RNS (`useRnsName`/`useRnsAddress`). Gas Sponsoring: fallback a global cuando payer wallet `< 0.02 RON`. EIP-1271: confirmado Waypoint sigue siendo EOA — §17 sin cambios. `tanto-widget` sigue siendo ruta primaria CryptoDuels.
 
 ## Context Economy
 
@@ -127,6 +133,47 @@ export const wagmiConfig = getDefaultConfig({
 </WagmiProvider>
 ```
 
+### createAccountOnConnect (Ronin Referral Program)
+
+Parámetro opcional en `TantoProvider.config`. Crea automáticamente una Ronin Account al conectar. Requerido para inscribirse en el **Ronin Referral Program for Studios** (comisión 1-4% por transacciones de usuarios referidos).
+
+```tsx
+<TantoProvider
+  config={{
+    clientId: process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID!,
+    initialChainId: 2020,
+    createAccountOnConnect: true, // requiere clientId
+  }}
+>
+```
+
+> **CryptoDuels decision:** evaluar post-MVP. Requiere aprobación como partner de Ronin. La comisión aplica solo a transacciones on-chain del usuario vía Ronin Wallet, no USDC en Vault.
+
+### TantoEmbeddedWidget
+
+Alternativa a modal para embed directo del selector de wallets en página (sin botón flotante):
+
+```tsx
+import { TantoEmbeddedWidget } from '@sky-mavis/tanto-widget';
+
+<TantoEmbeddedWidget />
+```
+
+Útil para páginas de onboarding dedicadas. CryptoDuels puede usarlo en `/welcome`.
+
+### RNS Hooks
+
+Tanto Widget expone hooks para Ronin Name Service integrados:
+
+```ts
+import { useRnsName, useRnsAddress } from '@sky-mavis/tanto-widget';
+
+const { data: rnsName } = useRnsName({ address: '0x...' });     // address → "alice.ron"
+const { data: rnsAddress } = useRnsAddress({ name: 'alice.ron' }); // "alice.ron" → address
+```
+
+Usar en UI para mostrar nombre legible en lugar de dirección hex.
+
 ### Environment Variables
 
 ```
@@ -214,6 +261,8 @@ Operador CryptoDuels patrocina gas para que usuarios Waypoint nunca necesiten RO
 | Local Studio | Studio + Ronin (50/50 o studio 100%) | Studio via Ronin template |
 
 Flujo: Waypoint verifica elegibilidad → Local Studio → Global → usuario paga.
+
+> **Fallback automático:** si el payer wallet tiene saldo `< 0.02 RON`, el sistema ignora el Local Studio y cae directo a Global sponsorship. Monitorear saldo del payer wallet para evitar degrades silenciosos.
 
 **Scope para CryptoDuels:** cubrir `depositUSDC()` y `withdraw()` en Vault contract.
 
@@ -307,6 +356,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 | Client shard loss (Headless) | Re-auth desde cero | Persistir `clientShard` en localStorage |
 | Next.js + pnpm `pino-pretty` error | Build falla en WalletConnect deps | Añadir webpack externals |
 | `eth_getLogs` cross L1/L2 | Datos incompletos | Separar queries por rango de bloques |
+| Payer wallet saldo < 0.02 RON | Local sponsorship silenciosamente ignorado → cae a global | Monitorear saldo payer wallet; alertar cuando < 0.5 RON |
 
 ## 14. Anti-Patterns
 
@@ -318,7 +368,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 | Omitir `audience` en JWT verify | Cualquier JWT Waypoint aceptado | Validar `audience === clientId` |
 | Gas Sponsoring sin allowlisting | Sponsorship no se aplica | Enviar contract + function names a Ronin |
 | `createDuel` via Waypoint user | Arquitectura incorrecta | Operador backend envía; usuario solo deposita/retira |
-| `@sky-mavis/tanto-connect` para proyectos nuevos | API antigua | `@sky-mavis/tanto-widget` o `tanto-wagmi` |
+| `@sky-mavis/tanto-connect` para proyectos nuevos | Deprecated — última versión 0.0.21, sin desarrollo activo | `@sky-mavis/tanto-widget@0.0.4` o `tanto-wagmi@0.0.11` |
 | Fiat on-ramp sin wallet conectada | Sin address destino | Gate tras dirección conectada |
 
 ## 15. tanto-wagmi: Alternativa Low-Level
@@ -401,5 +451,13 @@ Usar `viem.verifyMessage` en backend — funciona para Waypoint, Ronin Wallet, y
 - Deposit SDK: https://docs.skymavis.com/mavis/ronin-waypoint/reference/web-utilities-sdk
 - tanto-widget: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget
 - tanto-wagmi: https://www.npmjs.com/package/@sky-mavis/tanto-wagmi
+- tanto-kit GitHub: https://github.com/skymavis/tanto-kit
+- Ronin Referral Program: https://docs.skymavis.com/mavis/ronin-account/explanation/ronin-wallet-referral
 - RPC providers: https://docs.roninchain.com/developers/tools/node-providers
 - L2 migration: https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum
+
+**Versiones verificadas (2026-05-22):**
+- `@sky-mavis/tanto-widget`: 0.0.4
+- `@sky-mavis/tanto-wagmi`: 0.0.11
+- `@sky-mavis/tanto-connect`: 0.0.21 (deprecated para proyectos nuevos)
+- `@sky-mavis/waypoint`: ver npm para última sub-versión

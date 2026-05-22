@@ -48,12 +48,11 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-05-15** — refresh trimestral deep, grupo `web3`.
-> **Wagmi v3 (latest 3.6.11, May 2026)**: Breaking changes from v2. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. See §14 for migration map.
-> **Viem 2.49.2 (latest, May 2026)**: workspace pinned at `^2.49.0` (workspace `2.49.0` instalado). Patches: nonce-0 fix, creds stripping en URL errors, partial event decoding. See §14.
-> **tanto-widget 0.0.5 (npm verified 2026-05-15)**: latest release. `waypoint` config opcional, Saigon chainId `202601` corregido. Project should track `~0.0.5`.
+> **Verificado: 2026-05-22** — refresh deep, grupo `web3`.
+> **Wagmi v3 (latest 3.6.11, May 2026)**: Breaking changes from v2. tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Project pins `"wagmi": "^2"`. `@wagmi/core` latest v2.x: `2.20.1`. See §14 for migration map.
+> **Viem 2.50.4 (latest, May 2026)**: project pinned at `^2.50.4`. New in 2.50.x: `AbortSignal` support in request options and `call` action, Tempo chain portable types fix. See §14.
+> **tanto-widget ^0.0.5 (project pin)**: npm latest is `0.0.4` (2 months ago); project uses `^0.0.5`. `waypoint` config opcional, Saigon chainId `202601` corregido.
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
-> **Smart wallet onboarding (DappRadar Q1 2026)**: smart wallets +28% MAU vs +4% wallets tradicionales. Justifica priorizar Waypoint (keyless) sobre extensiones para nuevos usuarios.
 
 **Complementary skills (do NOT duplicate):**
 - `shadcn-ui` → UI components, theming
@@ -61,27 +60,27 @@ Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and tran
 - `money-decimal-handling` → BigInt, parseUnits, formatUnits, fee math
 - `ws-protocol` → WS server-side, SIWE server verification
 - `tailwind-v4-shadcn` → CSS framework
-
 ---
 
 ## 1. Provider Architecture
 
 ```
 layout.tsx (Server Component)
-└── Providers ('use client')
-    └── WagmiProvider (config)
-        └── QueryClientProvider
-            └── TantoProvider (clientId, initialChainId)
-                └── {children}
+└── QueryProvider ('use client')           ← QueryClientProvider vive AQUÍ
+    └── WalletShell (dynamic, ssr:false)
+        └── Web3Provider ('use client')
+            └── WagmiProvider (config)     ← reutiliza QueryClient del padre
+                └── TantoProvider (clientId, initialChainId)
+                    └── Web3WalletBridge → {children}
 ```
 
 - `getDefaultConfig()` from `@sky-mavis/tanto-widget` — creates Wagmi config with Ronin chains
-- Chains: `ronin` (2020) + `saigon` (202601) from `viem/chains`
+- Chains: `ronin` (2020) + `saigonNoMulticall` (202601, multicall3 **disabled** — ver gotcha #14 en §11)
 - `keylessWalletConfig` enables Waypoint (social login)
 - `walletConnectConfig` enables WalletConnect v2
 - `multiInjectedProviderDiscovery` — EIP-6963 support (default `true`). Discovers all injected wallets without `window.ethereum` conflicts
 - `createAccountOnConnect` — new TantoProvider option. Auto-creates Ronin Account on connect (for Ronin Referral Program). Requires `clientId`
-- SSR hydration: `cookieToInitialState(wagmiConfig, headers().get("cookie"))`
+- `QueryClientProvider` está en el padre (`QueryProvider`). `WagmiProvider` reutiliza ese cliente — no crear uno nuevo dentro de `Web3Provider`.
 - Next.js webpack fix required: `fs: false, net: false, tls: false` + externals
 
 **Deep dive:** [references/tanto-widget-setup.md](references/tanto-widget-setup.md)
@@ -386,6 +385,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 11. **EIP-6963**: Tanto Widget enables `multiInjectedProviderDiscovery` by default — no `window.ethereum` conflicts with other wallets
 12. **`createAccountOnConnect`**: New TantoProvider flag — auto-creates Ronin Account on connect (Referral Program). Requires `clientId`
 13. **Skynet RPC SUNSET** — Sky Mavis sunseteó Skynet. Migrar `transports` a `fallback([http(ALCHEMY_URL), http("https://ronin.drpc.org")])`. Providers: **Alchemy** (free 300M CU), **Chainstack** (free 3M req), **dRPC** ($49+/mo). Config de wagmi completa en `references/wagmi-viem-versions-2026.md` → sección "Plan de migracion sugerido".
+14. **Saigon multicall3 DESHABILITADO** — Tras el OP Stack migration (feb 2026), el contrato Multicall3 en la dirección estándar (`0xcA11bde...`) no existe en Saigon. Wagmi usa multicall por defecto para batched reads — si el contrato no existe, fallan todas las llamadas `readContract`. Solución: `defineChain({ ...saigon, contracts: { ...saigon.contracts, multicall3: undefined } })`. El proyecto usa `saigonNoMulticall` en `apps/web/src/lib/wagmi.ts`. **No afecta mainnet.**
 
 ---
 
@@ -402,6 +402,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 | Render balance unformatted | `formatUnits(balance, 6)` + show max 2 decimals |
 | `JSON.stringify(bigintValue)` | Convert to string first: `balance.toString()` |
 | Upgrade wagmi to v3 | Pin to wagmi v2.x — tanto-widget requires v2. v3 renames hooks and changes connectors API. |
+| `useMemo`/`useCallback` alrededor de wagmi hooks | Wagmi v2 hooks son estables con React Compiler. NO wrappear manualmente — RC optimiza solo. Excepción: factory functions que crean nuevas referencias en cada render (ver `frontend.md` rule). |
 | Import from `viem/experimental` (EIP-7702) | EIP-7702 stabilized — import from `viem` or `viem/utils` directly |
 | Skip `batch.multicall` on publicClient | Enable it — reduces Ronin RPC calls significantly (100 req/s limit) |
 | Ignore EIP-6963 | tanto-widget `multiInjectedProviderDiscovery: true` (default) handles it — no `window.ethereum` conflicts |
@@ -420,14 +421,9 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-05-15:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.49.0` (workspace; latest npm `2.49.2`), `tanto-widget ~0.0.5`.
+> **Verificado 2026-05-22:** `wagmi` pin `^2` (v3 no usar — tanto-widget en v2; `@wagmi/core` latest v2: `2.20.1`), `viem ^2.50.4` (latest npm; new: AbortSignal en request options + call action), `tanto-widget ^0.0.5`.
 
-Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
-```typescript
-const client = createPublicClient({ chain: ronin, transport: http(), batch: { multicall: { wait: 16 } } });
-```
-
-**Deep dive (changelog, eth_getLogs split point, Skynet config, plan de migración):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
+**Deep dive (changelog, eth_getLogs split point, Skynet config, plan de migración, multicall en publicClient):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 
 ## 15. Duplicate Tab Prevention (BroadcastChannel)
 
@@ -466,7 +462,7 @@ async function copyToClipboard(text: string) {
 |---------|-----------------|
 | Chain ID 2020 | Sin cambios — no tocar config |
 | Saigon chainId 202601 | Ya configurado en tanto-widget 0.0.5 |
-| Bloques ~0.25s (12x más rápidos) | Reducir `refetchInterval` de 10s → 3-5s en lecturas de balance |
+| Bloques ~0.25s (12x más rápidos) | Proyecto usa `refetchInterval: 10_000` + optimistic updates (`setQueriesData`) para compensar RPC read-after-write lag (~3s). Puede reducirse a 5s si se elimina el optimistic update layer. |
 | Confirmaciones más rápidas | Actualizar estimaciones de UX en §9 |
 | Gas pricing EIP-1559 + L1 data fee | Wagmi auto-estima — sin cambios de código |
 | `eth_getLogs` no puede cruzar boundary | Split en dos ranges si hay queries históricas (ver §14 reference) |

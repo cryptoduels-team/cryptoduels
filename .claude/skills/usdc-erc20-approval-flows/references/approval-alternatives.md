@@ -2,7 +2,7 @@
 
 > Lazy-load: only read this when evaluating alternatives to classic `approve`, designing batch flows, or assessing front-running risks beyond the CryptoDuels base flow.
 
-> Verified: 2026-05-01 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment)
+> Verified: 2026-05-22 (CCIP Bridged USDC on Ronin — `DOMAIN_SEPARATOR()` eth_call returns `execution reverted` on `0x0b70...adc` via `api.roninchain.com/rpc` → confirmed no EIP-2612 permit, no EIP-3009, no Permit2 deployment)
 
 ---
 
@@ -13,8 +13,9 @@ CryptoDuels uses classic `approve` + `transferFrom`. Below is the full landscape
 ### 1a. EIP-2612 Permit (gasless off-chain approval)
 
 ```typescript
-// Ronin CCIP Bridged USDC does NOT implement permit() — confirmed by ABI inspection.
-// Do NOT call permit() on Ronin USDC — it will revert.
+// Ronin CCIP Bridged USDC does NOT implement permit() — confirmed by on-chain RPC call (2026-05-22):
+// eth_call { to: 0x0b7007c13325c48911f73a2dad5fa5dcbf808adc, data: "0x3644e515" } → execution reverted
+// DOMAIN_SEPARATOR() revert = no EIP-2612. Do NOT call permit() on Ronin USDC — it will revert.
 //
 // How to check permit support at runtime (for future-proofing):
 import { erc20PermitAbi } from "viem";
@@ -36,7 +37,7 @@ async function supportsPermit(tokenAddress: `0x${string}`): Promise<boolean> {
 // Fallback: always use classic approve → deposit flow
 ```
 
-**Note:** Native USDC on Ethereum/Arbitrum/Base supports both EIP-2612 permit AND EIP-3009 `transferWithAuthorization`. CCIP Bridged USDC (Ronin) supports neither. Re-evaluate if Ronin gets native USDC via CCTP V3 (planned 2026).
+**Note:** Native USDC on Ethereum/Arbitrum/Base (FiatTokenV2+) supports EIP-2612 permit AND EIP-3009 `transferWithAuthorization`. CCIP Bridged USDC on Ronin is Circle FiatToken deployed without permit support (verified by on-chain eth_call). Re-evaluate if Ronin gets native USDC via CCTP V3 or if the proxy is upgraded to V2.2+ with permit initialized.
 
 ### 1b. Uniswap Permit2 (universal signature-based approvals)
 
@@ -60,7 +61,7 @@ Permit2 is a singleton contract (`0x000000000022d473030f116ddee9f6b43ac78ba3`) t
 
 Built into Circle's native FiatToken on Ethereum/L2s — eliminates the approval step entirely. User signs an off-chain authorization, contract calls `transferWithAuthorization` to pull tokens in a single tx.
 
-**Status on Ronin USDC:** NOT supported (CCIP bridged token). Skip.
+**Status on Ronin USDC:** NOT supported (CCIP bridged token). Confirmed by on-chain eth_call (2026-05-22) — `DOMAIN_SEPARATOR()` reverts. Skip.
 
 ### 1d. ERC-7674 Transient Approvals (draft, advancing)
 
@@ -80,8 +81,8 @@ ERC-7674 proposes `temporaryApprove(spender, value)` using EIP-1153 transient st
 
 | Method | Ronin USDC | UX | Security | CryptoDuels? |
 |--------|-----------|-----|----------|-------------|
-| Classic `approve` (exact) | Yes | 2 tx | Exact exposure | **YES** |
-| EIP-2612 `permit` | No | 1 tx | Expiry-based | No (not supported) |
+| Classic `approve` (exact) | Yes (FiatToken, direct setter) | 2 tx | Exact exposure | **YES** |
+| EIP-2612 `permit` | No (DOMAIN_SEPARATOR() reverts — verified 2026-05-22) | 1 tx | Expiry-based | No |
 | Permit2 | No (not deployed) | 1 tx + sign | Granular | No |
 | EIP-3009 `transferWithAuthorization` | No | 1 tx | One-time | No (not supported) |
 | ERC-7674 transient | No (draft) | 1 tx | Zero residual | No (future) |
@@ -341,6 +342,7 @@ Re-open this skill when ANY of the following happens:
 | CCTP V3 brings native USDC to Ronin | Native FiatToken supports `permit()` + `transferWithAuthorization` — rewrite §1a, §1c |
 | EIP-7702 + ERC-7674 mainstream | Single-tx atomic deposit becomes possible — rewrite `useDepositFlow` |
 | `wagmi/tempo` token hooks reach GA | Replace manual approve+wait choreography with hook abstraction |
+| Project migrates to Wagmi v3 (currently on v2) | Re-evaluate hook surfaces: connector deps now optional peer deps; review `useSimulateContract` / `useWriteContract` API surface for breaking changes |
 
 ---
 

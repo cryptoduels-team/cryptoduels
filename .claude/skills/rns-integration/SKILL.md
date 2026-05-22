@@ -29,12 +29,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-05-15"
+  updated: "2026-05-22"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-05-15 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget v0.0.5, wagmi ^2.14.11, viem 2.x. Added: batch resolution, caching strategy, duel screen pattern, identity anti-pattern.
+> Verified: 2026-05-22 — Contract addresses confirmed unchanged post-L2 hardfork. tanto-widget v0.0.5 (latest npm; v0.0.6 tagged en GitHub el 06 Feb, aún no publicado en npm). wagmi ^2.14.11, viem 2.x. Wagmi multicall bug #4856 sigue abierto a mayo 2026 (afecta wagmi 2.19.2–2.38.6). ENSIP-15 normalization añadido a gotchas.
 
 ## 1. What is RNS
 
@@ -55,7 +55,7 @@ Every `.ron` domain owner automatically gets an equivalent `.ron.id` domain comp
 
 ## 2. Hooks from tanto-widget
 
-Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.5. No additional package required. Powered by Wagmi v2 + TanStack Query internally.
+Both hooks are exported from `@sky-mavis/tanto-widget` v0.0.5 (latest npm, May 2026). v0.0.6 está taggeado en GitHub (06 Feb 2026) pero aún no publicado en npm — monitoriza antes de actualizar. No additional package required. Powered by Wagmi v2 + TanStack Query internally.
 
 ```typescript
 import { useRnsName, useRnsAddress } from '@sky-mavis/tanto-widget';
@@ -274,7 +274,7 @@ export function PlayerList({ players }: PlayerListProps) {
 }
 ```
 
-> **Wagmi multicall gotcha (Nov 2025, issue #4856):** There is a known bug where `useReadContracts` may only include one call in the multicall aggregate even when batching is enabled. If you observe N individual RPC calls instead of one multicall, pin wagmi to a version that has the fix, or verify by checking network requests in DevTools. The `tanto-widget` peer dep currently requires `^2.14.11` — verify the specific patch has the fix before relying on batch efficiency.
+> **Wagmi multicall bug #4856 (abierto desde Nov 2025, sin fix confirmado a mayo 2026):** `useReadContracts` puede incluir solo una llamada en el `aggregate` aunque el batching esté habilitado. Reproducido en wagmi 2.19.2–2.38.6. Si observas N llamadas RPC individuales en lugar de un multicall, comprueba DevTools y considera reducir el batch size. El peer dep de tanto-widget requiere `^2.14.11`; monitoriza el issue antes de asumir que una nueva versión lo resuelve.
 
 ## 7. Input Resolution Pattern — RnsAddressInput
 
@@ -458,6 +458,7 @@ Implications for CryptoDuels:
 | .ron name as stable identity | Names are transferable NFTs — NOT a stable identity. Store players by address; resolve at display time only. |
 | Mixing per-item + batch hooks in same list | Causes duplicate RPC calls and cache fragmentation. Pick one pattern per list. |
 | `staleTime: Infinity` | Names expire. Use 24h max. |
+| ENSIP-15: nombre sin normalizar | Pasar un nombre con mayúsculas, espacios o caracteres confusables a `namehash()` o `useRnsAddress()` produce un hash incorrecto y la resolución devuelve null silenciosamente. Normaliza siempre con `normalize()` de viem antes de resolver. |
 | `npm install` instead of `pnpm add` | Project uses pnpm exclusively. |
 
 ## 16. Sky Mavis Frontend Guidelines (Official)

@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-05-15 — viem 2.49.0 (project pin ^2.49.0, npm latest 2.49.2), wagmi v2.x, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-05-22 — viem 2.49.0 (project pin ^2.49.0), wagmi v2.x, React 19.2. Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC. Added: Ronin VRF crypto model (gamma/proof), 5 formal invariants, LateVrfCallback event.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -359,92 +359,9 @@ Animations trigger only after the seed is available; same seed = identical repla
 **Replay guarantee**: any user can recompute the outcome from `seed` in `DuelResolved` —
 no backend trust required. Animation patterns: see `framer-motion-game-animations` skill.
 
----
-
-### Mid-Session Tab-Close Recovery
-
-If the player closes the tab during VRF verification (PENDING or OPTIMISTIC state), they must be able to return and see their result.
-
-**Persistence strategy:**
-```tsx
-// On state change → persist to sessionStorage
-useEffect(() => {
-  if (state !== 'pending') {
-    sessionStorage.setItem(`duel:${duelId}`, JSON.stringify({
-      duelId: duelId?.toString(), state, wsWinner,
-      timestamp: Date.now()
-    }));
-  }
-}, [state, duelId, wsWinner]);
-
-// On mount → restore from sessionStorage
-useEffect(() => {
-  if (!duelId) return;
-  const saved = sessionStorage.getItem(`duel:${duelId}`);
-  if (saved) {
-    const { state: savedState, wsWinner: savedWinner, timestamp } = JSON.parse(saved);
-    if (Date.now() - timestamp < 60_000) { // 1 minute max staleness
-      // Restore and immediately query chain for DuelResolved
-    } else {
-      sessionStorage.removeItem(`duel:${duelId}`);
-    }
-  }
-}, [duelId]);
-```
-
-**On restore:** If status was PENDING or OPTIMISTIC, immediately query the chain for `DuelResolved` event via `getContractEvents` with the `duelId` filter. The VRF may have resolved while the tab was closed.
-
-**Cleanup:** Remove sessionStorage entry when status reaches VERIFIED or TIMEOUT.
-
----
-
-### Discrepancy Reporting (Observability)
-
-The MISMATCH state is a **high-severity security event**. It means the WebSocket reported a different winner than the on-chain result.
-
-**Required actions on MISMATCH:**
-1. `Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', { level: 'fatal', tags: { security: 'result-mismatch' }, extra: { wsWinner, chainWinner, duelId } })`
-2. UI shows the **chain result** (always authoritative) with a warning banner
-3. Never show the WS result to the player if it conflicts with the chain
-
-**Anti-pattern:** Showing MISMATCH as a user error ("something went wrong, try again"). This is an operator/infrastructure issue that needs investigation.
-
----
-
-### Block Confirmation Counter (VERIFIED → FINALIZED)
-
-**Post-L2 hardfork (2026-05-12)**: do NOT count raw L2 blocks for finality. Ronin's
-deployed block time is `2s` (OP Stack default; the 100-200ms marketing target is not the
-live cadence). The deeper reason holds regardless of cadence — on an OP Stack L2 true
-reorg/finality protection comes from L1 settlement, not from counting L2 blocks, so a
-3-block window (≈6s at 2s/block) is not finality.
-
-Use viem `blockTag` instead of arithmetic on block numbers:
-
-```tsx
-import { useBlockNumber } from 'wagmi';
-
-// 'safe' = ~12s post-L2 (one fast-finality epoch), suitable for fund-sensitive UI
-const { data: safeBlock } = useBlockNumber({
-  watch: true,
-  chainId: CHAIN_ID,
-  blockTag: 'safe',
-});
-
-// Capture log.blockNumber when DuelResolved arrives, then transition once safeBlock catches up
-useEffect(() => {
-  if (state !== 'verified' || !verifiedResult || !safeBlock) return;
-  if (verifiedResult.blockNumber <= safeBlock) {
-    setState('finalized');
-    sessionStorage.removeItem(`duel:${duelId}`);
-  }
-}, [safeBlock, state, verifiedResult]);
-```
-
-**Display:** During VERIFIED, show "Confirmando finalidad..." (no counter). On FINALIZED,
-show a checkmark + "Finalizado". This communicates security guarantee, not arbitrary block math.
-
-For backend-side finality semantics, see `on-chain-event-listener` §Finalidad.
+> Tab-close recovery (sessionStorage persist + rehydrate + chain re-query): [references/hook-implementation.md §6](references/hook-implementation.md)
+> MISMATCH observability (Sentry fatal, chain result authoritative, anti-patterns): §8 above + [references/hook-implementation.md §4](references/hook-implementation.md)
+> VERIFIED → FINALIZED via `blockTag: 'safe'` (no raw block counting): [references/hook-implementation.md §5](references/hook-implementation.md)
 
 ---
 
@@ -473,7 +390,59 @@ on-chain link, "trust us" with no proof.
 
 ---
 
-## 12. VRF Coordinator Event & RPC Infrastructure
+## 12. Ronin VRF — Crypto Model & Formal Invariants
+
+### How the seed is generated (not guessable, not manipulable)
+
+Ronin VRF uses a **public-key VRF** (elliptic curve). The `randomSeed` (`uint256`) delivered to
+`_fulfillRandomSeed(reqHash, randomSeed)` is derived from the **`gamma` field** of the oracle's
+proof — a point on the elliptic curve generated from the oracle's secret key. Crucially:
+
+- It is **NOT influenced by the request data** (`reqHash`, duelId, block hash, etc.)
+- The coordinator verifies the cryptographic proof before calling the consumer; if proof is
+  invalid, the callback never fires
+- Anyone can independently verify: given the oracle's public key + proof + `reqHash`, the
+  `randomSeed` is deterministically reproducible → provable fairness for players
+
+Source: [docs.roninchain.com/developers/tools/vrf](https://docs.roninchain.com/developers/tools/vrf)
+
+### Seed flow through CryptoDuels (no transformation)
+
+```
+VRF coordinator
+  └─ rawFulfillRandomSeed(reqHash, randomSeed)
+       └─ CryptoDuelsVault._fulfillRandomSeed(reqHash, randomSeed)
+            ├─ GameResolver.resolve(gameType, randomSeed)  ← pure bit-shift + modulo
+            └─ emit DuelResolved(duelId, winner, randomSeed, ...)
+                                              ^^^^^^^^^^^
+                                              raw VRF seed — no keccak256, no mixing
+```
+
+`GameResolver` applies bit-shift + modulo directly: `seed % 2`, `(seed >> 8) % 6`, etc.
+**CryptoDuels does NOT hash or transform the seed** — the `seed` in `DuelResolved` is the exact
+`uint256` from the VRF coordinator. Frontend `interpretSeed()` (§3) mirrors this exactly.
+
+### 5 formal invariants
+
+| # | Invariant | Enforced by |
+|---|-----------|-------------|
+| **I-1** | **Determinism**: `interpretSeed(gameType, seed)` is pure — identical inputs always produce identical outputs | `GameResolver` is pure Solidity + TS mirror |
+| **I-2** | **Source-of-truth**: `seed` comes exclusively from the `DuelResolved` on-chain log — never from WS | Hook design: seed only set from `log.args.seed` |
+| **I-3** | **VRF-only fulfillment**: `_fulfillRandomSeed` is callable only by `vrfCoordinator` | `VRFConsumer.rawFulfillRandomSeed` reverts if `msg.sender != vrfCoordinator` |
+| **I-4** | **Idempotency**: late VRF callback (`status != ACTIVE`) is a safe no-op — emits `LateVrfCallback`, never double-resolves | Vault lines 245-252: early return + `delete vrfRequestToDuelId[reqHash]` |
+| **I-5** | **No transformation**: `seed` in `DuelResolved` equals the raw `randomSeed` from the coordinator — no keccak256, no salting | Vault line 266: `emit DuelResolved(..., randomSeed, ...)` |
+
+### LateVrfCallback event
+
+`event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, DuelStatus status)`
+
+Emitted when the VRF coordinator calls back for a duel that was already CANCELLED or RESOLVED
+(e.g., emergency-cancelled while VRF was in flight). The `/verify` page and monitoring should
+distinguish this from a normal resolution — it explains why a duelId has no `DuelResolved` event.
+
+---
+
+## 13. VRF Coordinator Event & RPC Infrastructure
 
 **`RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)`** — emitted by the VRF coordinator BEFORE `DuelResolved`. Mainnet: `0x16a62a921e7fec5bf867ff5c805b662db757b778`. Saigon: `0xa60c1e07fa030e4b49eb54950adb298ab94dd312`. Source: `contracts/contracts/test/TestnetVRFCoordinator.sol:57`.
 
@@ -485,7 +454,7 @@ on-chain link, "trust us" with no proof.
 
 ---
 
-## 13. Reference Map
+## 14. Reference Map
 
 | Reference | When to read |
 |-----------|-------------|
@@ -500,3 +469,6 @@ on-chain link, "trust us" with no proof.
 | `references/replay-fairness.md` | Replay data model details, `/verify` page spec, subgraph schema |
 | `on-chain-event-listener` skill §Finalidad | Post-L2 `safe`/`finalized` block tag model |
 | `commit-reveal-games` skill | L2 hardfork timeline + post-MVP commit-reveal alternative |
+| [docs.roninchain.com/developers/tools/vrf](https://docs.roninchain.com/developers/tools/vrf) | Ronin VRF crypto model: gamma field, proof verification, coordinator flow |
+| `contracts/contracts/CryptoDuelsVault.sol` lines 242-267 | `_fulfillRandomSeed` + `LateVrfCallback` idempotency guard |
+| `contracts/contracts/GameResolver.sol` | Bit-shift + modulo seed resolution (mirrors `interpretSeed()`) |

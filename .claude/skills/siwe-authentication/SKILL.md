@@ -32,7 +32,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-05-19 (viem 2.49.0; wagmi v2.x; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-7702 no en Ronin; SIWX propuesto por Reown — no aplica a CryptoDuels). Cambios desde 2026-05-15: añadida sección 10.5 sobre **constant-time string compare** (engram #1712/#1739/#1741 — el `if (a.length !== b.length) return false` antes de `timingSafeEqual` ES un timing oracle; usar hash-then-compare con SHA-256).
+> Verificado: 2026-05-22 (viem 2.50.4 en worker, 2.48.11 latest npm; wagmi v2.x; jose 6.2.3; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-7702 no en Ronin; ERC-8019 DRAFT Sep 2025 — auto-login SIWE, no aplica MVP; SIWX propuesto por Reown — no aplica). Cambios desde 2026-05-19: §2 corregido — **worker usa `siwe` v3 (SiweMessage), no `viem/siwe`** (drift confirmado en código real); §10.5 movido a `references/advanced-standards.md §7`; referencias de versión actualizadas.
 
 ## Context Economy
 
@@ -56,13 +56,14 @@ metadata:
 
 ## 2. Library Choice
 
-| Library | Notes |
-|---------|-------|
-| `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
-| `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
+| Library | Contexto | Notas |
+|---------|----------|-------|
+| `siwe` v3 npm | **Worker actual** (`apps/worker/`) | Usa `SiweMessage` class. Requiere `ethers` v6. Verificado en `siwe.ts`. |
+| `viem/siwe` | Frontend + nuevos módulos | Pure viem. Zero extra deps. `createSiweMessage`, `parseSiweMessage`, `verifySiweMessage`. |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.49.0, wagmi v2.x.
-> **SIWX notice (Reown, 2026):** Reown recomienda migrar de SIWE a SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto aquí. Re-evaluar si adoptamos auth cross-chain.
+> **Estado real del worker (verificado 2026-05-22):** `apps/worker/src/auth/siwe.ts` importa `import { SiweMessage } from 'siwe'`. El `package.json` del worker declara `"siwe": "3.0.0"` y `"viem": "^2.50.4"`. La librería `siwe` usa `message.verify({ signature, nonce, domain })` — la interfaz difiere de `verifySiweMessage` de viem. **No migrar sin tests**: ambas rutas son válidas; `viem/siwe` es preferible para código nuevo.
+
+> **SIWX notice (Reown, 2026):** Reown recomienda SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto. Re-evaluar si adoptamos auth cross-chain.
 
 ```typescript
 import {
@@ -212,16 +213,7 @@ Old refresh token invalidated atomically via `GETDEL` — prevents reuse even if
 
 ### Concurrent Sessions (Multi-Device)
 
-Each device gets its own refresh token. Redis keys:
-
-```
-session:player:{address}:devices  →  SET { deviceId1, deviceId2, ... }  TTL 7d
-session:refresh:{tokenId}         →  { address, chainId, deviceId }     TTL 7d
-```
-
-- **Allow**: multiple devices, each with independent refresh cycle
-- **Revoke all**: `POST /auth/disconnect-all` — iterate device set, delete all refresh tokens, blocklist active `jti` values
-- **Password change**: N/A for Web3 (no passwords). "Disconnect all" serves the same purpose
+Cada dispositivo tiene su propio refresh token. Redis: `session:player:{address}:devices` (SET, TTL 7d) + `session:refresh:{tokenId}` ({ address, chainId, deviceId }, TTL 7d). Revocar por completo: `POST /auth/disconnect-all` — iterar device set, borrar refresh tokens, blocklist `jti` activos. "Disconnect all" reemplaza "cambio de contraseña" (no hay passwords en Web3).
 
 ### Session Expiry & Reconnection
 
@@ -234,28 +226,17 @@ session:refresh:{tokenId}         →  { address, chainId, deviceId }     TTL 7d
 
 ### Redis Session Store
 
-Key layout (TTLs en segundos):
-
 | Key | Value | TTL |
 |-----|-------|-----|
 | `session:refresh:{tokenId}` | JSON `{ address, chainId, deviceId }` | 604800 (7d) |
 | `session:player:{address}:devices` | SET de `deviceId` | 604800 |
-| `session:revoked:{jti}` | `"1"` (blocklist) | 900 (15m, = access token lifetime) |
+| `session:revoked:{jti}` | `"1"` (blocklist) | 900 (15m) |
 
-`deviceId = deriveDeviceId(req)` (fingerprint User-Agent + IP prefix). `tokenId = randomBytes(16).toString("hex")`. En cada JWT verify: check blocklist `session:revoked:{jti}` ANTES de confiar en el token. Force logout = `redis.set("session:revoked:{jti}", "1", "EX", 900)`.
-
-Implementación completa: `references/implementation-examples.md` → `jwt-manager.ts`
+`tokenId = randomBytes(16).toString("hex")`. En cada JWT verify: check blocklist `session:revoked:{jti}` antes de confiar. Force logout = `redis.set("session:revoked:{jti}", "1", "EX", 900)`. Implementación completa: `references/implementation-examples.md` → `jwt-manager.ts`
 
 ### Wallet Change Detection
 
-If the player switches wallet in the Ronin Wallet extension (triggers `accountsChanged`):
-
-1. Frontend detects `accountsChanged` from Wagmi/tanto-widget
-2. Clears access token from memory
-3. Calls `POST /auth/logout` to revoke refresh token server-side
-4. Initiates fresh SIWE flow with the new address
-
-**Never** silently migrate a session to a different address — each address is a distinct player identity.
+`accountsChanged` (Wagmi/tanto-widget) → limpiar access token en memoria → `POST /auth/logout` → re-SIWE con la nueva dirección. **Nunca** migrar una sesión a otra dirección — cada address es una identidad de jugador distinta.
 
 ### Session Anti-Patterns
 
@@ -318,6 +299,8 @@ const signature = await signMessage({ message: siweMessageString });
 | Saigon Testnet | `202601` | Dev / QA |
 
 Always validate `parsed.chainId === EXPECTED_CHAIN_ID` server-side.
+
+> **ERC-8019 (DRAFT, Sep 2025):** Propone un allowlist gestionado por la wallet para auto-firmar mensajes SIWE sin confirmación del usuario cuando las reglas coinciden (dominio, cadena, expiración). No aplica MVP — CryptoDuels requiere firma explícita del jugador. Re-evaluar si Ronin Waypoint lo integra.
 
 ### Smart Wallets (EIP-1271, ERC-6492) y EIP-7702
 
@@ -397,7 +380,7 @@ if (body.type === "waypoint") {
 
 ### Verifier (jose — preferred)
 
-Usar `jose` (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet(jwksUrl, { cooldownDuration: 30_000 })` + `jwtVerify(token, JWKS, { issuer, audience, clockTolerance: "60s" })`. `createRemoteJWKSet` cachea JWKS automáticamente y re-fetchea solo en `kid` mismatch (zero-downtime key rotation). `cooldownDuration` previene hammering. NUNCA hardcodear keys — JWKS hace rotation un config change, no emergencia.
+Usar `jose` 6.2.3 (zero-dep, ESM-native, auto key rotation): `createRemoteJWKSet(jwksUrl, { cooldownDuration: 30_000 })` + `jwtVerify(token, JWKS, { issuer, audience, clockTolerance: "60s" })`. `createRemoteJWKSet` cachea JWKS automáticamente y re-fetchea solo en `kid` mismatch (zero-downtime key rotation). `cooldownDuration` previene hammering. NUNCA hardcodear keys — JWKS hace rotation un config change, no emergencia.
 
 Implementación completa con error handling: `references/implementation-examples.md` → `waypoint-validator.ts`
 
@@ -441,65 +424,11 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 
 ## 10.5. Constant-time string compare (anti timing oracle)
 
-`safeCompare` se usa internamente en `SiweVerifier` para chequear `message.nonce === expectedNonce` sin filtrar la longitud del nonce esperado por timing. **El approach naïve falla**:
+Usar `safeCompare` (hash-then-`timingSafeEqual` con SHA-256) para cualquier comparación de nonce/token/session-id. El patrón `if (a.length !== b.length) return false` antes de `timingSafeEqual` **es un timing oracle** — ejecuta en ~10ns vs ~1μs y filtra información de longitud. Engram #1712 (cerrado PR #460).
 
-```ts
-// ❌ ANTI-PATTERN — short-circuit en length-mismatch ES un timing oracle
-function safeCompareBAD(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;  // ← leak
-  return timingSafeEqual(bufA, bufB);
-}
-```
+Implementación en `apps/worker/src/auth/safe-compare.ts` (17 tests property-based en `safe-compare.test.ts`).
 
-El `return false` early ejecuta en ~10ns, mientras que `timingSafeEqual` sobre buffers iguales en ~1μs. Un atacante que controla el string enviado distingue "longitud incorrecta" de "longitud correcta, valor incorrecto" por latencia. Engram #1712 (MEDIUM tech-debt cerrado en PR #460).
-
-### Approaches válidos (ordenados por robustez)
-
-| Approach | Cómo | Tradeoffs |
-|---|---|---|
-| **A — Hash-then-compare (SHA-256)** ⭐ | Hashear ambos a digest de 32 bytes fixed-length; comparar digests con `timingSafeEqual` | Comparación constante independiente del input length. Inmune a DoS por input gigante. Patrón canónico Node.js 2026. SHA-256 a ~500MB/s → ~1μs por 32-char nonce. |
-| B — Pad-to-max-len | `Buffer.alloc(max(a.len, b.len))`, copy, `timingSafeEqual`, AND con length equality | Atacante dicta el tamaño máx → DoS surface (envía nonce de 1MB y forzás allocation). Necesita length cap explícito. |
-| C — `===` strict equality | Trivial | JavaScript optimiza con short-circuit en first mismatch → leak por byte. NUNCA usar en path security-sensitive. |
-
-### Recipe Approach A (production-ready)
-
-```ts
-import { createHash, timingSafeEqual } from 'node:crypto';
-
-function digest(input: string): Buffer {
-  return createHash('sha256').update(input, 'utf8').digest();
-}
-
-export function safeCompare(a: string, b: string): boolean {
-  return timingSafeEqual(digest(a), digest(b));
-}
-```
-
-**Por qué funciona**: SHA-256 produce siempre 32 bytes, sin importar tamaño de entrada. `timingSafeEqual` sobre dos buffers de 32 bytes ejecuta en tiempo constante. La colisión SHA-256 requiere 2^256 preimages — irrelevante porque el atacante no controla la PK side, sólo su input.
-
-### Cuándo aplicar este pattern
-
-- Nonces SIWE (length varia si atacante malforma input).
-- Tokens de sesión, refresh tokens.
-- Comparación de hashes / fingerprints / API keys.
-- Cualquier "compare two strings of unknown length securely".
-
-NO aplicar para comparación de strings públicos (URLs, identifiers en logs) — el overhead del hash no aporta nada.
-
-### Tests obligatorios
-
-Cualquier `safeCompare` debe tener (vía `fast-check` o equivalente):
-
-| Test | Por qué |
-|---|---|
-| `safeCompare(a, b) === (a === b)` ∀ a,b | Functional contract |
-| `safeCompare('short', 'much longer')` no throwea | Length-mismatch handling |
-| `safeCompare(a, b) === safeCompare(b, a)` | Symmetry |
-| `safeCompare(s, s)` siempre true | Reflexivity |
-
-Ver `apps/worker/src/auth/safe-compare.test.ts` (17 tests, fast-check property-based) como referencia. Engram #1739 (implementación) y #1741 (decision log).
+> Detalles completos (recipe, tabla de enfoques, tests obligatorios): `references/advanced-standards.md §7`.
 
 ---
 
@@ -527,9 +456,7 @@ Ver `apps/worker/src/auth/safe-compare.test.ts` (17 tests, fast-check property-b
 | Stateless nonce (iron-session / cookie without server tracking) | Stateless sessions don't invalidate nonces — replay attacks remain possible; use Redis GETDEL |
 | `useSignMessage({ message })` (wagmi v1 style) | wagmi v2: message is passed at call time — `signMessageAsync({ message })`, not to the hook |
 | CSRF token as SIWE nonce (NextAuth pattern) | Acceptable in NextAuth setups; CryptoDuels uses dedicated `/auth/nonce` endpoint for cleaner audit trail |
-| `if (a.length !== b.length) return false` antes de `timingSafeEqual` | Hash both inputs to fixed-length digest (SHA-256 → 32 bytes), then `timingSafeEqual` on digests. Ver §10.5. Engram #1712. |
-| `===` strict equality para comparar nonce/token/session-id | `safeCompare` con hash-then-`timingSafeEqual`. `===` short-circuita en el primer mismatch (timing leak). |
-| `Buffer.alloc(max(a.len, b.len))` pad-then-compare | Atacante dicta `max` → DoS surface. Usar hash-then-compare. Ver §10.5. |
+| Comparar nonce/token con `===` o `if (length !== ...)` antes de `timingSafeEqual` | `safeCompare` (hash-then-`timingSafeEqual` SHA-256 → 32 bytes fijos). Ver §10.5 y `references/advanced-standards.md §7`. Engram #1712. |
 
 > Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.
 
@@ -565,3 +492,4 @@ Ver `apps/worker/src/auth/safe-compare.test.ts` (17 tests, fast-check property-b
 | EIP-7702 | EOA → smart contract delegation (Pectra), impacto SIWE, status Ronin |
 | ERC-7715 / ERC-7710 | Delegated permissions (DRAFT), MetaMask Delegation Toolkit, no-relevance MVP |
 | PASETO vs JWT | Decisión CryptoDuels (mantener JWT), hard rules siempre activas |
+| §7 safeCompare | Recipe hash-then-timingSafeEqual, tabla de enfoques, property tests |
