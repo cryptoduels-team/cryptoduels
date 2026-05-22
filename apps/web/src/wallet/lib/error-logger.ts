@@ -10,7 +10,6 @@ import { useEffect } from 'react';
  * NOT a simulated event handler — there is no element to attach a listener to.
  */
 export function useErrorLogger(error: Error | null | undefined, prefix: string): void {
-  // react-doctor-disable-next-line no-effect-event-handler, react-doctor/no-effect-event-handler
   useEffect(() => {
     if (error) {
       console.error(prefix, error.message || String(error));
@@ -28,7 +27,6 @@ export function useDisabledQueryWarning(
   prefix: string,
   reason: string,
 ): void {
-  // react-doctor-disable-next-line no-effect-event-handler, react-doctor/no-effect-event-handler
   useEffect(() => {
     if (condition) {
       console.warn(`${prefix} Query DISABLED:`, reason);
