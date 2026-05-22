@@ -51,6 +51,7 @@ describe('config.ts — env loading and validation', () => {
       throw new Error('PROCESS_EXIT');
     }) as never);
     vi.resetModules();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
@@ -223,6 +224,59 @@ describe('config.ts — env loading and validation', () => {
       const { config } = await import('./config.js');
 
       expect(config.botEnabled).toBe(false);
+    });
+  });
+
+  describe('bot mainnet guard — bot:disabled_on_mainnet', () => {
+    it('CFG-14 BOT_ENABLED=true + CHAIN_ID=2020 → botEnabled false (mainnet gate)', async () => {
+      setValidEnv();
+      process.env.BOT_ENABLED = 'true';
+      process.env.CHAIN_ID = '2020';
+
+      const { config } = await import('./config.js');
+
+      expect(config.botEnabled).toBe(false);
+    });
+
+    it('CFG-15 BOT_ENABLED=true + CHAIN_ID=2020 → structured warn log emitted with action bot:disabled_on_mainnet', async () => {
+      setValidEnv();
+      process.env.BOT_ENABLED = 'true';
+      process.env.CHAIN_ID = '2020';
+
+      const { logger } = await import('./logger.js');
+
+      await import('./config.js');
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'bot:disabled_on_mainnet',
+        expect.objectContaining({
+          action: 'bot:disabled_on_mainnet',
+          chainId: 2020,
+          reason: 'bot is testnet-QA-only',
+        }),
+      );
+    });
+
+    it('CFG-16 BOT_ENABLED=true + CHAIN_ID=202601 (saigon) → botEnabled remains true', async () => {
+      setValidEnv();
+      process.env.BOT_ENABLED = 'true';
+      process.env.CHAIN_ID = '202601';
+
+      const { config } = await import('./config.js');
+
+      expect(config.botEnabled).toBe(true);
+    });
+
+    it('CFG-17 BOT_ENABLED=false + CHAIN_ID=2020 → botEnabled false (no log emitted)', async () => {
+      setValidEnv();
+      process.env.BOT_ENABLED = 'false';
+      process.env.CHAIN_ID = '2020';
+
+      const { logger } = await import('./logger.js');
+      const { config } = await import('./config.js');
+
+      expect(config.botEnabled).toBe(false);
+      expect(logger.warn).not.toHaveBeenCalledWith('bot:disabled_on_mainnet', expect.anything());
     });
   });
 });
