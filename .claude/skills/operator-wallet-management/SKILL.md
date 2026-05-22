@@ -2,8 +2,9 @@
 name: operator-wallet-management
 description: >-
   Operator hot wallet management for CryptoDuels backend worker on Ronin.
-  Nonce queue with viem nonceManager and Redis INCR, startup sync from chain
-  getTransactionCount('pending'), in-flight tx tracking, EIP-1559 gas
+  Nonce queue — deployed: in-memory serialized NonceQueue class (single-worker);
+  scaling path: Redis INCR + viem nonceManager (see references/nonce-queue.md).
+  Startup sync from chain getTransactionCount('pending'), in-flight tx tracking, EIP-1559 gas
   estimation (Ronin 20 gwei floor + Gas Suggestion API), Replace-by-Fee
   speed-up and cancel, stuck transaction detection and gap fill, exponential
   gas bump with cap, multi-tx batching with rollback, transaction retry with
@@ -56,14 +57,15 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/operator-examples.md` — concrete viem walletClient code examples (setup, tx-sender, key rotation)
+> - `references/operator-send-examples.md` — viem client setup, nonce queue, tx sender with gas estimation
+> - `references/operator-recovery-examples.md` — retry manager, balance monitor, key rotation script
 > - `references/nonce-queue.md` — Redis-backed queue internals: `syncNonceFromChain`, `reserveNonce`, in-flight tracker, RBF, batching
 > - `references/balance-monitoring.md` — threshold evaluator, webhook alerts, VRF runway calc, volume cap implementation
 > - `references/security-playbooks.md` — key compromise response sequence, on-chain rate limit contract patterns, defense-in-depth
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. viem 2.49 `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). ioredis v5 ESM named import.
+> Verificado: 2026-05-22. viem 2.50.4 (`^2.50.4` en worker). `nonceManager` default exportado desde `viem/accounts` — API estable. **Deployed pattern**: `NonceQueue` class en memoria (sin Redis, sin `nonceManager` de viem); Redis INCR es el scaling path para multi-worker (ver §3). `prepareTransactionRequest` admite `nonceManager` explícito en 2.50+; el worker no lo usa (envía con nonce explícito). ioredis v5 ESM named import.
 >
 > **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques **2s desplegado** (medido mainnet+Saigon, OP Stack default; el 100-200ms anunciado es target marketing, NO la cadencia real; vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` ~1000ms (≈ block_time/2). `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
 
@@ -96,38 +98,35 @@ export const walletClient = createWalletClient({ account, chain: ronin, transpor
 export const publicClient = createPublicClient({ chain: ronin, transport: http() });
 ```
 
+> **Nota deployed**: `clients.ts` no incluye `fees.defaultPriorityFee` — el floor se enforza en la capa de send. Añadir `fees` a `defineChain` es refuerzo recomendado, no obligatorio.
+
 **RPC Providers (post-Skynet sunset):** Skynet RPC fue discontinuado con el hardfork L2. Usar: Alchemy, Chainstack, Dwellir, o QuickNode. Evitar el RPC público de Ronin para producción (rate-limited). Configurar `RONIN_RPC_URL` con proveedor third-party.
 
-Full setup with testnet config: see [`references/operator-examples.md`](./references/operator-examples.md) § operator-setup.ts
+Full setup with testnet config: see [`references/operator-send-examples.md`](./references/operator-send-examples.md) § operator-setup.ts
 
 ---
 
 ## 3. Nonce Management
 
-| Strategy | Use Case | Pros | Cons |
-|---|---|---|---|
-| viem `nonceManager` | Single-process, `Promise.all` sends | Built-in, no infra | In-process only, lost on crash |
-| Redis `INCR` | Multi-restart / production | Atomic, crash-safe | Needs sync on startup |
-| Both combined | Production (recommended) | Burst concurrency + crash safety | Slightly more setup |
-| Single-worker-per-EOA | Minimum viable | Simplest correctness | Throughput limit |
+**Deployed pattern** (`apps/worker/src/operator/nonce-queue.ts`): `NonceQueue` class — cola serializada en memoria, un item a la vez. Sin Redis, sin viem `nonceManager`. Nonce se incrementa solo tras broadcast exitoso. Auto-retry con `sync()` en errores `nonce too low` (hasta 3 intentos). Drains gracefully en shutdown.
 
-**Key rules:**
-- On startup: always fetch `getTransactionCount(address, "pending")` and set Redis counter to match.
-- `reserveNonce()` called **after** `estimateGas` succeeds — a failed estimate must NOT consume a nonce slot.
-- Max in-flight: keep ≤ 16 unconfirmed txs (Ronin mempool limit behavior).
-- Never submit nonce N+1 while N is stuck. Fix N first (speed-up or cancel).
+| Strategy | Deployed? | Use Case | Pros | Cons |
+|---|---|---|---|---|
+| In-memory `NonceQueue` | **YES** | Single-worker (CryptoDuels) | Más simple, serialización perfecta | In-process only — perdido en crash, reinicia con `sync()` |
+| Redis `INCR` + startup sync | Scaling path | Multi-restart / multi-worker | Atomic, crash-safe | Necesita Redis + sync on startup |
+| viem `nonceManager` | No (solo auth SIWE) | `Promise.all` sends en burst | Built-in, no infra | In-process only, limitado a concurrent sends |
+| Redis + `nonceManager` combinados | No (scaling path) | High-throughput multi-worker | Crash safety + burst concurrency | Mayor setup |
+
+**Key rules:** startup `sync()` siempre antes de aceptar txs; nonce incrementa solo tras broadcast exitoso; `processNext()` serial (un item a la vez); nunca enviar N+1 si N está stuck.
 
 ```typescript
-// Startup sync — always run before accepting requests
-const chainNonce = await publicClient.getTransactionCount({ address: operator, blockTag: 'pending' });
-await redis.set('operator:nonce', chainNonce);
+// Startup sync — NonceQueue.sync()
+this.currentNonce = await publicClient.getTransactionCount({ address: operator, blockTag: 'pending' });
 ```
 
-**Production pattern**: combine both — viem `nonceManager` handles burst concurrency within a single process; Redis INCR provides the durable baseline after restarts.
+> **Gotcha viem #3142**: anterior a 2.49 consumía nonce aunque `estimateGas` fallara. Corregido en 2.49+; patrón defensivo (estimar ANTES de incrementar) correcto por diseño — mantenido en el deployed pattern.
 
-> **Gotcha viem #3142**: versiones anteriores a 2.49 consumían un slot de nonce aunque `estimateGas` fallara. En 2.49 este bug está corregido, pero el patrón defensivo de "reservar nonce DESPUÉS de estimateGas" debe mantenerse — es correcto por diseño, no solo como workaround.
-
-Full Redis-backed queue: see [`references/nonce-queue.md`](./references/nonce-queue.md)
+Full Redis-backed queue + scaling patterns: see [`references/nonce-queue.md`](./references/nonce-queue.md)
 
 ---
 
@@ -205,7 +204,7 @@ const receipt = await publicClient.waitForTransactionReceipt({
 });
 ```
 
-Full sender with VRF fee: see [`references/operator-examples.md`](./references/operator-examples.md) § tx-sender.ts
+Full sender with VRF fee: see [`references/operator-send-examples.md`](./references/operator-send-examples.md) § tx-sender.ts
 
 ---
 
@@ -387,7 +386,7 @@ Full implementation (checkAndIncrementVolumeCap, webhookAlert): see [`references
 
 Critical: new operator must be set on-chain **before** old process stops. Overlap by ≥ 1 block confirmation.
 
-Full rotation script: see [`references/operator-examples.md`](./references/operator-examples.md) § key-rotation.ts
+Full rotation script: see [`references/operator-recovery-examples.md`](./references/operator-recovery-examples.md) § key-rotation.ts
 
 ---
 
@@ -410,8 +409,8 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 | Hardcoding `gasPrice` or `gasLimit` | Always `estimateGas()` + clamp to floor; usar `estimateFeesPerGas()` |
 | `maxPriorityFeePerGas < 20 gwei` | Hard floor 20 gwei — confirmado post-L2; usar `defaultPriorityFee` en chain config |
 | Usar tiers `slow/standard/fast` de Gas API | Post-L2 la API devuelve `medium/high` — actualizar parseo |
-| `pollingInterval: 3000` post-L2 | Reducir a ~1000ms — bloques son 2s desplegado en OP Stack (no el 100-200ms anunciado) |
-| Incrementing nonce before `estimateGas` | Estimate first, increment only on successful send (viem #3142 fixed en 2.49 pero mantener patrón) |
+| `pollingInterval: 3000` post-L2 | Reducir a ~1000ms — bloques son 2s desplegado en OP Stack. `clients.ts` ya usa 1000ms ✓ |
+| Incrementing nonce before `estimateGas` | Estimate first, increment only on successful send (viem #3142 fixed en 2.49+; patrón correcto por diseño) |
 | Submitting N+1 while N is stuck | Unblock N first via speed-up or cancel |
 | Retrying a reverted transaction | Reverts are logic errors — log, discard, alert |
 | Gas bump < 10% on RBF | Minimum 10% required by EIP-1559 |
@@ -461,7 +460,8 @@ Contract pattern, sliding-window post-L2 design, tuning guidance: see [`referenc
 | [`resilience-patterns`](../resilience-patterns/SKILL.md) | Retry policies, circuit breaker for RPC errors |
 | [`concurrency-patterns`](../concurrency-patterns/SKILL.md) | Mutex for nonce assignment in multi-worker scenarios |
 
-**Code examples:** [`references/operator-examples.md`](./references/operator-examples.md)
+**Send path examples (setup, nonce, tx-sender):** [`references/operator-send-examples.md`](./references/operator-send-examples.md)
+**Recovery & ops examples (retry, monitor, key rotation):** [`references/operator-recovery-examples.md`](./references/operator-recovery-examples.md)
 **Nonce queue deep dive:** [`references/nonce-queue.md`](./references/nonce-queue.md)
 **Balance monitoring:** [`references/balance-monitoring.md`](./references/balance-monitoring.md)
 **Security playbooks (compromise + on-chain limits):** [`references/security-playbooks.md`](./references/security-playbooks.md)

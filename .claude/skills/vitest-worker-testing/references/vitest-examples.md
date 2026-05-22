@@ -169,6 +169,46 @@ describe('WsServer close handler', () => {
 
 ## Fake Timers — Heartbeat, Queues, Backoff
 
+### Sync vs. async: cuándo usar qué
+
+```typescript
+// SYNC — correcto para callbacks síncronos (heartbeat ping/terminate, token bucket refill)
+// El worker lo usa así en heartbeat.test.ts y rate-limiter.test.ts — es correcto.
+vi.advanceTimersByTime(30_000);
+expect(ws.ping).toHaveBeenCalledOnce();
+
+// ASYNC — obligatorio cuando el callback del timer llama await (saga tick, redis queue tick)
+await vi.advanceTimersByTimeAsync(500); // matchmaking tick que hace await queue.tryMatch()
+expect(walletClient.writeContract).toHaveBeenCalledOnce();
+```
+
+### `vi.setTimerTickMode('nextTimerAsync')` — unhandled rejections en sagas (Vitest 4.1)
+
+Útil cuando el timer callback hace `await` y puede lanzar. Sin `setTickMode`, el error se convierte en unhandled rejection antes de que `.rejects.toThrow()` pueda capturarlo.
+
+```typescript
+import { vi, it, expect, beforeEach, afterEach } from 'vitest';
+
+describe('saga tick que puede fallar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setTimerTickMode('nextTimerAsync'); // auto-avanza timers al resolverse promesas
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('saga lanza si RPC falla', async () => {
+    const rpc = vi.fn().mockRejectedValue(new Error('RPC down'));
+    startSagaTick(rpc, { intervalMs: 1_000 }); // inicia setInterval async
+
+    // Sin setTimerTickMode, el reject aquí generaría unhandled rejection
+    await expect(vi.advanceTimersToNextTimerAsync()).rejects.toThrow('RPC down');
+  });
+});
+```
+
 ```typescript
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 
@@ -181,27 +221,28 @@ describe('heartbeat', () => {
     vi.useRealTimers();       // ALWAYS restore — fake timers leak into other tests
   });
 
-  it('sends ping every 30s and closes on pong timeout', async () => {
+  it('sends ping every 30s and closes on pong timeout', () => {
+    // Callbacks síncronos — usa sync advance (correcto, no async)
     const ws = createMockWsSocket();
     const hb = new HeartbeatManager(ws, { interval: 30_000, timeout: 5_000 });
     hb.start();
 
-    await vi.advanceTimersByTimeAsync(30_000);
+    vi.advanceTimersByTime(30_000);
     expect(ws.ping).toHaveBeenCalledOnce();
 
-    await vi.advanceTimersByTimeAsync(5_000);
+    vi.advanceTimersByTime(5_000);
     expect(ws.terminate).toHaveBeenCalledOnce();
   });
 
-  it('does not close if pong received', async () => {
+  it('does not close if pong received', () => {
     const ws = createMockWsSocket();
     const hb = new HeartbeatManager(ws, { interval: 30_000, timeout: 5_000 });
     hb.start();
 
-    await vi.advanceTimersByTimeAsync(30_000);
+    vi.advanceTimersByTime(30_000);
     hb.onPong();
 
-    await vi.advanceTimersByTimeAsync(5_000);
+    vi.advanceTimersByTime(5_000);
     expect(ws.terminate).not.toHaveBeenCalled();
   });
 });

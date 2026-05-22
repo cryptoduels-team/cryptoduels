@@ -3,11 +3,11 @@ name: matchmaking-engine
 description: >-
   Matchmaking engine for CryptoDuels P2P duels. Per-gameType+tier queues backed
   by Redis sorted sets, FIFO fair pairing, atomic pair extraction via Lua,
-  per-player mutex (SETNX), disconnect grace period and reconnect restoration,
-  max-wait timeouts per tier, double-match prevention with MULTI/EXEC and
-  on-chain inDuel check, operator createDuel transition with rollback, and
-  queue depth / wait-time monitoring. Triggers on matchmaking, queue, pairing,
-  duel creation, join-queue, leave-queue, tier queue, ZADD, ZPOPMIN.
+  instant-mode bucket (gameType=undefined), per-player Lua-atomic add,
+  disconnect grace period and reconnect restoration, max-wait per-player
+  setTimeout with re-arm, double-match prevention via mm:induel Set,
+  clearDuel pair invariant, bot consent flow, operator createDuel transition
+  with rollback, and queue depth / wait-time monitoring.
 trigger: "cuando se implementa o modifica el motor de matchmaking o colas de duelos"
 scope: backend
 auto_invoke:
@@ -42,268 +42,128 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atomico de multiples sorted sets en una sola llamada (util para multi-tier matchmaking tick). Añadidos en refresh mayo 2026: §16 Bot Fallback con Consentimiento, §17 Latency Budget, §18 ioredis Client Resilience.
+> Verificado: 2026-05-22. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'`). Redis 8.6 GA. Best practice 2026: `commandTimeout: 3000` en cliente. `ZPOPMIN` nativo desde Redis 5.0 (count param desde 6.2). `ZRANGEBYSCORE` deprecado en Redis 6.2 → usar `ZRANGE key min max BYSCORE`. `ZMPOP` desde Redis 7.0 permite pop atómico de múltiples sorted sets en una sola llamada. Cross-check contra `apps/worker/src/matchmaking/**` — código real implementado.
 
 # Matchmaking Engine — CryptoDuels Worker
 
 ## 1. Core Invariants
 
 - One player can be in **at most one queue** at any time.
-- Two players are only paired if **both** are atomically removed from the same tier queue in a single operation.
-- A pair that advances to `createDuel` must hold **both player locks** until the operator tx is submitted.
+- Two players are only paired if **both** are atomically removed from the same tier queue in a single Lua operation.
+- Matching atomically marks both players in `mm:induel` Set — no concurrent tick or worker instance can re-pair them.
+- `clearDuel` MUST release **both** sides of the pair atomically (`atomicClearDuel` Lua) — releasing only one leaves the partner stuck in `mm:induel` forever.
 - A `createDuel` failure must **re-queue both players** (or notify them to retry if they disconnected).
 - Never use the words bet, gamble, or wager — use **duel, challenge, entry fee, prize pool**.
 
 ## 2. Queue Data Model
 
-Each queue is keyed by `gameType` and `tier` (entry amount in USDC micro-units):
+**Key schema** (prefix: `mm`):
 
-```
-matchmaking:{gameType}:{tierUsdc}   → Redis Sorted Set
-  score  = Date.now()               (Unix ms — FIFO ordering)
-  member = playerAddress            (checksummed lowercase)
-```
+| Key | Type | Purpose |
+|-----|------|---------|
+| `mm:queue:{tierId}:{gameType}` | Sorted Set | Queue per tier+game (score = joinedAt ms) |
+| `mm:player:{address}` | Hash | `{ tierId, gameType, joinedAt }` — only while queued |
+| `mm:induel` | Set | Addresses currently matched/in-duel |
+| `mm:duel:{address}` | Hash | `{ partner, tierId, gameType }` — only while in duel |
+| `mm:grace:{address}` | String (JSON) | Grace period after disconnect (TTL = 15s) |
 
-Examples:
-```
-matchmaking:coinflip:1000000        # CoinFlip 1 USDC tier
-matchmaking:dice:5000000            # Dice 5 USDC tier
-matchmaking:higherLower:10000000    # HigherLower 10 USDC tier
-```
+**tierId is an index** (e.g., 1, 2, 3), NOT a USDC micro-unit amount. See `docs/ECONOMY.md` and `packages/shared/src/constants/tiers.ts`.
 
-Supporting keys:
-```
-player:{address}:queue-info         # Hash: gameType, tier, joinedAt, position
-player:{address}:lock               # String (UUID token): per-player mutex
-player:{address}:duel               # Hash: active duel state (if in duel)
-matchmaking:stats:{gameType}:{tier} # Hash: depth, totalMatched, avgWaitMs
-```
+**gameType**: `undefined` maps to the shared **instant bucket** (`'instant'` suffix in the key). Both players land in the same queue; a concrete game is picked once at pair time (`pickRandomInstantGame()`). Do NOT assign per-player — that caused ~67% no-match (engram #1681).
 
 ## 3. Pairing Algorithm — FIFO Atomic
 
-**Rule**: Match the two oldest (lowest score) players in the same queue. Use a Lua script so the pop is atomic — no other command can interleave between reading and removing the pair.
+**Rule**: Match the two oldest (lowest score) players in the same queue. Use `atomic-pair.lua` loaded via `readFileSync` at module init — registered once per Redis client via `defineCommand` (EVALSHA caching + NOSCRIPT fallback).
 
-```typescript
-// Lua: atomically pop two lowest-score members if queue has ≥ 2
-const PAIR_LUA = `
-  local key = KEYS[1]
-  local count = redis.call('ZCARD', key)
-  if count < 2 then return {} end
-  local pair = redis.call('ZPOPMIN', key, 2)
-  return pair
-`;
+The Lua script (`lua/atomic-pair.lua`):
+1. `ZPOPMIN queue 2` — pops two oldest entries (re-adds single entry if queue had < 2)
+2. `SADD mm:induel addr1 addr2` — atomically gates multi-instance double-pair
 
-// Returns [addr1, score1, addr2, score2] or []
-async function atomicPair(
-  redis: Redis,
-  gameType: string,
-  tierUsdc: number
-): Promise<[string, string] | null> {
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
-  const result = await redis.eval(PAIR_LUA, 1, queueKey) as string[];
-  if (result.length < 4) return null;
-  return [result[0], result[2]]; // [addr1, addr2]
-}
+Returns `[addr1, score1, addr2, score2]` or `[]`.
+
+`atomicPair(queueKey, induelKey)` is registered via `defineCommand` in `redis-queue.ts`. See `references/matchmaking-examples.md §2` for the full `defineCommand` + TypeScript pattern.
+
+**Why Lua?** `ZPOPMIN key 2` in a single command is atomic in Redis 6.2+. The SADD into `mm:induel` is bundled in the same script — preventing a second worker from re-pairing between pop and set.
+
+## 4. Lua-Atomic Player Add
+
+There is **no per-player SETNX lock**. Double-join prevention is done by `atomicAddPlayer` Lua (3 keys):
+
+```
+KEYS[1] = mm:player:{addr}    (Hash)
+KEYS[2] = mm:induel           (Set)
+KEYS[3] = mm:queue:{t}:{g}    (Sorted Set)
 ```
 
-**Why Lua?** `ZPOPMIN key 2` is a single command in Redis 6.2+ (confirmed in Redis 8.x) and is atomic. The Lua script above is equivalent and works on all versions. Either way, never `ZRANGE` + `ZREM` as two separate calls.
+In a single round-trip: checks `EXISTS playerKey` (already in queue) and `SISMEMBER induelKey` (already in duel), then atomically `ZADD + HSET + EXPIRE`. Returns `[1, position]` on success, `[0, errorCode]` on failure.
 
-**ioredis best practice 2026**: registra el script via `defineCommand` para que ioredis cachee el SHA1 y use `EVALSHA` automaticamente (con fallback a `EVAL` en `NOSCRIPT`). Mas eficiente que `redis.eval()` raw en cada llamada.
-
-```typescript
-redis.defineCommand('atomicPair', {
-  numberOfKeys: 1,
-  lua: PAIR_LUA,
-});
-// Uso typesafe (extiende tipos en d.ts):
-const result = await redis.atomicPair(queueKey) as string[];
-```
-
-Ver `references/matchmaking-examples.md` para el patron `defineCommand` completo con tipos TypeScript.
-
-## 4. Per-Player Mutex
-
-Prevent double-join: player presses "join" twice before the first write completes.
-
-```typescript
-const LOCK_TTL_MS = 10_000; // 10 seconds covers queue join + Redis writes
-
-async function acquirePlayerLock(redis: Redis, address: string): Promise<string | null> {
-  const token = crypto.randomUUID();
-  const result = await redis.set(
-    `player:${address}:lock`,
-    token,
-    'NX', 'PX', LOCK_TTL_MS
-  );
-  return result === 'OK' ? token : null;
-}
-
-// Lua release — only delete if we still own the lock
-const RELEASE_LUA = `
-  if redis.call('GET', KEYS[1]) == ARGV[1] then
-    return redis.call('DEL', KEYS[1])
-  end
-  return 0
-`;
-
-async function releasePlayerLock(redis: Redis, address: string, token: string): Promise<void> {
-  await redis.eval(RELEASE_LUA, 1, `player:${address}:lock`, token);
-}
-
-// Usage pattern
-async function handleJoinQueue(address: string, gameType: string, tierUsdc: number) {
-  const token = await acquirePlayerLock(redis, address);
-  if (!token) throw new PlayerBusyError('Operation already in progress');
-  try {
-    await joinQueue(redis, address, gameType, tierUsdc);
-  } finally {
-    await releasePlayerLock(redis, address, token);
-  }
-}
-```
+**In-memory variant** (`MatchmakingQueue`): uses a `matchedPlayers: Set<string>` and `inDuel: Map<string, DuelEntry>` to gate `addPlayer`. Both variants implement `IMatchmakingQueue`.
 
 ## 5. Queue Join / Leave
 
-```typescript
-async function joinQueue(
-  redis: Redis,
-  address: string,
-  gameType: GameType,
-  tierUsdc: number
-): Promise<void> {
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
-  const infoKey = `player:${address}:queue-info`;
-  const now = Date.now();
+See `references/matchmaking-examples.md` for full TypeScript code. Rules:
 
-  // Idempotency: already in this queue → no-op
-  const existing = await redis.hget(infoKey, 'gameType');
-  if (existing) throw new AlreadyInQueueError();
+- **Join**: atomic Lua check prevents ALREADY_IN_QUEUE / ALREADY_IN_DUEL races. `mm:player:{addr}` has a **crash-recovery TTL of 600s** — 10× the default queue timeout. This cleans up orphaned keys when the worker crashes between `addPlayer` and `removePlayer` (the lost `setTimeout` would otherwise leave `mm:player` forever). The sorted set queue has **no TTL** — adding one would cascade-remove other active players.
+- **Leave**: pipeline `ZREM + DEL mm:player`. On disconnect: also `SET mm:grace:{addr}` with 15s TTL (same pipeline — atomic).
+- **Idempotency**: `addPlayer` returns `ALREADY_IN_QUEUE` on duplicate join — callers should surface this cleanly, not throw.
 
-  // Enforce max queue size (prevent runaway growth)
-  const depth = await redis.zcard(queueKey);
-  if (depth >= MAX_QUEUE_SIZE) throw new QueueFullError();
+## 6. Disconnect Handling & Grace Period (15s)
 
-  const pipe = redis.pipeline();
-  pipe.zadd(queueKey, now, address);
-  pipe.hset(infoKey, { gameType, tierUsdc, joinedAt: now });
-  pipe.expire(infoKey, QUEUE_INFO_TTL_S); // 120s safety expiry
-  await pipe.exec();
-}
+On WS `close` event, do NOT immediately remove from queue.
 
-async function leaveQueue(redis: Redis, address: string): Promise<void> {
-  const infoKey = `player:${address}:queue-info`;
-  const info = await redis.hgetall(infoKey);
-  if (!info.gameType) return; // not in queue
+- `removePlayer(address, disconnect=true)` → pipeline `ZREM + DEL mm:player + SET mm:grace` (15s TTL).
+- On reconnect: `addPlayer` checks `mm:grace:{addr}`. If tier+gameType match → restores original `joinedAt` for FIFO position preservation.
+- **Clock-skew detection** (GAP-9): if `now < queue[0].joinedAt`, insert at tail instead of original index to prevent ordering corruption.
+- **Different tier+gameType on reconnect**: grace ignored, fresh entry created.
 
-  const queueKey = `matchmaking:${info.gameType}:${info.tierUsdc}`;
-  const pipe = redis.pipeline();
-  pipe.zrem(queueKey, address);
-  pipe.del(infoKey);
-  await pipe.exec();
-}
-```
+For in-memory queue: uses `gracePeriod: Map<string, GracePeriodEntry>` with `setTimeout` (15s). On reconnect: `splice(originalIndex, 0, entry)` to restore FIFO position.
 
-## 6. Disconnect Handling & Grace Period
+`restorePlayerContext()` sends `QUEUE_RESTORED` or `DUEL_ACTIVE` on reconnect.
 
-On WS `close` event, do not immediately remove from queue — allow reconnects.
+## 7. Max Queue Timeout — Per-Player setTimeout
+
+Timeouts are NOT tick-based scans. Each player gets their own `setTimeout` when they join:
 
 ```typescript
-const GRACE_PERIOD_MS = 5_000; // configurable per environment
-const disconnectTimers = new Map<string, NodeJS.Timeout>();
-
-function onPlayerDisconnect(address: string): void {
-  const timer = setTimeout(async () => {
-    disconnectTimers.delete(address);
-    await leaveQueue(redis, address);
-    logger.info({ address }, 'Player removed from queue after grace period');
-  }, GRACE_PERIOD_MS);
-  disconnectTimers.set(address, timer);
-}
-
-function onPlayerReconnect(address: string, ws: WebSocket): void {
-  const timer = disconnectTimers.get(address);
-  if (timer) {
-    clearTimeout(timer);
-    disconnectTimers.delete(address);
-    // Restore queue state notification
-    restorePlayerContext(redis, address, ws);
-  }
-}
-
-async function restorePlayerContext(redis: Redis, address: string, ws: WebSocket): Promise<void> {
-  const queueInfo = await redis.hgetall(`player:${address}:queue-info`);
-  if (queueInfo.gameType) {
-    ws.send(JSON.stringify({ type: 'QUEUE_RESTORED', gameType: queueInfo.gameType, tierUsdc: Number(queueInfo.tierUsdc) }));
-    return;
-  }
-  const duelInfo = await redis.hgetall(`player:${address}:duel`);
-  if (duelInfo.duelId) {
-    ws.send(JSON.stringify({ type: 'DUEL_ACTIVE', duelId: duelInfo.duelId, opponentAddress: duelInfo.opponent }));
-  }
-}
+// queue-timeout.ts
+startQueueTimeout(address, onTimeout, timeoutMs); // idempotent per address
+cancelQueueTimeout(address);                       // on match, leave, or disconnect
 ```
 
-## 7. Max Queue Timeout
+**Re-arm**: if the `onTimeout` callback throws, the timer re-arms up to `MAX_REARM_RETRIES = 3` times before calling the `exhaustionHandler`. This prevents players from being stuck in limbo after transient Redis errors.
 
-Players should not wait indefinitely. Timeouts are checked during the matchmaking tick.
+**Tier timeouts** (milliseconds, guideline — verify against `config`):
 
-```typescript
-// Tier-specific timeouts (in seconds)
-const QUEUE_TIMEOUT_S: Record<number, number> = {
-  1_000_000:   30,  // 1 USDC  — high volume, short wait
-  5_000_000:   45,  // 5 USDC
-  10_000_000:  60,  // 10 USDC
-  50_000_000: 120,  // 50 USDC — lower volume, longer tolerance
-};
+| Tier | Timeout |
+|------|---------|
+| Low volume | ~30-60s |
+| High value | ~90-120s |
 
-async function expireStaleQueueEntries(
-  redis: Redis,
-  gameType: GameType,
-  tierUsdc: number
-): Promise<void> {
-  const timeoutMs = (QUEUE_TIMEOUT_S[tierUsdc] ?? 60) * 1000;
-  const cutoff = Date.now() - timeoutMs;
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
-
-  // 2026: ZRANGEBYSCORE deprecado en Redis 6.2 -> usar ZRANGE BYSCORE.
-  // ioredis sigue exponiendo el nombre legacy zrangebyscore (alias mantenido),
-  // pero la forma canonica es zrange con argumento BYSCORE.
-  const stale = await redis.zrange(queueKey, '-inf', cutoff, 'BYSCORE');
-  for (const address of stale) {
-    await leaveQueue(redis, address);
-    notifyPlayer(address, { type: 'QUEUE_TIMEOUT', reason: 'No opponent found in time' });
-  }
-  // Optimizacion alternativa: ZREMRANGEBYSCORE en una sola llamada si NO necesitas
-  // notificar a cada jugador individual (p.ej. cleanup masivo en tick de baja prioridad):
-  //   await redis.zremrangebyscore(queueKey, '-inf', cutoff);
-  // Trade-off: pierdes la notificacion individual; usar solo en GC periodico.
-}
-```
+After timeout fires: `leaveQueue` → notify `queue:timeout` → offer bot if `botConsentEnabled`.
 
 ## 8. Queue → Duel Transition
 
 Critical path. **Una pairing failure NUNCA debe dejar jugadores locked.**
 
-Flujo conceptual (`processPair(gameType, tier, operator)`):
+Flujo conceptual (`executeBotMatch` / `createDuelSaga`):
 
 1. `atomicPair()` → si null, return (no hay 2 jugadores)
-2. Adquirir ambos locks via `acquirePlayerLock` en paralelo
-3. Si solo uno se adquiere → re-queue al otro y release. Return.
-4. Try:
+2. Ambos están en `mm:induel` tras el pop Lua — no es necesario lock adicional
+3. Try:
    - Double-check `inDuel` on-chain para AMBOS jugadores (defense in depth)
-   - Si alguno ya esta en duelo → re-queue al otro, NO al que ya esta en duelo
+   - Si alguno ya está en duelo → re-queue al otro, NO al que ya está en duelo
    - Submit `operator.createDuel()` con `idempotencyKey = createDuel:${a1}:${a2}:${tier}:${ts}`
-   - **Escribir Redis state PRIMERO** (`player:{addr}:duel` para ambos), DESPUES notificar via WS
-5. Catch: re-queue ambos jugadores, notify `MATCH_FAILED` a ambos
-6. Finally: release ambos locks (siempre)
+   - **Escribir Redis state PRIMERO** (`mm:duel:{addr}` para ambos), DESPUÉS notificar via WS
+4. Catch: re-queue ambos jugadores, notify `MATCH_FAILED` a ambos
+5. Finally: `clearDuel(addr)` → `atomicClearDuel` Lua libera AMBOS lados del par
 
 **Reglas no negociables:**
-- Lock token via `releaseLock` Lua (compare-and-delete) — nunca `DEL` ciego
-- Idempotency key incluye timestamp para que retries del mismo intento sean dedupable, pero distintos intentos generen keys distintas
-- Notify WS DESPUES de escribir Redis state — evita race en reconnect
-- El lock NO se mantiene durante confirmacion de tx (10s TTL es suficiente para submit, no para mining)
+- `clearDuel` usa `atomicClearDuel` Lua — lee `mm:duel:{addr}.partner`, elimina ambas entradas de `mm:induel` en una sola llamada
+- Idempotency key incluye timestamp para deduplicar retries del mismo intento
+- Notify WS DESPUÉS de escribir Redis state — evita race en reconnect
+- El par siempre se libera por el lado que termina (compensación o éxito) — el partner queda limpio
 
-Ver `references/matchmaking-examples.md` §1-2 para implementacion completa con types y `defineCommand`.
+Ver `references/matchmaking-examples.md` §1-2 para implementación completa.
 
 ## 9. Double-Match Prevention
 
@@ -311,110 +171,80 @@ Three layers — defense in depth:
 
 | Layer | Mechanism | Where |
 |---|---|---|
-| 1 | Per-player Redis lock (SETNX) | Worker: `acquirePlayerLock` |
-| 2 | Atomic ZPOPMIN (Lua) | Worker: `atomicPair` — player appears in exactly one pair |
+| 1 | `atomicAddPlayer` Lua: EXISTS + SISMEMBER check | `redis-queue.ts`: `addPlayer` |
+| 2 | Atomic ZPOPMIN + SADD induel (Lua) | `lua/atomic-pair.lua`: `atomicPair` — player aparece en exactamente un par |
 | 3 | On-chain `inDuel` mapping | Smart contract: reverts duplicate `createDuel` |
 
-The atomic ZPOPMIN is the strongest: once a player is popped from the sorted set, they cannot be popped by a concurrent tick or another worker instance.
+The atomic ZPOPMIN+SADD is the strongest: once a player is popped and added to `mm:induel`, no concurrent tick or worker instance can re-pair them.
 
-**Idempotency key on operator tx**: Include `addr1:addr2:tierUsdc:timestamp` as a memo or nonce parameter if the operator wallet supports it. This prevents duplicate submissions on retry after a network timeout.
+**Idempotency key on operator tx**: Include `addr1:addr2:tierUsdc:timestamp` para deduplicar submissions en retry tras network timeout.
 
-## 10. Matchmaking Tick
+## 10. Matchmaking — Event-Driven (no tick global)
 
-```typescript
-const TICK_INTERVAL_MS = 500;
+No hay `setInterval` global de matchmaking. El emparejamiento ocurre:
 
-async function matchmakingTick(): Promise<void> {
-  for (const gameType of GAME_TYPES) {
-    for (const tier of TIER_AMOUNTS_USDC) {
-      await expireStaleQueueEntries(redis, gameType, tier);
-      await processPair(redis, gameType, tier, operator);
-      await updateQueueStats(redis, gameType, tier);
-    }
-  }
-}
+1. **En `addPlayer`** (tras un join exitoso): el caller llama `tryMatch` inmediatamente si hay ≥ 2 jugadores.
+2. **En `executeBotMatch`**: el bot se une al queue y llama `tryMatch` inmediatamente.
+3. **Compensación**: `onCompensationRequeue` en `create-duel-saga.ts` llama `scheduleBotMatch` cuando el saga falla.
 
-setInterval(() => {
-  matchmakingTick().catch(err =>
-    logger.error({ err }, 'Matchmaking tick error')
-  );
-}, TICK_INTERVAL_MS);
-```
+`tryMatch(tierId, gameType)` → `atomicPair` Lua → si par encontrado → `createDuelSaga`.
 
-Keep the tick interval configurable. 500ms gives sub-second matching for popular tiers without hammering Redis.
+**cancelQueueTimeout** se llama en ambos jugadores del par inmediatamente tras un match exitoso.
 
 ## 11. Monitoring & Observability
 
-```typescript
-async function updateQueueStats(redis: Redis, gameType: string, tierUsdc: number): Promise<void> {
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
-  const statsKey = `matchmaking:stats:${gameType}:${tierUsdc}`;
-  const depth = await redis.zcard(queueKey);
-
-  // Oldest entry wait time
-  const oldest = await redis.zrange(queueKey, 0, 0, 'WITHSCORES');
-  const oldestScore = oldest.length >= 2 ? parseInt(oldest[1]) : Date.now();
-  const waitMs = Date.now() - oldestScore;
-
-  await redis.hset(statsKey, { depth, maxWaitMs: waitMs, updatedAt: Date.now() });
-
-  // Structured log for observability pipeline
-  logger.info({
-    action: 'queue_stats',
-    gameType,
-    tierUsdc,
-    depth,
-    maxWaitMs: waitMs,
-  });
-}
-```
-
 Metrics to track per queue:
-- `depth` — current queue length (alert if > 50 for popular tiers)
-- `maxWaitMs` — age of oldest entry (alert if > timeout threshold × 0.8)
+- `depth` — current queue length (alert if > 50 for popular tiers): `mm:queue:{tierId}:{game}` ZCARD
+- `maxWaitMs` — age of oldest entry: `ZRANGE key 0 0 WITHSCORES`
 - `matchRate` — pairs created per minute
 - `timeoutRate` — players removed for timeout per minute
+
+Structured log obligatorio en cada transición (mandatado por `MATCHMAKING-CONSTITUTION.md` §5):
+```
+{ action: 'matchmaking_phase', phase, playerA, playerB, tierId, gameType, latencyMs }
+```
+Alert if `latencyMs` de `locks_acquired → tx_submitted` supera 300ms.
+
+Ver `references/matchmaking-examples.md` para código completo de `updateQueueStats`.
 
 ## 12. Decision Matrix
 
 | Scenario | Queue Strategy |
 |---|---|
-| Single Redis instance, single worker | `ZPOPMIN` nativo (Redis 6.2+/8.x) o Lua |
-| Multi-worker Railway replicas | Same — `ZPOPMIN` is cluster-safe if queue key stays on one shard |
-| Redis Cluster (sharded) | Use hash tag: `matchmaking:{coinflip:1000000}` to pin to one shard |
-| No Redis (local dev) | In-memory `Map<string, SortedEntry[]>` + `async-mutex` per queue |
-| High-value tiers with low volume | Increase timeout; optionally run separate tick at 2s interval |
-| Multi-tier scan en una llamada (Redis 7.0+) | `ZMPOP n key1 ... keyN MIN COUNT 2` — pop atomico del primer queue no vacio. Util si tu tick recorre 4 tiers x 3 gameTypes = 12 keys |
-| Skill-based para chess (post-MVP) | Glicko-2 bucket en queue key: `matchmaking:chess:1000000:rd-bucket-3` (NO aplica a juegos de azar — coinflip/dados son 50/50, sin habilidad) |
-| Latency-aware (region) | NO aplica a CryptoDuels MVP: duelos son async (VRF callback ~3s), no real-time. Mencionado por completitud |
+| Single Redis instance, single worker | `ZPOPMIN` nativo (Redis 6.2+/8.x) + Lua SADD |
+| Multi-worker Railway replicas | Same — `mm:induel` Set es la barrera atómica cross-worker |
+| Redis Cluster (sharded) | Use hash tag: `mm:{queue:coinflip:1}` to pin to one shard |
+| No Redis (local dev) | `MatchmakingQueue` in-memory (`Map` + `Set`) — misma interface `IMatchmakingQueue` |
+| High-value tiers with low volume | Increase timeout; bot consent flow ofrece oponente bot tras timeout |
+| Multi-tier scan en una llamada (Redis 7.0+) | `ZMPOP n key1 ... keyN MIN COUNT 2` — ver `references/matchmaking-examples.md §3` |
+| Skill-based para chess (post-MVP) | Glicko-2 bucket en queue key: `mm:queue:{tier}:chess-bucket-3` (NO aplica a coinflip/dados — 50/50, sin habilidad) |
+| Latency-aware (region) | NO aplica a CryptoDuels MVP: duelos son async (VRF callback ~3-5s) |
 
 ## 13. Common Pitfalls
 
 | Pitfall | Problem | Fix |
 |---|---|---|
-| `ZRANGE` + `ZREM` (two commands) | Not atomic — concurrent tick grabs same player | Use `ZPOPMIN` or Lua |
-| Locking after dequeue | Player re-joins between dequeue and lock | Lock then dequeue, or dequeue atomically (ZPOPMIN is sufficient) |
-| Re-queue without clearing queue-info | Player appears twice in stats | Always `DEL player:{addr}:queue-info` before `ZADD` on re-queue |
-| Holding player lock across full tx confirmation | Lock held ~3s per block → 10s TTL expires | Release after submission, track confirmation separately |
-| Grace period timer not cleared on reconnect | Player removed from queue after reconnecting | Always `clearTimeout` in `onPlayerReconnect` |
-| Skipping on-chain `inDuel` check | Worker bug or race allows two duels for one player | Always check before calling `createDuel` |
-| No max queue size | Unbounded growth under attack | `ZCARD` check before `ZADD` |
-| Notifying players before Redis state is written | Race: player receives DUEL_CREATED, reconnects, no duel state found | Write Redis state before WS notification |
-| Tick runs while pairing still in-flight | Two ticks pair the same players | Use a running-flag or `p-limit(1)` per queue during tick |
-| Cruzar threshold listpack -> skiplist (>128 members o >64 bytes/member) | Spike de memoria + latencia inesperada al pasar la barrera | Monitorear `ZCARD` y alertar antes de cruzar; pre-dimensionar via `zset-max-listpack-entries`/`zset-max-listpack-value` si tu workload es predecible |
-| `redis.eval()` raw en cada llamada | Cada call envia el script completo (sin EVALSHA caching) | Usar `redis.defineCommand()` — ioredis cachea SHA1 y hace fallback `EVAL` en `NOSCRIPT` |
-| `ZRANGEBYSCORE` (legacy) en codigo nuevo | Comando deprecado desde Redis 6.2 | Usar `ZRANGE key min max BYSCORE` (forma canonica 2026) |
-| Olvidar `commandTimeout` en cliente ioredis | Una llamada lenta bloquea el matchmaking tick | Configurar `new Redis({ commandTimeout: 3000 })` y wrappear el tick en circuit breaker |
+| `ZRANGE` + `ZREM` (two commands) | Not atomic — concurrent tick grabs same player | Use Lua `atomic-pair.lua` |
+| `clearDuel` solo un lado | Partner queda en `mm:induel` para siempre | Usar `atomicClearDuel` Lua — libera ambos |
+| Re-queue without clearing player hash | Player aparece en `ALREADY_IN_QUEUE` para siempre | `DEL mm:player:{addr}` antes de `ZADD` en re-queue |
+| gameType asignado por jugador (instant) | ~67% no-match (engram #1681) | Resolver gameType una vez al emparejar (`pickRandomInstantGame()`) |
+| No crash-recovery TTL en `mm:player` | Crash orphana el key — jugador atascado para siempre | `EXPIRE mm:player:{addr} 600` en `atomicAddPlayer` |
+| Bot consent: Redis vs in-memory | Inconsistencia entre doc y código | Bot consent usa `Map<string, ConsentEntry>` en memoria (ver `bot-consent.ts`) |
+| Grace period timer no cancelado en reconnect | Player removido después de reconectar | `removePlayer` cancela grace existente; `addPlayer` borra `mm:grace` key |
+| Notifying players before Redis state is written | Race: player recibe DUEL_CREATED, reconecta, no encuentra estado | Escribir `mm:duel:{addr}` ANTES de WS notification |
+| `redis.eval()` raw en cada llamada | Sin EVALSHA caching | Usar `redis.defineCommand()` — ioredis cachea SHA1 con fallback `EVAL` en `NOSCRIPT` |
+| `ZRANGEBYSCORE` (legacy) en código nuevo | Deprecado desde Redis 6.2 | Usar `ZRANGE key min max BYSCORE` |
+| Olvidar `commandTimeout` en cliente ioredis | Una llamada lenta bloquea el matchmaking | Configurar `new Redis({ commandTimeout: 3000 })` |
 
 ## 14. Queue Depth Communication to Frontend
 
-The frontend needs real-time queue depth and estimated wait time to show players "47 players online" and "~12s average wait."
+The frontend needs real-time queue depth and estimated wait time.
 
-**Redis data (already exists):**
-- Queue depth: `ZCARD matchmaking:{gameType}:{tier}`
-- Recent match rate: track via `INCR matchmaking:matches:{gameType}:{tier}:minute:{timestamp}` with 5min TTL
+**Redis data:**
+- Queue depth: `ZCARD mm:queue:{tierId}:{gameType}`
+- Recent match rate: `INCR matchmaking:matches:{tierId}:{game}:minute:{timestamp}` with 5min TTL
 
-**WS message**: `{ type: 'matchmaking_stats', data: { gameType, tier, queueDepth, estimatedWaitSeconds, recentMatches } }` — añadir a `packages/shared/src/types/message.ts`.
+**WS message**: `{ type: 'matchmaking_stats', data: { tierId, gameType, queueDepth, estimatedWaitSeconds, recentMatches } }` — añadir a `packages/shared/src/types/message.ts`.
 
 **Push strategy:**
 1. Send stats immediately when player joins queue (initial snapshot)
@@ -423,35 +253,35 @@ The frontend needs real-time queue depth and estimated wait time to show players
 
 **Estimated wait**: `avgMatchTimeSeconds = 300 / max(recentMatches, 1)` → `estimatedWait = avg * (position / 2)`.
 
-**Anti-pattern:** Polling from the frontend — push proactively since the backend already tracks the data.
-
 ## 15. Anti-Starvation — Liveness garantizada
 
 **Regla**: nadie espera indefinidamente (invariante #6 de `MATCHMAKING-CONSTITUTION.md`).
 
-Escalada: dentro del timeout → `expireStaleQueueEntries` observa. Al timeout → `leaveQueue` + `QUEUE_TIMEOUT`. Post-timeout con consentimiento → oferta de bot (§16).
+Escalada: join → `startQueueTimeout` armado → timeout → `leaveQueue` + `queue:timeout` → si `botConsentEnabled`: `offerBotMatch` (Property #8).
 
 **Lo que NO aplica**: expanding skill range ni priority boost por espera — FIFO estricto es invariante #1, dos jugadores del mismo tier son siempre compatibles, no hay "calidad de match" que relajar.
 
-**Tiers de bajo volumen**: aumentar `QUEUE_TIMEOUT_S`. Reducir tick interval opcionalmente. No sacrificar atomicidad.
+**Tiers de bajo volumen**: aumentar timeout en config. No sacrificar atomicidad.
 
 ## 16. Bot Fallback con Consentimiento
 
-> **Fuente de verdad**: `docs/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8. Esta sección es guía táctica, no decisión de diseño.
+> **Fuente de verdad**: `docs/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8. Esta sección es guía táctica.
 
 **Invariante no negociable**: un humano NUNCA es emparejado contra un bot sin haberlo aceptado explícitamente.
 
-**Flujo**: `QUEUE_TIMEOUT` → `queue:bot_offered` → `queue:bot_accepted` (re-encola humano + `BOT_ADDRESS` → tick los empareja) | `queue:leave` (sale) | silencio/cierre WS (leaveQueue al expirar TTL 30s) | respuesta tarde (`queue:bot_offer_expired`).
+**Implementación real** (`bot-consent.ts`): módulo-level `Map<string, ConsentEntry>` con `setTimeout.unref()`. No usa Redis para el offer — es estado en memoria del worker.
 
-**Redis**: `player:{address}:bot-offer` Hash(`gameType`, `tierUsdc`, `offeredAt`, `expiresAt`) con `PEXPIRE 30000`.
+**Flujo**: `QUEUE_TIMEOUT` → `offerBotMatch(humanAddress, tierId, gameType, deps)` (elimina jugador del queue atómicamente, envía `queue:bot_offered`, arma silence timer) → `queue:bot_accepted` → `deps.onAccept()` → `executeBotMatch` | `queue:leave` → `declineBotMatch()` | silencio → `onSilenceTimeout` → `queue:left`.
+
+**Wire messages**: `queue:bot_offered` `{ tier, gameType, timeoutMs }` / `queue:bot_accepted` / `queue:leave`.
 
 **Reglas clave:**
-- `BOT_ADDRESS` = EOA operator-controlled (`process.env.BOT_OPERATOR_ADDRESS`). Nunca dirección cero.
-- Lock de `BOT_ADDRESS` igual que cualquier jugador — puede estar "ocupado" en contención múltiple.
-- Verificar en `docs/SPEC.md` si el contrato requiere escrow del bot (si no, operator prefundea).
-- Tests: `bot.test.ts` + `matchmaking-invariants.property.test.ts::INV-Consent` (`it.todo`).
+- `offerBotMatch` es idempotente — segunda llamada mientras hay offer pendiente es no-op.
+- `botAddress` = EOA operator-controlled (`config.botAddress`). Nunca dirección cero.
+- `cancelAllOffers()` en graceful shutdown.
+- Tests: `bot-consent.test.ts`, `bot-consent-wiring.test.ts`, `matchmaking-invariants.property.test.ts::INV-Consent`.
 
-Ver `references/matchmaking-examples.md` §11 para implementación completa de `offerBotMatch` + `handleBotAccepted`.
+Ver `references/matchmaking-examples.md §11` para implementación legacy de Redis Hash (referencia histórica).
 
 ## 17. Latency Budget
 
@@ -460,41 +290,40 @@ SLOs del worker (confirmación on-chain Ronin ~3-5s no controlable):
 | Fase | SLO |
 |---|---|
 | `queue:join` → `ZADD` confirmado | < 10ms |
-| Tick gap | ≤ 500ms |
-| `atomicPair` → locks adquiridos | < 50ms |
-| Locks → `createDuel` submitted | < 200ms |
+| `addPlayer` → `tryMatch` | < 50ms |
+| `atomicPair` → `createDuel` submitted | < 200ms |
 | `DuelCreated` → `match:found` WS | < 20ms |
 
 **Total percibido (p99)**: ≤ **6 segundos** (dominado por Ronin block time).
 
-**Observabilidad**: log estructurado con `{ action: 'matchmaking_phase', phase, playerA, playerB, gameType, tierUsdc, latencyMs }` en cada transición (mandatado por `MATCHMAKING-CONSTITUTION.md` §5). Alerta si `latencyMs` de `locks_acquired → tx_submitted` supera 300ms (3× nominal): indica contención de locks o Redis lento.
+**Observabilidad**: log `{ action: 'matchmaking_phase', phase, playerA, playerB, tierId, gameType, latencyMs }` en cada transición. Alerta si `locks_acquired → tx_submitted` supera 300ms.
 
-**Tick latency vs. fairness**: 500ms tick da p99 matching gap de ~500ms. Reducir a 200ms mejora latencia media; con 4 gameTypes × 4 tiers = 16 colas → 160 Redis ops/s a 200ms. Aceptable para Redis single-instance.
+## 18. ioredis Client — Opciones de Resiliencia (2026)
 
-## 18. ioredis Client — Opciones de Resiliencia Nuevas (2026)
+Ver `references/matchmaking-examples.md §1` para setup completo. Opciones clave:
 
-Base en `references/matchmaking-examples.md` §1. Opciones adicionales confirmadas en ioredis v5.4.0:
+| Opción | Valor recomendado |
+|--------|------------------|
+| `commandTimeout` | `3_000` |
+| `maxRetriesPerRequest` | `3` |
+| `reconnectOnError` | `(err) => err.message.includes('READONLY') ? 2 : false` |
+| `socketTimeout` | `30_000` |
 
-| Opción | Valor recomendado | Cuándo usar |
-|---|---|---|
-| `reconnectOnError` | `(err) => err.message.includes('READONLY') ? 2 : false` | Failover: réplica ascendida a master |
-| `blockingTimeout` | `30_000` | Solo con `BLPOP`/`XREAD BLOCK`. No necesario para tick `ZPOPMIN`+`setInterval` |
-| `socketTimeout` | `30_000` | Destruye socket si inactivo >30s (≠ `commandTimeout`) |
-| `maxRetriesPerRequest` | `3` | Falla comandos en cola tras 3 reconexiones fallidas |
-
-**Sentinel** (HA production): `new Redis({ sentinels: [...], name: 'mymaster', failoverDetector: true })`. Compatible con `ZPOPMIN` y Lua scripts — ambos operan sobre el master en cualquier topología.
+**Sentinel** (HA production): `new Redis({ sentinels: [...], name: 'mymaster', failoverDetector: true })`. Compatible con `ZPOPMIN` y Lua scripts.
 
 ## 19. Cross-References
 
 | Topic | Skill / Resource |
 |---|---|
-| Per-player mutex, Lua scripts | `concurrency-patterns` |
+| Lua atomicity, concurrency | `concurrency-patterns` |
 | WebSocket server, message protocol | `ws-protocol` |
 | Operator tx retry, nonce queue | `operator-wallet-management` |
 | Retry, circuit breaker on `createDuel` | `resilience-patterns` |
 | Idempotency keys for tx dedup | `idempotency-patterns` |
-| Redis data structure patterns | `redis-patterns` (if available) |
-| Tier amounts (USDC values) | `docs/ECONOMY.md` |
+| Redis data structure patterns | `redis-patterns` |
+| Tier amounts (USDC values + IDs) | `docs/ECONOMY.md`, `packages/shared/src/constants/tiers.ts` |
 | On-chain `inDuel` invariant | `docs/SPEC.md` → Vault contract |
 | Bot fallback design decisions | `docs/MATCHMAKING-CONSTITUTION.md` §1 prop. #8, §13 |
 | Latency budget & observability | `docs/MATCHMAKING-CONSTITUTION.md` §5 |
+| Instant bucket root cause | engram #1681 |
+| Pair invariant (clearDuel) | `redis-queue.ts` `atomicClearDuel` Lua, PR #172 / GAP-D / CONC.2 |

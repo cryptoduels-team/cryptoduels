@@ -29,15 +29,14 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/protocol-catalog.md` — load only when looking up existing message types or designing new ones for the full catalog
+> - `references/protocol-catalog.md` — load only when looking up existing message types, TypeScript interfaces, Zod inbound schemas, or factory functions
+> - `references/protocol-runtime.md` — load only when working on CorrelationManager, message router, error codes, or Zod 4 patterns (codecs, brand types, error API migration)
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Zod 4 disponible para validacion de mensajes (ver skill `zod-4`). ws 8.20.1. Protocolo de mensajes vigente.
->
-> Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
->
-> Refresh 2026-05 (segunda iteración — deep): añadida sección "Schema Validation at the Boundary" con patrón `z.discriminatedUnion` + `safeParse`, boundary-validation principle, y `maxPayload` DoS enforcement. Zod schemas en `references/protocol-catalog.md`. Principios evergreen sin cambios.
+> Verificado: 2026-05-22. Zod 4 GA (4.3.x). ws 8.20.1. Protocolo vigente.
+> Iteraciones 2026-05: compatibilidad formal BACKWARD/FORWARD/FULL, pipelining, trace context, in-band token renewal, serialize-once-broadcast-many, boundary validation con `z.discriminatedUnion` + `safeParse`, `maxPayload` DoS.
+> Deep 2026-05-22: Zod 4.1 `z.codec()` para BigInt↔string (ver § Serialization + references), gotcha `z.coerce.bigint()`, error API v3→v4 (`treeifyError`/`flattenError`/`prettifyError`), brand type inference actualizada. Ver `references/protocol-runtime.md § Zod 4 Updates`.
 
 # WebSocket Message Protocol Design
 
@@ -128,7 +127,7 @@ Rules:
 - Client sets a **10-second timeout** per request. No response → reject promise → show error.
 - Server **always** echoes `cid` on direct responses. Never on unsolicited push events.
 - `error` message includes `cid` when it is responding to a specific request.
-- Implementation: `references/protocol-catalog.md` → `CorrelationManager`.
+- Implementation: `references/protocol-runtime.md` → `CorrelationManager`.
 
 ### Pipelining (parallel requests)
 
@@ -240,6 +239,10 @@ JSON.stringify(msg, (_, v) => typeof v === 'bigint' ? v.toString() : v)
 
 **BigInt guard (frontend):**
 Parse USDC strings back to `bigint` only when passing to viem/wagmi. Never store as `number` — precision loss above 2^53.
+
+**Zod 4.1+ alternative — `z.codec()` (idiomático):** En vez del replacer manual, usa `z.codec(z.string(), z.bigint(), { decode: BigInt, encode: String })` para serialización bidireccional declarativa. Ver `references/protocol-runtime.md § Zod 4.1 Codecs`.
+
+**Gotcha — `z.coerce.bigint()`:** Lanza `TypeError` nativo (no `ZodError`) con input inválido, incluso dentro de `safeParse`. NUNCA lo uses en el boundary de validación. Workaround: `z.any().transform(v => { try { return BigInt(v) } catch { return v } }).pipe(z.bigint())`. Ver `references/protocol-runtime.md § Gotcha`.
 
 ## Message Size Limits
 
@@ -469,7 +472,8 @@ Factory functions that accept `DuelId` will reject a plain `string` at compile t
 
 | File | Contents |
 |------|----------|
-| `references/protocol-catalog.md` | Full TypeScript types, factory functions, CorrelationManager, message router |
+| `references/protocol-catalog.md` | Full TypeScript types, message interfaces, Zod inbound schemas, factory functions |
+| `references/protocol-runtime.md` | CorrelationManager, message router, usage examples, error codes, Zod 4 patterns |
 | `.claude/skills/ws-protocol/SKILL.md` | Worker WebSocket server setup, SIWE auth flow, connection lifecycle |
 | `.claude/skills/siwe-authentication/SKILL.md` | SIWE token generation and validation |
 | `.claude/skills/data-validation-patterns/SKILL.md` | Zod schemas, inbound message validation |

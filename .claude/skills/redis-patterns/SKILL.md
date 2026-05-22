@@ -40,7 +40,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. ioredis v5.4.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-05-22. ioredis v5.8.2 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar; v5.8.x: fix re-subscribe sharded pubsub + `CLIENT SETINFO` en handshake). Redis 8.6 GA (mayo 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (`XADD IDMP`/`IDMPAUTO` — no usar con `appendonly yes` + `aof-use-rdb-preamble no`, limitación conocida), `allkeys-lrm` eviction policy (Least Recently Modified), hot key detection (`HOTKEYS`), TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos (v5.12.1, añade client-side caching + OpenTelemetry nativo); ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible — no hay valor en migrar). **Licencia Redis 8**: tri-licencia RSALv2+SSPLv1+AGPLv3; CryptoDuels usa Redis como servidor sin redistribuirlo → sin impacto. Redis 8.6 incluye múltiples CVEs RCE — mantener version actualizada: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -299,7 +299,7 @@ Reglas clave (detalle completo en `references/streams-cluster.md`):
 - **Janitor con XAUTOCLAIM**: background loop por consumer reclama mensajes huerfanos (idle > 60s) de workers caidos. Redis 8.4 unifica esto con `XREADGROUP CLAIM <ms>`.
 - **Connection pool gotcha**: `BLOCK` bloquea la conexion entera — usa cliente ioredis dedicado para el consumer loop.
 - **Trim obligatorio**: `XADD ... MAXLEN ~ N *` (approximate, mucho mas barato).
-- **Redis 8.6**: stream idempotency nativo en XADD; antes de eso dedup es responsabilidad del producer (eventId + SET).
+- **Redis 8.6**: stream idempotency nativo en XADD via `IDMP`/`IDMPAUTO`; **caveat**: no usar con `appendonly yes` + `aof-use-rdb-preamble no` (bug conocido, se corrige en el proximo patch). Antes de 8.6, dedup es responsabilidad del producer (eventId + SET).
 - **Redis 8.2**: `XDELEX` (borra si ACKed) y `XACKDEL` (ack+delete atomico) — liberar memoria del outbox sin esperar trim.
 
 Comandos: `XADD`, `XGROUP CREATE`, `XREADGROUP`, `XACK`, `XPENDING`, `XAUTOCLAIM`, `XDELEX` (8.2+), `XACKDEL` (8.2+).
@@ -356,12 +356,12 @@ Full setup with error handling: `references/redis-examples.md` → `redis-client
 
 ```
 maxmemory-policy allkeys-lru     # Redis 7 default for CryptoDuels
-maxmemory-policy allkeys-lfm     # Redis 8.6+ — least recently MODIFIED
+maxmemory-policy allkeys-lrm     # Redis 8.6+ — least recently MODIFIED
 ```
 
 `allkeys-lru` evicta el key menos recientemente **leido**. Funciona para CryptoDuels porque keys permanentes (leaderboards, checkpoints) se leen regularmente.
 
-**Redis 8.6+ alternativa: `allkeys-lfm`** (Least Recently Modified). Mejor para workloads donde un key se escribe una vez y se lee muchas veces — tipico de leaderboards. LRU los marca como "calientes" cada lectura aunque sean estables; LFM solo cuenta writes, dando ventaja a evictar caches volatiles antes que estructuras estables. Si pasamos a Redis 8.6 considerar `allkeys-lfm` para CryptoDuels.
+**Redis 8.6+ alternativa: `allkeys-lrm`** (Least Recently Modified). Mejor para workloads donde un key se escribe una vez y se lee muchas veces — tipico de leaderboards. LRU los marca como "calientes" cada lectura aunque sean estables; LRM solo cuenta writes, dando ventaja a evictar caches volatiles antes que estructuras estables. Si pasamos a Redis 8.6 considerar `allkeys-lrm` para CryptoDuels.
 
 ### Hot key detection (Redis 8.6+)
 

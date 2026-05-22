@@ -1,6 +1,6 @@
 # EDA Evolution & Decisions — CryptoDuels Worker
 
-> Verificado 2026-05-01. Load this file when:
+> Verificado 2026-05-22. Load this file when:
 > - implementing `AsyncLocalStorage` correlation context for handlers
 > - introducing a versioned domain event (V1 → V2)
 > - the team debates "should we adopt CQRS / Redis Streams / Kafka?"
@@ -49,6 +49,8 @@ log.info({ ...ctx, durationMs }, 'duel.resolved.notified');
 ```
 
 Pair this with `pino` v10 child loggers (see `logging-best-practices`) to get one canonical log line per event with full correlation. **Do NOT** use a global mutable variable as a poor-man's context — async overlap will corrupt it.
+
+> **`captureRejections` vs hand-rolled loop**: Node.js `EventEmitter({ captureRejections: true })` (stable in Node 22+) automatically attaches `.then(undefined, handler)` to any Promise returned by a listener, routing the rejection to `[Symbol.for('nodejs.rejection')]` or the `'error'` event. This is simpler, but routes ALL async rejections to a single handler. `TypedEventBus` uses `rawListeners()` + per-subscriber `.catch()` to log `event` + `error` per subscriber — better for structured debugging. Both approaches are valid; don't mix them on the same emitter instance.
 
 ---
 
@@ -143,7 +145,7 @@ The team will hit a recurring temptation: "should we move to Redis Streams / Rab
 
 ```
 Is the worker single-instance?
-  └── YES → Internal eventemitter3 bus.        ← CryptoDuels today
+  └── YES → Internal TypedEventBus (node:events).  ← CryptoDuels today
   └── NO  → Multi-instance? Continue ↓
 
 Do events need to survive a worker crash?
@@ -162,7 +164,7 @@ The pragmatic evolution is hybrid, not replacement:
 
 | Layer                 | Tech                       | Purpose                                    |
 |-----------------------|----------------------------|--------------------------------------------|
-| In-process events     | `eventemitter3` (current)  | Decouple handlers within one worker        |
+| In-process events     | `TypedEventBus` / `node:events` (current) | Decouple handlers within one worker   |
 | Cross-instance fanout | Redis Pub/Sub              | Notify other workers (lossy OK)            |
 | Durable outbox        | Redis Streams              | Subgraph indexing, analytics, audit replay |
 | External brokers      | None planned               | Kafka/RabbitMQ overkill for our scale      |
@@ -182,7 +184,7 @@ async function onDuelResolvedDurable(e: DuelResolvedEvent) {
 }
 ```
 
-**Anti-pattern**: replacing `eventemitter3` with Redis Streams as the primary internal bus. You add network hops, serialization, and infra complexity to in-process flows that need none of it. Use the broker for what brokers do well: durability, fanout across processes, replay.
+**Anti-pattern**: replacing `TypedEventBus` / `node:events` with Redis Streams as the primary internal bus. You add network hops, serialization, and infra complexity to in-process flows that need none of it. Use the broker for what brokers do well: durability, fanout across processes, replay.
 
 ---
 

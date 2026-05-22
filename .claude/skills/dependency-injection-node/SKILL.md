@@ -21,7 +21,7 @@ metadata:
     - "**/index.ts"
     - "**/*service*"
     - "**/*factory*"
-    - "**/types/**"
+    - "**/infra/interfaces.ts"
   priority: 70
 ---
 
@@ -32,29 +32,29 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Patrones DI sin framework siguen vigentes. Node.js 24 LTS: `require(esm)` estable. TypeScript 6.0 (marzo 2026): `strict: true` por defecto, target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x/6.0 sin flags (ver §1 actualizado) — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 4: `vi.fn(class {...})` disponible pero irrelevante para tests DI puros (ver §8). Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.5). La decisión "no frameworks pesados" sigue firme para CryptoDuels: 6 deps root no justifican la complejidad adicional.
+> Verificado: 2026-05-22. Patrones DI sin framework siguen vigentes. Node.js 24.15.0 LTS: `require(esm)` marcado estable (PR #60959). TypeScript 6.0 (23 mar 2026): bridge hacia TS 7 (Go nativo, Beta 21 abr 2026, ~10× más rápido); `strict: true` por defecto, target mínimo ES2015. `Symbol.metadata` llegó a Stage 3 (TC39 may 2023) pero implementación de runtimes aún incompleta — `reflect-metadata` sigue siendo polyfill necesario para DI por tipos en runtime. tsyringe: sin mantenimiento activo (fork comunitario: `tsyringe-neo`); InversifyJS migrando a monorepo, Stage 3 decorators pendiente. **Drift detectado (2026-05-22):** el worker real supera los ~25 servicios en la composition root — se mantiene DI manual por decisión explícita (ver §10.5 actualizado). Interfaces reales en `infra/interfaces.ts`, no en `types/deps.ts`. Tests usan `vi.fn()` dentro de objetos manuales (patrón legítimo — ver §8 actualizado).
 
 # Dependency Injection — Node.js Worker (No Framework)
 
 ## 1. Why DI Without Frameworks
 
-CryptoDuels worker is a focused service: Redis, viem clients, WebSocket, event bus, matchmaking queue, operator sender. That is ~6 root dependencies — not an enterprise app.
+CryptoDuels worker has grown to ~25+ services in the composition root (non-trivial for manual wiring). Manual DI is still the chosen approach — here's why.
 
-Heavy DI containers (InversifyJS, tsyringe, NestJS) historically required `experimentalDecorators` and `emitDecoratorMetadata` — a non-standard pre-TC39 mechanism. As of TypeScript 6.0, TC39 Stage 3 decorators are stable without flags, so that specific objection is weaker. The real problems remain:
+Heavy DI containers (InversifyJS, tsyringe, NestJS) require `reflect-metadata` — a custom polyfill (not a TC39 standard). The situation as of 2026:
 
-1. **`Symbol.metadata` is not yet Stage 3.** Runtime DI containers that resolve types at runtime (like Inversify, tsyringe) still depend on `reflect-metadata` — a custom polyfill, not a standard. The decorator spec does not include runtime type metadata.
-2. **Decorator syntax locks architecture.** Classes annotated with `@Injectable()` become non-trivial to test without the container. Factory functions injected via a deps object have zero ceremony.
-3. **Toolchain friction.** esbuild and swc support standard decorators, but stripping out `reflect-metadata` side effects reliably still requires caution.
-
-These add ~50 KB of polyfills and require understanding two separate decorator systems (legacy vs. standard).
+1. **`Symbol.metadata` Stage 3 ≠ runtime ready.** The TC39 decorator-metadata proposal reached Stage 3 in May 2023, but most runtimes (V8, SpiderMonkey) have not shipped the feature yet. `reflect-metadata` — the polyfill used by Inversify/tsyringe — is a proprietary mechanism unrelated to the TC39 spec and remains a liability.
+2. **tsyringe: effectively unmaintained.** `microsoft/tsyringe` has had no releases and issues sit untriaged. Active fork: `tsyringe-neo`. Not recommended for new projects.
+3. **InversifyJS: Stage 3 decorator support pending.** Issue #1507 tracks this. Team migrating to monorepo — API surface in flux.
+4. **Decorator syntax locks architecture.** Classes annotated with `@Injectable()` become non-trivial to test without the container. A deps object has zero ceremony.
+5. **Toolchain friction.** esbuild and swc support standard TC39 decorators, but `reflect-metadata` side effects still require careful handling.
 
 Plain TypeScript constructor injection delivers:
 - Full type safety at compile time
 - Zero extra dependencies
-- Mocks passed as constructor args (no `jest.mock`, no module patching)
+- Swappable deps passed at construction (real in prod, fakes in tests)
 - Readable wiring in one file
 
-**Rule:** If you have fewer than ~15 services, plain DI beats any container.
+**Rule:** Manual DI is viable even at 25+ services if each service's deps are clearly defined as interfaces.
 
 ---
 
@@ -83,26 +83,31 @@ Consequences:
 Define what each dependency looks like (interface), then receive it as a constructor argument.
 
 ```typescript
-// types/deps.ts
-export interface IRedisClient {
-  get(key: string): Promise<string | null>;
-  set(key: string, value: string, mode?: string, duration?: number): Promise<unknown>;
-  del(key: string): Promise<number>;
+// apps/worker/src/infra/interfaces.ts  ← real location in CryptoDuels
+export interface IMatchmakingQueue {
+  addPlayer(address: `0x${string}`, tierId: number, gameType: GameType | undefined): Promise<AddResult>;
+  removePlayer(address: `0x${string}`, disconnect?: boolean): Promise<boolean>;
+  tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
+  // ... full contract in infra/interfaces.ts
 }
 
-// services/matchmaking-queue.ts
-import type { IRedisClient } from "../types/deps.js";
+// Two concrete implementations — selected at composition root:
+// matchmaking/queue.ts (in-memory, dev/test)
+export class MatchmakingQueue implements IMatchmakingQueue { ... }
 
-export class MatchmakingQueue {
-  constructor(private readonly redis: IRedisClient) {}
-
-  async enqueue(playerId: string, tier: number): Promise<void> {
-    await this.redis.set(`queue:${tier}:${playerId}`, playerId);
-  }
+// matchmaking/redis-queue.ts (distributed, prod)
+export class RedisMatchmakingQueue implements IMatchmakingQueue {
+  constructor(private readonly redis: Redis) {}
+  // receives Redis client — never calls new Redis() internally
 }
+
+// In index.ts — the ONLY place where concrete types are chosen:
+const matchmaking: IMatchmakingQueue = redis
+  ? new RedisMatchmakingQueue(redis)
+  : new MatchmakingQueue();
 ```
 
-The class never calls `createClient()`. It receives a client — real in production, fake in tests.
+The class never creates its own Redis connection. It receives one — real in production, fake in tests.
 
 ---
 
@@ -110,37 +115,31 @@ The class never calls `createClient()`. It receives a client — real in product
 
 Define the minimum surface each dependency exposes. Do not copy the full library type — only what services actually call.
 
-| Dependency | Interface | Concrete |
+**Real interfaces in CryptoDuels** live in `apps/worker/src/infra/interfaces.ts`:
+
+| Interface | Concrete implementations | Selection |
 |---|---|---|
-| Redis client | `IRedisClient` | `ioredis.Redis` |
-| viem public client | `IPublicClient` | `viem.createPublicClient(...)` |
-| viem wallet client | `IWalletClient` | `viem.createWalletClient(...)` |
-| Event bus | `IEventBus` | `EventEmitter3` |
-| WebSocket server | `IWsServer` | `ws.WebSocketServer` |
-| Logger | `ILogger` | `pino(...)` |
+| `IMatchmakingQueue` | `MatchmakingQueue` (in-memory) / `RedisMatchmakingQueue` | `REDIS_URL` present → Redis |
+| `ISessionManager` | `SessionManager` | always |
+| `INonceQueue` | `NonceQueue` | always |
+| `ICheckpointStore` | `InMemoryCheckpointStore` / `RedisCheckpointStore` | `REDIS_URL` present → Redis |
 
-Interface example:
+The dual-implementation pattern (`IMatchmakingQueue`) is a key benefit of DI: the composition root selects the concrete class at startup, domain code is unaware.
 
-```typescript
-export interface IEventBus {
-  emit(event: string, ...args: unknown[]): boolean;
-  on(event: string, listener: (...args: unknown[]) => void): this;
-  off(event: string, listener: (...args: unknown[]) => void): this;
-}
-```
-
-**Rule:** Interfaces belong in `packages/shared/` if used across packages, or `apps/worker/src/types/deps.ts` if worker-only.
+**Rule:** Interfaces live in `apps/worker/src/infra/interfaces.ts` (worker-only) or `packages/shared/` (cross-package). Never in `types/deps.ts` — that path does not exist in CryptoDuels.
 
 ---
 
-## 5. Factory Functions (Functional Style)
+## 5. Style: Classes vs. Factory Functions
 
-For handlers and stateless services, prefer factory functions over classes. This is the pattern used in `event-driven-architecture` handlers.
+**CryptoDuels worker uses classes predominantly** (`new MatchmakingQueue()`, `new SessionManager()`, etc.). viem clients use a factory (`createClients(config)` in `operator/clients.ts`). Both are valid — the key is that construction happens only in the composition root.
+
+For handlers and stateless services, factory functions remain valid. This is the pattern used in `event-driven-architecture` handlers.
 
 ```typescript
-// types/deps.ts
+// services/matchmaker.ts — factory-style (valid alternative to class)
 export interface MatchmakerDeps {
-  redis: IRedisClient;
+  redis: IMatchmakingQueue; // use the real interface, not a Redis wrapper
   eventBus: IEventBus;
   logger: ILogger;
 }
@@ -174,82 +173,73 @@ export type Matchmaker = ReturnType<typeof createMatchmaker>;
 
 The composition root is the **single file** where every concrete implementation is instantiated and wired. Everything above it uses interfaces; nothing below it leaks into domain code.
 
-In CryptoDuels: `apps/worker/src/index.ts`
+In CryptoDuels: `apps/worker/src/index.ts`. The composition root uses `async function main()` to allow `await` at startup (RPC verification, nonce sync, Redis connect):
 
 ```typescript
 // apps/worker/src/index.ts  ← THE COMPOSITION ROOT
 
-import Redis from "ioredis";
-import { createPublicClient, createWalletClient, http } from "viem";
-import EventEmitter from "eventemitter3";
-import { WebSocketServer } from "ws";
-import pino from "pino";
-import { createMatchmaker } from "./services/matchmaker.js";
-import { createOperatorSender } from "./services/operator-sender.js";
-import { MatchmakingQueue } from "./services/matchmaking-queue.js";
+async function main(): Promise<void> {
+  // 1. Load config and validate all required env vars
+  const clients = createClients(config);            // operator/clients.ts
 
-// 1. Build infrastructure
-const logger = pino({ level: process.env.LOG_LEVEL ?? "info" });
-const redis = new Redis(process.env.REDIS_URL!);
-const publicClient = createPublicClient({ transport: http(process.env.RONIN_RPC_URL!) });
-const walletClient = createWalletClient({ transport: http(process.env.RONIN_RPC_URL!) });
-const eventBus = new EventEmitter();
-const wss = new WebSocketServer({ port: Number(process.env.PORT ?? 3001) });
+  // 2. Select implementations based on Redis availability
+  const matchmaking: IMatchmakingQueue = redis
+    ? new RedisMatchmakingQueue(redis)
+    : new MatchmakingQueue();
+  const checkpointStore: ICheckpointStore = redis
+    ? new RedisCheckpointStore(redis)
+    : new InMemoryCheckpointStore();
 
-// 2. Wire services — inject deps
-const queue = new MatchmakingQueue(redis);
-const matchmaker = createMatchmaker({ redis, eventBus, logger });
-const operatorSender = createOperatorSender({ walletClient, logger });
+  // 3. Wire domain services with their deps
+  const duelCreator = new DuelCreator(clients.walletClient, clients.publicClient, nonceQueue, config);
+  const wsServer = new WsServer(httpServer, { sessions, matchmaking, duelCreator, bus, ... });
+  // ...
+}
 
-// 3. Start
-eventBus.on("duel:matched", operatorSender.handleDuelMatched);
-logger.info("worker started");
+main().catch((err) => { logger.error('worker:fatal', ...); process.exit(1); });
 ```
 
-**Principle:** Constructors and factories are called ONLY here. Domain modules never call `new Redis()` or `createPublicClient()` directly.
+**Principle:** Constructors are called ONLY here. Domain modules never call `new Redis()` or `createPublicClient()` directly. The full reference wiring is in `references/di-examples.md`.
 
 ---
 
-## 7. CryptoDuels Dependency Graph
+## 7. CryptoDuels Dependency Graph (actual, 2026)
 
 ```
 index.ts (composition root)
-├── Redis (ioredis)
-│   ├── MatchmakingQueue
-│   ├── NonceStore
-│   ├── MutexManager
-│   └── SessionCache
-├── PublicClient (viem)
-│   ├── EventListener
-│   └── BalanceQuery
-├── WalletClient (viem)
-│   └── OperatorSender
-├── EventBus (eventemitter3)
-│   ├── Matchmaker
-│   ├── DuelResolver
-│   └── NotificationHandler
-├── WsServer (ws)
-│   └── ConnectionManager
-└── Logger (pino)
-    └── everything
+├── config (validated env vars)
+├── createClients(config) → publicClient, walletClient, wsPublicClient, operatorAccount
+├── Redis (optional — REDIS_URL)
+│   ├── RedisMatchmakingQueue (implements IMatchmakingQueue)
+│   ├── RedisCheckpointStore (implements ICheckpointStore)
+│   └── PlayerMutex
+├── TypedEventBus (bus)
+├── NonceQueue(publicClient, operatorAccount)
+├── DuelCreator(walletClient, publicClient, nonceQueue, config)
+├── DuelStateManager
+├── ChessGameManager(config, onGameEnd)
+│   ├── ChessBot(chessManager, config, onBotMove)
+│   ├── ClockTicker(chessManager)
+│   └── OrphanHandler(chessManager, config)
+├── ChessResolver(duelCreator, duelState)
+├── SessionManager
+├── DeliveryManager(sessions)
+├── WsServer(httpServer, { sessions, matchmaking, duelCreator, bus, ... })
+├── Heartbeat(sessions)
+├── StatsBroadcaster(matchmaking, sessions, bus)
+├── EventProcessor(duelState, sessions, matchmaking, bus, publicClient, ...)
+├── EventListener(publicClient, wsPublicClient, config, processor, checkpointStore)
+├── DuelReaper(duelState, duelCreator, matchmaking, sessions, publicClient, config)
+└── HealthServer({ publicClient, getOnlineCount, getQueueDepth, ... })
 ```
 
-| Service | Deps |
-|---|---|
-| `MatchmakingQueue` | `IRedisClient` |
-| `NonceStore` | `IRedisClient` |
-| `MutexManager` | `IRedisClient` |
-| `Matchmaker` | `IRedisClient`, `IEventBus`, `ILogger` |
-| `OperatorSender` | `IWalletClient`, `ILogger` |
-| `EventListener` | `IPublicClient`, `IEventBus`, `ILogger` |
-| `ConnectionManager` | `IWsServer`, `IEventBus`, `ILogger` |
-| `DuelResolver` | `IPublicClient`, `IEventBus`, `ILogger` |
+**Note:** ~25+ services wired. Well past the "15 services" threshold but DI manual se mantiene por elección (ver §10.5).
 
 ---
 
 ## 8. Testing with DI
 
-No `jest.mock()`. No module patching. Create a minimal object that satisfies the interface.
+No module patching, no `jest.mock("ioredis")`. Create a minimal object that satisfies the interface — either hand-built fakes or `vi.fn()` stubs inside a typed object. Both are correct.
 
 ```typescript
 // __tests__/matchmaker.test.ts
@@ -298,13 +288,23 @@ test("emits duel:matched when opponent exists", async () => {
 });
 ```
 
-**Benefits over `jest.mock`:**
-- Works with any test runner (vitest, node:test, mocha)
-- No import order sensitivity
-- Errors are TypeScript compile errors, not runtime surprises
-- Store state is explicit per test (no global mock contamination)
+**Two accepted patterns in CryptoDuels:**
 
-**Note — Vitest 4 `vi.fn(class {...})`:** Vitest 4 introduced clean class mock syntax (`vi.fn(class { greet = vi.fn() })`). This is useful when testing code that uses `new ClassName()` internally. For DI-based services in CryptoDuels, it is largely unnecessary: services receive already-constructed mocks via their deps object, so there is no `new` call to intercept. The minimal fake-object pattern above remains the preferred approach.
+1. **Minimal fake object** (preferred for stateful deps like Redis): implement the interface with an in-memory store. Assertions are exact and deterministic. See `matchmaker.test.ts` in `references/di-examples.md`.
+
+2. **`vi.fn()` inside a typed stub** (accepted for I/O-heavy deps): used in `__tests__/factories/handler-deps.ts`. The stub implements the interface shape with `vi.fn()` plus `as unknown as InterfaceType`. Valid when behavior detail is irrelevant to the test.
+
+```typescript
+// Pattern 2 — vi.fn() stub (from handler-deps.ts)
+import { vi } from 'vitest';
+const duelCreator: HandlerDeps['duelCreator'] = {
+  createDuel: vi.fn().mockResolvedValue(undefined),
+} as unknown as HandlerDeps['duelCreator'];
+```
+
+**Anti-pattern:** `jest.mock("ioredis")` or `vi.mock("../infra/redis.js")` — patches modules globally, breaks with ESM, creates import-order sensitivity.
+
+**Vitest 4 `vi.fn(class {...})`:** useful for testing code that calls `new ClassName()` internally. For DI-based services that receive constructed deps, this is unnecessary.
 
 ---
 
@@ -349,23 +349,21 @@ Adding a new dep only touches the interface and the composition root — not the
 
 ## 10.5 When to Graduate to a Container (awilix)
 
-Manual wiring stays optimal up to ~15 services. Beyond that, consider [awilix](https://github.com/jeffijoe/awilix) — the closest fit to the CryptoDuels factory-function style.
+**CryptoDuels current state (2026):** ~25+ services in `index.ts` — the "graduate at 15" threshold has been crossed. Manual DI is kept by explicit decision: `index.ts` is well-structured, each service's deps are explicit, and the startup order matters (RPC verify → nonce sync → Redis → services). A container would obscure that order.
 
-**Graduation criteria — any of these triggers the conversation:**
-- More than ~15 root services being wired in `index.ts`
-- Per-request scoping needed (e.g. per-duel logger child with correlation ID auto-injected)
-- Repetitive wiring boilerplate that obscures startup logic
+**Revisit awilix if any of these appear:**
+- Per-duel request scoping with auto-injected correlation ID
+- New services that cause wiring boilerplate to obscure startup logic
+- Team growth where `index.ts` becomes a frequent source of merge conflicts
 
-**Why awilix over Inversify/tsyringe for this project:**
-- `asFunction` resolver maps 1:1 to the existing `createX(deps)` pattern — no class refactor needed
+**Why awilix over Inversify/tsyringe if/when the time comes:**
+- `asFunction` / `asClass` resolvers map 1:1 to existing `createX(deps)` and `new X(deps)` patterns
 - No `reflect-metadata` or decorators required
-- ESM-native (`opts.esModules: true`) — async `loadModules` via `import()`
-- Lifetime management (`SINGLETON`, `SCOPED`, `TRANSIENT`) without decorator magic
-- `InferCradleFromResolvers<typeof registrations>` gives full TypeScript inference on the container
+- ESM-native — no module interop issues
+- `SINGLETON` / `SCOPED` / `TRANSIENT` lifetime management without decorator magic
+- `InferCradleFromResolvers<typeof registrations>` provides full TypeScript inference
 
-**Migration path:** The `createMatchmaker(deps)` factory functions need zero changes. Only `index.ts` changes — replace manual `const x = createX({ ... })` calls with `container.register({ matchmaker: asFunction(createMatchmaker).singleton() })`.
-
-**CryptoDuels current state:** 6–8 root services. Manual wiring is still the right call. Revisit when the service count crosses 15 or when per-duel request scoping becomes a real requirement.
+**tsyringe:** not recommended — no active maintenance since 2023, issues untriaged. Fork `tsyringe-neo` exists but has limited adoption.
 
 ---
 
@@ -391,7 +389,7 @@ Manual wiring stays optimal up to ~15 services. Beyond that, consider [awilix](h
 For per-request/per-duel context propagation (correlation IDs, request-scoped logger child, traceId for Sentry), Node 24's `AsyncLocalStorage` slots cleanly into the DI model — it is just another infra dep wired at the composition root.
 
 ```typescript
-// types/deps.ts
+// infra/interfaces.ts (or a dedicated context-types file)
 import type { AsyncLocalStorage } from "node:async_hooks";
 
 export interface RequestContext {
@@ -418,9 +416,9 @@ const matchmaker = createMatchmaker({
 ```
 
 ```typescript
-// services/matchmaker.ts
+// services/matchmaker.ts (factory-style example)
 export interface MatchmakerDeps {
-  redis: IRedisClient;
+  matchmaking: IMatchmakingQueue; // real interface from infra/interfaces.ts
   eventBus: IEventBus;
   logger: ILogger;
   contextStore: IContextStore;

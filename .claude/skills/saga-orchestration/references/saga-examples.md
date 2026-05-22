@@ -1,9 +1,11 @@
 # Saga Orchestration — Code Examples
 
+> **DESIGN REFERENCE — NOT production code.** These examples show the step-array `SagaOrchestrator<TContext>` pattern for future multi-step flows (Deposit saga, etc.). The **currently implemented** saga is the flat function `createDuelSaga` at `apps/worker/src/ws/saga/create-duel-saga.ts`. All paths in this file are illustrative; adapt them to your target module.
+
 ## 1. `saga-orchestrator.ts` — Generic Orchestrator
 
 ```typescript
-// apps/worker/src/duels/saga/saga-orchestrator.ts
+// EXAMPLE PATH — illustrative; adapt to your module (e.g. apps/worker/src/deposits/saga/saga-orchestrator.ts)
 
 export type SagaStatus =
   | 'running'
@@ -130,17 +132,18 @@ export class SagaOrchestrator<TContext> {
 ## 2. `duel-saga.ts` — CryptoDuels Duel Saga Definition
 
 ```typescript
-// apps/worker/src/duels/saga/duel-saga.ts
+// EXAMPLE PATH — illustrative; adapt to your module (e.g. apps/worker/src/deposits/saga/duel-saga.ts)
+// NOTE: Imports below are illustrative; paths resolve relative to the module directory you choose.
 
-import { SagaOrchestrator } from './saga-orchestrator';
-import { lockPlayersStep } from './steps/lock-players';
-import { createDuelStep } from './steps/create-duel';
-import { waitVrfStep } from './steps/wait-vrf';
-import { resolveDuelStep } from './steps/resolve-duel';
-import { notifyPlayersStep } from './steps/notify-players';
-import { unlockPlayersStep } from './steps/unlock-players';
-import type { RedisSagaStateStore } from './redis-saga-store';
-import type { DuelContext } from './types';
+import { SagaOrchestrator } from './saga-orchestrator.js';
+import { lockPlayersStep } from './steps/lock-players.js';
+import { createDuelStep } from './steps/create-duel.js';
+import { waitVrfStep } from './steps/wait-vrf.js';
+import { resolveDuelStep } from './steps/resolve-duel.js';
+import { notifyPlayersStep } from './steps/notify-players.js';
+import { unlockPlayersStep } from './steps/unlock-players.js';
+import type { RedisSagaStateStore } from './redis-saga-store.js';
+import type { DuelContext } from './types.js';
 
 export interface DuelContext {
   duelId: string;
@@ -184,7 +187,7 @@ export function buildDuelSaga(deps: {
 ## 3. `saga-recovery.ts` — Startup Recovery
 
 ```typescript
-// apps/worker/src/duels/saga/saga-recovery.ts
+// EXAMPLE PATH — illustrative; adapt to your module (e.g. apps/worker/src/deposits/saga/saga-recovery.ts)
 
 import type { RedisSagaStateStore } from './redis-saga-store';
 import type { SagaOrchestrator } from './saga-orchestrator';
@@ -232,7 +235,7 @@ export async function recoverPendingSagas(
 ## 4. `steps/lock-players.ts` — Lock Players Step
 
 ```typescript
-// apps/worker/src/duels/saga/steps/lock-players.ts
+// EXAMPLE PATH — illustrative; adapt to your module (e.g. apps/worker/src/deposits/saga/steps/lock-players.ts)
 
 import type { SagaStep } from '../saga-orchestrator';
 import type { DuelContext } from '../duel-saga';
@@ -272,7 +275,7 @@ export function lockPlayersStep(mutex: PlayerMutex): SagaStep<DuelContext> {
 ## 5. `steps/create-duel.ts` — Create Duel On-Chain
 
 ```typescript
-// apps/worker/src/duels/saga/steps/create-duel.ts
+// EXAMPLE PATH — illustrative; adapt to your module (e.g. apps/worker/src/deposits/saga/steps/create-duel.ts)
 
 import type { SagaStep } from '../saga-orchestrator';
 import type { DuelContext } from '../duel-saga';
@@ -334,7 +337,7 @@ export function createDuelStep(wallet: OperatorWallet): SagaStep<DuelContext> {
 ## 6. `redis-saga-store.ts` — Redis State Store
 
 ```typescript
-// apps/worker/src/duels/saga/redis-saga-store.ts
+// EXAMPLE PATH — illustrative; adapt to your module (e.g. apps/worker/src/deposits/saga/redis-saga-store.ts)
 
 import type Redis from 'ioredis';
 import type { SagaState, SagaStateStore } from './saga-orchestrator';

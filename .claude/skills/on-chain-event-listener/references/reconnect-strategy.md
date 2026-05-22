@@ -19,7 +19,7 @@ import { logger } from './logger'
 
 const MAX_BACKOFF_MS = 30_000
 const BASE_BACKOFF_MS = 1_000
-const WATCHDOG_INTERVAL_MS = 60_000  // Si no hay ningún log en 60s, verificar conexión
+const WATCHDOG_INTERVAL_MS = 10_000  // Post-L2: si no hay ningún bloque en 10s → WS muerta (pre-L2 era 60s)
 
 interface EventListenerState {
   unwatch: (() => void) | null
@@ -162,7 +162,8 @@ export async function startEventListener(
 Si el contrato tiene poca actividad (no siempre hay DuelCreated), usar `watchBlocks` como heartbeat de la conexión WS es más fiable que el watchdog de silencio de eventos:
 
 ```ts
-// Un bloque en Ronin cada ~3 segundos. Si no llega en 30s → WS muerta.
+// Post-L2: Ronin produce bloques cada 100-200ms. Si no llega ninguno en 10s → WS muerta.
+// (Pre-L2 era 30s threshold con bloques cada 3s)
 let lastBlockAt = Date.now()
 const unwatchBlocks = wsClient.watchBlocks({
   onBlock: () => { lastBlockAt = Date.now() },
@@ -170,11 +171,11 @@ const unwatchBlocks = wsClient.watchBlocks({
 })
 
 setInterval(() => {
-  if (Date.now() - lastBlockAt > 30_000) {
-    logger.error('No blocks received in 30s — WS dead')
+  if (Date.now() - lastBlockAt > 10_000) {  // post-L2: 10s = 50-100 bloques perdidos
+    logger.error('No blocks received in 10s — WS dead (post-L2 threshold)')
     reconnect(wsUrl, vaultAddress, handlers)
   }
-}, 10_000)
+}, 5_000)
 ```
 
 Este enfoque es más robusto: Ronin produce un bloque cada ~3s, así que el silencio de bloques es una señal clara de desconexión.
