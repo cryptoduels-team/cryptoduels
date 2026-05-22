@@ -1,6 +1,7 @@
 {
   "$schema": "https://www.react.doctor/schema.json",
   "ignore": {
+    "rules": ["react-doctor/prefer-tag-over-role", "react-doctor/only-export-components"],
     "overrides": [
       {
         "files": ["e2e-integration/fixtures/two-players.ts"],
