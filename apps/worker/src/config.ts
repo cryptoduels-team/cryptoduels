@@ -216,12 +216,14 @@ export const config = Object.freeze({
 
 export type Config = typeof config;
 
-// Startup audit — if BOT_ENABLED=true reached mainnet (chainId 2020), the gate
-// overrides it to false to protect real funds and real players. Emit a prominent
-// structured warn so operators see the misconfiguration in boot logs.
+// Startup audit — if BOT_ENABLED=true reached a non-allowlisted network (mainnet
+// 2020, or any chain outside the testnet allowlist), the gate overrides it to
+// false to protect real funds and real players. Emit a prominent structured warn
+// so operators see the misconfiguration in boot logs. `chainId` is a discrete
+// field so the offending network is always identifiable, whatever it is.
 if (optional('BOT_ENABLED', 'false') === 'true' && !config.botEnabled) {
-  logger.warn('bot:disabled_on_mainnet', {
-    action: 'bot:disabled_on_mainnet',
+  logger.warn('bot:disabled_by_network_gate', {
+    action: 'bot:disabled_by_network_gate',
     chainId: config.chainId,
     reason: 'bot is testnet-QA-only',
   });

@@ -227,7 +227,7 @@ describe('config.ts — env loading and validation', () => {
     });
   });
 
-  describe('bot mainnet guard — bot:disabled_on_mainnet', () => {
+  describe('bot mainnet guard — bot:disabled_by_network_gate', () => {
     it('CFG-14 BOT_ENABLED=true + CHAIN_ID=2020 → botEnabled false (mainnet gate)', async () => {
       setValidEnv();
       process.env.BOT_ENABLED = 'true';
@@ -238,7 +238,7 @@ describe('config.ts — env loading and validation', () => {
       expect(config.botEnabled).toBe(false);
     });
 
-    it('CFG-15 BOT_ENABLED=true + CHAIN_ID=2020 → structured warn log emitted with action bot:disabled_on_mainnet', async () => {
+    it('CFG-15 BOT_ENABLED=true + CHAIN_ID=2020 → structured warn log emitted with action bot:disabled_by_network_gate', async () => {
       setValidEnv();
       process.env.BOT_ENABLED = 'true';
       process.env.CHAIN_ID = '2020';
@@ -248,9 +248,9 @@ describe('config.ts — env loading and validation', () => {
       await import('./config.js');
 
       expect(logger.warn).toHaveBeenCalledWith(
-        'bot:disabled_on_mainnet',
+        'bot:disabled_by_network_gate',
         expect.objectContaining({
-          action: 'bot:disabled_on_mainnet',
+          action: 'bot:disabled_by_network_gate',
           chainId: 2020,
           reason: 'bot is testnet-QA-only',
         }),
@@ -276,7 +276,7 @@ describe('config.ts — env loading and validation', () => {
       const { config } = await import('./config.js');
 
       expect(config.botEnabled).toBe(false);
-      expect(logger.warn).not.toHaveBeenCalledWith('bot:disabled_on_mainnet', expect.anything());
+      expect(logger.warn).not.toHaveBeenCalledWith('bot:disabled_by_network_gate', expect.anything());
     });
   });
 });
