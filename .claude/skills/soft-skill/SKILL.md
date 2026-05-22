@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-05-15. Refresh deep: +Anti-Generic AI 2026 section (shadcn vanilla fatigue, AI slop naming), +saturated accent strategy, +kinetic typography, +CryptoDuels integration section (tokens, vocab, WCAG, cross-refs). Apple Liquid Glass framing expanded as dynamic material principle.
+> Verificado: 2026-05-22. Refresh deep: +Anti-Generic AI 2026 section (shadcn vanilla fatigue, AI slop naming), +saturated accent strategy, +kinetic typography, +CryptoDuels integration section (tokens, vocab, WCAG, cross-refs). Apple Liquid Glass framing expanded as dynamic material principle. +Dark-mode elevation rule (elevation via brightness shifts, not drop shadows). +Motion tokens system (Section 5E).
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -39,6 +39,8 @@ The following patterns are recognized "tells" that instantly signal an AI-genera
 | Framer Motion `spring` with default stiffness/damping | `useSpring({stiffness:100,damping:10})` is the `linear` of motion. Override with intentional physics (see Section 5). |
 | All icons from same weight/family mix | Mixing Lucide, Phosphor, and HeroIcons destroys visual coherence. CryptoDuels: Phosphor Light ONLY. |
 | Generic `Loading...` spinner with no brand personality | Replace with branded skeleton states or animated token-colored indicators. |
+| Same `shadow-md` on every card, button, and badge | Identical shadows flatten hierarchy — brain can't parse what is "above" what. Use elevation-based brightness for dark UIs (Section 4A2); reserve drop shadows for true modal elevation. |
+| Uniform motion timing across components | Hardcoded `duration-700 ease-in-out` on every transition produces drift at scale. Define `--ease-spring`, `--duration-base`, etc. as tokens (Section 5E). |
 
 ## 3. THE CREATIVE VARIANCE ENGINE
 Before writing code, silently "roll the dice" and select ONE combination from the following archetypes based on the prompt's context to ensure the output is uniquely tailored but always premium:
@@ -77,6 +79,13 @@ Never place a premium card, image, or container flatly on the background. They m
 - **Outer Shell:** A wrapper `div` with a subtle background (`bg-black/5` or `bg-white/5`), a hairline outer border (`ring-1 ring-black/5` or `border border-white/10`), a specific padding (e.g., `p-1.5` or `p-2`), and a large outer radius (`rounded-[2rem]`).
 - **Inner Core:** The actual content container inside the shell. It has its own distinct background color, its own inner highlight (`shadow-[inset_0_1px_1px_rgba(255,255,255,0.15)]`), and a mathematically calculated smaller radius (e.g., `rounded-[calc(2rem-0.375rem)]`) for concentric curves.
 
+### A2. Dark-Mode Elevation Rule (2026)
+Drop shadows are invisible against dark backgrounds — they only create depth on light surfaces. On dark UIs, depth hierarchy must use **elevation-based brightness shifts** instead:
+- Closer surfaces = slightly brighter (`oklch(L + 0.04)` on the surface token, not a shadow)
+- Use `shadow-[inset_0_1px_1px_rgba(255,255,255,0.07)]` as a top-edge highlight only, never a full drop shadow
+- Reserve actual drop shadows (`box-shadow: 0 8px 32px rgba(0,0,0,0.5)`) for modals and elevated overlays that must visually "lift" from the page
+- **Anti-pattern:** `shadow-md` or `shadow-lg` on cards in a dark theme. Adds darkness to darkness — zero perceptual depth.
+
 ### B. Nested CTA & "Island" Button Architecture
 - **Structure:** Primary interactive buttons must be fully rounded pills (`rounded-full`) with generous padding (`px-6 py-3`).
 - **The "Button-in-Button" Trailing Icon:** If a button has an arrow (`↗`), it NEVER sits naked next to the text. It must be nested inside its own distinct circular wrapper (e.g., `w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center`) placed completely flush with the main button's right inner padding.
@@ -109,6 +118,24 @@ High-end UIs in 2026 treat typography as motion. Applicable patterns:
 - **Scroll-reactive counters:** Numeric values (balance, score, prize) animate from `0` to target as they enter the viewport. Use a custom easing curve, not `linear`.
 - **Morphing labels:** Short state-change labels (e.g., "Conectar" → "Conectado") use `AnimatePresence` with a quick exit-up/enter-down crossfade instead of an instant swap.
 - **Caution:** Use kinetic typography for primary headings and state transitions ONLY. Body text, labels, and form fields must remain static for readability and WCAG compliance.
+
+### E. Motion as a Token System (2026 Pattern)
+In 2026, micro-interactions designed per-component produce drift: hover on a button eases differently from a card entrance, which differs from a modal open. The fix is treating motion like color — as a token system defined once and referenced everywhere.
+
+Define in `globals.css` (or a `motion.css` module):
+```css
+@theme inline {
+  --ease-spring:   cubic-bezier(0.32, 0.72, 0, 1);      /* main spring — heavy feel */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);      /* exits, fades */
+  --ease-in-back:  cubic-bezier(0.36, 0, 0.66, -0.56);  /* anticipation before entry */
+  --duration-fast: 180ms;   /* hover state changes */
+  --duration-base: 320ms;   /* component entries, modal open */
+  --duration-slow: 600ms;   /* page transitions, hero reveals */
+}
+```
+Then consume: `transition: transform var(--duration-base) var(--ease-spring)`. The entire site breathes at the same physics rhythm. Deviations from the system must be intentional (e.g., kinetic typography may use longer durations) — not accidental drift.
+
+**Anti-pattern:** per-component hardcoded `duration-700 ease-[cubic-bezier(...)]` strings scattered across files. Looks the same at first glance; produces inconsistent motion feel at scale.
 
 ## 6. PERFORMANCE GUARDRAILS
 - **GPU-Safe Animation:** Never animate `top`, `left`, `width`, or `height`. Animate exclusively via `transform` and `opacity`. Use `will-change: transform` sparingly and only on elements that are actively animating.
@@ -180,4 +207,6 @@ Evaluate your code against this matrix before delivering. This is the last filte
 - [ ] All animations use only `transform` and `opacity` — no layout-triggering properties
 - [ ] `backdrop-blur` is only applied to fixed/sticky elements, never to scrolling content
 - [ ] CryptoDuels rules honored: `min-h-[100dvh]`, no hex literals, Phosphor Light icons, WCAG 2.2, domain vocab (Section 7)
+- [ ] Dark-mode depth uses elevation-based brightness shifts, not `shadow-md`/`shadow-lg` on cards (Section 4A2)
+- [ ] Motion timing uses token variables (`--ease-spring`, `--duration-base`) not per-component hardcoded strings (Section 5E)
 - [ ] The overall impression reads as "$150k agency build", not "template with nice fonts"

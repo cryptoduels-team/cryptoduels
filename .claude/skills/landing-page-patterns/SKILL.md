@@ -283,6 +283,8 @@ Cada trust point con link al explorer cuando aplica. **Trust = verificable, no a
 
 **Personalized CTA convierte +202% vs generico** — si tienes UTM source o campaña, adapta el copy.
 
+**Friccion psicologica en el copy**: cambiar "Registrarse" por "Probar gratis" puede subir la tasa de inicio en un **+104%** — "probar" implica evaluacion temporal, no compromiso permanente. Aplicar el mismo principio: "Ver un duelo" > "Empezar" para cold visitors.
+
 **Mobile**: pon el CTA primario en el "thumb zone" (tercio inferior de la pantalla) — +15% click-through vs top-heavy.
 
 **Evitar SIEMPRE**: "Apostar", "Bet", "Gamble", "Wager", "Casino" — CryptoDuels es P2P facilitator, NO casino.
@@ -296,6 +298,8 @@ Si la landing tiene algun form (waitlist, newsletter, alpha access):
 | 3 campos | 10.1% |
 | 4-7 campos | drop pronunciado |
 | 9+ campos | 3.6% |
+
+**El mayor lever en A/B testing**: reducir el numero de campos entrega hasta **+120% de lift en conversion** — es el impacto mas alto documentado en tests de formularios. Prioridad sobre casi cualquier otro cambio visual.
 
 Regla: un campo = una pregunta = un dato. Si no es critico, fuera.
 
@@ -337,7 +341,8 @@ Reglas tecnicas:
 | Lazy-load below fold | `loading="lazy"` por defecto | Bandwidth + INP |
 | Minimizar JS client | Sections como Server Components | INP < 200ms |
 | WebSocket stats client-only | Aislar live activity en client component | Resto Server Component |
-| Speed = ingresos | 1s extra = -7% conversion | Velocidad = revenue |
+| Speed = ingresos | 0.1s de mejora = +8-10% conversion | Velocidad = revenue |
+| Formato WebP obligatorio | Convertir todas las imagenes a WebP | 25-35% menos peso que JPEG/PNG sin perdida visible |
 
 **Target Core Web Vitals 2026**: LCP < 2.5s, CLS < 0.1, **INP < 200ms** (INP es ranking signal de Google desde 2024 y sigue siendo critico).
 
@@ -414,14 +419,17 @@ CryptoDuels es **gaming + entertainment** — apuntar al benchmark de 12.3% medi
 | `sileo-toast-notifications` | Feedback al conectar wallet o errores | Interacciones CTA |
 | `qa-visual` | A11y check con WCAG 2.2 (target size 24x24, focus appearance) | QA pre-deploy |
 | `accessibility` | SC 2.4.11 Focus Appearance, combobox gotchas, scroll-padding-top para sticky nav | WCAG 2.2 compliance |
+| `seo` | JSON-LD structured data, AI Overviews / SGE optimization, FAQPage schema, Next.js metadata API | Visibilidad en AI search (ChatGPT, Perplexity, Google AI Overviews) |
 
 ## Stack pinning
 
 - Next.js **16.2.6** App Router (Server Components default, `'use client'` solo cuando necesario)
+  - `ImageResponse` (OG images al edge) es **2-20x mas rapido** en 16.2 — generar OG dinamicas ya no penaliza LCP.
+  - `<Link transitionTypes>` estable (no experimental): permite disparar View Transitions distintas segun direccion de navegacion. Solo App Router. Util para la transicion landing → app.
 - React 19 (React Compiler activo — NO useMemo/useCallback manuales)
 - Tailwind v4.2.4 con `@theme inline` (cero hex literals)
 - GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` ya se limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
 - **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing. No hay breaking changes en el API React.
 - shadcn/ui customizado con Radix primitives
 
-> Verificado: 2026-05-15 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation 2026-05-07), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), WCAG Patterns / TestParty (SC 2.4.11).
+> Verificado: 2026-05-22 — Fuentes: digitalapplied (2,000 paginas testeadas Q4 2025-Q1 2026), DappRadar Q1 2026 (account abstraction +28% MAU), OpenAI Sora shutdown 2026-04-26, Veo 3.1 release, Unbounce Conversion Benchmark 2026 (events & entertainment 12.3%), ChainVibe (wallet connect = weak primary CTA), Google Search Central (FAQPage deprecation 2026-05-07), GSAP changelog 3.15.0, Motion changelog v12 (framer-motion rebrand), Superfiles/SaaSFrame (bento grid 2026), WCAG Patterns / TestParty (SC 2.4.11), involve.me / LandingPageFlow / OptiMonk (CTA psychology +104% trial framing, form-length +120% lift), Next.js docs 16.2 (ImageResponse 2-20x, Link transitionTypes stable), WebP 25-35% compression (ConvertCart 2026), 0.1s = +8-10% conv (OptiMonk / LandingPageFlow 2026).
