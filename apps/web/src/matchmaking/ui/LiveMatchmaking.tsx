@@ -7,16 +7,18 @@ import { GAME_META } from '@cryptoduels/shared/src/constants/games';
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useBotOfferHandler } from '@/matchmaking/hooks/useBotOfferHandler';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
+import { derivePhase } from '@/matchmaking/lib/derive-phase';
 import { BotOfferState } from '@/matchmaking/ui/BotOfferState';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
 import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
@@ -27,7 +29,8 @@ import { useWallet } from '@/wallet/context/WalletContext';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-reducer';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
-type Phase = 'searching' | 'offered' | 'found' | 'error';
+/** Max wait in 'matching' phase before error recovery (engram #1811). */
+export const PENDING_TIMEOUT_MS = 15_000;
 
 function LiveMatchmakingFallback() {
   return (
@@ -39,18 +42,8 @@ function LiveMatchmakingFallback() {
 
 /**
  * Live matchmaking — connects to the worker via WebSocket.
- *
- * Wraps `LiveMatchmakingInner` in a `<Suspense>` boundary so that
- * `useSearchParams()` does not force a full client-side bailout (Next.js 16
- * App Router requirement). The page-level `<Suspense>` in
- * `app/(matchmaking)/matchmaking/page.tsx` remains for defense-in-depth.
- *
- * Flow:
- *   1. Sends `queue:join` with tier (and gameType for skill games)
- *   2. Waits for `match:pending` then `match:found` from server
- *   3. On `match:found`: shows opponent, starts countdown, navigates to /duel
- *
- * The bot is transparent — if opponent is the bot address, UI shows "Bot".
+ * Wraps inner component in Suspense for Next.js App Router useSearchParams().
+ * Flow: queue:join → match:pending → match:found → countdown → /duel.
  */
 export function LiveMatchmaking() {
   return (
@@ -83,34 +76,32 @@ function LiveMatchmakingInner() {
   // there is no mock fallback.
   const playerAddress: `0x${string}` = address ?? '0x0';
 
-  // Phase is fully derived from external state (WebSocket reducer + ws.lastError)
-  // — no useEffect-driven sync. Any server error maps to 'error' (not just
-  // ALREADY_IN_DUEL) so the user always sees a recovery surface instead of a
-  // frozen 'searching' spinner. Error wins over found defensively.
-  //
-  // Layer 20 (engram #1731): instant-resolved games (Cara o cruz, dado) advance
-  // the match through `matched → resolving → resolved` in one server tick. When
-  // those WS messages arrive in the same React batched update, treating only
-  // `matched` as `'found'` causes the UI to skip FoundState entirely — the
-  // reducer's final state is `'resolving'` (or `'resolved'`), `derivePhase`
-  // falls through to `'searching'`, and "¡Oponente encontrado!" never renders.
-  // Fix: once we have an active duel ID AND the server has progressed at least
-  // to `matched`, stay on `'found'` for the full countdown lifetime. The
-  // navigation to `/duel` runs from `useCountdown.onComplete`, so the user
-  // sees the found-state UI through the resolve-in-flight phase.
-  const POST_MATCH_PHASES: ReadonlyArray<typeof ws.matchPhase> = [
-    'matched',
-    'resolving',
-    'resolved',
-  ];
-  function derivePhase(): Phase {
-    if (ws.lastError !== null) return 'error';
-    if (ws.activeDuelId !== null && POST_MATCH_PHASES.includes(ws.matchPhase))
-      return 'found';
-    if (ws.matchPhase === 'offered') return 'offered';
-    return 'searching';
-  }
-  const phase: Phase = derivePhase();
+  // Phase is fully derived from WebSocket state (engram #1731, #1811).
+  // pendingTimedOut flips after PENDING_TIMEOUT_MS in 'matching', forcing 'error'.
+  const [pendingTimedOut, setPendingTimedOut] = useState(false);
+
+  const phase = derivePhase({
+    lastError: pendingTimedOut ? 'PENDING_TIMEOUT' : ws.lastError,
+    activeDuelId: ws.activeDuelId,
+    matchPhase: ws.matchPhase,
+  });
+
+  // Pending timeout: start a one-shot timer while phase='matching'. The timer
+  // fires setPendingTimedOut(true) → re-derive phase as 'error'. The effect
+  // dep is ws.matchPhase (not derived phase) so the effect doesn't re-run
+  // when pendingTimedOut flips and changes the derived phase.
+  useEffect(() => {
+    if (ws.matchPhase !== 'pending') {
+      setPendingTimedOut(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setPendingTimedOut(true);
+    }, PENDING_TIMEOUT_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [ws.matchPhase]);
 
   // Game type is assigned by server for instant games, or pre-selected for skill
   const assignedGameId = ws.matchedGameType ?? preselectedGameId;
@@ -120,18 +111,13 @@ function LiveMatchmakingInner() {
 
   const joinedRef = useRef(false);
 
-  // Countdown drives the navigation to /duel. The redirect lives in onComplete
-  // (an event handler), NOT in a useEffect — that satisfies react-doctor's
-  // `nextjs-no-client-side-redirect` without resorting to suppression directives.
+  // Countdown drives navigation to /duel. Redirect in onComplete (not useEffect)
+  // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
   const isMatchFound = phase === 'found';
   const countdown = useCountdown(isMatchFound, COUNTDOWN_SECONDS, () => {
     const targetTier = tierId ?? 0;
     const duelId = ws.activeDuelId;
     if (!duelId || assignedGameId === null) {
-      // Race: duel cancelled / RESET_MATCH absorbed mid-countdown, or the
-      // server skipped sending matchedGameType. Logging makes this visible
-      // instead of silently navigating; redirect to /lobby beats freezing
-      // the FoundState UI on "0".
       console.error(
         JSON.stringify({
           action: 'matchmaking:countdown_no_target',
@@ -144,17 +130,8 @@ function LiveMatchmakingInner() {
       push('/lobby');
       return;
     }
-    // Mark as "left the queue successfully via match" BEFORE the navigation
-    // so the unmount cleanup (return () in useMountEffect below) does NOT
-    // dispatch RESET_MATCH / send queue:leave. Without this, the cleanup
-    // wipes `ws.opponent` and `ws.activeDuelId` exactly when /duel needs
-    // them — the duel page then renders the LiveDuelFallback ("Cargando
-    // duelo…") indefinitely because `opponentAddress === null`. Mirrors
-    // the pattern in handleCancel / handleDeclineBot, which both flip
-    // this ref before pushing to /lobby. Engram #1734 (Layer 21).
+    // Flip before navigation so unmount cleanup skips queue:leave (engram #1734).
     joinedRef.current = false;
-    // assignedGameId is GameType — narrowed by validateGameId and
-    // GameState.matchedGameType. No cast required.
     push(
       buildDuelUrl({
         gameId: assignedGameId,
@@ -165,20 +142,8 @@ function LiveMatchmakingInner() {
     );
   });
 
-  // Elapsed timer ticks while we are searching. Stops on match-found or
-  // on ALREADY_IN_DUEL error. The hook owns its own setInterval cleanup.
-  //
-  // Derivation rationale:
-  //   - `phase === 'searching'` — local state. Becomes `'error'` on
-  //     ALREADY_IN_DUEL, `'found'` on match. Both stop the timer.
-  //   - `ws.matchPhase === 'searching'` — server-confirmed phase. Becomes
-  //     `'matched'` / `'resolving'` / `'resolved'` once the server progresses
-  //     the duel; positive matching ensures we stop on every non-search
-  //     phase, not just `'matched'`.
-  //   - We INTENTIONALLY do NOT include `ws.state === 'connected'`. WS
-  //     hiccups (`'reconnecting'` / `'connecting'`) must NOT reset the
-  //     visible elapsed time — `matchPhase` survives reconnects and is
-  //     the authoritative "are we still searching" signal.
+  // Elapsed timer: only ticks while phase='searching' AND server confirms searching.
+  // WS hiccups don't reset time — matchPhase survives reconnects.
   const elapsedTimerActive = phase === 'searching' && ws.matchPhase === 'searching';
   const elapsedMs = useElapsedTimer(elapsedTimerActive);
 
@@ -189,21 +154,14 @@ function LiveMatchmakingInner() {
     if (phase !== 'offered') botOfferHandler.reset();
   }, [phase, botOfferHandler]);
 
-  // Join the queue on mount
+  // Mount: redirect if no tier; cleanup sends queue:leave on unmount (unless
+  // handleCancel / countdown navigation cleared joinedRef first).
   useMountEffect(() => {
     if (tierId === null) {
       replace('/lobby');
       return;
     }
-
-    // Wait for WS to be connected before sending queue:join
-    // The effect will re-check when ws.state changes
     return () => {
-      // useCountdown owns its own interval cleanup — nothing to clear here.
-
-      // Send queue:leave on unmount if the player joined but did NOT
-      // explicitly cancel (handleCancel sets joinedRef to false first).
-      // Covers: browser back, programmatic navigation, tab close.
       if (joinedRef.current) {
         ws.send({ type: 'queue:leave' });
         ws.dispatch({ type: 'RESET_MATCH' });
@@ -211,8 +169,7 @@ function LiveMatchmakingInner() {
     };
   });
 
-  // Send queue:join when connected. Elapsed timer is handled separately
-  // by useElapsedTimer above — this effect only fires the join message.
+  // Send queue:join on connect (idempotent via joinedRef).
   useEffect(() => {
     if (tierId === null || joinedRef.current) return;
     if (ws.state !== 'connected') return;
@@ -228,8 +185,6 @@ function LiveMatchmakingInner() {
       },
     });
   }, [ws.state, tierId, isSkillGame, preselectedGameId, ws.send]);
-
-  // (phase transitions are derived above — no useEffect-driven sync needed.)
 
   if (tierId === null) return null;
 
@@ -252,14 +207,7 @@ function LiveMatchmakingInner() {
   }
 
   function handleCancel() {
-    // Mark as not joined BEFORE sending queue:leave so the unmount cleanup
-    // does not double-send (Bug 3 fix).
-    joinedRef.current = false;
-
-    // Reset matchmaking state BEFORE navigating to prevent race condition:
-    // server could match the player after queue:leave is sent but before
-    // the server processes it. With matchPhase reset to 'idle', any stale
-    // match:found arriving after cancel will be ignored by the reducer guard.
+    joinedRef.current = false; // prevent unmount double-send
     ws.dispatch({ type: 'RESET_MATCH' });
     ws.send({ type: 'queue:leave' });
     push('/lobby');
@@ -270,15 +218,14 @@ function LiveMatchmakingInner() {
   const isFound = phase === 'found';
   const isError = phase === 'error';
   const isOffered = phase === 'offered';
+  const isMatching = phase === 'matching';
 
   function handleAcceptBot() {
     botOfferHandler.acceptBotOffer();
   }
 
   function handleDeclineBot() {
-    // Mirror handleCancel: mark not-joined, reset client state so the unmount
-    // cleanup does not double-send queue:leave (the handler already sends it).
-    joinedRef.current = false;
+    joinedRef.current = false; // mirror handleCancel (no double-send)
     botOfferHandler.declineBotOffer();
     ws.dispatch({ type: 'RESET_MATCH' });
     push('/lobby');
@@ -325,7 +272,7 @@ function LiveMatchmakingInner() {
       <div className="relative z-10 w-full max-w-[1392px]">
         <MatchmakingNav
           balance={balance}
-          hideBalance={phase === 'searching' || phase === 'found'}
+          hideBalance={phase === 'searching' || phase === 'found' || phase === 'matching'}
         />
       </div>
 
@@ -393,6 +340,15 @@ function LiveMatchmakingInner() {
                 gameName={assignedGameName}
                 isBot={ws.isOpponentBot}
               />
+            </m.div>
+          ) : isMatching ? (
+            <m.div
+              key="matching"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <MatchingState onCancel={handleCancel} />
             </m.div>
           ) : isOffered ? (
             <m.div
