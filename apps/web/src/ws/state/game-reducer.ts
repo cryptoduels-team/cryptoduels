@@ -284,15 +284,23 @@ export function gameReducer(state: GameState, action: Action): GameState {
         },
       };
     case 'duel:cancelled':
-      // Discriminate by activeDuelId. The createDuelSaga emits duel:cancelled
-      // (duelId "0") on a FAILED createDuel and has ALREADY re-queued the player
-      // server-side (compensate → addPlayer). With activeDuelId null we were
-      // never in a duel (searching/offered/pending) — return to 'searching' so
-      // the elapsed timer resumes AND the server's retry (match:pending /
-      // queue:bot_offered) is not dropped by their 'searching'-only phase
-      // guards. A real duel cancel (activeDuelId set: matched/resolving) resets
-      // to 'idle' as before.
+      // The createDuelSaga emits duel:cancelled (duelId "0") on a FAILED
+      // createDuel and has ALREADY re-queued the player server-side
+      // (compensate → addPlayer). Recover to 'searching' so the elapsed timer
+      // resumes AND the server's retry (match:pending / queue:bot_offered) is
+      // not dropped by their 'searching'-only phase guards.
+      //
+      // Recovery applies ONLY from a PRE-MATCH phase ('pending'/'offered').
+      // Checking activeDuelId alone is insufficient: a player who cancelled
+      // (handleCancel → RESET_MATCH → 'idle', activeDuelId null, navigating to
+      // /lobby) while the saga's createDuel was in flight would otherwise be
+      // resurrected into 'searching' by the delayed duel:cancelled — against
+      // their explicit cancel. From 'idle' we absorb. A real duel cancel
+      // (activeDuelId set: matched/resolving) resets to 'idle' below.
       if (state.activeDuelId === null) {
+        if (state.matchPhase !== 'pending' && state.matchPhase !== 'offered') {
+          return state; // absorb — user already cancelled (idle) or not in a match attempt
+        }
         return {
           ...state,
           opponent: null,

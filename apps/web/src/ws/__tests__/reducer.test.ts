@@ -321,6 +321,19 @@ describe('WS Game Reducer', () => {
       s = gameReducer(s, wsMsg(matchPending({ tier: 1 })));
       expect(s.matchPhase).toBe('pending');
     });
+
+    it('R.8d — duel:cancelled while idle (user cancelled, RESET_MATCH) is absorbed', () => {
+      // Race: the player hits cancel during 'pending' (RESET_MATCH → idle,
+      // navigating to /lobby) while the saga's createDuel was already in flight.
+      // The in-flight failure emits a delayed duel:cancelled (activeDuelId still
+      // null). The reducer MUST NOT resurrect the player into 'searching' — they
+      // explicitly cancelled. Recovery to 'searching' applies only to pre-match
+      // phases (pending/offered), never idle.
+      const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'idle', activeDuelId: null };
+      const next = gameReducer(prev, wsMsg(duelCancelled('0')));
+
+      expect(next).toBe(prev); // absorbed — strict reference, no state change
+    });
   });
 
   // -----------------------------------------------------------------------

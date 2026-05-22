@@ -13,6 +13,14 @@
  * Lifecycle events are low-volume (a handful per match, not per-frame), so the
  * trace is always-on rather than gated behind a debug flag.
  *
+ * @remarks This is an intentional side effect inside a `useReducer` reducer.
+ *   Under React StrictMode (dev only) reducers are double-invoked, so each
+ *   transition logs twice locally. Production and Vercel preview builds (where
+ *   the director reproduces) do NOT double-invoke, so they log once. The
+ *   guard-discard visibility (`ignored`) requires before/after state, which is
+ *   only available at the reducer boundary — hence the wrapper over a
+ *   dispatch-middleware that cannot observe the resulting state.
+ *
  * @security Logs discrete fields only (message type, phase names, error code).
  *   Never spreads a payload — same contract as `wsLog`.
  */
