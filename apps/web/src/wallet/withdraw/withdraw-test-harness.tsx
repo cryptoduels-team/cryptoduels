@@ -52,7 +52,12 @@ export function AmountInputStub({
   onChange: (v: string) => void;
 }) {
   return (
-    <input data-testid="amount-input" value={value} onChange={(e) => onChange(e.target.value)} />
+    <input
+      data-testid="amount-input"
+      aria-label="Cantidad"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }
 
