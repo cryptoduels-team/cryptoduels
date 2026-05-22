@@ -274,6 +274,18 @@ export function useWebSocket({
         return;
       }
 
+      // Diagnostic: surface WHY the socket dropped before each reconnect. The
+      // close code/reason are protocol metadata, not payload — safe to log
+      // (project rule bans logging WS payloads / auth tokens, not close codes).
+      // Needed to pinpoint the "Conectando al servidor…" + re-Sign-in loop:
+      // 1006 = abnormal/proxy drop, 1000 = clean (e.g. wallet-state flicker).
+      wsLog('ws:closed_reconnecting', {
+        code: event.code,
+        reason: event.reason,
+        wasClean: event.wasClean,
+        attempt: attemptsRef.current + 1,
+      });
+
       attemptsRef.current += 1;
       const delay = backoffDelay(attemptsRef.current);
       setState('reconnecting');

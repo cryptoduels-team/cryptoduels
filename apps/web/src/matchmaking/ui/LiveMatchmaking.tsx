@@ -15,6 +15,7 @@ import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase } from '@/matchmaking/lib/derive-phase';
+import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
 import { BotOfferState } from '@/matchmaking/ui/BotOfferState';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
@@ -26,6 +27,7 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
+import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-reducer';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
@@ -110,6 +112,9 @@ function LiveMatchmakingInner() {
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   const joinedRef = useRef(false);
+  // Tracks the previous WS connection state so the join effect can detect the
+  // rising edge back into 'connected' (a reconnect) vs. the first connect.
+  const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
   // Countdown drives navigation to /duel. Redirect in onComplete (not useEffect)
   // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
@@ -169,10 +174,24 @@ function LiveMatchmakingInner() {
     };
   });
 
-  // Send queue:join on connect (idempotent via joinedRef).
+  // Send queue:join on connect, AND re-send after a reconnect. The first join
+  // is gated by joinedRef (idempotent). A reconnect re-announces because the
+  // worker drops the player from the queue once its grace period elapses, so a
+  // silent reconnect would otherwise leave the client "searching" with no
+  // server-side entry — the contador-00:00 / re-Sign-in loop the director hit.
   useEffect(() => {
-    if (tierId === null || joinedRef.current) return;
-    if (ws.state !== 'connected') return;
+    const prevState = prevWsStateRef.current;
+    prevWsStateRef.current = ws.state;
+    if (tierId === null) return;
+
+    const firstJoin = ws.state === 'connected' && !joinedRef.current;
+    const reJoin = shouldRejoinQueue({
+      prevState,
+      state: ws.state,
+      hasJoined: joinedRef.current,
+      matchPhase: ws.matchPhase,
+    });
+    if (!firstJoin && !reJoin) return;
 
     joinedRef.current = true;
     ws.send({
@@ -184,7 +203,7 @@ function LiveMatchmakingInner() {
           : {}),
       },
     });
-  }, [ws.state, tierId, isSkillGame, preselectedGameId, ws.send]);
+  }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send]);
 
   if (tierId === null) return null;
 
