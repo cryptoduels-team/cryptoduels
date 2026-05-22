@@ -2,10 +2,10 @@
 name: duel-state-recovery
 description: >-
   Worker state recovery for CryptoDuels on restart, crash, or deploy.
-  Covers checkpoint persistence (Redis), on-chain event replay with viem getLogs
-  (Ronin 200-block chunking, reorg handling), in-memory state reconstruction
-  (active duels, pending VRF, matchmaking queues), VRF callback recovery,
-  queue reconciliation, startup sequence with health gates, incremental vs full
+  Covers checkpoint persistence (Redis), on-chain event replay with viem getContractEvents
+  (Ronin 200-block chunking pre-L2, 500-block post-L2, reorg handling), in-memory state
+  reconstruction via DuelStateManager + EventProcessor, startup reconcile with on-chain,
+  VRF/bot self-healing, startup sequence with health gates, incremental vs full
   recovery strategies, and error handling during recovery.
   Triggers on worker restart, state recovery, checkpoint, bootstrap, replay,
   reconcile, startup sequence, getLogs backfill, pending VRF, queue sync.
@@ -28,6 +28,9 @@ metadata:
     - "**/*checkpoint*"
     - "**/*bootstrap*"
     - "**/*startup*"
+    - "**/duels/reconcile*"
+    - "**/events/listener*"
+    - "**/infra/checkpoint-store*"
   bashPattern:
     - "recovery"
     - "restart"
@@ -42,7 +45,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-05-15. viem 2.49.0. ioredis v5 — habilitar `enableAutoPipelining: true`. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s.
+> Verificado: 2026-05-22. viem 2.x. ioredis v5 — `enableAutoPipelining: true` seguro en single-node; evitar en Redis Cluster con resharding dinámico (issue #2075). **Ronin L2 completado 12-may-2026** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Conduit (§8b). Backfill post-fork: chunk 500 (pendiente confirmar con RPC provider). Real code usa `getContractEvents` (no `getLogs` raw), key checkpoint `worker:lastProcessedBlock`, Redis queue keys `mm:queue:*` / `mm:induel` / `mm:duel:*`.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -52,12 +55,13 @@ The CryptoDuels worker runs on Railway and restarts on every deploy, OOM kill, o
 
 | State | Storage | Recovery Method |
 |---|---|---|
-| Active duels (ACTIVE, not resolved) | On-chain + Redis | Replay `DuelCreated` / `DuelResolved` events |
-| Pending VRF (requested, no callback yet) | On-chain | Read `duel.status` via `readContract` |
-| Matchmaking queue (waiting players) | Redis | Reconcile against on-chain duel status |
-| Last processed block | Redis checkpoint | Read before replay |
-| Operator nonce | On-chain | `getTransactionCount(operator, 'pending')` |
+| Active duels (ACTIVE, not resolved) | On-chain + EventProcessor replay | Replay `DuelCreated` / `DuelResolved` via `EventListener.start()` |
+| Stale duels (resolved while down) | On-chain | `reconcileDuelState()` checks each tracked duel via `readContract` |
+| Matchmaking queue (waiting players) | In-memory / Redis | Lost on restart — players re-join; Redis-backed queue survives |
+| Last processed block | Redis checkpoint (`worker:lastProcessedBlock`) | `RedisCheckpointStore.getLastProcessedBlock()` |
+| Operator nonce | On-chain | `NonceQueue.sync()` → `getTransactionCount(operator, 'pending')` |
 | SIWE sessions | Redis TTL | No recovery needed — sessions expire naturally |
+| Bot stuck duel | On-chain (`duelCounter` scan) | `attemptBotRecovery()` — independent self-healing loop |
 
 **Cross-references:**
 - `operator-wallet-management` — nonce recovery on restart
@@ -71,237 +75,192 @@ The CryptoDuels worker runs on Railway and restarts on every deploy, OOM kill, o
 
 ---
 
-## 2. Startup Sequence (11 steps)
+## 2. Startup Sequence (7 steps — real `index.ts`)
 
-> **Lazy-load**: `references/startup-sequence-diagram.md` contiene el diagrama ASCII completo con cada paso. Cargar SOLO al implementar bootstrap nuevo o debugear orden de arranque.
+> **Lazy-load**: `references/startup-sequence-diagram.md` contiene diagrama ASCII completo. Cargar SOLO al implementar bootstrap nuevo o debugear orden de arranque.
 
-Orden estricto: (1) validate env → (2) connect Redis → (3) connect Ronin RPC → (4) load checkpoint → (5) replay events 200-block chunks → (6) reconstruct duel map → (7) recover pending VRF → (8) sync operator nonce → (9) reconcile queues → (10) start WS server → (11) set state `ready`.
+Orden estricto en `apps/worker/src/index.ts`:
 
-**Reglas críticas**: Nunca aceptar WS antes del paso 10. Nunca saltar sync de nonce (paso 8) — nonce stale rompe todas las operator tx. Decisión incremental vs full rebuild en paso 4 (ver §8 para threshold time-based).
+1. **Create RPC clients** — `createClients(config)`: HTTP + WS `PublicClient`, `WalletClient`, `OperatorAccount`
+2. **Verify RPC connectivity** — `getBlockNumber()`. Fatal si falla → `process.exit(1)`
+3. **Sync operator nonce** — `NonceQueue.sync()`. Fatal si falla → `process.exit(1)`
+4. **Connect Redis (optional)** — si `REDIS_URL` presente: `redis.connect()`. Sin Redis → `InMemoryCheckpointStore` + `MatchmakingQueue` (in-memory)
+5. **Start HTTP server** — health endpoints en `config.port` ANTES del WS
+6. **Start WS server** — acepta upgrades pero `workerState !== 'ready'` puede rechazar conexiones
+7. **Start EventListener** — `eventListener.start()` → replay desde checkpoint → subscribe (WS/HTTP). **Luego** `reconcileDuelState()` y set state `ready`
+
+**Reglas críticas**: nunca skippear nonce sync (paso 3). Redis es opcional — el worker funciona en modo degradado (in-memory) sin él. El `reconcileDuelState()` ocurre DESPUÉS de `eventListener.start()` — el replay llena `DuelStateManager`, luego reconcile verifica cada duel activo contra on-chain.
 
 ---
 
 ## 3. Checkpoint Persistence
 
+**Redis key real**: `worker:lastProcessedBlock` (en `RedisCheckpointStore`).
+
 ```typescript
-// Redis keys
-const CHECKPOINT_KEY = 'recovery:checkpoint:lastBlock';
+// apps/worker/src/infra/checkpoint-store.ts
+const CHECKPOINT_KEY = 'worker:lastProcessedBlock';
 
-// Read checkpoint at startup
-async function loadCheckpoint(redis: Redis): Promise<bigint> {
-  const stored = await redis.get(CHECKPOINT_KEY);
-  return stored ? BigInt(stored) : DEPLOY_BLOCK; // fallback to contract deploy block
-}
+export class RedisCheckpointStore implements ICheckpointStore {
+  async getLastProcessedBlock(): Promise<bigint> {
+    const value = await this.redis.get(CHECKPOINT_KEY);
+    return value ? BigInt(value) : 0n;
+  }
 
-// Atomic checkpoint update — call after successfully processing each chunk
-async function saveCheckpoint(redis: Redis, blockNumber: bigint): Promise<void> {
-  await redis.set(CHECKPOINT_KEY, blockNumber.toString());
+  async setLastProcessedBlock(block: bigint): Promise<void> {
+    // SET-if-greater atómico via Lua — solo avanza, nunca retrocede
+    await this.redis.eval(
+      `local current = redis.call('GET', KEYS[1])
+       if current == false or tonumber(ARGV[1]) > tonumber(current) then
+         redis.call('SET', KEYS[1], ARGV[1])
+         return 1
+       end
+       return 0`,
+      1, CHECKPOINT_KEY, block.toString(),
+    );
+  }
 }
 ```
 
-**Per-event-type vs single checkpoint**: Use a single global checkpoint keyed to the highest block processed across all event types. Separate checkpoints per event add complexity without benefit — all events come from the same contract on the same chain.
+**InMemoryCheckpointStore**: usado en dev/test sin Redis — estado perdido al reiniciar, EventListener hace full replay desde `vaultDeployBlock`.
 
-**DEPLOY_BLOCK** is the block where the Vault contract was deployed. Store it as a constant or env var — prevents scanning from genesis.
+**Checkpoint-first-write**: `processLogs()` persiste el checkpoint DESPUÉS de que `onLogs()` resuelve con éxito. Si el handler lanza, el checkpoint no avanza → no skipping de eventos.
+
+**DEPLOY_BLOCK**: si `lastProcessedBlock === 0n` y `vaultDeployBlock > 0` en config → inicia replay desde deploy block (no desde genesis). Configurable como `vaultDeployBlock` en `config.ts`.
 
 ---
 
 ## 4. On-Chain Event Replay
 
-Post-L2 activo: chunk size **500 blocks** (OP Stack reth; subir a 1000 cuando el RPC lo confirme). Pre-L2 legacy: 200 blocks (Ronin geth hard limit). Si el rango cruza el hardfork → **split obligatorio** (§4a).
+El `EventListener` usa `getContractEvents` (no `getLogs` raw). Chunk hardcoded: `RONIN_MAX_BLOCK_RANGE = 200n` — valor verificado en el código real. Post-L2 puede subir a 500n cuando el RPC provider lo confirme.
 
 ```typescript
-import { parseAbiItem, type PublicClient } from 'viem';
+// apps/worker/src/events/listener.ts — patrón real
+const RONIN_MAX_BLOCK_RANGE = 200n;
 
-const HARDFORK_BLOCK_MAINNET = 55_577_490n; // 12-may-2026
-const HARDFORK_BLOCK_SAIGON  = 45_528_550n; // 5-feb-2026 testnet
-const HARDFORK_BLOCK = process.env.RONIN_NETWORK === 'mainnet'
-  ? HARDFORK_BLOCK_MAINNET : HARDFORK_BLOCK_SAIGON;
+// En replayMissedEvents():
+let from = this.lastProcessedBlock + 1n;
+while (from <= latestBlock) {
+  const to = from + RONIN_MAX_BLOCK_RANGE - 1n > latestBlock
+    ? latestBlock
+    : from + RONIN_MAX_BLOCK_RANGE - 1n;
 
-const CHUNK_SIZE_PRE_L2  = 200n; // Ronin geth legacy
-const CHUNK_SIZE_POST_L2 = 500n; // OP Stack reth (conservative)
+  const logs = await this.httpClient.getContractEvents({
+    address: this.cfg.vaultAddress,
+    abi: vaultAbi,   // full ABI — no parseAbiItem individual
+    fromBlock: from,
+    toBlock: to,
+  });
 
-const DuelCreatedEvent  = parseAbiItem('event DuelCreated(bytes32 indexed duelId, address indexed playerA, address indexed playerB, uint256 entryAmount, uint8 gameType)');
-const DuelResolvedEvent = parseAbiItem('event DuelResolved(bytes32 indexed duelId, address indexed winner, uint256 prizePool)');
-
-async function replayChunked(
-  client: PublicClient, redis: Redis, vaultAddress: `0x${string}`,
-  fromBlock: bigint, toBlock: bigint, chunkSize: bigint,
-): Promise<DuelEvent[]> {
-  const events: DuelEvent[] = [];
-  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
-    const end = start + chunkSize - 1n < toBlock ? start + chunkSize - 1n : toBlock;
-    const [created, resolved] = await Promise.all([
-      client.getLogs({ address: vaultAddress, event: DuelCreatedEvent,  fromBlock: start, toBlock: end }),
-      client.getLogs({ address: vaultAddress, event: DuelResolvedEvent, fromBlock: start, toBlock: end }),
-    ]);
-    events.push(...created.map(log => ({ type: 'created'  as const, log })));
-    events.push(...resolved.map(log => ({ type: 'resolved' as const, log })));
-    await saveCheckpoint(redis, end); // checkpoint after each chunk
-  }
-  return events;
+  await this.processLogs(logs as unknown as Log[], to);
+  from = to + 1n;
 }
 ```
 
-### §4a. Hardfork-Split Backfill (OBLIGATORIO si el rango cruza el fork)
+### §4a. Hardfork-Split Backfill
 
-Si `fromBlock < HARDFORK_BLOCK && toBlock >= HARDFORK_BLOCK`: las dos mitades tienen chunk limits distintos → 2 queries separadas. Aplica en: full rebuild desde `DEPLOY_BLOCK` (siempre cruza) e incremental si checkpoint quedó pre-fork.
+Si el rango cruza el hardfork (mainnet #55,577,490 / Saigon #45,528,550): split obligatorio porque pre-fork usa chunk 200, post-fork puede usar 500. Ver `references/ronin-l2-hardfork-migration.md`.
 
-```typescript
-async function replayEvents(
-  client: PublicClient, redis: Redis, vaultAddress: `0x${string}`,
-  fromBlock: bigint, toBlock: bigint,
-): Promise<DuelEvent[]> {
-  const spansFork = fromBlock < HARDFORK_BLOCK && toBlock >= HARDFORK_BLOCK;
-  let allEvents: DuelEvent[];
+**Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico. Usa `blockTag: 'safe'` como `toBlock` techo en replay — soportado por viem `getLogs` / `getContractEvents` en fromBlock/toBlock. `'finalized'` solo para reconciliación contable.
 
-  if (spansFork) {
-    const pre  = await replayChunked(client, redis, vaultAddress, fromBlock, HARDFORK_BLOCK - 1n, CHUNK_SIZE_PRE_L2);
-    const post = await replayChunked(client, redis, vaultAddress, HARDFORK_BLOCK, toBlock,         CHUNK_SIZE_POST_L2);
-    allEvents = [...pre, ...post];
-  } else {
-    const chunkSize = fromBlock >= HARDFORK_BLOCK ? CHUNK_SIZE_POST_L2 : CHUNK_SIZE_PRE_L2;
-    allEvents = await replayChunked(client, redis, vaultAddress, fromBlock, toBlock, chunkSize);
-  }
-
-  return allEvents.sort((a, b) =>
-    Number(a.log.blockNumber - b.log.blockNumber) || Number(a.log.logIndex - b.log.logIndex));
-}
-```
-
-**Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico (depth=5 @ 200ms/block = 1s — insuficiente). Usa `blockTag: 'safe'` (~10-30 min) como `toBlock` en replay; `'finalized'` solo para reconciliación contable.
-
-```typescript
-const safeBlock = await client.getBlock({ blockTag: 'safe' });
-// pasar safeBlock.number como toBlock a replayEvents()
-```
-
-**Rate limit**: Chainstack/dRPC ~300-500 req/s. 2 `getLogs` × 500-block chunks → 24h downtime post-L2 ≈ 3456 reqs. Trivial. Skynet SUNSET — ver §8b.
+**Nota viem**: `getLogs` y `getContractEvents` aceptan `fromBlock`/`toBlock` como `bigint | 'latest' | 'safe' | 'finalized'`. Pasar `safeBlock.number` (bigint) es más explícito y portable.
 
 ---
 
-## 5. State Reconstruction
+## 5. State Reconstruction — DuelStateManager + EventProcessor
 
-```typescript
-interface ActiveDuel {
-  duelId: `0x${string}`;
-  playerA: `0x${string}`;
-  playerB: `0x${string}`;
-  entryAmount: bigint;
-  gameType: number;
-  createdAtBlock: bigint;
-  vrfPending: boolean;
-}
+No hay una función `reconstructDuelMap()` standalone. El estado se reconstruye via el pipeline normal de eventos:
 
-function reconstructDuelMap(events: DuelEvent[]): Map<string, ActiveDuel> {
-  const duels = new Map<string, ActiveDuel>();
-
-  for (const { type, log } of events) {
-    if (type === 'created') {
-      const { duelId, playerA, playerB, entryAmount, gameType } = log.args;
-      duels.set(duelId, {
-        duelId,
-        playerA,
-        playerB,
-        entryAmount,
-        gameType,
-        createdAtBlock: log.blockNumber,
-        vrfPending: false,
-      });
-    } else if (type === 'resolved') {
-      duels.delete(log.args.duelId); // resolved → not active
-    }
-  }
-
-  return duels; // remaining entries are active (created but not resolved)
-}
 ```
+EventListener.start()
+  → replayMissedEvents()
+    → getContractEvents() por chunks
+    → processLogs()
+      → EventProcessor.processLogs(logs)
+        → DuelStateManager.addDuel()   ← DuelCreated
+        → DuelStateManager.resolveDuel() ← DuelResolved
+        → matchmaking.clearDuel()     ← DuelResolved
+```
+
+`DuelStateManager` mantiene `Map<string, WorkerDuel>`. `WorkerDuel` incluye `duelId`, `player1`, `player2`, `gameType`, `tierId`, `entryAmount`, `status`, `seed`, `winner`, `createdAt`.
+
+**Post-replay**: `reconcileDuelState()` verifica cada duel con `status === ACTIVE` via `readContract(duels, [duelId])` y limpia los que ya están RESOLVED/CANCELLED on-chain pero cuyo evento se perdió.
 
 ---
 
-## 6. VRF Callback Recovery
-
-VRF callbacks are handled on-chain by the Vault contract. The worker only needs to detect it happened and update in-memory state. Batch in groups of 20 to respect RPC concurrency limits.
+## 6. Startup Reconcile (post-replay)
 
 ```typescript
-// VAULT_ABI must include getDuel(bytes32): { status: uint8, winner: address, vrfRequestId: bytes32 }
-enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
-
-async function recoverVrfState(
-  client: PublicClient, vaultAddress: `0x${string}`, activeDuels: Map<string, ActiveDuel>
+// apps/worker/src/duels/reconcile.ts — patrón real
+export async function reconcileDuelState(
+  duelState: DuelStateManager,
+  matchmaking: IMatchmakingQueue,
+  publicClient: PublicClient,
+  config: Config,
 ): Promise<void> {
-  const entries = Array.from(activeDuels.values());
-  for (let i = 0; i < entries.length; i += 20) {
-    await Promise.all(entries.slice(i, i + 20).map(async (duel) => {
-      const result = await client.readContract({
-        address: vaultAddress, abi: VAULT_ABI, functionName: 'getDuel', args: [duel.duelId],
-      });
-      if (result.status === DuelStatus.RESOLVED) {
-        activeDuels.delete(duel.duelId);             // resolved while down → remove
-      } else if (result.vrfRequestId !== `0x${'0'.repeat(64)}`) {
-        duel.vrfPending = true;                       // VRF in-flight → mark pending
-      }
-    }));
-  }
-}
-```
+  const activeDuels = duelState.getActiveDuels();
+  if (activeDuels.length === 0) return;
 
-**Late VRF**: duel ACTIVE with `vrfRequestId` set → VRF callback still incoming. Subscribe to `DuelResolved` (via `on-chain-event-listener` skill) to catch it on arrival.
+  for (const duel of activeDuels) {
+    const onChainDuel = await publicClient.readContract({
+      address: config.vaultAddress, abi: vaultAbi,
+      functionName: 'duels', args: [duel.duelId],
+    });
+    const tuple = onChainDuel as readonly unknown[];
+    const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
 
-**ioredis auto-pipelining**: habilitar en la instancia Redis del worker reduce round-trips TCP durante el replay (múltiples `saveCheckpoint` en el mismo event loop tick):
-
-```typescript
-const redis = new Redis(process.env.REDIS_URL, {
-  enableAutoPipelining: true,
-  autoPipeliningIgnoredCommands: ['xautoclaim'],
-});
-```
-
----
-
-## 7. Queue Reconciliation
-
-```typescript
-async function reconcileQueues(
-  redis: Redis,
-  activeDuels: Map<string, ActiveDuel>
-): Promise<void> {
-  const playersInDuel = new Set<string>(
-    Array.from(activeDuels.values()).flatMap(d => [d.playerA.toLowerCase(), d.playerB.toLowerCase()])
-  );
-
-  const queueKeys = await redis.keys('queue:*'); // e.g. queue:coinflip:1, queue:dice:2
-  for (const key of queueKeys) {
-    const members = await redis.lrange(key, 0, -1);
-    for (const member of members) {
-      const { playerId } = JSON.parse(member) as { playerId: string };
-      if (playersInDuel.has(playerId.toLowerCase())) {
-        await redis.lrem(key, 0, member); // remove all occurrences
-        console.info({ action: 'queue_reconcile_remove', playerId, queue: key });
-      }
-    }
-  }
-
-  // Remove stale queue entries older than MAX_QUEUE_AGE_MS
-  const MAX_QUEUE_AGE_MS = 5 * 60 * 1000; // 5 minutes
-  const now = Date.now();
-  for (const key of queueKeys) {
-    const members = await redis.lrange(key, 0, -1);
-    for (const member of members) {
-      const entry = JSON.parse(member) as { playerId: string; enqueuedAt: number };
-      if (now - entry.enqueuedAt > MAX_QUEUE_AGE_MS) {
-        await redis.lrem(key, 0, member);
-        console.info({ action: 'queue_reconcile_stale', playerId: entry.playerId, queue: key });
-      }
+    if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
+      duelState.resolveDuel(duelId, zeroAddress, 0n); // winner unknown; log the gap
+      await matchmaking.clearDuel(duel.player1);
+      await matchmaking.clearDuel(duel.player2);
+    } else if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
+      duelState.cancelDuel(duelId);
+      await matchmaking.clearDuel(duel.player1);
+      await matchmaking.clearDuel(duel.player2);
     }
   }
 }
 ```
 
+Reconcile no hace batch paralelo — itera secuencialmente. Ajustar si el número de duelos activos crece. Loguear siempre `reconcile:stale_duel` con `onChainStatus` para auditoría.
+
 ---
 
-## 8. Incremental vs Full Recovery
+## 7. Bot Self-Healing (bot-recovery.ts)
 
-Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay 15-30× más bloques/min). Post-L2 activo: **1800s (30 min)** — el `safe` block lag ya es 10-30 min, un gap mayor implica checkpoint potencialmente pre-`safe`.
+El `bot-recovery.ts` es distinto del startup recovery: es un loop de auto-reparación para el bot cuando queda en un duelo stuck on-chain. NO es parte del startup sequence normal de jugadores.
+
+Flujo: `attemptBotRecovery()` → `scanForStuckDuel()` → walk `duelCounter` backward (ventana 20 duelos) → `readContract(duels, [duelId])` → si ACTIVE + bot es participante + `currentBlock > createdBlock + CANCEL_DELAY_BLOCKS` → `simulateContract(cancelDuel)` → `writeContract` → `waitForTransactionReceipt`.
+
+Rate-limited: 1 intento/min. Deshabilita bot tras 3 fallos consecutivos. Errores de revert `NotDuelParticipant` deshabilitan inmediatamente (config mismatch irrecuperable).
+
+**No confundir con VRF recovery de duelos de jugadores** — VRF callbacks los capta el `EventListener` vía `DuelResolved` event en el live subscription post-replay.
+
+---
+
+## 8. Queue Reconciliation
+
+**IMPORTANTE: redis-queue keys reales** (distintas de lo que podría esperarse):
+
+```
+mm:queue:{tierId}:{gameType}  → Sorted Set (score = joinedAt, member = address)
+mm:player:{address}           → Hash { tierId, gameType, joinedAt }
+mm:induel                     → Set of addresses in a duel
+mm:duel:{address}             → Hash { partner, tierId, gameType }
+mm:grace:{address}            → String JSON con TTL (15s grace period)
+```
+
+Al reiniciar con `RedisMatchmakingQueue` (Redis presente): el estado de cola **persiste** en Redis — no se pierde como con `MatchmakingQueue` (in-memory). La reconciliación necesaria es verificar que los players en `mm:induel` siguen en duelo activo on-chain.
+
+Con `MatchmakingQueue` (in-memory, sin Redis): la cola es nueva en cada restart. No hay reconciliación — los players reciben disconnect WS y deben re-join.
+
+Stale entries en Redis queue: remover players cuyo duelo ya se resolvió on-chain durante el downtime. Esto lo hace `reconcileDuelState()` al llamar `matchmaking.clearDuel()` — que en `RedisMatchmakingQueue` limpia `mm:induel` + `mm:duel:{address}` via Lua atómico (pair invariant).
+
+---
+
+## 9. Incremental vs Full Recovery
+
+Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay 15-30× más bloques/min).
 
 ```typescript
 const INCREMENTAL_THRESHOLD_SECONDS = 1800; // 30 min post-L2
@@ -314,187 +273,148 @@ async function chooseRecoveryStrategy(client: PublicClient, checkpoint: bigint) 
 }
 ```
 
-Usar `safe` (no `latest`) evita que bloques del sequencer sin confirmar inflen el gap artificialmente. `DEPLOY_BLOCK` sigue válido post-hardfork — el contrato persiste en L2.
+Si `checkpoint === 0n` (InMemoryCheckpointStore o primera vez) → usar `vaultDeployBlock` como from → full rebuild implícito.
+
+Usar `safe` (no `latest`) evita que bloques del sequencer sin confirmar inflen el gap artificialmente.
 
 ---
 
-## 8b. RPC Providers — Skynet SUNSET
+## 9b. RPC Providers — Skynet SUNSET
 
-**Skynet (Sky Mavis hosted RPC) está dado de baja** tras el hardfork L2. Migrar a uno de los proveedores oficiales listados en [docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers):
+> **Lazy-load**: §8b en versión anterior. Ver `references/ronin-l2-hardfork-migration.md` para tabla completa de providers.
 
-| Proveedor | Tier gratuito | Soporte WS | Notas |
-|---|---|---|---|
-| **Chainstack** | 3M req/mes | Sí | Nodos compartidos y dedicados; archive desde tier pago |
-| **dRPC** | Sí (CU) | Sí | Red decentralizada, load balancer automático; $49-$499/mes |
-| **Alchemy** | 300M CU/mes | Sí | Soporta Ronin L2 desde launch; debug APIs |
-| **Moralis** | Sí | Sí | Enterprise-grade, archive nodes, extended RPCs |
-| **Tenderly** | Sí | Sí | RPC + debugging integrado |
+Proveedores recomendados post-hardfork: **Conduit** (proveedor oficial preferido), **Chainstack** (archive nodes desde tier pago), **dRPC** (red decentralizada). Configurar dual RPC:
 
-**Para recovery**: Chainstack o dRPC son los más adecuados — ofrecen nodos archive (necesarios para backfill desde `DEPLOY_BLOCK`) y WS estable para live subscription post-recovery.
-
-**Configuración dual RPC** (HTTP para getLogs backfill, WS para live watch):
 ```typescript
 const httpClient = createPublicClient({ chain: ronin, transport: http(process.env.RONIN_RPC_HTTP) });
-const wsClient  = createPublicClient({ chain: ronin, transport: webSocket(process.env.RONIN_RPC_WS) });
-// Usar httpClient para replayEvents(); wsClient para watchContractEvent() post-recovery
+const wsClient   = createPublicClient({ chain: ronin, transport: webSocket(process.env.RONIN_RPC_WS) });
+// httpClient → replayEvents() (backfill)
+// wsClient  → watchContractEvent() (live, post-recovery)
 ```
 
 ---
 
-## 9. Health Gates
+## 10. Health Gates
 
-Two distinct endpoints. Never conflate them:
-
-| Probe | Path | During Recovery | After Ready | Action on failure |
+| Probe | Path | Durante Recovery | Tras Ready | Acción si falla |
 |---|---|---|---|---|
-| Liveness | `GET /health/live` | 200 (process alive) | 200 | Railway restarts pod |
-| Readiness | `GET /health/ready` | 503 `recovering` | 200 `ready` | Stop routing traffic |
+| Liveness | `GET /health/live` | 200 (proceso vivo) | 200 | Railway reinicia pod |
+| Readiness | `GET /health/ready` | 503 `recovering` | 200 `ready` | Para routing de tráfico |
 
 ```typescript
 type WorkerState = 'starting' | 'recovering' | 'ready' | 'draining';
-let workerState: WorkerState = 'starting';
-
-app.get('/health/live', (_req, res) => res.json({ status: 'ok', state: workerState }));
-
-app.get('/health/ready', (_req, res) => {
-  if (workerState !== 'ready') return res.status(503).json({ status: workerState });
-  res.json({ status: 'ready' });
-});
-
-// Reject WS upgrades until recovery complete
-wsServer.on('headers', () => {
-  if (workerState !== 'ready') throw new Error('Worker not ready');
-});
+// healthServer.setState('ready') se llama en index.ts TRAS eventListener.start() + reconcileDuelState()
 ```
 
-Railway `healthcheckPath` should point to `/health/live`. Full Railway config: `resilience-patterns` skill → section 9.
+Railway `healthcheckPath` → `/health/live`. Full Railway config: `resilience-patterns` skill.
 
 ---
 
-## 10. Error Handling During Recovery
+## 11. Error Handling During Recovery
 
-| Failure | Action | Rationale |
+| Fallo | Acción | Razonamiento |
 |---|---|---|
-| RPC unreachable during replay | `process.exit(1)` | Railway restarts; do not accept connections with incomplete state |
-| Redis unreachable at checkpoint load | `process.exit(1)` | Cannot recover without checkpoint; fatal |
-| Recovery takes > 2 minutes | `process.exit(1)` via `setTimeout` | Hung replay; Railway retry is safer than unknown state |
-| Partial event chunk failure | Log + exit | Skip-and-continue risks silent data loss |
+| RPC unreachable en `getBlockNumber()` | `process.exit(1)` | Fatal en startup step 2 |
+| NonceQueue.sync() falla | `process.exit(1)` | Fatal en startup step 3 |
+| Redis unreachable | Worker continúa en modo in-memory | Redis es opcional; loguear `redis:disabled` |
+| Chunk RPC error durante replay | `EventListener` loguea `events:polling_error`; reintenta en el tick siguiente | No sale — el polling continúa |
+| `reconcileDuelState` RPC error | Loguea `reconcile:rpc_error`; sigue con el resto de duelos | Soft failure — no bloquea ready |
 
 ```typescript
-// Hard 2-minute timeout — exit and let Railway restart
-const timer = setTimeout(() => {
-  console.error({ action: 'recovery_timeout' });
+// Hard 2-minute watchdog en shutdown (no en startup en el código real)
+const watchdog = setTimeout(() => {
+  logger.error('worker:shutdown_watchdog');
   process.exit(1);
-}, 120_000);
-
-try {
-  workerState = 'recovering';
-  const checkpoint = await loadCheckpoint(redis).catch(() => DEPLOY_BLOCK);
-  const strategy = await chooseRecoveryStrategy(client, checkpoint);
-  const events = await replayEvents(client, redis, vaultAddress,
-    strategy === 'full' ? DEPLOY_BLOCK : checkpoint,
-    await client.getBlockNumber()
-  ).catch(err => { console.error({ action: 'replay_failed', error: String(err) }); process.exit(1); });
-  const activeDuels = reconstructDuelMap(events);
-  await recoverVrfState(client, vaultAddress, activeDuels);
-  await reconcileQueues(redis, activeDuels);
-  workerState = 'ready';
-  console.info({ action: 'recovery_complete', activeDuels: activeDuels.size, strategy });
-} finally {
-  clearTimeout(timer);
-}
+}, (config.drainingSeconds - 2) * 1000);
 ```
 
-**Alert rule**: Log `recovery_timeout` and `replay_failed` to Sentry with `level: 'fatal'`.
+**Alert rule**: Log `replay_failed` y `reconcile:rpc_error` a Sentry con `level: 'fatal'` si el conteo de errores supera un threshold.
+
 ---
 
-## 11. Recovery Playbook
+## 12. Recovery Playbook
 
-| Scenario | Symptom | Recovery Action |
+| Scenario | Síntoma | Acción |
 |---|---|---|
-| Normal deploy | Worker restarts, short gap | Incremental replay from checkpoint; < 30s |
-| OOM kill | Process killed mid-operation | Checkpoint may be 1 chunk behind; incremental replay |
-| Long outage (> 50 min) | Checkpoint stale | Full rebuild from deploy block |
-| RPC down at startup | `replay_failed` in logs | Worker exits; Railway retries; RPC must recover first |
-| Redis down at startup | Cannot load checkpoint | Worker exits; fatal; Redis must recover first |
-| Corrupt checkpoint | Gap looks wrong | Delete `recovery:checkpoint:lastBlock` from Redis; next boot does full rebuild |
-| VRF resolved while down | Duel stuck ACTIVE in memory | `recoverVrfState` detects via `readContract`; removes from active map |
-| Player in queue + in duel | Duplicate matchmaking | `reconcileQueues` removes from queue before WS opens |
+| Normal deploy | Worker reinicia, gap corto | Incremental replay desde checkpoint; < 30s |
+| OOM kill | Proceso matado a mitad | Checkpoint puede estar 1 chunk atrás; incremental replay |
+| Long outage (> 30 min) | Checkpoint stale | Full rebuild desde `vaultDeployBlock` |
+| RPC down en startup | `rpc:connection_failed` → exit | Railway reinicia; RPC debe recuperarse primero |
+| Redis down en startup | Worker continúa in-memory | Loguea `redis:disabled`; checkpoint se pierde al reiniciar |
+| Checkpoint corrompido | Gap parece incorrecto | `redis-cli DEL worker:lastProcessedBlock`; próximo boot hace full rebuild |
+| Duel bot stuck | `bot:recovery:stuck_duel_found` en logs | `attemptBotRecovery()` cancela on-chain; si falla 3×: `bot:recovery:disabled_permanently` |
+| VRF resuelto mientras caído | Duel se muestra ACTIVE en memory | `reconcileDuelState()` lo detecta via `readContract`; lo limpia |
+| Player en queue + en duel | Doble estado (Redis queue) | `reconcileDuelState()` llama `matchmaking.clearDuel()` que limpia `mm:induel` |
 
-**Emergency reset**: `redis-cli DEL recovery:checkpoint:lastBlock` — next boot does full rebuild from `DEPLOY_BLOCK`.
+**Emergency reset**: `redis-cli DEL worker:lastProcessedBlock` → próximo boot hace full rebuild desde `vaultDeployBlock`.
 
 ---
 
-## 12. Common Pitfalls
+## 13. Common Pitfalls
 
-| Pitfall | Problem | Fix |
+| Pitfall | Problema | Fix |
 |---|---|---|
-| Not sorting events by blockNumber+logIndex | Duel appears resolved before created | Always sort before reconstructing state |
-| getLogs without block chunking | Ronin returns error for > 200 block range | Always chunk with `CHUNK_SIZE = 200n` |
-| Saving checkpoint before processing chunk | Crash mid-chunk skips events | Save checkpoint only after processing each chunk |
-| Accepting WS before recovery complete | Players join with stale matchmaking state | Gate WS upgrade on `workerState === 'ready'` |
-| Reading `DuelCreated` only (not `DuelResolved`) | Active duel map includes resolved duels | Always replay both event types; subtract resolved |
-| Not confirming blocks (CONFIRMATION_DEPTH = 0) | Shallow reorg can corrupt state | Use `CONFIRMATION_DEPTH = 5` minimum |
-| Concurrency: too many parallel readContract calls | RPC rate limit exceeded (100 req/s HTTP) | Batch VRF checks in groups of 20 |
-| No recovery timeout | RPC hangs forever; worker never becomes ready | Set a hard 2-minute timeout; exit and let Railway retry |
-| Nonce not synced after recovery | First operator tx uses stale nonce; fails | Always sync nonce (see `operator-wallet-management`) after event replay |
-| Full rebuild every restart | Slow startup even for short downtime | Use incremental/full threshold based on **wall-clock time**, no bloques fijos |
-| Threshold en bloques fijos | Falla post-L2 (15-30× más bloques/min) | Usar `INCREMENTAL_THRESHOLD_SECONDS` por timestamp |
-| `CONFIRMATION_DEPTH = 5` post-L2 | Solo 0.5-1s de buffer a 200ms/block — insuficiente | Usar block tag `safe` (post-L2) en lugar de offset numérico |
-| Backfill sin split en hardfork | Un rango que cruza block #55,577,490 (mainnet) / #45,528,550 (Saigon) lanza error del nodo o devuelve logs incompletos | Usar `replayEvents()` con split automático en §4a |
-| CHUNK_SIZE 200 post-L2 | Innecesariamente lento (puede usar 500+); no causa error pero multiplica las llamadas RPC | Usar `CHUNK_SIZE_POST_L2 = 500n` y aumentar a 1000 cuando el RPC lo confirme |
-| `chooseRecoveryStrategy` con `latest` | Bloques del sequencer no confirmados inflan el gap → full rebuild innecesario | Usar `safe` block como referencia en el cálculo del gap |
-| Usar Skynet RPC post-hardfork | Servicio dado de baja — 100% de las llamadas fallan | Migrar a Chainstack / dRPC / Alchemy (ver §8b) |
-| Replay sin dedupe inbox | Mismo `txHash:logIndex` procesado N veces tras crash mid-chunk | Persistir `Set<string>` de processed log keys en Redis (TTL 24h) |
-| Confiar en delivery exactly-once | Imposible (Two Generals); duplicados garantizados | Diseñar **consumers idempotentes** keyed en `txHash:logIndex` — exactly-once **effects**, no delivery |
-| Stream consumer crash sin XAUTOCLAIM | Mensajes en PEL nunca se reclaiman | Otro worker corre `XAUTOCLAIM stream group consumer min-idle-time 0` |
+| Usar `getLogs` con `parseAbiItem` en lugar de `getContractEvents` con ABI completo | ABI drift silencioso; eventos perdidos | Usar `getContractEvents({ abi: vaultAbi })` como en el código real |
+| Checkpoint key equivocada (`recovery:checkpoint:lastBlock`) | No lee el checkpoint real | Key real: `worker:lastProcessedBlock` |
+| Queue keys inventadas (`queue:coinflip:1`) | Reconciliación no encuentra nada | Keys reales: `mm:queue:{tierId}:{gameType}`, `mm:induel` |
+| Checkpoint guardado ANTES de procesar el chunk | Crash mid-chunk skippea eventos | Guardar checkpoint DESPUÉS de que `onLogs()` resuelve |
+| Aceptar WS antes de que `healthServer.setState('ready')` se llame | Jugadores joinean con estado incompleto | La lógica de readiness gate debe estar ANTES del `setState('ready')` |
+| `CONFIRMATION_DEPTH` numérico post-L2 | 5 blocks @ 200ms/block = 1s — insuficiente | Usar `blockTag: 'safe'` como techo del replay |
+| `enableAutoPipelining` en Redis Cluster dinámico | MOVED errors en pipeline — batch commands fallan | Seguro en single-node; desactivar si hay resharding/failover dinámico |
+| Full rebuild en cada restart | Startup lento incluso para gap corto | Usar `INCREMENTAL_THRESHOLD_SECONDS` basado en wall-clock timestamp |
+| `reconcileDuelState` sin shape validation del tuple | `Number(undefined)` silencioso → status incorrecto | Validar `Array.isArray(tuple) && tuple.length >= DUEL_FIELD.STATUS + 1` primero |
+| Bot recovery confundido con startup recovery | Patrones mezclados | `bot-recovery.ts` es auto-healing loop; startup recovery es `EventListener + reconcile` |
+| Backfill sin split en hardfork | Rango que cruza #55,577,490 (mainnet) / #45,528,550 (Saigon) → error o logs incompletos | Ver §4a y `references/ronin-l2-hardfork-migration.md` |
+| Usar Skynet RPC post-hardfork | 100% fallos | Migrar a Conduit / Chainstack / dRPC |
 
 ---
 
-## 13. Exactly-Once Effects + Outbox (Recovery-Safe)
+## 14. Exactly-Once Effects + Outbox (Recovery-Safe)
 
 > **Lazy-load**: `references/exactly-once-outbox-recovery.md` contiene el patrón completo (dedupe inbox con `SET NX EX`, atomic checkpoint+state via Redis `MULTI/EXEC`, outbox vía Redis Streams + `XAUTOCLAIM`). Cargar SOLO al implementar dedup o atomic checkpoints.
 
-Resumen one-liner: exactly-once *delivery* es imposible (Two Generals); CryptoDuels logra exactly-once **effects** vía 3 capas — dedupe inbox keyed en `txHash:logIndex` (TTL 24h), state updates idempotentes (`Map.set`, Redis `SET`), outbox via Redis Streams para notificaciones recovery-safe. Combinado con `MULTI/EXEC` para checkpoint+state atómico (patrón Envio).
-
-Cross-refs: `idempotency-patterns` (patrón completo), `redis-patterns` §Streams (XAUTOCLAIM/PEL).
+Resumen: exactly-once *delivery* es imposible (Two Generals). CryptoDuels logra exactly-once **effects** vía 3 capas — dedupe inbox keyed en `txHash:logIndex` (TTL 24h), state updates idempotentes (`Map.set`, Redis `SET`), outbox via Redis Streams para notificaciones recovery-safe. `MULTI/EXEC` para checkpoint+state atómico.
 
 ---
 
-## 14. Ronin L2 Hardfork — Estado Post-Migración (completado 12-may-2026)
+## 15. Ronin L2 Hardfork — Estado Post-Migración (completado 12-may-2026)
 
-> **Lazy-load**: `references/ronin-l2-hardfork-migration.md` contiene el plan de cutover completo, dual-mode code, math de chunking pre/post-L2 y semántica de block tags OP Stack. Cargar SOLO si necesitas referencia histórica o debugear problemas del cutover.
-
-**Estado actual**: migración completada. Todos los workers operan en modo L2.
+> **Lazy-load**: `references/ronin-l2-hardfork-migration.md` contiene plan de cutover completo, dual-mode code, math de chunking pre/post-L2 y semántica de block tags OP Stack.
 
 | Aspecto | Valor post-migración |
 |---|---|
 | Split point mainnet / Saigon | #55,577,490 / #45,528,550 |
 | Block time / finality | ~200ms / `blockTag: 'safe'` (~10-30 min) |
 | `INCREMENTAL_THRESHOLD_SECONDS` | 1800 (30 min) |
-| `CHUNK_SIZE` | 500 (conservador); subir a 1000 cuando el RPC lo confirme |
-| Skynet RPC | SUNSET — Chainstack / dRPC / Alchemy (§8b) |
-| `DEPLOY_BLOCK` / dual-mode flag | Sigue válido / ya no necesario |
+| `CHUNK_SIZE` en código real | 200n (pendiente actualizar a 500n tras confirmar con RPC provider) |
+| Skynet RPC | SUNSET — Conduit / Chainstack / dRPC |
+| RPC block range limit post-L2 | ~10.000 bloques (reth default); verificar con provider |
 
-Ver §4a para split de backfill y §8b para RPCs.
 ---
 
-## 15. Reference Map
+## 16. Reference Map
 
 | Topic | Location |
 |---|---|
-| Event subscription (running state) | `.claude/skills/on-chain-event-listener` |
-| Startup sequence + health state machine | `.claude/skills/resilience-patterns` |
+| Event subscription (running state) | `apps/worker/src/events/listener.ts` |
+| Checkpoint store real | `apps/worker/src/infra/checkpoint-store.ts` |
+| Startup sequence real | `apps/worker/src/index.ts` |
+| Duel state manager | `apps/worker/src/duels/state.ts` |
+| Startup reconcile | `apps/worker/src/duels/reconcile.ts` |
+| Bot self-healing | `apps/worker/src/matchmaking/bot-recovery.ts` |
+| Redis queue keys reales | `apps/worker/src/matchmaking/redis-queue.ts` |
 | Queue state structure | `.claude/skills/matchmaking-engine` |
 | Operator nonce recovery | `.claude/skills/operator-wallet-management` |
-| Domain events during recovery | `.claude/skills/event-driven-architecture` |
-| Idempotency + outbox + dedupe inbox | `.claude/skills/idempotency-patterns` |
-| Redis Streams (XAUTOCLAIM, PEL, persistence) | `.claude/skills/redis-patterns` |
-| Railway worker recovery as mitigación | `.claude/skills/railway-general-knowledge` |
+| Idempotency + outbox + dedupe | `.claude/skills/idempotency-patterns` |
+| Redis Streams (XAUTOCLAIM, PEL) | `.claude/skills/redis-patterns` |
+| Startup sequence diagram | `references/startup-sequence-diagram.md` |
+| Exactly-once outbox pattern | `references/exactly-once-outbox-recovery.md` |
+| Ronin L2 hardfork migration | `references/ronin-l2-hardfork-migration.md` |
 | viem getLogs docs | https://viem.sh/docs/actions/public/getLogs.html |
-| Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
-| Ronin RPC limits + L2 cutover | CLAUDE.md → Gotchas de Ronin section + RONIN.md |
+| viem getContractEvents | https://viem.sh/docs/contract/getContractEvents |
 | OP Stack block tags (safe/finalized) | https://docs.optimism.io/ |
+| Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
 | Ronin node providers (post-Skynet) | https://docs.roninchain.com/developers/tools/node-providers |
-| Chainstack Ronin docs | https://docs.chainstack.com/docs/ronin-tooling |
 | ioredis auto pipelining | https://github.com/redis/ioredis#auto-pipelining |
+| ioredis autopipeline cluster issue | https://github.com/redis/ioredis/issues/2075 |
+| Redis persistence docs | https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/ |

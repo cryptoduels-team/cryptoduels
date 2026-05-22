@@ -2,7 +2,7 @@
 
 > Codigo extendido y patrones avanzados. Cargar SOLO cuando estes implementando matchmaking concreto. Para overview y reglas, ver `../SKILL.md`.
 
-> Verificado: 2026-05-01. ioredis 5.4.0, Redis 8.6.
+> Verificado: 2026-05-22. ioredis 5.4.0, Redis 8.6. Cross-checked contra apps/worker/src/matchmaking/** (código real implementado).
 
 ---
 
@@ -434,6 +434,103 @@ const BOT_ADDRESS = process.env.BOT_OPERATOR_ADDRESS as string;
 - Si hay múltiples humanos en timeout simultáneo, el bot puede estar "ocupado" (lock tomado). Serialización natural.
 - El contrato puede necesitar lógica especial si el bot no paga escrow real — verificar con `docs/SPEC.md`.
 - Tests: `bot.test.ts` (happy path + expired offer + lock contention) + `INV-Consent` `it.todo` en property tests.
+
+---
+
+## 13. Queue Join / Leave — Código de referencia
+
+> Los patrones de datos reales usan `mm:` prefix y `tierId` (índice). Los ejemplos de abajo mantienen la lógica conceptual; adaptar keys al esquema real de `redis-queue.ts`.
+
+```typescript
+// Implementación conceptual — ver redis-queue.ts para versión de producción con atomicAddPlayer Lua
+async function joinQueue(
+  redis: Redis,
+  address: string,
+  tierId: number,
+  gameType: GameType | undefined,
+): Promise<void> {
+  const queueKey = `mm:queue:${tierId}:${queueGameSuffix(gameType)}`;
+  const playerKey = `mm:player:${address}`;
+  const now = Date.now();
+  // En producción: atomicAddPlayer Lua (ver redis-queue.ts) previene TOCTOU
+  const pipe = redis.pipeline();
+  pipe.zadd(queueKey, now, address);
+  pipe.hset(playerKey, { tierId, gameType: queueGameSuffix(gameType), joinedAt: now });
+  pipe.expire(playerKey, 600); // crash-recovery TTL
+  await pipe.exec();
+}
+
+async function leaveQueue(redis: Redis, address: string): Promise<void> {
+  const info = await redis.hgetall(`mm:player:${address}`);
+  if (!info.tierId) return;
+  const queueKey = `mm:queue:${info.tierId}:${info.gameType}`;
+  const pipe = redis.pipeline();
+  pipe.zrem(queueKey, address);
+  pipe.del(`mm:player:${address}`);
+  await pipe.exec();
+}
+```
+
+---
+
+## 14. Reconnect & Grace Period — Código de referencia
+
+```typescript
+// In-memory variant (MatchmakingQueue) — 15s grace via setTimeout
+function onPlayerDisconnect(address: string, queue: MatchmakingQueue): void {
+  queue.removePlayer(address as `0x${string}`, true); // disconnect=true → starts grace
+}
+
+function onPlayerReconnect(address: string, ws: WebSocket, queue: MatchmakingQueue): void {
+  // addPlayer checks gracePeriod map, restores FIFO position if tier+gameType match
+  // queue.ts#addPlayer: splice(insertAt, 0, entry) respeta índice original
+}
+
+// Redis variant: addPlayer lee mm:grace:{addr}, restaura joinedAt original
+// Redis variant: clock-skew detection (GAP-9): if now < queue[0].joinedAt → insert at tail
+
+async function restorePlayerContext(
+  redis: Redis,
+  address: string,
+  ws: WebSocket,
+): Promise<void> {
+  const playerInfo = await redis.hgetall(`mm:player:${address}`);
+  if (playerInfo.tierId) {
+    ws.send(JSON.stringify({ type: 'QUEUE_RESTORED', tierId: Number(playerInfo.tierId), gameType: playerInfo.gameType }));
+    return;
+  }
+  const duelInfo = await redis.hgetall(`mm:duel:${address}`);
+  if (duelInfo.partner) {
+    ws.send(JSON.stringify({ type: 'DUEL_ACTIVE', partner: duelInfo.partner, tierId: Number(duelInfo.tierId) }));
+  }
+}
+```
+
+---
+
+## 15. Queue Stats — Código de referencia
+
+```typescript
+async function updateQueueStats(redis: Redis, tierId: number, gameType: GameType | undefined): Promise<void> {
+  const queueKey = `mm:queue:${tierId}:${queueGameSuffix(gameType)}`;
+  const statsKey = `matchmaking:stats:${tierId}:${queueGameSuffix(gameType)}`;
+  const depth = await redis.zcard(queueKey);
+
+  const oldest = await redis.zrange(queueKey, 0, 0, 'WITHSCORES');
+  const oldestScore = oldest.length >= 2 ? parseInt(oldest[1]) : Date.now();
+  const waitMs = Date.now() - oldestScore;
+
+  await redis.hset(statsKey, { depth, maxWaitMs: waitMs, updatedAt: Date.now() });
+
+  logger.info({
+    action: 'queue_stats',
+    tierId,
+    gameType,
+    depth,
+    maxWaitMs: waitMs,
+  });
+}
+```
 
 ---
 

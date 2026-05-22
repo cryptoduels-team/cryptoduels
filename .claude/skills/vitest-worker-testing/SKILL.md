@@ -43,7 +43,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.6 (pinned). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
+> Verificado: 2026-05-22. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.6 (pinned). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul), **`vi.setTimerTickMode('nextTimerAsync')`** (sinon/fake-timers v15, ver §5). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), **`vi.restoreAllMocks` ya NO afecta automocks** — solo restaura spies creados con `vi.spyOn` (ver §11), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based + `ignoreEmptyLines` removido + `experimentalAstAwareRemapping` removido (activo por defecto). **`pool: 'forks'` es el default en Vitest 4** — el flag en CLAUDE.md sigue siendo obligatorio para claridad, pero ya no es un workaround. Requiere Vite >= 6.0. **Node 25 gotcha**: Web Storage API enabled por defecto rompe tests que asumen `localStorage === undefined` — usar `NODE_OPTIONS=--no-webstorage` en worker (irrelevante normalmente porque worker corre `environment: 'node'`, no jsdom, pero relevante si añades Edge runtime tests). **Harness real WS (PR-A/B/C #388/389/390)**: `ws-test-harness.ts` introducido como patrón canónico — ver §4.
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -248,8 +248,13 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); }); // ALWAYS restore
 ```
 
-- Use `vi.advanceTimersByTimeAsync(ms)` (Vitest 4+), NOT `vi.advanceTimersByTime(ms)` — the async version resolves promise-based timer callbacks correctly
-- Heartbeat: advance 30_000ms → check `ws.ping` called → advance 5_000ms more → check `ws.terminate`
+**Sync vs. async — usa el que corresponda:**
+- `vi.advanceTimersByTime(ms)` (sync) — correcto cuando los callbacks del timer son síncronos (e.g. heartbeat `ping`, `terminate`, token bucket). Los tests de `heartbeat.test.ts` y `rate-limiter.test.ts` del worker usan la versión sync correctamente.
+- `vi.advanceTimersByTimeAsync(ms)` (async) — **obligatorio** cuando los callbacks devuelven `Promise` (e.g. saga tick, matchmaking tick que llama `await queue.tryMatch()`). Si usas sync con un callback async, las promesas no se resuelven dentro del avance.
+
+**`vi.setTimerTickMode('nextTimerAsync')` (Vitest 4.1 — sinon/fake-timers v15)** — resuelve el problema de unhandled rejections cuando un callback async lanza dentro de `advanceTimersByTimeAsync`. Actívalo si necesitas que timers avancen automáticamente al resolverse promesas, sin `advanceTimersByTimeAsync` manual. **Ver ejemplo en `references/vitest-examples.md`.**
+
+- Heartbeat: advance 30_000ms → check `ws.ping` called (sync — callback es síncrono)
 - Queue timeout: advance 60_000ms → check `queue.size() === 0`
 
 ### Graceful shutdown drain (30s)
@@ -402,6 +407,10 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `vi.fn()` para `sessions` en tests de close handler | Identity check `sessions.get(addr) === ws` siempre falla con stub | Pasar `SessionManager` real a `buildHarnessDeps` |
 | `await closeClient(client)` antes de assert cleanup | Cliente cerrado ≠ servidor terminó su chain `.then(.then)` | Usar `closeAndAwaitServerSide(client, serverSide)` |
 | Listener `message` registrado después de `await openClient` | Nonce frame llega antes del listener — timeout flaky | Registrar listener ANTES de open (usar `readFirstMessage` en paralelo) |
+| `vi.advanceTimersByTime` con callbacks async (sagas, redis) | Promesas no se resuelven dentro del avance — asserts fallan | Usar `vi.advanceTimersByTimeAsync`; sync es correcto solo para callbacks síncronos |
+| `vi.restoreAllMocks()` para limpiar automocks (Vitest 4) | Automocks ya no son afectados — solo restaura `vi.spyOn` spies | Llamar `vi.clearAllMocks()` o `vi.resetAllMocks()` para automocks |
+| `test.sequential` (Vitest 4) | API deprecated — ya no se garantiza el orden en futuros releases | Usar `{ concurrent: false }` en el test individual para overridear herencia |
+| `coverage.ignoreEmptyLines` o `coverage.experimentalAstAwareRemapping` en config | Opciones removidas en Vitest 4 — build falla | Eliminar ambas opciones; AST remapping activo por defecto |
 
 ## 12. Redis Integration Testing — Resumen
 

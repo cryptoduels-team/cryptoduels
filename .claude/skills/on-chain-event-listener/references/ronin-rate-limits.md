@@ -1,7 +1,7 @@
 # Ronin RPC Rate Limits y Estrategia de Throttling
 
-> Verificado: 2026-05-15 (post hardfork L2 12-may-2026). Sky Mavis Skynet SUNSET confirmado.
-> Fuente: docs.roninchain.com/developers/tools/node-providers, dwellir.com/blog/top-ronin-rpc-providers-2026.
+> Verificado: 2026-05-22 (hardfork L2 completado 2026-05-12, bloque 55.577.490). Sky Mavis Skynet SUNSET completado.
+> Fuente: docs.roninchain.com/developers/tools/node-providers, docs.chainstack.com/reference/ronin-getlogs, crypto.news/ronin-l2-hard-fork-completes.
 
 ## Proveedores Recomendados — Post-L2 (2026)
 
@@ -20,10 +20,10 @@
 
 | Método | Límite |
 |--------|--------|
-| Requests | 100 req/min (no req/s) |
-| WebSocket JSON-RPC | NO expuesto |
+| Requests | 100 req/min |
+| WebSocket JSON-RPC | NO expuesto en RPC público |
 
-El RPC público es solo para desarrollo. **No usar en producción** para worker event listener.
+El RPC público es solo para desarrollo/testing. **No usar en producción** para worker event listener.
 
 ## Rate Limits por Proveedor (referencia)
 

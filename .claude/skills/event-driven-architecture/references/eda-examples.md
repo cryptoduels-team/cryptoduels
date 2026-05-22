@@ -1,584 +1,437 @@
-# EDA Code Examples — CryptoDuels Worker
+# Ejemplos de código EDA — Worker de CryptoDuels
 
-Full reference implementations. Copy and adapt; do not use as-is without reviewing against the current codebase.
+Implementaciones de referencia. Copiar y adaptar; revisar siempre contra el código real antes de usar.
+
+**Stack real**: viem para Ronin, `TypedEventBus` sobre `node:events`, nombres de evento PascalCase.
 
 ---
 
-## 1. `event-bus.ts`
+## 1. `infra/event-bus.ts` — Bus de dominio
+
+El bus ya está implementado. No reinventar. Ver el fuente en
+`apps/worker/src/infra/event-bus.ts`. A continuación, los fragmentos
+más relevantes como referencia.
 
 ```typescript
-// apps/worker/src/events/event-bus.ts
-import EventEmitter from 'eventemitter3';
-import type { EventMap } from './domain-events';
+// apps/worker/src/infra/event-bus.ts
+import { EventEmitter } from 'node:events';
 
-/**
- * Singleton typed event bus.
- * All domain events flow through this instance.
- * Register handlers once at startup via registerHandlers().
- */
-class DomainEventBus extends EventEmitter<EventMap> {
-  /** Emit with runtime guard — skipped when dryRun is active (startup replay). */
-  private _dryRun = false;
+export interface DomainEvents {
+  DuelCreated:             { duelId: string; player1: `0x${string}`; player2: `0x${string}`; gameType: GameType; entryAmount: string; txHash: string; };
+  DuelResolved:            { duelId: string; winner: `0x${string}`; loser: `0x${string}`; prize: string; seed: string; gameType: GameType; txHash: string; };
+  DuelCancelled:           { duelId: string; player: `0x${string}`; txHash: string; };
+  PlayerMatched:           { player1: `0x${string}`; player2: `0x${string}`; tierId: number; gameType: GameType; player1WaitMs: number; player2WaitMs: number; };
+  MatchmakingUpdated:      { tierId: number; gameType: GameType | undefined; queueDepth: number; };
+  BalanceChanged:          { address: `0x${string}`; type: 'deposit' | 'withdrawal'; amount: string; txHash: string; };
+  PlayerConnectionChanged: { address: `0x${string}`; connected: boolean; };
+  ChessGameEnded:          { duelId: bigint; winner: `0x${string}` | null; reason: ChessEndReason; replayLog: ReplayEntry[]; };
+  CompensationEscalation:  { player: `0x${string}`; error: string; step: string; };
+  VrfTimeout:              { duelId: string; player1: `0x${string}`; player2: `0x${string}`; createdAt: number; ageMs: number; onChainStatus: 'ACTIVE' | 'RESOLVED' | 'CANCELLED'; };
+}
 
-  enableDryRun(): void  { this._dryRun = true; }
-  disableDryRun(): void { this._dryRun = false; }
+export type DomainEventName = keyof DomainEvents;
+export type DomainEventHandler<E extends DomainEventName> = (payload: DomainEvents[E]) => void;
 
-  override emit<K extends keyof EventMap>(
-    event: K,
-    ...args: EventEmitter.ArgumentMap<EventMap>[K]
-  ): boolean {
-    if (this._dryRun) return false;
-    return super.emit(event, ...args);
+export class TypedEventBus {
+  private readonly emitter = new EventEmitter();
+
+  constructor() { this.emitter.setMaxListeners(50); }
+
+  on<E extends DomainEventName>(event: E, handler: DomainEventHandler<E>): () => void {
+    this.emitter.on(event, handler as (...args: unknown[]) => void);
+    return () => this.emitter.off(event, handler as (...args: unknown[]) => void);
   }
-}
 
-export const bus = new DomainEventBus();
-```
+  once<E extends DomainEventName>(event: E, handler: DomainEventHandler<E>): void {
+    this.emitter.once(event, handler as (...args: unknown[]) => void);
+  }
 
----
+  /** Despacha a todos los suscriptores. Errores por suscriptor no detienen el loop. */
+  emit<E extends DomainEventName>(event: E, payload: DomainEvents[E]): void {
+    const listeners = this.emitter.rawListeners(event);
+    if (listeners.length === 0) { logger.debug('bus:no_listeners', { event }); return; }
 
-## 2. `domain-events.ts`
-
-```typescript
-// apps/worker/src/events/domain-events.ts
-
-/** Hex address, lowercase, 0x-prefixed */
-type Address = `0x${string}`;
-
-export interface PlayerDepositedEvent {
-  player: Address;
-  amount: string;        // USDC raw units as string (BigInt serialized)
-  newBalance: string;
-  blockNumber: number;
-  txHash: string;
-}
-
-export interface PlayerWithdrawnEvent {
-  player: Address;
-  amount: string;
-  newBalance: string;
-  blockNumber: number;
-  txHash: string;
-}
-
-export interface MatchmakingPairedEvent {
-  playerA: Address;
-  playerB: Address;
-  gameId: string;
-  tier: string;          // e.g. "1" | "5" | "10" | "25" | "50" | "100"
-  entryAmount: string;   // USDC raw units
-  pairedAt: number;      // Date.now()
-}
-
-export interface DuelCreatedEvent {
-  duelId: string;
-  playerA: Address;
-  playerB: Address;
-  gameId: string;
-  entryAmount: string;
-  blockNumber: number;
-  txHash: string;
-}
-
-export interface DuelVrfRequestedEvent {
-  duelId: string;
-  vrfRequestId: string;
-  blockNumber: number;
-  txHash: string;
-}
-
-export interface DuelResolvedEvent {
-  duelId: string;
-  winner: Address;
-  loser: Address;
-  prizeAmount: string;   // net prize after fee
-  fee: string;
-  gameId: string;
-  seed: string;          // VRF seed used
-  blockNumber: number;
-  txHash: string;
-  resolvedAt: number;
-}
-
-export interface DuelCancelledEvent {
-  duelId: string;
-  player: Address;       // who initiated cancel (or operator for timeout)
-  reason: 'player_request' | 'timeout' | 'vrf_failure';
-  blockNumber: number;
-  txHash: string;
-}
-
-export interface PlayerConnectedEvent {
-  player: Address;
-  sessionId: string;
-  connectedAt: number;
-}
-
-export interface PlayerDisconnectedEvent {
-  player: Address;
-  sessionId: string;
-  disconnectedAt: number;
-}
-
-/** EventMap ties event names to their payload types for eventemitter3 generics. */
-export type EventMap = {
-  'player:deposited':      [PlayerDepositedEvent];
-  'player:withdrawn':      [PlayerWithdrawnEvent];
-  'matchmaking:paired':    [MatchmakingPairedEvent];
-  'duel:created':          [DuelCreatedEvent];
-  'duel:vrf_requested':    [DuelVrfRequestedEvent];
-  'duel:resolved':         [DuelResolvedEvent];
-  'duel:cancelled':        [DuelCancelledEvent];
-  'player:connected':      [PlayerConnectedEvent];
-  'player:disconnected':   [PlayerDisconnectedEvent];
-};
-```
-
----
-
-## 3. `event-bridge.ts`
-
-```typescript
-// apps/worker/src/events/event-bridge.ts
-import type { ethers } from 'ethers';
-import { bus } from './event-bus';
-import type {
-  DuelCreatedEvent,
-  DuelResolvedEvent,
-  DuelCancelledEvent,
-  DuelVrfRequestedEvent,
-  PlayerDepositedEvent,
-  PlayerWithdrawnEvent,
-} from './domain-events';
-
-/**
- * Bridges raw Vault contract events to typed domain events on the bus.
- * All ABI decoding and BigInt→string conversion lives here.
- * The rest of the codebase never touches ethers.Log directly.
- */
-export function attachVaultBridge(vaultContract: ethers.Contract): void {
-  vaultContract.on(
-    'Deposited',
-    (player: string, amount: bigint, newBalance: bigint, event: ethers.EventLog) => {
-      const e: PlayerDepositedEvent = {
-        player:     player.toLowerCase() as `0x${string}`,
-        amount:     amount.toString(),
-        newBalance: newBalance.toString(),
-        blockNumber: event.blockNumber,
-        txHash:     event.transactionHash,
-      };
-      bus.emit('player:deposited', e);
+    for (const listener of listeners) {
+      try {
+        const result = (listener as (p: DomainEvents[E]) => unknown)(payload);
+        if (result != null && typeof (result as Promise<unknown>).catch === 'function') {
+          (result as Promise<unknown>).catch((err: unknown) => {
+            logger.error('bus:async_subscriber_error', { event, error: err instanceof Error ? err.message : String(err) });
+          });
+        }
+      } catch (err) {
+        logger.error('bus:subscriber_error', { event, error: err instanceof Error ? err.message : String(err) });
+      }
     }
-  );
+  }
 
-  vaultContract.on(
-    'Withdrawn',
-    (player: string, amount: bigint, newBalance: bigint, event: ethers.EventLog) => {
-      const e: PlayerWithdrawnEvent = {
-        player:     player.toLowerCase() as `0x${string}`,
-        amount:     amount.toString(),
-        newBalance: newBalance.toString(),
-        blockNumber: event.blockNumber,
-        txHash:     event.transactionHash,
-      };
-      bus.emit('player:withdrawn', e);
-    }
-  );
-
-  vaultContract.on(
-    'DuelCreated',
-    (duelId: bigint, playerA: string, playerB: string, gameId: bigint,
-     entryAmount: bigint, event: ethers.EventLog) => {
-      const e: DuelCreatedEvent = {
-        duelId:      duelId.toString(),
-        playerA:     playerA.toLowerCase() as `0x${string}`,
-        playerB:     playerB.toLowerCase() as `0x${string}`,
-        gameId:      gameId.toString(),
-        entryAmount: entryAmount.toString(),
-        blockNumber: event.blockNumber,
-        txHash:      event.transactionHash,
-      };
-      bus.emit('duel:created', e);
-    }
-  );
-
-  vaultContract.on(
-    'VRFRequested',
-    (duelId: bigint, vrfRequestId: string, event: ethers.EventLog) => {
-      const e: DuelVrfRequestedEvent = {
-        duelId:      duelId.toString(),
-        vrfRequestId,
-        blockNumber: event.blockNumber,
-        txHash:      event.transactionHash,
-      };
-      bus.emit('duel:vrf_requested', e);
-    }
-  );
-
-  vaultContract.on(
-    'DuelResolved',
-    (duelId: bigint, winner: string, loser: string, prizeAmount: bigint,
-     fee: bigint, gameId: bigint, seed: bigint, event: ethers.EventLog) => {
-      const e: DuelResolvedEvent = {
-        duelId:      duelId.toString(),
-        winner:      winner.toLowerCase() as `0x${string}`,
-        loser:       loser.toLowerCase() as `0x${string}`,
-        prizeAmount: prizeAmount.toString(),
-        fee:         fee.toString(),
-        gameId:      gameId.toString(),
-        seed:        seed.toString(),
-        blockNumber: event.blockNumber,
-        txHash:      event.transactionHash,
-        resolvedAt:  Date.now(),
-      };
-      bus.emit('duel:resolved', e);
-    }
-  );
-
-  vaultContract.on(
-    'DuelCancelled',
-    (duelId: bigint, player: string, reasonCode: bigint, event: ethers.EventLog) => {
-      const reasonMap: Record<number, DuelCancelledEvent['reason']> = {
-        0: 'player_request',
-        1: 'timeout',
-        2: 'vrf_failure',
-      };
-      const e: DuelCancelledEvent = {
-        duelId:  duelId.toString(),
-        player:  player.toLowerCase() as `0x${string}`,
-        reason:  reasonMap[Number(reasonCode)] ?? 'player_request',
-        blockNumber: event.blockNumber,
-        txHash:  event.transactionHash,
-      };
-      bus.emit('duel:cancelled', e);
-    }
-  );
+  removeAllListeners(): void { this.emitter.removeAllListeners(); }
+  listenerCount(event: DomainEventName): number { return this.emitter.listenerCount(event); }
 }
 ```
 
+Reglas clave:
+- `rawListeners()` en lugar de `emitter.emit()` → aislamiento de error por suscriptor.
+- Rechazos async se capturan con `.catch()` — no se convierten en unhandled rejections.
+- El bus es **dependencia opcional** en `EventProcessor` (`bus?: TypedEventBus`). Usar siempre `bus?.emit(...)`.
+
 ---
 
-## 4. `handlers/duel-resolved.ts`
+## 2. `events/types.ts` — Tipos de args on-chain
 
 ```typescript
-// apps/worker/src/handlers/duel-resolved.ts
-import type { DuelResolvedEvent } from '../events/domain-events';
-import type { WsServer }          from '../ws/ws-server';
-import type { BalanceCache }      from '../state/balance-cache';
-import type { StatsStore }        from '../state/stats-store';
-import type { ActiveDuels }       from '../state/active-duels';
+// apps/worker/src/events/types.ts
+export interface DuelCreatedArgs {
+  readonly duelId: bigint;
+  readonly player1: `0x${string}`;
+  readonly player2: `0x${string}`;
+  readonly gameType: number;
+  readonly tierId: number;
+  readonly entryAmount: bigint;
+}
 
-/**
- * Factory: inject dependencies at registration time, return handler.
- * Keeps the handler pure and unit-testable without global state.
- */
-export function makeOnDuelResolved(deps: {
-  ws:          WsServer;
-  balances:    BalanceCache;
-  stats:       StatsStore;
-  activeDuels: ActiveDuels;
-}) {
-  return async function onDuelResolved(e: DuelResolvedEvent): Promise<void> {
+export interface DuelResolvedArgs {
+  readonly duelId: bigint;
+  readonly winner: `0x${string}`;
+  readonly seed: bigint;
+  readonly gameType: number;
+  readonly prize: bigint;
+  readonly fee: bigint;
+}
+
+export interface DepositedArgs { readonly player: `0x${string}`; readonly amount: bigint; }
+export interface WithdrawnArgs  { readonly player: `0x${string}`; readonly amount: bigint; }
+export interface DuelCancelledArgs { readonly duelId: bigint; }
+```
+
+`bigint` nativo de viem. Sin `BigNumber`.
+
+---
+
+## 3. `events/processor.ts` — Bridge blockchain → bus
+
+La pieza clave del sistema. Recibe `viem` `Log[]` del listener, decodifica
+con `decodeEventLog` y emite en `TypedEventBus`.
+
+```typescript
+// apps/worker/src/events/processor.ts (fragmento)
+import { decodeEventLog } from 'viem';
+import type { Log, PublicClient } from 'viem';
+import { vaultAbi } from '../operator/abi.js';
+import type { TypedEventBus } from '../infra/event-bus.js';
+
+const MAX_PROCESSED_EVENTS = 10_000;
+
+export class EventProcessor {
+  private readonly processedEvents = new Set<string>();
+
+  constructor(
+    private readonly duelState: DuelStateManager,
+    private readonly sessions: SessionManager,
+    private readonly matchmaking: IMatchmakingQueue,
+    private readonly bus?: TypedEventBus,         // opcional — siempre bus?.emit()
+    private readonly publicClient?: PublicClient,
+    private readonly vaultAddress?: `0x${string}`,
+    private readonly deliveryManager?: DeliveryManager,
+    private readonly chessGameManager?: ChessGameManager,
+  ) {}
+
+  async processLogs(logs: Log[]): Promise<void> {
+    for (const log of logs) {
+      try {
+        await this.processLog(log);
+      } catch (err) {
+        // Eliminar del set de dedup para que pueda reintentarse
+        this.processedEvents.delete(`${log.transactionHash}:${log.logIndex}`);
+        logger.error('events:process_log_failed', { txHash: log.transactionHash, error: String(err) });
+      }
+    }
+  }
+
+  private async processLog(log: Log): Promise<void> {
+    // Deduplicación por txHash + logIndex
+    const eventKey = `${log.transactionHash}:${log.logIndex}`;
+    if (this.processedEvents.has(eventKey)) return;
+    this.processedEvents.add(eventKey);
+
+    // Limpiar set si crece demasiado (evita memory leak)
+    if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
+      const entries = Array.from(this.processedEvents);
+      for (const key of entries.slice(0, entries.length - MAX_PROCESSED_EVENTS / 2)) {
+        this.processedEvents.delete(key);
+      }
+    }
+
+    // Decodificar con viem — NOT ethers.Interface.parseLog
+    let decoded: { eventName: string; args: unknown };
     try {
-      // 1. Notify winner
-      deps.ws.sendToPlayer(e.winner, {
-        type:        'duel:resolved',
-        outcome:     'win',
-        duelId:      e.duelId,
-        prizeAmount: e.prizeAmount,
-        seed:        e.seed,
-        txHash:      e.txHash,
-      });
-
-      // 2. Notify loser
-      deps.ws.sendToPlayer(e.loser, {
-        type:    'duel:resolved',
-        outcome: 'loss',
-        duelId:  e.duelId,
-        txHash:  e.txHash,
-      });
-
-      // 3. Update balance cache (re-read from chain or apply delta)
-      await deps.balances.refresh(e.winner);
-      await deps.balances.refresh(e.loser);
-
-      // 4. Update stats
-      deps.stats.recordWin(e.winner, e.gameId);
-      deps.stats.recordLoss(e.loser, e.gameId);
-
-      // 5. Remove from active duels
-      deps.activeDuels.delete(e.duelId);
-    } catch (err) {
-      // Never let a handler crash the worker — log and continue
-      console.error('[onDuelResolved] Error processing event', { duelId: e.duelId, err });
+      decoded = decodeEventLog({
+        abi: vaultAbi,
+        data: log.data,
+        topics: log.topics,
+      }) as unknown as { eventName: string; args: unknown };
+    } catch {
+      logger.warn('events:decode_failed', { txHash: log.transactionHash, logIndex: log.logIndex });
+      return;
     }
-  };
-}
-```
 
----
+    const args = decoded.args as Record<string, unknown>;
 
-## 5. `commands/join-queue.ts`
-
-```typescript
-// apps/worker/src/commands/join-queue.ts
-import type { Queue }      from '../state/queue';
-import type { ActiveDuels } from '../state/active-duels';
-import { bus }             from '../events/event-bus';
-
-type Address = `0x${string}`;
-
-interface JoinQueueParams {
-  player:      Address;
-  gameId:      string;
-  tier:        string;
-  entryAmount: string;
-}
-
-/**
- * Command: add player to matchmaking queue.
- * Mutates queue state. May emit matchmaking:paired if a match is found.
- * Returns void — callers do not query state through commands.
- */
-export function joinQueue(
-  queue: Queue,
-  activeDuels: ActiveDuels,
-  params: JoinQueueParams
-): void {
-  const { player, gameId, tier } = params;
-
-  // Guard: already in a duel
-  if (activeDuels.hasPlayer(player)) {
-    throw new Error(`Player ${player} already in an active duel`);
+    switch (decoded.eventName) {
+      case 'DuelCreated':
+        await this.handleDuelCreated(args as unknown as DuelCreatedArgs, log);
+        break;
+      case 'DuelResolved':
+        await this.handleDuelResolved(args as unknown as DuelResolvedArgs, log);
+        break;
+      case 'DuelCancelled':
+        await this.handleDuelCancelled(args as unknown as DuelCancelledArgs, log);
+        break;
+      case 'Deposited':
+        this.handleDeposited(args as unknown as DepositedArgs, log);
+        break;
+      case 'Withdrawn':
+        this.handleWithdrawn(args as unknown as WithdrawnArgs, log);
+        break;
+    }
   }
 
-  // Guard: already in queue
-  if (queue.isQueued(player)) {
-    throw new Error(`Player ${player} already in queue`);
+  private async handleDuelResolved(args: DuelResolvedArgs, log: Log): Promise<void> {
+    const duelId = args.duelId.toString();
+    const winner = args.winner.toLowerCase() as `0x${string}`;
+    const duel = this.duelState.getDuel(duelId);
+    this.duelState.resolveDuel(duelId, winner, args.seed);
+
+    if (duel) {
+      await this.matchmaking.clearDuel(duel.player1);
+      await this.matchmaking.clearDuel(duel.player2);
+
+      // bus es dep. opcional — siempre ?.emit
+      this.bus?.emit('DuelResolved', {
+        duelId,
+        winner,
+        loser: duel.player1 === winner ? duel.player2 : duel.player1,
+        prize: args.prize.toString(),
+        seed:  args.seed.toString(),
+        gameType: toGameType(args.gameType),
+        txHash: log.transactionHash ?? '',
+      });
+    }
   }
 
-  queue.add(player, gameId, tier, params.entryAmount);
+  private handleDeposited(args: DepositedArgs, log: Log): void {
+    const player = args.player.toLowerCase() as `0x${string}`;
+    // Deposited y Withdrawn se unifican en BalanceChanged en el bus
+    this.bus?.emit('BalanceChanged', {
+      address: player,
+      type: 'deposit',
+      amount: args.amount.toString(),
+      txHash: log.transactionHash ?? '',
+    });
+  }
 
-  // Check for a match
-  const opponent = queue.findOpponent(player, gameId, tier);
-  if (opponent) {
-    queue.remove(player);
-    queue.remove(opponent);
-    bus.emit('matchmaking:paired', {
-      playerA:     player,
-      playerB:     opponent,
-      gameId,
-      tier,
-      entryAmount: params.entryAmount,
-      pairedAt:    Date.now(),
+  private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
+    const player = args.player.toLowerCase() as `0x${string}`;
+    this.bus?.emit('BalanceChanged', {
+      address: player,
+      type: 'withdrawal',
+      amount: args.amount.toString(),
+      txHash: log.transactionHash ?? '',
     });
   }
 }
 ```
 
+Reglas del bridge:
+- Convertir todos los `bigint` a `string` antes de emitir (seguridad de serialización JSON).
+- Normalizar direcciones a `.toLowerCase()`.
+- `Deposited` y `Withdrawn` on-chain → `BalanceChanged` en el bus (con `type: 'deposit' | 'withdrawal'`).
+- Nunca emitir un evento parcialmente construido.
+- Usar **viem** (`decodeEventLog`) — NO `ethers.Interface.parseLog`, NO `contract.on()`.
+
 ---
 
-## 6. `queries/get-player-balance.ts`
+## 4. `events/listener.ts` — Listener on-chain (viem)
 
 ```typescript
-// apps/worker/src/queries/get-player-balance.ts
-import type { BalanceCache } from '../state/balance-cache';
+// apps/worker/src/events/listener.ts (fragmento clave)
+import type { Log, PublicClient } from 'viem';
+import { vaultAbi } from '../operator/abi.js';
 
+const RONIN_MAX_BLOCK_RANGE = 200n; // Límite del RPC de Ronin para eth_getLogs
+
+export class EventListener {
+  private unwatch: (() => void) | null = null;
+  private pollingTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastProcessedBlock = 0n;
+  private isPolling = false;
+
+  constructor(
+    private readonly httpClient: PublicClient,
+    private readonly wsClient: PublicClient | null,
+    private readonly cfg: Config,
+    private readonly onLogs: (logs: Log[]) => Promise<void>,
+    private readonly checkpointStore?: ICheckpointStore,
+  ) {}
+
+  /** Inicia: replay de eventos perdidos, luego suscripción en tiempo real */
+  async start(fromBlock?: bigint): Promise<void> {
+    if (fromBlock !== undefined) {
+      this.lastProcessedBlock = fromBlock;
+    } else if (this.checkpointStore) {
+      const saved = await this.checkpointStore.getLastProcessedBlock();
+      if (saved > 0n) this.lastProcessedBlock = saved;
+    }
+    await this.replayMissedEvents();
+    this.wsClient ? this.startWsSubscription() : this.startPolling();
+  }
+
+  /** WS: watchContractEvent de viem. Fallback a polling en error. */
+  private startWsSubscription(): void {
+    this.unwatch = this.wsClient!.watchContractEvent({
+      address: this.cfg.vaultAddress,
+      abi: vaultAbi,
+      onLogs: (logs) => { void this.processLogs(logs as unknown as Log[]); },
+      onError: (error) => {
+        logger.error('events:ws_error', { error: error.message });
+        this.switchToPolling();
+      },
+    });
+  }
+
+  /** Polling: getContractEvents en chunks de RONIN_MAX_BLOCK_RANGE */
+  private startPolling(): void {
+    const tick = async (): Promise<void> => {
+      try {
+        const latest = await this.httpClient.getBlockNumber();
+        let from = this.lastProcessedBlock + 1n;
+        while (from <= latest) {
+          const to = from + RONIN_MAX_BLOCK_RANGE - 1n < latest
+            ? from + RONIN_MAX_BLOCK_RANGE - 1n
+            : latest;
+          const logs = await this.httpClient.getContractEvents({
+            address: this.cfg.vaultAddress,
+            abi: vaultAbi,
+            fromBlock: from,
+            toBlock: to,
+          });
+          await this.processLogs(logs as unknown as Log[], to);
+          from = to + 1n;
+        }
+      } catch (err) {
+        logger.error('events:polling_error', { error: String(err) });
+      } finally {
+        if (this.isPolling) {
+          this.pollingTimer = setTimeout(() => void tick(), this.cfg.eventsPollIntervalMs);
+        }
+      }
+    };
+    this.isPolling = true;
+    this.pollingTimer = setTimeout(() => void tick(), this.cfg.eventsPollIntervalMs);
+  }
+
+  /** Replay al arrancar: getContractEvents en chunks desde el checkpoint */
+  private async replayMissedEvents(): Promise<void> {
+    const latest = await this.httpClient.getBlockNumber();
+    if (latest <= this.lastProcessedBlock) return;
+
+    let from = this.lastProcessedBlock + 1n;
+    while (from <= latest) {
+      const to = from + RONIN_MAX_BLOCK_RANGE - 1n > latest ? latest : from + RONIN_MAX_BLOCK_RANGE - 1n;
+      const logs = await this.httpClient.getContractEvents({
+        address: this.cfg.vaultAddress,
+        abi: vaultAbi,
+        fromBlock: from,
+        toBlock: to,
+      });
+      await this.processLogs(logs as unknown as Log[], to);
+      from = to + 1n;
+    }
+  }
+}
+```
+
+Puntos clave:
+- `getContractEvents` (polling) y `watchContractEvent` (WS) — ambos son API de viem, NO ethers.
+- El rango máximo es `200n` bloques por petición (límite de Ronin).
+- El replay usa el mismo `getContractEvents` que el polling — no hay API diferente.
+- Checkpoint persiste `lastProcessedBlock` a Redis/memoria tras cada batch exitoso.
+- `isPolling = false` ANTES de `clearTimeout` para evitar que ticks en vuelo se reprogramen.
+
+---
+
+## 5. Registro de handlers al arrancar
+
+```typescript
+// apps/worker/src/startup.ts (ilustrativo — commands/ y queries/ aún no existen)
+import { TypedEventBus } from './infra/event-bus.js';
+
+const bus = new TypedEventBus();
+
+// Un subscriber = un side effect
+bus.on('DuelResolved',   (p) => deliveryManager.notifyResolved(p));
+bus.on('DuelResolved',   (p) => wideLogger.duelResolved(p));
+bus.on('PlayerMatched',  (p) => operatorQueue.submitCreateDuel(p));
+bus.on('BalanceChanged', (p) => wideLogger.balanceChanged(p));
+bus.on('ChessGameEnded', (p) => chessResolutionSaga.run(p));
+bus.on('VrfTimeout',     (p) => vrfCancelFlow.handle(p));
+bus.on('CompensationEscalation', (p) => alertOperator(p));
+```
+
+Regla: registrar suscriptores **una sola vez** al arrancar el worker, después del replay.
+
+---
+
+## 6. Query de balances (patrón CQRS lite)
+
+```typescript
+// Ilustrativo — sin side effects, sin emisión de eventos
 type Address = `0x${string}`;
 
-/**
- * Query: read player balance from in-memory cache.
- * No state mutation. No event emission. Safe to call from WS handlers.
- * Returns 0n if player has no cached balance (not yet deposited).
- */
-export function getPlayerBalance(
-  cache: BalanceCache,
-  player: Address
-): bigint {
+function getPlayerBalance(cache: BalanceCache, player: Address): bigint {
   return cache.get(player) ?? 0n;
 }
 
-/**
- * Query: get all players with non-zero balance.
- * Returns a readonly snapshot — do NOT mutate the returned map.
- */
-export function getAllBalances(
-  cache: BalanceCache
-): ReadonlyMap<Address, bigint> {
+function getAllBalances(cache: BalanceCache): ReadonlyMap<Address, bigint> {
   return cache.snapshot();
 }
 ```
 
+Queries: solo lectura, cero side effects, seguras desde handlers WS.
+Commands: mutan estado y pueden emitir eventos — no mezclar.
+
 ---
 
-## 7. `startup-replay.ts`
+## 7. Replay al arrancar — supresión de notificaciones WS
+
+`TypedEventBus` no tiene flag `dryRun`. La supresión ocurre dentro de
+`EventProcessor` con un flag `isReplaying`, no en el bus:
 
 ```typescript
-// apps/worker/src/events/startup-replay.ts
-import type { ethers }    from 'ethers';
-import type { ActiveDuels } from '../state/active-duels';
-import type { BalanceCache } from '../state/balance-cache';
-import { bus }            from './event-bus';
-import { attachVaultBridge } from './event-bridge';
+// En EventProcessor — no en el bus
+private isReplaying = false;
 
-interface CheckpointStore {
-  getLastBlock(): Promise<number>;
-  saveLastBlock(block: number): Promise<void>;
+private async handleDuelResolved(args: DuelResolvedArgs, log: Log): Promise<void> {
+  // ... update duelState ...
+
+  // Emitir en bus siempre (suscriptores como WideLogger siguen activos)
+  this.bus?.emit('DuelResolved', { /* ... */ });
+
+  // Notificar jugadores SOLO en modo live — no durante el replay
+  if (!this.isReplaying && this.deliveryManager) {
+    this.deliveryManager.trackCritical(/* ... */);
+  }
 }
 
-/**
- * Event sourcing lite: replay on-chain events from last checkpoint.
- * Reconstructs activeDuels and balanceCache before the worker goes live.
- *
- * IMPORTANT: bus.enableDryRun() suppresses WS notifications during replay.
- * Real-time listener is attached AFTER replay completes.
- */
-export async function replayFromCheckpoint(
-  vaultContract: ethers.Contract,
-  provider: ethers.Provider,
-  checkpoint: CheckpointStore,
-  state: { activeDuels: ActiveDuels; balances: BalanceCache }
-): Promise<void> {
-  const fromBlock  = await checkpoint.getLastBlock();
-  const toBlock    = await provider.getBlockNumber();
-
-  if (fromBlock >= toBlock) {
-    console.info('[replay] No new blocks since last checkpoint');
-    return;
-  }
-
-  console.info(`[replay] Replaying blocks ${fromBlock} → ${toBlock}`);
-
-  // Suppress WS notifications during replay
-  bus.enableDryRun();
-
+async replayFromCheckpoint(): Promise<void> {
+  this.isReplaying = true;
   try {
-    // Fetch all relevant logs in one batch (respect Ronin 100/s limit — chunk if needed)
-    const events = ['Deposited', 'Withdrawn', 'DuelCreated', 'VRFRequested',
-                    'DuelResolved', 'DuelCancelled'];
-    const filters = events.map(name => vaultContract.filters[name]());
-
-    // Ethers v6: queryFilter with block range
-    const allLogs: ethers.EventLog[] = [];
-    for (const filter of filters) {
-      const logs = await vaultContract.queryFilter(filter, fromBlock, toBlock) as ethers.EventLog[];
-      allLogs.push(...logs);
-    }
-
-    // Sort chronologically
-    allLogs.sort((a, b) =>
-      a.blockNumber !== b.blockNumber
-        ? a.blockNumber - b.blockNumber
-        : a.index - b.index
-    );
-
-    console.info(`[replay] Processing ${allLogs.length} logs`);
-
-    for (const log of allLogs) {
-      // Apply each log to in-memory state directly (bridge is already attached,
-      // but dryRun suppresses WS side effects)
-      applyLogToState(log, vaultContract.interface, state);
-    }
-
-    await checkpoint.saveLastBlock(toBlock);
-    console.info(`[replay] Checkpoint updated to block ${toBlock}`);
+    // getContractEvents en chunks...
+    await this.processLogs(logs);
   } finally {
-    // Always re-enable live emissions regardless of errors
-    bus.disableDryRun();
-  }
-}
-
-/** Apply a single decoded log to in-memory state. No WS, no external calls. */
-function applyLogToState(
-  log: ethers.EventLog,
-  iface: ethers.Interface,
-  state: { activeDuels: ActiveDuels; balances: BalanceCache }
-): void {
-  const parsed = iface.parseLog(log);
-  if (!parsed) return;
-
-  switch (parsed.name) {
-    case 'Deposited': {
-      const [player, , newBalance] = parsed.args;
-      state.balances.set(player.toLowerCase(), newBalance);
-      break;
-    }
-    case 'Withdrawn': {
-      const [player, , newBalance] = parsed.args;
-      state.balances.set(player.toLowerCase(), newBalance);
-      break;
-    }
-    case 'DuelCreated': {
-      const [duelId, playerA, playerB, gameId, entryAmount] = parsed.args;
-      state.activeDuels.add({
-        id:          duelId.toString(),
-        playerA:     playerA.toLowerCase(),
-        playerB:     playerB.toLowerCase(),
-        gameId:      gameId.toString(),
-        entryAmount: entryAmount.toString(),
-        status:      'PENDING',
-      });
-      break;
-    }
-    case 'VRFRequested': {
-      const [duelId, vrfRequestId] = parsed.args;
-      state.activeDuels.updateStatus(duelId.toString(), 'VRF_PENDING', vrfRequestId);
-      break;
-    }
-    case 'DuelResolved': {
-      const [duelId, winner, , prizeAmount, fee] = parsed.args;
-      state.activeDuels.delete(duelId.toString());
-      // Balance update handled by on-chain balance — refresh will be done live
-      break;
-    }
-    case 'DuelCancelled': {
-      const [duelId] = parsed.args;
-      state.activeDuels.delete(duelId.toString());
-      break;
-    }
+    this.isReplaying = false;
   }
 }
 ```
 
----
-
-## 8. `register-handlers.ts` (startup wiring)
-
-```typescript
-// apps/worker/src/events/register-handlers.ts
-import { bus }                    from './event-bus';
-import { makeOnDuelResolved }     from '../handlers/duel-resolved';
-import { makeOnDuelCreated }      from '../handlers/duel-created';
-import { makeOnDuelCancelled }    from '../handlers/duel-cancelled';
-import { makeOnDuelVrfRequested } from '../handlers/duel-vrf-requested';
-import { makeOnPlayerDeposited }  from '../handlers/player-deposited';
-import { makeOnPlayerWithdrawn }  from '../handlers/player-withdrawn';
-import { makeOnMatchmakingPaired } from '../handlers/matchmaking-paired';
-import type { WsServer }          from '../ws/ws-server';
-import type { BalanceCache }      from '../state/balance-cache';
-import type { ActiveDuels }       from '../state/active-duels';
-import type { StatsStore }        from '../state/stats-store';
-import type { OperatorQueue }     from '../operator/operator-queue';
-
-interface Deps {
-  ws:          WsServer;
-  balances:    BalanceCache;
-  activeDuels: ActiveDuels;
-  stats:       StatsStore;
-  operator:    OperatorQueue;
-}
-
-/**
- * Register all domain event handlers on the bus.
- * Call ONCE at worker startup, AFTER replayFromCheckpoint().
- */
-export function registerHandlers(deps: Deps): void {
-  bus.on('duel:resolved',      makeOnDuelResolved(deps));
-  bus.on('duel:created',       makeOnDuelCreated(deps));
-  bus.on('duel:cancelled',     makeOnDuelCancelled(deps));
-  bus.on('duel:vrf_requested', makeOnDuelVrfRequested(deps));
-  bus.on('player:deposited',   makeOnPlayerDeposited(deps));
-  bus.on('player:withdrawn',   makeOnPlayerWithdrawn(deps));
-  bus.on('matchmaking:paired', makeOnMatchmakingPaired(deps));
-}
-```
+El flag vive en `EventProcessor`, no en el bus — coherente con §8 del SKILL.md principal.

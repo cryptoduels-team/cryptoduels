@@ -49,3 +49,45 @@ server.on("upgrade", (req, socket, head) => {
 **Cuando NO bumpear**:
 - Nuevos `type` de mensajes aditivos (cliente viejo los ignora con default case)
 - Nuevos campos opcionales en payloads existentes (Zod `.optional()`)
+
+---
+
+## Anti-Patrón: Subprotocolo como Gate de Auth
+
+**NUNCA usar `ws.protocol` (el subprotocolo negociado) para determinar si aplicar autenticación o qué hook de auth correr.** CVE-2026-35523 (strawberry-graphql, abr-2026) demostró exactamente este fallo: el handler del subprotocolo legacy no verificaba que se hubiera completado el handshake de init, permitiendo saltar el hook `on_ws_connect` completamente.
+
+**El patrón incorrecto:**
+
+```typescript
+// ❌ MAL — gate de auth basado en subprotocolo
+wss.on("connection", (ws) => {
+  if (ws.protocol === "cryptoduels-v2") {
+    handleAuthV2(ws); // nuevo flujo
+  } else {
+    // ❌ Asume que v1 no necesita re-auth o tiene flujo más laxo
+    handleAuthV1Legacy(ws);
+  }
+});
+```
+
+**El patrón correcto:**
+
+```typescript
+// ✅ BIEN — auth siempre post-connect, subprotocolo solo para mensaje envelope/versioning
+wss.on("connection", (ws) => {
+  // Auth SIWE identica para TODOS los subprotocolos
+  startAuthFlow(ws); // siempre; sin excepción por subprotocolo
+});
+
+function handleMessage(ws: AuthenticatedWebSocket, raw: string) {
+  if (!ws.authenticated) {
+    handleAuthMessage(ws, raw);
+    return;
+  }
+  // Aqui SÍ se puede usar ws.protocol para decidir cómo parsear el envelope
+  if (ws.protocol === "cryptoduels-v2") { /* ... */ }
+  else { /* v1 fallback */ }
+}
+```
+
+**Regla**: el subprotocolo informa el *formato de los mensajes*, NUNCA el *nivel de seguridad aplicado*. Un cliente que negocie `cryptoduels-v1` recibe exactamente el mismo challenge SIWE que uno con `cryptoduels-v2`.

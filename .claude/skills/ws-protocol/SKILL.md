@@ -21,7 +21,7 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-05-15. `ws` latest: **8.20.1** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). Nuevo en 8.20: exporta `PerMessageDeflate` y utilidades para headers `Sec-WebSocket-Extensions`/`Sec-WebSocket-Protocol`. Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fixes**: (1) `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`; (2) crash del server vía requests con headers > `server.maxHeadersCount` — aplica validación en upgrade handler. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio.
+> Verificado: 2026-05-22. `ws` latest: **8.20.1** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade`). 8.20: exporta `PerMessageDeflate` + headers utils; `closeTimeout` desde 8.19 (default 30000ms). **8.20.1 security rules**: (1) `ws.close(reason)` — usar siempre `string` o `Buffer`, NUNCA `TypedArray` (expone memoria sin inicializar); (2) validar headers count en upgrade handler (crash vía headers > `maxHeadersCount`). Node.js 24 LTS: `WebSocket` nativo solo cliente — `ws` sigue obligatorio para servidor. **Node.js 20 EOL 30-abr-2026** — migrar a 22 LTS o 24 LTS.
 >
 > **Hallazgos 2026-05 sin cambios en API:**
 > - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
@@ -371,7 +371,9 @@ CryptoDuels usa `Sec-WebSocket-Protocol` para versionar el contrato WS (independ
 
 **Bumpear version cuando**: cambio breaking en envelope, flow de auth (ej. SIWE → WebAuthn), o close codes con semantica diferente. **NO bumpear** para `type` de mensajes aditivos o campos opcionales en payloads.
 
-> Ver detalle en `references/sub-protocol-versioning.md` (patron completo cliente+servidor, reglas WHATWG strict check, ejemplo de upgrade handler).
+**CRÍTICO**: el subprotocolo es versioning, NO un gate de autenticación. CVE-2026-35523 demostró que gating auth en el subprotocolo permite bypass enviando el subprotocolo legacy. Auth siempre vía SIWE post-connect, independiente del subprotocolo negociado.
+
+> Ver detalle en `references/sub-protocol-versioning.md` (patron completo cliente+servidor, reglas WHATWG strict check, patrón auth-bypass via subprotocolo legacy).
 
 ---
 
@@ -474,3 +476,5 @@ Full specs (message shapes, bandwidth budgets, anti-patterns, compression notes)
 | 4 | No invalidar nonce después de auth exitoso | Replay attack: reusar firma SIWE | Eliminar nonce del Map tras verificación |
 | 5 | Confiar resultado de WS para UI final | Backend/WS no es fuente de verdad | Siempre verificar contra evento on-chain `DuelResolved` |
 | 6 | Sin heartbeat ping/pong activo | Sockets en TCP `CLOSE_WAIT` acumulan memoria sin límite — documentado abr-2026 a ~14 MB/s hasta >24 GB | `terminate()` en `isAlive === false` cada 30s es la única defensa efectiva (no TCP keepalive); implementación ya en § Heartbeat |
+| 7 | Monitorizar `bufferedAmount` con `drain` sobre TLS | `ws._socket.on('drain')` **no dispara de forma fiable sobre wss** (issue ws#1643) — el polling cada send es la única estrategia portátil | Usar `setInterval` o comprobación síncrona de `bufferedAmount` antes de cada send; en non-TLS sí funciona el `drain` event sobre `ws._socket` |
+| 8 | Usar `Sec-WebSocket-Protocol` como gate de auth | Pattern CVE-2026-35523 — un cliente puede negociar un subprotocolo antiguo que bypasee hooks de auth | El subprotocolo versiona el contrato WS, NUNCA reemplaza SIWE. Auth siempre post-connect independiente del subprotocolo; ver `references/sub-protocol-versioning.md` |

@@ -2,12 +2,12 @@
 name: event-driven-architecture
 description: >-
   Event-driven architecture patterns for CryptoDuels Node.js worker.
-  Internal event bus (typed EventEmitter), domain events (DuelCreated,
-  PlayerMatched, DuelResolved with typed payloads), CQRS lite (command
-  vs query handler separation), event sourcing lite (reconstruct duel
+  Internal event bus (TypedEventBus over node:events), domain events
+  (DuelCreated, PlayerMatched, DuelResolved with typed payloads), CQRS lite
+  (command vs query handler separation), event sourcing lite (reconstruct duel
   state from on-chain events at startup), pub/sub for side effects
   (WS notifications, state updates), and bridging blockchain events
-  to domain events.
+  to domain events via EventProcessor.
   Triggers on event bus, domain event, EventEmitter, emit, publish,
   subscribe, handler, CQRS, command, query, event sourcing, side effect.
 trigger: "cuando se diseña el flujo de eventos interno del worker"
@@ -36,7 +36,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Node.js 22+: `events.on()` retorna `AsyncIterator` con `highWaterMark`/`lowWaterMark` — patrón pull añadido en `references/eda-evolution.md` §16. `eventemitter3` sigue como mejor opción para single-instance worker (sin v5/v6 release en 2026). Resto de patrones EDA vigentes.
+> Verificado: 2026-05-22. **Bus real**: `TypedEventBus` (node:events + rawListeners loop con `.catch()` por subscriber). Evento names en **PascalCase**. Bridge integrado en `EventProcessor.processLog()`. `captureRejections` de Node.js es una alternativa nativa válida pero el patrón hand-rolled da más control por handler. Resto de patrones EDA vigentes.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -46,31 +46,24 @@ metadata:
 Ronin RPC (getLogs / ws subscription)
          │
          ▼
-  on-chain-event-listener
-  (raw log → typed blockchain event)
+  EventListener (on-chain poller)
+  (raw viem Log[] → processLogs batch)
          │
          ▼
-   event-bridge (mapper)
-   BlockchainLog → DomainEvent
+   EventProcessor.processLog()
+   decodeEventLog (viem) → switch → handler method
+   dedup: txHash+logIndex Set
          │
          ▼
-  Domain Event Bus  ◄──── Commands (joinQueue, cancelDuel)
-  (typed EventEmitter)
+  TypedEventBus  ◄──── WS commands (chess moves, queue join/leave)
+  (node:events wrapper, PascalCase names)
          │
     ┌────┴────────────────┐
     ▼                     ▼
- Handlers            Handlers
- (one per            (one per
-  side effect)        side effect)
-    │                     │
-    ▼                     ▼
- WS Notifications    State Updates
- (notify players)    (balance cache,
-                      activeDuels map)
-                          │
-                          ▼
-                     Matchmaking Triggers
-                     (pair → createDuel)
+ Subscribers         Subscribers
+ (DeliveryManager,   (MatchmakingQueue,
+  WideLogger,         ChessGameManager,
+  StatsStore)         SessionManager)
 ```
 
 ## 2. Why EDA for CryptoDuels
@@ -81,109 +74,127 @@ Key benefits for this architecture:
 - **Loose coupling**: the on-chain listener does not know about WS or matchmaking
 - **Single responsibility**: each handler has one job
 - **Testability**: emit an event in a test, assert the side effect
-- **Extensibility**: add a new handler (e.g., analytics, Sentry breadcrumb) without touching existing code
+- **Extensibility**: add a new subscriber (e.g., analytics, Sentry) without touching existing code
 - **Crash recovery**: event sourcing lite replays on-chain events at startup to rebuild in-memory state
 
 ## 3. Domain Events
 
-All events are past-tense verbs. Payloads are typed interfaces defined in `domain-events.ts`.
+All events are **PascalCase** (not kebab-case — matches `DomainEvents` interface in `infra/event-bus.ts`). Payloads are typed interfaces.
 
-| Event name          | Trigger                                  | Handlers (side effects)                          |
-|---------------------|------------------------------------------|--------------------------------------------------|
-| `player:deposited`  | Vault `Deposited` log                    | Update cached balance, notify player via WS      |
-| `player:withdrawn`  | Vault `Withdrawn` log                    | Update cached balance, notify player via WS      |
-| `matchmaking:paired`| Two players matched in queue             | Build `createDuel` tx, send via operator wallet  |
-| `duel:created`      | Vault `DuelCreated` log                  | Notify both players, mark duel PENDING           |
-| `duel:vrf_requested`| Vault `VRFRequested` log                 | Notify players "waiting for result"              |
-| `duel:resolved`     | Vault `DuelResolved` log                 | Notify winner/loser, update balance cache, stats |
-| `duel:cancelled`    | Vault `DuelCancelled` log or timeout     | Notify player, remove from activeDuels           |
-| `player:connected`  | WS client auth success                   | Send current balance, active duel state          |
-| `player:disconnected`| WS client close                         | Cleanup presence, no state mutation              |
+| Event name                | Trigger                                      | Subscribers (side effects)                          |
+|---------------------------|----------------------------------------------|-----------------------------------------------------|
+| `DuelCreated`             | Vault `DuelCreated` log                      | Notify both players, init chess game if skill type  |
+| `DuelResolved`            | Vault `DuelResolved` log                     | DeliveryManager notify winner/loser, WideLogger     |
+| `DuelCancelled`           | Vault `DuelCancelled` log or draw            | DeliveryManager notify players, clear matchmaking   |
+| `PlayerMatched`           | Two players matched in queue                 | Build `createDuel` tx via operator nonce queue      |
+| `MatchmakingUpdated`      | Queue join / leave / match                   | stats-broadcaster updates queue depth UI            |
+| `BalanceChanged`          | Vault `Deposited` or `Withdrawn` log         | WideLogger audit log                                |
+| `PlayerConnectionChanged` | WS auth success / close                      | Cleanup presence, send current state                |
+| `ChessGameEnded`          | Chess game checkmate / resign / timeout      | Trigger on-chain SkillDuelResolved saga             |
+| `CompensationEscalation`  | Retry exhausted on critical saga step        | Alert operator (Sentry / structured log)            |
+| `VrfTimeout`              | VrfTimeoutMonitor detects stuck duel         | Alert operator, trigger cancel flow                 |
+
+> **Note**: `SkillDuelResolved` and `SkillDuelDraw` are **on-chain events** decoded by `EventProcessor` — they do not appear on the internal bus as separate events; they resolve via `DuelResolved` / `DuelCancelled` emissions.
 
 ## 4. Typed Event Bus
 
-Node.js `EventEmitter` accepts `string` event names and `any[]` args — no compile-time safety. Three good options:
-
-| Library          | Size    | TypeScript         | API surface       | Recommendation              |
-|------------------|---------|--------------------|-------------------|-----------------------------|
-| `eventemitter3`  | ~1 KB   | Generics included  | Full Node.js API  | **Best for this project**   |
-| `mitt`           | ~200 B  | First-class generics | `on/off/emit` only | Good for pure frontend      |
-| `typed-emitter`  | 0 bytes | Type cast wrapper  | Wraps native EE   | OK if already using `events`|
-| `@types/node` EE | built-in| Generics (≥Jul 2024)| Full Node.js API  | Fine without extra deps     |
-| `events.on()` (built-in) | 0 bytes | AsyncIterator pull | `for await...of` | Tests / monitors (ver §16 en `eda-evolution.md`) |
-
-**Chosen approach**: `eventemitter3` with a typed `EventMap`. It is API-compatible with Node's EventEmitter, ships its own types, performs well under high-throughput (relevant for duel resolution bursts), and has no sub-dependencies.
+**Shipped implementation**: `TypedEventBus` in `apps/worker/src/infra/event-bus.ts` — wraps `node:events` `EventEmitter` with a custom dispatch loop that isolates errors per subscriber.
 
 ```typescript
-// Pattern — full implementation in references/eda-examples.md
-import EventEmitter from 'eventemitter3';
-import type { EventMap } from './domain-events';
+// Simplified dispatch core — see full source in infra/event-bus.ts
+emit<E extends DomainEventName>(event: E, payload: DomainEvents[E]): void {
+  const listeners = this.emitter.rawListeners(event);
+  if (listeners.length === 0) { logger.debug('bus:no_listeners', { event }); return; }
 
-export const bus = new EventEmitter<EventMap>();
-```
-
-The `EventMap` type constrains both the event name and its payload at call sites:
-```typescript
-bus.emit('duel:resolved', payload);   // payload must match DuelResolvedEvent
-bus.on('duel:resolved', (e) => { });  // e is inferred as DuelResolvedEvent
-```
-
-## 5. Event Handler Pattern
-
-Each handler is a **named function** registered once at worker startup. One function → one side effect. Multiple handlers can subscribe to the same event.
-
-```typescript
-// startup.ts
-import { bus } from './event-bus';
-import { onDuelResolved }   from './handlers/duel-resolved';
-import { onDuelCreated }    from './handlers/duel-created';
-import { onPlayerDeposited } from './handlers/player-deposited';
-
-export function registerHandlers(): void {
-  bus.on('duel:resolved',   onDuelResolved);
-  bus.on('duel:created',    onDuelCreated);
-  bus.on('player:deposited', onPlayerDeposited);
-  // ...
+  for (const listener of listeners) {
+    try {
+      const result = (listener as (p: DomainEvents[E]) => unknown)(payload);
+      if (result != null && typeof (result as Promise<unknown>).catch === 'function') {
+        (result as Promise<unknown>).catch((err: unknown) => {
+          logger.error('bus:async_subscriber_error', { event, error: err instanceof Error ? err.message : String(err) });
+        });
+      }
+    } catch (err) {
+      logger.error('bus:subscriber_error', { event, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
 }
 ```
 
-Do NOT write one giant handler that calls WS, updates cache, and logs all at once. Split by side effect:
+Why `rawListeners()` instead of `emitter.emit()`:
+- `rawListeners` returns the wrapper (including `once` wrappers), enabling per-subscriber error isolation
+- Standard `emitter.emit()` stops at the first synchronous throw; this loop continues to all subscribers
+- Async rejections are caught via `.catch()` — they do not become unhandled rejections
+
+**Alternative**: `new EventEmitter({ captureRejections: true })` routes async rejections to `[Symbol.for('nodejs.rejection')]` or the `'error'` event. Simpler, but routes all async rejections to a single handler rather than isolating per-event. The hand-rolled loop gives us structured logging per subscriber. Node.js v22+ (stable, not experimental).
+
+**TypeScript type safety**: `@types/node` supports generics on `EventEmitter<EventMap>` since July 2024. `TypedEventBus` uses its own interface `DomainEvents` — equivalent safety without an extra package.
+
+```typescript
+// apps/worker/src/infra/event-bus.ts
+export interface DomainEvents {
+  DuelResolved: { duelId: string; winner: `0x${string}`; loser: `0x${string}`; ... };
+  PlayerMatched: { player1: `0x${string}`; player2: `0x${string}`; tierId: number; ... };
+  // ... (full definition in file)
+}
+
+export class TypedEventBus {
+  private readonly emitter = new EventEmitter();
+  on<E extends DomainEventName>(event: E, handler: DomainEventHandler<E>): () => void { ... }
+  once<E extends DomainEventName>(event: E, handler: DomainEventHandler<E>): void { ... }
+  emit<E extends DomainEventName>(event: E, payload: DomainEvents[E]): void { ... }
+}
+```
+
+The bus is an **optional dependency** in `EventProcessor` (`private readonly bus?: TypedEventBus`). Always use `bus?.emit(...)` — handlers must tolerate a missing bus during partial init and tests.
+
+## 5. Event Handler Pattern
+
+Each subscriber is a **named function** registered once at worker startup. One function → one side effect. Multiple subscribers can listen to the same event.
+
+```typescript
+// Worker startup
+bus.on('DuelResolved', (payload) => deliveryManager.notifyResolved(payload));
+bus.on('DuelResolved', (payload) => wideLogger.duelResolved(payload));
+bus.on('PlayerMatched', (payload) => operatorQueue.submitCreateDuel(payload));
+```
+
+Do NOT write one giant subscriber that calls WS, updates cache, and logs all at once. Split by side effect:
 
 ```
-duel:resolved
-  ├── onDuelResolved_notifyPlayers   → ws.send(winner), ws.send(loser)
-  ├── onDuelResolved_updateBalances  → balanceCache.set(winner), balanceCache.set(loser)
-  └── onDuelResolved_updateStats     → stats.increment(winner)
+DuelResolved
+  ├── deliveryManager.notifyResolved  → WS to winner + loser via ACK retry
+  ├── wideLogger.duelResolved         → structured audit log
+  └── statsStore.record               → win/loss counts
 ```
 
-Each handler receives only the event payload. If it needs external dependencies (WS server, cache), inject them via closure at registration time.
+Each handler receives only the event payload. Inject external dependencies (WS server, cache) via closure at registration time.
 
 ## 6. Bridging Blockchain → Domain Events
 
-The on-chain listener emits raw `ethers.Log` objects. A bridge layer converts these to typed domain events before they touch the bus. This isolates all ABI / decoding knowledge in one place.
+The `EventProcessor` class (`apps/worker/src/events/processor.ts`) is the bridge layer. It:
+1. Receives batches of `viem` `Log[]` from the event listener
+2. Deduplicates via `Set<string>` keyed on `txHash:logIndex` (max 10 000 entries, auto-evicted)
+3. Decodes each log with `decodeEventLog({ abi: vaultAbi, ... })`
+4. Dispatches to typed private handler methods via `switch (decoded.eventName)`
+5. Handler methods emit on the `TypedEventBus` and notify players via `DeliveryManager`
 
 ```typescript
-// event-bridge.ts
-vaultContract.on('DuelResolved', (duelId, winner, loser, prizeAmount, fee, event) => {
-  const domainEvent: DuelResolvedEvent = {
-    duelId: duelId.toString(),
-    winner: winner.toLowerCase(),
-    loser:  loser.toLowerCase(),
-    prizeAmount: prizeAmount.toString(), // BigInt → string
-    fee: fee.toString(),
-    blockNumber: event.blockNumber,
-    txHash: event.transactionHash,
-    resolvedAt: Date.now(),
-  };
-  bus.emit('duel:resolved', domainEvent);
-});
+// EventProcessor — simplified dispatch (apps/worker/src/events/processor.ts)
+private async processLog(log: Log): Promise<void> {
+  const eventKey = `${log.transactionHash}:${log.logIndex}`;
+  if (this.processedEvents.has(eventKey)) return;
+  this.processedEvents.add(eventKey);
+  // ... decode + switch → this.bus?.emit('DuelResolved', { ... })
+}
 ```
 
-Rules for the bridge:
-- Convert all `BigInt` values to `string` before emitting (JSON serialization safety)
-- Normalize addresses to lowercase
+Rules for the bridge layer (EventProcessor):
+- Convert all `bigint` values to `string` before emitting (JSON serialization safety)
+- Normalize addresses to `.toLowerCase()`
 - Include `blockNumber` and `txHash` for auditability
 - Never emit partially-constructed events — validate before emitting
+- Uses **viem** (`decodeEventLog`, `Log`, `PublicClient`) — NOT ethers.js
 
 ## 7. CQRS Lite
 
@@ -207,66 +218,62 @@ Benefits: queries are trivially cacheable, easily mockable in tests, and safe to
 
 Full event sourcing stores every event in a database and replays them on demand. This project uses a lightweight variant: **on worker startup, replay on-chain events from a saved checkpoint to rebuild in-memory state**.
 
-This solves the crash recovery problem: if the worker restarts, it re-reads `DuelCreated`, `VRFRequested`, and unresolved `DuelResolved` logs from the Ronin RPC to rebuild `activeDuels`.
-
 ```
 Worker startup
      │
      ▼
-1. Read lastProcessedBlock from disk (or use deployment block)
+1. Read lastProcessedBlock from CheckpointStore (disk)
      │
      ▼
-2. getLogs(Vault, [DuelCreated, VRFRequested, DuelResolved, DuelCancelled],
-           fromBlock: lastProcessedBlock, toBlock: 'latest')
+2. getLogs(Vault, all event topics, fromBlock → latest)
      │
      ▼
 3. Sort logs by blockNumber + logIndex
      │
      ▼
-4. For each log: bridge → apply to activeDuels Map (no side effects — no WS)
+4. EventProcessor.processLogs() in dry-run mode
+   (state updates only — no WS emissions)
      │
      ▼
 5. Save new lastProcessedBlock
      │
      ▼
-6. Register real-time listener (ws subscription or polling)
+6. Register real-time listener (polling or WS subscription)
      │
      ▼
 Worker ready — activeDuels is consistent with chain state
 ```
 
-The replay function must suppress WS notifications (`dryRun: true` flag or separate `applyToState()` helper that does not emit on the bus).
+The replay must suppress WS notifications. `TypedEventBus` does not have a `dryRun` flag — suppress at the handler level by checking a `isReplaying` flag in the `EventProcessor` before calling `DeliveryManager`.
 
-See full implementation in `references/eda-examples.md` → `startup-replay.ts`.
+See startup replay implementation in `references/eda-examples.md` → `startup-replay.ts`.
 
-## 9. Side Effects as Handlers
+## 9. Side Effects as Subscribers
 
-| Event                | Handler                        | Side Effect                                |
-|----------------------|--------------------------------|--------------------------------------------|
-| `duel:resolved`      | `notifyPlayers`                | WS send to winner and loser                |
-| `duel:resolved`      | `updateBalanceCache`           | Increment winner cache, decrement loser    |
-| `duel:resolved`      | `updateStats`                  | Win/loss counts per player                 |
-| `duel:created`       | `notifyBothPlayers`            | WS send duel details to both players       |
-| `duel:created`       | `setDuelActive`                | Insert into `activeDuels` Map              |
-| `duel:vrf_requested` | `notifyWaiting`                | WS send "VRF pending" to both players      |
-| `duel:cancelled`     | `notifyPlayer`                 | WS send cancellation reason                |
-| `duel:cancelled`     | `removeDuel`                   | Delete from `activeDuels` Map              |
-| `player:deposited`   | `updateBalanceCache`           | Set new balance in cache                   |
-| `player:deposited`   | `notifyPlayer`                 | WS send new balance to player              |
-| `matchmaking:paired` | `submitCreateDuelTx`           | Enqueue operator tx via nonce queue        |
-
-Keep handlers pure-ish: receive typed event, perform one side effect, no reading from other handlers' state.
+| Event                  | Subscriber                        | Side Effect                                  |
+|------------------------|-----------------------------------|----------------------------------------------|
+| `DuelResolved`         | `DeliveryManager`                 | ACK-tracked WS send to winner and loser      |
+| `DuelResolved`         | `WideLogger`                      | Structured audit log (action, prize, txHash) |
+| `DuelCreated`          | `DeliveryManager`                 | ACK-tracked `match:found` to both players    |
+| `DuelCreated`          | `ChessGameManager` (skill games)  | Init chess game state, send `chess:game_start`|
+| `DuelCancelled`        | `DeliveryManager`                 | ACK-tracked `duel:cancelled` to players      |
+| `ChessGameEnded`       | Saga orchestrator                 | Submit `SkillDuelResolved` tx on-chain        |
+| `PlayerMatched`        | Operator queue                    | Enqueue `createDuel` tx via nonce queue       |
+| `MatchmakingUpdated`   | `StatsBroadcaster`                | Broadcast queue depth to all connected clients|
+| `BalanceChanged`       | `WideLogger`                      | Structured audit log (action, amount, txHash) |
+| `CompensationEscalation` | Sentry / logger                 | Alert operator, mark duel for manual review  |
+| `VrfTimeout`           | Cancel flow                       | Submit `cancelDuel` tx, notify players        |
 
 ## 10. Testing Event-Driven Code
 
-**Unit tests** — test a single handler in isolation:
+**Unit tests** — test a single subscriber in isolation:
 ```typescript
-it('notifyPlayers sends WS message to winner', () => {
-  const mockWs = { sendToPlayer: vi.fn() };
-  const handler = makeNotifyPlayersHandler(mockWs);
-  handler(mockDuelResolvedEvent);
-  expect(mockWs.sendToPlayer).toHaveBeenCalledWith(
-    mockDuelResolvedEvent.winner,
+it('notifyResolved sends WS message to winner', () => {
+  const mockDM = { trackCritical: vi.fn() };
+  const handler = makeNotifyResolvedHandler(mockDM);
+  handler(mockDuelResolvedPayload);
+  expect(mockDM.trackCritical).toHaveBeenCalledWith(
+    mockDuelResolvedPayload.winner,
     expect.objectContaining({ type: 'duel:resolved' })
   );
 });
@@ -274,84 +281,36 @@ it('notifyPlayers sends WS message to winner', () => {
 
 **Integration tests** — emit on real bus, assert side effects:
 ```typescript
-it('duel:resolved chain updates cache and notifies', async () => {
-  const cache = new BalanceCache();
-  const ws    = new MockWsServer();
-  registerHandlers(bus, { cache, ws });
-  bus.emit('duel:resolved', mockDuelResolvedEvent);
-  expect(cache.get(mockDuelResolvedEvent.winner)).toBe(expectedBalance);
-  expect(ws.messages).toHaveLength(2); // winner + loser
+it('DuelResolved chain updates delivery manager and wide logger', async () => {
+  const dm = new MockDeliveryManager();
+  const wl = new MockWideLogger();
+  bus.on('DuelResolved', (p) => dm.notifyResolved(p));
+  bus.on('DuelResolved', (p) => wl.duelResolved(p));
+  bus.emit('DuelResolved', mockDuelResolvedPayload);
+  expect(dm.tracked).toHaveLength(2); // winner + loser
+  expect(wl.logs).toHaveLength(1);
 });
 ```
 
-**Async handlers** — wrap in `Promise.all` and `await` in tests. Unhandled promise rejections in handlers must be caught and logged — never silently swallowed.
+**Async subscribers** — flush microtask queue with `await vi.advanceTimersByTimeAsync(0)` before asserting. The bus catches async rejections — verify via `expect(logger.error).toHaveBeenCalledWith('bus:async_subscriber_error', ...)`.
+
+**Pull pattern** (`events.on()` AsyncIterator) — use for integration tests that need to wait for a specific event (e.g., VRF timeout monitor). See `references/eda-evolution.md` §16.
 
 ## 11. Delivery Semantics Per Layer
 
-Each layer in the CryptoDuels stack has different native delivery guarantees. Understanding these is critical to avoid lost events, duplicate processing, or inconsistent state.
-
-### Layer-by-Layer Analysis
-
-**On-chain events (`getLogs` / WS subscription)** — **At-least-once**
-
-Chain reorgs can replay events: a block gets reverted, its logs disappear, and a new block with the same (or different) transactions takes its place. The listener sees the event again. Additionally, if the worker restarts, it replays from `lastProcessedBlock`, which may re-emit events already processed.
-
-Deduplication key: `txHash + logIndex`. Store processed event keys in a `Set<string>` (in-memory) or persist to disk for crash recovery.
-
-```typescript
-const processedEvents = new Set<string>();
-
-function isDuplicate(txHash: string, logIndex: number): boolean {
-  const key = `${txHash}:${logIndex}`;
-  if (processedEvents.has(key)) return true;
-  processedEvents.add(key);
-  return false;
-}
-```
-
-**VRF callback** — **At-most-once**
-
-The Ronin VRF coordinator calls `_fulfillRandomSeed(bytes32, uint256)` on the contract. If the callback transaction runs out of gas or reverts for any reason, the VRF coordinator does NOT retry. The random seed is lost, and the duel is stuck in `VRF_PENDING` state forever.
-
-Mitigation:
-- Monitor for `VRF_PENDING` duels older than a threshold (e.g., 5 minutes)
-- Alert operator via Sentry/logging
-- Manual recovery: cancel the duel and refund both players via `cancelDuel(duelId, "VRF timeout")`
-- Set adequate gas limits on the callback — never underestimate
-
-**WebSocket to client** — **At-most-once (default) or At-least-once (with ACK)**
-
-Native WS is fire-and-forget. If the client is disconnected at the moment the server sends, the message is lost. For critical messages, the `correlationId + ACK` mechanism (see `ws-protocol` skill, Delivery Semantics section) upgrades this to at-least-once, and client-side deduplication makes it effectively exactly-once.
-
-**Internal event bus (`EventEmitter`)** — **At-most-once**
-
-In-memory `eventemitter3` has no persistence. If a handler throws synchronously, the error propagates and may prevent subsequent handlers from running. If a handler throws asynchronously (unhandled rejection), the event is "delivered" but the side effect is lost. There is no retry, no dead-letter queue.
-
-Mitigation:
-- Wrap every handler in try/catch with structured logging
-- For critical handlers (balance updates), consider a simple retry with exponential backoff
-- Never let one handler's failure block others — catch errors per handler, not per event
-
-### Delivery Semantics Summary Table
-
 | Layer | Native Semantics | Dedup Key | Mitigation Strategy |
 |-------|-----------------|-----------|-------------------|
-| On-chain events (`getLogs`) | At-least-once | `txHash + logIndex` | Deduplicate in event bridge before emitting to bus |
-| VRF callback | At-most-once | N/A (single attempt) | Monitor stuck duels + alert + manual cancel/refund |
-| WebSocket → client | At-most-once | `correlationId` | ACK + retry for critical messages (see `ws-protocol`) |
-| Internal event bus | At-most-once | N/A | try/catch per handler + structured error logging |
-| Operator tx submission | At-least-once | `nonce` | Nonce queue ensures ordering; tx hash dedup on confirmation |
-| HTTP polling fallback | At-least-once | `txHash + logIndex` | Same dedup as getLogs — polling replays overlap ranges |
+| On-chain events (`getLogs`) | At-least-once | `txHash + logIndex` | `processedEvents` Set in `EventProcessor` |
+| VRF callback | At-most-once | N/A (single attempt) | `VrfTimeoutMonitor` + alert + cancel/refund |
+| WebSocket → client | At-most-once | `correlationId` | `DeliveryManager` ACK+retry for critical messages |
+| Internal event bus | At-most-once | N/A | try/catch per subscriber in `TypedEventBus.emit()` |
+| Operator tx submission | At-least-once | `nonce` | Nonce queue ensures ordering; tx hash dedup on confirm |
 
-### Design Implications
-
-1. **The event bridge is the deduplication boundary.** Raw blockchain events enter here and get deduped before hitting the domain bus. This means all downstream handlers can assume events are unique.
-
-2. **VRF is the weakest link.** It is the only at-most-once layer that cannot be upgraded with retries (the VRF coordinator controls delivery). The system must have a monitoring + manual recovery path for stuck duels.
-
-3. **The internal bus is ephemeral.** If the worker crashes mid-event-processing, any in-flight side effects are lost. This is acceptable because crash recovery replays on-chain events (event sourcing lite), which re-triggers all handlers. The replay must suppress WS notifications (`dryRun` mode) to avoid stale messages.
-
-4. **End-to-end exactly-once is impossible.** The system achieves effectively-exactly-once by combining: at-least-once delivery + idempotent processing (dedup at each boundary). This is a standard distributed systems pattern — true exactly-once requires distributed transactions, which are impractical here.
+Key design implications:
+1. **`EventProcessor` is the dedup boundary** — raw logs enter here and are deduped before hitting the bus. Downstream subscribers can assume events are unique.
+2. **VRF is the weakest link** — only at-most-once layer that cannot be upgraded (coordinator controls delivery). `VrfTimeout` event + manual cancel is the recovery path.
+3. **Bus is ephemeral** — crash mid-event = in-flight side effects lost. Crash recovery replays on-chain events, re-triggering handlers. Replay must not re-send WS messages.
+4. **True exactly-once is impossible** — the system achieves effectively-exactly-once via at-least-once delivery + idempotent processing at each boundary.
 
 ---
 
@@ -361,114 +320,79 @@ The following topics live in `references/eda-evolution.md` to keep this file und
 
 | Section | Topic | Trigger to load |
 |---------|-------|-----------------|
-| 12 | AsyncLocalStorage correlation context (Node 24) | Implementing handler logging/tracing o conectar `correlationId` por cadenas async |
+| 12 | AsyncLocalStorage correlation context (Node 24) | Implementing handler logging/tracing or connecting `correlationId` across async chains |
 | 13 | Domain event versioning (V1 → V2 strategy)      | About to change a payload shape on the bus |
 | 14 | CQRS Lite vs Full CQRS — when to graduate       | Team debates "should we adopt full CQRS?" |
-| 15 | Internal bus vs Redis Streams vs Kafka          | Team debates moving off `eventemitter3` |
+| 15 | Internal bus vs Redis Streams vs Kafka          | Team debates moving off `node:events` |
 | 16 | AsyncIterator pull pattern (`events.on()`)      | Writing test helpers, VRF timeout monitors, or "await next event for this duelId" |
 
 Quick rules without loading the file:
 - **Correlation**: use `AsyncLocalStorage` (Node 24 `AsyncContextFrame`) wrapping `bus.emit`. Never a global var.
 - **Versioning**: bump version on any breaking shape change; upcast at the bridge, not in handlers.
 - **CQRS**: stay lite (single worker, blockchain IS the log). Revisit on multi-instance or > 100/s duels.
-- **Broker**: stay on `eventemitter3` for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
+- **Broker**: stay on `node:events` for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
+
+## 13. When NOT to Use an Event Bus
+
+The bus is appropriate for the CryptoDuels flows above. Avoid it for these cases:
+
+| Scenario | Problem | Better alternative |
+|---|---|---|
+| Two tightly coupled classes in the same module | Indirection hides the call, makes traces harder | Direct method call |
+| Request/response pattern | Pub/sub models "something happened", not "do X and give me Y" | Direct async call / Promise |
+| Every CRUD field change becomes an event | Chatty bus — too many events, noise drowns signal | Batch or coarser events |
+| Single subscriber, always | No fanout benefit; adds trace complexity | Direct call |
+| Strict ordering required | In-process EventEmitter has no ordering guarantees across ticks | Explicit queue or sequential processing |
+
+**Silent failures are the main risk of over-using an event bus.** If a subscriber is accidentally removed or never registered, the side effect silently disappears — no crash, just a frustrated user. Explicit calls make missing logic obvious at compile time.
+
+The bus in CryptoDuels is justified because: (a) blockchain events have natural fan-out (WS notify + audit log + matchmaking), (b) each subscriber is independently testable, and (c) adding Sentry / analytics later requires zero changes to existing code.
 
 ## 16. Anti-Patterns
 
 | Anti-pattern                          | Problem                                             | Fix                                              |
 |---------------------------------------|-----------------------------------------------------|--------------------------------------------------|
-| God handler                           | One handler does WS, cache, stats, logging          | One handler per side effect                      |
-| Circular event chain                  | handler A emits event B, handler B emits event A    | Map your event graph; forbid cycles              |
-| Async handler without error boundary  | Rejection crashes worker or is silently lost        | Wrap every async handler in try/catch + log      |
-| Emitting events inside handlers       | Hard to trace, can cause cycles                     | Only emit from bridge layer or commands          |
-| String event names (no type map)      | Typos compile fine, fail at runtime                 | Use typed EventMap from the start                |
-| Wildcard listeners for all events     | Hard to reason about which handlers run             | Explicit subscriptions only                      |
-| Mutating event payload in handler     | Downstream handlers see corrupted data              | Treat event payloads as `Readonly<T>`            |
-| Registering handlers multiple times   | Duplicate side effects (double WS messages)         | Register once at startup; guard with flags       |
-| Blocking the event loop in handler    | Delays all subsequent events                        | Use async handlers; offload heavy work           |
+| God subscriber                        | One subscriber does WS, cache, stats, logging       | One subscriber per side effect                   |
+| Circular event chain                  | subscriber A emits event B, B emits event A         | Map your event graph; forbid cycles              |
+| Async subscriber without error boundary | Rejection silently lost (caught by bus but logged) | Wrap every async subscriber in try/catch + log   |
+| Emitting events inside subscribers    | Hard to trace, can cause cycles                     | Only emit from EventProcessor or commands        |
+| String event names (no type map)      | Typos compile fine, fail at runtime                 | Use `DomainEvents` interface from the start      |
+| Wildcard listeners for all events     | Hard to reason about which subscribers run          | Explicit subscriptions only                      |
+| Mutating event payload in subscriber  | Downstream subscribers see corrupted data           | Treat event payloads as `Readonly<T>`            |
+| Registering subscribers multiple times| Duplicate side effects (double WS messages)         | Register once at startup; guard with flags       |
+| Blocking the event loop in subscriber | Delays all subsequent events                        | Use async subscribers; offload heavy work        |
 | Not persisting checkpoint block       | Full replay from genesis on every restart           | Save `lastProcessedBlock` to disk after each batch|
-| Emitting during dry-run replay        | Sends stale WS notifications on startup             | Pass `dryRun` flag; suppress bus emissions       |
+| Calling bus.emit() without optional guard | Crashes during partial init / test setup        | Always use `bus?.emit(...)` (bus is optional dep)|
 
-## 17. Event Sourcing Pattern
+## 17. Event Sourcing Pattern (summary)
 
-CryptoDuels already does implicit event sourcing: the worker reconstructs duel state from on-chain events at startup. This section formalizes that pattern.
+**The blockchain IS the event log**. See §8 for the full replay pattern. Quick reference:
 
-### The Blockchain IS the Event Log
+| On-chain event    | State change                           |
+|-------------------|----------------------------------------|
+| `Deposited`       | Player balance increases               |
+| `Withdrawn`       | Player balance decreases               |
+| `DuelCreated`     | New duel enters ACTIVE state           |
+| `DuelResolved`    | Winner credited, duel finalized        |
+| `DuelCancelled`   | Escrow returned, duel removed          |
+| `SkillDuelResolved`| Skill game winner determined on-chain |
+| `SkillDuelDraw`   | Skill game draw, escrow returned       |
 
-In traditional event sourcing, you build and maintain an event store. CryptoDuels has one for free: **the Ronin blockchain**. Every state change is already recorded as an immutable, ordered, timestamped event:
+Worker state = **projection** of on-chain events. Replay at startup from `lastProcessedBlock` checkpoint to rebuild `activeDuels` and balance cache. Full implementation and "don't over-engineer" comparison in `references/eda-examples.md`.
 
-| On-chain event    | State change                                      |
-|-------------------|----------------------------------------------------|
-| `Deposited`       | Player balance increases                           |
-| `Withdrawn`       | Player balance decreases                           |
-| `DuelCreated`     | New duel enters PENDING state, escrow locked       |
-| `DuelResolved`    | Winner credited, loser debited, duel finalized     |
-| `DuelCancelled`   | Escrow returned, duel removed                      |
-
-These events are the **single source of truth**. The worker's in-memory state (balance cache, activeDuels map) is a **projection** -- a materialized view derived by replaying events.
-
-### Benefits of Formalizing
-
-1. **Audit trail** -- every fund movement and duel outcome is permanently recorded on-chain with block number, timestamp, and tx hash. No separate audit log needed.
-2. **Replay for debugging** -- reproduce any bug by replaying events from a specific block range. "What happened to duel X?" -> replay `DuelCreated` through `DuelResolved` for that `duelId`.
-3. **Deterministic state reconstruction** -- given the same sequence of events, the worker always produces the same state. No hidden state, no "it works on my machine."
-4. **Duel history** -- player match history, win/loss records, and balance history are all derivable from the event log without any additional storage.
-
-### Implementation: Checkpoint + Replay
-
-The worker does NOT replay from genesis every time. It stores processed events with their resulting state changes and replays from a checkpoint:
-
-```
-Blockchain (event log)
-  Block 1000: Deposited(alice, 10 USDC)
-  Block 1001: Deposited(bob, 10 USDC)
-  Block 1002: DuelCreated(duel-1, alice, bob, 5)
-  Block 1003: DuelResolved(duel-1, alice, 9.5)       <- checkpoint here
-  Block 1004: Deposited(carol, 20 USDC)              <- replay from here
-  Block 1005: DuelCreated(duel-2, alice, carol, 5)
-
-Worker state after replay:
-  balances: { alice: 14.5, bob: 5, carol: 15 }
-  activeDuels: { duel-2: PENDING }
-```
-
-Each processed event is stored with:
-- `txHash:logIndex` -- dedup key
-- `blockNumber` -- ordering and checkpoint reference
-- `eventName` + `args` -- the event data
-- `stateChange` -- what changed in the projection (optional, useful for debugging)
-
-### Don't Over-Engineer
-
-This is **event sourcing lite**, not a full CQRS+ES framework:
-
-| Full event sourcing (overkill)             | CryptoDuels approach (pragmatic)                |
-|--------------------------------------------|-------------------------------------------------|
-| Custom event store database                | Blockchain IS the event store                   |
-| Event versioning and schema evolution      | ABI is the schema; immutable once deployed      |
-| Snapshotting projections to DB             | Checkpoint block number + in-memory rebuild     |
-| Multiple projections from same events      | One projection: the worker's in-memory state    |
-| Command-event separation with saga orchestration | Simple command handlers that emit domain events |
-
-The blockchain gives us immutability, ordering, and durability for free. Don't rebuild what already exists.
-
-### Cross-References
-
-| Skill | Relationship |
-|-------|-------------|
-| `duel-state-recovery` | Implements the actual replay logic at startup |
-| `on-chain-event-listener` | Captures raw events from the blockchain (the CDC layer) |
-| `event-driven-architecture` section 8 | Event sourcing lite (the lightweight version documented above)           |
+Cross-references: `duel-state-recovery` (replay logic), `on-chain-event-listener` (CDC layer).
 
 ## 18. Reference Map
 
-| Related skill / file                  | Relationship                                                    |
-|---------------------------------------|-----------------------------------------------------------------|
-| `evm-event-listener`                  | Produces raw blockchain events that the bridge consumes         |
-| `state-machine-patterns`              | Duel state machine sits inside the `duel:*` event handlers      |
-| `ws-protocol`                         | WS notifications are the primary side effect of domain events   |
-| `concurrency-patterns`                | Mutex per player protects commands from concurrent emissions    |
-| `operator-wallet-management`          | `matchmaking:paired` handler uses the operator nonce queue      |
-| `apps/worker/src/events/`             | Implementation home for bus, bridge, handlers                   |
-| `apps/worker/src/commands/`           | CQRS command handlers                                           |
-| `apps/worker/src/queries/`            | CQRS query handlers                                             |
+| Related skill / file                       | Relationship                                                    |
+|--------------------------------------------|-----------------------------------------------------------------|
+| `on-chain-event-listener`                  | Produces raw `viem` Log[] that EventProcessor decodes           |
+| `state-machine-patterns`                   | Duel state machine sits inside `EventProcessor` handler methods |
+| `ws-protocol`                              | WS notifications are the primary side effect of domain events   |
+| `concurrency-patterns`                     | Mutex per player protects commands from concurrent emissions    |
+| `operator-wallet-management`               | `PlayerMatched` subscriber uses the operator nonce queue        |
+| `apps/worker/src/infra/event-bus.ts`       | `TypedEventBus` and `DomainEvents` interface                    |
+| `apps/worker/src/events/processor.ts`      | Bridge layer: decode + dedup + dispatch                         |
+| `apps/worker/src/events/types.ts`          | Raw on-chain event arg types (decoded from vaultAbi)            |
+| `apps/worker/src/commands/`                | CQRS command handlers                                           |
+| `apps/worker/src/queries/`                 | CQRS query handlers                                             |

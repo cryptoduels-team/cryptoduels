@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-01. viem 2.21+: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas (forzar polling sobre WS si el RPC tiene `eth_newFilter` flaky). `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. **Ronin OP Stack L2 hardfork: Saigon ya migró 2026-02-05 (chain ID 2021→202601), mainnet 2026-05-12 (chain ID 2020 sin cambio, bloque boundary 55.577.490). Block times 3s → ~250ms (12× más rápido). `eth_getLogs` NO cruza boundary L1↔L2 — split obligatorio.** Skynet sunset confirmado en anuncio Ronin Homecoming — migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC con soporte L2 day-1.
+> Verificado: 2026-05-22. viem 2.50.4 (latest): `fromBlock` disponible en `watchContractEvent`, `poll`/`pollingInterval` opciones nativas. `onError` callback sigue siendo el único hook de reconnect — no hay auto-reconnect productivo. **Ronin OP Stack L2 hardfork COMPLETADO: Saigon migró 2026-02-05 (chain ID 2021→202601), mainnet migró 2026-05-12 en bloque 55.577.490 (chain ID 2020 sin cambio). Block times 3s → 100-200ms (~15-30× más rápido). `eth_getLogs` NO puede cruzar boundary L1↔L2 — split obligatorio (confirmado Chainstack docs). Finality: `safe` = pocos minutos (tras batch L1), `finalized` = ~15 min.** Sky Mavis Skynet sunset completado — usar Chainstack/Alchemy/Dwellir/QuickNode/dRPC.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
@@ -67,23 +67,23 @@ Stack: viem (ya incluido via Wagmi/tanto-widget en frontend; instalar en worker)
 
 **Gotcha getLogs inclusividad**: `fromBlock`/`toBlock` son ambos inclusive (como `BETWEEN` en SQL).
 
-## Ronin OP Stack L2 Hardfork (12-mayo-2026)
+## Ronin OP Stack L2 (activo desde 12-mayo-2026)
 
-Ronin migra de sidechain independiente a Ethereum L2 sobre OP Stack. Cambios que **rompen** suposiciones del listener actual:
+Ronin completó la migración de sidechain independiente a Ethereum L2 sobre OP Stack el **2026-05-12** en bloque 55.577.490. El worker opera ya en modo L2.
 
-| Métrica | Pre-L2 (sidechain) | Post-L2 (OP Stack) | Acción worker |
-|---------|-------------------|---------------------|----------------|
-| Block time | ~3 s | ~250 ms (12× más rápido) | `POLL_INTERVAL_MS` 4000 → 1000, `WATCHDOG_INTERVAL_MS` 60000 → 10000 |
-| `getLogs` chunk | 200n (Ronin sidechain timeout limit) | hasta 2000n con paid RPC | `GETLOGS_BATCH_SIZE` 200 → 2000 (mismo throughput temporal, 1/10 las requests) |
+| Métrica | Pre-L2 (sidechain, histórico) | Post-L2 (OP Stack, ACTIVO) | Acción worker |
+|---------|-------------------------------|---------------------------|----------------|
+| Block time | ~3 s | **100-200 ms** (~15-30× más rápido) | `POLL_INTERVAL_MS` 4000 → 1000, `WATCHDOG_INTERVAL_MS` 60000 → 10000 |
+| `getLogs` chunk | 200n (timeout limit sidechain) | hasta 2000n con paid RPC | `GETLOGS_BATCH_SIZE` 200 → 2000 (1/10 las requests) |
 | `eth_getLogs` cross-boundary | N/A | **NO PUEDE** cruzar L1↔L2 | Split obligatorio en backfill (ver `references/post-l2-hardfork.md`) |
 | Chain ID Mainnet | 2020 | 2020 (sin cambio) | OK |
 | Chain ID Saigon | 2021 | **202601** | Actualizar `defineChain()` para testnet |
-| RPC stack self-hosted | `ronin-geth` | `reth + op-node` | Migrar (o usar provider gestionado) |
-| Finalidad | Asumida en `latest` | `latest` (~250ms reorg risk), `safe` (~12s), `finalized` (~12 min) | Para handlers críticos: aplicar optimista en `latest`, confirmar en `safe` |
+| RPC stack self-hosted | `ronin-geth` | `reth + op-node` | Migrar o usar provider gestionado |
+| Finalidad | Asumida en `latest` | `latest` (reorg posible), `safe` (pocos min, tras batch L1), `finalized` (~15 min, L1 finality) | Handlers críticos: optimista en `latest`, confirmar en `safe` |
 
-**Bloque boundary mainnet**: 55.577.490 (12-may-2026 ~8am-6pm PT, ~10h downtime). Saigon ya migró 2026-02-05 en bloque 45.528.550.
+**Bloque boundary mainnet**: 55.577.490. Saigon migró 2026-02-05 en bloque 45.528.550.
 
-**Acción inmediata**: hard-codear `RONIN_MAINNET_L2_BOUNDARY = 55_577_490n` en config y rutar backfill por `backfillSafeAcrossHardfork()` (ver reference). Aunque CryptoDuels desplegará Vault post-hardfork (todos los eventos del Vault son L2-only), USDC existe pre-hardfork y cualquier `getLogs` sobre USDC desde su deploy block cruzaría boundary.
+**Estado actual**: hard-codear `RONIN_MAINNET_L2_BOUNDARY = 55_577_490n` en config y rutar backfill por `backfillSafeAcrossHardfork()` (ver reference). Vault desplegado post-hardfork → todos sus eventos son L2-only. USDC existe pre-hardfork: cualquier `getLogs` sobre USDC desde su deploy block cruzaría boundary.
 
 Detalles completos (chunking re-tuning, finalidad, checklist pre/post): `references/post-l2-hardfork.md`.
 
@@ -391,7 +391,7 @@ Backfill/histórica → getLogs httpClient
   Cruza boundary 12-may-2026 → split obligatorio (ver post-l2-hardfork.md)
 Duplicado → (txHash, logIndex) Set/DB → skip
 Startup → loadCheckpoint → backfillSafeAcrossHardfork → subscribe → watchdog
-Fondos críticos (Withdrawn, DuelResolved payout) → confirmar en `safe` block tag (~12s post-L2)
+Fondos críticos (Withdrawn, DuelResolved payout) → confirmar en `safe` block tag (pocos min post-L2)
 ```
 
 ## Anti-Patrones
@@ -405,10 +405,20 @@ Fondos críticos (Withdrawn, DuelResolved payout) → confirmar en `safe` block 
 | Guardar checkpoint solo al cerrar | Gap de eventos en crash | Guardar tras cada batch exitoso |
 | Usar `watchContractEvent` con `fallback()` transport | El transport type es "fallback", no "webSocket" → polling forzado, no subscriptions | Clientes separados: wsClient + httpClient |
 | Ignorar `log.removed === true` | Estado corrupto en reorgs | Deshacer o reprocessar el evento |
-| `pollingInterval` < 2000ms con HTTP Ronin pre-L2 | Rate limit (100 req/s, 140k/día) | Mínimo 4000ms pre-L2; 1000ms post-L2 (block 250ms) |
+| `pollingInterval` < 2000ms con HTTP Ronin pre-L2 | Rate limit (100 req/min público, 140k/día Skynet legacy) | Mínimo 4000ms pre-L2; 1000ms post-L2 (100-200ms/block) |
 | `getLogs(fromBlock, toBlock)` cruzando L1↔L2 boundary | Error o resultado parcial silencioso (chain ID 2020 mainnet, 202601 Saigon) | Detectar boundary y splittear en dos llamadas — ver `references/post-l2-hardfork.md` |
-| Pagar `DuelResolved` o `Withdrawn` desde `latest` post-L2 | Reorg de 1-2 bloques puede invalidar el evento → doble pago / pérdida | Esperar `safe` block tag (~12s post-L2) antes de mover fondos críticos |
-| Mantener constantes `BATCH_SIZE=200n` / `POLL=4000ms` post-hardfork | Sub-utilizas RPC paid; lag innecesario post-L2 | Re-tunear a `2000n` / `1000ms` con feature flag tras hardfork verification |
+| Pagar `DuelResolved` o `Withdrawn` desde `latest` post-L2 | Reorg de 1-2 bloques puede invalidar el evento → doble pago / pérdida | Esperar `safe` block tag (pocos min, tras batch L1) antes de mover fondos críticos |
+| Mantener `BATCH_SIZE=200n` / `POLL=4000ms` post-hardfork | Sub-utilizas RPC paid; lag innecesario | Re-tunear a `2000n` / `1000ms` — ya es el estado activo desde 2026-05-12 |
+
+## Estado en Producción (gaps skill vs listener.ts)
+
+`apps/worker/src/events/listener.ts` implementa el patrón descrito pero tiene gaps conocidos:
+
+- `RONIN_MAX_BLOCK_RANGE = 200n` hardcodeado — sin detección de época L1/L2. Subóptimo post-hardfork (debería ser 2000n con paid RPC).
+- No usa `safe` blockTag para `DuelResolved`/`Withdrawn` — procesa desde `latest`.
+- Usa `getContractEvents` en lugar de `getLogs` (diferencia: `getContractEvents` requiere ABI, más type-safe, mismos límites de bloque).
+- Sin watchdog `watchBlocks` — si WS muere silenciosamente entre eventos el switch a polling depende del próximo error.
+- Sin handling de `log.removed === true` en `processor.ts` — reorgs post-L2 no se revierten.
 
 ## Change Data Capture (CDC) Pattern
 

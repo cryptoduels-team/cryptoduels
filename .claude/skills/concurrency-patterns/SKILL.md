@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.4.0, Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **ES2026 (TC39 Stage 4)**: `using` / `await using` + `Symbol.asyncDispose` finalizados — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (versión worker) no implementa `Symbol.asyncDispose` nativo → usar wrapper (§16). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check.
+> Verificado: 2026-05-22. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v5.10.1, Redis 8 GA. Docs Redis reconocen critique Kleppmann → fencing tokens para correctness-critical. **`using` / `await using` + `Symbol.asyncDispose`**: TC39 proposal-explicit-resource-management Stage 3+ (async variant follow-on); Node.js 24+ graduó `Symbol.asyncDispose` de experimental (PR #58467), TypeScript 5.2+ soporte completo — permite release de mutex determinista sin `try/finally` manual. `async-mutex` 0.5.0 (versión worker) no implementa `Symbol.asyncDispose` nativo → usar wrapper (§16). **p-limit v7.3.0** (Feb 2026): API `pLimit({concurrency: N})`, método `.map()`, `rejectOnClear` (§7). Nuevos patrones §17: nonce queue serializada, in-flight dedupe WS, debounce balance refresh, VRF callback status double-check.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -199,7 +199,21 @@ const results = await Promise.all(
 | VRF request checks | 5 | Webhook / callback processing |
 | WebSocket event fan-out | 50 | In-process, not RPC-bound |
 
-**Library alternatives (2026)**: `p-limit` (default), `p-map` con `stopOnError:false` para batch reads, `p-queue` para pause/resume. Tabla completa → `references/concurrency-examples.md` → `bounded-parallelism-libs.md`. Full `bounded-sender.ts` in same file.
+**p-limit v7.3.0** (Feb 2026 — Node.js ≥20 required): API cambió a options object; `.map()` method como shorthand; `rejectOnClear` para shutdown limpio:
+
+```typescript
+const txLimit = pLimit({ concurrency: 8 });
+
+// .map() shorthand (v7.0+) — equivalente a Promise.all + txLimit wrapper
+const results = await txLimit.map(pendingDuels, duel => submitCreateDuel(duel));
+
+// Graceful shutdown: rechaza pendientes con AbortError en vez de dejarlos colgados
+txLimit.clearQueue({ rejectOnClear: true });   // v7.3.0+
+```
+
+**Deadlock warning**: no llames `txLimit` dentro de una función ya limitada por el mismo `txLimit` — las inner tasks nunca arrancan. Usa un limiter separado para tareas anidadas.
+
+**Library alternatives (2026)**: `p-limit` (default), `p-map` con `stopOnError:false` para batch reads, `p-queue` para pause/resume. Tabla completa → `references/concurrency-examples.md` → `bounded-parallelism-libs.md`. Full `bounded-sender.ts` + ejemplos completos p-limit v7 → `references/p-limit-v7.md`.
 
 ## 8. Atomic Redis Operations (Lua Scripts)
 
@@ -322,6 +336,7 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | Balance refresh flooding RPC on accountChanged | Debounce 300ms with `setTimeout` cancel (§17c) |
 | VRF callback arrives twice | Status double-check inside player mutex (§17d) |
 | Batch ops donde fallos parciales son tolerables | `Promise.allSettled` + classify ok/failed (§7) |
+| Graceful shutdown — rechazar pending operator-tx sin dejarlos colgados | `txLimit.clearQueue({rejectOnClear:true})` + propagar shutdown AbortSignal (§7, §13) |
 
 ## 15. Anti-Patterns
 
@@ -348,11 +363,11 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | VRF callback sin status re-check dentro del lock | Segunda entrega resuelve duel ya cerrado → double-spend potencial | Re-fetch status dentro del lock, verificar `=== 'awaiting_vrf'` (§17d) |
 | `operator.sendTx()` sin serializar por nonce | Nonce race → un tx reverts, fondos bloqueados temporalmente | Promise chain por operator address (§17a) |
 | `using` sin wrapper en async-mutex 0.5.0 | `Symbol.asyncDispose` undefined → TypeError en runtime | Usar `acquireUsing` wrapper hasta que lib lo implemente nativo (§16) |
+| Llamar `txLimit(fn)` dentro de `fn` ya limitada por el mismo `txLimit` | Deadlock: inner tasks nunca arrancan (concurrencia agotada) | Usar limiter separado para tareas anidadas |
 
-## 16. ES2026: `await using` — Deterministic Mutex Release
+## 16. `await using` — Deterministic Mutex Release
 
-ES2026 (TC39 Stage 4, finalized) introduces `using` / `await using` + `Symbol.asyncDispose` —
-equivalent to C# `using` / Rust drop. Eliminates `try/finally { release() }` boilerplate.
+TC39 proposal-explicit-resource-management (Stage 3+; async variant en follow-on) introduce `using` / `await using` + `Symbol.asyncDispose` — equivalente a C# `using` / Rust drop. Node.js 24+ graduó `Symbol.asyncDispose` de experimental; TypeScript 5.2+ soporte completo. Elimina el boilerplate `try/finally { release() }`.
 
 `async-mutex` 0.5.0 does NOT implement `Symbol.asyncDispose` natively → use a thin wrapper:
 
@@ -453,6 +468,7 @@ Full class with structured JSON logs → `references/cryptoduels-patterns.md` �
 | Topic | Reference |
 |---|---|
 | Mutex / matchmaking / bounded sender / optimistic WATCH / library alternatives | `references/concurrency-examples.md` |
+| p-limit v7 API completa: options object, `.map()`, `rejectOnClear`, migration desde v6, shutdown pattern | `references/p-limit-v7.md` |
 | Distributed locks deep dive (Redlock, Kleppmann, fencing tokens concept) | `references/distributed-locks-deep-dive.md` |
 | Fenced lock + AbortSignal patterns | `references/modern-cancellation.md` |
 | Nonce queue / in-flight dedupe / balance debounce / VRF double-check | `references/cryptoduels-patterns.md` |
@@ -464,7 +480,7 @@ Full class with structured JSON logs → `references/cryptoduels-patterns.md` �
 | Matchmaking engine completo | `.claude/skills/matchmaking-engine` |
 | ioredis Lua defineCommand | https://github.com/redis/ioredis#lua-scripting |
 | async-mutex API | https://github.com/DirtyHairy/async-mutex |
-| p-limit API | https://github.com/sindresorhus/p-limit |
+| p-limit API (v7.3.0) | https://github.com/sindresorhus/p-limit |
 | p-map API (con `stopOnError`) | https://github.com/sindresorhus/p-map |
 | Redlock algorithm + Kleppmann critique reconocido | https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/ |
 | Kleppmann original "How to do distributed locking" | https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html |
