@@ -1,6 +1,6 @@
 # SIWE Advanced Standards — EIP-7702, ERC-1271, ERC-6492, ERC-7715/7710
 
-> Verificado: 2026-05-01
+> Verificado: 2026-05-22
 
 Standards adyacentes a SIWE que afectan signature verification, smart wallet support, and delegated permissions. Carga este archivo cuando audites smart wallet support, integres Safe/Waypoint, o evalúes session keys.
 
@@ -211,3 +211,63 @@ Debate 2026: PASETO (Platform-Agnostic Security Tokens) sigue ganando adopción.
 | ERC-7715 | DRAFT (active) | https://eips.ethereum.org/EIPS/eip-7715 |
 | ERC-7710 | DRAFT (active) | https://eips.ethereum.org/EIPS/eip-7710 |
 | PASETO v4 | RFC | https://github.com/paseto-standard/paseto-spec |
+| ERC-8019 | DRAFT (Sep 2025) | https://eips.ethereum.org/EIPS/eip-8019 |
+
+---
+
+## 7. Constant-Time String Compare (anti timing oracle)
+
+`safeCompare` se usa en `SiweVerifier` para comparar `message.nonce === expectedNonce` sin filtrar la longitud del nonce esperado por timing. El código vive en `apps/worker/src/auth/safe-compare.ts` (17 tests property-based con `fast-check` en `safe-compare.test.ts`, engram #1739/#1741).
+
+### Por qué el patrón naïve falla
+
+```ts
+// ❌ ANTI-PATTERN — short-circuit en length-mismatch ES un timing oracle
+function safeCompareBAD(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;  // ← leak (~10ns vs ~1μs)
+  return timingSafeEqual(bufA, bufB);
+}
+```
+
+El `return false` early ejecuta en ~10ns vs ~1μs de `timingSafeEqual`. Un atacante que controla el string enviado distingue "longitud incorrecta" de "longitud correcta, valor incorrecto" por latencia. Engram #1712 (MEDIUM tech-debt, cerrado en PR #460).
+
+### Enfoques válidos
+
+| Enfoque | Cómo | Tradeoffs |
+|---------|------|-----------|
+| **A — Hash-then-compare (SHA-256)** ⭐ | Hashear ambos a 32 bytes; `timingSafeEqual` sobre digests | Comparación constante independiente del input length. Patrón canónico Node.js 2026. |
+| B — Pad-to-max-len | `Buffer.alloc(max(...))`, copy, AND con equality | Atacante dicta el max → DoS surface si no hay cap explícito. |
+| C — `===` strict | Trivial | Short-circuit por byte → timing leak. NUNCA en path security-sensitive. |
+
+### Recipe Approach A (production-ready)
+
+```ts
+import { createHash, timingSafeEqual } from 'node:crypto';
+
+function digest(input: string): Buffer {
+  return createHash('sha256').update(input, 'utf8').digest();
+}
+
+export function safeCompare(a: string, b: string): boolean {
+  return timingSafeEqual(digest(a), digest(b));
+}
+```
+
+**Por qué funciona**: SHA-256 produce siempre 32 bytes; `timingSafeEqual` sobre dos buffers de 32 bytes es tiempo constante. La colisión SHA-256 requiere 2^256 preimages.
+
+### Cuándo aplicar
+
+Aplica a: nonces SIWE, tokens de sesión, refresh tokens, hashes/fingerprints, API keys — cualquier "compare two strings of unknown length securely".
+
+No aplica a: strings públicos (URLs, identifiers en logs) — overhead del hash sin beneficio.
+
+### Tests obligatorios (fast-check)
+
+| Test | Por qué |
+|------|---------|
+| `safeCompare(a, b) === (a === b)` ∀ a,b | Functional contract |
+| `safeCompare('short', 'much longer')` no lanza | Length-mismatch handling |
+| `safeCompare(a, b) === safeCompare(b, a)` | Symmetry |
+| `safeCompare(s, s)` siempre true | Reflexivity |

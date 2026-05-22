@@ -1,6 +1,6 @@
 # Wagmi v3 & Viem v2 Updates (2026) — Full Reference
 
-> **Verificado 2026-05-15:** wagmi 3.6.11 (May 15 — no usable, tanto-widget en v2), viem 2.49.2 (npm latest May 15; workspace pinned `^2.49.0`), tanto-widget 0.0.5 (npm verified May 15).
+> **Verificado 2026-05-22:** wagmi 3.6.11 (no usable, tanto-widget en v2; `@wagmi/core` latest v2: `2.20.1`), viem 2.50.4 (npm latest May 2026; proyecto pinado en `^2.50.4`), tanto-widget npm latest 0.0.4 (proyecto usa `^0.0.5`).
 > **Ronin L2 hardfork completado** 12-may-2026 en block 55,577,490. eth_getLogs no puede cruzar ese bloque en queries históricas.
 
 Load this when planning a dependency bump or evaluating breaking changes for `wagmi`, `@wagmi/core`, `viem`, or `@sky-mavis/tanto-*`.
@@ -10,7 +10,7 @@ Load this when planning a dependency bump or evaluating breaking changes for `wa
 | Paquete | Pin actual | Recomendado (refresh mayo 2026) | Notas |
 |---------|-----------|---------------------------------|-------|
 | `wagmi` | `~2.x` | `~2.x` (NO bumpear a v3) | tanto-widget aun en v2 |
-| `viem` | `^2.49.0` (workspace) | `^2.49.0` (latest npm `2.49.2`) | Workspace ya en 2.49.0. Patches incluidos: `nonce: 0` fix, stripping creds en URLs, partial event decoding. |
+| `viem` | `^2.50.4` | `^2.50.4` (latest npm, May 2026) | Actualizado de 2.49.x. Nuevo en 2.50.x: AbortSignal en request options + `call` action, Tempo chain portable types. Patches previos 2.49.x: `nonce: 0` fix, stripping creds en URLs, partial event decoding. |
 | `@sky-mavis/tanto-widget` | — | `~0.0.5` | npm verified 2026-05-15: 0.0.5. `waypoint` config opcional desde 0.0.5; Saigon chainId fix incluido. |
 | `@sky-mavis/tanto-wagmi` | — | `~0.0.11` | Sin release 2026 |
 
