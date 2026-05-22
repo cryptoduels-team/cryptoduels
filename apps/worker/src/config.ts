@@ -5,6 +5,7 @@
 
 import { OriginValidator } from './auth/origin-validator.js';
 import { logger } from './logger.js';
+import { resolveBotEnabled } from './matchmaking/bot-network-gate.js';
 
 function required(name: string): string {
   const raw = process.env[name];
@@ -130,8 +131,15 @@ export const config = Object.freeze({
   redisUrl: optional('REDIS_URL', ''),
 
   // --- Bot configuration ---
-  /** Enable transparent bot opponent for testnet */
-  botEnabled: optional('BOT_ENABLED', 'false') === 'true',
+  /**
+   * Enable transparent bot opponent for testnet.
+   * Effective value is gated by resolveBotEnabled — always false on mainnet
+   * regardless of BOT_ENABLED env var. See matchmaking/bot-network-gate.ts.
+   */
+  botEnabled: resolveBotEnabled(
+    optional('BOT_ENABLED', 'false') === 'true',
+    optionalInt('CHAIN_ID', 202601),
+  ),
   /** Bot wallet private key (testnet only) */
   botPrivateKey: (() => {
     const raw = optional('BOT_PRIVATE_KEY', '');
@@ -207,6 +215,19 @@ export const config = Object.freeze({
 });
 
 export type Config = typeof config;
+
+// Startup audit — if BOT_ENABLED=true reached a non-allowlisted network (mainnet
+// 2020, or any chain outside the testnet allowlist), the gate overrides it to
+// false to protect real funds and real players. Emit a prominent structured warn
+// so operators see the misconfiguration in boot logs. `chainId` is a discrete
+// field so the offending network is always identifiable, whatever it is.
+if (optional('BOT_ENABLED', 'false') === 'true' && !config.botEnabled) {
+  logger.warn('bot:disabled_by_network_gate', {
+    action: 'bot:disabled_by_network_gate',
+    chainId: config.chainId,
+    reason: 'bot is testnet-QA-only',
+  });
+}
 
 // Operational warning — if `SIWE_VERBOSE_AUTH_LOG=true` reaches production
 // somehow (env injection, misconfig, accidental copy of `.env.integration`),
