@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["src/sw.ts!"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["@tanstack/react-virtual", "undici", "postcss-load-config"]
+}
