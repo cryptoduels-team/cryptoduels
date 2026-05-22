@@ -17,11 +17,9 @@ import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel
 import { derivePhase } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
 import { BotOfferState } from '@/matchmaking/ui/BotOfferState';
-import { ContextPill } from '@/matchmaking/ui/ContextPill';
-import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+import { FoundState } from '@/matchmaking/ui/FoundState';
 import { MatchingState } from '@/matchmaking/ui/MatchingState';
-import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
-import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
+import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { cn } from '@/shared/lib/cn';
@@ -33,6 +31,14 @@ import { useWsContext } from '@/ws/WebSocketProvider';
 
 /** Max wait in 'matching' phase before error recovery (engram #1811). */
 export const PENDING_TIMEOUT_MS = 15_000;
+
+// Shared fade transition for the state panels inside the AnimatePresence below.
+// Each panel keeps its own literal `key` and varies only its children.
+const FADE_PROPS = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+} as const;
 
 function LiveMatchmakingFallback() {
   return (
@@ -260,67 +266,19 @@ function LiveMatchmakingInner() {
         'bg-background px-6 pt-6',
       )}
     >
-      {/* Background glow */}
-      <div
-        className="pointer-events-none absolute left-1/2 top-[180px] -translate-x-1/2"
-        aria-hidden="true"
-        style={{
-          width: 700,
-          height: 400,
-          borderRadius: '50%',
-          background: isFound
-            ? 'radial-gradient(ellipse at center, var(--matchmaking-glow-found) 0%, transparent 70%)'
-            : 'radial-gradient(ellipse at center, var(--matchmaking-glow-searching) 0%, transparent 70%)',
-          transform: `scale(${isFound ? 1 : 0.857})`,
-          transition: 'transform 0.8s ease-out, background 0.8s ease-out',
-        }}
+      <MatchmakingHeader
+        isFound={isFound}
+        balance={balance}
+        phase={phase}
+        isWsReady={isWsReady}
+        assignedGameName={assignedGameName}
+        AssignedGameIcon={AssignedGameIcon}
+        entryAmount={tier?.amount ?? '0.00'}
+        tierId={tierId}
+        playerAddress={playerAddress}
+        opponentAddress={opponentAddress}
+        isBot={ws.isOpponentBot}
       />
-
-      {/* Pulse rings (found state) */}
-      {isFound && (
-        <div
-          className="pointer-events-none absolute"
-          style={{ top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}
-          aria-hidden="true"
-        >
-          <PulseRings />
-        </div>
-      )}
-
-      {/* Nav */}
-      <div className="relative z-10 w-full max-w-[1392px]">
-        <MatchmakingNav
-          balance={balance}
-          hideBalance={phase === 'searching' || phase === 'found' || phase === 'matching'}
-        />
-      </div>
-
-      {/* WS connection status */}
-      {!isWsReady && (
-        <div className="relative z-10 mt-4">
-          <span className="font-body text-[13px] text-warning">Conectando al servidor…</span>
-        </div>
-      )}
-
-      {/* Context pill */}
-      <div className="relative z-10 mt-8">
-        <ContextPill
-          gameName={assignedGameName}
-          GameIcon={AssignedGameIcon}
-          entryAmount={tier?.amount ?? '0.00'}
-          tierLabel={`Tier ${tierId}`}
-        />
-      </div>
-
-      {/* Circles */}
-      <div className="relative z-10 mt-12">
-        <PlayerVsPlayer
-          playerAddress={playerAddress}
-          opponentAddress={opponentAddress}
-          phase={phase === 'found' ? 'found' : 'searching'}
-          isBot={ws.isOpponentBot}
-        />
-      </div>
 
       {/* State content */}
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
@@ -328,9 +286,7 @@ function LiveMatchmakingInner() {
           {isError ? (
             <m.div
               key="error"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              {...FADE_PROPS}
               className="flex flex-col items-center gap-4"
             >
               <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
@@ -350,9 +306,7 @@ function LiveMatchmakingInner() {
           ) : isFound ? (
             <m.div
               key="found"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              {...FADE_PROPS}
             >
               <FoundState
                 countdown={countdown}
@@ -363,18 +317,14 @@ function LiveMatchmakingInner() {
           ) : isMatching ? (
             <m.div
               key="matching"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              {...FADE_PROPS}
             >
               <MatchingState onCancel={handleCancel} />
             </m.div>
           ) : isOffered ? (
             <m.div
               key="offered"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              {...FADE_PROPS}
             >
               <BotOfferState
                 expiresInMs={ws.botOfferExpiresInMs ?? 0}
@@ -386,9 +336,7 @@ function LiveMatchmakingInner() {
           ) : (
             <m.div
               key="searching"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              {...FADE_PROPS}
             >
               <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
             </m.div>

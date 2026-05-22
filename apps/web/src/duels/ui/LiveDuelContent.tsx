@@ -45,6 +45,18 @@ import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
+// Shared motion props for the phase panels inside the AnimatePresence below.
+// Each panel keeps its own literal `key` (AnimatePresence tracks enter/exit by
+// key) and varies only its children — the transition config is identical.
+const PHASE_PANEL_PROPS = {
+  variants: phaseVariants,
+  initial: 'initial',
+  animate: 'animate',
+  exit: 'exit',
+  transition: { duration: 0.3 },
+  className: 'flex w-full flex-col items-center',
+} as const;
+
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
   if (phase === 'choosing' || phase === 'resolving' || phase === 'cancelled')
     return 'var(--matchmaking-glow-searching)';
@@ -302,12 +314,7 @@ function LiveDuelContentInner() {
           {phase === 'choosing' && (
             <m.div
               key="choosing"
-              variants={phaseVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              className="flex w-full flex-col items-center"
+              {...PHASE_PANEL_PROPS}
             >
               <CoinFlipChoice
                 isChooser={isChooser}
@@ -320,12 +327,7 @@ function LiveDuelContentInner() {
           {phase === 'resolving' && (
             <m.div
               key="resolving"
-              variants={phaseVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              className="flex w-full flex-col items-center"
+              {...PHASE_PANEL_PROPS}
             >
               <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
             </m.div>
@@ -334,12 +336,7 @@ function LiveDuelContentInner() {
           {phase === 'result' && result && (
             <m.div
               key="result"
-              variants={phaseVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              className="flex w-full flex-col items-center"
+              {...PHASE_PANEL_PROPS}
             >
               <ResultState
                 result={result}
@@ -353,12 +350,7 @@ function LiveDuelContentInner() {
           {phase === 'cancelled' && (
             <m.div
               key="cancelled"
-              variants={phaseVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              className="flex w-full flex-col items-center"
+              {...PHASE_PANEL_PROPS}
             >
               <CancelledState
                 reason={cancelReason ?? 'emergency'}
