@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15 (refresh trimestral Q2 — AAA explícito, factories CryptoDuels, Vitest test.extend, fake timers, cross-refs Q2)
+> Verificado: 2026-05-22 (DEEP patch — GWT alias, vi.hoisted, vi.mock factory positivo, test.concurrent constraints, flakiness controlada: retry v4.1 + seeds deterministas + detectAsyncLeaks)
 
 # Testing Patterns
 
@@ -33,16 +33,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ### Trophy (Kent C. Dodds, 2018) — heuristica para apps JS/TS
 
 ```
-        /----\        E2E (Few)
-       /      \       Critical user flows
-      /--------\
-     /          \     Integration (Most) ⭐
-    /------------\    Components + API + state
-   /              \
-  /----------------\  Unit (Some)
- /                  \ Pure functions, transformers
-/--------------------\
-        Static        Linter + tipos (TS, Biome) — fundacion gratis
+   /----\     E2E (Few)
+  /------\    Integration (Most) ⭐  Components + API + state
+ /--------\   Unit (Some)           Pure functions, transformers
+/----------\  Static                Linter + tipos (TS, Biome)
 ```
 
 ### Pyramid vs Trophy (cuando usar cada modelo)
@@ -89,6 +83,8 @@ it('resolves a duel and transfers prize to winner', async () => {
 ```
 
 > Un test mal estructurado mezcla Act y Assert: `expect(await resolveDuel(...)).toBe(...)`. Correcto pero ilegible. El comentario AAA es documentación para quien lo lea en 6 meses.
+
+> **Alias BDD — Given / When / Then**: misma estructura, vocabulario orientado a comportamiento. `Given` = precondición, `When` = acción, `Then` = expectativa. Útil para nombrar `describe`/`test` en estilo BDD: `describe('Given the duel is open') > test('When player2 joins, Then state becomes matched')`. Intercambiable con AAA; elige uno por codebase.
 
 ## 3. Test Type Selection
 
@@ -152,6 +148,7 @@ it('resolves a duel and transfers prize to winner', async () => {
 | Spy | Track calls |
 | Mock | Set expectations |
 | Fake | Simplified implementation |
+| `vi.hoisted` | Variables hoistadas para compartir estado con `vi.mock` factory — ver [`references/vitest-4-advanced-mocks.md`](references/vitest-4-advanced-mocks.md) |
 
 ## 6b. Container DI Testing
 
@@ -351,6 +348,17 @@ describe('heartbeat disconnect', () => {
 
 **Regla**: `beforeEach → vi.useFakeTimers()` + `afterEach → vi.useRealTimers()`. No mezclar timers reales y falsos en el mismo suite.
 
+## 8d. Flakiness controlada
+
+| Técnica | Cuándo usar | Cómo |
+|---------|-------------|------|
+| `test.retry` (v4.1) | Tests con I/O externo, timing no determinista | `test('...', { retry: { count: 2, condition: e => e.message.includes('timeout') } }, fn)` — bandaje temporal, no política permanente |
+| Tags + retry CI | Tests marcados explícitamente como frágiles | `{ tags: ['flaky'] }` en config con `retry: process.env.CI ? 3 : 0` — permite filtrarlos con `--tags-filter="!flaky"` |
+| Seeds deterministas | Fallos aleatorios de fast-check difíciles de reproducir | Nota el seed del output → `test.prop([...], { seed: 4242 })(...)`; o `fc.configureGlobal({ seed })` global |
+| `detectAsyncLeaks` (v4.1) | Timers/handles que escapan del test → flakiness intermitente | `test: { detectAsyncLeaks: true }` en config — activa `node:async_hooks` con source locations |
+
+> **Regla**: `retry` es un parche mientras corriges la causa raíz. Un test consistentemente flaky es evidencia de un bug o de aislamiento deficiente.
+
 ## 9. Best Practices
 
 | Practice | Why |
@@ -460,12 +468,16 @@ Vitest v4 introduce cambios disruptivos: multi-project architecture (`projects[]
 
 → Detalle completo en [`references/vitest-v4-config.md`](references/vitest-v4-config.md): breaking changes, mock behavior changes, multi-environment setup, V4/V4.1 features.
 
+→ Mocks avanzados (vi.hoisted, vi.mock factory, test.concurrent): [`references/vitest-4-advanced-mocks.md`](references/vitest-4-advanced-mocks.md).
+
 → Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), ver skill `vitest-worker-testing`. Para tests React, skill `react-component-testing`.
 
 ## 14. Resources
 
 - [Vitest Docs](https://vitest.dev) + [`references/vitest-v4-config.md`](references/vitest-v4-config.md) para breaking changes V4/V4.1
 - [Vitest Test Context / `test.extend`](https://vitest.dev/guide/test-context)
+- [Vitest Mocking Modules](https://vitest.dev/guide/mocking/modules) — `vi.hoisted`, `importOriginal`
+- [Vitest Parallelism](https://vitest.dev/guide/parallelism) — `test.concurrent` constraints
 - [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices`
 
 ## Cross-References por capa

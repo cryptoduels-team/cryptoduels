@@ -1,7 +1,7 @@
 ---
 name: qa-visual
-description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths
-version: 2.0.0
+description: Visual QA testing — agent-browser smoke checks + agent-browser diff visual regression for critical UI paths
+version: 3.0.0
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -17,8 +17,7 @@ metadata:
   bashPattern:
     - "agent-browser"
     - "qa-visual"
-    - "toHaveScreenshot"
-    - "playwright"
+    - "agent-browser diff"
   priority: 70
 cross-references:
   - enterprise-review
@@ -28,10 +27,10 @@ cross-references:
   - playwright-best-practices
 ---
 
-> Verificado: 2026-05-15. agent-browser 0.26.0 (npm). Playwright 1.52+ (toHaveScreenshot built-in, pixelmatch).
-> Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
-> Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
-> WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
+> Verificado: 2026-05-22. agent-browser 0.26.0+ (pnpm global). CDP 9222 — NUNCA Playwright ni ventanas nuevas.
+> `agent-browser diff` (v0.26+): pixel diff nativo, diff entre URLs, umbral configurable (-t 0–1).
+> AI visual testing 2026: Applitools (IA perceptual), SSIM/pixelmatch (libre). agent-browser usa pixelmatch internamente.
+> WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automáticamente, 0 falsos positivos.
 > Chrome CDP `Page.captureScreenshot` con `captureBeyondViewport` — no hardcodear a `true` (gotcha 2026-01).
 
 # QA Visual
@@ -39,14 +38,16 @@ cross-references:
 Two-track visual QA system for CryptoDuels:
 
 - **Track A — Manual QA**: `agent-browser` CDP 9222 for quick dev-loop visual verification
-- **Track B — Automated regression**: Playwright `toHaveScreenshot` for baseline-tracked visual regression on critical paths
+- **Track B — Automated regression**: `agent-browser diff` for baseline-tracked visual regression on critical paths
+
+CryptoDuels es 100% AI-driven — el riesgo de regresión visual por cambios generados automáticamente es elevado. Visual regression no es opcional.
 
 ## When to use each track
 
 | Track | When | Tool |
 |-------|------|------|
 | A — Manual | During dev, before PR, quick checks | `agent-browser` CDP 9222 |
-| B — Automated | PR gates, catch visual drift, regression suite | `playwright toHaveScreenshot` |
+| B — Automated | PR gates, catch visual drift, regression suite | `agent-browser diff` |
 
 ---
 
@@ -94,6 +95,10 @@ Two-track visual QA system for CryptoDuels:
 | `agent-browser snapshot` | Compact a11y tree with `@eN` refs |
 | `agent-browser snapshot -C` | Include cursor-interactive (divs with onclick) |
 | `agent-browser screenshot --annotate` | Screenshot + cached refs for clicks |
+| `agent-browser diff screenshot --baseline b.png` | Pixel diff vs baseline |
+| `agent-browser diff screenshot --baseline b.png -o d.png` | Pixel diff, save diff image |
+| `agent-browser diff screenshot --baseline b.png -t 0.2` | Adjust color threshold (0–1) |
+| `agent-browser diff url https://v1 https://v2 --screenshot` | Side-by-side diff between two URLs |
 | `agent-browser doctor` | One-shot diagnostic (env, Chrome, daemons, providers) |
 | `agent-browser dashboard` | Embedded dashboard (port 4848 by default) |
 | `agent-browser tab new --label lobby` | Tab with memorable label (interchangeable with `t1`, `t2`) |
@@ -177,177 +182,107 @@ Visual-only — cannot interact with real wallet extensions (MetaMask, Ronin Wal
 
 ---
 
-## Track B: Automated Visual Regression (Playwright toHaveScreenshot)
+## Track B: Automated Visual Regression (agent-browser diff)
 
-Use for CI gates and baseline-tracked regression. Playwright `toHaveScreenshot` is the **primary choice** for CryptoDuels: free, built-in, baselines committed to git, no external service required.
+`agent-browser diff` is the **primary choice** for CryptoDuels: free, built-in, no external service, no Playwright dependency. Baselines are PNG files committed to git alongside other test artifacts.
 
-### Setup
+### Commands
 
-```ts
-// playwright.config.ts
-import { defineConfig } from '@playwright/test';
+```bash
+# Capture baseline (first run)
+agent-browser screenshot --output tests/visual/baselines/lobby-desktop.png
 
-export default defineConfig({
-  testDir: './tests/visual',
-  use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
-  },
-  expect: {
-    // Conservative threshold — tolerates font rendering differences CI vs local
-    toHaveScreenshot: {
-      maxDiffPixelRatio: 0.01,  // 1% pixel tolerance
-      animations: 'disabled',   // Disable CSS animations for stable capture
-    },
-  },
-});
+# Diff against baseline (subsequent runs)
+agent-browser diff screenshot --baseline tests/visual/baselines/lobby-desktop.png
+
+# Diff and save the diff image for review
+agent-browser diff screenshot --baseline tests/visual/baselines/lobby-desktop.png \
+  --output tests/visual/diffs/lobby-desktop-diff.png
+
+# Adjust threshold (0 = exact match, 1 = allow any difference; default ~0.1)
+agent-browser diff screenshot --baseline tests/visual/baselines/lobby-desktop.png -t 0.05
+
+# Diff between two live URLs (e.g. staging vs prod)
+agent-browser diff url https://staging.cryptoduels.team https://cryptoduels.team --screenshot
 ```
 
-### Reduced motion — stable screenshot capture
+### Disable animations before capture
 
-Always disable animations before capturing. Two complementary approaches:
+Always disable animations for stable, reproducible baselines:
 
-```ts
-// Option A: Playwright built-in (preferred)
-await expect(page.locator('#hero')).toHaveScreenshot('hero.png', {
-  animations: 'disabled',
-});
-
-// Option B: emulateMedia for prefers-reduced-motion (also disables GSAP/Framer)
-await page.emulateMedia({ reducedMotion: 'reduce' });
-await expect(page.locator('#duel-screen')).toHaveScreenshot('duel-idle.png');
+```bash
+# Inject CSS to freeze all animations and transitions before screenshot
+agent-browser exec "document.documentElement.style.setProperty('--motion-duration','0ms')"
+agent-browser exec "const s=document.createElement('style');s.textContent='*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important}';document.head.appendChild(s)"
+agent-browser screenshot --output tests/visual/baselines/hero-desktop.png
 ```
 
-`animations: 'disabled'` handles CSS transitions. `reducedMotion: 'reduce'` also signals JS animation libraries (Framer Motion, GSAP) to skip animations — use both for maximum stability.
+For Framer Motion 12 and GSAP: both respect `prefers-reduced-motion`. Inject it via CDP if needed:
+
+```bash
+agent-browser exec "window.matchMedia = (q) => ({matches: q.includes('reduced'), media: q, onchange: null, addListener:()=>{}, removeListener:()=>{}, addEventListener:()=>{}, removeEventListener:()=>{}, dispatchEvent:()=>false})"
+```
+
+### Mask dynamic content
+
+For elements that change every run (timestamps, counters, avatars), cover them before capture:
+
+```bash
+# Hide dynamic elements via CSS injection before screenshot
+agent-browser exec "[...document.querySelectorAll('[data-testid=\"active-duel-count\"],[data-testid=\"timestamp\"]')].forEach(el=>el.style.visibility='hidden')"
+agent-browser screenshot --output tests/visual/baselines/lobby-masked.png
+```
 
 ### Critical paths — CryptoDuels visual baselines
 
-These are the screens that MUST have visual regression coverage:
+| Baseline file | Screen | Viewports |
+|---------------|--------|-----------|
+| `hero-landing-{vp}.png` | Landing hero section | mobile, tablet, desktop |
+| `wallet-connect-modal-{vp}.png` | Tanto Widget connect modal | mobile, desktop |
+| `deposit-modal-{vp}.png` | USDC deposit form | mobile, desktop |
+| `duel-idle-{vp}.png` | Duel screen before start | mobile, desktop |
+| `duel-result-win-{vp}.png` | Win result state | mobile, desktop |
+| `duel-result-loss-{vp}.png` | Loss result state | mobile, desktop |
+| `lobby-list-{vp}.png` | Duel list with tiers | mobile, desktop |
 
-| Test | Component | Viewports |
-|------|-----------|-----------|
-| `hero-landing` | Landing hero section | mobile, tablet, desktop |
-| `wallet-connect-modal` | Tanto Widget connect modal | mobile, desktop |
-| `deposit-modal` | USDC deposit form | mobile, desktop |
-| `duel-idle` | Duel screen before start | mobile, desktop |
-| `duel-active` | Duel animation mid-run | desktop (reduced motion) |
-| `duel-result-win` | Win result state | mobile, desktop |
-| `duel-result-loss` | Loss result state | mobile, desktop |
-| `withdraw-modal` | USDC withdraw form | mobile, desktop |
-| `lobby-list` | Duel list with tiers | mobile, desktop |
+### Viewport capture workflow
 
-### Mobile viewports
+agent-browser does not have a built-in viewport resize flag — use `agent-browser exec` to resize before capture:
 
-```ts
-// tests/visual/viewports.ts
-export const VIEWPORTS = {
-  mobile: { width: 390, height: 844 },   // iPhone 14 Pro
-  tablet: { width: 768, height: 1024 },  // iPad
-  desktop: { width: 1440, height: 900 }, // Standard widescreen
-} as const;
+```bash
+# Mobile (390x844 — iPhone 14 Pro)
+agent-browser exec "window.resizeTo(390, 844)"
+agent-browser screenshot --output tests/visual/baselines/hero-landing-mobile.png
+
+# Desktop (1440x900)
+agent-browser exec "window.resizeTo(1440, 900)"
+agent-browser screenshot --output tests/visual/baselines/hero-landing-desktop.png
 ```
 
-### Dark mode visual regression
+### Threshold guide
 
-CryptoDuels uses dark mode by default. If light mode is ever added, capture both:
-
-```ts
-// Dark (default)
-await page.emulateMedia({ colorScheme: 'dark' });
-await expect(page.locator('#hero')).toHaveScreenshot('hero-dark.png');
-
-// Light (if implemented)
-await page.emulateMedia({ colorScheme: 'light' });
-await expect(page.locator('#hero')).toHaveScreenshot('hero-light.png');
-```
-
-Dark mode visual regression is critical for token drift: a `bg-background-subtle` that accidentally resolves to `#131316` still passes — only visual regression catches the drift if the token value changes.
-
-### Component-level screenshots (NOT full-page)
-
-**Anti-pattern: full-page screenshots**
-```ts
-// WRONG — slow, noisy, hard to triage failures
-await expect(page).toHaveScreenshot('full-page.png');
-```
-
-**Correct: scope to the critical component**
-```ts
-// CORRECT — fast, targeted, precise failure messages
-await expect(page.locator('[data-testid="duel-card"]')).toHaveScreenshot('duel-card.png');
-await expect(page.locator('[data-testid="wallet-modal"]')).toHaveScreenshot('wallet-modal.png');
-```
-
-Full-page screenshots are slow (full render time), generate large diffs, and make failures hard to triage. Always scope to the smallest meaningful component.
-
-### Masking dynamic content
-
-```ts
-await expect(page.locator('#lobby')).toHaveScreenshot('lobby.png', {
-  mask: [
-    page.locator('[data-testid="active-duel-count"]'), // changes in real-time
-    page.locator('[data-testid="timestamp"]'),          // always different
-    page.locator('[data-testid="player-avatar"]'),      // external image
-  ],
-});
-```
-
-### Threshold configuration
-
-| Scenario | Recommended value | Rationale |
-|----------|------------------|-----------|
-| Global default | `maxDiffPixelRatio: 0.01` | Tolerates font anti-aliasing CI vs local |
-| CI environment | `maxDiffPixelRatio: 0.005` | Stricter — same Docker image, no font drift |
-| Component with gradients | `maxDiffPixelRatio: 0.02` | GPU rendering can vary slightly |
-| Exact token check | `maxDiffPixelRatio: 0` | Zero tolerance — catch any color drift |
-
-### Font rendering consistency (CI)
-
-Font rendering is OS-level, not specced — the same font renders differently on Linux CI vs Windows/macOS locally. This is the #1 source of false positives in visual regression.
-
-**Solution hierarchy (best to acceptable):**
-
-1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
-   ```bash
-   docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.52.0-jammy \
-     npx playwright test --update-snapshots
-   ```
-
-2. **`playwright install --with-deps`** — installs system fonts on CI. Reduces drift but does not eliminate it (OS still differs).
-   ```yaml
-   # .github/workflows/visual.yml
-   - run: npx playwright install --with-deps chromium
-   ```
-
-3. **`maxDiffPixelRatio: 0.01`** — last resort. Allows 1% pixel difference to absorb font anti-aliasing noise. Masks real regressions if too high.
-
-**Rule**: generate baselines IN CI (or Docker), not locally. Never commit locally-generated baselines to the repo.
+| Scenario | Recommended `-t` | Rationale |
+|----------|-----------------|-----------|
+| Default | `0.1` | agent-browser default; tolerates minor anti-aliasing |
+| Token drift detection | `0.0` | Zero tolerance — catch any color change |
+| Components with gradients | `0.15` | GPU rendering variance |
+| CI vs local (font drift) | `0.2` | Font rendering differs between OS; prefer Docker |
 
 ### Baseline management
 
 ```bash
-# First run — generate baselines (run in CI or Docker)
-npx playwright test --update-snapshots
+# Commit baselines to git
+git add tests/visual/baselines/
+git commit -m "chore(visual): update baseline snapshots after UI change"
 
-# Subsequent runs — compare against baselines
-npx playwright test
-
-# Update a specific test's baseline
-npx playwright test tests/visual/duel-screen.spec.ts --update-snapshots
+# Review diffs in PR — a baseline change IS a UI change
 ```
 
-Baselines live in `tests/visual/__snapshots__/` and are committed to git. Review them in PRs — a baseline change IS a UI change.
+Baselines live in `tests/visual/baselines/` and are committed to git. **Generate baselines in CI (or Docker), never locally.** Windows-generated PNGs will differ from Linux CI renders.
 
-### Tool comparison (2026)
+### 2026 landscape — AI perceptual diffing
 
-| Tool | Cost | Requires | Best for |
-|------|------|----------|----------|
-| **Playwright built-in** | Free | Nothing extra | CryptoDuels default — baselines in git |
-| **Argos CI** | Free OSS + paid cloud | Playwright SDK | Teams needing diff review UI |
-| **LostPixel** | Free OSS + paid | Playwright / Storybook | Storybook-centric teams, self-hosted |
-| **Chromatic** | Free 5k/mo, $149/mo Pro | Storybook | Component library teams |
-| **Percy (BrowserStack)** | Free 5k/mo, paid | SDK | AI-powered diff, cross-browser |
-
-**CryptoDuels decision**: Playwright built-in is the correct choice. No Storybook, no external service cost, baselines committed to git alongside tests. Upgrade to Argos CI if the team grows and needs async diff review workflows.
+Pixel diff tools (agent-browser, pixelmatch) generate false positives from font anti-aliasing and GPU rendering. AI/perceptual approaches (Applitools Visual AI, SSIM, Drizz Vision AI) understand semantic regions and ignore rendering noise. For CryptoDuels at current scale, `agent-browser diff` with a calibrated threshold is sufficient. Upgrade to Applitools if false-positive rate makes PRs untrustworthy.
 
 ---
 
@@ -436,20 +371,21 @@ Issues: {count} ({count} auto-fixed)
 
 - **No interaction with wallet extensions** (MetaMask, Ronin Wallet) — visual checks only
 - **No real WebSocket connection testing** — mock data or static state
-- **Requires headed mode** for visual verification (`--headed` flag on agent-browser)
+- **Requires headed mode** for visual verification (Chrome on CDP 9222 must be running)
 - **No bypass of auth walls** unless app has demo/mock mode
 - **HMR verification** depends on dev server responsiveness
-- **Visual regression baselines are OS/DPR-specific** — generate in CI (Docker), never locally
+- **Visual regression baselines are OS/DPR-specific** — generate in CI (Docker), never locally on Windows
 
 ### Gotchas 2026
 
-- **Chrome CDP `Page.captureScreenshot`**: flag `captureBeyondViewport` must NOT be hardcoded to `true` — without this, viewport-only screenshots capture the entire page. agent-browser >= 0.26.0 handles it correctly, but if using raw CDP, adjust based on `fullPage` flag (known issue January 2026).
+- **agent-browser diff threshold**: default ~0.1; set to `0.0` for strict token drift detection, `0.15–0.2` for gradient components or cross-OS CI.
+- **Chrome CDP `Page.captureScreenshot`**: flag `captureBeyondViewport` must NOT be hardcoded to `true` — agent-browser >= 0.26.0 handles it correctly, but if using raw CDP, adjust based on `fullPage` flag (known issue January 2026).
 - **Annotated screenshots cache refs**: `@eN` refs are only valid until the next snapshot/screenshot. If the page changes (HMR, navigate, click), refresh before interacting.
-- **Font rendering on CI**: OS-level, not specced. Linux CI vs Windows/macOS local WILL produce pixel differences. Docker is the only reliable fix; `maxDiffPixelRatio: 0.01` is the fallback.
-- **`animations: 'disabled'` vs `reducedMotion: 'reduce'`**: the first disables CSS transitions only; the second also signals JS libs (Framer Motion 12, GSAP). Use both for full coverage.
-- **Playwright baselines are platform-specific**: a baseline generated on Windows will not match a Linux CI run. Never commit Windows-generated baselines.
-- **Local file access**: for validating local PDFs/HTML (e.g. offline previews), use `--allow-file-access` (not applicable to MVP, useful for future PWA).
-- **Domain allowlist is bare-domain inclusive**: `*.cryptoduels.team` also matches `cryptoduels.team` without subdomain (no need for both rules).
+- **Font rendering on CI**: OS-level, not specced. Linux CI vs Windows local WILL produce pixel differences. Docker is the only reliable fix; `-t 0.2` is the fallback.
+- **`--annotate` over WSS**: was slow due to sequential CDP round-trips; fixed in v0.26+ via element query batching.
+- **Framer Motion 12 + GSAP**: neither respects `animations: 'disabled'` (CSS-only flag). Must inject `prefers-reduced-motion` via CDP or use the CSS `animation-duration: 0s` override.
+- **Domain allowlist is bare-domain inclusive**: `*.cryptoduels.team` also matches `cryptoduels.team` without subdomain.
+- **`window.resizeTo` in headless mode**: may be ignored by Chrome. If viewport resize fails, use `agent-browser exec` with `document.documentElement.style.width` CSS override as fallback.
 
 ---
 
@@ -457,6 +393,6 @@ Issues: {count} ({count} auto-fixed)
 
 - **enterprise-review**: QA Visual runs AFTER code review, BEFORE ship
 - **ship**: Ship pipeline checks QA Visual results if available
-- **playwright-best-practices**: align test structure, config, and CI setup
+- **playwright-best-practices**: general Playwright reference (not used for visual regression in this project)
 - **agent-browser**: Track A — manual dev-loop visual verification (CDP 9222)
 - **Fix-First**: Shares the same classification table as enterprise-review

@@ -4,10 +4,10 @@ description: Run adversarial browser tests against code changes. Use after any b
 license: FSL-1.1-MIT
 metadata:
   author: millionco
-  version: "2.1.0"
-  verified: "2026-05-15"
+  version: "2.2.0"
+  verified: "2026-05-22"
   upstream: "https://github.com/millionco/expect"
-  upstream_version: "0.1.3"
+  upstream_version: "0.1.x"
 scope: shared
 auto_invoke:
   - "Use when relevant: Run adversarial browser tests against code changes"
@@ -39,6 +39,14 @@ pnpm add -g expect-cli
 
 Then confirm installation succeeded by re-running `expect-cli --version`. Do not proceed until the command resolves.
 
+On first install, run `init` so that `expect-cli` registers itself as a skill in the active agent:
+
+```bash
+expect-cli init
+```
+
+> If `init` hangs indefinitely at "installing skills", that is a known bug (#31 — open). Cancel with `Ctrl+C`, reinstall with `pnpm add -g expect-cli@latest` and retry.
+
 ## The Command
 
 ```bash
@@ -53,11 +61,13 @@ Always pass `-y` to skip interactive review. Always set `EXPECT_BASE_URL` or `--
 |------|---------|
 | `-m "..."` | Free-form instruction for the adversarial agent |
 | `-y` | Skip plan review (mandatory in scripts/CI) |
+| `-t <target>` | What diff to test: `changes` (default), `branch`, `unstaged` |
 | `--ci` | CI mode: headless, no cookies, auto-approve, 30-min timeout |
 | `--no-cookies` | Disable browser-cookie auth injection |
-| `-a <provider>` | Pick agent: `claude-code` or `codex` (auto-detected by default) |
+| `-a <provider>` | Agent: `claude`, `codex`, `copilot`, `gemini`, `cursor`, `opencode`, `droid` (auto-detected) |
 | `-f <slug>` | Re-run a saved flow by slug (YAML in repo) |
 | `--base-url <url>` | Override target URL (or use `EXPECT_BASE_URL` env) |
+| `--verbose` | Verbose logging |
 
 ### Saved flows
 
@@ -179,13 +189,21 @@ CryptoDuels uses three browser-automation tools. Pick based on intent:
 
 `expect-cli` itself runs Playwright internally — that's fine. The rule is about **which tool the agent invokes**, not what's under the hood.
 
-## Known issues (as of 0.1.3)
+## Known issues (verificados a 2026-05-22)
 
-| Issue | Symptom | Mitigation |
+Los issues #98, #80 y #89 están abiertos en el repositorio pero sus títulos/síntomas completos no son públicamente recuperables vía búsqueda. No documentar síntomas no verificados.
+
+Issue verificado:
+
+| Issue | Síntoma | Mitigación |
 |-------|---------|-----------|
-| macOS process leaks (#98) | Orphaned Chromium/ffmpeg processes at 150–400% CPU after a run | Run `pkill -f chromium` after long sessions; restart between CI jobs |
-| Silent stalls (#80) | Run hangs at "Agent produced no output for 180s" against localhost apps | Add `--base-url` explicitly; ensure dev server is responding before `expect-cli` starts |
-| Cookie injection inconsistency (#89) | Auth-dependent flows fail in CI despite passing locally | Use `--no-cookies` + a seed script or test wallet in CI; only rely on cookie injection locally |
+| Skills installation hang (#31) | `expect-cli init` se congela indefinidamente instalando skills | Cancelar con `Ctrl+C`, reinstalar con `pnpm add -g expect-cli@latest` y reintentar |
+
+Problemas de uso habitual sin número de issue asignado:
+
+- **Orphaned browser processes** — tras sesiones largas pueden quedar procesos Chromium huérfanos. En macOS/Linux: `pkill -f chromium`. Reiniciar entre jobs de CI.
+- **Hangs contra localhost** — si el servidor de desarrollo no responde, `expect-cli` puede colgarse. Asegurar que la dev server está activa antes de lanzar. Usar `--base-url` explícitamente.
+- **Cookie injection en CI** — las cookies locales no existen en entornos CI. Usar `--no-cookies` + wallet de test o script de seed. Solo confiar en cookie injection en local.
 
 ## Cookies & auth
 

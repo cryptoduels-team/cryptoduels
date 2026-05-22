@@ -1,18 +1,18 @@
-# Playwright 1.59+ — Features avanzadas y Web3 (CryptoDuels)
+# Playwright — Features recientes y Web3 (CryptoDuels)
 
-> Verificado: 2026-05-15. Playwright **1.59.1+** (estable — pinear, NO usar 1.59.0 por regression en Windows).
+> Verificado: 2026-05-22. Última estable: **v1.60.0** (2026-05-11). Pinear `1.59.1` en Windows (v1.59.0 tiene regression conocida en CI). v1.61 en desarrollo activo — no usar builds canary en producción.
 
-Cubre las novedades v1.59 (Apr 2026), Synpress para wallets reales, best practices de `storageState` para SIWE, y accesibilidad con axe-core. Para patterns generales y decision agent-browser vs Playwright, ver `../SKILL.md`.
+Cubre las novedades v1.60 (May 2026) y v1.59 (Apr 2026), Synpress para wallets reales, best practices de `storageState` para SIWE, y accesibilidad con axe-core. Para patterns generales y decisión agent-browser vs Playwright, ver `../SKILL.md`.
 
-## Pin obligatorio (Windows)
+## Pin de versión (Windows)
 
-Usar `"@playwright/test": "1.59.1"` (NO `^1.59.0` ni rangos abiertos). v1.59.0 tiene una regression conocida en Windows que afecta primer run de CI. Si el equipo trabaja en Windows (caso CryptoDuels) este pin es CRITICO.
+Usar `"@playwright/test": "1.60.0"` (última estable, sin caret). En Windows, **nunca** usar `^1.59.0` — v1.59.0 tiene una regression conocida en primer run de CI. Si no puedes subir a v1.60, el mínimo seguro es `1.59.1`.
 
 ```json
 // package.json
 {
   "devDependencies": {
-    "@playwright/test": "1.59.1"
+    "@playwright/test": "1.60.0"
   }
 }
 ```
@@ -251,11 +251,141 @@ test('lobby cumple WCAG 2.2 AA', async ({ page }) => {
 
 Para violaciones conocidas pendientes de fix: `AxeBuilder.exclude(selector)` o `disableRules([id])` con TODO + ticket.
 
+---
+
+## v1.60 — Novedades relevantes para CryptoDuels (May 2026)
+
+### tracing.startHar() — capturar llamadas RPC durante flujos USDC
+
+HAR recording es ahora una API de primer nivel en `tracing`, compatible con `await using`. Muy útil para capturar y depurar las llamadas JSON-RPC durante un flujo de depósito o retirada USDC: el HAR incluye la request, response, y timing real de la red.
+
+```typescript
+test('deposito USDC — HAR de llamadas RPC', async ({ context, page }) => {
+  // Captura el tráfico de red completo en un archivo HAR
+  await using har = await context.tracing.startHar('usdc-deposit.har', {
+    urlFilter: '**/api/rpc',
+  });
+
+  await page.goto('/deposit');
+  await page.getByRole('spinbutton', { name: /cantidad/i }).fill('10');
+  await page.getByRole('button', { name: /aprobar usdc/i }).click();
+  await expect(page.getByText(/depósito confirmado/i)).toBeVisible();
+  // har.stop() se llama automáticamente al salir del scope (await using)
+});
+```
+
+**Cuándo usarlo**: cuando un test de USDC falla intermitentemente y necesitas ver si el RPC devolvió un error silencioso. El HAR es más rico que un `page.route()` log manual.
+
+---
+
+### test.abort() — abortar si el nonce SIWE expira
+
+Nueva API que aborta el test desde cualquier fixture, hook o `page.route()` handler. Útil para CryptoDuels: el nonce SIWE tiene TTL de 5 minutos (Redis). Si detectas que expiró, aborta limpiamente en lugar de dejar el test colgado hasta timeout.
+
+```typescript
+// fixtures/web3.ts
+import { test as base } from '@playwright/test';
+
+export const test = base.extend({
+  authenticatedContext: async ({ browser }, use, testInfo) => {
+    const context = await browser.newContext();
+
+    // Verificar TTL del nonce antes de empezar
+    const nonceAge = Date.now() - lastNonceFetchedAt;
+    if (nonceAge > 4 * 60 * 1000) {
+      // Nonce a punto de expirar — abortar en lugar de timeout silencioso
+      await testInfo.abort('Nonce SIWE expirado — re-ejecutar test');
+      return;
+    }
+
+    await use(context);
+    await context.close();
+  },
+});
+```
+
+---
+
+### ARIA snapshots — posicionamiento para agent-browser e IA
+
+`locator.ariaSnapshot({ boxes: true })` incluye bounding boxes de cada elemento. Útil para que un agente IA (o agent-browser) pueda clicar en el lugar exacto de un modal de wallet sin depender de coordenadas fijas.
+
+```typescript
+// Obtener snapshot del modal de wallet con posiciones para IA
+const snapshot = await page.locator('[data-testid="wallet-modal"]')
+  .ariaSnapshot({ mode: 'ai', boxes: true });
+
+// El snapshot incluye: role, name, ref (e.g. [ref=e2]), y [box=x,y,w,h]
+// Usar refs para re-localizar el elemento en la misma página sin re-snapshot
+```
+
+**Importante**: los `ref` son estables dentro de un snapshot pero se invalidan con cada navegación. Re-hacer `ariaSnapshot()` tras cada `page.goto()`.
+
+`expect(page).toMatchAriaSnapshot()` ahora acepta también un `Page` (antes solo `Locator`). Permite hacer snapshot de toda la página de una vez.
+
+---
+
+### locator.describe() — trazas más legibles en el Trace Viewer
+
+Añade una etiqueta descriptiva a un locator, visible en el Trace Viewer y los reportes HTML. Especialmente útil en POM para identificar qué acción falló sin tener que leer el selector completo.
+
+```typescript
+// En un Page Object de CryptoDuels:
+readonly connectButton = this.page
+  .getByRole('button', { name: /conectar wallet/i })
+  .describe('Botón conectar wallet (header)');
+
+readonly vaultBalance = this.page
+  .getByTestId('vault-balance')
+  .describe('Saldo USDC en vault');
+```
+
+---
+
+### Playwright MCP — tercer modo de automatización
+
+Playwright MCP (`@playwright/mcp`) expone el browser a agentes IA a través de snapshots del árbol de accesibilidad, sin necesidad de vision models ni screenshots.
+
+**Jerarquía de herramientas para CryptoDuels** (por orden de preferencia):
+
+| Herramienta | Cuándo usar | Por qué |
+|-------------|-------------|---------|
+| **agent-browser CDP 9222** | QA visual, smoke, responsive, capturas | Feedback inmediato, reutiliza sesión activa del director |
+| **Playwright MCP** | Navegación IA basada en accesibilidad, cuando se necesita más estructura que CDP | Sin vision model, tree-based |
+| **Playwright directo** | Tests CI/CD reproducibles, multi-context, SIWE mock | Autocontenido, headless, paralelo |
+
+```json
+// claude_desktop_config.json (o settings.json de Claude Code)
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest"]
+    }
+  }
+}
+```
+
+Para workflows agentic en CI sin display: usar `--port 9999` con HTTP transport.
+Docs: [playwright.dev/docs/getting-started-mcp](https://playwright.dev/docs/getting-started-mcp)
+
+---
+
+### Otros cambios v1.60
+
+- `testConfig.updateSnapshots: 'changed'` — nuevo valor que actualiza SOLO los snapshots que cambiaron (antes `'all'` actualizaba todos). Usar `'changed'` en CI para evitar sobreescrituras masivas.
+- `testInfoError.errorContext` — cuando falla un `expect()`, el reporte incluye el aria snapshot del elemento en ese momento. Sin coste extra, activado por defecto.
+- `expect(locator).toBeEditable()` ahora lanza si el elemento no es un input/select/textarea editable. Revisar tests existentes que usasen `toBeEditable()` en `<div contenteditable>`.
+
+---
+
 ## Fuentes
 
 - [Playwright release notes](https://playwright.dev/docs/release-notes)
-- [Playwright 1.59 release - testdino](https://testdino.com/blog/playwright-release-guide/)
-- [What's new Playwright 1.59 - bug0](https://bug0.com/blog/whats-new-playwright-1-59)
+- [Playwright v1.60.0 GitHub release](https://github.com/microsoft/playwright/releases/tag/v1.60.0)
+- [Playwright MCP docs](https://playwright.dev/docs/getting-started-mcp)
+- [Playwright Aria Snapshots](https://playwright.dev/docs/aria-snapshots)
+- [Playwright Clock API](https://playwright.dev/docs/api/class-clock)
 - [Synpress (synthetixio)](https://github.com/synthetixio/synpress)
 - [Playwright Authentication docs](https://playwright.dev/docs/auth)
 - [Playwright Accessibility testing](https://playwright.dev/docs/accessibility-testing)
