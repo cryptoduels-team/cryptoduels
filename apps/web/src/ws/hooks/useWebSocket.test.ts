@@ -464,4 +464,57 @@ describe('useWebSocket', () => {
 
     expect(ws.close).toHaveBeenCalledWith(1000, 'unmount');
   });
+
+  // -------------------------------------------------------------------------
+  // Keepalive — Railway WS proxy idle-timeout mitigation (code 1006)
+  // -------------------------------------------------------------------------
+  describe('keepalive', () => {
+    async function reachConnected() {
+      setWalletConnected(true);
+      const rendered = renderWsHook();
+      const ws = MockWebSocket.lastInstance();
+      await act(async () => {
+        ws.simulateMessage({ type: 'auth:success', correlationId: 'c1' });
+      });
+      expect(rendered.result.current.state).toBe('connected');
+      return { ...rendered, ws };
+    }
+
+    it('KA.1 — sends {type:"ping"} on an interval while connected', async () => {
+      const { ws } = await reachConnected();
+      ws.send.mockClear();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(ws.send).toHaveBeenCalledWith(JSON.stringify({ type: 'ping' }));
+    });
+
+    it('KA.2 — keeps pinging on each subsequent interval', async () => {
+      const { ws } = await reachConnected();
+      ws.send.mockClear();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      const pings = ws.send.mock.calls.filter(
+        ([m]: [string]) => m === JSON.stringify({ type: 'ping' }),
+      );
+      expect(pings.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('KA.3 — stops the keepalive after the socket closes', async () => {
+      const { ws } = await reachConnected();
+
+      await act(async () => {
+        ws.simulateClose(1006, '');
+      });
+      ws.send.mockClear();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      expect(ws.send).not.toHaveBeenCalledWith(JSON.stringify({ type: 'ping' }));
+    });
+  });
 });
