@@ -341,7 +341,8 @@ import type { OutboundMessage } from "@cryptoduels/shared/src/schemas/ws-message
  * Never expose internal Zod details — only field names and human-readable messages.
  */
 export function formatWsError(error: z.ZodError): Extract<OutboundMessage, { type: "error" }> {
-  const flat = error.flatten();
+  // z.flattenError() — API top-level preferida en Zod v4 (error.flatten() deprecated)
+  const flat = z.flattenError(error);
 
   // Field-level errors (most common: wrong type, missing required field)
   const fieldMessages = Object.entries(flat.fieldErrors)
@@ -386,3 +387,41 @@ export function prettyZodError(error: z.ZodError): string {
 //   fields: { gameType: ["Invalid enum value..."] }
 // }
 ```
+
+---
+
+## 6. Composable Discriminated Unions (v4 new)
+
+Zod v4 permite usar una `discriminatedUnion` como miembro de otra. Útil para jerarquías de errores o respuestas con variantes anidadas.
+
+```typescript
+// packages/shared/src/schemas/ws-messages.ts
+
+// Errors de dominio con código específico (sub-DU por tipo)
+const DomainErrorSchema = z.discriminatedUnion("code", [
+  z.object({ code: z.literal("INSUFFICIENT_BALANCE"), code: z.literal("INSUFFICIENT_BALANCE"), required: UsdcAmountSchema, available: UsdcAmountSchema }),
+  z.object({ code: z.literal("DUEL_NOT_FOUND"), duelId: Bytes32Schema }),
+  z.object({ code: z.literal("QUEUE_FULL") }),
+]);
+
+// Respuesta unificada — DU externa discrimina por type, la interna por code
+const WorkerResponseSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("ok"), data: z.unknown() }),
+  z.object({ type: z.literal("error"), ...DomainErrorSchema.options[0].shape }),
+  DomainErrorSchema,  // v4: DU como miembro directo de otra DU
+]);
+
+// Alternativa idiomática para CryptoDuels — outbound errors con sub-discriminador
+const OutboundErrorSchema = z.object({
+  type: z.literal("error"),
+  // error genérico o dominio específico
+  error: z.discriminatedUnion("code", [
+    z.object({ code: z.literal("VALIDATION_ERROR"), fields: z.record(z.string(), z.array(z.string())).optional() }),
+    z.object({ code: z.literal("INSUFFICIENT_BALANCE"), required: UsdcAmountSchema }),
+    z.object({ code: z.literal("INTERNAL_ERROR") }),
+  ]),
+  message: z.string(),
+});
+```
+
+**Nota**: `z.treeifyError()` en DUs anidadas produce un árbol correcto, pero el tipo retornado no está completamente inferido para el discriminador anidado (limitación conocida de v4). Usar `z.prettifyError()` para debugging en estos casos.

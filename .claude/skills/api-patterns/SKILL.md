@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-05-15.
+> API design principles and decision-making. Verificado: 2026-05-22.
 > **Learn to THINK, not copy fixed patterns.**
 
 ## 2026 Landscape (Refresh)
@@ -111,6 +111,38 @@ export async function GET(req: Request) {
     return Response.json({ balance: balance.toString() })
 }
 ```
+
+### HTTP Error Format — RFC 9457 (application/problem+json)
+
+RFC 9457 (July 2023, supersedes RFC 7807) is the standard for HTTP error responses. All HTTP surfaces in CryptoDuels (Route Handlers, SIWE nonce endpoint, worker `/health`) MUST use this format. As of 2026, Cloudflare, Stripe, and GitHub all emit RFC 9457 errors.
+
+**Standard fields** (all optional, but use consistently):
+- `type` — URI identifying the error type (default: `"about:blank"`). Use resolvable URIs when possible.
+- `title` — Short human-readable summary of the error type.
+- `status` — HTTP status code (integer). Must match the actual HTTP response status.
+- `detail` — Explanation specific to this occurrence (1–3 sentences).
+- `instance` — URI identifying this specific occurrence; use as correlation handle for logs/traces.
+
+```typescript
+// app/api/auth/nonce/route.ts — error response example
+return Response.json(
+  {
+    type: 'https://cryptoduels.com/errors/unauthorized',
+    title: 'Unauthorized',
+    status: 401,
+    detail: 'SIWE signature verification failed.',
+    instance: `/api/auth/nonce`,
+  } satisfies ProblemDetail,
+  {
+    status: 401,
+    headers: { 'Content-Type': 'application/problem+json' },
+  }
+)
+```
+
+**Extension fields** (add as needed): `traceId`, `errors` (Zod validation errors array), `retryAfter`.
+
+**Rule:** Always set `Content-Type: application/problem+json` — this is what distinguishes a problem detail from a generic JSON error and enables machine-readable parsing by API clients and monitoring pipelines.
 
 ### Anti-Patterns (CryptoDuels-specific)
 
@@ -276,7 +308,7 @@ For CryptoDuels REST reads (duel history, leaderboard, transaction log), **curso
 - **Opaque cursors**: Base64-encode `{lastId, lastSortKey}`. NEVER expose raw DB IDs as the cursor (clients hard-code them, breaking future schema changes).
 - **Keyset SQL underneath**: `WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`. Composite index `(created_at DESC, id DESC)` mandatory.
 - **Server-enforced max page size** (e.g. 100). NEVER trust client `limit`.
-- **Invalid/expired cursor → `410 Gone`** with clear error: client must restart.
+- **Invalid/malformed cursor → `400 Bad Request`**; **expired cursor → `410 Gone`**: both require client to restart pagination.
 - **Always include `hasMore`** so clients don't infer end-of-data from short pages.
 - For duel history specifically: use `(blockNumber DESC, logIndex DESC)` as the keyset — guarantees deterministic order matching on-chain causality, even if `created_at` collides.
 

@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15
+> Verificado: 2026-05-22
 
 # Error Handling Patterns
 
@@ -119,7 +119,10 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 
 ### Reglas clave
 
-- **Contratos usan custom errors** — no require strings (ahorra gas)
+- **Contratos usan custom errors** — no `require(bool, string)`. Tres formas válidas (proyecto en solc 0.8.28):
+  - `if (!cond) revert CustomError(args)` — clásico, explícito
+  - `revert CustomError(args)` — en cualquier punto de la lógica
+  - `require(cond, CustomError(args))` — 0.8.27+ (via-IR y legacy). **Caveat**: argumentos del error se evalúan SIEMPRE, incluso si `cond` es true — no usar si la evaluación tiene side-effects o coste.
 - **Backend mapea reverts a errores tipados** — nunca exponer raw revert data al cliente
 - **Mensajes UI en espanol** — user-facing sigue el locale del proyecto
 - **Evitar try/catch generico en handlers** — capturar solo errores esperados, re-throw el resto
@@ -290,133 +293,11 @@ function validateUser(data: unknown): User {
 
 ## Patrones de Resiliencia
 
-### Circuit Breaker
+Circuit Breaker, Graceful Degradation y Retry con Exponential Backoff son patrones de resiliencia transversales documentados con ejemplos completos en `resilience-patterns`. Ver esa skill para implementaciones concretas. Aquí solo se anotan las reglas de aplicación en CryptoDuels:
 
-Prevenir fallos en cascada en sistemas distribuidos.
-
-```typescript
-type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
-
-class CircuitBreaker {
-  private state: CircuitState = 'CLOSED';
-  private failureCount = 0;
-  private successCount = 0;
-  private lastFailureTime: number | null = null;
-
-  constructor(
-    private failureThreshold = 5,
-    private timeoutMs = 60_000,
-    private successThreshold = 2,
-  ) {}
-
-  async call<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.state === 'OPEN') {
-      if (Date.now() - (this.lastFailureTime ?? 0) > this.timeoutMs) {
-        this.state = 'HALF_OPEN';
-        this.successCount = 0;
-      } else {
-        throw new Error('Circuit breaker is OPEN');
-      }
-    }
-
-    try {
-      const result = await fn();
-      this.onSuccess();
-      return result;
-    } catch (error) {
-      this.onFailure();
-      throw error;
-    }
-  }
-
-  private onSuccess(): void {
-    this.failureCount = 0;
-    if (this.state === 'HALF_OPEN') {
-      this.successCount++;
-      if (this.successCount >= this.successThreshold) {
-        this.state = 'CLOSED';
-      }
-    }
-  }
-
-  private onFailure(): void {
-    this.failureCount++;
-    this.lastFailureTime = Date.now();
-    if (this.failureCount >= this.failureThreshold) {
-      this.state = 'OPEN';
-    }
-  }
-}
-
-// Uso
-const breaker = new CircuitBreaker();
-const data = await breaker.call(() => externalApi.getData());
-```
-
-### Graceful Degradation
-
-Proveer funcionalidad fallback cuando ocurren errores.
-
-```typescript
-async function withFallback<T>(
-  primary: () => Promise<T>,
-  fallback: () => Promise<T>,
-  logError = true,
-): Promise<T> {
-  try {
-    return await primary();
-  } catch (error) {
-    if (logError) console.error('Primary failed:', error);
-    return fallback();
-  }
-}
-
-// Uso
-const profile = await withFallback(
-  () => fetchFromCache(userId),
-  () => fetchFromDatabase(userId),
-);
-
-// Multiples fallbacks
-async function tryFirst<T>(...fns: (() => Promise<T>)[]): Promise<T | null> {
-  for (const fn of fns) {
-    try { return await fn(); } catch { /* next */ }
-  }
-  return null;
-}
-
-const rate = await tryFirst(
-  () => apiProvider1.getRate(currency),
-  () => apiProvider2.getRate(currency),
-  () => cache.getRate(currency),
-) ?? DEFAULT_RATE;
-```
-
-### Retry con Exponential Backoff
-
-```typescript
-async function retry<T>(
-  fn: () => Promise<T>,
-  maxAttempts = 3,
-  backoffFactor = 2,
-): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      lastError = error;
-      if (attempt < maxAttempts - 1) {
-        await new Promise(r => setTimeout(r, backoffFactor ** attempt * 1000));
-      }
-    }
-  }
-  throw lastError;
-}
-
-// Uso
-const data = await retry(() => fetch(url).then(r => r.json()), 3);
-```
+- Circuit Breaker → llamadas a RPC externo y VRF. No aplicar en paths `withdraw()`/`cancelDuel()` (NEVER-PAUSE invariant).
+- Graceful Degradation → lectura de precios, caches, feeds no críticos. Siempre `reportError` antes del fallback (ver anti-patterns).
+- Retry con backoff → transacciones on-chain solo en errores de red, nunca en reverts del contrato (el revert es definitivo).
 
 ## Error.cause (ES2022 — Node 20+)
 
@@ -430,6 +311,17 @@ Estandar para encadenar errores preservando el original. Reemplaza patrones lega
 - NO usar `cause` para errores de logica de negocio que ya tienen `code` propio — el code es el contrato API, `cause` es debugging.
 
 > Ver helper `flattenErrorChain` y ejemplos completos en `references/viem-error-walking.md`.
+
+## `using` / `await using` — Explicit Resource Management (TS 5.2+, Node 20+)
+
+Limpieza determinista de recursos (DB connections, Redis clients, mutexes, file handles). Reemplaza el patrón `try/finally` para cierre de recursos.
+
+- `Symbol.dispose` / `Symbol.asyncDispose` — implementar en cualquier objeto que requiera cleanup.
+- `DisposableStack` — agrupa múltiples recursos y los dispose en orden LIFO (último abierto, primero cerrado).
+- `SuppressedError` — si el `dispose` lanza mientras ya hay un error en vuelo, ambos se preservan (a diferencia de `finally` que traga el original). Verificar `err instanceof SuppressedError` en error handlers de nivel alto.
+- `await using` — sigue con edge cases en TS 5.8/6.0; preferir `using` sync cuando sea posible.
+
+> Setup completo, ejemplos con mutex/Redis y `DisposableStack` en `references/async-context-and-react19.md`.
 
 ## AsyncLocalStorage + React 19 root callbacks
 
@@ -453,7 +345,7 @@ Alternativa al try/catch encadenado para pipelines largos. **No mezclar paradigm
 | Boundary HTTP/WS handler (capa final) | try/catch (necesitas mapear a respuesta) |
 | Logica de dominio pura con resultado esperado de fallo | Result type |
 
-**TC39 (no usar todavia)**: throw expressions y try operator estan en Stage 1 — implementar Result en userland con neverthrow sigue siendo lo correcto hoy.
+**TC39 (no usar todavia)**: throw expressions = Stage 2 (estancado años), try operator = Stage 0 (pre-Stage 1, repo externo sin transferir a tc39 org) — implementar Result en userland con neverthrow v8.2.0 sigue siendo lo correcto hoy.
 
 > Ver ejemplo `safeTry` con generators y detalle TC39 en `references/proposals-and-neverthrow.md`.
 
@@ -485,7 +377,7 @@ Alternativa al try/catch encadenado para pipelines largos. **No mezclar paradigm
 - **NO filtrar bearer credentials completos a Sentry** — `sessionToken`, `refreshToken`, API keys NUNCA van enteros en `metadata`. Usar prefix de 8 chars para correlacion: `sessionTokenPrefix: token.slice(0, 8)`. Un Sentry comprometido expone credenciales activas. (Detectado: enterprise-review Mar 2026, auth.ts 3 ubicaciones)
 - **NO `return null` en catch generico de SIWE verify** — Si la verificacion SIWE retorna `null` ante errores de infra (RPC caido, nonce mismatch), el usuario ve "firma invalida" cuando el problema es la infra. SIEMPRE distinguir errores de auth de errores de infraestructura.
 
-> Verificado: 2026-05-15 — Delta trimestral: NEVER-PAUSE invariant cross-ref (withdraw/cancelDuel), logs JSON estructurados para fondos (`{ action, playerId, amount, txHash, timestamp, error }`), on-chain event verification con `parseEventLogs` (receipt OK ≠ event correcto), WalletState discriminated union, Next.js 16.2 `unstable_retry()` en error.tsx, Result type en WS handlers. Base previa: viem 2.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 20/22/24), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, TC39 Stage 1.
+> Verificado: 2026-05-22 — Delta DEEP: Solidity 0.8.27+ `require(bool, CustomError())` actionable (proyecto en 0.8.28, caveat: args siempre evaluados), `using`/`SuppressedError`/`DisposableStack` (TS 5.2+/Node 20+, pointer a reference), neverthrow v8.2.0, TC39 corregido (throw expressions = Stage 2, try operator = Stage 0), secciones Circuit Breaker/Graceful Degradation/Retry comprimidas a pointer → resilience-patterns (~90L recuperadas). Base previa (2026-05-15): NEVER-PAUSE invariant, logs JSON fondos, parseEventLogs, WalletState, unstable_retry, Result/WS handlers, viem BaseError.walk, Error.cause, AsyncLocalStorage, React 19 root callbacks, TS 6 narrowing, neverthrow safeTry.
 
 ## CryptoDuels Cross-References
 

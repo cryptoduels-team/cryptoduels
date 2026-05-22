@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026**. TS 7.0 Beta lanzado **21 abr 2026** — stable esperado **jun/jul 2026**.
+> Verificado: 2026-05-22. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026**. TS 7.0 Beta lanzado **21 abr 2026** — stable esperado **jun/jul 2026**.
 
 ## Context Economy
 
@@ -19,6 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > - `references/tsconfig-strict.json` — load only when configuring or auditing `tsconfig.json` strict settings
 > - `references/typescript-cheatsheet.md` — load only when looking up a specific TypeScript pattern or syntax
 > - `references/utility-types.ts` — load only when working with advanced utility types or type-level programming
+> - `references/isolated-declarations.md` — load only when setting up `isolatedDeclarations` or parallel declaration emit in monorepo
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
@@ -65,13 +66,29 @@ TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0
 **Migration tool**: `ts5to6` (experimental, oficial de Microsoft) — ajusta `baseUrl` y `rootDir` automaticamente en codebase.
 
 ### Nuevas Features
-- **`using` keyword** (Resource Management): auto-dispose via `[Symbol.dispose]`
+- **`using` / `await using`** (Explicit Resource Management, TC39 Stage 4, TS 5.2+): auto-dispose al salir del scope via `[Symbol.dispose]` / `[Symbol.asyncDispose]`. Eliminan `try/finally` para sockets, mutexes, conexiones DB.
 ```typescript
-async function query() {
-  using connection = await getConnection() // auto-dispose al salir del scope
-  return connection.execute('SELECT ...')
+// Sync — [Symbol.dispose] se llama al salir del bloque
+function withMutex() {
+  using lock = acquireLock()  // lock.dispose() garantizado
+  return doWork()
 }
+
+// Async — [Symbol.asyncDispose] se awaita automáticamente
+async function withConnection() {
+  await using conn = await getDbConnection()  // conn.asyncDispose() al salir
+  return conn.execute('SELECT ...')
+}
+
+// DisposableStack — agrupa varios recursos, dispose en orden LIFO
+async function processUpload(path: string) {
+  await using stack = new AsyncDisposableStack()
+  const file = stack.use(await openFile(path))
+  const lock = stack.use(await acquireFileLock(path))
+  return process(file)
+}  // lock.dispose() → file.dispose()
 ```
+> **CryptoDuels**: `apps/worker/` — usar `await using` para WebSocket connections, mutexes de jugador y nonce queue. Reemplaza el patrón manual `try/finally/emit('close')`.
 - **ES2025 target/lib**: `RegExp.escape`, `Promise.try`, Iterator/Set methods. Nuevo `--target es2025` y `--lib es2025`
 - **Temporal API types**: soporte built-in via `--target esnext` o `"lib": ["esnext"]` (granular: `temporal.esnext`)
 - **Map upsert methods**: `Map.getOrInsert()` y `Map.getOrInsertComputed()` (Stage 4, en `esnext` lib)
@@ -156,6 +173,24 @@ El field `types: ["node", "react", ...]` controla que `@types/*` packages se inc
 ```
 **Auditar trimestralmente**: tipos no usados en runtime importan menos pero tipos referenciados en build sí. Eliminar lo que no aplica.
 
+### `isolatedDeclarations` (TS 5.5+): Paralelismo de declaraciones
+
+Permite generar `.d.ts` sin type-checker completo si todos los exports tienen tipos explícitos. Desbloquea **declaración paralela** de archivos y elimina la dependencia topológica entre packages para emit.
+
+```typescript
+// Con isolatedDeclarations: true — export debe tener tipo explícito
+export function createDuel(params: CreateDuelParams): DuelId {  // retorno explícito = obligatorio
+  return params.id as DuelId
+}
+// Sin anotación → error TS9007: "Return type must be specified..."
+```
+
+**Flujo optimizado con `--noCheck` (TS 5.6+)**:
+1. `tsgo --noCheck --isolatedDeclarations` → genera `.d.ts` en paralelo, sin type-checking
+2. `tsgo --noEmit` → type-check completo en paralelo (TS 7.0 usa goroutines cross-package)
+
+**Cuándo adoptarlo en CryptoDuels**: `packages/shared` es el candidato principal — su API pública (tipos de duelos, mensajes WS, utilidades) se beneficia directo. `apps/web` y `apps/worker` no lo necesitan (no exponen API pública). Ver `references/isolated-declarations.md` para setup completo.
+
 ### Monorepo: Turborepo + TS Project References (CryptoDuels)
 
 CryptoDuels usa Turborepo + pnpm workspaces. Performance baseline:
@@ -212,23 +247,20 @@ declare module 'some-untyped-package' {
 
 ## Node.js Native TS Stripping (estado May 2026)
 
-Type stripping nativo de Node.js evoluciono rapido — ya **stable**, no experimental:
+Type stripping nativo ya **Stability: 2 (Stable)** desde Node.js 24.12.0:
 - **Node 22.6+**: `--experimental-strip-types` (flag inicial)
-- **Node 22.7+**: `--experimental-transform-types` (acepta enums/namespaces/parameter properties via transformacion)
-- **Node 22.18+ y 24.3+**: warnings removed, type stripping enabled by default
-- **Node 25.2+**: feature **stabilized** (sin flag)
+- **Node 23.6+**: enabled by default (unflagged)
+- **Node 24.3+**: experimental warnings removed
+- **Node 24.12.0**: **fully stable** (`Stability: 2`). Flag `--no-strip-types` para desactivar.
 
-**Para CryptoDuels** (`apps/worker/`): Node.js 22.x LTS o 24.x. Type stripping es viable para scripts/tooling pero NO para produccion del worker — sigue compilando con `tsc`/Vitest para garantia de type safety en runtime.
+**Para CryptoDuels** (`apps/worker/`): Node.js 24.x (active LTS). Type stripping viable para scripts/tooling pero NO para producción — sigue compilando con `tsc`/Vitest para garantía de type safety.
 
-### `tsconfig.json` recomendado para Node native TS
+**Flags tsconfig para Node native TS**: `"noEmit": true`, `"target": "esnext"`, `"module": "nodenext"`, `"erasableSyntaxOnly": true`, `"verbatimModuleSyntax": true`, `"rewriteRelativeImportExtensions": true`.
 
-Flags clave: `"noEmit": true`, `"target": "esnext"`, `"module": "nodenext"`, `"rewriteRelativeImportExtensions": true`, `"erasableSyntaxOnly": true`, `"verbatimModuleSyntax": true`.
-
-**Gotchas criticos**:
-- `verbatimModuleSyntax: true` es **obligatorio** — sin el, Node no strippea correctamente type imports y los trata como value imports → runtime error
-- `rewriteRelativeImportExtensions: true` reescribe `.ts` → `.js` en imports relativos
-- `--experimental-transform-types` sigue inestable (decorators, enums-with-values) — produccion = `tsc` + bundler (esbuild/tsup)
+**Gotchas**:
+- `verbatimModuleSyntax: true` es **obligatorio** — sin él, type imports se tratan como value imports → runtime error
 - Path aliases (`@/*`) y project references **NO funcionan** con Node native TS
+- `--experimental-transform-types` aún inestable (decorators, enums con valores)
 
 ### `erasableSyntaxOnly` (TS 5.8+)
 
@@ -396,5 +428,8 @@ Extension VS Code: "TypeScript (Native Preview)". Usar junto a TS 6.0 — Corsa 
 - [TS 7.0 Beta Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0-beta/)
 - [TS Native Preview](https://devblogs.microsoft.com/typescript/announcing-typescript-native-previews/)
 - [TS 5.x → 6.0 Migration Guide](https://gist.github.com/privatenumber/3d2e80da28f84ee30b77d53e1693378f)
+- [isolatedDeclarations TSConfig reference](https://www.typescriptlang.org/tsconfig/isolatedDeclarations.html)
+- [TS 5.5 — isolatedDeclarations announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-5-5/)
+- [Node.js TypeScript docs (stable)](https://nodejs.org/api/typescript.html)
 - [Biome v2 Biotype](https://biomejs.dev/blog/biome-v2/)
 - [TC39 Decorators Proposal](https://github.com/tc39/proposal-decorators)

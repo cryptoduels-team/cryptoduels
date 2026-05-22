@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. ioredis v5.4.x estable (Railway usa Redis 7.x — CSC disponible desde 6+). viem 2.49.0. TanStack Query v5.100.10. Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026.
+> Verificado: 2026-05-22. ioredis v5.10.1 (Railway usa Redis 7.x; CSC disponible desde Redis 6+). viem 2.49.0. TanStack Query v5.100.11. Singleflight pattern confirmado vigente. CSC (`CLIENT TRACKING`) requiere dos conexiones en ioredis (sin soporte nativo vs node-redis). Redis Streams como backplane multi-instancia confirmado en 2026. **Railway IPv6**: ioredis requiere `family: 0` (dual-stack) — con `family: 4` (default) falla silenciosamente (`ECONNREFUSED` o `ENOTFOUND`). El worker real ya lo tiene.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -89,56 +89,33 @@ Lee esto antes de tocar cualquier código de cache.
 
 ## 2. Layer A — Frontend: TanStack Query
 
+> **Wagmi first**: datos on-chain (balance USDC en vault, allowance, escrow) → `useReadContract` de Wagmi. TanStack Query directo solo para datos de API propia/worker. Ver `tanstack-query` skill para patrones de setup, queryOptions y mutations.
+
 ### 2a. Configuración global (QueryClient)
 
 ```typescript
-// apps/web/src/lib/query-client.ts
-import { QueryClient } from "@tanstack/react-query";
-
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 0,           // per-query override is canonical
-      gcTime: 1000 * 60 * 5, // 5 min — inactive queries evicted from memory
-      retry: 2,
-      refetchOnWindowFocus: false, // on-chain data; window focus no es trigger útil
-    },
-  },
-});
+// apps/web/src/lib/query-client.ts  ← ya implementado en el proyecto
+// staleTime global: 60_000 (1 min) — sobrescribir por query para balance/inDuel
+// gcTime: 5 * 60_000 (5 min) — queries inactivas se evictan de memoria
+// refetchOnWindowFocus: false — datos on-chain, focus no es trigger útil
 ```
 
 **staleTime vs gcTime** — distinción crítica:
-- `staleTime`: cuánto tiempo el dato es "fresco" (sin background refetch). Default `0` = stale inmediato.
+- `staleTime`: cuánto tiempo el dato es "fresco" (sin background refetch). Default global: 60s.
 - `gcTime`: cuánto tiempo permanece en memoria tras quedar sin observers. Default 5 min.
+- `staleTime: 'static'` (v5): el dato nunca se considera stale — ni por invalidación manual. Usar para datos inmutables en runtime (contract addresses, chain ID).
 
-### 2b. Query keys y staleTime por dominio
+### 2b. staleTime por dominio
 
-```typescript
-// Query keys centralizados — evita typos y facilita invalidación selectiva
-export const queryKeys = {
-  balance: (address: string) => ["balance", address.toLowerCase()] as const,
-  inDuel:  (address: string) => ["inDuel",  address.toLowerCase()] as const,
-  rns:     (address: string) => ["rns",     address.toLowerCase()] as const,
-  tiers:   ()                => ["tiers"]                          as const,
-};
+| Dato | staleTime | Nota |
+|---|---|---|
+| Balance USDC en vault | `5_000` | Ronin block ~3s; 5s es suficiente para UI |
+| inDuel status | `5_000` | Cambia en cada resolución |
+| RNS resolution | `86_400_000` | 24h — cambios infrecuentes |
+| Game config (tiers) | `60_000` | Solo cambia por governance txs |
+| Contract addresses | `'static'` | Inmutables en runtime — nunca refetch |
 
-// staleTime por tipo de dato
-const BALANCE_STALE_MS = 5_000;    // 5s — L2 Ronin block ~3s, corto pero no 0
-const IN_DUEL_STALE_MS = 5_000;    // ídem — estado cambia en cada resolución
-const RNS_STALE_MS     = 86_400_000; // 24h — RNS changes son infrecuentes
-
-// Hook ejemplo:
-export function usePlayerBalance(address: `0x${string}`) {
-  return useQuery({
-    queryKey: queryKeys.balance(address),
-    queryFn:  () => fetchBalanceFromWorkerAPI(address),
-    staleTime: BALANCE_STALE_MS,
-    enabled:  !!address,
-  });
-}
-```
-
-Cross-ref: `frontend-web3` §5 para balance fetching pattern. `rns-integration` para resolución RNS.
+Cross-ref: `frontend-web3` §5 para balance fetching pattern. `rns-integration` para resolución RNS. `tanstack-query` para queryOptions factory y patrones de invalidación.
 
 ### 2c. Event-driven invalidation (frontend)
 
@@ -181,6 +158,12 @@ export function useBalanceInvalidation(address: `0x${string}`) {
 ```
 
 `invalidateQueries` marca el dato como stale y dispara un background refetch si hay observers activos. No fuerza refetch si no hay componentes montados.
+
+**`refetchType`** — controla qué se refetcha tras invalidar:
+- `'active'` (default): solo queries con observers activos. Óptimo para eventos on-chain.
+- `'none'`: solo marca stale, sin refetch inmediato — útil en `onMutate` antes de un optimistic update.
+
+El proyecto usa predicados Wagmi (ver `usePlayerBalance.ts`) — cross-ref `tanstack-query` §invalidación con predicates para Wagmi internal query keys.
 
 ---
 
@@ -292,9 +275,28 @@ async function getPlayerBalance(address: string): Promise<bigint> {
 }
 ```
 
-Singleflight es **in-process only** — protege contra stampedes dentro de una instancia. Para multi-instancia, añadir Redis `SET NX` distributed lock.
+Singleflight es **in-process only** — protege contra stampedes dentro de una instancia.
 
-Cross-ref: `concurrency-patterns` §17c para debounce de operaciones similares.
+**Multi-instancia — Redis distributed lock** (cuando el worker escala horizontalmente):
+
+```typescript
+async function acquireRegenLock(key: string, ttlS = 5): Promise<string | null> {
+  const token = crypto.randomUUID();
+  const result = await redis.set(`regen:${key}`, token, "EX", ttlS, "NX");
+  return result === "OK" ? token : null; // null = otro proceso ya regenera
+}
+
+// Lua: safe release (solo borra si es nuestro token)
+const RELEASE_LOCK = `if redis.call("get",KEYS[1])==ARGV[1] then return redis.call("del",KEYS[1]) else return 0 end`;
+
+async function releaseRegenLock(key: string, token: string): Promise<void> {
+  await redis.eval(RELEASE_LOCK, 1, `regen:${key}`, token);
+}
+```
+
+**Estrategia**: si no se obtiene el lock, esperar brevemente y re-leer el cache (el ganador habrá repopulado). El TTL del lock = tiempo máximo de regeneración × 1.5 (safety net ante crash del holder).
+
+Cross-ref: `concurrency-patterns` para mutex de operaciones de usuario. `redis-patterns` §9 para conexión base.
 
 ---
 
@@ -350,27 +352,14 @@ Redis 7+ (y 6.x+) soporta client-side caching con `CLIENT TRACKING ON`. ioredis 
 
 ## 9. ioredis Connection Pattern
 
-```typescript
-import Redis from "ioredis";
+Patrón de conexión detallado en `redis-patterns` §9. Para cache-layer, reusar el mismo singleton `getRedisClient()` del worker.
 
-export const redis = new Redis({
-  host: process.env.REDIS_HOST ?? "localhost",
-  port: Number(process.env.REDIS_PORT ?? 6379),
-  password: process.env.REDIS_PASSWORD,
-  enableAutoPipelining: true,   // auto-batch en mismo event loop tick
-  commandTimeout: 3000,         // 3s — evita hangs en cascada
-  maxRetriesPerRequest: 3,
-  retryStrategy(times) {
-    if (times > 10) return null;
-    return Math.min(times * 50, 2000);
-  },
-  reconnectOnError(err) {
-    return err.message.includes("READONLY") ? 2 : false;
-  },
-});
-```
+**Gotchas relevantes para la capa de cache:**
+- `family: 0` **obligatorio en Railway** — red interna IPv6; con `family: 4` (default) falla con `ECONNREFUSED` o `ENOTFOUND`. Ya presente en `apps/worker/src/infra/redis.ts`.
+- `enableAutoPipelining: true` — batch automático en mismo event loop tick; ~35–50% throughput.
+- `lazyConnect: true` + `enableAutoPipelining: true` — conflicto en Cluster mode: llamar `redis.connect()` explícito al startup. Standalone (Railway default): sin problema.
 
-`enableAutoPipelining: true` es la optimización más sencilla: todas las llamadas en el mismo tick se envían en un único round trip, reduciendo consumo de quota RPC de Ronin.
+Para fallback cuando Redis no está disponible: capturar error y consultar on-chain directamente. Correctness no degrada, solo performance.
 
 ---
 
@@ -410,26 +399,9 @@ export const bigIntReviver = (_k: string, v: unknown) =>
 
 ## 12. Observability — Métricas de Cache
 
-```typescript
-class Singleflight {
-  private readonly inflight = new Map<string, Promise<unknown>>();
-  public coalescedCount = 0;
-  public totalCount = 0;
+Implementación completa con métricas en `references/caching-examples.md` → `cache-service.ts`.
 
-  async do<T>(key: string, fn: () => Promise<T>): Promise<T> {
-    this.totalCount++;
-    const existing = this.inflight.get(key);
-    if (existing) { this.coalescedCount++; return existing as Promise<T>; }
-    const promise = fn().finally(() => this.inflight.delete(key));
-    this.inflight.set(key, promise);
-    return promise;
-  }
-
-  get coalesceRate() { return this.totalCount === 0 ? 0 : this.coalescedCount / this.totalCount; }
-}
-```
-
-**Regla 2026**: `coalesceRate > 10%` sostenido → TTL muy corto para el tráfico → subir TTL o migrar a XFetch. Exportar al stack `observability-sli-slo`.
+**Regla**: `coalesceRate > 10%` sostenido → TTL muy corto para el tráfico → subir TTL o migrar a XFetch. Exportar al stack `observability-sli-slo`.
 
 ---
 
@@ -448,6 +420,8 @@ class Singleflight {
 | `redis.del` en loop apretado | N round trips para N addresses | `redis.del(...keys)` o pipeline |
 | Sin singleflight en keys con alto tráfico | Stampede en cache miss bajo carga | Wrap con `singleflight.do()` |
 | staleTime: 0 para RNS en TQ | Refetch en cada mount → 100 req/s Ronin | `staleTime: 24h` para RNS |
+| staleTime: 60s para contract addresses | Refetch innecesario de datos inmutables | `staleTime: 'static'` — nunca stale en runtime |
+| ioredis `family: 4` en Railway | Falla silencioso: `ECONNREFUSED` en red IPv6 | `family: 0` (dual-stack) — obligatorio en Railway |
 
 ---
 

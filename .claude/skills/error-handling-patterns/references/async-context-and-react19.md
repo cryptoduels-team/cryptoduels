@@ -142,3 +142,67 @@ export default function Error({
 
 **Nota**: la firma `{ error, unstable_retry }` es inline para evitar depender del tipo `ErrorInfo` de `'next/error'` que puede cambiar entre minor versions.
 
+## `using` / `await using` — Explicit Resource Management (TS 5.2+, Node 20+)
+
+Limpieza determinista de recursos. Relevante para CryptoDuels en: locks de jugador (mutex), clientes Redis, streams de eventos on-chain.
+
+### Ejemplo: mutex lock con `using`
+
+```typescript
+// Implementar Symbol.dispose en el lock
+class PlayerLock implements Disposable {
+    constructor(private readonly playerId: string) {}
+
+    [Symbol.dispose]() {
+        releaseLock(this.playerId) // cleanup garantizado al salir del scope
+    }
+}
+
+async function processAction(playerId: string) {
+    using lock = acquirePlayerLock(playerId) // lock liberado al salir, incluso si hay error
+    await executeAction(playerId)
+    // lock.[Symbol.dispose]() llamado aquí automáticamente
+}
+```
+
+### `DisposableStack` para múltiples recursos
+
+```typescript
+async function withResources() {
+    using stack = new DisposableStack()
+    const conn = stack.use(openDbConnection())     // dispose en LIFO
+    const client = stack.use(openRedisClient())
+    stack.defer(() => logger.info('cleanup complete'))
+    await doWork(conn, client)
+    // cleanup: logger → redis → db (LIFO)
+}
+```
+
+### `SuppressedError` — captura ambos errores
+
+Cuando el cuerpo lanza Y el `dispose` también lanza, el error original queda en `error.suppressed`:
+
+```typescript
+try {
+    using resource = getResource()
+    throw new Error('body error')
+    // resource[Symbol.dispose]() lanza 'dispose error'
+} catch (err) {
+    if (err instanceof SuppressedError) {
+        // err.error = 'dispose error' (el que llegó último)
+        // err.suppressed = 'body error' (el original, preservado)
+        logger.error('resource_cleanup_conflict', {
+            disposeError: err.error,
+            originalError: err.suppressed,
+        })
+    }
+}
+```
+
+**Diferencia clave con `finally`**: `finally` traga el error original si lanza. `SuppressedError` preserva ambos — el original no desaparece silenciosamente.
+
+**Notas de compatibilidad**:
+- `Symbol.dispose` / `Symbol.asyncDispose`: Node 20+ nativo. Node < 20: polyfill `disposablestack`.
+- `await using`: edge cases pendientes en TS 5.8/6.0 — preferir `using` sync mientras no sea estrictamente necesario lo async.
+- `DisposableStack` y `AsyncDisposableStack`: disponibles en Node 22+ nativo; TS 5.2+ en tipos.
+

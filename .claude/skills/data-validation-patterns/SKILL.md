@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. **Q2 DEEP refresh.** Zod 4.4.1 stable (canary 4.5.0). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1 ya aplicados**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2 nuevos**: `z.overwrite()` para transforms tipo-preservantes, metadata/registries (`z.globalRegistry`, `.meta()`), boundary env vars (`packages/shared/env.ts`), `TxHashSchema` brand, cross-ref `message-protocol-design §3 Q2`.
+> Verificado: 2026-05-22. **Q2 DEEP refresh (patch).** Zod 4.4.1 stable (canary 4.5.0). Sin Zod 5 anunciado — proyecto activo en linea v4. Ver skill `zod-4` para breaking changes v3→v4. **Deltas Q1**: `treeifyError`, top-level formats, `z.stringbool()`, `z.templateLiteral()`, `z.xor()`, `z.toJSONSchema()`, `ZodBranded` dropped. **Deltas Q2**: `z.overwrite()`, `.meta()` / `z.globalRegistry`, boundary env vars, `TxHashSchema` brand. **Patch Q2+**: `z.literal([...])` multi-valor, `.merge()` deprecated → `.extend()`, `z.coerce` input→`unknown`, discriminated unions composables.
 
 # Data Validation Patterns — CryptoDuels
 
@@ -66,7 +66,7 @@ Validate at EVERY boundary where data crosses trust zones — data flowing INTO 
 | `z.bigint()` | BigInt. Chainable: `.positive()`, `.nonnegative()`, `.gt(n)`, `.lte(n)` |
 | `z.boolean()` | Boolean |
 | `z.enum(["A","B"])` | Enum from literal array |
-| `z.literal("value")` | Exact value match |
+| `z.literal("value")` | Exact value match. Acepta array de valores: `z.literal(["a","b","c"])` equivalente a unión de literales (v4 new) |
 | `z.union([a, b])` | Union — checks each option sequentially |
 | `z.discriminatedUnion("key", [...])` | Union with discriminator — O(1) lookup, better errors |
 | `z.array(schema)` | Array. Chainable: `.min()`, `.max()`, `.nonempty()` |
@@ -112,7 +112,7 @@ Better tree-shaking and shorter call sites. **For CryptoDuels**: `AddressSchema`
 
 ## 3. Discriminated Union for WS Messages
 
-The primary pattern for routing WS messages. Zod looks up the discriminator field in O(1) and skips irrelevant branches — fast and produces precise errors.
+The primary pattern for routing WS messages. Zod looks up the discriminator field in O(1) and skips irrelevant branches — fast and produces precise errors. En v4, las DUs son **composables**: se puede usar una DU como miembro de otra (útil para jerarquías de errores — ver `references/schema-examples.md §6`).
 
 ### Message Envelope (CryptoDuels convention)
 
@@ -354,7 +354,7 @@ z.string({
 
 | Pattern | Code | Use when |
 |---------|------|----------|
-| Coerce number from string | `z.coerce.number()` | Form inputs, query params |
+| Coerce number from string | `z.coerce.number()` | Form inputs, query params. **v4**: `z.input<typeof schema>` es `unknown` (no `string`) — coerce acepta cualquier cosa |
 | Safe BigInt from string | `z.string().regex(/^\d+$/).transform(BigInt)` | USDC amounts from JSON |
 | Safe BigInt (any input) | `z.any().transform(v => { try { return BigInt(v) } catch { return v } }).pipe(z.bigint())` | Unknown input type |
 | Hex string to Buffer | `z.string().regex(/^0x[0-9a-fA-F]+$/).transform(s => Buffer.from(s.slice(2), "hex"))` | Blockchain data |
@@ -403,12 +403,11 @@ const DuelSchema = z.looseObject({
 });
 ```
 
-**z.looseObject vs z.object** (v4):
+**z.looseObject vs z.object** (v4 — `.passthrough()`, `.strict()`, `.strip()` son deprecated, usar estos constructors):
 
 | | `z.object` | `z.looseObject` | `z.strictObject` |
 |-|-----------|-----------------|------------------|
 | Unknown keys | Stripped | Passed through | Error |
-| v3 equivalent | `.strip()` | `.passthrough()` | `.strict()` |
 
 ---
 
@@ -441,6 +440,7 @@ Compose: import primitives from `blockchain.ts`, build domain schemas in their o
 | Reusing `Address` for both player and operator | Brand-less `string` lets you swap them by mistake | `.brand<"PlayerAddress">()` and `.brand<"OperatorAddress">()` |
 | `z.coerce.boolean()` on env vars | Returns `true` for `"false"`, `"0"`, `"no"` | Use `z.stringbool()` for env-style coercion |
 | Using `.pick()` / `.omit()` on schema with refinements | Throws in v4 (silently dropped in v3) | Restructure: refine the picked subset, or use `.partial()` + manual refine |
+| `.merge(schemaB)` | Deprecated en v4 — semántica ambigua de strictness heredada | `schemaA.extend(schemaB.shape)` o spread `z.object({ ...A.shape, ...B.shape })` |
 | Validating outbound messages in tests only | Ships malformed messages to real clients | Always `.parse()` before `ws.send()` |
 | Missing `z.input<>` type for schemas with transforms | Consumers pass wrong wire type | Export both `z.infer<>` and `z.input<>` |
 | Schema defined inline in handler | Schema re-created every call, hard to share | Define at module level, export from `shared/` |

@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. Principios de codigo limpio evergreen. Vigente.
+> Verificado: 2026-05-22. Principios de codigo limpio evergreen. Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 

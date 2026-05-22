@@ -35,8 +35,8 @@ async function processMatch(match: PendingMatch): Promise<Result<DuelId, MatchEr
 
 ## Horizonte ECMAScript (no usar todavia)
 
-- **TC39 throw expressions** (Stage 1): permite `throw` en posicion de expresion (`x ?? throw new Error(...)`). No esta en TS 6 ni en V8 mainline.
-- **TC39 try operator / Result** (Stage 1, propuesta de Arthur Fiorette): `const result = try expr()` produciria `{ ok, value | error }` nativo. Lejano — implementarlo en userland con neverthrow es lo correcto hoy.
+- **TC39 throw expressions** (Stage 2, estancado desde hace años): permite `throw` en posicion de expresion (`x ?? throw new Error(...)`). Spec text y reviews completos pero sin avance a Stage 3. No en TS 6 ni V8 mainline.
+- **TC39 try operator / Result** (Stage 0 — pre-Stage 1): `const result = try expr()` produciria `{ ok, value | error }` nativo. Propuesta de Arthur Fiorette, repo aún externo (no transferido a la org `tc39`) — significa que ni siquiera tiene Stage 1 formal. Lejano — implementarlo en userland con neverthrow v8.2.0 es lo correcto hoy.
 
 ## Result type en WS handlers (CryptoDuels Worker)
 

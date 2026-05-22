@@ -304,6 +304,10 @@ Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCo
 
 **Turborepo monorepo gotcha:** if you run `turbo run test` the debugger flag is swallowed by Turbo's wrapper. Run Vitest directly inside the workspace: `cd apps/worker && pnpm vitest --inspect-brk ...`.
 
+**Vitest Browser Mode + `--inspect-brk` deadlock:** `--inspect-brk` pauses the Node.js runner before it can serve files to the browser — the browser never loads and the session hangs. For Browser Mode tests use Vitest UI + browser DevTools instead; `--inspect-brk` is only for pool-based (Node.js) runs.
+
+**`--inspect-wait` (Node 24 LTS):** if your IDE sets breakpoints before execution, `--inspect-wait` is a cleaner alternative — it holds execution until the debugger connects, then runs freely (no forced break on line 1). Use `--inspect-brk` when you need to step through startup/initialization; use `--inspect-wait` when your breakpoints are already set and you just need the process to wait for attach.
+
 ## AI-Assisted Debugging (2026)
 
 This codebase is vibe-coded. AI proposes most fixes. Debugging research from 2026 (ICST 2026, Scientific Reports 2025) reveals failure modes you MUST guard against:

@@ -50,25 +50,24 @@ function distributeFee(totalFee: bigint): { ron: bigint; treasury: bigint; ops: 
 
 ## Display Rounding
 
-Para mostrar al usuario, usar Intl.NumberFormat que maneja rounding internamente:
+Para display, usar los formatters string-safe del codebase real (`apps/web/src/shared/lib/format.ts`). **No usar `parseFloat` ni `Number()` sobre amounts** — el codebase hace aritmética de string directamente sobre el BigInt para evitar pérdida de precisión y redondeo involuntario.
 
 ```typescript
-import { formatUnits } from 'viem'
+import { formatUSDC, formatUSDCIntl } from '@/shared/lib/format'
 
-function formatUSDC(raw: bigint, decimals = 2): string {
-  const human = formatUnits(raw, 6)
-  const num = parseFloat(human)
+// formatUSDC: punto como separador decimal, sin miles, TRUNCA (no redondea)
+formatUSDC(1_234_567n)    // "1.23"   (trunca, no "1.24")
+formatUSDC(1_235_000n)    // "1.23"   (trunca — display conservador, nunca muestra más de lo que hay)
+formatUSDC(999_999n)      // "0.99"   (trunca — nunca "1.00")
 
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(num) + ' USDC'
-}
-
-formatUSDC(1_234_567n)     // "1.23 USDC"
-formatUSDC(1_235_000n)     // "1.24 USDC" (halfExpand by default)
-formatUSDC(999_999n)       // "1.00 USDC" (rounds up)
+// formatUSDCIntl: locale es-ES, separador de miles con punto, decimal con coma
+formatUSDCIntl(1_234_567n)    // "1,23"
+formatUSDCIntl(1_500_000_000n) // "1.500,00"
 ```
+
+**Diferencia clave con Intl.NumberFormat**: `Intl` redondea por defecto (`halfExpand`). Los formatters del codebase **truncan** — el usuario nunca ve más USDC de los que tiene. Esto es deliberado para dinero.
+
+Ver implementación completa en `references/display-formatting.md`.
 
 ## Recomendacion CryptoDuels
 

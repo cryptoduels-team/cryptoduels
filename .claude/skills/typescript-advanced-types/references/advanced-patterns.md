@@ -68,6 +68,62 @@ const params = new Builder<CreateDuelParams>()
   .build() // OK — campos required seteados
 ```
 
+## Recursion Depth Survival
+
+TypeScript impone tres límites al sistema de tipos que causan TS2589 ("Type instantiation is excessively deep"):
+
+| Límite | Valor |
+|--------|-------|
+| Profundidad de instanciación de tipos | ~50 niveles |
+| Tail recursion depth (hard limit) | 1 000 |
+| Template literal recursivo (práctico) | Falla ~24 chars (`infer Char` + `infer Rest` = 2 instancias/nivel) |
+
+### Problema: recursión head-recursive
+
+```typescript
+// Extrae union de caracteres — falla con strings >24 chars
+type GetChars<S extends string> =
+  S extends `${infer Char}${infer Rest}` ? Char | GetChars<Rest> : never
+```
+
+### Solución 1: tail recursion con acumulador
+
+Introduce un parámetro `Acc` para que TS aplique TCO (tail-call optimization) interno:
+
+```typescript
+type GetChars<S extends string, Acc = never> =
+  S extends `${infer Char}${infer Rest}`
+    ? GetChars<Rest, Acc | Char>
+    : Acc
+```
+
+### Solución 2: counter explícito con tuple
+
+Para tipos recursivos arbitrariamente profundos (DeepReadonly, Path, etc.) — usa un tuple como contador:
+
+```typescript
+type TupleOf<N extends number, T extends unknown[] = []> =
+  T['length'] extends N ? T : TupleOf<N, [...T, unknown]>
+
+// Depth counter: si Depth['length'] >= MaxDepth, corta
+type MaxDepth = TupleOf<20>  // corta a profundidad 20
+
+type DeepReadonlySafe<T, Depth extends unknown[] = []> =
+  Depth['length'] extends MaxDepth['length']
+    ? T
+    : T extends object
+      ? { readonly [P in keyof T]: DeepReadonlySafe<T[P], [...Depth, unknown]> }
+      : T
+```
+
+### Regla práctica para CryptoDuels
+
+- `Path<T>` sobre estructuras de config planas (≤3 niveles) → seguro sin counter.
+- `DeepReadonly<T>` sobre el estado del duel → usar `DeepReadonlySafe` con max 10–15.
+- Template literal sobre hashes `0x${string}` → sin recursión carácter a carácter, siempre prefijo + rest.
+
+---
+
 ## Type-Safe Event Emitter
 
 ```typescript
