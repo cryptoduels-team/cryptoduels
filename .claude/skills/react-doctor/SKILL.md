@@ -1,8 +1,8 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.4"
-upstream: millionco/react-doctor@0.1.2
+version: "1.0.0-cryptoduels.5"
+upstream: millionco/react-doctor@0.2.1
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
@@ -10,7 +10,7 @@ auto_invoke:
 
 # React Doctor (CryptoDuels)
 
-Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings. Active rule count: ~152 (Next.js + React 19.2 + TanStack Query + React Compiler).
+Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings. Active rule count: ~163 (Next.js + React 19.2 + TanStack Query + React Compiler), per-surface controls available in v0.2+.
 
 ## Source
 
@@ -22,10 +22,24 @@ Upstream tracks two independent versions:
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.1.2` | **0.1.2** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Pre-1.0, iterating fast — the CHANGELOG shows breaking changes between minor versions (e.g. v0.1.0 added the ESLint plugin export, removed the browser CLI). |
-| `version: "1.0.0-cryptoduels.4"` | **1.0.0-cryptoduels.4** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+| `upstream: millionco/react-doctor@0.2.1` | **0.2.1** | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). Pre-1.0, iterating fast — see CHANGELOG for breaking changes between minors. |
+| `version: "1.0.0-cryptoduels.5"` | **1.0.0-cryptoduels.5** | Skill format contract version. Suffix `-cryptoduels.N` marks local adaptation iterations. |
 
-The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
+The CLI binary can keep iterating (0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract hasn't changed shape. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
+
+### v0.2.x deltas vs our 0.1.2 baseline — score impact warning
+
+The 100/100 high-water mark was measured against `0.1.2`. Upgrading to `0.2.1` introduces ~11 new rules and behavioral changes that will likely **lower the score** before a cleanup pass:
+
+| Delta | Impact |
+|-------|--------|
+| 3 new state/correctness rules (`no-direct-state-mutation`, `no-set-state-in-render`, `no-uncontrolled-input`) | May flag existing code |
+| 8 new design rules (`design-no-bold-heading`, `design-no-redundant-padding-axes`, `design-no-redundant-size-axes`, `design-no-space-on-flex-children`, `design-no-em-dash-in-jsx-text`, `design-no-three-period-ellipsis`, `design-no-default-tailwind-palette`, `design-no-vague-button-label`) | Mostly `warn`, Tier 4 |
+| `eslint-plugin-react-you-might-not-need-an-effect` integrated (0.1.5) | New rule category |
+| Per-surface diagnostic controls added (0.2.0) — design/tailwind demoted from PR-comment surface | Scoring unchanged, reporting narrowed |
+| Internal refactor into `@react-doctor/core`, `@react-doctor/project-info`, `@react-doctor/types` (0.2.0) | No CLI surface change |
+
+**Before bumping `pnpm dlx react-doctor@latest` in CI or hooks**: run a full scan (`--full`), re-baseline the score, and update the Score floor section below. The 100/100 mark is annotated as "measured at `0.1.2` on `897ff1f`" until re-validated.
 
 ### Adaptations vs upstream
 
@@ -34,8 +48,6 @@ The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the 
 - Score floor and tier triage matrix added
 - False-positive suppressions documented (Playwright `use` callback)
 - Cross-ref to `vercel-react-best-practices` skill for detailed rule explanations
-
-If upstream releases v0.2.x or v1.x of the **CLI binary**, run `pnpm dlx react-doctor@latest install` in a scratch worktree and diff against this file before merging upstream changes — that's how we catch SKILL.md format changes (which would also bump the upstream `version:` field beyond `1.0.0`).
 
 ## When to run
 
@@ -90,13 +102,13 @@ CryptoDuels has known FPs suppressed in `apps/web/react-doctor.config.json`:
 For one-shot suppressions, prefer inline comment over config:
 
 ```typescript
-// react-doctor-disable-next-line react-doctor/design-no-three-period-ellipsis
+// react-doctor-disable-next-line react-doctor/design-no-three-period-ellipsis -- design intent, intentional ellipsis
 <span>Loading...</span>
 ```
 
 **Always use the fully-qualified rule ID** (`react-doctor/<rule>`, `react-hooks/<rule>`, `knip/<rule>`, etc.). The short form silently fails — react-doctor will emit a helpful hint when it detects an adjacent directive that doesn't match the offending rule (engram `tooling/react-doctor-inline-suppression-syntax`, discovered 2026-05-14 via v0.1.6).
 
-Forms supported: `// react-doctor-disable-line`, `// react-doctor-disable-next-line`, block comments `/* ... */`, and JSX-form `{/* react-doctor-disable-next-line ... */}` (since v0.1.2). The directive must be on the line **immediately preceding** the offending code — multi-line block comments only count when the directive is in the last line of the block. When a FP appears repeatedly, escalate to config — keeps test/source code clean and centralises the rationale.
+Forms supported: `// react-doctor-disable-line`, `// react-doctor-disable-next-line`, block comments `/* ... */`, and JSX-form `{/* react-doctor-disable-next-line ... */}` (since v0.1.2). **Since v0.1.5**: trailing `-- reason` text is allowed and encouraged (`// react-doctor-disable-next-line rule -- why`). The directive must be on the line **immediately preceding** the offending code — multi-line block comments only count when the directive is in the last line of the block. When a FP appears repeatedly, escalate to config — keeps test/source code clean and centralises the rationale.
 
 Full schema, env var detection, CLI flags, and config examples: [`references/config-schema.md`](references/config-schema.md).
 
@@ -121,6 +133,8 @@ When reporting findings to the director, lead with: total issues, score delta vs
 ## ESLint plugin alternative (v0.1.0+)
 
 Since v0.1.0, react-doctor exposes its rules as a native ESLint plugin (`react-doctor/eslint-plugin`). For inline IDE feedback (red squiggles in VS Code/Cursor) without `dlx` overhead per run.
+
+Available flat config presets (v0.2.0+): `recommended`, `next`, `react-native`, `tanstack-start`, `tanstack-query`, `all`.
 
 **Tradeoff vs CLI**: gains DX, loses scoring + dead-code (knip). CryptoDuels currently has no ESLint config — adoption is a separate architectural decision. Detail: [`references/known-issues.md`](references/known-issues.md).
 

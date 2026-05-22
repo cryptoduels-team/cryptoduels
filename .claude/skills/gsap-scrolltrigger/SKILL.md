@@ -27,7 +27,11 @@ metadata:
 
 ## Version
 
-Current stable: **GSAP 3.15.0** (May 2026). GSAP is fully free for commercial use since the Webflow acquisition (2024).
+Current stable: **GSAP 3.15.0** (April 2026). GSAP — including **all plugins** (ScrollSmoother, SplitText, MorphSVG, etc.) — is 100% free after the Webflow acquisition.
+
+**Bug fix 3.15.0 (critical for React):** If GSAP objects were created inside a ScrollTrigger's `snap` `onStart`/`onComplete` callback, and that ScrollTrigger was created inside `gsap.context()` or `useGSAP()`, those objects were not associated with the context and would not be cleaned up on unmount. **Upgrade to 3.15.0 if you use snap callbacks inside `useGSAP`.**
+
+**Bug fix 3.14.2:** If the `<html>` element had `scroll-behavior: smooth`, it would not be properly removed during ScrollTrigger's `refresh()`, breaking pin on resize. Affects sites that set smooth scrolling via CSS.
 
 **Breaking change (3.12.7 → 3.13.0):** ScrollTriggers that fire when the bottom of the page reaches the bottom of the viewport may fire earlier than expected — test after upgrading.
 
@@ -55,6 +59,8 @@ gsap.registerPlugin(ScrollTrigger);
 | `once` | Kills trigger after first completion |
 | `invalidateOnRefresh` | Recalculates start values on window resize |
 | `containerAnimation` | For fake horizontal scroll |
+| `fastScrollEnd` | Completes animation if user exits trigger zone above velocity threshold (default 2500 px/s) |
+| `preventOverlaps` | Forces preceding animations to complete before a new one triggers |
 
 ## React/Next.js Pattern (REQUIRED)
 
@@ -90,6 +96,37 @@ export function AnimatedSection() {
 ```
 
 `useGSAP` wraps `gsap.context()` internally — all ScrollTrigger instances inside it are **automatically reverted on unmount** (including React Strict Mode double-invoke).
+
+### `contextSafe` — event handlers and delayed callbacks
+
+Animations created **after** `useGSAP()` executes (click handlers, setTimeout, etc.) are **not** auto-cleaned up. Wrap them with `contextSafe`:
+
+```tsx
+export function AnimatedSection() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const { contextSafe } = useGSAP({ scope: containerRef });
+
+  // ✅ Safe — associated with gsap.context(), reverted on unmount
+  const handleClick = contextSafe(() => {
+    gsap.to('.box', { rotation: 360, duration: 0.6 });
+  });
+
+  return <div ref={containerRef}><button onClick={handleClick}>Animate</button></div>;
+}
+```
+
+### `revertOnUpdate` — reactive animations tied to state
+
+By default, `useGSAP` only reverts on unmount. If the animation depends on state and must recreate on change:
+
+```tsx
+useGSAP(() => {
+  gsap.to('.target', { x: endX, duration: 0.5 });
+}, { dependencies: [endX], scope: containerRef, revertOnUpdate: true });
+```
+
+> See `references/react-patterns.md` for centralized plugin registration and advanced dependency patterns.
 
 ## CryptoDuels Landing Page Patterns
 
@@ -234,6 +271,10 @@ scrollTrigger: { scrub: 1 } // 1 second catch-up lag
 
 `scrub: true` = instant catch-up. `scrub: N` = N-second lag (smoother feel).
 
+In scrubbed timelines, **tween durations act as proportions** of scroll distance, not literal time. A 1s tween in a 5s timeline covers 20% of the scroll range.
+
+> **3.15.0:** Use `easeReverse` instead of `yoyoEase` if you need a different ease on reverse playback (e.g., when scrubbing back). `yoyoEase` is deprecated.
+
 ## Horizontal Scroll
 
 ```javascript
@@ -272,7 +313,9 @@ export function LandingLayout({ children }: { children: React.ReactNode }) {
 }
 ```
 
-ScrollSmoother is a Club GSAP plugin. Only use on the landing page — not inside the app (degrades UX in game/lobby views).
+ScrollSmoother is free (all GSAP plugins are free post-Webflow acquisition). Only use on the landing page — not inside the app (degrades UX in game/lobby views).
+
+> **2026 alternative:** Use **Lenis** (`lenis/react`) + ScrollTrigger for smooth scrolling in Next.js App Router. Lighter (~3 kB), no wrapper divs required, and pairs naturally with ScrollTrigger without scroll proxy setup. See `references/smooth-scroll.md`.
 
 ## Mobile Considerations
 
@@ -343,6 +386,9 @@ Call after route transitions or when content dimensions change (e.g. images load
 - `anticipatePin: 1` on any pinned section to prevent visual delay on fast scroll
 - `pinnedContainer` required when a pinned element is nested inside another pinned element
 - **`gsap.matchMedia()` only** — `ScrollTrigger.matchMedia()` is deprecated (removed in 3.11+)
+- Avoid `scroll-behavior: smooth` on `<html>` — breaks pin on resize (fixed in 3.14.2, but avoid mixing CSS smooth scroll with ScrollTrigger anyway)
+- Register `gsap.registerPlugin(ScrollTrigger)` **after** `<body>` is available — registering in `<head>` before `<body>` exists can break `scrollerProxy()` calls
+- Wrap event-handler animations with `contextSafe()` from `useGSAP` — bare handlers are not associated with `gsap.context()` and leak on unmount
 
 ## Anti-Patterns
 

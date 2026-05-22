@@ -140,6 +140,64 @@ export function useWallet() {
 }
 ```
 
+### Patron: "Push clients down" — minimizar bundle JS
+
+Marcar `'use client'` en el componente interactivo especifico, NO en el layout
+padre. El layout (o pagina) permanece como Server Component.
+
+```tsx
+// app/layout.tsx — Server Component (default)
+import Search from '@/lobby/search'    // 'use client' internamente
+import Logo from '@/lobby/logo'        // Server Component
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <nav>
+        <Logo />       {/* Server — no JS enviado */}
+        <Search />     {/* Client — solo este componente */}
+      </nav>
+      <main>{children}</main>
+    </>
+  )
+}
+```
+
+### Patron: Proteger modulos server-only
+
+Usar el package `server-only` para evitar que codigo con secrets o logica
+sensible se importe accidentalmente en Client Components:
+
+```bash
+pnpm add server-only
+```
+
+```ts
+// lib/worker-api.ts — solo puede usarse en Server Components
+import 'server-only'
+
+export async function getWorkerSecret() {
+  return process.env.WORKER_SECRET  // No se expone al cliente
+}
+```
+
+Si se importa en un Client Component, **Next.js lanza un error en build time** —
+no en runtime. El package `client-only` hace lo inverso para codigo browser.
+
+### Patron: Envolver third-party components sin `'use client'`
+
+Si una libreria (ej: `acme-carousel`) usa `useState` pero no tiene `'use client'`,
+crear un wrapper minimo:
+
+```tsx
+// lobby/carousel-wrapper.tsx
+'use client'
+import { Carousel } from 'acme-carousel'
+export default Carousel
+```
+
+Esto permite usar el carousel en Server Components sin errors.
+
 ### Reglas clave para CryptoDuels
 
 1. **Server Components por defecto** — no agregar `'use client'` sin razon
@@ -151,8 +209,13 @@ export function useWallet() {
    propios boundaries — no hay regla global
 5. **shadcn/ui**: los componentes shadcn son Client Components (usan Radix que
    necesita DOM) — importarlos dentro de Client Components o como hojas
+6. **`server-only`**: usar en cualquier modulo que accede a `WORKER_SECRET`,
+   `RPC_URL`, o llama directamente al worker interno
+7. **Push clients down**: `'use client'` en el componente interactivo especifico,
+   nunca en el layout o pagina padre
 
 ### Referencias
 
-- [Next.js Server and Client Components](https://nextjs.org/docs/app/building-your-application/rendering/server-components)
-- [Interleaving Server and Client Components](https://nextjs.org/docs/app/building-your-application/rendering/composition-patterns)
+- [Next.js Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components) (actualizado 2026-05-19)
+- [Composition Patterns](https://nextjs.org/docs/app/building-your-application/rendering/composition-patterns)
+- [use client directive](https://nextjs.org/docs/app/api-reference/directives/use-client)

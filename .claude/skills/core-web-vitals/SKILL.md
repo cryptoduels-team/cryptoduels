@@ -132,12 +132,17 @@ function SearchFilter() {
 // 3. Yield to main thread — pattern probado para reducir INP p75 60-65%
 // Cuando tienes una tarea larga (filtrar lista grande, parsear datos),
 // fragmentarla y dar prioridad al render entre fragmentos.
+//
+// Estado soporte 2026: Chrome ✅ Edge ✅ Firefox ✅ (desde ago 2025) Safari ❌
+// No es Baseline todavia — Safari no implementado. El fallback setTimeout(0)
+// es obligatorio. scheduler.yield prioriza la continuacion sobre nuevas tareas
+// en cola (a diferencia de setTimeout que las pone al final).
 async function processLargeList<T>(items: T[], handler: (item: T) => void) {
   for (let i = 0; i < items.length; i++) {
     handler(items[i])
     // Cada 50 items, ceder control al main thread
     if (i % 50 === 0 && i > 0) {
-      // scheduler.yield() (Chrome 129+) o fallback con setTimeout
+      // scheduler.yield() (Chrome/Edge/Firefox) o fallback con setTimeout
       if ('scheduler' in window && 'yield' in (window as any).scheduler) {
         await (window as any).scheduler.yield()
       } else {
@@ -146,6 +151,23 @@ async function processLargeList<T>(items: T[], handler: (item: T) => void) {
     }
   }
 }
+
+// 3b. useDeferredValue — para listas controladas por props externas
+// Mejor que useTransition cuando el valor viene de fuera (props, URL params).
+// React muestra los resultados anteriores mientras calcula los nuevos.
+// Para CryptoDuels: filtro del historial de duelos, busqueda en leaderboard.
+import { useDeferredValue, useMemo } from 'react'
+function DuelHistory({ filter }: { filter: string }) {
+  const deferredFilter = useDeferredValue(filter)
+  const filtered = useMemo(
+    () => duels.filter((d) => d.opponent.includes(deferredFilter)),
+    [deferredFilter],
+  )
+  return <DuelList items={filtered} />
+}
+// Usa useTransition cuando controlas el setState directamente.
+// Usa useDeferredValue cuando el valor viene de fuera (props/store/URL).
+// Ambos mejoran INP — el criterio es quien "posee" la actualizacion.
 
 // 4. Defer analytics y scripts no criticos
 // En layout: <Script strategy="lazyOnload" src="/analytics.js" />
@@ -177,7 +199,8 @@ import { Activity } from 'react'
 - [ ] React Compiler 1.0 habilitado (`reactCompiler: true` en `next.config.ts`)
 - [ ] Sin `useEffect` sincronos pesados (mover a web workers o server)
 - [ ] Event handlers con debounce donde aplique
-- [ ] `useTransition` para filtros, busquedas, navegacion
+- [ ] `useTransition` para filtros, busquedas, navegacion (cuando controlas el setState)
+- [ ] `useDeferredValue` para filtros de listas largas (historial, leaderboard) cuando el valor viene de props
 - [ ] Sin `JSON.parse`/`stringify` de objetos grandes en handlers
 - [ ] Yield to main thread en loops largos (`scheduler.yield()` o `setTimeout(0)`)
 - [ ] Above-the-fold en Server Components (menos JS hidratado = INP mas bajo)
@@ -242,6 +265,57 @@ import { Activity } from 'react'
 - [ ] Skeleton/placeholder para contenido async (Suspense)
 - [ ] Sin `top`/`left`/`width`/`height` en animaciones — usar `transform`
 - [ ] Embeds (videos, iframes) con `aspect-ratio` container
+
+## Listas largas — Lobby, Historial, Leaderboard (CryptoDuels)
+
+Las tres vistas principales de CryptoDuels tienen listas potencialmente largas. Estrategia por caso:
+
+### content-visibility: auto (< 500 filas, actualizaciones infrecuentes)
+
+```css
+/* globals.css — para filas del historial de duelos o entradas del leaderboard */
+.duel-row,
+.leaderboard-row {
+  content-visibility: auto;
+  /* Altura estimada del item — evita el scroll jumpiness al recalcular layout */
+  contain-intrinsic-size: auto 72px;
+}
+```
+
+El browser omite layout + paint de filas fuera del viewport. Impacto directo en LCP
+(primer render mas rapido) y en INP (menos trabajo en scroll). Sin cambios en React.
+
+**Limitacion**: `content-visibility: auto` provoca repintados continuos durante el scroll
+(CPU mas alto). Para listas con actualizaciones frecuentes o > 1000 filas, combinar con
+virtualizacion (`react-window` / `@tanstack/react-virtual`).
+
+| Estrategia | Hasta ~500 filas | > 500 filas o updates frecuentes |
+|------------|-----------------|----------------------------------|
+| `content-visibility: auto` | ✅ CSS puro, sin cambios React | ❌ CPU alto en scroll |
+| Virtualizacion (`react-virtual`) | Overkill | ✅ DOM minimo en todo momento |
+| Combo (ambas) | — | ✅ Maximo rendimiento |
+
+### Patron para leaderboard con actualizaciones en tiempo real
+
+```tsx
+// Usar useDeferredValue para actualizaciones frecuentes via WebSocket
+// El render anterior permanece visible mientras llegan nuevos datos del servidor
+function Leaderboard({ entries }: { entries: LeaderboardEntry[] }) {
+  const deferredEntries = useDeferredValue(entries)
+  return (
+    <ul>
+      {deferredEntries.map((entry) => (
+        <li key={entry.playerId} className="leaderboard-row">
+          <LeaderboardRow entry={entry} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+```
+
+> Ver `references/inp-advanced-patterns.md` para: `yieldUnlessUrgent` (handlers criticos
+> que no deben interrumpirse), batching de yields, y `webVitalsAttribution` con `generateTarget()`.
 
 ## Medicion
 
@@ -377,6 +451,7 @@ export default function Hero() { return <h1>CryptoDuels</h1> }
 | Monitoring en produccion | `monitoring-observability` |
 | Image optimization con Next Image | `next-best-practices` |
 | React performance patterns | `vercel-react-best-practices` |
+| Patrones avanzados INP (yieldUnlessUrgent, webVitalsAttribution) | `references/inp-advanced-patterns.md` |
 
 > **Metricas experimentales en investigacion (no son CWV todavia):**
 > - **Soft Navigation Measurement**: Para SPAs (Single Page Applications), Chrome 139 (agosto 2025) lanzó un origin trial para medir LCP/CLS/INP en navegaciones soft (client-side routing sin full page load). No es CWV oficial aun, pero relevante para Next.js App Router.
@@ -394,4 +469,4 @@ export default function Hero() { return <h1>CryptoDuels</h1> }
 > - LCP threshold bajado a 2.0s (web.dev sigue mostrando 2.5s, libreria web-vitals exporta [2500, 4000])
 > - "Core Web Vitals 2.0" con VSI/ER (no existe en docs oficiales)
 
-> Verificado: 2026-05-15 — Fuentes: web.dev/articles/vitals, web.dev/articles/lcp, web.dev/articles/inp, developers.google.com/search/docs/appearance/core-web-vitals, libreria @googlechrome/web-vitals v5.2.0 (LCPThresholds/INPThresholds/CLSThresholds), CrUX data abril 2026, Next.js 16.2.6 docs (priority deprecated → preload), React 19.2.6 Performance Tracks, datos React Compiler 1.0 produccion (Subito/Wakelet/Sanity). web-vitals v5 upgrading guide: github.com/GoogleChrome/web-vitals/blob/main/docs/upgrading-to-v5.md
+> Verificado: 2026-05-22 — Fuentes: developers.google.com/search/docs/appearance/core-web-vitals, web.dev/articles/vitals, web.dev/articles/lcp, web.dev/articles/inp, web.dev/articles/optimize-long-tasks, libreria @googlechrome/web-vitals v5.2.0 (LCPThresholds[2500,4000]/INPThresholds[200,500]/CLSThresholds[0.1,0.25]), CrUX snapshot abril 2026, Next.js 16.2.6 docs, React 19.2.6 Performance Tracks, React Compiler 1.0 datos produccion (Subito/Wakelet/Sanity). scheduler.yield MDN + Chrome Platform Status (Firefox soporte ago 2025, Safari pendiente). content-visibility MDN. web-vitals CHANGELOG.md github.com/GoogleChrome/web-vitals. web.dev/case-studies/quintoandar-inp.

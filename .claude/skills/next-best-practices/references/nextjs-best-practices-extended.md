@@ -185,8 +185,8 @@ const data = await fetch(url, { next: { tags: ['products'] } })
 | Method | Use Case |
 |--------|----------|
 | `revalidatePath('/path')` | Invalidate specific route |
-| `revalidateTag('tag')` | Invalidate tagged fetch data |
-| `updateTag('tag')` | Invalidate `use cache` data |
+| `revalidateTag('tag', 'max')` | Invalidate tagged fetch data — **segundo arg obligatorio en v16** (deprecado sin él) |
+| `updateTag('tag')` | Invalidate `use cache` data (solo en Server Actions) |
 | Time-based `revalidate: N` | Auto-refresh after N seconds |
 | `cacheLife('profile')` | Named cache profiles with `use cache` |
 

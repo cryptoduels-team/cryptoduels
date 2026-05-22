@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. Proyecto CryptoDuels usa `next@16.2.6`, `react@^19.2.4`. Ultimo estable: **16.2.6** (coordinated security release Mayo 2026 — 13 advisories). 16.3 en canary.
+> Verificado: 2026-05-22. Proyecto CryptoDuels usa `next@16.2.6`, `react@^19.2.4`. Ultimo estable: **16.2.6** (coordinated security release Mayo 2026 — 13 advisories). 16.3 en canary (latest: canary.26).
 
 ## Context Economy
 
@@ -165,7 +165,14 @@ export default nextConfig
 	- Browser bundles must not import Node built-ins (e.g. `fs`). If unavoidable, use `turbopack.resolveAlias` as a stopgap.
 - Turbopack File System Caching (stable in 16.1): persists dev compilation cache to disk. No config needed for dev. Build cache opt-in: `experimental.turbopackFileSystemCacheForBuild: true`.
 - Dev output dir changed: `next dev` outputs to `.next/dev` (not `.next`), enabling concurrent dev+build. Trace: `npx next internal trace .next/dev/trace-turbopack`.
-- React Compiler support: stable opt-in via `reactCompiler: true` (expect higher build/compile cost).
+- React Compiler support: stable opt-in via `reactCompiler: true` (expect higher build/compile cost). Supports **annotation mode** for selective opt-in per component:
+  ```typescript
+  // next.config.ts — selective compilation
+  reactCompiler: { compilationMode: 'annotation' }
+  // Then annotate specific components/hooks:
+  // 'use memo'; at top of function = opt-in for that component only
+  ```
+  CryptoDuels uses `reactCompiler: true` (full mode) — annotation mode is useful only if you need to exempt specific components that break under the compiler.
 - Bundle Analyzer (16.1+, experimental): `next experimental-analyze` — interactive UI for bundle inspection.
 - Debugging (16.1+): `next dev --inspect` — attach Node.js debugger to dev server.
 - Routing/prefetching rewrite: layout deduplication + incremental prefetching. Cancels prefetch when link leaves viewport.
@@ -276,7 +283,10 @@ const nextConfig = {
 - **Auto-generación de `AGENTS.md` / `CLAUDE.md`** en `next dev` (opt-out con `agentRules: false` en `next.config.ts`).
 - **`images.maximumResponseBody`** ahora aplica también a imágenes locales (antes solo remotas).
 - **Static metadata simplifications**: pipeline de generación más rápido y menos memoria.
-- **Authentication primitives** todavía en canary: `forbidden()`, `unauthorized()`, `forbidden.js`, `unauthorized.js`. No hay timeline público para 16.3 estable; basados en cadencia previa esperar Junio–Julio 2026.
+- **Authentication primitives** todavía en canary: `forbidden()`, `unauthorized()`, `forbidden.js`, `unauthorized.js`. Requieren `experimental: { authInterrupts: true }` en `next.config.ts`. No hay timeline público para 16.3 estable; basados en cadencia previa esperar Junio–Julio 2026.
+- **Flags flipping on by default en canary.26**: `experimental.varyParams`, `experimental.optimisticRouting`, y `experimental.cachedNavigations` (este último solo con `cacheComponents: true`).
+
+  > **CryptoDuels — footgun con `cachedNavigations`**: cuando se habilite en estable, las navegaciones entre páginas usarán la respuesta cacheada del RSC, lo que puede mostrar saldo/estado de wallet desactualizado hasta que el cache expire. Si se activa, añadir `cacheTag` explícito en todos los componentes que leen balance USDC o estado de duel, y forzar `revalidateTag` tras cualquier tx on-chain.
 
 ```typescript
 // next.config.ts — opt-out (16.3+)

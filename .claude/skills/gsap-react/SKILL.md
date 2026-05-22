@@ -33,10 +33,11 @@ metadata:
 pnpm add gsap @gsap/react
 ```
 
-- All plugins free since GSAP 3.12+ (Webflow acquisition, April 2025) — project uses **gsap 3.15.0 + @gsap/react 2.1.2**
+- All plugins free since GSAP 3.12+ (Webflow acquisition, April 2025) — project uses **gsap 3.15.0** (released 2026-04-13) **+ @gsap/react 2.1.2** (released 2025-01-15, latest as of 2026-05-22)
 - No Club GSAP subscription needed — SplitText, MorphSVG, ScrollSmoother all included
 - Compatible with React 19.2, Next.js 16.2, Turbopack
 - **React Compiler active in CryptoDuels** — see §3 for compat notes
+- `@gsap/react` has no official React Compiler guidance — §3 rules are CryptoDuels project conventions
 
 ## 2. CryptoDuels Animation Boundary (CRITICAL)
 
@@ -298,7 +299,58 @@ useEffect(() => {
 Prefer `useGSAP` — it handles StrictMode, deps, and revertOnUpdate that
 `gsap.context` + `useEffect` require you to wire manually.
 
-## 9. Anti-Patterns
+## 9. GSAP 3.15 — What Changed (April 2026)
+
+### `easeReverse` (new) — replaces `yoyoEase`
+
+New tween property that defines the ease used when the playhead moves **backwards** (via `reverse()`, `yoyo`, or mid-animation direction change). The key difference from `yoyoEase`: it recalculates from wherever the playhead changed direction, so interruptible/toggleable animations feel correct.
+
+```tsx
+// ✅ Use easeReverse for reversible UI (drawers, modals, overlays)
+gsap.to('.drawer', {
+  x: 0,
+  duration: 0.5,
+  ease: 'power3.out',
+  easeReverse: 'power2.in', // custom ease on reverse
+});
+
+// Or pass true to reuse the same ease adapted for reverse direction:
+gsap.to('.drawer', { x: 0, ease: 'power3.out', easeReverse: true });
+
+// ❌ yoyoEase deprecated — replace with easeReverse
+gsap.to('.el', { rotation: 360, yoyo: true, yoyoEase: 'power2.in' }); // works but deprecated
+```
+
+`yoyoEase` is fully backward-compatible in 3.15 (no runtime error), but prefer `easeReverse` in new code.
+
+`easeReverse` can be set in timeline `defaults` to cascade to all child tweens:
+
+```tsx
+tlRef.current = gsap.timeline({
+  defaults: { ease: 'power3.out', easeReverse: true },
+});
+```
+
+### ScrollTrigger/context cleanup bug fix (3.15)
+
+**Bug fixed:** GSAP objects (tweens, ScrollTriggers, Draggables) created inside a ScrollTrigger `snap` callback (`onStart`/`onComplete`) were **not** associated with the enclosing `gsap.context()` / `useGSAP()` context — they would not be cleaned up on unmount.
+
+**Impact for CryptoDuels:** If a landing-page ScrollTrigger uses `snap` with `onStart/onComplete` that create new tweens, those tweens now clean up correctly with `useGSAP`. No code change needed — upgrading to 3.15.0 fixes it.
+
+```tsx
+// This pattern now cleans up correctly in 3.15 (previously leaked on unmount)
+useGSAP(() => {
+  ScrollTrigger.create({
+    trigger: '.section',
+    snap: {
+      snapTo: 1,
+      onStart: () => gsap.to('.indicator', { scale: 1.2, duration: 0.2 }), // ✅ tracked in 3.15
+    },
+  });
+}, { scope: containerRef });
+```
+
+## 10. Anti-Patterns
 
 | Anti-pattern | Why it fails | Fix |
 |---|---|---|
@@ -311,9 +363,10 @@ Prefer `useGSAP` — it handles StrictMode, deps, and revertOnUpdate that
 | Mix GSAP + Framer Motion in one tree | Conflicting transform state | Separate into distinct trees |
 | `gsap.globalTimeline` in React | Cannot be scoped | Use `useGSAP` scope |
 | Missing `'use client'` on GSAP component | SSR crash | Add directive |
+| Using `yoyoEase` in new code | Deprecated in 3.15 | Replace with `easeReverse` |
 | **opacity on ancestor of 3D GSAP element** | Same CSS spec rule that affects Framer Motion: any ancestor with `opacity < 1` forces `transform-style: flat` — kills `preserve-3d` and `backfaceVisibility`. GSAP animating a parent's `opacity` from 0 on enter will flatten any 3D CSS inside. Keep 3D animation containers outside opacity-transitioning parents. Cross-ref: `framer-motion-game-animations` skill §11 for the full 3D context pattern. |
 
-## 10. Cross-References
+## 11. Cross-References
 
 - `gsap-core` — tweens, timelines, easing, CSS custom properties, animation boundary
 - `gsap-scrolltrigger` — scroll animations, pin, scrub, batch for landing page

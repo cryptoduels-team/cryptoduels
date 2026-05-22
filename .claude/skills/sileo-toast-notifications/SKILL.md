@@ -25,7 +25,7 @@ metadata:
 
 # sileo-toast-notifications
 
-> Verificado: 2026-05-15 — versión actual `sileo@0.1.5` (publicada 22 feb 2026). Sin nuevas releases en las últimas ~12 semanas. Ver §13 Maintenance Status.
+> Verificado: 2026-05-22 — versión actual `sileo@0.1.5` (publicada 22 feb 2026). Sin nuevas releases en las últimas ~13 semanas. Ver §13 Maintenance Status + §16 Known Issues.
 
 Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18 (compatible React 19). Runtime dep: `motion ^12.34.0`.
 
@@ -175,15 +175,15 @@ sileo.success({ title: "Reconnected" });
 | `icon` | `ReactNode \| null` | State icon | Custom badge icon; `null` hides it |
 | `fill` | `string` | — | SVG background fill; `"black"` activates full dark-mode styling |
 | `styles` | `ToastStyles` | — | Class overrides per sub-element (`title`, `description`, `badge`, `button`) |
-| `roundness` | `number` | `18` | Border radius in px (updated default: 18, not 16) |
+| `roundness` | `number` | `16` | Border radius in px — `DEFAULT_ROUNDNESS = 16` en `src/constants.ts` (fuente primaria) |
 | `autopilot` | `boolean \| object` | `true` | Auto-expand then auto-collapse before dismiss |
 | `button` | `ToastButton` | — | Action button (action toasts) |
 
 ### TypeScript exports
 
-`ToastOptions`, `SileoPosition`, `SileoState`, `ToastStyles`, `ToastButton`, `ToastPromiseOptions<T>`
+`SileoOptions`, `SileoPosition`, `SileoState`, `SileoStyles`, `SileoButton`
 
-> Note: `SileoOptions`, `SileoStyles`, `SileoButton`, `SileoPromiseOptions` are the legacy names still re-exported for backwards compat. Prefer `ToastOptions` et al. going forward.
+> Verificado en `src/types.ts` (v0.1.5): los únicos nombres exportados son los `Sileo*`. No existen alias `ToastOptions` / `ToastStyles` / `ToastButton` en el source — esa nomenclatura era incorrecta. Usar siempre `SileoOptions` et al.
 
 ## 7. Positioning
 
@@ -283,9 +283,10 @@ Sileo does not document explicit `role="status"` / `aria-live` support. Apply WC
 | Burst de releases | 10 versiones en 7 días (15-22 feb) | Burst inicial seguido de silencio |
 | React 19 compat | peerDep `>=18` | Confirmado compatible (no hay lock en 18) |
 | motion compat | dep `^12.34.0` | Compatible con `framer-motion@^12.38.0` instalado |
-| Ports activos | solid-sileo, sileo-vanilla, sileo-vue | Señal de que la comunidad valora la lib |
+| Issues abiertos | 15→12 visibles (algunos cerrados) | Bugs activos: ver §16 Known Issues |
+| Ports activos | sileo-vanilla (zero deps), vue-sileo, sileo-rails | Señal de que la comunidad valora la lib |
 
-**No es "abandonada"** (umbral ~6 meses), pero el patrón "burst → silencio" en una librería pre-1.0 con un único maintainer es una **señal amarilla** para CryptoDuels — la app maneja flujos USDC reales y el toast es la UI de confirmación de tx. Si Sileo se abandona y aparece un bug con React 19.x o Next 16.x, no hay garantía de fix.
+**No es "abandonada"** (umbral ~6 meses), pero el patrón "burst → silencio" en una librería pre-1.0 con un único maintainer activo es una **señal amarilla** para CryptoDuels — la app maneja flujos USDC reales y el toast es la UI de confirmación de tx. Si Sileo se abandona y aparece un bug con React 19.x o Next 16.x, no hay garantía de fix. libraries.io registra 2 contributors totales pero solo `hiaaryan` tiene commit history significativo — bus factor = 1 en la práctica.
 
 **Mitigación recomendada:** envolver Sileo detrás de un módulo `apps/web/lib/notify.ts` (§14) para que un eventual swap a Sonner sea un cambio de un solo archivo, no un refactor.
 
@@ -293,6 +294,7 @@ Sileo does not document explicit `role="status"` / `aria-live` support. Apply WC
 - Antes de cada deploy a mainnet
 - Si aparece v0.2.0 o el repo cumple 6 meses de inactividad (agosto 2026)
 - Si Next.js 17 se anuncia y Sileo sigue sin actualizar peer deps
+- Si los issues #22, #30, #33 o #35 afectan al flujo activo (ver §16)
 
 **Alternativa preferente si abandonado:** [Sonner](https://sonner.emilkowal.ski/) — integración oficial shadcn/ui, mantenida activamente, API muy similar (`toast.success`, `toast.error`, `toast.promise`). Sonner es el estándar de facto en 2026 para React 19 + shadcn.
 
@@ -354,3 +356,16 @@ Mapeo dominio → evento → tipo de toast (todos via `notify.*`, no `sileo.*`):
 | RPC/WS | `ws-disconnected` → `reconnecting` → `reconnected` | warning sticky → success al volver |
 
 Regla: nunca usar toast como única UI — el balance, estado de duelo y resultado **deben** persistir en panel UI (regla blockchain-game-security).
+
+## 16. Known Issues (verificado 2026-05-22)
+
+Bugs abiertos en el tracker oficial. Sin fix confirmado en v0.1.5. Fuente: https://github.com/hiaaryan/sileo/issues
+
+| Issue | Descripción | Relevancia CryptoDuels | Workaround |
+|-------|-------------|------------------------|------------|
+| #22 | Viewport container bloquea interacciones del usuario | Alta — overlay podría bloquear botones de duelo | Verificar en runtime; si ocurre, usar `pointer-events: none` en el contenedor raíz de Sileo |
+| #30 | Race condition en identidad de toasts (toast identity races) | Alta — flujos de tx rápidos (deposit→approve→duel) pueden colapsar toasts | Separar llamadas con `setTimeout` mínimo o usar IDs explícitos con `dismiss` antes de reusar |
+| #33 | Titles auto-capitalize: mayuscula en cada palabra ignorando el string original | Media — afecta copy en español ("Duelo perdido" → "Duelo Perdido") | CSS: `text-transform: none !important` en `styles.title` si el bug persiste |
+| #35 | Configuración de notificaciones se pierde al usar `<ClientRouter />` (Next.js App Router) | Media — CryptoDuels usa App Router | Confirmar si ocurre al navegar entre rutas; remontaje del `<Toaster>` en layout raíz suele resolverlo |
+
+> Ninguno de estos issues tiene maintainer response visible. Vigilar antes de cada deploy a mainnet.

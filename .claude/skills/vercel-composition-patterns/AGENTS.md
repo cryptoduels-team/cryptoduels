@@ -1,8 +1,8 @@
 # Patrones de composicion React
 
-**Version 2.1.0**
+**Version 2.2.0**
 Vercel Engineering (adaptado para CryptoDuels)
-Verificado: 2026-05-01
+Verificado: 2026-05-22
 
 > **Nota:**
 > Este documento es principalmente para agentes y LLMs al mantener,

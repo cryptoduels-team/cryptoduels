@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-05-15 — Motion 12.38.0, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-05-22 — Motion 12.39.0 (`motion` package), React 19, React Compiler 1.0 (CryptoDuels)
 
 
 ## Context Economy
@@ -69,8 +69,9 @@ metadata:
 | `LazyMotion` | Code-split motion features | `features={domAnimation}` → ~5kb vs ~25kb |
 | `MotionConfig` | Global animation defaults | Wrap app for `reducedMotion`, `transition` defaults |
 | `usePresence` | Custom exit sequencing | Call `safeToRemove()` when exit done |
+| `usePageInView` | Tab visibility tracking | Pause/resume on background tab; replaces manual `visibilitychange` for simple cases |
 
-Package: **`motion`** (current name since mid-2025 — independent project after Framer fork). Import from `motion/react`. `framer-motion` still works (same library under the hood). CryptoDuels currently has `framer-motion@^12.38.0` installed.
+Package: **`motion`** (independent project since mid-2025, formerly `framer-motion`). CryptoDuels installs `motion@^12.39.0`. Legacy `framer-motion` alias still resolves to the same library — zero breaking changes, migration is import-path only.
 
 ```ts
 // Correct import (Motion 12+)
@@ -82,6 +83,7 @@ import * as m from 'motion/react-m';  // separate sub-path → smallest tree-sha
 ```
 
 > The `motion/react-m` sub-path is the official preferred way to import the lightweight `m` component since Motion 12. Importing `m` from `motion/react` still works but pulls more code into the initial bundle.
+> **LazyMotion CJS fix (v12.39)**: React contexts are now shared between `motion/react` and `motion/react-m` CJS bundles — `<m.div>` correctly picks up features loaded by a `<LazyMotion>` from the main entry point.
 
 ---
 
@@ -168,6 +170,16 @@ const item = { hidden: { y: 20, opacity: 0 }, show: { y: 0, opacity: 1 } };
 // Parent animate="show" propagates to all motion children using item variants
 ```
 
+`stagger()` extended options (v12.19+):
+
+```ts
+// Stagger from center outward — good for dice pip reveal
+animate('.pip', { scale: [0, 1.3, 1] }, { delay: stagger(0.04, { from: 'center' }) });
+// from: 'first' (default) | 'last' | 'center' | index (number)
+// ease: apply easing to the stagger timing curve
+animate('.pip', { opacity: [0, 1] }, { delay: stagger(0.05, { from: 'last', ease: 'easeIn' }) });
+```
+
 ### Imperative timeline with `useAnimate`
 
 `useAnimate` respects `MotionConfig reducedMotion` — sequences run instantly when reduced motion is on.
@@ -190,6 +202,8 @@ async function playSequence() {
   animate('.prize', { y: [20, 0], opacity: [0, 1] }, { delay: stagger(0.05) });
 }
 ```
+
+> **v12.39**: `repeatType` and `repeatDelay` are now supported in sequence segments. Previously these were silently ignored in `animate([...])` calls — safe to use in suspense loops defined as sequences.
 
 ### `onAnimationComplete` callback
 
@@ -392,7 +406,7 @@ Motion 12 is **fully compatible** with React 19 concurrent rendering AND React C
 - **Reduced Motion fix**: `transition` no longer overrides instant transitions when reduced motion is on — `MotionConfig reducedMotion="user"` now behaves predictably
 - **`pointercancel` no longer pollutes pan gesture history** — fewer ghost gestures on touch
 - **`framer-motion-3d` REMOVED** — CryptoDuels does NOT use 3D scenes; coin flip is CSS `rotateY` + `perspective`, no R3F needed
-- **Mini `animate` is 2.3kb** — viable for utility animations outside React
+- **Mini `animate` is 2.5kb** — viable for utility animations outside React
 - **`view` renamed to `animateView`** with new `interrupt: "wait"` default
 - **`useSpring` framerate fix**: spring timing no longer affected by monitor refresh rate (144Hz vs 60Hz)
 - **Firefox flash fix**: final WAAPI styles committed synchronously on animation end — no flash of incorrect styles
@@ -400,6 +414,13 @@ Motion 12 is **fully compatible** with React 19 concurrent rendering AND React C
 - **React 19 strict mode**: `AnimatePresence` bug (double-mount in dev) fixed; types updated for React 19
 - **`AnimatePresence` `mode` prop** can now change dynamically at runtime
 - **No breaking changes** in Motion 12 for React
+
+### Motion 12.39 (May 2026) — additional deltas
+
+- **`repeatType` / `repeatDelay` in sequences**: now accepted per-segment in `animate([...])` calls — previously silently ignored
+- **Variants re-run identical keyframes**: switching between two variant labels that share the same keyframe array now re-triggers the animation (important for looped suspense phases)
+- **Drag + React 19 reorder**: in-flight motion value animations preserved across unmount/remount caused by list reorder — `dragSnapToOrigin` no longer strands the transform
+- **LazyMotion CJS context sharing**: `motion/react` and `motion/react-m` CJS bundles now share React context — `<m.div>` picks up features from `<LazyMotion>` correctly in mixed-bundle setups
 
 ---
 
@@ -426,6 +447,7 @@ Do not import both `gsap` and `motion`/`framer-motion` in the same component or 
 | Full game animation components | `references/game-sequences.md` | Copy/adapt CoinFlip, Dice, HigherLower |
 | `useGameAnimation` hook | `references/game-sequences.md` § 4 | Reusable suspense→result→feedback pattern |
 | `GameAnimationProps` interface | `references/game-sequences.md` § 5 | TypeScript types matching SPEC.md §8 |
+| Page Visibility full implementation | `references/animation-advanced.md` § Page Visibility | VRF-while-hidden + progress-jump edge cases |
 | CSS animations (non-game) | `tailwind-v4-shadcn` skill | Buttons, cards, toasts, entrances |
 | Game plugin system | `frontend-web3` skill | How GamePlugin integrates animation |
 | Accessibility + focus | `web-design-guidelines` skill | ARIA, focus management during animations |
@@ -435,50 +457,33 @@ Do not import both `gsap` and `motion`/`framer-motion` in the same component or 
 
 ## Page Visibility Handling
 
-### Browser behavior in background tabs
+Two-tier approach: **`usePageInView`** for simple pause/resume; **manual `visibilitychange`** for the CryptoDuels VRF edge cases.
 
-| Mechanism | Background behavior |
-|-----------|-------------------|
-| `requestAnimationFrame` | **STOPS completely** — zero callbacks fire |
-| `setTimeout` / `setInterval` | Throttled to max 1 call per 10s after ~10s in background |
-| WebSocket messages | **Still arrive** — tabs with active WS are exempt from throttling |
+### Tier 1 — `usePageInView` hook (Motion 12.19+)
 
-**Core desync bug**: WS delivers VRF result, state machine advances to `'result'`, but rAF is frozen so suspense animation hasn't progressed. User returns to a stuck/glitched screen.
-
-### API: `document.visibilityState`
-
-Only two values: `"visible"` and `"hidden"`. No `"prerender"` in practice.
-
-**Use `visibilitychange`, NOT `blur`/`focus`.** `blur` fires on window switch even if page is still visible (side-by-side windows, clicking DevTools). Would pause animations while user watches.
+Motion-native hook that tracks `document.visibilityState`. SSR-safe. Replaces manual `visibilitychange` listeners for basic pause/resume:
 
 ```ts
-document.addEventListener('visibilitychange', handler);  // Correct
-// window.addEventListener('blur', handler);  // Wrong — fires on DevTools click
+import { usePageInView } from 'motion/react';
+
+const { isInView } = usePageInView();
+// isInView === false when tab is hidden → stop suspense loops
 ```
 
-### Pattern: save flag, restore on return + mount check + VRF-while-hidden
+Sufficient for: pause loop when hidden, resume when visible.
 
-Three rules for visibility correctness:
+### Tier 2 — Manual `visibilitychange` (CryptoDuels VRF edge cases)
+
+Required when the suspense loop has progress state or a VRF result can arrive while hidden:
 
 1. **On hide**: stop suspense controls, stash `wasAnimating` flag
-2. **On show**: if progress > 0.8, jump to final state (no replay); otherwise resume
-3. **On mount**: never assume visible (middle-click opens in background tab) — `if (visibilityState === 'hidden') return;` then start when visible
-4. **VRF result while hidden**: WS still delivers (WS exempt from background throttle). Skip animation entirely, set `phase = 'feedback'` directly
+2. **On show**: if progress > 0.8, jump to final (no replay); otherwise resume
+3. **On mount**: never assume visible — check `visibilityState === 'hidden'` and defer start
+4. **VRF while hidden**: WS still delivers. Skip animation, set `phase = 'feedback'` directly
 
-```ts
-// Sketch — full code in references/animation-advanced.md
-const handler = () => {
-  if (document.visibilityState === 'hidden') {
-    wasAnimatingRef.current = phase === 'suspense'; controls?.stop();
-  } else if (wasAnimatingRef.current) {
-    progress > 0.8 ? jumpToFinal() : controls?.play();
-    wasAnimatingRef.current = false;
-  }
-};
-document.addEventListener('visibilitychange', handler);
-```
+**Use `visibilitychange`, NOT `blur`/`focus`** — `blur` fires on DevTools click even when page is visible.
 
-> Full implementation with edge cases: `references/animation-advanced.md` § Page Visibility
+> Full implementation with all edge cases: `references/animation-advanced.md` § Page Visibility
 
 ### Color-Blind Safe Feedback
 

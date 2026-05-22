@@ -59,30 +59,18 @@ export default defineConfig({
 ### Next.js
 
 ```bash
-npm install tailwindcss @tailwindcss/postcss
-npm install -D tw-animate-css
-npx shadcn@latest init
+pnpm add tailwindcss @tailwindcss/postcss
+pnpm add -D tw-animate-css
+pnpm dlx shadcn@latest init
 rm tailwind.config.ts
 ```
 
 ```javascript
 // postcss.config.mjs
-const config = { plugins: { "@tailwindcss/postcss": {} } };
-export default config;
+export default { plugins: { "@tailwindcss/postcss": {} } };
 ```
 
-### components.json (ambos)
-
-```json
-{
-  "tailwind": {
-    "config": "",
-    "css": "src/index.css",
-    "baseColor": "slate",
-    "cssVariables": true
-  }
-}
-```
+**components.json (ambos):** `"tailwind": { "config": "", "css": "src/index.css", "baseColor": "slate", "cssVariables": true }` — `config` vacío es obligatorio en v4.
 
 ---
 
@@ -187,6 +175,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 4. Eliminar `tailwind.config.ts` si existe
 5. Usar `@tailwindcss/vite` (Vite) o `@tailwindcss/postcss` (Next.js)
 6. Tokens semanticos (`bg-primary`, `text-muted-foreground`, `border-border`) en vez de escalas raw (`bg-gray-100`, `text-gray-500`, `border-slate-200`)
+7. `@keyframes` para `--animate-*`: dentro de `@theme` = incluidos solo si se usa la clase; fuera de `@theme` = siempre incluidos
 
 **NUNCA:**
 1. Poner `:root`/`.dark` dentro de `@layer base` (problemas de cascade)
@@ -303,7 +292,7 @@ text-shadow, mask, colored drop-shadow, overflow-wrap, fallbacks Safari. Bug con
 - **`@tailwindcss/webpack`** — plugin nativo para webpack (alternativa a `@tailwindcss/postcss` para Next.js)
 - Nuevas paletas: `mauve`, `olive`, `mist`, `taupe`
 - Logical property utilities: `pbs-*`/`pbe-*`, `mbs-*`/`mbe-*`, `inline-*`/`block-*`, `inset-bs-*`/`inset-be-*`
-- `font-features-*` utility para `font-feature-settings`
+- `font-features-*` utility para `font-feature-settings` (e.g. `font-features-[liga,calt]`, `font-features-tabular-nums`)
 - `aspect-*` permite multiples de `.25`
 - **Deprecaciones**: `start-*` y `end-*` reemplazados por `inset-s-*`/`inset-e-*`
 - v4.2.2 (Mar 18): Soporte Vite 8, fix crash con prototype properties (`row-constructor`), fix canonicalization de `@property`, mejoras de performance del Oxide scanner
@@ -330,6 +319,13 @@ v4 usa OKLCH (perceptualmente uniforme). Chrome 111+, Firefox 113+, Safari 15.4+
   --color-brand: hsl(240 80% 60%);     /* legacy, funciona */
 }
 ```
+
+### Namespace reset (override completo)
+
+```css
+@theme { --color-*: initial; --color-white: #fff; --color-brand: oklch(0.7 0.15 250); }
+```
+CryptoDuels: NO para paleta base (rompe shadcn/ui). Solo si paleta completamente propia.
 
 ### Built-in (sin plugin)
 
@@ -398,16 +394,22 @@ Docs oficiales:
 - `toast` deprecado en favor de `sonner` — **CryptoDuels usa Sileo (`sileo` npm) en su lugar. NO instalar `sonner`.**
 - `forwardRef` removido en componentes (React 19)
 - CLI `shadcn@latest init` puede fallar validando TW si no encuentra config — usar `"tailwind.config": ""` en components.json
-- Estilo por defecto cambiado de `default` a `new-york` en proyectos nuevos
+- **Estilos renombrados**: `default`/`new-york` legacy → ahora **nova, vega, maia, lyra, mira**. Proyectos existentes no se rompen pero los nuevos ya no usan `new-york`
 
-#### shadcn/ui novedades Apr 2026
+#### shadcn/ui CLI v4 (Mar 2026) + Apr–May 2026
 
-- **shadcn preset** — preset CSS reutilizable que centraliza tokens y variantes (alternativa al pattern manual de @theme inline)
-- **Partial Preset Apply** — aplicar solo subset de un preset (util para migrar incrementalmente)
-- **Pointer Cursor** — utility/comportamiento nativo para cursor en interactivos (sin css custom)
-- **Sera** — nueva linea de bloques/templates oficiales
-- **shadcn apply** — comando CLI para aplicar presets sobre proyecto existente
-- CryptoDuels: evaluar shadcn preset solo si reduce duplicacion en `globals.css`. Hoy el patron de tokens semanticos en `globals.css` (definidos en `:root` + `@theme inline`) cumple — no migrar por moda
+CLI ya no es solo instalador — es gestor de estado del proyecto. Nuevos flags y comandos clave:
+- `--dry-run / --diff / --view`: preview de cambios antes de escribir a disco
+- `registry:base`: design system completo en un payload (componentes + CSS vars + fonts + deps)
+- Fonts son tipo first-class de registry (`registry:font`)
+- `shadcn docs [component]`, `shadcn search @registry/item`, `shadcn apply` (presets)
+- **Package imports**: CLI reescribe imports via `package.json#imports` además de `tsconfig.paths` — útil en monorepos
+- **Target aliases**: `files[].target` instala bajo dirs configurados (e.g. `ui/ai/`)
+- **Multi-registry**: `shadcn build` compone múltiples `registry.json` → `public/r/`
+- **shadcn preset**: centraliza tokens y variantes como CSS preset reutilizable
+- CryptoDuels: patrón actual (`:root` + `@theme inline`) cumple. No migrar a preset por moda
+
+Ver detalles operativos en [references/architecture.md](references/architecture.md#shadcn-cli-v4).
 
 ---
 
@@ -493,5 +495,5 @@ Key rules (full catalog with code examples in [references/anti-patterns.md](refe
 
 ---
 
-Skill v4.5.0 | 2026-05-15 | tailwindcss@4.2.4 (engine pinned) | @tailwindcss/postcss@^4.3.0 (adapter)
-Changelog: v4.5.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 confirmed backward-compatible with engine 4.2.4 (CryptoDuels PR #395 May 15); Windows fatal panic #90860 documented; v4.1 section compressed | v4.4.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 tracking-* canonicalization, v4.2.4 fixes (Vite alias #19947, @plugin JS entries #19949), #19726 sigue "needs reproduction" en 4.2.4, shadcn/ui Apr 2026 (preset, Partial Preset Apply, Pointer Cursor, Sera, shadcn apply), @theme vs @theme inline pattern formal (discussion #18560) — override TOKEN vs override SOURCE, 2 nuevas filas en tabla (Vite alias, @plugin entry resolution) | v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn/ui updates | v4.1.0 @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.0.0 Error #10 Turbopack | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial
+Skill v4.6.0 | 2026-05-22 | tailwindcss@4.2.4 (engine pinned) | @tailwindcss/postcss@^4.3.0 (adapter)
+Changelog: v4.6.0 shadcn CLI v4 (Mar 2026): --dry-run/--diff/--view, registry:base, fonts first-class, shadcn docs; shadcn May 2026: #imports target aliases, multi-registry build; estilos nova/vega/maia/lyra/mira reemplazan new-york; @keyframes inside @theme rule; namespace reset --color-*:initial pattern; font-features-* ejemplo práctico tabular-nums | v4.5.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 confirmed backward-compatible with engine 4.2.4 (CryptoDuels PR #395 May 15); Windows fatal panic #90860 documented; v4.1 section compressed | v4.4.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 tracking-* canonicalization, v4.2.4 fixes (Vite alias #19947, @plugin JS entries #19949), #19726 sigue "needs reproduction" en 4.2.4, shadcn/ui Apr 2026 (preset, Partial Preset Apply, Pointer Cursor, Sera, shadcn apply), @theme vs @theme inline pattern formal (discussion #18560) — override TOKEN vs override SOURCE, 2 nuevas filas en tabla (Vite alias, @plugin entry resolution) | v4.3.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes (Vite 8, crash fixes, Oxide perf), #19726 confirmado aun abierto en 4.2.2, tw-animate-css v2.0.0 breaking changes anunciados, shadcn/ui estilo new-york default, nota Sileo vs sonner para CryptoDuels, 2 nuevas filas en tabla (CSS one-revision-behind fix, postcss.config.ts Next.js 16.2) | v4.2.0 Added v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn/ui updates | v4.1.0 @tailwindcss/webpack, v4.2 features, known v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.0.0 Error #10 Turbopack | v3.0.0 errores #6-8, OKLCH, migracion | v2.0.0 release inicial

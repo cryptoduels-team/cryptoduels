@@ -1,8 +1,8 @@
 # Known issues & gotchas
 
-Issues upstream relevantes para CryptoDuels + workarounds + alternativas. Validado contra `millionco/react-doctor` issues a fecha 2026-05-08 (v0.1.2).
+Issues upstream relevantes para CryptoDuels + workarounds + alternativas. Skill actualizada a `v0.2.1` el 2026-05-22; issues re-verificados hasta esa versión.
 
-> Estados de issues verificados contra upstream `main` el 2026-05-08. Las fechas estampadas en cada subsección reflejan la última verificación.
+> Estados de issues verificados contra upstream `main` el 2026-05-22 (v0.2.1). Las fechas estampadas en cada subsección reflejan la última verificación.
 
 ## Issues upstream relevantes
 
@@ -35,9 +35,9 @@ Comma-separated rules en un solo comentario funciona correctamente.
 
 El issue pide formalizar la feature, pero el schema YA tiene `ignore.overrides[]` con `{ files, rules }`. CryptoDuels lo usa para suprimir el FP de Playwright en `e2e-integration/fixtures/two-players.ts` y funciona empíricamente. Probable que el issue tracking sea sobre documentar mejor la feature.
 
-### #161 — `--why <file:line>` (open feature request) — verificado 2026-05-08
+### #161 — `--why <file:line>` (cerrado, shipped en v0.1.5) — verificado 2026-05-22
 
-Existe `--explain <file:line>` que hace exactamente lo pedido. `--why` se discute como alias más memorable.
+`--why` se añadió como alias público de `--explain` en v0.1.5. Ambos funcionan: `--explain <file:line>` y `--why <file:line>`. El flag reference en SKILL.md ya incluye ambos.
 
 ## Issues cerrados relevantes
 
@@ -49,18 +49,9 @@ Versión 0.0.26 fallaba con "Score not shown — some checks could not complete"
 
 ### 1. Install no-interactivo desde Claude Code / Cursor / Codex
 
-`pnpm dlx react-doctor@latest install` v0.1.2 instala **silenciosamente para todos los agentes detectados** cuando se ejecuta desde sesiones agénticas. La razón está en `cli.ts:128-146` upstream `main`@2026-05-08 (la lista NON_INTERACTIVE_ENVIRONMENT_VARIABLES):
+`pnpm dlx react-doctor@latest install` instala **silenciosamente para todos los agentes detectados** cuando se ejecuta desde sesiones agénticas. Desde v0.0.45 usa `agent-install` — soporta 54 agentes incluyendo Claude Code, Cursor, Codex, Amp Code, Gemini CLI, OpenCode, Windsurf.
 
-```typescript
-const NON_INTERACTIVE_ENVIRONMENT_VARIABLES = [
-  "CI", "GITHUB_ACTIONS", ...
-  "CLAUDECODE", "CLAUDE_CODE",     // Claude Code
-  "CURSOR_AGENT",                  // Cursor
-  "CODEX_CI", "OPENCODE", "AMP_HOME"
-];
-```
-
-Si CUALQUIERA está set, los prompts (`prompts.multiselect`) se skippean y se aplica la default selection (`selected: true` para todos los agents detectados). **No es bug**, es behavior intencional para que sesiones agénticas no se cuelguen esperando input.
+Si CUALQUIERA de las NON_INTERACTIVE_ENVIRONMENT_VARIABLES está set (`CLAUDECODE`, `CLAUDE_CODE`, `CURSOR_AGENT`, `CODEX_CI`, `OPENCODE`, `AMP_HOME`, `CI`, `GITHUB_ACTIONS`, etc.), los prompts se skippean y se instala para todos los agentes detectados. **No es bug**, es behavior intencional.
 
 **Workaround si solo querés Claude Code**: ejecutar desde terminal raw (fuera de la sesión agéntica), o limpiar a mano post-install (lo que hicimos en commit `9a1de60`):
 
@@ -138,6 +129,10 @@ export default [
 | Ya integrado en lint-staged si tuviéramos ESLint | Si CI sigue corriendo CLI, hay duplicación |
 
 **Recomendación**: mantener CLI por ahora (ya funciona, score es nuestro gate). Considerar ESLint plugin como **siguiente paso** cuando el ESLint config se introduzca por otra razón (CryptoDuels eventualmente necesitará linting custom). En ese momento, evaluar si ESLint plugin reemplaza al CLI o coexisten (CLI para CI score, plugin para DX).
+
+**Presets disponibles** (v0.2.0+): `recommended`, `next`, `react-native`, `tanstack-start`, `tanstack-query`, `all`.
+
+**Peer dep**: `eslint-plugin-react-hooks@^6 || ^7` (opcional). React Compiler rules (`react-hooks-js/*`) llegan de esta dependencia. Si no está instalada, react-doctor la skipea en lugar de crashear (desde v0.0.46).
 
 ## Preguntas frecuentes implícitas
 

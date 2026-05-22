@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15. Proyecto CryptoDuels usa `next@16.2.6` (PR #395), `react@^19.2.6`. Ultimo estable: 16.2.6. Turbopack default en dev+build. No 16.3 aun.
+> Verificado: 2026-05-22. Proyecto CryptoDuels usa `next@^16.2.6` (PR #395), `react@^19.2.6`. Ultimo estable: **16.2.6** (patch de seguridad mayo 2026). 16.3.0-canary.25 en desarrollo activo. Turbopack default en dev+build.
 
 ## Context Economy
 
@@ -68,7 +68,7 @@ Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContex
 - `cacheComponents: true` en `next.config.ts` — habilita `'use cache'` directive
 - Profiles: `'default'`, `'seconds'`, `'minutes'`, `'hours'`, `'days'`, `'weeks'`, `'max'`
 - `cacheTag('tag')` + `updateTag('tag')` (Server Actions, read-your-writes)
-- `revalidateTag('tag')` para SWR (background revalidation)
+- `revalidateTag('tag', 'max')` para SWR (background revalidation) — **el segundo argumento (perfil cacheLife) es OBLIGATORIO en v16; la forma de un solo argumento está deprecada y generará error TypeScript**
 - NO usar `cookies()`/`headers()` dentro de `use cache` — pasar como argumentos
 - Detalle completo: skill `next-cache-components`
 
@@ -259,10 +259,18 @@ const nextConfig: NextConfig = {
 - `http-proxy` parcheado contra request smuggling en rewrites (CVE-2026-29057)
 - `maxPostponedStateSize` siempre respetado en cache components (CVE-2026-27979)
 
-### Security Fixes (v16.2.4)
+### Security Fixes (v16.2.5 / v16.2.6 — Mayo 2026, coordinado)
 
-- CVE-2026-23869 parchado en backport. Detalle: `vercel.com/changelog/summary-of-cve-2026-23869`
-- **Mantener pinned a `16.2.4` exacto** (sin caret) hasta validar `16.3.x` cuando salga — los CVE de Next.js suelen requerir bump inmediato
+**Actualizar a `next@>=16.2.6` inmediatamente.** Lanzamiento coordinado de 13 advisories:
+
+- **Auth bypass** vía segment-prefetch en App Router (GHSA-267c-6grr-h53f, GHSA-26hh-7cqf-hhc6 — fix incompleto en 16.2.5, completado en 16.2.6)
+- **DoS RSC** por agotamiento de conexiones con Cache Components (CVE-2026-23870)
+- **SSRF** en apps con WebSocket upgrades (GHSA-c4j6-fc7j-m34r)
+- **XSS** en nonces CSP + scripts `beforeInteractive` con input no confiable
+- **Proxy bypass** en Pages Router con i18n (GHSA-36qx-fr4f-26g5) y mediante inyección en parámetros dinámicos
+- CVE-2026-23869 (CPU exhaustion en RSC) ya incluido en backport previo
+
+> El proyecto usa `"next": "^16.2.6"` en `package.json` — `pnpm up next` para confirmar que está en la última patch.
 
 ## Deprecated Browser APIs — Evitar
 
@@ -316,9 +324,10 @@ import FAQWrapper from "./faq-wrapper"
 - **Subresource Integrity (SRI)** for JS files via Turbopack
 - **Separate `.next/dev` output** — `next dev` and `next build` use different dirs, enabling concurrent execution
 - **`images.qualities` default changed** from all qualities to `[75]` only — restore via `images: { qualities: [25, 50, 75, 100] }`
-- **Security patches**: CVE-2026-27979 (PPR DoS via `next-resume` header), CVE-2026-29057 (http-proxy), CVE-2026-23869 (16.2.4)
+- **Security patches**: CVE-2026-27979 (PPR DoS via `next-resume` header), CVE-2026-29057 (http-proxy), CVE-2026-23869 + mayo 2026 coordinated (ver sección Security)
 - **AI Agent DevTools** (experimental) — terminal access to React DevTools and Next.js diagnostics for AI coding agents
 - **Focus management rework** (App Router) — tras navegacion ya no se enfoca el primer descendiente, ahora se *blurea* el elemento activo (matcheando navegacion del browser). Verificar a11y custom: si dependias del auto-focus, ahora hay que llamar `ref.focus()` explicito en `useEffectEvent`
+- **`<Activity />`** (React 19.2, estable en v16) — renderiza UI en segundo plano con `display: none` pero **mantiene estado y limpia Effects**. Útil para pre-renderizar pantalla de duelo activo mientras el usuario navega sin perder subscripciones WS. Importar de `react`: `import { unstable_Activity as Activity } from 'react'`
 
 ## v16.2 Config Reference (nuevo)
 
@@ -376,6 +385,8 @@ const nextConfig = {
   },
 }
 ```
+
+> **16.3 canary (forward-look):** Con `cacheComponents: true`, tres flags pasan a activarse **por defecto** en 16.3: `cachedNavigations`, `varyParams`, y `optimisticRouting`. No requieren config explícita. Monitorizar al hacer upgrade para detectar cambios de comportamiento en rutas con parámetros dinámicos.
 
 ### transitionTypes en Link (16.2)
 
