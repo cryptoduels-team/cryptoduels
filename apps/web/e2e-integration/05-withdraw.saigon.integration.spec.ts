@@ -103,6 +103,7 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
     // 1. Both deposit enough for tier entry + residual. Capture deposit
     // blocks so the winner's pre-duel vault balance can be read block-pinned
     // (immune to any other player's duel resolving concurrently).
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- deposits kept sequential for deterministic test ordering
     const { depositBlock: depositBlockA } = await depositAsPlayerSaigon(
       playerA.privateKey,
       DEPOSIT_PER_PLAYER,
@@ -114,6 +115,7 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
 
     // 2. Create the duel — its mining block bounds the event scan and the
     // post-resolve delta reads.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- createDuel depends on both deposits being mined on-chain (effect dependency the linter can't see)
     const { duelId, createdBlock } = await createDuelAsOperatorSaigon({
       operatorPk: operator.privateKey,
       p1: playerA.address,
