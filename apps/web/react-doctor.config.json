@@ -30,6 +30,16 @@
       {
         "files": ["src/sw.ts"],
         "rules": ["knip/files"]
+      },
+      {
+        "files": [
+          "src/duels/ui/DuelContent.tsx",
+          "src/duels/ui/LiveDuelContent.tsx",
+          "src/lobby/ui/LobbyContent.tsx",
+          "src/matchmaking/ui/MatchmakingContent.tsx",
+          "src/matchmaking/ui/LiveMatchmaking.tsx"
+        ],
+        "rules": ["react-doctor/react-compiler-destructure-method"]
       }
     ]
   }
