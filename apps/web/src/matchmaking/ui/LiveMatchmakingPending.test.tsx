@@ -208,3 +208,30 @@ describe('LiveMatchmaking — pending timeout', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('LiveMatchmaking — hideBalance during matching phase', () => {
+  it('LM.H1 — ws.matchPhase="pending" (phase="matching"): nav shows "En juego…" (hideBalance=true)', () => {
+    mockWs.matchPhase = 'pending';
+    render(<LiveMatchmaking />);
+    // hideBalance=true renders "En juego…" and hides the balance amount
+    expect(screen.getByText('En juego…')).toBeInTheDocument();
+    expect(screen.queryByText('100.00')).not.toBeInTheDocument();
+  });
+
+  it('LM.H2 — ws.matchPhase="searching" (phase="searching"): nav shows "En juego…" (hideBalance=true)', () => {
+    mockWs.matchPhase = 'searching';
+    render(<LiveMatchmaking />);
+    expect(screen.getByText('En juego…')).toBeInTheDocument();
+    expect(screen.queryByText('100.00')).not.toBeInTheDocument();
+  });
+
+  it('LM.H3 — ws.matchPhase="matched" + activeDuelId set (phase="found"): nav shows "En juego…" (hideBalance=true)', () => {
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-abc';
+    mockWs.matchedGameType = 0;
+    mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
+    render(<LiveMatchmaking />);
+    expect(screen.getByText('En juego…')).toBeInTheDocument();
+    expect(screen.queryByText('100.00')).not.toBeInTheDocument();
+  });
+});
