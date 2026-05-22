@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test ^1.58.1`. Verificado: 2026-05-15. Ultima estable: **v1.60.0** (2026-05-11). **v1.60 highlights**: `tracing.startHar()`/`stopHar()` HAR como tracing API de primer nivel con `await using`; `locator.drop()` drag-and-drop externo; `test.abort()` desde fixture/hook/route; ARIA `boxes` option para coordenadas AI-consumibles; `--test-list`/`--test-list-invert`. v1.59: `page.screencast`, `browser.bind()`, `--debug=cli`, `init-agents`. v1.58: Timeline/Speedboard. v1.57: Chrome for Testing. v1.56: Test Agents (planner/generator/healer). Direccion 2026: agentic workflows + AI-powered failure classification.
+> Proyecto usa `@playwright/test ^1.60.0`. Verificado contra playwright.dev: 2026-05-22. Features confirmadas a continuación con el changelog en que se introdujeron. **v1.49**: `tracing.startHar()`/`stopHar()` HAR como tracing API con `await using`; `locator.drop()` drag-and-drop externo; ARIA `boxes` option. **v1.59** (confirmado playwright.dev): `page.screencast` (overlays + video receipts), `browser.bind()` (multi-cliente CDP), `--debug=cli`, `init-agents` (planner/generator/healer), `browserContext.setStorageState()`. `test.abort()` disponible desde fixture/hook/route. `trace: 'on-all-retries'` modo válido. Dirección 2026: agentic workflows + AI failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -87,63 +87,17 @@ E2E tests live in `tests/e2e/` with the `.spec.ts` extension. Run with `npx play
 
 ## Locator Best Practices
 
-Playwright locators auto-wait and auto-retry. Always prefer semantic locators over CSS selectors.
+> Locator hierarchy, web-first assertions, y waiting strategies cubiertos en profundidad por `playwright-best-practices/core/locators.md` y `assertions-waiting.md`. Aquí solo las reglas CryptoDuels-específicas.
 
-### Selector Priority (strict order)
-1. `getByRole` — accessible name (buttons, links, headings)
-2. `getByLabel` — form fields with labels
-3. `getByText` — visible text content
-4. `getByTestId` — last resort only when semantic selectors are impossible
-
-**Locator priority (best to worst):**
-
-| Method | When to Use | Example |
-|--------|-------------|---------|
-| `getByRole()` | Buttons, headings, links, dialogs | `page.getByRole('button', { name: 'Crear Cliente' })` |
-| `getByLabel()` | Form inputs with visible labels | `page.getByLabel('Email')` |
-| `getByText()` | Static text content | `page.getByText('Pipeline de Contratos')` |
-| `getByTestId()` | No semantic locator available | `page.getByTestId('contract-status')` |
-| `getByPlaceholder()` | Inputs with placeholder text | `page.getByPlaceholder('Buscar...')` |
-| CSS selectors | Last resort only | `page.locator('input[name="dniCif"]')` |
+Selector priority (strict): `getByRole` › `getByLabel` › `getByText` › `getByTestId` › CSS (last resort). **Nunca CSS raw en tests nuevos.** Nombres accesibles en español de España: `name: /conectar billetera/i`, no `name: /connect wallet/i`.
 
 ```typescript
-// BAD - brittle CSS selectors
-await page.click('.btn.btn-primary.submit-button');
-await page.locator('div > form > div:nth-child(2) > input').fill('text');
+// GOOD — semantic + español
+await page.getByRole('button', { name: /buscar oponente/i }).click();
+await page.getByLabel(/cantidad/i).fill('10.00');
 
-// GOOD - semantic locators
-await page.getByRole('button', { name: 'Guardar' }).click();
-await page.getByLabel('Nombre').fill('Empresa ABC');
-
-// GOOD - role-based for shadcn/ui components
-await page.getByRole('combobox').click();
-await page.getByRole('option', { name: 'Pyme' }).click();
-
-// OK - test IDs when no semantic alternative exists
-await page.getByTestId('consumption-chart').isVisible();
-```
-
-## Web-First Assertions
-
-Playwright assertions auto-retry until the condition is met or the timeout expires. Always use `expect()` with a locator for automatic waiting.
-
-```typescript
-// BAD - no auto-retry, immediately fails if not ready
-const text = await page.textContent('.status');
-expect(text).toBe('Activado');
-
-// GOOD - auto-retries until element has expected text
-await expect(page.getByTestId('status')).toHaveText('Activado');
-
-// Common web-first assertions
-await expect(page.getByRole('dialog')).toBeVisible();
-await expect(page.getByRole('dialog')).toBeHidden();
-await expect(page.getByRole('button', { name: 'Enviar' })).toBeEnabled();
-await expect(page.getByRole('button', { name: 'Enviar' })).toBeDisabled();
-await expect(page).toHaveURL('/dashboard');
-await expect(page).toHaveTitle(/CryptoDuels/);
-await expect(page.getByRole('row')).toHaveCount(5);
-await expect(page.getByLabel('Email')).toHaveValue('user@example.com');
+// OK — testId cuando no hay role semántico
+await expect(page.getByTestId('usdc-balance')).toHaveText('10.00');
 ```
 
 ## Page Object Model
@@ -264,6 +218,28 @@ page.on('request', (req) => console.log('>>', req.method(), req.url()));
 page.on('response', (res) => console.log('<<', res.status(), res.url()));
 ```
 
+## Chain Fixtures: Reads vs. Writes (CryptoDuels)
+
+Los tests de integración de CryptoDuels separan las primitivas on-chain en dos módulos. Esta separación fue introducida en PR #465 para respetar el límite de 400 líneas por archivo.
+
+```
+e2e-integration/fixtures/
+  chain-helpers.ts   — Solo lectura: publicClient, getAddresses(), getVaultBalance(),
+                       getUsdcBalance(), assertVaultInvariant()
+  chain-actions.ts   — Escritura: depositAsPlayer(), withdrawAsPlayer(),
+                       createDuelAsOperator(), fulfillVrfForDuel(), waitForDuelResolved()
+```
+
+**Regla**: helpers leen, actions escriben. Los tests importan de ambos según necesidad. `chain-actions.ts` importa de `chain-helpers.ts` para resolución de addresses, no al revés.
+
+```typescript
+// 04-full-duel.integration.spec.ts — importaciones correctas
+import { createDuelAsOperator, depositAsPlayer, fulfillVrfForDuel, waitForDuelResolved } from './fixtures/chain-actions';
+import { assertVaultInvariant, getFeeReceivers, getVaultBalance, publicClient } from './fixtures/chain-helpers';
+```
+
+> Nota: el `use` callback de Playwright fixtures NO es el hook `use()` de React 19.
+
 ## Best Practices Checklist
 
 - Semantic locators: `getByRole` > `getByLabel` > `getByText` > `getByTestId` — nunca CSS crudo
@@ -274,33 +250,15 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 - `test.step()` en flujos multi-paso: mejor output en HTML report y mejor localización de fallos
 - `page.route()` para APIs externas y RPC on-chain — **siempre fallback `route.continue()`**
 - CI: `retries: 2`, `test.slow()` en lifecycle tests (30-60s legítimos), `forbidOnly: true`
+- Chain fixtures: `chain-helpers.ts` solo lee, `chain-actions.ts` escribe — no mezclar
 
-## Changelog por Version (v1.49–v1.59)
+## Notas de versión clave
 
-| Version | Fecha | Highlights |
-|---------|-------|------------|
-| v1.49–v1.53 | Nov 2024 – Jun 2025 | `toMatchAriaSnapshot()`, `toContainClass()`, `failOnFlakyTests`, AI prompt en fallos, `locator.filter({ visible })`, `testProject.workers`, `locator.describe()` |
-| v1.54 | Jul 2025 | Aria snapshot refs. **Breaking**: `page.route()` glob no soporta `?`/`[]` — usar regex |
-| v1.55 | Ago 2025 | Codegen genera `toBeVisible()`, `testStepInfo.titlePath` |
-| v1.56 | Nov 2025 | `page.consoleMessages()`, `page.pageErrors()`, `page.requests()` |
-| v1.57 | Dic 2025 | Chrome for Testing, `webServer.wait` regex. **`page.accessibility` ELIMINADO** — usar axe |
-| v1.58 | Ene 2026 | `playwright-cli` mode (token-efficient), Playwright Agents (planner/generator/healer) |
-| v1.59 | Abr 2026 | `page.screencast` (overlays + streaming), `browser.bind()`, `--debug=cli`, `init-agents`, html `mergeFiles`. v1.59.1 fixea regresion Windows (codegen/--ui/show) |
-| v1.60 | May 2026 | `tracing.startHar()`/`stopHar()` (HAR como tracing API + `await using`), `locator.drop()`, `test.abort()`, ARIA `boxes` para AI, `--test-list`/`--test-list-invert` |
-
-```typescript
-// v1.54+ — page.route() glob breaking change
-// ANTES (roto): await page.route('**/api/duels?id=*', handler);
-await page.route(/\/api\/duels\?id=/, handler);
-
-// v1.56+ — console/error snapshots
-const errors = page.pageErrors();
-const consoleErrors = page.consoleMessages().filter(m => m.type() === 'error');
-
-// v1.57+ — accessibility (page.accessibility removed)
-import AxeBuilder from '@axe-core/playwright';
-const results = await new AxeBuilder({ page }).analyze();
-```
+- **v1.49**: `tracing.startHar()`/`await using`, `locator.drop()`, ARIA `boxes` option, `toMatchAriaSnapshot()` en `Page`
+- **v1.54**: `page.route()` glob no soporta `?`/`[]` — **usar regex siempre**: `page.route(/\/api\/duels/, handler)`
+- **v1.57**: `page.accessibility` ELIMINADO — usar `@axe-core/playwright`
+- **v1.59**: `page.screencast`, `browser.bind()`, `--debug=cli`, `init-agents`, `browserContext.setStorageState()`. Pinear **1.59.1+** en Windows (1.59.0 tiene regresión en codegen/--ui)
+- `trace: 'on-all-retries'` válido (ver anti-flaky patterns)
 
 ## Full Duel Lifecycle E2E Test
 

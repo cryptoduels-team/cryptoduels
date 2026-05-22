@@ -1,7 +1,7 @@
 # Property-Based Testing con fast-check
 
-> Verificado: 2026-05-15 (fast-check 4.7.0 — 2026-04-18, latest)
-> Stack CryptoDuels: Vitest 4.1.5 + `@fast-check/vitest`
+> Verificado: 2026-05-22 (fast-check 4.7.0 — 2026-04-18, última versión con release notes; 4.8.0 publicada en npm ~2026-05-16 sin blog/changelog oficial — no verificada)
+> Stack CryptoDuels: Vitest 4.1+ + `@fast-check/vitest`
 
 ## Overview
 
@@ -19,10 +19,12 @@ REFACTOR: Property tests sobreviven al refactor si los invariantes se mantienen
 
 | Pkg | Versión actual | Cambios relevantes |
 |---|---|---|
-| `fast-check` | **4.7.0** (2026-04-18) | Unicode property escapes en `stringMatching`, `fc.json()` reversible |
+| `fast-check` | **4.7.0** (2026-04-18) | Unicode property escapes en `stringMatching`, `fc.json()` reversible con unmapper `JSON.parse` |
 | `fast-check` | **4.0.0** (2025-03) | Major: dates incluyen invalid por defecto; objects pueden no tener prototype; smarter defaults |
-| `@fast-check/vitest` | **0.1.6+** | Compat con fast-check 4.x |
+| `@fast-check/vitest` | **0.4.1** (~2026-05-07) | Soporte Vitest 4.x (≥0.2.3), integración nativa de `beforeEach`/`afterEach` en predicados |
 | Node mínimo | **14.x** | (recomendado 20+ por Vitest 4) |
+
+> **Nota 4.8.0**: publicada en npm ~2026-05-16 sin blog ni changelog oficial. No usar como versión de referencia hasta que aparezca release notes en fast-check.dev/blog.
 
 ### Breaking changes 3.x → 4.x relevantes
 
@@ -111,9 +113,64 @@ test.prop([fc.scheduler()])('matchmaking no produce duplicados con concurrencia'
 });
 ```
 
-### Model-based testing (state machines)
+### Model-based testing con `fc.commands`
 
-Para `DuelStateManager`: definir un modelo simple del state esperado y comparar contra la implementación real bajo cualquier secuencia de comandos.
+`fc.commands` genera secuencias arbitrarias de comandos (operaciones) contra un sistema real y un modelo simplificado en paralelo. Cada comando define:
+- `check(model)` — precondición: ¿puede ejecutarse este comando en este estado?
+- `run(model, real)` — ejecuta en ambos y aserta que coinciden
+
+**API** (fuente: [fast-check.dev/docs/advanced/model-based-testing](https://fast-check.dev/docs/advanced/model-based-testing/)):
+```typescript
+fc.commands(commandArbs: Arbitrary<Command<Model, Real>>[], constraints?)
+```
+El shrinker sólo considera los comandos que **realmente se ejecutaron**, lo que da un contraejemplo mínimo muy útil.
+
+**Ejemplo CryptoDuels — `MatchmakingQueue`**:
+```typescript
+type QueueModel = { players: string[] };
+type QueueReal  = MatchmakingQueue;
+
+class AddPlayerCommand implements fc.Command<QueueModel, QueueReal> {
+  constructor(readonly playerId: string) {}
+  check(m: QueueModel) { return !m.players.includes(this.playerId); }
+  run(m: QueueModel, r: QueueReal) {
+    r.add(this.playerId);
+    m.players.push(this.playerId);
+    // Invariante: real.size() === modelo.players.length
+    expect(r.size()).toBe(m.players.length);
+  }
+  toString() { return `Add(${this.playerId})`; }
+}
+
+class TryMatchCommand implements fc.Command<QueueModel, QueueReal> {
+  check(m: QueueModel) { return m.players.length >= 2; }
+  run(m: QueueModel, r: QueueReal) {
+    const match = r.tryMatch();
+    const [p1, p2] = m.players.splice(0, 2);
+    // Invariante: nunca (A, A) self-match
+    expect(match?.player1).not.toBe(match?.player2);
+    expect([p1, p2]).toContain(match?.player1);
+    expect([p1, p2]).toContain(match?.player2);
+  }
+  toString() { return 'TryMatch()'; }
+}
+
+test.prop([
+  fc.commands(
+    [
+      fc.hexaString({ minLength: 40, maxLength: 40 }).map(s => new AddPlayerCommand(`0x${s}`)),
+      fc.constant(new TryMatchCommand()),
+    ],
+    { maxCommands: 50 }
+  )
+])('MatchmakingQueue cumple invariantes bajo cualquier secuencia', (cmds) => {
+  const model: QueueModel = { players: [] };
+  const real = new MatchmakingQueue();
+  fc.modelRun(() => ({ model, real }), cmds);
+});
+```
+
+Para replay de fallos, `fc.commands` requiere `{ replayPath }` además del `{ seed, path }` estándar — Vitest mostrará ambos en el error.
 
 ### Shrinking — el superpoder
 
@@ -147,4 +204,6 @@ Cuando un property test falla, fast-check **shrinks** el input al ejemplo mínim
 - [fast-check 4.7.0 release notes](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0)
 - [fast-check 4.0.0 release](https://fast-check.dev/blog/2025/03/10/whats-new-in-fast-check-4-0-0/)
 - [Migration 3.x → 4.x](https://github.com/dubzzz/fast-check/blob/main/website/docs/migration/from-3.x-to-4.x.md)
+- [Model-Based Testing docs](https://fast-check.dev/docs/advanced/model-based-testing/)
+- [fc.commands API reference](https://fast-check.dev/api-reference/functions/commands.html)
 - [fast-check official docs](https://fast-check.dev/)

@@ -1,7 +1,7 @@
 # TDD por Layer en CryptoDuels
 
-> Verificado: 2026-05-01
-> Stack: Hardhat 3 + node:test (contracts), Vitest 4.1.5 (worker + frontend)
+> Verificado: 2026-05-22
+> Stack: Hardhat 3 + node:test (contracts), Vitest 4.1+ (worker + frontend)
 
 ## Overview
 

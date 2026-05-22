@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-05-15 (TDD principles evergreen — fast-check 4.7.0 latest, Stryker 9.6.1 latest, hallazgos AI-TDD 2026 Q2)
+> Verificado: 2026-05-22 (TDD principles evergreen — fast-check 4.7.0 última versión documentada, Stryker 9.6.1 latest, @fast-check/vitest 0.4.1, hallazgos AI-TDD 2026 Q2)
 
 # Test-Driven Development (TDD)
 
@@ -300,7 +300,7 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `fast-check` **4.7.0** (2026-04-18, latest) + `@fast-check/vitest`. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
+**Stack actual**: `fast-check` **4.7.0** (2026-04-18, última con release notes) + `@fast-check/vitest` **0.4.1**. Note: v4 cambió defaults — dates incluyen invalid, objects pueden no tener prototype. `Arbitrary.prototype.noBias` deprecated → use `fc.noBias(arb)`.
 
 **Arbitraries CryptoDuels más usados**:
 ```typescript
@@ -409,5 +409,5 @@ No exceptions without your human partner's permission.
 | `testing-anti-patterns.md` | Mock pitfalls, test-only methods, incomplete mocks | Writing/reviewing mocks, especialmente código generado por LLM |
 | `references/ai-assisted-tdd.md` | TDD como guardrail vs LLM hallucinations, hard reset pattern, TDD prompting paradox | **CRÍTICO**: antes de iterar con LLM o delegar a sub-agente |
 | `references/tdd-per-layer.md` | Per-layer test config, mocks, fixtures, gaps actuales | Setting up tests en worker/contracts/frontend |
-| `references/property-based-testing.md` | fast-check 4.7+ setup, breaking changes v4, CryptoDuels invariants | Adding property tests a pure functions |
+| `references/property-based-testing.md` | fast-check 4.7+ setup, breaking changes v4, CryptoDuels invariants, `fc.commands` model-based testing para state machines | Adding property tests a pure functions o state machines |
 | `references/mutation-testing.md` | Stryker 9.6+ + Gambit config, CI nightly, targets críticos | Measuring/improving test quality |

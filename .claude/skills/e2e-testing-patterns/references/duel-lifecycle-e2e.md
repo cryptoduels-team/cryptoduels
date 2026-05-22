@@ -179,6 +179,20 @@ export interface WSMessage {
 /**
  * Intercepts WebSocket messages on the page by injecting a hook into
  * the native WebSocket constructor. Call BEFORE the page connects.
+ *
+ * CRÍTICO (engram #1696): el constructor envuelto DEBE copiar los campos
+ * estáticos CONNECTING/OPEN/CLOSING/CLOSED del WebSocket nativo. Son
+ * campos ESTÁTICOS de la clase, NO del prototipo. Sin la copia,
+ * `useWebSocket.connect()` lee `WebSocket.OPEN === undefined`, la
+ * comparación `readyState === undefined` evalúa a true, el guard
+ * "already open" dispara, y la conexión WS NUNCA se abre en el browser
+ * de integración. Sintoma: spec 03 se queda en "Conectando al servidor…".
+ *
+ *   (Wrapped as any).CONNECTING = NativeWebSocket.CONNECTING;
+ *   (Wrapped as any).OPEN       = NativeWebSocket.OPEN;
+ *   (Wrapped as any).CLOSING    = NativeWebSocket.CLOSING;
+ *   (Wrapped as any).CLOSED     = NativeWebSocket.CLOSED;
+ *   window.WebSocket = Wrapped;
  */
 export async function interceptWebSocket(page: Page): Promise<{
   messages: () => Promise<WSMessage[]>;

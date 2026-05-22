@@ -136,7 +136,7 @@ const { endpoint } = await browser.bind('cryptoduels-debug-session', {
 
 Plataformas tipo Momentic, Endform, etc. agrupan trazas por root cause (selector breakage vs flaky timing vs bug real). No es necesario adoptar todavia, pero el HTML report v1.58+ ya incluye Timeline/Speedboard que permite hacer esta clasificacion manualmente. Para CryptoDuels (1 dev) basta con `trace: 'on-all-retries'` + revision manual del Speedboard tab.
 
-## v1.60 — HAR como tracing API (Mayo 2026)
+## HAR como tracing API (introducido en v1.49)
 
 `tracing.startHar()` / `tracing.stopHar()` exponen HAR recording como parte del tracing API con las mismas opciones que `recordHar` (`content`, `mode`, `urlFilter`). El retorno `Disposable` permite scope automatico con `await using`:
 
@@ -238,6 +238,34 @@ export const test = base.extend({
 ```
 
 **Limitaciones del mock**: no valida firmas reales ni ejecuta txs — solo simula el handshake de conexion. Para tests del flujo `deposit` completo, combinar con `MockVRFCoordinator` + viem RPC mock.
+
+---
+
+### Patron alternativo: wallet-bridge sidecar (tests de integración)
+
+Los tests en `apps/web/e2e-integration/` usan un patrón distinto al `addInitScript` directo: un **sidecar HTTP** (`wallet-bridge.ts`) arrancado por `globalSetup` que actúa como proxy JSON-RPC para la clave privada del jugador. El provider inyectado en el browser hace `fetch` al sidecar en vez de firmar inline.
+
+**Cuándo usar cada patrón:**
+
+| Patrón | Dónde | Cuándo |
+|--------|-------|--------|
+| `addInitScript` directo (tanto-provider-mock) | `e2e/` (unit E2E) | Handshake de conexión, sin tx reales |
+| wallet-bridge sidecar | `e2e-integration/` | Flujo completo con tx reales en hardhat local |
+
+**Gotcha crítico — `resetBridgeApproval` antes de cada spec:**
+
+El sidecar mantiene `hasUserApproved` como estado de proceso. Sin reset entre specs, wagmi auto-conecta en el mount del spec siguiente y el botón "Conectar billetera" ya no aparece. La fixture `two-players.ts` llama `resetBridgeApproval(port)` ANTES de `injectWallet` y de cualquier `page.goto`.
+
+```typescript
+// two-players.ts — orden obligatorio
+await resetBridgeApproval(BRIDGE_PORT_A);   // 1. reset del sidecar
+await interceptWebSocket(context);           // 2. WS hook antes de cargar página
+await injectWallet(context, PLAYER_A, BRIDGE_PORT_A); // 3. inyectar provider
+const page = await context.newPage();
+// NO page.goto aquí — el test navega explícitamente
+```
+
+**Gotcha `connectWalletUI` — idempotencia:** la función detecta si la página ya está conectada (presencia de "Desconectar billetera") y retorna sin hacer nada. Sin esto, specs que aterrizan ya-conectados (ej. `05-withdraw`) cuelgan esperando un botón que nunca aparece. Ver `wallet-mock.ts:connectWalletUI` para la implementación con `Promise.race`.
 
 ---
 
