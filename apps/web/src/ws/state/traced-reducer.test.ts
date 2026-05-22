@@ -80,6 +80,7 @@ describe('tracedGameReducer', () => {
       { ...INITIAL_GAME_STATE, matchPhase: 'matched', activeDuelId: '7' },
       wsMsg({
         type: 'chess:game_start',
+        correlationId: 'test-corr-id',
         payload: {
           duelId: '7',
           color: 'white',
