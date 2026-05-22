@@ -34,10 +34,11 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 | Logs | **Vercel Logs** + logger estructurado existente | Incluido |
 | Uptime | **Vercel Checks** o BetterUptime free | Gratis |
 | Tracing cross-service | **OpenTelemetry** (`@vercel/otel`) → Sentry OTLP | Gratis (parte del plan Sentry) |
+| Infra metrics (CPU/RAM/disk/net) | **Railway Observability Dashboard** — monitores + alertas Slack/Discord/email integrados | Incluido |
 
-No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
+No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + Railway + OTel cubren el 95%.
 
-> **Versiones actuales (2026-05-15):** `@sentry/nextjs` ^10.46, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, dos entry points: stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+> **Versiones actuales (2026-05-22):** `@sentry/nextjs` ^10.46, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.41 (naming `ATTR_*`, dos entry points: stable + `/incubating`), `@opentelemetry/sdk-node` **v2.0+** (stable `>=2.0.0`, unstable `>=0.200.0`; ver `references/opentelemetry-nextjs.md` para guia de migración desde v0.x).
 >
 > **Vercel Agent (Public Beta)**: puede instalar Analytics + Speed Insights automaticamente abriendo un PR. Util para bootstrap inicial — el codigo manual abajo sigue siendo valido.
 
@@ -219,8 +220,7 @@ export async function GET() {
 
 ## Alertas Sentry
 
-> Ver `references/alerting-strategy.md` para la estrategia completa (P0-P3, canales, anti-fatigue).
-> Ver skill `sentry` para anti-patrones y checklist de produccion.
+> Ver `references/alerting-strategy.md` (P0-P3, canales, anti-fatigue) y skill `sentry` (anti-patrones, crons).
 
 ## Accounting Invariant Monitoring
 
@@ -448,6 +448,7 @@ Quick facts:
 | Operator nonce queue depth | Gauge | > 10 pendientes |
 | WS connections activas | Gauge | > 500 (escalar), < 1 (down) |
 | Accounting invariant delta | Gauge | != 0 → P0 inmediato |
+| `compensation_escalation` events | Counter | > 0 en 1h → P1 (jugador con `inDuel=true` indefinido, requiere intervención manual) |
 
 ---
 
@@ -467,6 +468,8 @@ Quick facts:
 - [ ] WS message envelope incluye campo `traceparent` (cross-ref `message-protocol-design`)
 - [ ] Worker emite `nodejs.eventloop.delay.p99` cada 30s — alerta si > 100ms
 - [ ] Sampling configurado: prod 10%, dev 100%, errors 100%
+- [ ] Railway Observability Dashboard: monitores de CPU/RAM configurados con alertas Slack/email
+- [ ] `compensation_escalation` logeado como `logger.error` + Sentry alert P1 configurada (`> 0 en 1h`)
 
 ## Mapa de Contenido
 

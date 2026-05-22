@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15 + Turborepo + Vitest 4.1 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-05-15. Latest: checkout@v6, setup-node@v6, upload-artifact@v7, cache@v5. Runner: ubuntu-latest = Ubuntu 24.04 (v2.332.0). Node 20 EOL abril 2026; runners default Node 24 desde 2026-06-02. **May 2026**: Mini Shai-Hulud Wave 4 (TeamPCP, CVE-2026-45321, CVSS 9.6) — primer worm que produce SLSA Build Level 3 válido vía secuestro de pipeline. `npm audit signatures` ya NO garantiza seguridad. **Apr 2026**: OIDC custom properties GA, custom runner images GA, service container override, 50 reruns/workflow. **Q1 2026**: `ubuntu-slim` GA, runner pricing -39%. **Roadmap H2 2026**: workflow lockfile (deps section), native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream (S3/Azure).
+> Verificado: 2026-05-22. Latest: checkout@v6, setup-node@v6, pnpm/action-setup@v6, upload-artifact@v7, download-artifact@v5, cache@v5. Runner: ubuntu-latest = Ubuntu 24.04 (v2.332.0). Node 20 EOL 2026-04-30; siempre usar `setup-node` explícito (ubuntu-latest aún instala Node 20 por defecto — issue #13833 abierto). **May 2026**: Mini Shai-Hulud Wave 4 (TeamPCP, CVE-2026-45321, CVSS 9.6) — primer worm que produce SLSA Build Level 3 válido vía secuestro de pipeline. `npm audit signatures` ya NO garantiza seguridad. **May 2026**: concurrency groups soportan hasta 100 runs en cola (`queue: max`). **Apr 2026**: OIDC custom properties GA, custom runner images GA, service container override, 50 reruns/workflow. **Q1 2026**: `ubuntu-slim` GA, runner pricing -39%. **Roadmap H2 2026**: workflow lockfile (deps section), native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream (S3/Azure).
 
 ## Estado actual del proyecto: CI DESACTIVADO
 
@@ -79,15 +79,15 @@ jobs:
     steps:
       # SHA pinning + comment de versión humana (OpenSSF Scorecard)
       - name: Checkout
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+        uses: pnpm/action-setup@8912a9102ac27614460f54aedde9e1e7f9aec20d # v6.0.5
         with:
           version: 9.15.0   # Match `packageManager` en root package.json
 
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@<SHA> # v6
         with:
           node-version: '22'   # LTS, alineado con dev local
           cache: 'pnpm'
@@ -378,16 +378,16 @@ Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
 
 ## Action versions reference (May 2026)
 
-| Action | Latest | Runtime | Notas |
-|--------|--------|---------|-------|
-| `actions/checkout` | **@v6** | Node 24 | v5 fue Node 24 inicial; v6 estable |
-| `actions/setup-node` | **@v6** | Node 24 | Auto-cache npm/yarn/pnpm si `packageManager` en package.json. `always-auth` eliminado. **Importante**: pnpm 6.10+ soportado |
-| `pnpm/action-setup` | **@v4** | — | Requerido aparte de setup-node@v6 (setup-node detecta pnpm pero no lo instala) |
-| `actions/upload-artifact` | **@v7** | Node 24 | `archive: false` para upload sin zip (necesita download-artifact@v8) |
-| `actions/download-artifact` | **@v8** | Node 24 | Requerido si upload-artifact@v7 con `archive: false` |
-| `actions/cache` | **@v5** | Node 24 | Backend cache v2. Limite 10GB/repo |
+| Action | Latest | SHA canónico | Runtime | Notas |
+|--------|--------|-------------|---------|-------|
+| `actions/checkout` | **@v6** | `de0fac2e4500dabe0009e67214ff5f5447ce83dd` # v6.0.2 | Node 24 | `persist-credentials` ahora usa `$RUNNER_TEMP` (requiere runner ≥ v2.329.0) |
+| `actions/setup-node` | **@v6** | Obtener de [releases](https://github.com/actions/setup-node/releases) | Node 24 | `always-auth` eliminado. pnpm: `cache: 'pnpm'` sigue requiriendo pnpm/action-setup separado |
+| `pnpm/action-setup` | **@v6** | `8912a9102ac27614460f54aedde9e1e7f9aec20d` # v6.0.5 | Node 24 | v6 añade soporte pnpm v11. Mantener `version: 9.15.0` (pinned por el proyecto) |
+| `actions/upload-artifact` | **@v7** | Obtener de [releases](https://github.com/actions/upload-artifact/releases) | Node 24 | Feb 2026: soporte upload sin zip. Artifacts son inmutables — no subir desde múltiples jobs al mismo artifact |
+| `actions/download-artifact` | **@v5** | Obtener de [releases](https://github.com/actions/download-artifact/releases) | Node 24 | v5 corrige inconsistencia de paths en descarga por ID |
+| `actions/cache` | **@v5** | Obtener de [releases](https://github.com/actions/cache/releases) | Node 24 | Backend cache v2. Límite 10 GB/repo |
 
-v5+ requiere Actions Runner 2.327.1+. GitHub-hosted runners ya lo tienen (v2.332.0). Self-hosted requiere v2.329.0+ desde 2026-03-16.
+v6 de actions/* requiere Actions Runner ≥ v2.327.1. GitHub-hosted runners ya lo tienen (v2.332.0). Self-hosted: verificar versión antes de actualizar.
 
 ### Runner images (May 2026)
 
@@ -402,33 +402,37 @@ v5+ requiere Actions Runner 2.327.1+. GitHub-hosted runners ya lo tienen (v2.332
 
 | Fecha | Evento |
 |-------|--------|
-| Ahora | Runner soporta Node 20 y 24, default = Node 20 |
-| **2026-06-02** | Runners default a **Node 24**. Opt-out: `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true` |
-| Otoño 2026 | Node 20 eliminado completamente |
+| **2026-04-30** | Node 20 llega a EOL. Ubuntu-latest sigue instalando Node 20 por defecto (issue #13833 abierto) |
+| Ahora | macOS/Windows latest ya usan Node 22 por defecto. Ubuntu-latest: aún Node 20 |
+| **2026-06-02** | Runners default a **Node 24** para el runtime interno de las actions. Opt-out: `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true` |
+| Otoño 2026 | Node 20 eliminado completamente de runner images |
 
-Para CryptoDuels: usar Node 22 LTS hasta que Node 24 madure en producción local. Las actions v4 internamente usan Node 20; v5+/v6+ usan Node 24 nativo.
+**Regla práctica**: SIEMPRE especificar `node-version` explícito vía `actions/setup-node` — no confiar en el default del runner. Para CryptoDuels: Node 22 LTS (hasta que 24 madure en producción local). Actions v6+ internamente usan Node 24.
 
 > Nota: Node 24 no soporta macOS 13.4- ni ARM32 self-hosted runners.
 
-## Apr 2026 changelog highlights
+## 2026 changelog highlights
 
 Cambios recientes relevantes:
 
 | Cambio | Fecha | Impacto CryptoDuels |
 |---|---|---|
-| **OIDC custom properties GA** | Apr 2026 | Trust policies más granulares para Vercel/Railway/AWS |
-| **Service container entrypoint/command override** | Apr 2026 | Útil si añadimos Postgres/Redis como service container en CI |
-| **50 reruns/workflow límite** | Apr 2026 | Refactoriza flaky tests antes de retry-loop |
-| **GitHub App tokens nuevo formato** | Apr 27 — mid-May 2026 | Backward compatible — sin acción requerida |
-| **Copilot Code Review consume minutes** | Jun 1 2026 | Si usamos Copilot Code Review, contar minutes en plan |
-| **Reduced runner pricing** | Jan 2026 | Hasta -39% en algunos runners |
+| **Concurrency `queue: max`** | May 7 2026 | Hasta 100 runs en cola por grupo. Incompatible con `cancel-in-progress: true`. Útil para deploys secuenciales |
+| **Node 20 EOL** | Abr 30 2026 | Usar `setup-node` explícito — ubuntu-latest aún instala Node 20 por defecto |
+| **OIDC custom properties GA** | Abr 2026 | Trust policies más granulares para Vercel/Railway/AWS |
+| **Service container entrypoint/command override** | Abr 2026 | Útil si añadimos Postgres/Redis como service container en CI |
+| **50 reruns/workflow límite** | Abr 2026 | Refactoriza flaky tests antes de retry-loop |
+| **GitHub App tokens nuevo formato** | Abr 27 — mid-May 2026 | Backward compatible — sin acción requerida |
+| **windows-latest → VS 2026** | Jun 8-15 2026 | Sin impacto CryptoDuels (no usamos Windows runners) |
+| **macos-latest → macOS 26** | Jun 15 2026 (+30 días) | Sin impacto CryptoDuels (no usamos macOS runners) |
+| **Reduced runner pricing** | Ene 2026 | Hasta -39% en algunos runners |
 
 ## Best practices (resumen)
 
 | Práctica | Razón |
 |----------|-------|
 | SHA pin third-party actions | Tags son mutables — SHA es inmutable. Ver `references/security-hardening.md` |
-| `concurrency: cancel-in-progress` | Ahorra minutes en pushes seguidos a la misma PR |
+| `concurrency: cancel-in-progress` | Ahorra minutes en pushes seguidos a la misma PR. Para deploys secuenciales: `queue: max` (hasta 100 en cola) |
 | `permissions: contents: read` (default) | Least privilege — escalada explícita por job |
 | `timeout-minutes` en cada job | Evita jobs zombies que consumen minutes |
 | `paths:` filter en triggers | Cambios en docs no consumen minutes |

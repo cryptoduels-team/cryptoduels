@@ -1,8 +1,8 @@
 ---
 name: performance-load-testing
-description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load.
-verified: 2026-05-15
-versions: { k6: "2.0.0", "@lhci/cli": "0.15.1", "lighthouse": "12.6.1", "web-vitals": "5.2.0", "k6-operator": "1.0.0" }
+description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels: WS concurrent, matchmaking queue, message flood, reconnect storm. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, clinic.js, profiling, server-side-profiling.
+verified: 2026-05-22
+versions: { k6: "2.0.0", "@lhci/cli": "0.15.1", "lighthouse": "12.6.1", "web-vitals": "5.2.0", "k6-operator": "1.0.0", "k6-testing": "0.6.1" }
 trigger: "cuando hagas load testing, performance budgets, bundle analysis, stress tests, o WS load testing del worker"
 scope: shared
 auto_invoke:
@@ -19,12 +19,17 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/k6-test-examples.md` — load only when writing or reviewing k6 test scripts
+> - `references/k6-assertions-api.md` — load only when usando expect() / soft assertions en browser tests
+> - `references/profiling-server-side.md` — load only when perfilando el worker Node.js bajo carga
+> - `references/lighthouse-ci-config.md` — load only when configurando Lighthouse CI
+> - `references/bundle-budget-script.md` — load only when revisando bundle budgets
+> - `references/playwright-web-vitals.md` — load only when midiendo Web Vitals en E2E
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
 # Performance & Load Testing
 
-> Verificado: 2026-05-15. **k6 2.0.0 lanzado** (estable): import path cambió a `go.k6.io/k6/v2` (solo afecta a autores de extensiones), HTTP API server ya no arranca por defecto (pasar `--address`), easyjson reemplazado por stdlib `encoding/json`, executor `externally-controlled` eliminado. Scripts de usuario (JS/TS) y thresholds sin cambios. `k6/websockets` sigue siendo el módulo estable. **k6 Operator v1.0 estable** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh gratuitos. Lighthouse CI sigue en 0.15.1 (Lighthouse 13 requiere Node 22.19+, no soportado aún). Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo.
+> Verificado: 2026-05-22. **k6 2.0.0** (estable): import path cambió a `go.k6.io/k6/v2` (solo afecta extensiones), executor `externally-controlled` eliminado, HTTP API server ya no arranca por defecto (`--address`). Sin breaking changes en scripts JS/TS ni thresholds. `k6/websockets` sigue siendo el módulo estable (`k6/experimental/websockets` deprecated). Nueva **Assertions API** (`expect()` / `expect.soft()`) vía `k6-testing@0.6.1` — Playwright-style, para browser tests; el idiom de load tests sigue siendo `check()` + thresholds. Nuevo output JSON estructurado (`--out json`) para CI/AI agents. **k6 Operator v1.0** (sept 2025): distributed testing en Kubernetes sin k6 Cloud. k6 Cloud free tier: 500 VUh. Lighthouse CI en 0.15.1 (Lighthouse 13 requiere Node 22.19+, no soportado aún). Next.js 16.1+ incluye Turbopack Bundle Analyzer experimental nativo. **Server-side profiling** del worker bajo carga: usar `clinic.js` (Doctor → CPU/I/O health check, Flame → flamegraph, Bubbleprof → async delays, Heap → memory leaks) — ver `references/profiling-server-side.md`.
 
 ## Contexto CryptoDuels
 
@@ -219,6 +224,20 @@ Los 4 escenarios críticos contra staging Railway. Scripts completos en `referen
 | Message Flood (10 msg/s × VU) | `ws-message-flood.ts` | backpressure, latencia bajo burst | action p99 < 200ms |
 | Reconnect Storm | `ws-reconnect-storm.ts` | re-auth + re-enqueue tras corte | p95 < 2s |
 
+### Profiling del worker bajo carga (server-side)
+
+k6 mide desde el cliente. Para diagnosticar el worker Node.js cuando los números no cierran:
+
+```bash
+# 1. Mientras k6 corre, en otra terminal:
+npx clinic doctor -- node apps/worker/dist/index.js   # health check + recomendación
+npx clinic flame  -- node apps/worker/dist/index.js   # flamegraph CPU
+npx clinic bubbleprof -- node apps/worker/dist/index.js  # async delays (matchmaking queue)
+npx clinic heapprofiler -- node apps/worker/dist/index.js  # memory leaks en WS connections
+```
+
+Guía completa (Doctor → Flame → fix → verificar con k6) → `references/profiling-server-side.md`.
+
 ### Lo que NO se load-testea en la app
 
 **Deposit / Withdraw on-chain**: el bottleneck es externo (RPC Alchemy/Chainstack, gas limit de Ronin). La app solo encola la operación en el worker. Testear el encolado sí (POST /api/withdraw latencia), pero NO simular el flujo on-chain completo bajo carga — gastaría gas real y no mide nada de la app.
@@ -235,51 +254,9 @@ Grafana Cloud k6 ofrece 500 Virtual User Hours gratuitos — suficiente para smo
 pnpm add -D -w @lhci/cli@0.15.1
 ```
 
-> Nota: Lighthouse 13 ya existe pero requiere Node 22.19+ y aún no soportado por `@lhci/cli`. Mantener `0.15.1` (con Lighthouse 12.6.1) hasta que LHCI publique la versión compatible. PWA category fue removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts.
+> Nota: Lighthouse 13 requiere Node 22.19+, no soportado aún por `@lhci/cli`. Mantener `0.15.1`. PWA category eliminada en Lighthouse 12 — no añadirla a asserts.
 
-### Configuracion
-
-```javascript
-// apps/web/lighthouserc.cjs — landing + lobby de CryptoDuels
-module.exports = {
-  ci: {
-    collect: {
-      startServerCommand: 'pnpm --filter web start',
-      startServerReadyPattern: 'Ready',
-      startServerReadyTimeout: 30000,
-      url: ['http://localhost:3000/', 'http://localhost:3000/lobby'],
-      numberOfRuns: 3,  // toma mediana, reduce varianza
-      settings: { preset: 'desktop' },
-    },
-    assert: {
-      assertions: {
-        'largest-contentful-paint':       ['error', { maxNumericValue: 2500 }],
-        'cumulative-layout-shift':        ['error', { maxNumericValue: 0.1 }],
-        'total-blocking-time':            ['error', { maxNumericValue: 200 }],  // proxy lab para INP
-        'interactive':                    ['error', { maxNumericValue: 3800 }],
-        'categories:performance':         ['error', { minScore: 0.9 }],
-        'categories:accessibility':       ['warn',  { minScore: 0.9 }],
-        'resource-summary:script:size':   ['error', { maxNumericValue: 500000 }],
-        'resource-summary:total:size':    ['error', { maxNumericValue: 2000000 }],
-      },
-    },
-    upload: { target: 'temporary-public-storage' },
-  },
-}
-```
-
-### Ejecutar
-
-```bash
-# Build + run
-npm run build && npx lhci autorun
-
-# Solo collect (sin asserts)
-npx lhci collect
-
-# Solo assert (contra resultados previos)
-npx lhci assert
-```
+Configuración completa + comandos de ejecución → `references/lighthouse-ci-config.md`.
 
 ## Capa 3: Bundle Analysis
 
@@ -321,74 +298,17 @@ ANALYZE=true pnpm --filter web build
 
 ### Performance budgets en CI
 
-```javascript
-// apps/web/scripts/check-bundle-size.mjs
-import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+Script completo (`apps/web/scripts/check-bundle-size.mjs`) → `references/bundle-budget-script.md`.
 
-const BUDGETS = {
-  'app/page':          200_000,  // landing (GSAP scrolltelling)
-  'app/lobby/page':    250_000,  // lobby (WS + tanstack-query)
-  'app/duel/[id]/page':300_000,  // duelo (chess.js + framer-motion)
-  '_app':              150_000,  // shared chunks (React 19, viem)
-}
-
-const manifest = JSON.parse(readFileSync('apps/web/.next/build-manifest.json', 'utf8'))
-let violations = 0
-
-for (const [route, maxSize] of Object.entries(BUDGETS)) {
-  const files = manifest.pages[`/${route}`] || []
-  const totalSize = files.reduce((sum, f) => {
-    try { return sum + statSync(join('apps/web/.next', f)).size } catch { return sum }
-  }, 0)
-  if (totalSize > maxSize) {
-    console.error(`BUDGET: ${route} = ${(totalSize/1024).toFixed(0)}KB > ${(maxSize/1024).toFixed(0)}KB`)
-    violations++
-  }
-}
-process.exit(violations > 0 ? 1 : 0)
-```
+Budgets por ruta: `app/page` 200KB, `app/lobby/page` 250KB, `app/duel/[id]/page` 300KB, `_app` 150KB. Lee `build-manifest.json`, sale con código 1 si hay violaciones.
 
 ## Capa 4: Playwright — Web Vitals en E2E
 
 Medir Core Web Vitals durante E2E existentes. `web-vitals` v5 via `addInitScript` (más fiable que `PerformanceObserver` raw para INP).
 
-```typescript
-// tests/e2e/helpers/web-vitals.ts
-import type { Page } from '@playwright/test'
-type WebVitals = { lcp: number|null; cls: number|null; inp: number|null; ttfb: number|null }
+Helper completo (`tests/e2e/helpers/web-vitals.ts`) + ejemplo de test → `references/playwright-web-vitals.md`.
 
-export async function attachWebVitals(page: Page) {
-  await page.addInitScript(() => { (window as any).__vitals = { lcp:null, cls:null, inp:null, ttfb:null } })
-  await page.addInitScript({ url: 'https://unpkg.com/web-vitals@5/dist/web-vitals.iife.js' })
-  await page.addInitScript(() => {
-    const w = (window as any).webVitals
-    w.onLCP((m: any) => { (window as any).__vitals.lcp = m.value })
-    w.onCLS((m: any) => { (window as any).__vitals.cls = m.value })
-    w.onINP((m: any) => { (window as any).__vitals.inp = m.value })
-    w.onTTFB((m: any) => { (window as any).__vitals.ttfb = m.value })
-  })
-}
-
-export async function readWebVitals(page: Page): Promise<WebVitals> {
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  return page.evaluate(() => (window as any).__vitals)
-}
-
-// En test E2E
-test('lobby — Core Web Vitals', async ({ page }) => {
-  await attachWebVitals(page)
-  await page.goto('/lobby')
-  await page.waitForLoadState('networkidle')
-  await page.click('[data-testid="join-queue"]')  // trigger INP
-  const v = await readWebVitals(page)
-  expect(v.lcp).toBeLessThan(2500)
-  expect(v.cls).toBeLessThan(0.1)
-  expect(v.inp ?? 0).toBeLessThan(200)
-})
-```
-
-**Caveats v5 / lab:** `onINP` requiere interacción + `visibilitychange` (forzarlo en lab). Llamar `onLCP/onCLS/onINP` UNA vez por página (repetidas → leak). Lab vs field: Lighthouse CI (TBT ≈ INP proxy) + Vercel Speed Insights (campo real).
+**Caveats v5 / lab:** `onINP` requiere interacción + `visibilitychange` (forzarlo). Llamar `onLCP/onCLS/onINP` UNA vez por página (repetidas → leak). Lab vs field: Lighthouse CI (TBT ≈ INP proxy) + Vercel Speed Insights (campo real).
 
 ## CI Integration (GitHub Actions)
 
@@ -467,6 +387,11 @@ http_req_duration: ['avg<500'] // El promedio oculta outliers (tail latency)
 // BIEN: Percentiles p95 y p99
 http_req_duration: ['p(95)<500', 'p(99)<1000']
 
+// Artillery vs k6: Artillery (YAML, Node.js) es alternativa válida para WS/Socket.IO,
+// especialmente si el equipo prefiere YAML sobre JS para escenarios.
+// CryptoDuels usa k6 por consistencia de stack (TypeScript, Go binary, thresholds CI).
+// No mezclar ambas herramientas en el mismo proyecto.
+
 // MAL: Bundle analyzer en produccion
 ANALYZE=true // Solo en desarrollo, nunca en build de produccion
 
@@ -484,6 +409,11 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
 | `references/k6-test-examples.md` | Scripts k6 completos: average, spike, breakpoint, WS concurrent, matchmaking, message flood, reconnect storm | Implementar cualquier load test |
+| `references/k6-assertions-api.md` | expect() / expect.soft() (k6-testing@0.6.1) — Playwright-style para browser tests | Usar assertions en k6 browser |
+| `references/profiling-server-side.md` | clinic.js: Doctor, Flame, Bubbleprof, Heap — workflow completo + fix de event loop | Diagnosticar el worker bajo carga |
+| `references/lighthouse-ci-config.md` | lighthouserc.cjs completo + comandos lhci | Configurar Lighthouse CI |
+| `references/bundle-budget-script.md` | check-bundle-size.mjs completo | Revisar bundle budgets en CI |
+| `references/playwright-web-vitals.md` | web-vitals.ts helper + test E2E ejemplo | Medir Web Vitals en E2E |
 
 ## Related Skills
 
@@ -496,4 +426,4 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Concurrencia en worker bajo carga (mutex, queue) | `concurrency-patterns` |
 | Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
 
-Verificado: 2026-05-15
+Verificado: 2026-05-22
