@@ -4,7 +4,9 @@
 
 ## Background
 
-Ronin is transitioning from an Ethereum sidechain to a full Ethereum L2 using Optimism's OP Stack. The Governing Validators voted to adopt OP Stack over competing proposals from Arbitrum, Polygon, and ZKsync. The migration (called "Ronin's Homecoming to Ethereum") targets **Q1–Q2 2026** completion via a final hardfork.
+**Hardfork ejecutado: 12 mayo 2026, block 55,577,490 (~10h downtime). Ronin es ahora Ethereum L2.**
+
+Ronin migró de Ethereum sidechain a full Ethereum L2 usando Optimism's OP Stack. The Governing Validators voted to adopt OP Stack over competing proposals from Arbitrum, Polygon, and ZKsync ("Ronin's Homecoming to Ethereum").
 
 Key partners:
 - **Optimism** — OP Stack core, Superchain membership
@@ -14,15 +16,15 @@ Key partners:
 
 ## New Gas Model: Dual-Fee Structure
 
-### Before (current sidechain)
+### Before (sidechain, pre-May 2026)
 - Single fee: L2 execution gas × gas price
-- Floor: 20 gwei base fee (Ronin-specific)
+- Floor: effective gas price >= 20 gwei (Ronin-specific)
 - RON as gas token
 
-### After (OP Stack L2)
+### After (OP Stack L2 — ACTIVE since 2026-05-12)
 - **Two components**: L2 execution fee + L1 data fee
 - RON remains the gas token (custom gas token feature of OP Stack)
-- EIP-1559 still active on L2 side
+- EIP-1559 active on L2 side; **`maxPriorityFeePerGas` floor = 20 gwei** (confirmed post-hardfork); `baseFee` dynamic, starts ~1 gwei
 
 #### L2 Execution Fee
 Same as current EVM execution. Gas costs per opcode are identical to Ethereum. The base fee is set by L2's own EIP-1559 mechanism and will likely be much lower than current 20 gwei floor (OP Stack L2s typically have micro-gwei base fees).
@@ -53,24 +55,19 @@ Key facts:
 
 ## VRF Coordinator Compatibility
 
-### Current State
-Ronin VRF is a **native service** — NOT Chainlink. The VRF Coordinator is deployed at known addresses and charges `0.01 USD (in RON)` per request plus oracle gas.
+### Post-Hardfork State (2026-05-12+)
 
-### Post-Migration Risks
+Ronin VRF is **native** — NOT Chainlink. **Confirmed post-hardfork:**
 
-1. **Coordinator contract address may change.** The hardfork may redeploy system contracts at new addresses. The VRF Coordinator is NOT an OP Stack predeploy — it's Ronin-specific. Sky Mavis must explicitly migrate it.
+1. **Coordinator address unchanged.** Mainnet `0x16a62a921e7fec5bf867ff5c805b662db757b778` / Saigon `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` — same addresses post-migration.
 
-2. **`callbackGasLimit` needs re-evaluation.** Currently recommended at 500,000. Post-migration:
-   - L2 execution gas pricing changes (likely cheaper per unit)
-   - The VRF oracle's `fulfillment_gas_fee` formula changes: `gas_price` on L2 will be lower, but total cost includes L1 data component
-   - The oracle may need to account for L1 data fee when estimating `msg.value` required
-   - **Action**: Monitor Ronin docs for updated VRF fee formula post-migration
+2. **`gasPriceToFulfill` recalibrated.** The old formula `basefee * 2 + 20 gwei` with micro-gwei L2 basefee yields ~22 gwei — barely above the 20 gwei priority floor. The live contract uses `block.basefee + vrfGasPriceOffset` (default 30 gwei), ensuring headroom. Official docs NOT yet updated — see vrf-integration.md note.
 
-3. **`gasPriceToFulfill` parameter changes.** Currently `basefee * 2 + 20 gwei`. Post-migration, L2 base fees will be much lower (sub-gwei). This parameter needs recalibration.
+3. **`callbackGasLimit` = 500_000.** Still in use; re-measure dynamics before mainnet deploy.
 
-4. **VRF proof verification gas.** The elliptic curve operations in VRF proof verification are pure L2 execution — no L1 data component. This part may actually get cheaper.
+4. **Block time 3s → 100–200ms.** VRF callbacks arrive faster. Audit `CANCEL_DELAY` and `emergencyTimeoutBlocks` — both use `block.number`. `CANCEL_DELAY = 300 blocks` = ~10 min @ 2s/block (Saigon). Migrar a `block.timestamp` para ventanas semánticas en futuras versiones.
 
-5. **Block time changes.** Current Ronin: 3s blocks. Post-migration: 100–200ms blocks. VRF callback timing will be faster, but `block.number` semantics may differ (OP Stack L2 blocks ≠ L1 blocks).
+5. **VRF proof verification gas** (EC ops) is pure L2 execution — cheaper post-migration.
 
 ### Mitigation Strategy
 ```solidity
@@ -97,15 +94,15 @@ function setVRFParams(uint256 _callbackGas, uint256 _gasPriceMultiplier)
 - [x] USDC contract (ERC-20 standard, bridged separately)
 - [x] Custom errors, events, modifiers
 
-### What May Break or Need Updates
-- [ ] **VRF Coordinator address** — may change; make configurable or use registry pattern
-- [ ] **`block.number` semantics** — OP Stack L2 block numbers ≠ L1 block numbers. If any logic depends on block number for timing (e.g., `CancelTooEarly`), verify it still works with faster block times
-- [ ] **`block.basefee`** — will return L2 base fee only (not L1 component). Any gas estimation logic using `block.basefee` must account for this
-- [ ] **Gas price floor** — current 20 gwei Ronin floor will likely be removed. Code hardcoding this value breaks
-- [ ] **`msg.value` for VRF** — fee calculation changes; the RON amount needed per VRF request may differ
-- [ ] **Chain ID** — may change from 2020 (mainnet). EIP-712 signatures, `DOMAIN_SEPARATOR`, and any chain-ID-dependent logic must be verified
-- [ ] **RPC endpoints** — will change. All backend/frontend config must update
-- [ ] **Sourcify verification** — endpoint may change or add OP Stack-specific verification
+### Post-Hardfork Status (confirmed 2026-05-22)
+- ✅ **VRF Coordinator address** — unchanged on mainnet + Saigon
+- ✅ **Chain ID mainnet** — still `2020`; EIP-712 `DOMAIN_SEPARATOR` unaffected
+- ⚠️ **`block.number` semantics** — blocks now 100–200ms. `CANCEL_DELAY=300 blocks` ≈ 10 min. `emergencyTimeoutBlocks` admin-tunable. Migrate timing to `block.timestamp` in future upgrades.
+- ⚠️ **`block.basefee`** — returns L2-only base fee (not L1 data component). Gas estimation via `block.basefee` must add priority floor.
+- ✅ **Gas price floor (effective total)** — removed. `maxPriorityFeePerGas` floor of 20 gwei persists.
+- ⚠️ **VRF `gasPriceToFulfill`** — recalibrated; use `block.basefee + vrfGasPriceOffset` (see vrf-integration.md)
+- ⚠️ **RPC endpoints** — Skynet RPC sunset. Use Alchemy/Chainstack/dRPC or Ronin public RPC (rate-limited)
+- ⚠️ **Sourcify verification** — re-verify post-migration; endpoint may need update
 
 ### What's New (OP Stack predeploys available post-migration)
 - `GasPriceOracle` at `0x420...000F` — query L1 fee component on-chain
@@ -114,28 +111,14 @@ function setVRFParams(uint256 _callbackGas, uint256 _gasPriceMultiplier)
 - `L1StandardBridge` / `L2StandardBridge` — token bridging
 - Native ETH bridging (if Ronin adds ETH support alongside RON)
 
-## Deploy Strategy
+## Deploy Strategy (post-hardfork — eres aquí)
 
-### Pre-Migration (NOW → hardfork)
-1. **Deploy on current Ronin mainnet** as planned
-2. **Make VRF parameters configurable** via admin functions (not hardcoded)
-3. **Avoid hardcoding**: gas price floor, chain ID, VRF coordinator address, RPC URLs
-4. **Use UUPS proxy** — enables post-migration upgrades without redeployment
-5. **Document storage layout** — critical for upgrade compatibility
-
-### During Migration (hardfork window)
-1. **Pause the system** (`pause()`) before hardfork block
-2. **Verify all contracts** are accessible at same addresses post-hardfork
-3. **Test VRF** — send a test request, verify callback works
-4. **Verify USDC** — check balance, transfer, approve still work
-5. **Unpause** after verification
-
-### Post-Migration
-1. **Update VRF parameters** if fee model changed
-2. **UUPS upgrade** if any logic needs changes (e.g., L1 fee awareness)
-3. **Re-verify on Sourcify** if endpoint changes
-4. **Update backend** — new RPC endpoints, chain ID, gas estimation
-5. **Monitor gas costs** — L1 data fee adds variability; may need to adjust tier economics
+1. **VRF**: `vrfGasPriceOffset` default 30 gwei en deploy/reinitializeV2. Ajustar via `setVrfGasPriceOffset` si Ronin publica fórmula oficial.
+2. **RPC**: Skynet sunset — usar Alchemy/Chainstack/dRPC. Actualizar backend + `.env`.
+3. **Sourcify**: Re-verificar con `pnpm rocketh-verify -e <network> sourcify --endpoint https://sourcify.roninchain.com/server/`
+4. **Gas monitoring**: L1 data fee puede ser 90–99% del costo total durante congestion L1. Usar `GasPriceOracle` predeploy para estimación on-chain.
+5. **UUPS upgrade**: Documentar storage layout antes. Deploy nueva implementación. Llamar `upgradeToAndCall` desde Gnosis Safe. Ejecutar reinitializerVN si aplica.
+6. **Timing**: Auditar toda lógica con `block.number` — bloques 100–200ms. Migrar a `block.timestamp` en próximos upgrades.
 
 ## Gas Optimization Shifts
 
@@ -157,16 +140,16 @@ import {GasPriceOracle} from "@eth-optimism/contracts-bedrock/src/L2/GasPriceOra
 // Use to estimate L1 fee component for gas-sensitive operations
 ```
 
-## Timeline & Action Items for CryptoDuels
+## Action Items (post-hardfork 2026-05-22)
 
-| Phase | Timing | Action |
-|-------|--------|--------|
-| **Pre-migration** | Now | Deploy on current chain. Make VRF params configurable. Document storage layout. |
-| **Pre-migration** | 1 month before hardfork | Test contracts on Ronin L2 testnet (when available). Verify VRF, USDC, proxy upgrades. |
-| **Migration window** | Hardfork day | Pause system. Monitor hardfork. Verify contract state post-migration. |
-| **Post-migration** | Week 1 | Test VRF end-to-end. Update gas parameters. Verify Sourcify. Unpause. |
-| **Post-migration** | Month 1 | Monitor gas costs. Adjust tier economics if L1 data fee impacts margins. |
-| **Post-migration** | Ongoing | Evaluate Superchain interop opportunities (cross-L2 bridging, shared sequencing). |
+| Priority | Action |
+|----------|--------|
+| **NOW** | Update RPC endpoints in backend/frontend — Skynet sunset |
+| **NOW** | Verify VRF end-to-end on Saigon with new `vrfGasPriceOffset` formula |
+| **NOW** | Re-verify contracts on Sourcify post-migration |
+| **Ongoing** | Monitor L1 data fee — may be 90–99% of total tx cost during L1 congestion |
+| **Next upgrade** | Migrate `block.number` timing to `block.timestamp` in `cancelDuel` / `emergencyCancel` |
+| **Future** | Evaluate Superchain interop (cross-L2 bridging, shared sequencing) |
 
 ## Sources
 

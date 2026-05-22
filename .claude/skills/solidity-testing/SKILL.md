@@ -41,33 +41,32 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-05-15 — Hardhat 3.4.5 stable, `hardhat-node-test-runner` ^3.0.15, rocketh ^0.19.7, fast-check ^4.8.0 (4.7 documentado). Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
+> Verificado: 2026-05-22 — Hardhat 3.4.5 stable, `hardhat-node-test-runner` ^3.0.15, `hardhat-viem` ^3.0.7, rocketh ^0.19.7, viem 2.50.4, fast-check ^4.8.0 (4.7 documentado). **Stack real del proyecto: plugins individuales** (`HardhatViem` + `HardhatNodeTestRunner` + `HardhatDeploy`), no `hardhat-toolbox-viem`.
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
 | Framework | Hardhat | **3.4.5** (stable; bootstrap optimizado en 3.4.5) |
-| Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
-| Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
-| Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.15** | node:test recomendado (nativo Node, sin deps externas) |
-| Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` ^0.19.7 | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
-| Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
-| Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
+| Viem plugin | `@nomicfoundation/hardhat-viem` **^3.0.7** | Plugin individual — CryptoDuels NO usa toolbox |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.15** | node:test nativo Node, sin deps externas |
+| Deploy | `hardhat-deploy` ^2.0.8 + `rocketh` ^0.19.7 | ESM nativo, fixtures manuales en el proyecto |
+| viem | **2.50.4** | Clientes público + wallet ya en `network.connect()` |
+| Assertions viem (opt-in) | `@nomicfoundation/hardhat-viem-assertions` | **No instalado** — accesible via `viem.assertions` si se añade |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
-| Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
-| Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible/shrinkable |
-| Language | TypeScript (strict) | 5.x (5.7.3+ si usando Wagmi v3) |
+| Gas Reporter | Built-in (HH3 `--gas-stats`) | `--snapshot` / `--snapshot-check` para CI budgets |
+| Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible |
+| Language | TypeScript (strict) | 6.0.3 (pinned en el proyecto) |
 
-> **HH 3.4.5 (May 2026)**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` ^3.0.15 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`. Beta restante: Ledger plugin, gas-stats en TS tests (funciona en Solidity tests).
-> **hardhat-deploy v2 + rocketh ^0.19.7**: ESM nativo, `rocketh/config.ts` (named accounts), `deployViaProxy` declarativo, HCR para dev loop. Fixtures de test: `loadAndExecuteDeploymentsFromFiles()` + `networkHelpers.loadFixture()`. CryptoDuels aún usa fixtures manuales — migración opcional cuando se normalice rocketh.
+> **Stack real del proyecto** (`hardhat.config.ts`): `plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem]`. Sin toolbox. `hardhat-viem-assertions` no está instalado — si se adopta, la API es `viem.assertions` (obtenida del objeto devuelto por `network.connect()`), NO una importación directa del paquete.
+> **HH 3.4.5**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). ESM obligatorio en `hardhat.config.ts`.
 
-## Test Runner: node:test vs Mocha (HH3)
+## Test Runner: node:test (HH3)
 
-En HH3 el runner es un plugin más; **CryptoDuels usa `node:test` + `hardhat-toolbox-viem`** (recomendación oficial Nomic, alineado con `vitest` del worker). Mocha solo si arrastras tests HH2 que no compensa migrar.
+**CryptoDuels usa `node:test` + `hardhat-viem`** (plugins individuales). Mocha solo si arrastras tests HH2 que no compensa migrar.
 
-> Comparativa completa, init recomendado, ejemplos `node:test` + viem assertions y anti-patterns: [references/runner-stack.md](references/runner-stack.md)
+> Comparativa completa, config real del proyecto, ejemplos `node:test` + viem assertions y anti-patterns: [references/runner-stack.md](references/runner-stack.md)
 
 ## Test File Organization
 

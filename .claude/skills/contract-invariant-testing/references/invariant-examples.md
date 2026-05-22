@@ -120,6 +120,8 @@ contract VaultHandler is Test {
     uint256 public ghost_totalWithdrawn;
     uint256 public ghost_expectedFees;
     uint256 public ghost_duplicateResolveDelta; // must stay 0
+    // Tracks unclaimed pull-pattern fees per receiver for INV-Accounting
+    mapping(address => uint256) public ghost_accumulatedFees;
 
     // Active duel tracking
     uint256[] public activeDuelIds;
@@ -132,6 +134,9 @@ contract VaultHandler is Test {
     // ── Actors ────────────────────────────────────────────────────────────
     address[] public actors;
     address internal currentActor;
+
+    // ── Fee Receivers (pull-pattern) ──────────────────────────────────────
+    address[] public feeReceivers; // feeReceiverRON, feeReceiverTreasury, feeReceiverOps
 
     uint256 private constant USDC_DECIMALS = 6;
     uint256 private constant MIN_ENTRY     = 1   * 10**USDC_DECIMALS;  // 1 USDC
@@ -277,6 +282,10 @@ contract VaultHandler is Test {
         return actors;
     }
 
+    function getFeeReceivers() external view returns (address[] memory) {
+        return feeReceivers;
+    }
+
     function activeDuelCount() external view returns (uint256) {
         return activeDuelIds.length;
     }
@@ -315,7 +324,7 @@ import {VaultHandler} from "./VaultHandler.sol";
 // import {MockUSDC} from "../mocks/MockUSDC.sol";
 
 /// @title VaultInvariantTest
-/// @notice Asserts CryptoDuels' 4 formal invariants from docs/SECURITY.md
+/// @notice Asserts CryptoDuels' 5 formal invariants from docs/SECURITY.md
 ///         using stateful Foundry fuzzing via a handler contract.
 ///
 /// Run: forge test --match-path "test/invariant/VaultInvariantTest.t.sol" -vv
@@ -346,10 +355,12 @@ contract VaultInvariantTest is StdInvariant, Test {
         targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));
     }
 
-    // ── Invariant 1: Accounting Balance ──────────────────────────────────
-    /// @dev sum(balances[]) + sum(escrows[]) == USDC.balanceOf(vault)
+    // ── Invariant 1: Accounting Balance (INV-Accounting) ────────────────
+    /// @dev sum(balances[]) + sum(activeEscrows[]) + sum(accumulatedFees[]) == USDC.balanceOf(contract)
+    ///      Includes pull-pattern accumulated fees (claimFees receiver mapping)
     function invariant_accountingBalance() public {
         address[] memory players = handler.getActors();
+        address[] memory receivers = handler.getFeeReceivers();
 
         uint256 sumBalances;
         for (uint256 i = 0; i < players.length; i++) {
@@ -363,10 +374,15 @@ contract VaultInvariantTest is StdInvariant, Test {
             sumEscrows += handler.escrowOf(duelId);
         }
 
+        uint256 sumFees;
+        for (uint256 i = 0; i < receivers.length; i++) {
+            // sumFees += vault.accumulatedFees(receivers[i]);
+        }
+
         // assertEq(
-        //     sumBalances + sumEscrows,
+        //     sumBalances + sumEscrows + sumFees,
         //     usdc.balanceOf(address(vault)),
-        //     "Invariant 1 broken: accounting balance mismatch"
+        //     "Invariant 1 broken: accounting mismatch (includes accumulatedFees)"
         // );
     }
 

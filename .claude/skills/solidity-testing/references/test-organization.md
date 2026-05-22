@@ -66,28 +66,28 @@ describe("CryptoDuelsVault", function () {
 
 ```typescript
 // test/helpers/constants.ts
-import { ethers } from "hardhat";
+import { parseUnits, parseEther, maxUint256 } from 'viem';
 
 // Amounts (USDC = 6 decimals)
 export const USDC_DECIMALS = 6;
-export const MINT_AMOUNT = ethers.parseUnits("1000", USDC_DECIMALS);
-export const TIER_1_AMOUNT = ethers.parseUnits("5", USDC_DECIMALS);
-export const TIER_2_AMOUNT = ethers.parseUnits("25", USDC_DECIMALS);
-export const TIER_3_AMOUNT = ethers.parseUnits("100", USDC_DECIMALS);
+export const MINT_AMOUNT = parseUnits('1000', USDC_DECIMALS);
+export const TIER_1_AMOUNT = parseUnits('5', USDC_DECIMALS);
+export const TIER_2_AMOUNT = parseUnits('25', USDC_DECIMALS);
+export const TIER_3_AMOUNT = parseUnits('100', USDC_DECIMALS);
 
 // Fees
-export const TIER_1_FEE_BPS = 400n;  // 4%
-export const TIER_2_FEE_BPS = 300n;  // 3%
-export const TIER_3_FEE_BPS = 200n;  // 2%
-export const FEE_RON_BPS = 2000n;    // 20% of fee
-export const FEE_TREASURY_BPS = 2000n; // 20% of fee
+export const TIER_1_FEE_BPS = 400n;     // 4%
+export const TIER_2_FEE_BPS = 300n;     // 3%
+export const TIER_3_FEE_BPS = 200n;     // 2%
+export const FEE_RON_BPS = 2000n;       // 20% of fee
+export const FEE_TREASURY_BPS = 2000n;  // 20% of fee
 // feeOps = remainder (60%)
 
 // Delays
 export const CANCEL_DELAY = 100; // blocks
 
 // VRF
-export const VRF_FEE = ethers.parseEther("0.02");
+export const VRF_FEE = parseEther('0.02');
 
 // Game types
 export const GAME_COIN_FLIP = 0;
@@ -102,32 +102,19 @@ export const SEEDS = {
   HIGHER_LOWER_P1_WINS: 99n, // p1Value=100, p2Value=1
   ZERO: 0n,
   ONE: 1n,
-  MAX: ethers.MaxUint256,
+  MAX: maxUint256,
 };
 ```
 
 ## Coverage Configuration
 
-### Hardhat 2 (solidity-coverage plugin)
-
-```typescript
-// hardhat.config.ts
-import "solidity-coverage";
-
-const config: HardhatUserConfig = {
-  // solidity-coverage auto-configura
-};
-```
+### Hardhat 3 (built-in — CryptoDuels)
 
 ```bash
-npx hardhat coverage
+pnpm hardhat test --coverage
 ```
 
-### Hardhat 3 (built-in)
-
-```bash
-npx hardhat test --coverage
-```
+> **HH2 nota**: `npx hardhat coverage` (plugin `solidity-coverage`) NO funciona en HH3 — usar `--coverage` built-in.
 
 ### Coverage Targets
 
@@ -169,32 +156,31 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: contracts/package-lock.json
+          node-version: '22'
+          cache: 'pnpm'
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
 
       - name: Install
-        working-directory: contracts
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Compile
         working-directory: contracts
-        run: npx hardhat compile
+        run: pnpm hardhat compile
 
       - name: Test
         working-directory: contracts
-        run: npx hardhat test
+        run: pnpm hardhat test
 
       - name: Coverage
         working-directory: contracts
-        run: npx hardhat coverage
-        # O: npx hardhat test --coverage (HH3)
+        run: pnpm hardhat test --coverage
 
-      - name: Gas Report
+      - name: Gas snapshot check
         working-directory: contracts
-        env:
-          REPORT_GAS: 'true'
-        run: npx hardhat test
+        run: pnpm hardhat test --snapshot-check
 ```
 
 ### Separación CI: Tests vs Security
@@ -208,21 +194,27 @@ jobs:
 
 ## Test Execution Order
 
-Los tests de Mocha/Hardhat se ejecutan en orden de archivo, pero **NUNCA** depender del orden entre `it()` blocks. Cada test debe ser independiente via `loadFixture`.
+Los tests se ejecutan en orden de archivo. **NUNCA** depender del orden entre `it()` blocks — cada test es independiente via su fixture.
 
 ```bash
-# Ejecutar todo
-npx hardhat test
+# Ejecutar todo (TypeScript + Solidity)
+pnpm hardhat test
 
 # Ejecutar archivo específico
-npx hardhat test test/CryptoDuelsVault.fees.test.ts
+pnpm hardhat test test/CryptoDuelsVault.fees.test.ts
 
-# Ejecutar con grep
-npx hardhat test --grep "fee distribution"
+# Solo Solidity tests (.t.sol)
+pnpm hardhat test solidity
 
-# Solidity tests (HH3)
-npx hardhat test solidity
+# Solo TypeScript (node:test)
+pnpm hardhat test node
 
-# Solo TypeScript tests (HH3)
-npx hardhat test mocha  # o: npx hardhat test node
+# Con coverage
+pnpm hardhat test --coverage
+
+# Gas snapshot (generar)
+pnpm hardhat test --snapshot
+
+# Gas snapshot (CI check — falla si gas aumenta)
+pnpm hardhat test --snapshot-check
 ```

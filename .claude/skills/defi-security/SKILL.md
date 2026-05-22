@@ -50,17 +50,17 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-05-15 — Refresh trimestral Q2 2026 (OWASP SC Top 10 2026 nuevo ranking; Slither 0.11.5; Medusa supera Echidna para campañas paralelas; Step Finance $40M + Truebit $26.4M + Resolv Labs incidentes Q1 2026).
+> **Verificado**: 2026-05-22 — Refresh trimestral Q2 2026 (OWASP SC Top 10 2026 nuevo ranking; Slither 0.11.5; Medusa supera Echidna para campañas paralelas; Step Finance $27.3M + Truebit $26.4M + Resolv Labs Q1 2026; Ronin OP Stack completo 12-may-2026 → EIP-1153 disponible; OZ `ReentrancyGuardTransient` v5.1+ recomendado).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing ≥21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna→Medusa/Halmos toolchain (ver skills hermanas).
 
 ## 2026 Threat Landscape Summary
 
-- **Q1 2026**: $501M drained / 145 events (DefiLlama). Q2 abrió con megahacks en abril. **Drift Protocol $285M (1-abr)** vía social engineering + Solana durable nonces (TX pre-firmadas, atribuido DPRK). **Kelp DAO $292M (19-abr)** vía bridge LayerZero — mayor exploit del año.
+- **Q1 2026**: ~$165M / 35 incidentes DeFi-only (DefiLlama). Abril fue el mes más hackeado de la historia: $606M en 30 eventos — superó todo Q1 por 3.7x. **Drift Protocol $285M (1-abr)** vía social engineering + Solana durable nonces (TX pre-firmadas, atribuido DPRK). **Kelp DAO $292M (19-abr)** vía bridge LayerZero — mayor exploit del año. **Acumulado enero-mayo: $840M+**.
 - **Bybit $1.4B (feb 2025)**: Safe{Wallet} UI compromised; signers blind-signed `delegatecall`. Lesson: verify raw TX data offline, monitorizar `delegatecall`.
 - **EIP-7702 (Pectra, may 2025)**: 2-3M delegations/día en EVM chains. Rompe `tx.origin`/`isContract()`. **CryptoDuels impact**: LOW directo, ALTO indirecto vía frontend wallet phishing (usuario delega, atacante drena tras `withdraw()` legítimo).
 - **Intent-based / cross-chain (2026)**: liquidity exhaustion contra ERC-7683 bridges (Across, deBridge, UniswapX). **CryptoDuels impact**: NULA single-chain Ronin. Re-evaluar post-MVP.
-- **Ronin OP Stack hardfork 12-may-2026**: verificar VRF coordinator, gas floor 20 gwei, block times post-fork.
+- **Ronin OP Stack completado 12-may-2026**: migración sidechain→L2 ejecutada. EIP-1153 (TSTORE/TLOAD) activo via Ecotone. VRF coordinator, gas model y block times (~100-200ms) verificados post-fork. `ReentrancyGuardTransient` ya disponible en Ronin.
 - **Off-chain dominan**: 80.5% fondos robados 2024-2025 = compromised accounts, supply chain, UI/social. Smart contract bugs ya NO son #1 vector.
 - **Audit landscape**: Cyfrin/OZ/ToB/ChainSecurity ofrecen formal verification (Certora, Halmos) pre-audit. Dual-audit (private + contest) estándar 2026 para high-TVL.
 
@@ -94,7 +94,10 @@ metadata:
 // Ya aplicado en CryptoDuelsVault:
 // 1. ReentrancyGuardUpgradeable en withdraw() y _fulfillRandomSeed()
 // 2. CEI pattern: actualizar balances ANTES de safeTransfer
-// 3. Transient storage (Cancun) disponible para ReentrancyGuard optimizado
+// 3. OZ v5.1+: ReentrancyGuardTransient (EIP-1153) — ~97% menos gas (~200 gas vs 7100).
+//    Ronin OP Stack (completado 12-may-2026) incluye Ecotone → EIP-1153 activo.
+//    ReentrancyGuard (storage-based) está deprecado en OZ v5.x; se eliminará en v6.0.
+//    Migrar a ReentrancyGuardTransientUpgradeable cuando OZ publique la variante upgradeable.
 ```
 
 ### 2. Flash Loan Amplification
@@ -321,27 +324,9 @@ contract VaultInvariantTest {
 }
 ```
 
-### Manual Review Checklist (17 items)
+> **Deep dive checklist (17 items)**: [references/audit-prep.md — Manual Review Checklist](references/audit-prep.md)
 
-- [ ] 1. Todos los external/public tienen access control apropiado
-- [ ] 2. CEI pattern en todas las funciones con external calls
-- [ ] 3. `nonReentrant` en `withdraw()`, `cancelDuel()`, VRF callback
-- [ ] 4. `_disableInitializers()` en constructor de implementation
-- [ ] 5. `__gap` arrays en todos los contratos base
-- [ ] 6. `SafeERC20` para todas las operaciones de token
-- [ ] 7. No arithmetic sin checked (o `unchecked` justificado)
-- [ ] 8. Custom errors (no require strings)
-- [ ] 9. Events emitidos para todos los cambios de estado
-- [ ] 10. No hardcoded addresses (excepto USDC y VRF en deploy)
-- [ ] 11. `withdraw()` y `cancelDuel()` no pausables
-- [ ] 12. Fee wallets inmutables verificadas en `initialize()`
-- [ ] 13. Invariante contable: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)`
-- [ ] 14. VRF callback verifica `duel.status == ACTIVE`
-- [ ] 15. Upgrade test: deploy v1, upgrade to v2, verify state preserved
-- [ ] 16. No `delegatecall` a direcciones controladas por usuarios (Bybit lesson)
-- [ ] 17. No dependencia en `tx.origin == msg.sender` ni `isContract()` (EIP-7702)
-
-> **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md)
+> **Deep dive tooling**: [references/audit-tooling.md](references/audit-tooling.md)
 
 ## Audit Preparation
 
@@ -460,17 +445,7 @@ Circle can pause USDC globally via `pause()` on the token contract. If paused:
 - **Monitor**: Poll `USDC.paused()` state periodically (every 60s). If `true`, enter degraded mode immediately.
 - **Recovery**: When unpaused, resume normal operations. No manual intervention needed.
 
-## EIP-7702 + Drift Attacks + Audit Landscape 2026 (Quick Ref)
-
-**EIP-7702**: activo Pectra (may 2025), 2-3M delegations/día. Frontend CryptoDuels NUNCA pide firmas 7702, pero usuario con wallet ya delegada (sweeper malicioso) puede tener saldo USDC drenado tras `withdraw()` legítimo. Detectar con `eth_getCode` + prefix `0xef0100`.
-
-**Drift Protocol lesson (abr 2026, $285M)**: NO rompió código, rompió proceso humano via durable nonces (TX pre-firmadas). Multisig ops CryptoDuels DEBEN: Safe proposals expiración <24h, decode calldata offline, Sentry alerta si pendiente >12h, regla two-eyes verbal antes de firmar.
-
-**Audit firms pricing 2026** (~520 nSLOC scope): Cyfrin $20-40K, Sherlock contest $25-60K, Code4rena Arenas (rebrand) $20-50K, OpenZeppelin $80-180K, Trail of Bits caro/scope. **Recomendación**: dual-audit estándar (Cyfrin + Sherlock contest ~$50K total). **Bug bounty post-audit**: Immunefi tier Critical 10% TVL cap $50K. Cantina/Hats Finance alternativas.
-
-**OpenZeppelin Advisories** (verificado may 2026, `/openzeppelin/openzeppelin-contracts`): sin Critical/High nuevas afectando OZ v5 desde GHSA-9rcw-c2f9-2j55 (jul 2025, Low). `pnpm audit` mensual.
-
-> **Deep dives**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md) (EIP-7702 vectors, Drift post-mortem) · [references/audit-prep.md](references/audit-prep.md) (pricing tables, bug bounty rules)
+> **Deep dives**: [references/2025-2026-incidents.md](references/2025-2026-incidents.md) (EIP-7702 vectors, Drift post-mortem, off-chain attack patterns) · [references/audit-prep.md](references/audit-prep.md) (pricing 2026, dual-audit recommendation, bug bounty rules, Immunefi setup)
 
 ## Gotchas — Errores Comunes
 

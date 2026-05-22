@@ -8,7 +8,7 @@
 
 ## 1. Medusa — Parallel Coverage-Guided Fuzzer (Successor to Echidna)
 
-**Medusa** (Trail of Bits) is the Go-based, parallelized successor to Echidna. As of 2026-03-10 it is the recommended primary fuzzer for new projects: parallel execution + coverage guidance reportedly find bugs **5–7x faster** than Echidna on equivalent hardware. Built on a forked `go-ethereum` (`medusa-geth`).
+**Medusa** (Trail of Bits) is the Go-based, parallelized successor to Echidna. As of 2026-03-10 it is the recommended primary fuzzer for new projects: parallel execution + coverage guidance reportedly find bugs **5–7x faster** than Echidna on equivalent hardware. Current stable: **v1.1.1** (fixes OOM during corpus init + race condition on coverage maps). Built on `go-ethereum` v1.15.5.
 
 ### 1.1 Why Medusa for CryptoDuels
 
@@ -57,6 +57,8 @@
 ```
 
 **Run:** `medusa fuzz --config medusa.json`
+
+**Install:** `go install github.com/crytic/medusa@latest` (AGPL-3.0)
 
 ### 1.3 Migration Path from Echidna to Medusa
 
@@ -318,6 +320,61 @@ Reference: <https://github.com/Recon-Fuzz/create-chimera-app>
 
 ---
 
+## 3. Echidna 2.3 — Symbolic Execution Mode
+
+**Echidna 2.3.0** (last commit 2026-05-06) introduces formal verification capabilities alongside traditional fuzzing. This section covers the new symbolic features; the main fuzzing configuration is unchanged from 2.2.x.
+
+### 3.1 New Modes
+
+| Mode | Behavior | CryptoDuels use |
+|------|----------|----------------|
+| **Verification** | Exhaustive single-transaction analysis (stateless, like Halmos) | `check_feeExactness`, `check_accountingBounds` — formal proofs without extra tooling |
+| **Traditional hybrid** | Classic corpus-based fuzzing + symbolic exploration of corpus states | Default campaign mode — replaces the old `property` mode |
+
+Verification mode runs solvers (Bitwuzla, cvc5, or Z3) to prove **absence** of failures in single-transaction code paths. When a test passes under verification mode, no counterexample exists within the transaction boundary — equivalent to Halmos for stateless checks.
+
+### 3.2 Configuration Changes (2.3.0)
+
+```yaml
+# echidna.yaml — 2.3.0 compatible
+testMode: "property"          # still valid; "assertion" also supported
+testLimit: 100000
+seqLen: 100
+corpusDir: "echidna-corpus"
+coverage: true
+# symExecConcolic: true      # REMOVED in 2.3.0 — delete if present
+# estimateGas: true          # REMOVED in 2.3.0
+# initialize: ...            # REMOVED (Etheno) in 2.3.0
+```
+
+**Breaking change warning**: if your `echidna.yaml` uses `symExecConcolic`, `estimateGas`, or `initialize`, remove those keys before upgrading to 2.3.0.
+
+### 3.3 Running Verification Mode
+
+```bash
+# Run property-based fuzzing (default)
+echidna contracts/test/invariant/EchidnaVaultTest.sol --config echidna.yaml --contract EchidnaVaultTest
+
+# Run symbolic verification on a specific property
+echidna contracts/test/invariant/EchidnaVaultTest.sol --config echidna.yaml --contract EchidnaVaultTest --test-mode verification
+```
+
+### 3.4 Echidna vs. Halmos for CryptoDuels (2026 Guidance)
+
+| Criterion | Echidna 2.3 verification | Halmos |
+|-----------|--------------------------|--------|
+| Stateless proofs | Yes | Yes |
+| Stateful invariants | No (single-tx only) | No (bounded workaround) |
+| Toolchain | Haskell — needs separate install | Python pip — lightweight |
+| Foundry integration | Reproducer generation | Native `check_*` prefix |
+| Recommendation | Use if Echidna already installed | Use if Halmos already wired |
+
+For CryptoDuels: if you are running Echidna campaigns, enabling `--test-mode verification` for the fee-exactness property is free. If you only need symbolic proofs and no Echidna fuzzing, Halmos remains simpler.
+
+**Reference:** https://github.com/crytic/echidna/releases/tag/v2.3.0
+
+---
+
 ## 4. Fuzzer Comparison Benchmark
 
 Maintained by `devdacian` / Cyfrin: <https://github.com/devdacian/solidity-fuzzing-comparison>
@@ -325,7 +382,7 @@ Maintained by `devdacian` / Cyfrin: <https://github.com/devdacian/solidity-fuzzi
 Key 2026 findings:
 
 - **Foundry & Echidna in default config** can break the easier "critical exploit" invariant but miss harder "high/medium" invariants
-- **Medusa** outperforms both via parallel coverage-guidance — but had a regression in early 2026 on stateless precision-loss benchmarks
+- **Medusa v1.1.1** outperforms both via parallel coverage-guidance — had a regression in early 2026 on stateless precision-loss benchmarks (fixed in v1.1.1)
 - **Halmos & Certora** are the only tools that reliably prove bug **absence** — they win precision-loss benchmarks
 - **Recommended stack 2026:** Medusa for stateful invariants + Foundry for unit properties + Halmos for stateless precision proofs + Slither for static analysis
 

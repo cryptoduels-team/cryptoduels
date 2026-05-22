@@ -2,7 +2,7 @@
 
 ## Context
 
-Ronin gas model: EIP-1559 with 20 gwei floor + dynamic base_fee. Blocks every ~3s. Gas is cheap (~$0.004 per `createDuel`) but optimization still matters for VRF callbacks (500k gas budget) and reducing user costs on `deposit`/`withdraw`.
+Ronin gas model (post-L2 hardfork 2026-05-12): EIP-1559 on OP Stack. `maxPriorityFeePerGas` floor = 20 gwei. `baseFee` dynamic, starts ~1 gwei. Blocks 100–200ms. **Two-fee structure**: L2 execution fee + L1 data fee (EigenDA). L1 data fee can be 90–99% of total cost during L1 congestion — **optimize calldata size**, not just opcode gas. L2 execution is cheap (~$0.001 per `createDuel` at low congestion).
 
 ## Storage Packing
 

@@ -11,7 +11,7 @@ triggers:
   - security scan solidity
   - vulnerability scan contracts
   - slither-mcp
-verified: 2026-05-15
+verified: 2026-05-22
 auto_invoke:
   - "run slither on contracts"
   - "static analysis solidity"
@@ -26,7 +26,7 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-05-15):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Trail of Bits mantiene Slither y Medusa como herramientas **complementarias** (static analysis + coverage-guided fuzzing), NO sustitutivas. Siguen activas releases regulares. Python 3.10–3.14 soportado.
+> **Status (verified 2026-05-22):** Slither **0.11.5** (16 ene 2026) sigue siendo la última versión estable — no hay 0.12. Trail of Bits mantiene Slither y Medusa como herramientas **complementarias** (static analysis + coverage-guided fuzzing), NO sustitutivas. Siguen activas releases regulares. Python 3.10–3.14 soportado. Solidity **0.8.35** (29 abr 2026) está disponible; CryptoDuels permanece en 0.8.28 — reevaluar al hacer el próximo upgrade de proxy.
 
 > **0.11.x highlights:** 0.11.0 (feb 2025) añadió 7 detectores oracle (Pyth, Chronicle, Gelato, Chainlink) + 2 printers (`entry-points`, `cheatcode`) + soporte de transient storage y custom errors en `require`. 0.11.4 (ene 2026) añadió `unindexed-event-address`. 0.11.5 (ene 2026) corrige source mapping Unicode y añade call-stack info a `calls-loop`, `costly-loop`, `delegatecall-loop`, `msg-value-loop`. `slither-action` v0.4.2 (ene 2026) es la versión estable del GitHub Action.
 
@@ -134,7 +134,7 @@ Trail of Bits provides [slither-mcp](https://github.com/trailofbits/slither-mcp)
 | `run_detectors` | Run Slither detectors with severity/impact filtering |
 | `get_inheritance` | Inheritance hierarchy for UUPS chain verification |
 
-**License note:** slither-mcp is AGPLv3. Trail of Bits offers dual licensing for commercial use.
+**License note:** slither-mcp is AGPLv3. Trail of Bits offers dual licensing for commercial use. Última actividad en el repo: 19 may 2026 (activamente mantenido).
 
 ---
 
@@ -211,6 +211,7 @@ Slither auto-reads `slither.config.json` from the working directory.
 | `missing-zero-check` | No zero-address validation on params | We use `initialize()` not constructor — different pattern |
 | `reentrancy-events` | Events emitted after external calls | May indicate CEI violation, usually benign |
 | `too-many-digits` | Large numeric literals | Tier amounts in wei — expected, not a bug |
+| `unused-import` | Solidity imports declared but never used (added 0.10.2) — **nota:** ignora `filter_paths`, puede fallar en `lib/` aunque esté excluido ([#2415](https://github.com/crytic/slither/issues/2415)) | Limpiar imports en resolvers y vault antes de audit |
 | `dead-code` | Unreachable functions | May indicate unused game resolvers |
 | `costly-loop` | Expensive operations in loops (informational) | Tier iteration, player lists — use cached length |
 | `unindexed-event-address` | Address params in events not indexed (added 0.11.4) | All player/operator addresses in events should be indexed for efficient filtering |

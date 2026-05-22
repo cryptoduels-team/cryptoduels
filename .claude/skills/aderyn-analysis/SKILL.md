@@ -11,7 +11,7 @@ triggers:
   - second opinion security
   - centralization risk
   - aderyn mcp
-verified: 2026-05-15
+verified: 2026-05-22
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:
@@ -25,8 +25,8 @@ public good). It complements Slither (Python/Trail of Bits) by using a different
 AST engine and detector philosophy — running both catches more bugs than either
 alone.
 
-**Current version:** v0.6.8 (January 22, 2026 — still latest as of 2026-05-15).
-npm package: v0.6.5.
+**Current version:** v0.6.8 (January 22, 2026 — still latest as of 2026-05-22).
+npm package: v0.6.8 (the v0.6.5 npm-publish gap was resolved; v0.6.8 is now on npm).
 
 > **Release cadence (2026):** Cyfrin commits to shipping new detectors EVERY
 > MONTH. Re-verify this skill monthly and check `aderyn registry` after upgrade
@@ -433,8 +433,19 @@ cd contracts && aderyn . -x test,node_modules --output aderyn-report.json
 cd contracts && aderyn . -x test,node_modules --output aderyn-report.sarif
 ```
 
-Aderyn also provides a **GitHub Action** ("Aderyn CI Assistant") for automated
-PR analysis.
+Aderyn also provides a **GitHub Action** (`Cyfrin/aderyn-ci@v0`) for automated
+PR analysis. `fail-on` accepts `high`, `low`, or `any`; omit it to emit warnings only.
+
+```yaml
+# .github/workflows/security.yml (Foundry project)
+- name: Aderyn Check
+  uses: Cyfrin/aderyn-ci@v0
+  with:
+    fail-on: high   # fail PR on High findings; use "low" or "any" for stricter CI
+```
+
+> **Hardhat note for CI:** compile before the Aderyn step:
+> `run: cd contracts && npx hardhat compile && aderyn . --output aderyn-report.json`
 
 ## Anti-Patterns
 

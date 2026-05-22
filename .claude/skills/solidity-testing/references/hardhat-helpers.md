@@ -1,219 +1,174 @@
-# Hardhat Network Helpers — API Reference
+# Hardhat Network Helpers — API Reference (HH3)
 
-Paquete: `@nomicfoundation/hardhat-network-helpers` (incluido en `hardhat-toolbox`).
+En HH3, los network helpers se obtienen de `network.connect()` — NO se importan como módulo externo.
 
-## Import
+## Patrón HH3 (CryptoDuels)
 
 ```typescript
-import {
-  mine, mineUpTo, time, loadFixture,
-  setBalance, setCode, setNonce, setStorageAt,
-  impersonateAccount, stopImpersonatingAccount,
-  takeSnapshot, getStorageAt, dropTransaction,
-  setBlockGasLimit, setCoinbase, setNextBlockBaseFeePerGas, setPrevRandao,
-} from "@nomicfoundation/hardhat-network-helpers";
+import { network } from 'hardhat';
+
+const { viem, networkHelpers } = await network.connect();
+// networkHelpers expone: mine, time, setBalance, impersonateAccount, takeSnapshot, ...
 ```
+
+> **Migración HH2→HH3**: reemplazar `import { mine, time } from "@nomicfoundation/hardhat-network-helpers"` por `const { networkHelpers } = await network.connect()`.
+
+## Funciones disponibles en networkHelpers
 
 ## Mining
 
-### `mine(blocks?, options?)`
-
-Mina N bloques. Default: 1 bloque.
+### `networkHelpers.mine(blocks?, options?)`
 
 ```typescript
-await mine();           // 1 bloque
-await mine(100);        // 100 bloques (para CANCEL_DELAY)
-await mine(10, { interval: 60 }); // 10 bloques, 60s entre cada uno
+await networkHelpers.mine();                       // 1 bloque
+await networkHelpers.mine(101);                    // CANCEL_DELAY (100) + 1
+await networkHelpers.mine(10, { interval: 60 });   // 10 bloques, 60s entre cada uno
 ```
 
-**CryptoDuels**: `CANCEL_DELAY = 100 bloques` → `await mine(101)` antes de `cancelDuel`.
-
-### `mineUpTo(blockNumber)`
-
-Mina hasta alcanzar un block number específico.
+### `networkHelpers.mineUpTo(blockNumber)`
 
 ```typescript
-const targetBlock = (await ethers.provider.getBlockNumber()) + 100;
-await mineUpTo(targetBlock);
+const publicClient = await viem.getPublicClient();
+const current = await publicClient.getBlockNumber();
+await networkHelpers.mineUpTo(current + 100n);
 ```
 
 ## Time Manipulation
 
-### `time.increase(seconds)`
-
-Avanza el reloj y mina un bloque.
+### `networkHelpers.time.increase(seconds)`
 
 ```typescript
-await time.increase(3600);  // +1 hora
-await time.increase(86400); // +1 día
-await time.increase(time.duration.days(7)); // +7 días (con helper)
+await networkHelpers.time.increase(3600);   // +1 hora
+await networkHelpers.time.increase(86400);  // +1 día
 ```
 
-### `time.increaseTo(timestamp)`
+### `networkHelpers.time.setNextBlockTimestamp(timestamp)`
 
-Avanza a un timestamp absoluto y mina un bloque.
+Establece timestamp del siguiente bloque SIN minar.
 
 ```typescript
-const futureTimestamp = (await time.latest()) + 3600;
-await time.increaseTo(futureTimestamp);
+await networkHelpers.time.setNextBlockTimestamp(1710000000n);
+await vault.write.deposit([amount], { account: player1.account });
 ```
 
-### `time.setNextBlockTimestamp(timestamp)`
-
-Establece timestamp del siguiente bloque SIN minar. Útil para controlar exactamente cuándo se ejecuta una transacción.
+### `networkHelpers.time.latest()`
 
 ```typescript
-const exactTime = 1710000000;
-await time.setNextBlockTimestamp(exactTime);
-await vault.connect(player1).deposit(amount); // ejecuta en exactTime
-```
-
-### `time.latest()`
-
-Retorna timestamp del último bloque minado.
-
-```typescript
-const now = await time.latest();
-```
-
-### `time.latestBlock()`
-
-Retorna número del último bloque.
-
-```typescript
-const blockNum = await time.latestBlock();
-```
-
-### Duration Helpers
-
-```typescript
-time.duration.years(1)    // 31536000
-time.duration.weeks(1)    // 604800
-time.duration.days(1)     // 86400
-time.duration.hours(1)    // 3600
-time.duration.minutes(1)  // 60
-time.duration.millis(500) // 0 (rounds down to seconds)
+const now = await networkHelpers.time.latest(); // bigint
 ```
 
 ## Account Manipulation
 
-### `setBalance(address, balance)`
+### `networkHelpers.setBalance(address, balance)`
 
 ```typescript
-// Fondear operator con ETH para VRF fees
-await setBalance(operator.address, ethers.parseEther("100"));
+// Fondear operator con RON para VRF fees
+await networkHelpers.setBalance(operator.account.address, 10n ** 18n);
 ```
 
-### `impersonateAccount(address)` / `stopImpersonatingAccount(address)`
-
-Simular transacciones desde cualquier address sin private key.
+### `networkHelpers.impersonateAccount(address)`
 
 ```typescript
-await impersonateAccount(vrfCoordinatorAddress);
-await setBalance(vrfCoordinatorAddress, ethers.parseEther("1")); // necesita gas
+await networkHelpers.impersonateAccount(vrfCoordinatorAddress);
+await networkHelpers.setBalance(vrfCoordinatorAddress, 10n ** 18n);
 
-const vrfSigner = await ethers.getSigner(vrfCoordinatorAddress);
-await vault.connect(vrfSigner).rawFulfillRandomSeed(reqHash, seed);
+// Llamar como VRF coordinator (usando viem wallet client impersonado)
+const [vrfWallet] = await viem.getWalletClients();
+// ... o usar viem.send() directamente con from: vrfCoordinatorAddress
 
-await stopImpersonatingAccount(vrfCoordinatorAddress);
+await networkHelpers.stopImpersonatingAccount(vrfCoordinatorAddress);
 ```
 
 **Uso CryptoDuels**: Simular callback VRF directamente sin MockVRFCoordinator.
 
-### `setCode(address, code)`
-
-Inyectar bytecode en una address. Útil para simular contratos desplegados.
-
-```typescript
-const code = await ethers.provider.getCode(realContractAddress);
-await setCode(mockAddress, code);
-```
-
-### `setNonce(address, nonce)` / `setStorageAt(address, slot, value)`
+### `networkHelpers.setCode(address, bytecode)` / `networkHelpers.setStorageAt(...)`
 
 Manipulación low-level. Raro en tests CryptoDuels.
 
 ## Snapshots
 
-### `takeSnapshot()` / `snapshot.restore()`
-
-Snapshot manual del estado completo de la blockchain.
+### `networkHelpers.takeSnapshot()` / `snapshot.restore()`
 
 ```typescript
-const snapshot = await takeSnapshot();
-
-// ... hacer operaciones
-await vault.connect(player1).deposit(amount);
-
+const snapshot = await networkHelpers.takeSnapshot();
+await vault.write.deposit([amount], { account: player1.account });
 await snapshot.restore(); // revert al estado pre-deposit
 ```
 
-**Nota**: `loadFixture` usa snapshots internamente — rara vez necesitas `takeSnapshot` manualmente. Útil para tests donde necesitas explorar múltiples caminos desde un mismo estado.
+Raro en práctica — cada test llama directamente a su fixture function que crea una conexión fresca.
 
 ## Block Manipulation (Avanzado)
 
-### `setPrevRandao(value)`
-
-Establece el `prevrandao` del siguiente bloque. Relevante para contratos que usan `block.prevrandao`.
+### `networkHelpers.setPrevRandao(value)`
 
 ```typescript
-await setPrevRandao(42n);
+await networkHelpers.setPrevRandao(42n);
 ```
 
-### `setNextBlockBaseFeePerGas(baseFee)`
-
-Controlar base fee para tests de gas.
+### `networkHelpers.setNextBlockBaseFeePerGas(baseFee)`
 
 ```typescript
-await setNextBlockBaseFeePerGas(ethers.parseUnits("20", "gwei")); // Ronin floor
+import { parseUnits } from 'viem';
+await networkHelpers.setNextBlockBaseFeePerGas(parseUnits('1', 'gwei')); // Ronin L2 basefee
 ```
 
-### `dropTransaction(txHash)`
-
-Eliminar transacción pendiente del mempool.
-
-### `setBlockGasLimit(limit)` / `setCoinbase(address)`
-
-Configuración de bloque. Raro fuera de tests muy específicos.
-
-## Patrones CryptoDuels
+## Patrones CryptoDuels (HH3 + viem + node:assert)
 
 ### Test cancelDuel tras CANCEL_DELAY
 
 ```typescript
-it("player can cancel after CANCEL_DELAY blocks", async () => {
-  const { vault, player1, duelId } = await loadFixture(withActiveDuelFixture);
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { network } from 'hardhat';
+import { withActiveDuelFixture } from './helpers/fixtures.js';
+
+it('player can cancel after CANCEL_DELAY blocks', async () => {
+  const { vault, player1, duelId, networkHelpers } = await withActiveDuelFixture();
+  // (networkHelpers se puede exponer desde el fixture, o volver a obtener:)
+  const { networkHelpers: nh } = await network.connect();
 
   // Todavía no han pasado suficientes bloques
-  await expect(vault.connect(player1).cancelDuel(duelId))
-    .to.be.revertedWithCustomError(vault, "CancelDelayNotReached");
+  await assert.rejects(
+    vault.write.cancelDuel([duelId], { account: player1.account }),
+    (e: unknown) => {
+      assert.ok((e as Error).message.includes('CancelDelayNotReached'));
+      return true;
+    }
+  );
 
-  // Avanzar bloques
-  await mine(101);
+  await nh.mine(101);
 
   // Ahora sí puede cancelar
-  await expect(vault.connect(player1).cancelDuel(duelId))
-    .to.emit(vault, "DuelCancelled")
-    .withArgs(duelId);
+  await assert.doesNotReject(
+    vault.write.cancelDuel([duelId], { account: player1.account })
+  );
 });
 ```
 
 ### Test timestamp-dependent logic
 
 ```typescript
-it("tier expiry works correctly", async () => {
-  const { vault, owner } = await loadFixture(deployFixture);
+it('tier expiry works correctly', async () => {
+  const { vault, owner } = await deployFixture();
+  const { networkHelpers } = await network.connect();
 
-  // Configurar tier con expiración
-  const expiry = (await time.latest()) + 3600; // +1h
-  await vault.connect(owner).setTierExpiry(1, expiry);
+  const now = await networkHelpers.time.latest();
+  const expiry = now + 3600n; // +1h
+  await vault.write.setTierExpiry([1n, expiry], { account: owner.account });
 
   // Antes de expirar: funciona
-  await expect(vault.connect(owner).useTier(1)).to.not.be.reverted;
+  await assert.doesNotReject(
+    vault.write.useTier([1n], { account: owner.account })
+  );
 
   // Después de expirar: reverts
-  await time.increase(3601);
-  await expect(vault.connect(owner).useTier(1))
-    .to.be.revertedWithCustomError(vault, "TierExpired");
+  await networkHelpers.time.increase(3601);
+  await assert.rejects(
+    vault.write.useTier([1n], { account: owner.account }),
+    (e: unknown) => {
+      assert.ok((e as Error).message.includes('TierExpired'));
+      return true;
+    }
+  );
 });
 ```

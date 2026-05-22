@@ -88,6 +88,28 @@ Do not batch-fix multiple critical findings in one commit — introduces regress
 
 ---
 
+## Manual Review Checklist (17 items)
+
+- [ ] 1. Todos los external/public tienen access control apropiado
+- [ ] 2. CEI pattern en todas las funciones con external calls
+- [ ] 3. `nonReentrant` en `withdraw()`, `cancelDuel()`, VRF callback
+- [ ] 4. `_disableInitializers()` en constructor de implementation
+- [ ] 5. `__gap` arrays en todos los contratos base
+- [ ] 6. `SafeERC20` para todas las operaciones de token
+- [ ] 7. No arithmetic sin checked (o `unchecked` justificado)
+- [ ] 8. Custom errors (no require strings)
+- [ ] 9. Events emitidos para todos los cambios de estado
+- [ ] 10. No hardcoded addresses (excepto USDC y VRF en deploy)
+- [ ] 11. `withdraw()` y `cancelDuel()` no pausables
+- [ ] 12. Fee wallets inmutables verificadas en `initialize()`
+- [ ] 13. Invariante contable: `sum(balances) + sum(escrows) == USDC.balanceOf(vault)`
+- [ ] 14. VRF callback verifica `duel.status == ACTIVE`
+- [ ] 15. Upgrade test: deploy v1, upgrade to v2, verify state preserved
+- [ ] 16. No `delegatecall` a direcciones controladas por usuarios (Bybit lesson)
+- [ ] 17. No dependencia en `tx.origin == msg.sender` ni `isContract()` (EIP-7702)
+
+---
+
 ## CryptoDuels Critical Audit Areas
 
 | Area | Key risks | Location |

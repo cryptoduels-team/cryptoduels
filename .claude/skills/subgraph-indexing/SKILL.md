@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-05-15** — graph-cli `0.98.1` (latest stable, npm; sin release 0.99/1.0 a esta fecha), specVersion `1.3.0`, apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). Ronin oficialmente soportado por The Graph (network identifier: `ronin`, chain ID `eip155:2020`, sin cambio post-L2). Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network. Hardfork L2 completado el 12-may-2026 en bloque 55,577,490.
+> **Verificado: 2026-05-22** — graph-cli `0.98.1` (latest stable, npm; sin release 0.99/1.0 a esta fecha), graph-ts `0.38.2` (actualizado hace ~1 mes), specVersion `1.3.0`, apiVersion `0.0.9`, AssemblyScript `0.27.x` (asc). Ronin oficialmente soportado por The Graph (network identifier: `ronin`, chain ID `eip155:2020`, sin cambio post-L2). Hosted Service deprecado desde junio 2024 — solo Studio + decentralized network. Hardfork L2 completado el 12-may-2026 en bloque 55,577,490. Ronin en decentralized network: servido por **Upgrade Indexer altruista** de Edge & Node — indexing rewards GRT pueden no estar activos (depende del CIP; verificar antes de publicar).
 
 # Subgraph Indexing — CryptoDuels on Ronin
 
@@ -86,6 +86,9 @@ GraphQL API (Subgraph Studio endpoint)
 ```bash
 # Use pnpm (CryptoDuels project policy — never npm/yarn)
 pnpm add -g @graphprotocol/graph-cli@0.98.1
+# graph-ts (AssemblyScript runtime) — pin exact version
+# add to subgraph/package.json devDependencies:
+# "@graphprotocol/graph-ts": "0.38.2"
 
 # Initialize — CLI will prompt for network, address, ABI, startBlock
 graph init cryptoduels-vault
@@ -254,7 +257,9 @@ graph deploy cryptoduels-vault
 graph publish --protocol-network arbitrum-one
 ```
 
-Publishing creates an on-chain record on Arbitrum One. Add GRT curation signal (minimum 3,000 GRT recommended) to attract indexers. Without signal, the subgraph may not be indexed.
+Publishing crea un registro on-chain en Arbitrum One (requiere gas en ARB, **no GRT**). Para que los indexers sirvan el subgraph en la decentralized network, añade **curation signal** (~3.000 GRT recomendado). Sin signal, el subgraph puede no atraer indexers fuera del Upgrade Indexer.
+
+> **Nota Ronin 2026**: Ronin está en la decentralized network servido actualmente por el **Upgrade Indexer altruista** de Edge & Node. Los indexing rewards GRT para Ronin pueden no estar activos hasta completar el CIP. Verifica el estado antes de publicar: [thegraph.com/docs/en/supported-networks/ronin/](https://thegraph.com/docs/en/supported-networks/ronin/)
 
 **Studio endpoint format:**
 ```
@@ -322,7 +327,7 @@ Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). 
 
 | Platform | Modelo | Ronin support | GRT required | Notas 2026 |
 |----------|--------|---------------|--------------|------------|
-| The Graph Studio | Decentralized network | Sí (`ronin`, chain ID 2020, post-L2 verificado) | Sí (3.000+ GRT para publicar) | Oficial; free tier en Studio (límites: ver dashboard) |
+| The Graph Studio | Decentralized network | Sí (`ronin`, chain ID 2020, post-L2 verificado) | Curation signal ~3.000 GRT recomendado (publicar no requiere GRT, solo gas ARB); Upgrade Indexer altruista activo; rewards GRT pendientes de CIP | Oficial; free tier en Studio (límites: ver dashboard) |
 | SubQuery | Hosted + SQD Network (gratis) | Sí — cadálogo nativo Ronin | No | Open-source; free hosting vía SQD Network; usado en proyectos Ronin existentes |
 | Envio HyperIndex | Hosted managed | Sí — cualquier EVM con RPC; HyperSync nativo pendiente | No | 143× más rápido que The Graph (benchmark Sentio 2025); TypeScript handlers |
 | Goldsky | Hosted + streaming | Comprobar dashboard | No | Mirror pipelines — streaming a DB propia; webhooks; ideal para analytics |
@@ -368,7 +373,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | `startBlock: 0` performance | Indexing from block 0 on Ronin takes days. Always set to the Vault deployment block. |
 | Network name in subgraph.yaml | Must be exactly `ronin` (not `ronin-mainnet`, not `eip155:2020`). |
 | Arbitrum required to publish | Publishing to the decentralized network creates on-chain records on Arbitrum One, not Ronin. |
-| GRT curation signal | Without 3,000+ GRT signal, indexers may ignore your subgraph. Studio endpoint works without it. |
+| GRT curation signal | Publishing to the decentralized network requires Arbitrum One gas (not GRT). The ~3,000 GRT is curation signal to attract indexers — not a publish fee. Without signal, only the Upgrade Indexer serves the subgraph. Studio endpoint works without any GRT. |
 | Reindexing delay | Schema changes require full reindex. Plan schema carefully before mainnet launch. |
 | Not real-time | Subgraph lags 1–30 min on initial index. Use the event listener for live duel state. |
 | ABI must match exactly | Event signatures in subgraph.yaml must match the Solidity event signature character-for-character. |
@@ -380,7 +385,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Saigon chain ID changed | Saigon migró el 5 feb 2026, chain ID pasó de 2021 a 202601. Mainnet conserva 2020. |
 | AssemblyScript compiler | Subgraph apiVersion 0.0.9 requiere `asc` (assemblyscript) >= 0.27.x. Validar con `asc --version` antes de `graph build`. |
 | `graph init` auto-migrates | Ejecutar `graph init` puede generar specVersion/apiVersion superiores al máximo soportado por el indexer. Pinear manualmente a 1.3.0 / 0.0.9 si hay rechazo de deploy. |
-| Composed subgraphs requirement | Si usás composición (subgraph que lee de otro subgraph), las entidades source DEBEN tener `@entity(immutable: true)`. |
+| Composed subgraphs requirement | Si usás composición (subgraph que lee de otro subgraph): (1) entidades source DEBEN tener `@entity(immutable: true)`, (2) máximo 5 source subgraphs, (3) todas las datasources deben ser de la misma chain, (4) requiere specVersion ≥ 1.3.0 en el subgraph dependiente. |
 | Subgraph Studio free tier | Free tier disponible; límites exactos de queries/mes pueden variar — comprobar Studio dashboard para cuota actualizada. Más allá → pago en GRT o tarjeta. |
 
 ## 12. Anti-Patterns
@@ -396,7 +401,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Querying without `first` limit | Default 100 entities per field; paginate explicitly |
 | Using call handlers on Ronin | Call handlers are not supported on all EVM chains; use event handlers only |
 | Hardcoding Studio endpoint in production | Switch to decentralized network endpoint after publishing |
-| Publishing without GRT signal | Subgraph may never be indexed on the decentralized network |
+| Publishing without GRT curation signal | Subgraph may only be served by the altruistic Upgrade Indexer; no redundancy. Add ~3,000 GRT curation signal to attract dedicated indexers. |
 
 ## 13. Reference Map
 
@@ -407,7 +412,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Vault contract events and ABI | `.claude/skills/solidity-ronin` (or `contracts/artifacts`) |
 | Monorepo placement for `packages/subgraph` | `.claude/skills/turborepo-monorepo` |
 | The Graph official docs | https://thegraph.com/docs/en/subgraphs/quick-start/ |
-| Ronin network page on The Graph | https://thegraph.com/docs/en/supported-networks/ronin/ |
+| Ronin network page on The Graph (Upgrade Indexer status) | https://thegraph.com/docs/en/supported-networks/ronin/ |
 | Publishing to decentralized network | https://thegraph.com/docs/en/subgraphs/developing/publishing/publishing-a-subgraph/ |
 | graph-tooling CHANGELOG | https://github.com/graphprotocol/graph-tooling/blob/main/packages/cli/CHANGELOG.md |
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
