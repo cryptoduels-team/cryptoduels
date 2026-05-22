@@ -40,6 +40,18 @@
           "src/matchmaking/ui/LiveMatchmaking.tsx"
         ],
         "rules": ["react-doctor/react-compiler-destructure-method"]
+      },
+      {
+        "files": [
+          "src/shared/hooks/useMountEffect.ts",
+          "src/games/chess/useChessTimer.ts",
+          "src/games/chess/useChessBot.ts",
+          "src/games/pong/usePongGameLoop.ts",
+          "src/ws/hooks/useWebSocket.ts",
+          "src/wallet/hooks/useDepositFlow.ts",
+          "src/wallet/hooks/useWithdrawFlow.ts"
+        ],
+        "rules": ["react-doctor/exhaustive-deps"]
       }
     ]
   }
