@@ -55,6 +55,7 @@ import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { cancelAllOffers } from './matchmaking/bot-consent.js';
 import { MatchmakingQueue } from './matchmaking/queue.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
+import { CompensationMonitor } from './monitoring/compensation-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
@@ -105,6 +106,11 @@ async function main(): Promise<void> {
 
   // --- Create infrastructure ---
   const bus = new TypedEventBus();
+
+  // Subscribe compensation monitor before any saga can run — catches escalations
+  // emitted during startup (e.g., state reconciliation or early bot matches).
+  const compensationMonitor = new CompensationMonitor(bus);
+  compensationMonitor.start();
 
   // Select implementations based on Redis availability
   const checkpointStore: ICheckpointStore = redis
@@ -359,6 +365,9 @@ async function main(): Promise<void> {
     // 9. Stop stats broadcaster + delivery manager
     statsBroadcaster.stop();
     deliveryManager.clear();
+
+    // 9b. Stop compensation monitor
+    compensationMonitor.stop();
 
     // 10. Disconnect event bus
     bus.removeAllListeners();
