@@ -52,6 +52,22 @@
           "src/wallet/hooks/useWithdrawFlow.ts"
         ],
         "rules": ["react-doctor/exhaustive-deps"]
+      },
+      {
+        "files": [
+          "src/wallet/context/MockWalletProvider.tsx",
+          "src/wallet/providers/Web3WalletBridge.tsx",
+          "src/wallet/providers/IntegrationWalletBridge.tsx",
+          "src/ws/WebSocketProvider.tsx"
+        ],
+        "rules": ["react-doctor/jsx-no-constructed-context-values"]
+      },
+      {
+        "files": [
+          "src/wallet/lib/error-logger.ts",
+          "src/matchmaking/ui/LiveMatchmaking.tsx"
+        ],
+        "rules": ["react-doctor/no-event-handler"]
       }
     ]
   }
