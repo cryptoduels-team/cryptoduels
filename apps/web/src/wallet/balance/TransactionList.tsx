@@ -2,12 +2,18 @@
 
 import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
 import { flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
+import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 import { transactionColumns } from '@/wallet/balance/transaction-columns';
 import type { Transaction } from '@/wallet/data/transaction-types';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
+
+// Subtle fade applied only to opacity — no transform, no bounce. Data tables
+// are information-dense UI; 150 ms ease-out is the minimum perceivable cue
+// that the content changed without being distracting.
+const FADE = { duration: 0.15, ease: 'easeOut' } as const;
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -24,6 +30,10 @@ function EmptyState() {
 }
 
 export function TransactionList({ transactions, className }: TransactionListProps) {
+  // React Compiler opt-out: TanStack Table v8 is compiler-incompatible (React
+  // Compiler PR #31820). Compiling this component makes the table silently stop
+  // reacting to data changes in a production build. See react-table-compiler-optout.test.ts.
+  'use no memo';
   const table = useReactTable<Transaction>({
     data: transactions,
     columns: transactionColumns,
@@ -47,72 +57,100 @@ export function TransactionList({ transactions, className }: TransactionListProp
         </div>
       </div>
 
-      {/* List card */}
-      <ul
-        className="overflow-hidden rounded-[16px] border border-border-subtle bg-background-sunken list-none m-0 p-0"
-        aria-label="Transacciones recientes"
-      >
+      {/* List card — AnimatePresence fades empty↔rows on swap (opacity only). */}
+      <AnimatePresence mode="wait" initial={false}>
         {transactions.length === 0 ? (
-          <EmptyState />
+          <m.div
+            key="empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={FADE}
+          >
+            <EmptyState />
+          </m.div>
         ) : (
-          table.getRowModel().rows.map((row, index) => {
-            const tx = row.original;
-            const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(tx.txHash ?? '');
-            const explorerUrl = isValidTxHash ? `${RONIN_EXPLORER_BASE}/${tx.txHash}` : undefined;
-            const cells = row.getVisibleCells();
-            const rowContent = (
-              <>
-                {/* Type icon cell */}
-                {flexRender(cells[0].column.columnDef.cell, cells[0].getContext())}
+          <m.div
+            key="list"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={FADE}
+          >
+            {/* aria-live="polite": screen readers announce when new transactions
+                load or the list updates while the user is on the page. */}
+            <ul
+              className="overflow-hidden rounded-[16px] border border-border-subtle bg-background-sunken list-none m-0 p-0"
+              aria-label="Transacciones recientes"
+              aria-live="polite"
+            >
+              {table.getRowModel().rows.map((row, index) => {
+                const tx = row.original;
+                const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(tx.txHash ?? '');
+                const explorerUrl = isValidTxHash
+                  ? `${RONIN_EXPLORER_BASE}/${tx.txHash}`
+                  : undefined;
+                const cells = row.getVisibleCells();
+                const rowContent = (
+                  <>
+                    {/* Type icon cell */}
+                    {flexRender(cells[0].column.columnDef.cell, cells[0].getContext())}
 
-                {/* Description cell (flex-1) */}
-                <div className="min-w-0 flex-1">
-                  {flexRender(cells[1].column.columnDef.cell, cells[1].getContext())}
-                </div>
+                    {/* Description cell (flex-1) */}
+                    <div className="min-w-0 flex-1">
+                      {flexRender(cells[1].column.columnDef.cell, cells[1].getContext())}
+                    </div>
 
-                {/* Amount + status cell */}
-                {flexRender(cells[2].column.columnDef.cell, cells[2].getContext())}
-              </>
-            );
+                    {/* Amount + status cell */}
+                    {flexRender(cells[2].column.columnDef.cell, cells[2].getContext())}
+                  </>
+                );
 
-            // Sync the aria-label between <a> and <div> paths via a single
-            // expression so renames in one don't drift from the other (cross-model
-            // MEDIUM PR #345 — DRY between render branches).
-            const rowAriaLabel = `${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`;
-            return (
-              <li key={row.id} className="list-none">
-                {index > 0 && <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />}
-                {explorerUrl ? (
-                  <a
-                    href={explorerUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      'flex w-full items-center gap-3 px-5 py-4',
-                      'transition-colors hover:bg-foreground/[0.02]',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                // Sync the aria-label between <a> and <div> paths via a single
+                // expression so renames in one don't drift from the other (DRY
+                // between render branches).
+                const rowAriaLabel = `${tx.description} — ${tx.amount} USDC, ${tx.relativeTime}`;
+                return (
+                  <li key={row.id} className="list-none">
+                    {index > 0 && (
+                      <div className="mx-5 h-px bg-border-subtle/40" aria-hidden="true" />
                     )}
-                    aria-label={rowAriaLabel}
-                  >
-                    {rowContent}
-                  </a>
-                ) : (
-                  // HTML5: <section> requires a thematic heading; a tx row is
-                  // neither thematic nor standalone, just a row inside <ul>/<li>.
-                  // <div> is the correct semantic-neutral container; <li> parent
-                  // already provides list semantics. (Cross-model HIGH PR #345.)
-                  <div
-                    className="flex w-full items-center gap-3 px-5 py-4"
-                    aria-label={rowAriaLabel}
-                  >
-                    {rowContent}
-                  </div>
-                )}
-              </li>
-            );
-          })
+                    {explorerUrl ? (
+                      <a
+                        href={explorerUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                          'flex w-full items-center gap-3 px-5 py-4',
+                          'transition-colors hover:bg-foreground/[0.02]',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                        )}
+                        aria-label={rowAriaLabel}
+                      >
+                        {rowContent}
+                      </a>
+                    ) : (
+                      // HTML5: <section> requires a thematic heading; a tx row is
+                      // neither thematic nor standalone, just a row inside <ul>/<li>.
+                      // <div role="group"> exposes the aria-label to assistive tech;
+                      // a plain <div> is a generic container whose accessible name is
+                      // ignored by browsers. The <li> parent already provides list
+                      // semantics, so role="group" adds labelling without duplication.
+                      <div
+                        role="group"
+                        className="flex w-full items-center gap-3 px-5 py-4"
+                        aria-label={rowAriaLabel}
+                      >
+                        {rowContent}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </m.div>
         )}
-      </ul>
+      </AnimatePresence>
 
       {/* View all link */}
       {transactions.length > 0 && (
