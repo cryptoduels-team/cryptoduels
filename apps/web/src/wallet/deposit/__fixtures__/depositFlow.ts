@@ -9,7 +9,7 @@
 import { vi } from 'vitest';
 import { BUSY_STEPS } from '@/wallet/hooks/useDepositFlow';
 
-export type DepositStep =
+type DepositStep =
   | 'idle'
   | 'checking'
   | 'approving'
@@ -34,7 +34,7 @@ export interface FlowState {
 }
 
 // Hardhat #0 — default "connected" wallet for tests; pass `address: undefined` to simulate a disconnect.
-export const CONNECTED_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' as const;
+const CONNECTED_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' as const;
 
 export function makeFlow(overrides: Partial<FlowState> = {}): FlowState {
   const step = overrides.step ?? 'idle';

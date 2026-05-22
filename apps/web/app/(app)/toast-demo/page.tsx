@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { m } from 'framer-motion';
+import { m } from 'motion/react';
 import { notFound } from 'next/navigation';
 import { toast } from '@/shared/lib/toast';
 
