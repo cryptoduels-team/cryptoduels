@@ -76,4 +76,4 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 | Deploy from local with `railway up` in CI | Use GitHub integration for reproducible CI deploys |
 | Bind a `0.0.0.0` (legado) | Bind a `::` para soportar dual-stack y legacy IPv6-only envs |
 | Confiar solo en `railway logs` para auditoria | Shipear a Axiom/Sentry/SigNoz via Locomotive — el dashboard no es queryable a largo plazo |
-| Asumir que Railway = uptime garantizado | Worker idempotente + on-chain state recovery; Railway tuvo incidente 20-nov-2025 que retraso deploys por queue |
+| Asumir que Railway = uptime garantizado | Worker idempotente + on-chain state recovery. GCP outage 19-may-2026: ~8h plataforma caída (control plane GCP suspendido, edge proxies fallaron al expirar cache rutas). Ver `references/railway-metal.md` |

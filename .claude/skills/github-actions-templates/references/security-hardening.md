@@ -1,7 +1,7 @@
 # Security Hardening — GitHub Actions
 
 > Referencia detallada de seguridad para workflows de CryptoDuels.
-> Cuando reactivemos CI, estos patrones son obligatorios desde el día 1.
+> Última actualización: 2026-05-22. Cuando reactivemos CI, estos patrones son obligatorios desde el día 1.
 
 ## SHA Pinning (obligatorio para third-party actions)
 
@@ -9,17 +9,21 @@
 
 **Provenance caveat**: Pinear SHA garantiza inmutabilidad de contenido pero NO de origen. Verifica que el SHA viene del repo oficial (no de un fork) — la plataforma no lo valida automáticamente.
 
-**Formato canónico** (extraído del workflow `.disabled` del proyecto):
+**Formato canónico** (SHAs actualizados a mayo 2026):
 
 ```yaml
-- uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-- uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-- uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+- uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+- uses: actions/setup-node@<SHA> # v6  ← obtener de github.com/actions/setup-node/releases
+- uses: pnpm/action-setup@8912a9102ac27614460f54aedde9e1e7f9aec20d # v6.0.5
 ```
 
 El comentario trailing preserva legibilidad humana mientras el SHA bloquea el código exacto que auditaste.
 
-**Excepción aceptable**: Actions oficiales de `actions/*` (mantenidas por GitHub) en workflows internos no críticos. Para CryptoDuels (maneja USDC) → SIEMPRE SHA pin todo, incluido `actions/*`.
+**Provenance warning (marzo 2026)**: en la cadena del ataque a Trivy/aquasecurity, el SHA de `actions/checkout` fue modificado por un commit HUÉRFANO de un fork. El SHA era técnicamente válido pero **no pertenecía a ninguna rama del repo oficial** — GitHub marcaba el commit con un banner amarillo. Dependabot habría creado una PR de bump con ese SHA, y un revisor desatento la habría mergeado.
+
+Regla derivada: al revisar PRs de Dependabot que tocan actions, verificar que el SHA del comentario corresponde al tag en `github.com/{org}/{action}/releases`. Un SHA que no aparece en ningún release tag es una señal de compromiso.
+
+**Excepción aceptable**: Actions de `actions/*` mantenidas por GitHub en workflows internos no críticos. Para CryptoDuels (maneja USDC) → SHA pin SIEMPRE, incluido `actions/*`.
 
 ## Version Cooldown (7-14 días)
 
@@ -138,6 +142,13 @@ Para CryptoDuels: repo privado, 1-dev + AI. NO usar `pull_request_target` nunca 
 | `allstar` (OpenSSF) | GitHub App que enforce políticas org-wide | Cuando crezca el equipo |
 
 Para CryptoDuels solo: `zizmor` + `pinact` cuando reactive CI.
+
+**zizmor novedades 2026**:
+- v1.11.0+: integración IDE vía LSP — extensión oficial para VS Code en el Marketplace
+- Soporte completo de YAML anchors (antes era best-effort — causaba crashes y findings erróneos)
+- Produce SARIF vía `--format=sarif` → subir a GitHub Security tab con `github/codeql-action/upload-sarif`
+- `dependabot-cooldown` rule: detecta bumps sin cooldown mínimo
+- Trail of Bits colaboró en hardening del parser (mayo 2026)
 
 ## GitHub Actions 2026 Security Roadmap
 

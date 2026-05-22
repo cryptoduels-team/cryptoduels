@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Sentry v10.47 (OTel v2). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook.
+> Verificado: 2026-05-22. Sentry v10.47 (OTel v2). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Delta 2026-05-22: OpenSLO v1 (§16), Prometheus recording rules para burn rate (§10.1).
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -266,6 +266,34 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 
 > Source: Google SRE Workbook "Alerting on SLOs" (validated 2026-05). The 4-tier scheme replaces the older 3-tier — the new `Warning` level catches medium-speed burns that the 3d/6h ticket would miss for too long.
 
+### 10.1 Prometheus Recording Rules (self-hosted stack)
+
+Pre-compute burn rates como recording rules para no sobrecargar el engine en cada evaluación de alerta:
+
+```yaml
+# prometheus/rules/slo_burn_rates.yaml
+groups:
+  - name: slo_burn_rates
+    interval: 30s
+    rules:
+      # Error ratio por ventana (adaptar expr a la métrica real)
+      - record: slo:duel_resolve:error_ratio:5m
+        expr: |
+          1 - (
+            sum(rate(cryptoduels_duel_resolution_duration_seconds_count{le="6"}[5m]))
+            / sum(rate(cryptoduels_duel_resolution_duration_seconds_count[5m]))
+          )
+      - record: slo:duel_resolve:burn_rate:1h
+        expr: avg_over_time(slo:duel_resolve:error_ratio:5m[1h]) / 0.01
+      - record: slo:duel_resolve:burn_rate:6h
+        expr: avg_over_time(slo:duel_resolve:error_ratio:5m[6h]) / 0.01
+```
+
+Patrón general: `burn_rate = error_ratio_over_window / (1 - SLO_target)`.
+Para un SLO de 99% → divisor = `0.01`. Para 99.5% → `0.005`.
+
+> Solo relevante si se añade Prometheus/Grafana al stack. Con Sentry-only, omitir — Sentry calcula burn rates internamente.
+
 ### CryptoDuels Alert Rules
 
 | Alert | Condition | Severity | Cross-ref |
@@ -350,7 +378,54 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 
 **CryptoDuels rule**: AI-assisted SRE may **observe and recommend**, but humans approve any remediation that touches operator wallet, USDC vault, or VRF flow. Funds at risk = manual gate.
 
-## 15. Reference Map
+## 15. OpenSLO — SLOs como Código (Estándar Vendor-Neutral)
+
+[OpenSLO v1.0](https://openslo.com) es la especificación abierta (APLv2) para definir SLIs y SLOs en YAML, compatible con el formato de recursos de Kubernetes. Permite tratar las definiciones de SLO como código en Git y validarlas en CI/CD.
+
+**Cuándo adoptarlo:** al integrar con múltiples plataformas de observabilidad (Datadog + Grafana + Sentry) o al querer definir SLOs una vez y exportar a varios backends.
+
+**Kinds principales:**
+
+| Kind | Propósito |
+|------|-----------|
+| `SLI` | Define cómo leer la métrica (`ratioMetric` o `thresholdMetric`) |
+| `SLO` | Vincula un SLI a un target y ventana de tiempo |
+| `DataSource` | Conexión reutilizable a la fuente de métricas |
+| `AlertPolicy` + `AlertCondition` | Burn rate alerts declarativas; compatible con MWMBR |
+
+**Ejemplo mínimo para duel resolve:**
+
+```yaml
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: duel-resolve-p99
+spec:
+  service: cryptoduels-worker
+  indicator:
+    ratioMetric:
+      good:
+        metricSource:
+          type: Prometheus
+          spec:
+            query: |
+              sum(rate(cryptoduels_duel_resolution_duration_seconds_bucket{le="6"}[5m]))
+      total:
+        metricSource:
+          type: Prometheus
+          spec:
+            query: sum(rate(cryptoduels_duel_resolution_duration_seconds_count[5m]))
+  objectives:
+    - displayName: p99 ≤ 6s
+      target: 0.99
+      timeWindow:
+        - duration: 30d
+          isRolling: true
+```
+
+> **CryptoDuels ahora (MVP)**: OpenSLO es overhead para un equipo de 1 dev. Adoptar si/cuando se integren múltiples backends de observabilidad. Guardar la definición en `apps/worker/observability/slos/` cuando llegue el momento.
+
+## 16. Reference Map
 
 | Topic | Skill / File |
 |-------|-------------|
@@ -362,6 +437,7 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 | Deposit USDC approval flow (deposit completion p99 ≤ 30s) | `usdc-erc20-approval-flows` skill |
 | Operator wallet / nonce queue (operator tx SLO) | `operator-wallet-management` skill |
 | WS message latency (WS p99 ≤ 200ms) | `ws-protocol` skill |
+| OpenSLO spec v1.0 | [openslo.com](https://openslo.com) / [github.com/OpenSLO/OpenSLO](https://github.com/OpenSLO/OpenSLO) |
 | Full metrics code examples | `references/sli-slo-examples.md` |
 | SLO targets defined as code | `references/sli-slo-examples.md` → `slo-config.ts` |
 | Worker instrumentation points | `references/sli-slo-examples.md` → `instrumentation-points.ts` |

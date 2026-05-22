@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-05-15. Añadido: Worker Railway blue-green, UUPS contract upgrade flow, TVL cap soft launch, Rollout Rings (alineado con redesign-skill Q2 2026), NEVER-PAUSE invariant. Frontend (Vercel Rolling Releases + Skew Protection) sin cambios — sigue vigente desde 2026-05-01.
+> Verificado: 2026-05-22. Delta: Vercel Flags GA + progressive rollouts CLI, GrowthBook en Vercel Marketplace, OpenFeature adapter `@flags-sdk/openfeature`, timelock UUPS ≥48h (contratos >$1M), OWASP SC Top 10 2026 (#10 proxy vulns), observabilidad Speed Insights en Rolling Release. Railway blue-green sin cambios — sigue vigente.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
@@ -113,6 +113,8 @@ vercel rolling-release configure --cfg '{
 
 **Siempre activar Skew Protection junto a Rolling Releases** — sin esto, un usuario puede cargar HTML de v1 y golpear una API de v2, rompiendo Server Actions.
 
+**Observabilidad durante el rollout:** mientras el canary esta activo, el dashboard de Deployments muestra Speed Insights comparando la release candidate vs la base. Complementar con tus propias metricas via Sentry/Datadog antes de aprobar cada stage.
+
 #### Preview Deployments
 
 Cada push genera una URL con la app funcionando. La herramienta mas subestimada del stack:
@@ -192,10 +194,11 @@ Ring 0: Saigon (testnet)
   5. Si todo OK → pasar a Ring 1
 
 Ring 1: Mainnet (multi-sig + timelock)
-  6. Proponer upgrade en Gnosis Safe → timelock mínimo 24-48h
+  6. Proponer upgrade en Gnosis Safe → timelock MINIMO 48h
+     (24h ya no es suficiente — OWASP SC Top 10 2026 #10 exige 48h para contratos con TVL significativo)
      (cross-ref: gnosis-safe-multisig)
   7. Durante timelock: comunicar a usuarios (transparencia)
-  8. Confirmar firmas necesarias → ejecutar upgrade
+  8. Confirmar firmas necesarias → ejecutar upgrade (minimo 2/3; objetivo 4-of-7 si multi-sig crece)
   9. Smoke tests inmediatos en mainnet (read-only first)
   10. TVL cap activo durante todo Ring 1
 
@@ -211,7 +214,7 @@ Ring 2: GA
 | **Silent death (bricking)** | Nueva impl sin `upgradeTo` → proxy inmutable para siempre | Verificar `proxiableUUID` antes de deploy; test en fork mainnet |
 | **Storage corruption** | Reordenar variables de estado → corrupcion silenciosa | Append-only: nunca reordenar, solo anadir al final; usar `__gap` |
 | **Initializer sin deshabilitar** | Llamar `initialize()` dos veces | `_disableInitializers()` en constructor de la impl |
-| **Admin key unico** | Un privkey controla `upgradeTo` | Multi-sig obligatorio en mainnet (cross-ref: gnosis-safe-multisig) |
+| **Admin key unico** | Un privkey controla `upgradeTo` | Multi-sig obligatorio en mainnet; objetivo 4-of-7 (OWASP SC 2026) (cross-ref: gnosis-safe-multisig) |
 
 **Nunca** hacer upgrade en mainnet sin haber ejecutado el flujo completo en Saigon primero.
 
@@ -244,16 +247,21 @@ Mes 2: revisar y subir segun metricas de seguridad
 
 Para CryptoDuels (1 dev, sin lock-in):
 
-**Opcion recomendada: GrowthBook self-hosted**
-- Open-source, gratis, integra con Vercel Edge Config via `@flags-sdk/growthbook`
-- Lectura en <5ms p99 desde Edge, sin network call al provider en cada request
-- Sin vendor lock-in; compatible con OpenFeature (CNCF standard)
-
-**Alternativa si crece el equipo: Statsig**
-- Free tier OK para escala actual, AI-powered rollback automatico
-- Si el presupuesto lo permite y se necesita A/B testing serio
+**Opcion recomendada: Vercel Flags (GA 2026) + GrowthBook**
+- **Vercel Flags** es GA y tiene dashboard propio en Vercel, evaluaciones con replicacion global en milisegundos, observabilidad en Runtime Logs y Web Analytics integrada
+- **GrowthBook** ahora esta en el Vercel Marketplace (categoria Experimentation): integra con Edge Config via `@flags-sdk/growthbook`, flags evaluados en <15ms p99, sin API call external en cada request
+- **Progressive rollouts nativos** en Vercel Flags: `vercel flags rollout` CLI con schedule automatico — trafico se mueve de variante A a B por tiempo sin intervencion manual
+- Compatible con **OpenFeature** (CNCF standard) via `@flags-sdk/openfeature`: si en el futuro cambia de provider, cero cambios en application code
 
 **Anti-patron:** LaunchDarkly — solo justificado si el equipo crece a 5+ devs o se necesita enterprise compliance.
+
+**Arbol de decision: Vercel Flags vs OpenFeature adapter**
+
+| Caso | Recomendacion |
+|---|---|
+| Solo Next.js, sin plan de migrar provider | Vercel Flags nativo — mejor DX, Flags Explorer, precompute |
+| Posible cambio de provider futuro | `@flags-sdk/openfeature` + VercelProvider — vendor-agnostic |
+| Self-hosted, sin Vercel lock-in | GrowthBook self-hosted + flagd sidecar |
 
 **Workflow con feature flags (Rollout Rings via flag):**
 
@@ -271,6 +279,14 @@ const newFeature = flag({
 })
 ```
 
+**Progressive rollout CLI (Vercel Flags GA):**
+
+```bash
+vercel flags rollout start --flag new-duel-ui --schedule '10%:2h,50%:6h,100%:24h'
+vercel flags rollout status --flag new-duel-ui   # check progreso
+vercel flags rollout abort --flag new-duel-ui    # rollback inmediato a 0%
+```
+
 **Ciclo de vida obligatorio:**
 1. Crear flag → crear ticket de limpieza simultaneamente (mismo sprint o el siguiente)
 2. Ring 0 → Ring 1 → Ring 2 con metricas en cada gate
@@ -285,7 +301,7 @@ const newFeature = flag({
 | Rolling Releases (Vercel) | Frontend | `abort` instantaneo | Baja (CLI nativa) | Si — flags no bloquean withdraw |
 | Preview Deploy | Frontend | No aplica | Nula | Si |
 | Blue-Green manual | Worker | Flip WORKER_URL | Baja-media | Si — smoke test pre-flip |
-| Feature flag | Frontend/Worker | Desactivar flag | Baja | Si — no bloquear paths criticos |
+| Feature flag / Progressive rollout | Frontend/Worker | `abort` flag / `vercel flags rollout abort` | Baja | Si — no bloquear paths criticos |
 | UUPS upgrade | Contrato | No hay rollback — timelock es la proteccion | Alta | Si — timelock + TVL cap |
 | TVL cap progresivo | Contrato | `setTier(0)` pausa deposits | Nula | Si — withdraw siempre activo |
 
@@ -313,7 +329,7 @@ const newFeature = flag({
 - [ ] Invariante on-chain verificada en Saigon
 - [ ] `proxiableUUID` consistente entre versiones
 - [ ] Storage layout append-only (sin reordenamiento de variables)
-- [ ] Multi-sig propuesto en Gnosis Safe con timelock ≥ 24h
+- [ ] Multi-sig propuesto en Gnosis Safe con timelock ≥ 48h (OWASP SC Top 10 2026)
 - [ ] TVL cap activo al arrancar Ring 1
 - [ ] Comunicacion a usuarios durante timelock
 
@@ -377,4 +393,4 @@ Tiempo: ~2 minutos
 | Multi-sig Gnosis Safe para upgrades | `gnosis-safe-multisig` |
 | Rollback plan UI/UX | `redesign-skill` |
 
-> Verificado: 2026-05-15 — Fuentes: docs.railway.com/deployments, vercel.com/docs/rolling-releases, vercel.com/docs/skew-protection, docs.openzeppelin.com/contracts-stylus/uups-proxy, docs.skymavis.com/ronin/smart-contracts/reference/guidelines, zealynx.io/blogs/upgrade-patterns-security, octopus.com/devops/software-deployments/canary-deployment, getunleash.io/blog/canary-release-vs-progressive-delivery, launchdarkly.com/guides/progressive-delivery
+> Verificado: 2026-05-22 — Fuentes: vercel.com/docs/flags/vercel-flags, vercel.com/changelog/progressive-rollouts-in-vercel-flags, vercel.com/docs/rolling-releases, vercel.com/docs/flags/vercel-flags/sdks/openfeature, docs.growthbook.io/integrations/vercel, vercel.com/marketplace/growthbook, openfeature.dev/docs/reference/sdks/client/web, dev.to/ohmygod/owasp-smart-contract-top-10-2026, zealynx.io/blogs/upgrade-patterns-security, docs.railway.com/deployments, vercel.com/docs/skew-protection

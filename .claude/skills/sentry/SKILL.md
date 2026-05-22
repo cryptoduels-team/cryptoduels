@@ -20,13 +20,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. `@sentry/nextjs` v**10.53.1** (última release: 2026-05-12). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`). Nuevo: `tunnelRoute: "/monitoring"` para bypass ad-blockers, Turbopack support para `thirdPartyErrorFilterIntegration` y component name annotation (`data-sentry-component`). Migracion v9→v10: 8 breaking changes menores. Si `sendDefaultPii` no esta seteado, Sentry NO recolecta IP — comportamiento nuevo desde v10.4.
->
-> **Deltas v10.50 → v10.53.1** (refresh 2026-05-15):
-> - 10.51: Turbopack `thirdPartyErrorFilterIntegration` GA, App Router trailing slash bugfix, `skipOpenTelemetrySetup` ya no setea `sentry.drop_transaction`
-> - 10.52: **`sendDefaultPii` ahora gatekeepa PII inference en logs** (IP, browser, OS) — antes se infería siempre. Sin `sendDefaultPii: true` los logs NO incluyen estos datos. Ioredis/redis instrumentation vendorizada en `@sentry/node` (sin config extra)
-> - 10.53: top-level `applicationKey` en `withSentryConfig`, `streamGenAiSpans` para gen_ai spans, `OTEL_SERVICE_NAME` y `OTEL_RESOURCE_ATTRIBUTES` respetados
-> - CVEs: `fast-xml-parser` 4.5.4 (CVE-2026-25896), rollup deps parchados (CVE-2026-27606)
+> Verificado: 2026-05-22. `@sentry/nextjs` v**10.53.1** — última release estable (2026-05-12); develop incluye fixes para CVE-2026-30226 (`devalue`→5.6.4), CVE-2026-32141 (`flatted`→3.4.2, prototype pollution), CVE-2026-31802 (`tar`→7.5.11). v10 breaking: OTel v2, FID→INP, privacy-by-default IP. En Next.js 16+: el proxy/middleware se llama `proxy.ts` (antes `middleware.ts`); si usas Turbopack + `tunnelRoute` fijo, **excluir manualmente la ruta** en `proxy.ts` (Sentry no lo hace auto en Turbopack): `matcher: ['/((?!sentry-tunnel|_next).*)']`. En Next.js 15 sin Turbopack Sentry la excluye automáticamente.
 
 # Sentry — Next.js 16
 
@@ -34,7 +28,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 ```
 SDK: @sentry/nextjs ^10.53.1 / @sentry/node ^10.53.1 (v10 usa OpenTelemetry v2 internamente)
-Verificado: 2026-05-15 (actualizado: 10.50→10.53.1)
+Verificado: 2026-05-22
 Stack: Next.js 16.2.6 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)

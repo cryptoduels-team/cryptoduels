@@ -29,6 +29,23 @@ export function register() {
 
 `@vercel/otel` detecta runtime (Node.js vs Edge) y configura exporters apropiados. Forwards a Sentry si Sentry esta activo (auto-correlation).
 
+## OTel JS SDK 2.0 (2025-03 — en producción en 2026)
+
+La migración principal afecta a los paquetes del worker, no a `@vercel/otel` (que gestiona su propia versión internamente):
+
+| Cambio | Detalle |
+|--------|---------|
+| Versiones estables | `>=2.0.0` (antes `1.x`); inestables `>=0.200.0` (antes `0.x`) |
+| Node.js mínimo | 18+ (dropeado 14/16) |
+| `sdk-logs` env vars | Las variables de entorno ya NO se aplican automáticamente al instanciar `LoggerProvider` directamente — usar siempre `NodeSDK` de `@opentelemetry/sdk-node` |
+| `@opentelemetry/api` | Sin breaking changes — código existente compatible |
+
+**Logs Bridge API**: `@opentelemetry/api-logs` sigue siendo **alpha** (sin garantía de estabilidad). Para CryptoDuels: mantener Pino → stdout → ingestion Railway/Axiom. No instrumentar vía Logs Bridge en producción hasta que alcance stable en `@opentelemetry/api`.
+
+Referencia: [blog OTel JS SDK 2.0](https://opentelemetry.io/blog/2025/otel-js-sdk-2-0/)
+
+---
+
 ## Setup Worker (Node.js 20+)
 
 ```bash
@@ -85,6 +102,16 @@ Deprecaciones notables a tener en cuenta:
 - `ATTR_HTTP_URL` → `ATTR_URL_FULL`
 - `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`
 - `ATTR_NET_PEER_NAME` → `ATTR_SERVER_ADDRESS`
+
+**Migración gradual**: la mayoría de SDKs siguen emitiendo atributos HTTP legacy por defecto. Para activar semconv stable HTTP:
+
+```bash
+# Sólo stable HTTP:
+OTEL_SEMCONV_STABILITY_OPT_IN=http
+
+# Dual-emit (legacy + stable) para migración gradual:
+OTEL_SEMCONV_STABILITY_OPT_IN=http/dup
+```
 
 ## Trace-connected structured logging
 

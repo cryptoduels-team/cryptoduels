@@ -33,11 +33,13 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/turbo-config-examples.md` — load only when writing or debugging `turbo.json` pipeline configuration
-> - `references/turbo-2-9-features.md` — load solo cuando aplicas microsyntax (`$TURBO_ROOT$`, `$TURBO_EXTENDS$`), `description` field, `turbo query`, o evaluas Graceful Shutdown / future flags
+> - `references/turbo-2-9-features.md` — load solo cuando aplicas microsyntax (`$TURBO_ROOT$`, `$TURBO_EXTENDS$`), `description` field, `turbo query`, Graceful Shutdown, `turbo watch`/`interruptible`, o future flags
+> - `references/turbo-boundaries.md` — load cuando configures `turbo boundaries` o apliques reglas de tags entre paquetes
+> - `references/pnpm-catalogs.md` — load cuando centralices versiones compartidas con el protocolo `catalog:`
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-05-15. Proyecto en **Turborepo `^2.9.14`** (root `package.json`). Latest stable: **2.9.14**. Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — actualizar a `^2.9.14` asap si estás en versión anterior.
+> Verificado: 2026-05-22. Proyecto en **Turborepo `^2.9.14`** (root `package.json`). Latest stable: **2.9.14**. Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — actualizar a `^2.9.14` asap si estás en versión anterior.
 >
 > **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded). **`turbo prune` deprecó `--scope`** → usar argumento posicional `turbo prune web`. Nueva `pruneIncludesGlobalFiles` future flag copia `globalDependencies` al output pruned.
 >
@@ -446,8 +448,11 @@ jobs:
 | 12.5 | Graceful Shutdown (2.9.7) | Confirma que `apps/worker` en Railway recibe SIGTERM y ejecuta `drainingSeconds=30` |
 | 12.6 | TypeScript Project References | **NO usar** — Turborepo lo desaconseja oficialmente. CryptoDuels ya esta alineado con `transpilePackages` |
 | 12.7 | `futureFlags` (prep 3.0) | Ignorar por ahora; revisar antes del 3.0 release. Flag nuevo: `--filter` task-level resolution (git-range contra `inputs` por task, no por paquete) |
-| 12.8 | Schema URL real | `turbo.build/schema.json` — el repo ya usa esta URL. No `.dev` ni `.com` |
+| 12.8 | Schema URL real | `turbo.build/schema.json` — el repo ya usa esta URL. `.dev` y `.com` redirigen pero no son canónicas |
 | 12.9 | `turbo prune` para Docker | Crea sub-monorepo con lockfile filtrado. `--scope` deprecado → usar posicional `turbo prune worker`. Nuevo: `pruneIncludesGlobalFiles` future flag. Ver `references/turbo-prune-deployment.md` |
+| 12.10 | `turbo boundaries` (experimental) | Enforza separación entre packages: detecta imports no declarados y aplica reglas por tags. Alineado con screaming architecture de CryptoDuels. Ver `references/turbo-boundaries.md` |
+| 12.11 | `turbo watch` + `interruptible` | Alternativa a `dev --parallel` cuando las herramientas no detectan cambios en dependencias del workspace. `interruptible: true` reinicia el worker al cambiar `packages/shared`. Ver `references/turbo-2-9-features.md §9` |
+| 12.12 | pnpm `catalog:` protocol | Centraliza versiones compartidas (typescript, viem, vitest) en `pnpm-workspace.yaml`. CryptoDuels no lo usa todavía — recomendado al siguiente bump de deps compartidas. Ver `references/pnpm-catalogs.md` |
 
 **Highlight Batch 2026**: Turbo 2.0+ ya incluye TS flags en el cache key (68-74% reduccion en builds incrementales) — esto NO requiere config nueva, viene activo por defecto.
 
@@ -476,6 +481,8 @@ jobs:
 | GitHub Actions CI patterns | `.claude/skills/github-actions-templates` |
 | Deploy strategies (Vercel/Railway split) | `.claude/skills/deployment-strategies` |
 | Full config examples | `references/turbo-config-examples.md` |
-| Novedades 2.9 (microsyntax, query, etc.) | `references/turbo-2-9-features.md` |
+| Novedades 2.9 (microsyntax, query, watch, etc.) | `references/turbo-2-9-features.md` |
 | `turbo prune` + Docker deploy | `references/turbo-prune-deployment.md` |
+| `turbo boundaries` — lint de dependencias | `references/turbo-boundaries.md` |
+| pnpm `catalog:` — versiones centralizadas | `references/pnpm-catalogs.md` |
 | Turborepo official docs | https://turbo.build/repo/docs |

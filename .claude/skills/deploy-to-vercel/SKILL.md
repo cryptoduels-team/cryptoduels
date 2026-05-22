@@ -3,7 +3,7 @@ name: deploy-to-vercel
 description: Deploy applications and websites to Vercel. Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment".
 metadata:
   author: vercel (adapted for CryptoDuels)
-  version: "4.2.0"
+  version: "4.3.0"
 scope: root
 auto_invoke:
   - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
@@ -17,8 +17,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-05-15. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
-> Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
+> Verificado: 2026-05-22. Deltas 22-may vs 15-may: (a) **corrección crítica** — `proxy.ts` corre en Node.js únicamente (Edge NO soportado en Next.js 16, instrucción previa era incorrecta); (b) `after()` de `next/server` como API nativa para tareas post-respuesta; (c) variables sensibles por defecto en CLI + incidente seguridad abril 2026; (d) Trusted Sources OIDC GA (13-may-2026) → `references/trusted-sources.md`; (e) Skew Protection por defecto en proyectos nuevos + max age = lifetime; (f) Remote Cache gratuito confirmado.
+> Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo se paga CPU activa, no I/O idle.
 > Q1 2026 (vigente): Retención smart para previews con PR abierto; Native Deployment Checks; AI agent CLI (`discover`/`guide`); OAuth 2.0 Device Flow (legacy `--github`/`--gitlab`/`--bitbucket` removidos 26-Feb-2026).
 
 ```
@@ -71,6 +71,8 @@ cryptoduels/              ← monorepo root
 
 Without these declarations, Turborepo may serve a stale cached build with old env values baked in — a hard-to-debug issue.
 
+**Remote Cache gratis**: Vercel Remote Cache es gratuito para todos los planes (Hobby, Pro, Enterprise) sujeto a fair use. Se activa automáticamente en monorepos con Turborepo en Vercel — no requiere configuración adicional.
+
 ---
 
 ## Required Environment Variables
@@ -101,6 +103,17 @@ To sync local dev environment from Vercel:
 vercel env pull .env.local
 ```
 
+### Variables sensibles (obligatorio desde abril 2026)
+
+`vercel env add` marca como **sensitive por defecto** en prod/preview desde el CLI. Las variables sensibles se encriptan sin posibilidad de lectura posterior — solo se descifran durante el build. Usar siempre para tokens, claves privadas, DSNs y signing keys.
+
+```bash
+vercel env add SENTRY_AUTH_TOKEN   # sensitive por defecto en prod/preview
+vercel env add NEXT_PUBLIC_WS_URL  # no sensible — OK leer en dashboard
+```
+
+> **Incidente de seguridad Vercel (abril 2026)**: variables no-sensibles de un subconjunto de clientes fueron comprometidas vía un tercero con OAuth sobre Google Workspace. Si alguna variable crítica no estaba marcada como sensible en esa fecha, rotarla. Revisar el activity log del proyecto. Fuente: [vercel.com/kb/bulletin/vercel-april-2026-security-incident](https://vercel.com/kb/bulletin/vercel-april-2026-security-incident)
+
 ---
 
 ## CSP / Nonce Note
@@ -112,25 +125,39 @@ Our `proxy.ts` middleware generates a per-request nonce injected into CSP header
 - **Do NOT enable `cacheComponents: true`** in `next.config.ts` — nonce-based CSP and PPR/Cache Components are fundamentally incompatible (static shell scripts have no access to the per-request nonce). See `next-cache-components` skill for details.
 - **XSS en nonces (CVE-2026-44576)**: `next@16.2.6` incluye el fix. Cualquier versión anterior con CSP nonces + App Router es vulnerable.
 
-> **Routing Middleware sigue corriendo en Edge runtime** (V8, no Node.js APIs, 25s response timeout). Esto es lo que necesitamos para `proxy.ts` — Edge Functions standalone están deprecadas (Abr 2026), pero Routing Middleware NO lo está. No migrar `proxy.ts` a Node.js runtime.
+> **`proxy.ts` corre en Node.js únicamente** — el Edge runtime NO está soportado en `proxy.ts` (Next.js 16). No es configurable. `apps/web/proxy.ts` ya está en Node.js (confirmado en código). Si en algún momento se necesita Edge, usar `middleware.ts` (deprecated) — pero NO es nuestro caso.
 
 ---
 
-## Runtime: Node.js por defecto (Edge deprecation 2026)
+## Runtime: Node.js (Edge Functions deprecated 2026)
 
-**Vercel deprecó Edge Functions standalone** (Abr 2026) — recomienda Node.js runtime para Vercel Functions con Fluid Compute y Active CPU pricing. Para CryptoDuels:
+**Vercel deprecó Edge Functions standalone** (Abr 2026) — Node.js es el runtime recomendado para Vercel Functions. Para CryptoDuels:
 
-- **Routing Middleware (`proxy.ts`)**: SIGUE en Edge runtime (no migrar — caso soportado).
-- **Vercel Functions / Route Handlers (`app/api/*/route.ts`)**: usar Node.js runtime (default — no `export const runtime = 'edge'`).
-- **Si encontrás `export const runtime = 'edge'` en route handlers**: removerlo. Excepción: handlers stateless que requieren geo-edge específico.
+- **`proxy.ts`**: corre en Node.js únicamente (Next.js 16 — no configurable, no hay opción de Edge).
+- **Route Handlers (`app/api/*/route.ts`)**: Node.js por defecto. No añadir `export const runtime = 'edge'`. Excepción válida: `/api/og` para `@vercel/og` (stateless, Edge-optimized).
+- **Si encontráis `export const runtime = 'edge'` en route handlers**: eliminarlo.
 
-Ventajas Node.js runtime: full npm ecosystem (viem 2.49.0, ws), Fluid Compute, Active CPU pricing (solo pagás CPU activa — crítico para endpoints que esperan I/O, como validaciones on-chain).
+Ventajas Node.js runtime: ecosistema npm completo (viem, ws), Fluid Compute, Active CPU pricing (solo se paga CPU activa — crítico para endpoints que esperan I/O, como validaciones on-chain).
 
 ### Fluid Compute — Advertencias CryptoDuels
 
 Fluid Compute (GA, habilitado por defecto en proyectos nuevos) permite que múltiples requests compartan una misma instancia de función warm, eliminando cold starts para el 99% de requests en producción.
 
 **⚠️ Shared module state**: múltiples requests concurrentes comparten el scope de módulo Node.js. Cualquier variable mutable declarada fuera de un request handler puede ser leída/escrita por requests concurrentes. Antes de añadir lógica con estado a un Route Handler, auditar que no haya variables de módulo mutables (contadores, caches en memoria, etc.).
+
+**`after()` para tareas post-respuesta** (Next.js 16, `next/server`): ejecuta trabajo después de enviar la respuesta sin bloquear el render. Usar en lugar de `waitUntil` de `@vercel/functions`:
+
+```ts
+import { after } from 'next/server';
+
+export async function POST(req: Request) {
+  const result = await processRequest(req);
+  after(async () => {
+    await logDuelResult(result); // se ejecuta tras enviar la respuesta
+  });
+  return Response.json(result);
+}
+```
 
 Habilitarlo: Dashboard → Project → Functions tab → activar Fluid Compute. No requiere cambios de código.
 
@@ -251,6 +278,17 @@ Recordatorio: el workflow type-check de GH Actions está pospuesto (free-tier mi
 
 ---
 
+## Skew Protection (Pro/Enterprise)
+
+Evita que cliente y servidor corran versiones distintas del bundle tras un redeploy. Proyectos creados después del 19-nov-2024 con Next.js lo tienen activo por defecto. Para proyectos anteriores: Dashboard → Project → Settings → Deployment Protection → Skew Protection.
+
+- Requiere plan Pro o Enterprise.
+- **Max age = lifetime del deployment** (desde nov-2025): sin límite de 12h/7d anterior — los requests de sesiones activas se enrutan a la versión correcta durante toda la vida del deployment.
+- **Prebuilt deployments** (ene-2026): compatible con `vercel deploy --prebuilt`. Definir `deploymentId` en `next.config.ts` para controlar el ciclo de vida.
+- Cross-origin requests ignoran el header de deployment ID (no se pina la versión para terceros).
+
+---
+
 ## Retention Policy (Abr 2026)
 
 - **Hobby plan**: cap máximo 30 días desde 29-Abr-2026. Deployments fuera de la ventana se borran automáticamente.
@@ -368,6 +406,9 @@ Then link and deploy as above.
 | `vercel firewall` | Gestionar reglas de firewall, IP blocks, attack mode desde CLI |
 | `vercel discover --format=json` / `vercel guide` | Para AI agents: Marketplace integrations e instrucciones |
 | `vercel env update KEY` | Actualizar variable de entorno |
+| `vercel env add KEY --sensitive` | Añadir variable encriptada no legible tras creación |
+
+> Para bypassar Deployment Protection en CI sin secrets de larga duración → ver `references/trusted-sources.md` (OIDC Trusted Sources, may-2026).
 
 ---
 

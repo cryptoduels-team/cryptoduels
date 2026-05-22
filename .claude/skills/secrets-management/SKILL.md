@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-05-15. Refresh devops trimestral Q2. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown activo: 14 dias sin reintroducir Actions deshabilitadas** (cross-ref `github-actions-templates`). Verificacion previa 2026-05-02: Vercel Sensitive policy + incidente Apr 2026, Railway sealed workaround, OIDC immutable claims (Apr 23), Betterleaks emergente.
+> Verificado: 2026-05-22. Refresh devops trimestral Q2. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. TanStack publicó hardening oficial 2026-05-15 (ver `references/tanstack-wave4-hardening.md`). **Post-Wave 4 cooldown activo: expira 2026-05-25** (cross-ref `github-actions-templates`). Verificacion previa 2026-05-02: Vercel Sensitive policy + incidente Apr 2026, Railway sealed workaround, OIDC immutable claims (Apr 23), Betterleaks emergente.
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -189,6 +189,7 @@ La clave privada del operador firma TODAS las transacciones del protocolo. Su co
 - **NUNCA en `.env.local`** de ningún dev — usar wallet de desarrollo separada para local testing.
 - Rotar cada **90 días** (ver tabla de rotación más abajo).
 - Backup obligatorio en **multi-sig Gnosis Safe** — si la clave se pierde, el acceso al wallet operador no desaparece. Ver `gnosis-safe-multisig` para la estructura recomendada.
+- **Pre-mainnet**: evaluar KMS/HSM (AWS KMS FIPS 140-3 L3 o GCP Cloud HSM) para firma sin exponer clave al runtime. Ver `references/hsm-operator-key.md`.
 - Log estructurado CRÍTICO en cada uso (JSON): `{ action, playerId, amount, txHash, timestamp }`. Requerido por `CLAUDE.md`.
 - Auditar logs del wallet operador ante cualquier rotación o sospecha de exposición.
 
@@ -244,7 +245,7 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 
 **Updates 2026 relevantes**:
 
-- **Immutable subject claims** (Apr 23, 2026 — auto rollout Jun 18, 2026): el `sub` claim incluye repo IDs inmutables (`repo:octocat-123456/my-repo-456789:ref:refs/heads/main`). Previene spoofing si se recicla el nombre del repo. Repos creados desde Jun 18, 2026 lo usan por defecto.
+- **Immutable subject claims** (Apr 23, 2026): el `sub` claim incluye repo IDs inmutables (`repo:octocat-123456/my-repo-456789:ref:refs/heads/main`). Previene spoofing si se recicla el nombre del repo. **Opt-in disponible ya** (repo/org settings). Auto-enforce desde Jun 18, 2026 solo para repos **nuevos o renombrados** — repos existentes NO migran automáticamente salvo opt-in explícito.
 - **Repository custom property claims** (Mar 12, 2026): admins de org pueden anadir custom properties (`environment_tier`, `business_unit`) como claims, habilitando ABAC en cloud provider trust policies sin allow-lists hardcoded.
 
 **Reglas para trust policies**:
@@ -279,7 +280,7 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 
 | Secreto | Plataforma | Cadencia | Razón |
 |---|---|---|---|
-| `OPERATOR_PRIVATE_KEY` | Railway (worker) | **90 días** | Máxima sensibilidad — firma todas las tx |
+| `OPERATOR_PRIVATE_KEY` | Railway (worker) | **90 días** | Máxima sensibilidad — firma todas las tx. Runbook: `references/operator-key-rotation-runbook.md` |
 | `SIWE_JWT_SECRET` / `JWT_SECRET` | Railway (worker) | **30 días** | Tokens de sesión falsificables si se filtra |
 | `RONIN_RPC_URL` (API key) | Railway (worker) | **180 días** | API key de proveedor externo (Alchemy/Chainstack) |
 | `REDIS_URL` / `REDIS_PASSWORD` | Railway (worker) | **90 días** | Acceso a estado del matchmaking |
@@ -304,7 +305,7 @@ Vercel ahora **auto-revoca** credenciales API expuestas en repos publicos de Git
 
 ### GitHub Push Protection
 
-GitHub Push Protection bloquea pushes que contienen secrets detectados. Habilitado por defecto en repos publicos. Recomendado habilitarlo tambien en repos privados via Settings > Code security > Push protection.
+GitHub Push Protection bloquea pushes que contienen secrets detectados. Habilitado por defecto en repos publicos. En **repos privados requiere GitHub Secret Protection** ($19/active committer/mes — GitHub Team o Enterprise). Habilitar via Settings > Code security > Push protection.
 
 ### Estrategia dual recomendada (2026): Gitleaks + TruffleHog
 
@@ -370,7 +371,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: TruffleHog PR diff
-        uses: trufflesecurity/trufflehog@v3.88.0
+        uses: trufflesecurity/trufflehog@v3.88.25
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
@@ -383,7 +384,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: TruffleHog full history (verified only)
-        uses: trufflesecurity/trufflehog@v3.88.0
+        uses: trufflesecurity/trufflehog@v3.88.25
         with:
           extra_args: --only-verified --no-update
 ```
@@ -477,4 +478,4 @@ jobs:
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-05-15 — Fuentes: thehackernews.com/2026/05/mini-shai-hulud-worm-compromises.html, advisories.gitlab.com/npm/@tanstack/history/CVE-2026-45321, stepsecurity.io/blog/mini-shai-hulud-is-back, wiz.io/blog/mini-shai-hulud-strikes-again (Wave 4 — OIDC extraction, cache poisoning), appsecsanta.com/sast-tools/gitleaks-vs-trufflehog (Gitleaks vs TruffleHog 2026 benchmarks), infisical.com/blog/best-secret-management-tools (Infisical vs Doppler 2026), pkgpulse.com/blog/infisical-vs-doppler-vs-hashicorp-vault-secrets-management-2026. Verificacion previa 2026-05-02 (Vercel Sensitive policy Feb 27, Railway sealed workaround, OIDC immutable claims Apr 23, Betterleaks emergente).
+> Verificado: 2026-05-22 — Fuentes: thehackernews.com/2026/05/mini-shai-hulud-worm-compromises.html, advisories.gitlab.com/npm/@tanstack/history/CVE-2026-45321, stepsecurity.io/blog/mini-shai-hulud-is-back, wiz.io/blog/mini-shai-hulud-strikes-again (Wave 4), tanstack.com/blog/incident-followup (hardening oficial 2026-05-15), appsecsanta.com/sast-tools/gitleaks-vs-trufflehog (Gitleaks vs TruffleHog 2026), github.blog/changelog/2026-04-23-immutable-subject-claims (OIDC opt-in; auto solo repos nuevos Jun 18), docs.github.com/code-security/secret-scanning (push protection privados — $19/committer/mes), github.com/gitleaks/gitleaks/releases/tag/v8.30.1 (latest Mar 2026), github.com/trufflesecurity/trufflehog/releases/tag/v3.88.25 (latest), aws.amazon.com/blogs/web3/import-ethereum-private-keys-to-aws-kms (BYOK FIPS 140-3 L3). Verificacion previa 2026-05-02 (Vercel Sensitive policy Feb 27, Railway sealed workaround, Betterleaks emergente).

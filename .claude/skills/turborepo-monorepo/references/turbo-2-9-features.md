@@ -1,6 +1,6 @@
 # Turborepo 2.9 — Features aplicables a CryptoDuels
 
-> Verificado: 2026-05-01. Turborepo 2.9 (Mar 2026), latest stable: 2.9.7. Proyecto en `^2.9.6`.
+> Verificado: 2026-05-22. Turborepo 2.9 (Mar 2026), latest stable: 2.9.14. Proyecto en `^2.9.14`.
 
 Esta es la referencia detallada de las novedades 2.9 que afectan la configuracion de CryptoDuels. La SKILL.md principal solo enumera; aqui van los ejemplos completos.
 
@@ -178,11 +178,50 @@ Turborepo 2.9 introdujo `futureFlags` para activar comportamientos de 3.0 antes 
 ## 8. Schema URL canonica
 
 ```jsonc
-// Antes (sigue funcionando):
-"$schema": "https://turborepo.dev/schema.json"
+// Canonica actual (confirmada en turbo.json del repo):
+"$schema": "https://turbo.build/schema.json"
 
-// Canonica actual:
-"$schema": "https://turborepo.com/schema.json"
+// Alternativas que redirigen pero NO son canónicas:
+// "https://turborepo.dev/schema.json"
+// "https://turborepo.com/schema.json"
 ```
 
-Sin urgencia para migrar — `.dev` redirige. Pero si tocas el archivo, actualiza de paso.
+CryptoDuels ya usa la URL canónica en `turbo.json`. Sin acción requerida.
+
+---
+
+## 9. `turbo watch` + `interruptible` (alternativa a `dev --parallel`)
+
+`turbo watch` es dependency-aware: re-ejecuta tasks en el orden del grafo cuando cambian fuentes. Disponible desde 2.x.
+
+```bash
+# Re-ejecutar build + type-check al cambiar cualquier fuente
+turbo watch build type-check
+```
+
+**Diferencia con `turbo run dev`**:
+
+| Modo | Cuándo usar |
+|------|-------------|
+| `persistent: true` + watcher propio (ej. `next dev`) | La herramienta detecta cambios internamente y tiene hot-reload |
+| `turbo watch` + `interruptible: true` | La herramienta NO detecta cambios en dependencias del workspace |
+
+**Para CryptoDuels worker** — si `ts-node --watch` no detecta cambios en `packages/shared`:
+
+```json
+// apps/worker/turbo.json (o en root si aplica solo al worker)
+{
+  "extends": ["//"],
+  "tasks": {
+    "dev": {
+      "persistent": true,
+      "interruptible": true,
+      "cache": false
+    }
+  }
+}
+```
+
+Con `interruptible: true`, `turbo watch dev` reiniciará el proceso del worker cuando `packages/shared` cambie.
+
+**Restricción**: `persistent: true` sin `interruptible` es ignorado por `turbo watch` (el task no se reinicia). `cache: false` sigue siendo obligatorio en `dev`.
