@@ -149,6 +149,7 @@ export async function connectWalletUI(page: Page, player: TestPlayer): Promise<v
   // Exact match disambiguates from the deposit-page CTA 'Conectar billetera primero'.
   const connectButton = page.getByRole('button', { name: 'Conectar billetera', exact: true });
   const disconnectButton = page.getByRole('button', { name: 'Desconectar billetera', exact: true });
+  // react-doctor-disable-next-line react-doctor/async-defer-await -- wait-for-settle: this await's EFFECT (one of the buttons becomes visible) is a prerequisite for the isVisible() check below. Deferring it past the guard would race the UI and read false before render.
   await Promise.race([
     connectButton.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined),
     disconnectButton.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined),

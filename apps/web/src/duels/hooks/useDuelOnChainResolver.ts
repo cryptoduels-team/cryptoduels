@@ -299,6 +299,7 @@ export function useDuelOnChainResolver({
         const client = publicClientRef.current;
         if (!client || !VAULT_ADDRESS) return;
 
+        // react-doctor-disable-next-line react-doctor/async-defer-await -- `duel` is used below (duel[6]); the post-await `if (cancelled)` is the React cancellation re-check, not a skip-path guard. The synchronous guard already ran above.
         const duel = await client.readContract({
           address: VAULT_ADDRESS,
           abi: vaultAbi,
@@ -309,6 +310,7 @@ export function useDuelOnChainResolver({
 
         // viem readContract returns untyped tuple for struct getters
         const createdBlock = duel[6] as bigint;
+        // react-doctor-disable-next-line react-doctor/async-defer-await -- the await must run (it does the resolve work); the trailing `if (cancelled)` re-checks mount state after it. Deferring the await would skip the work entirely.
         await fetchAndResolveDuelRef.current?.(client, duelIdBn, createdBlock);
         if (cancelled) return;
       } catch (err) {
