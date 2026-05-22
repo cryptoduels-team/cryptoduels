@@ -42,7 +42,8 @@ metadata:
 >
 > Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
 
-> Verificado: 2026-05-15 (Q2 refresh — deep). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> Verificado: 2026-05-22 (Q2 deep refresh — codebase audit). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> Drifts corregidos en este refresh: ruta worker skill-game (`src/<slug>/`, no `src/games/<slug>/`); resolver naming en skill games (`map<Name>Result`, no `interpretResult`); `chessPlugin` outlier documentado en Gotcha #7; `GAME_LABELS`/`GAME_DURATIONS` como derived fields; `rps-example.md` actualizado (motion/react, resolutionMode, isTie, WS max).
 > **Q2 2026 stack**: Next.js 16.2.6 + React 19.2.6 + Wagmi v2 + viem 2.49.0 + Tailwind v4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.20.1 + Zod 4 + Solidity 0.8.31 + Hardhat 3. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q2: `state-machine-patterns`, `apple-experience`, `accessibility`.
 
 # Add Game — End-to-End Guide
@@ -66,6 +67,7 @@ metadata:
 **Rules:**
 - `gameType` is `uint8`, sequential, starting from 0. Max 255 types.
 - Same ID MUST be used in `GameType` enum, `GAME_META`, contract, and registry. NEVER reuse IDs.
+- `GAME_LABELS` y `GAME_DURATIONS` en `packages/shared/src/constants/games.ts` son campos derivados de `GAME_META` (auto-computed). No editarlos directamente — añadir entrada a `GAME_META` los actualiza automáticamente.
 - VRF games: contract `resolve()` returns winner from seed. Skill games: backend worker is authoritative; contract resolver is bypassed and worker submits the winner via `setWinner()`-style flow.
 - Instant VRF games are matchmade in a UNIFIED queue (worker picks random `gameType` from `INSTANT_GAME_TYPES`); skill games each get a DEDICATED queue.
 - ONLY P2P (1v1). NEVER casino/house-vs-player.
@@ -182,7 +184,7 @@ Aplica a cualquier juego con 3D (Coin, Dice). Higher/Lower y skill games no tien
 | 4 | Tiebreaker en bits 0-15 | Correlación con player values | Bits 16+ exclusivamente |
 | 5 | `setGameResolver()` con duelos ACTIVE | Lógica nueva aplica a duelos viejos | Esperar drain o cancelar |
 | 6 | Importar Phosphor desde root en RSC | Hydration mismatch / SSR breakage | `@phosphor-icons/react/dist/ssr` SIEMPRE |
-| 7 | Plugin sin `satisfies GamePlugin` (skill games) | Type mismatch silencioso | `satisfies GamePlugin` o anotación explícita |
+| 7 | Plugin sin `satisfies GamePlugin` (skill games) | Type mismatch silencioso | `satisfies GamePlugin` o anotación explícita. Nota: `chessPlugin` en codebase actual usa `as const` sin `satisfies` — es un outlier conocido, no un patrón a seguir |
 | 8 | `interpretResult` ignora `choices` cuando el juego permite elegir | Ganador asignado al address equivocado | Si meta lo permite, leer mapping y mapear winner por choice ganadora |
 | 9 | Skill game encolado en queue unificado | No machea (queue separada) | Añadir a `SKILL_GAME_TYPES`, NO a `INSTANT_GAME_TYPES` |
 | 10 | Hardcodear `gas` en deploy para Ronin | Tx revertida (post-12-mayo L2 hardfork) | Confiar en EIP-1559, mínimo 21 gwei VRF (cross-ref deploy-ronin) |

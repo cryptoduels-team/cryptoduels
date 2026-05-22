@@ -45,6 +45,8 @@ export const SKILL_GAME_TYPES = Object.freeze([
 
 Reglas: shared SOLO contiene tipos/constantes/validación transversal. Cero dependencias de runtime, cero lógica de negocio.
 
+> `GAME_LABELS` y `GAME_DURATIONS` son derivados automáticos de `GAME_META` (computed in `games.ts` via `Object.fromEntries`). No editarlos directamente — al añadir una entrada a `GAME_META` ya quedan actualizados. No añadir estos campos al resolver ni al plugin: son solo para conveniencia en UI.
+
 ---
 
 ## Layer 1B: VRF Contract (`GameResolver.sol`)
@@ -96,7 +98,7 @@ contract GameResolver is IGameResolver {
 Skill games NO usan VRF. Patrón:
 
 1. Backend worker es **autoritativo**: cliente envía inputs (move, paddle pos), worker valida + simula
-2. Worker tiene state machine por duelo (`apps/worker/src/games/<slug>/`)
+2. Worker tiene state machine por duelo en `apps/worker/src/<slug>/` (patrón flat por dominio — NO subcarpeta `games/`). Ejemplo real: `apps/worker/src/chess/` contiene `game-manager.ts`, `resolver.ts`, `clock-ticker.ts`, `types.ts`, `bot.ts`.
 3. Resolución llama `vault.setSkillGameWinner(duelId, winner)` (función separada de VRF flow)
 4. Replay log persistido (Redis) — hash on-chain como audit trail
 
@@ -195,13 +197,14 @@ Para TODA operación que mueva fondos o cambie estado del duelo, structured log 
 apps/web/src/games/<slug>/
 ├── config.ts           — exporta `<name>Plugin` (satisfies GamePlugin)
 ├── <Name>Animation.tsx — Framer Motion (VRF games)  | <Name>Game.tsx (skill)
-└── resolver.ts         — interpretResult (VRF only — mirrors Solidity)
+└── resolver.ts         — VRF: exporta `interpretResult`. Skill: exporta `map<Name>Result()`
 ```
 
 Naming convention real (NO `animation.tsx` genérico):
 - `CoinFlipAnimation.tsx`, `DiceAnimation.tsx`, `HigherLowerAnimation.tsx`
 - `ChessGame.tsx`, `PongGame.tsx`
 - Plugin export: `coinFlipPlugin`, `chessPlugin`, `pongPlugin` (sufijo `Plugin`)
+- Resolver export (skill): `mapChessResult(winner, loser, reason)`, `mapPongResult(winner, loser, winnerScore, loserScore)` — NO `interpretResult` (esa firma es VRF-only)
 
 ### `GamePlugin` discriminated union
 

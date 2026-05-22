@@ -33,6 +33,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/game-sequences.md` — load only when implementing multi-phase animation sequences for a specific game (coin flip, dice, higher/lower)
+> - `references/game-animation-contract.md` — load only when implementing the shared `useGameAnimation` hook, the `GameAnimationProps`/`DuelResult` types, or the WebSocket → animation wiring
 > - `references/animation-advanced.md` — load only when implementing visibilitychange handling, color-blind feedback, or frame budget detection
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
@@ -238,7 +239,7 @@ const handleResult = useCallback(async (result: DuelResult) => { // WS delivers 
 }, [animate, scope]);
 ```
 
-> Full hook: `references/game-sequences.md` § useGameAnimation.
+> Full hook: `references/game-animation-contract.md` § 1 useGameAnimation.
 
 ---
 
@@ -445,8 +446,9 @@ Do not import both `gsap` and `motion`/`framer-motion` in the same component or 
 | Resource | Path | When to use |
 |----------|------|-------------|
 | Full game animation components | `references/game-sequences.md` | Copy/adapt CoinFlip, Dice, HigherLower |
-| `useGameAnimation` hook | `references/game-sequences.md` § 4 | Reusable suspense→result→feedback pattern |
-| `GameAnimationProps` interface | `references/game-sequences.md` § 5 | TypeScript types matching SPEC.md §8 |
+| `useGameAnimation` hook | `references/game-animation-contract.md` § 1 | Reusable suspense→result→feedback pattern |
+| `GameAnimationProps` interface | `references/game-animation-contract.md` § 2 | TypeScript types matching SPEC.md §8 |
+| WebSocket → animation wiring | `references/game-animation-contract.md` § 3 | Connect duel result stream to the animation |
 | Page Visibility full implementation | `references/animation-advanced.md` § Page Visibility | VRF-while-hidden + progress-jump edge cases |
 | CSS animations (non-game) | `tailwind-v4-shadcn` skill | Buttons, cards, toasts, entrances |
 | Game plugin system | `frontend-web3` skill | How GamePlugin integrates animation |
