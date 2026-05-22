@@ -166,95 +166,54 @@ export function createSecureWsServer(httpServer: Server): WebSocketServer {
 
 ---
 
-## 4. `rate-limiter.ts` — Redis Sliding Window Per-Player
+## 4. `rate-limiter.ts` — In-Memory Token Bucket Per-Connection
+
+**Actual implementation** (`apps/worker/src/ws/rate-limiter.ts`): in-memory token
+bucket stored in `WeakMap<WebSocket, Map<string, TokenBucket>>`. Automatic GC cleanup
+when the socket is collected. No Redis dependency.
+
+Message type names must match the WS protocol exactly: `queue:join`, `queue:leave`,
+`duel:choose` (not `join_queue`/`cancel_queue`).
 
 ```ts
-// apps/worker/src/ws/rate-limiter.ts
-import type { Redis } from 'ioredis';
+// apps/worker/src/ws/rate-limiter.ts (abridged — see actual file for full impl)
+import type { WebSocket } from 'ws';
 
-interface RateLimitOptions {
-  /** Max requests allowed in window */
-  limit: number;
-  /** Window size in seconds */
-  windowSecs: number;
-}
-
-// Lua script for atomic sliding window check.
-// Returns 1 if allowed, 0 if rate limited.
-const SLIDING_WINDOW_SCRIPT = `
-local key = KEYS[1]
-local now = tonumber(ARGV[1])
-local window = tonumber(ARGV[2])
-local limit = tonumber(ARGV[3])
-local id = ARGV[4]
-local cutoff = now - window
-
-redis.call('ZREMRANGEBYSCORE', key, '-inf', cutoff)
-local count = redis.call('ZCARD', key)
-if count >= limit then
-  return 0
-end
-redis.call('ZADD', key, now, id)
-redis.call('EXPIRE', key, window)
-return 1
-`;
-
-export class RateLimiter {
-  constructor(private readonly redis: Redis) {}
-
-  async check(
-    playerId: string,
-    messageType: string,
-    opts: RateLimitOptions
-  ): Promise<boolean> {
-    const key = `rl:${playerId}:${messageType}`;
-    const now = Date.now();
-    const id = `${now}:${Math.random().toString(36).slice(2)}`;
-
-    try {
-      const result = await this.redis.eval(
-        SLIDING_WINDOW_SCRIPT,
-        1,
-        key,
-        String(now),
-        String(opts.windowSecs * 1000), // convert to ms
-        String(opts.limit),
-        id
-      ) as number;
-      return result === 1;
-    } catch (err) {
-      // Fail open — availability > brief loss of rate limiting
-      console.error('[rate-limiter] Redis error, allowing request:', err);
-      return true;
-    }
-  }
-}
-
-// Per-message-type limits for CryptoDuels
-export const MESSAGE_RATE_LIMITS: Record<string, RateLimitOptions> = {
-  join_queue:    { limit: 3,   windowSecs: 60 },
-  cancel_queue:  { limit: 5,   windowSecs: 60 },
-  ping:          { limit: 2,   windowSecs: 30 },
-  // Default catch-all: 120 messages per 60 seconds
-  '*':           { limit: 120, windowSecs: 60 },
+const RATE_LIMITS: Record<string, { capacity: number; refillRate: number }> = {
+  'queue:join':  { capacity: 3, refillRate: 1 },
+  'queue:leave': { capacity: 3, refillRate: 1 },
+  'duel:choose': { capacity: 2, refillRate: 1 },
+  _default:      { capacity: 10, refillRate: 5 },
 };
+
+// Global: 60 messages/min per connection, checked after per-type
+const GLOBAL_LIMIT = { capacity: 60, refillRate: 1 };
+export const MAX_VIOLATIONS = 3;
+
+const bucketsBySocket = new WeakMap<WebSocket, Map<string, TokenBucket>>();
+
+export function checkRateLimit(ws: WebSocket, messageType: string): boolean {
+  // 1. Check per-type bucket
+  // 2. Only if passed, consume global bucket
+  // Returns false if either bucket is exhausted
+}
 ```
 
 Usage in WS message handler:
 
 ```ts
-const allowed = await rateLimiter.check(
-  player.id,
-  msg.type,
-  MESSAGE_RATE_LIMITS[msg.type] ?? MESSAGE_RATE_LIMITS['*']
-);
-if (!allowed) {
+if (!checkRateLimit(ws, msg.type)) {
   ws.send(JSON.stringify({ type: 'error', code: 'RATE_LIMITED' }));
-  player.violations++;
-  if (player.violations >= 3) ws.close(1008, 'Rate limit exceeded');
+  ws.rateLimitViolations++;
+  if (ws.rateLimitViolations >= MAX_VIOLATIONS) ws.close(4003, 'Rate limit exceeded');
   return;
 }
 ```
+
+**When to use Redis sliding window instead**: if you need limits that survive
+reconnection (e.g., global daily duel count per wallet), use the Redis sliding window
+pattern. Key: `rl:{playerId}:{messageType}`, TTL: `windowSeconds * 2`.
+See the original Redis pattern in git history if needed.
 
 ---
 

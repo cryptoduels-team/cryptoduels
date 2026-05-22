@@ -5,16 +5,22 @@
 Fases 3 y 4 de la auditoría. Las 4 invariantes formales son el corazón de la seguridad del Vault.
 Tiempo estimado: ~4h Foundry/Echidna + ~4h Certora.
 
-## Las 4 invariantes formales
+## Las 5 invariantes formales
+
+Fuente de verdad: `docs/SECURITY.md` y `docs/VAULT-CONSTITUTION.md §1`.
 
 ```
-1. SOLVENCIA:     sum(playerBalances[]) + sum(duelEscrows[]) + accumulatedFees == USDC.balanceOf(vault)
-2. INDUEL:        inDuel[player] == true ⟺ ∃ duel activo con ese player
-3. FEE EXACTNESS: fee == (2 × entryAmount × feeBps) / 10000
-4. VRF IDEMPOTENCY: duel.status != ACTIVE ⟹ fulfillRandomSeed es no-op
+1. INV-Accounting:       sum(playerBalances[]) + sum(duelEscrows[]) + accumulatedFees == USDC.balanceOf(vault)
+2. INV-InDuel:           inDuel[player] == true ⟺ existe exactamente UN duelo ACTIVE con ese jugador
+3. INV-FeeExactness:     fee == (2 × entryAmount × feeBps) / 10000  [Solidity integer floor]
+4. INV-VRFIdempotency:   duel.status != ACTIVE ⟹ fulfillRandomSeed es no-op silencioso
+5. INV-StructFieldsAlignment (sentinel): DUEL_FIELD indices en constants.ts == orden del struct Duel on-chain
+   → Verificado por contracts/test/helpers/duel-field.sentinel.test.ts (TypeScript/Hardhat, NO forge invariant_)
+   → Corre automáticamente con pnpm test en CI
 ```
 
-Cada invariante debe ser verificada por al menos 2 herramientas.
+INV-1 a INV-4: verificar con al menos 2 herramientas (Foundry + Certora, o Foundry + Medusa/Echidna).
+INV-5: sentinel TS — no requiere CVL spec ni fuzzer; el test ya existe y corre en CI.
 
 ## Parte 1: Foundry Invariant Tests
 
@@ -429,11 +435,14 @@ certoraRun certora/vault.conf
 
 ## Resumen de cobertura por herramienta
 
-| Invariante | Foundry | Echidna | Certora |
+| Invariante | Foundry | Echidna/Medusa | Certora |
 |---|---|---|---|
-| 1. Solvencia | invariant_solvency | echidna_solvency | solvencyInvariant |
-| 2. inDuel consistency | invariant_inDuelConsistency | (manual) | inDuelImpliesEscrow |
-| 3. Fee exactness | invariant_feeExactness | (manual) | feeCalculationCorrect |
-| 4. VRF idempotency | invariant_vrfIdempotency | (manual) | (requiere mock VRF) |
+| 1. INV-Accounting | invariant_solvency | echidna_solvency | solvencyInvariant |
+| 2. INV-InDuel | invariant_inDuelConsistency | (manual) | inDuelImpliesEscrow |
+| 3. INV-FeeExactness | invariant_feeExactness | (manual) | feeCalculationCorrect |
+| 4. INV-VRFIdempotency | invariant_vrfIdempotency | (manual) | (requiere mock VRF) |
+| 5. INV-StructFieldsAlignment | — (no forge invariant_) | — | — (TypeScript sentinel) |
 
-**Meta:** Cada invariante verificada por al menos 2 herramientas antes de mainnet.
+INV-5 está cubierta exclusivamente por `duel-field.sentinel.test.ts` — un test Hardhat/TS que compara DUEL_FIELD contra el ABI on-chain. Corre con `pnpm test` en CI automáticamente.
+
+**Meta:** INV-1 a INV-4 verificadas por al menos 2 herramientas antes de mainnet. INV-5 sentinel en CI.

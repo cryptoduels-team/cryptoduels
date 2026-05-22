@@ -1,6 +1,7 @@
 # Manual Review Checklist — CryptoDuels
 
 > Para checklist OWASP SC completo, ver skill `defi-security`. Para headers/CSP/CORS, ver `security-hardening-app`.
+> **Estándares**: OWASP SC Top 10 2026 (https://scs.owasp.org/sctop10/) + OWASP ASVS 5.0 para web/backend (https://owasp.org/www-project-application-security-verification-standard/).
 
 ## Cuándo usar
 
@@ -111,6 +112,7 @@ slither . --detect unchecked-transfer,unchecked-lowlevel
 - [ ] `resolveGame()` sigue CEI
 - [ ] `ReentrancyGuard` en funciones que mueven USDC
 - [ ] Slither no reporta reentrancy findings sin justificación
+- [ ] **EIP-1153 (transient storage)**: verificar que ningún path de fondos usa `TSTORE`/`TLOAD`. El transient storage introduce reentrancy low-gas al reducir el costo de reentrancy locks a 100 gas, y no se descarta en revert ni entre calls del mismo tx. Exploit real: SIR.trading (marzo 2025, $355K). Ref: https://www.chainsecurity.com/blog/tstore-low-gas-reentrancy
 
 **Pattern correcto:**
 ```solidity
@@ -272,6 +274,20 @@ npx hardhat compile
 - [ ] Tiers predefinidos con amounts exactos
 
 ## Parte 3: Backend + Frontend manual review
+
+### OWASP ASVS 5.0 (lanzado mayo 2025)
+
+ASVS 5.0 es el estándar aplicable a la capa backend/frontend. Reducen requisitos mínimos del nivel L1 para facilitar adopción. Capítulos relevantes para CryptoDuels:
+
+- [ ] **V2 Authentication**: SIWE satisface el requisito de autenticación criptográfica (equivale a L2 WebAuthn-class). Verificar nonce único, domain binding, expiración.
+- [ ] **V3 Session Management**: JWT HttpOnly, TTL corto, rotación post-autenticación, no reutilización de tokens.
+- [ ] **V4 Access Control**: `onlyOperator`/`onlyOwner` con tests de revert desde address no autorizada.
+- [ ] **V5 Validation/Sanitization**: Zod schemas en todos los mensajes WS y endpoints HTTP. No `eval()`, no `dangerouslySetInnerHTML`.
+- [ ] **V6 Cryptography**: Solo VRF para aleatoriedad on-chain. No `block.timestamp`/`blockhash` como fuente de random.
+- [ ] **V9 Communication**: TLS obligatorio (wss://). HSTS configurado.
+- [ ] **V10 Malicious Code**: pnpm audit + Socket.dev + TruffleHog en CI (800+ detectors).
+
+Referencia completa: https://owasp.org/www-project-application-security-verification-standard/
 
 ### SIWE Authentication
 
