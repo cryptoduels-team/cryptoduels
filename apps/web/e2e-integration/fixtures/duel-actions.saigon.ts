@@ -14,6 +14,7 @@
 import {
   type Address,
   type Hex,
+  type TransactionReceipt,
   createWalletClient,
   http,
   nonceManager,
@@ -56,7 +57,7 @@ function buildSaigonWalletClient(pk: Hex) {
   });
 }
 
-async function assertReceiptSuccess(hash: Hex, operation: string): Promise<bigint> {
+async function assertReceiptSuccess(hash: Hex, operation: string): Promise<TransactionReceipt> {
   const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') {
     throw new Error(
@@ -64,7 +65,7 @@ async function assertReceiptSuccess(hash: Hex, operation: string): Promise<bigin
         'Run `cast run <tx>` or inspect via Sourcify explorer to decode the revert reason.',
     );
   }
-  return receipt.blockNumber;
+  return receipt;
 }
 
 /**
@@ -133,8 +134,11 @@ export async function createDuelAsOperatorSaigon(args: {
     args: [args.p1, args.p2, args.gameType, args.tierId],
     value,
   });
-  const createdBlock = await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
-  const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash: txHash });
+  // Single receipt wait: assertReceiptSuccess already awaited it for status,
+  // so reuse the same receipt for the block number AND the event logs below
+  // (no redundant second waitForTransactionReceipt round-trip).
+  const receipt = await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
+  const createdBlock = receipt.blockNumber;
 
   const events = parseEventLogs({ abi: vaultDuelAbi, eventName: 'DuelCreated', logs: receipt.logs });
   const created = events.find(

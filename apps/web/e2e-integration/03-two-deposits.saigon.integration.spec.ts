@@ -43,12 +43,14 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
 
     // Sequential deposits — A first, then B. Each must mine before the next
     // call so the wallet client nonce sequence is clean.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- sequential by design; the parallel path is the sibling test below
     const { depositBlock: blockA } = await depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_A);
     const { depositBlock: blockB } = await depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_B);
 
     // Block-pinned delta reads — see saigon-actions.ts for rationale. Each
     // player's delta is exactly their own DEPOSIT, immune to concurrent VRF
     // callbacks crediting prize between wall-clock reads.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceABefore = await getSaigonVaultBalance(playerA.address, blockA - 1n);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceAAfter = await getSaigonVaultBalance(playerA.address, blockA);
@@ -79,6 +81,7 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
       depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_B),
     ]);
 
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceABefore = await getSaigonVaultBalance(playerA.address, blockA - 1n);
     // react-doctor-disable-next-line react-doctor/server-sequential-independent-await
     const balanceAAfter = await getSaigonVaultBalance(playerA.address, blockA);
