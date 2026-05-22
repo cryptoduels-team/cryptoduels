@@ -166,6 +166,7 @@ async function readInvariantState(
   let propagated = false;
   let lastTip = targetBlock;
   while (Date.now() < propagationDeadline) {
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- polling loop with backoff: waits for the chain tip to advance 2 blocks past the Sky Mavis cache, not a set of independent items to collect. Sequential by design.
     lastTip = await saigonPublicClient.getBlockNumber();
     if (lastTip >= targetBlock + 2n) {
       propagated = true;
