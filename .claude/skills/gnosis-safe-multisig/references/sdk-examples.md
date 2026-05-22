@@ -324,6 +324,9 @@ delay mínimo entre medias. Inspirado en Optimism's TimelockGuard.
 pragma solidity ^0.8.28;
 
 import {BaseGuard, Enum} from "@safe-global/safe-contracts/contracts/base/GuardManager.sol";
+// NOTE: package renamed to @safe-global/safe-smart-account (npm). Old name still published.
+// For new installs: pnpm add @safe-global/safe-smart-account
+// Import path unchanged: "...safe-contracts/contracts/base/GuardManager.sol"
 import {TimelockController} from "@openzeppelin/contracts/governance/TimelockController.sol";
 
 /// @notice Safe Guard que delega al TimelockController.
@@ -385,6 +388,11 @@ const scheduleCalldata = encodeFunctionData({
 **Tradeoff:** rompe respuesta rápida ante incidentes. Tener un **Safe Module
 de emergencia separado** (sin timelock) que solo pueda llamar `pause()` —
 nunca `_authorizeUpgrade` ni `setOperator`.
+
+**v1.5.0 compatibility note:** When Safe v1.5.0 lands on Ronin, `setGuard` will check
+EIP-165 support on the guard address. `SafeTimelockGuard` must expose `supportsInterface`
+returning `true` for the Guard interface selector — or the transaction will revert with `GS300`.
+Add `IERC165` override to `SafeTimelockGuard` before deploying on a v1.5.0 Safe.
 
 ---
 

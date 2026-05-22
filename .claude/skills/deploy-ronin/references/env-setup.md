@@ -45,8 +45,9 @@ SAIGON_VRF=0xa60c1e07fa030e4b49eb54950adb298ab94dd312
 # RONIN MAINNET (Chain ID: 2020)
 # ============================================================
 # Public RPC — OK for deploy, but rate-limited (100 req/s, 140k/day)
-# For production operations: use dedicated provider
-RONIN_RPC_URL=https://api.roninchain.com/rpc
+# For production operations: use Chainstack or dRPC (Skynet SUNSET)
+# IMPORTANT: hardhat.config.ts reads MAINNET_RPC_URL (not RONIN_RPC_URL)
+MAINNET_RPC_URL=https://api.roninchain.com/rpc
 RONIN_USDC=0x0b7007c13325c48911f73a2dad5fa5dcbf808adc
 RONIN_VRF=0x16a62a921e7fec5bf867ff5c805b662db757b778
 
@@ -116,10 +117,8 @@ Public RPC is sufficient for all testnet operations:
 | Use Case | RPC | Notes |
 |----------|-----|-------|
 | One-off deploy | Public RPC | 100 req/s, 140k/day — enough for deploy |
-| Backend worker (production) | Dedicated provider | Contact Ronin for dedicated endpoint |
+| Backend worker (production) | Chainstack / dRPC | Skynet SUNSET. Ver [docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers) |
 | WebSocket events | `wss://api.roninchain.com/ws` | Requires `X-API-Key` header |
-
-**Dedicated provider request**: Through Ronin's partner program or paid RPC providers that support Ronin.
 
 ## Verification Checklist
 

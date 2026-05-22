@@ -1,6 +1,6 @@
 # Hardhat 3 Runner Stack — node:test vs Mocha
 
-> Verificado: 2026-05-02 — Hardhat 3.4.3, plugins oficiales `@nomicfoundation/hardhat-node-test-runner` y `@nomicfoundation/hardhat-mocha`.
+> Verificado: 2026-05-22 — Hardhat 3.4.5, `@nomicfoundation/hardhat-node-test-runner` ^3.0.15, `@nomicfoundation/hardhat-viem` ^3.0.7, viem 2.50.4. **Stack real CryptoDuels: plugins individuales**, no toolbox.
 
 En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por proyecto.
 
@@ -16,39 +16,40 @@ En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por
 | Migración desde HH2 | Reescribir asserts (`assert.equal` vs `expect`) | Drop-in |
 | **CryptoDuels** | **Default para nuevo código** (alineado con `vitest` del worker) | Solo si arrastras tests HH2 |
 
-## Init recomendado para CryptoDuels
+## Stack real de CryptoDuels
 
-```bash
-npx hardhat --init
-# → "TypeScript Hardhat project using Node Test Runner and Viem"
-```
-
-Esto bootstrapea con `@nomicfoundation/hardhat-toolbox-viem` + `node:test` + viem. Encaja con el stack del worker (viem 2.47.5, Vitest) y evita arrastrar la dependencia de ethers en `apps/web`.
-
-## hardhat.config.ts mínimo HH3
+**No** se usa `hardhat-toolbox-viem`. Los plugins se declaran individualmente:
 
 ```typescript
-import { defineConfig } from "hardhat/config";
-import hardhatToolboxViem from "@nomicfoundation/hardhat-toolbox-viem";
+// contracts/hardhat.config.ts (extracto relevante)
+import { defineConfig } from 'hardhat/config';
+import HardhatDeploy from 'hardhat-deploy';
+import HardhatNodeTestRunner from '@nomicfoundation/hardhat-node-test-runner';
+import HardhatViem from '@nomicfoundation/hardhat-viem';
 
 export default defineConfig({
-  plugins: [hardhatToolboxViem],
+  plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem],
   solidity: {
-    version: "0.8.28",
-    settings: { optimizer: { enabled: true, runs: 200 } },
+    version: '0.8.28',
+    settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'cancun' },
   },
   networks: {
-    saigon: {
-      chainId: 2021,
-      url: process.env.SAIGON_RPC_URL!,
-      accounts: [process.env.DEPLOYER_PK!],
-      // Ronin EIP-1559 — NEVER hardcodear gas
-    },
+    hardhat: { type: 'edr-simulated', chainType: 'generic', chainId: 2020 },
+    saigon: { type: 'http', chainType: 'generic', url: '...', chainId: 202601 },
   },
 });
 ```
 
-> **ESM obligatorio en config**: `hardhat.config.ts` DEBE usar ESM (`import`/`export`). Scripts y tests pueden ser CJS o ESM.
+> **ESM obligatorio en config**: `hardhat.config.ts` DEBE usar ESM (`import`/`export`).
+
+## Init para proyecto nuevo (referencia)
+
+```bash
+npx hardhat --init
+# → "TypeScript Hardhat project using Node Test Runner and Viem"
+# Bootstrapea con hardhat-toolbox-viem — CryptoDuels optó por plugins individuales
+# para excluir hardhat-ignition y hardhat-verify (no necesarios)
+```
 
 ## Assertion patterns por runner
 
@@ -70,22 +71,26 @@ describe("CryptoDuelsVault", () => {
 });
 ```
 
-### node:test + `@nomicfoundation/hardhat-viem-assertions`
+### node:test + `@nomicfoundation/hardhat-viem-assertions` (opt-in, no instalado en CryptoDuels)
 
-Para event matchers y revert assertions estilo chai:
+Si se instala el plugin, la API se obtiene del objeto `viem` devuelto por `network.connect()` — **no** se importa directamente del paquete:
 
 ```typescript
-import { viemAssertions } from "@nomicfoundation/hardhat-viem-assertions";
-
-await viemAssertions.emit(tx, vault, "Deposited", [player1.account.address, amount]);
-await viemAssertions.revertWith(tx, vault, "InsufficientBalance");
-// Predicado universal
-await viemAssertions.emitWithArgs(tx, vault, "DuelCreated", [
-  viemAssertions.anyValue, // duelId
+// CORRECTO: viem.assertions viene de network.connect()
+const { viem } = await network.connect();
+await viem.assertions.emit(tx, vault, "Deposited", [player1.account.address, amount]);
+await viem.assertions.revertWith(tx, vault, "InsufficientBalance");
+await viem.assertions.emitWithArgs(tx, vault, "DuelCreated", [
+  viem.assertions.anyValue, // duelId
   player1.account.address,
   player2.account.address,
 ]);
+
+// INCORRECTO: importación directa del paquete (no funciona)
+// import { viemAssertions } from "@nomicfoundation/hardhat-viem-assertions"; ← NO
 ```
+
+> CryptoDuels usa `node:assert/strict` directamente — funciona sin este plugin.
 
 ### Mocha legacy (HH2 → HH3 migration)
 

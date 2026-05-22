@@ -3,10 +3,10 @@ name: contract-invariant-testing
 description: >-
   Property-based and invariant testing for CryptoDuels smart contracts.
   Foundry stateful invariant tests (forge invariant), Echidna property
-  testing, Hardhat fuzz integration, testing the 4 formal invariants
-  (accounting balance, inDuel consistency, fee exactness, VRF idempotency),
-  handler contracts, target selectors, guided vs unguided fuzzing,
-  and VRF callback edge case testing.
+  testing, Hardhat fuzz integration, testing the 5 formal invariants
+  (accounting balance+accumulatedFees, inDuel consistency, VRF idempotency,
+  fee exactness, struct fields sentinel), handler contracts, target selectors,
+  guided vs unguided fuzzing, and VRF callback edge case testing.
   Triggers on invariant, fuzz, property-based, Echidna, forge invariant,
   stateful testing, accounting invariant, balance check, handler.
 trigger: "cuando se implementan invariant tests o property-based tests"
@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-05-15** — Medusa v1.0 confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente) — para campañas largas donde el shrinking importa, combinar Medusa + Echidna en paralelo (no reemplazar). Foundry `forge invariant` sin breaking changes — nuevo `afterInvariant()` hook disponible (ver §11).
+> **Verificado: 2026-05-22** — Medusa v1.1.1 (AGPL-3.0, package 2026-03-10) scored **8/8** en benchmark Cyfrin/devdacian 2026; única herramienta que captura el precision-loss de acumulación. **Echidna 2.3.0** (last commit 2026-05-06) introduce symbolic execution + verification mode (Bitwuzla/cvc5/Z3) — ya NO es mantenimiento-only; compite con Halmos en análisis estático. Halmos consolidado como capa simbólica complementaria. **Foundry v1.3.0** añade `timeout` (campañas por tiempo), `extra_output = ["storageLayout"]` (generación type-aware), `corpus_min_size/corpus_gzip`. Nuevo `afterInvariant()` hook disponible (ver §11).
 
 ## Context Economy
 
@@ -69,12 +69,13 @@ Use fuzz for individual functions; use invariant for cross-function, cross-state
 
 | # | Name | Condition | Solidity Assertion |
 |---|------|-----------|-------------------|
-| 1 | Accounting balance | sum(balances[]) + sum(escrows[]) == USDC.balanceOf(vault) | `assertEq(sumBalances + sumEscrows, usdc.balanceOf(address(vault)))` |
+| 1 | Accounting balance | `sum(balances[]) + sum(activeEscrows[]) + sum(accumulatedFees[]) == USDC.balanceOf(contract)` — pull-pattern fees included | `assertEq(sumBalances + sumEscrows + sumFees, usdc.balanceOf(address(vault)))` |
 | 2 | inDuel consistency | `inDuel[player] == true` iff player has an active duel | `assertEq(inDuel[p], activeDuelExists(p))` |
-| 3 | Fee exactness | `fee == (2 × entryAmount × feeBps) / 10000` — no rounding loss | `assertEq(collectedFees, ghost_expectedFees)` |
-| 4 | VRF idempotency | `duel.status == ACTIVE` checked before resolution — late callbacks are no-ops | Resolving a RESOLVED/CANCELLED duel changes no state |
+| 3 | VRF idempotency | `duel.status == ACTIVE` checked before resolution — late callbacks are no-ops | Resolving a RESOLVED/CANCELLED duel changes no state |
+| 4 | Fee exactness | `fee == (2 × entryAmount × feeBps) / 10000` — floor division, remainder absorbed by winner prize | `assertEq(collectedFees, ghost_expectedFees)` |
+| 5 | Struct fields sentinel | TypeScript constant `DUEL_FIELD` indices match on-chain `struct Duel` field order | TS sentinel test (`duel-field.sentinel.test.ts`) — NOT a `forge invariant_*` function |
 
-All four must be asserted in `invariant_` functions that run after every fuzzer call.
+Invariants 1–4 must be asserted in `invariant_` functions that run after every fuzzer call. Invariant 5 is a Hardhat/TS sentinel — see `docs/SECURITY.md §INV-StructFieldsAlignment`.
 
 ---
 
@@ -98,7 +99,9 @@ depth           = 100    # calls per sequence (total calls = runs × depth)
 fail_on_revert  = true   # require handler functions to not revert
 show_metrics    = true   # print selector call counts (debug aid)
 shrink_run_limit = 5000  # attempts to minimize failing sequence
-corpus_dir      = "cache/invariant-corpus"  # coverage-guided replay
+corpus_dir       = "cache/invariant-corpus"  # coverage-guided replay
+timeout          = 0     # v1.3.0+: time-based campaign (seconds, 0 = run-count mode)
+# extra_output = ["storageLayout"]  # v1.3.0+: type-aware value generation
 ```
 
 Set `fail_on_revert = true` once your handler properly bounds all inputs — this forces every call to succeed and gives you confidence the fuzzer is reaching meaningful state.
@@ -183,14 +186,19 @@ Full handler and invariant test in `references/invariant-examples.md`.
 function invariant_accountingBalance() public {
     uint256 sumBalances;
     uint256 sumEscrows;
+    uint256 sumFees;
     address[] memory players = handler.getActors();
+    address[] memory feeReceivers = handler.getFeeReceivers();
     for (uint256 i = 0; i < players.length; i++) {
         sumBalances += vault.balances(players[i]);
     }
     for (uint256 i = 0; i < handler.activeDuelCount(); i++) {
         sumEscrows += handler.escrowOf(i);
     }
-    assertEq(sumBalances + sumEscrows, usdc.balanceOf(address(vault)));
+    for (uint256 i = 0; i < feeReceivers.length; i++) {
+        sumFees += vault.accumulatedFees(feeReceivers[i]);
+    }
+    assertEq(sumBalances + sumEscrows + sumFees, usdc.balanceOf(address(vault)));
 }
 ```
 
@@ -228,15 +236,21 @@ function invariant_vrfIdempotency() public {
 
 ---
 
-## 7. Echidna (Maintenance Mode)
+## 7. Echidna 2.3 (Active — Symbolic Mode Added)
 
-Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with coverage-guided mutation and a Slither-fed seed dictionary. **Status as of 2026-05**: in maintenance — Trail of Bits has shifted active development to Medusa (see §7b). Use Echidna only if your audit pipeline already depends on it; new projects should default to Medusa.
+Echidna (Trail of Bits) is a property-based fuzzer written in Haskell. **Status as of 2026-05-06**: active development — v2.3.0 adds symbolic execution + verification mode (Bitwuzla/cvc5/Z3 solvers). No longer maintenance-only.
 
-**When Echidna still fits:**
-- Existing audit pipeline already uses `crytic-compile` + `echidna.yaml` and migration cost is high
-- Need `dappfoundry` mode to run `invariant_*` Foundry tests through the Echidna engine
-- Long multi-week campaigns (e.g., Badger DAO eBTC style) where Echidna's mature shrinking is more reliable than Medusa's incipient sequence shrinking — run both in parallel rather than pure-replacing
-- Last meaningful release tracked: `2.2.x` series (Jan 2026 maintenance update)
+**New in Echidna 2.3.0:**
+- **Verification mode**: exhaustive single-transaction analysis (similar to Halmos), provides formal guarantees
+- **Traditional hybrid mode**: classic fuzzing augmented by symbolic corpus exploration
+- **Foundry reproducer generation**: failed assertions produce `forge test`-compatible files
+- **Removed**: Etheno integration, `estimateGas`, `symExecConcolic` — check before upgrading
+- Full detail in `references/medusa-halmos.md` §3
+
+**When Echidna 2.3 fits for CryptoDuels:**
+- Want verification mode for stateless invariants without a separate Halmos pipeline
+- Existing `echidna.yaml` + `crytic-compile` already in the pipeline
+- Long multi-week campaigns where mature shrinking + symbolic search adds value
 
 **Property naming:** `echidna_` prefix, no arguments, returns `bool`.
 
@@ -301,13 +315,13 @@ Full `medusa.json` config, Echidna→Medusa mapping table, optimization-test pat
 - Slow vs. fuzzing — practical depth ~5–10 transactions
 - Loops with symbolic bounds explode — keep handler loops bounded (we already do, §5)
 
-**Coverage of the 4 CryptoDuels invariants:**
+**Coverage of the forge invariants 1–4 (#5 is a TS sentinel):**
 
 | Invariant | Fuzzer (Foundry/Medusa) | Halmos | Verdict |
 |-----------|-------------------------|--------|---------|
 | 1 — Accounting balance | Strong | Stronger (proves no counterexample) | Halmos as audit gate |
 | 2 — inDuel consistency | Adequate | Cheap to add | Both |
-| 3 — Fee exactness (precision loss) | Often misses | Catches | **Halmos critical here** |
+| 3 — Fee exactness (precision loss) | Often misses (Foundry/Medusa) | Catches | **Halmos or Echidna 2.3 verification mode** |
 | 4 — VRF idempotency | Adequate | Hard (stateful) | Fuzzer only |
 
 **Run:** `halmos --contract VaultHalmosTest`
@@ -323,7 +337,7 @@ Full `check_*` examples (stateless + bounded-stateful workaround) and pre-deploy
 | **Foundry `forge invariant`** | Native handler/ghost ergonomics, fast iteration | **Primary** — all 4 invariants, dev loop |
 | **Medusa** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** — overnight/CI campaigns, replaces Echidna |
 | **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** — invariant 3 (fee math precision), stateless properties |
-| Echidna | Mature Haskell engine, `dappfoundry` mode | Optional — only if pipeline already integrated |
+| Echidna 2.3 | Mature Haskell engine + **symbolic verification mode** | Opt-in — stateless formal proofs without separate Halmos install |
 | Certora | Industrial formal verification | Out of scope for solo MVP (commercial license, hours of setup per spec) |
 | **Recon / create-chimera-app** | Unified scaffold + VS Code extension running Foundry+Echidna+Medusa+Halmos in parallel | **Recommended starter** for new invariant repos — zero config wiring |
 
@@ -401,6 +415,7 @@ Ghost variables live in the handler, not in the contract under test. They track 
 | `ghost_totalWithdrawn` | Sum of all withdrawals | Accounting lower bound |
 | `ghost_expectedFees` | Sum of `(2 × entry × feeBps) / 10000` per resolved duel | `invariant_feeExactness` |
 | `ghost_activeDuels` | Set of active duel IDs | `invariant_inDuelConsistency` |
+| `ghost_accumulatedFees` | Expected sum of `accumulatedFees[receiver]` across fee receivers | `invariant_accountingBalance` |
 | `ghost_duplicateResolveDelta` | State delta after duplicate VRF callback | `invariant_vrfIdempotency` |
 
 **Caution:** Ghost variables that replicate contract logic can mask bugs if both the ghost and the contract have the same bug. Prefer reading state directly from the contract wherever possible; use ghosts only for cross-call accumulation that the contract does not expose.
@@ -475,5 +490,7 @@ Prefer `bound` over `assume`. `assume` rejections count against `max_assume_reje
 | Halmos stateful invariants guide | https://a16zcrypto.com/posts/article/implementing-stateful-invariant-testing-with-halmos/ |
 | Recon / create-chimera-app starter | https://github.com/Recon-Fuzz/create-chimera-app |
 | Solidity fuzzer benchmark (devdacian/Cyfrin) — 2026 Medusa 8/8 result | https://github.com/devdacian/solidity-fuzzing-comparison |
+| Echidna 2.3.0 release notes (symbolic execution) | https://github.com/crytic/echidna/releases/tag/v2.3.0 |
+| Foundry v1.3.0 release (timeout + storageLayout) | https://github.com/foundry-rs/foundry/releases/tag/v1.3.0 |
 | fast-check ^4.8.0 (property-based for worker/JS layer) | `.claude/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |

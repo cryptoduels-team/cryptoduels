@@ -12,8 +12,8 @@ triggers:
   - foundry test
   - property testing
   - fuzzing solidity
-verified: 2026-05-15
-foundry_version: "1.7.0"
+verified: 2026-05-22
+foundry_version: "1.7.1"
 forge_std_version: "1.10.0"
 hardhat_version: "3.x"
 scope: contracts
@@ -23,23 +23,26 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-05-15** — Foundry v1.7.0 stable, nightly 2026-05-12 (`assert_all` por defecto), forge-std v1.10.0, Hardhat 3 GA.
+> **Verificado: 2026-05-22** — Foundry v1.7.1 stable (patch sobre v1.7.0, 2026-05-08), forge-std v1.10.0, Hardhat 3 GA.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa, Echidna, formal property catalog, `afterInvariant()` hook). Esta skill se enfoca en **fuzz patterns + cheatcodes
 > + foundry tooling**. `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
 
-## Foundry v1.7.0 — Qué cambió en 2026 (delta)
+## Foundry — Qué cambió en 2026 (delta acumulado)
 
-| Área | Novedad | Impacto en CryptoDuels |
-|------|---------|------------------------|
-| Versioning | Releases ahora **inmutables** (no se sobreescriben) | Pin `foundryup --version 1.7.0` reproducible en CI |
-| RPC | **MPP** (Machine Payments Protocol) — paga HTTP 402 challenges con la wallet configurada | Ronin RPC sigue free-tier; útil si migras a provider de pago |
-| Tempo | Upstreamed desde fork → ahora en `forge`/`cast`/`anvil`/`chisel` | Time travel determinista mejorado en tests |
-| forge-std v1.10 | `setSeed`, `random{Bool,Bytes,Int}`, `expectPartialRevert(..., address)`, `skip(bool,string)`, `parseTomlType`, `getArtifactPathByCode` | Mejor control de fuzz determinismo |
-| EIP-7702 | `vm.signDelegation` / `vm.attachDelegation` / `vm.signAndAttachDelegation` | Útil si CryptoDuels añade smart account delegations |
-| Hardhat 3 GA | Tests Solidity nativos compatibles con forge-std + `--coverage` built-in + `--chain-type` | Permite mismo `.t.sol` en HH y Foundry sin plugin |
-| `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor |
-| `[invariant]` nightly | **`assert_all = true`** por defecto (PR #12587, nightly 2026-05-12) — evalúa TODAS las funciones `invariant_*` por run, no solo una aleatoria | Sin acción: será el comportamiento stable en próximo release. Ya disponible en nightly. |
+| Versión | Área | Novedad | Impacto en CryptoDuels |
+|---------|------|---------|------------------------|
+| v1.5.0 | Fuzzer | Seeding por **literales AST** (Solar) — el fuzzer extrae valores de tu código fuente | Encuentra bugs de boundary (tier limits, fee BPS) más rápido |
+| v1.6.0 | Fuzz | **Paralelizado** — workers independientes con corpus sync | `forge test --fuzz-runs 100000` es 3-4x más rápido |
+| v1.6.0 | `[invariant]` | **`check_interval`** — frecuencia de assert durante deep runs (hasta 3.6x faster) | Permite `depth = 200` sin sacrificar velocidad |
+| v1.6.0 | `[invariant]` | **`max_time_delay`** / **`max_block_delay`** — fuzz de `block.timestamp`/`block.number` entre txs | Clave para duel-timeout y VRF-deadline edges; contraejemplos incluyen `vm.warp()`/`vm.roll()` reproducibles |
+| v1.7.0 | Versioning | Releases **inmutables** (no se sobreescriben) | Pin `foundryup --version 1.7.1` reproducible en CI |
+| v1.7.0 | RPC | **MPP** (Machine Payments Protocol) — paga HTTP 402 con wallet configurada | Ronin RPC sigue free-tier; útil si migras a provider de pago |
+| v1.7.0 | forge-std v1.10 | `setSeed`, `random{Bool,Bytes,Int}`, `expectPartialRevert(..., address)`, `skip(bool,string)` | Mejor control de fuzz determinismo |
+| v1.7.0 | EIP-7702 | `vm.signDelegation` / `vm.attachDelegation` / `vm.signAndAttachDelegation` | Útil si CryptoDuels añade smart account delegations |
+| v1.7.0 | `[invariant]` | `show_metrics = true` — observabilidad por selector | Detectas qué handler funcs cubren mejor |
+| v1.7.1 | nightly track | **`assert_all = true`** por defecto (PR #12587) — evalúa TODAS las `invariant_*` por run | En nightly ya activo; próximo stable lo incluirá |
+| v1.7.1 | forge coverage | **`--fuzz-seed`** ahora es respetado por `forge coverage` | CI determinista con coverage + fuzz combinados |
 
 ## When to Run
 
@@ -50,12 +53,12 @@ auto_invoke:
 | Before deploy | `forge test --fuzz-runs 100000` | 100,000 | Exhaustive pre-production sweep |
 | CI daily | `forge test --fuzz-seed $DAILY_SEED --fuzz-runs 50000` | 50,000 | Reproducible daily regression |
 
-Configure in `foundry.toml` (Foundry v1.7.0 — todos los params relevantes):
+Configure in `foundry.toml` (Foundry v1.7.1 — todos los params relevantes):
 
 ```toml
 [profile.default]
 solc_version = "0.8.28"          # CryptoDuels pinned solc
-evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes
+evm_version = "cancun"           # Ronin mainnet es Cancun; usar prague solo si testeas EIP-7702
 dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada test
 
 [fuzz]
@@ -63,6 +66,8 @@ runs = 10000
 seed = "0x1"                     # Pin seed para reproducibilidad en CI
 max_test_rejects = 65536         # Cuántos vm.assume reject antes de abortar test
 show_metrics = true              # Print coverage metrics por fuzz run
+dictionary_weight = 40           # v1.5+: % inputs del diccionario de boundary values
+failure_persist_dir = "test/failures"  # v1.6+: persiste inputs que fallan para replay
 
 [invariant]
 runs = 256                       # Number of call sequences
@@ -71,11 +76,18 @@ fail_on_revert = false           # true catches unexpected reverts
 shrink_run_limit = 5000          # Intentos para shrinkear secuencia que falla
 show_metrics = true              # Coverage por handler/selector — debug gold
 corpus_dir = "test/corpus"       # Persiste secuencias interesantes (Foundry v1.3+)
+check_interval = 10              # v1.6+: assert invariants cada N calls (default=1, más rápido)
+max_time_delay = 86400           # v1.6+: máximo warp entre txs (1 día); cubre duel-timeout
+max_block_delay = 50             # v1.6+: máximo roll entre txs; cubre VRF confirmation windows
 ```
 
-> **Por qué `evm_version = "prague"`**: Ronin todavía corre Shanghai/Cancun, pero
-> los cheatcodes `vm.signDelegation` requieren Prague. Si no usas EIP-7702 en tests,
-> deja `cancun` para coincidir con Ronin mainnet.
+> **Por qué `evm_version = "cancun"`**: Ronin mainnet corre Cancun. Usa `prague` solo si
+> testeas cheatcodes EIP-7702 (`vm.signDelegation`, etc.), que no aplican a Ronin hoy.
+
+> **`max_time_delay` para CryptoDuels**: con este param, el fuzzer intentará llamar
+> funciones del handler con distintos tiempos entre ellas — ideal para encontrar bugs
+> de duel-timeout, VRF deadline expiry, o withdrawal windows. Los contraejemplos imprimen
+> exactamente qué `vm.warp()`/`vm.roll()` reproducen el fallo.
 
 ## Fuzz Testing Basics
 
@@ -154,7 +166,7 @@ function testFuzz_good(uint256 amount) public {
 
 ### Edge Case Fixtures
 
-Define specific values the fuzzer must include:
+Define specific values the fuzzer must include (array form o function form):
 
 ```solidity
 uint256[] public amountFixtures = [0, 1, 1e6, type(uint96).max];
@@ -164,6 +176,9 @@ function testFuzz_withdrawEdgeCases(uint256 idx) public {
     // Test with known edge case values
 }
 ```
+
+> **Forma función** (más flexible) y **per-test inline config** (`/// forge-config: default.fuzz.runs = N`)
+> en `references/inline-test-config.md`.
 
 ## Invariant Testing (The Crown Jewel)
 

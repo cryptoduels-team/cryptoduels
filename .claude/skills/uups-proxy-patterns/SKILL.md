@@ -35,7 +35,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-05-15 (OZ v5.6.x — no UUPS breaking changes in v5.6.0; v5.5 import migration still mandatory; hardhat-deploy v2 / rocketh on HH3, ERC-7201 namespaced storage canonical)
+> Verified: 2026-05-22 (OZ v5.6.1 — no UUPS/Initializable/`_authorizeUpgrade` API changes in v5.6.x; v5.5 import migration still mandatory; **rocketh v2 (`deployViaProxy`) IS the project standard** — v1 API is legacy; ERC-7201 namespaced storage canonical)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -46,11 +46,11 @@ OZ v5's `TransparentUpgradeableProxy` constructor auto-deploys a `ProxyAdmin` co
 The same failure affects `@openzeppelin/hardhat-upgrades` — it uses `TransparentProxy` internally.
 
 **Ronin's official workaround (docs.roninchain.com):**
-1. Use UUPS proxy via `hardhat-deploy` — the ONLY supported pattern for OZ v5 on Ronin.
+1. Use UUPS proxy via `hardhat-deploy` / rocketh v2 — the ONLY supported pattern for OZ v5 on Ronin.
 2. Use Beacon Proxy (only if you need many instances upgraded atomically).
 3. Use pre-v5 TransparentProxy (not recommended — outdated, no OZ v5 features).
 
-**Bottom line**: UUPS + `hardhat-deploy` is the required and only viable path for CryptoDuels.
+**Bottom line**: UUPS + rocketh v2 (`deployViaProxy`) is the required and only viable path for CryptoDuels. Still applies post-L2 hardfork (2026-05-12, block 55,577,490).
 
 ---
 
@@ -259,99 +259,88 @@ function _slot() internal pure returns (bytes32) {
 
 ---
 
-## 6. hardhat-deploy Pattern
+## 6. Rocketh v2 Deploy Pattern (canónico)
 
-**NEVER use `@openzeppelin/hardhat-upgrades`** — see Section 1.
+**NEVER use `@openzeppelin/hardhat-upgrades`** — see Section 1. **NEVER use hardhat-deploy v1 API** (`DeployFunction`, `proxy.proxyContract`) — the project uses rocketh v2.
+
+CryptoDuels usa `hardhat-deploy ^2.0.8` + `@rocketh/proxy ^0.19.12` + `hardhat ^3.4.5`. El API es `deployScript` + `deployViaProxy`.
 
 ```typescript
-// deploy/001_deploy_vault.ts
-import {HardhatRuntimeEnvironment} from "hardhat/types";
-import {DeployFunction} from "hardhat-deploy/types";
+// deploy/002_deploy_vault.ts
+import { artifacts, deployScript } from '../rocketh/deploy.js';
 
-const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
-    const {deployments, getNamedAccounts, getChainId} = hre;
-    const {deploy} = deployments;
-    const {deployer} = await getNamedAccounts();
-    const chainId = parseInt(await getChainId());
+export default deployScript(
+  async ({ deployViaProxy, namedAccounts, network, get }) => {
+    const { deployer } = namedAccounts;
+    const chainId = network.chain.id;
 
-    await deploy("CryptoDuelsVault", {
-        from: deployer,
-        proxy: {
-            proxyContract: "UUPS",
-            execute: {
-                init: {
-                    methodName: "initialize",
-                    args: [deployer, process.env.OPERATOR_ADDRESS!, /* ... */],
-                },
-            },
+    const gameResolver = get('GameResolver');
+    const usdcAddress = USDC[chainId];      // from hardcoded map or env
+    const vrfAddress  = VRF_COORDINATOR[chainId];
+
+    await deployViaProxy(
+      'CryptoDuelsVault',
+      {
+        account:   deployer,
+        artifact:  artifacts.CryptoDuelsVault,
+        args:      [vrfAddress],           // constructor args (implementation only)
+      },
+      {
+        proxyContract: 'UUPS',
+        owner: deployer,
+        execute: {
+          methodName: 'initialize',
+          args: [deployer, operatorAddress, /* ... */, usdcAddress],
         },
-        log: true,
-    });
-};
-
-func.tags = ["CryptoDuelsVault"];
-export default func;
+      },
+    );
+  },
+  { tags: ['CryptoDuelsVault'], dependencies: ['GameResolver'] },
+);
 ```
 
-**`proxy` field breakdown:**
-- `proxyContract: "UUPS"` — deploys ERC1967Proxy without ProxyAdmin
-- `execute.init.methodName` — called once on first deploy only
-- `execute.init.args` — passed to the initializer
+**`deployViaProxy` breakdown:**
+- 1st object — implementation deploy: `account`, `artifact`, `args` (constructor args)
+- 2nd object — proxy config: `proxyContract: 'UUPS'`, `owner` (proxy admin), `execute.methodName` (called once on first deploy)
+- On re-run: rocketh detects existing deployment, skips if unchanged, calls upgrade if implementation changed
+- `execute.methodName` only called on **first deploy** — subsequent runs call `upgradeToAndCall` automatically
 
-**OZ v5 note on `upgradeToAndCall`**: OZ v5 removed the old `upgradeTo` — only `upgradeToAndCall` exists. If hardhat-deploy has trouble finding the method on upgrade, add `upgradeFunction`:
-```typescript
-proxy: {
-    proxyContract: "UUPS",
-    upgradeFunction: {
-        methodName: "upgradeToAndCall",
-        upgradeArgs: ["{implementation}", "{data}"],
-    },
-    execute: { init: { methodName: "initialize", args: [...] } },
-}
-```
+**OZ v5 note on `upgradeToAndCall`**: OZ v5 removed `upgradeTo` — only `upgradeToAndCall` exists. rocketh v2 handles this automatically when `proxyContract: 'UUPS'` is set.
 
-### 6.1. hardhat-deploy v2 (rocketh) — status and migration
-
-`hardhat-deploy` v2 is a full rewrite riding on the **rocketh** kernel. It is fully ported to Hardhat 3 (v1 also works on HH3 but receives no new features). v2 splits into modules: `@rocketh/deploy`, `@rocketh/proxy` (UUPS via `deployViaProxy`), `@rocketh/diamond`.
-
-**CryptoDuels rule for the MVP**: stay on **v1** (the pattern documented in Section 6 above). Upgrade pipelines are critical-path infrastructure — do NOT mid-MVP migrate.
-
-When CryptoDuels eventually migrates (HH3 incompatibility, Diamond need, or quiet sprint), see [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) for module map, import path changes (`Proxied.sol`, `namedAccounts` → `rocketh.config.ts`), `deployViaProxy` API, and a step-by-step playbook.
+> **Legacy reference**: `references/hardhat-deploy-v2-migration.md` documents the v1 → v2 module map (`Proxied.sol` path, `namedAccounts` → `rocketh/config.ts`). Read only if maintaining old scripts.
 
 ---
 
-## 7. Upgrade Deploy Script
+## 7. Upgrade Script (rocketh v2)
+
+rocketh v2 detecta automáticamente el proxy existente y llama `upgradeToAndCall`. No se necesita un script separado — re-ejecutar `002_deploy_vault.ts` con una implementación diferente hace el upgrade.
+
+Para un upgrade explícito con `reinitializer`:
 
 ```typescript
-// deploy/002_upgrade_vault_v2.ts
-import {HardhatRuntimeEnvironment} from "hardhat/types";
-import {DeployFunction} from "hardhat-deploy/types";
+// deploy/003_upgrade_vault_v2.ts
+import { artifacts, deployScript } from '../rocketh/deploy.js';
 
-const func: DeployFunction = async (hre: HardhatRuntimeEnvironment) => {
-    const {deployments, getNamedAccounts} = hre;
-    const {deploy} = deployments;
-    const {deployer} = await getNamedAccounts();
+export default deployScript(
+  async ({ deployViaProxy, namedAccounts }) => {
+    const { deployer } = namedAccounts;
 
-    // hardhat-deploy detects existing proxy from deployments/ artifacts
-    // No execute.init — initialize was already called on V1
-    await deploy("CryptoDuelsVault", {
-        from: deployer,
-        proxy: {
-            proxyContract: "UUPS",
-            upgradeFunction: {
-                methodName: "upgradeToAndCall",
-                upgradeArgs: ["{implementation}", "{data}"],
-            },
-        },
-        log: true,
-    });
-};
-
-func.tags = ["CryptoDuelsVaultV2"];
-export default func;
+    await deployViaProxy(
+      'CryptoDuelsVault',
+      { account: deployer, artifact: artifacts.CryptoDuelsVaultV2, args: [vrfAddress] },
+      {
+        proxyContract: 'UUPS',
+        owner: deployer,
+        // No execute — initialize already called. For reinitializer:
+        // execute: { methodName: 'initializeV2', args: [] },
+      },
+    );
+  },
+  { tags: ['CryptoDuelsVaultV2'], dependencies: ['CryptoDuelsVault'] },
+);
 ```
 
-**If ownership was transferred to Gnosis Safe**, the deployer EOA cannot call `upgradeToAndCall` directly. The upgrade must go through the Safe (see Section 9 and `gnosis-safe-multisig` skill).
+**Si el ownership fue transferido a Gnosis Safe**, el deployer EOA no puede llamar `upgradeToAndCall` directamente — el upgrade debe ir por el Safe (ver Sección 9 y skill `gnosis-safe-multisig`).
 
 ---
 
@@ -472,6 +461,7 @@ it("preserves state after upgrade", async () => {
 | Dropping `_authorizeUpgrade` / `proxiableUUID()` in new impl | OZ ERC-1822 compliance check blocks upgrade, OR proxy is permanently bricked if check bypassed | CI must diff UUPS hooks across versions; `proxiableUUID()` MUST return `keccak256("eip1967.proxy.implementation")` |
 | Calling `initialize()` a second time in V2 | `initializer` modifier reverts | Use `reinitializer(2)` for V2 migration state; increment version each upgrade |
 | OZ v4 → v5 storage migration deadlock | ERC-7201 namespaced slots (v5) are incompatible with sequential slots (v4). Upgrading from OZ v4 to v5 base contracts on live proxy = unrecoverable state | NEVER upgrade OZ major version on a deployed proxy without a full storage migration plan and Saigon validation |
+| Using hardhat-deploy v1 API (`DeployFunction`, `proxy.proxyContract`, `deploy.from`) | Project uses rocketh v2 — v1 API is legacy and not compatible with `hardhat ^3.4.5` | Use `deployScript` + `deployViaProxy` from `@rocketh/proxy` (Section 6) |
 
 > **OWASP SC Top 10:2026 — SC10 Proxy & Upgradeability** ([scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/)). New category in 2026 triggered by the 2025 uninitialized proxy attack campaign ($10M+ across protocols). Sub-vector coverage for CryptoDuels:
 >
@@ -492,7 +482,7 @@ it("preserves state after upgrade", async () => {
 | Skill / File | When to read |
 |---|---|
 | [`references/upgrade-examples.md`](references/upgrade-examples.md) | Full Vault.sol V1/V2 code, deploy scripts, upgrade test |
-| [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) | When (and only when) planning v1 → v2 cutover |
+| [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) | Referencia de migración v1 → v2: module map, `Proxied.sol` paths, `namedAccounts` → rocketh.config.ts. Canónico si se mantienen scripts legacy. |
 | `solidity-ronin/SKILL.md` | Contract architecture, OZ v5 import patterns, VRF, custom errors |
 | `solidity-ronin/references/uups-hardhat-deploy.md` | hardhat.config.ts, deploy script deep dive |
 | `deploy-ronin/SKILL.md` | Pre-deploy checklist, post-deploy init, Saigon → mainnet pipeline |

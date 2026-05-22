@@ -35,9 +35,11 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-05-15** — protocol-kit `7.0.0` / api-kit `4.1.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
+> **Verificado: 2026-05-22** — protocol-kit `7.0.0` / api-kit `4.1.0` / types-kit `3.1.0` (May 2026). Safe v1.5.0 released (Module Guards, zksync-only canonical). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` remains MANDATORY.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
+> **Repo rename (2026):** `safe-global/safe-contracts` → `safe-global/safe-smart-account`. La npm package `@safe-global/safe-contracts` sigue publicada y funcional — los imports de Solidity existentes no se rompen. Nuevos proyectos: instalar `@safe-global/safe-smart-account`.
+> **Den-operated infra:** Safe en Ronin lo opera Den (Safe Guardian) — el Transaction Service de Ronin (`transaction.multisig.roninchain.com`) NO aparece en el registro canónico `safe-deployments` de Safe Foundation. Infraestructura probada pero independiente.
 
 # Gnosis Safe Multisig on Ronin
 
@@ -51,9 +53,10 @@ Deploy Safe → Transfer ownership to Safe → Propose tx (UI or SDK)
 Safe acts as the `owner` of UUPS proxies. All privileged calls
 (`_authorizeUpgrade`, `pause`, `setOperator`, etc.) require multisig approval.
 
-**UI:** https://ronin.safe.onchainden.com (canónica desde May 2026; `multisig.roninchain.com` → 301 redirect a ésta)
-**Transaction Service:** https://transaction.multisig.roninchain.com
-**Chain ID mainnet:** 2020 | **Chain ID Saigon:** 202601
+**UI mainnet:** https://ronin.safe.onchainden.com (canónica desde May 2026; `multisig.roninchain.com` → 301 redirect)
+**UI Saigon testnet:** https://saigon-multisig.roninchain.com
+**Transaction Service (Den-operated):** https://transaction.multisig.roninchain.com
+**Chain ID mainnet:** 2020 | **Chain ID Saigon:** 202601 (actualizado tras hardfork L2, feb-2026)
 
 ---
 
@@ -320,7 +323,7 @@ Ninguno fue bug de smart contract — todo operacional. Tu auditoría Solidity N
 |---|---|---|
 | v1.3.0 | **Canonical desplegado** | Status quo (mantener) |
 | v1.4.1 | Solo `canonical` + `zksync` types — Ronin chain id `2020` NO presente en `safe-deployments` registry | Esperar a que Den o Safe Foundation desplieguen oficialmente. NO desplegar manualmente — perderías compatibilidad con UI multisig.roninchain.com |
-| v1.5.0 | Solo zksync canonical inicialmente | N/A para Ronin. Feature destacada (**Module Guards**) requiere v1.5.0 — útil cuando llegue, no antes |
+| v1.5.0 | Solo zksync canonical inicialmente | N/A para Ronin. Features destacadas cuando llegue: **Module Guards** (ERC-7579), Guard EIP-165 check (`GS300` revert en `setGuard` si guard no implementa interfaz), eliminación de `createProxyWithNonce` via CREATE (reemplazado por CREATE2 con chain ID en salt). EIP-7702 / SafeLite: experimental, sin auditar, incompatible con Safe{Wallet} — no aplica a CryptoDuels |
 
 **Verificación periódica** (script para `/verify-skills`):
 
@@ -348,7 +351,7 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 | L2 singleton recommended | Usar `GnosisSafeL2` singleton (emite extra events) para mejor compat indexer/UI |
 | No `CREATE2` at `0x4e59b...` | Ronin blacklists el canonical CREATE2 factory; Safe proxy factory usa `0x47211...` — cubierto por v1.3.0 addresses |
 | EIP-1559 gas | Ronin floor 20 gwei. Nunca hardcodear; SDK estima o setear `maxFeePerGas` dinámicamente |
-| Saigon not in registry | Testnet addresses manuales via `contractNetworks` (mismas si desplegadas) |
+| Saigon not in registry | Testnet (202601) addresses manuales via `contractNetworks` (mismas si v1.3.0 fue desplegada). UI: `saigon-multisig.roninchain.com` |
 | Transaction Service URL | Ronin: `https://transaction.multisig.roninchain.com` — NO el generic Safe API |
 | `saltNonce` permanent | Una vez desplegado con un nonce, la address es fija. Usar mismo nonce cross-env para addresses determinísticas |
 | WS API key | Worker RPC necesita `X-API-Key` header para WebSocket; Safe SDK usa HTTP — usar `RONIN_RPC_URL` (HTTP) |
@@ -356,6 +359,8 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 | Safe Tx Service license (FSL 1.1) | Desde 17-feb-2026 el código del Transaction Service es Functional Source License (MIT Future). Para CryptoDuels: solo afecta self-hosting; usando endpoint Den no impacta |
 | UI domain cambió (May 2026) | `multisig.roninchain.com` → 301 a `ronin.safe.onchainden.com`. Actualizar bookmarks y scripts que hardcodeen la URL vieja |
 | protocol-kit v7 default version | `DEFAULT_SAFE_VERSION` es ahora `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el deploy predice dirección incorrecta y falla en Ronin |
+| safe-contracts repo/pkg rename | Repo renombrado a `safe-global/safe-smart-account`; npm `@safe-global/safe-contracts` sigue publicada. Imports Solidity existentes OK. Nuevos proyectos: instalar `@safe-global/safe-smart-account` |
+| Den-operated Transaction Service | `transaction.multisig.roninchain.com` es infraestructura Den (Safe Guardian), NO listada en el registro canónico de Safe Foundation. Funcional pero independiente — monitorizar cambios de URL vía blog.roninchain.com |
 
 ---
 
@@ -364,6 +369,7 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 | Do NOT | Correct Approach |
 |---|---|
 | Use `@safe-global/protocol-kit` without `contractNetworks` on Ronin | Always pass `RONIN_CONTRACT_NETWORKS` |
+| Install `@safe-global/safe-contracts` for new Solidity guards | Repo renamed to `@safe-global/safe-smart-account`. Old package still works but use new name for new projects; Solidity import path unchanged |
 | Default `safeVersion` (1.4.1 desde v7.0.0) | **v7 elevó el default a 1.4.1** — Explicitly set `safeVersion: '1.3.0'` (Ronin canonical). Sin esto, dirección predicha incorrecta |
 | Migrar a v1.4.1/v1.5.0 antes de verificar registry | Verificar `safe-deployments` JSON para chainId 2020 PRIMERO |
 | `transferOwnership` after deploy in same script | Pass Safe address to `initialize()` directly |
@@ -402,8 +408,10 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 - Ronin multisig UI (Den): https://ronin.safe.onchainden.com (old URL redirects here)
 - protocol-kit v7 migration guide: https://docs.safe.global/sdk/protocol-kit/guides/migrate-to-v7
 - Ronin Transaction Service: https://transaction.multisig.roninchain.com
-- Safe v1.3.0 contract repo: https://github.com/safe-global/safe-contracts/tree/v1.3.0
+- Safe v1.3.0 contract repo: https://github.com/safe-global/safe-smart-account/tree/v1.3.0 (repo renombrado de safe-contracts → safe-smart-account)
+- safe-smart-account npm: https://www.npmjs.com/package/@safe-global/safe-smart-account
 - safe-deployments registry: https://github.com/safe-global/safe-deployments
+- Safe supported networks (canónico): https://docs.safe.global/advanced/smart-account-supported-networks?service=Transaction+Service
 - safe-tx-hashes-util (Cyfrin verifier): https://github.com/pcaversaccio/safe-tx-hashes-util
 - Drift hack analysis (Cyfrin): https://www.cyfrin.io/blog/drift-hack-learnings
 - Drift incident report (BlockSec): https://blocksec.com/blog/drift-protocol-incident-multisig-governance-compromise-via-durable-nonce-exploitation

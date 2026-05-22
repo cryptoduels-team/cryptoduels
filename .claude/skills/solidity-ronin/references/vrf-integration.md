@@ -28,15 +28,19 @@ contract CryptoDuelsVault is VRFConsumer {
 ## Request Flow
 
 ```solidity
-function _requestVRF() internal returns (bytes32 reqHash) {
+function _requestVRF(uint256 vrfGasPriceOffset) internal returns (bytes32 reqHash) {
     uint256 callbackGasLimit = 500_000;
-    // gasPriceToFulfill: base_fee * 2 + 20 gwei (Ronin EIP-1559 floor)
-    uint256 gasPriceToFulfill = block.basefee * 2 + 20 gwei;
+    // Post-L2 hardfork: maxPriorityFeePerGas floor is 20 gwei on Ronin.
+    // block.basefee is micro-gwei in L2, so basefee*2+20gwei ≈ 22 gwei — just above the floor.
+    // The live contract uses block.basefee + vrfGasPriceOffset (storage var, default 30 gwei)
+    // so the oracle callback always clears the 20 gwei priority floor even at basefee=0.
+    uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
 
     reqHash = _requestRandomness(
         msg.value,           // RON payment for VRF fee
         callbackGasLimit,
         gasPriceToFulfill,
+        address(this),       // consumer address (CryptoDuelsVault)
         msg.sender           // sender context
     );
 }
@@ -45,8 +49,10 @@ function _requestVRF() internal returns (bytes32 reqHash) {
 **Parameters:**
 - `msg.value`: RON sent to pay for VRF. Excess is refunded by the oracle.
 - `callbackGasLimit`: Gas budget for the callback execution. 500k is recommended.
-- `gasPriceToFulfill`: Gas price the oracle should use for callback. Use `basefee * 2 + 20 gwei`.
+- `gasPriceToFulfill`: Gas price the oracle should use for callback. Use `block.basefee + vrfGasPriceOffset`. The offset (default 30 gwei) ensures the value clears the 20 gwei `maxPriorityFeePerGas` floor that Ronin enforces post-hardfork. Admin-tunable via `setVrfGasPriceOffset` (bounds `[1, 500] gwei`).
 - `sender`: Address context for the request.
+
+> **⚠️ Docs mismatch (2026-05-22):** `docs.roninchain.com/developers/tools/vrf` still publishes the pre-hardfork formula `basefee * 2 + 20 gwei` (not updated post-migration). The live `CryptoDuelsVault` uses `block.basefee + vrfGasPriceOffset` instead. If Ronin publishes an official post-L2 formula, adjust `vrfGasPriceOffset` via admin setter without an upgrade.
 
 ## Callback Implementation
 

@@ -1,6 +1,6 @@
 # 2025-2026 Security Incidents & Developments — Deep Dive
 
-> **Verificado**: 2026-05-15 — Refresh trimestral Q2 2026 (Step Finance $40M, Truebit $26.4M, Resolv Labs añadidos; datos Q1 reconciliados).
+> **Verificado**: 2026-05-22 — Refresh Q2 2026 (Step Finance $27.3M corregido; Resolv Labs $23M confirmado; THORChain $10M+ exploit sospechado may 2026; Ronin OP Stack completado 12-may-2026).
 
 Reference for `defi-security` skill. Load only when discussing recent hacks, EIP-7702, or Ronin OP Stack security.
 
@@ -26,7 +26,7 @@ Reference for `defi-security` skill. Load only when discussing recent hacks, EIP
 
 **Sources**: [Chainalysis lessons](https://www.chainalysis.com/blog/lessons-from-the-drift-hack/) · [Drift post-mortem]
 
-### Step Finance — $40M (enero 2026)
+### Step Finance — $27.3M (enero 2026)
 
 El mayor hack de Q1 DeFi-only. **Private key breach** — acceso a clave privada del protocolo. Vector off-chain puro (no bug de contrato). Refuerza que key management sigue siendo el #1 vector real.
 
@@ -36,9 +36,9 @@ El mayor hack de Q1 DeFi-only. **Private key breach** — acceso a clave privada
 
 Drenaje de ETH. Causa raíz: acceso no autorizado a infraestructura. Primer hack significativo del año.
 
-### Resolv Labs — (21 marzo 2026)
+### Resolv Labs — $23M (21 marzo 2026)
 
-Private key-targeted attack. Sin cifra pública confirmada de pérdidas. Tercer incidente Q1 con vector de gestión de claves.
+Private key-targeted attack. $23M pérdidas confirmadas. Tercer incidente Q1 con vector de gestión de claves.
 
 **Patrón Q1 2026**: los tres incidentes más grandes de DeFi-only en Q1 fueron private key / off-chain, NO bugs de smart contracts.
 
@@ -50,15 +50,22 @@ LayerZero bridge drained de rsETH. **Mayor exploit del año**. Demuestra que bri
 
 **Lesson CryptoDuels**: si añadimos cross-chain deposits post-MVP, NO usar bridges custodiados. Evaluar intent-based bridges (Across, deBridge) con extrema cautela — ver sección Intent-Based Attacks abajo.
 
-### Q1 2026 Stats (DefiLlama, Chainalysis)
+### THORChain — $10M+ (mayo 2026, sospechado)
+
+Cross-chain swap exploit sospechado. THORChain detuvo operaciones en mayo 2026 tras alerta de investigadores. Cifra definitiva pendiente de post-mortem. Vector probable: cross-chain routing.
+
+**Lesson CryptoDuels**: single-chain Ronin elimina este vector. THORChain es el aviso mensual de que los cross-chain bridges/swaps siguen siendo de alto riesgo.
+
+### Q1-Q2 2026 Stats (DefiLlama, Chainalysis)
 
 > **Nota de scope**: las cifras varían según la fuente por diferencia de alcance (DeFi-only vs crypto total vs through-April).
 
-- **$169M / 34 incidentes** (Q1 2026, DeFi-only — DefiLlama/Bitcoin Foundation) — descenso vs 2025 por ausencia del mega-hack Bybit
-- **$750M+ hasta mediados de abril 2026** (crypto total incluyendo Drift + Kelp en abril — CCN/CrowdFund Insider)
+- **$165M / 35 incidentes** (Q1 2026, DeFi-only — DefiLlama) — descenso vs 2025 por ausencia del mega-hack Bybit
+- **$606M+ solo en abril** (30 incidentes — DefiLlama, beincrypto; mes más alto de la historia)
+- **$840M+ en 5 meses (enero-mayo 2026)** (crypto total — livebitcoinnews)
 - **$905.4M en pérdidas 2025** (smart-contract-involved, base de datos OWASP SC Top 10 2026)
 - **$3.4B stolen 2025** (Chainalysis 2026 Crypto Crime Report, crypto total)
-- **$2B+ atribuido a North Korea-linked actors** en 2025
+- **76% atribuido a North Korea-linked actors** en primeros 4 meses 2026 (up from 64% en 2025)
 - **80.5% off-chain vectors** (compromised accounts, supply chain, social engineering)
 
 ---
