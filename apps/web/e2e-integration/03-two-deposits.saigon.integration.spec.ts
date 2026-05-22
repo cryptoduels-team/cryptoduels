@@ -76,6 +76,7 @@ saigonTest.describe('F2-P0 Saigon RED-3 · two-player deposits', () => {
     // Parallel — different signers, different nonce sequences. Each
     // depositAsPlayerSaigon constructs its own WalletClient so there is no
     // shared nonce conflict.
+    // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- the snapshot above MUST be captured before the deposits (pre-deposit invariant baseline); folding it into this Promise.all would corrupt the baseline. Order dependency on-chain, not data dependency.
     const [{ depositBlock: blockA }, { depositBlock: blockB }] = await Promise.all([
       depositAsPlayerSaigon(playerA.privateKey, DEPOSIT_A),
       depositAsPlayerSaigon(playerB.privateKey, DEPOSIT_B),
