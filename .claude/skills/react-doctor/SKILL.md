@@ -58,18 +58,20 @@ The 100/100 high-water mark was measured against `0.1.2`. Upgrading to `0.2.1` i
 | **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@latest apps/web --staged --fail-on error --offline` |
 | **Score-only check** (cheap signal) | `pnpm dlx react-doctor@latest apps/web --score` |
 | **Diagnose specific finding** | `pnpm dlx react-doctor@latest apps/web --explain <file:line>` |
+| **Dead-code (knip) — standalone** ⚠ react-doctor 0.2.x skips it internally | `cd apps/web && pnpm dlx knip` (see known-issues) |
 
 Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
 
 ## Score floor
 
-**Current high-water mark: 100/100** (achieved 2026-05-15 on `main` at commit `897ff1f` after PR #394 cleared the last 5 residual findings — 2 `nextjs-no-a-element` FPs in `asChild` Slot tests, 2 `useContext → use()` migrations, 1 unused `badgeVariants` export).
+**Current high-water mark: 94/100** (re-baselined 2026-05-22 on `main` at commit `e01da65` with CLI `0.2.x`). The previous 100/100 was measured with CLI `0.1.2`; upgrading to `0.2.x` added ~11 new rules that surfaced 60 findings (mostly Tier 4: `prefer-tag-over-role` ×34 + `only-export-components` ×9), with **0 Tier 1 errors**. **This 94 is incomplete: dead-code (knip) is skipped** — see "Dead-code (knip) falla silenciosamente en 0.2.x" in `references/known-issues.md`. The true score may drop slightly once dead-code findings count again; re-baseline when knip is restored.
 
-**Abort floor: 95/100.** The agent MUST abort and report regression if the score drops below 95 after edits. The floor sits below the high-water mark to tolerate transient Tier 4 (cosmetic / idiom) findings introduced during normal feature work without blocking every PR; significant regressions still trip the gate.
+**Abort floor: 90/100.** The agent MUST abort and report regression if the score drops below 90 after edits. The floor sits ~4 points below the current high-water mark to tolerate transient Tier 4 (cosmetic / idiom) findings introduced during normal feature work without blocking every PR; significant regressions still trip the gate.
 
 **Baseline history**:
 - `74/100` — established 2026-05-08 on `chore/install-react-doctor-skill` (post FP suppression). Pre-config raw on `main` HEAD `be5ab2f` was 72; +2 from suppressing 2 Playwright `use` FPs.
-- `100/100` — established 2026-05-15 on `main` HEAD `897ff1f` after PRs #392 + #393 + #394.
+- `100/100` — established 2026-05-15 on `main` HEAD `897ff1f` after PRs #392 + #393 + #394 (CLI `0.1.2`, knip OK).
+- `94/100` — established 2026-05-22 on `main` HEAD `e01da65` after the React Review warning batch (PRs #508–#516). CLI `0.2.x`, knip skipped (dead-code not counted), 60 findings, 0 Tier 1 errors.
 
 To reset the floor (rare, only after fixing an entire batch of issues), update this section AND upsert the memory entry under `topic_key: tooling/react-doctor-baseline` with the new score, the date, the branch/PR, and the commit SHA that established it. Do not commit code that lowers the score below the floor without explicit director sign-off and a memory entry documenting why the regression is acceptable.
 
