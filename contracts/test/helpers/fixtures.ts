@@ -28,7 +28,7 @@ export const INITIALIZE_ABI = [
  * mints USDC, configures tiers.
  */
 export async function deployFixture() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   const publicClient: PublicClient = await viem.getPublicClient();
   const testClient = await viem.getTestClient();
 

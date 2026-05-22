@@ -41,17 +41,17 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-05-22 — Hardhat 3.4.5 stable, `hardhat-node-test-runner` ^3.0.15, `hardhat-viem` ^3.0.7, rocketh ^0.19.7, viem 2.50.4, fast-check ^4.8.0 (4.7 documentado). **Stack real del proyecto: plugins individuales** (`HardhatViem` + `HardhatNodeTestRunner` + `HardhatDeploy`), no `hardhat-toolbox-viem`.
+> Verificado: 2026-05-22 — Hardhat 3.5.1 stable, `hardhat-node-test-runner` ^3.0.15, `hardhat-viem` ^3.0.7, rocketh ^0.19.7, viem 2.50.4, fast-check ^4.8.0 (4.7 documentado). **Stack real del proyecto: plugins individuales** (`HardhatViem` + `HardhatNodeTestRunner` + `HardhatDeploy`), no `hardhat-toolbox-viem`.
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.4.5** (stable; bootstrap optimizado en 3.4.5) |
+| Framework | Hardhat | **3.5.1** (stable; `network.connect()` deprecado en 3.5 → usar `network.create()`) |
 | Viem plugin | `@nomicfoundation/hardhat-viem` **^3.0.7** | Plugin individual — CryptoDuels NO usa toolbox |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **^3.0.15** | node:test nativo Node, sin deps externas |
 | Deploy | `hardhat-deploy` ^2.0.8 + `rocketh` ^0.19.7 | ESM nativo, fixtures manuales en el proyecto |
-| viem | **2.50.4** | Clientes público + wallet ya en `network.connect()` |
+| viem | **2.50.4** | Clientes público + wallet ya en `network.create()` |
 | Assertions viem (opt-in) | `@nomicfoundation/hardhat-viem-assertions` | **No instalado** — accesible via `viem.assertions` si se añade |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` | Solo tests locales — NO usar para deploy en Ronin |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
@@ -59,7 +59,7 @@ metadata:
 | Property testing | `fast-check` **^4.8.0** | 4.7: `stringMatching` Unicode, `fc.json()` reversible |
 | Language | TypeScript (strict) | 6.0.3 (pinned en el proyecto) |
 
-> **Stack real del proyecto** (`hardhat.config.ts`): `plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem]`. Sin toolbox. `hardhat-viem-assertions` no está instalado — si se adopta, la API es `viem.assertions` (obtenida del objeto devuelto por `network.connect()`), NO una importación directa del paquete.
+> **Stack real del proyecto** (`hardhat.config.ts`): `plugins: [HardhatDeploy, HardhatNodeTestRunner, HardhatViem]`. Sin toolbox. `hardhat-viem-assertions` no está instalado — si se adopta, la API es `viem.assertions` (obtenida del objeto devuelto por `network.create()`), NO una importación directa del paquete.
 > **HH 3.4.5**: bootstrap optimizado (coverage/gas managers lazy-loaded, Ignition diferido). ESM obligatorio en `hardhat.config.ts`.
 
 ## Test Runner: node:test (HH3)
@@ -93,7 +93,7 @@ test/
 
 ### Composición de Fixtures (HH3 + viem + node:test)
 
-**CryptoDuels usa el patrón real de HH3**: cada fixture es una función async que llama a `network.connect()` internamente. Sin `loadFixture` wrapper — cada `describe` block es auto-contenido.
+**CryptoDuels usa el patrón real de HH3**: cada fixture es una función async que llama a `network.create()` internamente. Sin `loadFixture` wrapper — cada `describe` block es auto-contenido.
 
 ```typescript
 // helpers/fixtures.ts — patrón real del proyecto
@@ -102,7 +102,7 @@ import { parseUnits } from 'viem';
 
 // Base: deploy all contracts
 export async function deployFixture() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   // deploy usdc, vrfCoordinator, resolver, vault (ERC1967 proxy via viem.deployContract)
   return { vault, usdc, resolver, vrfCoordinator, owner, operator, player1, player2, publicClient };
 }
@@ -145,7 +145,9 @@ describe('CryptoDuelsVault', () => {
 
 > **Fixture completo**: Ver `solidity-ronin/references/testing-patterns.md` — NO duplicar aquí.
 
-**Anti-pattern HH3**: No usar `loadFixture` de `hardhat-toolbox/network-helpers` — en este proyecto cada fixture hace su propio `network.connect()`. Si en el futuro se adopta `networkHelpers.loadFixture()` (optimización snapshot), verificar que el fixture no cierre la conexión antes del test.
+> **HH 3.5 — `network.connect()` DEPRECADO**: En Hardhat 3.5.1, `network.connect()` está marcado `@deprecated` en `hardhat/src/types/network.ts`. El reemplazo canónico es **`network.create()`** — semántica 1:1, crea una conexión aislada nueva. **NO usar `network.getOrCreate()`** en tests: cachea/reutiliza la conexión, comparte estado on-chain entre tests → riesgo de falso verde en los invariantes de fondos.
+
+**Anti-pattern HH3**: No usar `loadFixture` de `hardhat-toolbox/network-helpers` — en este proyecto cada fixture hace su propio `network.create()`. Si en el futuro se adopta `networkHelpers.loadFixture()` (optimización snapshot), verificar que el fixture no cierre la conexión antes del test.
 
 ## Assertion Patterns (HH3 + node:assert + viem)
 
@@ -199,12 +201,12 @@ it('withdraw transfers USDC to player', async () => {
 
 ### Funciones Críticas para CryptoDuels (HH3)
 
-En HH3, los network helpers vienen de `networkHelpers` obtenido de `network.connect()`:
+En HH3, los network helpers vienen de `networkHelpers` obtenido de `network.create()`:
 
 ```typescript
 import { network } from 'hardhat';
 
-const { networkHelpers } = await network.connect();
+const { networkHelpers } = await network.create();
 
 // Avanzar bloques — cancelDuel requiere CANCEL_DELAY bloques
 await networkHelpers.mine(101);
@@ -225,8 +227,6 @@ await networkHelpers.impersonateAccount(vrfCoordinatorAddress);
 // Timestamp actual
 const latest = await networkHelpers.time.latest();
 ```
-
-> **Migración HH2→HH3**: reemplazar `import { mine, time } from "@nomicfoundation/hardhat-network-helpers"` por el patrón `network.connect()` de arriba. Ver `references/runner-stack.md` para guía completa.
 
 ## Testing Upgrades UUPS
 
@@ -303,7 +303,7 @@ Ver implementación completa en `contracts/test/ReentrancyAttacker.sol`. Test co
 ```typescript
 it('withdraw is protected against reentrancy', async () => {
   const { vault } = await deployFixture();
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   const attacker = await viem.deployContract('ReentrancyAttacker', [vault.address]);
 
   await assert.rejects(
@@ -433,7 +433,7 @@ describe('GameResolver properties', () => {
 
   // Para contratos pure: deploy ONCE, correr N runs sobre la misma instancia
   before(async () => {
-    const { viem } = await network.connect();
+    const { viem } = await network.create();
     resolver = await viem.deployContract('GameResolver', []);
   });
 

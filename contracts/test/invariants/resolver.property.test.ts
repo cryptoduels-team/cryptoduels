@@ -281,7 +281,7 @@ describe('GameResolver — properties', () => {
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
 async function deployResolver() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   return viem.deployContract('GameResolver');
 }
 

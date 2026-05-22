@@ -87,7 +87,7 @@ function inDuelSlotFor(player: `0x${string}`): `0x${string}` {
 }
 
 async function deployV3Fixture() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   const publicClient = await viem.getPublicClient();
   const testClient = await viem.getTestClient();
   const [owner, operator, player1, player2, feeRON, feeTreasury, feeOps, outsider] =

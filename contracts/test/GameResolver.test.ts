@@ -15,7 +15,7 @@ import { deriveTestSeed, GameType } from './helpers/constants.js';
 
 describe('GameResolver (example-based)', () => {
   async function deploy() {
-    const { viem } = await network.connect();
+    const { viem } = await network.create();
     const resolver = await viem.deployContract('GameResolver');
     return { resolver };
   }
