@@ -39,6 +39,16 @@ El issue pide formalizar la feature, pero el schema YA tiene `ignore.overrides[]
 
 `--why` se añadió como alias público de `--explain` en v0.1.5. Ambos funcionan: `--explain <file:line>` y `--why <file:line>`. El flag reference en SKILL.md ya incluye ambos.
 
+### Dead-code (knip) falla silenciosamente en 0.2.x (open, pendiente de reportar upstream) — verificado 2026-05-22
+
+En `0.2.x`, react-doctor aborta el análisis de dead-code con `✖ Dead-code analysis failed (non-fatal, skipping)` y `Note: dead-code checks failed — score may be incomplete`. **No expone la causa** (traga el error de knip). El score resultante NO contabiliza dead-code, así que sale ligeramente inflado.
+
+**knip standalone SÍ funciona**: `cd apps/web && pnpm dlx knip` corre sin problema y reporta unused files/deps/exports. El bug está en cómo `@react-doctor/core` (refactor de 0.2.0) invoca knip internamente, no en knip.
+
+**Workaround actual**: correr `pnpm dlx knip` aparte para el dead-code (ver tabla "When to run" en SKILL.md). Los hallazgos de knip standalone NO aplican los `ignore.overrides` de `react-doctor.config.json`, así que hay que filtrar manualmente los FP ya conocidos (`src/sw.ts` entry del service worker, `buttonVariants`, `MAX_FEE_BPS`, fixtures de test).
+
+**Pendiente**: reportar upstream con la versión exacta del CLI. Re-validar en cada bump de `0.2.x`; cuando se restaure, re-baselinar el score (ver `## Score floor` en SKILL.md — el 94/100 actual está medido con knip skipped).
+
 ## Issues cerrados relevantes
 
 ### #113 — oxlint config references `jsx-a11y/no-noninteractive-element-interactions` (closed) — verificado 2026-05-08
