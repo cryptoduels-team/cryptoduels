@@ -73,6 +73,7 @@ export function useDuelResultVerification(
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
   useEffect(() => {
     terminalRef.current = false;
+    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- this effect also resets an imperative ref (terminalRef), which cannot run during render (Rules of React); not convertible to render-time state adjustment. Critical R3-01 reset.
     setState(PENDING);
   }, [duelId]);
 
