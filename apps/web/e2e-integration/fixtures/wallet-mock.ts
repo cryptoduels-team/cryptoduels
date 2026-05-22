@@ -157,9 +157,10 @@ export async function connectWalletUI(page: Page, player: TestPlayer): Promise<v
   if (await disconnectButton.isVisible().catch(() => false)) return; // already connected — nothing to do
   if (!(await connectButton.isVisible().catch(() => false))) {
     const visibleButtons = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('button'))
-        .map((b) => (b.textContent?.slice(0, 50) ?? '').trim())
-        .filter(Boolean),
+      Array.from(document.querySelectorAll('button')).flatMap((b) => {
+        const text = (b.textContent?.slice(0, 50) ?? '').trim();
+        return text ? [text] : [];
+      }),
     );
     throw new Error(
       `connectWalletUI: neither "Conectar billetera" nor "Desconectar billetera" visible after 15s — buttons: ${JSON.stringify(visibleButtons)}`,
@@ -171,12 +172,13 @@ export async function connectWalletUI(page: Page, player: TestPlayer): Promise<v
     await disconnectButton.waitFor({ state: 'visible', timeout: 15_000 });
   } catch (err) {
     const buttons = await page.evaluate(() =>
-      Array.from(document.querySelectorAll('button'))
-        .map((b) => ({
+      Array.from(document.querySelectorAll('button')).flatMap((b) => {
+        const entry = {
           text: (b.textContent?.slice(0, 50) ?? '').trim(),
           ariaLabel: b.getAttribute('aria-label') ?? '',
-        }))
-        .filter((b) => b.text || b.ariaLabel),
+        };
+        return entry.text || entry.ariaLabel ? [entry] : [];
+      }),
     );
     console.error(
       JSON.stringify({ action: 'connectWalletUI:failed', playerLabel: player.label, errors, buttons }),
