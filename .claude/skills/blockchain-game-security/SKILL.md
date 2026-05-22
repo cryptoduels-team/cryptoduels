@@ -6,18 +6,11 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-05-15. Sources: OWASP Top 10 2025, OWASP SC Top 10 2026 (Reentrancy
-  dropped #2→#8, Proxy new at #10, Business Logic at #2 — 122 incidents / $905.4M from 2025),
-  Helmet.js docs, Next.js 16 official docs (Context7), OWASP WebSocket Cheat Sheet,
-  CertiK Hack3D Q1 2026, Hacken Q1 2026 ($464.5M / phishing-led), PeckShield Q1 2026
-  ($501M / 145 events / social-engineering 84% of $ losses), DefiLlama April 2026
-  (worst month since Feb 2025: $606M / 12 incidents), CVE-2026-44578 (Next.js WS-upgrade SSRF,
-  CVSS 8.6, May 2026), CVE-2026-27979 (Next.js PPR DoS), CVE-2026-23864 (RSC DoS),
-  CVE-2025-55182/66478 (React RCE), CVE-2026-23870 (React/Next.js RSC DoS, May 2026),
-  CVE-2026-44575/44579 (Next.js middleware bypass / PPR deadlock, May 2026),
-  CVE-2026-32302 (CSWSH origin bypass), CVE-2026-1526/1528 (undici WS DoS, March 2026),
-  CVE-2026-22036 (undici fetch decompression chain DoS).
-  Full CVE catalog: references/cves-2026.md.
+  Last updated: 2026-05-22. Sources: OWASP Top 10:2025 (owasp.org/Top10/2025/),
+  OWASP SC Top 10:2026 (scs.owasp.org/sctop10/), Helmet.js v8 (helmetjs.github.io),
+  OWASP WebSocket Cheat Sheet, CertiK/Hacken/PeckShield Q1 2026, DefiLlama.
+  Safe versions: Next.js >= 16.2.6, React >= 19.2.6, undici >= 7.24.0.
+  Full CVE catalog + DeFi stats: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -84,28 +77,23 @@ won't have access to the nonce and will be blocked by the policy.
 
 **RULE CSP-8 — Block `next-resume` header from untrusted sources** (BLOCKER)
 | CVE-2026-27979 | Next.js 16.0.1–16.1.6 |
-The `next-resume: 1` header triggers Partial Prerendering resume logic. In unpatched Next.js,
-oversized POST payloads with this header cause unbounded memory consumption (DoS).
-Fix: upgrade to Next.js >= 16.1.7 (CVE-2026-27979 specific). For all May 2026 CVEs: upgrade
-to Next.js >= **16.2.6** (patches 13 advisories incl. CVE-2026-44578, -44575, -44579).
-Mitigation: block `next-resume` at reverse proxy/WAF level.
-CryptoDuels runs on Vercel which auto-patches, but validate during self-hosted previews.
+`next-resume: 1` + oversized POST → unbounded memory (DoS). Fix: Next.js >= **16.2.6**
+(patches 13 advisories incl. CVE-2026-44578, -44575, -44579 — see references/cves-2026.md).
+Mitigation: block `next-resume` at reverse proxy/WAF. Vercel auto-patches; validate on self-hosted previews.
 
 **RULE CSP-9 — Enforce payload size limits on RSC Flight requests** (BLOCKER)
-| CVE-2026-23864 (CVSS 7.5) + CVE-2025-55182 (RCE) + CVE-2026-23870 (May 2026) |
-React Server Components' Flight protocol is vulnerable to memory exhaustion (DoS) and
-insecure deserialization (RCE) via crafted HTTP requests. No authentication required.
-Fix: React >= **19.2.6**, Next.js >= **16.2.6** (May 2026 coordinated release patches all RSC CVEs).
-These CVEs are the highest-priority patch targets. CryptoDuels already pins `react@^19.2.6`
-and `next@^16.2.6` — verify lockfile after any dependency audit.
-WAF rule: limit POST body size on `/_rsc` and Server Action endpoints to 1MB max.
+| CVE-2026-23864 (CVSS 7.5) + CVE-2025-55182 (CVSS 9.8 RCE, GHSA-fv66-9v8q-g76r) + CVE-2026-23870 |
+RSC Flight protocol: memory exhaustion (DoS) and insecure deserialization (RCE) via crafted HTTP.
+No auth required. Fix: React >= **19.2.6**, Next.js >= **16.2.6**. Highest-priority patch targets.
+CryptoDuels ya pina `react@^19.2.6` y `next@^16.2.6` — verificar lockfile tras auditoría.
+WAF: limitar POST body en `/_rsc` y Server Actions a 1 MB máx. Ver details: references/cves-2026.md.
 
 **RULE CSP-10 — Block crafted WebSocket upgrade SSRF on self-hosted deployments** (BLOCKER)
-| CVE-2026-44578 (CVSS 8.6) | Next.js 13.4.13–15.5.15 / 16.0.0–16.2.4 self-hosted |
-Crafted `Upgrade: websocket` requests cause the Next.js Node.js server to proxy to any host
-on port 80 (cloud metadata, internal APIs). No auth required. Vercel-hosted: NOT affected.
-Self-hosted staging/Saigon: must patch. Fix: Next.js >= **16.2.5** (project pins `^16.2.6`).
-WAF mitigation: reject `Upgrade: websocket` on the frontend port; WS only on `apps/worker`.
+| CVE-2026-44578 (CVSS 8.6, GHSA-c4j6-fc7j-m34r) | Next.js 13.4.13–15.5.15 / 16.0.0–16.2.4 self-hosted |
+Crafted `Upgrade: websocket` → Next.js proxea a cualquier host (cloud metadata, APIs internas).
+Sin auth. Vercel-hosted: NO afectado. Self-hosted staging/Saigon: patch obligatorio.
+Fix: Next.js >= **16.2.5** (proyecto pina `^16.2.6`).
+WAF: rechazar `Upgrade: websocket` en el puerto frontend; WS solo en `apps/worker`.
 
 ---
 
@@ -149,15 +137,15 @@ Set alongside `frame-ancestors 'none'` in CSP-5. Older browsers and some HTTP cl
 ## 3. WebSocket Security (Node.js `ws`)
 
 **RULE WS-1 — Validate `Origin` header on upgrade — reject unknown origins** (BLOCKER)
-| CWE-346 | OWASP WebSocket Cheat Sheet — CSWSH | CVE-2026-33002 (DNS rebinding) |
+| CWE-346 | OWASP WebSocket Cheat Sheet — CSWSH | CVE-2026-33002 (CVSS 7.5, Jenkins advisory 2026-03-18) |
 CSWSH allows any page to connect as the victim user. In `verifyClient`, compare `origin`
 against an explicit allow-list from a static env constant. Default-deny.
 ```ts
 verifyClient: ({ origin }) => ALLOWED_ORIGINS.includes(origin)
 ```
 CRITICAL: `ALLOWED_ORIGINS` MUST come from `process.env.ALLOWED_ORIGINS`, NEVER computed
-from request headers (`Host`, `X-Forwarded-Host`). CVE-2026-33002 showed that header-derived
-expected origins enable DNS rebinding bypass. Worker uses `OriginValidator.fromEnv()` — correct.
+from request headers (`Host`, `X-Forwarded-Host`). CVE-2026-33002: header-derived expected
+origins enable DNS rebinding bypass. Worker usa `OriginValidator.fromEnv()` — correcto.
 
 **RULE WS-2 — Set `maxPayload` on the ws Server** (BLOCKER)
 | CWE-400 | OWASP A10:2025 Mishandling Exceptional Conditions |
@@ -199,11 +187,9 @@ Never log: message payloads, signatures, session tokens, nonces. Logs are observ
 
 **RULE WS-8 — `perMessageDeflate: false` in production** (BLOCKER on Node.js worker)
 | CWE-311 + CWE-409 | CVE-2026-1526 / CVE-2026-1528 / CVE-2026-22036 (undici Q1–Q2 2026) |
-Three undici CVEs make this BLOCKER: (1) decompression bomb — tiny compressed frame → GB memory
-crash (CVE-2026-1526); (2) 64-bit frame length overflow → fatal `TypeError` kills process
-(CVE-2026-1528); (3) `fetch()` unbounded `Content-Encoding` chain → CPU/memory exhaustion
-(CVE-2026-22036). Verify `perMessageDeflate: false` in `WebSocketServer` options.
-For undici `fetch()`: pinned to `^7.24.5` in root `package.json` (patched). See references/cves-2026.md.
+Tres CVEs de undici hacen esto BLOCKER: decompression bomb (CVE-2026-1526), 64-bit frame overflow
+que mata el proceso (CVE-2026-1528), y unbounded `Content-Encoding` chain en `fetch()` (CVE-2026-22036,
+GHSA-g9mf-h72j-4rw9). Fix: undici >= **7.24.0**. Proyecto pina `^7.24.5`. Detalles: references/cves-2026.md.
 
 **RULE WS-9 — NEVER pass auth tokens in query string** (BLOCKER)
 | CWE-598 | OWASP WebSocket Cheat Sheet |
@@ -394,17 +380,13 @@ Pre-match: players should see only a masked/truncated address of their opponent,
 Full address exposure pre-match enables targeted DoS (DDoS at the opponent's IP/address).
 
 **RULE GAME-6 — Audit all third-party dependencies in the game path** (WARNING)
-| CWE-1104 | OWASP A03:2025 Software Supply Chain Failures |
-Supply chain and key management failures are the dominant Q1–Q2 2026 attack vector
-($501M / 145 events; social engineering = 84% of dollar losses — see references/cves-2026.md).
-CertiK warns AI-assisted tooling scans new contracts at machine speed — zero-day window.
-For CryptoDuels, the highest-risk third-party dependencies in the game path are:
-- `@sky-mavis/tanto-widget` — wallet integration; pin exact version, monitor for updates
-- `@walletconnect/ethereum-provider` — has a vulnerable `pino@7` transitive dependency;
-  add `pnpm.overrides: { "pino": "^9.x" }` until WalletConnect releases a patched Apache-licensed build
-- Any npm package that touches private key derivation or transaction signing
-- Frontend build tools (Webpack/Turbopack) — compromised build tool = backdoored production bundle
-Mitigations: `pnpm audit` in CI, exact version pinning (not `^`), SRI hashes for CDN scripts.
+| CWE-1104 | OWASP A03:2025 Supply Chain Failures |
+Supply chain + key management: $501M / 145 eventos Q1 2026 (PeckShield); 84% de pérdidas = social engineering.
+Dependencias de mayor riesgo en CryptoDuels:
+- `@sky-mavis/tanto-widget` — pin versión exacta, monitorizar updates
+- `@walletconnect/ethereum-provider` — `pino@7` transitivo vulnerable; workaround: `pnpm.overrides: { "pino": "^9.x" }`
+- Build tools (Turbopack) — una build tool comprometida = bundle de producción con backdoor
+Mitigaciones: `pnpm audit` en CI, pinning exacto, SRI en scripts CDN.
 
 ---
 
@@ -470,28 +452,18 @@ In addition to server-side rate limiting (WS-3), the client should debounce rapi
 submissions to avoid accidentally flooding the WS on user error (double-click, etc.).
 
 **RULE FE-6 — Fail-safe error handling: never fail-open on fund or auth checks** (BLOCKER)
-| CWE-703 | OWASP A10:2025 Mishandling of Exceptional Conditions (new 2025 entry) |
-OWASP A10:2025 is entirely new and covers applications that break unsafely under unexpected
-inputs, resource shortages, or timeouts. For CryptoDuels, the fail-open risk is acute:
-- A try/catch that swallows auth errors and defaults to `authenticated = true` → catastrophic
-- A timeout on VRF event listener that auto-resolves the duel as "winner" → fund theft
-- A JSON parse error in WS message handler that crashes the worker → all in-progress duels frozen
-Rules:
-1. Auth checks: if the check throws, treat as UNAUTHENTICATED (fail closed)
-2. VRF callbacks: if malformed, log + reject (never auto-resolve)
-3. WS message handlers: wrap in try/catch, catch → structured error response, NEVER crash the process
-4. Never expose stack traces or internal error details to the client
+| CWE-703 | OWASP A10:2025 Mishandling of Exceptional Conditions — nueva categoría 2025 |
+Patrones prohibidos: try/catch que swallow auth errors y defaultea `authenticated = true`;
+timeout en VRF listener que auto-resuelve como "winner"; JSON parse error que mata el worker.
+Reglas: (1) auth throws → UNAUTHENTICATED, (2) VRF malformed → log+reject, nunca auto-resolver,
+(3) WS handlers → try/catch obligatorio, (4) stack traces NUNCA al cliente.
 
-**RULE FE-7 — `proxy.ts` is for routing only; auth belongs in Layouts or Route Handlers** (WARNING)
-| CVE-2025-29927 |
-Next.js 16's `app/proxy.ts` replaced `middleware.ts` specifically to address CVE-2025-29927,
-where middleware auth could be bypassed under Edge Runtime limitations.
-Auth checks in `proxy.ts` are NOT reliable as a security boundary — they run before the
-server renders and can be skipped in edge cases.
-Enforce auth in: Server Components (`layout.tsx`), Route Handlers, or Server Actions — where
-the full session context is available.
-`proxy.ts` may CHECK for the presence of a cookie and redirect to `/login`, but MUST NOT be
-the sole auth enforcement point for fund-adjacent routes.
+**RULE FE-7 — `proxy.ts` es solo routing; auth va en Layouts o Route Handlers** (WARNING)
+| CVE-2025-29927 (CVSS 9.1) |
+`app/proxy.ts` reemplazó `middleware.ts` precisamente por CVE-2025-29927 (Edge Runtime auth bypass).
+Auth checks en `proxy.ts` NO son fiables como boundary — pueden saltarse en edge cases.
+Enforcar auth en: Server Components (`layout.tsx`), Route Handlers, Server Actions.
+`proxy.ts` puede verificar la cookie y redirigir a `/login`, pero NO debe ser el único punto de control.
 
 ---
 

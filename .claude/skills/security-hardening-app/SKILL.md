@@ -3,8 +3,8 @@ name: security-hardening-app
 description: >-
   Application-level security hardening for CryptoDuels. CSP headers
   for Next.js 16 (proxy.ts nonce-based, strict-dynamic), CORS and WebSocket
-  origin validation (CSWSH prevention), per-player rate limiting (Redis
-  sliding window), HTTP security headers, input sanitization with Zod 4,
+  origin validation (CSWSH prevention), per-connection token-bucket rate limiting,
+  HTTP security headers, input sanitization with Zod 4,
   env var validation at startup, XSS/CSRF prevention, supply chain defense,
   OWASP Top 10:2025 alignment, and security checklist for worker + frontend.
   Triggers on CSP, CORS, security headers, rate limit, origin,
@@ -26,10 +26,9 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-05-15"
+  updated: "2026-05-22"
   versions:
     nextjs: "16.2.6"
-    helmet: "8.1.0"
     zod: "4.x"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
@@ -64,9 +63,9 @@ Each layer defends independently. Never rely on a single layer.
 | Vector | Where | Mitigation |
 |--------|-------|-----------|
 | XSS via injected script | Frontend | CSP + nonce; React auto-escape |
-| WS hijacking (cross-origin) | Worker WS | `Origin` header validation on upgrade |
+| WS hijacking (cross-origin) | Worker WS | `Origin` header validation in upgrade handler |
 | CSRF (cookie auth) | Worker HTTP | Not applicable — CryptoDuels uses JWT in first WS message |
-| DDoS / message flood | Worker | Redis sliding-window rate limit per player |
+| DDoS / message flood | Worker | Token-bucket rate limit per connection; IP connection cap |
 | Replay attack (signed msgs) | Worker | SIWE nonce consumed on first use (see `siwe-authentication`) |
 | Env var leakage | Both | Zod env schema + never log values; `NEXT_PUBLIC_` prefix only for safe vars |
 | Injection via display name | Frontend | Sanitize RNS names before render; no `dangerouslySetInnerHTML` |
@@ -139,7 +138,7 @@ See `references/security-examples.md` → `csp-config.ts` for the full policy bu
 
 ## HTTP Security Headers
 
-Set in `proxy.ts` (dynamic routes) and `next.config.mjs` `headers()` (static assets).
+Set in `proxy.ts` (dynamic routes) and `next.config.ts` `headers()` (static assets).
 
 | Header | Value | Why |
 |--------|-------|-----|
@@ -159,8 +158,10 @@ threads available to **client-side cheaters**. The chess routes intentionally
 stay non-isolated; analysis runs server-side only. COOP `same-origin` alone is
 fine — only COEP+COOP together unlocks the threaded WASM cheating vector.
 
-For the Worker (Express/raw `http`): use `helmet()` with custom CSP disabled
-(worker has no HTML). Keep HSTS, nosniff, no-referrer, frameguard.
+**Worker (raw `http`, no Helmet)**: The worker has no HTML surface. Add
+`X-Content-Type-Options: nosniff` and remove `X-Powered-By` manually on HTTP
+responses. Do NOT add `helmet` as a dependency — the worker is not an Express
+app and the benefit does not justify the dependency.
 
 ## CORS Configuration
 
@@ -193,80 +194,52 @@ connection using the victim's browser cookies/context.
   `CheckOrigin` returning `true` unconditionally → attacker page hijacks admin sessions
 - **CVE-2026-22689** (Mailpit, High): `CheckOrigin: func() bool { return true }` →
   attacker reads emails of any developer running Mailpit locally
-- Pattern: both cases left the upgrader's origin check as a no-op (default in many
-  WS libs is permissive). For `ws` (Node.js) this is `verifyClient` and there is
-  no library default — you MUST opt in. **Same lesson applies**: never deploy a
+- Pattern: both cases left the upgrader's origin check as a no-op. For `ws` (Node.js)
+  the default is permissive — you MUST opt in. **Same lesson applies**: never deploy a
   WS server without an explicit origin allow-list.
 
-**CryptoDuels allow-list per environment** — also include Vercel preview deploys
-(`*.vercel.app`) for staging tests; production uses only the canonical domain:
-
-```ts
-// apps/worker/src/ws/origin-validator.ts
-import type { IncomingMessage } from 'http';
-
-// Production: canonical only. Preview/staging: also accept *.vercel.app
-// (Vercel preview URLs are unique per deployment, regex is the only safe match).
-const VERCEL_PREVIEW = /^https:\/\/cryptoduels-[a-z0-9-]+\.vercel\.app$/;
-
-const STATIC_ALLOWED = new Set(
-  process.env.NODE_ENV === 'production'
-    ? ['https://cryptoduels.gg']
-    : ['https://cryptoduels.gg', 'http://localhost:3000']
-);
-
-export function isOriginAllowed(req: IncomingMessage): boolean {
-  const origin = req.headers.origin;
-  if (typeof origin !== 'string') return false; // reject missing origin
-  if (STATIC_ALLOWED.has(origin)) return true;
-  // Allow Vercel previews only on the staging worker (NODE_ENV=staging)
-  if (process.env.NODE_ENV === 'staging' && VERCEL_PREVIEW.test(origin)) return true;
-  return false;
-}
-```
-
-Wire into `ws` server via `verifyClient`:
-
-```ts
-const wss = new WebSocketServer({
-  server,
-  maxPayload: 64 * 1024, // 64 KB cap
-  perMessageDeflate: false, // disable compression — prevents CRIME-style attacks
-  verifyClient: ({ req }, cb) => cb(isOriginAllowed(req), 403, 'Forbidden'),
-});
-```
+**CryptoDuels implementation** — `OriginValidator` class (`apps/worker/src/auth/origin-validator.ts`):
+- Exact matches + wildcard suffixes (`*.vercel.app`), domain-boundary-safe
+- Env-driven (`config.allowedOrigins`), not hardcoded
+- Wired in the `upgrade` event handler (NOT `verifyClient`) — allows IP rate limiting before WS handshake
+- WS server: `noServer: true`, `maxPayload: 4 * 1024` (4 KB control JSON), `perMessageDeflate: false`
+- IP cap: max 3 concurrent connections per IP, tracked in `connectionsByIp: Map<string, number>`
 
 **Always use `wss://` (TLS 1.2+)** in production — never unencrypted `ws://`.
 
-See `references/security-examples.md` → `ws-origin-validator.ts` for full code.
+See `references/security-examples.md` → `ws-origin-validator.ts` for full `OriginValidator` class.
 
-## Per-Player Rate Limiting (Worker)
+## Per-Connection Rate Limiting (Worker)
 
-Use Redis sorted sets (sliding window) — immune to window-boundary burst attacks
-that affect fixed-window counters.
+**Implementation**: In-memory **token bucket** per WebSocket connection, not Redis.
+Stored in a `WeakMap<WebSocket, Map<string, TokenBucket>>` — automatic GC cleanup
+when the socket is garbage-collected. No Redis dependency required.
 
-Algorithm: store timestamps as sorted set scores; prune old entries; check count;
-add new entry — all in one atomic Lua script (`EVAL`).
+**Why token bucket (not sliding window)**: Token bucket allows short bursts
+(capacity) while enforcing sustained rate (refillRate). Better UX for legitimate
+players with bursty interactions. Redis sliding window is correct for persistent
+per-player limits that survive reconnection — token bucket is correct for
+per-connection real-time throttling.
 
-Key namespace: `rl:{playerId}:{messageType}`
+**Actual message type names** (must match WS protocol):
 
-| Message type | Limit | Window |
-|-------------|-------|--------|
-| `join_queue` | 3 | 60 s |
-| `cancel_queue` | 5 | 60 s |
-| Any WS message | 120 | 60 s |
-| `ping` | 2 | 30 s |
+| Message type | Capacity | Refill (tokens/s) |
+|-------------|----------|------------------|
+| `queue:join` | 3 | 1 |
+| `queue:leave` | 3 | 1 |
+| `duel:choose` | 2 | 1 |
+| `_default` (catch-all) | 10 | 5 |
 
-On limit exceeded: send `{ type: 'error', code: 'RATE_LIMITED' }` then close the connection after 3 violations.
+**Global limit**: 60 messages/60 s per connection (across all types). Checked after per-type.
 
-See `references/security-examples.md` → `rate-limiter.ts` for full Lua + Redis implementation.
+On limit exceeded: send `{ type: 'error', code: 'RATE_LIMITED' }`. After 3 violations
+(`MAX_VIOLATIONS = 3`): `ws.close(4003)`.
 
-**Fail-open**: if Redis is unavailable, log the error and allow the message
+See `references/security-examples.md` → `rate-limiter.ts` for full token bucket implementation.
+
+**Fail-open is NOT applicable here**: in-memory limiter never fails. If Redis-backed
+persistent limiting is added in the future, fail-open is the correct policy
 (availability > brief loss of rate limiting).
-
-**TTL best practice**: Set Redis key TTL to `windowSeconds * 2`. The previous
-window's data must survive into the next window for weighted sliding window
-calculations. A TTL of twice the window guarantees this.
 
 ## Input Sanitization (Zod 4)
 
@@ -404,30 +377,31 @@ the first handshake message.
 |---|-------|-------|
 | 1 | `proxy.ts` generates nonce per request, CSP set on response | Frontend |
 | 2 | All security headers in table above present on HTML responses | Frontend |
-| 3 | `next.config.mjs` `headers()` covers static routes | Frontend |
+| 3 | `next.config.ts` `headers()` covers static routes | Frontend |
 | 4 | No `dangerouslySetInnerHTML` with user-controlled data | Frontend |
 | 5 | All URL params validated before use in `href` | Frontend |
-| 6 | WS server `verifyClient` rejects unlisted origins | Worker |
-| 7 | `maxPayload: 64 * 1024` set on WS server | Worker |
-| 8 | Redis sliding-window rate limit on all message types | Worker |
-| 9 | All incoming WS messages parsed through Zod schema | Worker |
-| 10 | `.strip()` (not `.passthrough()`) on untrusted message schemas | Worker |
-| 11 | Env vars validated at startup with `process.exit(1)` on failure | Worker |
-| 12 | `OPERATOR_PRIVATE_KEY` never logged, never in error messages | Worker |
-| 13 | `helmet()` applied to any HTTP endpoints on the worker | Worker |
-| 14 | `npm audit` gate in CI pipeline | Both |
-| 15 | SIWE nonce consumed on first use (no replay) | Worker |
-| 16 | CSP nonce uses `crypto.randomBytes(16)` (≥128 bits) | Frontend |
-| 17 | `require-trusted-types-for 'script'` in CSP (start report-only) | Frontend |
-| 18 | NO COEP+COOP isolation on `/chess/*` routes (anti-WASM-thread) | Frontend |
-| 19 | Vercel preview WS allow-list scoped to staging worker only | Worker |
+| 6 | WS upgrade handler rejects unlisted origins via `OriginValidator` | Worker |
+| 7 | `maxPayload: 4 * 1024` (4 KB) set on WS server | Worker |
+| 8 | Token-bucket rate limit on all message types (per connection) | Worker |
+| 9 | IP connection cap: max 3 concurrent connections per IP | Worker |
+| 10 | All incoming WS messages parsed through Zod schema | Worker |
+| 11 | `.strip()` (not `.passthrough()`) on untrusted message schemas | Worker |
+| 12 | Env vars validated at startup with `process.exit(1)` on failure | Worker |
+| 13 | `OPERATOR_PRIVATE_KEY` never logged, never in error messages | Worker |
+| 14 | No `helmet` dependency — worker is not an Express app | Worker |
+| 15 | `pnpm audit` gate in CI pipeline | Both |
+| 16 | SIWE nonce consumed on first use (no replay) | Worker |
+| 17 | CSP nonce uses `crypto.randomBytes(16)` (≥128 bits) | Frontend |
+| 18 | `require-trusted-types-for 'script'` in CSP (start report-only) | Frontend |
+| 19 | NO COEP+COOP isolation on `/chess/*` routes (anti-WASM-thread) | Frontend |
+| 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
 
 ## Anti-Patterns
 
 | Anti-Pattern | Why Dangerous |
 |-------------|--------------|
 | `origin: '*'` on WS or HTTP | Allows any domain to connect |
-| Skip `verifyClient` in production | WS hijacking via malicious page |
+| Skip origin validation in WS upgrade handler | WS hijacking via malicious page |
 | Fixed-window rate limiting | Boundary burst doubles effective limit |
 | `process.env.SECRET` used without validation | Silent `undefined` causes runtime crash or bypass |
 | Logging `OPERATOR_PRIVATE_KEY` on error | Key leakage in log aggregators |
@@ -442,13 +416,15 @@ the first handshake message.
 | `cacheComponents` + nonce CSP | Inline `<head>` scripts lose nonce — incompatible |
 | `'unsafe-eval'` in production CSP | Opens script injection; use `'wasm-unsafe-eval'` for WebAssembly only |
 | Unencrypted `ws://` in production | Eavesdropping and MITM — always `wss://` with TLS 1.2+ |
-| WS upgrader `verifyClient` returning `true` always | Same root cause as CVE-2026-34403 / CVE-2026-22689 — CSWSH |
+| WS upgrader origin check disabled or missing | Same root cause as CVE-2026-34403 / CVE-2026-22689 — CSWSH |
 | `crypto.randomUUID()` for nonces | 122 bits effective; OWASP minimum is 128. Use `crypto.randomBytes(16)` |
 | Trusted Types policy that returns input unchanged | Defeats the whole point — `createHTML` must actually sanitize |
 | `Cross-Origin-Embedder-Policy: require-corp` on `/chess/*` | Unlocks `SharedArrayBuffer` → enables threaded Stockfish WASM cheating |
 | SRI on Webpack-only when using Turbopack | Next.js 16 default is Turbopack — SRI integration is unsupported there |
 | Using `proxy.ts` as the auth boundary | CVE-2025-29927: middleware/proxy is NOT a security boundary — auth MUST live in Route Handlers / Server Actions / DAL |
 | Env vars not marked as "Sensitive" on Vercel | Non-sensitive vars were exposed in the April 2026 Vercel breach — always use the Sensitive flag for secrets |
+| Adding `helmet` to the worker | Worker uses raw `http`, no Express. Helmet is an Express middleware — it won't apply and adds dead weight |
+| Wrong message type names in rate limiter config | Rate limits silently fall through to `_default` bucket. Use `queue:join`, `queue:leave`, `duel:choose` |
 
 ## Operational Defense (split-out)
 
@@ -487,14 +463,19 @@ Full code examples: `references/security-examples.md`
 
 ---
 
-## Verified 2026-05-15
+## Verified 2026-05-22
 
-- **Next.js 16.2.6** (bump from 16.2.4): Vercel + Next.js disclosed 12 CVEs on May 8, 2026 covering middleware bypass, XSS, SSRF, cache poisoning, and DoS. Upgrade to `16.2.6` (or `15.5.18` on v15). See [Netlify changelog 2026-05-08](https://www.netlify.com/changelog/2026-05-08-react-nextjs-security-vulnerabilities/).
-- **CVE-2025-29927** (Next.js middleware bypass): `proxy.ts` is NOT a security boundary — auth must live in Route Handlers/Server Actions/DAL. Added to Anti-Patterns table.
-- **Vercel April 2026 incident**: Non-sensitive env vars exposed via third-party OAuth compromise. Sensitive-flagged vars were NOT affected. Action: mark all secrets as Sensitive in Vercel dashboard.
-- **Helmet 8.1.0**: No direct CVEs found. API unchanged. Added to metadata versions.
-- Trusted Types: **Baseline cross-browser** since Feb 2026 (Chrome/Edge 83+, Firefox 144+, Safari 18.4+). Start in report-only mode.
-- CVEs Mar–Apr 2026: CVE-2026-34403 (nginx-ui), CVE-2026-22689 (Mailpit) — both CSWSH from `CheckOrigin: true`. Reinforces our `verifyClient` allow-list.
-- OWASP CSP guidance unchanged: nonce + `strict-dynamic` + `object-src 'none'` + `base-uri 'none'` remains gold standard.
-- SRI on Turbopack: still NOT supported. Mitigations: pin first-party deps, no third-party scripts loaded directly.
-- Sentry CVEs (10.46→10.50.x): out of scope — see `sentry` skill.
+**Drift resolved (vs. actual codebase):**
+- Rate limiter: Redis sliding window → in-memory token bucket (`WeakMap`). Message types corrected to `queue:join`/`queue:leave`/`duel:choose`. Global limit: 120 → 60 msg/60 s.
+- `maxPayload`: 64 KB → 4 KB (actual WS server).
+- WS setup: `verifyClient` → `noServer: true` + manual `upgrade` handler + IP cap (3/IP).
+- `OriginValidator` class documented (wildcard suffix support) — lives in `apps/worker/src/auth/origin-validator.ts`.
+- Helmet removed — worker is not Express. Anti-pattern added.
+
+**Security intel (2026):**
+- **Next.js 16.2.6**: 12 CVEs (May 8 2026) — middleware bypass, XSS, SSRF, cache poisoning, DoS. Pin to 16.2.6+. [Netlify changelog](https://www.netlify.com/changelog/2026-05-08-react-nextjs-security-vulnerabilities/).
+- **CVE-2025-29927**: `proxy.ts` is NOT an auth boundary — use Route Handlers/Server Actions/DAL.
+- **Vercel April 2026**: non-sensitive env vars exposed. Mark all secrets as Sensitive.
+- **Trusted Types**: Baseline since Feb 2026. Start report-only.
+- **OWASP CSP**: nonce + `strict-dynamic` + `object-src 'none'` + `base-uri 'none'` unchanged.
+- **SRI + Turbopack**: still NOT supported in Next.js 16.
