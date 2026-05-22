@@ -41,7 +41,7 @@ PWA first: users install via browser "Add to Home Screen" — no app store, no r
 | HTTPS | Mandatory. Service workers only register over secure origins. Vercel handles this. |
 | Web App Manifest | `app/manifest.ts` via Next.js built-in. Must include `name`, `start_url`, `display`, `icons`. |
 | Icons | Minimum 192×192 and 512×512 PNG in `public/`. Maskable icon recommended. |
-| Service Worker | Registered and active. Serwist handles this. |
+| Service Worker | Registered and active, AND must include a `fetch` event listener. Chrome requires both for the install prompt. Serwist handles both automatically. |
 | `display` mode | Must be `standalone`, `fullscreen`, or `minimal-ui`. |
 
 Chrome fires `beforeinstallprompt` only when all criteria pass. Missing any one disables the install prompt entirely. **Chromium-only event** (Chrome, Edge, Opera, Brave, Samsung). Firefox does not fire it; iOS Safari has no auto-install prompt at all — users must use Share → Add to Home Screen manually.
@@ -84,19 +84,44 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     categories: ['games', 'entertainment'],
+  shortcuts: [
+    { name: 'Nuevo duelo', url: '/lobby', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+    { name: 'Mi perfil', url: '/profile', icons: [{ src: '/icon-192.png', sizes: '192x192' }] },
+  ],
   }
 }
 ```
 
+`shortcuts` appear in the long-press/right-click app icon context menu on Android Chrome and desktop. They're free UX wins — native app parity with zero effort.
+
 No `<link rel="manifest">` needed — Next.js injects it automatically from `app/manifest.ts`.
+
+### Detecting if the native app is already installed
+
+When React Native ships (Phase 2 roadmap), suppress the PWA install prompt if the native app is already installed:
+
+```ts
+async function shouldShowInstallPrompt(): Promise<boolean> {
+  if ('getInstalledRelatedApps' in navigator) {
+    const related = await (navigator as any).getInstalledRelatedApps()
+    if (related.length > 0) return false // native app found
+  }
+  return true
+}
+```
+
+Register the native app in `manifest.ts` → `related_applications` + `prefer_related_applications: false` (keep PWA as default until you explicitly flip it).
 
 ## 4. Service Worker — Serwist
 
 `next-pwa` is unmaintained. **Serwist** is the maintained successor (Workbox 7+ under the hood). Official Next.js docs recommend Serwist for offline support.
 
-> **TURBOPACK NOTE (updated 2026-05)**: Serwist 9.x is now **compatible with Turbopack** for production builds — the `--webpack` flag is **no longer required**. Only `@ducanh2912/next-pwa` (legacy) still needs `--webpack`. Dev mode disables the SW automatically (`disable: NODE_ENV === 'development'`); for local PWA testing, build + start.
->
-> Optional: `@serwist/turbopack` package adds `rebuildOnChange` for dev-mode SW rebuilds when source changes — only needed if you actively iterate on SW code in dev.
+> **TURBOPACK NOTE (updated 2026-05)**: Next.js 16 defaults to Turbopack for both `dev` and `build`, but **`@serwist/next` still requires webpack**. Update `package.json` scripts:
+> ```json
+> "dev": "next dev --turbopack",
+> "build": "next build --webpack"
+> ```
+> If you want a full Turbopack pipeline (dev + build), use **`@serwist/turbopack`** (a separate package, `pnpm add @serwist/turbopack`). Dev mode still disables the SW automatically (`disable: NODE_ENV === 'development'`); for local PWA testing, build + start.
 
 ```bash
 pnpm add @serwist/next serwist
@@ -152,9 +177,9 @@ serwist.addEventListeners()
 
 Create `app/offline/page.tsx` — shown when navigation fails with no cache. Keep it static, no wallet connection required. **CryptoDuels-specific**: offline page should explain "Conexión perdida — tu duelo activo está protegido on-chain" with a link to retry. Never imply funds are at risk.
 
-### Configurator Mode (preferred for Turbopack + prerendering)
+### Configurator Mode (CLI-based, accurate SSG precaching)
 
-Serwist also ships an alternative integration via `serwist.config.js`. Unlike `withSerwistInit` (which hooks into the webpack lifecycle and runs before prerendering finishes), configurator mode runs **after** Next.js has finished prerendering — so all SSG routes are correctly captured in the precache manifest. It is also bundler-agnostic (works with both webpack and Turbopack without any flags).
+Serwist also ships a CLI-driven integration via `serwist.config.js` + `@serwist/cli`. Unlike `withSerwistInit` (which hooks into the webpack lifecycle and runs before prerendering finishes), this mode runs the SW bundle step **after** Next.js has finished prerendering — so all SSG routes are correctly captured in the precache manifest. It does not rely on Next.js's bundler at all, making it compatible with both webpack and Turbopack build pipelines.
 
 ```js
 // serwist.config.js — placed at project root alongside next.config.ts
@@ -184,7 +209,7 @@ const nextConfig: NextConfig = { reactStrictMode: true }
 export default nextConfig
 ```
 
-> **Which to use?** `withSerwistInit` is simpler for existing setups and remains fully supported. Configurator mode is preferred when you want full Turbopack support, accurate SSG precaching, or plan to move the SW build step to CI. CryptoDuels is currently on `withSerwistInit` — no migration needed until you hit a precaching gap.
+> **Which to use?** `withSerwistInit` is simplest for existing webpack setups and remains fully supported. Configurator mode (`@serwist/cli`) is preferred when you want accurate SSG precaching or a bundler-independent CI pipeline. For a full Turbopack dev+build pipeline, use `@serwist/turbopack`. CryptoDuels is currently on `withSerwistInit` + `--webpack` for builds — no migration needed until you hit a precaching gap or fully commit to Turbopack.
 
 ### Optional: Client-side update UX (`@serwist/window`)
 
@@ -271,18 +296,20 @@ Move to React Native when PWA is not enough:
 | Service worker scope | `sw.js` must be at root (`/sw.js`) to control all routes. `swDest: 'public/sw.js'` is correct. |
 | Manifest caching | Browsers cache manifests aggressively. Test installs in incognito. |
 | `standalone` hides URL bar | Expected. Users lose browser back button — implement in-app navigation. |
-| Turbopack + Serwist in dev | Disable SW in development (`process.env.NODE_ENV === 'development'`). PWA features test in production build only. **Production build with Turbopack works as of Serwist 9.x** — no `--webpack` flag needed. |
+| Turbopack + Serwist in dev | Disable SW in development (`process.env.NODE_ENV === 'development'`). PWA features test in production build only. **`@serwist/next` requires `--webpack` for `next build`** in Next.js 16 — use `next build --webpack`. For a full Turbopack pipeline, use `@serwist/turbopack` instead. |
 | iOS LRU cache eviction | Safari evicts PWA storage under device pressure (least-recently-used). **Never trust the SW cache as the source of truth for game state** — always re-fetch duel state from the chain or worker on resume. CryptoDuels: balances and duel history live on-chain, so this is safe by default. |
 | `Cache-Control: no-store` blocks SW caching | If your Next.js routes ship `no-store`, runtime caching can't store them. Audit response headers when offline-first behavior breaks. |
 | Service worker headers | Vercel auto-serves `/sw.js` correctly. Self-hosted: ensure `Service-Worker-Allowed: /` header if SW lives outside root. |
 | `updateViaCache: "none"` | Recommended on the registration so the browser doesn't cache `sw.js` itself — guarantees users get the new SW within minutes of deploy. |
+| EU DMA / iOS standalone | Apple initially removed PWA standalone mode in the EU (iOS 17.4, Feb 2024) but reversed after backlash. As of 2026, EU users retain Home Screen PWA support running on WebKit. Monitor Apple's DMA compliance page; this is politically volatile. |
+| iOS LRU + Persistent Storage | iOS Safari evicts PWA storage under device pressure. Request `navigator.storage.persist()` after notification permission is granted — Safari 17+ honors it and prevents eviction. Game state should still be re-fetched from chain/worker on resume regardless. |
 
 ## 9. Anti-Patterns
 
 | Anti-Pattern | Correct Approach |
 |--------------|-----------------|
 | Using `next-pwa` (shadowwalker) | Use `@serwist/next` — `next-pwa` is unmaintained, webpack-only |
-| Adding `--webpack` to build script for Serwist | No longer needed in Serwist 9.x — Turbopack production builds work natively |
+| Omitting `--webpack` from build script with `@serwist/next` | Next.js 16 defaults to Turbopack — `@serwist/next` still requires `next build --webpack`. Missing this causes a silent build failure or incorrect SW |
 | `installSerwist()` from `@serwist/sw` | Use `new Serwist({...}).addEventListeners()` from `serwist` (single package) |
 | Importing `defaultCache` from `@serwist/next/browser` | Correct path is `@serwist/next/worker` |
 | `maximumScale` omitted | Always set to prevent accidental pinch-zoom mid-game |
@@ -385,4 +412,4 @@ self.addEventListener("notificationclick", (event) => {
 
 ---
 
-> Verificado: 2026-05-15 — Serwist 9.5.11, API class-based (`new Serwist().addEventListeners()`), Configurator Mode (`serwist.config.js`) bundler-agnostic post-prerender, svh/dvh Baseline Widely Available (Jun 2025), iOS 26 default web app mode, Safari 18.4 Declarative Web Push + Screen Wake Lock.
+> Verificado: 2026-05-22 — Serwist 9.5.11, API class-based (`new Serwist().addEventListeners()`). **CORRECCIÓN**: `@serwist/next` requires `--webpack` for `next build` in Next.js 16 (Turbopack default); full Turbopack path = `@serwist/turbopack`. Configurator mode runs post-prerender via `@serwist/cli` (bundler-independent, not via Next.js bundler). svh/dvh Baseline Widely Available (Jun 2025). iOS 26 default web app mode. Safari 18.4 Declarative Web Push + Screen Wake Lock + `navigator.storage.persist()`. EU DMA standalone mode: reversed — EU users retain PWA support. `shortcuts` manifest member documented. Sources: serwist.pages.dev, MDN, web.dev, mobiloud.com, magicbell.com.

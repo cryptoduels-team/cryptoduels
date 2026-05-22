@@ -11,21 +11,35 @@ auto_invoke:
 ## Setup
 
 ```bash
-npm install @tanstack/react-table
+pnpm add @tanstack/react-table
 # shadcn Table component (HTML shell only — no logic)
-npx shadcn@latest add table
+pnpm dlx shadcn@latest add table
 ```
 
 Use **v8 stable** API throughout. Do NOT use v9/alpha API (`useTable`, `tableFeatures`, `createCoreRowModel`).
 
-> **Estado de v9 (verificado 2026-05-15):** v9 sigue en alpha (`9.0.0-alpha.45`, última: 8 mayo 2026), sin fecha estable. Sin timeline oficial; Tanner Linsley lo reconoció en X ("going to be a challenge to ship in 2026"). Cambios planificados (informativos, NO migrar todavía):
-> - Rename `useReactTable` → `useTable`
-> - Bundle size ~4–7 kB (vs ~16 kB de v8) — features son opt-in via `_features`
-> - `useLegacyTable` disponible como bridge temporal (acepta API v8, usa v9 internamente; marcado deprecated)
-> - Compatibilidad oficial con React Compiler
-> - Plugin system público
->
-> Mientras v9 no sea estable, el proyecto se queda en v8 (`@tanstack/react-table@^8.21.3`). El patrón de este SKILL ya está estructurado para minimizar coste de migración cuando llegue (controlled state + manual mode).
+> **Estado de v9 (verificado 2026-05-22):** alpha `9.0.0-alpha.49` (19 mayo 2026), sin fecha estable. Cambios relevantes (NO migrar todavía): `useReactTable` → `useTable`; bundle ~6–7 kB (v8: ~15–20 kB); features opt-in via `_features`; compatibilidad nativa con React Compiler; AND/OR filtering; `useLegacyTable` bridge (deprecated). Quedarse en `@tanstack/react-table@^8.21.3` hasta estable.
+
+---
+
+## React Compiler Compatibility (CRITICAL — proyecto activo)
+
+**CryptoDuels tiene `reactCompiler: true` en `next.config.ts`. TanStack Table v8 es incompatible con React Compiler** — la razón: `useReactTable()` devuelve una instancia mutable con métodos cuyas referencias cambian entre renders; el compiler no puede memorizarlos de forma segura y **salta silenciosamente la compilación del componente entero**.
+
+Síntomas sin el fix (falla silenciosa, sin error en consola): sorting no responde (#5903), filters no actualizan UI (react#33057), pagination buttons en estado incorrecto (react#36331).
+
+**Fix obligatorio:** `'use no memo'` como primera directiva en todo componente con `useReactTable()`:
+
+```typescript
+// shared/ui/DataTable.tsx — primera línea, antes de 'use client'
+'use no memo'
+'use client'
+import { useReactTable, ... } from '@tanstack/react-table'
+```
+
+> **Estado actual (2026-05-22):** `apps/web/src/shared/ui/DataTable.tsx` NO tiene la directiva — único punto de `useReactTable()` en el proyecto, añadir aquí es suficiente. Fix nativo llegará en v9. Solución oficial validada por React team ([PR #31820](https://github.com/facebook/react/pull/31820)).
+
+**Excepción `useMemo` en resizing:** el patrón CSS vars (references/advanced-patterns.md) usa `useMemo` — válido dentro de un componente con `'use no memo'` activo. No eliminar.
 
 ---
 
@@ -273,7 +287,9 @@ export function TablePagination({
 
 ## Virtualización (> 500 filas)
 
-TanStack Table NO trae virtualización built-in. Para listas largas usa `@tanstack/react-virtual` (ya instalado: `^3.13.24`).
+TanStack Table NO trae virtualización built-in. Para listas largas usa `@tanstack/react-virtual` (ya instalado: `^3.13.25`).
+
+> **v3.13.25 / core 3.15.0 (mayo 2026):** iOS Safari momentum-scroll fix (ajustes diferidos en touch — relevante con `min-h-[100dvh]`); backward-scroll jank eliminado por defecto; nuevo `takeSnapshot()` para restaurar posición al remontar (útil en leaderboard con navegación).
 
 | Tabla | Virtualizar |
 |------|---|
@@ -328,8 +344,7 @@ Claves:
 - `ref={rowVirtualizer.measureElement}` directo (no callback) + `data-index={vRow.index}` obligatorio en el nodo
 - `contain: 'strict'` y `overflowAnchor: 'none'` en el contenedor scroll
 
-> **v3.13.13 fix:** `getTotalSize()` ahora se actualiza automáticamente cuando cambia `count` — crítico al resetear filtros.
-> **Regresión v3.13.8:** `scrollToIndex` con altura dinámica puede fallar. Usar v3.13.13+.
+> **v3.13.13:** `getTotalSize()` auto-update cuando cambia `count` — crítico al resetear filtros. **v3.13.8 regresión:** `scrollToIndex` con altura dinámica puede fallar. **v3.13.25:** iOS Safari fix + `takeSnapshot()` — ver sección virtualización.
 
 **Reglas:** `<div>` con flex en lugar de `<table>` (`position: absolute` rompe layout nativo de `<tr>/<td>`). El row model de TanStack sigue funcionando — virtualizas sobre `rows` ya sorteado/filtrado. NO mezclar virtualización + paginación: una u otra.
 
@@ -481,3 +496,5 @@ Features: sorting (date) only. No filtering, no pagination (short list). Mismo p
 | Virtualización sin `contain: 'strict'` en el scroll container | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` — previene layout thrash |
 | `ref={el => el && rowVirtualizer.measureElement(el)}` sin `data-index` | Siempre añadir `data-index={vRow.index}` — sin él, `measureElement` no puede asociar la medición |
 | Mezclar virtualización + `scrollToIndex` en v3.13.8 con altura dinámica | Usar v3.13.13+ — tiene fix para `getTotalSize()` desincronizado al cambiar `count` |
+| Componente con `useReactTable()` sin `'use no memo'` (proyecto tiene React Compiler activo) | Añadir `'use no memo'` como primera directiva — sin esto el compiler salta el componente silenciosamente y sorting/filters dejan de funcionar |
+| `npm install` / `npx` para instalar TanStack Table | Siempre `pnpm add` / `pnpm dlx` — proyecto usa pnpm exclusivamente |

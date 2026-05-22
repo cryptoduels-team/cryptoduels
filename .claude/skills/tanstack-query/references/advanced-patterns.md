@@ -1,5 +1,52 @@
 # TanStack Query — Advanced Patterns
 
+## Suspense + Wagmi v2 — useSuspenseQuery con helpers
+
+Desde que Wagmi v2 eliminó el flag `suspense` de sus hooks, la vía correcta es `useSuspenseQuery` con helpers de `wagmi/query`:
+
+```ts
+// Suspense con balance nativo RON (Wagmi helper)
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { useConfig } from "wagmi";
+import { getBalanceQueryOptions } from "wagmi/query";
+
+export function useRonBalanceSuspense(address: string) {
+  const config = useConfig();
+  // getBalanceQueryOptions genera queryKey + queryFn compatibles con Wagmi
+  return useSuspenseQuery(
+    getBalanceQueryOptions(config, { address }),
+  );
+  // data siempre definida — Suspense boundary del padre gestiona loading
+}
+```
+
+```tsx
+// Uso en componente con Suspense boundary
+import { Suspense } from "react";
+import { Skeleton } from "@/ui/skeleton";
+
+export function RonBalanceDisplay({ address }: { address: string }) {
+  return (
+    <Suspense fallback={<Skeleton className="h-4 w-20" />}>
+      <RonBalanceInner address={address} />
+    </Suspense>
+  );
+}
+
+function RonBalanceInner({ address }: { address: string }) {
+  const { data } = useRonBalanceSuspense(address);
+  return <span>{data.formatted} RON</span>;
+}
+```
+
+**Reglas:**
+- `getBalanceQueryOptions` / `getReadContractQueryOptions` de `wagmi/query` — siempre usar helpers, no reimplementar queryKey de Wagmi
+- `useSuspenseQuery` requiere `<Suspense>` boundary — sin él React 19 lanza warning en desarrollo
+- NO mezclar: si usas Suspense para un dato, todos los datos del componente deben estar bajo el mismo boundary o boundaries separados
+- Para USDC balance on-chain: `getReadContractQueryOptions(config, { address: USDC_ADDRESS, abi: ERC20_ABI, functionName: "balanceOf", args: [address] })`
+
+---
+
 Extended patterns for server-side prefetching, WebSocket sync, and pagination. Load when implementing these specific features.
 
 ## Server-Side Prefetching (HydrationBoundary)

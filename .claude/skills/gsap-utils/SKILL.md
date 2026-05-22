@@ -32,7 +32,7 @@ Apply when writing or reviewing code that uses **gsap.utils** for math, array/co
 
 ## Overview
 
-**gsap.utils** provides pure helpers; no need to register. Use in tween vars (e.g. function-based values), in ScrollTrigger or Observer callbacks, or in any JS that drives GSAP. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.0**.
+**gsap.utils** provides pure helpers; no need to register. Use in tween vars (e.g. function-based values), in ScrollTrigger or Observer callbacks, or in any JS that drives GSAP. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.0** (released April 2026). No new utility methods were added in 3.13–3.15; this skill reflects an API audit against the 3.15 docs.
 
 **Omitting the value: function form.** Many utils accept the value to transform as the **last** argument. If you omit that argument, the util returns a **function** that accepts the value later. Use the function form when you need to clamp, map, normalize, or snap many values with the same config (e.g. in a mousemove handler or tween callback). **Exception: random()** — pass **true** as the last argument to get a reusable function (do not omit the value); see [random()](https://gsap.com/docs/v3/GSAP/UtilityMethods/random()).
 
@@ -147,10 +147,13 @@ gsap.to(".x", { x: 200, snap: { x: 20 } });
 
 ### shuffle(array)
 
-Returns a new array with the same elements in random order. Use for randomizing order (e.g. stagger from "random" with a copy).
+Shuffles the array **in-place** and returns the same (mutated) array. Use for randomizing order. **If you need the original array preserved, pass a copy:** `gsap.utils.shuffle([...arr])`.
 
 ```javascript
-gsap.utils.shuffle([1, 2, 3, 4]); // e.g. [3, 1, 4, 2]
+const arr = [1, 2, 3, 4];
+gsap.utils.shuffle(arr); // arr is now e.g. [3, 1, 4, 2] — original mutated
+// To keep original:
+const shuffled = gsap.utils.shuffle([...arr]);
 ```
 
 ### distribute(config)
@@ -209,14 +212,21 @@ gsap.utils.getUnit("50%");     // "%"
 gsap.utils.getUnit(42);        // "" (unitless)
 ```
 
-### unitize(value, unit)
+### unitize(function, unit?)
 
-Appends a unit to a number, or returns the value as-is if it already has a unit. Use when building CSS values or tween end values.
+**Wraps another utility function** to handle values that have units (e.g. `"150px"`). It strips the unit from the input, passes the numeric part into the wrapped function, then reattaches the unit to the result. Optionally pass a **unit** string to force a specific unit on the output regardless of input.
 
 ```javascript
-gsap.utils.unitize(100, "px");  // "100px"
-gsap.utils.unitize("2rem", "px"); // "2rem" (unchanged)
+// Wrap wrap(0,100) to work with "px" strings:
+const wrapPx = gsap.utils.unitize(gsap.utils.wrap(0, 100));
+wrapPx("150px"); // "50px" — strips "px", wraps 150→50, reattaches "px"
+
+// Force a specific output unit regardless of input:
+const mapPercent = gsap.utils.unitize(gsap.utils.mapRange(-10, 10, 0, 100), "%");
+mapPercent("5px"); // "75%" — strips "px", maps 5→75, forces "%"
 ```
+
+**Do not** use `unitize` to simply append a unit to a bare number — that is not its purpose. Use template literals or string concatenation for that.
 
 ### checkPrefix(property)
 
@@ -311,27 +321,51 @@ const getRandom = weightedRandom([0, 100, 200, 300], "power4");
 getRandom(); // heavily weighted toward higher values
 ```
 
-### wrap(min, max, value?)
+### wrap(min, max, value?) / wrap(array, index?)
 
-Wraps a value into the range min–max (inclusive min, exclusive max). Use for infinite scroll or cyclic values. Omit **value** to get a function: `wrap(min, max)(value)`.
+Two forms:
+1. **Numeric range** — wraps a value into min–max (inclusive min, exclusive max). Use for infinite scroll or cyclic rotation values.
+2. **Array** — wraps an index into an array, cycling back to index 0 after the last element. Use for carousels and looping sequences.
+
+Omit the last argument to get a reusable function in both forms.
 
 ```javascript
+// Numeric range form:
 gsap.utils.wrap(0, 360, 370);  // 10
-gsap.utils.wrap(0, 360, -10);   // 350
+gsap.utils.wrap(0, 360, -10);  // 350
 
 let wrapFn = gsap.utils.wrap(0, 360);
 wrapFn(370); // 10
+
+// Array form: cycles through array by index
+const colors = ["red", "blue", "green"];
+gsap.utils.wrap(colors, 0);  // "red"
+gsap.utils.wrap(colors, 3);  // "red" (wraps back to 0)
+gsap.utils.wrap(colors, 4);  // "blue"
+
+let wrapColor = gsap.utils.wrap(colors);
+wrapColor(5); // "green"
 ```
 
-### wrapYoyo(min, max, value?)
+### wrapYoyo(min, max, value?) / wrapYoyo(array, index?)
 
-Wraps value in range with a yoyo (bounces at ends). Use for back-and-forth within a range. Omit **value** to get a function: `wrapYoyo(min, max)(value)`.
+Like **wrap** but reverses direction (yoyos) at the boundaries instead of jumping back to the start. Two forms: numeric range or array.
 
 ```javascript
-gsap.utils.wrapYoyo(0, 100, 150); // 50 (bounces back)
+// Numeric range:
+gsap.utils.wrapYoyo(0, 100, 150); // 50 (bounces back from 100)
+gsap.utils.wrapYoyo(0, 100, 250); // 50 (bounced twice)
 
 let wrapY = gsap.utils.wrapYoyo(0, 100);
 wrapY(150); // 50
+
+// Array form: yoyos through array (forward then backward)
+const items = ["a", "b", "c"];
+let wrapArr = gsap.utils.wrapYoyo(items);
+wrapArr(0); // "a"
+wrapArr(2); // "c"
+wrapArr(3); // "b" (reverses)
+wrapArr(4); // "a"
 ```
 
 ## CryptoDuels patterns

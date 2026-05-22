@@ -91,6 +91,49 @@ Ambas formas funcionan en React 19, pero la forma directa es la preferida. En Ne
 
 ---
 
+### 4. `<Activity>` y `<ViewTransition>` — React 19.2 (estable en Next.js 16)
+
+**`<Activity mode="visible|hidden">`**: Mantiene estado de UI en segundo plano
+sin desmontarla. Alternativa a mount/unmount condicional cuando se quiere
+preservar estado (ej: tabs, drawers).
+
+```tsx
+// games/game-tabs.tsx
+'use client'
+import { Activity } from 'react'
+
+export function GameTabs({ activeTab }: { activeTab: 'lobby' | 'leaderboard' }) {
+  return (
+    <>
+      <Activity mode={activeTab === 'lobby' ? 'visible' : 'hidden'}>
+        <LobbyView />         {/* Estado preservado aunque este hidden */}
+      </Activity>
+      <Activity mode={activeTab === 'leaderboard' ? 'visible' : 'hidden'}>
+        <LeaderboardView />
+      </Activity>
+    </>
+  )
+}
+```
+
+**`<ViewTransition>`**: Anima elementos entre estados con la View Transitions API
+del browser. Solo activa con `startTransition`, Suspense, o `useDeferredValue`.
+
+```tsx
+// app/(games)/layout.tsx (Server Component)
+// next.config.ts: viewTransition: true (requerido)
+import { ViewTransition } from 'react'
+
+export default function GamesLayout({ children }: { children: React.ReactNode }) {
+  return <ViewTransition>{children}</ViewTransition>
+}
+```
+
+Gotchas:
+- `<ViewTransition>` en el root anima TODO — usar `"none"` en hijos para excluir
+- Solo DOM (no React Native aun)
+- Browser support: Chrome/Edge/Firefox 111+, Safari 16.4+
+
 ### Resumen de cambios React 19 en composicion
 
 | API | React 18 | React 19+ |
@@ -99,3 +142,5 @@ Ambas formas funcionan en React 19, pero la forma directa es la preferida. En Ne
 | Leer contexto | `useContext(Ctx)` | `use(Ctx)` |
 | Lectura condicional | ❌ no permitido | ✅ `use()` dentro de `if`/loops |
 | Proveedor de contexto | `<Ctx.Provider value>` | `<Ctx value>` |
+| Estado de UI oculta | mount/unmount | `<Activity mode="hidden">` |
+| Animaciones de nav | manual CSS | `<ViewTransition>` |

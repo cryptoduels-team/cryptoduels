@@ -195,9 +195,67 @@ pnpm dlx react-doctor@latest apps/web --fail-on error
 | `--fail-on <level>` | string | `failOn: …` | `error` / `warning` / `none` |
 | `--annotations` | bool | — | GitHub Actions annotation format |
 | `--explain <file:line>` | string | — | Diagnose por qué una rule fired en una línea específica |
-| `--why <file:line>` | string | — | Alias de `--explain` (issue [#161](https://github.com/millionco/react-doctor/issues/161) tracking) |
+| `--why <file:line>` | string | — | Alias de `--explain` (shipped en v0.1.5, issue #161 cerrado) |
 | `--respect-inline-disables` | bool | `respectInlineDisables: …` | Override config (audit mode si false) |
 | `-h, --help` | bool | — | Show help |
+
+## Per-surface diagnostic controls (v0.2.0+)
+
+v0.2.0 añadió control granular sobre qué reglas aparecen en cada superficie de reporte. Útil para reducir ruido en PR comments sin afectar el score.
+
+```typescript
+interface ReactDoctorConfig {
+  // ... campos anteriores ...
+
+  /** Override de severidad por regla o categoría, por superficie */
+  surfaces?: {
+    cli?: SurfaceConfig;
+    prComment?: SurfaceConfig;
+    score?: SurfaceConfig;
+    ciFailure?: SurfaceConfig;
+  };
+}
+
+interface SurfaceConfig {
+  rules?: Record<string, "error" | "warn" | "off">;
+  categories?: Record<string, "error" | "warn" | "off">;
+}
+```
+
+**Rule-family tags** que se pueden usar como categorías: `design`, `react-native`, `server-action`, `test-noise`, `migration-hint`.
+
+**Comportamiento default en v0.2.0**: las reglas de diseño y Tailwind ya están **demoted** de la superficie `prComment` — no aparecen en PR comments a menos que se configuren explícitamente. Siguen contando en el score CLI.
+
+### Ejemplo: suprimir reglas de diseño en PR comments (ya es el default en v0.2.0)
+
+```json
+{
+  "$schema": "https://www.react.doctor/schema.json",
+  "surfaces": {
+    "prComment": {
+      "categories": {
+        "design": "off"
+      }
+    }
+  }
+}
+```
+
+### Ejemplo: fallar CI solo en errores, pero incluir warnings en score
+
+```json
+{
+  "failOn": "error",
+  "surfaces": {
+    "ciFailure": {
+      "categories": {
+        "design": "off",
+        "migration-hint": "off"
+      }
+    }
+  }
+}
+```
 
 ## Schema URL
 

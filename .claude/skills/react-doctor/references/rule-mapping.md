@@ -1,6 +1,8 @@
 # Rule mapping — react-doctor ↔ vercel-react-best-practices
 
-Mapping rule-by-rule entre las reglas activas de `react-doctor@0.1.2` (CryptoDuels: Next.js 16 + React 19.2 + TanStack Query + React Compiler) y las reglas documentadas en `.claude/skills/vercel-react-best-practices/rules/`.
+Mapping rule-by-rule entre las reglas activas de `react-doctor@0.2.1` (CryptoDuels: Next.js 16 + React 19.2 + TanStack Query + React Compiler) y las reglas documentadas en `.claude/skills/vercel-react-best-practices/rules/`.
+
+> Namespace `react-hooks-js/*` es el que react-doctor documentaba en 0.1.2; `eslint-plugin-react-hooks@^6||^7` (peer dep opcional en 0.2.1) usa namespace `react-hooks/*`. **Verificar namespace real al upgradar a 0.2.1** ejecutando `pnpm dlx react-doctor@0.2.1 apps/web --verbose` y observando el prefix en los findings.
 
 **Cómo usar este archivo**: cuando react-doctor flagea una violación, busca la rule key en la columna izquierda. Si tiene equivalente en vercel-react-best-practices (columna derecha), lee ese archivo para la explicación detallada y código antes/después. Si no tiene equivalente, la regla es exclusiva de react-doctor — la documentación corta está en el output del propio `--explain`.
 
@@ -181,11 +183,29 @@ Plugin namespace: `react-hooks-js/*`
 
 Todas alineadas con `vercel-composition-patterns/rules/compiler-no-manual-memoization.md`.
 
-## Tabla resumen
+## Nuevas reglas v0.1.3–v0.2.1 (añadidas al mapping)
+
+### State & Effects (nuevas en v0.2.0)
+
+| react-doctor | vercel-react-best-practices | Notas |
+|--------------|------------------------------|-------|
+| `no-direct-state-mutation` (warn) | — | Asignaciones en-place y métodos mutantes (`push`, `pop`, `splice`, etc.) sobre valores `useState` |
+| `no-set-state-in-render` (warn) | — | `setState` incondicional en top-level render (causa loop) |
+| `no-uncontrolled-input` (warn) | — | `<input value={…}>` sin `onChange`/`readOnly`, o mezcla `value`/`defaultValue` |
+
+### You Might Not Need An Effect (v0.1.5)
+
+`eslint-plugin-react-you-might-not-need-an-effect` integrado — detecta patrones donde un `useEffect` puede eliminarse con estado derivado, manejadores de evento, o `useSyncExternalStore`. Mapping parcial con `rerender-derived-state-no-effect` en vercel-react-best-practices.
+
+### Design system (añadidas en v0.2.0, ya en tabla anterior)
+
+Las 8 reglas `design-*` documentadas en la sección "Design system" arriba son todas nuevas en v0.2.0. Todas `warn`, Tier 4.
+
+## Tabla resumen (v0.2.1)
 
 | Categoría | react-doctor rules | Mapped 1:1 | Sin equivalente |
 |-----------|---------------------|-------------|------------------|
-| State & Effects | 22 | 14 | 8 |
+| State & Effects | 25 (+3) | 14 | 11 |
 | Components / Architecture | 14 | 4 | 10 |
 | Memo / Compiler | 5 | 2 | 3 |
 | Async / Server | 13 | 8 | 5 |
@@ -198,7 +218,7 @@ Todas alineadas con `vercel-composition-patterns/rules/compiler-no-manual-memoiz
 | Naming | 1 | 0 | 1 |
 | Next.js | 16 | 1 | 15 |
 | TanStack Query | 6 | 0 | 6 |
-| React Compiler (react-hooks-js) | 16 | 1 (concepto general) | — |
-| **TOTAL** | **152** | **54 (35%)** | **83 (54%)** |
+| React Compiler (react-hooks-js) | 17 (+1 `gating`) | 1 (concepto general) | — |
+| **TOTAL** | **~163** | **54 (~33%)** | **~86** |
 
-**Conclusión**: ~35% de las reglas de react-doctor tienen equivalente directo en `vercel-react-best-practices`. El otro 65% son reglas exclusivas de react-doctor (mayoría design-system, Next.js-specific, animations, React Compiler hooks-js). Esto confirma que las dos herramientas son **complementarias, no redundantes**: react-doctor cubre design + Next.js + animations donde vercel skill no llega; vercel skill cubre patrones avanzados (Activity, useDeferredValue, suspense boundaries) donde react-doctor no llega.
+**Conclusión**: ~33% de las reglas tienen equivalente directo en `vercel-react-best-practices`. El otro 67% son exclusivas de react-doctor (design-system, Next.js, animations, React Compiler hooks-js). Las dos herramientas siguen siendo **complementarias, no redundantes**.

@@ -4,18 +4,18 @@ description:
   Patrones de composicion React que escalan. Usar al refactorizar componentes
   con proliferacion de boolean props, construir librerias de componentes
   flexibles, o disenar APIs reutilizables. Se activa en tareas con compound
-  components, render props, context providers, o arquitectura de componentes.
-  Incluye React 19 APIs y React Compiler.
+  components, render props, context providers, arquitectura de componentes,
+  o caching con 'use cache'. Incluye React 19 APIs y React Compiler.
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.1.0'
+  version: '2.2.0'
   react: '19.2.6'
-  nextjs: '16.2'
+  nextjs: '16.2.6'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   tailwind: '4.2.4'
   ui: 'shadcn/ui'
-  last-verified: '2026-05-15'
+  last-verified: '2026-05-22'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -35,12 +35,14 @@ de su dominio de negocio (`duels/`, `games/`, `wallet/`, `lobby/`, `auth/`),
 NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 
 **Stack relevante:**
-- React 19 + React Compiler activo (`babel-plugin-react-compiler`)
-- Next.js 16.2 (App Router, Server Components por defecto)
-- Tailwind CSS v4.2.2 + shadcn/ui customizado
+- React 19.2.6 + React Compiler activo (`babel-plugin-react-compiler 1.0`, estable)
+- Next.js 16.2.6 (App Router, Server Components por defecto, Turbopack por defecto)
+- Tailwind CSS v4.2.4 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
 - Server Components por defecto, `'use client'` solo cuando necesario
+- `'use cache'` (Cache Components estable en Next.js 16) para caching opt-in
+- `proxy.ts` reemplaza `middleware.ts` en Next.js 16 (middleware.ts deprecated)
 
 ## Cuando aplicar
 
@@ -52,6 +54,8 @@ Referir estas guias cuando:
 - Revisando arquitectura de componentes
 - Trabajando con compound components o context providers
 - Componiendo Server Components y Client Components en Next.js 16
+- Usando `'use cache'` para cachear componentes o funciones async
+- Protegiendo modulos server-only contra importacion accidental en el cliente
 
 ## Categorias de reglas por prioridad
 
@@ -63,6 +67,7 @@ Referir estas guias cuando:
 | 4 | APIs de React 19 | ALTO | `react19-` |
 | 5 | React Compiler | ALTO | `compiler-` |
 | 6 | Server/Client composition | ALTO | `nextjs-` |
+| 7 | Caching con `use cache` | ALTO | `nextjs-` |
 
 ## Referencia rapida
 
@@ -98,10 +103,12 @@ Referir estas guias cuando:
 - `react19-actions-composition` — Componer mutaciones con Actions
   (`<form action>`, `useActionState`, `useOptimistic`). Server Functions
   como props, sin endpoints manuales
-- `react19-activity-viewtransition` *(React 19.2, en evolución)* — `<Activity
-  mode="visible|hidden">` para rendering priorizado de sibling branches;
-  `<ViewTransition>` para animaciones de navegacion nativas. Documentacion
-  oficial en desarrollo — usar con cautela en produccion.
+- `react19-activity-viewtransition` *(React 19.2, **estable** en Next.js 16)* —
+  `<Activity mode="visible|hidden">` mantiene estado de UI oculta (vs unmount);
+  `<ViewTransition>` para animaciones de navegacion nativas integradas con
+  `startTransition`/Suspense. Habilitar con `viewTransition: true` en
+  `next.config.ts`. Solo activa en transitions/Suspense, no en setState directo.
+  Soporte de navegadores: Chrome/Edge/Firefox 111+, Safari 16.4+.
 
 ### 5. React Compiler (ALTO)
 
@@ -113,7 +120,20 @@ Referir estas guias cuando:
 
 - `nextjs-server-client-boundary` — Server Components por defecto, `'use client'`
   solo para interactividad. Pasar Server Components como children de Client
-  Components para composicion optima.
+  Components para composicion optima. Usar `server-only` package para guardar
+  modulos sensibles. "Push clients down" — marcar solo componentes interactivos
+  especificos, no secciones enteras.
+
+### 7. Caching con `use cache` (ALTO) — Next.js 16 estable
+
+- `nextjs-use-cache-composition` — `'use cache'` como directiva opt-in para
+  cachear componentes/funciones async. Patterns clave:
+  - `children`/slots se pasan a traves del cache (pass-through) sin afectar la cache key
+  - Leer `cookies()`/`headers()` FUERA del scope cacheado y pasar como args
+  - `cacheLife('hours'|'days'|'max')` para controlar TTL
+  - `cacheTag('tag')` + `updateTag('tag')` en Server Actions para invalidacion
+  - `React.cache` tiene scope aislado dentro de `use cache` — no compartir valores
+  - **Reemplaza** `unstable_cache`. Habilitar con `cacheComponents: true` en `next.config.ts`
 
 ## Aplicacion en dominios CryptoDuels
 
@@ -137,6 +157,7 @@ rules/state-context-interface.md
 rules/compiler-no-manual-memoization.md
 rules/nextjs-server-client-boundary.md
 rules/react19-actions-composition.md
+rules/nextjs-use-cache-composition.md  ← NUEVO v2.2.0
 ```
 
 Cada archivo de regla contiene:

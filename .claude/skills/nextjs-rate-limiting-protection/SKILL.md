@@ -1,8 +1,8 @@
 ---
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.2"
-verificado: 2026-05-15
+version: "2.3"
+verificado: 2026-05-22
 next_version: "16.2.6"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
@@ -44,15 +44,17 @@ Razones para no responder bodies desde `proxy.ts`:
 
 **Patrón primario (post-CVE-2025-29927)**: rate limiting implementado directamente en el **Route Handler o DAL**, sin depender de `proxy.ts`. `proxy.ts` puede añadir una capa de pre-chequeo opcional, pero NUNCA como única línea de defensa.
 
-> **Nota arquitectural**: el patrón `proxy.ts` → header → Route Handler sigue siendo técnicamente válido como capa adicional de defensa, pero desde CVE-2025-29927 y el May 2026 security release de Next.js (12 CVEs incluyendo proxy/middleware bypass) el patrón primario es: **rate limit dentro del Route Handler o DAL, sin depender de proxy.ts**.
+> **Nota arquitectural**: el patrón `proxy.ts` → header → Route Handler sigue siendo técnicamente válido como capa adicional de defensa, pero desde CVE-2025-29927 y el May 2026 security release de Next.js (13 CVEs incluyendo proxy/middleware bypass — ver `references/may-2026-cves.md`) el patrón primario es: **rate limit dentro del Route Handler o DAL, sin depender de proxy.ts**.
+>
+> **Versiones mínimas requeridas**: Next.js **16.2.6** (o **15.5.18** en branch 15). El fix para Turbopack fue incompleto en versiones anteriores (GHSA-26hh-7cqf-hhc6).
 
 **Migración**: Ejecutar codemod oficial: `npx @next/codemod@latest middleware-to-proxy .`
 
 > **OpenNext**: aun NO soporta el rename a `proxy.ts`. Si self-hosteas con OpenNext, manten `middleware.ts` hasta que se libere el adapter compatible. Verificar antes de migrar en proyectos con `open-next` en `package.json`.
 
-> **Contexto CVE-2025-29927**: En marzo 2025, un bug critico permitia bypasear middleware via el header `x-middleware-subrequest`. La respuesta del equipo Next.js fue redisenar el layer y mover lógica sensible de auth/rate-limiting hacia Route Handlers — esta es la razon de fondo del rename. **Nunca depender exclusivamente de `proxy.ts` para seguridad critica.**
+> **Contexto CVE-2025-29927**: bug critico vía `x-middleware-subrequest` que motivó el rename y el patrón "lógica sensible en Route Handler". **Nunca depender exclusivamente de `proxy.ts` para seguridad critica.**
 
-> **Nota**: Al correr en Node.js runtime, las soluciones in-memory funcionan mejor que en Edge (sin las limitaciones de cold starts del Edge runtime). Sin embargo, para producción distribuida sigue siendo necesario Redis/Upstash.
+> **Node.js runtime**: in-memory funciona mejor que en Edge, pero para producción distribuida sigue siendo necesario Redis/Upstash.
 
 ## When to Apply
 
@@ -64,7 +66,9 @@ Razones para no responder bodies desde `proxy.ts`:
 
 ## Critical Rules
 
-> **Regla post-CVE-2025-29927**: Rate limiting DEBE vivir en el Route Handler, Server Action, o DAL. `proxy.ts` no es una frontera de seguridad y puede ser bypaseado (demo'd en producción con `x-middleware-subrequest`). Next.js May 2026 security release (12 CVEs incluyendo proxy bypass) confirma esta arquitectura. Nunca depender exclusivamente de `proxy.ts` para rate limiting.
+> **Regla post-CVE-2025-29927 / May 2026**: Rate limiting DEBE vivir en el Route Handler, Server Action, o DAL. `proxy.ts` no es una frontera de seguridad — CVE-2026-44574 demuestra que inyección de query params puede hacer que el proxy vea una ruta diferente a la que renderiza el backend. 13 CVEs en el May 2026 release confirman esta arquitectura. Ver `references/may-2026-cves.md` para detalles.
+>
+> **CVE-2026-23870 (React Flight DoS)**: El rate limiter se ejecuta DESPUÉS de la deserialización del protocolo Flight — no puede mitigar este vector. Única protección: `bodySizeLimit` en `next.config.mjs` + capa de plataforma.
 
 **Patrón primario — Rate Limiting en Route Handler (sin proxy.ts)**:
 
@@ -319,37 +323,7 @@ export async function requestSiweChallenge(address: string) {
 
 ### Proteger Server Actions
 
-Server Actions son endpoints HTTP publicos. Protegerlos con rate limiting:
-
-```typescript
-// lib/rate-limit-action.ts
-import { headers } from 'next/headers'
-import { Ratelimit } from '@upstash/ratelimit'
-import { Redis } from '@upstash/redis'
-
-const actionLimiter = new Ratelimit({
-  redis: Redis.fromEnv(),
-  limiter: Ratelimit.slidingWindow(10, '60 s'),
-  prefix: 'action',
-})
-
-export async function rateLimitAction(actionName: string) {
-  const headersList = await headers()
-  const ip = headersList.get('x-forwarded-for') ?? '127.0.0.1'
-  const { success } = await actionLimiter.limit(`${actionName}:${ip}`)
-
-  if (!success) {
-    throw new Error('Too many requests. Please try again later.')
-  }
-}
-
-// Uso en Server Action
-'use server'
-export async function submitForm(data: FormData) {
-  await rateLimitAction('submitForm')
-  // ... lógica del action
-}
-```
+Server Actions son endpoints HTTP publicos. Usar el patrón DAL descrito arriba (`requireRateLimit`) — centraliza el check y evita duplicar lógica. Además: **CVE-2026-23870** confirma que el rate limiter corre DESPUÉS de la deserialización Flight, por lo que `bodySizeLimit` en `next.config.mjs` es obligatorio como segunda línea de defensa.
 
 ## Response Headers (Best Practice)
 
@@ -391,7 +365,9 @@ export async function checkPlayerLimit(request: Request, playerAddress: string) 
 }
 ```
 
-> **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: el bug en `cloneBodyStream` permite a un atacante mandar un stream infinito y agotar la memoria del server **antes** de que el rate limiter corra. Mitigacion correcta: reverse proxy con `client_max_body_size` (nginx default 1MB), o estar en Vercel/Cloudflare delante. CryptoDuels (Vercel) esta cubierto por defecto, pero verificar `client_max_body_size` si se introduce un reverse proxy custom.
+> **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: el bug en `cloneBodyStream` permite a un atacante mandar un stream infinito y agotar la memoria del server **antes** de que el rate limiter corra. Mitigacion correcta: reverse proxy con `client_max_body_size` (nginx default 1MB), o estar en Vercel/Cloudflare delante. CryptoDuels (Vercel) esta cubierto por defecto.
+>
+> **React Flight DoS — CVE-2026-23870 (Mayo 2026)**: petición especialmente diseñada a cualquier Server Action/Server Function provoca uso excesivo de CPU en la deserialización del protocolo Flight — el rate limiter corre DESPUÉS, no puede bloquearlo. Requiere `bodySizeLimit: '256kb'` + Vercel/capa de plataforma. Parche: Next.js 16.2.6 / 15.5.18.
 
 ```javascript
 // next.config.mjs — limitar body de Server Actions
@@ -407,15 +383,14 @@ export default {
 
 ## Common Mistakes
 
-- **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927 y el May 2026 security release (12 CVEs), `proxy.ts` NO es una frontera de seguridad. Rate limiting DEBE vivir en Route Handler / Server Action / DAL — con o sin capa adicional en proxy.ts.
+- **Rate limiting exclusivo en `proxy.ts`**: desde CVE-2025-29927 y el May 2026 security release (13 CVEs, ver `references/may-2026-cves.md`), `proxy.ts` NO es una frontera de seguridad. CVE-2026-44574 en particular bypasea el proxy via query params. Rate limiting DEBE vivir en Route Handler / Server Action / DAL.
 - **`rateLimitExceeded` en `@vercel/firewall`**: el campo correcto es `rateLimited` (no `rateLimitExceeded`). El SDK retorna `{ rateLimited: boolean }` — usar el nombre incorrecto da siempre `undefined` (falsy) y bypasea el rate limit silenciosamente.
 - **Memory leaks in serverless**: Clean up expired rate limit data to prevent memory bloat. En Next.js 16+ (Node.js runtime) esto es menos problemático pero sigue aplicando
 - **Missing IP forwarding**: Always check `x-forwarded-for` header for real client IP behind proxies. Preferir `ipAddress()` de `@vercel/functions` en Vercel
 - **Inconsistent user identification**: Use stable user IDs from JWT tokens, not session cookies. En CryptoDuels: usar la `address` del SIWE session, NUNCA cookie raw
 - **No proteger Server Actions**: Son endpoints HTTP publicos, necesitan rate limiting igual que API routes (ver patron `rateLimitAction`)
 - **Usar `middleware.ts` en Next.js 16+**: Renombrar a `proxy.ts` y exportar `proxy()`. Codemod: `npx @next/codemod@latest middleware-to-proxy .`. Excepcion: OpenNext aun no soporta el rename
-- **Seguridad exclusiva en `proxy.ts`**: Post CVE-2025-29927, nunca depender solo de `proxy.ts` para auth/rate-limiting. Siempre tener fallback en Route Handlers.
-- **Confiar el rate limit para mitigar DoS body-stream**: el limiter se ejecuta despues de `cloneBodyStream`. Mitigacion real = capa de plataforma + `bodySizeLimit`
+- **Confiar el rate limit para mitigar DoS body-stream o React Flight DoS**: el limiter se ejecuta DESPUÉS de `cloneBodyStream` y DESPUÉS de la deserialización Flight (CVE-2026-23870). Mitigacion real = `bodySizeLimit` en `next.config.mjs` + capa de plataforma
 - **Missing burst protection**: Sliding windows alone allow sudden spikes — combine with token buckets
 - **In-memory en produccion distribuida**: Usar Redis/Upstash cuando hay multiples instancias. In-memory solo para desarrollo o single-instance
 - **Lenguaje casino en errores 429**: usar "duelo/peticion", NUNCA "bet/wager/gamble" en mensajes visibles al usuario

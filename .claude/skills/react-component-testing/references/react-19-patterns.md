@@ -1,6 +1,6 @@
 # React 19 Testing Patterns
 
-> Overflow from SKILL.md §14. Verified 2026-05-15.
+> Overflow from SKILL.md §14. Verified 2026-05-22.
 
 ## Testing `use(promise)` — Suspense-based components
 
@@ -40,14 +40,31 @@ it('shows fallback while pending', () => {
 - Deferred resolution (e.g. fetch mock) — use `waitFor(() => expect(...))`.
 - Do NOT resolve the promise outside `act`. RTL wraps `render` in `act` already; calling `resolve()` externally after render causes the unwrapped-update warning.
 
-## `onCaughtError` — suppress React 19 error boundary noise (RTL v16.2+)
+## React 19 error handler callbacks (RTL v16.2+ / v16.3.2 for correct types)
 
-React 19 calls `console.warn` (not `error`) for errors caught by boundaries. For tests that intentionally trigger error boundaries:
+RTL v16.2.0 exposed all three `createRoot` error handler options as `RenderOptions`:
+
+| Option | Trigger | React behavior |
+|---|---|---|
+| `onCaughtError` | Error caught by an error boundary | `console.warn` (was `error` in React 18) |
+| `onRecoverableError` | React internally recovers (e.g. hydration mismatch) | `console.error` |
+| `onUncaughtError` | Unhandled error outside any boundary | `console.error` + uncaught |
 
 ```ts
+// Suppress boundary noise in tests that intentionally throw
 render(<BoundaryWrapper />, { onCaughtError: () => {} });
 renderHook(() => useRiskyHook(), { wrapper: BoundaryWrapper, onCaughtError: () => {} });
+
+// Assert on recoverable errors (hydration tests)
+render(<App />, {
+  onRecoverableError: (err) => expect(err.message).toMatch(/hydration/i),
+});
+
+// Assert uncaught errors reach the right handler
+render(<ThrowingComponent />, { onUncaughtError: (err) => capturedErrors.push(err) });
 ```
+
+> Type fix: `onCaughtError` types were patched in v16.3.2 for React v19 — use 16.3.2+.
 
 ## `act` behavior changes in React 19
 

@@ -13,7 +13,7 @@ auto_invoke:
   - "landing page animation"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "3.15.x"
+  version: "3.15.0"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -35,12 +35,17 @@ metadata:
 
 **NEVER** mix GSAP and Framer Motion in the same component tree — they both manipulate transforms and will conflict.
 
-Install: `pnpm add gsap @gsap/react`
+Install: `pnpm add gsap@3.15.0 @gsap/react@2.1.2`
 
-All plugins (SplitText, MorphSVG, DrawSVG, etc.) are **100% free since Webflow acquired GreenSock on 2024-10-15**. The private npm registry was retired on 2025-06-01. Install everything from the public registry — no tokens or Club membership required.
+All plugins (SplitText, MorphSVG, DrawSVG, etc.) are **100% free**. Timeline:
+- **Oct 2024** — Webflow acquires GreenSock.
+- **Apr 29, 2025** — GSAP 3.13 ships; all bonus plugins added to the public npm package. Club GSAP deprecated.
+- **Jun 1, 2025** — Private npm registry retired. Only `gsap` (public) from this date.
+
+No tokens or Club membership required. Install everything from the public registry.
 
 ```bash
-pnpm add gsap @gsap/react
+pnpm add gsap@3.15.0 @gsap/react@2.1.2
 ```
 
 ---
@@ -242,11 +247,18 @@ const handleClick = contextSafe(() => {
 GSAP can animate CSS variables directly (all modern browsers):
 
 ```javascript
-// Animate on :root
+// Animate the variable VALUE (numeric interpolation)
 gsap.to(":root", { "--accent-glow": 1, duration: 1.2, ease: "power2.out" });
 
 // Or on a specific element
 gsap.to(".hero", { "--progress": 100, duration: 2 });
+```
+
+**3.13+: Animate a CSS property TO a CSS variable** (distinct from animating the variable itself):
+
+```javascript
+// Transition color to whatever --my-color holds at that moment
+gsap.to(".target", { color: "var(--my-color)", duration: 0.6 });
 ```
 
 ### Tailwind v4 integration
@@ -290,6 +302,40 @@ if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
 }
 ```
+
+### 3.15 bug fixes (relevant to React)
+
+- **ScrollTrigger snap + gsap.context/useGSAP**: Tweens created inside `onStart`/`onComplete` of a ScrollTrigger `snap` callback are now properly associated with the enclosing `gsap.context()` and cleaned up on unmount. Was silently leaking before 3.15.
+- **SplitText inside iframes**: Fixed failure to split when the element was inside an `<iframe>`.
+
+---
+
+## React Compiler Compatibility
+
+CryptoDuels has React Compiler active (`no useMemo/useCallback` rule). `useGSAP` wraps `useLayoutEffect`/`useEffect` internally — the Compiler's automatic dep-rewriting can cause it to fire unexpectedly or not at all.
+
+**Symptom**: animations duplicate, don't run, or stagger at wrong intervals after enabling the Compiler.
+
+**Escape hatch — `"use no memo"`**:
+
+```javascript
+"use client";
+
+function HeroSection() {
+  "use no memo"; // ← opts this component out of React Compiler optimization
+
+  const container = useRef(null);
+  useGSAP(() => {
+    gsap.from(".hero-title", { y: 60, autoAlpha: 0, duration: 1 });
+  }, { scope: container });
+
+  return <section ref={container}><h1 className="hero-title">…</h1></section>;
+}
+```
+
+> `"use no memo"` is a **temporary escape hatch**, not a permanent directive. Diagnose the root cause and remove it once the component is stable with the Compiler.
+
+The Compiler normally **skips** components it can't safely optimize, so most `useGSAP` components should work without the directive. Only add it when you observe real misbehavior.
 
 ---
 
@@ -426,8 +472,17 @@ gsap.to(".box", { x: "*=2"  });  // multiply by 2
 
 ---
 
+## Plugin Version Notes
+
+| Plugin | Notable changes |
+|---|---|
+| **SplitText 3.13** | Complete rewrite: aria accessibility, responsive `autoSplit`, `deepSlice`, masking. **Breaking**: `position:"absolute"` removed, class-name counters reset per element, `lineThreshold` removed. See `references/gsap-splittext-3-13.md`. |
+| **MorphSVG 3.14** | New `smooth` option (numeric or `"auto"`) and `curveMode: true` for smoother morphs. See `gsap-plugins` skill. |
+
+---
+
 ## Related Skills
 
 - `gsap-scrolltrigger` — ScrollTrigger plugin, scroll-linked animations, pinning
-- `gsap-plugins` — SplitText, MorphSVG, DrawSVG, Flip (all free since 2024-10-15)
+- `gsap-plugins` — SplitText, MorphSVG, DrawSVG, Flip (all free since Apr 2025)
 - `gsap-react` — advanced React patterns, server component boundaries

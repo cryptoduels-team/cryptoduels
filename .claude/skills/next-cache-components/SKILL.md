@@ -8,7 +8,7 @@ auto_invoke:
 
 # Cache Components (Next.js 16.2+)
 
-> Verificado: 2026-05-15 contra Next.js 16.2.6
+> Verificado: 2026-05-22 contra Next.js 16.2.6 (stable) · 16.3.0-canary.25 notas al final
 
 Cache Components enable Partial Prerendering (PPR) — mix static, cached, and dynamic content in a single route. Stable in Next.js 16: `cacheLife`, `cacheTag`, `revalidateTag`, and `updateTag` are no longer prefixed with `unstable_`. `cacheComponents` replaces both `experimental.ppr` and `experimental.dynamicIO`.
 
@@ -28,6 +28,8 @@ Our `proxy.ts` middleware generates a per-request nonce for CSP headers. This is
 - This is an open bug in Next.js (issue #89754) with no clean workaround as of early 2026.
 
 **Rule (from `blockchain-game-security` skill, CSP-7):** Do not enable PPR/`cacheComponents` while nonce-based CSP is active.
+
+> **Issue #89754 status (2026-05-22):** Opened February 2026. Still open, no official workaround. The issue documents that nonce-based CSP also disables ISR and CDN caching entirely — not just PPR — because every response requires a fresh unique nonce header.
 
 ### What IS cacheable in CryptoDuels
 
@@ -411,7 +413,22 @@ These ride along with `cacheComponents: true`:
 - **Cached Navigations**: when enabled, Next caches RSC payloads from navigations and the initial HTML, so revisiting a route is instant. Independent toggle but requires `cacheComponents`.
 - **React `<Activity>` integration**: instead of unmounting on client navigation, Next sets the leaving route to `Activity` mode `"hidden"` — state preserved, effects torn down and rebuilt on return. Reduces re-fetch churn.
 - **Hydration-mismatch diff overlay**: server vs client expected output shown as `+ Client / - Server` git-diff in the dev error overlay.
-- **`unstable_retry()`**: combines `router.refresh()` + `reset()` inside `startTransition()` to recover from segment errors. Expected to replace `reset()` for most error boundaries.
+- **`unstable_retry()`**: combines `router.refresh()` + `reset()` inside `startTransition()` to recover from segment errors. Still `unstable_`-prefixed in 16.2.6 — do not treat as stable API yet. Preferred over `reset()` because `reset()` alone doesn't re-fetch RSC data.
+- **`unstable_catchError`** (new in 16.2): programmatic alternative to `error.js` file convention — creates a component-level error boundary anywhere in the tree. Handles `redirect()` and `notFound()` correctly (unlike `react-error-boundary`). Also still `unstable_`-prefixed.
+
+---
+
+## Next.js 16.3 Canary Signal (as of 16.3.0-canary.25, 2026-05-21)
+
+Not yet stable — tracking only. Three experimental flags promoted to **enabled by default** in canary:
+
+- `experimental.varyParams` — vary cache based on query params
+- `experimental.optimisticRouting` — optimistic client-side navigation before server confirmation
+- `experimental.cachedNavigations` (requires `cacheComponents`) — caches RSC payloads so revisiting a route is instant
+
+**CryptoDuels implication**: all three require `cacheComponents: true` or have no effect while it's disabled. No action needed now.
+
+Watch the [Next.js releases page](https://github.com/vercel/next.js/releases) for 16.3 stable.
 
 ## Limitations
 
@@ -453,3 +470,6 @@ async function DynamicContent() {
 - [updateTag vs revalidateTag (Discussion #84805)](https://github.com/vercel/next.js/discussions/84805)
 - [Next.js CSP + Nonce Guide](https://nextjs.org/docs/app/guides/content-security-policy)
 - [GH Issue #89754: Nonce-based CSP incompatibility](https://github.com/vercel/next.js/issues/89754)
+- [unstable_catchError API Reference](https://nextjs.org/docs/app/api-reference/functions/catchError)
+- [Next.js 16.2 Release Notes](https://nextjs.org/blog/next-16-2)
+- [Next.js Releases (canary tracking)](https://github.com/vercel/next.js/releases)

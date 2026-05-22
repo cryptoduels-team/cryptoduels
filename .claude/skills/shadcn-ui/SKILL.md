@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Beautifully designed, accessible, and customizable components built with Radix UI or Base UI and Tailwind CSS. Compatible with React 19 y Tailwind CSS v4. CLI v4.7.0 (May 2026), `shadcn apply` (Apr 2026), package imports + target aliases (May 2026).
 
-> Verificado: 2026-05-15 (ventana 2026-05-01 → 2026-05-15).
+> Verificado: 2026-05-22 (ventana 2026-05-01 → 2026-05-22). Context7 cuota agotada — fuentes: WebSearch + ui.shadcn.com/docs/changelog.
 
 ## Core Principles
 
@@ -341,16 +341,40 @@ When customizing, maintain accessibility:
 - Test with screen readers
 - Maintain focus indicators
 
+## Composition Trees (April 2026)
+
+shadcn/ui documenta la jerarquía oficial de subcomponentes — ver [`references/novedades-2026.md`](references/novedades-2026.md) para árboles completos (Card, Dialog, Select, Tabs).
+
+Reglas rápidas:
+- `CardHeader` acepta `CardAction` como cuarto hijo (botón/badge/menú inline)
+- `DialogTitle` es **obligatorio** en todo overlay — puede ser `sr-only` pero debe estar en el DOM
+- Formularios: **nunca `div space-y-*`** para layout — usar sistema `Field`/`FieldGroup`
+
 ## Common Patterns
 
-### Form Building
-```typescript
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+### Form Building — Sistema Field (April 2026)
 
-// Use with react-hook-form for validation
-import { useForm } from "react-hook-form"
+**Regla:** nunca `div space-y-*` para layout de forms — usar `Field`/`FieldGroup`/`FieldSet`. Ver árbol completo en [`references/novedades-2026.md`](references/novedades-2026.md).
+
+```typescript
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+
+// Campo básico
+<Field>
+  <FieldLabel htmlFor="amount">Cantidad USDC</FieldLabel>
+  <Input id="amount" type="number" />
+  <FieldDescription>Importe mínimo: 1 USDC</FieldDescription>
+  <FieldError>Campo obligatorio</FieldError>
+</Field>
+
+// Standard Schema (Zod, Valibot, ArkType)
+<FieldError issues={zodResult.issues} />
+
+// Orientación horizontal / responsive
+<Field orientation="horizontal">...</Field>
+<FieldGroup className="@container/field-group">
+  <Field orientation="responsive">...</Field>
+</FieldGroup>
 ```
 
 ### Dialog/Modal Patterns
@@ -460,6 +484,8 @@ Ver detalles completos en [`references/novedades-2026.md`](references/novedades-
 
 Resumen de cambios clave:
 - **Package imports + target aliases (`shadcn@4.7.0`, May 2026)**: CLI soporta `package.json#imports` para alias privados `#...` como alternativa a `tsconfig.json` paths. Target aliases en `files[].target` de registry items para instalar en subdirectorios configurados (`@ui/ai/prompt-input.tsx`). Funciona en monorepos con workspace exports
+- **Sistema Field/FieldGroup/FieldSet (Apr 2026)**: nuevos primitivos de composición de forms. `FieldError` acepta Standard Schema issues (Zod, Valibot, ArkType). `Field orientation="horizontal|responsive"`. Regla: nunca `div space-y-*` para form layout
+- **Composition Trees documentados (Apr 2026)**: jerarquías oficiales de subcomponentes por componente (Card, Dialog, Select, Tabs). `CardAction` nuevo subcomponente de `CardHeader` para acciones inline
 - **`shadcn apply` (Apr 2026)**: nuevo comando para aplicar preset a proyecto existente sin re-init. Soporta `--only theme`, `--only font`, `--only theme,font` (partial preset apply). Mantiene `base` y `rtl` actuales aunque el preset URL traiga otros valores
 - **Sera style (Apr 2026)**: typography-first, basado en print design, con underline controls y uppercase headings
 - **Luma style (Mar 2026)**: rounded geometry, soft elevation, breathable layouts (inspired macOS Tahoe sin glass). Disponible en `shadcn/create` para Radix y Base UI

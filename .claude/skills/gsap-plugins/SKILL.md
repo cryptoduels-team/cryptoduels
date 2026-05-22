@@ -15,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.0"
-  lastRefresh: "2026-05-15"
+  lastRefresh: "2026-05-22"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -32,8 +32,9 @@ metadata:
 
 ## All Plugins MIT-Free (v3.12+)
 
-Since v3.12 (Webflow acquisition 2024-10-15), ALL GSAP plugins are MIT-licensed — no Club GSAP / "bonus member" subscription needed.
-Private npm registry retired 2025-06-01. Everything ships in the public `gsap` npm package.
+Since **v3.13 (released April 29, 2025)**, ALL GSAP plugins are free for everyone — including all previously "Club GSAP / bonus member" plugins.
+Background: Webflow acquired GreenSock in October 2024; the full free release (including SplitText, MorphSVG, DrawSVG, ScrollSmoother, etc.) shipped with v3.13.
+Private npm registry retired June 1, 2025. Everything ships in the public `gsap` npm package. Free ≠ open-source: the license allows free use but prohibits decompiling or creating competing products.
 
 - Install: `pnpm add gsap` — includes all plugins
 - Import individually: `import { SplitText } from 'gsap/SplitText'`
@@ -366,6 +367,29 @@ gsap.to(".dot", {
 | `CustomWiggle` | Oscillating/shake easing |
 | `CustomBounce` | Configurable bounce easing |
 
+### `easeReverse` (v3.15, added April 2026)
+
+New tween property that defines a different ease when the playhead moves in reverse. Replaces the deprecated `yoyoEase`.
+
+```javascript
+gsap.to(".box", {
+  x: 300,
+  ease: "expo.out",
+  easeReverse: true          // reuses forward ease, adapted for reverse
+});
+
+gsap.to(".panel", {
+  x: 300,
+  ease: "expo.out",
+  easeReverse: "sine.in"     // different ease on reverse
+});
+```
+
+- Recalculates from the exact point of direction change — mid-animation interruptions handled cleanly
+- Works at the timeline level via `defaults`
+- Ideal for CryptoDuels: toggleable panels, duel result reveals, interruptible matchmaking transitions
+- `yoyoEase` is **deprecated** — GSAP 3.15 maps it to `easeReverse` internally for backward compatibility
+
 ---
 
 ## Physics Plugins
@@ -425,6 +449,21 @@ useGSAP(() => {
 
 ---
 
+## Version Notes
+
+| Version | Date | Highlights |
+|---------|------|-----------|
+| 3.13 | Apr 29, 2025 | All plugins free; SplitText rewrite (−50% size, 14 new features); CSS vars as animation targets |
+| 3.14 | 2025 | MorphSVG `smooth` option; various fixes |
+| 3.15 | Apr 13, 2026 | `easeReverse` property; `yoyoEase` deprecated; SplitText iframe fix; ScrollTrigger+`gsap.context()` fix |
+
+**Known bugfixes in 3.15:**
+- SplitText fails to split elements inside an `<iframe>` — fixed in 3.15
+- ScrollTrigger: GSAP objects created inside `snap.onStart`/`onComplete` within a `gsap.context()` (or React `useGSAP()`) weren't properly associated and could leak — fixed in 3.15
+- TypeScript error on case-insensitive file systems when importing Draggable, Observer, or Flip — fixed in 3.15
+
+---
+
 ## Key Rules
 
 - Register every plugin with `gsap.registerPlugin()` before first use
@@ -435,4 +474,6 @@ useGSAP(() => {
 - Pair Draggable with InertiaPlugin for throw/momentum behavior
 - Kill Observer instances on unmount
 - Never ship GSDevTools to production
-- No "Club GSAP" / "bonus member" restrictions — all plugins MIT-free since v3.12
+- No "Club GSAP" / "bonus member" restrictions — all plugins free since v3.13 (April 2025, Webflow)
+- `yoyoEase` deprecated since v3.15 — use `easeReverse` instead
+- SplitText in iframes: requires GSAP 3.15+ to work correctly

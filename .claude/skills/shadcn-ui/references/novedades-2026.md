@@ -2,7 +2,7 @@
 
 Full details for CLI v4, new primitives, and ecosystem updates. Load when setting up new projects or migrating.
 
-> Verificado: 2026-05-15.
+> Verificado: 2026-05-22.
 
 ## Package Imports & Target Aliases (`shadcn@4.7.0`, May 2026)
 
@@ -57,6 +57,69 @@ Los items del registry pueden usar aliases `@ui/...` en `files[].target` para in
 ```
 
 Esto instala `prompt-input.tsx` bajo el directorio `ui/ai/` configurado en el proyecto, no en `components/ui/` por defecto.
+
+---
+
+## Component Composition & Sistema Field (Apr 2026)
+
+### Composition Trees
+
+shadcn/ui documenta ahora las jerarquías oficiales de subcomponentes para facilitar la composición correcta (orientado especialmente a agentes de IA).
+
+**Card — nuevo `CardAction`:**
+```
+Card
+├── CardHeader
+│   ├── CardTitle
+│   ├── CardDescription
+│   └── CardAction        ← botón, badge, menú inline dentro del header
+├── CardContent
+└── CardFooter
+```
+
+**Dialog / Sheet:**
+```
+Dialog
+├── DialogTrigger
+└── DialogContent
+    ├── DialogHeader
+    │   ├── DialogTitle       ← obligatorio (sr-only si es visual pero debe estar en DOM)
+    │   └── DialogDescription
+    ├── {children}
+    └── DialogFooter
+```
+
+### Sistema Field (form composition)
+
+Nuevo conjunto de primitivos para formularios accesibles. Regla estricta: **nunca usar `div space-y-*` o `grid gap-*` para layout de forms**.
+
+```
+FieldSet
+├── FieldLegend
+├── FieldDescription
+└── FieldGroup
+    └── Field
+        ├── FieldLabel
+        ├── Input / Textarea / Switch / Select / ...
+        ├── FieldDescription
+        └── FieldError          ← acepta Standard Schema issues (Zod, Valibot, ArkType)
+```
+
+```typescript
+import {
+  Field, FieldDescription, FieldError,
+  FieldGroup, FieldLabel, FieldSet, FieldLegend,
+} from "@/components/ui/field"
+
+// Orientación
+<Field orientation="horizontal">...</Field>   // label + control en fila
+<Field orientation="responsive">...</Field>   // auto según container @container/field-group
+
+// Standard Schema integration
+<FieldError issues={zodResult.issues} />       // lista de errores de cualquier schema validator
+```
+
+Documentación completa: `ui.shadcn.com/docs/components/radix/field` y `ui.shadcn.com/docs/forms/`.
 
 ---
 

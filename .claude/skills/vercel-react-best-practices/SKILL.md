@@ -4,8 +4,8 @@ description: Guia de optimizacion de rendimiento para React 19.2 y Next.js 16.2 
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.2.0"
-  updated: "2026-05-15"
+  version: "2.3.0"
+  updated: "2026-05-22"
   stack:
     react: "19.2.6"
     nextjs: "16.2.6"
@@ -22,7 +22,9 @@ auto_invoke:
 
 Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por Vercel y adaptada al stack de CryptoDuels. Contiene 69 reglas en 8 categorias, priorizadas por impacto para guiar refactoring automatizado y generacion de codigo.
 
-> **Refresh 2026-05-15**: versiones bumped a React 19.2.6 + Next.js 16.2.6. Anadido `use()` API (gap critico — permite leer Promises/Context condicionalmente). Actualizada seccion de seguridad: CVE-2025-55182 fix en 19.2.1 (no 19.2.3+) y nuevo CVE-2026-23870 (RSC DoS, May 2026). ESLint: `eslint-plugin-react-compiler` deprecado, reglas migradas a `eslint-plugin-react-hooks@latest`. Combinacion `<Activity>` + `<ViewTransition>` documentada. Directive `"use no memo"` documentada como escape hatch del compiler.
+> **Refresh 2026-05-22** (v2.3.0): **CORRECCIÓN**: CVE-2026-23870 NO tiene mitigacion WAF eficaz — solo upgrade protege. Anadido `cacheSignal` (React 19.2, RSC). Gotcha `useId` prefijo `_r_` (rompe snapshots). ESLint: `eslint-plugin-react-hooks` v6 — flat config por defecto en `recommended`, usuarios legacy migrar a `recommended-legacy`. CVE chain expandida: 4 CVEs adicionales (55183, 55184/67779, 23864, + SSRF WS May 2026). WebSocket upgrade SSRF critico para CryptoDuels (WS en mismo puerto HTTP).
+>
+> **Refresh 2026-05-15**: versiones bumped a React 19.2.6 + Next.js 16.2.6. Anadido `use()` API. CVE-2025-55182 fix en 19.2.1. ESLint: `eslint-plugin-react-compiler` deprecado. `<Activity>` + `<ViewTransition>` documentada. `"use no memo"` documentada.
 
 ## Stack de CryptoDuels
 
@@ -164,7 +166,13 @@ El React Compiler (`babel-plugin-react-compiler` 1.0) esta activo en CryptoDuels
 - El compiler estabiliza referencias de objetos automaticamente
 - Seguir las Rules of React estrictamente: no mutacion de estado, no efectos en render
 - El compiler genera memoizacion granular (por expresion, no por componente)
-- **ESLint**: `eslint-plugin-react-compiler` esta **deprecado** — todas las reglas del compiler han sido migradas a `eslint-plugin-react-hooks@latest`. Usar solo `eslint-plugin-react-hooks@latest`.
+- **ESLint** (`eslint-plugin-react-hooks` v6): `eslint-plugin-react-compiler` esta **deprecado** — reglas migradas a `eslint-plugin-react-hooks@latest`. En v6 el preset `recommended` usa flat config por defecto; usuarios con legacy `.eslintrc` deben migrar a `recommended-legacy`:
+
+```diff
+- extends: ['plugin:react-hooks/recommended']
++ extends: ['plugin:react-hooks/recommended-legacy']
+```
+
 - **Escape hatch**: usar la directiva `"use no memo"` al inicio de un componente para excluirlo del compiler temporalmente (fix el problema subyacente y elimina la directiva despues):
 
 ```tsx
@@ -199,6 +207,29 @@ useEffect(() => {
 - NO pasar useEffectEvent como props — rompe garantias
 - NO usarlo para evitar dependencias que SI deberian re-ejecutar el effect
 - El React Compiler excluye automaticamente funciones `useEffectEvent` de los dependency arrays
+
+### cacheSignal (React 19.2 — RSC only)
+
+`cacheSignal()` devuelve un `AbortSignal` vinculado al lifetime de la entrada `cache()` actual. Util para cancelar fetches cuando el cache expira.
+
+```tsx
+import { cache, cacheSignal } from 'react'
+
+const dedupedFetch = cache(async (url: string) => {
+  const res = await fetch(url, { signal: cacheSignal() })
+  return res.json()
+})
+```
+
+- Solo disponible en Server Components (RSC)
+- El signal se activa cuando el render completa, aborta o falla
+- En CryptoDuels: usar en `server-cache-react` + fetches de leaderboard/game configs
+
+### Gotcha: useId prefix change (React 19.2)
+
+El prefijo de `useId` cambio en 19.2 a `_r_` (antes `:r:` en 19.0, `«r»` en 19.1).
+
+**Impacto**: snapshot tests con selectores CSS o texto que contengan el prefijo antiguo fallaran. Actualizar tras upgrade.
 
 ### use() API (React 19)
 
@@ -374,18 +405,28 @@ Ventajas vs `<ErrorBoundary>` clasico:
 | Wallet (Tanto Widget + Wagmi) | `next/dynamic` con SSR off |
 | Chart/leaderboard components | `next/dynamic` con loading skeleton |
 
-### Seguridad: CVEs activos en React / Next.js
+### Seguridad: cadena de CVEs React RSC (dic 2025 — mayo 2026)
 
-**CVE-2025-55182 "React2Shell" — RCE critico (CVSS 10.0)**
-- Deserealizacion insegura en el protocolo Flight de React Server Components
-- Afecta React 19.0.0–19.2.0. Fix en **19.0.1 / 19.1.2 / 19.2.1**
-- CryptoDuels usa **React 19.2.6** — protegido. Si se usaron versiones anteriores en produccion, rotar secrets
-- Explotacion activa documentada (diciembre 2025): tunnelers, backdoors, crypto miners
+> **IMPORTANTE**: Vercel confirmó en mayo 2026 que estos CVEs **no pueden bloquearse a nivel WAF**. El único fix completo es hacer upgrade.
+> CryptoDuels usa React **19.2.6** + Next.js **16.2.6** — protegido contra toda la cadena.
 
-**CVE-2026-23870 — RSC DoS (mayo 2026)**
-- Atacantes no autenticados envian requests HTTP especialmente crafteados que causan CPU exhaustion durante deserializacion de Server Functions
-- Afecta Next.js App Router con Server Functions expuestos
-- Mitigacion: upgrade a Next.js 16.2.6+ (protegido) + WAF rules (Cloudflare Managed Ruleset activo por defecto)
+| CVE | CVSS | Tipo | Afecta → Fix |
+|-----|------|------|--------------|
+| CVE-2025-55182 | 10.0 | RCE — deserializacion insegura en RSC Flight | 19.0–19.2.0 → 19.2.1 |
+| CVE-2025-55183 | 5.3 | Source code exposure — Server Function devuelve codigo fuente | 19.0–19.2.0 → 19.2.1 |
+| CVE-2025-55184 / 67779 | 7.5 | DoS — infinite loop en deserializacion de Server Actions | 19.0–19.2.2 → 19.2.3 |
+| CVE-2026-23864 | 7.5 | DoS — fix incompleto del anterior; OOM / CPU spike | 19.0–19.2.3 → 19.2.4 |
+| CVE-2026-23870 | Alto | DoS — 4a entrada en la cadena; CPU exhaustion en Server Functions | 19.0–19.2.5 → **19.2.6** |
+
+**Notas clave**:
+- CVE-2025-55182 tuvo explotacion activa (dic 2025): cloud credentials, XMRig, RATs
+- El patron "fix incompleto" se repitio 3 veces — la cadena crecio desde RCE hasta DoS iterativos
+- Si se usaron versiones < 19.2.1 en produccion: rotar secrets y auditar logs
+
+**CVE critico para CryptoDuels — WebSocket upgrade SSRF (Next.js May 2026, High)**
+- Afecta apps que manejan WebSocket upgrade requests — CryptoDuels worker usa WS en el mismo puerto HTTP
+- Fix en **Next.js 16.2.6** (el upgrade ya cubre esto)
+- Validar que el worker (apps/worker/) no proxy WebSocket upgrades sin sanitizar el destino
 
 ## Como usar
 

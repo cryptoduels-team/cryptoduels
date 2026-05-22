@@ -6,21 +6,24 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Verificado: 2026-05-15. Proyecto usa `@tanstack/react-query@^5.100.10` (latest: **v5.100.10**, release 2026-05-12, 12M+ weekly downloads). Next.js 16.2 App Router, Wagmi v2 (TanStack Query es peer dependency obligatoria).
+> Verificado: 2026-05-22. Proyecto usa `@tanstack/react-query@^5.100.10` (latest: **v5.100.11**, release 2026-05-18, 12M+ weekly downloads). Next.js 16.2 App Router, Wagmi v2 (TanStack Query es peer dependency obligatoria).
 >
-> **No hay v6 para React** — confirmado May 2026. La "v6" que circula es sólo `@tanstack/svelte-query` (adapter para Svelte 5) corriendo sobre el mismo core v5. La línea v5 sigue activa y estable; no planificar migración.
+> **No hay v6 para React** — confirmado May 2026. La "v6" que circula es sólo `@tanstack/svelte-query` (adapter para Svelte 5) corriendo sobre el mismo core v5. La línea v5 sigue activa y estable; no planificar migración. El esquema de versiones es patch-based por fecha (ej: `release-2026-05-18-1948`) — no habrá v5.101/v5.102 como minor semver.
 >
 > **v5.96 (Mar 2026)**: `@tanstack/eslint-plugin-query` añade regla `prefer-query-options` — fuerza el uso de `queryOptions()` para definiciones tipadas compartidas. Considerar añadir a Biome/ESLint config.
 >
 > **v5.100.0 (Abr 2026)**: `retryOnMount` ahora acepta un callback `(query) => boolean` además de `boolean` — permite lógica condicional por query (ej: no reintentar si ya hay datos en caché). Parches de TS y mejoras en `useSuspenseQuery` (v5.100.3: fix `combine` cuando queries suspenden).
 >
 > **v5.100 — Cambio de firma en callbacks de mutación**: `onMutate` recibe `(variables, context)`, y `onError`/`onSuccess`/`onSettled` reciben `(data/error, variables, onMutateResult, context)` — donde `context.client` expone el `QueryClient`. Los snippets inline y `references/optimistic-updates.md` usan la firma anterior (3 args, sin `context.client`): ambas funcionan en la práctica actual pero actualizar a la nueva firma mejora type safety. Ver [references/optimistic-updates.md](references/optimistic-updates.md).
+>
+> **`experimental_streamedQuery` (v5.100)**: nueva API para `queryFn` basada en `AsyncIterable` — útil para streaming de chunks desde LLMs o feeds en tiempo real. Marcada experimental. Ver [references/streaming-query.md](references/streaming-query.md).
 
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files upfront. Only load when the specific topic is needed:
 > - `references/optimistic-updates.md` — load only when implementing optimistic updates with rollback
-> - `references/advanced-patterns.md` — load only when implementing server-side prefetching (HydrationBoundary), WS→Query sync, or infinite scroll/pagination
+> - `references/advanced-patterns.md` — load only when implementing server-side prefetching (HydrationBoundary), Suspense+Wagmi, WS→Query sync, or infinite scroll/pagination
+> - `references/streaming-query.md` — load only when implementing streaming queryFn (LLM responses, real-time feeds)
 
 ---
 
@@ -82,20 +85,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
 ### Layout
 
-```tsx
-// app/layout.tsx
-import { Providers } from "./providers";
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="es">
-      <body>
-        <Providers>{children}</Providers>
-      </body>
-    </html>
-  );
-}
-```
+En `app/layout.tsx`: importar `Providers` y envolver `children` con `<Providers>{children}</Providers>` dentro de `<html lang="es"><body>`.
 
 ---
 
@@ -217,28 +207,19 @@ export function useDuelStatus(duelId: string | null) {
 ### Depósito con invalidación
 
 ```ts
-// wallet/hooks/use-deposit.ts
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-keys";
-import { executeDeposit } from "../api";
-
-export function useDeposit(address: string) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (amountUsdc: string) => executeDeposit(address, amountUsdc),
-    onSuccess: () => {
-      // Invalidar balance y escrow tras depósito confirmado
-      queryClient.invalidateQueries({ queryKey: queryKeys.wallet.balance(address) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.wallet.escrow(address) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all });
-    },
-    onError: (error) => {
-      console.error("[deposit] Error:", error);
-    },
-  });
-}
+// Patrón base — mutationFn + onSuccess invalida balance/escrow/transactions
+return useMutation({
+  mutationKey: ["deposit", address], // requerido para useMutationState
+  mutationFn: (amountUsdc: string) => executeDeposit(address, amountUsdc),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.wallet.balance(address) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.wallet.escrow(address) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all });
+  },
+});
 ```
+
+Versión completa con `onMutate` optimista (deposit + withdraw): [references/optimistic-updates.md](references/optimistic-updates.md).
 
 ### Retiro — optimistic update
 
@@ -291,19 +272,13 @@ Full implementation with Next.js 16 `params` async and `DashboardClient` example
 
 ```ts
 // duels/hooks/use-duel-suspense.ts
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/query-keys";
-import { fetchDuelStatus } from "../api";
-
 export function useDuelSuspense(duelId: string) {
-  // No isPending — el Suspense boundary del padre captura la espera
-  // No isError — el ErrorBoundary del padre captura el error
   const { data } = useSuspenseQuery({
     queryKey: queryKeys.duels.detail(duelId),
     queryFn: () => fetchDuelStatus(duelId),
     staleTime: 5_000,
   });
-  return data; // siempre definido
+  return data; // data siempre definida — Suspense/ErrorBoundary del padre gestionan estados
 }
 ```
 
@@ -327,15 +302,11 @@ Para Next.js 16 hay `@tanstack/react-query-next-experimental` con el componente 
 
 ```ts
 // wallet/hooks/use-pending-deposits.ts
-import { useMutationState } from "@tanstack/react-query";
-
 export function usePendingDeposits(address: string) {
-  // Cuenta deposits en curso para este address
-  const variables = useMutationState({
+  return useMutationState({
     filters: { mutationKey: ["deposit", address], status: "pending" },
-    select: (mutation) => mutation.state.variables as string, // amount
-  });
-  return variables; // string[] de amounts pendientes
+    select: (mutation) => mutation.state.variables as string,
+  }); // string[] de amounts pendientes
 }
 ```
 
@@ -356,11 +327,8 @@ Wagmi v2 declara `@tanstack/react-query` como **peer dependency obligatoria** (n
 Wagmi v2 usa TanStack Query internamente. **No duplicar** lo que Wagmi ya provee.
 
 ```ts
-// Wagmi hooks = TanStack queries bajo el capó
-import { useBalance, useReadContract } from "wagmi";
-
-// useBalance es un useQuery — tiene queryKey expuesto
-// useWriteContract es un useMutation — tiene mutationKey expuesto
+// useBalance → useQuery (queryKey expuesto) | useWriteContract → useMutation (mutationKey expuesto)
+import { useBalance, useReadContract, useWriteContract } from "wagmi";
 ```
 
 ### Regla: qué usar para qué
@@ -377,13 +345,10 @@ import { useBalance, useReadContract } from "wagmi";
 ### Invalidar queries Wagmi desde lógica propia
 
 ```ts
-// readContractQueryKey de "wagmi/query" permite invalidar precisamente
 import { readContractQueryKey } from "wagmi/query";
-const invalidateEscrow = () =>
-  queryClient.invalidateQueries({
-    queryKey: readContractQueryKey({ address: VAULT_ADDRESS, abi: VAULT_ABI,
-      functionName: "escrowBalance", args: [address] }),
-  });
+const invalidateEscrow = () => queryClient.invalidateQueries({
+  queryKey: readContractQueryKey({ address: VAULT_ADDRESS, abi: VAULT_ABI, functionName: "escrowBalance", args: [address] }),
+});
 ```
 
 ### Sincronización WebSocket → Query Cache
@@ -452,6 +417,35 @@ queryOptions({
 
 ---
 
+## Streaming Queries — experimental
+
+`experimental_streamedQuery`: `queryFn` basado en `AsyncIterable` para streams de chunks (LLMs, feeds real-time). **NO usar para datos on-chain** — allí es polling/invalidación.
+
+Implementación completa, opciones de `refetchMode` y guía CryptoDuels: [references/streaming-query.md](references/streaming-query.md).
+
+---
+
+## Suspense + Wagmi — useSuspenseQuery con helpers
+
+Wagmi v2 eliminó el flag `suspense`. La vía correcta es `useSuspenseQuery` + helpers de `wagmi/query`:
+
+```ts
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { useConfig } from "wagmi";
+import { getBalanceQueryOptions } from "wagmi/query";
+
+export function useRonBalanceSuspense(address: string) {
+  const config = useConfig();
+  return useSuspenseQuery(getBalanceQueryOptions(config, { address }));
+}
+```
+
+**Reglas:** siempre usar helpers de `wagmi/query`; `useSuspenseQuery` requiere `<Suspense>` boundary; no combinar con `enabled: false`.
+
+Ejemplo completo con `<Suspense>` boundary y USDC: [references/advanced-patterns.md](references/advanced-patterns.md).
+
+---
+
 ## Anti-Patterns
 
 | Anti-pattern | Correcto |
@@ -470,6 +464,8 @@ queryOptions({
 | `QueryClient` separado dentro de `WagmiProvider` | Un único client compartido para Wagmi + queries propias |
 | Cache-level optimistic cuando dato se muestra en 1 lugar | Usar `mutation.variables` + `isPending` directamente |
 | `BigInt` raw en `queryFn` con Wagmi | Retornar `string` siempre — `structuralSharing` requiere JSON-serializable |
+| Reimplementar queryKey de Wagmi hooks manualmente | Usar helpers de `wagmi/query` (`getBalanceQueryOptions`, `getReadContractQueryOptions`) |
+| `experimental_streamedQuery` para datos on-chain | Sólo para streams de chunks (LLM, feed async) — on-chain usa polling/invalidación |
 
 ---
 
@@ -494,4 +490,10 @@ queryOptions({
 
 ¿Wagmi hook ya existe para este dato?
   → Usarlo. No reimplementar.
+
+¿Necesitas Suspense con hook Wagmi?
+  → useSuspenseQuery + getBalanceQueryOptions/getReadContractQueryOptions de wagmi/query
+
+¿El dato llega como stream de chunks (LLM, feed real-time)?
+  → experimental_streamedQuery (NO para on-chain — usar polling/invalidación)
 ```

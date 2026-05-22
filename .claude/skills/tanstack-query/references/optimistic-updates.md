@@ -120,3 +120,22 @@ export function useDeposit(address: string) {
 4. **`onSettled` siempre invalida** — garantiza estado real del servidor tras tx confirmada
 5. **USDC como `string` BigInt** — jamás operar con `number` o `parseFloat`
 6. **Optimistic solo para datos propios** — no optimizar datos del chain que otro jugador puede cambiar
+
+## Nueva firma de callbacks (v5.100)
+
+`onMutate`, `onError`, `onSuccess`, `onSettled` ahora reciben un cuarto argumento `context` con `context.client` exponiendo el `QueryClient`. La firma anterior (3 args) sigue funcionando por compatibilidad. Para mayor type safety, migrar gradualmente:
+
+```ts
+// Firma anterior (funciona, pero deprecada gradualmente)
+onError: (_err, _vars, context) => { ... }
+
+// Firma v5.100+ (recomendada)
+onError: (_err, _vars, onMutateResult, context) => {
+  // context.client = QueryClient (útil si no tienes el ref del closure)
+  if (onMutateResult?.previousEscrow !== undefined) {
+    context.client.setQueryData(queryKeys.wallet.escrow(address), onMutateResult.previousEscrow);
+  }
+}
+```
+
+> Los snippets de este archivo usan la firma anterior (3 args con `context` como rollback context). Ambas son correctas en la práctica — migrar sólo en nuevas mutaciones o cuando se refactorice.

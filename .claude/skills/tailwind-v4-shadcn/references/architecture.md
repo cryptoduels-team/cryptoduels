@@ -225,8 +225,88 @@ Use in components:
 
 ---
 
+## shadcn CLI v4 (Mar 2026) — Referencia Operativa {#shadcn-cli-v4}
+
+shadcn CLI v4 es un gestor de estado del proyecto, no solo un instalador.
+
+### Flags de inspección (antes de tocar disco)
+
+```bash
+pnpm dlx shadcn@latest add button --dry-run   # simula sin escribir nada
+pnpm dlx shadcn@latest add button --diff      # compara registry vs local
+pnpm dlx shadcn@latest add button --view      # muestra el payload crudo
+```
+
+### registry:base — design system en un payload
+
+```bash
+# Instala componentes + CSS vars + fonts + deps de una vez
+pnpm dlx shadcn@latest add @myorg/design-system
+```
+
+`registry:base` permite que un registry externo distribuya un design system completo. Alternativa al `pnpm add` + copy-paste de tokens.
+
+### Fonts first-class
+
+```bash
+pnpm dlx shadcn@latest add @myorg/font-geist  # registry:font type
+```
+
+### Comandos útiles
+
+```bash
+pnpm dlx shadcn@latest docs button      # links + snippets del registry
+pnpm dlx shadcn@latest search @registry/item  # buscar en registry externo
+pnpm dlx shadcn@latest apply my-preset  # aplicar preset CSS sobre proyecto
+```
+
+### Package imports (May 2026)
+
+El CLI reescribe imports usando `package.json#imports` además de `tsconfig.paths`. Útil en monorepos donde el shared UI package usa exports propios:
+
+```json
+// package.json
+{
+  "imports": {
+    "#ui/*": "./src/components/ui/*"
+  }
+}
+```
+
+```tsx
+// El CLI genera imports como:
+import { Button } from '#ui/button'  // en vez de @/components/ui/button
+```
+
+### Target aliases (May 2026)
+
+En `registry.json`, `files[].target` acepta aliases:
+
+```json
+{
+  "files": [
+    { "path": "prompt-input.tsx", "target": "$ui/ai/prompt-input.tsx" }
+  ]
+}
+```
+
+`$ui` mapea al dir `ui/` configurado en `components.json`.
+
+### Multi-registry (May 2026)
+
+```bash
+pnpm dlx shadcn@latest build  # lee registry.json → genera public/r/
+```
+
+Varios `registry.json` se pueden componer sin mantener un único archivo grande.
+
+---
+
 ## Official Documentation
 
 - shadcn/ui Tailwind v4 Guide: https://ui.shadcn.com/docs/tailwind-v4
+- shadcn/ui Changelog: https://ui.shadcn.com/docs/changelog
+- shadcn CLI v4: https://ui.shadcn.com/docs/changelog/2026-03-cli-v4
+- shadcn May 2026 (package imports): https://ui.shadcn.com/docs/changelog/2026-05-package-imports-target-aliases
 - Tailwind v4 Docs: https://tailwindcss.com/docs
 - shadcn/ui Theming: https://ui.shadcn.com/docs/theming

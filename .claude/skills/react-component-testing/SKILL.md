@@ -8,10 +8,10 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-05-15
+> Verificado: 2026-05-22
 
 ## Stack
-- Vitest **4.1.6** (`pool: 'forks'`), `@testing-library/react` **v16**, `@testing-library/user-event` **v14**, `@testing-library/jest-dom` **v6.9+**
+- Vitest **4.1.7** (`pool: 'forks'`), `@testing-library/react` **v16.3.2**, `@testing-library/user-event` **v14**, `@testing-library/jest-dom` **v6.9.1**
 - Environment: `jsdom` **29**, globals enabled. Requires Vite >= 6.0 and Node.js >= 20 (Vitest 4 hard requirement).
 - React 19.2 + **React Compiler 1.0 stable (Oct 2025)** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
 - 70+ components across: `landing/`, `lobby/`, `matchmaking/`, `duels/`, `wallet/`, `history/`, `shared/`
@@ -20,7 +20,7 @@ auto_invoke:
 >
 > **Debugging perf in tests**: With Compiler 1.0, you cannot audit memoization by reading code (no manual `useMemo` calls). Use React DevTools Profiler in dev to validate render behavior — tests should assert *behavior*, never re-render counts.
 
-> **`act` in React 19**: Import from `@testing-library/react` (re-exported) or directly from `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — you only need explicit `act()` for imperative state updates inside `renderHook`. Always `await act(async () => {...})` for async work. Do NOT use `react-test-renderer` — deprecated.
+> **`act` in React 19**: Import from `@testing-library/react` — NOT from `react-dom/test-utils` (deprecated). `render`/`renderHook`/`fireEvent` are already wrapped; use explicit `act()` only for imperative state updates in `renderHook`. Always `await act(async () => {...})`. Do NOT use `react-test-renderer` (deprecated). Full table → `references/react-19-patterns.md`.
 
 ## 1. Setup
 
@@ -127,10 +127,11 @@ it('shows prize pool and fee', () => {
 
 it('aria-pressed reflects selection', () => {
   const { rerender } = render(<TierCard tier={tier} isSelected={false} onClick={vi.fn()} />);
-  expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+  // toBePressed() is the canonical matcher (jest-dom v6.7+); toHaveAttribute works too
+  expect(screen.getByRole('button')).not.toBePressed();
 
   rerender(<TierCard tier={tier} isSelected={true} onClick={vi.fn()} />);
-  expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button')).toBePressed();
 });
 ```
 
@@ -347,6 +348,8 @@ it('calls server action on connect', async () => {
 
 > Treat Server Actions as **plain async functions** for unit tests — they have no transport layer in Vitest. For end-to-end validation (real `'use server'` boundary), use Playwright.
 
+> **Vitest Browser Mode** (stable since v4.0) runs tests in a real browser via Playwright — useful if jsdom limitations (no layout engine, missing `window.navigation`) become blockers. For CryptoDuels, jsdom remains the right default for component unit tests.
+
 ## 10. Accessibility Assertions
 ```tsx
 // Role-based queries catch a11y regressions for free
@@ -360,6 +363,13 @@ expect(element).toHaveAccessibleName('Depositar');
 expect(element).toHaveFocus();
 expect(element).toBeDisabled();
 expect(element).toHaveRole('button');           // v6.6+ — explicit or implicit ARIA role
+
+// Pressed state matchers (jest-dom v6.7+ / v6.8+) — preferred over toHaveAttribute('aria-pressed')
+expect(button).toBePressed();                   // aria-pressed="true"
+expect(button).not.toBePressed();               // aria-pressed="false"
+expect(button).toBePartiallyPressed();          // aria-pressed="mixed" (tri-state)
+
+// DOM order matchers (jest-dom v6.9+): toAppearBefore(el) / toAppearAfter(el)
 
 // Keyboard navigation
 const user = userEvent.setup();
@@ -411,12 +421,19 @@ aroundEach(async (runTest) => {
 ### `--detect-async-leaks` (Vitest 4.1)
 Run with `vitest --detect-async-leaks` in CI or enable `detectAsyncLeaks: true` in `vitest.config.ts` to catch promises/timers that resolve after the test ends — common with WS/timer code in matchmaking and duel flows.
 
-### `onCaughtError` — suppress React 19 error boundary warnings (RTL v16.2+)
-React 19 downgrades boundary-caught errors from `console.error` → `console.warn`. Suppress in tests that intentionally throw:
+### React 19 error handler callbacks (RTL v16.2+ / v16.3.2 for correct types)
+`onCaughtError`, `onRecoverableError`, `onUncaughtError` — see `references/react-19-patterns.md` for full API + examples.
+
 ```ts
+// Quick suppressions (most common case):
 render(<BoundaryWrapper />, { onCaughtError: () => {} });
+render(<App />, { onRecoverableError: () => {} });
 ```
-> Full `act` behavior table → `references/react-19-patterns.md`
+
+> Full `act` behavior table + error handler examples → `references/react-19-patterns.md`
+
+### Vitest 4.1 — Vite 8 support
+Vitest 4.1+ supports Vite 8. No config changes needed — Vitest auto-detects the installed version.
 
 ## 12. CryptoDuels — Domain testing notes
 
@@ -424,7 +441,7 @@ Common UI flows to test in this project, with the right pattern:
 
 | Flow | Pattern |
 |---|---|
-| Lobby `GameCard` / `TierCard` selection | `userEvent.click` + `aria-pressed` assertion |
+| Lobby `GameCard` / `TierCard` selection | `userEvent.click` + `toBePressed()` / `not.toBePressed()` |
 | Wallet connect button (Tanto Widget) | Mock `useWallet`/`useAccount` from Wagmi v2 — test the disconnected/connecting/connected branches |
 | USDC deposit form (exact approval) | Mock `useSimulateContract` and `useWriteContract`; assert exact-amount call args, never max-uint |
 | SIWE auth UI | Mock the SIWE Server Action (or fetch) returning a nonce; assert wallet sign-prompt + verify-call sequence |
