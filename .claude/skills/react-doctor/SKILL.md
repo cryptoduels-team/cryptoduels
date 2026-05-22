@@ -64,14 +64,15 @@ Do NOT run on `apps/worker` (Node.js, no React) nor `contracts/` (Solidity).
 
 ## Score floor
 
-**Current high-water mark: 94/100** (re-baselined 2026-05-22 on `main` at commit `e01da65` with CLI `0.2.x`). The previous 100/100 was measured with CLI `0.1.2`; upgrading to `0.2.x` added ~11 new rules that surfaced 60 findings (mostly Tier 4: `prefer-tag-over-role` ×34 + `only-export-components` ×9), with **0 Tier 1 errors**. **This 94 is incomplete: dead-code (knip) is skipped** — see "Dead-code (knip) falla silenciosamente en 0.2.x" in `references/known-issues.md`. The true score may drop slightly once dead-code findings count again; re-baseline when knip is restored.
+**Current high-water mark: 0 reportable issues** (re-baselined 2026-05-22 on `main` at commit `58d91bd` with CLI `0.2.x`). The full scan started this session at 60 findings and was driven to **`No issues detected`** across PRs #508–#522 (mostly FP suppressions where oxlint rules clash with project conventions — React Compiler, `biome-ignore`, deliberate ARIA roles, shadcn idioms — plus a handful of real fixes). The numeric score is **not shown** because dead-code (knip) fails in `0.2.x` (`Score not shown — some checks could not complete`); without that bug it would be ~100/100. Dead-code is covered separately and clean via `pnpm dlx knip` (see #518). See "Dead-code (knip) falla silenciosamente en 0.2.x" in `references/known-issues.md`.
 
-**Abort floor: 90/100.** The agent MUST abort and report regression if the score drops below 90 after edits. The floor sits ~4 points below the current high-water mark to tolerate transient Tier 4 (cosmetic / idiom) findings introduced during normal feature work without blocking every PR; significant regressions still trip the gate.
+**Operative gate: zero new reportable findings.** Since the numeric score is suppressed by the knip bug, the gate is no longer a number — the agent MUST abort and report if a scan introduces ANY new reportable issue vs this `No issues detected` baseline. (When knip is restored, switch back to a numeric abort floor of ~95/100 and re-baseline.)
 
 **Baseline history**:
 - `74/100` — established 2026-05-08 on `chore/install-react-doctor-skill` (post FP suppression). Pre-config raw on `main` HEAD `be5ab2f` was 72; +2 from suppressing 2 Playwright `use` FPs.
 - `100/100` — established 2026-05-15 on `main` HEAD `897ff1f` after PRs #392 + #393 + #394 (CLI `0.1.2`, knip OK).
 - `94/100` — established 2026-05-22 on `main` HEAD `e01da65` after the React Review warning batch (PRs #508–#516). CLI `0.2.x`, knip skipped (dead-code not counted), 60 findings, 0 Tier 1 errors.
+- `0 reportable issues` — established 2026-05-22 on `main` HEAD `58d91bd` after the full-scan cleanup (PRs #519–#522). CLI `0.2.x`, knip skipped. Score `No issues detected` (≈100/100 sans the knip bug).
 
 To reset the floor (rare, only after fixing an entire batch of issues), update this section AND upsert the memory entry under `topic_key: tooling/react-doctor-baseline` with the new score, the date, the branch/PR, and the commit SHA that established it. Do not commit code that lowers the score below the floor without explicit director sign-off and a memory entry documenting why the regression is acceptable.
 
