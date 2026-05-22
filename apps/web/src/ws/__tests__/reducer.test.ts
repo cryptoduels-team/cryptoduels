@@ -292,6 +292,35 @@ describe('WS Game Reducer', () => {
       expect(next.duelResult).toBeNull();
       expect(next.pendingGameStart).toBeNull();
     });
+
+    it('R.8b — duel:cancelled with no active duel (pre-match compensation) returns to searching', () => {
+      // Saga compensation after a failed createDuel: it re-queues the player
+      // server-side and emits duel:cancelled (duelId "0"). With activeDuelId
+      // null we were never in a duel — return to 'searching' so the elapsed
+      // timer resumes and the server's retry is not discarded.
+      const prev: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'pending',
+        activeDuelId: null,
+        matchedGameType: GameType.COIN_FLIP,
+        matchedTierId: 1,
+      };
+      const next = gameReducer(prev, wsMsg(duelCancelled('0')));
+
+      expect(next.matchPhase).toBe('searching');
+      expect(next.activeDuelId).toBeNull();
+    });
+
+    it('R.8c — after a pre-match cancel→searching, a retry match:pending is accepted', () => {
+      // The whole point of R.8b: the server re-queues + reschedules the bot,
+      // which emits a fresh match:pending. The phase guard accepts it only
+      // from 'searching'/'offered' — proving the retry is no longer discarded.
+      let s: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'pending', activeDuelId: null };
+      s = gameReducer(s, wsMsg(duelCancelled('0')));
+      expect(s.matchPhase).toBe('searching');
+      s = gameReducer(s, wsMsg(matchPending({ tier: 1 })));
+      expect(s.matchPhase).toBe('pending');
+    });
   });
 
   // -----------------------------------------------------------------------

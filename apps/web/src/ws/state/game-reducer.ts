@@ -284,6 +284,24 @@ export function gameReducer(state: GameState, action: Action): GameState {
         },
       };
     case 'duel:cancelled':
+      // Discriminate by activeDuelId. The createDuelSaga emits duel:cancelled
+      // (duelId "0") on a FAILED createDuel and has ALREADY re-queued the player
+      // server-side (compensate → addPlayer). With activeDuelId null we were
+      // never in a duel (searching/offered/pending) — return to 'searching' so
+      // the elapsed timer resumes AND the server's retry (match:pending /
+      // queue:bot_offered) is not dropped by their 'searching'-only phase
+      // guards. A real duel cancel (activeDuelId set: matched/resolving) resets
+      // to 'idle' as before.
+      if (state.activeDuelId === null) {
+        return {
+          ...state,
+          opponent: null,
+          isOpponentBot: false,
+          matchPhase: 'searching',
+          duelResult: null,
+          pendingGameStart: null,
+        };
+      }
       return {
         ...state,
         activeDuelId: null,

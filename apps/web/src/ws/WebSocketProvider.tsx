@@ -19,11 +19,11 @@ import {
   ERROR_DESCRIPTIONS,
   type ForceCancelledDuel,
   type GameState,
-  gameReducer,
   INITIAL_GAME_STATE,
   type MatchPhase,
   type PendingGameStart,
 } from '@/ws/state/game-reducer';
+import { tracedGameReducer } from '@/ws/state/traced-reducer';
 
 /** Subscriber callback for raw server messages. */
 export type WsMessageListener = (msg: ServerMessage) => void;
@@ -105,7 +105,7 @@ interface WebSocketProviderProps {
  */
 export function WebSocketProvider({ children }: WebSocketProviderProps) {
   const queryClient = useQueryClient();
-  const [gameState, dispatch] = useReducer(gameReducer, INITIAL_GAME_STATE);
+  const [gameState, dispatch] = useReducer(tracedGameReducer, INITIAL_GAME_STATE);
 
   // Ref-based subscriber set — avoids re-renders when listeners change
   const listenersRef = useRef(new Set<WsMessageListener>());
