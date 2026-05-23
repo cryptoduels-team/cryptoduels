@@ -1,0 +1,86 @@
+/**
+ * Worker-side Pong types — full game state, queues, replay log, and the
+ * `PongGame` envelope that pairs state with WS socket refs.
+ *
+ * Lives in `apps/worker/src/games/pong/` because these shapes carry server
+ * runtime concerns (`bigint` timestamps from `process.hrtime.bigint()`,
+ * `AuthenticatedWebSocket` references, mutable input queues) that NEVER
+ * leave the worker. The wire-safe variants (`PongStateSnapshot`,
+ * `PongInput`, `PongReplayEntry`) live in `@cryptoduels/shared/games/pong/types`
+ * — the manager imports them and serialises them outward.
+ *
+ * `PongGameState` is mutable by design: the 60 Hz loop walks `games.values()`
+ * and mutates each entry in place to keep allocator pressure low (Node 22 LTS
+ * GC + 30 Hz × 20 games × deep clones would dominate CPU at this scale).
+ */
+
+import type { BallState } from '@cryptoduels/shared/src/games/pong/physics.js';
+import type {
+  PongInput,
+  PongReplayEntry,
+} from '@cryptoduels/shared/src/games/pong/types.js';
+import type { AuthenticatedWebSocket } from '../../ws/types.js';
+
+/**
+ * Full server-side state for a single Pong duel.
+ *
+ * The fields are grouped by mutation profile:
+ *   1. Identity (`readonly`)              — set at `createGame`, never change.
+ *   2. Physics state (hot path)           — mutated every tick by `stepPhysics`.
+ *   3. Networking bookkeeping             — mutated per input / per snapshot.
+ *   4. Lifecycle                          — disconnect / reconnect / end.
+ *
+ * The PRNG instance is bound to `seed` once at game creation; both server and
+ * client advance the same `mulberry32(seed)` stream, so serve direction stays
+ * byte-identical without exchanging the result on the wire.
+ */
+export interface PongGameState {
+  // --- Identity ---
+  readonly duelId: bigint;
+  readonly seed: number;
+  readonly p1Address: `0x${string}`;
+  readonly p2Address: `0x${string}`;
+  readonly startedAtNs: bigint;
+  readonly isBot: boolean;
+
+  // --- Status ---
+  status: 'active' | 'ended';
+
+  // --- Physics (hot path; mutated each tick) ---
+  ball: BallState;
+  p1Y: number;
+  p2Y: number;
+  score: { p1: number; p2: number };
+  serving: boolean;
+  timeRemainingMs: number;
+
+  // --- Networking bookkeeping ---
+  /** Pending paddle inputs from each player, ordered by arrival. Drained on each step. */
+  inputQueues: { p1: PongInput[]; p2: PongInput[] };
+  /** Last accepted `sequenceNumber` per player — anti-cheat reference + snapshot ack field. */
+  lastProcessedSeq: { p1: number; p2: number };
+  /** Append-only input log used to compute `replayHash` on resolution. */
+  replayLog: PongReplayEntry[];
+  /** Monotonic physics tick counter — `tick % 2 === 0` gates snapshot broadcast. */
+  tick: number;
+
+  // --- Lifecycle ---
+  /** `process.hrtime.bigint()` capture at the moment a player's socket dropped; `null` while both online. */
+  disconnectedSince: bigint | null;
+  /** Which player slot is currently disconnected (paddle frozen). Null when both online. */
+  disconnectedSlot: 1 | 2 | null;
+}
+
+/**
+ * Runtime envelope pairing the pure game state with the live WS sockets
+ * for each participant. The manager holds these; the loop only reads
+ * `state` and `state.inputQueues`, never the sockets directly.
+ *
+ * Sockets are nullable for bot games (`isBot=true`) — the bot occupies the
+ * p2 slot and `p2Ws` stays `null` for the lifetime of the game.
+ */
+export interface PongGame {
+  state: PongGameState;
+  p1Ws: AuthenticatedWebSocket | null;
+  p2Ws: AuthenticatedWebSocket | null;
+}
