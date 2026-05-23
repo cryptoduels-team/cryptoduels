@@ -16,7 +16,11 @@
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('@/ws/lib/ws-log', () => ({ wsLog: vi.fn() }));
+vi.mock('@/ws/lib/ws-log', () => {
+  const callable = vi.fn();
+  Object.assign(callable, { info: vi.fn(), error: vi.fn() });
+  return { wsLog: callable };
+});
 
 // eslint-disable-next-line import/order
 import { gameReducer, INITIAL_GAME_STATE, type GameState } from '@/ws/state/game-reducer';

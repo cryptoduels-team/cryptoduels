@@ -37,6 +37,8 @@ const TRACED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
   'match:found',
   'duel:cancelled',
   'duel:force_cancelled',
+  'duel:resolving',
+  'duel:resolved',
   'error',
 ]);
 
@@ -44,15 +46,23 @@ export function tracedGameReducer(state: GameState, action: Action): GameState {
   const next = gameReducer(state, action);
 
   if (action.type === 'WS_MESSAGE' && TRACED_MESSAGE_TYPES.has(action.payload.type)) {
-    wsLog('match:transition', {
+    // next === state holds only when a phase guard returned the input
+    // unchanged — the "server sent it but the reducer dropped it" case.
+    // That's the only case worth raising as `error` in devtools (red icon,
+    // stack trace); normal transitions use `info` so F12 stays readable.
+    const ignored = next === state;
+    const fields = {
       msg: action.payload.type,
       from: state.matchPhase,
       to: next.matchPhase,
-      // next === state holds only when a phase guard returned the input
-      // unchanged — the "server sent it but the reducer dropped it" case.
-      ignored: next === state,
+      ignored,
       ...(action.payload.type === 'error' ? { code: action.payload.payload.code } : {}),
-    });
+    };
+    if (ignored) {
+      wsLog.error('match:transition', fields);
+    } else {
+      wsLog.info('match:transition', fields);
+    }
   }
 
   return next;
