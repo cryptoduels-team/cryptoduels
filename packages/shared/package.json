@@ -10,7 +10,8 @@
     "./src/constants/*": "./src/constants/*",
     "./src/types/*": "./src/types/*",
     "./src/validation/*": "./src/validation/*",
-    "./src/testing/*": "./src/testing/*"
+    "./src/testing/*": "./src/testing/*",
+    "./src/games/*": "./src/games/*"
   },
   "scripts": {
     "test": "vitest run",

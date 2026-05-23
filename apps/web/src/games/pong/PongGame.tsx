@@ -1,10 +1,10 @@
 'use client';
 
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
-import type { PongState } from '@/games/pong/PongPhysics';
+import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import {
   BALL_SIZE,
   createInitialState,
@@ -14,7 +14,7 @@ import {
   PADDLE_MARGIN,
   PADDLE_WIDTH,
   SERVE_PAUSE_MS,
-} from '@/games/pong/PongPhysics';
+} from '@cryptoduels/shared/src/games/pong/physics';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
@@ -110,7 +110,9 @@ function drawFrame(
   if (secs === 0 && s.score.p1 === s.score.p2) {
     ctx.fillStyle = tokens.danger;
     ctx.font = `bold ${12 * sx}px sans-serif`;
-    ctx.fillText('MUERTE SÚBITA', width / 2, 42 * sy);
+    // Semantic label is "Muerte súbita" (only first word capitalised — RAE);
+    // the all-caps render is a canvas-only visual treatment (no CSS in canvas).
+    ctx.fillText('Muerte súbita'.toUpperCase(), width / 2, 42 * sy);
   }
 
   // Serve indicator

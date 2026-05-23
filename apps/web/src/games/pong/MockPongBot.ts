@@ -1,4 +1,4 @@
-import { clampPaddleY, MAX_PADDLE_SPEED } from '@/games/pong/PongPhysics';
+import { clampPaddleY, MAX_PADDLE_SPEED } from '@cryptoduels/shared/src/games/pong/physics';
 import { assertMockMode } from '@/shared/lib/env';
 import { cryptoRandomSignedFloat } from '@/shared/lib/random';
 

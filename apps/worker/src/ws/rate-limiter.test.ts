@@ -281,4 +281,79 @@ describe('checkRateLimit', () => {
       expect(result).toBe(true);
     });
   });
+
+  describe('pong:paddle_input bucket (capacity 40, refill 30, exempt from global)', () => {
+    it('PRL.1: accepts the first 40 paddle inputs in a single burst', () => {
+      const ws = createMockWs();
+      for (let i = 0; i < 40; i++) {
+        expect(checkRateLimit(ws, 'pong:paddle_input')).toBe(true);
+      }
+    });
+
+    it('PRL.2: rejects the 41st paddle input in a single burst (bucket empty)', () => {
+      const ws = createMockWs();
+      for (let i = 0; i < 40; i++) {
+        checkRateLimit(ws, 'pong:paddle_input');
+      }
+      expect(checkRateLimit(ws, 'pong:paddle_input')).toBe(false);
+    });
+
+    it('PRL.3: refills 30 tokens per second', () => {
+      const ws = createMockWs();
+      for (let i = 0; i < 40; i++) {
+        checkRateLimit(ws, 'pong:paddle_input');
+      }
+      expect(checkRateLimit(ws, 'pong:paddle_input')).toBe(false);
+      vi.advanceTimersByTime(1000);
+      // After 1 s, 30 fresh tokens — 30 inputs should pass.
+      let passed = 0;
+      for (let i = 0; i < 30; i++) {
+        if (checkRateLimit(ws, 'pong:paddle_input')) passed++;
+      }
+      expect(passed).toBe(30);
+    });
+
+    it('PRL.4: 30 sustained Hz over 1 s passes (steady-state pong rate)', () => {
+      const ws = createMockWs();
+      // Pre-warm: drain capacity to refill-only regime.
+      for (let i = 0; i < 40; i++) {
+        checkRateLimit(ws, 'pong:paddle_input');
+      }
+      // Now simulate 30 Hz: one message every ~33 ms over 1 s.
+      let passed = 0;
+      for (let i = 0; i < 30; i++) {
+        vi.advanceTimersByTime(34); // tick interval
+        if (checkRateLimit(ws, 'pong:paddle_input')) passed++;
+      }
+      // All 30 should pass under steady-state (refill rate matches).
+      expect(passed).toBe(30);
+    });
+
+    it('PRL.5: pong:paddle_input does NOT consume global bucket (exempt)', () => {
+      const ws = createMockWs();
+      // 100 paddle inputs (would saturate the chess-era 60 msg/min cap if not exempt).
+      // The dedicated bucket caps at 40 in burst, so after 40 we expect rejections —
+      // BUT each rejection or success must NOT decrement the global bucket.
+      for (let i = 0; i < 40; i++) {
+        checkRateLimit(ws, 'pong:paddle_input');
+      }
+      // Global bucket should still have its full 60 tokens — any non-exempt
+      // message type confirms this works.
+      let nonExemptPasses = 0;
+      for (let i = 0; i < 60; i++) {
+        if (checkRateLimit(ws, 'queue:leave')) nonExemptPasses++;
+      }
+      // queue:leave has per-type capacity 3, so only 3 first pass on that bucket.
+      // The remaining 57 are blocked by per-type, NOT by global exhaustion.
+      // What matters: global still has tokens available — proven by checking
+      // ack (capacity inside `_default` bucket = 10).
+      expect(nonExemptPasses).toBe(3);
+      let defaultPasses = 0;
+      for (let i = 0; i < 10; i++) {
+        if (checkRateLimit(ws, 'unknown:type')) defaultPasses++;
+      }
+      // If pong:paddle_input had eaten global tokens, fewer than 10 would pass.
+      expect(defaultPasses).toBe(10);
+    });
+  });
 });

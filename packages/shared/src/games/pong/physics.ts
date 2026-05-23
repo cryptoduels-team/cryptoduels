@@ -1,10 +1,22 @@
-import { cryptoRandomSignedFloat } from '@/shared/lib/random';
-
-/** Pong physics engine — pure functions, no side effects.
+/**
+ * Pong physics — pure functions, no side effects, no runtime dependencies.
  *
- * All dimensions are in game units (not pixels). The Canvas renderer
- * scales to actual pixel dimensions. This keeps physics frame-rate
- * independent and testable.
+ * Lives in `packages/shared/` because client (prediction) and server
+ * (authoritative simulation) MUST execute byte-identical physics; any
+ * divergence breaks the reconciliation contract. The shared package
+ * convention disallows business logic, but the trade-off is acknowledged
+ * in design §10 — physics here is functional pure math, not domain logic
+ * (no I/O, no policy decisions, no money handling).
+ *
+ * Dimensions are in game units (not pixels). The Canvas renderer scales
+ * to actual pixel dimensions. This keeps physics frame-rate independent
+ * and deterministic across V8 / JavaScriptCore / Hermes.
+ *
+ * `resetBall` requires an explicit `rng: () => number` parameter — callers
+ * inject `mulberry32(seed)` in production paths and a wrapper around the
+ * browser CSPRNG in mock paths. The function never imports randomness
+ * itself, so the same module loads in worker (Node) and web (browser)
+ * without alias rewiring.
  */
 
 /* ----------------------------- Constants --------------------------------- */
@@ -24,6 +36,9 @@ export const POINTS_TO_WIN = 5;
 export const GAME_DURATION_MS = 60_000;
 export const SERVE_PAUSE_MS = 800;
 export const SUDDEN_DEATH_MAX_MS = 30_000;
+
+/** Angular variance applied to each serve (radians). */
+const SERVE_ANGLE_RANGE = 0.6;
 
 /* ----------------------------- Types ------------------------------------- */
 
@@ -62,6 +77,28 @@ export function createInitialState(): PongState {
 export function clampPaddleY(y: number): number {
   const half = PADDLE_HEIGHT / 2;
   return Math.max(half, Math.min(FIELD_HEIGHT - half, y));
+}
+
+/**
+ * Interpolate the paddle Y toward a target with a speed clamp.
+ *
+ * The server applies this every tick when consuming `pong:paddle_input`.
+ * Target-Y semantics (design §5.3) make this idempotent under packet loss
+ * and tolerant to reorder; the speed clamp is the anti-cheat surface —
+ * a client claiming a full-field teleport gets the same gradual movement
+ * a fair client would produce.
+ *
+ * Tolerance of 1.0 game unit avoids float ping-pong when the target is
+ * effectively reached but floating-point can't represent equality.
+ */
+export function interpolatePaddle(currentY: number, targetY: number, dtMs: number): number {
+  const diff = targetY - currentY;
+  if (Math.abs(diff) < 1.0) return clampPaddleY(targetY);
+
+  const dt = dtMs / 1000;
+  const maxStep = MAX_PADDLE_SPEED * dt;
+  const step = Math.sign(diff) * Math.min(Math.abs(diff), maxStep);
+  return clampPaddleY(currentY + step);
 }
 
 /* ----------------------------- Ball physics ------------------------------ */
@@ -127,9 +164,19 @@ export function checkScore(ball: BallState): 'p1' | 'p2' | null {
   return null;
 }
 
-export function resetBall(serveTowards: 'left' | 'right'): BallState {
+/**
+ * Reset the ball for a new serve.
+ *
+ * `rng()` must return a value in `[0, 1)` — production callers inject
+ * `mulberry32(seed)`, mock callers wrap a CSPRNG. The signed angular
+ * variance in `[-SERVE_ANGLE_RANGE, +SERVE_ANGLE_RANGE)` is derived
+ * from `rng()` via `(2r - 1) * SERVE_ANGLE_RANGE`, preserving the
+ * original distribution while removing the implicit `cryptoRandomSignedFloat`
+ * import that broke cross-package portability.
+ */
+export function resetBall(serveTowards: 'left' | 'right', rng: () => number): BallState {
   const dir = serveTowards === 'left' ? -1 : 1;
-  const angleVar = cryptoRandomSignedFloat() * 0.6;
+  const angleVar = (rng() * 2 - 1) * SERVE_ANGLE_RANGE;
 
   return {
     x: FIELD_WIDTH / 2,
