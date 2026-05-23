@@ -77,7 +77,7 @@ contract CryptoDuelsVault is
     mapping(address => uint256) public lastActiveDuelId;
     /// @notice slot 16 — emergencyCancel block timeout, admin-tunable [75, 6000]. Replaces former constant EMERGENCY_TIMEOUT.
     uint256 public emergencyTimeoutBlocks;
-    /// @notice slot 17 — worker-side VRF fee fallback (RON). Used when coordinator.estimateRequestRandomFee returns 0 or reverts. Admin-tunable [0.01, 10] RON.
+    /// @notice slot 17 — worker-side VRF fee fallback (RON). Used when coordinator.estimateRequestRandomFee returns 0 or reverts. Admin-tunable [0.001, 1] RON.
     uint256 public vrfFeeFallback;
     uint256[34] private __gap;
 
