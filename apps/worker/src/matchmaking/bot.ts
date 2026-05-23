@@ -51,6 +51,16 @@ const pendingHumans = new Map<string, `0x${string}`>();
 const retryCounters = new Map<string, number>();
 export const MAX_BOT_RETRIES = 5;
 
+/**
+ * Cap on bot:queue_state_desync recovery cycles per (tierId, gameType).
+ * Each cycle costs one scheduled bot tick (~5s) + Redis round-trips. Without a
+ * cap, a permanent Redis-pipeline failure (removePlayer leaves PLAYER_KEY in
+ * place → isInQueue stays true → tryMatch keeps returning null) would loop
+ * forever, monopolising bot scheduling for that pairing.
+ */
+const desyncRecoveryCounters = new Map<string, number>();
+export const MAX_DESYNC_RECOVERIES = 3;
+
 /** Build queue key from tier and game type (undefined → 'instant' bucket) */
 function queueKey(tierId: number, gameType: GameType | undefined): string {
   return `${tierId}:${queueGameSuffix(gameType)}`;
@@ -166,11 +176,13 @@ export function cancelAllBotTimers(): void {
   pendingTimers.clear();
   pendingHumans.clear();
   retryCounters.clear();
+  desyncRecoveryCounters.clear();
 }
 
 /** Reset retry counters — exposed for testing. */
 export function resetBotRetryCounters(): void {
   retryCounters.clear();
+  desyncRecoveryCounters.clear();
 }
 
 /** Reset recovery state — exposed for testing (delegates to bot-recovery) */
@@ -236,6 +248,7 @@ export async function executeBotMatch(
         logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
         const match = await deps.matchmaking.tryMatch(tierId, gameType);
         if (match) {
+          desyncRecoveryCounters.delete(key);
           cancelQueueTimeout(match.player1);
           cancelQueueTimeout(match.player2);
           logger.info('bot:match_found', {
@@ -262,12 +275,28 @@ export async function executeBotMatch(
           // `isInQueue` and `getPlayerQueueInfo` agreed the bot was here, but
           // `tryMatch` (ZPOPMIN x2) returned null — sorted-set desync. Clean
           // up the stale PLAYER_KEY and reschedule so the next attempt goes
-          // through the add-to-queue path.
+          // through the add-to-queue path. Bounded by MAX_DESYNC_RECOVERIES to
+          // avoid an infinite loop when removePlayer also fails persistently.
+          const attempt = (desyncRecoveryCounters.get(key) ?? 0) + 1;
+          desyncRecoveryCounters.set(key, attempt);
           logger.warn('bot:queue_state_desync', {
             tierId,
             gameType,
             botAddress,
+            attempt,
+            maxAttempts: MAX_DESYNC_RECOVERIES,
+            queueDepth: depth,
           });
+          if (attempt >= MAX_DESYNC_RECOVERIES) {
+            logger.error('bot:queue_state_desync_exhausted', {
+              tierId,
+              gameType,
+              botAddress,
+              attempts: attempt,
+            });
+            desyncRecoveryCounters.delete(key);
+            return;
+          }
           await deps.matchmaking.removePlayer(botAddress);
           scheduleBotMatch(tierId, gameType, deps);
         }

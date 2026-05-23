@@ -90,6 +90,49 @@ describe('bot queue state desync recovery', () => {
     expect(removePlayerSpy).toHaveBeenCalledWith(BOT);
   });
 
+  it('BD.4 — bot in queue with matching info AND tryMatch returns a pair: bot:match_found is logged', async () => {
+    // Regression: the new `botInThisQueue` gate must not block the happy path.
+    await deps.matchmaking.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
+    await deps.matchmaking.addPlayer(BOT, TIER_1, COIN_FLIP);
+
+    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
+    await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+
+    expect(vi.mocked(logger.info)).toHaveBeenCalledWith(
+      'bot:match_found',
+      expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
+    );
+    expect(vi.mocked(deps.duelCreator.createDuel)).toHaveBeenCalledOnce();
+  });
+
+  it('BD.5 — desync recovery is capped: after MAX attempts logs exhausted and stops', async () => {
+    await deps.matchmaking.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
+    await deps.matchmaking.addPlayer(BOT, TIER_1, COIN_FLIP);
+
+    // Persistent desync: tryMatch keeps returning null AND removePlayer is
+    // simulated as failing (returns false → PLAYER_KEY survives) so isInQueue
+    // keeps returning true on each reschedule.
+    vi.spyOn(deps.matchmaking, 'tryMatch').mockResolvedValue(null);
+    vi.spyOn(deps.matchmaking, 'removePlayer').mockResolvedValue(false);
+
+    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
+    // Run enough virtual time for several desync recovery cycles (5s each).
+    await vi.advanceTimersByTimeAsync((BOT_DELAY + 100) * 5);
+
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+      'bot:queue_state_desync_exhausted',
+      expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
+    );
+    // After exhaustion, the loop stops — no further `bot:queue_state_desync`
+    // warns fire on subsequent ticks.
+    vi.mocked(logger.warn).mockClear();
+    await vi.advanceTimersByTimeAsync((BOT_DELAY + 100) * 3);
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalledWith(
+      'bot:queue_state_desync',
+      expect.anything(),
+    );
+  });
+
   it('BD.2 — bot is in queue for a different (tier, gameType): logs stale + removes bot + falls through', async () => {
     // Player joins (tier 1, COIN_FLIP). Bot is queued for a DIFFERENT queue
     // (same tier, different gameType) — simulating a stale PLAYER_KEY pointing
