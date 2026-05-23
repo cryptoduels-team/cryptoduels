@@ -43,7 +43,13 @@ vi.mock('@/shared/lib/toast', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock('@/ws/lib/ws-log', () => ({ wsLog: vi.fn() }));
+vi.mock('@/ws/lib/ws-log', () => {
+  // wsLog is a callable with .info/.error properties (severity API).
+  // Tests in this file assert calls on the default-error signature only.
+  const callable = vi.fn();
+  Object.assign(callable, { info: vi.fn(), error: vi.fn() });
+  return { wsLog: callable };
+});
 
 // eslint-disable-next-line import/order
 import { WebSocketProvider, useWsContext } from './WebSocketProvider';

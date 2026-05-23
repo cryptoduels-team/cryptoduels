@@ -35,7 +35,11 @@ vi.mock('siwe', () => ({
 
 vi.mock('@/contracts/addresses', () => ({ CHAIN_ID: 2020 }));
 
-vi.mock('@/ws/lib/ws-log', () => ({ wsLog: vi.fn() }));
+vi.mock('@/ws/lib/ws-log', () => {
+  const callable = vi.fn();
+  Object.assign(callable, { info: vi.fn(), error: vi.fn() });
+  return { wsLog: callable };
+});
 
 class MockWebSocket {
   static OPEN = 1;

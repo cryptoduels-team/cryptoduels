@@ -2,8 +2,10 @@
  * Tests for tracedGameReducer — the matchmaking-transition logging decorator.
  *
  * Verifies it (1) delegates to gameReducer unchanged, (2) logs lifecycle
- * transitions with from/to/ignored, (3) flags guard-discards as ignored,
- * (4) does NOT log non-lifecycle messages or non-WS actions.
+ * transitions via the right wsLog severity (`info` for normal, `error` for
+ * guard-discards), (3) covers the full match lifecycle including
+ * `duel:resolving` and `duel:resolved`, (4) does NOT log non-lifecycle
+ * messages or non-WS actions.
  */
 
 import { GameType } from '@cryptoduels/shared/src/types/duel';
@@ -13,9 +15,17 @@ import { wsLog } from '@/ws/lib/ws-log';
 import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-reducer';
 import { tracedGameReducer } from '@/ws/state/traced-reducer';
 
-vi.mock('@/ws/lib/ws-log', () => ({ wsLog: vi.fn() }));
+vi.mock('@/ws/lib/ws-log', () => {
+  const callable = vi.fn();
+  Object.assign(callable, { info: vi.fn(), error: vi.fn() });
+  return { wsLog: callable };
+});
 
-const wsLogMock = vi.mocked(wsLog);
+// vi.mocked unwraps the call-signature only; access .info/.error via cast.
+const wsLogMock = wsLog as unknown as ReturnType<typeof vi.fn> & {
+  info: ReturnType<typeof vi.fn>;
+  error: ReturnType<typeof vi.fn>;
+};
 
 function wsMsg(payload: ServerMessage) {
   return { type: 'WS_MESSAGE', payload } as const;
@@ -35,44 +45,88 @@ describe('tracedGameReducer', () => {
     expect(next.matchPhase).toBe('pending');
   });
 
-  it('logs match:transition with from/to and ignored=false on a real transition', () => {
+  it('uses wsLog.info (not error) for a normal transition', () => {
     const searching: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
     tracedGameReducer(
       searching,
       wsMsg({ type: 'match:pending', payload: { gameType: GameType.COIN_FLIP, tier: 1 } }),
     );
-    expect(wsLogMock).toHaveBeenCalledWith('match:transition', {
+    expect(wsLogMock.info).toHaveBeenCalledWith('match:transition', {
       msg: 'match:pending',
       from: 'searching',
       to: 'pending',
       ignored: false,
     });
+    expect(wsLogMock.error).not.toHaveBeenCalled();
   });
 
-  it('flags ignored=true when a phase guard discards the message', () => {
+  it('uses wsLog.error (not info) when a phase guard discards the message', () => {
     // match:pending is only valid from searching/offered — from 'matched' it is dropped.
     const matched: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'matched', activeDuelId: '7' };
     tracedGameReducer(
       matched,
       wsMsg({ type: 'match:pending', payload: { gameType: GameType.COIN_FLIP, tier: 1 } }),
     );
-    expect(wsLogMock).toHaveBeenCalledWith('match:transition', {
+    expect(wsLogMock.error).toHaveBeenCalledWith('match:transition', {
       msg: 'match:pending',
       from: 'matched',
       to: 'matched',
       ignored: true,
     });
+    expect(wsLogMock.info).not.toHaveBeenCalled();
   });
 
-  it('includes the error code for error messages', () => {
+  it('includes the error code for error messages (and uses .info since it is not a guard-discard)', () => {
     tracedGameReducer(
       { ...INITIAL_GAME_STATE, matchPhase: 'searching' },
       wsMsg({ type: 'error', payload: { code: 'QUEUE_FULL' } } as ServerMessage),
     );
-    expect(wsLogMock).toHaveBeenCalledWith(
+    // 'error' from 'searching' resets to 'idle' (not a guard-discard) — info severity.
+    expect(wsLogMock.info).toHaveBeenCalledWith(
       'match:transition',
       expect.objectContaining({ msg: 'error', code: 'QUEUE_FULL' }),
     );
+  });
+
+  it('traces duel:resolving transitions (matched → resolving)', () => {
+    const matched: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'matched', activeDuelId: '7' };
+    tracedGameReducer(
+      matched,
+      wsMsg({ type: 'duel:resolving', payload: { duelId: '7' } } as ServerMessage),
+    );
+    expect(wsLogMock.info).toHaveBeenCalledWith('match:transition', {
+      msg: 'duel:resolving',
+      from: 'matched',
+      to: 'resolving',
+      ignored: false,
+    });
+  });
+
+  it('traces duel:resolved transitions (resolving → resolved)', () => {
+    const resolving: GameState = {
+      ...INITIAL_GAME_STATE,
+      matchPhase: 'resolving',
+      activeDuelId: '7',
+    };
+    tracedGameReducer(
+      resolving,
+      wsMsg({
+        type: 'duel:resolved',
+        correlationId: 'cid',
+        payload: {
+          duelId: '7',
+          seed: '123',
+          winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          gameType: GameType.COIN_FLIP,
+        },
+      } as ServerMessage),
+    );
+    expect(wsLogMock.info).toHaveBeenCalledWith('match:transition', {
+      msg: 'duel:resolved',
+      from: 'resolving',
+      to: 'resolved',
+      ignored: false,
+    });
   });
 
   it('does NOT log non-lifecycle messages', () => {
@@ -89,11 +143,13 @@ describe('tracedGameReducer', () => {
         },
       } as ServerMessage),
     );
-    expect(wsLogMock).not.toHaveBeenCalled();
+    expect(wsLogMock.info).not.toHaveBeenCalled();
+    expect(wsLogMock.error).not.toHaveBeenCalled();
   });
 
   it('does NOT log non-WS actions (RESET_MATCH)', () => {
     tracedGameReducer({ ...INITIAL_GAME_STATE, matchPhase: 'searching' }, { type: 'RESET_MATCH' });
-    expect(wsLogMock).not.toHaveBeenCalled();
+    expect(wsLogMock.info).not.toHaveBeenCalled();
+    expect(wsLogMock.error).not.toHaveBeenCalled();
   });
 });
