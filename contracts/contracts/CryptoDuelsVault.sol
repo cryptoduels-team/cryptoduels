@@ -39,6 +39,8 @@ contract CryptoDuelsVault is
     uint256 private constant VRF_CALLBACK_GAS_LIMIT = 500_000;
     uint256 private constant MIN_EMERGENCY_TIMEOUT = 75;    // 150s @ 2s = 1.25× max game duration — floor vs operator-compromise abuse
     uint256 private constant MAX_EMERGENCY_TIMEOUT = 6000;  // ceiling preserves prior safety budget
+    uint256 private constant MIN_VRF_FEE_FALLBACK = 0.001 ether; // 0.001 RON floor — prevents dust misconfig
+    uint256 private constant MAX_VRF_FEE_FALLBACK = 1 ether;     // 1 RON ceiling — operational sanity bound
 
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
@@ -75,7 +77,9 @@ contract CryptoDuelsVault is
     mapping(address => uint256) public lastActiveDuelId;
     /// @notice slot 16 — emergencyCancel block timeout, admin-tunable [75, 6000]. Replaces former constant EMERGENCY_TIMEOUT.
     uint256 public emergencyTimeoutBlocks;
-    uint256[35] private __gap;
+    /// @notice slot 17 — worker-side VRF fee fallback (RON). Used when coordinator.estimateRequestRandomFee returns 0 or reverts. Admin-tunable [0.001, 1] RON.
+    uint256 public vrfFeeFallback;
+    uint256[34] private __gap;
 
     // ─── Events ─────────────────────────────────────────────────────────
     event Deposited(address indexed player, uint256 amount);
@@ -97,6 +101,7 @@ contract CryptoDuelsVault is
     event PlayerInDuelForceCleared(address indexed player, uint256 indexed expectedDuelId, address indexed admin);
     event EmergencyTimeoutUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
     event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, DuelStatus status);
+    event VrfFeeFallbackUpdated(uint256 oldFallback, uint256 newFallback, address indexed admin);
 
     // ─── Errors ─────────────────────────────────────────────────────────
     error ZeroAddress();
@@ -120,6 +125,7 @@ contract CryptoDuelsVault is
     error ForceClearPlayerNotParticipant(address player, uint256 duelId);
     error ForceClearDuelStillActive(uint256 duelId);
     error EmergencyTimeoutOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    error FallbackOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
 
     // ─── Constructor & Initializer ────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -142,6 +148,7 @@ contract CryptoDuelsVault is
         usdc = IERC20(_usdc);
         vrfGasPriceOffset = 30 gwei;
         emergencyTimeoutBlocks = 300; // 10 min @ 2s Saigon; admin-tunable via setEmergencyTimeoutBlocks
+        vrfFeeFallback = 0.05 ether; // 0.05 RON default — covers Ronin Saigon real fee (~0.036 RON) + ~40% buffer; admin-tunable via setVrfFeeFallback
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1; // OZ v5.6 RG constructor doesn't run in proxies
     }
 
@@ -155,6 +162,12 @@ contract CryptoDuelsVault is
     /// @notice One-shot V4 init: seeds `emergencyTimeoutBlocks=300` if zero. Idempotent in value (preserves admin tuning).
     function reinitializeV4() public reinitializer(4) onlyRole(DEFAULT_ADMIN_ROLE) {
         if (emergencyTimeoutBlocks == 0) { emergencyTimeoutBlocks = 300; emit EmergencyTimeoutUpdated(0, 300, msg.sender); }
+    }
+
+    /// @notice One-shot V5 init: seeds `vrfFeeFallback` on legacy proxies. Bounds-check before zero-guard to catch misconfig even on fresh deploys (where initialize() already set it, triggering the guard's silent skip — but 0 arg must still revert).
+    function reinitializeV5(uint256 initialFallback) public reinitializer(5) onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (initialFallback < MIN_VRF_FEE_FALLBACK || initialFallback > MAX_VRF_FEE_FALLBACK) revert FallbackOutOfRange(initialFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
+        if (vrfFeeFallback == 0) { vrfFeeFallback = initialFallback; emit VrfFeeFallbackUpdated(0, initialFallback, msg.sender); }
     }
 
     // ─── Player Functions ───────────────────────────────────────────────
@@ -345,6 +358,13 @@ contract CryptoDuelsVault is
         if (newOffset == 0 || newOffset > 500 gwei) revert OffsetOutOfRange(newOffset, 1, 500 gwei);
         uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = newOffset;
         emit VrfGasPriceOffsetUpdated(old, newOffset);
+    }
+
+    /// @notice Tune the worker-side VRF fee fallback. Bounded `[0.001, 1] RON` to reject dust/misconfigs.
+    function setVrfFeeFallback(uint256 newFallback) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newFallback < MIN_VRF_FEE_FALLBACK || newFallback > MAX_VRF_FEE_FALLBACK) revert FallbackOutOfRange(newFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
+        uint256 old = vrfFeeFallback; vrfFeeFallback = newFallback;
+        emit VrfFeeFallbackUpdated(old, newFallback, msg.sender);
     }
 
     /// @notice Tune `emergencyCancel` timeout. Bounded `[75, 6000]` blocks (150s..~3.3h @ 2s/block).
