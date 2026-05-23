@@ -2,10 +2,11 @@
  * PongResolver unit tests — on-chain settlement via operator nonce queue (T17).
  *
  * Core tests: idempotency guard, winner/draw routing, computeReplayHash
- * determinism and float normalization.
+ * determinism and float normalization, address case normalization, idempotent start.
  *
  * Resilience tests (error handling, retries, sudden-death, event bus lifecycle)
  * live in resolver-resilience.test.ts to stay within the 400-LoC file budget.
+ * Crash-recovery and timing assertion tests live in resolver-recovery.test.ts.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +22,10 @@ vi.mock('../../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
+
+import { TypedEventBus } from '../../infra/event-bus.js';
+import { logger } from '../../logger.js';
+import { PongResolver } from './resolver.js';
 
 const DUEL_ID = 42n;
 const SEED = 99999;
@@ -58,9 +63,6 @@ function makeResult(overrides?: Partial<PongGameResult>): PongGameResult {
   };
 }
 
-// eslint-disable-next-line import/order
-import { PongResolver } from './resolver.js';
-
 // ── Idempotency ──────────────────────────────────────────────────────────────
 
 describe('PongResolver — idempotency guard', () => {
@@ -94,6 +96,23 @@ describe('PongResolver — idempotency guard', () => {
     await resolver.resolve(makeResult());
 
     expect(creator.resolveSkillDuel).not.toHaveBeenCalled();
+  });
+
+  it('T17-01b: duel unknown (missing from state) → warn + skip, no DuelCreator call', async () => {
+    const creator = mockDuelCreator();
+    const state = mockDuelState({ missing: true });
+    const resolver = new PongResolver(
+      creator as unknown as import('../../duels/creator.js').DuelCreator,
+      state as unknown as import('../../duels/state.js').DuelStateManager,
+    );
+
+    await resolver.resolve(makeResult());
+
+    expect(creator.resolveSkillDuel).not.toHaveBeenCalled();
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      expect.stringContaining('pong:resolver:duel_unknown'),
+      expect.any(Object),
+    );
   });
 });
 
@@ -198,5 +217,65 @@ describe('PongResolver.computeReplayHash', () => {
     const logA = [{ tick: 1, playerSlot: 1 as const, sequenceNumber: 1, paddleY: 250.124 }];
     const logB = [{ tick: 1, playerSlot: 1 as const, sequenceNumber: 1, paddleY: 250.125 }];
     expect(resolver.computeReplayHash(logA)).not.toBe(resolver.computeReplayHash(logB));
+  });
+});
+
+// ── Address case normalization (Cat-A.1) ──────────────────────────────────────
+
+describe('PongResolver — address case normalization', () => {
+  it('winner in lowercase, duelState in EIP-55 checksum → returns correct slot index', async () => {
+    const creator = mockDuelCreator();
+    // Use full-length addresses so getAddress() can apply EIP-55 checksum
+    const P1_LOWER = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
+    const P2_LOWER = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
+    // State stores checksummed (all-lowercase 20-byte addresses are their own EIP-55 form)
+    const state = {
+      getDuel: vi.fn().mockReturnValue({
+        duelId: DUEL_ID,
+        player1: P1_LOWER,
+        player2: P2_LOWER,
+        status: 'ACTIVE',
+      }),
+    };
+    const resolver = new PongResolver(
+      creator as unknown as import('../../duels/creator.js').DuelCreator,
+      state as unknown as import('../../duels/state.js').DuelStateManager,
+    );
+
+    // Send winner as uppercase variant — resolver must normalize before comparing
+    const P1_UPPER = P1_LOWER.toUpperCase().replace('0X', '0x') as `0x${string}`;
+    await resolver.resolve(makeResult({ winner: P1_UPPER, reason: 'points' }));
+
+    expect(creator.resolveSkillDuel).toHaveBeenCalledWith(DUEL_ID, 1, expect.any(String));
+  });
+});
+
+// ── Idempotent start (Cat-B.1) ────────────────────────────────────────────────
+
+describe('PongResolver — idempotent start', () => {
+  it('start() called twice → only ONE listener registered → emit triggers resolve ONCE', async () => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+
+    const creator = mockDuelCreator();
+    const state = mockDuelState();
+    const resolver = new PongResolver(
+      creator as unknown as import('../../duels/creator.js').DuelCreator,
+      state as unknown as import('../../duels/state.js').DuelStateManager,
+    );
+    const bus = new TypedEventBus();
+
+    resolver.start(bus);
+    resolver.start(bus); // second call — must unsubscribe prior listener first
+
+    expect(bus.listenerCount('PongGameEnded')).toBe(1);
+
+    bus.emit('PongGameEnded', makeResult({ winner: PLAYER_A }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(1);
+
+    resolver.stop();
+    vi.useRealTimers();
   });
 });

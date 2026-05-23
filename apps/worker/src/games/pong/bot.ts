@@ -47,10 +47,20 @@ const PADDLE_MAX_Y = FIELD_HEIGHT - PADDLE_HEIGHT / 2;
 const P2_PADDLE_X = FIELD_WIDTH - PADDLE_MARGIN - 6;
 const VALID_DIFFICULTIES: BotDifficulty[] = ['easy', 'normal', 'hard'];
 
-function gaussianNoise(prng: () => number, sigma: number): number {
-  if (sigma === 0) return 0;
+/**
+ * Box-Muller Gaussian noise. Always consumes exactly 2 prng() calls regardless
+ * of sigma, preserving PRNG stream alignment across all difficulty levels.
+ *
+ * IMPORTANT: Math.log/sqrt/cos precision is V8-implementation-defined.
+ * Cross-Node-version output may differ in low bits. Node 22 LTS pinned in
+ * Dockerfile/railway.toml is treated as security-sensitive for bot determinism.
+ *
+ * Exported for golden-value regression test (Cat-C.1). Do NOT use outside tests.
+ */
+export function gaussianNoise(prng: () => number, sigma: number): number {
   const u1 = Math.max(1e-10, prng());
   const u2 = prng();
+  if (sigma === 0) return 0; // Consume both draws before short-circuit
   const z0 = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
   return z0 * sigma;
 }
@@ -69,7 +79,9 @@ export class PongBot {
   computeInput(game: PongGameState, currentTimeNs: bigint): PongInput | null {
     if (game.status !== 'active') return null;
 
-    const slot: 1 | 2 = game.p2Address ? 2 : 1;
+    // Bot always occupies player slot 2 in P2b mode. If P1b is ever needed,
+    // the prediction logic (P2_PADDLE_X, predictBallY branches) must be made symmetric first.
+    const slot = 2 as const;
     const botState = this.getOrCreateBotState(game, slot);
     const currentVxSign = Math.sign(game.ball.vx);
 

@@ -24,7 +24,8 @@ vi.mock('../../logger.js', () => ({
 }));
 
 import { logger } from '../../logger.js';
-import { PongBot } from './bot.js';
+import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
+import { PongBot, gaussianNoise } from './bot.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -127,7 +128,7 @@ describe('PongBot — accuracy distribution', () => {
    * Two-step: first call at t=0 triggers the reaction queue; second call
    * at t=delay+1ms emits the result.
    */
-  function measureAccuracy(difficulty: 'easy' | 'normal' | 'hard', iterations = 100): number {
+  function measureAccuracy(difficulty: 'easy' | 'normal' | 'hard', iterations = 1000): number {
     // Ball at paddle X position already (no travel time to predict)
     const paddleX = FIELD_WIDTH - PADDLE_MARGIN - 6; // p2 paddle X center
     // Choose a delay larger than any difficulty's max delay
@@ -155,21 +156,21 @@ describe('PongBot — accuracy distribution', () => {
     return hits / iterations;
   }
 
-  it('easy bot accuracy ~70% (±15%)', () => {
-    const accuracy = measureAccuracy('easy');
-    expect(accuracy).toBeGreaterThanOrEqual(0.55);
-    expect(accuracy).toBeLessThanOrEqual(0.85);
+  it('easy bot accuracy ≈ 0.71 ± 0.04 (1000 seeds)', () => {
+    const accuracy = measureAccuracy('easy', 1000);
+    expect(accuracy).toBeGreaterThanOrEqual(0.67);
+    expect(accuracy).toBeLessThanOrEqual(0.75);
   });
 
-  it('normal bot accuracy ~90% (±10%)', () => {
-    const accuracy = measureAccuracy('normal');
-    expect(accuracy).toBeGreaterThanOrEqual(0.80);
-    expect(accuracy).toBeLessThanOrEqual(1.0);
+  it('normal bot accuracy ≈ 0.90 ± 0.03 (1000 seeds)', () => {
+    const accuracy = measureAccuracy('normal', 1000);
+    expect(accuracy).toBeGreaterThanOrEqual(0.87);
+    expect(accuracy).toBeLessThanOrEqual(0.93);
   });
 
-  it('hard bot accuracy ~99% (±5%)', () => {
-    const accuracy = measureAccuracy('hard');
-    expect(accuracy).toBeGreaterThanOrEqual(0.94);
+  it('hard bot accuracy ≈ 0.99 ± 0.01 (1000 seeds)', () => {
+    const accuracy = measureAccuracy('hard', 1000);
+    expect(accuracy).toBeGreaterThanOrEqual(0.98);
     expect(accuracy).toBeLessThanOrEqual(1.0);
   });
 });
@@ -219,6 +220,33 @@ describe('PongBot — defensive guards', () => {
     // At t=0, no pending reaction queued yet for a ball moving away
     const result = bot.computeInput(game, 0n);
     expect(result).toBeNull();
+  });
+});
+
+// ── gaussianNoise golden test (Cat-C.1) ───────────────────────────────────────
+
+describe('gaussianNoise — golden value (Node 22 LTS regression guard)', () => {
+  it('mulberry32(1337) → gaussianNoise(prng, 1.0) = exact float pinned to Node 22 LTS', () => {
+    // Pin the exact value observed on Node 22 LTS. If this test fails after a Node
+    // upgrade, it means Math.log/sqrt/cos precision changed — update Dockerfile/railway.toml
+    // to pin the new Node version AND update this golden value accordingly.
+    const prng = mulberry32(1337);
+    const sample = gaussianNoise(prng, 1.0);
+    expect(sample).toBeCloseTo(0.6770211046367646, 10);
+  });
+
+  it('sigma=0: consumes 2 prng draws then returns 0 (PRNG stream alignment preserved)', () => {
+    // With H2 fix: both sigma=0 and sigma>0 consume exactly 2 draws.
+    // Verify by checking the PRNG state advances identically for sigma=0.
+    const prng1 = mulberry32(42);
+    gaussianNoise(prng1, 0); // sigma=0 — must consume 2 draws
+    const afterSigma0 = prng1(); // 3rd draw
+
+    const prng2 = mulberry32(42);
+    gaussianNoise(prng2, 1.0); // sigma=1.0 — consumes 2 draws
+    const afterSigma1 = prng2(); // 3rd draw
+
+    expect(afterSigma0).toBe(afterSigma1); // Same PRNG state after both paths
   });
 });
 

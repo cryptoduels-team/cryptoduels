@@ -3,9 +3,11 @@
  * winner-index guard, and event bus lifecycle (T17 Part 2).
  *
  * Split from resolver.test.ts to stay within the 400-LoC file budget.
+ * Crash-recovery and timing tests live in resolver-recovery.test.ts.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
@@ -20,6 +22,8 @@ vi.mock('../../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
+
+import { PongResolver } from './resolver.js';
 
 const DUEL_ID = 42n;
 const SEED = 99999;
@@ -57,8 +61,16 @@ function makeResult(overrides?: Partial<PongGameResult>): PongGameResult {
   };
 }
 
-// eslint-disable-next-line import/order
-import { PongResolver } from './resolver.js';
+/**
+ * Build a mock ContractFunctionRevertedError that satisfies the structured
+ * viem error walk path (BaseError.walk → ContractFunctionRevertedError → data.errorName).
+ */
+function makeRevertError(errorName: string): ContractFunctionRevertedError {
+  const err = new BaseError('Contract reverted') as BaseError & ContractFunctionRevertedError;
+  Object.setPrototypeOf(err, ContractFunctionRevertedError.prototype);
+  (err as unknown as { data: { errorName: string } }).data = { errorName };
+  return err as ContractFunctionRevertedError;
+}
 
 // ── Error handling ────────────────────────────────────────────────────────────
 
@@ -68,7 +80,25 @@ describe('PongResolver — error handling', () => {
     vi.clearAllMocks();
   });
 
-  it('T17-10: NotSkillGame revert → FATAL log, no retry, no further DuelCreator calls', async () => {
+  it('T17-10: NotSkillGame revert (structured viem error) → FATAL log, no retry', async () => {
+    const creator = mockDuelCreator();
+    creator.resolveSkillDuel.mockRejectedValue(makeRevertError('NotSkillGame'));
+    const state = mockDuelState();
+    const resolver = new PongResolver(
+      creator as unknown as import('../../duels/creator.js').DuelCreator,
+      state as unknown as import('../../duels/state.js').DuelStateManager,
+    );
+
+    await resolver.resolve(makeResult({ winner: PLAYER_A }));
+
+    expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+      expect.stringContaining('pong:resolver:not_skill_game'),
+      expect.objectContaining({ severity: 'FATAL' }),
+    );
+  });
+
+  it('T17-10b: NotSkillGame revert (legacy string error fallback) → FATAL log, no retry', async () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('reverted: NotSkillGame'));
     const state = mockDuelState();
@@ -86,9 +116,9 @@ describe('PongResolver — error handling', () => {
     );
   });
 
-  it('T17-11: DuelNotActive revert → WARNING log, no retry, silent return', async () => {
+  it('T17-11: DuelNotActive revert (structured viem error) → WARNING log, no retry, silent return', async () => {
     const creator = mockDuelCreator();
-    creator.resolveSkillDuel.mockRejectedValue(new Error('reverted: DuelNotActive'));
+    creator.resolveSkillDuel.mockRejectedValue(makeRevertError('DuelNotActive'));
     const state = mockDuelState();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
@@ -108,7 +138,25 @@ describe('PongResolver — error handling', () => {
     );
   });
 
-  it('T17-12: generic revert → retries up to 3x with exponential backoff (1s, 2s, 4s)', async () => {
+  it('T17-11b: DuelNotActive revert (legacy string error fallback) → WARNING log, no retry', async () => {
+    const creator = mockDuelCreator();
+    creator.resolveSkillDuel.mockRejectedValue(new Error('reverted: DuelNotActive'));
+    const state = mockDuelState();
+    const resolver = new PongResolver(
+      creator as unknown as import('../../duels/creator.js').DuelCreator,
+      state as unknown as import('../../duels/state.js').DuelStateManager,
+    );
+
+    await resolver.resolve(makeResult({ winner: PLAYER_A }));
+
+    expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      expect.stringContaining('pong:resolver:duel_not_active'),
+      expect.any(Object),
+    );
+  });
+
+  it('T17-12: generic revert → retries up to 3x (timing windows account for ±20% jitter)', async () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('network timeout'));
     const state = mockDuelState();
@@ -119,8 +167,10 @@ describe('PongResolver — error handling', () => {
 
     const resolvePromise = resolver.resolve(makeResult({ winner: PLAYER_A }));
 
-    await vi.advanceTimersByTimeAsync(1_000);
-    await vi.advanceTimersByTimeAsync(2_000);
+    // Attempt 1 failed. Backoff: 1000ms base ±20% → [800ms, 1200ms]. Advance 1300ms (upper bound + margin).
+    await vi.advanceTimersByTimeAsync(1_300);
+    // Attempt 2 failed. Backoff: 2000ms base ±20% → [1600ms, 2400ms]. Advance 2500ms.
+    await vi.advanceTimersByTimeAsync(2_500);
     await resolvePromise;
 
     expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(3);
@@ -136,8 +186,8 @@ describe('PongResolver — error handling', () => {
     );
 
     const p = resolver.resolve(makeResult({ winner: PLAYER_A }));
-    await vi.advanceTimersByTimeAsync(1_000);
-    await vi.advanceTimersByTimeAsync(2_000);
+    await vi.advanceTimersByTimeAsync(1_300);
+    await vi.advanceTimersByTimeAsync(2_500);
     await p;
 
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
@@ -215,14 +265,16 @@ describe('PongResolver — sudden death', () => {
   });
 });
 
-// ── getWinnerIndex guard ──────────────────────────────────────────────────────
+// ── getWinnerIndex guard (H3: immediate FATAL, no retries) ───────────────────
 
 describe('PongResolver — getWinnerIndex', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.clearAllMocks();
   });
 
-  it('T17-17: winner address not in duel → throws (→ all 3 retries exhaust)', async () => {
+  it('T17-17: winner address not in duel → immediate FATAL log, no DuelCreator calls', async () => {
+    // H3: winnerIndex is hoisted BEFORE retry loop. Invariant violations do NOT retry.
     const ALIEN = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as `0x${string}`;
     const creator = mockDuelCreator();
     const state = mockDuelState();
@@ -231,14 +283,12 @@ describe('PongResolver — getWinnerIndex', () => {
       state as unknown as import('../../duels/state.js').DuelStateManager,
     );
 
-    const p = resolver.resolve(makeResult({ winner: ALIEN }));
-    await vi.advanceTimersByTimeAsync(1_000);
-    await vi.advanceTimersByTimeAsync(2_000);
-    await p;
+    await resolver.resolve(makeResult({ winner: ALIEN }));
+    // No timer advancement needed — returns immediately without retrying.
 
     expect(creator.resolveSkillDuel).not.toHaveBeenCalled();
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
-      'pong:resolution_exhausted',
+      'pong:resolver:winner_index_mismatch',
       expect.objectContaining({ severity: 'FATAL' }),
     );
   });
