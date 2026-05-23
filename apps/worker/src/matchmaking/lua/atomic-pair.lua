@@ -3,11 +3,13 @@
 -- Pops the two oldest entries from the queue sorted set (lowest score =
 -- earliest joinedAt timestamp), atomically marks both as "in duel", deletes
 -- their per-player metadata hash, and writes the partner/tier/gameType into
--- each player's duel hash. ALL operations are part of the same Redis
--- transaction: either everything happens or nothing does. There is no
--- separate JS pipeline behind this script — that was the source of the
--- production desync (PLAYER_KEY surviving a sorted-set pop because the
--- non-atomic post-pop pipeline failed; see bugfix/atomic-pair-atomicity).
+-- each player's duel hash. ALL operations run in a single Redis script
+-- execution: no other client can interleave between them, eliminating the
+-- Lua+JS-pipeline split that caused the production desync (PLAYER_KEY
+-- surviving a sorted-set pop because the non-atomic post-pop pipeline failed;
+-- see bugfix/atomic-pair-atomicity). Note: Redis Lua does NOT roll back on
+-- mid-script errors (e.g. OOM after a ZPOPMIN succeeds) — same guarantee as
+-- atomicAddPlayer / atomicClearDuel in this module.
 --
 -- If fewer than 2 entries exist, the (single) popped entry is re-added and
 -- the script returns an empty array — safe to call repeatedly.

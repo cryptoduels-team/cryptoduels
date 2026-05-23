@@ -101,6 +101,19 @@ describe('RedisMatchmakingQueue', () => {
       expect(await queue.tryMatch(1, 0)).toBeNull();
     });
 
+    it('preserves the lone player in queue with original score after a failed match attempt', async () => {
+      // Direct coverage of the `#pair == 2 then ZADD` branch inside the Lua:
+      // the single popped entry must be re-added with its original joinedAt
+      // score so FIFO order is preserved across spurious tryMatch calls.
+      await queue.addPlayer('0xaaa', 1, 0);
+      const beforeScore = await redis.zscore('mm:queue:1:0', '0xaaa');
+
+      expect(await queue.tryMatch(1, 0)).toBeNull();
+
+      expect(await redis.zcard('mm:queue:1:0')).toBe(1);
+      expect(await redis.zscore('mm:queue:1:0', '0xaaa')).toBe(beforeScore);
+    });
+
     it('marks matched players as in duel', async () => {
       await queue.addPlayer('0xaaa', 1, 0);
       await queue.addPlayer('0xbbb', 1, 0);
