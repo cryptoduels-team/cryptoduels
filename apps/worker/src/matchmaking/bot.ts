@@ -51,6 +51,16 @@ const pendingHumans = new Map<string, `0x${string}`>();
 const retryCounters = new Map<string, number>();
 export const MAX_BOT_RETRIES = 5;
 
+/**
+ * Cap on bot:queue_state_desync recovery cycles per (tierId, gameType).
+ * Each cycle costs one scheduled bot tick (~5s) + Redis round-trips. Without a
+ * cap, a permanent Redis-pipeline failure (removePlayer leaves PLAYER_KEY in
+ * place → isInQueue stays true → tryMatch keeps returning null) would loop
+ * forever, monopolising bot scheduling for that pairing.
+ */
+const desyncRecoveryCounters = new Map<string, number>();
+export const MAX_DESYNC_RECOVERIES = 3;
+
 /** Build queue key from tier and game type (undefined → 'instant' bucket) */
 function queueKey(tierId: number, gameType: GameType | undefined): string {
   return `${tierId}:${queueGameSuffix(gameType)}`;
@@ -166,11 +176,13 @@ export function cancelAllBotTimers(): void {
   pendingTimers.clear();
   pendingHumans.clear();
   retryCounters.clear();
+  desyncRecoveryCounters.clear();
 }
 
 /** Reset retry counters — exposed for testing. */
 export function resetBotRetryCounters(): void {
   retryCounters.clear();
+  desyncRecoveryCounters.clear();
 }
 
 /** Reset recovery state — exposed for testing (delegates to bot-recovery) */
@@ -207,39 +219,92 @@ export async function executeBotMatch(
   // When counter > 0, this is a compensation retry that will be handled by
   // the scheduled timer from onCompensationRequeue.
   if (await deps.matchmaking.isInQueue(botAddress)) {
-    const key = queueKey(tierId, gameType);
-    const currentRetries = retryCounters.get(key) ?? 0;
-    if (currentRetries === 0) {
-      logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
-      const match = await deps.matchmaking.tryMatch(tierId, gameType);
-      if (match) {
-        cancelQueueTimeout(match.player1);
-        cancelQueueTimeout(match.player2);
-        logger.info('bot:match_found', {
-          action: 'bot_match',
-          player1: match.player1,
-          player2: match.player2,
-          tierId,
-          gameType,
-        });
-        const sagaDeps: SagaDeps = {
-          duelCreator: deps.duelCreator,
-          matchmaking: deps.matchmaking,
-          sessions: deps.sessions,
-          bus: deps.bus,
-          config: deps.config,
-          onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
-            const rk = queueKey(tid, gt);
-            retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
-            scheduleBotMatch(tid, gt, deps);
-          },
-        };
-        await createDuelSaga(match, match.gameType, tierId, sagaDeps);
-      }
+    // Verify the bot's stored queue info matches THIS pairing. The Redis
+    // backend can desync: `isInQueue` checks PLAYER_KEY (a hash with TTL)
+    // while `tryMatch` does ZPOPMIN on the sorted set (no TTL). The
+    // post-atomicPair pipeline that DELs PLAYER_KEY is a separate non-atomic
+    // step — a partial failure leaves PLAYER_KEY pointing at a queue the bot
+    // is no longer in. Without the check below, `tryMatch` would return null
+    // silently (no log, no pair, no recovery) and the player times out at 60s.
+    const botQueueInfo = await deps.matchmaking.getPlayerQueueInfo(botAddress);
+    const botInThisQueue =
+      botQueueInfo !== null &&
+      botQueueInfo.tierId === tierId &&
+      botQueueInfo.gameType === gameType;
+
+    if (!botInThisQueue) {
+      logger.warn('bot:stale_player_key_different_queue', {
+        tierId,
+        gameType,
+        storedTier: botQueueInfo?.tierId ?? null,
+        storedGame: botQueueInfo?.gameType ?? null,
+      });
+      await deps.matchmaking.removePlayer(botAddress);
+      // Fall through to the "bot not in queue" path so the bot is added fresh.
     } else {
-      logger.debug('bot:skip_busy', { tierId, gameType });
+      const key = queueKey(tierId, gameType);
+      const currentRetries = retryCounters.get(key) ?? 0;
+      if (currentRetries === 0) {
+        logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
+        const match = await deps.matchmaking.tryMatch(tierId, gameType);
+        if (match) {
+          desyncRecoveryCounters.delete(key);
+          cancelQueueTimeout(match.player1);
+          cancelQueueTimeout(match.player2);
+          logger.info('bot:match_found', {
+            action: 'bot_match',
+            player1: match.player1,
+            player2: match.player2,
+            tierId,
+            gameType,
+          });
+          const sagaDeps: SagaDeps = {
+            duelCreator: deps.duelCreator,
+            matchmaking: deps.matchmaking,
+            sessions: deps.sessions,
+            bus: deps.bus,
+            config: deps.config,
+            onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
+              const rk = queueKey(tid, gt);
+              retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
+              scheduleBotMatch(tid, gt, deps);
+            },
+          };
+          await createDuelSaga(match, match.gameType, tierId, sagaDeps);
+        } else {
+          // `isInQueue` and `getPlayerQueueInfo` agreed the bot was here, but
+          // `tryMatch` (ZPOPMIN x2) returned null — sorted-set desync. Clean
+          // up the stale PLAYER_KEY and reschedule so the next attempt goes
+          // through the add-to-queue path. Bounded by MAX_DESYNC_RECOVERIES to
+          // avoid an infinite loop when removePlayer also fails persistently.
+          const attempt = (desyncRecoveryCounters.get(key) ?? 0) + 1;
+          desyncRecoveryCounters.set(key, attempt);
+          logger.warn('bot:queue_state_desync', {
+            tierId,
+            gameType,
+            botAddress,
+            attempt,
+            maxAttempts: MAX_DESYNC_RECOVERIES,
+            queueDepth: depth,
+          });
+          if (attempt >= MAX_DESYNC_RECOVERIES) {
+            logger.error('bot:queue_state_desync_exhausted', {
+              tierId,
+              gameType,
+              botAddress,
+              attempts: attempt,
+            });
+            desyncRecoveryCounters.delete(key);
+            return;
+          }
+          await deps.matchmaking.removePlayer(botAddress);
+          scheduleBotMatch(tierId, gameType, deps);
+        }
+      } else {
+        logger.debug('bot:skip_busy', { tierId, gameType });
+      }
+      return;
     }
-    return;
   }
 
   // Check: bot is not in a duel (in-memory state may lag behind on-chain)
