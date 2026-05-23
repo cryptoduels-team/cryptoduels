@@ -123,6 +123,50 @@ describe('RedisMatchmakingQueue', () => {
       expect(await queue.tryMatch(1, 0)).toBeNull();
       expect(await queue.tryMatch(1, 1)).toBeNull();
     });
+
+    it('keeps PLAYER_KEY + DUEL_KEY consistent with the popped sorted set under post-pop failure (atomicity invariant)', async () => {
+      await queue.addPlayer('0xaaa', 1, 0);
+      await queue.addPlayer('0xbbb', 1, 0);
+      expect(await redis.exists('mm:player:0xaaa')).toBe(1);
+      expect(await redis.exists('mm:player:0xbbb')).toBe(1);
+
+      // Inject a failure into redis.pipeline().exec(). On the OLD pipeline-
+      // based implementation, the Lua atomicPair already popped the sorted set
+      // and SADDed both into induel; the JS pipeline that DELs PLAYER_KEY and
+      // HSETs DUEL_KEY runs AFTER as a separate non-atomic step. If that step
+      // fails, PLAYER_KEY leaks and DUEL_KEY is never written — the exact
+      // production desync observed in worker logs (isInQueue=true silently,
+      // tryMatch returns null forever). With all four ops moved into the Lua,
+      // tryMatch no longer calls redis.pipeline() — the spy stays unused.
+      const realPipeline = redis.pipeline.bind(redis);
+      const pipelineSpy = vi.spyOn(redis, 'pipeline').mockImplementation(() => {
+        const p = realPipeline();
+        // biome-ignore lint/suspicious/noExplicitAny: test injection on mock
+        (p as any).exec = vi.fn().mockRejectedValue(new Error('simulated pipeline failure'));
+        return p as never;
+      });
+
+      try {
+        await queue.tryMatch(1, 0);
+      } catch {
+        // OLD code rejects here when the pipeline fails; refactored code does
+        // not call pipeline at all.
+      } finally {
+        pipelineSpy.mockRestore();
+      }
+
+      // Sorted set popped by the Lua.
+      expect(await redis.zcard('mm:queue:1:0')).toBe(0);
+      // Both marked in-duel by the Lua.
+      expect(await redis.sismember('mm:induel', '0xaaa')).toBe(1);
+      expect(await redis.sismember('mm:induel', '0xbbb')).toBe(1);
+      // PLAYER_KEYs cleaned — the atomicity invariant the refactor enforces.
+      expect(await redis.exists('mm:player:0xaaa')).toBe(0);
+      expect(await redis.exists('mm:player:0xbbb')).toBe(0);
+      // DUEL_KEYs populated with the partner mapping — same invariant.
+      expect(await redis.hget('mm:duel:0xaaa', 'partner')).toBe('0xbbb');
+      expect(await redis.hget('mm:duel:0xbbb', 'partner')).toBe('0xaaa');
+    });
   });
 
   describe('clearDuel', () => {

@@ -112,7 +112,8 @@ const PREFIX = 'mm';
 /** Queue key — `undefined` gameType maps to the shared "instant" bucket (engram #1681). */
 const QUEUE_KEY = (tierId: number, gameType: GameType | undefined) =>
   `${PREFIX}:queue:${tierId}:${queueGameSuffix(gameType)}`;
-const PLAYER_KEY = (address: string) => `${PREFIX}:player:${address}`;
+const PLAYER_KEY_PREFIX = `${PREFIX}:player:`;
+const PLAYER_KEY = (address: string) => `${PLAYER_KEY_PREFIX}${address}`;
 const DUEL_KEY = (address: string) => `${PREFIX}:duel:${address}`;
 const DUEL_KEY_PREFIX = `${PREFIX}:duel:`;
 const GRACE_KEY = (address: string) => `${PREFIX}:grace:${address}`;
@@ -217,7 +218,14 @@ interface RedisWithMatchmakingCommands extends Redis {
     address: string,
     ttl: string,
   ): Promise<[number, number | string]>;
-  atomicPair(queueKey: string, induelKey: string): Promise<string[]>;
+  atomicPair(
+    queueKey: string,
+    induelKey: string,
+    tierId: string,
+    gameType: string,
+    playerKeyPrefix: string,
+    duelKeyPrefix: string,
+  ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
 }
 
@@ -369,39 +377,31 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   ): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
-    // Atomic pair extraction via Lua (ZPOPMIN x2 + SADD induel)
-    const result = await this.redis.atomicPair(queueKey, INDUEL_KEY);
+    // Resolve a concrete GameType for the pair BEFORE the atomic call so the
+    // resolved value is persisted by the Lua into both DUEL_KEY hashes
+    // (engram #1681). Caller-supplied gameType wins; undefined picks random
+    // from the instant pool.
+    const resolvedGameType: GameType = gameType ?? pickRandomInstantGame();
+
+    // Single atomic Lua: ZPOPMIN x2 + SADD induel + DEL PLAYER_KEY x2 +
+    // HSET DUEL_KEY x2. Replaces the previous Lua-then-JS-pipeline split
+    // (bugfix/atomic-pair-atomicity) — that split could leave PLAYER_KEY
+    // surviving a popped sorted set entry if the JS pipeline exec failed
+    // partially, producing the production desync where `isInQueue` lied
+    // and `tryMatch` returned null forever.
+    const result = await this.redis.atomicPair(
+      queueKey,
+      INDUEL_KEY,
+      String(tierId),
+      String(resolvedGameType),
+      PLAYER_KEY_PREFIX,
+      DUEL_KEY_PREFIX,
+    );
 
     if (!result || result.length < 4) return null;
 
     const [addr1, score1, addr2, score2] = result;
     const now = Date.now();
-
-    // Resolve a concrete GameType for the pair: explicit when caller passed
-    // one, or random from the instant pool when undefined (engram #1681).
-    const resolvedGameType: GameType = gameType ?? pickRandomInstantGame();
-
-    // Persist per-player duel metadata (partner + tier/gameType) in a
-    // pipeline. This is the data `clearDuel` uses to release both sides
-    // of the pair. We do NOT move this into `atomic-pair.lua` to keep
-    // that script's signature unchanged — the SADD in the Lua is the
-    // critical gate for multi-instance race safety; the HSET writes are
-    // additive metadata and tolerate a tiny crash window (see note
-    // above about testcontainers follow-up).
-    const pipeline = this.redis.pipeline();
-    pipeline.del(PLAYER_KEY(addr1));
-    pipeline.del(PLAYER_KEY(addr2));
-    pipeline.hset(DUEL_KEY(addr1), {
-      partner: addr2,
-      tierId: String(tierId),
-      gameType: String(resolvedGameType),
-    });
-    pipeline.hset(DUEL_KEY(addr2), {
-      partner: addr1,
-      tierId: String(tierId),
-      gameType: String(resolvedGameType),
-    });
-    await pipeline.exec();
 
     logger.info('mm:matched', {
       player1: addr1,
