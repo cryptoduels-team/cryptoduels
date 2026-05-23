@@ -35,6 +35,18 @@ metadata:
   priority: 85
 ---
 
+## Critical Rules
+
+- Vitest pinned `4.1.6` (worker package.json). `pool: 'forks'` is MANDATORY — process isolation prevents WS/Redis leaks and is required for worker code that uses `process.chdir` and signal handlers (not available in `worker_threads`). In Vitest 4 it's the default, but keep the explicit flag for clarity.
+- vitest.config.ts canonical fields: `environment: 'node'` (NEVER `jsdom`), `globals: false` (explicit `import { describe, it, expect, vi } from 'vitest'`), `setupFiles: ['./test/setup.ts']`, `detectAsyncLeaks: true`, `testTimeout: 10_000`, `hookTimeout: 15_000`.
+- Vitest 4 breaking changes: accessing an unmocked export now THROWS (not `undefined`) — always spread `importOriginal()` in `vi.mock` factories. `vi.restoreAllMocks` only restores `vi.spyOn`-created spies, NOT automocks. `poolOptions` is removed (use top-level fields). `singleFork: true` → `maxWorkers: 1, isolate: false` (debug only, NEVER in CI).
+- Node Module Loader API (used by `vi.mock` / `vi.hoisted` in 4.1+) requires Node >= 22.15. Node 20 EOL was 2026-04-30 — worker MUST run on 22 LTS or 24 LTS. CI matrix should pin Node 22.x.
+- Test patterns: use the REAL implementation of internal collaborators (`MatchmakingQueue`, `RateLimiter`) — mock ONLY external I/O (`duelCreator`, `sessions`, `publicClient`, `walletClient`). For WS tests use `ws-test-harness.ts` (canonical pattern from PR-A/B/C #388/389/390), not ad-hoc `new WebSocket()`.
+- Redis testing: `ioredis-mock` (unit tests, fast, in-memory) vs `testcontainers` (integration tests, real Redis behavior). Cluster scenarios use `vi.hoisted` mock + `globalSetup` with `provide` / `inject`. Always validate Lua scripts against a real Redis container before merge.
+- Fake timers: `vi.useFakeTimers()` is REQUIRED for heartbeat/queue/reconnect tests. Vitest 4.1+ uses `vi.setTimerTickMode('nextTimerAsync')` (sinon/fake-timers v15) for async-aware advance — never `setTimeout(0)` + real timers.
+- BigInt assertions: `expect(actual).toBe(expected)` where both are BigInt. NEVER `JSON.stringify` BigInt values in snapshots — serializer throws `TypeError`. Use string conversion in test fixtures.
+- Test execution: `pnpm vitest run` (CI single pass, no watch), `pnpm vitest --reporter=agent` (AI-friendly reduced noise), `pnpm vitest run --coverage` (V8 provider, AST-based). NEVER `npm` or `yarn` — packageManager is `pnpm@9.x`.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:

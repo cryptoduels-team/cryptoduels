@@ -14,6 +14,19 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+## Critical Rules
+
+- Screaming Architecture: folder names express the business domain, NEVER the technical layer. Allowed at root: `duels/`, `games/`, `wallet/`, `lobby/`, `matchmaking/`, `history/`, `auth/`. FORBIDDEN at workspace root: `components/`, `services/`, `utils/`, `helpers/`, `hooks/`, `lib/` (except the designated `src/shared/` and `src/lib/`).
+- NO barrel exports (`index.ts` re-exporting everything) — they cause bundle bloat in `apps/web` and break tree-shaking. Always import from the explicit source file: `import { Foo } from '@cryptoduels/shared/src/games/pong/physics'`.
+- SRP (Single Responsibility, Uncle Bob's actor rule): each module is responsible to ONE actor. `DuelManager` doing game-resolve + persistence is BAD; split into `GameResolver` (Game rules actor) + `DuelRepository` (Infrastructure actor).
+- Open/Closed via plugin interfaces, not `if/else` chains on type discriminator. `GameResolver` should iterate a `Map<GameType, GamePlugin>`; adding a new game type means implementing the plugin, not modifying the resolver. Pong, Chess, CoinFlip all share the same `GamePlugin` interface.
+- Interface Segregation: split fat interfaces by ROLE. `IVault` with deposit/withdraw/createDuel/resolveDuel/setFees is BAD. Split into `IPlayerVault` (deposit/withdraw), `IOperatorVault` (createDuel), `IAdminVault` (setFees). Each consumer depends only on the role it uses.
+- Dependency Inversion + Hexagonal: domain layer (game logic, duel state machine) at the center, defines PORTS (`IRpcClient`, `IRedisQueue`, `IUsdcContract`) as interfaces. Adapters live at the edges and implement those ports. Domain code NEVER imports infrastructure — only the interface.
+- Repository pattern for persistence: domain entities are plain TypeScript, repositories live in adapters. The duel state machine works against `IDuelRepository`, not against Redis or Postgres directly. Mocking the repo in tests is trivial because the port is an interface.
+- Domain events as first-class artifacts: `DuelResolvedEvent`, `MatchmadeEvent`, `DepositCompletedEvent`. Domain code emits the event, infrastructure dispatches (WS broadcast, on-chain emit, analytics). Decouples write-side from read-side, enables CQRS later if needed.
+- Enforce boundaries with tooling: TypeScript Project References between workspace packages (each `tsconfig.json` references its dependencies explicitly, build fails on cycles); ESLint `boundaries` plugin or `import/no-restricted-paths` blocks cross-layer imports (`apps/web` cannot import from `apps/worker/src`).
+- Liskov: subtypes are behaviorally substitutable. `PongGamePlugin` MUST honor the `GamePlugin` contract (same resolve signature, same exception semantics) — surprising the resolver from a subclass is a Liskov violation and a source of production bugs.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:

@@ -13,6 +13,19 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 > Verificado: 2026-05-22. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable released **Mar 23, 2026**. TS 7.0 Beta lanzado **21 abr 2026** — stable esperado **jun/jul 2026**.
 
+## Critical Rules
+
+- TypeScript `~6.0.3` (Apr 2026 patch). NEVER drop `strict`, `module`, or `esModuleInterop` from `tsconfig.json` — Next.js 16 rewrites the file during `next build` and will reset `strict: false` if the field is missing.
+- TS 6.0 defaults (no longer need explicit config): `strict: true`, `esModuleInterop: true`, `allowSyntheticDefaultImports: true`, `alwaysStrict: true`, `types: []` (empty — was auto-include all `@types/*`, 20-50% build speedup), `target: ES2023`, `module: ESNext`.
+- TS 7.0 Beta (Apr 2026): Go-native compiler, ~10x speedup (VS Code 77.8s → 7.5s), ~3x less memory, >95% parity. Install: `pnpm add -D @typescript/native-preview@beta`; CLI: `tsgo`. **No TS 6.1 — only patches.** Stable jun/jul 2026.
+- Deprecations (warnings now, REMOVED in 7.0; silenceable with `"ignoreDeprecations": "6.0"`): `target: ES5` (min ES2015), `moduleResolution: node10/classic/node` (use `bundler` or `nodenext`), `module: AMD/UMD/SystemJS`, `--outFile` (use bundler), import assertion `assert {}` (use `with {}`).
+- `using` / `await using` (Explicit Resource Management, Stage 4): REQUIRED for `apps/worker/` resources — WebSocket connections, player mutexes, nonce queue locks, DB connections. Replaces manual `try/finally/emit('close')`. `DisposableStack` / `AsyncDisposableStack` group resources; dispose order is LIFO.
+- New ES2025 features available via `target: es2025` or `lib: ["es2025"]`: `RegExp.escape`, `Promise.try`, Iterator/Set methods, `Map.getOrInsert()` / `Map.getOrInsertComputed()`. Temporal API types built-in via `lib: ["esnext"]`.
+- `#/` subpath imports work with `moduleResolution: node20|nodenext|bundler` — use for monorepo internal modules over relative paths (`#/shared/foo` not `../../../shared/foo`).
+- Migration tool: `ts5to6` (experimental, Microsoft official) auto-adjusts `baseUrl` / `rootDir`. Run on a clean branch; review diff before commit.
+- `--stableTypeOrdering` flag aligns type-check order with TS 7.0 (parallelized) — **up to 25% slower**. Use ONLY for migration testing, never in development or CI.
+- Prefer `import type` for type-only imports (compile-time erasure), `as const` objects + union types over `enum` (tree-shakeable, zero runtime cost), `satisfies` for constraint validation that preserves literal types, discriminated unions over `as` casts.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:

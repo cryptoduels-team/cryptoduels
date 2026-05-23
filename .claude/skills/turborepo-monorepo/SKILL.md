@@ -29,6 +29,17 @@ metadata:
   priority: 80
 ---
 
+## Critical Rules
+
+- Turborepo `^2.9.14` minimum (`2.9.12` shipped 3 CVEs: VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE). Upgrade path: `npx @turbo/codemod migrate`. pnpm `9.x` is the only supported package manager (`packageManager` field in root `package.json`) — NEVER `npm` or `yarn`.
+- Workspace layout is screaming architecture by domain: `contracts/` (Hardhat), `apps/web/` (Next.js, Vercel deploy), `apps/worker/` (Node.js WS, Railway deploy), `packages/shared/` (types + constants + validation only). Each package has its own `name` field — Turbo uses it for `--filter` and dependency resolution.
+- turbo.json microsyntax (stable in 2.9): use `$TURBO_ROOT$` in `inputs` for repo-root-relative paths (shared `tsconfig.json`, root configs), use `$TURBO_EXTENDS$` in package-level configs to inherit + append arrays instead of replacing. Add `description` to every task — improves onboarding and AI agent comprehension (relevant in vibe-coded project).
+- Schema URL is `https://turbo.build/schema.json` — `.dev` and `.com` redirect but the canonical is `.build`. Always start `turbo.json` with `"$schema": "https://turbo.build/schema.json"`.
+- Selective builds: `turbo run build --filter=worker` (single package), `turbo run test --filter="...[origin/main]"` (changed since main), `turbo run lint --affected` (incremental CI). `turbo prune web` (positional arg) — `--scope` is DEPRECATED.
+- Environment variables: declare in `turbo.json` `env: ["VARNAME"]` and `globalEnv` for cross-task vars. Use `--env-mode=loose` for Railway (worker reads Railway-injected env at runtime). Strict mode breaks Vercel preview deployments — keep loose unless production has been verified.
+- Graceful Shutdown (Turbo 2.9.7+) is critical for `apps/worker` on Railway: Turbo propagates SIGTERM to dev tasks, allowing the worker to drain WS connections before kill. Without it, `turbo dev` killing the worker mid-flight leaks sockets.
+- Shared types: import from explicit file paths in `@cryptoduels/shared` — NEVER barrel `index.ts` re-exports (causes bundle bloat in `apps/web`, breaks tree-shaking). Example: `import { Envelope } from '@cryptoduels/shared/src/protocol/envelope'`.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
