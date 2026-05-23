@@ -6,6 +6,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
 import { Heartbeat } from './heartbeat.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -23,10 +24,13 @@ import { logger } from '../logger.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-function createMockWs(overrides: Partial<{ isAlive: boolean; address: string }> = {}) {
+function createMockWs(
+  overrides: Partial<{ isAlive: boolean; address: string; readyState: number }> = {},
+) {
   return {
     isAlive: overrides.isAlive ?? true,
     address: overrides.address ?? '0xABC',
+    readyState: overrides.readyState ?? WebSocket.OPEN,
     terminate: vi.fn(),
     ping: vi.fn(),
   };
@@ -115,6 +119,81 @@ describe('Heartbeat', () => {
       terminated: 2,
       remaining: 0,
     });
+
+    hb.stop();
+  });
+
+  // ── H3 keepalive race fix — Pong P0 ──────────────────────────────────
+  //
+  // Heartbeat must NOT ping a socket that is not yet OPEN, and must NOT
+  // re-terminate a socket already in CLOSING/CLOSED. ws.ping() on non-OPEN
+  // emits a synchronous 'error' event in ws@8.20.x — for Pong's 30Hz traffic
+  // this fires hundreds of times during the reconnect window and pollutes
+  // ws:socket_error logs. Counting CLOSING/CLOSED sockets toward the
+  // `terminated` metric inflates the gauge and masks real zombie detections.
+
+  it('HB.6: skips ping on CONNECTING socket and does not toggle isAlive', () => {
+    const connectingWs = createMockWs({
+      isAlive: true,
+      address: '0xCONN',
+      readyState: WebSocket.CONNECTING,
+    });
+    const sessions = createMockSessionManager([connectingWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    vi.advanceTimersByTime(30_000);
+
+    expect(connectingWs.ping).not.toHaveBeenCalled();
+    expect(connectingWs.isAlive).toBe(true);
+
+    hb.stop();
+  });
+
+  it('HB.7: skips terminate on already-CLOSING socket and does not double-count', () => {
+    const closingWs = createMockWs({
+      isAlive: false,
+      address: '0xCLOSING',
+      readyState: WebSocket.CLOSING,
+    });
+    const sessions = createMockSessionManager([closingWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    vi.advanceTimersByTime(30_000);
+
+    expect(closingWs.terminate).not.toHaveBeenCalled();
+    // Heartbeat must NOT log `terminated` for sockets we did not actually
+    // terminate this tick — that pollutes the zombie-count signal.
+    expect(logger.info).not.toHaveBeenCalledWith(
+      'heartbeat:terminated',
+      expect.objectContaining({ terminated: expect.any(Number) }),
+    );
+
+    hb.stop();
+  });
+
+  it('HB.8: still pings OPEN sockets when mixed with non-OPEN ones', () => {
+    const openWs = createMockWs({
+      isAlive: true,
+      address: '0xOPEN',
+      readyState: WebSocket.OPEN,
+    });
+    const connectingWs = createMockWs({
+      isAlive: true,
+      address: '0xCONN',
+      readyState: WebSocket.CONNECTING,
+    });
+    const sessions = createMockSessionManager([openWs, connectingWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    vi.advanceTimersByTime(30_000);
+
+    expect(openWs.ping).toHaveBeenCalledOnce();
+    expect(openWs.isAlive).toBe(false);
+    expect(connectingWs.ping).not.toHaveBeenCalled();
+    expect(connectingWs.isAlive).toBe(true);
 
     hb.stop();
   });

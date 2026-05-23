@@ -41,6 +41,7 @@ describe('SessionManager', () => {
   let sm: SessionManager;
 
   beforeEach(() => {
+    vi.clearAllMocks();
     sm = new SessionManager();
   });
 
@@ -106,6 +107,45 @@ describe('SessionManager', () => {
 
     expect(wsA.send).toHaveBeenCalledWith(JSON.stringify(payload));
     expect(wsB.send).not.toHaveBeenCalled();
+  });
+
+  // ── notifyPlayers broadcast drop observability — Pong P0 ─────────────
+  //
+  // The broadcast loop silently skips non-OPEN and backpressured sockets.
+  // At chess message rates (2 msg/sec) this is invisible, but at Pong's
+  // 30Hz snapshot rate a stalled socket buffers 64 KB in ~27s — under
+  // 1 heartbeat — causing permanent desync with no log trail. Emit a
+  // discrete `ws:broadcast_skipped` warn so the cause is visible without
+  // dumping payloads.
+
+  it('SS.9: notifyPlayers — logs warn for CLOSED target instead of silent skip', async () => {
+    const { logger } = await import('../logger.js');
+    const wsA = createMockSocket();
+    const wsB = createMockSocket({ readyState: WebSocket.CLOSED });
+    sm.register(PLAYER_A, wsA);
+    sm.register(PLAYER_B, wsB);
+
+    sm.notifyPlayers([PLAYER_A, PLAYER_B], { type: 'duel:resolved' } as unknown as ServerMessage);
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'ws:broadcast_skipped',
+      expect.objectContaining({ address: PLAYER_B, reason: 'not_open' }),
+    );
+  });
+
+  it('SS.10: notifyPlayers — logs warn for backpressured target', async () => {
+    const { logger } = await import('../logger.js');
+    const wsA = createMockSocket();
+    const wsB = createMockSocket({ bufferedAmount: 65 * 1024 });
+    sm.register(PLAYER_A, wsA);
+    sm.register(PLAYER_B, wsB);
+
+    sm.notifyPlayers([PLAYER_A, PLAYER_B], { type: 'duel:resolved' } as unknown as ServerMessage);
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      'ws:broadcast_skipped',
+      expect.objectContaining({ address: PLAYER_B, reason: 'backpressure' }),
+    );
   });
 
   it('SS.7: closeAll — closes all OPEN sockets and clears sessions', () => {
