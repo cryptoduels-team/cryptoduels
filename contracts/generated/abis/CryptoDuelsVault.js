@@ -145,6 +145,27 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
   {
     "inputs": [
       {
+        "internalType": "uint256",
+        "name": "provided",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "minAllowed",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "maxAllowed",
+        "type": "uint256"
+      }
+    ],
+    "name": "FallbackOutOfRange",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "uint16",
         "name": "feeBps",
         "type": "uint16"
@@ -967,6 +988,31 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       {
         "indexed": false,
         "internalType": "uint256",
+        "name": "oldFallback",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "newFallback",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "admin",
+        "type": "address"
+      }
+    ],
+    "name": "VrfFeeFallbackUpdated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
         "name": "oldOffset",
         "type": "uint256"
       },
@@ -1561,6 +1607,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
   {
     "inputs": [
       {
+        "internalType": "uint256",
+        "name": "initialFallback",
+        "type": "uint256"
+      }
+    ],
+    "name": "reinitializeV5",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "bytes32",
         "name": "role",
         "type": "bytes32"
@@ -1724,6 +1783,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "inputs": [
       {
         "internalType": "uint256",
+        "name": "newFallback",
+        "type": "uint256"
+      }
+    ],
+    "name": "setVrfFeeFallback",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
         "name": "newOffset",
         "type": "uint256"
       }
@@ -1840,6 +1912,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
         "internalType": "address",
         "name": "",
         "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "vrfFeeFallback",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",

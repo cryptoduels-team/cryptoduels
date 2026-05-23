@@ -42,6 +42,7 @@ const V5_ABI = [
     inputs: [
       { name: 'oldFallback', type: 'uint256', indexed: false },
       { name: 'newFallback', type: 'uint256', indexed: false },
+      { name: 'admin', type: 'address', indexed: true },
     ],
     anonymous: false,
   },
@@ -56,9 +57,9 @@ const V5_ABI = [
   },
 ] as const;
 
-const DEFAULT_FALLBACK = parseEther('0.5');   // 0.5 RON
-const MIN_FALLBACK = parseEther('0.01');      // 0.01 RON
-const MAX_FALLBACK = parseEther('10');        // 10 RON
+const DEFAULT_FALLBACK = parseEther('0.05');  // 0.05 RON — covers Saigon real fee (~0.036) + ~40% buffer
+const MIN_FALLBACK = parseEther('0.001');     // 0.001 RON floor
+const MAX_FALLBACK = parseEther('1');         // 1 RON ceiling
 
 // Fixture: fresh deploy (no reinitializeV5 called — caller decides).
 async function deployBaseFixture() {
@@ -160,7 +161,7 @@ describe('Vault VRF Fee Fallback (V5)', () => {
       assert.equal(typeof fallback, 'bigint');
     });
 
-    it('CFF.2 — after reinitializeV5(0.5 RON), vrfFeeFallback == 0.5 RON', async () => {
+    it('CFF.2 — after reinitializeV5(0.05 RON), vrfFeeFallback == 0.05 RON', async () => {
       const { vaultV5 } = await deployV5Fixture();
       const fallback = await vaultV5.read.vrfFeeFallback();
       assert.equal(fallback, DEFAULT_FALLBACK);
@@ -232,9 +233,12 @@ describe('Vault VRF Fee Fallback (V5)', () => {
         .filter((e) => e?.eventName === 'VrfFeeFallbackUpdated');
 
       assert.equal(fallbackEvents.length, 1, 'VrfFeeFallbackUpdated must be emitted once');
-      const ev = fallbackEvents[0] as { args: { oldFallback: bigint; newFallback: bigint } };
+      const ev = fallbackEvents[0] as {
+        args: { oldFallback: bigint; newFallback: bigint; admin: `0x${string}` };
+      };
       assert.equal(ev.args.oldFallback, 0n);
       assert.equal(ev.args.newFallback, DEFAULT_FALLBACK);
+      assert.equal(ev.args.admin.toLowerCase(), owner.account.address.toLowerCase());
     });
 
     it('CFF.3c — calling reinitializeV5 twice reverts (initializer version=5 guard)', async () => {
@@ -306,9 +310,10 @@ describe('Vault VRF Fee Fallback (V5)', () => {
         .filter((e) => e?.eventName === 'VrfFeeFallbackUpdated');
 
       assert.equal(events.length, 1);
-      const ev = events[0] as { args: { oldFallback: bigint; newFallback: bigint } };
+      const ev = events[0] as { args: { oldFallback: bigint; newFallback: bigint; admin: `0x${string}` } };
       assert.equal(ev.args.oldFallback, DEFAULT_FALLBACK);
       assert.equal(ev.args.newFallback, newFallback);
+      assert.equal(ev.args.admin.toLowerCase(), owner.account.address.toLowerCase());
     });
 
     it('CFF.6 — setVrfFeeFallback(0) reverts FallbackOutOfRange', async () => {
@@ -326,10 +331,10 @@ describe('Vault VRF Fee Fallback (V5)', () => {
       );
     });
 
-    it('CFF.7 — setVrfFeeFallback(above 10 RON) reverts FallbackOutOfRange', async () => {
+    it('CFF.7 — setVrfFeeFallback(above 1 RON) reverts FallbackOutOfRange', async () => {
       const { vaultV5, owner } = await deployV5Fixture();
       await assert.rejects(
-        vaultV5.write.setVrfFeeFallback([parseEther('11')], { account: owner.account }),
+        vaultV5.write.setVrfFeeFallback([parseEther('2')], { account: owner.account }),
         (err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err);
           assert.ok(

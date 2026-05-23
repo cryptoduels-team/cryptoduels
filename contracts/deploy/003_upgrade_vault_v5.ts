@@ -5,7 +5,7 @@
  * the implementation to V5 bytecode. Seeds `vrfFeeFallback` on legacy proxies where
  * `initialize()` ran before slot 17 was added (vrfFeeFallback would be 0).
  *
- * On fresh deployments (002 runs first), `initialize()` already sets `vrfFeeFallback = 0.5 RON`,
+ * On fresh deployments (002 runs first), `initialize()` already sets `vrfFeeFallback = 0.05 RON`,
  * so `reinitializeV5` silently advances the initializer counter without emitting an event.
  *
  * Precondition: proxy implementation must already be upgraded to V5 bytecode via
@@ -15,18 +15,18 @@
  *   pnpm rocketh-deploy -e saigon --tags V5Init
  *   pnpm rocketh-deploy -e ronin  --tags V5Init
  *
- * The `VRF_FEE_FALLBACK_RON` env var overrides the default (0.5 RON = 5e17 wei).
- * Example: VRF_FEE_FALLBACK_RON=0.75 pnpm rocketh-deploy -e saigon --tags V5Init
+ * The `VRF_FEE_FALLBACK_RON` env var overrides the default (0.05 RON = 5e16 wei).
+ * Example: VRF_FEE_FALLBACK_RON=0.075 pnpm rocketh-deploy -e saigon --tags V5Init
  */
 import { parseEther } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
 
-/** Default VRF fee fallback: 0.5 RON — matches VRF_FEE_FALLBACK_CONST in the worker. */
-const DEFAULT_FALLBACK = parseEther('0.5');
+/** Default VRF fee fallback: 0.05 RON — covers Ronin Saigon real fee (~0.036 RON) + ~40% buffer. */
+const DEFAULT_FALLBACK = parseEther('0.05');
 
-/** [0.01, 10] RON — mirrors contract constants MIN_VRF_FEE_FALLBACK / MAX_VRF_FEE_FALLBACK. */
-const MIN_FALLBACK_RON = 0.01;
-const MAX_FALLBACK_RON = 10;
+/** [0.001, 1] RON — mirrors contract constants MIN_VRF_FEE_FALLBACK / MAX_VRF_FEE_FALLBACK. */
+const MIN_FALLBACK_RON = 0.001;
+const MAX_FALLBACK_RON = 1;
 
 export default deployScript(
   async ({ execute, get, namedAccounts }) => {
