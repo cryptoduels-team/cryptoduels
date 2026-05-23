@@ -92,6 +92,41 @@ export const ChessDrawAcceptSchema = z.object({
   }),
 });
 
+// --- Pong messages ---
+
+/**
+ * `paddleY` is the TARGET absolute Y in game units (NOT a delta). Server
+ * clamps to legal paddle bounds during interpolation; sending an out-of-field
+ * value is not rejected here so the server can log + clamp (anti-cheat
+ * surface, design §7).
+ *
+ * `sequenceNumber` is monotonic uint32. Duplicates and backward sequences
+ * drop at the worker; forward gaps ≤ 5 accept silently, > 5 accept but log.
+ */
+export const PongPaddleInputSchema = z.object({
+  type: z.literal('pong:paddle_input'),
+  payload: z.object({
+    duelId: z.string().min(1).max(78),
+    sequenceNumber: z.number().int().nonnegative().max(0xffffffff),
+    /**
+     * Generous numeric bound caps the anti-amplification cost — without it,
+     * an attacker could send paddleY=1e300 at line rate and force the worker
+     * to allocate + format millions of log entries per second.
+     * 10 000 is ~12.5x the field height (500); the worker still clamps the
+     * value to legal bounds during interpolation, but rejects values that
+     * could ONLY be a malformed/malicious client.
+     */
+    paddleY: z.number().finite().min(-10_000).max(10_000),
+  }),
+});
+
+export const PongResignSchema = z.object({
+  type: z.literal('pong:resign'),
+  payload: z.object({
+    duelId: z.string().min(1).max(78),
+  }),
+});
+
 /**
  * Discriminated union of all valid client messages.
  * Messages that don't match any variant are rejected.
@@ -108,6 +143,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   ChessResignSchema,
   ChessDrawOfferSchema,
   ChessDrawAcceptSchema,
+  PongPaddleInputSchema,
+  PongResignSchema,
 ]);
 
 export type ValidatedClientMessage = z.infer<typeof ClientMessageSchema>;

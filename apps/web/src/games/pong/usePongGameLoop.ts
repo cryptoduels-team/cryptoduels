@@ -12,9 +12,9 @@ import {
   SUDDEN_DEATH_MAX_MS,
   updateBall,
   type PongState,
-} from '@/games/pong/PongPhysics';
+} from '@cryptoduels/shared/src/games/pong/physics';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
-import { cryptoRandomByte } from '@/shared/lib/random';
+import { cryptoRandomByte, cryptoRandomFloat } from '@/shared/lib/random';
 
 /** Logical (CSS) dimensions — independent of devicePixelRatio. */
 const CANVAS_WIDTH = 800;
@@ -113,7 +113,7 @@ export function usePongGameLoop({
             s.serving = false;
             serveTimerRef.current = SERVE_PAUSE_MS;
             if (needsServe) {
-              s.ball = resetBall('right');
+              s.ball = resetBall('right', cryptoRandomFloat);
               needsServe = false;
             }
           }
@@ -152,7 +152,7 @@ export function usePongGameLoop({
               drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
               return;
             }
-            s.ball = resetBall(scorer === 'p1' ? 'left' : 'right');
+            s.ball = resetBall(scorer === 'p1' ? 'left' : 'right', cryptoRandomFloat);
             s.serving = true;
           }
 

@@ -21,11 +21,12 @@ import {
   POINTS_TO_WIN,
   SERVE_PAUSE_MS,
   SUDDEN_DEATH_MAX_MS,
-} from '@/games/pong/PongPhysics';
+} from '@cryptoduels/shared/src/games/pong/physics';
 
-const { tokensSpy, cryptoByteSpy } = vi.hoisted(() => ({
+const { tokensSpy, cryptoByteSpy, cryptoFloatSpy } = vi.hoisted(() => ({
   tokensSpy: vi.fn(),
   cryptoByteSpy: vi.fn(),
+  cryptoFloatSpy: vi.fn().mockReturnValue(0.5),
 }));
 
 vi.mock('@/games/shared/canvas-tokens', () => ({
@@ -33,6 +34,7 @@ vi.mock('@/games/shared/canvas-tokens', () => ({
 }));
 vi.mock('@/shared/lib/random', () => ({
   cryptoRandomByte: cryptoByteSpy,
+  cryptoRandomFloat: cryptoFloatSpy,
 }));
 
 // eslint-disable-next-line import/order

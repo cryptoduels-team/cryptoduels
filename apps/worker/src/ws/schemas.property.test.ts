@@ -22,6 +22,8 @@ const KNOWN_TYPES = [
   'chess:resign',
   'chess:draw_offer',
   'chess:draw_accept',
+  'pong:paddle_input',
+  'pong:resign',
 ] as const;
 
 type KnownType = (typeof KNOWN_TYPES)[number];
@@ -105,9 +107,22 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
     case 'chess:resign':
     case 'chess:draw_offer':
     case 'chess:draw_accept':
+    case 'pong:resign':
       return fc.record({
         type: fc.constant(type),
         payload: fc.record({ duelId: duelIdArb }),
+      });
+    case 'pong:paddle_input':
+      return fc.record({
+        type: fc.constant('pong:paddle_input'),
+        payload: fc.record({
+          duelId: duelIdArb,
+          // Monotonic uint32 — schema rejects negative, non-integer, and > 0xFFFFFFFF.
+          sequenceNumber: fc.integer({ min: 0, max: 0xffffffff }),
+          // Schema accepts any finite number; out-of-field clamping is anti-cheat
+          // surface in the worker, NOT a validation concern.
+          paddleY: fc.double({ min: -10_000, max: 10_000, noNaN: true }),
+        }),
       });
   }
 }

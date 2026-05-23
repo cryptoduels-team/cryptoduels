@@ -152,4 +152,110 @@ describe('ClientMessageSchema', () => {
       }
     });
   });
+
+  describe('pong:paddle_input', () => {
+    it('accepts valid paddle input', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 42, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('accepts sequenceNumber 0 (monotonic uint32 starts at 0)', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 0, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('accepts sequenceNumber at uint32 max', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 0xffffffff, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('rejects negative sequenceNumber', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: -1, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects sequenceNumber above uint32 max', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 0x100000000, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects non-integer sequenceNumber', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 3.14, paddleY: 250 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects NaN paddleY (server cannot clamp non-finite values)', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 1, paddleY: Number.NaN },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects Infinity paddleY', () => {
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 1, paddleY: Number.POSITIVE_INFINITY },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('accepts moderately out-of-field paddleY (server clamps inside legal bounds)', () => {
+      // Anti-cheat surface lives in the worker interpolatePaddle clamp,
+      // not in the schema. Schema permits values up to 10 000 so a real
+      // client running slightly outside the field (e.g. fractional drift)
+      // still passes; the worker then clamps to PADDLE_HEIGHT/2..FIELD_HEIGHT-PADDLE_HEIGHT/2.
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 1, paddleY: 5_000 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('rejects extreme paddleY (anti-amplification cap at 10 000)', () => {
+      // Without the numeric bound an attacker could spray paddleY=1e300 at
+      // line rate and force the worker into formatting + logging millions
+      // of clamp events per second.
+      const msg = {
+        type: 'pong:paddle_input',
+        payload: { duelId: '1', sequenceNumber: 1, paddleY: 1e300 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+  });
+
+  describe('pong:resign', () => {
+    it('accepts valid resign', () => {
+      const msg = { type: 'pong:resign', payload: { duelId: '1' } };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('rejects resign with missing duelId', () => {
+      const msg = { type: 'pong:resign', payload: {} };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects resign with overlong duelId (>78 chars)', () => {
+      const msg = { type: 'pong:resign', payload: { duelId: '1'.repeat(79) } };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+  });
 });

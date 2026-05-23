@@ -1,7 +1,7 @@
 'use client';
 
 import type { MutableRefObject, RefObject } from 'react';
-import { FIELD_HEIGHT } from '@/games/pong/PongPhysics';
+import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 interface UsePongInputProps {
