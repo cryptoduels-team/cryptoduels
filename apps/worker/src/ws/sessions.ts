@@ -51,14 +51,32 @@ export class SessionManager {
     return true;
   }
 
-  /** Send the same message to multiple players. Stringifies once. */
+  /**
+   * Send the same message to multiple players. Stringifies once.
+   *
+   * Emits `ws:broadcast_skipped` warn for any registered session that is
+   * either non-OPEN or backpressured. Pong's 30 Hz snapshot rate fills the
+   * 64 KB outbound buffer in ~27 s — under one heartbeat — so silent skips
+   * would otherwise cause permanent desync with no log trail.
+   */
   notifyPlayers(addresses: `0x${string}`[], payload: ServerMessage): void {
     const msg = JSON.stringify(payload);
     for (const addr of addresses) {
       const ws = this.sessions.get(addr);
-      if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount <= BACKPRESSURE_THRESHOLD) {
-        ws.send(msg);
+      if (!ws) continue;
+      if (ws.readyState !== WebSocket.OPEN) {
+        logger.warn('ws:broadcast_skipped', { address: addr, reason: 'not_open' });
+        continue;
       }
+      if (ws.bufferedAmount > BACKPRESSURE_THRESHOLD) {
+        logger.warn('ws:broadcast_skipped', {
+          address: addr,
+          reason: 'backpressure',
+          buffered: ws.bufferedAmount,
+        });
+        continue;
+      }
+      ws.send(msg);
     }
   }
 

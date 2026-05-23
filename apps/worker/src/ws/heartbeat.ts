@@ -5,6 +5,7 @@
  * Browsers respond to protocol-level pings automatically (RFC 6455).
  */
 
+import { WebSocket } from 'ws';
 import { logger } from '../logger.js';
 import type { SessionManager } from './sessions.js';
 
@@ -36,6 +37,16 @@ export class Heartbeat {
     let pinged = 0;
 
     for (const ws of this.sessions.values()) {
+      // Skip sockets that are not in OPEN state. Calling ping()/terminate()
+      // on CONNECTING or CLOSING sockets emits a synchronous 'error' event
+      // in ws@8.20.x — at chess rates this is rare noise, but for Pong's
+      // 30 Hz traffic the reconnect window fires hundreds of these and
+      // pollutes ws:socket_error. The connection's own close handler will
+      // remove it from sessions; we let it transition naturally.
+      if (ws.readyState !== WebSocket.OPEN) {
+        continue;
+      }
+
       if (!ws.isAlive) {
         ws.terminate();
         if (ws.address) {

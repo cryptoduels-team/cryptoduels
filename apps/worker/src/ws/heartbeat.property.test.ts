@@ -7,6 +7,7 @@
 
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
 import { Heartbeat } from './heartbeat.js';
 import type { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
@@ -21,6 +22,7 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 interface MockHeartbeatWs {
   isAlive: boolean;
   address: `0x${string}`;
+  readyState: number;
   terminate: ReturnType<typeof vi.fn>;
   ping: ReturnType<typeof vi.fn>;
   authenticated: boolean;
@@ -32,6 +34,10 @@ function makeWs(opts: { isAlive: boolean; address: `0x${string}` }): MockHeartbe
   return {
     isAlive: opts.isAlive,
     address: opts.address,
+    // INV-HeartbeatTermination assumes OPEN sockets — non-OPEN handling is
+    // covered by HB.6/HB.7/HB.8 in heartbeat.test.ts. Keep this default
+    // explicit so the property test exercises the alive/dead branches only.
+    readyState: WebSocket.OPEN,
     terminate: vi.fn(),
     ping: vi.fn(),
     authenticated: true,
