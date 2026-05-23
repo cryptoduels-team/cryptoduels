@@ -21,6 +21,19 @@ metadata:
   priority: 80
 ---
 
+## Critical Rules
+
+- WebSocketServer config: `noServer: true`, `clientTracking: false`, `perMessageDeflate: false` (CRIME), `maxPayload: 4096`. NEVER `verifyClient` (deprecated in ws 8.x — use `noServer: true` + `handleUpgrade`).
+- Validate `Origin` header against allow-list inside the `upgrade` event before accepting the socket — CSWSH defense. CVE-2026-34403 (nginx-ui critical) and CVE-2026-22689 (Mailpit) confirm missing/permissive `CheckOrigin` is vector #1 in 2026.
+- Reject ALL non-auth messages until `ws.authenticated === true`. Register `error` handler FIRST or unhandled errors crash the process. Auth timeout 10s → `ws.close(4001)`; no auth in 10s = close.
+- 1 session per address — reconnect closes the previous socket with code 4002. Always guard `ws.readyState === WebSocket.OPEN` before `ws.send()`. `notifyPlayers` stringifies once, then loops sends.
+- Heartbeat: server emits WS protocol ping (opcode 0x9) every 30s; 1 missed pong → `terminate()`. Browsers CANNOT initiate protocol pings — only the server. Backpressure: skip non-critical sends when `ws.bufferedAmount > 64KB`.
+- Rate limit per (connection, messageType) via token bucket: `join_queue`/`cancel_queue` capacity 3 refill 1/s, default capacity 10 refill 5/s. 3 violations → `ws.close(4003)`. Max 3 connections per IP (upgrade handler), 1 per address (session map). Use `WeakMap` for buckets.
+- Close codes — application range is 4000-4999 (RFC 6455). CryptoDuels uses 4001 AUTH_FAILED, 4002 SESSION_REPLACED, 4003 RATE_LIMITED, 4008 POLICY_VIOLATION, 4009 SERVER_SHUTDOWN. NEVER send 1005/1006/1015 manually (reserved by runtime). Use 1012 for deploy restart (client reconnects immediately), 1013 for overload (exponential backoff).
+- NEVER log WS payloads or auth tokens — log only connection events (connect, auth, close, rate-limit-violation) with discrete fields. SIWE: `chainId` must be 2020 (mainnet) or 202601 (Saigon); validate `domain`, `uri`, `chainId`, `expirationTime` server-side; nonce is server-generated single-use.
+- Required: `ws@^8.20.1`, `viem@^2.47.6`, `zod@^3.24`. `ws.close(reason)` accepts only `string` or `Buffer` — NEVER `TypedArray` (8.20.1 security: exposes uninitialized memory). Node.js 20 EOL 2026-04-30; worker MUST run on 22 LTS or 24 LTS.
+- Graceful shutdown order (SIGTERM/SIGINT): `server.close()` → notify clients with 4009 → `clearInterval(heartbeatTimer)` → `await nonceQueue.drain()` → `unwatch()` on-chain events → `wss.close()` → `process.exit(0)`. Draining target: 30s.
+
 > Verificado: 2026-05-22. `ws` latest: **8.20.1** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade`). 8.20: exporta `PerMessageDeflate` + headers utils; `closeTimeout` desde 8.19 (default 30000ms). **8.20.1 security rules**: (1) `ws.close(reason)` — usar siempre `string` o `Buffer`, NUNCA `TypedArray` (expone memoria sin inicializar); (2) validar headers count en upgrade handler (crash vía headers > `maxHeadersCount`). Node.js 24 LTS: `WebSocket` nativo solo cliente — `ws` sigue obligatorio para servidor. **Node.js 20 EOL 30-abr-2026** — migrar a 22 LTS o 24 LTS.
 >
 > **Hallazgos 2026-05 sin cambios en API:**

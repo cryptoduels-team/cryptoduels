@@ -26,6 +26,18 @@ metadata:
   priority: 70
 ---
 
+## Critical Rules
+
+- Every WS message MUST use the standard envelope: `{ type: string, v: 1, ts: number, cid?: string, data: object }`. `type` is snake_case and the discriminator for routing; `v` is the protocol version integer (bump on breaking change); `ts` is `Date.now()` set by the sender; `cid` is a UUID v4 on request/response pairs.
+- Transport is JSON over WSS — NOT MessagePack/Protobuf. CryptoDuels messages are <4KB and low-frequency; JSON adds <1ms overhead and stays human-debuggable. Binary formats add schema complexity without measurable benefit at this scale.
+- Validation at boundary: parse with `z.discriminatedUnion("type", [...])` + `safeParse`. Reject malformed messages with `{ type: "error", data: { code, message } }` — do NOT disconnect (could be a client bug). Disconnect only on 3 violations (rate-limit-style policy enforcement).
+- BigInt serialization: use Zod 4.1 `z.codec()` for BigInt ↔ string conversion. NEVER call `JSON.stringify` on a raw BigInt — it throws `TypeError`. Wallet amounts, fees, prize pools all transit as strings on the wire.
+- Versioning policy: BACKWARD (new server reads old clients), FORWARD (new clients tolerate old servers via unknown-field ignore), FULL (both at once during migration). Bump `v` only when removing or renaming a field; adding optional fields is non-breaking.
+- correlationId (`cid`) is REQUIRED for any message that affects player state or funds (`match:found`, `duel:resolved`, `duel:cancelled`). Fire-and-forget progress pings (`duel:resolving`) MAY omit `cid`. Client uses `cid` for exactly-once delivery + retry deduplication.
+- Pipelining + serialize-once-broadcast-many: `notifyPlayers(addresses, payload)` stringifies the envelope ONCE then loops `ws.send(buf)`. Never re-serialize per recipient — saves CPU on broadcast.
+- Trace context propagation: include `traceId` in envelope when worker emits to client to correlate frontend logs with worker logs (Sentry/Pino). In-band token renewal: server pushes `auth:refresh` envelope with new JWT before expiry — never force a reconnect to refresh.
+- DoS defense: `maxPayload: 4096` on WebSocketServer caps single-message size; `correlationManager` has a TTL cleanup loop (5 min default) preventing memory leak from never-acked requests.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:

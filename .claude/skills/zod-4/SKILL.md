@@ -17,6 +17,19 @@ auto_invoke:
 >
 > **References**: `references/codec-patterns.md` · `references/rhf-integration.md` · `references/mini-bundle.md`
 
+## Critical Rules
+
+- Always `import { z } from "zod"` — NEVER `from "zod/v4"` (legacy alias from migration period; can shadow with Zod 3 schemas and break type inference).
+- Use top-level string formats: `z.email()`, `z.uuid()`, `z.url()`, `z.ipv4()`, `z.iso.datetime()` — NEVER the method form `z.string().email()` (deprecated in v4, still works but slower and noisier).
+- Object variants: `z.strictObject({...})` and `z.looseObject({...})` — NEVER `z.object({...}).strict()` / `.passthrough()` (deprecated).
+- Error API: `z.treeifyError(err)` and `z.flattenError(err)` — NEVER `err.format()` / `err.flatten()` (removed in v4). Use `z.prettifyError(err)` for human-readable output.
+- Composition: `schema.extend(other)` — NEVER `.merge()` (deprecated). If base schema has `.refine()`, use `.safeExtend()` or rebuild with `z.object(schema.shape).extend({...})`.
+- `z.record(K, V)` REQUIRES 2 arguments — single-arg form eliminated. `z.function()` is a factory: declare `.input([...])` and `.output(...)` upfront, NOT `.args()` / `.returns()`.
+- Pick/Omit on refined schemas (v4.3+) THROWS at runtime: `RefinedUser.pick({...})` fails. Workaround: `z.object(RefinedUser.shape).pick({...})` — rebuilds without refinements.
+- BigInt parsing: `z.coerce.bigint()` accepts strings AND numbers — gotcha: precision loss for numbers > 2^53. For USDC amounts (6 decimals, max $16M before precision loss), use `z.codec(z.string(), z.bigint(), { decode: s => BigInt(s), encode: b => b.toString() })`.
+- Error map precedence INVERTED in v4: schema-level error map now wins over `.parse(data, { error })` arg. Old code that relied on parse-time override silently breaks.
+- Migration: `npx @zod/codemod --transform v3-to-v4 --dry-run ./src` first, then drop `--dry-run`. Codemod handles ~80% — manually fix refined `.pick()`, `.function()` factories, custom error maps.
+
 ## Breaking Changes from Zod 3 (resumen)
 
 ```typescript

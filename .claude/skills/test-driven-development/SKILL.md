@@ -17,6 +17,18 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Test-Driven Development (TDD)
 
+## Critical Rules
+
+- The Iron Law: NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST. If you wrote implementation before the test, DELETE it and restart — do not keep it "as reference" or "adapt" it. Tests are the only spec the LLM cannot negotiate; 100% of CryptoDuels code is AI-driven, so without TDD the LLM hallucinates APIs (chess.js methods that don't exist, viem functions that aren't) and copies broken patterns from context.
+- Cycle: RED → Verify RED → GREEN → Verify GREEN → REFACTOR → next test. If you didn't watch the test fail, you don't know if it tests the right thing. "Violating the letter of the rules is violating the spirit of the rules" — applies to skipping the RED verification step too.
+- Each RED test is minimal and tests ONE behavior. Test name describes the behavior in plain language (`'retries failed operations 3 times'`, NOT `'test retry'`). Test real behavior + state transitions, NEVER implementation trivia.
+- Bug fixes ALWAYS start with a failing regression test that reproduces the exact bug. If you can't reproduce it as a test, you haven't understood the bug.
+- Use real implementations of internal collaborators in tests. Mock ONLY external boundaries (RPC, DB, WS connections, on-chain contracts). Heavy mocking signals broken design — refactor instead.
+- Property-based testing (REQUIRED for pure functions with large input space): `fast-check 4.7.0` + `@fast-check/vitest 0.4.1`. Use for fee math, USDC BigInt conversions, mulberry32 determinism, paddle physics invariants. Cover the input space, not just happy-path examples.
+- Mutation testing (smart-contract critical paths): `Stryker 9.6.1` for TypeScript, Foundry `forge invariant` for Solidity. Score ≥80% on contract paths that move funds.
+- AI-assisted TDD: when delegating a feature to a sub-agent, the sub-agent receives the failing tests as the spec. NEVER let the sub-agent write tests AND implementation in one shot — that's a recipe for tautological tests that pass without testing anything. Read `references/ai-assisted-tdd.md` BEFORE delegating.
+- Exception triage: throwaway prototypes, generated code (validate post-hoc), config files. Thinking "skip TDD just this once" on production code is rationalization — stop.
+
 ## Overview
 
 Write the test first. Watch it fail. Write minimal code to pass.

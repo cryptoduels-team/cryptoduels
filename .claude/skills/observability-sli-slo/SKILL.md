@@ -27,6 +27,18 @@ metadata:
   priority: 60
 ---
 
+## Critical Rules
+
+- Track the 4 Golden Signals (Google SRE): Latency, Traffic, Errors, Saturation. For CryptoDuels these map to: duel resolution / VRF callback / matchmaking wait (Latency); duels created per hour / WS connections / queue depth (Traffic); operator tx failures / 5xx rate / VRF reverts (Errors); nonce queue depth / WS connection count / operator RON balance (Saturation).
+- SLI formula is always `good_events / total_valid_events`. SLO is the target on the SLI ("p99 < 6s, 99.5% of time over 30d window"). CryptoDuels has NO formal SLA but operators move real USDC — treat SLOs as binding, freeze deploys when error budget is depleted.
+- Pick the SLI shape by traffic profile: **request-based** (`good_events / total_events`) for high-impact-per-event paths even at low volume (deposit, duel resolve, matchmaking) — CryptoDuels MVP default; **duration-based** (`good_windows / total_windows`) for uptime/availability where volume is irrelevant (WS connection time, withdraw availability).
+- Mandatory SLOs for CryptoDuels: `withdraw_cancel_availability` 99.9% duration-based (NEVER-PAUSE on-chain), `deposit_completion_latency` p99 ≤ 12s, `duel_resolution_latency` p99 ≤ 6s, `matchmaking_wait` p99 ≤ 6s, `ws_message_latency` p99 ≤ 200ms, `operator_tx_success_rate` ≥ 99.5%.
+- Multi-step SLI composition: use STRICT AND for top-level user-facing SLOs (deposit = approve OK AND transferFrom OK AND DepositCompleted observed). Use per-step labels (`deposit_step="approve|transfer|event"`) for diagnostics — never publish per-step SLOs as if they were the whole funnel.
+- Burn rate alerts: 4-tier MWMBR (Multi-Window Multi-Burn-Rate, Google SRE Workbook). Page on fast burn (2% budget in 1h with 5min window), ticket on slow burn (10% budget in 6h with 30min window). Pure threshold alerts (`latency > X`) are LAST resort — they page on noise, not on user-facing reliability degradation.
+- Error budget math: 99.9% SLO over 30 days = 43.2 min/month of allowed downtime. Track in minutes consumed, not just percentage. When budget hits zero → freeze risky deploys, focus on reliability work. Reset on 30d rolling window, not calendar month.
+- Cardinality discipline: NEVER tag metrics with high-cardinality dimensions (`playerId`, `duelId`, `txHash`). Use bucketed labels (`tier`, `gameType`, `endpoint`) and route per-entity context through traces (OTel `traceId`), not metric labels. Cardinality explosion takes down Prometheus / Sentry.
+- Tooling: Sentry v10.47 (OTel v2 native) for traces + errors. Prometheus recording rules for burn rate windows (compute once, alert N tiers). OpenSLO v1 YAML spec for SLO definitions in repo (`.slo/` folder, committed). Dashboards: 1 per surface (lobby / duel-active / wallet), each shows the 4 signals + budget burn.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:

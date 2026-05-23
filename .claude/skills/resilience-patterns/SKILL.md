@@ -56,6 +56,17 @@ metadata:
   priority: 85
 ---
 
+## Critical Rules
+
+- Resilience stack order (outer → inner): `Circuit Breaker → Bulkhead → Retry → Timeout`. Every external call (RPC, USDC, Redis, on-chain event subscription) MUST pass through all four. Skipping a layer requires explicit justification.
+- Cockatiel `^3.2.1` (npm latest) is the policy library. Cockatiel `4.0.0` (GitHub master) is ESM-only + Node ≥22 — wait for npm release before migrating. Opossum `^9.0` is the validated alternative; do NOT mix both in the same process.
+- Timeouts MUST use `AbortController` (not `Promise.race` with `setTimeout`) — guarantees cancellation of in-flight fetch/IO. Retry backoff formula: `delay = min(baseDelay * 2^attempt + random(0, 1000), maxDelay)` — exponential + jitter. Max 3 retries for read ops, 1 for write ops touching funds.
+- Ronin RPC failover chain (Skynet sunset Q1 2026): Alchemy → Chainstack → dRPC → Ronin public. Health check rotates endpoints on circuit breaker open; never hardcode a single RPC URL in code.
+- Health endpoints split: `/livez` (process is up — return 200 unconditionally) vs `/readyz` (worker accepts traffic — checks RPC, Redis, sessions warm). Railway reads `/readyz` for routing decisions.
+- Graceful shutdown sequence (SIGTERM/SIGINT): stop accepting new connections → notify clients with WS close 4009 → `clearInterval(heartbeatTimer)` → `await nonceQueue.drain()` → `unwatch()` event listeners → `wss.close()` → `redis.quit()` → `process.exit(0)`. Register a hard-exit watchdog at 35s — Railway `drainingSeconds = 30`, so worker must finish within 30s.
+- Bulkhead caps per subsystem: matchmaking max 100 in-flight, on-chain reads max 20, operator txs max 1 (single nonce queue). Exceeding cap returns `503 Service Degraded`, never queues unbounded.
+- Undici CVE-2026-22036 (CVSS 3.7): decompression chain unbounded via `Content-Encoding`; fix `undici >= 6.23.0` or `>= 7.18.2`. Verify with `pnpm list undici` before deploy.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
