@@ -1,0 +1,323 @@
+/**
+ * PongBot unit tests — server-side AI with difficulty levels (T16 / REQ-W8, REQ-T5).
+ *
+ * Tests cover: reaction delay per difficulty, accuracy distribution per difficulty,
+ * anticheat pass-through, determinism (same seed → same noise sequence),
+ * env var parsing, and defensive null-state guard.
+ *
+ * Bot state is per-duelId. PRNG is mulberry32(seed + slot * 0x9E3779B1) —
+ * separate from the physics PRNG bound to `state.__rng`.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import {
+  FIELD_HEIGHT,
+  PADDLE_HEIGHT,
+  PADDLE_MARGIN,
+  FIELD_WIDTH,
+} from '@cryptoduels/shared/src/games/pong/physics.js';
+import type { PongGameState } from './types.js';
+
+vi.mock('../../logger.js', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
+}));
+
+import { logger } from '../../logger.js';
+import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
+import { PongBot, gaussianNoise } from './bot.js';
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+const SEED = 12345;
+const DUEL_ID = 99n;
+const P1 = '0xaaaa' as `0x${string}`;
+const P2 = '0xbbbb' as `0x${string}`;
+
+/** Build a minimal PongGameState — ball moving toward p2 paddle. */
+function makeGame(opts?: Partial<PongGameState>): PongGameState {
+  return {
+    duelId: DUEL_ID,
+    seed: SEED,
+    p1Address: P1,
+    p2Address: P2,
+    startedAtNs: 0n,
+    isBot: true,
+    status: 'active',
+    ball: {
+      // Ball heading right toward p2 (positive vx)
+      x: 400,
+      y: FIELD_HEIGHT / 2,
+      vx: 300,
+      vy: 0,
+      speed: 300,
+    },
+    p1Y: FIELD_HEIGHT / 2,
+    p2Y: FIELD_HEIGHT / 2,
+    score: { p1: 0, p2: 0 },
+    serving: false,
+    timeRemainingMs: 60_000,
+    inputQueues: { p1: [], p2: [] },
+    lastProcessedSeq: { p1: 0, p2: 0 },
+    replayLog: [],
+    tick: 1,
+    disconnectedSince: null,
+    disconnectedSlot: null,
+    ...opts,
+  };
+}
+
+// ── Delay tests ──────────────────────────────────────────────────────────────
+
+describe('PongBot — reaction delay', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('easy bot delay ≈ 280ms ± 50ms', () => {
+    const bot = new PongBot({ difficulty: 'easy' });
+    const game = makeGame();
+    // Step 1: enqueue reaction at t=0 (no output yet)
+    const inputImmediate = bot.computeInput(game, 0n);
+    expect(inputImmediate).toBeNull();
+
+    // Step 2: at 330ms (280+50 upper bound), reaction must be ready
+    const t330 = BigInt(330 * 1_000_000);
+    const inputAt330 = bot.computeInput(game, t330);
+    expect(inputAt330).not.toBeNull();
+
+    // Verify NOT ready before lower bound (230ms)
+    const bot2 = new PongBot({ difficulty: 'easy' });
+    const game2 = makeGame();
+    bot2.computeInput(game2, 0n); // enqueue
+    const t229 = BigInt(229 * 1_000_000);
+    expect(bot2.computeInput(game2, t229)).toBeNull();
+  });
+
+  it('normal bot delay ≈ 140ms ± 30ms', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+    expect(bot.computeInput(game, 0n)).toBeNull(); // enqueue + no output
+
+    const t170 = BigInt(170 * 1_000_000);
+    expect(bot.computeInput(game, t170)).not.toBeNull();
+  });
+
+  it('hard bot delay ≈ 60ms ± 15ms', () => {
+    const bot = new PongBot({ difficulty: 'hard' });
+    const game = makeGame();
+    expect(bot.computeInput(game, 0n)).toBeNull(); // enqueue + no output
+
+    const t75 = BigInt(75 * 1_000_000);
+    expect(bot.computeInput(game, t75)).not.toBeNull();
+  });
+});
+
+// ── Accuracy tests ────────────────────────────────────────────────────────────
+
+describe('PongBot — accuracy distribution', () => {
+  /**
+   * Run N bot computeInput cycles on a deterministic game state and measure
+   * how often the returned paddleY lands within PADDLE_HEIGHT/2 of the
+   * true ball-Y-at-paddle-X (a "hit").
+   *
+   * Two-step: first call at t=0 triggers the reaction queue; second call
+   * at t=delay+1ms emits the result.
+   */
+  function measureAccuracy(difficulty: 'easy' | 'normal' | 'hard', iterations = 1000): number {
+    // Ball at paddle X position already (no travel time to predict)
+    const paddleX = FIELD_WIDTH - PADDLE_MARGIN - 6; // p2 paddle X center
+    // Choose a delay larger than any difficulty's max delay
+    const emitAtNs = BigInt(1_000 * 1_000_000); // 1000ms in nanoseconds
+    let hits = 0;
+    for (let i = 0; i < iterations; i++) {
+      const seed = SEED + i; // Different seed per iteration for independent draws
+      const bot = new PongBot({ difficulty });
+      const game = makeGame({
+        seed,
+        duelId: BigInt(i),
+        ball: { x: paddleX - 1, y: FIELD_HEIGHT / 2, vx: 300, vy: 0, speed: 300 },
+      });
+      // Step 1: enqueue reaction at t=0
+      bot.computeInput(game, 0n);
+      // Step 2: emit when delay has elapsed
+      const input = bot.computeInput(game, emitAtNs);
+      if (input !== null) {
+        const trueY = FIELD_HEIGHT / 2;
+        if (Math.abs(input.paddleY - trueY) <= PADDLE_HEIGHT / 2) {
+          hits++;
+        }
+      }
+    }
+    return hits / iterations;
+  }
+
+  it('easy bot accuracy ≈ 0.71 ± 0.04 (1000 seeds)', () => {
+    const accuracy = measureAccuracy('easy', 1000);
+    expect(accuracy).toBeGreaterThanOrEqual(0.67);
+    expect(accuracy).toBeLessThanOrEqual(0.75);
+  });
+
+  it('normal bot accuracy ≈ 0.90 ± 0.03 (1000 seeds)', () => {
+    const accuracy = measureAccuracy('normal', 1000);
+    expect(accuracy).toBeGreaterThanOrEqual(0.87);
+    expect(accuracy).toBeLessThanOrEqual(0.93);
+  });
+
+  it('hard bot accuracy ≈ 0.99 ± 0.01 (1000 seeds)', () => {
+    const accuracy = measureAccuracy('hard', 1000);
+    expect(accuracy).toBeGreaterThanOrEqual(0.98);
+    expect(accuracy).toBeLessThanOrEqual(1.0);
+  });
+});
+
+// ── Anticheat integration ─────────────────────────────────────────────────────
+
+describe('PongBot — anticheat pass-through', () => {
+  it('bot input passes anticheat.validateInput as accept (no speed_clamp, no duplicate, no large_gap)', async () => {
+    const { createAntiCheat } = await import('./anticheat.js');
+    const ac = createAntiCheat();
+    const bot = new PongBot({ difficulty: 'hard' });
+    const game = makeGame();
+
+    // Step 1: enqueue reaction at t=0 (ball vx>0 triggers prediction)
+    bot.computeInput(game, 0n);
+    // Step 2: emit after hard delay (60ms + margin = 200ms)
+    const tReady = BigInt(200 * 1_000_000);
+    const input = bot.computeInput(game, tReady);
+    expect(input).not.toBeNull();
+
+    const mockSocket = {
+      readyState: WebSocket.OPEN,
+      close: vi.fn(),
+    } as unknown as import('../../ws/types.js').AuthenticatedWebSocket;
+
+    const result = ac.validateInput(game, input!, mockSocket);
+    expect(result.kind).toBe('accept');
+  });
+});
+
+// ── Defensive null guard ──────────────────────────────────────────────────────
+
+describe('PongBot — defensive guards', () => {
+  it('computeInput returns null when game state has status ended', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame({ status: 'ended' });
+    const result = bot.computeInput(game, BigInt(5_000 * 1_000_000));
+    expect(result).toBeNull();
+  });
+
+  it('computeInput returns null when ball moving away from bot (vx negative for p2 slot)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    // Ball moving left (toward p1), bot is p2 — no prediction needed yet
+    const game = makeGame({
+      ball: { x: 400, y: FIELD_HEIGHT / 2, vx: -300, vy: 0, speed: 300 },
+    });
+    // At t=0, no pending reaction queued yet for a ball moving away
+    const result = bot.computeInput(game, 0n);
+    expect(result).toBeNull();
+  });
+});
+
+// ── gaussianNoise golden test (Cat-C.1) ───────────────────────────────────────
+
+describe('gaussianNoise — golden value (Node 22 LTS regression guard)', () => {
+  it('mulberry32(1337) → gaussianNoise(prng, 1.0) = exact float pinned to Node 22 LTS', () => {
+    // Pin the exact value observed on Node 22 LTS. If this test fails after a Node
+    // upgrade, it means Math.log/sqrt/cos precision changed — update Dockerfile/railway.toml
+    // to pin the new Node version AND update this golden value accordingly.
+    const prng = mulberry32(1337);
+    const sample = gaussianNoise(prng, 1.0);
+    expect(sample).toBeCloseTo(0.6770211046367646, 10);
+  });
+
+  it('sigma=0: consumes 2 prng draws then returns 0 (PRNG stream alignment preserved)', () => {
+    // With H2 fix: both sigma=0 and sigma>0 consume exactly 2 draws.
+    // Verify by checking the PRNG state advances identically for sigma=0.
+    const prng1 = mulberry32(42);
+    gaussianNoise(prng1, 0); // sigma=0 — must consume 2 draws
+    const afterSigma0 = prng1(); // 3rd draw
+
+    const prng2 = mulberry32(42);
+    gaussianNoise(prng2, 1.0); // sigma=1.0 — consumes 2 draws
+    const afterSigma1 = prng2(); // 3rd draw
+
+    expect(afterSigma0).toBe(afterSigma1); // Same PRNG state after both paths
+  });
+});
+
+// ── Determinism ───────────────────────────────────────────────────────────────
+
+describe('PongBot — determinism', () => {
+  it('same seed → same noise sequence across two bot instances', () => {
+    // Two-step: enqueue at t=0, emit at t=500ms
+    const tEmit = BigInt(500 * 1_000_000);
+
+    // Run bot A and bot B with same seed/duelId — must produce identical paddleY
+    const results: Array<number | null> = [];
+    for (let run = 0; run < 2; run++) {
+      const bot = new PongBot({ difficulty: 'easy' });
+      const game = makeGame({ seed: SEED, duelId: DUEL_ID });
+      bot.computeInput(game, 0n); // enqueue
+      const input = bot.computeInput(game, tEmit); // emit
+      results.push(input?.paddleY ?? null);
+    }
+
+    expect(results[0]).not.toBeNull();
+    expect(results[0]).toBe(results[1]);
+  });
+
+  it('different seed → different noise (probabilistic)', () => {
+    const tEmit = BigInt(500 * 1_000_000);
+    const paddleYs = new Set<number>();
+
+    for (let seed = 0; seed < 20; seed++) {
+      const bot = new PongBot({ difficulty: 'easy' });
+      const game = makeGame({ seed, duelId: BigInt(seed) });
+      bot.computeInput(game, 0n); // enqueue
+      const input = bot.computeInput(game, tEmit); // emit
+      if (input !== null) paddleYs.add(input.paddleY);
+    }
+    // With 20 different seeds, we expect > 5 distinct paddleY values (not all same)
+    expect(paddleYs.size).toBeGreaterThan(5);
+  });
+});
+
+// ── fromEnv ───────────────────────────────────────────────────────────────────
+
+describe('PongBot.fromEnv', () => {
+  beforeEach(() => {
+    vi.mocked(logger.warn).mockClear();
+    vi.mocked(logger.info).mockClear();
+  });
+
+  it('missing PONG_BOT_DIFFICULTY → defaults to normal, no warn', () => {
+    const bot = PongBot.fromEnv({});
+    expect(bot['config'].difficulty).toBe('normal');
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
+  });
+
+  it('valid PONG_BOT_DIFFICULTY=easy → returns easy bot', () => {
+    const bot = PongBot.fromEnv({ PONG_BOT_DIFFICULTY: 'easy' });
+    expect(bot['config'].difficulty).toBe('easy');
+  });
+
+  it('valid PONG_BOT_DIFFICULTY=hard → returns hard bot', () => {
+    const bot = PongBot.fromEnv({ PONG_BOT_DIFFICULTY: 'hard' });
+    expect(bot['config'].difficulty).toBe('hard');
+  });
+
+  it('invalid PONG_BOT_DIFFICULTY → defaults to normal + logger.warn once', () => {
+    const bot = PongBot.fromEnv({ PONG_BOT_DIFFICULTY: 'ultra' });
+    expect(bot['config'].difficulty).toBe('normal');
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      expect.stringContaining('pong:bot'),
+      expect.objectContaining({ value: 'ultra' }),
+    );
+  });
+});

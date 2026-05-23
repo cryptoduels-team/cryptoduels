@@ -11,6 +11,7 @@
 import { EventEmitter } from 'node:events';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ChessEndReason, ReplayEntry } from '../chess/types.js';
+import type { PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
 import { logger } from '../logger.js';
 
 // ── Domain Event Definitions ──────────────────────────────────────────
@@ -82,6 +83,18 @@ export interface DomainEvents {
     winner: `0x${string}` | null;
     reason: ChessEndReason;
     replayLog: ReplayEntry[];
+  };
+
+  /** Pong game ended — trigger on-chain resolution saga (T17 / P2b) */
+  PongGameEnded: {
+    duelId: bigint;
+    winner: `0x${string}` | null;
+    reason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw';
+    replayLog: PongReplayEntry[];
+    seed: number;
+    timeRemainingMs: number;
+    p1Address: `0x${string}`;
+    p2Address: `0x${string}`;
   };
 
   /** Compensation retry exhausted for a player — requires manual intervention */
