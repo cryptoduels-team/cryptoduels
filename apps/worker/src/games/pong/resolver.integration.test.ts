@@ -59,7 +59,13 @@ interface UsdcLedger {
   balances: Map<`0x${string}`, bigint>;
   /** Escrowed USDC for active duels (both players' entry amounts). */
   escrow: bigint;
-  /** Total USDC in the vault contract. */
+  /**
+   * Protocol fee accumulated on resolution. Tracked separately so RI.3 can
+   * verify value conservation: `preBalance === sum(balances) + escrow + feeBalance`
+   * (no USDC vanishes into the ether during resolution).
+   */
+  feeBalance: bigint;
+  /** Total USDC in the vault contract (balances + escrow + feeBalance). */
   contractBalance: () => bigint;
 }
 
@@ -69,6 +75,7 @@ function makeUsdcLedger(): UsdcLedger {
     [PLAYER_B, 0n],
   ]);
   let escrow = 0n;
+  let feeBalance = 0n;
 
   return {
     balances,
@@ -78,8 +85,14 @@ function makeUsdcLedger(): UsdcLedger {
     set escrow(v: bigint) {
       escrow = v;
     },
+    get feeBalance() {
+      return feeBalance;
+    },
+    set feeBalance(v: bigint) {
+      feeBalance = v;
+    },
     contractBalance: () => {
-      let total = escrow;
+      let total = escrow + feeBalance;
       for (const v of balances.values()) total += v;
       return total;
     },
@@ -122,13 +135,16 @@ function makeSkillGameCreator(
         throw baseError;
       }
 
-      // Simulate resolution: release escrow → winner gets prize pool.
+      // Simulate resolution: release escrow → winner gets prize pool minus fee.
+      // Fee is credited to the ledger's feeBalance so value-conservation is auditable
+      // (post-resolution contractBalance() === preBalance, fee never disappears).
       const prizePool = ledger.escrow;
       ledger.escrow = 0n;
       const fee = (prizePool * 500n) / 10_000n; // 5% fee
       const winnerPrize = prizePool - fee;
       const winnerAddr = winnerIndex === 1 ? PLAYER_A : PLAYER_B;
       ledger.balances.set(winnerAddr, (ledger.balances.get(winnerAddr) ?? 0n) + winnerPrize);
+      ledger.feeBalance = ledger.feeBalance + fee;
 
       const txHash = `0x${'aa'.repeat(32)}` as `0x${string}`;
       return txHash;
@@ -301,14 +317,20 @@ describe('T27 — Resolver integration: resolveSkillDuel gameType=4', () => {
     h.manager.endGame(game, 'p1', 'points');
     await h.flush();
 
-    // Post-resolution invariant: escrow=0, winner balance = prizePool - fee
+    // Post-resolution invariant: escrow=0, winner balance = prizePool - fee.
+    // Value conservation: total USDC in the contract is unchanged across resolution
+    // (escrow → balances + fee). Asserting `preBalance === postBalance` proves no
+    // USDC vanished; asserting the fee landed in `feeBalance` proves the fee is
+    // accounted-for, not lost.
     const postBalance = h.ledger.contractBalance();
-    // Total USDC in contract is now: 0 (escrow) + winnerPrize (balances) = 95% of pot
-    // Pre === post is FALSE here (fee was distributed), but the sum:
-    //   sum(balances) + escrow == contractBalance()  holds by construction.
+    expect(postBalance).toBe(preBalance); // conservation of value
+
     const sumBalances =
       (h.ledger.balances.get(PLAYER_A) ?? 0n) + (h.ledger.balances.get(PLAYER_B) ?? 0n);
-    expect(sumBalances + h.ledger.escrow).toBe(postBalance);
+    const expectedFee = (preBalance * 500n) / 10_000n; // 5% of pot
+    const expectedWinnerPrize = preBalance - expectedFee;
+    expect(sumBalances).toBe(expectedWinnerPrize);
+    expect(h.ledger.feeBalance).toBe(expectedFee);
 
     // Escrow is fully released post resolution.
     expect(h.ledger.escrow).toBe(0n);
