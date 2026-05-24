@@ -1,9 +1,7 @@
 /**
- * Event processor — routes on-chain events to domain handlers.
- *
- * Processes DuelCreated, DuelResolved, DuelCancelled events.
- * Uses idempotency via txHash+logIndex deduplication.
- * Notifies affected players via WebSocket.
+ * Event processor — routes on-chain events (DuelCreated, DuelResolved,
+ * DuelCancelled, Deposited, Withdrawn, SkillDuelResolved, SkillDuelDraw) to
+ * domain handlers using txHash+logIndex deduplication.
  */
 
 import crypto from 'node:crypto';
@@ -97,14 +95,11 @@ export class EventProcessor {
     // Cleanup dedup set if too large
     if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
       const entries = Array.from(this.processedEvents);
-      const toDelete = entries.slice(0, entries.length - MAX_PROCESSED_EVENTS / 2);
-      for (const key of toDelete) {
-        this.processedEvents.delete(key);
-      }
+      entries.slice(0, entries.length - MAX_PROCESSED_EVENTS / 2).forEach((k) =>
+        this.processedEvents.delete(k),
+      );
     }
 
-    // Decode event — use `as unknown as` since viem's generic return type
-    // doesn't narrow with our const ABI tuple
     let decoded: { eventName: string; args: unknown };
     try {
       decoded = decodeEventLog({
@@ -120,11 +115,8 @@ export class EventProcessor {
       return;
     }
 
-    // Cast chain `as unknown as X` is necessary across all branches because
-    // viem's `decodeEventLog` returns a discriminated union widened to
-    // `Record<string, unknown>` when the ABI is not narrowed at the call
-    // site — the runtime shape is guaranteed correct by `eventName` matching
-    // its `inputs`, but the static type can't see that bridge.
+    // `as unknown as X` is needed: viem widens the return to Record<string, unknown>
+    // when ABI is not narrowed — runtime shape is correct, types can't see that.
     const args = decoded.args as Record<string, unknown>;
 
     switch (decoded.eventName) {
