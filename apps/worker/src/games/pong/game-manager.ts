@@ -159,6 +159,7 @@ export class PongGameManager {
       tick: 0,
       disconnectedSince: null,
       disconnectedSlot: null,
+      lastEndReason: null,
     };
     // The PRNG itself is bound at create-time; serves draw from it.
     Object.defineProperty(state, '__rng', { value: rng, enumerable: false });
@@ -431,6 +432,7 @@ export class PongGameManager {
   endGame(game: PongGame, winner: 'p1' | 'p2' | null, reason: GameEndContext['reason']): void {
     if (game.state.status === 'ended') return;
     game.state.status = 'ended';
+    game.state.lastEndReason = reason; // Set BEFORE onGameEnd fires so cache populates with correct reason.
     const pendingForfeit = this.forfeitTimers.get(game.state.duelId);
     if (pendingForfeit) {
       clearTimeout(pendingForfeit.handle);

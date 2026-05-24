@@ -69,6 +69,8 @@ export interface PongGameState {
   disconnectedSince: bigint | null;
   /** Which player slot is currently disconnected (paddle frozen). Null when both online. */
   disconnectedSlot: 1 | 2 | null;
+  /** The reason passed to `endGame()`. Set once when the game ends; null until then. */
+  lastEndReason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw' | null;
 }
 
 /**

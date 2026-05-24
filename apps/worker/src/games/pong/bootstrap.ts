@@ -11,6 +11,7 @@ import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
+import type { GameEndContext } from './game-manager.js';
 import { PongGameManager } from './game-manager.js';
 import { PongLoop } from './loop.js';
 import { PongResolver } from './resolver.js';
@@ -19,6 +20,8 @@ export interface PongBootstrap {
   readonly manager: PongGameManager;
   readonly loop: PongLoop;
   readonly resolver: PongResolver;
+  /** Short-lived cache bridging the endGame callback to emitPongResolved/emitPongDraw. */
+  readonly endedGames: Map<bigint, { reason: GameEndContext['reason'] }>;
 }
 
 export interface PongBootstrapDeps {
@@ -29,9 +32,18 @@ export interface PongBootstrapDeps {
 
 export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
   const manager = new PongGameManager();
+  /** Bridges endGame reason to emitPongResolved/emitPongDraw on the wire path. */
+  const endedGames = new Map<bigint, { reason: GameEndContext['reason'] }>();
+
   manager.setGameEndHandler((ctx) => {
+    const duelId = ctx.game.state.duelId;
+    endedGames.set(duelId, { reason: ctx.reason });
+    // TTL cleanup: prevent unbounded growth if emitPongResolved never fires
+    // (e.g. worker restart between endGame and SkillDuelResolved confirmation).
+    setTimeout(() => endedGames.delete(duelId), 60_000).unref();
+
     deps.bus.emit('PongGameEnded', {
-      duelId: ctx.game.state.duelId,
+      duelId,
       winner:
         ctx.winner === 'p1'
           ? ctx.game.state.p1Address
@@ -47,7 +59,7 @@ export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
     });
     logger.info('pong:game_end_callback', {
       action: 'pong_game_end_callback',
-      duelId: ctx.game.state.duelId.toString(),
+      duelId: duelId.toString(),
       winner: ctx.winner,
       reason: ctx.reason,
     });
@@ -56,7 +68,7 @@ export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
   const loop = new PongLoop(manager);
   const resolver = new PongResolver(deps.duelCreator, deps.duelState);
 
-  return { manager, loop, resolver };
+  return { manager, loop, resolver, endedGames };
 }
 
 /**

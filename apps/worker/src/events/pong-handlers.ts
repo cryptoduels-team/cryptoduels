@@ -32,7 +32,7 @@ import {
   POINTS_TO_WIN,
   SPEED_INCREMENT,
 } from '@cryptoduels/shared/src/games/pong/physics.js';
-import type { PongGameManager } from '../games/pong/game-manager.js';
+import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
@@ -205,10 +205,27 @@ export function startPongDuel(
   }
 }
 
+type GameOverReason = GameEndContext['reason'];
+
+/**
+ * Maps the game-end reason to a human-readable Spanish RAE string for the
+ * `finalReason` field in `pong:game_over`. First word capitalised only.
+ */
+function humanReason(reason: GameOverReason): string {
+  switch (reason) {
+    case 'points':       return 'Duelo resuelto en cadena';
+    case 'time':         return 'Tiempo agotado';
+    case 'forfeit':      return 'Oponente abandonó';
+    case 'sudden_death': return 'Muerte súbita';
+    case 'draw':         return 'Empate';
+  }
+}
+
 interface PongResolveDeps {
   readonly pongManager?: PongGameManager;
   readonly sessions: SessionManager;
   readonly deliveryManager?: DeliveryManager;
+  readonly endedGames?: Map<bigint, { reason: GameOverReason }>;
 }
 
 /**
@@ -259,15 +276,19 @@ export function emitPongResolved(
   const winnerSlot: 'p1' | 'p2' = winner === player1 ? 'p1' : 'p2';
   const finalScore = readFinalScore(deps.pongManager, player1);
 
+  const cached = deps.endedGames?.get(args.duelId);
+  const reason: GameOverReason = cached?.reason ?? 'points'; // 'points' = legacy fallback for cache miss
+  deps.endedGames?.delete(args.duelId); // best-effort cleanup (already handled by TTL, but eager is better)
+
   const gameOverPayload = {
     duelId: duelIdStr,
     winner: winnerSlot,
-    reason: 'points' as const,
+    reason,
     // SkillDuelResolvedArgs.replayHash is typed `0x${string}` at the event-type
     // boundary, matches the wire-shape literal exactly — no cast needed.
     replayHash: args.replayHash,
     finalScore,
-    finalReason: 'Duelo resuelto en cadena',
+    finalReason: humanReason(reason),
   };
 
   if (deps.deliveryManager) {
@@ -310,15 +331,19 @@ export function emitPongDraw(
   const duelIdStr = args.duelId.toString();
   const finalScore = readFinalScore(deps.pongManager, player1);
 
+  const cachedDraw = deps.endedGames?.get(args.duelId);
+  const drawReason: GameOverReason = cachedDraw?.reason ?? 'draw'; // 'draw' = default fallback
+  deps.endedGames?.delete(args.duelId);
+
   const drawPayload = {
     duelId: duelIdStr,
     winner: null,
-    reason: 'draw' as const,
+    reason: drawReason,
     // SkillDuelDrawArgs.replayHash is typed `0x${string}` at the event-type
     // boundary, matches the wire-shape literal exactly — no cast needed.
     replayHash: args.replayHash,
     finalScore,
-    finalReason: 'Empate',
+    finalReason: humanReason(drawReason),
   };
 
   if (deps.deliveryManager) {

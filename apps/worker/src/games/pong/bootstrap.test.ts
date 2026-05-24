@@ -10,9 +10,13 @@
  *       score-driven `endGame` during the drain window still reaches the bus
  *       subscriber and triggers `resolveSkillDuel`.
  * BS.2: shutdown drains in-flight settlements before clearing the manager.
+ *
+ * T-M1 additions:
+ *   PH.2 — setGameEndHandler callback populates endedGames with { reason }
+ *   PH.6 — endedGames TTL cleanup: entry removed after 60 s (fake timers)
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TypedEventBus } from '../../infra/event-bus.js';
 import { DuelStateManager } from '../../duels/state.js';
 import type { DuelCreator } from '../../duels/creator.js';
@@ -93,5 +97,88 @@ describe('Pong bootstrap — graceful shutdown ordering', () => {
 
     expect(resolverStopSpy).toHaveBeenCalledTimes(1);
     expect(managerShutdownSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── T-M1: endedGames cache wiring ────────────────────────────────────────────
+
+const ADDR_P1 = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
+const ADDR_P2 = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
+
+describe('PH.2 — setGameEndHandler callback populates endedGames cache', () => {
+  let localBus: TypedEventBus;
+  let localDuelCreator: DuelCreator;
+  let localDuelState: DuelStateManager;
+
+  beforeEach(() => {
+    localBus = new TypedEventBus();
+    localDuelCreator = makeDuelCreator();
+    localDuelState = new DuelStateManager();
+  });
+
+  it('calling endGame fires the handler and stores { reason } in endedGames', () => {
+    const pong = createPongBootstrap({ bus: localBus, duelCreator: localDuelCreator, duelState: localDuelState });
+
+    // Create a game so endGame has a valid target.
+    const game = pong.manager.createGame({
+      duelId: 99n,
+      seed: 0,
+      p1Address: ADDR_P1,
+      p2Address: ADDR_P2,
+      p1Ws: null,
+      p2Ws: null,
+      startedAtNs: 0n,
+      isBot: true,
+    });
+
+    // endedGames is the exposed cache on the bootstrap return value.
+    expect(pong.endedGames.has(99n)).toBe(false);
+
+    pong.manager.endGame(game, 'p1', 'forfeit');
+
+    expect(pong.endedGames.get(99n)).toEqual({ reason: 'forfeit' });
+  });
+});
+
+describe('PH.6 — endedGames TTL cleanup after 60s', () => {
+  let localBus: TypedEventBus;
+  let localDuelCreator: DuelCreator;
+  let localDuelState: DuelStateManager;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localBus = new TypedEventBus();
+    localDuelCreator = makeDuelCreator();
+    localDuelState = new DuelStateManager();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('cache entry is removed after 60 000 ms', () => {
+    const pong = createPongBootstrap({ bus: localBus, duelCreator: localDuelCreator, duelState: localDuelState });
+
+    const game = pong.manager.createGame({
+      duelId: 77n,
+      seed: 0,
+      p1Address: ADDR_P1,
+      p2Address: ADDR_P2,
+      p1Ws: null,
+      p2Ws: null,
+      startedAtNs: 0n,
+      isBot: true,
+    });
+
+    pong.manager.endGame(game, null, 'draw');
+
+    // Entry must exist immediately after endGame.
+    expect(pong.endedGames.has(77n)).toBe(true);
+
+    // Advance fake clock past the 60 s TTL.
+    vi.advanceTimersByTime(60_000);
+
+    // Entry must be gone after TTL fires.
+    expect(pong.endedGames.has(77n)).toBe(false);
   });
 });
