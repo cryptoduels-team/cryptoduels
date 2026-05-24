@@ -95,6 +95,21 @@ const WsContext = createContext<WsContextValue | null>(null);
 
 const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? '';
 
+/**
+ * Retriable server message types that carry a `correlationId` and require an
+ * ack so the worker's `DeliveryManager` stops retrying. Hoisted to module
+ * scope so the Set is allocated once at module load — NOT once per inbound
+ * WS message (which under 30Hz pong snapshots would be wasteful).
+ */
+const ACKED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
+  'chess:game_start',
+  'pong:game_start',
+  'pong:score_update',
+  'pong:opponent_disconnected',
+  'pong:opponent_reconnected',
+  'pong:game_over',
+]);
+
 interface WebSocketProviderProps {
   children: React.ReactNode;
 }
@@ -177,10 +192,8 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
       }
 
       // Ack retriable server messages (chess + pong) so the server stops retrying.
-      if ('correlationId' in msg && msg.correlationId) {
-        const ACKED: ReadonlySet<string> = new Set(['chess:game_start', 'pong:game_start',
-          'pong:score_update', 'pong:opponent_disconnected', 'pong:opponent_reconnected', 'pong:game_over']);
-        if (ACKED.has(msg.type)) ackQueueRef.current.push(msg.correlationId);
+      if ('correlationId' in msg && msg.correlationId && ACKED_MESSAGE_TYPES.has(msg.type)) {
+        ackQueueRef.current.push(msg.correlationId);
       }
     },
     [queryClient],
