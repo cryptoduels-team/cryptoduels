@@ -7,18 +7,26 @@
  */
 
 import crypto from 'node:crypto';
-import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import { type DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
+import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
+import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
+import { startChessDuel } from './chess-handlers.js';
+import { notifyDuelCancelled, notifyDuelResolved } from './notify-helpers.js';
+import { startPongDuel } from './pong-handlers.js';
+import {
+  handleSkillDuelDrawEvent,
+  handleSkillDuelResolvedEvent,
+} from './skill-handlers.js';
 import type {
   DepositedArgs,
   DuelCancelledArgs,
@@ -31,9 +39,6 @@ import type {
 
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
-
-/** Skill game types that skip VRF and use server-side resolution. */
-const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
 
 /** Validate and convert a raw bigint/number to a typed GameType. */
 function toGameType(raw: number | bigint): GameType {
@@ -58,6 +63,7 @@ export class EventProcessor {
     private readonly vaultAddress?: `0x${string}`,
     private readonly deliveryManager?: DeliveryManager,
     private readonly chessGameManager?: ChessGameManager,
+    private readonly pongGameManager?: PongGameManager,
   ) {}
 
   /** Process a batch of on-chain event logs */
@@ -66,7 +72,11 @@ export class EventProcessor {
       try {
         await this.processLog(log);
       } catch (err) {
-        // Remove from dedup set so it can be retried on next poll
+        // @security Remove from dedup set so this event can be retried on the
+        // next poll. Safe because each downstream mutation is idempotent by
+        // duelId (`addDuel` overwrites the same key, `resolveDuel` checks
+        // status, `cancelDuel` likewise) — replaying the event after partial
+        // failure produces the same end state, not a duplicate write.
         const eventKey = `${log.transactionHash}:${log.logIndex}`;
         this.processedEvents.delete(eventKey);
         logger.error('events:process_log_failed', {
@@ -110,6 +120,11 @@ export class EventProcessor {
       return;
     }
 
+    // Cast chain `as unknown as X` is necessary across all branches because
+    // viem's `decodeEventLog` returns a discriminated union widened to
+    // `Record<string, unknown>` when the ABI is not narrowed at the call
+    // site — the runtime shape is guaranteed correct by `eventName` matching
+    // its `inputs`, but the static type can't see that bridge.
     const args = decoded.args as Record<string, unknown>;
 
     switch (decoded.eventName) {
@@ -231,68 +246,30 @@ export class EventProcessor {
       this.sessions.notifyPlayer(player2, matchFoundP2);
     }
 
-    // Skill games: init chess game and notify players to start playing.
+    // Skill games: init game and notify players to start playing.
     // Instant games: notify VRF is pending.
-    if (SKILL_TYPES_SET.has(gameType)) {
+    // @security Routing split per GameType is CRITICAL — pre-fix a single
+    // `SKILL_TYPES_SET.has(gameType)` block forwarded BOTH chess and pong
+    // duels to `chessGameManager.createGame`, breaking pong entirely.
+    if (gameType === GameType.CHESS) {
       if (this.chessGameManager) {
-        try {
-          // Detect if one player is a bot (best-effort: check session presence)
-          const isBot = !this.sessions.get(player1) || !this.sessions.get(player2);
-          const gameState = this.chessGameManager.createGame(args.duelId, player1, player2, isBot);
-
-          // Send per-player chess:game_start with their color and opponent
-          const p1Start = {
-            type: 'chess:game_start' as const,
-            correlationId: crypto.randomUUID(),
-            payload: {
-              duelId,
-              color: 'white' as const,
-              opponentAddress: player2,
-              timeMs: gameState.whiteTimeMs,
-            },
-          };
-          const p2Start = {
-            type: 'chess:game_start' as const,
-            correlationId: crypto.randomUUID(),
-            payload: {
-              duelId,
-              color: 'black' as const,
-              opponentAddress: player1,
-              timeMs: gameState.blackTimeMs,
-            },
-          };
-
-          if (this.deliveryManager) {
-            this.deliveryManager.trackCritical(player1, p1Start);
-            this.deliveryManager.trackCritical(player2, p2Start);
-          } else {
-            this.sessions.notifyPlayer(player1, p1Start);
-            this.sessions.notifyPlayer(player2, p2Start);
-          }
-
-          logger.info('event:skill_game_started', {
-            action: 'skill_game_start',
-            duelId,
-            gameType,
-            white: player1,
-            black: player2,
-          });
-        } catch (err) {
-          // FATAL: Skill game init failed — duel exists on-chain but no game was created.
-          // cancelDuel requires CANCEL_DELAY blocks, so immediate auto-cancel is not possible.
-          // Operator must intervene manually to cancel the duel and return funds.
-          logger.error('event:skill_game_init_failed', {
-            action: 'skill_game_init_error',
-            duelId,
-            player1,
-            player2,
-            gameType,
-            severity: 'FATAL',
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
+        startChessDuel(args, player1, player2, {
+          chessManager: this.chessGameManager,
+          sessions: this.sessions,
+          deliveryManager: this.deliveryManager,
+        });
       } else {
         logger.warn('event:skill_game_no_manager', { duelId, gameType });
+      }
+    } else if (gameType === GameType.PONG) {
+      if (this.pongGameManager) {
+        startPongDuel(args, player1, player2, {
+          pongManager: this.pongGameManager,
+          sessions: this.sessions,
+          deliveryManager: this.deliveryManager,
+        });
+      } else {
+        logger.warn('event:pong_no_manager', { duelId, gameType });
       }
     } else {
       // Notify both that VRF is being requested — fire-and-forget (progress ping, non-critical)
@@ -342,32 +319,12 @@ export class EventProcessor {
 
       // @security Notify both players — critical message with per-player correlationId.
       // Route through DeliveryManager for ACK-based retry to survive micro-disconnects.
-      const resolvedPayload = {
-        duelId,
-        seed: args.seed.toString(),
-        winner,
-        gameType,
-      };
-
-      if (this.deliveryManager) {
-        this.deliveryManager.trackCritical(duel.player1, {
-          type: 'duel:resolved' as const,
-          correlationId: crypto.randomUUID(),
-          payload: resolvedPayload,
-        });
-        this.deliveryManager.trackCritical(duel.player2, {
-          type: 'duel:resolved' as const,
-          correlationId: crypto.randomUUID(),
-          payload: resolvedPayload,
-        });
-      } else {
-        const correlationId = crypto.randomUUID();
-        this.sessions.notifyPlayers([duel.player1, duel.player2], {
-          type: 'duel:resolved',
-          correlationId,
-          payload: resolvedPayload,
-        });
-      }
+      notifyDuelResolved(
+        duel.player1,
+        duel.player2,
+        { duelId, seed: args.seed.toString(), winner, gameType },
+        { sessions: this.sessions, deliveryManager: this.deliveryManager },
+      );
     }
   }
 
@@ -397,247 +354,51 @@ export class EventProcessor {
 
       // @security duel:cancelled is critical — route through DeliveryManager
       // for ACK-based retry with per-player correlationId.
-      const cancelledPayload = {
-        duelId,
-        reason: 'Duel cancelled on-chain',
-      };
-
-      if (this.deliveryManager) {
-        this.deliveryManager.trackCritical(duel.player1, {
-          type: 'duel:cancelled' as const,
-          correlationId: crypto.randomUUID(),
-          payload: cancelledPayload,
-        });
-        this.deliveryManager.trackCritical(duel.player2, {
-          type: 'duel:cancelled' as const,
-          correlationId: crypto.randomUUID(),
-          payload: cancelledPayload,
-        });
-      } else {
-        const correlationId = crypto.randomUUID();
-        this.sessions.notifyPlayers([duel.player1, duel.player2], {
-          type: 'duel:cancelled',
-          correlationId,
-          payload: cancelledPayload,
-        });
-      }
+      notifyDuelCancelled(
+        duel.player1,
+        duel.player2,
+        // UI copy reaches the client modal — Spanish RAE per project convention.
+        { duelId, reason: 'Duelo cancelado en cadena' },
+        { sessions: this.sessions, deliveryManager: this.deliveryManager },
+      );
     }
   }
 
   // @security Processes on-chain Deposited event. Amount from verified blockchain event
   // (not user input). Post-fact confirmation only — no fund movement here.
   private handleDeposited(args: DepositedArgs, log: Log): void {
-    const player = args.player.toLowerCase() as `0x${string}`;
-    logger.info('event:deposited', {
-      action: 'deposit',
-      playerId: player,
-      amount: args.amount.toString(),
-      txHash: log.transactionHash,
-      timestamp: new Date().toISOString(),
-    });
-
-    this.bus?.emit('BalanceChanged', {
-      address: player,
-      type: 'deposit',
-      amount: args.amount.toString(),
-      txHash: log.transactionHash ?? '',
-    });
-
-    wideLogger.balanceChanged({
-      address: player,
-      type: 'deposit',
-      amount: args.amount.toString(),
-      txHash: log.transactionHash ?? '',
-    });
+    handleDepositedEvent(args, log, { bus: this.bus });
   }
 
   // @security Processes on-chain Withdrawn event. Amount from verified blockchain event.
   // Post-fact confirmation — funds already moved on-chain.
   private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
-    const player = args.player.toLowerCase() as `0x${string}`;
-    logger.info('event:withdrawn', {
-      action: 'withdrawal',
-      playerId: player,
-      amount: args.amount.toString(),
-      txHash: log.transactionHash,
-      timestamp: new Date().toISOString(),
-    });
-
-    this.bus?.emit('BalanceChanged', {
-      address: player,
-      type: 'withdrawal',
-      amount: args.amount.toString(),
-      txHash: log.transactionHash ?? '',
-    });
-
-    wideLogger.balanceChanged({
-      address: player,
-      type: 'withdrawal',
-      amount: args.amount.toString(),
-      txHash: log.transactionHash ?? '',
-    });
+    handleWithdrawnEvent(args, log, { bus: this.bus });
   }
 
   // @security Processes on-chain SkillDuelResolved event. Prize distributed on-chain.
-  // Updates local state, clears matchmaking, notifies players.
   private async handleSkillDuelResolved(args: SkillDuelResolvedArgs, log: Log): Promise<void> {
-    const duelId = args.duelId.toString();
-    const winner = args.winner.toLowerCase() as `0x${string}`;
     const gameType = toGameType(args.gameType);
-
-    logger.info('event:skill_duel_resolved', {
-      action: 'skill_duel_resolution',
-      duelId,
-      winner,
-      replayHash: args.replayHash,
-      gameType,
-      prize: args.prize.toString(),
-      fee: args.fee.toString(),
-      txHash: log.transactionHash,
+    await handleSkillDuelResolvedEvent(args, log, gameType, {
+      duelState: this.duelState,
+      sessions: this.sessions,
+      matchmaking: this.matchmaking,
+      bus: this.bus,
+      deliveryManager: this.deliveryManager,
+      pongGameManager: this.pongGameManager,
     });
-
-    const duel = this.duelState.getDuel(duelId);
-    // Resolve with seed=0n since skill games don't use VRF seed
-    this.duelState.resolveDuel(duelId, winner, 0n);
-
-    if (duel) {
-      await this.matchmaking.clearDuel(duel.player1);
-      await this.matchmaking.clearDuel(duel.player2);
-
-      this.bus?.emit('DuelResolved', {
-        duelId,
-        winner,
-        loser: duel.player1 === winner ? duel.player2 : duel.player1,
-        prize: args.prize.toString(),
-        seed: '0',
-        gameType,
-        txHash: log.transactionHash ?? '',
-      });
-
-      // duel:resolved expects seed field — use '0' for skill games (no VRF)
-      const resolvedPayload = {
-        duelId,
-        seed: '0',
-        winner,
-        gameType,
-      };
-
-      if (this.deliveryManager) {
-        this.deliveryManager.trackCritical(duel.player1, {
-          type: 'duel:resolved' as const,
-          correlationId: crypto.randomUUID(),
-          payload: resolvedPayload,
-        });
-        this.deliveryManager.trackCritical(duel.player2, {
-          type: 'duel:resolved' as const,
-          correlationId: crypto.randomUUID(),
-          payload: resolvedPayload,
-        });
-      } else {
-        this.sessions.notifyPlayers([duel.player1, duel.player2], {
-          type: 'duel:resolved',
-          correlationId: crypto.randomUUID(),
-          payload: resolvedPayload,
-        });
-      }
-
-      // Send chess:game_over so the frontend ends the game UI.
-      // The frontend's useChessWebSocket only listens for chess:game_over to end the game.
-      const gameOverPayload = {
-        duelId,
-        winner,
-        reason: 'checkmate' as const, // Generic — actual reason was in game manager
-        replayHash: args.replayHash as string,
-      };
-
-      if (this.deliveryManager) {
-        this.deliveryManager.trackCritical(duel.player1, {
-          type: 'chess:game_over' as const,
-          correlationId: crypto.randomUUID(),
-          payload: gameOverPayload,
-        });
-        this.deliveryManager.trackCritical(duel.player2, {
-          type: 'chess:game_over' as const,
-          correlationId: crypto.randomUUID(),
-          payload: gameOverPayload,
-        });
-      } else {
-        this.sessions.notifyPlayers([duel.player1, duel.player2], {
-          type: 'chess:game_over',
-          correlationId: crypto.randomUUID(),
-          payload: gameOverPayload,
-        });
-      }
-    } else {
-      logger.warn('event:skill_duel_resolved_missing_local_state', {
-        duelId,
-        winner,
-        gameType,
-        txHash: log.transactionHash,
-      });
-    }
   }
 
   // @security Processes on-chain SkillDuelDraw event. Escrow returned to both players.
-  // Clears matchmaking state, notifies players via chess:game_over.
   private async handleSkillDuelDraw(args: SkillDuelDrawArgs, log: Log): Promise<void> {
-    const duelId = args.duelId.toString();
     const gameType = toGameType(args.gameType);
-
-    logger.info('event:skill_duel_draw', {
-      action: 'skill_duel_draw',
-      duelId,
-      replayHash: args.replayHash,
-      gameType,
-      txHash: log.transactionHash,
+    await handleSkillDuelDrawEvent(args, log, gameType, {
+      duelState: this.duelState,
+      sessions: this.sessions,
+      matchmaking: this.matchmaking,
+      bus: this.bus,
+      deliveryManager: this.deliveryManager,
+      pongGameManager: this.pongGameManager,
     });
-
-    const duel = this.duelState.getDuel(duelId);
-    // Cancel (draw = funds returned, not resolved with winner)
-    this.duelState.cancelDuel(duelId);
-
-    if (duel) {
-      await this.matchmaking.clearDuel(duel.player1);
-      await this.matchmaking.clearDuel(duel.player2);
-
-      this.bus?.emit('DuelCancelled', {
-        duelId,
-        player: duel.player1,
-        txHash: log.transactionHash ?? '',
-      });
-
-      // Use chess:game_over with winner=null for draws — matches the existing ServerMessage type
-      const drawPayload = {
-        duelId,
-        winner: null as `0x${string}` | null,
-        reason: 'draw' as const,
-        replayHash: args.replayHash as string,
-      };
-
-      if (this.deliveryManager) {
-        this.deliveryManager.trackCritical(duel.player1, {
-          type: 'chess:game_over' as const,
-          correlationId: crypto.randomUUID(),
-          payload: drawPayload,
-        });
-        this.deliveryManager.trackCritical(duel.player2, {
-          type: 'chess:game_over' as const,
-          correlationId: crypto.randomUUID(),
-          payload: drawPayload,
-        });
-      } else {
-        this.sessions.notifyPlayers([duel.player1, duel.player2], {
-          type: 'chess:game_over',
-          correlationId: crypto.randomUUID(),
-          payload: drawPayload,
-        });
-      }
-    } else {
-      logger.warn('event:skill_duel_draw_missing_local_state', {
-        duelId,
-        gameType,
-        txHash: log.transactionHash,
-      });
-    }
   }
 }
