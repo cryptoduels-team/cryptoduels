@@ -210,6 +210,8 @@ describe('WebSocketProvider exports', () => {
       pendingGameStart: null,
       forceCancelledDuel: null,
       botOfferExpiresInMs: null,
+      pendingPongGameStart: null,
+      pongOpponentDisconnect: null,
     });
   });
 });
