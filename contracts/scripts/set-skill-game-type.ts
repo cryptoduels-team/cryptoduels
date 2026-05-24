@@ -165,7 +165,12 @@ async function main(): Promise<void> {
   );
 
   // --- Idempotency check: read current value BEFORE any tx ---
-  // @security pre-tx invariant: skip if already in desired state
+  // @security pre-tx invariant: skip if already in desired state.
+  // Reads use the latest block (viem default). On a lagging RPC the read may be
+  // stale and the script would send a duplicate tx — but the post-tx verify
+  // re-reads and is the authoritative gate. Note: `blockTag: 'finalized'` is
+  // intentionally NOT used here — Ronin's finality semantics differ from
+  // Ethereum and Saigon RPCs do not reliably serve that tag.
   const alreadyEnabled = await publicClient.readContract({
     address: VAULT_ADDRESS,
     abi: vaultAbi,
@@ -252,12 +257,20 @@ async function main(): Promise<void> {
 
   // --- Send tx ---
   // @security tx: enables Pong (gameType=4) as a skill-resolved game on-chain.
+  // Assumes exclusive deployer-key access during this script's lifetime. If
+  // another process consumes the nonce concurrently, viem surfaces a nonce
+  // collision error and the post-tx verify catches the resulting state mismatch.
+  const nonce = await publicClient.getTransactionCount({
+    address: account.address,
+    blockTag: 'pending',
+  });
   console.log(
     JSON.stringify({
       action: 'admin:setSkillGameType',
       status: 'sending',
       gameType: GAME_TYPE,
       isSkill: true,
+      nonce,
       timestamp: new Date().toISOString(),
     }),
   );
@@ -269,6 +282,7 @@ async function main(): Promise<void> {
     args: [GAME_TYPE, true],
     maxPriorityFeePerGas: maxPriorityFee,
     maxFeePerGas: maxFeePerGas,
+    nonce,
   });
 
   console.log(
