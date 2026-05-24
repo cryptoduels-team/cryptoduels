@@ -2,22 +2,20 @@
 
 /**
  * Production hook for Pong: WS subscription + predictor + rAF draw loop.
- *
- * @security Non-money path: `pong:game_over` triggers result UI only; on-chain
- * settlement is authoritative.
+ * Result UI consumes server `pong:game_over` only; on-chain settlement is
+ * authoritative — local physics never decides funds.
  */
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FIELD_HEIGHT, type PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import { applySnapshot } from '@/games/pong/applySnapshot';
-import { drawFrame } from '@/games/pong/drawFrame';
 import { createPredictor, onLocalInput, type PredictorState } from '@/games/pong/predictor';
-import { getCanvasTokens } from '@/games/shared/canvas-tokens';
+import { usePongRafLoop } from '@/games/pong/usePongRafLoop';
 import type { GameResult } from '@/games/types';
 import { useWsContext, type WsMessageListener } from '@/ws/WebSocketProvider';
 
-const CANVAS_W = 800;
-const CANVAS_H = 500;
+const FIELD_W = 800;
+const FIELD_H = 500;
 
 export interface UsePongProductionStateProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -49,11 +47,9 @@ export function usePongProductionState({
   const mouseYRef = useRef<number>(FIELD_HEIGHT / 2);
   const lastTickRef = useRef<number>(-1);
   const gameOverFiredRef = useRef<boolean>(false);
-  const rafIdRef = useRef<number>(0);
-  const cancelledRef = useRef<boolean>(false);
 
   const stateRef = useRef<PongState>({
-    ball: { x: CANVAS_W / 2, y: CANVAS_H / 2, vx: 0, vy: 0, speed: 300 },
+    ball: { x: FIELD_W / 2, y: FIELD_H / 2, vx: 0, vy: 0, speed: 300 },
     p1Y: FIELD_HEIGHT / 2,
     p2Y: FIELD_HEIGHT / 2,
     score: { p1: 0, p2: 0 },
@@ -69,35 +65,7 @@ export function usePongProductionState({
     onGameOverRef.current = onGameOver;
   }, [onGameOver]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: canvasRef + stateRef are stable refs; hasGameStart drives loop visibility.
-  useEffect(() => {
-    cancelledRef.current = false;
-    const tokens = getCanvasTokens();
-
-    function loop() {
-      if (cancelledRef.current) return;
-      const canvas = canvasRef.current;
-      if (canvas && hasGameStart) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          const dpr = window.devicePixelRatio || 1;
-          if (canvas.width !== CANVAS_W * dpr) {
-            canvas.width = CANVAS_W * dpr;
-            canvas.height = CANVAS_H * dpr;
-            ctx.scale(dpr, dpr);
-          }
-          drawFrame(ctx, CANVAS_W, CANVAS_H, stateRef.current, tokens);
-        }
-      }
-      rafIdRef.current = requestAnimationFrame(loop);
-    }
-
-    rafIdRef.current = requestAnimationFrame(loop);
-    return () => {
-      cancelledRef.current = true;
-      cancelAnimationFrame(rafIdRef.current);
-    };
-  }, [hasGameStart]);
+  usePongRafLoop({ canvasRef, stateRef, enabled: hasGameStart });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: onGameOver excluded — handled via onGameOverRef (ref-mirror).
   useEffect(() => {
