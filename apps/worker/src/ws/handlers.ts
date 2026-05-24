@@ -16,6 +16,7 @@ import type { ChessGameManager } from '../chess/game-manager.js';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
+import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
@@ -28,6 +29,8 @@ import { handleChessResign } from './commands/chess-resign.js';
 import { handleChoose } from './commands/choose.js';
 import { handleJoinQueue } from './commands/join-queue.js';
 import { handleLeaveQueue } from './commands/leave-queue.js';
+import { handlePongPaddleInput } from './commands/pong-input.js';
+import { handlePongResign } from './commands/pong-resign.js';
 import type { DeliveryManager } from './delivery-manager.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
 import { AuthMessageSchema, ClientMessageSchema } from './schemas.js';
@@ -47,6 +50,10 @@ export interface HandlerDeps {
   readonly playerMutex?: PlayerMutex | null;
   readonly chessManager?: ChessGameManager;
   readonly chessBot?: ChessBot;
+  // @security PongGameManager holds the authoritative server-side state for Pong
+  // duels — paddle inputs, replay log, and forfeit timer. Optional to keep the
+  // type narrowable for unit tests that don't exercise the Pong path.
+  readonly pongManager?: PongGameManager;
   /** Called after saga compensation re-queues players — used to reschedule bot matches */
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
 }
@@ -178,6 +185,14 @@ export async function handleMessage(
       break;
     case 'chess:draw_accept':
       await handleChessDrawAccept(ws, msg.payload, deps);
+      break;
+
+    // --- Pong commands ---
+    case 'pong:paddle_input':
+      await handlePongPaddleInput(ws, msg.payload, deps);
+      break;
+    case 'pong:resign':
+      await handlePongResign(ws, msg.payload, deps);
       break;
 
     // --- Protocol messages ---
