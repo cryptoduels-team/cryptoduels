@@ -101,13 +101,19 @@ function makeSkillGameCreator(
       _replayHash: `0x${string}`,
     ): Promise<`0x${string}`> {
       if (opts?.throwNotSkillGame) {
-        // Simulate a NotSkillGame revert using viem's ContractFunctionRevertedError.
-        const revertError = new ContractFunctionRevertedError({
-          abi: [],
-          functionName: 'resolveSkillDuel',
-          message: 'The contract function "resolveSkillDuel" reverted.',
-          data: { errorName: 'NotSkillGame', args: [duelId] },
-        });
+        // Match the in-repo pattern from resolver-resilience.test.ts:
+        // viem's ContractFunctionRevertedError constructor types `data` as raw
+        // hex; the resolver extracts via `walk → data.errorName`. We bypass the
+        // constructor and set the decoded shape directly so the runtime walk
+        // path resolves correctly without TS shape errors.
+        const revertError = new BaseError(
+          'Contract reverted',
+        ) as BaseError & ContractFunctionRevertedError;
+        Object.setPrototypeOf(revertError, ContractFunctionRevertedError.prototype);
+        (revertError as unknown as { data: { errorName: string; args: unknown[] } }).data = {
+          errorName: 'NotSkillGame',
+          args: [duelId],
+        };
         const baseError = new BaseError('NotSkillGame', { cause: revertError });
         // Patch walk to return the revert error so resolver.extractRevertErrorName works.
         // @ts-expect-error: patching prototype for test purposes

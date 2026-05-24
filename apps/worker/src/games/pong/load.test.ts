@@ -111,7 +111,6 @@ describeIfLoad('T29 — 20-concurrent 60s load (RUN_LOAD=true to activate)', () 
           manager.handleInput(
             g.p1,
             {
-              duelId: g.duelId,
               playerSlot: 1,
               sequenceNumber: wake,
               paddleY: FIELD_MID_Y + (wake % 50),
