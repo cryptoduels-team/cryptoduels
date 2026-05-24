@@ -227,6 +227,15 @@ export function emitPongResolved(
   const duelIdStr = args.duelId.toString();
   const winnerSlot: 'p1' | 'p2' = winner === player1 ? 'p1' : 'p2';
 
+  // Best-effort: read the final score from the manager BEFORE removeGame
+  // frees the slot. If the local game already ended via the resolver path
+  // before this event landed, the snapshot may be undefined — in that case
+  // we fall back to the legacy placeholder so the wire shape stays stable.
+  const localGame = deps.pongManager?.getGameByPlayer(player1);
+  const finalScore = localGame?.state.score
+    ? { p1: localGame.state.score.p1, p2: localGame.state.score.p2 }
+    : { p1: 0, p2: 0 };
+
   const gameOverPayload = {
     duelId: duelIdStr,
     winner: winnerSlot,
@@ -234,10 +243,7 @@ export function emitPongResolved(
     // SkillDuelResolvedArgs.replayHash is typed `0x${string}` at the event-type
     // boundary, matches the wire-shape literal exactly — no cast needed.
     replayHash: args.replayHash,
-    // Local context is best-effort lost by the time the chain confirms —
-    // placeholders here match the chess pattern. Manager-side path can emit
-    // richer score detail via the GameEndHandler if needed.
-    finalScore: { p1: 0, p2: 0 },
+    finalScore,
     finalReason: 'Duelo resuelto en cadena',
   };
 
@@ -279,6 +285,12 @@ export function emitPongDraw(
   deps: PongResolveDeps,
 ): void {
   const duelIdStr = args.duelId.toString();
+  // Best-effort score read before removeGame frees the slot (see emitPongResolved).
+  const localGame = deps.pongManager?.getGameByPlayer(player1);
+  const finalScore = localGame?.state.score
+    ? { p1: localGame.state.score.p1, p2: localGame.state.score.p2 }
+    : { p1: 0, p2: 0 };
+
   const drawPayload = {
     duelId: duelIdStr,
     winner: null,
@@ -286,7 +298,7 @@ export function emitPongDraw(
     // SkillDuelDrawArgs.replayHash is typed `0x${string}` at the event-type
     // boundary, matches the wire-shape literal exactly — no cast needed.
     replayHash: args.replayHash,
-    finalScore: { p1: 0, p2: 0 },
+    finalScore,
     finalReason: 'Empate',
   };
 

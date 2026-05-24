@@ -130,7 +130,11 @@ describe('EventProcessor — Pong routing split', () => {
   let bus: TypedEventBus;
   let dm: DeliveryManager;
   let chessGameManager: { createGame: ReturnType<typeof vi.fn> };
-  let pongGameManager: { createGame: ReturnType<typeof vi.fn>; removeGame: ReturnType<typeof vi.fn> };
+  let pongGameManager: {
+    createGame: ReturnType<typeof vi.fn>;
+    removeGame: ReturnType<typeof vi.fn>;
+    getGameByPlayer: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     duelState = new DuelStateManager();
@@ -144,6 +148,9 @@ describe('EventProcessor — Pong routing split', () => {
     pongGameManager = {
       createGame: vi.fn(),
       removeGame: vi.fn(),
+      // F5 fix: emit*Pong* reads the live score from the manager before the
+      // slot is freed. Default mock returns no game (placeholder score path).
+      getGameByPlayer: vi.fn().mockReturnValue(undefined),
     };
   });
 

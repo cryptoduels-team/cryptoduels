@@ -61,15 +61,34 @@ export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
 
 /**
  * Graceful shutdown for the pong infrastructure. Order matters on the money
- * path: stop the resolver subscription first (unsubscribe + abort signal),
- * drain in-flight on-chain retries, then kill the tick, then clear manager
- * state. Reversing risks losing in-flight `resolveSkillDuel` settlements.
+ * path — produce-first-then-drain pattern:
+ *
+ *   1. `loop.stop()` — silence the producer. No more physics ticks → no more
+ *      `endGame` triggered by score/time/sudden-death. Forfeit timers that
+ *      were already armed (via `handleDisconnect`) remain pending and may
+ *      still fire `endGame` during the drain window — that is intentional,
+ *      because those represent real player disconnects that should settle.
+ *   2. `await drain(...)` — let the resolver finish in-flight settlements
+ *      AND any forfeit-driven `PongGameEnded` events that arrive during the
+ *      drain window. The bus is still subscribed at this point, so events
+ *      flowing through `endGame → onGameEnd → bus.emit` are captured.
+ *   3. `resolver.stop()` — unsubscribe + abort retry loops. Anything still
+ *      in-flight after the drain timeout is logged FATAL by the resolver;
+ *      the on-chain duel stays ACTIVE and `DuelReaper` reclaims funds via
+ *      `cancelDuel` after CANCEL_DELAY.
+ *   4. `manager.shutdown()` — clear games + cancel pending forfeit timers.
+ *      Active games dropped here are the worker's safety net for SIGTERM
+ *      mid-game; DuelReaper handles their on-chain resolution.
+ *
+ * Reversing 1 ↔ 3 (stopping the resolver first) would cause score-driven
+ * `endGame` events between unsubscribe and `loop.stop()` to silently lose
+ * `resolveSkillDuel` settlements — fund-loss path.
  */
 export async function shutdownPongBootstrap(
   pong: PongBootstrap,
   drainTimeoutMs = 5000,
 ): Promise<void> {
-  pong.resolver.stop();
+  pong.loop.stop();
   try {
     await pong.resolver.drain(drainTimeoutMs);
   } catch (err) {
@@ -77,6 +96,6 @@ export async function shutdownPongBootstrap(
       error: err instanceof Error ? err.message : String(err),
     });
   }
-  pong.loop.stop();
+  pong.resolver.stop();
   pong.manager.shutdown();
 }

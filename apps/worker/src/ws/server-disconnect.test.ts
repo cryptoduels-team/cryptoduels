@@ -263,3 +263,66 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
     expect(cancelBotMatch).toHaveBeenCalledWith(TIER, GAME);
   });
 });
+
+// ── D.12/D.13: Pong handleDisconnect gating on SESSION_REPLACED ───────────
+//
+// Regression test for the SESSION_REPLACED → spurious forfeit bug. Before
+// the gating was applied, the old socket's close handler called
+// pongManager.handleDisconnect UNCONDITIONALLY — that armed a 5s forfeit
+// timer for a player who was actually still connected via the fresh socket.
+// Result: legitimate reconnect = auto-forfeit + on-chain settlement loss.
+
+describe('D-pong: pong handleDisconnect respects session-replaced guard', () => {
+  let harness: WsHarness;
+  let pongMock: {
+    handleDisconnect: ReturnType<typeof vi.fn>;
+    getGameByPlayer: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    pongMock = {
+      handleDisconnect: vi.fn(),
+      getGameByPlayer: vi.fn().mockReturnValue(undefined),
+    };
+    harness = await bootWsHarness({ pongManager: pongMock });
+  });
+
+  afterEach(async () => {
+    await harness.close();
+  });
+
+  it('D.12 — plain disconnect (no replacement) calls pongManager.handleDisconnect', async () => {
+    const { client, serverSide } = await connectAndAuth(harness, PLAYER);
+
+    await closeAndAwaitServerSide(client, serverSide);
+
+    expect(pongMock.handleDisconnect).toHaveBeenCalledTimes(1);
+    expect(pongMock.handleDisconnect.mock.calls[0]?.[0]).toBe(PLAYER);
+  });
+
+  it('D.13 — SESSION_REPLACED close does NOT call pongManager.handleDisconnect', async () => {
+    const { client: client1 } = await connectAndAuth(harness, PLAYER);
+
+    // New connection replaces the old session — SessionManager closes the old ws with 4002.
+    const { client: client2, serverSide: serverSide2 } = await connectAndAuth(harness, PLAYER);
+
+    // Wait for client1 close + microtask flush so the close handler fully runs.
+    await new Promise<void>((resolve) => {
+      if (client1.readyState === client1.constructor.CLOSED) resolve();
+      else client1.once('close', () => resolve());
+    });
+    await new Promise<void>((r) => setImmediate(r));
+    await new Promise<void>((r) => setImmediate(r));
+
+    // The OLD socket's close handler must NOT have called handleDisconnect —
+    // the player is still online via client2 and arming a forfeit timer here
+    // would silently auto-lose the duel.
+    expect(pongMock.handleDisconnect).not.toHaveBeenCalled();
+
+    await closeAndAwaitServerSide(client2, serverSide2);
+
+    // The NEW socket disconnecting normally DOES trigger handleDisconnect.
+    expect(pongMock.handleDisconnect).toHaveBeenCalledTimes(1);
+  });
+});

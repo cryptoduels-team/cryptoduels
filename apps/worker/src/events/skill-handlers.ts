@@ -95,6 +95,10 @@ export async function handleSkillDuelResolvedEvent(
   );
 
   // @security CRITICAL split: chess and pong use DIFFERENT terminal messages.
+  // The else branch is defense-in-depth: `toGameType` in the processor already
+  // filters unknown values, but if a future skill GameType is added to the
+  // enum without updating this switch, the player would silently never receive
+  // a terminal message — UI would hang on "duel:resolving" forever.
   if (gameType === GameType.CHESS) {
     emitChessResolved(args, duel.player1, duel.player2, winner, {
       sessions: deps.sessions,
@@ -105,6 +109,13 @@ export async function handleSkillDuelResolvedEvent(
       pongManager: deps.pongGameManager,
       sessions: deps.sessions,
       deliveryManager: deps.deliveryManager,
+    });
+  } else {
+    logger.error('event:skill_resolved_unknown_game_type', {
+      duelId,
+      gameType,
+      severity: 'FATAL',
+      note: 'on-chain settlement confirmed but no terminal message emitted — add the new GameType to skill-handlers.ts',
     });
   }
 }
@@ -155,6 +166,7 @@ export async function handleSkillDuelDrawEvent(
   // @security Same CRITICAL split as resolved path — chess uses
   // chess:game_over (winner=null + reason=draw), pong uses
   // pong:game_over with Spanish RAE finalReason 'Empate'.
+  // Else branch: defense-in-depth for future GameType drift (see resolved path).
   if (gameType === GameType.CHESS) {
     emitChessDraw(args, duel.player1, duel.player2, {
       sessions: deps.sessions,
@@ -165,6 +177,13 @@ export async function handleSkillDuelDrawEvent(
       pongManager: deps.pongGameManager,
       sessions: deps.sessions,
       deliveryManager: deps.deliveryManager,
+    });
+  } else {
+    logger.error('event:skill_draw_unknown_game_type', {
+      duelId,
+      gameType,
+      severity: 'FATAL',
+      note: 'on-chain draw confirmed but no terminal message emitted — add the new GameType to skill-handlers.ts',
     });
   }
 }
