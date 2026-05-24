@@ -4,8 +4,13 @@
  * DEFAULT MODE (NEXT_PUBLIC_MOCK_MODE=true, always in CI):
  *   - Two browser contexts (tabs) simulate two players.
  *   - Both navigate to the Pong duel URL, both see the canvas.
- *   - One player forfeits → the other receives the "Ganaste" modal.
- *   - P95 input→snapshot RTT measured via page.evaluate + performance.now().
+ *   - P1 forfeits → P1 sees the "Perdiste" modal. P2's context is isolated in
+ *     mock mode (independent contexts, no cross-context WS); cross-player result
+ *     propagation is covered by T27 resolver.integration.test.ts and the live
+ *     variant below.
+ *   - P95 input-dispatch → rAF callback time measured via page.evaluate +
+ *     performance.now(). This is a JS responsiveness proxy, NOT actual input →
+ *     snapshot RTT (mock mode has no real WS round-trip).
  *   - Layout asserted: min-h-[100dvh] class present, h-screen absent.
  *
  * LIVE VARIANT (E2E_LIVE_CHAIN=true, skipped otherwise):
@@ -156,11 +161,13 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     // Must have collected all 10 samples without error.
     expect(samples.length).toBe(10);
 
-    const p95Rtt = p95(samples);
-    // Mock mode: 200ms budget (relaxed from 100ms live target — mock loop runs
-    // in rAF + 30ms debounce, so realistic mock P95 is ~35ms; 200ms is a
-    // safety margin for slow CI machines).
-    expect(p95Rtt).toBeLessThan(200);
+    const p95Latency = p95(samples);
+    // Mock mode measures input-dispatch → rAF callback responsiveness (JS event
+    // pipeline + scheduler), NOT input → WS snapshot RTT. Budget 200ms is a CI
+    // safety margin; realistic mock P95 is ~35ms (one rAF frame plus the 30ms
+    // sample debounce). The actual <100ms input→snapshot target lives in the
+    // live variant (E2E_LIVE_CHAIN=true) where a real WS round-trip is measured.
+    expect(p95Latency).toBeLessThan(200);
   });
 
   test('T28.4 — layout uses min-h-[100dvh] not h-screen', async () => {
