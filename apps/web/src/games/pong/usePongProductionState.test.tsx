@@ -134,7 +134,7 @@ function makeGameStartMsg(side: 'left' | 'right' = 'left') {
       ballConfig: { size: 10, initialSpeed: 300, maxSpeed: 700, speedIncrement: 1.06 },
       pointsToWin: 5 as const,
       gameDurationMs: 60_000 as const,
-      snapshotRateHz: 30,
+      snapshotRateHz: 30 as const,
       serverTimeMs: Date.now(),
     },
   };

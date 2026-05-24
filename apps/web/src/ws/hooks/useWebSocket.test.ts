@@ -498,7 +498,7 @@ describe('useWebSocket', () => {
         await vi.advanceTimersByTimeAsync(30_000);
       });
       const pings = ws.send.mock.calls.filter(
-        ([m]: [string]) => m === JSON.stringify({ type: 'ping' }),
+        (call: unknown[]) => call[0] === JSON.stringify({ type: 'ping' }),
       );
       expect(pings.length).toBeGreaterThanOrEqual(3);
     });

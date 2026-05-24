@@ -176,7 +176,9 @@ function ThrottleHost({
 }
 
 function renderThrottleHost(spy: ReturnType<typeof vi.fn>) {
-  const paddleTargetRef: { current: ((y: number) => void) | undefined } = { current: spy };
+  const paddleTargetRef: { current: ((y: number) => void) | undefined } = {
+    current: spy as unknown as (y: number) => void,
+  };
   let captured: CapturedThrottle | null = null;
   const { unmount } = render(
     <ThrottleHost onMount={(c) => { captured = c; }} paddleTargetRef={paddleTargetRef} />,
