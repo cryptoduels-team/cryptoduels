@@ -107,6 +107,12 @@ export async function handleAuthMessage(
   }
 
   deps.sessions.register(ws.address, ws);
+  // @security Funds path: cancel any pending Pong forfeit timer armed by the
+  // close handler when the player dropped. Without this, a player who
+  // reconnects within the 5s grace window still auto-forfeits and loses
+  // their escrow to the opponent. handleReconnect is a no-op when there is
+  // no active Pong game for this address.
+  deps.pongManager?.handleReconnect(ws.address, ws);
 
   const correlationId = crypto.randomUUID();
   sendMessage(ws, {

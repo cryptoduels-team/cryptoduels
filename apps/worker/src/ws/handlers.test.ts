@@ -156,6 +156,36 @@ describe('handleAuthMessage', () => {
     expect(success.payload.address).toBe(PLAYER_A);
     expect(success.correlationId).toEqual(expect.any(String));
   });
+
+  // ── H.5b: H1 cross-model regression (money path) ─────────────────────
+  //
+  // @security Reconnect within Pong's 5s grace window must cancel the forfeit
+  // timer armed by the close handler. Before this wire, the timer fired even
+  // after a successful reconnect → player auto-forfeited + opponent received
+  // escrow on-chain. Pure auth flow must invoke pongManager.handleReconnect.
+  it('H.5b: auth success → calls pongManager.handleReconnect to cancel any pending forfeit timer (H1 regression)', async () => {
+    const handleReconnect = vi.fn();
+    const pongDeps = makeAuthDeps({
+      pongManager: {
+        handleReconnect,
+        // Other manager methods are not exercised by handleAuthMessage.
+      } as unknown as HandlerDeps['pongManager'],
+    });
+
+    await handleAuthMessage(ws, buf(VALID_AUTH_MSG), pongDeps);
+
+    expect(handleReconnect).toHaveBeenCalledTimes(1);
+    expect(handleReconnect).toHaveBeenCalledWith(PLAYER_A, ws);
+  });
+
+  it('H.5c: auth success works without pongManager (optional dep stays optional)', async () => {
+    // Default makeAuthDeps does NOT inject pongManager. Auth must still succeed
+    // and register the session — pongManager?.handleReconnect must not throw.
+    await handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps);
+
+    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
+    expect(ws.authenticated).toBe(true);
+  });
 });
 
 describe('handleMessage', () => {

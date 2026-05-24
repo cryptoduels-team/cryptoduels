@@ -243,6 +243,19 @@ export function emitPongResolved(
   deps: PongResolveDeps,
 ): void {
   const duelIdStr = args.duelId.toString();
+  // @security If the on-chain winner address is neither participant, that is a
+  // chain-level invariant violation (resolver already aborts with FATAL log).
+  // Surface it here too so the wire payload does not silently mislabel a winner.
+  if (winner !== player1 && winner !== player2) {
+    logger.error('event:pong_winner_address_mismatch', {
+      action: 'pong_winner_mismatch',
+      duelId: duelIdStr,
+      winner,
+      player1,
+      player2,
+      severity: 'FATAL',
+    });
+  }
   const winnerSlot: 'p1' | 'p2' = winner === player1 ? 'p1' : 'p2';
   const finalScore = readFinalScore(deps.pongManager, player1);
 
