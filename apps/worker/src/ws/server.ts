@@ -147,6 +147,12 @@ export class WsServer {
           ws.authTimeout = undefined;
         }
         if (ws.address) {
+          // @security Pong disconnect arms a forfeit grace timer (5s). Bot
+          // games skip the grace path inside the manager (REQ-W8). Synchronous
+          // call — handleDisconnect only schedules a setTimeout, no I/O.
+          if (this.deps.pongManager) {
+            this.deps.pongManager.handleDisconnect(ws.address, process.hrtime.bigint());
+          }
           // Capture address for use inside async callbacks (TypeScript narrowing
           // does not persist across closures).
           const addr = ws.address;

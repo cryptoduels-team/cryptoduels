@@ -40,6 +40,9 @@ import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
+import { PongGameManager } from './games/pong/game-manager.js';
+import { PongLoop } from './games/pong/loop.js';
+import { PongResolver } from './games/pong/resolver.js';
 import { HealthServer } from './health/server.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
 import { TypedEventBus } from './infra/event-bus.js';
@@ -205,6 +208,40 @@ async function main(): Promise<void> {
   // which would desync the NonceQueue nonce counter.
   const chessResolver = new ChessResolver(duelCreator, duelState);
 
+  // --- Step 3f: Create pong game infrastructure ---
+  // @security Pong is a money path: PongResolver consumes PongGameEnded events
+  // from the bus and calls resolveSkillDuel on-chain. The manager itself never
+  // touches operator/RPC concerns — that boundary lives in the resolver.
+  const pongManager = new PongGameManager();
+  pongManager.setGameEndHandler((ctx) => {
+    bus.emit('PongGameEnded', {
+      duelId: ctx.game.state.duelId,
+      winner:
+        ctx.winner === 'p1'
+          ? ctx.game.state.p1Address
+          : ctx.winner === 'p2'
+            ? ctx.game.state.p2Address
+            : null,
+      reason: ctx.reason,
+      replayLog: ctx.game.state.replayLog,
+      seed: ctx.game.state.seed,
+      timeRemainingMs: ctx.game.state.timeRemainingMs,
+      p1Address: ctx.game.state.p1Address,
+      p2Address: ctx.game.state.p2Address,
+    });
+    logger.info('pong:game_end_callback', {
+      action: 'pong_game_end_callback',
+      duelId: ctx.game.state.duelId.toString(),
+      winner: ctx.winner,
+      reason: ctx.reason,
+    });
+  });
+  const pongLoop = new PongLoop(pongManager);
+  // Resolver follows the same deferred-start pattern as ChessResolver — see
+  // step 6a below — so event replay during startup doesn't enqueue resolve()
+  // calls on already-settled duels.
+  const pongResolver = new PongResolver(duelCreator, duelState);
+
   // --- Step 4: Start HTTP server (health checks) ---
   const healthServer = new HealthServer({
     publicClient: clients.publicClient,
@@ -233,7 +270,13 @@ async function main(): Promise<void> {
     playerMutex,
     chessManager,
     chessBot,
+    pongManager,
   });
+
+  // Start pong tick loop now that the manager is reachable from the WS deps.
+  // The loop runs even when no games exist (size=0 short-circuits each step),
+  // so a single start point at boot keeps the lifecycle symmetric with chess.
+  pongLoop.start();
 
   const heartbeat = new Heartbeat(sessions);
   heartbeat.start();
@@ -250,6 +293,7 @@ async function main(): Promise<void> {
     config.vaultAddress,
     deliveryManager,
     chessManager,
+    pongManager,
   );
   const eventListener = new EventListener(
     clients.publicClient,
@@ -266,6 +310,12 @@ async function main(): Promise<void> {
   // listening, it enqueues resolve txs for already-settled duels, incrementing
   // the NonceQueue nonce without successful broadcasts → nonce desync.
   chessResolver.start(bus);
+
+  // --- Step 6a': Start pong resolver — same defer-until-after-replay rule. ---
+  // @security The pong resolver subscribes to PongGameEnded on the bus and
+  // settles the duel on-chain via DuelCreator. Starting BEFORE replay would
+  // cause the same nonce desync as chess.
+  pongResolver.start(bus);
 
   // --- Step 6b: Reconcile in-memory duel state with on-chain ---
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
@@ -336,6 +386,20 @@ async function main(): Promise<void> {
 
     // 2b. Stop Duel Reaper
     duelReaper.stop();
+
+    // 2c'. Shutdown pong infrastructure — drain in-flight on-chain settlements
+    // BEFORE killing the tick or closing WS connections so resolver retries
+    // finish cleanly. Ordering: unsubscribe → drain → stop tick → clear state.
+    pongResolver.stop();
+    try {
+      await pongResolver.drain(5_000);
+    } catch (err) {
+      logger.warn('worker:pong_resolver_drain_failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    pongLoop.stop();
+    pongManager.shutdown();
 
     // 2c. Shutdown chess infrastructure
     chessResolver.stop();
