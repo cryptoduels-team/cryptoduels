@@ -151,10 +151,22 @@ export class WsServer {
           // does not persist across closures).
           const addr = ws.address;
           // Only clean up if this socket is still the active session.
-          // If a newer connection replaced us (SESSION_REPLACED), skip cleanup
-          // to avoid nuking the new session's queue entry.
+          // If a newer connection replaced us (SESSION_REPLACED), skip ALL
+          // disconnect-side-effects — the player is still connected via the
+          // new socket, and arming forfeit timers or removing queue entries
+          // would punish a legitimate reconnect.
           const currentSession = this.deps.sessions.get(addr);
           if (currentSession === ws) {
+            // @security Pong disconnect arms a forfeit grace timer (5s). Bot
+            // games skip the grace path inside the manager (REQ-W8). Synchronous
+            // call — handleDisconnect only schedules a setTimeout, no I/O.
+            // MUST be gated on the session-replaced check: an old socket whose
+            // session was already taken over by a fresh connection is NOT a
+            // real disconnect — arming the forfeit timer here would auto-lose
+            // the duel for a player who is actually still online.
+            if (this.deps.pongManager) {
+              this.deps.pongManager.handleDisconnect(addr, process.hrtime.bigint());
+            }
             this.deps.sessions.remove(addr);
             // Look up queue info before removal to cancel bot timer
             cancelQueueTimeout(addr);

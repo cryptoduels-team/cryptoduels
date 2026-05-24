@@ -235,6 +235,31 @@ Sending these manually violates RFC 6455 and causes undefined behavior in browse
 
 Codes 4000-4999 are free for application use (RFC 6455 §7.4.2). CryptoDuels uses 4001-4009 (see table above). When adding new codes, use the next sequential value and document in this table.
 
+### Anti-pattern: ungated disconnect side-effects on SESSION_REPLACED
+
+When a player reconnects, the server-side `register` closes the old socket with code 4002 (SESSION_REPLACED). The OLD socket's `close` event then fires — **but the player is NOT actually disconnected** (the new socket holds the active session).
+
+If ANY disconnect side-effect (forfeit timer, queue removal, mutex release, on-chain settlement trigger) runs WITHOUT first checking `sessions.get(addr) === ws` for the just-closed socket, that side-effect fires for a player who is still online. For Pong, this manifested as a 5s spurious forfeit timer that auto-lost the duel on a legitimate reconnect (engram review #2083 — feature/pong-p2b-wiring R1).
+
+**Rule**: all disconnect cleanup MUST be gated on session identity:
+
+```typescript
+ws.on('close', () => {
+  if (!ws.address) return;
+  const addr = ws.address;
+  const currentSession = this.sessions.get(addr);
+  if (currentSession !== ws) return;  // SESSION_REPLACED — skip ALL side-effects
+
+  // Only now are we sure the player is actually gone:
+  this.pongManager?.handleDisconnect(addr, hrtime.bigint());
+  this.sessions.remove(addr);
+  cancelQueueTimeout(addr);
+  // ... etc
+});
+```
+
+If even ONE side-effect runs outside the guard, the worst-case is a silent fund-loss path for the player who just reconnected.
+
 ### Client-Side Backpressure Monitoring
 
 Use `ws.bufferedAmount` to detect when the outbound buffer is building up faster than the network can drain. If `bufferedAmount` exceeds a threshold (e.g., 64KB), pause sending non-critical messages (queue updates) until it drops. This prevents OOM on slow mobile connections and avoids the browser silently dropping frames.

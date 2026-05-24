@@ -1,28 +1,9 @@
 /**
  * CryptoDuels Worker — Composition Root
  *
- * Wires up all dependencies and starts the server.
- * Business logic lives in domain folders, not here.
- *
- * Startup sequence (strict order):
- * 1. Load config — validate all required env vars
- * 2. Connect Ronin RPC — verify with getBlockNumber()
- * 3. Sync nonce counter — getTransactionCount(operator, 'pending')
- * 4. Start HTTP server (health endpoints)
- * 5. Start WebSocket server
- * 6. Start event listener (replay + subscribe)
- * 7. Set health state → ready
- *
- * Shutdown sequence (SIGTERM/SIGINT):
- * 1. Set state → draining (readyz → 503)
- * 2. Stop accepting new WS connections
- * 3. Notify all WS clients with 4009
- * 4. Stop heartbeat
- * 5. Drain nonce queue (pending operator txs)
- * 6. Stop event listener (save checkpoint)
- * 7. Close WS server
- * 8. Close HTTP server
- * 9. process.exit(0)
+ * Wires all dependencies and starts the server. Business logic lives in domain
+ * folders, not here. Startup: config → RPC → nonce → HTTP → WS → events → ready.
+ * Shutdown: draining → notify clients → drain txs → close servers → exit.
  */
 
 import 'dotenv/config';
@@ -40,6 +21,7 @@ import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
+import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
 import { HealthServer } from './health/server.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
 import { TypedEventBus } from './infra/event-bus.js';
@@ -205,6 +187,9 @@ async function main(): Promise<void> {
   // which would desync the NonceQueue nonce counter.
   const chessResolver = new ChessResolver(duelCreator, duelState);
 
+  // --- Step 3f: Pong infrastructure (composition root for the money path) ---
+  const pong = createPongBootstrap({ bus, duelCreator, duelState });
+
   // --- Step 4: Start HTTP server (health checks) ---
   const healthServer = new HealthServer({
     publicClient: clients.publicClient,
@@ -233,7 +218,13 @@ async function main(): Promise<void> {
     playerMutex,
     chessManager,
     chessBot,
+    pongManager: pong.manager,
   });
+
+  // Start pong tick loop now that the manager is reachable from the WS deps.
+  // The loop runs even when no games exist (size=0 short-circuits each step),
+  // so a single start point at boot keeps the lifecycle symmetric with chess.
+  pong.loop.start();
 
   const heartbeat = new Heartbeat(sessions);
   heartbeat.start();
@@ -250,6 +241,7 @@ async function main(): Promise<void> {
     config.vaultAddress,
     deliveryManager,
     chessManager,
+    pong.manager,
   );
   const eventListener = new EventListener(
     clients.publicClient,
@@ -267,18 +259,17 @@ async function main(): Promise<void> {
   // the NonceQueue nonce without successful broadcasts → nonce desync.
   chessResolver.start(bus);
 
+  // --- Step 6a': Start pong resolver — same defer-until-after-replay rule. ---
+  // @security The pong resolver subscribes to PongGameEnded on the bus and
+  // settles the duel on-chain via DuelCreator. Starting BEFORE replay would
+  // cause the same nonce desync as chess.
+  pong.resolver.start(bus);
+
   // --- Step 6b: Reconcile in-memory duel state with on-chain ---
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
   // --- Step 6c: Start Duel Reaper (replaces VRF timeout monitor) ---
-  const duelReaper = new DuelReaper(
-    duelState,
-    duelCreator,
-    matchmaking,
-    sessions,
-    clients.publicClient,
-    config,
-  );
+  const duelReaper = new DuelReaper(duelState, duelCreator, matchmaking, sessions, clients.publicClient, config);
   duelReaper.start();
 
   // --- Step 7: Set health state → ready ---
@@ -299,13 +290,8 @@ async function main(): Promise<void> {
     botEnabled: config.botEnabled,
   });
 
-  // --- Periodic cleanup ---
-  const cleanupTimer = setInterval(
-    () => {
-      duelState.cleanup();
-    },
-    10 * 60 * 1000,
-  ); // Every 10 minutes
+  // --- Periodic cleanup (every 10 minutes) ---
+  const cleanupTimer = setInterval(() => duelState.cleanup(), 10 * 60 * 1000);
   cleanupTimer.unref();
 
   // --- Graceful shutdown ---
@@ -336,6 +322,9 @@ async function main(): Promise<void> {
 
     // 2b. Stop Duel Reaper
     duelReaper.stop();
+
+    // 2c'. Shutdown pong infrastructure (unsubscribe → drain → stop tick → clear state)
+    await shutdownPongBootstrap(pong);
 
     // 2c. Shutdown chess infrastructure
     chessResolver.stop();

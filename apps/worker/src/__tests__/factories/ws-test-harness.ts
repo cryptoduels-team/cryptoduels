@@ -39,6 +39,13 @@ export interface WsHarnessDepsOverrides {
   generateNonce?: () => string;
   sessions?: SessionManager;
   matchmaking?: MatchmakingQueue;
+  /**
+   * Optional PongGameManager stub — tests that exercise the Pong disconnect
+   * path (forfeit timer + session-replaced guard) inject a spy here. When
+   * omitted, the harness leaves the dep undefined (matches the chess-only
+   * production shape before the Pong wiring lands).
+   */
+  pongManager?: unknown;
 }
 
 /** Default deps for tests that only need the upgrade-handler paths. */
@@ -62,6 +69,7 @@ export function buildHarnessDeps(overrides: WsHarnessDepsOverrides = {}): WsServ
     duelCreator: {},
     duelState: {},
     publicClient: {},
+    pongManager: overrides.pongManager,
   } as unknown as WsServerDeps;
 }
 

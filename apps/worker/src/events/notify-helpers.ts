@@ -1,0 +1,86 @@
+/**
+ * Cross-game notification helpers — `duel:resolved` and `duel:cancelled`.
+ *
+ * Both messages are critical (route via DeliveryManager for ack-based retry)
+ * and shape-shared between VRF and skill-game paths. Extracted to avoid
+ * duplicating the trackCritical / notifyPlayers fallback in three call sites
+ * (handleDuelResolved + handleSkillDuelResolved + handleSkillDuelDraw).
+ *
+ * @security All payloads here correspond to confirmed on-chain events.
+ */
+
+import crypto from 'node:crypto';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { DeliveryManager } from '../ws/delivery-manager.js';
+import type { SessionManager } from '../ws/sessions.js';
+
+export interface NotifyResolvedDeps {
+  readonly sessions: SessionManager;
+  readonly deliveryManager?: DeliveryManager;
+}
+
+export interface ResolvedPayload {
+  readonly duelId: string;
+  readonly seed: string;
+  readonly winner: `0x${string}`;
+  readonly gameType: GameType;
+}
+
+/** Critical message: `duel:resolved` to both players with per-player correlationId. */
+export function notifyDuelResolved(
+  player1: `0x${string}`,
+  player2: `0x${string}`,
+  payload: ResolvedPayload,
+  deps: NotifyResolvedDeps,
+): void {
+  if (deps.deliveryManager) {
+    deps.deliveryManager.trackCritical(player1, {
+      type: 'duel:resolved' as const,
+      correlationId: crypto.randomUUID(),
+      payload,
+    });
+    deps.deliveryManager.trackCritical(player2, {
+      type: 'duel:resolved' as const,
+      correlationId: crypto.randomUUID(),
+      payload,
+    });
+  } else {
+    deps.sessions.notifyPlayers([player1, player2], {
+      type: 'duel:resolved',
+      correlationId: crypto.randomUUID(),
+      payload,
+    });
+  }
+}
+
+export interface CancelledPayload {
+  readonly duelId: string;
+  readonly reason: string;
+}
+
+/** Critical message: `duel:cancelled` to both players with per-player correlationId. */
+export function notifyDuelCancelled(
+  player1: `0x${string}`,
+  player2: `0x${string}`,
+  payload: CancelledPayload,
+  deps: NotifyResolvedDeps,
+): void {
+  if (deps.deliveryManager) {
+    deps.deliveryManager.trackCritical(player1, {
+      type: 'duel:cancelled' as const,
+      correlationId: crypto.randomUUID(),
+      payload,
+    });
+    deps.deliveryManager.trackCritical(player2, {
+      type: 'duel:cancelled' as const,
+      correlationId: crypto.randomUUID(),
+      payload,
+    });
+  } else {
+    deps.sessions.notifyPlayers([player1, player2], {
+      type: 'duel:cancelled',
+      correlationId: crypto.randomUUID(),
+      payload,
+    });
+  }
+}
