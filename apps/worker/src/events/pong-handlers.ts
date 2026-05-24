@@ -212,6 +212,24 @@ interface PongResolveDeps {
 }
 
 /**
+ * Best-effort live-score read for the terminal `pong:game_over` payload.
+ * The on-chain event lands AFTER the local engine has often already cleaned
+ * up via the resolver path — in that case `getGameByPlayer` returns
+ * undefined and we fall back to `0-0` so the wire shape stays stable.
+ *
+ * Same address is used to look up both players because manager keys both
+ * `playerToGame` entries to the same game id; we only need one hit.
+ */
+function readFinalScore(
+  pongManager: PongGameManager | undefined,
+  anyPlayer: `0x${string}`,
+): { p1: number; p2: number } {
+  const game = pongManager?.getGameByPlayer(anyPlayer);
+  const score = game?.state.score;
+  return score ? { p1: score.p1, p2: score.p2 } : { p1: 0, p2: 0 };
+}
+
+/**
  * @security Emits `pong:game_over` to both players AFTER on-chain settlement,
  * then frees the manager slot and clears per-gameType backpressure marks.
  * Pong winner is mapped from the on-chain `winner` address → 'p1' | 'p2' using
@@ -226,15 +244,7 @@ export function emitPongResolved(
 ): void {
   const duelIdStr = args.duelId.toString();
   const winnerSlot: 'p1' | 'p2' = winner === player1 ? 'p1' : 'p2';
-
-  // Best-effort: read the final score from the manager BEFORE removeGame
-  // frees the slot. If the local game already ended via the resolver path
-  // before this event landed, the snapshot may be undefined — in that case
-  // we fall back to the legacy placeholder so the wire shape stays stable.
-  const localGame = deps.pongManager?.getGameByPlayer(player1);
-  const finalScore = localGame?.state.score
-    ? { p1: localGame.state.score.p1, p2: localGame.state.score.p2 }
-    : { p1: 0, p2: 0 };
+  const finalScore = readFinalScore(deps.pongManager, player1);
 
   const gameOverPayload = {
     duelId: duelIdStr,
@@ -285,11 +295,7 @@ export function emitPongDraw(
   deps: PongResolveDeps,
 ): void {
   const duelIdStr = args.duelId.toString();
-  // Best-effort score read before removeGame frees the slot (see emitPongResolved).
-  const localGame = deps.pongManager?.getGameByPlayer(player1);
-  const finalScore = localGame?.state.score
-    ? { p1: localGame.state.score.p1, p2: localGame.state.score.p2 }
-    : { p1: 0, p2: 0 };
+  const finalScore = readFinalScore(deps.pongManager, player1);
 
   const drawPayload = {
     duelId: duelIdStr,
