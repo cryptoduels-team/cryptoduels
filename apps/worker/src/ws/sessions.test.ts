@@ -160,6 +160,72 @@ describe('SessionManager', () => {
     expect(wsB.close).toHaveBeenCalledWith(CLOSE_CODES.SERVER_SHUTDOWN, 'shutdown');
     expect(sm.onlineCount).toBe(0);
   });
+
+  // ── Per-gameType backpressure (T19) ─────────────────────────────────
+  //
+  // Pong's 30Hz snapshot rate fills the default 64KB outbound buffer in ~7.6s
+  // — far past the 5s disconnect grace window. Mark the session as Pong so
+  // the tighter 8KB threshold fires `ws:broadcast_skipped` (or
+  // `ws:backpressure` for notifyPlayer) INSIDE the grace window.
+
+  it('SS.11: marked-pong session — bufferedAmount > 8KB returns false on notifyPlayer (under 64KB default)', () => {
+    const ws = createMockSocket({ bufferedAmount: 10 * 1024 }); // 10KB
+    sm.register(PLAYER_A, ws);
+    sm.markGameType(PLAYER_A, 'pong');
+
+    const result = sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage);
+    expect(result).toBe(false);
+    expect(ws.send).not.toHaveBeenCalled();
+  });
+
+  it('SS.12: unmarked session — bufferedAmount = 10KB under default 64KB returns true', () => {
+    const ws = createMockSocket({ bufferedAmount: 10 * 1024 });
+    sm.register(PLAYER_A, ws);
+    // No markGameType — session uses default 64KB threshold.
+
+    const result = sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage);
+    expect(result).toBe(true);
+    expect(ws.send).toHaveBeenCalled();
+  });
+
+  it('SS.13: clearGameType — reverts a previously-marked session to default threshold', () => {
+    const ws = createMockSocket({ bufferedAmount: 10 * 1024 });
+    sm.register(PLAYER_A, ws);
+    sm.markGameType(PLAYER_A, 'pong');
+    // Tight threshold blocks the send.
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(false);
+
+    sm.clearGameType(PLAYER_A);
+    // After clear, default 64KB threshold allows the send.
+    const result = sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage);
+    expect(result).toBe(true);
+  });
+
+  it('SS.14: register replaces session — gameType marker reset for the fresh socket', () => {
+    const oldWs = createMockSocket({ bufferedAmount: 10 * 1024 });
+    sm.register(PLAYER_A, oldWs);
+    sm.markGameType(PLAYER_A, 'pong');
+
+    // Re-register clears the marker (fresh session = clean slate).
+    const newWs = createMockSocket({ bufferedAmount: 10 * 1024 });
+    sm.register(PLAYER_A, newWs);
+
+    // Default 64KB threshold applies again — 10KB passes.
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(true);
+  });
+
+  it('SS.15: remove clears the gameType marker (defense in depth)', () => {
+    const wsA = createMockSocket({ bufferedAmount: 10 * 1024 });
+    sm.register(PLAYER_A, wsA);
+    sm.markGameType(PLAYER_A, 'pong');
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(false);
+
+    sm.remove(PLAYER_A);
+    // Re-register same address — marker must NOT leak from the removed session.
+    const wsA2 = createMockSocket({ bufferedAmount: 10 * 1024 });
+    sm.register(PLAYER_A, wsA2);
+    expect(sm.notifyPlayer(PLAYER_A, { type: 'queue:joined' } as unknown as ServerMessage)).toBe(true);
+  });
 });
 
 // ── Heartbeat ────────────────────────────────────────────────────────
