@@ -56,8 +56,9 @@ export function PongGameProduction({
     onGameOver: handleGameOver,
   });
 
-  // Wire input — mutations land on mouseYRef + keysDownRef then call onPaddleTarget
-  usePongInput({ canvasRef, mouseYRef, keysDownRef });
+  // Wire input — mutations land on mouseYRef + keysDownRef; onPaddleTarget
+  // triggers the 30Hz throttled dispatch to the server in production mode.
+  usePongInput({ canvasRef, mouseYRef, keysDownRef, onPaddleTarget });
 
   function handleForfeit() {
     if (!confirmForfeit) {
