@@ -306,19 +306,88 @@ describe('PongGame — drawFrame (canvas branches)', () => {
   });
 });
 
-describe('PongGame — mock bot dynamic import failure', () => {
+/* =================== T22b Selector tests (new) ============================ */
+
+describe('PongGame — T22b selector tests', () => {
+  it('PG.16 — IS_MOCK_MODE=true renders PongGameMock, not PongGameProduction', () => {
+    isMockModeRef.value = true;
+    render(<PongGame {...baseProps} playerSide="first" />);
+    // In mock mode the game loop is captured (PongGameMock path)
+    expect(gameLoopCfgRef.current).toBeTruthy();
+  });
+
+  it('PG.17 — IS_MOCK_MODE=false renders PongGameProduction path (no game loop captured)', async () => {
+    vi.resetModules();
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false, assertMockMode: () => {} }));
+    vi.doMock('@/games/pong/PongGameProduction', () => ({
+      PongGameProduction: () => <div data-testid="prod-component" />,
+    }));
+    // Must re-mock PongGameMock too (resetModules clears all)
+    vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
+    vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
+    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({ PongForfeitButton: () => <button type="button" /> }));
+    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
+    const { PongGame: PongGameSelector } = await import('./PongGame');
+    const { unmount } = render(<PongGameSelector {...baseProps} playerSide="first" />);
+    expect(screen.getByTestId('prod-component')).toBeInTheDocument();
+    unmount();
+    vi.resetModules();
+  });
+});
+
+describe('PongGameProduction — T22b smoke', () => {
+  it('PG.18 — PongGameProduction renders PongDisconnectBanner in its tree', async () => {
+    // Use a fresh module context so we get the REAL PongGameProduction (not PG.17 mock).
+    vi.resetModules();
+    // Clear the PongGameProduction mock factory from PG.17.
+    vi.doUnmock('@/games/pong/PongGameProduction');
+    // Mock all deps of PongGameProduction
+    vi.doMock('@/games/pong/PongDisconnectBanner', () => ({
+      PongDisconnectBanner: () => <div data-testid="disconnect-banner-smoke" />,
+    }));
+    vi.doMock('@/games/pong/usePongProductionState', () => ({
+      usePongProductionState: () => ({
+        mouseYRef: { current: 250 },
+        onPaddleTarget: vi.fn(),
+        onResign: vi.fn(),
+      }),
+    }));
+    vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
+    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({
+      PongForfeitButton: ({ onForfeit }: { confirmForfeit: boolean; onForfeit: () => void }) => (
+        <button type="button" onClick={onForfeit} />
+      ),
+    }));
+    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
+    const { PongGameProduction } = await import('./PongGameProduction');
+    const { unmount } = render(<PongGameProduction {...baseProps} playerSide="first" />);
+    expect(screen.getByTestId('disconnect-banner-smoke')).toBeInTheDocument();
+    unmount();
+    vi.resetModules();
+  });
+});
+
+describe('PongGameMock — mock bot dynamic import failure', () => {
   it('PG.15 — MockPongBot import rejection logs pong:mock_bot_load_failed', async () => {
     vi.resetModules();
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: true, assertMockMode: () => {} }));
     vi.doMock('@/games/pong/MockPongBot', () => {
       throw new Error('chunk_load_failed');
     });
-    // Re-import PongGame with the failing bot module. Real timers — we need
+    vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
+    vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
+    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({ PongForfeitButton: () => <button type="button" /> }));
+    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
+    // Re-import PongGameMock with the failing bot module. Real timers — we need
     // the microtask queue for the dynamic import's catch to run.
     vi.useRealTimers();
-    const { PongGame: PongGameWithFailingBot } = await import('@/games/pong/PongGame');
+    const { PongGameMock: PongGameMockWithFailingBot } = await import('@/games/pong/PongGameMock');
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     await act(async () => {
-      render(<PongGameWithFailingBot {...baseProps} playerSide="first" />);
+      render(<PongGameMockWithFailingBot {...baseProps} playerSide="first" />);
     });
     // The dynamic import rejection propagates to its .catch over an
     // indeterminate number of microtasks. Poll for the structured failure log

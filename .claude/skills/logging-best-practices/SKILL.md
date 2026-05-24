@@ -327,6 +327,30 @@ References:
 - [Railway logs & filtering](https://docs.railway.com/observability/logs)
 - [AsyncLocalStorage contextual logging](https://www.dash0.com/guides/contextual-logging-in-nodejs)
 
+## Anti-patterns (annotated by enterprise-review)
+
+### AP-1 — Cache lookup with silent fallback on money paths
+
+When a log writes a field that may come from either a cache hit or a fallback default (e.g. `cache?.reason ?? 'default'`), the log line MUST carry a `sourceKind` discriminator (`cache_hit | fallback_cache_miss | fallback_no_cache`) so SREs can tell the difference at query time. A wide event that just says `reason: 'points'` cannot answer "did the cache miss?" — and on a fund-adjacent path that question is exactly what a dispute investigation needs to answer.
+
+Bad:
+```ts
+const reason = cache.get(id)?.reason ?? 'points';
+logger.info('event:resolved', { duelId, reason }); // ← which branch fired?
+```
+
+Good:
+```ts
+const cached = cache.get(id);
+const reason = cached?.reason ?? 'points';
+const reasonSource = cached ? 'cache_hit' : 'fallback_cache_miss';
+logger.info('event:resolved', { duelId, reason, reasonSource });
+```
+
+The pattern generalises to ANY field that "may be the real value or may be a default" on a path tied to fund display, settlement, or audit. The cost is one extra string in the log line; the benefit is dispute reconciliation without code changes after the fact.
+
+Origin: enterprise-review of `feature/pong-p3-client`, commit `ea3783c` (T-M1 pong reason plumbing), 2026-05-24.
+
 ## CryptoDuels Cross-References
 
 | Necesidad | Skill |

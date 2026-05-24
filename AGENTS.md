@@ -100,7 +100,7 @@ These rules apply to `.tsx` files in `apps/web/src/` that render visible UI (not
 
 | # | Rule | Severity | Applies to |
 |---|------|----------|------------|
-| D1 | Game components (`games/**/*.tsx`) MUST import from `framer-motion`. Static mount = BLOCKER. Exception: pure CSS 3D visual components (e.g., DiceVisual, CoinVisual) where motion.div would flatten `preserve-3d` — must document exception in JSDoc. | BLOCKER | `apps/web/src/games/**/*.tsx` |
+| D1 | Game components (`games/**/*.tsx`) MUST import from `motion/react` (`m`, `AnimatePresence`). Static mount without animation = BLOCKER. Exception: pure CSS 3D visual components (e.g., DiceVisual, CoinVisual) where motion.div would flatten `preserve-3d` — must document exception in JSDoc. | BLOCKER | `apps/web/src/games/**/*.tsx` |
 | D2 | `ease-linear` is BANNED in interactive/game components. Use spring physics from `shared/lib/motion.ts`. Exception: progress bars with `scaleX` transform only. | BLOCKER | `apps/web/src/games/**/*.tsx` |
 | D3 | New UI components with buttons MUST have `whileHover` + `whileTap` (Framer Motion) or `press-feedback` + `hover:` (CSS). Dead buttons = BLOCKER. | BLOCKER | `apps/web/src/**/*.tsx` |
 | D4 | State transitions in interactive components MUST use `AnimatePresence`. Hard DOM swaps between states (conditional returns without exit animations) = WARNING for non-game, BLOCKER for game components. | WARNING/BLOCKER | `apps/web/src/**/*.tsx` |

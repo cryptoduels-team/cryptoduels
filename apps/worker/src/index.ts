@@ -242,6 +242,7 @@ async function main(): Promise<void> {
     deliveryManager,
     chessManager,
     pong.manager,
+    pong.endedGames,
   );
   const eventListener = new EventListener(
     clients.publicClient,

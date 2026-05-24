@@ -36,6 +36,7 @@ import type { PongGameManager } from '../games/pong/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
+import { humanReason, resolveReason, type GameOverReason } from './pong-reason.js';
 import type { DuelCreatedArgs, SkillDuelDrawArgs, SkillDuelResolvedArgs } from './types.js';
 
 /** Snapshot rate broadcast to clients (Hz). Mirrors PongLoop snapshot cadence. */
@@ -209,6 +210,7 @@ interface PongResolveDeps {
   readonly pongManager?: PongGameManager;
   readonly sessions: SessionManager;
   readonly deliveryManager?: DeliveryManager;
+  readonly endedGames?: Map<bigint, { reason: GameOverReason }>;
 }
 
 /**
@@ -259,16 +261,34 @@ export function emitPongResolved(
   const winnerSlot: 'p1' | 'p2' = winner === player1 ? 'p1' : 'p2';
   const finalScore = readFinalScore(deps.pongManager, player1);
 
+  const { reason, source: reasonSource } = resolveReason(args.duelId, 'points', deps.endedGames);
+  deps.endedGames?.delete(args.duelId); // best-effort cleanup (already handled by TTL, but eager is better)
+
   const gameOverPayload = {
     duelId: duelIdStr,
     winner: winnerSlot,
-    reason: 'points' as const,
+    reason,
     // SkillDuelResolvedArgs.replayHash is typed `0x${string}` at the event-type
     // boundary, matches the wire-shape literal exactly — no cast needed.
     replayHash: args.replayHash,
     finalScore,
-    finalReason: 'Duelo resuelto en cadena',
+    finalReason: humanReason(reason),
   };
+
+  // @security Audit log on the wire emit path. `reason` field is UX-only
+  // (on-chain settlement uses winnerIndex + replayHash), but logging which
+  // reason was actually broadcast lets us reconcile against the endGame log
+  // when a player disputes the displayed result. `reasonSource` makes cache
+  // hit vs fallback explicit so we can detect TTL evictions or restart races.
+  logger.info('event:pong_resolved_emit', {
+    action: 'pong_resolved_emit',
+    duelId: duelIdStr,
+    winner: winnerSlot,
+    reason,
+    reasonSource,
+    p1Score: finalScore.p1,
+    p2Score: finalScore.p2,
+  });
 
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {
@@ -310,16 +330,31 @@ export function emitPongDraw(
   const duelIdStr = args.duelId.toString();
   const finalScore = readFinalScore(deps.pongManager, player1);
 
+  const { reason: drawReason, source: reasonSource } = resolveReason(args.duelId, 'draw', deps.endedGames);
+  deps.endedGames?.delete(args.duelId);
+
   const drawPayload = {
     duelId: duelIdStr,
     winner: null,
-    reason: 'draw' as const,
+    reason: drawReason,
     // SkillDuelDrawArgs.replayHash is typed `0x${string}` at the event-type
     // boundary, matches the wire-shape literal exactly — no cast needed.
     replayHash: args.replayHash,
     finalScore,
-    finalReason: 'Empate',
+    finalReason: humanReason(drawReason),
   };
+
+  // @security Audit log mirroring the resolved path. Same rationale: `reason`
+  // does not change settlement (already on-chain), but the broadcast value is
+  // what players see — log it so disputes are reconcilable.
+  logger.info('event:pong_draw_emit', {
+    action: 'pong_draw_emit',
+    duelId: duelIdStr,
+    reason: drawReason,
+    reasonSource,
+    p1Score: finalScore.p1,
+    p2Score: finalScore.p2,
+  });
 
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {

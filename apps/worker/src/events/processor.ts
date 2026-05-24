@@ -10,7 +10,7 @@ import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import { type DuelStateManager, WorkerDuelStatus } from '../duels/state.js';
-import type { PongGameManager } from '../games/pong/game-manager.js';
+import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
@@ -62,6 +62,7 @@ export class EventProcessor {
     private readonly deliveryManager?: DeliveryManager,
     private readonly chessGameManager?: ChessGameManager,
     private readonly pongGameManager?: PongGameManager,
+    private readonly pongEndedGames?: Map<bigint, { reason: GameEndContext['reason'] }>,
   ) {}
 
   /** Process a batch of on-chain event logs */
@@ -378,6 +379,7 @@ export class EventProcessor {
       bus: this.bus,
       deliveryManager: this.deliveryManager,
       pongGameManager: this.pongGameManager,
+      pongEndedGames: this.pongEndedGames,
     });
   }
 
@@ -391,6 +393,7 @@ export class EventProcessor {
       bus: this.bus,
       deliveryManager: this.deliveryManager,
       pongGameManager: this.pongGameManager,
+      pongEndedGames: this.pongEndedGames,
     });
   }
 }

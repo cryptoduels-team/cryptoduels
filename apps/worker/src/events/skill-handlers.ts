@@ -14,7 +14,7 @@
 import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Log } from 'viem';
 import type { DuelStateManager } from '../duels/state.js';
-import type { PongGameManager } from '../games/pong/game-manager.js';
+import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
@@ -32,6 +32,7 @@ export interface SkillDeps {
   readonly bus?: TypedEventBus;
   readonly deliveryManager?: DeliveryManager;
   readonly pongGameManager?: PongGameManager;
+  readonly pongEndedGames?: Map<bigint, { reason: GameEndContext['reason'] }>;
 }
 
 /**
@@ -109,6 +110,7 @@ export async function handleSkillDuelResolvedEvent(
       pongManager: deps.pongGameManager,
       sessions: deps.sessions,
       deliveryManager: deps.deliveryManager,
+      endedGames: deps.pongEndedGames,
     });
   } else {
     logger.error('event:skill_resolved_unknown_game_type', {
@@ -177,6 +179,7 @@ export async function handleSkillDuelDrawEvent(
       pongManager: deps.pongGameManager,
       sessions: deps.sessions,
       deliveryManager: deps.deliveryManager,
+      endedGames: deps.pongEndedGames,
     });
   } else {
     logger.error('event:skill_draw_unknown_game_type', {

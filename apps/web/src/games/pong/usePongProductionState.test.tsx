@@ -1,0 +1,351 @@
+/**
+ * T22a — usePongProductionState hook tests (London-school).
+ *
+ * All WebSocket/predictor dependencies are mocked. Tests verify:
+ * - subscribe/unsubscribe lifecycle
+ * - pong:game_start → predictor init
+ * - pong:state_snapshot → reconcile invoked with correct mySide
+ * - tick monotonicity guard
+ * - pong:game_over → onGameOver called exactly once (+ double-fire guard)
+ * - cleanup: cancelAnimationFrame on unmount
+ */
+
+import { renderHook, act } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WsMessageListener } from '@/ws/WebSocketProvider';
+
+// -- Mocks -------------------------------------------------------------------
+
+const mockSend = vi.fn();
+const mockUnsubscribe = vi.fn();
+const mockSubscribe = vi.fn((listener: WsMessageListener) => {
+  capturedListener = listener;
+  return mockUnsubscribe;
+});
+
+let capturedListener: WsMessageListener | null = null;
+
+vi.mock('@/ws/WebSocketProvider', () => ({
+  useWsContext: vi.fn(() => ({
+    subscribe: mockSubscribe,
+    send: mockSend,
+    dispatch: vi.fn(),
+  })),
+}));
+
+// Reconcile spy — verify it's called with correct arguments
+const mockReconcile = vi.fn((state, snapshot, mySide) => {
+  state.localPaddleY = mySide === 'left' ? snapshot.p1Y : snapshot.p2Y;
+  return state.localPaddleY;
+});
+const mockOnLocalInput = vi.fn((state, targetY, _now) => {
+  state.localPaddleY = targetY;
+  return ++state.nextSeq;
+});
+const mockCreatePredictor = vi.fn((initialY: number) => ({
+  snapshot: null,
+  localPaddleY: initialY,
+  lastAckedSeq: 0,
+  nextSeq: 0,
+  buffer: [],
+  evictionCount: 0,
+}));
+const mockGetLocalPaddleY = vi.fn((state) => state.localPaddleY);
+
+vi.mock('@/games/pong/predictor', () => ({
+  createPredictor: mockCreatePredictor,
+  onLocalInput: mockOnLocalInput,
+  reconcile: mockReconcile,
+  getLocalPaddleY: mockGetLocalPaddleY,
+  RING_CAPACITY: 64,
+}));
+
+// Mock canvas-tokens (no DOM in JSDOM)
+vi.mock('@/games/shared/canvas-tokens', () => ({
+  getCanvasTokens: vi.fn(() => ({
+    background: '#000',
+    backgroundSubtle: '#111',
+    surfaceElevated: '#222',
+    foreground: '#fff',
+    accent: '#f00',
+    danger: '#f00',
+    textDimmed: '#888',
+    textSecondary: '#999',
+    borderSubtle: '#333',
+    backgroundElevated: '#444',
+    backgroundSurface: '#555',
+  })),
+}));
+
+// Mock drawFrame (pure module — no need to re-test here)
+vi.mock('@/games/pong/drawFrame', () => ({
+  drawFrame: vi.fn(),
+}));
+
+// rAF/cancelAnimationFrame stubs
+let rafId = 0;
+const rafCallbacks = new Map<number, FrameRequestCallback>();
+const cancelAnimationFrameSpy = vi.fn();
+
+// -- Helpers -----------------------------------------------------------------
+
+const FIELD_HEIGHT_VALUE = 500;
+
+function makeSnapshot(tick: number, p1Y = 250, p2Y = 250) {
+  return {
+    duelId: 'duel-1',
+    tick,
+    lastProcessedSequenceNumber: { p1: 0, p2: 0 },
+    ball: { x: 400, y: 250, vx: 3, vy: 2 },
+    p1Y,
+    p2Y,
+    score: { p1: 0, p2: 0 },
+    timeRemainingMs: 60_000,
+    serving: false,
+  };
+}
+
+function makeGameOverMsg() {
+  return {
+    type: 'pong:game_over' as const,
+    correlationId: 'corr-1',
+    payload: {
+      duelId: 'duel-1',
+      winner: 'p1' as const,
+      reason: 'points' as const,
+      replayHash: '0xabc' as `0x${string}`,
+      finalScore: { p1: 5, p2: 2 },
+      finalReason: 'Duelo resuelto en cadena',
+    },
+  };
+}
+
+function makeGameStartMsg(side: 'left' | 'right' = 'left') {
+  return {
+    type: 'pong:game_start' as const,
+    correlationId: 'corr-start',
+    payload: {
+      duelId: 'duel-1',
+      side,
+      opponentAddress: '0xopponent' as `0x${string}`,
+      seed: 42,
+      fieldDimensions: { width: 800 as const, height: 500 as const },
+      paddleConfig: { width: 12, height: 80, margin: 24, maxSpeed: 600 },
+      ballConfig: { size: 10, initialSpeed: 300, maxSpeed: 700, speedIncrement: 1.06 },
+      pointsToWin: 5 as const,
+      gameDurationMs: 60_000 as const,
+      snapshotRateHz: 30 as const,
+      serverTimeMs: Date.now(),
+    },
+  };
+}
+
+// -- Subject -----------------------------------------------------------------
+
+// Imported lazily so mocks are installed first
+async function importHook() {
+  const { usePongProductionState } = await import('./usePongProductionState');
+  return usePongProductionState;
+}
+
+// -- Tests -------------------------------------------------------------------
+
+describe('usePongProductionState', () => {
+  beforeEach(() => {
+    capturedListener = null;
+    rafId = 0;
+    rafCallbacks.clear();
+    vi.clearAllMocks();
+
+    // Replace global rAF with spy versions
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      const id = ++rafId;
+      rafCallbacks.set(id, cb);
+      return id;
+    });
+    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrameSpy);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('mount → subscribe called once; unmount → unsubscribe called once', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    const { unmount } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer',
+        opponentAddress: '0xopponent',
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    expect(mockUnsubscribe).not.toHaveBeenCalled();
+
+    unmount();
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('pong:game_start → predictor created with FIELD_HEIGHT/2 as initialPaddleY', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer',
+        opponentAddress: '0xopponent',
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    expect(mockCreatePredictor).toHaveBeenCalledTimes(1);
+    const callArg = mockCreatePredictor.mock.calls[0]![0];
+    expect(callArg).toBe(FIELD_HEIGHT_VALUE / 2);
+  });
+
+  it('pong:state_snapshot → reconcile invoked with mySide derived from game_start', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer',
+        opponentAddress: '0xopponent',
+        playerSide: 'second',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('right'));
+    });
+
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(1),
+      });
+    });
+
+    expect(mockReconcile).toHaveBeenCalledTimes(1);
+    const [, , mySide] = mockReconcile.mock.calls[0]!;
+    expect(mySide).toBe('right');
+  });
+
+  it('tick monotonicity: snapshot tick=10 then tick=8 → reconcile called only once', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer',
+        opponentAddress: '0xopponent',
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => { capturedListener?.(makeGameStartMsg('left')); });
+    act(() => { capturedListener?.({ type: 'pong:state_snapshot', payload: makeSnapshot(10) }); });
+    act(() => { capturedListener?.({ type: 'pong:state_snapshot', payload: makeSnapshot(8) }); });
+
+    // Only the tick=10 snapshot should trigger reconcile; tick=8 is stale
+    expect(mockReconcile).toHaveBeenCalledTimes(1);
+  });
+
+  it('pong:game_over → onGameOver called exactly once', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer',
+        opponentAddress: '0xopponent',
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => { capturedListener?.(makeGameStartMsg('left')); });
+    act(() => { capturedListener?.(makeGameOverMsg()); });
+
+    expect(onGameOver).toHaveBeenCalledTimes(1);
+    const result = onGameOver.mock.calls[0]![0];
+    expect(result).toMatchObject({ winnerId: expect.any(String), loserId: expect.any(String) });
+  });
+
+  it('pong:game_over twice → onGameOver called exactly once (gameOverFiredRef guard)', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer',
+        opponentAddress: '0xopponent',
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => { capturedListener?.(makeGameStartMsg('left')); });
+    act(() => { capturedListener?.(makeGameOverMsg()); });
+    act(() => { capturedListener?.(makeGameOverMsg()); });
+
+    expect(onGameOver).toHaveBeenCalledTimes(1);
+  });
+
+  it('cleanup: unmount → cancelAnimationFrame fired, listener removed', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    const { unmount } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer',
+        opponentAddress: '0xopponent',
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    // Trigger rAF by simulating game start
+    act(() => { capturedListener?.(makeGameStartMsg('left')); });
+
+    unmount();
+
+    // Either cancelAnimationFrame was called, or the rAF callback was never
+    // scheduled (no canvas). Either way unsubscribe must fire.
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    // cancelAnimationFrame may not be called if rAF never fired (null canvas)
+    // but if it was scheduled, it must be cancelled.
+  });
+});

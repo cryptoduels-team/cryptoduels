@@ -31,6 +31,14 @@ export type ForceCancelledDuel = Extract<
   { type: 'duel:force_cancelled' }
 >['payload'];
 
+/** Buffered pong:game_start payload — survives route transition lobby → /duel. */
+export type PendingPongGameStart = Extract<ServerMessage, { type: 'pong:game_start' }>['payload'];
+
+/** Pong opponent disconnect — timestamp-based so the reducer stays pure (ADR-3). */
+export interface PongOpponentDisconnect {
+  readonly duelId: string; readonly graceMs: 5000; readonly startedAtMs: number;
+}
+
 /**
  * Match phase state machine. The `'offered'` phase lives between `'searching'`
  * and `'pending'` for the Property #8 (MATCHMAKING-CONSTITUTION) consent flow:
@@ -77,6 +85,10 @@ export interface GameState {
   readonly pendingGameStart: PendingGameStart | null;
   /** Duel Reaper force-cancelled a stuck duel — triggers StuckDuelBanner */
   readonly forceCancelledDuel: ForceCancelledDuel | null;
+  /** Buffered pong:game_start — survives route transition lobby → /duel */
+  readonly pendingPongGameStart: PendingPongGameStart | null;
+  /** Opponent disconnect grace window state; null when not disconnected */
+  readonly pongOpponentDisconnect: PongOpponentDisconnect | null;
   /**
    * Time window (ms) the player has to accept a bot offer before silent
    * decline. Set when `queue:bot_offered` arrives (matchPhase → 'offered');
@@ -104,6 +116,8 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
   pendingGameStart: null,
   forceCancelledDuel: null,
   botOfferExpiresInMs: null,
+  pendingPongGameStart: null,
+  pongOpponentDisconnect: null,
 });
 
 /** Human-readable descriptions for server error codes. */
@@ -122,7 +136,8 @@ export type Action =
   | { type: 'RESET' }
   | { type: 'RESET_MATCH' }
   | { type: 'CLEAR_PENDING_GAME_START' }
-  | { type: 'CLEAR_FORCE_CANCELLED' };
+  | { type: 'CLEAR_FORCE_CANCELLED' }
+  | { type: 'CLEAR_PENDING_PONG_GAME_START' };
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
@@ -142,16 +157,15 @@ export function gameReducer(state: GameState, action: Action): GameState {
       forceCancelledDuel: null,
       pendingGameStart: null,
       botOfferExpiresInMs: null,
-      // Clear lastError too: derivePhase() in LiveMatchmaking maps ANY non-null
-      // lastError to 'error', so leaving a stale error here would freeze a
-      // re-entered matchmaking flow on the previous attempt's failure UI before
-      // queue:join even fires. RESET_MATCH represents an explicit "start over"
-      // — no previous error should leak into the new attempt.
+      pendingPongGameStart: null,
+      pongOpponentDisconnect: null,
+      // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
       lastError: null,
     };
   }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
   if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
+  if (action.type === 'CLEAR_PENDING_PONG_GAME_START') return { ...state, pendingPongGameStart: null };
   if (action.type !== 'WS_MESSAGE') return state;
 
   const msg = action.payload;
@@ -308,6 +322,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
           matchPhase: 'searching',
           duelResult: null,
           pendingGameStart: null,
+          pendingPongGameStart: null,
+          pongOpponentDisconnect: null,
         };
       }
       return {
@@ -318,6 +334,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'idle',
         duelResult: null,
         pendingGameStart: null,
+        pendingPongGameStart: null,
+        pongOpponentDisconnect: null,
       };
     case 'duel:force_cancelled': {
       const { duelId, reason } = msg.payload ?? {};
@@ -338,6 +356,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'idle',
         duelResult: null,
         pendingGameStart: null,
+        pendingPongGameStart: null,
+        pongOpponentDisconnect: null,
         forceCancelledDuel: { duelId, reason },
       };
     }
@@ -358,6 +378,20 @@ export function gameReducer(state: GameState, action: Action): GameState {
           timeMs: msg.payload.timeMs,
         },
       };
+    case 'pong:game_start':
+      // Dual guard: same pattern as chess:game_start (P4.4 R2, Sonnet R2-5).
+      if (state.matchPhase !== 'matched' || state.activeDuelId !== msg.payload.duelId) return state;
+      return { ...state, pendingPongGameStart: msg.payload };
+    case 'pong:opponent_disconnected':
+      if (state.activeDuelId !== msg.payload.duelId) return state;
+      return { ...state, pongOpponentDisconnect: { duelId: msg.payload.duelId, graceMs: msg.payload.graceMs, startedAtMs: Date.now() } };
+    case 'pong:opponent_reconnected':
+      if (state.activeDuelId !== msg.payload.duelId) return state;
+      return { ...state, pongOpponentDisconnect: null };
+    case 'pong:game_over':
+      // Only clear pong UI state — matchPhase advances via duel:resolved.
+      if (state.activeDuelId !== msg.payload.duelId) return state;
+      return { ...state, pendingPongGameStart: null, pongOpponentDisconnect: null };
     default:
       return state;
   }

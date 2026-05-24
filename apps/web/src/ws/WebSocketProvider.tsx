@@ -22,6 +22,8 @@ import {
   INITIAL_GAME_STATE,
   type MatchPhase,
   type PendingGameStart,
+  type PendingPongGameStart,
+  type PongOpponentDisconnect,
 } from '@/ws/state/game-reducer';
 import { tracedGameReducer } from '@/ws/state/traced-reducer';
 
@@ -79,6 +81,10 @@ interface WsContextValue {
   pendingGameStart: PendingGameStart | null;
   /** Duel Reaper force-cancelled a stuck duel — show banner to player */
   forceCancelledDuel: ForceCancelledDuel | null;
+  /** Buffered pong:game_start — survives route transition lobby → /duel */
+  pendingPongGameStart: PendingPongGameStart | null;
+  /** Opponent disconnect grace window; null when not disconnected */
+  pongOpponentDisconnect: PongOpponentDisconnect | null;
   /** Clear the force-cancelled banner (user dismissed or auto-timeout) */
   clearForceCancelled: () => void;
   /** Dispatch actions to the game reducer (e.g., clear_pending_game_start) */
@@ -88,6 +94,21 @@ interface WsContextValue {
 const WsContext = createContext<WsContextValue | null>(null);
 
 const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? '';
+
+/**
+ * Retriable server message types that carry a `correlationId` and require an
+ * ack so the worker's `DeliveryManager` stops retrying. Hoisted to module
+ * scope so the Set is allocated once at module load — NOT once per inbound
+ * WS message (which under 30Hz pong snapshots would be wasteful).
+ */
+const ACKED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
+  'chess:game_start',
+  'pong:game_start',
+  'pong:score_update',
+  'pong:opponent_disconnected',
+  'pong:opponent_reconnected',
+  'pong:game_over',
+]);
 
 interface WebSocketProviderProps {
   children: React.ReactNode;
@@ -170,9 +191,8 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
         queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
       }
 
-      // Fix 4: Send ack for chess:game_start so server stops retrying
-      if (msg.type === 'chess:game_start' && msg.correlationId) {
-        // send() is not available here yet — defer to next tick via ref
+      // Ack retriable server messages (chess + pong) so the server stops retrying.
+      if ('correlationId' in msg && msg.correlationId && ACKED_MESSAGE_TYPES.has(msg.type)) {
         ackQueueRef.current.push(msg.correlationId);
       }
     },
