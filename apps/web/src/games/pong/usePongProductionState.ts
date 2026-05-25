@@ -85,6 +85,17 @@ export function usePongProductionState({
   useEffect(() => {
     const listener: WsMessageListener = (msg) => {
       if (msg.type === 'pong:game_start') {
+        // @security Ignore game_start messages for a different duel — protects
+        // the predictor + rAF loop against stale/replayed/spoofed frames that
+        // would otherwise flip `mySideRef` and cause the result modal to render
+        // the wrong winner. On-chain settlement remains authoritative, but a
+        // UI lie about the outcome is itself a security defect.
+        if (msg.payload.duelId !== duelId) return;
+        // Idempotency guard: if the predictor was already initialised (buffered
+        // path via useMountEffect, or a prior live frame), ignore retries from
+        // the worker's ack queue. Re-initialising would discard unacked inputs
+        // and snap the local paddle prediction.
+        if (predictorRef.current) return;
         mySideRef.current = msg.payload.side;
         predictorRef.current = createPredictor(FIELD_HEIGHT / 2);
         setHasGameStart(true);

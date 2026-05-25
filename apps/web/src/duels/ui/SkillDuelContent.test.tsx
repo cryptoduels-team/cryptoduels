@@ -70,6 +70,8 @@ vi.mock('@/shared/hooks/useWakeLock', () => ({ useWakeLock: vi.fn() }));
 
 vi.mock('@/games/registry', () => ({
   getGameIcon: () => () => <span data-testid="game-icon-stub" />,
+  CHESS_GAME_ID: 3,
+  PONG_GAME_ID: 4,
 }));
 
 vi.mock('@/matchmaking/data/matchmaking-data', () => ({
@@ -365,6 +367,117 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
     };
     render(<SkillDuelContent {...baseProps} gameId={4} />);
     expect(subscribeSpy).toHaveBeenCalled();
+  });
+
+  // ─── R2 adversarial H1 guards ─────────────────────────────────────────────
+  // PongGameStartListener and ChessGameStartListener now compare the WS
+  // message's duelId against the expected wsDuelId prop and ignore mismatches.
+
+  it('SDC.14 — PongGameStartListener IGNORES pong:game_start with mismatched duelId', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    let capturedListener: ((msg: unknown) => void) | null = null;
+    // Cast: the shared wsContext mock types subscribe as `() => () => void`
+    // (zero-arg); the H1 guard tests need the runtime arg-capture, so we widen
+    // to the real subscribe signature here. Safe — only the runtime shape matters.
+    const subscribeSpy = vi.fn(((listener: (msg: unknown) => void) => {
+      capturedListener = listener;
+      return () => {};
+    }) as unknown as () => () => void);
+    wsContextRef.current = {
+      pendingGameStart: null,
+      pendingPongGameStart: null,
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: subscribeSpy,
+    };
+    render(<SkillDuelContent {...baseProps} gameId={4} wsDuelId="expected-duel-1" />);
+
+    // Spoofed/stale frame for a different duel — must NOT transition phase.
+    act(() => {
+      capturedListener?.({
+        type: 'pong:game_start',
+        payload: {
+          duelId: 'wrong-duel-2',
+          side: 'left',
+          opponentAddress: '0xopponent00000000000000000000000000000001',
+        },
+      });
+    });
+
+    // Stays in waiting phase — no game stub rendered, "Esperando" still visible.
+    expect(screen.queryByTestId('chess-game-stub')).toBeNull();
+    expect(screen.getByText(/esperando al oponente/i)).toBeTruthy();
+  });
+
+  it('SDC.15 — ChessGameStartListener IGNORES chess:game_start with mismatched duelId', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    let capturedListener: ((msg: unknown) => void) | null = null;
+    // Cast: the shared wsContext mock types subscribe as `() => () => void`
+    // (zero-arg); the H1 guard tests need the runtime arg-capture, so we widen
+    // to the real subscribe signature here. Safe — only the runtime shape matters.
+    const subscribeSpy = vi.fn(((listener: (msg: unknown) => void) => {
+      capturedListener = listener;
+      return () => {};
+    }) as unknown as () => () => void);
+    wsContextRef.current = {
+      pendingGameStart: null,
+      pendingPongGameStart: null,
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: subscribeSpy,
+    };
+    render(<SkillDuelContent {...baseProps} gameId={3} wsDuelId="expected-duel-1" />);
+
+    act(() => {
+      capturedListener?.({
+        type: 'chess:game_start',
+        payload: {
+          duelId: 'wrong-duel-2',
+          color: 'white',
+          opponentAddress: '0xopponent00000000000000000000000000000001',
+        },
+      });
+    });
+
+    expect(screen.queryByTestId('chess-game-stub')).toBeNull();
+    expect(screen.getByText(/esperando al oponente/i)).toBeTruthy();
+  });
+
+  it('SDC.16 — PongGameStartListener transitions phase when duelId matches', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    let capturedListener: ((msg: unknown) => void) | null = null;
+    // Cast: the shared wsContext mock types subscribe as `() => () => void`
+    // (zero-arg); the H1 guard tests need the runtime arg-capture, so we widen
+    // to the real subscribe signature here. Safe — only the runtime shape matters.
+    const subscribeSpy = vi.fn(((listener: (msg: unknown) => void) => {
+      capturedListener = listener;
+      return () => {};
+    }) as unknown as () => () => void);
+    wsContextRef.current = {
+      pendingGameStart: null,
+      pendingPongGameStart: null,
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: subscribeSpy,
+    };
+    render(<SkillDuelContent {...baseProps} gameId={4} wsDuelId="expected-duel-1" />);
+
+    act(() => {
+      capturedListener?.({
+        type: 'pong:game_start',
+        payload: {
+          duelId: 'expected-duel-1',
+          side: 'left',
+          opponentAddress: '0xopponent00000000000000000000000000000001',
+        },
+      });
+    });
+
+    // Transition succeeded — game stub mounts (proxy for phase='playing').
+    expect(screen.getByTestId('chess-game-stub')).toBeTruthy();
   });
 });
 

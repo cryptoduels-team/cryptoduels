@@ -382,4 +382,63 @@ describe('usePongProductionState', () => {
     // Buffer cleared so subsequent mounts/reconnects don't re-fire predictor init
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'CLEAR_PENDING_PONG_GAME_START' });
   });
+
+  // ─── R2 adversarial H1 + M1 guards ─────────────────────────────────────────
+
+  it('R2-H1-guard: pong:game_start with mismatched duelId is IGNORED (predictor NOT created)', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'expected-duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    // Spoofed/stale frame for a different duel — must NOT init predictor.
+    act(() => {
+      capturedListener?.({
+        ...makeGameStartMsg('right'),
+        payload: { ...makeGameStartMsg('right').payload, duelId: 'wrong-duel-2' },
+      });
+    });
+
+    expect(mockCreatePredictor).not.toHaveBeenCalled();
+  });
+
+  it('R2-M1-guard: pong:game_start retry after init is IGNORED (predictor NOT re-created)', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    // First frame — init.
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+    expect(mockCreatePredictor).toHaveBeenCalledTimes(1);
+
+    // Worker ack-queue retry of the same frame — must NOT re-init the predictor
+    // (would discard unacked inputs and snap the local paddle prediction).
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+    expect(mockCreatePredictor).toHaveBeenCalledTimes(1);
+  });
 });
