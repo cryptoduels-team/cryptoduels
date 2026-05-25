@@ -131,10 +131,19 @@ function createIntegrationConfig() {
         transports: { [hardhatLocal.id]: http() },
       });
     case '202601':
+      // @security Use the explicit NEXT_PUBLIC_RPC_URL (the integration runner
+      // sets it to the public Ronin RPC). viem's `saigon` chain default points
+      // to the Skymavis API gateway which is SUNSET — calling http() without an
+      // arg falls back to that gateway and returns sporadic "block not found"
+      // for in-flight blocks, breaking eth_call reads from the wallet UI.
       return createConfig({
         ...sharedOptions,
         chains: [saigonNoMulticall],
-        transports: { [saigonNoMulticall.id]: http() },
+        transports: {
+          [saigonNoMulticall.id]: http(
+            process.env.NEXT_PUBLIC_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc',
+          ),
+        },
       });
     default:
       throw new Error(
