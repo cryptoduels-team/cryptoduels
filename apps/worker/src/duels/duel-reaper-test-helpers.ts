@@ -1,0 +1,83 @@
+/**
+ * Shared helpers and fixtures for DuelReaper test files.
+ * NOT a test file — no .test. suffix.
+ */
+
+import { vi } from 'vitest';
+import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
+import { DuelReaper } from './duel-reaper.js';
+import type { WorkerDuel } from './state.js';
+
+export const TX_HASH =
+  '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+
+export function defaultConfig() {
+  return {
+    reaperIntervalMs: 5_000,
+    reaperInstantTimeoutMs: 30_000,
+    reaperSkillTimeoutMs: 120_000,
+    reaperEmergencyTimeoutBlocks: 100,
+    vaultAddress: VAULT,
+  };
+}
+
+export function makeDuel(overrides: Partial<WorkerDuel> = {}): WorkerDuel {
+  return {
+    duelId: 1n,
+    player1: PLAYER_A,
+    player2: PLAYER_B,
+    gameType: COIN_FLIP,
+    tierId: 1,
+    entryAmount: 1_000_000n,
+    status: 'ACTIVE',
+    seed: null,
+    winner: null,
+    createdAt: Date.now() - 60_000, // 60s ago — past instant timeout
+    resolvedAt: null,
+    ...overrides,
+  };
+}
+
+export function makeMocks() {
+  const duelState = {
+    getActiveDuels: vi.fn().mockReturnValue([]),
+    resolveDuel: vi.fn(),
+    cancelDuel: vi.fn(),
+    getVrfRequestsForDuel: vi.fn().mockReturnValue([]),
+    clearVrfRequest: vi.fn(),
+  };
+  const creator = {
+    emergencyCancel: vi.fn(),
+  };
+  const matchmaking = {
+    clearDuel: vi.fn().mockResolvedValue(undefined),
+  };
+  const sessions = {
+    notifyPlayer: vi.fn().mockReturnValue(true),
+  };
+  const publicClient = {
+    readContract: vi.fn(),
+    getBlockNumber: vi.fn().mockResolvedValue(1000n),
+    waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
+  };
+
+  return { duelState, creator, matchmaking, sessions, publicClient };
+}
+
+export type Mocks = ReturnType<typeof makeMocks>;
+
+/**
+ * Create a DuelReaper from externally-provided mocks.
+ * The closure version in the original test is replaced by this
+ * parameterized form to allow sharing across split files.
+ */
+export function createReaper(mocks: Mocks, configOverrides: Record<string, unknown> = {}) {
+  return new DuelReaper(
+    mocks.duelState as unknown as ConstructorParameters<typeof DuelReaper>[0],
+    mocks.creator as unknown as ConstructorParameters<typeof DuelReaper>[1],
+    mocks.matchmaking as unknown as ConstructorParameters<typeof DuelReaper>[2],
+    mocks.sessions as unknown as ConstructorParameters<typeof DuelReaper>[3],
+    mocks.publicClient as unknown as ConstructorParameters<typeof DuelReaper>[4],
+    { ...defaultConfig(), ...configOverrides },
+  );
+}

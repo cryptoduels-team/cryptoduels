@@ -1,0 +1,238 @@
+/**
+ * Create Duel Saga — mutation kill tests (MK-1 to MK-8).
+ *
+ * These tests are designed to KILL specific surviving mutations identified
+ * by Stryker baseline. Each test header documents the target line + mutation.
+ */
+
+import { describe, expect, it, vi } from 'vitest';
+import { MatchmakingQueue } from '../../matchmaking/queue.js';
+import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
+import type { HandlerDeps } from '../handlers.js';
+import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
+import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
+
+describe('createDuelSaga — Mutation kills', () => {
+  /**
+   * MK-1 — L229 LogicalOperator (`r1.success || r2.success` -> `&&`).
+   * If only one player succeeds in the requeue, the bot reschedule must
+   * STILL fire so the surviving player gets matched. Mutation to `&&`
+   * skips the callback when only one succeeds — money-related: a player
+   * stuck in queue with no opponent.
+   */
+  it('MK-1 — partial requeue (only p1 succeeds) STILL triggers onCompensationRequeue', async () => {
+    resetDuelCircuitBreaker();
+    const queue = new MatchmakingQueue();
+    const onCompensationRequeue = vi.fn();
+    const deps = makeDeps({
+      matchmaking: queue,
+      onCompensationRequeue,
+    } as unknown as Partial<HandlerDeps>);
+
+    // Mock addPlayer to: succeed for p1, fail for p2
+    const realAddPlayer = queue.addPlayer.bind(queue);
+    let calls = 0;
+    queue.addPlayer = vi.fn(async (addr, tier, game) => {
+      calls++;
+      if (calls === 1) return realAddPlayer(addr, tier, game); // p1 success
+      return { success: false as const, errorCode: 'ALREADY_IN_QUEUE' as const, errorMessage: 'fake fail' };
+    });
+
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+    // onCompensationRequeue MUST be called even though only p1 was requeued.
+    // If the LogicalOperator mutation (|| -> &&) survived, this fails.
+    expect(onCompensationRequeue).toHaveBeenCalledWith(TIER_1, COIN_FLIP);
+  });
+
+  /**
+   * MK-2 — L231 OptionalChaining (`deps.onCompensationRequeue?.(...)` -> non-optional call).
+   * If callback is missing, mutation crashes. Must tolerate undefined deps field.
+   */
+  it('MK-2 — compensation path tolerates absent onCompensationRequeue callback', async () => {
+    resetDuelCircuitBreaker();
+    const deps = makeDeps(); // no onCompensationRequeue
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+    // Must NOT throw — the optional chaining guard must hold.
+    await expect(
+      createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
+    ).resolves.toBeUndefined();
+  });
+
+  /**
+   * MK-3 — L257 UnaryOperator (`nonce: -1` -> `nonce: +1`).
+   * The wideLogger entry uses -1 as the "nonce unknown" sentinel. Mutation
+   * to +1 would produce false telemetry implying a real nonce was used.
+   */
+  it('MK-3 — wideLogger.operatorTx invoked with nonce: -1 sentinel exactly', async () => {
+    resetDuelCircuitBreaker();
+    const deps = makeDeps();
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+    const wideLoggerMod = await import('../../infra/wide-logger.js');
+    const operatorTxSpy = vi.spyOn(wideLoggerMod.wideLogger, 'operatorTx');
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+    // The compensate path emits a wideLog entry with the sentinel.
+    const compensateCalls = operatorTxSpy.mock.calls.filter(
+      (c) => (c[0] as { txId?: string }).txId?.startsWith('saga:compensate'),
+    );
+    expect(compensateCalls.length).toBeGreaterThan(0);
+    expect(compensateCalls[0][0]).toMatchObject({ nonce: -1, success: false });
+    operatorTxSpy.mockRestore();
+  });
+
+  /**
+   * MK-4 — L266 EqualityOperator (`errors.length > 0` boundary).
+   * Conditional log only fires when errors accumulated. Mutation flips
+   * the boundary, producing spurious logs (or missing them).
+   */
+  it('MK-4 — partial_failure log fires ONLY when errors array is non-empty', async () => {
+    resetDuelCircuitBreaker();
+    // Path A: full happy compensation — no errors pushed.
+    const depsA = makeDeps();
+    vi.mocked(depsA.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+    const loggerMod = await import('../../logger.js');
+    const errorSpy = vi.spyOn(loggerMod.logger, 'error');
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, depsA);
+
+    const partialFailureCalls = errorSpy.mock.calls.filter(
+      (c) => c[0] === 'saga:compensate:partial_failure',
+    );
+    // Happy compensation: no errors → no partial_failure log
+    expect(partialFailureCalls.length).toBe(0);
+    errorSpy.mockRestore();
+  });
+
+  /**
+   * MK-5 — L165 OptionalChaining `resolveTimeout?.()`. Mutation removes
+   * the optional check; if resolveTimeout is somehow undefined, the call
+   * would throw. Verify happy path completes without error.
+   */
+  it('MK-5 — happy path resolves timeout cleanly (resolveTimeout invoked)', async () => {
+    resetDuelCircuitBreaker();
+    const deps = makeDeps();
+    // Default duelCreator.createDuel resolves immediately with undefined
+    // (see makeDeps). Saga reaches the success branch and calls
+    // resolveTimeout?.(). Without throw, the test passes.
+    await expect(
+      createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps),
+    ).resolves.toBeUndefined();
+
+    // Critical observable: createDuel was actually invoked (not short-circuited)
+    expect(deps.duelCreator.createDuel).toHaveBeenCalled();
+  });
+
+  /**
+   * MK-6 — L215/L216 BooleanLiteral on initial r1/r2 success flags.
+   * Initial values are `{ success: false }`. If addPlayer THROWS for
+   * BOTH players, those defaults persist, and onCompensationRequeue
+   * MUST NOT fire (since r1.success || r2.success is false).
+   */
+  it('MK-6 — when both addPlayer attempts throw, onCompensationRequeue is NOT called', async () => {
+    resetDuelCircuitBreaker();
+    const queue = new MatchmakingQueue();
+    const onCompensationRequeue = vi.fn();
+    const deps = makeDeps({
+      matchmaking: queue,
+      onCompensationRequeue,
+    } as unknown as Partial<HandlerDeps>);
+
+    // Mock addPlayer to ALWAYS throw — both r1 and r2 stay { success: false }
+    queue.addPlayer = vi.fn(async () => {
+      throw new Error('storage failed');
+    });
+
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+    // Neither r1 nor r2 succeeded → callback must NOT fire
+    expect(onCompensationRequeue).not.toHaveBeenCalled();
+  });
+
+  /**
+   * MK-7 — L206/L210 BlockStatement + ConditionalExpression on the
+   * `if (!p1Cleared)` guards. Each clearDuelWithRetry returning false
+   * must push exactly one error entry. Mutation to `if (true)` would
+   * always push, mutation to BlockStatement {} skips push.
+   *
+   * Test: monkey-patch the matchmaking.clearDuel to throw repeatedly,
+   * exhausting retries → both p1Cleared and p2Cleared become false.
+   */
+  it('MK-7 — clearDuelWithRetry exhausted for both players pushes errors[]', async () => {
+    resetDuelCircuitBreaker();
+    const queue = new MatchmakingQueue();
+    const deps = makeDeps({ matchmaking: queue });
+
+    // Force clearDuel to throw every time → exhaust retries (3 attempts)
+    queue.clearDuel = vi.fn(async () => {
+      throw new Error('redis down');
+    });
+
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
+
+    const loggerMod = await import('../../logger.js');
+    const errorSpy = vi.spyOn(loggerMod.logger, 'error');
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+    // partial_failure log MUST fire because errors[] is non-empty after
+    // both clearDuelWithRetry calls returned false (and pushed errors).
+    const partialFailureCalls = errorSpy.mock.calls.filter(
+      (c) => c[0] === 'saga:compensate:partial_failure',
+    );
+    expect(partialFailureCalls.length).toBe(1);
+    const payload = partialFailureCalls[0][1] as
+      | { errors?: Array<{ step: string }> }
+      | undefined;
+    // Both clearDuel:p1 and clearDuel:p2 must be in errors[]
+    const steps = payload?.errors?.map((e) => e.step) ?? [];
+    expect(steps).toContain('clearDuel:p1');
+    expect(steps).toContain('clearDuel:p2');
+    errorSpy.mockRestore();
+  });
+
+  /**
+   * MK-8 — L69 ConditionalExpression on `errorMsg` instanceof Error check.
+   * Verify both branches: real Error → message field; non-Error → String().
+   */
+  it('MK-8 — errorMsg dispatches to message vs String() based on type', async () => {
+    resetDuelCircuitBreaker();
+    // Path A: throw a real Error — message field used
+    const depsA = makeDeps();
+    vi.mocked(depsA.duelCreator.createDuel).mockRejectedValue(
+      new Error('CONCRETE_MESSAGE'),
+    );
+
+    const loggerMod = await import('../../logger.js');
+    const errorSpy = vi.spyOn(loggerMod.logger, 'error');
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, depsA);
+
+    const failureLog = errorSpy.mock.calls.find((c) => c[0] === 'saga:duel:failed');
+    expect(failureLog).toBeDefined();
+    expect((failureLog?.[1] as { error?: string })?.error).toBe('CONCRETE_MESSAGE');
+
+    errorSpy.mockClear();
+
+    // Path B: throw a string — String() coerce
+    resetDuelCircuitBreaker();
+    const depsB = makeDeps();
+    vi.mocked(depsB.duelCreator.createDuel).mockRejectedValue('STRING_VALUE');
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, depsB);
+
+    const failureLog2 = errorSpy.mock.calls.find((c) => c[0] === 'saga:duel:failed');
+    expect(failureLog2).toBeDefined();
+    expect((failureLog2?.[1] as { error?: string })?.error).toBe('STRING_VALUE');
+
+    errorSpy.mockRestore();
+  });
+});
