@@ -21,7 +21,7 @@ import { BaseError, InsufficientFundsError, UserRejectedRequestError } from 'vie
  */
 function walkViem<T extends BaseError>(
   err: unknown,
-  predicate: (e: BaseError) => e is T,
+  predicate: (e: unknown) => e is T,
 ): T | null {
   if (!(err instanceof BaseError)) return null;
   return (err.walk(predicate) as T | undefined) ?? null;
