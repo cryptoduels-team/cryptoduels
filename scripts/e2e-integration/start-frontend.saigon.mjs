@@ -60,6 +60,16 @@ if (!SAIGON_USDC || !SAIGON_VAULT) {
 const SAIGON_RPC_URL =
   process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
 
+// @security The frontend RPC must satisfy the production CSP `connect-src`
+// allowlist in `apps/web/src/proxy.ts`, which only includes the public Ronin
+// node `https://saigon-testnet.roninchain.com`. If `SAIGON_RPC_URL` points
+// elsewhere (e.g. the Sky Mavis API gateway with an operator apikey, used by
+// the worker for higher rate limits), CSP blocks every wallet UI fetch and the
+// approve/deposit flow hangs at "Confirmando aprobación…" — the bug surfaced
+// during T28-live execution. Hardcoding the public RPC here decouples the
+// frontend (must respect browser CSP) from the worker (may use any RPC).
+const FRONTEND_RPC_URL = 'https://saigon-testnet.roninchain.com/rpc';
+
 const env = {
   ...process.env,
   NEXT_PUBLIC_MOCK_MODE: 'false',
@@ -69,7 +79,7 @@ const env = {
   // The proxy.ts hard guard requires BOTH flags when isProd=true.
   NEXT_PUBLIC_INTEGRATION_MODE: 'true',
   ALLOW_INTEGRATION_MODE: '1',
-  NEXT_PUBLIC_RPC_URL: SAIGON_RPC_URL,
+  NEXT_PUBLIC_RPC_URL: FRONTEND_RPC_URL,
   NEXT_PUBLIC_USDC_ADDRESS: SAIGON_USDC,
   NEXT_PUBLIC_VAULT_ADDRESS: SAIGON_VAULT,
   // Worker (same Node process whether hardhat or saigon E2E) listens on
