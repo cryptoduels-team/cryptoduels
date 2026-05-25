@@ -82,6 +82,39 @@ describe('logger', () => {
       expect(consoleWarn).toHaveBeenCalledTimes(1);
       expect(consoleError).toHaveBeenCalledTimes(1);
     });
+
+    // @security BigInt serialisation — pong-game-init was throwing "Do not know
+    // how to serialize a BigInt" against live Saigon because `duelId` (chain
+    // identifier, bigint) and `startedAtNs` (`process.hrtime.bigint()`) reach
+    // logger.info. Pre-existing escape: unit tests mock the logger entirely,
+    // so the JSON.stringify throw never surfaced until live integration ran.
+    it('serialises BigInt fields as strings (CLAUDE.md JSON rule)', async () => {
+      delete process.env.WORKER_LOG_FILE;
+      const { logger } = await import('./logger.js');
+
+      logger.info('test:bigint', {
+        duelId: 178n,
+        startedAtNs: 1_700_000_000_000_000_000n,
+        gas: 52_741n,
+      });
+
+      const line = consoleLog.mock.calls[0][0] as string;
+      const parsed = JSON.parse(line);
+      expect(parsed.duelId).toBe('178');
+      expect(parsed.startedAtNs).toBe('1700000000000000000');
+      expect(parsed.gas).toBe('52741');
+    });
+
+    it('serialises nested BigInt fields too', async () => {
+      delete process.env.WORKER_LOG_FILE;
+      const { logger } = await import('./logger.js');
+
+      logger.info('test:nested', { tx: { duelId: 5n, blockNumber: 42n }, ok: true });
+      const parsed = JSON.parse(consoleLog.mock.calls[0][0] as string);
+      expect(parsed.tx.duelId).toBe('5');
+      expect(parsed.tx.blockNumber).toBe('42');
+      expect(parsed.ok).toBe(true);
+    });
   });
 
   describe('WORKER_LOG_FILE tee mode', () => {

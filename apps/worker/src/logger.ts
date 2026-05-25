@@ -116,6 +116,21 @@ function teeToFile(line: string): void {
   }
 }
 
+/**
+ * JSON.stringify cannot serialise `bigint` natively — it throws
+ * "Do not know how to serialize a BigInt". CryptoDuels routinely logs
+ * `duelId` (bigint, on-chain identifier), `startedAtNs` (bigint via
+ * `process.hrtime.bigint()`), gas units, and balances. Pre-existing escapes
+ * from unit tests because Vitest mocks `logger` and skips this serialiser.
+ * Live Saigon E2E surfaces the throw — the pong-game-init flow has been
+ * hitting this and silently rolling back since P2. CLAUDE.md mandates
+ * "BigInt → string in JSON serialization". Centralised here so every
+ * `logger.info / warn / error / debug` is safe regardless of caller.
+ */
+function bigintReplacer(_key: string, value: unknown): unknown {
+  return typeof value === 'bigint' ? value.toString() : value;
+}
+
 function emit(level: LogLevel, action: string, details?: Record<string, unknown>): void {
   const entry: LogEntry = {
     action,
@@ -124,7 +139,7 @@ function emit(level: LogLevel, action: string, details?: Record<string, unknown>
     ...details,
   };
 
-  const line = JSON.stringify(entry);
+  const line = JSON.stringify(entry, bigintReplacer);
   if (level === 'error') {
     console.error(line);
   } else if (level === 'warn') {
