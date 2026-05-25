@@ -14,7 +14,7 @@
  * a deadlock (the runner gates globalSetup behind webServer ready).
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,6 +60,16 @@ if (!SAIGON_USDC || !SAIGON_VAULT) {
 const SAIGON_RPC_URL =
   process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
 
+// @security The frontend RPC must satisfy the production CSP `connect-src`
+// allowlist in `apps/web/src/proxy.ts`, which only includes the public Ronin
+// node `https://saigon-testnet.roninchain.com`. If `SAIGON_RPC_URL` points
+// elsewhere (e.g. the Sky Mavis API gateway with an operator apikey, used by
+// the worker for higher rate limits), CSP blocks every wallet UI fetch and the
+// approve/deposit flow hangs at "Confirmando aprobación…" — the bug surfaced
+// during T28-live execution. Hardcoding the public RPC here decouples the
+// frontend (must respect browser CSP) from the worker (may use any RPC).
+const FRONTEND_RPC_URL = 'https://saigon-testnet.roninchain.com/rpc';
+
 const env = {
   ...process.env,
   NEXT_PUBLIC_MOCK_MODE: 'false',
@@ -69,7 +79,7 @@ const env = {
   // The proxy.ts hard guard requires BOTH flags when isProd=true.
   NEXT_PUBLIC_INTEGRATION_MODE: 'true',
   ALLOW_INTEGRATION_MODE: '1',
-  NEXT_PUBLIC_RPC_URL: SAIGON_RPC_URL,
+  NEXT_PUBLIC_RPC_URL: FRONTEND_RPC_URL,
   NEXT_PUBLIC_USDC_ADDRESS: SAIGON_USDC,
   NEXT_PUBLIC_VAULT_ADDRESS: SAIGON_VAULT,
   // Worker (same Node process whether hardhat or saigon E2E) listens on
@@ -89,6 +99,45 @@ console.log('[start-frontend.saigon] NEXT_PUBLIC_CHAIN_ID:', env.NEXT_PUBLIC_CHA
 console.log('[start-frontend.saigon] SAIGON_RPC_URL:', SAIGON_RPC_URL);
 console.log('[start-frontend.saigon] NEXT_PUBLIC_USDC_ADDRESS:', env.NEXT_PUBLIC_USDC_ADDRESS);
 console.log('[start-frontend.saigon] NEXT_PUBLIC_VAULT_ADDRESS:', env.NEXT_PUBLIC_VAULT_ADDRESS);
+
+// Write `.env.production.local` BEFORE `next build` so Next.js inlines the
+// NEXT_PUBLIC_* vars into client bundles. Passing them via `spawnSync({ env })`
+// alone is not sufficient: Next.js' env-inlining inspects .env files (with
+// .env.production.local as highest priority for prod builds) AND that file is
+// part of the build cache key. Without it, Next.js leaves `process.env.X` as
+// raw `process.env.X` reads in the browser bundle (where process.env is empty)
+// → IS_INTEGRATION evaluates to false at runtime → tanto-widget's
+// getDefaultConfig wins → wallet UI hits the SUNSET skymavis API gateway.
+// File is gitignored via .env.*.local and removed on script exit.
+const envProdLocal = resolve(WEB_DIR, '.env.production.local');
+const envProdLocalContents = [
+  `NEXT_PUBLIC_MOCK_MODE=${env.NEXT_PUBLIC_MOCK_MODE}`,
+  `NEXT_PUBLIC_CHAIN_ID=${env.NEXT_PUBLIC_CHAIN_ID}`,
+  `NEXT_PUBLIC_INTEGRATION_MODE=${env.NEXT_PUBLIC_INTEGRATION_MODE}`,
+  `NEXT_PUBLIC_RPC_URL=${env.NEXT_PUBLIC_RPC_URL}`,
+  `NEXT_PUBLIC_USDC_ADDRESS=${env.NEXT_PUBLIC_USDC_ADDRESS}`,
+  `NEXT_PUBLIC_VAULT_ADDRESS=${env.NEXT_PUBLIC_VAULT_ADDRESS}`,
+  `NEXT_PUBLIC_WS_URL=${env.NEXT_PUBLIC_WS_URL}`,
+  `ALLOW_INTEGRATION_MODE=${env.ALLOW_INTEGRATION_MODE}`,
+].join('\n') + '\n';
+writeFileSync(envProdLocal, envProdLocalContents, 'utf8');
+function cleanupEnvProdLocal() {
+  try {
+    unlinkSync(envProdLocal);
+  } catch {
+    // Already removed or never written — non-fatal.
+  }
+}
+process.on('exit', cleanupEnvProdLocal);
+process.on('SIGTERM', () => {
+  cleanupEnvProdLocal();
+  process.exit(0);
+});
+process.on('SIGINT', () => {
+  cleanupEnvProdLocal();
+  process.exit(0);
+});
+console.log('[start-frontend.saigon] wrote .env.production.local for build inlining');
 
 // Production build mode for the same reason as start-frontend.mjs: avoid the
 // React.StrictMode double-invocation that triggers the wagmi v2 disconnect
