@@ -14,7 +14,7 @@
  * a deadlock (the runner gates globalSetup behind webServer ready).
  */
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +89,45 @@ console.log('[start-frontend.saigon] NEXT_PUBLIC_CHAIN_ID:', env.NEXT_PUBLIC_CHA
 console.log('[start-frontend.saigon] SAIGON_RPC_URL:', SAIGON_RPC_URL);
 console.log('[start-frontend.saigon] NEXT_PUBLIC_USDC_ADDRESS:', env.NEXT_PUBLIC_USDC_ADDRESS);
 console.log('[start-frontend.saigon] NEXT_PUBLIC_VAULT_ADDRESS:', env.NEXT_PUBLIC_VAULT_ADDRESS);
+
+// Write `.env.production.local` BEFORE `next build` so Next.js inlines the
+// NEXT_PUBLIC_* vars into client bundles. Passing them via `spawnSync({ env })`
+// alone is not sufficient: Next.js' env-inlining inspects .env files (with
+// .env.production.local as highest priority for prod builds) AND that file is
+// part of the build cache key. Without it, Next.js leaves `process.env.X` as
+// raw `process.env.X` reads in the browser bundle (where process.env is empty)
+// → IS_INTEGRATION evaluates to false at runtime → tanto-widget's
+// getDefaultConfig wins → wallet UI hits the SUNSET skymavis API gateway.
+// File is gitignored via .env.*.local and removed on script exit.
+const envProdLocal = resolve(WEB_DIR, '.env.production.local');
+const envProdLocalContents = [
+  `NEXT_PUBLIC_MOCK_MODE=${env.NEXT_PUBLIC_MOCK_MODE}`,
+  `NEXT_PUBLIC_CHAIN_ID=${env.NEXT_PUBLIC_CHAIN_ID}`,
+  `NEXT_PUBLIC_INTEGRATION_MODE=${env.NEXT_PUBLIC_INTEGRATION_MODE}`,
+  `NEXT_PUBLIC_RPC_URL=${env.NEXT_PUBLIC_RPC_URL}`,
+  `NEXT_PUBLIC_USDC_ADDRESS=${env.NEXT_PUBLIC_USDC_ADDRESS}`,
+  `NEXT_PUBLIC_VAULT_ADDRESS=${env.NEXT_PUBLIC_VAULT_ADDRESS}`,
+  `NEXT_PUBLIC_WS_URL=${env.NEXT_PUBLIC_WS_URL}`,
+  `ALLOW_INTEGRATION_MODE=${env.ALLOW_INTEGRATION_MODE}`,
+].join('\n') + '\n';
+writeFileSync(envProdLocal, envProdLocalContents, 'utf8');
+function cleanupEnvProdLocal() {
+  try {
+    unlinkSync(envProdLocal);
+  } catch {
+    // Already removed or never written — non-fatal.
+  }
+}
+process.on('exit', cleanupEnvProdLocal);
+process.on('SIGTERM', () => {
+  cleanupEnvProdLocal();
+  process.exit(0);
+});
+process.on('SIGINT', () => {
+  cleanupEnvProdLocal();
+  process.exit(0);
+});
+console.log('[start-frontend.saigon] wrote .env.production.local for build inlining');
 
 // Production build mode for the same reason as start-frontend.mjs: avoid the
 // React.StrictMode double-invocation that triggers the wagmi v2 disconnect
