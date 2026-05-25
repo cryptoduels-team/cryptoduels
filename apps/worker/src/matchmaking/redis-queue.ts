@@ -25,235 +25,43 @@
  * `MatchmakingQueue.clearDuel` fix from PR #172.
  *
  * Implements IMatchmakingQueue — same interface as the in-memory version.
+ *
+ * Module organisation (engram tech-debt/worker/redis-queue-file-size):
+ *   - `redis-queue-keys.ts`     → key naming + TTL constants
+ *   - `redis-queue-lua.ts`      → the three Lua scripts + numberOfKeys
+ *   - `redis-queue-commands.ts` → `defineCommand` registration + interface
+ *   - `redis-queue-grace.ts`    → GraceData shape + safe JSON parser
+ *   - this file                  → orchestrator class only
  */
 
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
 import type { Redis } from 'ioredis';
+import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
+import { parseStoredGameType, pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
 import {
-  parseStoredGameType,
-  pickRandomInstantGame,
-  queueGameSuffix,
-} from './instant-game-picker.js';
+  ensureCommandsRegistered,
+  type RedisWithMatchmakingCommands,
+} from './redis-queue-commands.js';
+import { type GraceData, parseGraceData } from './redis-queue-grace.js';
+import {
+  DUEL_KEY_PREFIX,
+  GRACE_KEY,
+  GRACE_PERIOD_SECONDS,
+  INDUEL_KEY,
+  PLAYER_KEY,
+  PLAYER_KEY_PREFIX,
+  PLAYER_KEY_TTL_SECONDS,
+  PREFIX,
+  QUEUE_KEY,
+} from './redis-queue-keys.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Load Lua script at module init (once)
-const ATOMIC_PAIR_LUA = readFileSync(join(__dirname, 'lua', 'atomic-pair.lua'), 'utf-8');
-
-/**
- * Crash-recovery TTL safety net for orphaned mm:player keys.
- *
- * The in-memory queue-timeout setTimeout is the primary cleanup mechanism
- * (60s default per tier, configurable). If the worker crashes between
- * addPlayer and tryMatch/removePlayer, that setTimeout is lost — the
- * mm:player:{addr} key persists in Redis indefinitely and the player
- * sees ALREADY_IN_QUEUE forever on reconnect.
- *
- * 600s (10 min) is generous: 10x the default queue-timeout, so a normal
- * match cycle never trips the TTL. Only crash-orphaned entries do.
- *
- * NOTE: TTL is set ONLY on mm:player:{addr} (Hash, individual). The
- * mm:queue:{tier}:{game} sorted set has no TTL by design — adding one
- * would risk cascading removal of OTHER active players in the same
- * queue when their TTLs differ. Stale queue entries pointing at expired
- * mm:player keys are tolerable: tryMatch will pop them, attempt to
- * notify players who have no live WebSocket, and the saga compensation
- * (bot-saga C1.5 path) re-queues survivors cleanly.
- */
-const PLAYER_KEY_TTL_SECONDS = 600;
-
-/**
- * Lua script for atomic addPlayer — prevents TOCTOU race condition.
- * KEYS[1] = player hash key, KEYS[2] = induel set, KEYS[3] = queue sorted set
- * ARGV[1] = joinedAt, ARGV[2] = tierId, ARGV[3] = gameType, ARGV[4] = address,
- * ARGV[5] = playerKeyTtlSeconds
- * Returns: [1, position] on success, [0, errorCode] on failure.
- */
-const ATOMIC_ADD_PLAYER_LUA = `
-local playerKey = KEYS[1]
-local induelKey = KEYS[2]
-local queueKey  = KEYS[3]
-local joinedAt  = ARGV[1]
-local tierId    = ARGV[2]
-local gameType  = ARGV[3]
-local address   = ARGV[4]
-local ttl       = tonumber(ARGV[5])
-
--- Check if player already in queue
-if redis.call('EXISTS', playerKey) == 1 then
-  return {0, 'ALREADY_IN_QUEUE'}
-end
-
--- Check if player in duel
-if redis.call('SISMEMBER', induelKey, address) == 1 then
-  return {0, 'ALREADY_IN_DUEL'}
-end
-
--- Atomic: ZADD + HSET + EXPIRE (TTL safety net for crash recovery)
-redis.call('ZADD', queueKey, joinedAt, address)
-redis.call('HSET', playerKey, 'tierId', tierId, 'gameType', gameType, 'joinedAt', joinedAt)
-redis.call('EXPIRE', playerKey, ttl)
-
--- Get position (0-based rank + 1)
-local rank = redis.call('ZRANK', queueKey, address)
-local position = rank and (rank + 1) or 1
-return {1, position}
-`;
-
-// Redis key prefixes
-const PREFIX = 'mm';
-/** Queue key — `undefined` gameType maps to the shared "instant" bucket (engram #1681). */
-const QUEUE_KEY = (tierId: number, gameType: GameType | undefined) =>
-  `${PREFIX}:queue:${tierId}:${queueGameSuffix(gameType)}`;
-const PLAYER_KEY_PREFIX = `${PREFIX}:player:`;
-const PLAYER_KEY = (address: string) => `${PLAYER_KEY_PREFIX}${address}`;
-const DUEL_KEY = (address: string) => `${PREFIX}:duel:${address}`;
-const DUEL_KEY_PREFIX = `${PREFIX}:duel:`;
-const GRACE_KEY = (address: string) => `${PREFIX}:grace:${address}`;
-const INDUEL_KEY = `${PREFIX}:induel`;
-
-/**
- * Lua script for atomic pair-aware clearDuel.
- *
- * KEYS[1] = induel set key
- * ARGV[1] = address to clear
- * ARGV[2] = duel hash key prefix (e.g., "mm:duel:")
- *
- * Releases both sides of the matched pair in a single round-trip:
- *   1. HGET partner from mm:duel:{addr}
- *   2. DEL mm:duel:{addr}, SREM induel addr
- *   3. If partner found, DEL mm:duel:{partner}, SREM induel partner
- *
- * No-op (returns 0) when the address has no duel record — safe to call
- * from racing callsites (processor + duel-reaper + bot-recovery can all
- * fire clearDuel for the same address without races).
- *
- * Returns: number of addresses released (0, 1, or 2).
- */
-const ATOMIC_CLEAR_DUEL_LUA = `
-local induelKey = KEYS[1]
-local addr      = ARGV[1]
-local prefix    = ARGV[2]
-local duelKey   = prefix .. addr
-
-local partner = redis.call('HGET', duelKey, 'partner')
-
-redis.call('DEL', duelKey)
-local removed = redis.call('SREM', induelKey, addr)
-
-if partner and partner ~= '' then
-  local partnerKey = prefix .. partner
-  redis.call('DEL', partnerKey)
-  removed = removed + redis.call('SREM', induelKey, partner)
-end
-
-return removed
-`;
-
-/** How long a disconnected player holds their queue position (seconds) */
-const GRACE_PERIOD_SECONDS = 15;
-
-/** Grace period data stored as JSON string with TTL */
-interface GraceData {
-  readonly tierId: number;
-  /** Stored as number for concrete games, `null` for the instant bucket (engram #1681). */
-  readonly gameType: number | null;
-  readonly joinedAt: number;
-}
-
-/** Parse grace period JSON safely. Returns null on invalid data. */
-function parseGraceData(raw: string, address: string): GraceData | null {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      parsed !== null &&
-      typeof parsed === 'object' &&
-      typeof (parsed as Record<string, unknown>).tierId === 'number' &&
-      typeof (parsed as Record<string, unknown>).joinedAt === 'number'
-    ) {
-      const gt = (parsed as Record<string, unknown>).gameType;
-      if (typeof gt === 'number' || gt === null) {
-        return parsed as GraceData;
-      }
-    }
-    logger.error('mm:grace_invalid_shape', { address, raw: raw.slice(0, 200) });
-  } catch {
-    logger.error('mm:grace_parse_error', { address, raw: raw.slice(0, 200) });
-  }
-  return null;
-}
-
-/**
- * ioredis defineCommand registration — best practice 2026.
- *
- * Each script is registered ONCE per Redis client. ioredis caches the SHA1
- * after first execution and uses EVALSHA on subsequent calls (smaller wire
- * payload, faster server-side dispatch). On NOSCRIPT errors (e.g. after a
- * `SCRIPT FLUSH` admin command or Redis restart that wipes the script
- * cache), ioredis transparently falls back to EVAL and re-loads the script.
- *
- * The previous implementation used `redis.eval()` raw — every call shipped
- * the full Lua source over the wire and gained no caching benefit. The
- * NOSCRIPT recovery path also did not exist.
- */
-const ATOMIC_ADD_PLAYER_NUM_KEYS = 3;
-const ATOMIC_PAIR_NUM_KEYS = 2;
-const ATOMIC_CLEAR_DUEL_NUM_KEYS = 1;
-
-interface RedisWithMatchmakingCommands extends Redis {
-  atomicAddPlayer(
-    playerKey: string,
-    induelKey: string,
-    queueKey: string,
-    joinedAt: string,
-    tierId: string,
-    gameType: string,
-    address: string,
-    ttl: string,
-  ): Promise<[number, number | string]>;
-  atomicPair(
-    queueKey: string,
-    induelKey: string,
-    tierId: string,
-    gameType: string,
-    playerKeyPrefix: string,
-    duelKeyPrefix: string,
-  ): Promise<string[]>;
-  atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
-}
-
-let commandsRegistered = new WeakSet<Redis>();
-
-function ensureCommandsRegistered(redis: Redis): RedisWithMatchmakingCommands {
-  if (!commandsRegistered.has(redis)) {
-    redis.defineCommand('atomicAddPlayer', {
-      numberOfKeys: ATOMIC_ADD_PLAYER_NUM_KEYS,
-      lua: ATOMIC_ADD_PLAYER_LUA,
-    });
-    redis.defineCommand('atomicPair', {
-      numberOfKeys: ATOMIC_PAIR_NUM_KEYS,
-      lua: ATOMIC_PAIR_LUA,
-    });
-    redis.defineCommand('atomicClearDuel', {
-      numberOfKeys: ATOMIC_CLEAR_DUEL_NUM_KEYS,
-      lua: ATOMIC_CLEAR_DUEL_LUA,
-    });
-    commandsRegistered.add(redis);
-  }
-  return redis as RedisWithMatchmakingCommands;
-}
-
-/** Test-only — reset the registration tracker (for `vi.unmock` style cleanup). */
-export function _resetDefineCommandTracker(): void {
-  commandsRegistered = new WeakSet<Redis>();
-}
+// Re-export the test-only tracker reset so existing test imports
+// (`import { _resetDefineCommandTracker } from './redis-queue.js'`) keep working
+// without churning every spec file.
+export { _resetDefineCommandTracker } from './redis-queue-commands.js';
 
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly redis: RedisWithMatchmakingCommands;
