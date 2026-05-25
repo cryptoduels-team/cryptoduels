@@ -19,12 +19,20 @@ import type { GamePlugin } from '@/games/types';
  *
  * Frozen at module load to prevent accidental mutation at runtime.
  */
+
+/** Canonical game-type IDs. Must match the contract's `gameType` argument. */
+export const COIN_FLIP_GAME_ID = 0 as const;
+export const DICE_GAME_ID = 1 as const;
+export const HIGHER_LOWER_GAME_ID = 2 as const;
+export const CHESS_GAME_ID = 3 as const;
+export const PONG_GAME_ID = 4 as const;
+
 const REGISTRY: Readonly<Record<number, GamePlugin>> = Object.freeze({
-  0: coinFlipPlugin,
-  1: dicePlugin,
-  2: higherLowerPlugin,
-  3: chessPlugin,
-  4: pongPlugin,
+  [COIN_FLIP_GAME_ID]: coinFlipPlugin,
+  [DICE_GAME_ID]: dicePlugin,
+  [HIGHER_LOWER_GAME_ID]: higherLowerPlugin,
+  [CHESS_GAME_ID]: chessPlugin,
+  [PONG_GAME_ID]: pongPlugin,
 });
 
 export function getGame(gameType: number): GamePlugin | undefined {
@@ -32,11 +40,11 @@ export function getGame(gameType: number): GamePlugin | undefined {
 }
 
 export const GAME_ICONS: Readonly<Record<number, Icon>> = Object.freeze({
-  0: CoinVertical,
-  1: DiceFive,
-  2: ArrowsDownUp,
-  3: Crown,
-  4: GameController,
+  [COIN_FLIP_GAME_ID]: CoinVertical,
+  [DICE_GAME_ID]: DiceFive,
+  [HIGHER_LOWER_GAME_ID]: ArrowsDownUp,
+  [CHESS_GAME_ID]: Crown,
+  [PONG_GAME_ID]: GameController,
 });
 
 export function getGameIcon(gameId: number): Icon {

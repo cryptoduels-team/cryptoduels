@@ -58,34 +58,64 @@ export function initialSkillDuelState(input: InitialSkillDuelInput): SkillDuelSt
   };
 }
 
+/**
+ * Discriminated union for GAME_STARTED — chess uses color assignment, pong uses
+ * side assignment. Optional fields are rejected in favour of the discriminated
+ * union so exhaustive switch checks remain sound (CLAUDE.md: "exhaustive switch
+ * with `never`").
+ */
 export type SkillDuelAction =
   | {
       type: 'GAME_STARTED';
+      gameType: 'chess';
       duelId: string;
       color: 'white' | 'black';
+      opponentAddress: `0x${string}`;
+    }
+  | {
+      type: 'GAME_STARTED';
+      gameType: 'pong';
+      duelId: string;
+      side: 'left' | 'right';
       opponentAddress: `0x${string}`;
     }
   | { type: 'GAME_FINISHED'; duelResult: DuelResult };
 
 export function skillDuelReducer(state: SkillDuelState, action: SkillDuelAction): SkillDuelState {
   switch (action.type) {
-    case 'GAME_STARTED':
+    case 'GAME_STARTED': {
       // Phase guard: only the `waiting` phase accepts `GAME_STARTED`. A late
-      // `chess:game_start` after the game is already playing or finished must
-      // not regress phase nor overwrite duelId/side/opponent. UI gates the
+      // game_start after the game is already playing or finished must not
+      // regress phase nor overwrite duelId/side/opponent. UI gates the
       // listener mount and `consumedPendingRef` blocks double-consumption,
       // but a microtask race during unmount could still flush a stale event.
       if (state.phase !== 'waiting') return state;
+      const playerSide: 'first' | 'second' =
+        action.gameType === 'chess'
+          ? action.color === 'white'
+            ? 'first'
+            : 'second'
+          : action.side === 'left'
+            ? 'first'
+            : 'second';
       return {
         ...state,
         phase: 'playing',
         activeDuelId: action.duelId,
-        playerSide: action.color === 'white' ? 'first' : 'second',
+        playerSide,
         opponentAddr: action.opponentAddress,
       };
+    }
     case 'GAME_FINISHED':
       return { ...state, phase: 'result', duelResult: action.duelResult };
-    default:
+    default: {
+      // Exhaustive check — TypeScript will error here if a new action type is
+      // added to SkillDuelAction without a corresponding case.
+      // `void` cast lets us reference `action` as `never` without returning it
+      // (a `never` return would only be sound if this branch is unreachable,
+      // which it is at the type level but not at runtime with a @ts-expect-error).
+      void (action as never);
       return state;
+    }
   }
 }

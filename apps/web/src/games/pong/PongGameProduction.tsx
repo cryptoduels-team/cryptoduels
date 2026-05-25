@@ -18,8 +18,8 @@ const FORFEIT_CONFIRM_TIMEOUT_MS = 3000;
 
 export interface PongGameProductionProps {
   duelId: string;
-  playerAddress: string;
-  opponentAddress: string;
+  playerAddress: `0x${string}`;
+  opponentAddress: `0x${string}`;
   playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
 }

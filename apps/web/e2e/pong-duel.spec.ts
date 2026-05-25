@@ -1,30 +1,22 @@
 /**
- * T28 — E2E Playwright: Pong two-tab duel flow (mock default + live-gated).
+ * T28 — E2E Playwright: Pong two-tab duel flow (mock mode).
  *
  * DEFAULT MODE (NEXT_PUBLIC_MOCK_MODE=true, always in CI):
  *   - Two browser contexts (tabs) simulate two players.
  *   - Both navigate to the Pong duel URL, both see the canvas.
  *   - P1 forfeits → P1 sees the "Perdiste" modal. P2's context is isolated in
  *     mock mode (independent contexts, no cross-context WS); cross-player result
- *     propagation is covered by T27 resolver.integration.test.ts and the live
- *     variant below.
+ *     propagation is covered by T27 resolver.integration.test.ts.
  *   - P95 input-dispatch → rAF callback time measured via page.evaluate +
  *     performance.now(). This is a JS responsiveness proxy, NOT actual input →
  *     snapshot RTT (mock mode has no real WS round-trip).
  *   - Layout asserted: min-h-[100dvh] class present, h-screen absent.
  *
- * LIVE VARIANT (E2E_LIVE_CHAIN=true, skipped otherwise):
- *   - resolveSkillDuel confirmed on-chain in Saigon explorer.
- *   - USDC balance updated post-game.
- *   - Requires playwright.live.config.ts (see apps/web/playwright.live.config.ts).
- *
- * BLOCKED-BY: engram-#T28-live-gate — alt coverage: T27 resolver.integration.test.ts
+ * Live coverage: apps/web/e2e-integration/06-pong-duel.saigon.integration.spec.ts
  */
 
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { connectWallet, waitForResult } from './helpers.js';
-
-const LIVE_CHAIN = process.env.E2E_LIVE_CHAIN === 'true';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -200,46 +192,3 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Live-chain suite (gated: requires E2E_LIVE_CHAIN=true)
-// ---------------------------------------------------------------------------
-
-test.describe('T28-live — Pong on-chain resolution (live Saigon)', () => {
-  test(
-    'T28-live.1 — resolveSkillDuel confirmed on Saigon + USDC balance updated',
-    async ({ page }) => {
-      // BLOCKED-BY: engram-#T28-live-gate — alt coverage: T27 resolver.integration.test.ts
-      // Skip unless E2E_LIVE_CHAIN=true is set in the environment.
-      test.skip(!LIVE_CHAIN, 'E2E_LIVE_CHAIN not set — requires live Saigon + funded wallets');
-
-      // Live-chain assertions require a funded operator wallet + deployed vault.
-      // Run with: E2E_LIVE_CHAIN=true pnpm --filter web test:e2e pong-duel.spec.ts
-      //
-      // Step 1: Connect, enter Pong lobby, wait for game_start.
-      await connectWallet(page);
-      await page.goto('/lobby');
-      await page.getByRole('button', { name: /pong/i }).click();
-      await page.getByRole('group', { name: /selecciona tu tarifa/i })
-        .getByRole('button').first().click();
-      await page.getByRole('button', { name: /buscar oponente/i }).click();
-      await page.waitForURL('**/matchmaking**');
-      await page.waitForURL('**/duel**', { timeout: 30_000 });
-
-      // Step 2: Canvas renders.
-      await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
-        timeout: 15_000,
-      });
-
-      // Step 3: Forfeit — triggers on-chain resolveSkillDuel.
-      await page.getByText('Rendirse').click();
-      await page.getByText('¿Seguro?').click();
-
-      // Step 4: Wait for result — on-chain confirmation may take up to 30s.
-      await waitForResult(page);
-
-      // Live assertions — these ONLY run with E2E_LIVE_CHAIN=true.
-      const resultText = await page.locator('[role="heading"]').first().textContent();
-      expect(['Perdiste', '¡Ganaste!', '¡Victoria!', 'Derrota']).toContain(resultText?.trim());
-    },
-  );
-});

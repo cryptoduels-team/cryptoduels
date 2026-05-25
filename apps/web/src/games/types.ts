@@ -18,8 +18,8 @@ export interface GameAnimationProps {
 
 interface SkillGameProps {
   duelId: string;
-  playerAddress: string;
-  opponentAddress: string;
+  playerAddress: `0x${string}`;
+  opponentAddress: `0x${string}`;
   /**
    * Player assignment: 'first' or 'second'. Each game interprets this:
    * - Chess: first = white (moves first), second = black

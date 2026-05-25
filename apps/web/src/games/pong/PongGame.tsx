@@ -8,8 +8,8 @@ import type { GameResult } from '@/games/types';
 
 export interface PongGameProps {
   duelId: string;
-  playerAddress: string;
-  opponentAddress: string;
+  playerAddress: `0x${string}`;
+  opponentAddress: `0x${string}`;
   /** 'first' = left paddle, 'second' = right paddle */
   playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
