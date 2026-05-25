@@ -5,7 +5,7 @@
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { gameLoopCfgRef, isMockModeRef } = vi.hoisted(() => ({
   gameLoopCfgRef: {
@@ -103,17 +103,30 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+// Pre-resolve the React.lazy chunk so every test sees _status=Resolved
+// and a single `await act(async () => render(...))` is sufficient to commit.
+// Without this, the first test in the file pays ~50ms for the real dynamic
+// import and leaves the lazy payload in a pending state, making PG.1–PG.4
+// render only the Suspense fallback (null).
+beforeAll(async () => {
+  await import('@/games/pong/PongGameMock');
+});
+
 describe('PongGame — composition contract', () => {
-  it('PG.1 — renders semantic section + canvas stub + forfeit button (gameOver=false)', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.1 — renders semantic section + canvas stub + forfeit button (gameOver=false)', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     expect(screen.getByRole('region', { name: 'Juego de Pong' })).toBeInTheDocument();
     expect(screen.getByTestId('pong-canvas-stub')).toBeInTheDocument();
     expect(screen.getByTestId('forfeit-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('result-badge-stub')).not.toBeInTheDocument();
   });
 
-  it('PG.2 — usePongGameLoop receives playerSide + endGame closure', () => {
-    render(<PongGame {...baseProps} playerSide="second" />);
+  it('PG.2 — usePongGameLoop receives playerSide + endGame closure', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="second" />);
+    });
     expect(gameLoopCfgRef.current).toBeTruthy();
     expect(gameLoopCfgRef.current?.playerSide).toBe('second');
     expect(typeof gameLoopCfgRef.current?.endGame).toBe('function');
@@ -121,9 +134,11 @@ describe('PongGame — composition contract', () => {
 });
 
 describe('PongGame — endGame mapping', () => {
-  it('PG.3 — endGame("p1") with playerSide="first": winner=playerAddress (victory)', () => {
+  it('PG.3 — endGame("p1") with playerSide="first": winner=playerAddress (victory)', async () => {
     const onGameOver = vi.fn();
-    render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    await act(async () => {
+      render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    });
     act(() => {
       gameLoopCfgRef.current?.endGame('p1');
     });
@@ -131,18 +146,22 @@ describe('PongGame — endGame mapping', () => {
     expect(onGameOver.mock.calls[0][0].winnerId).toBe(baseProps.playerAddress);
   });
 
-  it('PG.4 — endGame("p2") with playerSide="first": winner=opponentAddress (defeat)', () => {
+  it('PG.4 — endGame("p2") with playerSide="first": winner=opponentAddress (defeat)', async () => {
     const onGameOver = vi.fn();
-    render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    await act(async () => {
+      render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    });
     act(() => {
       gameLoopCfgRef.current?.endGame('p2');
     });
     expect(onGameOver.mock.calls[0][0].winnerId).toBe(baseProps.opponentAddress);
   });
 
-  it('PG.5 — endGame idempotent: second invocation does not double-fire onGameOver', () => {
+  it('PG.5 — endGame idempotent: second invocation does not double-fire onGameOver', async () => {
     const onGameOver = vi.fn();
-    render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    await act(async () => {
+      render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    });
     act(() => {
       gameLoopCfgRef.current?.endGame('p1');
       gameLoopCfgRef.current?.endGame('p2');
@@ -150,8 +169,10 @@ describe('PongGame — endGame mapping', () => {
     expect(onGameOver).toHaveBeenCalledTimes(1);
   });
 
-  it('PG.6 — after gameOver: badge replaces forfeit button', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.6 — after gameOver: badge replaces forfeit button', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     act(() => {
       gameLoopCfgRef.current?.endGame('p1');
     });
@@ -161,8 +182,10 @@ describe('PongGame — endGame mapping', () => {
 });
 
 describe('PongGame — forfeit flow', () => {
-  it('PG.7 — first click: confirmForfeit=true, no endGame', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.7 — first click: confirmForfeit=true, no endGame', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     const btn = screen.getByTestId('forfeit-stub');
     expect(btn).toHaveAttribute('data-confirm', 'false');
     act(() => {
@@ -171,9 +194,11 @@ describe('PongGame — forfeit flow', () => {
     expect(screen.getByTestId('forfeit-stub')).toHaveAttribute('data-confirm', 'true');
   });
 
-  it('PG.8 — second click: forfeit commits → endGame fires opponent victory', () => {
+  it('PG.8 — second click: forfeit commits → endGame fires opponent victory', async () => {
     const onGameOver = vi.fn();
-    render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    await act(async () => {
+      render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    });
     act(() => {
       fireEvent.click(screen.getByTestId('forfeit-stub'));
     });
@@ -184,8 +209,10 @@ describe('PongGame — forfeit flow', () => {
     expect(onGameOver.mock.calls[0][0].winnerId).toBe(baseProps.opponentAddress);
   });
 
-  it('PG.9 — forfeit confirm timeout (3s) reverts confirmForfeit to false', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.9 — forfeit confirm timeout (3s) reverts confirmForfeit to false', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     act(() => {
       fireEvent.click(screen.getByTestId('forfeit-stub'));
     });
@@ -198,8 +225,10 @@ describe('PongGame — forfeit flow', () => {
 });
 
 describe('PongGame — a11y snapshot poll', () => {
-  it('PG.10 — 1Hz poll renders aria-live region with score copy', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.10 — 1Hz poll renders aria-live region with score copy', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     act(() => {
       vi.advanceTimersByTime(1000);
     });
@@ -256,8 +285,10 @@ function makeFakeState(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PongGame — drawFrame (canvas branches)', () => {
-  it('PG.11 — basic frame: background + center line + paddles + ball + score', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.11 — basic frame: background + center line + paddles + ball + score', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     const drawFrame = gameLoopCfgRef.current?.drawFrame;
     expect(drawFrame).toBeTypeOf('function');
     const ctx = makeFakeCtx();
@@ -272,8 +303,10 @@ describe('PongGame — drawFrame (canvas branches)', () => {
     expect(allTextCalls.some((t) => /^\d+s$/.test(String(t)))).toBe(true);
   });
 
-  it('PG.12 — timer ≤ 10s: timer text drawn (danger color path entered)', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.12 — timer ≤ 10s: timer text drawn (danger color path entered)', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     const drawFrame = gameLoopCfgRef.current?.drawFrame;
     const ctx = makeFakeCtx();
     drawFrame?.(ctx, 800, 500, makeFakeState({ timeRemainingMs: 8_000 }), fakeTokens);
@@ -281,8 +314,10 @@ describe('PongGame — drawFrame (canvas branches)', () => {
     expect(calls).toContain('8s');
   });
 
-  it('PG.13 — secs=0 + tied score: sudden-death text rendered', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.13 — secs=0 + tied score: sudden-death text rendered', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     const drawFrame = gameLoopCfgRef.current?.drawFrame;
     const ctx = makeFakeCtx();
     drawFrame?.(
@@ -296,8 +331,10 @@ describe('PongGame — drawFrame (canvas branches)', () => {
     expect(calls).toContain('MUERTE SÚBITA');
   });
 
-  it('PG.14 — serving=true: "Sirviendo..." overlay rendered', () => {
-    render(<PongGame {...baseProps} playerSide="first" />);
+  it('PG.14 — serving=true: "Sirviendo..." overlay rendered', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     const drawFrame = gameLoopCfgRef.current?.drawFrame;
     const ctx = makeFakeCtx();
     drawFrame?.(ctx, 800, 500, makeFakeState({ serving: true }), fakeTokens);
@@ -309,9 +346,11 @@ describe('PongGame — drawFrame (canvas branches)', () => {
 /* =================== T22b Selector tests (new) ============================ */
 
 describe('PongGame — T22b selector tests', () => {
-  it('PG.16 — IS_MOCK_MODE=true renders PongGameMock, not PongGameProduction', () => {
+  it('PG.16 — IS_MOCK_MODE=true renders PongGameMock, not PongGameProduction', async () => {
     isMockModeRef.value = true;
-    render(<PongGame {...baseProps} playerSide="first" />);
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
     // In mock mode the game loop is captured (PongGameMock path)
     expect(gameLoopCfgRef.current).toBeTruthy();
   });
