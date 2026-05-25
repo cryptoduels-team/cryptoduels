@@ -1,10 +1,22 @@
 'use client';
 
-// ADR-2: selector — IS_MOCK_MODE is constant at module load; hook order never drifts.
+// ADR-2 (revised): selector — IS_MOCK_MODE is constant at module load. The mock
+// branch is lazy-imported so its module-scope `assertMockMode()` guard (per
+// AGENTS.md BLOCKER) cannot throw in production builds. A static import of
+// PongGameMock loaded the mock module on every page that transitively touched
+// the games registry — including /wallet/deposit — and the assertMockMode throw
+// cascaded through registry → wagmi/queryClient bootstrap, leaving the deposit
+// flow in a broken state where the on-chain tx landed but the UI never
+// advanced past "Aprobar 10.00 USDC". PongGameProduction stays statically
+// imported because it is production-safe.
+import { lazy, Suspense } from 'react';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { PongGameMock } from '@/games/pong/PongGameMock';
 import { PongGameProduction } from '@/games/pong/PongGameProduction';
 import type { GameResult } from '@/games/types';
+
+const PongGameMock = lazy(() =>
+  import('@/games/pong/PongGameMock').then((m) => ({ default: m.PongGameMock })),
+);
 
 export interface PongGameProps {
   duelId: string;
@@ -17,5 +29,12 @@ export interface PongGameProps {
 
 /** Route to the correct implementation based on build-time mock flag. */
 export function PongGame(props: PongGameProps) {
-  return IS_MOCK_MODE ? <PongGameMock {...props} /> : <PongGameProduction {...props} />;
+  if (IS_MOCK_MODE) {
+    return (
+      <Suspense fallback={null}>
+        <PongGameMock {...props} />
+      </Suspense>
+    );
+  }
+  return <PongGameProduction {...props} />;
 }
