@@ -22,14 +22,18 @@ const mockSubscribe = vi.fn((listener: WsMessageListener) => {
   capturedListener = listener;
   return mockUnsubscribe;
 });
+const mockDispatch = vi.fn();
 
 let capturedListener: WsMessageListener | null = null;
+// Mutable so individual tests can set pendingPongGameStart.
+let mockPendingPongGameStart: ReturnType<typeof makeGameStartMsg>['payload'] | null = null;
 
 vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: vi.fn(() => ({
     subscribe: mockSubscribe,
     send: mockSend,
-    dispatch: vi.fn(),
+    dispatch: mockDispatch,
+    pendingPongGameStart: mockPendingPongGameStart,
   })),
 }));
 
@@ -155,6 +159,7 @@ describe('usePongProductionState', () => {
     capturedListener = null;
     rafId = 0;
     rafCallbacks.clear();
+    mockPendingPongGameStart = null;
     vi.clearAllMocks();
 
     // Replace global rAF with spy versions
@@ -179,8 +184,8 @@ describe('usePongProductionState', () => {
       usePongProductionState({
         canvasRef,
         duelId: 'duel-1',
-        playerAddress: '0xplayer',
-        opponentAddress: '0xopponent',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
       }),
@@ -202,8 +207,8 @@ describe('usePongProductionState', () => {
       usePongProductionState({
         canvasRef,
         duelId: 'duel-1',
-        playerAddress: '0xplayer',
-        opponentAddress: '0xopponent',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
       }),
@@ -227,8 +232,8 @@ describe('usePongProductionState', () => {
       usePongProductionState({
         canvasRef,
         duelId: 'duel-1',
-        playerAddress: '0xplayer',
-        opponentAddress: '0xopponent',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'second',
         onGameOver,
       }),
@@ -259,8 +264,8 @@ describe('usePongProductionState', () => {
       usePongProductionState({
         canvasRef,
         duelId: 'duel-1',
-        playerAddress: '0xplayer',
-        opponentAddress: '0xopponent',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
       }),
@@ -283,8 +288,8 @@ describe('usePongProductionState', () => {
       usePongProductionState({
         canvasRef,
         duelId: 'duel-1',
-        playerAddress: '0xplayer',
-        opponentAddress: '0xopponent',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
       }),
@@ -307,8 +312,8 @@ describe('usePongProductionState', () => {
       usePongProductionState({
         canvasRef,
         duelId: 'duel-1',
-        playerAddress: '0xplayer',
-        opponentAddress: '0xopponent',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
       }),
@@ -330,8 +335,8 @@ describe('usePongProductionState', () => {
       usePongProductionState({
         canvasRef,
         duelId: 'duel-1',
-        playerAddress: '0xplayer',
-        opponentAddress: '0xopponent',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
       }),
@@ -347,5 +352,34 @@ describe('usePongProductionState', () => {
     expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     // cancelAnimationFrame may not be called if rAF never fired (null canvas)
     // but if it was scheduled, it must be cancelled.
+  });
+
+  it('T22a-mount-buffered: pendingPongGameStart on mount → predictor created + CLEAR_PENDING_PONG_GAME_START dispatched', async () => {
+    // This covers the race condition path: pong:game_start arrived BEFORE
+    // PongGameProduction mounted (i.e. before the WS subscribe ran). The outer
+    // SkillDuelContent listener transitions phase waiting → playing (causing this
+    // hook to mount) but intentionally does NOT clear pendingPongGameStart.
+    // This hook reads it, initialises the predictor, and clears the buffer.
+    mockPendingPongGameStart = makeGameStartMsg('right').payload;
+
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    // Predictor must be initialised from the buffered payload (not from the WS subscribe path)
+    expect(mockCreatePredictor).toHaveBeenCalledTimes(1);
+    // Buffer cleared so subsequent mounts/reconnects don't re-fire predictor init
+    expect(mockDispatch).toHaveBeenCalledWith({ type: 'CLEAR_PENDING_PONG_GAME_START' });
   });
 });

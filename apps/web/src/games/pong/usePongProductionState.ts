@@ -7,21 +7,19 @@
  */
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { FIELD_HEIGHT, type PongState } from '@cryptoduels/shared/src/games/pong/physics';
+import { FIELD_HEIGHT, FIELD_WIDTH, type PongState } from '@cryptoduels/shared/src/games/pong/physics';
 import { applySnapshot } from '@/games/pong/applySnapshot';
 import { createPredictor, onLocalInput, type PredictorState } from '@/games/pong/predictor';
 import { usePongRafLoop } from '@/games/pong/usePongRafLoop';
 import type { GameResult } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWsContext, type WsMessageListener } from '@/ws/WebSocketProvider';
-
-const FIELD_W = 800;
-const FIELD_H = 500;
 
 export interface UsePongProductionStateProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   duelId: string;
-  playerAddress: string;
-  opponentAddress: string;
+  playerAddress: `0x${string}`;
+  opponentAddress: `0x${string}`;
   playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
 }
@@ -49,7 +47,7 @@ export function usePongProductionState({
   const gameOverFiredRef = useRef<boolean>(false);
 
   const stateRef = useRef<PongState>({
-    ball: { x: FIELD_W / 2, y: FIELD_H / 2, vx: 0, vy: 0, speed: 300 },
+    ball: { x: FIELD_WIDTH / 2, y: FIELD_HEIGHT / 2, vx: 0, vy: 0, speed: 300 },
     p1Y: FIELD_HEIGHT / 2,
     p2Y: FIELD_HEIGHT / 2,
     score: { p1: 0, p2: 0 },
@@ -64,6 +62,22 @@ export function usePongProductionState({
   useEffect(() => {
     onGameOverRef.current = onGameOver;
   }, [onGameOver]);
+
+  // Consume buffered pong:game_start that arrived before PongGameProduction mounted.
+  // The outer SkillDuelContent useMountEffect transitions phase waiting → playing
+  // (which causes this hook to mount) but intentionally does NOT clear
+  // pendingPongGameStart — we clear it here after reading it so the predictor is
+  // always initialised even on the buffered fast path.
+  // The wsCtx.subscribe branch below still handles the live-arrival path (server
+  // retry on missed ack, reconnect replay).
+  useMountEffect(() => {
+    const pending = wsCtx.pendingPongGameStart;
+    if (!pending) return;
+    mySideRef.current = pending.side;
+    predictorRef.current = createPredictor(FIELD_HEIGHT / 2);
+    setHasGameStart(true);
+    wsCtx.dispatch({ type: 'CLEAR_PENDING_PONG_GAME_START' });
+  });
 
   usePongRafLoop({ canvasRef, stateRef, enabled: hasGameStart });
 
@@ -96,6 +110,9 @@ export function usePongProductionState({
 
       if (msg.type === 'pong:game_over') {
         // @security Double-fire guard; on-chain settlement is authoritative.
+        // The winnerId/loserId derived here are OPTIMISTIC (server-side outcome
+        // reflected locally). On-chain resolveSkillDuel is the canonical source
+        // of truth for fund movement — this path only controls the result modal.
         if (gameOverFiredRef.current) return;
         gameOverFiredRef.current = true;
         const { winner, finalScore } = msg.payload;

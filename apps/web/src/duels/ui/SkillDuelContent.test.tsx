@@ -33,6 +33,11 @@ const {
         color: 'white' | 'black';
         opponentAddress: `0x${string}`;
       },
+      pendingPongGameStart: null as null | {
+        duelId: string;
+        side: 'left' | 'right';
+        opponentAddress: `0x${string}`;
+      },
       dispatch: vi.fn(),
       send: vi.fn(),
       subscribe: vi.fn(() => () => {}),
@@ -164,6 +169,7 @@ beforeEach(() => {
   gameOverHandlerRef.current = null;
   wsContextRef.current = {
     pendingGameStart: null,
+    pendingPongGameStart: null,
     dispatch: vi.fn(),
     send: vi.fn(),
     subscribe: vi.fn(() => () => {}),
@@ -249,22 +255,23 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
     expect(screen.getByText(/Esperando al oponente/i)).toBeInTheDocument();
   });
 
-  it('SDC.6 — PROD mode + sentinel address: handleGameOver logs sentinel_outcome_skipped, NO dispatch', () => {
+  it('SDC.6 — PROD mode (chess) + sentinel address: handleGameOver logs sentinel_outcome_skipped, NO dispatch', () => {
     isMockModeRef.value = false;
     walletAddressRef.current = undefined; // → PROD_ADDRESS_SENTINEL
-    // Pre-seed pendingGameStart so the component transitions to playing
+    // Pre-seed pendingGameStart so the component (chess gameId=3) transitions to playing on mount.
     wsContextRef.current = {
       pendingGameStart: {
         duelId: 'duel-prod-1',
         color: 'white',
         opponentAddress: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`,
       },
+      pendingPongGameStart: null,
       dispatch: vi.fn(),
       send: vi.fn(),
       subscribe: vi.fn(() => () => {}),
     };
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContent {...baseProps} gameId={3} />);
     // Now in playing phase — invoke handleGameOver
     act(() => {
       gameOverHandlerRef.current?.({
@@ -282,7 +289,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
     errSpy.mockRestore();
   });
 
-  it('SDC.7 — PROD mode + pendingGameStart preset → consumed on mount + CLEAR_PENDING dispatched', () => {
+  it('SDC.7 — PROD mode (chess) + pendingGameStart preset → consumed on mount + CLEAR_PENDING dispatched', () => {
     isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     const dispatchSpy = vi.fn();
@@ -292,11 +299,12 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
         color: 'black',
         opponentAddress: '0xopponentcccccccccccccccccccccccccccccccc' as `0x${string}`,
       },
+      pendingPongGameStart: null,
       dispatch: dispatchSpy,
       send: vi.fn(),
       subscribe: vi.fn(() => () => {}),
     };
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContent {...baseProps} gameId={3} />);
     expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-side', 'second');
     expect(screen.getByTestId('chess-game-stub')).toHaveAttribute(
       'data-duel-id',
@@ -305,17 +313,57 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
     expect(dispatchSpy).toHaveBeenCalledWith({ type: 'CLEAR_PENDING_GAME_START' });
   });
 
-  it('SDC.8 — PROD mode waiting phase: ChessGameStartListener subscribes to WS', () => {
+  it('SDC.8 — PROD mode (chess, gameId=3) waiting phase: ChessGameStartListener subscribes to WS', () => {
     isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     const subscribeSpy = vi.fn(() => () => {});
     wsContextRef.current = {
       pendingGameStart: null,
+      pendingPongGameStart: null,
       dispatch: vi.fn(),
       send: vi.fn(),
       subscribe: subscribeSpy,
     };
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContent {...baseProps} gameId={3} />);
+    expect(subscribeSpy).toHaveBeenCalled();
+  });
+
+  it('SDC.12 — PROD mode (pong, gameId=4) + pendingPongGameStart preset → transitions to playing, pendingPong NOT cleared', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    const dispatchSpy = vi.fn();
+    wsContextRef.current = {
+      pendingGameStart: null,
+      pendingPongGameStart: {
+        duelId: 'duel-pong-buffered',
+        side: 'left',
+        opponentAddress: '0xopponentdddddddddddddddddddddddddddddddd' as `0x${string}`,
+      },
+      dispatch: dispatchSpy,
+      send: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+    };
+    render(<SkillDuelContent {...baseProps} gameId={4} />);
+    // Component should transition to playing — chess-game-stub is our GameComponent stub
+    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-duel-id', 'duel-pong-buffered');
+    // playerSide: side=left → 'first'
+    expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-side', 'first');
+    // SkillDuelContent must NOT clear pendingPongGameStart (usePongProductionState reads it on mount)
+    expect(dispatchSpy).not.toHaveBeenCalledWith({ type: 'CLEAR_PENDING_PONG_GAME_START' });
+  });
+
+  it('SDC.13 — PROD mode (pong, gameId=4) waiting phase: PongGameStartListener subscribes to WS', () => {
+    isMockModeRef.value = false;
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    const subscribeSpy = vi.fn(() => () => {});
+    wsContextRef.current = {
+      pendingGameStart: null,
+      pendingPongGameStart: null,
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: subscribeSpy,
+    };
+    render(<SkillDuelContent {...baseProps} gameId={4} />);
     expect(subscribeSpy).toHaveBeenCalled();
   });
 });
@@ -327,6 +375,7 @@ describe('SkillDuelContent — handlePlayAgain wiring', () => {
     const sendSpy = vi.fn();
     wsContextRef.current = {
       pendingGameStart: null,
+      pendingPongGameStart: null,
       dispatch: dispatchSpy,
       send: sendSpy,
       subscribe: vi.fn(() => () => {}),

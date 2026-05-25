@@ -87,8 +87,8 @@ import { PongGame } from '@/games/pong/PongGame';
 
 const baseProps = {
   duelId: 'duel-1',
-  playerAddress: '0xplayer000000000000000000000000000000000a',
-  opponentAddress: '0xopponentaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab',
+  playerAddress: '0xplayer000000000000000000000000000000000a' as `0x${string}`,
+  opponentAddress: '0xopponentaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab' as `0x${string}`,
   onGameOver: vi.fn(),
 };
 

@@ -102,22 +102,45 @@ export function SkillDuelContent({
 
   useWakeLock(phase !== 'result');
 
-  // Fix 2: If chess:game_start arrived before this component mounted (race condition),
+  // If game_start arrived before this component mounted (race condition on navigation),
   // consume the buffered payload immediately and skip the 'waiting' phase.
   const ws = useWsContext();
   const consumedPendingRef = useRef(false);
   useMountEffect(() => {
     if (IS_MOCK_MODE || consumedPendingRef.current) return;
-    if (ws.pendingGameStart) {
+
+    // Chess: consume buffered chess:game_start (pendingGameStart).
+    if (gameId === 3 && ws.pendingGameStart) {
       consumedPendingRef.current = true;
       const pg = ws.pendingGameStart;
       dispatch({
         type: 'GAME_STARTED',
+        gameType: 'chess',
         duelId: pg.duelId,
         color: pg.color,
         opponentAddress: pg.opponentAddress,
       });
       ws.dispatch({ type: 'CLEAR_PENDING_GAME_START' });
+      return;
+    }
+
+    // @security Phase transition from buffered pong:game_start: worker is
+    // authoritative — client only reflects the server's pong:game_start signal.
+    // pendingPongGameStart is NOT cleared here; usePongProductionState reads it
+    // on mount (inner hook only mounts after phase transitions to 'playing') to
+    // initialise the predictor and rAF loop.
+    if (gameId === 4 && ws.pendingPongGameStart) {
+      consumedPendingRef.current = true;
+      const pg = ws.pendingPongGameStart;
+      dispatch({
+        type: 'GAME_STARTED',
+        gameType: 'pong',
+        duelId: pg.duelId,
+        side: pg.side,
+        opponentAddress: pg.opponentAddress,
+      });
+      // Do NOT clear pendingPongGameStart here — usePongProductionState reads it
+      // on mount to initialise the predictor. Cleared there after consumption.
     }
   });
 
@@ -287,12 +310,14 @@ export function SkillDuelContent({
         </AnimatePresence>
       </div>
 
-      {/* Production: listen for chess:game_start to transition from waiting → playing */}
-      {!IS_MOCK_MODE && phase === 'waiting' && (
+      {/* Production: listen for game_start to transition from waiting → playing.
+          Gated by gameId so only the relevant listener subscribes. */}
+      {!IS_MOCK_MODE && phase === 'waiting' && gameId === 3 && (
         <ChessGameStartListener
           onGameStart={(dId, color, opponent) => {
             dispatch({
               type: 'GAME_STARTED',
+              gameType: 'chess',
               duelId: dId,
               color,
               opponentAddress: opponent,
@@ -300,14 +325,29 @@ export function SkillDuelContent({
           }}
         />
       )}
+      {/* @security Pong: outer listener transitions phase waiting → playing when
+          pong:game_start arrives live (i.e. component was mounted before the server
+          message). Worker is authoritative; client only reflects the WS signal. */}
+      {!IS_MOCK_MODE && phase === 'waiting' && gameId === 4 && (
+        <PongGameStartListener
+          onGameStart={(dId, side, opponent) => {
+            dispatch({
+              type: 'GAME_STARTED',
+              gameType: 'pong',
+              duelId: dId,
+              side,
+              opponentAddress: opponent,
+            });
+            // Do NOT clear pendingPongGameStart — usePongProductionState reads it
+            // on mount to initialise the predictor. Cleared there after consumption.
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/**
- * Invisible component that subscribes to WS messages and listens for chess:game_start.
- * Separated to avoid hook rules issues — it only mounts when phase === 'waiting'.
- */
+/** Listens for chess:game_start via WS subscription. Only mounts at phase=waiting, gameId=3. */
 function ChessGameStartListener({
   onGameStart,
 }: {
@@ -322,6 +362,33 @@ function ChessGameStartListener({
       if (msg.type === 'chess:game_start') {
         calledRef.current = true;
         onGameStart(msg.payload.duelId, msg.payload.color, msg.payload.opponentAddress);
+      }
+    });
+    return unsubscribe;
+  }, [subscribe, onGameStart]);
+
+  return null;
+}
+
+/**
+ * Invisible component that listens for pong:game_start via WS subscription (live-arrival path).
+ * Buffered path (message arrived before mount) is handled by the useMountEffect above.
+ * Only mounts when phase === 'waiting' and gameId === 4.
+ */
+function PongGameStartListener({
+  onGameStart,
+}: {
+  onGameStart: (duelId: string, side: 'left' | 'right', opponent: `0x${string}`) => void;
+}) {
+  const { subscribe } = useWsContext();
+  const calledRef = useRef(false);
+
+  useEffect(() => {
+    const unsubscribe = subscribe((msg) => {
+      if (calledRef.current) return;
+      if (msg.type === 'pong:game_start') {
+        calledRef.current = true;
+        onGameStart(msg.payload.duelId, msg.payload.side, msg.payload.opponentAddress);
       }
     });
     return unsubscribe;

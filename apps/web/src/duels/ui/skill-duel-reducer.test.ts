@@ -76,7 +76,7 @@ describe('initialSkillDuelState', () => {
 });
 
 describe('skillDuelReducer', () => {
-  it('GAME_STARTED transitions waiting → playing and stores duelId/side/opponent', () => {
+  it('GAME_STARTED (chess) transitions waiting → playing and stores duelId/side/opponent', () => {
     const before = initialSkillDuelState({
       isMockMode: false,
       prodSentinel: PROD_SENTINEL,
@@ -84,6 +84,7 @@ describe('skillDuelReducer', () => {
 
     const after = skillDuelReducer(before, {
       type: 'GAME_STARTED',
+      gameType: 'chess',
       duelId: 'duel-xyz',
       color: 'black',
       opponentAddress: WS_OPPONENT,
@@ -95,7 +96,7 @@ describe('skillDuelReducer', () => {
     expect(after.opponentAddr).toBe(WS_OPPONENT);
   });
 
-  it('GAME_STARTED maps "white" → "first" and "black" → "second"', () => {
+  it('GAME_STARTED (chess) maps "white" → "first" and "black" → "second"', () => {
     const before = initialSkillDuelState({
       isMockMode: false,
       prodSentinel: PROD_SENTINEL,
@@ -103,6 +104,7 @@ describe('skillDuelReducer', () => {
 
     const whiteResult = skillDuelReducer(before, {
       type: 'GAME_STARTED',
+      gameType: 'chess',
       duelId: 'd1',
       color: 'white',
       opponentAddress: WS_OPPONENT,
@@ -111,6 +113,7 @@ describe('skillDuelReducer', () => {
 
     const blackResult = skillDuelReducer(before, {
       type: 'GAME_STARTED',
+      gameType: 'chess',
       duelId: 'd2',
       color: 'black',
       opponentAddress: WS_OPPONENT,
@@ -118,7 +121,34 @@ describe('skillDuelReducer', () => {
     expect(blackResult.playerSide).toBe('second');
   });
 
-  it('GAME_STARTED is a no-op outside the waiting phase (defense-in-depth)', () => {
+  it('GAME_STARTED (pong) maps "left" → "first" and "right" → "second"', () => {
+    const before = initialSkillDuelState({
+      isMockMode: false,
+      prodSentinel: PROD_SENTINEL,
+    });
+
+    const leftResult = skillDuelReducer(before, {
+      type: 'GAME_STARTED',
+      gameType: 'pong',
+      duelId: 'duel-pong-1',
+      side: 'left',
+      opponentAddress: WS_OPPONENT,
+    });
+    expect(leftResult.phase).toBe('playing');
+    expect(leftResult.playerSide).toBe('first');
+    expect(leftResult.activeDuelId).toBe('duel-pong-1');
+
+    const rightResult = skillDuelReducer(before, {
+      type: 'GAME_STARTED',
+      gameType: 'pong',
+      duelId: 'duel-pong-2',
+      side: 'right',
+      opponentAddress: WS_OPPONENT,
+    });
+    expect(rightResult.playerSide).toBe('second');
+  });
+
+  it('GAME_STARTED (pong) is a no-op outside the waiting phase (defense-in-depth)', () => {
     const playing: SkillDuelState = {
       phase: 'playing',
       duelResult: null,
@@ -128,6 +158,25 @@ describe('skillDuelReducer', () => {
     };
     const after = skillDuelReducer(playing, {
       type: 'GAME_STARTED',
+      gameType: 'pong',
+      duelId: 'stale-duelId',
+      side: 'right',
+      opponentAddress: WS_OPPONENT,
+    });
+    expect(after).toBe(playing);
+  });
+
+  it('GAME_STARTED (chess) is a no-op outside the waiting phase (defense-in-depth)', () => {
+    const playing: SkillDuelState = {
+      phase: 'playing',
+      duelResult: null,
+      playerSide: 'first',
+      opponentAddr: WS_OPPONENT,
+      activeDuelId: 'duel-already-running',
+    };
+    const after = skillDuelReducer(playing, {
+      type: 'GAME_STARTED',
+      gameType: 'chess',
       duelId: 'stale-duelId',
       color: 'black',
       opponentAddress: WS_OPPONENT,
@@ -165,6 +214,7 @@ describe('skillDuelReducer', () => {
 
     skillDuelReducer(before, {
       type: 'GAME_STARTED',
+      gameType: 'chess',
       duelId: 'd1',
       color: 'white',
       opponentAddress: WS_OPPONENT,
