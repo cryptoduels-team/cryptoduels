@@ -203,16 +203,37 @@ export const config = Object.freeze({
 
   // --- Chess game configuration ---
   /**
-   * When `true`, the worker trusts `X-Forwarded-For` headers from the
-   * upstream proxy for IP-based rate limiting. When `false` (default),
-   * `request.socket.remoteAddress` is used directly — correct for direct
-   * connections, but reads the proxy IP when behind a reverse proxy, making
-   * `MAX_CONNECTIONS_PER_IP` ineffective. Set `TRUST_PROXY=true` in production
-   * and implement an `X-Forwarded-For` parser before relying on the IP cap.
-   * The WsServer constructor emits a structured warn if this is false while
-   * deployment env vars (RAILWAY_*, RENDER, FLY_APP_NAME, VERCEL) are detected.
+   * When `true`, the worker reads `X-Forwarded-For` from upstream proxies for
+   * IP-based rate limiting — but ONLY if the immediate TCP peer is listed in
+   * `TRUSTED_PROXY_CIDRS`. When `false` (default), `socket.remoteAddress` is
+   * used directly. The WsServer constructor emits a structured warn when this
+   * is false and a deployment env var (RAILWAY_*, RENDER, FLY_APP_NAME, VERCEL,
+   * etc.) is detected.
    */
   trustProxy: optional('TRUST_PROXY', 'false') === 'true',
+
+  /**
+   * Comma-separated list of trusted-proxy CIDR ranges (e.g.
+   * `10.0.0.0/8,172.16.0.0/12,127.0.0.1/32`). Consumed by `extractClientIp`
+   * to decide whether the immediate TCP peer is a proxy whose XFF can be
+   * trusted. Empty by default — when `trustProxy=true` is set without any
+   * CIDRs, the helper falls back to `socket.remoteAddress` (see startup audit
+   * `ws:trust_proxy_no_cidrs_configured` below).
+   */
+  trustedProxyCidrs: Object.freeze(
+    optional('TRUSTED_PROXY_CIDRS', '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0),
+  ) as readonly string[],
+
+  /**
+   * Max concurrent WebSocket connections from a single client IP. Capped at
+   * the upgrade-handler to absorb cheap DoS attempts. Raise via env when NAT
+   * collision becomes a problem in production (tracked separately —
+   * tech-debt/ws/per-ip-cap-nat-collision).
+   */
+  maxConnectionsPerIp: optionalInt('MAX_CONNECTIONS_PER_IP', 3),
 
   /** Time limit per player in milliseconds (default: 1 min bullet) */
   chessTimeLimitMs: optionalInt('CHESS_TIME_LIMIT_MS', 60_000),
@@ -238,6 +259,17 @@ if (optional('BOT_ENABLED', 'false') === 'true' && !config.botEnabled) {
     action: 'bot:disabled_by_network_gate',
     chainId: config.chainId,
     reason: 'bot is testnet-QA-only',
+  });
+}
+
+// Operational warning — TRUST_PROXY=true without any CIDR in TRUSTED_PROXY_CIDRS
+// is a misconfiguration: the helper safely falls back to `socket.remoteAddress`
+// but the operator clearly intended to trust XFF. Logging this at startup
+// surfaces the gap before traffic arrives, mirroring the `bot:disabled_by_network_gate`
+// audit pattern above. No behavior change — the WARN is the contract.
+if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
+  logger.warn('ws:trust_proxy_no_cidrs_configured', {
+    hint: 'Set TRUSTED_PROXY_CIDRS=<csv> (e.g. 10.0.0.0/8,127.0.0.1/32) or unset TRUST_PROXY.',
   });
 }
 

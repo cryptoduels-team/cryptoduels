@@ -61,6 +61,11 @@ export function buildHarnessDeps(overrides: WsHarnessDepsOverrides = {}): WsServ
       // Prevent WsServer's startup-time deployment-marker WARN from firing in
       // tests where CI happens to set VERCEL/RAILWAY/etc. — see server.ts.
       trustProxy: true,
+      // The TCP peer in this harness is 127.0.0.1, so loopback must be trusted
+      // for XFF parsing to even run when a test wants to exercise it. Tests
+      // that don't supply XFF receive the loopback fallback unchanged.
+      trustedProxyCidrs: ['127.0.0.1/32', '::1/128'] as readonly string[],
+      maxConnectionsPerIp: 3,
     },
     nonceManager: {
       generate: vi.fn(overrides.generateNonce ?? (() => 'test-nonce')),
