@@ -14,19 +14,10 @@ import { logger } from '../logger.js';
 import { cancelBotMatch } from '../matchmaking/bot.js';
 import { cancelQueueTimeout } from '../matchmaking/queue-timeout.js';
 import { CLOSE_CODES } from './close-codes.js';
+import { extractClientIp } from './extract-client-ip.js';
 import { type HandlerDeps, handleAuthMessage, handleMessage } from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
-/**
- * When behind a reverse proxy (Railway, Render, Fly, Vercel),
- * `request.socket.remoteAddress` returns the proxy IP — this cap then applies
- * to the *proxy*, not the real client. Set `TRUST_PROXY=true` and implement an
- * X-Forwarded-For parser before relying on this limit in production.
- * The WsServer constructor emits a structured WARN (ws:ip_cap_per_proxy_warning)
- * when deployment env vars are detected and `config.trustProxy` is false.
- * Future: gate on `config.trustProxy` and parse X-Forwarded-For for real per-IP limit.
- */
-const MAX_CONNECTIONS_PER_IP = 3;
 const AUTH_TIMEOUT_MS = 45_000; // 45 seconds — wallet signing popup can be slow
 
 export interface WsServerDeps extends HandlerDeps {
@@ -73,7 +64,7 @@ export class WsServer {
       if (deploymentMarkers.length > 0) {
         logger.warn('ws:ip_cap_per_proxy_warning', {
           detectedDeploymentMarkers: deploymentMarkers,
-          hint: 'Set TRUST_PROXY=true and implement X-Forwarded-For parser before production traffic.',
+          hint: 'Set TRUST_PROXY=true and TRUSTED_PROXY_CIDRS=<csv> so extractClientIp can read X-Forwarded-For. Otherwise the per-IP cap collapses across every client behind the proxy.',
         });
       }
     }
@@ -96,10 +87,11 @@ export class WsServer {
         return;
       }
 
-      // IP connection limit
-      const ip = request.socket.remoteAddress ?? 'unknown';
+      // IP connection limit — uses the parsed client IP (XFF when the TCP
+      // peer is in `trustedProxyCidrs`, otherwise the raw remoteAddress).
+      const ip = extractClientIp(request, this.deps.config);
       const currentCount = this.connectionsByIp.get(ip) ?? 0;
-      if (currentCount >= MAX_CONNECTIONS_PER_IP) {
+      if (currentCount >= this.deps.config.maxConnectionsPerIp) {
         logger.warn('ws:ip_limit', { ip, count: currentCount });
         socket.write('HTTP/1.1 429 Too Many Requests\r\n\r\n');
         socket.destroy();
