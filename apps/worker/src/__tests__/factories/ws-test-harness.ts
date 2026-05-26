@@ -58,6 +58,9 @@ export function buildHarnessDeps(overrides: WsHarnessDepsOverrides = {}): WsServ
       allowedOrigins: {
         isAllowedOrigin: overrides.isAllowedOrigin ?? ((origin) => origin === ALLOWED_ORIGIN),
       },
+      // Prevent WsServer's startup-time deployment-marker WARN from firing in
+      // tests where CI happens to set VERCEL/RAILWAY/etc. — see server.ts.
+      trustProxy: true,
     },
     nonceManager: {
       generate: vi.fn(overrides.generateNonce ?? (() => 'test-nonce')),

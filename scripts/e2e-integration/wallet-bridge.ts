@@ -38,6 +38,7 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { installLogTee } from './lib/log-tee';
+import { validateAuthToken } from './lib/validate-auth-token';
 
 // Stdout tee for Windows stdio-pipe visibility (see lib/log-tee.ts for the
 // `shell: true + detached: true + stdio: pipe` rationale). Mirrors vrf-bot:
@@ -54,6 +55,8 @@ interface BridgeConfig {
   readonly pk: Hex;
   readonly rpcUrl: string;
   readonly chainId: number;
+  /** Shared-secret Bearer token for request authentication (optional — empty string disables auth) */
+  readonly authToken: string;
 }
 
 function parseArgs(): BridgeConfig {
@@ -63,6 +66,8 @@ function parseArgs(): BridgeConfig {
   let pkEnv: string | null = null;
   let rpcUrl = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
   let chainId = 31337;
+  // Auth token: --auth-token <hex> or BRIDGE_AUTH_TOKEN env var. Empty = no auth.
+  let authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--port') port = Number(args[++i]);
@@ -70,6 +75,7 @@ function parseArgs(): BridgeConfig {
     else if (args[i] === '--pk-env') pkEnv = args[++i] as string;
     else if (args[i] === '--rpc-url') rpcUrl = args[++i] as string;
     else if (args[i] === '--chain-id') chainId = Number(args[++i]);
+    else if (args[i] === '--auth-token') authToken = args[++i] as string;
   }
 
   // Resolve pk: --pk takes precedence (backward compat with hardhat globalSetup),
@@ -92,7 +98,7 @@ function parseArgs(): BridgeConfig {
     process.exit(1);
   }
 
-  return { port, pk, rpcUrl, chainId };
+  return { port, pk, rpcUrl, chainId, authToken };
 }
 
 type JsonRpcRequest = { jsonrpc: '2.0'; id: number | string; method: string; params?: unknown[] };
@@ -107,7 +113,7 @@ async function readBody(req: IncomingMessage): Promise<string> {
 }
 
 async function main(): Promise<void> {
-  const { port, pk, rpcUrl, chainId } = parseArgs();
+  const { port, pk, rpcUrl, chainId, authToken } = parseArgs();
   const account = privateKeyToAccount(pk);
 
   const chain = {
@@ -275,14 +281,28 @@ async function main(): Promise<void> {
 
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     if (req.method === 'OPTIONS') {
+      // Preflight: skip auth — OPTIONS carries no Authorization by spec
       res.writeHead(204, {
-        'access-control-allow-origin': '*',
+        'access-control-allow-origin': 'http://localhost:3000',
         'access-control-allow-methods': 'POST, OPTIONS',
-        'access-control-allow-headers': 'content-type',
+        'access-control-allow-headers': 'content-type, authorization',
       });
       res.end();
       return;
     }
+
+    // Authenticate all non-preflight requests when a shared secret is configured
+    if (authToken) {
+      const headers = req.headers as Record<string, string | string[] | undefined>;
+      if (!validateAuthToken(headers, authToken)) {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized' } }),
+        );
+        return;
+      }
+    }
+
     if (req.method !== 'POST' || !req.url?.startsWith('/rpc')) {
       res.writeHead(404).end();
       return;
@@ -299,7 +319,7 @@ async function main(): Promise<void> {
       const response = await handleRpc(parsed);
       res.writeHead(200, {
         'content-type': 'application/json',
-        'access-control-allow-origin': '*',
+        'access-control-allow-origin': 'http://localhost:3000',
       });
       res.end(JSON.stringify(response));
     });
@@ -314,6 +334,8 @@ async function main(): Promise<void> {
       server.removeListener('error', reject);
       // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
       console.log(`[wallet-bridge] account=${account.address} port=${port} chainId=${chainId}`);
+      // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+      console.log(`[wallet-bridge] auth=${authToken ? 'enabled' : 'DISABLED — fail-open'}`);
       resolve();
     });
   });

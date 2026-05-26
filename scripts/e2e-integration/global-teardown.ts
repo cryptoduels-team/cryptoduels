@@ -23,5 +23,7 @@ export default async function globalTeardown(): Promise<void> {
   if (existsSync(PID_FILE)) unlinkSync(PID_FILE);
   const envPath = join(REPO_ROOT, '.env.integration');
   if (existsSync(envPath)) unlinkSync(envPath);
+  const envSaigonPath = join(REPO_ROOT, '.env.integration.saigon');
+  if (existsSync(envSaigonPath)) unlinkSync(envSaigonPath);
   console.log('[globalTeardown] done');
 }

@@ -202,6 +202,18 @@ export const config = Object.freeze({
   reaperEmergencyTimeoutBlocks: optionalInt('REAPER_EMERGENCY_TIMEOUT_BLOCKS', 300),
 
   // --- Chess game configuration ---
+  /**
+   * When `true`, the worker trusts `X-Forwarded-For` headers from the
+   * upstream proxy for IP-based rate limiting. When `false` (default),
+   * `request.socket.remoteAddress` is used directly — correct for direct
+   * connections, but reads the proxy IP when behind a reverse proxy, making
+   * `MAX_CONNECTIONS_PER_IP` ineffective. Set `TRUST_PROXY=true` in production
+   * and implement an `X-Forwarded-For` parser before relying on the IP cap.
+   * The WsServer constructor emits a structured warn if this is false while
+   * deployment env vars (RAILWAY_*, RENDER, FLY_APP_NAME, VERCEL) are detected.
+   */
+  trustProxy: optional('TRUST_PROXY', 'false') === 'true',
+
   /** Time limit per player in milliseconds (default: 1 min bullet) */
   chessTimeLimitMs: optionalInt('CHESS_TIME_LIMIT_MS', 60_000),
   /** Maximum concurrent chess games (default: 100) */
