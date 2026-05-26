@@ -71,6 +71,23 @@ function optionalInt(name: string, fallback: number): number {
 }
 
 /**
+ * Read an optional env var and parse it as a strictly positive integer (>= 1).
+ * Refuses 0, negative numbers, NaN, and empty strings — values that would
+ * silently brick the running service (e.g. cap=0 → reject every connection).
+ */
+function optionalPositiveInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined) return fallback;
+  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < 1) {
+    logger.error('config:invalid_positive_int', { variable: name, value: cleaned });
+    process.exit(1);
+  }
+  return num;
+}
+
+/**
  * Frozen config object — all fields are immutable after startup.
  *
  * SECURITY: `operatorPrivateKey` is intentionally stored here for access by
@@ -231,9 +248,10 @@ export const config = Object.freeze({
    * Max concurrent WebSocket connections from a single client IP. Capped at
    * the upgrade-handler to absorb cheap DoS attempts. Raise via env when NAT
    * collision becomes a problem in production (tracked separately —
-   * tech-debt/ws/per-ip-cap-nat-collision).
+   * tech-debt/ws/per-ip-cap-nat-collision). Must be >= 1 — values of 0 or
+   * below would reject every connection and silently brick the worker.
    */
-  maxConnectionsPerIp: optionalInt('MAX_CONNECTIONS_PER_IP', 3),
+  maxConnectionsPerIp: optionalPositiveInt('MAX_CONNECTIONS_PER_IP', 3),
 
   /** Time limit per player in milliseconds (default: 1 min bullet) */
   chessTimeLimitMs: optionalInt('CHESS_TIME_LIMIT_MS', 60_000),
@@ -271,6 +289,24 @@ if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
   logger.warn('ws:trust_proxy_no_cidrs_configured', {
     hint: 'Set TRUSTED_PROXY_CIDRS=<csv> (e.g. 10.0.0.0/8,127.0.0.1/32) or unset TRUST_PROXY.',
   });
+}
+
+// Operator footgun — `0.0.0.0/0` or `::/0` in the trusted-proxy allowlist trusts
+// every IP on the public internet, which means any attacker can pick the
+// rate-limit key by forging X-Forwarded-For. Loud startup WARN so misconfig is
+// visible before traffic arrives. The helper itself does not block these
+// entries (they may be intentional for closed test networks), but in
+// production the operator needs to know.
+{
+  const zeroCidrs = config.trustedProxyCidrs.filter(
+    (c) => c === '0.0.0.0/0' || c === '::/0',
+  );
+  if (zeroCidrs.length > 0) {
+    logger.warn('ws:trust_proxy_zero_cidr', {
+      cidrs: zeroCidrs,
+      hint: 'TRUSTED_PROXY_CIDRS includes 0.0.0.0/0 or ::/0 — every IP on the internet is treated as a trusted proxy, allowing XFF spoofing. Restrict to your real proxy ranges.',
+    });
+  }
 }
 
 // Operational warning — if `SIWE_VERBOSE_AUTH_LOG=true` reaches production

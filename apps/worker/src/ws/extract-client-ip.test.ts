@@ -142,39 +142,38 @@ describe('extractClientIp — IPv6 normalization', () => {
   });
 });
 
-describe('extractClientIp — DoS hardening', () => {
-  it('EC-10 caps XFF byte length so an oversize header cannot blow the parse budget', () => {
-    // Build a 200-hop XFF (~2.2KB). The byte cap (1KB) truncates the TAIL
-    // of the header before split runs — protecting against a 10MB attacker
-    // payload. The leading client IP stays visible because it sits at the
-    // head, not the tail. DoS hardening here is "parse runs in bounded
-    // time", NOT "client identifier is hidden". The hop cap (EC-11) is the
-    // walk-time bound.
-    const realClient = '1.2.3.4';
-    const filler = Array.from({ length: 200 }, () => '10.0.0.99').join(', ');
-    const xff = `${realClient}, ${filler}`;
+describe('extractClientIp — DoS hardening (TAIL-preserving caps)', () => {
+  // Attack scenario for EC-10/EC-11: a hostile client whose real IP is 8.8.8.8
+  // sends a forged XFF prefix to evade the per-IP cap. A trusted proxy
+  // appends the real client IP at the end of XFF. The cap MUST preserve the
+  // proxy-appended tail so the real client is still identified — otherwise
+  // every attacker request lands on a forged trusted-hop bucket and the cap
+  // is bypassed.
+
+  it('EC-10 byte cap preserves the proxy-appended truthful tail (>1KB XFF)', () => {
+    const forged = Array.from({ length: 200 }, () => '10.0.0.99').join(', ');
+    // Proxy at 10.0.0.1 appended `, 8.8.8.8` (the real client) at the END.
+    const xff = `${forged}, 8.8.8.8`;
     expect(xff.length).toBeGreaterThan(1024);
     const req = makeRequest('10.0.0.1', { 'x-forwarded-for': xff });
-    const result = extractClientIp(req, TRUSTED_INTERNAL);
-    // Result must be a parseable IP literal: either the leading real
-    // client (still in the cap window) or a trusted hop. The invariant we
-    // care about is "the call returns without unbounded work", proved by
-    // the fact the test completes in milliseconds for a >2KB header.
-    expect(['1.2.3.4', '10.0.0.99', '10.0.0.1']).toContain(result);
+    expect(extractClientIp(req, TRUSTED_INTERNAL)).toBe('8.8.8.8');
   });
 
-  it('EC-11 caps hop walk at 20 entries even when header fits in 1KB', () => {
-    // 19 trusted hops + 1 real client at the leftmost. Fits in 1KB but
-    // exceeds the hop cap. Behavior: walker stops at hop #20, never sees
-    // the client, returns the last trusted hop in the walked window.
-    const hops = Array.from({ length: 19 }, () => '10.0.0.99');
-    const xff = `1.2.3.4, ${hops.join(', ')}`;
+  it('EC-11 hop cap preserves the proxy-appended truthful tail (>20 hops)', () => {
+    const forged = Array.from({ length: 30 }, () => '10.0.0.99').join(', ');
+    const xff = `${forged}, 8.8.8.8`;
     const req = makeRequest('10.0.0.1', { 'x-forwarded-for': xff });
+    expect(extractClientIp(req, TRUSTED_INTERNAL)).toBe('8.8.8.8');
+  });
+
+  it('EC-10b byte cap on all-forged-trusted XFF returns a trusted-hop fallback (not undefined)', () => {
+    // Attacker fills >1KB with forged trusted IPs and the proxy does NOT
+    // append (degraded scenario — proxy misconfig). The walker should
+    // return a hop in the cap window; the per-IP cap then applies to that
+    // forged value. This documents the "all-trusted" branch behavior.
+    const forged = Array.from({ length: 200 }, () => '10.0.0.99').join(', ');
+    const req = makeRequest('10.0.0.1', { 'x-forwarded-for': forged });
     const result = extractClientIp(req, TRUSTED_INTERNAL);
-    // With hop cap=20 walking right→left over 20 entries: 19 trusted hops
-    // + the 1.2.3.4 (hop #20). At cap=20, the walker either includes or
-    // excludes #20 — both are acceptable as long as the result is in the
-    // safe set. The DoS guarantee is the cap itself.
-    expect(['10.0.0.99', '1.2.3.4']).toContain(result);
+    expect(['10.0.0.99', '10.0.0.1']).toContain(result);
   });
 });

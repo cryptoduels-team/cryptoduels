@@ -76,6 +76,24 @@ function buildBlockList(cidrs: readonly string[]): BlockList {
 }
 
 /**
+ * Module-level memoization for the trusted-proxy `BlockList`. Config is frozen
+ * at startup so the array identity is stable for the life of the process —
+ * the `===` check hits after the first call and avoids rebuilding on every
+ * upgrade. Tests that mutate config between cases pass new array literals,
+ * which transparently bust the cache.
+ */
+let cachedBlockList: { readonly cidrs: readonly string[]; readonly list: BlockList } | undefined;
+
+function getOrBuildBlockList(cidrs: readonly string[]): BlockList {
+  if (cachedBlockList !== undefined && cachedBlockList.cidrs === cidrs) {
+    return cachedBlockList.list;
+  }
+  const list = buildBlockList(cidrs);
+  cachedBlockList = { cidrs, list };
+  return list;
+}
+
+/**
  * `BlockList.check()` requires the family argument to match the address
  * format. Wrap the dispatch so callers stay simple.
  */
@@ -87,15 +105,20 @@ function isInBlockList(list: BlockList, ip: string): boolean {
 
 /**
  * Parse the X-Forwarded-For header into a bounded array of normalized IPs.
- * Caps both byte length and hop count to defeat header-bomb DoS attempts.
+ *
+ * @security Caps preserve the TAIL of the header (the proxy-appended portion).
+ * In any honest proxy chain the trusted hop closest to us appends the real
+ * client at the END of XFF — so `slice(-N)` keeps the trustworthy section and
+ * drops attacker-controlled prefix. Using `slice(0, N)` would do the opposite
+ * and let a forged head shadow the truthful tail.
  */
 function parseXffHeader(headerValue: string | string[] | undefined): string[] {
   if (headerValue === undefined) return [];
   const raw = Array.isArray(headerValue) ? headerValue.join(',') : headerValue;
   if (raw.length === 0) return [];
-  const capped = raw.length > MAX_XFF_BYTES ? raw.slice(0, MAX_XFF_BYTES) : raw;
+  const capped = raw.length > MAX_XFF_BYTES ? raw.slice(-MAX_XFF_BYTES) : raw;
   const tokens = capped.split(',');
-  const limited = tokens.length > MAX_XFF_HOPS ? tokens.slice(0, MAX_XFF_HOPS) : tokens;
+  const limited = tokens.length > MAX_XFF_HOPS ? tokens.slice(-MAX_XFF_HOPS) : tokens;
   return limited.map((token) => normalizeIp(token.trim())).filter((ip) => ip.length > 0);
 }
 
@@ -129,7 +152,7 @@ export function extractClientIp(
     return UNKNOWN_IP;
   }
 
-  const trusted = buildBlockList(config.trustedProxyCidrs);
+  const trusted = getOrBuildBlockList(config.trustedProxyCidrs);
 
   // The TCP peer itself must be a trusted proxy before we look at XFF —
   // otherwise the request came directly from the public internet and any XFF
