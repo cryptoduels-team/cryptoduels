@@ -135,32 +135,39 @@ export async function handleMessage(
   try {
     parsed = JSON.parse(data.toString());
   } catch {
+    ws.rateLimitViolations++;
     sendError(ws, 'INVALID_JSON');
+    if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
+      ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
+    }
     return;
   }
 
   const result = ClientMessageSchema.safeParse(parsed);
   if (!result.success) {
+    ws.rateLimitViolations++;
     logger.warn('ws:invalid_message', {
       address: ws.address,
       errors: result.error.issues.map((i) => i.message),
     });
     sendError(ws, 'INVALID_MESSAGE');
+    if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
+      ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
+    }
     return;
   }
 
   const msg = result.data;
 
-  // Rate limit check (skip for auth — already handled before this function)
-  if (msg.type !== 'auth:siwe') {
-    if (!checkRateLimit(ws, msg.type)) {
-      ws.rateLimitViolations++;
-      sendError(ws, 'RATE_LIMITED');
-      if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
-        ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
-      }
-      return;
+  // Rate limit check — auth:siwe from an authenticated socket is a protocol
+  // violation and counts toward the bucket like any other message type.
+  if (!checkRateLimit(ws, msg.type)) {
+    ws.rateLimitViolations++;
+    sendError(ws, 'RATE_LIMITED');
+    if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
+      ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
     }
+    return;
   }
 
   // Route to command/query handlers (CQRS pattern)
